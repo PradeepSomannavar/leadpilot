@@ -3,12 +3,12 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { INSTALLATION_CATALOG, editableKeys } from "@/lib/instalacao/catalogo";
+import { INSTALLATION_CATALOG, editableKeys } from "@/lib/installation/catalogo";
 
 const ROOT = path.resolve(__dirname, "..", "..");
 
 
-const CAN_READ_ENVIRONMENT = ["lib/env.ts", "lib/instalacao/config.ts"];
+const CAN_READ_ENVIRONMENT = ["lib/env.ts", "lib/installation/config.ts"];
 
 function grep(pattern: string, scope: string[]): string[] {
   try {

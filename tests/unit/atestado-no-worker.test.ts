@@ -95,7 +95,7 @@ const h = vi.hoisted(() => {
 });
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.criar() }));
-vi.mock("@/lib/instalacao/config", () => ({
+vi.mock("@/lib/installation/config", () => ({
   installationValue: vi.fn(async () => ({ valor: h.estado.dpoDaInstalacao })),
 }));
 vi.mock("@/lib/legal/perfil-do-pais", async (orig) => {

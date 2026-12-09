@@ -1,4 +1,4 @@
-import { isValidCnpj } from "@/lib/cobranca/documento";
+import { isValidCnpj } from "@/lib/billing/documento";
 
 const MASK = /[.\-/\s]/g;
 const POSITIONS = 14;

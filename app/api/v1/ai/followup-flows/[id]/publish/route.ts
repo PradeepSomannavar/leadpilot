@@ -13,7 +13,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { loadReferencedStages } from "@/lib/followup/etapas-citadas";
 import { loadReferencedTemplates } from "@/lib/followup/modelos-citados";
 import { triggerConfigSchema, type FollowupFlowSurface } from "@/lib/followup/api-schemas";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modulos";
 import {
   anyChannelRequiresTemplateOutsideWindow,
   nextGraphNodes,

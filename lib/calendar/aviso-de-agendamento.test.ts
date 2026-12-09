@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import type { NoticeChannel, DecisaoDePacing } from "@/lib/escalacao/aviso-ao-suporte";
+import type { NoticeChannel, DecisaoDePacing } from "@/lib/escalation/aviso-ao-suporte";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 
 import {

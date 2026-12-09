@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { invalidateMetaApp } from "@/lib/channels/meta/app";
 import { audit } from "@/lib/audit";
-import { operatorResponse } from "@/lib/erros/para-operador";
+import { operatorResponse } from "@/lib/errors/para-operador";
 import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { logger } from "@/lib/logger";
 import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";

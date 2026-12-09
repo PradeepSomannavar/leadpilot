@@ -7,7 +7,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { audit } from "@/lib/audit";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modulos";
 import { fail } from "@/lib/api/wrappers";
 import { ROLE_RANK, type AuthUser, type Role } from "@/lib/auth/types";
 import type { FlowGraph } from "@/lib/followup/graph-schema";
@@ -16,8 +16,8 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-vi.mock("@/lib/instalacao/modulos", async (original) => ({
-  ...(await original<typeof import("@/lib/instalacao/modulos")>()),
+vi.mock("@/lib/installation/modulos", async (original) => ({
+  ...(await original<typeof import("@/lib/installation/modulos")>()),
   isModuleEnabled: vi.fn(async () => true),
 }));
 vi.mock("@/lib/impersonate/support", async (importOriginal) => ({

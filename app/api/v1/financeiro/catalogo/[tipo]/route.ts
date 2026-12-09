@@ -15,10 +15,10 @@ import {
   ehEntidadeDoCatalogo,
   readChange,
   hasCurrencyColumn,
-} from "@/lib/financeiro/catalogo";
+} from "@/lib/finance/catalogo";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { translate } from "@/lib/i18n/dicionario";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 

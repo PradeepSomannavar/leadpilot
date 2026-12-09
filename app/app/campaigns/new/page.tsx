@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { NewCampaign } from "./_client";

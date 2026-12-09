@@ -8,8 +8,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createHash, randomUUID } from "node:crypto";
-import { readPlan } from "@/lib/cobranca/dono";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { readPlan } from "@/lib/billing/dono";
+import { isModuleEnabled } from "@/lib/installation/modulos";
 import { querySchema, listTenants } from "./_lista";
 
 // GET /api/v1/admin/tenants

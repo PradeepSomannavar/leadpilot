@@ -8,7 +8,7 @@ import { assertWahaConnectionIdle, ChannelConnectionError, renameSessionForLimit
 import { readKeepHistory } from "@/lib/channels/acervo-do-historico";
 import { sessionNameFitsWaha, canRenameWahaSession } from "@/lib/channels/nome-da-sessao";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { syncGroupReception } from "@/lib/grupos/sincronizar-filtro";
+import { syncGroupReception } from "@/lib/groups/sincronizar-filtro";
 import { isMfaOutstanding } from "@/lib/auth/server";
 import { audit } from "@/lib/audit";
 import { ok, fail } from "@/lib/api/wrappers";
@@ -17,7 +17,7 @@ import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/arch
 import { createClient } from "@/lib/supabase/server";
 import { getWahaClient, wahaFriendlyError } from "@/lib/waha/client";
 import { translate } from "@/lib/i18n/dicionario";
-import { translatePlanLimit } from "@/lib/cobranca/limites";
+import { translatePlanLimit } from "@/lib/billing/limites";
 
 export const dynamic = "force-dynamic";
 

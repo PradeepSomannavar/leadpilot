@@ -52,7 +52,7 @@ import {
   type NavGroupId,
   movesToSidebar,
 } from "./catalogo";
-import type { OptionalModule } from "@/lib/instalacao/modulos";
+import type { OptionalModule } from "@/lib/installation/modulos";
 import type { OrganizationCapability } from "@/lib/organizacao/capacidades";
 
 import { interfaceDestinations, type InterfaceSettings } from "./interface";

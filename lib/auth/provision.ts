@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
-import { readSignupIntent } from "@/lib/cobranca/contratacao";
+import { readSignupIntent } from "@/lib/billing/contratacao";
 import { invalidateUser } from "@/lib/auth/cache-curto";
 import { logger } from "@/lib/logger";
 import {

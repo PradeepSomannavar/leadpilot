@@ -31,7 +31,7 @@
 --
 -- Que o modelo é desta CONEXÃO é pergunta da função (a FK não sabe de conexão);
 -- que está APROVADO e tem uma variável só é pergunta da rota e do envio
--- (`lib/escalacao/modelo-do-aviso.ts`), porque o status muda na plataforma sem
+-- (`lib/escalation/modelo-do-aviso.ts`), porque o status muda na plataforma sem
 -- passar por aqui.
 --
 -- Idempotente, psql puro, sem BEGIN/COMMIT. Espelho no apêndice do
@@ -160,7 +160,7 @@ begin
   -- recusa o modelo de outro tenant, mas não sabe de conexão: sem isto, o
   -- envio sairia com uma definição que este número não tem. Se ele está
   -- APROVADO e tem uma variável só é pergunta da rota
-  -- (`lib/escalacao/modelo-do-aviso.ts`), e de novo do envio: o status muda
+  -- (`lib/escalation/modelo-do-aviso.ts`), e de novo do envio: o status muda
   -- na plataforma sem passar por aqui.
   if p_modelo is not null then
     if p_channel is null or not exists (

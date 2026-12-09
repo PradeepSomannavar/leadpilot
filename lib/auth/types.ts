@@ -1,6 +1,6 @@
 import type { InterfaceSettings } from "@/lib/navigation/interface";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import type { OptionalModule } from "@/lib/instalacao/modulos";
+import type { OptionalModule } from "@/lib/installation/modulos";
 import type { OrganizationCapability } from "@/lib/organizacao/capacidades";
 
 

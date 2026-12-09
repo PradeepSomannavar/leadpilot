@@ -43,7 +43,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   isServiceRoleConfigured: () => true,
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
-vi.mock("@/lib/instalacao/modulos", async (orig) => ({
+vi.mock("@/lib/installation/modulos", async (orig) => ({
   ...((await orig()) as Record<string, unknown>),
   isModuleEnabled: vi.fn(async () => state.modulo),
 }));

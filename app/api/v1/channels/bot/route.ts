@@ -11,7 +11,7 @@ import {
   CHANNEL_LABEL,
 } from "@/lib/channels/bot/connect";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { installationPublicBase } from "@/lib/webhooks/url-publica";
 

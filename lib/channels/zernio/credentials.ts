@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "../archived";
-import { installationValue } from "@/lib/instalacao/config";
+import { installationValue } from "@/lib/installation/config";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
 
 export interface ZernioCredentials {

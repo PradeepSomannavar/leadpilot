@@ -16,7 +16,7 @@ import type { OpenStage } from "@/app/app/settings/conversoes/_regrasGoogle";
 import {
   CHANNEL_STAGE_EVENTS,
   recommendedMetaEvent,
-} from "@/lib/conversoes/regras-meta";
+} from "@/lib/conversions/regras-meta";
 
 const QUALIFICATION: OpenStage = {
   id: "et-qualificacao",

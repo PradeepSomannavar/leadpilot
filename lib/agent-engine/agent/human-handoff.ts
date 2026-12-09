@@ -3,19 +3,19 @@ import { guardServiceEffect } from "@/lib/customer-service/fronteira-server";
 import { z } from 'zod';
 import type pg from 'pg';
 
-import { customerServiceExpectation } from '@/lib/escalacao/disponibilidade';
+import { customerServiceExpectation } from '@/lib/escalation/disponibilidade';
 import { contactCardFieldsInDatabase } from '@/lib/leads/campos-do-resumo-da-passagem';
-import { HANDOFF_NOTICE_EVENT, HANDOFF_EPISODE_MARKER, HANDOFF_REQUEST_MARKER } from '@/lib/escalacao/aviso-de-handoff';
+import { HANDOFF_NOTICE_EVENT, HANDOFF_EPISODE_MARKER, HANDOFF_REQUEST_MARKER } from '@/lib/escalation/aviso-de-handoff';
 import {
   TECHNICAL_HANDOFF_KEY,
   pendingTriggerReferral,
   turnWithoutCustomerInput,
-} from '@/lib/escalacao/handoff-tecnico';
+} from '@/lib/escalation/handoff-tecnico';
 import {
   buildHandoffBriefing,
   type HandoffBriefing,
   type BriefingCheckpoint,
-} from '@/lib/escalacao/briefing-da-passagem';
+} from '@/lib/escalation/briefing-da-passagem';
 import {
   shortNoticeBody,
   customerNoticeLine,
@@ -23,7 +23,7 @@ import {
   type HandoffNoticeOutcome,
   type RecordedHandoffReason,
   type HandoffSource,
-} from '@/lib/escalacao/passagem';
+} from '@/lib/escalation/passagem';
 import { translate } from '@/lib/i18n/dicionario';
 import { normalizeLanguage, type Idioma } from '@/lib/i18n/idiomas';
 import { internalContactSql } from '@/lib/contacts/tags-internas';

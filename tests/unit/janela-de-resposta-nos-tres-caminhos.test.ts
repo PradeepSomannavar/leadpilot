@@ -196,10 +196,10 @@ describe("retention: the type of submission decides which window is evaluated", 
   });
 });
 
-vi.mock("@/lib/escalacao/disponibilidade", () => ({
+vi.mock("@/lib/escalation/disponibilidade", () => ({
   customerServiceExpectation: vi.fn(async () => ({ quem: null, frase: "" })),
 }));
-vi.mock("@/lib/escalacao/aviso-ao-lead", () => ({
+vi.mock("@/lib/escalation/aviso-ao-lead", () => ({
   noticeText: vi.fn((reason: unknown, who: unknown, id: string, idioma?: string | null) =>
     idioma === "es" ? "Aviso em espanhol" : "Uma pessoa irá te atender.",
   ),

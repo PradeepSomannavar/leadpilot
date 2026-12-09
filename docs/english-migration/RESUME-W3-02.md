@@ -1,4 +1,4 @@
-# W3-02 checkpoint — chunks 001–011 verified
+# W3-02 checkpoint — chunks 001–012 verified
 
 - Prerequisite PR #57 reviewed and merged only into the private fork's
   `feat/english-code`: `cb207580735c481bc522f29a549f524424799e65`.
@@ -176,6 +176,28 @@ patches accordingly; do not apply the older path-only versions.
   Root typecheck exit 0; 626 changed-code files audited without non-literal
   syntax or URL/route changes. All ten physical moves verified.
   Next: chunk 012 / entries 111–120; four prepared manual repairs.
+- Chunk 011 committed/pushed as **`c43650d319`**.
+- Chunk 012's four manual repairs are applied and its pipeline is active.
+- Parallel audits now prepare nested runtime/i18n/follow-up directory references
+  for chunks 019–021 and nested evidence/fixture/skill-reference folders for
+  017/018/022/023. Generated mirror sync must also follow later source skill
+  child-directory/file moves, not only initial skill folder moves.
+- Nested audit results: chunk017 has no confirmed extra manual repair;
+  patches 018/022/023 are prepared, unapplied. **Before chunk022**, explicitly
+  route `lib/mcp/tools/catalog.ts` barrel exports through `./catalog/index`;
+  `./catalog` would self-re-export after the directory move.
+- Coordinate patch022 contexts with earlier019 measurement-directory repairs
+  (two evidence source lines change twice). Chunk021 also needs the dynamic
+  fixture suffix in `tests/unit/helpers/chave-dinamica.ts`; runtime audit agent
+  has these findings and is expanding its patches.
+- Chunk 012 accepted: entries 111–120 / 171 moved files / 994 module edits.
+  All stage exits 0; preservation covered 623 changed-code files without
+  non-literal syntax or URL/route changes; all ten physical moves verified.
+  Next: chunk 013 / entries 121–130, five prepared manual references.
+- Patches 019/020/021 are prepared and reviewed. Patch022 must retain
+  post019 `measurement-leak` in both removed/added contexts, changing only
+  `turnos` → `turns`. Patch021 also repairs tools' own translation-catalog paths;
+  the driver's intentional tool-directory exclusion does not excuse stale readers.
 
 - Chunks 015/016 move source skill directories, but loader tests enforce
   frontmatter `name === directory` and use directory names as invocation IDs.

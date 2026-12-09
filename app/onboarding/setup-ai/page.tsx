@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
-import { readInstallationSnapshot } from "@/lib/instalacao/retrato";
+import { readInstallationSnapshot } from "@/lib/installation/retrato";
 import { SetupAiForm } from "./_form";
 import { AiKeySetup } from "./_inteligencia";
 import { defaultOnboardingCapabilities } from "@/lib/ai/agents/capacidades-padrao";

@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import { logger } from "@/lib/logger";
-import { approximatePinAddress } from "@/lib/mapas/credencial";
+import { approximatePinAddress } from "@/lib/maps/credencial";
 import { locationBody } from "@/lib/messaging/localizacao";
 import { createAdminClient } from "@/lib/supabase/admin";
 

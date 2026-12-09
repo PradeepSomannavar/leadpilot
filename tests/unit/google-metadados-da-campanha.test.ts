@@ -3,7 +3,7 @@ import { normalizeGoogleMetadata } from "@/lib/plataformas-de-anuncio/google/met
 import { createClickRef } from "@/lib/plataformas-de-anuncio/google/captura-de-clique";
 import { extractAndStampGoogleAttribution } from "@/lib/plataformas-de-anuncio/google/atribuicao";
 import { ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
-import { readAttribution } from "@/lib/conversoes/leitura-da-atribuicao";
+import { readAttribution } from "@/lib/conversions/leitura-da-atribuicao";
 
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/campaigns/origem-do-lead", () => ({

@@ -9,18 +9,18 @@ import { requireMfaProof, activeOrganizationWithoutGate, requireAuth } from "@/l
 import { supportEmail } from "@/lib/branding/saida";
 import {
   SUBSCRIPTION_SIGNUP_PATH, readSubscriptionSignupIntent, canContinueSubscriptionSignup, firstPaymentPending,
-} from "@/lib/cobranca/contratacao";
-import { installationProvider } from "@/lib/cobranca/configuracao";
-import { signupSuggestion } from "@/lib/cobranca/documento";
+} from "@/lib/billing/contratacao";
+import { installationProvider } from "@/lib/billing/configuracao";
+import { signupSuggestion } from "@/lib/billing/documento";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modulos";
 import { logger } from "@/lib/logger";
 import { formatCents } from "@/lib/money";
 import { isOperating } from "@/lib/organizacao/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
-import type { BillingProvider } from "@/lib/cobranca/vocabulario";
+import type { BillingProvider } from "@/lib/billing/vocabulario";
 import { ContinuePayment } from "@/components/billing/ContinuarPagamento";
 
 export const dynamic = "force-dynamic";

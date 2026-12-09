@@ -17,7 +17,7 @@ import {
   type InboundChannel,
   type ConversionCategory,
   type GoogleConversionRule,
-} from "@/lib/conversoes/regras-google";
+} from "@/lib/conversions/regras-google";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 

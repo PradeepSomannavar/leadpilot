@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**

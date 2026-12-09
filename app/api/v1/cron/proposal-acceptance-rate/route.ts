@@ -5,7 +5,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { authorizeCron } from "@/lib/auth/cron-auth";
 import { logger } from "@/lib/logger";
-import { enabledModules, type OptionalModule } from "@/lib/instalacao/modulos";
+import { enabledModules, type OptionalModule } from "@/lib/installation/modulos";
 import { enabledCapabilities } from "@/lib/organizacao/capacidades";
 import { createAdminClient } from "@/lib/supabase/admin";
 

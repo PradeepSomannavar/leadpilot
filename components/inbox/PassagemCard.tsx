@@ -7,7 +7,7 @@ import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
-import type { HandoffCard } from "@/lib/escalacao/cartao-da-passagem";
+import type { HandoffCard } from "@/lib/escalation/cartao-da-passagem";
 import { Robot, Warning } from "@/lib/ui/icons";
 
 interface Props {

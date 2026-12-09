@@ -5,7 +5,7 @@ const transport = vi.hoisted(() => ({
   resolveDestino: vi.fn(async (_org: string, _channel: unknown, phone: string) => phone),
   envia: vi.fn(async () => ({ externalId: "wamid.TESTE" })),
 }));
-vi.mock("@/lib/escalacao/aviso-ao-suporte.handler", () => ({
+vi.mock("@/lib/escalation/aviso-ao-suporte.handler", () => ({
   createNoticeTransport: vi.fn(async () => transport),
 }));
 const pacing = vi.hoisted(() => ({

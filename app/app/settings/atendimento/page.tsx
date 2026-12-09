@@ -25,7 +25,7 @@ import {
   type SatisfactionSummary,
 } from "@/lib/customer-service/satisfacao";
 import { translate } from "@/lib/i18n/dicionario";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";

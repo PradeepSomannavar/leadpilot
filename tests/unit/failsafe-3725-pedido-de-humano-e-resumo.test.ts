@@ -6,9 +6,9 @@ import {
   detectHumanHandoffPromise,
   detectHumanPromise,
 } from "@/lib/agent-engine/guardrails/human-promise";
-import { noticeText, type NoticeReason } from "@/lib/escalacao/aviso-ao-lead";
-import { readConfiguredNoticePhrase } from "@/lib/escalacao/frase-do-aviso-configurada";
-import { MESSAGES_IN_SUMMARY, buildCaseSummary } from "@/lib/escalacao/resumo-do-caso";
+import { noticeText, type NoticeReason } from "@/lib/escalation/aviso-ao-lead";
+import { readConfiguredNoticePhrase } from "@/lib/escalation/frase-do-aviso-configurada";
+import { MESSAGES_IN_SUMMARY, buildCaseSummary } from "@/lib/escalation/resumo-do-caso";
 
 const CONVERSATION_NOT = [
   { direction: "outbound", body: "Tem algum dia ou período melhor para o contato?" },

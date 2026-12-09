@@ -31,7 +31,7 @@ import {
   commercialRequiresHumanViaSupabase,
   blocksDueToCommercialRestriction,
   commercialExcerptInOutput,
-} from "@/lib/escalacao/assunto-comercial";
+} from "@/lib/escalation/assunto-comercial";
 import { triggerHandoff } from "@/lib/ai/handoff/orchestrator";
 
 const TYPE = "send_ai_message";

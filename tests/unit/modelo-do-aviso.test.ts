@@ -8,7 +8,7 @@ import {
   connectionNoticeTemplates,
   singleLineForTemplate,
   type TemplateRow,
-} from "@/lib/escalacao/modelo-do-aviso";
+} from "@/lib/escalation/modelo-do-aviso";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const OTHER_ORG = "99999999-9999-4999-8999-999999999999";

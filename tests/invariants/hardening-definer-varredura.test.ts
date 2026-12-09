@@ -74,7 +74,7 @@ const AUTHENTICATED_ALLOWED: readonly Exception[] = [
     fn: "fn_passagem_devolvida(uuid,uuid)",
     razao:
       "POST app/api/v1/conversations/[id]/reactivate-bot/route.ts usa createClient da " +
-      "sessão e chama por lib/escalacao/retomada.ts — devolver o atendimento ao " +
+      "sessão e chama por lib/escalation/retomada.ts — devolver o atendimento ao " +
       "automático fecha a passagem aberta. Ela NÃO pode ser um update daqui: a policy " +
       "de passagens_de_atendimento é `for select` apenas, de propósito, para ninguém " +
       "reescrever um fato. A definer carrega a mesma guarda de fn_conversation_assign: " +

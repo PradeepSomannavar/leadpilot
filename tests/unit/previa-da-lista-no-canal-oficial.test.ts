@@ -12,7 +12,7 @@ const state = vi.hoisted(() => ({
 vi.mock("@/lib/channels/contato-por-telefone", () => ({
   findContactByPhone: async () => null,
 }));
-vi.mock("@/lib/escalacao/numero-interno-de-aviso", () => ({
+vi.mock("@/lib/escalation/numero-interno-de-aviso", () => ({
   isInternalNoticeNumber: async () => false,
   recordIgnoredMessage: async () => undefined,
 }));
@@ -21,7 +21,7 @@ vi.mock("@/lib/channels/marcar-conversa", () => ({
     state.marcacoes.push(args);
   },
 }));
-vi.mock("@/lib/escalacao/atendimento-manual", () => ({
+vi.mock("@/lib/escalation/atendimento-manual", () => ({
   pauseAiForManualCustomerService: async (_a: unknown, input: Record<string, unknown>) => {
     state.pausas.push(input);
     return true;

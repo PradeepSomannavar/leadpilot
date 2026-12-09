@@ -2,7 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { SubscriptionPanel } from "@/components/billing/PainelDaAssinatura";
-import type { DashboardData } from "@/lib/cobranca/painel";
+import type { DashboardData } from "@/lib/billing/painel";
 
 afterEach(cleanup);
 

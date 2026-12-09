@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { args, fakeDb, operation, filterValue, type FakeDb } from "@/tests/helpers/banco-falso-da-cobranca";
-import { createSubscriptionSignupIntent } from "@/lib/cobranca/intencao-assinada";
+import { createSubscriptionSignupIntent } from "@/lib/billing/intencao-assinada";
 
 const h = vi.hoisted(() => ({ banco: undefined as unknown as FakeDb, audit: vi.fn(), warn: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.banco.cliente }));

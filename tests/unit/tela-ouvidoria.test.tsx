@@ -24,7 +24,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => bancos.escrita }));
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit, isServiceRoleConfigured: () => true }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
-vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: mocks.moduloLigado }));
+vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: mocks.moduloLigado }));
 vi.mock("@/app/actions/settings/definir-ouvidoria", () => ({
   setCompanyOmbudsman: mocks.definirOuvidoria,
 }));

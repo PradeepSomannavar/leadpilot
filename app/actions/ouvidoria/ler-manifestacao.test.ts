@@ -4,7 +4,7 @@ vi.mock("@/lib/auth/server", () => ({ loadAuthUser: vi.fn(), resolveActiveOrg: v
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({})) }));
 const { moduloLigado: isModuleEnabled } = vi.hoisted(() => ({ moduloLigado: vi.fn() }));
-vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: isModuleEnabled }));
+vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: isModuleEnabled }));
 
 import { loadAuthUser, resolveActiveOrg } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";

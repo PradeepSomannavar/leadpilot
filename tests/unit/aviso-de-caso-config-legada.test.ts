@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   noticeDestinationMode,
   resolveNoticeDestination,
-} from "@/lib/escalacao/destino-do-aviso";
+} from "@/lib/escalation/destino-do-aviso";
 
 
 const ROW_OLD = {

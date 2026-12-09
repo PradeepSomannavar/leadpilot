@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({ autorizado: true, ligada: true, rodada: vi.fn(), audit: vi.fn() }));
 vi.mock("@/lib/auth/cron-auth", () => ({ authorizeCron: () => h.autorizado }));
-vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: async () => h.ligada }));
-vi.mock("@/lib/cobranca/rodada", () => ({ billingRound: h.rodada }));
+vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: async () => h.ligada }));
+vi.mock("@/lib/billing/rodada", () => ({ billingRound: h.rodada }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 

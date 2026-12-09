@@ -1,4 +1,4 @@
-import { commercialRequiresHuman, containsCommercialSubjectInOutput, blocksDueToCommercialRestriction, commercialExcerptInOutput } from '@/lib/escalacao/assunto-comercial';
+import { commercialRequiresHuman, containsCommercialSubjectInOutput, blocksDueToCommercialRestriction, commercialExcerptInOutput } from '@/lib/escalation/assunto-comercial';
 import { assertAgentOperationPg, type AgentOperationContext } from '@/lib/ai/agents/operation';
 import { assertApprovedReplyPg, type ApprovedReplyContext } from '@/lib/ai/replies/delivery';
 import { assertMeetingDeliveryPg, type MeetingDeliveryContext } from '@/lib/calendar/meet-delivery';

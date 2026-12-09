@@ -1,9 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { filterOutExcludedCandidates } from "@/lib/escalacao/devolucao-ao-rodizio";
+import { filterOutExcludedCandidates } from "@/lib/escalation/devolucao-ao-rodizio";
 import { logger } from "@/lib/logger";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modulos";
 import {
   decideRouting,
   resolveRoutingByNumber,

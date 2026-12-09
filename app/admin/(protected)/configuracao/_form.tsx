@@ -7,7 +7,7 @@ import { EditableField, SourceBadge } from "@/components/admin/CampoDaInstalacao
 import { Card } from "@/components/ui/card";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import type { DiagnosticReason } from "@/lib/instalacao/catalogo";
+import type { DiagnosticReason } from "@/lib/installation/catalogo";
 
 import type { DisplayRow } from "./page";
 

@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { randomBytes } from "node:crypto";
 
 import { outputBranding } from "@/lib/branding/saida";
-import { readPlanLimit, limitMessage } from "@/lib/cobranca/limites";
+import { readPlanLimit, limitMessage } from "@/lib/billing/limites";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
 

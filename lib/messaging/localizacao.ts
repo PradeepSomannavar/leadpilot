@@ -1,6 +1,6 @@
 /** Localização compartilhada pelo cliente — a parte AGNÓSTICA. */
 
-import { approximateAddressText, type ApproximateAddress } from "@/lib/mapas/geocodificacao";
+import { approximateAddressText, type ApproximateAddress } from "@/lib/maps/geocodificacao";
 
 export interface Location {
   latitude: number;
@@ -11,7 +11,7 @@ export interface Location {
   endereco?: string | null;
   /**
    * Rua, cidade e região que o Google deu para as coordenadas, quando a
-   * organização cadastrou a chave de Mapas (`lib/mapas/credencial.ts`). …
+   * organização cadastrou a chave de Mapas (`lib/maps/credencial.ts`). …
    */
   aproximado?: ApproximateAddress | null;
 }

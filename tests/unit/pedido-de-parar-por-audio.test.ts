@@ -9,7 +9,7 @@ const H = vi.hoisted(() => ({ transcricao: "" }));
 
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => createAdmin() }));
-vi.mock("@/lib/escalacao/handoff-tecnico", () => ({ reactToReferralCompletion: reactMock }));
+vi.mock("@/lib/escalation/handoff-tecnico", () => ({ reactToReferralCompletion: reactMock }));
 vi.mock("@/lib/messaging/media/derive", () => ({ deriveMediaText: vi.fn(async () => H.transcricao) }));
 vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({
   resolveOrgLlmConfig: vi.fn(async () => ({

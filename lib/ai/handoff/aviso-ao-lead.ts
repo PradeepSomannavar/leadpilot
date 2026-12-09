@@ -7,18 +7,18 @@ import {
   noticeReason,
   noticeText,
   type NoticeReason as MotivoDaFrase,
-} from "@/lib/escalacao/aviso-ao-lead";
+} from "@/lib/escalation/aviso-ao-lead";
 import { startsWithOptOutWord } from "@/lib/opt-out/deteccao";
-import { readConfiguredNoticePhrase } from "@/lib/escalacao/frase-do-aviso-configurada";
-import { loadCustomerServiceRoster, canTakeOverNow } from "@/lib/escalacao/atendentes";
+import { readConfiguredNoticePhrase } from "@/lib/escalation/frase-do-aviso-configurada";
+import { loadCustomerServiceRoster, canTakeOverNow } from "@/lib/escalation/atendentes";
 
 
 import type {
   CustomerNoticeOutcome,
   NoticeReason as MotivoDoAvisoDaPassagem,
   HandoffSource,
-} from "@/lib/escalacao/passagem";
-import type { EligibleAgent } from "@/lib/escalacao/disponibilidade";
+} from "@/lib/escalation/passagem";
+import type { EligibleAgent } from "@/lib/escalation/disponibilidade";
 import { logger } from "@/lib/logger";
 
 

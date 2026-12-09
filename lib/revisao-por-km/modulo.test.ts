@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { clearModulesMemo } from "@/lib/instalacao/modulos";
+import { clearModulesMemo } from "@/lib/installation/modulos";
 import { isMileageReviewEnabled, isMileageReviewEnabledWithMemo } from "@/lib/revisao-por-km/modulo";
 
 type Response = { data: unknown; error: { code: string; message: string } | null };

@@ -20,7 +20,7 @@ vi.mock("@/lib/audit", () => ({
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
-vi.mock("@/lib/instalacao/modulos", async (orig) => ({
+vi.mock("@/lib/installation/modulos", async (orig) => ({
   ...((await orig()) as Record<string, unknown>),
   isModuleEnabled: vi.fn(async () => true),
 }));

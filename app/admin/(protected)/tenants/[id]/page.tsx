@@ -8,13 +8,13 @@ import {
   type CardSubscription,
   type CardPlan,
 } from "@/components/admin/tenants/CardDeCobranca";
-import { installationProvider } from "@/lib/cobranca/configuracao";
-import { requiresDocument, signupSuggestion } from "@/lib/cobranca/documento";
-import type { BillingProvider } from "@/lib/cobranca/vocabulario";
+import { installationProvider } from "@/lib/billing/configuracao";
+import { requiresDocument, signupSuggestion } from "@/lib/billing/documento";
+import type { BillingProvider } from "@/lib/billing/vocabulario";
 import { loadAuthUser } from "@/lib/auth/server";
 import { tagDeIdioma } from "@/lib/i18n/datas";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { TenantOverviewClient } from "./_client";

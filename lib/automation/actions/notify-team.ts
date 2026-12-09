@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadTeamSummary, leadFromContext } from "../resumo-do-evento";
 import type { ActionCtx, ActionExecutor, ActionResultDetail } from "../types";
 import { registerAction } from "@/lib/automation/actions";
-import type { NoticeTemplate } from "@/lib/escalacao/modelo-do-aviso";
+import type { NoticeTemplate } from "@/lib/escalation/modelo-do-aviso";
 
 const TYPE = "notify_team";
 
@@ -117,7 +117,7 @@ async function templateIfChannelRequires(
 ): Promise<NoticeTemplate | null> {
   if (channel.provider === "" || number.modelo_id === null) return null;
   if (await acceptsTextFree(channel)) return null;
-  const { loadNoticeTemplate: loadTemplateOfNotice } = await import("@/lib/escalacao/modelo-do-aviso");
+  const { loadNoticeTemplate: loadTemplateOfNotice } = await import("@/lib/escalation/modelo-do-aviso");
   const assessment = await loadTemplateOfNotice(admin, {
     organizationId,
     channelSessionId: channel.id,
@@ -150,7 +150,7 @@ async function sendsByWhatsApp(
     return { type: TYPE, status: "skipped", detail: { reason: bloqueio } };
   }
 
-  const { createNoticeTransport: createNoticeTransport } = await import("@/lib/escalacao/aviso-ao-suporte.handler");
+  const { createNoticeTransport: createNoticeTransport } = await import("@/lib/escalation/aviso-ao-suporte.handler");
   const transport = await createNoticeTransport(ctx.admin as never);
   if (!(await transport.configurado(ctx.organizationId, channel as never))) {
     return { type: TYPE, status: "skipped", detail: { reason: "canal_sem_chave" } };

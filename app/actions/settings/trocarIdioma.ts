@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { invalidateUser } from "@/lib/auth/cache-curto";
 import { loadAuthUser, resolveActiveOrg } from "@/lib/auth/server";
 import { audit } from "@/lib/audit";
-import { operatorResponse } from "@/lib/erros/para-operador";
+import { operatorResponse } from "@/lib/errors/para-operador";
 import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { IDIOMAS, type Idioma } from "@/lib/i18n/idiomas";
 import { createClient } from "@/lib/supabase/server";

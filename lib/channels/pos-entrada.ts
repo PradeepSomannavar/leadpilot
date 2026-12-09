@@ -26,7 +26,7 @@ import {
 } from "@/lib/prospecting/resposta-da-prospeccao";
 import { applicationPort } from "@/lib/db";
 import { closeProspectingFollowups } from "@/lib/followup/encerrar-pela-recusa";
-import { isInternalNumberContact } from "@/lib/escalacao/numero-interno-de-aviso";
+import { isInternalNumberContact } from "@/lib/escalation/numero-interno-de-aviso";
 import { acelerarFollowupDoInbound, drainInboundEvents } from "@/lib/dev/kick-local-pipeline";
 import { dealSourceFromChannel } from "@/lib/channels/origem-do-negocio";
 import { authorizeContactForAi } from "@/lib/ai/elegibilidade/autorizacao";

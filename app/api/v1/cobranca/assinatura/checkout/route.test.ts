@@ -18,9 +18,9 @@ const h = vi.hoisted(() => ({
   banco: undefined as unknown as FakeDb,
 }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: h.papel }));
-vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: async () => h.ligada }));
-vi.mock("@/lib/cobranca/configuracao", () => ({ installationProvider: async () => h.provedor }));
-vi.mock("@/lib/cobranca/provedores", () => ({ adapter: () => h.ad, providerMode: async () => "teste" }));
+vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: async () => h.ligada }));
+vi.mock("@/lib/billing/configuracao", () => ({ installationProvider: async () => h.provedor }));
+vi.mock("@/lib/billing/provedores", () => ({ adapter: () => h.ad, providerMode: async () => "teste" }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 // The double records the requestId like the real logger does (lib/logger.ts): without it,
 // fail() does not know the route already logged and writes a 2nd line that does not exist in production.
@@ -36,10 +36,10 @@ vi.mock("@/lib/logger", async () => {
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.banco.cliente }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: async () => ({ allowed: h.taxaOk }) }));
-vi.mock("@/lib/cobranca/emails", () => ({ companyAdminEmail: h.emailDoAdmin }));
-vi.mock("@/lib/cobranca/contratacao", () => ({ readSubscriptionSignupIntent: h.intencao }));
+vi.mock("@/lib/billing/emails", () => ({ companyAdminEmail: h.emailDoAdmin }));
+vi.mock("@/lib/billing/contratacao", () => ({ readSubscriptionSignupIntent: h.intencao }));
 
-import { ProviderError } from "@/lib/cobranca/provedores/contrato";
+import { ProviderError } from "@/lib/billing/provedores/contrato";
 
 import { POST } from "./route";
 

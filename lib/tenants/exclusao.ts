@@ -10,7 +10,7 @@ import {
   type TombstonedChannel,
   type ChannelInventory,
 } from "@/lib/channels/desligar-da-organizacao";
-import { synchronize } from "@/lib/cobranca/sincronizar";
+import { synchronize } from "@/lib/billing/sincronizar";
 import { logger } from "@/lib/logger";
 import { NuvemshopApiClient } from "@/lib/nuvemshop/api-client";
 import { disconnectVoiceSessionOnTransport } from "@/lib/voice/desparear";

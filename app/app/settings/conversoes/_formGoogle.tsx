@@ -19,7 +19,7 @@ import {
   CONVERSION_CATEGORIES,
   type ConversionCategory,
   type SaleValueMode,
-} from "@/lib/conversoes/regras-google";
+} from "@/lib/conversions/regras-google";
 
 import { CreateGoogleAction } from "./_criarAcaoGoogle";
 

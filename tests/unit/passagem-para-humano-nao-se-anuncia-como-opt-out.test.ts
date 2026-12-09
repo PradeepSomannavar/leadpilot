@@ -6,8 +6,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import { deliveryBlockReason } from "@/lib/agent-engine/agent/meet-delivery";
 import { runBeforeSend, type RunBeforeSendArgs } from "@/lib/agent-engine/guardrails/before-send";
-import { noticeReason, noticeText } from "@/lib/escalacao/aviso-ao-lead";
-import { reasonCodeFromText } from "@/lib/escalacao/passagem";
+import { noticeReason, noticeText } from "@/lib/escalation/aviso-ao-lead";
+import { reasonCodeFromText } from "@/lib/escalation/passagem";
 import { retentionCopy, type RetentionContext } from "@/lib/inbox/retention-copy";
 
 const ROOT = process.cwd();

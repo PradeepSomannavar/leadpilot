@@ -5,14 +5,14 @@ import {
   pauseAiForManualCustomerService,
   type PauseFailure,
   type UnsavedPauseReason,
-} from "@/lib/escalacao/atendimento-manual";
+} from "@/lib/escalation/atendimento-manual";
 import { stampContactAttribution, adMetadata } from "@/lib/leads/atribuicao-de-anuncio";
 import { messageCtwaAnchor } from "@/lib/leads/prova-meta-lead-submitted";
 import {
   isInternalNoticeNumber,
   recordIgnoredMessage,
-} from "@/lib/escalacao/numero-interno-de-aviso";
-import { consumeSupportReplyOnWhatsApp } from "@/lib/escalacao/resposta-whatsapp-ao-caso";
+} from "@/lib/escalation/numero-interno-de-aviso";
+import { consumeSupportReplyOnWhatsApp } from "@/lib/escalation/resposta-whatsapp-ao-caso";
 import { logger } from "@/lib/logger";
 
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "../archived";

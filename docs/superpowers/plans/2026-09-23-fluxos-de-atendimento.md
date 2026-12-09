@@ -29,7 +29,7 @@ of human and opt-out.
 ## Global restrictions
 
 - Key: `platform_config.chave = 'MODULO_FLUXOS_DE_ATENDIMENTO'`, value `ligado`/`desligado`;
-  missing or reading error = OFF (`lib/instalacao/modulos.ts` rule).
+  missing or reading error = OFF (`lib/installation/modulos.ts` rule).
 - Off, no new path runs: the shift does not read script, does not call the validator, does not
   starts nothing; the API refuses to create flow `surface='atendimento'` (404, like the external database).
 - Migrations `0394` (and `0395` only if necessary), stamps > `20260923203100`. Every change of
@@ -131,7 +131,7 @@ and the "did the question come out?" after shipping.
 
 ### D7 — The module key
 
-`fluxos_atendimento` in `MODULOS_OPCIONAIS` (`lib/instalacao/modulos.ts`), line
+`fluxos_atendimento` in `MODULOS_OPCIONAIS` (`lib/installation/modulos.ts`), line
 `MODULO_FLUXOS_DE_ATENDIMENTO` in `platform_config` (0341). Without migration: CHECK
 `platform_config.chave` is just format. The switch at `/admin/sistema` enters PR 3,
 along with the screen that uses it — turning it on before then would have nothing to configure.
@@ -240,7 +240,7 @@ of both paths, new invariant of RLS/LGPD. No new screens. Fragment `.changes/`
 
 ### Task 1: the module key
 
-**Files:** Modify `lib/instalacao/modulos.ts`, `lib/instalacao/modulos.test.ts`, and what the
+**Files:** Modify `lib/installation/modulos.ts`, `lib/installation/modulos.test.ts`, and what the
 `tsc` apontar como `Record<ModuloOpcional, …>` exaustivo (ex.: `lib/navigation/*`,
 `lib/mcp/tools/catalogo/*`).
 
@@ -250,7 +250,7 @@ of both paths, new invariant of RLS/LGPD. No new screens. Fragment `.changes/`
 `["fluxos_atendimento"]`; no line, `[]`; `in()` consults both keys.
 - [ ] `MODULOS_OPCIONAIS = ["banco_externo", "fluxos_atendimento"]`,
 `CHAVE_DO_MODULO.fluxos_atendimento = "MODULO_FLUXOS_DE_ATENDIMENTO"`.
-- [ ] `pnpm exec vitest run lib/instalacao` verde; `pnpm typecheck` 0. Commit nosso.
+- [ ] `pnpm exec vitest run lib/installation` verde; `pnpm typecheck` 0. Commit nosso.
 
 ### Task 2: schema — migration 0394 + baseline + MANIFEST
 

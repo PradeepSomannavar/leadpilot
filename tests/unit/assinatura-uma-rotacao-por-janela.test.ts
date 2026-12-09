@@ -20,7 +20,7 @@ import { closeSubscriptionNotice } from "@/lib/ai/credenciais/aviso-da-assinatur
 
 import { FakeSupabase } from "./helpers/fake-ai-credentials";
 
-vi.mock("@/lib/instalacao/modulos", async (orig) => ({
+vi.mock("@/lib/installation/modulos", async (orig) => ({
   ...((await orig()) as Record<string, unknown>),
   isModuleEnabled: vi.fn(async () => true),
 }));

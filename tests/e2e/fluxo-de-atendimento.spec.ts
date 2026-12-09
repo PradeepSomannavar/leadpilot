@@ -9,7 +9,7 @@ import pg from "pg";
 
 import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
 import { ensureScriptQuestion, prepareTurnScript } from "../../lib/agent-engine/agent/roteiro-no-turno";
-import { isModuleEnabled } from "../../lib/instalacao/modulos";
+import { isModuleEnabled } from "../../lib/installation/modulos";
 import { readCredentials, loginAsOwner } from "./helpers/login-admin";
 import { zoomTo } from "./utils/canvas-do-fluxo";
 

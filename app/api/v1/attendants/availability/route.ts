@@ -7,7 +7,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { isPresent } from "@/lib/customer-service/presenca";
 import { isServiceRoleConfigured } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { loadCustomerServiceRoster } from "@/lib/escalacao/atendentes";
+import { loadCustomerServiceRoster } from "@/lib/escalation/atendentes";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -92,7 +92,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
 
   const admin = createAdminClient();
 
-  // The roster + load live in lib/escalacao/atendentes.ts because agent capacity
+  // The roster + load live in lib/escalation/atendentes.ts because agent capacity
   // ("who can take this now?") reads exactly the same information.
   let roster;
   let sectorsByUser: Map<string, string[]>;

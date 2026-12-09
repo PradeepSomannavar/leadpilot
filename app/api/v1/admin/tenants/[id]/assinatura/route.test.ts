@@ -18,16 +18,16 @@ vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/auth/requirePlatformAdmin")>()),
   requirePlatformAdminWrite: h.escrita,
 }));
-vi.mock("@/lib/instalacao/modulos", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/instalacao/modulos")>()),
+vi.mock("@/lib/installation/modulos", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/installation/modulos")>()),
   isModuleEnabled: async (_db: unknown, moduleEnabled: string) => moduleEnabled === "cobranca" && h.ligada,
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.banco.cliente }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
-vi.mock("@/lib/cobranca/provedores", () => ({ adapter: () => h.adaptador }));
+vi.mock("@/lib/billing/provedores", () => ({ adapter: () => h.adaptador }));
 
 import { PlatformAdminWriteDenied } from "@/lib/auth/requirePlatformAdmin";
-import { ProviderError } from "@/lib/cobranca/provedores/contrato";
+import { ProviderError } from "@/lib/billing/provedores/contrato";
 
 import { DELETE, PATCH, POST } from "./route";
 

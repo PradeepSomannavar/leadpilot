@@ -1,7 +1,7 @@
 import { Card } from "@/components/ui/card";
-import type { DashboardData } from "@/lib/cobranca/painel";
-import { dateFormatter } from "@/lib/cobranca/fuso";
-import { STATE_LABEL } from "@/lib/cobranca/rotulos";
+import type { DashboardData } from "@/lib/billing/painel";
+import { dateFormatter } from "@/lib/billing/fuso";
+import { STATE_LABEL } from "@/lib/billing/rotulos";
 import { translate } from "@/lib/i18n/dicionario";
 import { formatCents } from "@/lib/money";
 import type { Idioma } from "@/lib/i18n/idiomas";

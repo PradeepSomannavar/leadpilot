@@ -180,7 +180,7 @@ export const NOT_LISTED: readonly { arquivo: string; motivo: string }[] = [
       "`dataValida` é helper PRIVADO sobre `organizations.settings` (jsonb escrito pelo app): o valor é string por construção e o `Date` é defensivo — a borda pública não recebe `unknown`",
   },
   {
-    arquivo: "lib/escalacao/atendimento-manual.ts",
+    arquivo: "lib/escalation/atendimento-manual.ts",
     motivo:
       "consome `normalizeTimestamp` (lib/ai/elegibilidade/gate.ts, na lista) e só desembrulha o `Date` que ele devolve; não lê data crua",
   },

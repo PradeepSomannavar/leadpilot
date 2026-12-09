@@ -8,7 +8,7 @@ import {
   conversationChannel,
   prepareCompanyMaterial,
 } from "@/lib/agent-engine/agent/materiais-da-empresa";
-import { copyMaterialInStorage } from "@/lib/materiais/copiar-no-storage";
+import { copyMaterialInStorage } from "@/lib/materials/copiar-no-storage";
 import { sendMessageSchema } from "@/lib/schemas/messaging";
 import { paceDeps, recordSendByToken, holdSendByToken } from "@/lib/messaging/ritmo-do-envio-por-token";
 import { createAdminClient } from "@/lib/supabase/admin";

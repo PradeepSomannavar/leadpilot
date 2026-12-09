@@ -10,7 +10,7 @@ import {
   readDeliverySignature,
   evaluateDeliverySignatures,
 } from "@/lib/channels/assinatura-das-entregas";
-import type { InstallationBehavior } from "@/lib/instalacao/comportamento";
+import type { InstallationBehavior } from "@/lib/installation/comportamento";
 
 const T_1 = "2026-10-05T10:00:00.000Z";
 const T_2 = "2026-10-05T11:00:00.000Z";

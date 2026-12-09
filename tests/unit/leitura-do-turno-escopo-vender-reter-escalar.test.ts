@@ -13,7 +13,7 @@ vi.mock("@/lib/followup/retorno-crm", async (original) => ({
   ...(await original<typeof import("@/lib/followup/retorno-crm")>()),
   listCallbacksInCrm: vi.fn(),
 }));
-vi.mock("@/lib/escalacao/continuidade", () => ({
+vi.mock("@/lib/escalation/continuidade", () => ({
   readHumanContinuity: vi.fn().mockResolvedValue({
     houveAtendimentoHumano: false,
     resumo: null,

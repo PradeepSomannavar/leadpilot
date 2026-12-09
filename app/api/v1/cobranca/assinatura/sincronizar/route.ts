@@ -7,9 +7,9 @@ import { randomUUID } from "node:crypto";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { synchronize } from "@/lib/cobranca/sincronizar";
+import { synchronize } from "@/lib/billing/sincronizar";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modulos";
 import { isOperating } from "@/lib/organizacao/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
 

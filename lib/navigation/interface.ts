@@ -1,7 +1,7 @@
 /** Apresentação por vínculo. Nunca é autorização de página, API ou ação. */
 import { z } from "zod";
 import { ROLE_RANK, type Role } from "@/lib/auth/types";
-import type { OptionalModule } from "@/lib/instalacao/modulos";
+import type { OptionalModule } from "@/lib/installation/modulos";
 import type { OrganizationCapability } from "@/lib/organizacao/capacidades";
 import { NAV_CATALOG, type NavMetadata, type NavDestinationId } from "./catalogo";
 

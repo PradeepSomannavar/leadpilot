@@ -42,7 +42,7 @@ vi.mock("@/lib/campaigns/resposta", () => ({ applyReplyToCampaign: sp.respostaCa
 vi.mock("@/lib/channels/marcar-conversa", () => ({ markConversationWithMessage: sp.marcarConversa }));
 vi.mock("@/lib/channels/desativado", () => ({ disabledChannelIds: sp.desativados }));
 vi.mock("@/lib/contacts/contato-pessoal", () => ({ readContactPersonalStatus: sp.pessoal }));
-vi.mock("@/lib/escalacao/numero-interno-de-aviso", () => ({ isInternalNumberContact: sp.numeroInterno }));
+vi.mock("@/lib/escalation/numero-interno-de-aviso", () => ({ isInternalNumberContact: sp.numeroInterno }));
 
 import { applyRecoveryEffects, type RecoveryInbound } from "@/lib/channels/pos-entrada";
 

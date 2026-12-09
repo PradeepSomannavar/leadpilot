@@ -20,7 +20,7 @@ vi.mock("@/lib/audit", () => ({
     h.auditorias.push(entrada);
   },
 }));
-vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: async () => h.ligado }));
+vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: async () => h.ligado }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({
   checkRateLimit: async (bucket: string) => {
     h.baldes.push(bucket);

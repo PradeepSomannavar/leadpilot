@@ -10,13 +10,13 @@ const h = vi.hoisted(() => ({
   banco: undefined as unknown as FakeDb,
 }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: h.papel }));
-vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: async () => true }));
+vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: async () => true }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: async () => ({ allowed: h.taxaOk }) }));
-vi.mock("@/lib/cobranca/provedores", () => ({ adapter: () => ({ urlDeGerenciar: h.gerenciar }) }));
+vi.mock("@/lib/billing/provedores", () => ({ adapter: () => ({ urlDeGerenciar: h.gerenciar }) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.banco.cliente }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
 
-import { ProviderError } from "@/lib/cobranca/provedores/contrato";
+import { ProviderError } from "@/lib/billing/provedores/contrato";
 
 import { POST } from "./route";
 

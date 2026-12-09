@@ -5,13 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const h = vi.hoisted(() => ({ post: vi.fn(), refresh: vi.fn(), push: vi.fn(), replace: vi.fn(), abrir: vi.fn(), showApiError: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: h.refresh, push: h.push, replace: h.replace }) }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { post: h.post } }));
-vi.mock("@/lib/cobranca/navegar", () => ({ openInBrowser: h.abrir }));
+vi.mock("@/lib/billing/navegar", () => ({ openInBrowser: h.abrir }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: h.showApiError }));
 
 import { ApiError } from "@/lib/api/types";
 import { SubscriptionActions, type ActionProps } from "@/components/billing/AcoesDaAssinatura";
 import { SubscriptionPanel } from "@/components/billing/PainelDaAssinatura";
-import type { DashboardData } from "@/lib/cobranca/painel";
+import type { DashboardData } from "@/lib/billing/painel";
 
 const PLAN = { id: "plano-a", nome: "Essencial", preco_cents: 4990, moeda: "BRL", intervalo: "mes", max_assentos: null, max_canais: null, teto_ia_usd_cents: null };
 const PRO = { id: "plano-b", nome: "Professional", preco_cents: 9990, moeda: "BRL", intervalo: "mes", max_assentos: 3, max_canais: 5, teto_ia_usd_cents: 1000 };

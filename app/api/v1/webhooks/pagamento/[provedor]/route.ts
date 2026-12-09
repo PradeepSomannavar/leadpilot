@@ -11,7 +11,7 @@ import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modulos";
 import { logger } from "@/lib/logger";
 import {
   RECEIPT_URL_PARAM,

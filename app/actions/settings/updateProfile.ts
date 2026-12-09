@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 
-import { operatorResponse } from "@/lib/erros/para-operador";
+import { operatorResponse } from "@/lib/errors/para-operador";
 import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { createClient } from "@/lib/supabase/server";
 import { audit } from "@/lib/audit";

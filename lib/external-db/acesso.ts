@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modulos";
 
 import { loadConnection, type NoConnectionReason } from "./credenciais";
 import type { Dialect } from "./dialeto";

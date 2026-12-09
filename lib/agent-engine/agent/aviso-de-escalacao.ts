@@ -2,15 +2,15 @@ import type {JobClaim} from "../queue/claim";
 
 import type pg from 'pg';
 
-import { customerServiceExpectation } from '@/lib/escalacao/disponibilidade';
+import { customerServiceExpectation } from '@/lib/escalation/disponibilidade';
 import { deriveLgpdFromContact } from '../guardrails/lgpd/legal-basis';
-import { noticeText, type NoticeReason } from '@/lib/escalacao/aviso-ao-lead';
+import { noticeText, type NoticeReason } from '@/lib/escalation/aviso-ao-lead';
 
 
 import type {
   CustomerNoticeOutcome,
   NoticeReason as CodigoDeAvisoNaoEntregue,
-} from '@/lib/escalacao/passagem';
+} from '@/lib/escalation/passagem';
 
 import type { ChannelAdapter } from '../channel-adapter';
 import { runBeforeSend, type SendType } from '../guardrails/before-send';

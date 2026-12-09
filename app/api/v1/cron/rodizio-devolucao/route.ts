@@ -18,7 +18,7 @@ import {
   recordRoundRobinReturn,
   type ConversationDeliveredToRoundRobin,
   type RoundRobinReturnMarkers,
-} from "@/lib/escalacao/devolucao-ao-rodizio";
+} from "@/lib/escalation/devolucao-ao-rodizio";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 

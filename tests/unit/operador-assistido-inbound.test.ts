@@ -23,7 +23,7 @@ vi.mock('@/lib/agent-engine/agent/human-handoff', async importOriginal => ({
 vi.mock('@/lib/agent-engine/queue/queue', async importOriginal => ({
   ...await importOriginal<Record<string, unknown>>(), enqueueJob: mocks.enqueue,
 }));
-vi.mock('@/lib/escalacao/assunto-comercial', async importOriginal => ({
+vi.mock('@/lib/escalation/assunto-comercial', async importOriginal => ({
   ...await importOriginal<Record<string, unknown>>(), commercialRequiresHuman: vi.fn(async () => false),
 }));
 vi.mock('@/lib/agent-engine/guardrails/camadas-da-org', () => ({

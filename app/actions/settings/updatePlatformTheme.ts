@@ -12,7 +12,7 @@ import {
   invalidatePlatformTheme,
 } from "@/lib/extensions/tema-da-plataforma";
 import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
-import { saveFromScreen, revertToEnvironment } from "@/lib/instalacao/config";
+import { saveFromScreen, revertToEnvironment } from "@/lib/installation/config";
 
 export type UpdatePlatformThemeResult = { ok: true } | { ok: false; error: string };
 

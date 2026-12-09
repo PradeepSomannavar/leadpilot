@@ -35,7 +35,7 @@ vi.mock("@/lib/lgpd/pades-signer", () => ({
   }),
 }));
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
-vi.mock("@/lib/instalacao/config", () => ({ installationValue: d.instalacao }));
+vi.mock("@/lib/installation/config", () => ({ installationValue: d.instalacao }));
 vi.mock("@/lib/branding/saida", async (importOriginal) => {
   const real = await importOriginal<typeof Saida>();
   return { ...real, outputBranding: d.marca };

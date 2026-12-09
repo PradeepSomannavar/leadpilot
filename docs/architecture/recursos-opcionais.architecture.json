@@ -31,7 +31,7 @@
       "id": "modulos",
       "lane": "fontes",
       "label": "OPTIONAL_MODULES",
-      "sublabel": "lib/instalacao/modulos.ts · o catálogo deriva daqui, sem lista paralela",
+      "sublabel": "lib/installation/modulos.ts · o catálogo deriva daqui, sem lista paralela",
       "type": "lib",
       "dot": "blue"
     },

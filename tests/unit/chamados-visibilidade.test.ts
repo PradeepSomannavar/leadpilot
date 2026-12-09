@@ -5,7 +5,7 @@ import {
   visibleCaseConversations,
   readTicket,
   listTickets,
-} from "@/lib/escalacao/chamados";
+} from "@/lib/escalation/chamados";
 
 const ORG = "aaaaaaaa-0000-4000-8000-00000000000a";
 const CONV_MY = "bbbbbbbb-0000-4000-8000-00000000000b";

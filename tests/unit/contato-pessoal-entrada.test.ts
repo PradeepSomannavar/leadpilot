@@ -26,7 +26,7 @@ vi.mock("@/lib/dev/kick-local-pipeline", () => ({
   acelerarFollowupDoInbound: (...a: unknown[]) => acelerarFollowUpInbound(...(a as [])),
   drainInboundEvents: (...a: unknown[]) => drenarEventsInbound(...(a as [])),
 }));
-vi.mock("@/lib/escalacao/numero-interno-de-aviso", () => ({
+vi.mock("@/lib/escalation/numero-interno-de-aviso", () => ({
   isInternalNumberContact: vi.fn(async () => false),
 }));
 

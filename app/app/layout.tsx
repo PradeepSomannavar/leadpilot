@@ -23,7 +23,7 @@ import { resolveOrganizationBranding } from "@/lib/branding/organizacao";
 import { env } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { enabledModules } from "@/lib/instalacao/modulos";
+import { enabledModules } from "@/lib/installation/modulos";
 import { enabledCapabilities } from "@/lib/organizacao/capacidades";
 import { isTelephonyInUse } from "@/lib/telefonia/em-uso";
 import { isOperating } from "@/lib/organizacao/operante";
@@ -33,7 +33,7 @@ import {
 import { ConnectionDownBanner } from "@/components/app/ConexaoCaidaBanner";
 import { BillingBand } from "@/components/billing/FaixaDaCobranca";
 import { TopBanners } from "@/components/shell/FaixasDeCima";
-import { billingBand, type BillingBand as Faixa } from "@/lib/cobranca/faixa";
+import { billingBand, type BillingBand as Faixa } from "@/lib/billing/faixa";
 import { logger } from "@/lib/logger";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 import { listDisconnectedConnections, type DisconnectedConnection } from "@/lib/channels/health";

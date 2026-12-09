@@ -6,7 +6,7 @@ import { expect, test, type Page } from "./helpers/test";
 import { createClient } from "@supabase/supabase-js";
 
 import { generateTotp, msUntilNextTotpWindow } from "./utils/totp";
-import { usablePublicUrl } from "../../lib/escalacao/url-publica";
+import { usablePublicUrl } from "../../lib/escalation/url-publica";
 import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
 
 const CREDSPATH = path.join(process.cwd(), ".e2e-creds.json");

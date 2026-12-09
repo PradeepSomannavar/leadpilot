@@ -18,8 +18,8 @@ import {
   installationDisclosureMode,
   installationSemanticPromise,
   type InstallationBehavior,
-} from "@/lib/instalacao/comportamento";
-import { loadBehaviorByPool, engineBehaviorFallback } from "@/lib/instalacao/comportamento-sql";
+} from "@/lib/installation/comportamento";
+import { loadBehaviorByPool, engineBehaviorFallback } from "@/lib/installation/comportamento-sql";
 
 
 const ROW = {

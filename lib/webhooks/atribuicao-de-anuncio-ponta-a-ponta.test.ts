@@ -148,11 +148,11 @@ vi.mock("@/app/api/v1/leads/_handler", () => ({
   updateLeadHandler: vi.fn(async () => ({ id: "lead-1" })),
   moveLeadHandler: vi.fn(async () => ({ id: "lead-1" })),
 }));
-vi.mock("@/lib/conversoes/valor-da-conversa", () => ({ readConversationValue: vi.fn() }));
+vi.mock("@/lib/conversions/valor-da-conversa", () => ({ readConversationValue: vi.fn() }));
 vi.mock("@/lib/channels/conversao-pelo-canal", () => ({ channelReportingConversion: vi.fn(async () => null) }));
 
 import { POST } from "@/app/api/v1/webhooks/in/[token]/route";
-import { processConversion } from "@/lib/conversoes/envio.handler";
+import { processConversion } from "@/lib/conversions/envio.handler";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 
 function capture(bodyLocal: Record<string, unknown>): Promise<Response> {

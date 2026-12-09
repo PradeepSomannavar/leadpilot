@@ -9,12 +9,12 @@ import type { NextRequest } from "next/server";
 
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { fail, ok } from "@/lib/api/wrappers";
-import { webhookSecret } from "@/lib/cobranca/configuracao";
+import { webhookSecret } from "@/lib/billing/configuracao";
 import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
-import { adapter } from "@/lib/cobranca/provedores";
-import type { WebhookSignal } from "@/lib/cobranca/provedores/contrato";
-import { BILLING_PROVIDERS, type BillingProvider } from "@/lib/cobranca/vocabulario";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { adapter } from "@/lib/billing/provedores";
+import type { WebhookSignal } from "@/lib/billing/provedores/contrato";
+import { BILLING_PROVIDERS, type BillingProvider } from "@/lib/billing/vocabulario";
+import { isModuleEnabled } from "@/lib/installation/modulos";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 

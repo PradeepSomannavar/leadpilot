@@ -8,10 +8,10 @@ import {
 } from "@/lib/agent-engine/agent/human-cases";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { audit } from "@/lib/audit";
-import { loadCustomerServiceRoster, canTakeOverNow } from "@/lib/escalacao/atendentes";
-import { readTicket, listTickets, type VisibleConversations } from "@/lib/escalacao/chamados";
-import { readHumanContinuity } from "@/lib/escalacao/continuidade";
-import { returnCustomerServiceToAgent } from "@/lib/escalacao/retomada";
+import { loadCustomerServiceRoster, canTakeOverNow } from "@/lib/escalation/atendentes";
+import { readTicket, listTickets, type VisibleConversations } from "@/lib/escalation/chamados";
+import { readHumanContinuity } from "@/lib/escalation/continuidade";
+import { returnCustomerServiceToAgent } from "@/lib/escalation/retomada";
 import type { McpContext, McpToolDefinition } from "../types";
 import { agentNamesWith } from "@/lib/users/nome-do-atendente";
 

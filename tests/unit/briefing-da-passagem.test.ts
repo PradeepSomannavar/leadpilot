@@ -6,8 +6,8 @@ import {
   MIN_BRIEFING_LENGTH,
   buildHandoffBriefing,
   type EntradaDoBriefing,
-} from "@/lib/escalacao/briefing-da-passagem";
-import { shortNoticeBody, JEV_MARKER } from "@/lib/escalacao/passagem";
+} from "@/lib/escalation/briefing-da-passagem";
+import { shortNoticeBody, JEV_MARKER } from "@/lib/escalation/passagem";
 import { translate } from "@/lib/i18n/dicionario";
 
 const DECLARATION: TurnDeclaration = {

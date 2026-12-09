@@ -191,37 +191,37 @@ const PAIRS: Array<{
   {
     tabela: "passagens_de_atendimento",
     coluna: "motor",
-    arquivo: "lib/escalacao/passagem.ts",
+    arquivo: "lib/escalation/passagem.ts",
     simbolo: "HANDOFF_ENGINES",
   },
   {
     tabela: "passagens_de_atendimento",
     coluna: "origem",
-    arquivo: "lib/escalacao/passagem.ts",
+    arquivo: "lib/escalation/passagem.ts",
     simbolo: "HANDOFF_SOURCES",
   },
   {
     tabela: "passagens_de_atendimento",
     coluna: "motivo_codigo",
-    arquivo: "lib/escalacao/passagem.ts",
+    arquivo: "lib/escalation/passagem.ts",
     simbolo: "HANDOFF_REASONS",
   },
   {
     tabela: "passagens_de_atendimento",
     coluna: "aviso_motivo_codigo",
-    arquivo: "lib/escalacao/passagem.ts",
+    arquivo: "lib/escalation/passagem.ts",
     simbolo: "NOTICE_REASONS",
   },
   {
     tabela: "entregas_de_aviso_de_caso",
     coluna: "status",
-    arquivo: "lib/escalacao/vocabulario-do-aviso.ts",
+    arquivo: "lib/escalation/vocabulario-do-aviso.ts",
     simbolo: "NOTICE_DELIVERY_STATUSES",
   },
   {
     tabela: "entregas_de_aviso_de_caso",
     coluna: "erro_codigo",
-    arquivo: "lib/escalacao/vocabulario-do-aviso.ts",
+    arquivo: "lib/escalation/vocabulario-do-aviso.ts",
     simbolo: "NOTICE_DELIVERY_ERRORS",
   },
   {
@@ -259,7 +259,7 @@ const PAIRS: Array<{
     coluna: "erro_codigo",
 
 
-    arquivo: "lib/escalacao/vocabulario-do-aviso.ts",
+    arquivo: "lib/escalation/vocabulario-do-aviso.ts",
     simbolo: "NOTICE_DELIVERY_ERRORS",
   },
   {
@@ -279,7 +279,7 @@ const PAIRS: Array<{
     coluna: "intervalo",
     // lib/cobranca/vocabulario.ts. The seven billing pairs are born in the SAME
 
-    arquivo: "lib/cobranca/vocabulario.ts",
+    arquivo: "lib/billing/vocabulario.ts",
     simbolo: "INTERVALS",
   },
   {
@@ -287,13 +287,13 @@ const PAIRS: Array<{
     coluna: "moeda",
 
 
-    arquivo: "lib/cobranca/vocabulario.ts",
+    arquivo: "lib/billing/vocabulario.ts",
     simbolo: "CURRENCIES",
   },
   {
     tabela: "cobranca_assinaturas",
     coluna: "estado",
-    arquivo: "lib/cobranca/vocabulario.ts",
+    arquivo: "lib/billing/vocabulario.ts",
     simbolo: "SUBSCRIPTION_STATES",
   },
   {
@@ -306,25 +306,25 @@ const PAIRS: Array<{
   {
     tabela: "cobranca_assinaturas",
     coluna: "provedor",
-    arquivo: "lib/cobranca/vocabulario.ts",
+    arquivo: "lib/billing/vocabulario.ts",
     simbolo: "BILLING_PROVIDERS",
   },
   {
     tabela: "cobranca_assinaturas",
     coluna: "modo",
-    arquivo: "lib/cobranca/vocabulario.ts",
+    arquivo: "lib/billing/vocabulario.ts",
     simbolo: "MODES",
   },
   {
     tabela: "cobranca_assinaturas",
     coluna: "ultimo_aviso",
-    arquivo: "lib/cobranca/vocabulario.ts",
+    arquivo: "lib/billing/vocabulario.ts",
     simbolo: "DUNNING_NOTICES",
   },
   {
     tabela: "cobranca_assinaturas",
     coluna: "ultimo_erro",
-    arquivo: "lib/cobranca/vocabulario.ts",
+    arquivo: "lib/billing/vocabulario.ts",
     simbolo: "READ_ERRORS",
   },
   {

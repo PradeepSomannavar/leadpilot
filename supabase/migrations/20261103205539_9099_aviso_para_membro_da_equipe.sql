@@ -12,7 +12,7 @@
 -- confere. A tela, então, recebia `aviso_numero_de_cliente` para o número da
 -- própria atendente; quem confirmava com `confirma_contato: true` gravava o
 -- número em `telefone_destino`, e a partir daí TUDO o que chegava dele era
--- cortado na ingestão (`lib/escalacao/numero-interno-de-aviso.ts`): quando ela
+-- cortado na ingestão (`lib/escalation/numero-interno-de-aviso.ts`): quando ela
 -- mesma viajava e escrevia como cliente, a mensagem não virava contato,
 -- conversa nem atendimento.
 --
@@ -115,7 +115,7 @@ begin
   -- recusa o modelo de outro tenant, mas não sabe de conexão: sem isto, o
   -- envio sairia com uma definição que este número não tem. Se ele está
   -- APROVADO e tem uma variável só é pergunta da rota
-  -- (`lib/escalacao/modelo-do-aviso.ts`), e de novo do envio: o status muda
+  -- (`lib/escalation/modelo-do-aviso.ts`), e de novo do envio: o status muda
   -- na plataforma sem passar por aqui.
   if p_modelo is not null then
     if p_channel is null or not exists (
@@ -171,7 +171,7 @@ begin
   -- pessoa pode ser cliente da própria empresa (agência em que a equipe viaja
   -- pela agência). O número dela não vira INTERNO: o aviso sai e o que chega
   -- dele continua virando contato, conversa e atendimento — é a regra de
-  -- `lib/escalacao/numero-interno-de-aviso.ts`, que lê `whatsapp_e164` para
+  -- `lib/escalation/numero-interno-de-aviso.ts`, que lê `whatsapp_e164` para
   -- saber disto. Perguntar "as mensagens dele vão parar de chegar?" seria
   -- perguntar sobre uma consequência que NÃO acontece neste modo, então a
   -- pergunta não é feita — e a resposta volta para a rota, que a registra.

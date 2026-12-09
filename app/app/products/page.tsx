@@ -18,7 +18,7 @@ import { PHOTO_BUCKET, photoBelongsToProduct } from "@/lib/catalog/fotos";
 import { feedSourceView } from "@/lib/catalog/fonte-do-feed";
 import { tagDeIdioma } from "@/lib/i18n/datas";
 import { translate } from "@/lib/i18n/dicionario";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modulos";
 import { organizationCapabilities } from "@/lib/organizacao/capacidades";
 import { PRODUCT_COLUMNS, type Product } from "@/lib/schemas/produtos";
 import { createAdminClient } from "@/lib/supabase/admin";

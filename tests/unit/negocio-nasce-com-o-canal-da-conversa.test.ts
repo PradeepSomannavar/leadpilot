@@ -79,7 +79,7 @@ vi.mock("@/lib/leads/atribuicao-de-anuncio", async (importOriginal) => ({
 vi.mock("@/lib/plataformas-de-anuncio/google/atribuicao", () => ({
   extractAndStampGoogleAttribution: vi.fn(async () => {}),
 }));
-vi.mock("@/lib/escalacao/atendimento-manual", () => ({
+vi.mock("@/lib/escalation/atendimento-manual", () => ({
   pauseAiForManualCustomerService: vi.fn(async () => {}),
 }));
 

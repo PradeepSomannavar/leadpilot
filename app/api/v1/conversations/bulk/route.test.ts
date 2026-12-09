@@ -6,7 +6,7 @@ import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { returnCustomerServiceToAgent } from "@/lib/escalacao/retomada";
+import { returnCustomerServiceToAgent } from "@/lib/escalation/retomada";
 import { recordControlChange } from "@/lib/inbox/atividade-de-comando";
 import { createClient } from "@/lib/supabase/server";
 
@@ -173,7 +173,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/inbox/atividade-de-comando", () => ({
   recordControlChange: vi.fn(async () => {}),
 }));
-vi.mock("@/lib/escalacao/retomada", () => ({ returnCustomerServiceToAgent: vi.fn() }));
+vi.mock("@/lib/escalation/retomada", () => ({ returnCustomerServiceToAgent: vi.fn() }));
 
 let state: State;
 

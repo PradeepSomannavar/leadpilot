@@ -506,7 +506,7 @@ There is nothing to alert you when a second process starts reading cached config
 ### 4.3 The four mechanisms that exist — and which one is valid for what
 
 **(1) `.env` — achieves all three, and is the ONLY one who achieves all three.**
-Measured and written in `lib/instalacao/ambiente.ts:10-16`:
+Measured and written in `lib/installation/ambiente.ts:10-16`:
 
 > *"⚠️ Undoes a premise written in the code: `app/api/v1/ai/providers/route.ts`
 > states that 'the web server does not see the worker's env' and therefore never shows it
@@ -760,7 +760,7 @@ leaving **safe view**. But this is the key **BYOK of the organization**
 
 Today's installation is `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` /
 `OPENROUTER_API_KEY` / `AI_GATEWAY_API_KEY` no `.env`
-(`lib/instalacao/ambiente.ts:51-59`, `lib/env.ts:178-200`), read as **fallback**
+(`lib/installation/ambiente.ts:51-59`, `lib/env.ts:178-200`), read as **fallback**
 by `resolveOrgLlmConfig` (`credentials.ts:5-6`, `:94-96`) and **directly from
 `process.env`** by the media worker (`workers/media-derive-worker.ts:118-125`).
 **There is no table `platform_ai_credentials`** — the panel would have to create it.

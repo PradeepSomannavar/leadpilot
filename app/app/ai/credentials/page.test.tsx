@@ -21,7 +21,7 @@ vi.mock("@/lib/auth/server", () => ({
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: createClientMock }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
-vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: moduleEnabledMock }));
+vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: moduleEnabledMock }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("@/lib/ai/gateway-binding", () => ({ resolvePointModel: async () => null }));
 vi.mock("@/lib/ai/pontos/pkce-da-assinatura", () => ({

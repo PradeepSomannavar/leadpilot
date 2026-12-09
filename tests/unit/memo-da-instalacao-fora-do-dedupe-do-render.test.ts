@@ -5,8 +5,8 @@ import {
   installationCustomCss,
   invalidateInstallationCustomCss,
 } from "@/lib/branding/css-personalizado";
-import { loadInstallationBehavior } from "@/lib/instalacao/comportamento-servidor";
-import { forgetBehavior, invalidateBehavior } from "@/lib/instalacao/comportamento";
+import { loadInstallationBehavior } from "@/lib/installation/comportamento-servidor";
+import { forgetBehavior, invalidateBehavior } from "@/lib/installation/comportamento";
 import {
   forgetSignupMode,
   invalidateSignupMode,
@@ -92,7 +92,7 @@ const MEMOS: Memo[] = [
     esperado: "platform/logo-novo.png",
   },
   {
-    nome: "CSS personalizado (lib/branding/css-personalizado.ts, lido por lib/instalacao/config.ts)",
+    nome: "CSS personalizado (lib/branding/css-personalizado.ts, lido por lib/installation/config.ts)",
     tabela: "platform_config:APP_CUSTOM_CSS",
     antes: {
       chave: "APP_CUSTOM_CSS",
@@ -111,7 +111,7 @@ const MEMOS: Memo[] = [
     esperado: "/* depois */",
   },
   {
-    nome: "comportamento da instalação (lib/instalacao/comportamento-servidor.ts)",
+    nome: "comportamento da instalação (lib/installation/comportamento-servidor.ts)",
     tabela: "platform_settings",
     antes: { promessa_semantica: false },
     depois: { promessa_semantica: true },

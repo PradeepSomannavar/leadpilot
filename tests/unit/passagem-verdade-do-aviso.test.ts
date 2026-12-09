@@ -5,7 +5,7 @@ const send = vi.fn();
 vi.mock("@/app/api/v1/messages/_handler", () => ({
   sendMessageHandler: (...args: unknown[]) => send(...args),
 }));
-vi.mock("@/lib/escalacao/atendentes", () => ({
+vi.mock("@/lib/escalation/atendentes", () => ({
   loadCustomerServiceRoster: vi.fn(async () => []),
   canTakeOverNow: vi.fn(() => false),
 }));
@@ -96,7 +96,7 @@ describe("the conversation engine translates the SAME outcome", () => {
     vi.doMock("@/lib/agent-engine/guardrails/before-send", () => ({
       runBeforeSend: vi.fn(async () => chain),
     }));
-    vi.doMock("@/lib/escalacao/disponibilidade", () => ({
+    vi.doMock("@/lib/escalation/disponibilidade", () => ({
       customerServiceExpectation: vi.fn(async () => ({ quem: null, frase: "" })),
     }));
     const { notifyLeadOfEscalation: warnLeadEscalation } = await import(

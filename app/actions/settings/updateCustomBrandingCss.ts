@@ -13,7 +13,7 @@ import {
   validateCustomCss,
 } from "@/lib/branding/css-personalizado";
 import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
-import { saveFromScreen } from "@/lib/instalacao/config";
+import { saveFromScreen } from "@/lib/installation/config";
 
 export type UpdateCustomBrandingCssResult = { ok: true } | { ok: false; error: string };
 

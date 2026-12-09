@@ -6,7 +6,7 @@ import {
   assessReturn,
   readReturnDeadlineMinutes,
   type ConversationInHandoff,
-} from "@/lib/escalacao/devolucao-automatica";
+} from "@/lib/escalation/devolucao-automatica";
 
 import { GOV_AGENT_A, GOV_ORG, GOV_SESSION, seedGov } from "./gov-helpers";
 

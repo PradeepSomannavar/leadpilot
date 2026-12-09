@@ -37,8 +37,8 @@ import {
   validNoticePhone,
   type NoticeConnection,
   type ScreenNoticeMember,
-} from "@/lib/escalacao/estado-do-aviso";
-import { NOTICE_ERROR_PHRASE } from "@/lib/escalacao/vocabulario-do-aviso";
+} from "@/lib/escalation/estado-do-aviso";
+import { NOTICE_ERROR_PHRASE } from "@/lib/escalation/vocabulario-do-aviso";
 import { CheckCircle, PaperPlaneTilt, WarningOctagon } from "@/lib/ui/icons";
 
 import { NoticeAlerts } from "./AlertasDoAviso";

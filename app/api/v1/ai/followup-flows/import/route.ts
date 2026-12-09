@@ -13,7 +13,7 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modulos";
 import { MAX_FOLLOWUP_FLOW_NAME } from "@/lib/followup/nome-da-copia";
 import {
   MAX_FILE_SIZE,

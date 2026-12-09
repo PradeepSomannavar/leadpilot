@@ -10,7 +10,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import type { DealCandidate } from "@/lib/followup/negocio-do-roteiro";
 import { buildContactScripts, type ScriptLine } from "@/lib/followup/roteiros-do-contato";
 import { translate } from "@/lib/i18n/dicionario";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 

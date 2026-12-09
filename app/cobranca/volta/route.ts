@@ -1,6 +1,6 @@
 import { bridgeResponse } from "@/lib/auth/ponte-de-volta";
 import { outputBranding } from "@/lib/branding/saida";
-import { callbackDestination } from "@/lib/cobranca/url";
+import { callbackDestination } from "@/lib/billing/url";
 
 /**
  * A volta do provedor de pagamento (checkout, cancelamento do checkout, portal

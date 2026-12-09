@@ -951,7 +951,7 @@ that needs people. Four entities competed for the word (`agent_cases`,
 ### The measured hole
 
 The table was outputting **nothing** on the bus. Grep for `emit_event` in
-`lib/agent-engine/`, `lib/escalacao/` and `app/api/v1/ai/cases/`: zero lines
+`lib/agent-engine/`, `lib/escalation/` and `app/api/v1/ai/cases/`: zero lines
 (positive control: the same probe finds `agent-stage-sync.ts:308`). None
 consumer could react to a case.
 

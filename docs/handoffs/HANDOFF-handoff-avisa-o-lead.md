@@ -46,7 +46,7 @@ the order, the shift registers `gate: stop → veto → contato_bloqueado`
 
 | Archive | What |
 |---|---|
-| `lib/escalacao/aviso-ao-lead.ts` (new) | THE TEXT — pure, one for both worlds. It varies depending on the reason and the actual availability of the team; 3 variants per lead (hash) |
+| `lib/escalation/aviso-ao-lead.ts` (new) | THE TEXT — pure, one for both worlds. It varies depending on the reason and the actual availability of the team; 3 variants per lead (hash) |
 | `lib/agent-engine/agent/aviso-de-escalacao.ts` (new) | Send from ENGINE side, behind `runBeforeSend` (full chain), `seq: 0` |
 | `lib/ai/handoff/aviso-ao-lead.ts` (new) | Sending from the CRM side, by `sendMessageHandler` (there is no `pg.Pool` or job there) |
 | `lib/agent-engine/agent/inbound-turn.ts` | Warns about 3 deviations: explicit request, ambiguous opt-out, spending cap. Channel hosted before them |

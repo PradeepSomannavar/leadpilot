@@ -7,8 +7,8 @@ import {
   isInternalNoticeNumber,
   readInternalNoticeNumber,
   clearInternalNumberCache,
-} from "@/lib/escalacao/numero-interno-de-aviso";
-import { consumeWithResult } from "@/lib/escalacao/resposta-whatsapp-ao-caso";
+} from "@/lib/escalation/numero-interno-de-aviso";
+import { consumeWithResult } from "@/lib/escalation/resposta-whatsapp-ao-caso";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ORG_NEIGHBOR = "22222222-2222-4222-8222-222222222222";
@@ -33,7 +33,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
-vi.mock("@/lib/escalacao/aviso-ao-suporte.handler", () => ({
+vi.mock("@/lib/escalation/aviso-ao-suporte.handler", () => ({
   createNoticeTransport: async () => ({
     configurado: mocks.config,
     resolveDestino: mocks.resolve,

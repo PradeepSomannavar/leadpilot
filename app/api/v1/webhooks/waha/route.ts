@@ -6,7 +6,7 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/archived";
 import { cameThroughEdge } from "@/lib/http/ip-do-cliente";
-import { loadInstallationBehavior } from "@/lib/instalacao/comportamento-servidor";
+import { loadInstallationBehavior } from "@/lib/installation/comportamento-servidor";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { checkWahaContract, readWahaRouting } from "@/lib/waha/envelope";

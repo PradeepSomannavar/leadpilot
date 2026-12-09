@@ -7,12 +7,12 @@ import { randomUUID } from "node:crypto";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { providerLimitPerOrg, providerRejection } from "@/lib/cobranca/falhas";
-import { adapter } from "@/lib/cobranca/provedores";
-import { synchronize } from "@/lib/cobranca/sincronizar";
-import type { BillingProvider } from "@/lib/cobranca/vocabulario";
+import { providerLimitPerOrg, providerRejection } from "@/lib/billing/falhas";
+import { adapter } from "@/lib/billing/provedores";
+import { synchronize } from "@/lib/billing/sincronizar";
+import type { BillingProvider } from "@/lib/billing/vocabulario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modulos";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 

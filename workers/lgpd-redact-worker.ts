@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import type { EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
-import { installationValue } from "@/lib/instalacao/config";
+import { installationValue } from "@/lib/installation/config";
 import { organizationProfile } from "@/lib/legal/perfil-do-pais";
 import { findContactByExternalId, findLgpdRequest } from "@/lib/lgpd/repository";
 import { requestEvidence, deletionOutsideBrazil, type CertificateData } from "@/lib/lgpd/atestado-de-anonimizacao";

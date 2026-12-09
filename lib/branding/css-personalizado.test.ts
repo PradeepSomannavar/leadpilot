@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ valorDaInstalacao: vi.fn() }));
-vi.mock("@/lib/instalacao/config", () => ({ installationValue: mocks.valorDaInstalacao }));
+vi.mock("@/lib/installation/config", () => ({ installationValue: mocks.valorDaInstalacao }));
 
 import {
   CUSTOM_CSS_KEY,

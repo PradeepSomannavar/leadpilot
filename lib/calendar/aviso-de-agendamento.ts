@@ -16,8 +16,8 @@ import {
   type NoticeChannel,
   type NoticePacing,
   type NoticeTransport,
-} from "@/lib/escalacao/aviso-ao-suporte";
-import type { NoticeDeliveryError } from "@/lib/escalacao/vocabulario-do-aviso";
+} from "@/lib/escalation/aviso-ao-suporte";
+import type { NoticeDeliveryError } from "@/lib/escalation/vocabulario-do-aviso";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { logger } from "@/lib/logger";
 

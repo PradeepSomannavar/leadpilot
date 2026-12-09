@@ -142,10 +142,10 @@ connected" — and would break precisely those who most use this type of adverti
 
 **What does NOT loosen.** The new entry at `ALLOWED` (`scripts/lint-channels.ts`) is a
 border of the same nature, not a feature exception. It remains valid that only the border
-names the transport: `lib/conversoes/` — the feature — asks the registry for the **slug of the
+names the transport: `lib/conversions/` — the feature — asks the registry for the **slug of the
 platform** (`meta_ads`, the vocabulary that 0164 has already created for the assignment) and never
 transport matters. Proven by construction: plant `graph.facebook.com` in
-`lib/conversoes/` disapproves `pnpm lint:channels`.
+`lib/conversions/` disapproves `pnpm lint:channels`.
 
 And invariant 4 is valid on this axis. A vocabulary platform that doesn't yet have
 transport is **declared in the registry with `null`** — not absent. Declared, she turns

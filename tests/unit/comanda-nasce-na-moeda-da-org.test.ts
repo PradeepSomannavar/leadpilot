@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requireRole } from "@/lib/auth/require-role";
-import { openOrderTicketSchema } from "@/lib/financeiro/comanda";
+import { openOrderTicketSchema } from "@/lib/finance/comanda";
 import { createClient } from "@/lib/supabase/server";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
@@ -11,7 +11,7 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
 // lib/impersonate/support.test.ts) — no test here exercises tracking.
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
-vi.mock("@/lib/instalacao/modulos", async (orig) => ({
+vi.mock("@/lib/installation/modulos", async (orig) => ({
   ...((await orig()) as Record<string, unknown>),
   isModuleEnabled: vi.fn(async () => true),
 }));

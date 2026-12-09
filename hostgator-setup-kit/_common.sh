@@ -510,7 +510,7 @@ sincronizar_smtp_do_gotrue() {
 # the GoTrue in the false `supabase-mail`, and the registration by invitation
 # would die in 500 "Error sending confirmation email" (measured on a VPS v1.85.0).
 #
-# Same precedence as valorDaInstalacao (lib/instalacao/config.ts), key by key: the
+# Same precedence as valorDaInstalacao (lib/installation/config.ts), key by key: the
 # `platform_config` line rules, even empty; without line, the .env; database that
 # did not respond, the .env. The screen secret is AES-256-GCM with AI_CRED_AES_KEY,
 # which lives in the app and not in the database: the Node in the app container opens

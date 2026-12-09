@@ -14,7 +14,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import { copyToClipboard } from "@/lib/clipboard";
-import type { BillingProvider } from "@/lib/cobranca/vocabulario";
+import type { BillingProvider } from "@/lib/billing/vocabulario";
 
 interface ManualNotice {
   url: string;

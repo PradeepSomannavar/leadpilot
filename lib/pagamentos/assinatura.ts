@@ -1,7 +1,7 @@
 /** A PROVA DE ORIGEM DO AVISO DE PAGAMENTO — o segredo de CADA recebimento (issue #3509). */
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
-import { usablePublicUrl } from "@/lib/escalacao/url-publica";
+import { usablePublicUrl } from "@/lib/escalation/url-publica";
 
 export const TOKEN_HEADER = "x-webhook-token";
 /** O parâmetro de query que leva o segredo. Lido por NOME: a ordem muda no aviso. */

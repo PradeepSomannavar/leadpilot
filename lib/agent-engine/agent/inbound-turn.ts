@@ -1,4 +1,4 @@
-import { containsCommercialSubjectInOutput, containsRestrictedCommercialSubject, commercialRequiresHuman } from '@/lib/escalacao/assunto-comercial';
+import { containsCommercialSubjectInOutput, containsRestrictedCommercialSubject, commercialRequiresHuman } from '@/lib/escalation/assunto-comercial';
 import { prospectingConversationContext } from "@/lib/prospecting/context";
 import { setExecutionAgentOperation } from '@/lib/customer-service/fronteira-server';
 import { CASE_TYPES, AI_CASE_TYPES } from "@/lib/ai/case-copy";
@@ -84,7 +84,7 @@ import {
   prepareCompanyMaterial,
   type MaterialAttachment,
 } from './materiais-da-empresa';
-import { copyMaterialInStorage } from '@/lib/materiais/copiar-no-storage';
+import { copyMaterialInStorage } from '@/lib/materials/copiar-no-storage';
 import {
   createImageProvenance,
   describeWithoutQuery,
@@ -201,7 +201,7 @@ import {
 import { versionModelFallback } from './reserva-do-modelo-da-versao';
 import { ensureScriptQuestion, canSendScriptQuestion, prepareTurnScript } from './roteiro-no-turno';
 import { validateFlowReply } from './flow-validate';
-import { isModuleEnabledWithMemo } from '@/lib/instalacao/modulos';
+import { isModuleEnabledWithMemo } from '@/lib/installation/modulos';
 import { msUntilWindowOpens, msUntilWindowOpensSkippingHolidays } from './janela-de-atendimento';
 import { turnTriggersOnMessages } from './palavra-chave-do-gatilho';
 import { agentHasRepliedInCustomerService } from './agente-ja-respondeu';
@@ -278,12 +278,12 @@ import { createEvidenceRetriever } from '../guardrails/promise/recuperar-evidenc
 import { classifyPromise, memoizeByCandidate, guardSchedulingReview } from '../guardrails/promise/semantic';
 import { buildReviewContext } from '../guardrails/promise/contexto-da-revisao';
 import { shouldOpenFailsafeCase } from '../guardrails/failsafe-do-caso';
-import { customerServiceExpectation } from '@/lib/escalacao/disponibilidade';
-import { buildCaseSummary } from '@/lib/escalacao/resumo-do-caso';
+import { customerServiceExpectation } from '@/lib/escalation/disponibilidade';
+import { buildCaseSummary } from '@/lib/escalation/resumo-do-caso';
 import {
   buildHandoffBriefing,
   type HandoffBriefing,
-} from '@/lib/escalacao/briefing-da-passagem';
+} from '@/lib/escalation/briefing-da-passagem';
 import { diffCheckpoint } from '@/lib/leads/checkpoint-diff';
 import { SILENT_TURN_CORRECTION, CORRECTION_STEPS, silentTurnNeedsCorrection } from './turno-mudo';
 

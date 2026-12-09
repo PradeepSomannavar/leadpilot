@@ -20,7 +20,7 @@ import {
   llmEdgeConfigFromEnv,
 } from "@/lib/agent-engine/edge/llm/run-model-call";
 import { recordVoiceCost } from "@/lib/agent-engine/edge/crm/send-voice";
-import { installationBudgetKey } from "@/lib/instalacao/comportamento";
+import { installationBudgetKey } from "@/lib/installation/comportamento";
 import { synthesizeVoice } from "@/lib/ai/voz/sintetizar";
 import { VoiceProviderError } from "@/lib/ai/voz/erro-do-provedor";
 import { translate } from "@/lib/i18n/dicionario";

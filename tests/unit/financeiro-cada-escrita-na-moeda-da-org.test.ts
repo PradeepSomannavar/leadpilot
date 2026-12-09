@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requireRole } from "@/lib/auth/require-role";
-import { COLUMNS_BY_ENTITY, accountSchema, recurrenceSchema } from "@/lib/financeiro/catalogo";
+import { COLUMNS_BY_ENTITY, accountSchema, recurrenceSchema } from "@/lib/finance/catalogo";
 import { createClient } from "@/lib/supabase/server";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));

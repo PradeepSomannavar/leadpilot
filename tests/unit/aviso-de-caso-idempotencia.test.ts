@@ -6,7 +6,7 @@ import {
   DELIVERY_TTL_MS,
   applyCaseNotice,
   type NoticeDeps,
-} from "@/lib/escalacao/aviso-ao-suporte";
+} from "@/lib/escalation/aviso-ao-suporte";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 
 const NOW = new Date("2026-09-18T14:00:00.000Z");

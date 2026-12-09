@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { saleConversionHandler } from "@/lib/conversoes/envio.handler";
-import { metaStageConversionHandler } from "@/lib/conversoes/etapa-meta.handler";
-import { qualificationConversionHandler } from "@/lib/conversoes/qualificacao.handler";
-import { recommendedMetaEvent } from "@/lib/conversoes/regras-meta";
+import { saleConversionHandler } from "@/lib/conversions/envio.handler";
+import { metaStageConversionHandler } from "@/lib/conversions/etapa-meta.handler";
+import { qualificationConversionHandler } from "@/lib/conversions/qualificacao.handler";
+import { recommendedMetaEvent } from "@/lib/conversions/regras-meta";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { metaTransport } from "@/lib/plataformas-de-anuncio/meta/conversions";
 import { createAdminClient } from "@/lib/supabase/admin";

@@ -14,7 +14,7 @@ import {
 } from '@/lib/mcp/tools/ferramentas-do-harness';
 import type { McpAuthResult } from '@/lib/mcp/auth';
 import type { McpContext } from '@/lib/mcp/types';
-import { enabledModules } from '@/lib/instalacao/modulos';
+import { enabledModules } from '@/lib/installation/modulos';
 import { organizationCapabilities } from '@/lib/organizacao/capacidades';
 import { filterToolsWithDisabledCallback } from '@/lib/followup/callback-policy';
 

@@ -8,7 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { offeredProviderIds } from "@/lib/ai/pontos/provedores-oferecidos";
 import type { CredentialRow } from "@/hooks/ai/useCredentials";
 
-import { readEnvironment } from "@/lib/instalacao/ambiente";
+import { readEnvironment } from "@/lib/installation/ambiente";
 import { isUsableTimeZone } from "@/lib/tempo/fusos";
 import { availableSkills } from "@/lib/ai/skills/skills-do-agente";
 

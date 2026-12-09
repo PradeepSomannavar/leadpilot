@@ -8,7 +8,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock("./credentials", () => ({ zernioBaseUrl: () => "https://zernio.test" }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }));
-vi.mock("@/lib/instalacao/config", () => ({
+vi.mock("@/lib/installation/config", () => ({
   installationValue: async (key: string) => ({
     valor: h.config.get(key) ?? null,
     fonte: h.config.has(key) ? "banco" : "ausente",

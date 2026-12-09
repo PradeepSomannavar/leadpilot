@@ -31,7 +31,7 @@ vi.mock("@/lib/audit", () => ({
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.admin }));
 vi.mock("@/lib/email/roteador", () => ({ sendEmail: h.sendEmail }));
-vi.mock("@/lib/cobranca/limites", () => ({
+vi.mock("@/lib/billing/limites", () => ({
   readPlanLimit: h.lerLimite,
   limitMessage: (resource: string, limit: number) => `Limite de ${resource} (${limit}) atingido.`,
   translatePlanLimit: h.traduzirLimite,

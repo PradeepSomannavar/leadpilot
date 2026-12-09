@@ -7,7 +7,7 @@ import {
 } from "@/lib/agent-engine/agent/materiais-da-empresa";
 
 import { DOCUMENT_MIMES } from "@/lib/messaging/media/upload-validation";
-import { MATERIALS_BUCKET, MAX_MATERIAL_SIZE } from "@/lib/materiais/materiais";
+import { MATERIALS_BUCKET, MAX_MATERIAL_SIZE } from "@/lib/materials/materiais";
 
 import { countAs, lastLine, sql } from "./gov-helpers";
 

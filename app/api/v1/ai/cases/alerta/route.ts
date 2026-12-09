@@ -11,10 +11,10 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { isMfaOutstanding } from "@/lib/auth/server";
 import { env } from "@/lib/env";
-import { mask } from "@/lib/escalacao/aviso-ao-suporte";
-import { loadNoticeTemplate, type TemplateRejectionReason } from "@/lib/escalacao/modelo-do-aviso";
-import { clearInternalNumberCache } from "@/lib/escalacao/numero-interno-de-aviso";
-import { readNoticeScreenStatus } from "@/lib/escalacao/tela-do-aviso";
+import { mask } from "@/lib/escalation/aviso-ao-suporte";
+import { loadNoticeTemplate, type TemplateRejectionReason } from "@/lib/escalation/modelo-do-aviso";
+import { clearInternalNumberCache } from "@/lib/escalation/numero-interno-de-aviso";
+import { readNoticeScreenStatus } from "@/lib/escalation/tela-do-aviso";
 import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -68,7 +68,7 @@ const requestSchema = z
 
 /**
  * Why the selected template is unsuitable — the message for each reason from the single rule
- * (`lib/escalacao/modelo-do-aviso.ts`).
+ * (`lib/escalation/modelo-do-aviso.ts`).
  */
 const TEMPLATE_REJECTIONS: Record<
   TemplateRejectionReason,

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { NoticeChannel } from "@/lib/escalacao/aviso-ao-suporte";
-import type { TestNoticeDeps } from "@/lib/escalacao/aviso-de-teste";
+import type { NoticeChannel } from "@/lib/escalation/aviso-ao-suporte";
+import type { TestNoticeDeps } from "@/lib/escalation/aviso-de-teste";
 import { decideSpacing } from "@/lib/agent-engine/pacing/ledger-supabase";
 
 import { MAX_GROUP_WAIT_MS, sendAppointmentNoticeTest } from "./teste-do-aviso-de-agendamento";

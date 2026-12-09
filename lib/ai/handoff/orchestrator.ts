@@ -15,14 +15,14 @@ import {
   checkpointFromDatabase,
   buildHandoffBriefing,
   type BriefingCheckpoint,
-} from "@/lib/escalacao/briefing-da-passagem";
+} from "@/lib/escalation/briefing-da-passagem";
 import {
   shortNoticeBody,
   recordHandoff,
   type HandoffNoticeOutcome,
   type RecordedHandoffReason,
   type HandoffSource,
-} from "@/lib/escalacao/passagem";
+} from "@/lib/escalation/passagem";
 import { MOOD_KEYS, type MoodEngine } from "@/lib/ai/decisao/metadados-do-clima";
 import { translate } from "@/lib/i18n/dicionario";
 import { normalizeLanguage, type Idioma } from "@/lib/i18n/idiomas";

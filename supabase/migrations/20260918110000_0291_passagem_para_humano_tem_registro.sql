@@ -108,7 +108,7 @@ create table if not exists public.passagens_de_atendimento (
                      'legado_juridico','legado_etapa','legado_confianca','legado_teto',
                      'mcp_externo','runtime_nativo')),
   -- POR QUE saiu do automático. É o que vira FRASE na tela — o código nunca
-  -- aparece para uma pessoa (`lib/escalacao/passagem.ts` → `FRASE_DO_MOTIVO`).
+  -- aparece para uma pessoa (`lib/escalation/passagem.ts` → `FRASE_DO_MOTIVO`).
   motivo_codigo    text not null check (motivo_codigo in (
                      'requested_human','suspected_optout','orcamento_de_ia','low_sentiment',
                      'low_confidence','critical_stage','legal_mention','refund_mention',
@@ -125,13 +125,13 @@ create table if not exists public.passagens_de_atendimento (
   title            text,
   -- `not null` porque é o que a tela mostra: um cartão sem corpo afirma que não
   -- há contexto, quando o que houve foi a montagem não ter recebido nada. O piso
-  -- mora em `lib/escalacao/briefing-da-passagem.ts` (`PISO_DO_BRIEFING`).
+  -- mora em `lib/escalation/briefing-da-passagem.ts` (`PISO_DO_BRIEFING`).
   body             text not null,
   notes            text,
   content          text,
 
   -- Estruturado, para a lista numerada do cartão. NÃO é "texto livre solto": é
-  -- validado por `tentativasDaPassagemSchema` (Zod, `lib/escalacao/passagem.ts`)
+  -- validado por `tentativasDaPassagemSchema` (Zod, `lib/escalation/passagem.ts`)
   -- ANTES do insert e lido por parser tipado, nunca por path cru — o CHECK aqui
   -- garante só a forma externa, porque é o que um CHECK consegue garantir.
   tentativas       jsonb not null default '[]'::jsonb

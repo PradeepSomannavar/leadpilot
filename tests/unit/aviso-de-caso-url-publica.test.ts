@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { caseLink, usablePublicUrl } from "@/lib/escalacao/url-publica";
+import { caseLink, usablePublicUrl } from "@/lib/escalation/url-publica";
 
 describe("urlPublicaUsavel", () => {
   it("refuses the development default and build placeholder", () => {

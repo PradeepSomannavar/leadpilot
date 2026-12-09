@@ -20,7 +20,7 @@ vi.mock("@/lib/audit", () => ({ audit: deps.audit }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: deps.admin,
 }));
-vi.mock("@/lib/instalacao/modulos", () => ({
+vi.mock("@/lib/installation/modulos", () => ({
   isModuleEnabled: deps.modulo,
 }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({

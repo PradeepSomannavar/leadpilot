@@ -12,8 +12,8 @@ import {
   readReturnDeadlineMinutes,
   selectOverdue,
   type ConversationInHandoff,
-} from "@/lib/escalacao/devolucao-automatica";
-import { returnCustomerServiceToAgent } from "@/lib/escalacao/retomada";
+} from "@/lib/escalation/devolucao-automatica";
+import { returnCustomerServiceToAgent } from "@/lib/escalation/retomada";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authorizeCron } from "@/lib/auth/cron-auth";

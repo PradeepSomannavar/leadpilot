@@ -85,7 +85,7 @@ vi.mock("@/lib/audit", () => ({ audit: (...a: unknown[]) => auditar(...a) }));
 vi.mock("@/lib/logger", () => ({
   logger: { error: (...a: unknown[]) => errorOfLog(...a), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
-vi.mock("@/lib/escalacao/retomada", () => ({
+vi.mock("@/lib/escalation/retomada", () => ({
   returnCustomerServiceToAgent: (...a: unknown[]) => returnValue(...a),
 }));
 vi.mock("@/lib/supabase/admin", () => ({
@@ -129,7 +129,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 
 import { GET } from "@/app/api/v1/cron/handoff-devolucao/route";
-import { readReturnDeadlineMinutes } from "@/lib/escalacao/devolucao-automatica";
+import { readReturnDeadlineMinutes } from "@/lib/escalation/devolucao-automatica";
 
 function call(secret = SECRET): Promise<Response> {
   return GET(

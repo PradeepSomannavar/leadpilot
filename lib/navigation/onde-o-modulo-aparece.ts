@@ -1,5 +1,5 @@
 
-import type { OptionalModule } from "@/lib/instalacao/modulos";
+import type { OptionalModule } from "@/lib/installation/modulos";
 
 import {
   FOOTER_GROUP,

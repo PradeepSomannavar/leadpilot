@@ -39,8 +39,8 @@ vi.mock("@/lib/channels/zernio/credentials", async (orig) => ({
   ...(await orig<typeof import("@/lib/channels/zernio/credentials")>()),
   resolveZernioCreds: vi.fn(),
 }));
-vi.mock("@/lib/escalacao/atendimento-manual", async (orig) => ({
-  ...(await orig<typeof import("@/lib/escalacao/atendimento-manual")>()),
+vi.mock("@/lib/escalation/atendimento-manual", async (orig) => ({
+  ...(await orig<typeof import("@/lib/escalation/atendimento-manual")>()),
   pauseAiForManualCustomerService: vi.fn(async () => true),
 }));
 vi.mock("@/lib/campaigns/transmissao", async (orig) => ({
@@ -52,7 +52,7 @@ vi.mock("@/lib/campaigns/transmissao", async (orig) => ({
 import { broadcastEcho, linkEchoToRecipient, type BroadcastEcho } from "@/lib/campaigns/transmissao";
 import { ingestZernioInbound } from "@/lib/channels/zernio/ingest";
 import { parseZernioInbound } from "@/lib/channels/zernio/webhook";
-import { pauseAiForManualCustomerService } from "@/lib/escalacao/atendimento-manual";
+import { pauseAiForManualCustomerService } from "@/lib/escalation/atendimento-manual";
 
 const ENTRY = { organizationId: "org-1", channelSessionId: "sess-1" };
 

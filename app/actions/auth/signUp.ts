@@ -5,9 +5,9 @@ import { headers } from "next/headers";
 import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
-import { signupRequiresPlanSelection, readSignupPlans } from "@/lib/cobranca/cadastro";
-import { createSubscriptionSignupIntent } from "@/lib/cobranca/intencao-assinada";
+import { isModuleEnabled } from "@/lib/installation/modulos";
+import { signupRequiresPlanSelection, readSignupPlans } from "@/lib/billing/cadastro";
+import { createSubscriptionSignupIntent } from "@/lib/billing/intencao-assinada";
 import {
   signupSchema,
   signupWithInvitationSchema,

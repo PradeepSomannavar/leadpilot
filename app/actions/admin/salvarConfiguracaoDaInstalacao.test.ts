@@ -9,7 +9,7 @@ vi.mock("@/lib/auth/escritaDeAdminOuRecusa", () => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 vi.mock("@/lib/audit", () => ({ audit: deps.audit }));
-vi.mock("@/lib/instalacao/config", () => ({
+vi.mock("@/lib/installation/config", () => ({
   saveFromScreen: deps.gravar,
   revertToEnvironment: deps.voltar,
   screenState: async (key: string) => ({
@@ -17,7 +17,7 @@ vi.mock("@/lib/instalacao/config", () => ({
   }),
 }));
 
-import { INSTALLATION_CATALOG } from "@/lib/instalacao/catalogo";
+import { INSTALLATION_CATALOG } from "@/lib/installation/catalogo";
 
 import { saveInstallationSettings, resetSettingsToDefaults } from "./salvarConfiguracaoDaInstalacao";
 

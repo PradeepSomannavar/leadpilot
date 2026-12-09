@@ -12,7 +12,7 @@ const { moduloLigado: moduleEnabled, moduloLigadoComMemo: moduleEnabledWithMemo 
   moduloLigado: vi.fn(),
   moduloLigadoComMemo: vi.fn(),
 }));
-vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: moduleEnabled, isModuleEnabledWithMemo: moduleEnabledWithMemo }));
+vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: moduleEnabled, isModuleEnabledWithMemo: moduleEnabledWithMemo }));
 vi.mock("@/lib/leads/encerramento", () => ({
   closeRequest: vi.fn(async () => ({ lead: {}, jaEstava: false })),
 }));

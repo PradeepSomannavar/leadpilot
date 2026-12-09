@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { PLAN_RESOURCES } from "@/lib/cobranca/vocabulario";
+import { PLAN_RESOURCES } from "@/lib/billing/vocabulario";
 
 import { sql } from "./gov-helpers";
 import {

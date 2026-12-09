@@ -3,13 +3,13 @@ import { notFound } from "next/navigation";
 
 import { CopyPaymentLink } from "@/components/admin/cobranca/CopiarLinkDePagamento";
 import { requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
-import { gracePeriodDays } from "@/lib/cobranca/configuracao";
-import { ERROR_LABEL, STATE_LABEL } from "@/lib/cobranca/rotulos";
-import { delayedReading, readOverview, buildChecklist } from "@/lib/cobranca/visao-geral";
-import type { ReadError, SubscriptionState } from "@/lib/cobranca/vocabulario";
+import { gracePeriodDays } from "@/lib/billing/configuracao";
+import { ERROR_LABEL, STATE_LABEL } from "@/lib/billing/rotulos";
+import { delayedReading, readOverview, buildChecklist } from "@/lib/billing/visao-geral";
+import type { ReadError, SubscriptionState } from "@/lib/billing/vocabulario";
 import { translate } from "@/lib/i18n/dicionario";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modulos";
 import { PLAN_COLUMNS } from "@/lib/schemas/cobranca-plano";
 import { createAdminClient } from "@/lib/supabase/admin";
 

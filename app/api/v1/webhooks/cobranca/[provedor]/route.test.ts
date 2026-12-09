@@ -13,9 +13,9 @@ const h = vi.hoisted(() => ({
   erro: vi.fn(),
   banco: undefined as unknown as FakeDb,
 }));
-vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: async () => h.ligada }));
-vi.mock("@/lib/cobranca/configuracao", () => ({ webhookSecret: async () => h.segredo }));
-vi.mock("@/lib/cobranca/provedores", () => ({ adapter: () => ({ verificarWebhook: () => h.sinal }) }));
+vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: async () => h.ligada }));
+vi.mock("@/lib/billing/configuracao", () => ({ webhookSecret: async () => h.segredo }));
+vi.mock("@/lib/billing/provedores", () => ({ adapter: () => ({ verificarWebhook: () => h.sinal }) }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({
   checkRateLimit: async (bucket: string) => {
     h.baldes.push(bucket);

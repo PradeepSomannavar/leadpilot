@@ -1,7 +1,7 @@
 
 import { byteaToBuffer, decryptKey } from "@/lib/crypto/aes_gcm";
 import { saveLoginCredential, rotateCredential } from "@/lib/ai/credenciais/guardar";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modulos";
 import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
 import {
   renewalRejectionDetail,

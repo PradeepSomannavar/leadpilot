@@ -8,7 +8,7 @@ import { signupMode } from "@/lib/auth/politica-de-cadastro";
 import { requestState } from "@/lib/auth/registration-requests";
 import { translate } from "@/lib/i18n/dicionario";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
-import { readSignupView, initialSelectorPlan } from "@/lib/cobranca/cadastro";
+import { readSignupView, initialSelectorPlan } from "@/lib/billing/cadastro";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**

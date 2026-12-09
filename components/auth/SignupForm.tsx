@@ -22,7 +22,7 @@ import { signUp } from "@/app/actions/auth/signUp";
 import { Eye, EyeSlash } from "@/lib/ui/icons";
 import { PasswordStrength } from "@/components/auth/PasswordStrength";
 import { NoReplyNotice, useSubmitWithTimeout } from "@/components/auth/teto-da-espera";
-import type { SignupPlan } from "@/lib/cobranca/cadastro";
+import type { SignupPlan } from "@/lib/billing/cadastro";
 import { formatCents } from "@/lib/money";
 
 export interface SignupInvitation {

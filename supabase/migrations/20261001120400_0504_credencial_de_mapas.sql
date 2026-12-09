@@ -5,7 +5,7 @@
 -- mês tiveram pino de localização, e os 10 chegaram só com coordenadas. O agente
 -- lia um link e não sabia em que cidade o cliente estava. Com uma chave da
 -- Geocoding API do Google, o pino ganha rua, cidade e região aproximados
--- (`lib/mapas/`). Opcional: sem linha aqui, nada muda.
+-- (`lib/maps/`). Opcional: sem linha aqui, nada muda.
 --
 -- Server-side only, como `ad_insights_connections` (0214): RLS ligada, zero
 -- policies, grants revogados de anon/authenticated. A chave nunca volta ao

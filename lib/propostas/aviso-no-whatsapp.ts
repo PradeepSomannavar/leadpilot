@@ -12,10 +12,10 @@ import {
   type NoticeConfig,
   type NoticePacing,
   type NoticeTransport,
-} from "@/lib/escalacao/aviso-ao-suporte";
-import { resolveSendDestination, type NoticeContextData } from "@/lib/escalacao/membros-do-aviso";
-import { firstName } from "@/lib/escalacao/texto-do-aviso";
-import { usablePublicUrl } from "@/lib/escalacao/url-publica";
+} from "@/lib/escalation/aviso-ao-suporte";
+import { resolveSendDestination, type NoticeContextData } from "@/lib/escalation/membros-do-aviso";
+import { firstName } from "@/lib/escalation/texto-do-aviso";
+import { usablePublicUrl } from "@/lib/escalation/url-publica";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 

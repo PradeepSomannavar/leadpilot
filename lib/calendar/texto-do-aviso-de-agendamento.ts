@@ -1,4 +1,4 @@
-import { firstName } from "@/lib/escalacao/texto-do-aviso";
+import { firstName } from "@/lib/escalation/texto-do-aviso";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 

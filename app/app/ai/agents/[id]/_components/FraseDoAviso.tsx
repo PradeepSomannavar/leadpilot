@@ -13,7 +13,7 @@ import { apiClient } from "@/lib/api/client";
 import {
   NOTICE_PHRASE_CAP,
   normalizeNoticePhrase,
-} from "@/lib/escalacao/frase-do-aviso-configurada";
+} from "@/lib/escalation/frase-do-aviso-configurada";
 
 interface Props {
   agentId: string;

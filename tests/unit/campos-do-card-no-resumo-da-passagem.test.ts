@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildHandoffBriefing } from "@/lib/escalacao/briefing-da-passagem";
+import { buildHandoffBriefing } from "@/lib/escalation/briefing-da-passagem";
 import { cardFieldsForSummary, fieldsMarkedForSummary } from "@/lib/leads/campos-do-resumo-da-passagem";
 
 

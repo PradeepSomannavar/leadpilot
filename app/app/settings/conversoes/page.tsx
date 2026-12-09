@@ -15,7 +15,7 @@ import {
   readConnectionState,
   readPendingSends,
   READABLE_REASON,
-} from "@/lib/conversoes/estado-da-conexao";
+} from "@/lib/conversions/estado-da-conexao";
 import { listSelectableChannels } from "@/lib/channels/selectable";
 import { translate } from "@/lib/i18n/dicionario";
 import {
@@ -36,14 +36,14 @@ import { ReprocessConversion } from "./_reprocessar";
 import { DealLink } from "./_linkDoNegocio";
 import { DeliveryHistory } from "./_historico";
 import { ClickHistory } from "./_historicoCliques";
-import { readClickHistory } from "@/lib/conversoes/historico-de-cliques";
+import { readClickHistory } from "@/lib/conversions/historico-de-cliques";
 import { GoogleDiagnostics } from "./_diagnostico";
 import {
   readGoogleDiagnostics,
   readFilters,
   readHistory,
   eventLabel,
-} from "@/lib/conversoes/historico";
+} from "@/lib/conversions/historico";
 import { UtmCaptureForm } from "./_formCapturaDeUtm";
 import { ConversionsForm } from "./_form";
 import { GoogleConversionsForm } from "./_formGoogle";
@@ -51,14 +51,14 @@ import { ConversionIdentity } from "./_identidadeDaMeta";
 import { SaleByChannel } from "./_vendaPeloCanal";
 import { SourceByTime } from "./_origemPorHorario";
 import { LeadSubmittedCausal } from "./_leadSubmittedCausal";
-import { metaLeadActivation } from "@/lib/conversoes/ativacao-lead-meta";
-import { channelSalesEnabled } from "@/lib/conversoes/venda-pelo-canal";
+import { metaLeadActivation } from "@/lib/conversions/ativacao-lead-meta";
+import { channelSalesEnabled } from "@/lib/conversions/venda-pelo-canal";
 import { isTimeBasedSourceEnabled } from "@/lib/leads/origem-por-horario";
 import { metaIdentity } from "@/lib/plataformas-de-anuncio/meta/identidade";
 import { GoogleConversionRules, type OpenStage } from "./_regrasGoogle";
-import { listGoogleRules } from "@/lib/conversoes/regras-google";
+import { listGoogleRules } from "@/lib/conversions/regras-google";
 import { MetaConversionRules } from "./_regrasMeta";
-import { listMetaRules } from "@/lib/conversoes/regras-meta";
+import { listMetaRules } from "@/lib/conversions/regras-meta";
 
 export const metadata = { title: "Conversions" };
 export const dynamic = "force-dynamic";

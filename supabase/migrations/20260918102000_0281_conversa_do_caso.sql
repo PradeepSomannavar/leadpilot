@@ -6,7 +6,7 @@
 -- As três alternativas óbvias quebram consumidores VIVOS, e as três foram
 -- medidas antes de a tabela ser escrita:
 --
---   · `conversation_notes` → `lerContinuidadeHumana` (lib/escalacao/
+--   · `conversation_notes` → `lerContinuidadeHumana` (lib/escalation/
 --     continuidade.ts) lê essa tabela e `montarResumo` põe o texto, literal,
 --     no prompt do agente que fala com o CLIENTE. A pergunta do atendente
 --     viraria ordem para a IA — e o cliente leria a consequência.

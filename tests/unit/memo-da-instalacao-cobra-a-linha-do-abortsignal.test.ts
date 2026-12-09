@@ -43,16 +43,16 @@ const SITIOS: Sitio[] = [
 
 
     chave: "Custom CSS",
-    arquivoDaLeitura: "lib/instalacao/config.ts",
+    arquivoDaLeitura: "lib/installation/config.ts",
     tabela: "platform_config",
     arquivoDoMemo: "lib/branding/css-personalizado.ts",
     marcadorDoMemo: "expiraEm: Date.now() + TTL_MEMO_MS",
   },
   {
     chave: "comportamento da instalação",
-    arquivoDaLeitura: "lib/instalacao/comportamento-servidor.ts",
+    arquivoDaLeitura: "lib/installation/comportamento-servidor.ts",
     tabela: "platform_settings",
-    arquivoDoMemo: "lib/instalacao/comportamento.ts",
+    arquivoDoMemo: "lib/installation/comportamento.ts",
     marcadorDoMemo: "expiraEm: Date.now() + TTL_MS",
   },
   {

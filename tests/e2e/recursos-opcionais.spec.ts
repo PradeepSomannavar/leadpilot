@@ -5,7 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 
 import { expect, test } from "./helpers/test";
 import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
-import { isModuleEnabled } from "../../lib/instalacao/modulos";
+import { isModuleEnabled } from "../../lib/installation/modulos";
 
 import { readCredentials, loginAsAdmin, loginAsOwner } from "./helpers/login-admin";
 import { assertServerOwner } from "./utils/precondicao";

@@ -12,7 +12,7 @@ const state = vi.hoisted(() => ({
   assinados: [] as string[],
 }));
 
-vi.mock("@/lib/instalacao/config", () => ({ installationValue: async () => ({ valor: "" }) }));
+vi.mock("@/lib/installation/config", () => ({ installationValue: async () => ({ valor: "" }) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/env", () => ({ env: {} }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }));

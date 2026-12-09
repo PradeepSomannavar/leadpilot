@@ -6,7 +6,7 @@ import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { usePermission } from "@/hooks/auth/AuthProvider";
 import { useRealtimeChannel } from "@/hooks/realtime/useRealtimeChannel";
 import { apiClient } from "@/lib/api/client";
-import type { ConversationHandoff } from "@/lib/escalacao/cartao-da-passagem";
+import type { ConversationHandoff } from "@/lib/escalation/cartao-da-passagem";
 
 export function useConversationHandoffs(conversationId: string | null): ConversationHandoff[] {
   const canQuery = usePermission("inbox.passagens.view");

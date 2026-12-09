@@ -41,7 +41,7 @@
 -- está no ar continua saindo antes da contagem), a trava consultiva — a MESMA
 -- de `fn_reserve_channel_connection`, `hashtextextended(org, 2281)` —, a
 -- mensagem `limite_do_plano:<recurso>:<teto>` com o DETAIL `{recurso, limite,
--- em_uso}` (contrato de `lib/cobranca/limites.ts`), o `wacalls` fora da conta e
+-- em_uso}` (contrato de `lib/billing/limites.ts`), o `wacalls` fora da conta e
 -- o arquivamento liberando a vaga.
 --
 -- LIMITE DECLARADO: uma linha morta sem número pode ser ressuscitada pelo
@@ -52,7 +52,7 @@
 -- tolerar a org acima do teto, nunca derrubar número que já está no ar — e a
 -- criação SEGUINTE continua recusada.
 --
--- Gêmeo do app na mesma régua: `lib/cobranca/uso.ts` (`lerUsoDaOrganizacao`),
+-- Gêmeo do app na mesma régua: `lib/billing/uso.ts` (`lerUsoDaOrganizacao`),
 -- que é quem diz à tela e à troca de plano quantas vagas estão em uso.
 -- Gates: `tests/invariants/cobranca-canais-sem-numero-nao-ocupa.test.ts`
 -- (a régua de quem ocupa) e `tests/invariants/cobranca-canais.test.ts`

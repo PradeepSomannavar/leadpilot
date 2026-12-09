@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type * as Hub from "@/lib/cobranca/hub";
+import type * as Hub from "@/lib/billing/hub";
 
 const scenario = vi.hoisted(() => ({
   B: "00000000-0000-4000-8000-00000000000b",
@@ -66,8 +66,8 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: scenario.logWarn, error: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
-vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: async () => scenario.cobranca }));
-vi.mock("@/lib/cobranca/hub", async (original) => ({
+vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: async () => scenario.cobranca }));
+vi.mock("@/lib/billing/hub", async (original) => ({
   ...await original<typeof Hub>(),
   readHubDashboard: async () => null,
 }));

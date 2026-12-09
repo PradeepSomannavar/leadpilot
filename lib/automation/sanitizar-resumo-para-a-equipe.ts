@@ -1,5 +1,5 @@
 
-import { withoutUrls } from "@/lib/escalacao/sanitizar-texto-do-lead";
+import { withoutUrls } from "@/lib/escalation/sanitizar-texto-do-lead";
 
 
 export const MAX_TEAM_MESSAGE_LENGTH = 900;

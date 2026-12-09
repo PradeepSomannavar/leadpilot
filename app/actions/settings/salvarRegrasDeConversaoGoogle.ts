@@ -11,7 +11,7 @@ import { audit } from "@/lib/audit";
 import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
 import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { stageEvent, CATEGORY_VALUES } from "@/lib/conversoes/regras-google";
+import { stageEvent, CATEGORY_VALUES } from "@/lib/conversions/regras-google";
 
 export type SaveRulesResult =
   | { ok: true }

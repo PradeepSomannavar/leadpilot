@@ -19,7 +19,7 @@ import {
   organizationOutputCap,
 } from "@/lib/agent-engine/edge/llm/run-model-call";
 import { normalizeBudgetKey } from "@/lib/agent-engine/edge/llm/orcamento";
-import { installationBudgetKey } from "@/lib/instalacao/comportamento";
+import { installationBudgetKey } from "@/lib/installation/comportamento";
 import {
   resolveOrgLlmConfig,
   type LlmEdgeConfig,
@@ -41,7 +41,7 @@ import {
 import { TranscriptionTooLargeError, type TranscriptionProvider } from "@/lib/messaging/media/transcription";
 import { logger } from "@/lib/logger";
 import { validateProviderModelPair } from "@/lib/ai/par-provedor-modelo";
-import { reactToReferralCompletion } from "@/lib/escalacao/handoff-tecnico";
+import { reactToReferralCompletion } from "@/lib/escalation/handoff-tecnico";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { destinationRejectionReason } from "@/lib/automation/destinos-internos-autorizados";
 import { TECHNICAL_DETAIL } from "@/lib/event-log/aviso-de-evento-morto";

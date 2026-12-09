@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import type { OptionalModule } from "@/lib/instalacao/modulos";
+import type { OptionalModule } from "@/lib/installation/modulos";
 import type { OrganizationCapability } from "@/lib/organizacao/capacidades";
 import {
   NAV_DESTINATIONS,

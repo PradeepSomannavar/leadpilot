@@ -3,7 +3,7 @@ import type { InboundTurnKnobs } from './inbound-turn';
 import {
   installationDisclosureMode,
   installationSemanticPromise,
-} from '../../instalacao/comportamento';
+} from '../../installation/comportamento';
 /** Shared env projection for worker and in-process preview. */
 export function turnKnobsFromEnv(env: Env): InboundTurnKnobs {
   return {

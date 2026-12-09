@@ -70,7 +70,7 @@
     {
       "id": "servidor",
       "lane": "escrita",
-      "label": "lib/instalacao/molde-de-ia-servidor.ts",
+      "label": "lib/installation/molde-de-ia-servidor.ts",
       "sublabel": "readAiTemplate · companiesForTemplate · databaseTemplateSummary · saveAiTemplate (nunca lança)",
       "type": "lib",
       "dot": "violet"

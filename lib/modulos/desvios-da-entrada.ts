@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { isModuleEnabledWithMemo, type OptionalModule } from "@/lib/instalacao/modulos";
+import { isModuleEnabledWithMemo, type OptionalModule } from "@/lib/installation/modulos";
 import { handleOmbudsmanOnWhatsApp, ombudsmanPorts } from "@/lib/ouvidoria/whatsapp";
 
 export interface IncomingMessage {

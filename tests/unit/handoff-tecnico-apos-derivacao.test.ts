@@ -124,7 +124,7 @@ vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({
 }));
 
 
-vi.mock("@/lib/escalacao/retomada", () => ({
+vi.mock("@/lib/escalation/retomada", () => ({
   returnCustomerServiceToAgent: returnMock,
 }));
 

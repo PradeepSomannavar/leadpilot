@@ -1,6 +1,6 @@
 
 import { logger } from "@/lib/logger";
-import { installationValue } from "@/lib/instalacao/config";
+import { installationValue } from "@/lib/installation/config";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import {

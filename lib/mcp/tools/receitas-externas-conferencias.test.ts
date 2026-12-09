@@ -10,7 +10,7 @@ const m = vi.hoisted(() => ({
   auditados: [] as Array<Record<string, unknown>>,
 }));
 
-vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: m.modulo }));
+vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: m.modulo }));
 vi.mock("@/lib/external-db/guardas", () => ({
   validateDatabaseHost: async () => ({ ok: true, enderecos: ["203.0.113.10"] }),
 }));

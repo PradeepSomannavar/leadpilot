@@ -1,4 +1,4 @@
-import { isModuleEnabled, isModuleEnabledWithMemo } from "@/lib/instalacao/modulos";
+import { isModuleEnabled, isModuleEnabledWithMemo } from "@/lib/installation/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const MILEAGE_REVIEW_MODULE = "revisao_por_km" as const;

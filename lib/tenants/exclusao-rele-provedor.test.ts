@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { args, fakeDb, operation, type FakeDb, type Chain, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
 
-import type { Status } from "@/lib/cobranca/provedores/contrato";
+import type { Status } from "@/lib/billing/provedores/contrato";
 
 const h = vi.hoisted(() => ({
   ler: vi.fn(),
@@ -34,7 +34,7 @@ vi.mock("@/lib/voice/desparear", () => ({ disconnectVoiceSessionOnTransport: vi.
 vi.mock("@/lib/nuvemshop/api-client", () => ({ NuvemshopApiClient: class {} }));
 vi.mock("@/lib/webhooks/secrets", () => ({ decryptWebhookSecret: vi.fn(async () => "tok") }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
-vi.mock("@/lib/cobranca/provedores", () => ({
+vi.mock("@/lib/billing/provedores", () => ({
   adapter: () => ({
     lerSituacao: (p: { clienteRef: string }) => {
       h.ordem.push("releitura");
@@ -42,10 +42,10 @@ vi.mock("@/lib/cobranca/provedores", () => ({
     },
   }),
 }));
-vi.mock("@/lib/cobranca/configuracao", () => ({ gracePeriodDays: async () => 7 }));
-vi.mock("@/lib/cobranca/emails", () => ({ sendNoticeToAdmins: vi.fn() }));
+vi.mock("@/lib/billing/configuracao", () => ({ gracePeriodDays: async () => 7 }));
+vi.mock("@/lib/billing/emails", () => ({ sendNoticeToAdmins: vi.fn() }));
 
-import { ProviderError } from "@/lib/cobranca/provedores/contrato";
+import { ProviderError } from "@/lib/billing/provedores/contrato";
 import { logger } from "@/lib/logger";
 
 import { deleteOrganization } from "./exclusao";

@@ -47,7 +47,7 @@ const fakeClient = { from: (table: string) => chain(table) };
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => fakeClient }));
-vi.mock("@/lib/instalacao/modulos", () => ({
+vi.mock("@/lib/installation/modulos", () => ({
   isModuleEnabled: vi.fn(async (_db: unknown, moduleFlag: string) => moduleFlag === "catalogo_por_feed" && state.moduloLigado),
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));

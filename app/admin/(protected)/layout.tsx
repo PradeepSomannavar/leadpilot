@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
-import { enabledModules as loadEnabledModules } from "@/lib/instalacao/modulos";
+import { enabledModules as loadEnabledModules } from "@/lib/installation/modulos";
 import { installationWithoutSmtp } from "@/lib/email/estado";
 import { createAdminClient } from "@/lib/supabase/admin";
 

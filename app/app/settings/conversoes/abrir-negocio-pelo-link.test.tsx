@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 
-import type { HistoryRow } from "@/lib/conversoes/historico";
+import type { HistoryRow } from "@/lib/conversions/historico";
 import { DeliveryHistory } from "./_historico";
 import { DealLink, dealPath } from "./_linkDoNegocio";
 

@@ -6,7 +6,7 @@ import {
   type NoticeDb,
   type NoticeDeps,
   type NoticeDelivery,
-} from "@/lib/escalacao/aviso-ao-suporte";
+} from "@/lib/escalation/aviso-ao-suporte";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 
 import {

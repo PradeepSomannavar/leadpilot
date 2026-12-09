@@ -40,7 +40,7 @@ vi.mock("@/lib/agent-engine/agent/conversa-do-caso/persona", async (original) =>
   poolReader: vi.fn(() => ({})),
   resolvePersona: vi.fn(async () => ({ fonte: "padrao_da_organizacao", motivo: "sem_agente" })),
 }));
-vi.mock("@/lib/escalacao/continuidade", () => ({
+vi.mock("@/lib/escalation/continuidade", () => ({
   readHumanContinuity: vi.fn(async () => ({ resumo: "" })),
 }));
 vi.mock("@/lib/agent-engine/agent/org-memory", () => ({

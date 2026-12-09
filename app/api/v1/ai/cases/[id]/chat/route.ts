@@ -49,7 +49,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { contactName } from "@/lib/contacts/rotulo-do-contato";
-import { visibleCaseConversations } from "@/lib/escalacao/chamados";
+import { visibleCaseConversations } from "@/lib/escalation/chamados";
 import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";

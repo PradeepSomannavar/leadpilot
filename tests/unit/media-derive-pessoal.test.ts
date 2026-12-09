@@ -102,7 +102,7 @@ vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({
 
 
 
-vi.mock("@/lib/escalacao/handoff-tecnico", () => ({
+vi.mock("@/lib/escalation/handoff-tecnico", () => ({
   reactToReferralCompletion: vi.fn(async () => {}),
 }));
 vi.mock("@/workers/media-derive-worker.pedidos", () => ({
@@ -115,7 +115,7 @@ vi.mock("@/lib/logger", () => ({
 import { deriveMessageMedia } from "@/workers/media-derive-worker";
 import { deriveMediaText } from "@/lib/messaging/media/derive";
 import { resolveOrgLlmConfig } from "@/lib/agent-engine/edge/llm/credentials";
-import { reactToReferralCompletion } from "@/lib/escalacao/handoff-tecnico";
+import { reactToReferralCompletion } from "@/lib/escalation/handoff-tecnico";
 
 const TYPES = ["audio", "image", "video", "document"] as const;
 const MIME: Record<(typeof TYPES)[number], string> = {

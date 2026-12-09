@@ -4,16 +4,16 @@ import {
   buildHandoffCards,
   type ConversationHandoff,
   type Viewer,
-} from "@/lib/escalacao/cartao-da-passagem";
-import { buildHandoffBriefing } from "@/lib/escalacao/briefing-da-passagem";
+} from "@/lib/escalation/cartao-da-passagem";
+import { buildHandoffBriefing } from "@/lib/escalation/briefing-da-passagem";
 import {
   FRASE_DO_MOTIVO,
   NOTICE_REASON_PHRASE,
   JEV_PERCEIVED_REASON,
   HANDOFF_REASONS,
   MIN_BRIEFING_LENGTH,
-} from "@/lib/escalacao/passagem";
-import { ANONYMIZED_LABEL } from "@/lib/escalacao/texto-do-aviso";
+} from "@/lib/escalation/passagem";
+import { ANONYMIZED_LABEL } from "@/lib/escalation/texto-do-aviso";
 
 const NOW = "2026-09-18T12:00:00.000Z";
 

@@ -47,8 +47,8 @@ import {
 } from './orcamento';
 import { bodyAsObject, costReportedByOpenRouter, terraCostByStep, costCents, oneHourCacheWriteTokens } from './pricing';
 import { modelCostOutsideEngine } from './pricing-do-catalogo';
-import { installationBudgetKey } from '../../../instalacao/comportamento';
-import { isBillingEnabledWithMemo } from '../../../instalacao/modulos';
+import { installationBudgetKey } from '../../../installation/comportamento';
+import { isBillingEnabledWithMemo } from '../../../installation/modulos';
 import { createDefaultRegistry, isOfficialOpenRouter, type ProviderRegistry } from './providers';
 import { buildStablePrefix } from './stable-prefix';
 import { callByCatalogName } from './chamada-pelo-nome-do-catalogo';

@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { saveAiKey } from "@/app/actions/onboarding/chaveDaIa";
 import { SUBSCRIPTION_PROVIDER, CONVERSATION_PROVIDERS } from "@/lib/ai/pontos/provedores";
-import { installerExplanation } from "@/lib/instalacao/explicacao-da-falha";
+import { installerExplanation } from "@/lib/installation/explicacao-da-falha";
 
 /** "O CÉREBRO DELE" — a chave, medida e testada onde ela passa a importar. */
 export interface KeyState {

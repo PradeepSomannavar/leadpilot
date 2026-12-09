@@ -1,7 +1,7 @@
 import { audit } from "@/lib/audit";
 import { createChannelPacing } from "@/lib/agent-engine/pacing/ledger-supabase";
-import { createSupabaseNoticeDb } from "@/lib/escalacao/aviso-ao-suporte";
-import { createNoticeTransport } from "@/lib/escalacao/aviso-ao-suporte.handler";
+import { createSupabaseNoticeDb } from "@/lib/escalation/aviso-ao-suporte";
+import { createNoticeTransport } from "@/lib/escalation/aviso-ao-suporte.handler";
 import type { EventHandler, HandlerResult } from "@/lib/event-log/dispatcher";
 import { origemDoDreno } from "@/lib/event-log/origem-do-dreno";
 import { createAdminClient } from "@/lib/supabase/admin";

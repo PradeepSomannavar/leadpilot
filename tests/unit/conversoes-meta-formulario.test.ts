@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { readAttribution } from "@/lib/conversoes/leitura-da-atribuicao";
+import { readAttribution } from "@/lib/conversions/leitura-da-atribuicao";
 import { stampContactAttribution } from "@/lib/leads/atribuicao-de-anuncio";
 import { INTERNALS, metaTransport } from "@/lib/plataformas-de-anuncio/meta/conversions";
 import type { OfflineConversion } from "@/lib/plataformas-de-anuncio/types";

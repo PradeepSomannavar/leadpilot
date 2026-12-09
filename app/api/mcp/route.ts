@@ -6,7 +6,7 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 
 import { createMcpServer } from "@/lib/mcp/server";
 import { McpAuthError, validateBearerToken } from "@/lib/mcp/auth";
-import { enabledModules } from "@/lib/instalacao/modulos";
+import { enabledModules } from "@/lib/installation/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { organizationCapabilities } from "@/lib/organizacao/capacidades";
 import { requestKey } from "@/lib/api/idempotency";

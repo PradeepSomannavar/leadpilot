@@ -1,7 +1,7 @@
 /** AS CAPACIDADES DA ORGANIZAÇÃO — o que ESTA empresa ligou para si. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { enabledModules, type OptionalModule } from "@/lib/instalacao/modulos";
+import { enabledModules, type OptionalModule } from "@/lib/installation/modulos";
 import { logger } from "@/lib/logger";
 import { isTelephonyInUse } from "@/lib/telefonia/em-uso";
 

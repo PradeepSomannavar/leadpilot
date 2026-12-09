@@ -5,7 +5,7 @@ import { graphPartnerChannelEnabled } from "@/lib/channels/graph-parceiro/creden
 import { metaApp } from "@/lib/channels/meta/app";
 import { emailConfigured } from "@/lib/email/roteador";
 import { env } from "@/lib/env";
-import { enabledModules } from "@/lib/instalacao/modulos";
+import { enabledModules } from "@/lib/installation/modulos";
 import { logger } from "@/lib/logger";
 import { isVapidReady } from "@/lib/notifications/vapid";
 import { isConfigured as nuvemshopConfigurada } from "@/lib/nuvemshop/config";

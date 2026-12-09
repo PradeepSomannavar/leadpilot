@@ -10,7 +10,7 @@ import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
 import type { AdminWriteRejection } from "@/lib/auth/recusa-de-escrita-de-admin";
 import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { isOperating } from "@/lib/organizacao/operante";
-import { saveAiTemplate, readAiTemplate, databaseTemplateSummary } from "@/lib/instalacao/molde-de-ia-servidor";
+import { saveAiTemplate, readAiTemplate, databaseTemplateSummary } from "@/lib/installation/molde-de-ia-servidor";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export type UpdateAiTemplateResult =

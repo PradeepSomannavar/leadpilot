@@ -14,11 +14,11 @@ import {
   requirePlatformAdminWrite,
   type PlatformAdminContext,
 } from "@/lib/auth/requirePlatformAdmin";
-import { generatePaymentLink } from "@/lib/cobranca/checkout";
-import { companyAdminEmail } from "@/lib/cobranca/emails";
-import { companyDashboardUrl } from "@/lib/cobranca/url";
+import { generatePaymentLink } from "@/lib/billing/checkout";
+import { companyAdminEmail } from "@/lib/billing/emails";
+import { companyDashboardUrl } from "@/lib/billing/url";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modulos";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -63,7 +63,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   try {
     email = await companyAdminEmail(admin, tenantId);
   } catch (e) {
-    // The message carries only the PostgREST/Auth error code, never the email address (`lib/cobranca/emails.ts`).
+    // The message carries only the PostgREST/Auth error code, never the email address (`lib/billing/emails.ts`).
     logger.error("cobranca: admins da empresa ilegíveis no link do dono", {
       requestId,
       organizationId: tenantId,

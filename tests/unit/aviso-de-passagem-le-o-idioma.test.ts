@@ -9,13 +9,13 @@ vi.mock("@/lib/agent-engine/guardrails/before-send", () => ({
     return { status: "sent", outcome: { kind: "sent" }, trace: [] };
   }),
 }));
-vi.mock("@/lib/escalacao/disponibilidade", () => ({
+vi.mock("@/lib/escalation/disponibilidade", () => ({
   customerServiceExpectation: vi.fn(async () => ({ quem: null, frase: "" })),
 }));
 vi.mock("@/app/api/v1/messages/_handler", () => ({
   sendMessageHandler: (...args: unknown[]) => sendByCrm(...args),
 }));
-vi.mock("@/lib/escalacao/atendentes", () => ({
+vi.mock("@/lib/escalation/atendentes", () => ({
   loadCustomerServiceRoster: vi.fn(async () => []),
   canTakeOverNow: vi.fn(() => false),
 }));
@@ -25,7 +25,7 @@ vi.mock("@/lib/logger", () => ({
 
 import { notifyLeadOfEscalation } from "@/lib/agent-engine/agent/aviso-de-escalacao";
 import { notifyCrmLead } from "@/lib/ai/handoff/aviso-ao-lead";
-import { noticeReason, noticeText } from "@/lib/escalacao/aviso-ao-lead";
+import { noticeReason, noticeText } from "@/lib/escalation/aviso-ao-lead";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const LEAD = "22222222-2222-4222-8222-222222222222";

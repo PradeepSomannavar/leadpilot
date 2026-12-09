@@ -16,7 +16,7 @@ import {
   readPlanLimit,
   limitMessage,
   translatePlanLimit,
-} from "@/lib/cobranca/limites";
+} from "@/lib/billing/limites";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createTeamUserSchema, validateRequest } from "@/lib/schemas";
 import { createAdminClient } from "@/lib/supabase/admin";

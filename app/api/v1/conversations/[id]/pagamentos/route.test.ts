@@ -27,7 +27,7 @@ vi.mock("@/lib/auth/require-role", () => ({
       : { ok: false, response: new Response("{}", { status: 403 }) },
 }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
-vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: async () => h.ligado }));
+vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: async () => h.ligado }));
 vi.mock("@/lib/env", () => ({
   env: {
     get NEXT_PUBLIC_APP_URL() {

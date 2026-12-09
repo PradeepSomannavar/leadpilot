@@ -9,7 +9,7 @@ import { z } from "zod";
 import { audit } from "@/lib/audit";
 import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
 import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
-import { CATEGORY_VALUES } from "@/lib/conversoes/regras-google";
+import { CATEGORY_VALUES } from "@/lib/conversions/regras-google";
 import {
   createConversionAction,
   readGoogleApiConnection,

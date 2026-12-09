@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { saleConversionHandler } from "@/lib/conversoes/envio.handler";
-import { metaStageConversionHandler } from "@/lib/conversoes/etapa-meta.handler";
-import { channelSalesEnabled } from "@/lib/conversoes/venda-pelo-canal";
-import { READABLE_REASON } from "@/lib/conversoes/estado-da-conexao";
-import { CHANNEL_STAGE_EVENTS, metaEventLabel } from "@/lib/conversoes/regras-meta";
+import { saleConversionHandler } from "@/lib/conversions/envio.handler";
+import { metaStageConversionHandler } from "@/lib/conversions/etapa-meta.handler";
+import { channelSalesEnabled } from "@/lib/conversions/venda-pelo-canal";
+import { READABLE_REASON } from "@/lib/conversions/estado-da-conexao";
+import { CHANNEL_STAGE_EVENTS, metaEventLabel } from "@/lib/conversions/regras-meta";
 import { zernioReportConversion } from "@/lib/channels/zernio/conversoes";
 import { resolveZernioCreds } from "@/lib/channels/zernio/credentials";
 import type { EventRow } from "@/lib/event-log/dispatcher";

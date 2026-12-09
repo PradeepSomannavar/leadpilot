@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { resolveNoticeDestination } from "@/lib/escalacao/destino-do-aviso";
+import { resolveNoticeDestination } from "@/lib/escalation/destino-do-aviso";
 
 const CONVERSATION = "11111111-1111-4111-8111-111111111111";
 const VENDEDOR_OF_DEAL = "22222222-2222-4222-8222-222222222222";

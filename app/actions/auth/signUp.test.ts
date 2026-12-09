@@ -18,7 +18,7 @@ vi.mock("next/headers", () => ({ headers: vi.fn() }));
 vi.mock("@/lib/auth/politica-de-cadastro", () => ({
   signupMode: vi.fn(async () => "aberto"),
 }));
-vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: vi.fn(async () => false) }));
+vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: vi.fn(async () => false) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/audit", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
@@ -142,7 +142,7 @@ describe("signUp — plan selection with billing enabled", () => {
     } as never);
     vi.mocked(createClient).mockResolvedValue({ auth: { signUp: providerSignUp } } as never);
     vi.mocked(signupMode).mockResolvedValue("aberto");
-    const { isModuleEnabled: isModuleEnabled } = await import("@/lib/instalacao/modulos");
+    const { isModuleEnabled: isModuleEnabled } = await import("@/lib/installation/modulos");
     vi.mocked(isModuleEnabled).mockResolvedValue(true);
   });
 
@@ -389,7 +389,7 @@ describe("signUp — carries the sign-up language and time zone through to the c
     vi.mocked(createClient).mockResolvedValue({ auth: { signUp: providerSignUp } } as never);
     vi.mocked(signupMode).mockResolvedValue("aberto");
     // The suite above enables billing without disabling it: keep it off here.
-    const { isModuleEnabled: isModuleEnabled } = await import("@/lib/instalacao/modulos");
+    const { isModuleEnabled: isModuleEnabled } = await import("@/lib/installation/modulos");
     vi.mocked(isModuleEnabled).mockResolvedValue(false);
   });
 

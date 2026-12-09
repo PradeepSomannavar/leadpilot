@@ -1,16 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { channelReportingConversion } from "@/lib/channels/conversao-pelo-canal";
-import { saleConversionHandler } from "@/lib/conversoes/envio.handler";
-import { readAttribution } from "@/lib/conversoes/leitura-da-atribuicao";
-import { readConversationValue } from "@/lib/conversoes/valor-da-conversa";
+import { saleConversionHandler } from "@/lib/conversions/envio.handler";
+import { readAttribution } from "@/lib/conversions/leitura-da-atribuicao";
+import { readConversationValue } from "@/lib/conversions/valor-da-conversa";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { INTERNALS, metaTransport } from "@/lib/plataformas-de-anuncio/meta/conversions";
 import type { OfflineConversion } from "@/lib/plataformas-de-anuncio/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
-vi.mock("@/lib/conversoes/valor-da-conversa", () => ({ readConversationValue: vi.fn() }));
+vi.mock("@/lib/conversions/valor-da-conversa", () => ({ readConversationValue: vi.fn() }));
 vi.mock("@/lib/channels/conversao-pelo-canal", () => ({ channelReportingConversion: vi.fn() }));
 
 const ORG = "11111111-1111-1111-1111-111111111111";

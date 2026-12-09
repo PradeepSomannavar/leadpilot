@@ -57,7 +57,7 @@ import { organizationCurrency } from "@/lib/catalog/moeda-da-org";
 import {
   deactivateDealRecurrence,
   dealRecurrence,
-} from "@/lib/financeiro/recorrencia-do-negocio";
+} from "@/lib/finance/recorrencia-do-negocio";
 import {
   decideLossReason,
   databaseLossReasonRejection,

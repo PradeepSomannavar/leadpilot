@@ -86,7 +86,7 @@ begin
  -- revisão nula.
  --
  -- A conversa ENCERRADA continua saindo cedo: quem reabre grupo é o ingest
- -- (`reabrirSeFechada`, em lib/grupos/ingest.ts), DEPOIS do insert, e carimbar
+ -- (`reabrirSeFechada`, em lib/groups/ingest.ts), DEPOIS do insert, e carimbar
  -- aqui poria a mensagem no episódio VELHO — a revisão sobe na reabertura.
  if c.is_group or coalesce(c.group_chat_id,'') like '%@g.us' then
    if c.status in ('closed','resolved','archived') then return; end if;

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/customer-service/fronteira-server", () => ({ guardServiceEffect: vi.fn(async () => {}) }));
-vi.mock("@/lib/escalacao/disponibilidade", () => ({
+vi.mock("@/lib/escalation/disponibilidade", () => ({
   customerServiceExpectation: vi.fn(async () => ({ frase: "A equipe dará continuidade." })),
 }));
 vi.mock("@/lib/leads/agent-activity", () => ({ emitAgentActivityForContact: vi.fn(async () => true) }));
@@ -9,7 +9,7 @@ vi.mock("@/lib/agent-engine/cron/scheduler", () => ({ cancelPendingCronsForLead:
 
 import { applyRequestHumanHandoff } from "@/lib/agent-engine/agent/human-handoff";
 import { cancelPendingCronsForLead } from "@/lib/agent-engine/cron/scheduler";
-import { FRASE_DO_MOTIVO } from "@/lib/escalacao/passagem";
+import { FRASE_DO_MOTIVO } from "@/lib/escalation/passagem";
 
 const ids = { tenantId: "org-teste", leadId: "contato-teste", conversationId: "conversa-teste" };
 const queries: Array<{ sql: string; params: readonly unknown[] }> = [];

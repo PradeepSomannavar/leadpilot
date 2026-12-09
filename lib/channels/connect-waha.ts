@@ -8,8 +8,8 @@ import {
 import { readKeepHistory } from "@/lib/channels/acervo-do-historico";
 import type { WahaClient } from "@/lib/waha/client";
 import { WahaSessionError } from "@/lib/waha/client";
-import { syncGroupReception } from "@/lib/grupos/sincronizar-filtro";
-import { readExceededLimit } from "@/lib/cobranca/limites";
+import { syncGroupReception } from "@/lib/groups/sincronizar-filtro";
+import { readExceededLimit } from "@/lib/billing/limites";
 
 const channelSchema = z.object({
   id: z.string().uuid(), organization_id: z.string().uuid(), waha_session_name: z.string(),

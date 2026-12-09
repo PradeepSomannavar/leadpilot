@@ -37,7 +37,7 @@ describe("#4019 — each owner change path passes through the single port", () =
     ],
     [
       "reativar o bot (libera a conversa para a IA)",
-      "lib/escalacao/retomada.ts",
+      "lib/escalation/retomada.ts",
       ['rpc("fn_conversation_assign"', 'p_reason: "release"', "p_to_user_id: null"],
     ],
     [

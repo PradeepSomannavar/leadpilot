@@ -7,7 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail } from "@/lib/email/roteador";
 import { audit } from "@/lib/audit";
 import { env } from "@/lib/env";
-import { installationValue } from "@/lib/instalacao/config";
+import { installationValue } from "@/lib/installation/config";
 import { lawCitation, DEFAULT_COUNTRY, countryProfile, type CountryProfile } from "@/lib/legal/perfil-do-pais";
 import { translate } from "@/lib/i18n/dicionario";
 import { deadlineDay, daysUntilDeadline, daysOverdue as calculateDaysOverdue, deadlineInBrazil } from "./sla";

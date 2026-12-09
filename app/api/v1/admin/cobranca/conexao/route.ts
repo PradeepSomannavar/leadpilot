@@ -15,19 +15,19 @@ import {
   requirePlatformAdminWrite,
   type PlatformAdminContext,
 } from "@/lib/auth/requirePlatformAdmin";
-import { providerKey, installationProvider, webhookSecret } from "@/lib/cobranca/configuracao";
-import { notifyKeyChange } from "@/lib/cobranca/emails";
-import { adapter, providerMode } from "@/lib/cobranca/provedores";
-import { billingTestBase } from "@/lib/cobranca/provedores/base-de-teste";
-import { ProviderError } from "@/lib/cobranca/provedores/contrato";
-import { applyDunning } from "@/lib/cobranca/sincronizar";
-import { billingWebhookUrl } from "@/lib/cobranca/url";
-import { BILLING_PROVIDERS, type BillingProvider } from "@/lib/cobranca/vocabulario";
+import { providerKey, installationProvider, webhookSecret } from "@/lib/billing/configuracao";
+import { notifyKeyChange } from "@/lib/billing/emails";
+import { adapter, providerMode } from "@/lib/billing/provedores";
+import { billingTestBase } from "@/lib/billing/provedores/base-de-teste";
+import { ProviderError } from "@/lib/billing/provedores/contrato";
+import { applyDunning } from "@/lib/billing/sincronizar";
+import { billingWebhookUrl } from "@/lib/billing/url";
+import { BILLING_PROVIDERS, type BillingProvider } from "@/lib/billing/vocabulario";
 import { encryptKey } from "@/lib/crypto/aes_gcm";
 import { env } from "@/lib/env";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { screenState, saveFromScreen, revertToEnvironment } from "@/lib/instalacao/config";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { screenState, saveFromScreen, revertToEnvironment } from "@/lib/installation/config";
+import { isModuleEnabled } from "@/lib/installation/modulos";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 

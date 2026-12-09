@@ -1,4 +1,4 @@
-import type { ClickRow } from "@/lib/conversoes/historico-de-cliques";
+import type { ClickRow } from "@/lib/conversions/historico-de-cliques";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { ReprocessClick } from "./_reprocessarClique";

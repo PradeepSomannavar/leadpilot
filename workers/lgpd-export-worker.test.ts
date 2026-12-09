@@ -35,7 +35,7 @@ vi.mock("@/lib/lgpd/email-delivery", () => ({
 vi.mock("@/lib/audit", () => ({ audit: d.audit }));
 vi.mock("@/lib/legal/perfil-do-pais", () => ({ organizationProfile: d.perfilDaOrganizacao }));
 vi.mock("@/lib/branding/saida", () => ({ outputBranding: d.marcaDaSaida }));
-vi.mock("@/lib/instalacao/config", () => ({ installationValue: d.valorDaInstalacao }));
+vi.mock("@/lib/installation/config", () => ({ installationValue: d.valorDaInstalacao }));
 vi.mock("@/lib/lgpd/copia-do-titular", () => ({
   dataSubjectFileParts: d.partesDoArquivoDoTitular,
 }));

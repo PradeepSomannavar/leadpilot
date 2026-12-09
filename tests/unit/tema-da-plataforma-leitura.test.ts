@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.admin }));
-vi.mock("@/lib/instalacao/config", () => ({
+vi.mock("@/lib/installation/config", () => ({
   installationValue: mocks.valorDaInstalacao,
   saveFromScreen: vi.fn(),
   revertToEnvironment: vi.fn(),

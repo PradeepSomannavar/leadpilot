@@ -7,9 +7,9 @@ import { supportEmail } from "@/lib/branding/saida";
 import { Card } from "@/components/ui/card";
 import { SubscriptionActions } from "@/components/billing/AcoesDaAssinatura";
 import { SubscriptionPanel } from "@/components/billing/PainelDaAssinatura";
-import { readSubscriptionDashboard } from "@/lib/cobranca/painel";
+import { readSubscriptionDashboard } from "@/lib/billing/painel";
 import { translate } from "@/lib/i18n/dicionario";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";

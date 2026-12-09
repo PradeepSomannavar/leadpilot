@@ -11,7 +11,7 @@ import { TRANSCRIPTION_ORIGINS_BY_SERVICE } from "@/lib/messaging/media/transcri
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { loadInstallationBehavior } from "@/lib/instalacao/comportamento-servidor";
+import { loadInstallationBehavior } from "@/lib/installation/comportamento-servidor";
 
 export interface BudgetStatus {
   organization_id: string;

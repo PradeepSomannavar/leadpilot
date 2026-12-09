@@ -9,7 +9,7 @@ import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
 import {
   loadInstallationBehavior,
   saveInstallationBehavior,
-} from "@/lib/instalacao/comportamento-servidor";
+} from "@/lib/installation/comportamento-servidor";
 import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 
 export type UpdateBehaviorResult = { ok: true } | { ok: false; error: string };

@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { delayedReading, type OverviewData, type ChecklistStep } from "@/lib/cobranca/visao-geral";
+import { delayedReading, type OverviewData, type ChecklistStep } from "@/lib/billing/visao-geral";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 

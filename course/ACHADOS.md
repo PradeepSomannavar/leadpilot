@@ -336,14 +336,14 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 - **D011 · code review.** components/admin/tenants/CardDeCobranca.tsx:151: the warning 'Suspensa por falta de pagamento. Source: `(app/api/v1/admin/tenants/[id]/assinatura/route.ts:186-187`.
 - **D012 · code review.** app/admin/(protected)/cobranca/_planos.tsx:212: the 'Plano do cadastro' badge remains on an archived plan because it does not check arquivado_em. Source: `(supabase/baseline.sql:47669`.
 - **D013 · code review.** app/admin/(protected)/cobranca/_visao-geral.tsx:101: 'mais de 7 horas: confira se o agendador está rodando.' uses jargon ('agendador', the Compose scheduler service) and gives nontechnical resellers no actionable next step.
-- **D014 · hypothesis.** app/admin/(protected)/cobranca/_conexao.tsx:150: the screen says Stripe 'aceita boleto' unconditionally, but Checkout does not specify payment methods (lib/cobranca/provedores/stripe.ts:52).
+- **D014 · hypothesis.** app/admin/(protected)/cobranca/_conexao.tsx:150: the screen says Stripe 'aceita boleto' unconditionally, but Checkout does not specify payment methods (lib/billing/provedores/stripe.ts:52).
 
 ### admin-configuracao
 
 - **D015 · code review.** app/admin/(protected)/configuracao/page.tsx:35: the email panel summary says "Sem isto o sistema não envia convite para a equipe nem recuperação de senha." This became outdated after the key and sender moved to /admin/email (DEC-009).
-- **D016 · code review.** lib/instalacao/catalogo.ts:282: the explanation of "Chave que tranca as credenciais" says "inclusive as que você digita nesta tela".
+- **D016 · code review.** lib/installation/catalogo.ts:282: the explanation of "Chave que tranca as credenciais" says "inclusive as que você digita nesta tela".
 - **D017 · code review.** app/actions/admin/salvarConfiguracaoDaInstalacao.ts:75-83: SUPPORT_EMAIL and LGPD_DPO_EMAIL are saved without email-format validation. Source: `(billing/page.tsx:80`.
-- **D018 · code review.** lib/instalacao/catalogo.ts:148: the support email explanation ("mostra a quem usa") promises more than it delivers. Source: `(app/account-suspended/page.tsx:96-100`.
+- **D018 · code review.** lib/installation/catalogo.ts:148: the support email explanation ("mostra a quem usa") promises more than it delivers. Source: `(app/account-suspended/page.tsx:96-100`.
 
 ### admin-dashboard
 
@@ -367,7 +367,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 ### admin-email
 
 - **D032 · code review.** The 'Nome que aparece como remetente' field (app/admin/(protected)/email/_form.tsx:216) is ignored for invitations, LGPD deliveries, and deadline notices.
-- **D033 · code review.** The explanation for 'Chave do serviço de e-mail' (lib/instalacao/catalogo.ts:126-127) says 'Sem ela o sistema não consegue enviar e-mail nenhum — nem convite para a equipe, nem recuperação de senha'.
+- **D033 · code review.** The explanation for 'Chave do serviço de e-mail' (lib/installation/catalogo.ts:126-127) says 'Sem ela o sistema não consegue enviar e-mail nenhum — nem convite para a equipe, nem recuperação de senha'.
 - **D034 · code review.** The screen does not say which external service is supported. Source: `(lib/email/resend.ts:71-74`.
 - **D035 · code review.** Saving the 'Serviço externo de envio' card does not update the rest of the screen. salvarConfiguracaoDaInstalacao and voltarConfiguracaoAoPadrao only call revalidatePath('/admin/configuracao') (app/actions/admin/salvarConfiguracaoDaInstalacao.ts:114,144), and CampoEditavel does not call router.refresh().
 - **D036 · code review.** The custom-server flow requires saving before testing. 'Testar conexão' checks only saved settings (lib/email/smtp.ts:97-99), and saving immediately routes ALL email through the custom server, with no automatic fallback to the external service (lib/email/roteador.ts:14-29, 83-85).
@@ -508,7 +508,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 
 ### aviso-de-agendamento
 
-- **D123 · code review.** Incorrect error text on the calendar screen: FRASE_DO_ERRO_DO_AVISO.canal_nao_aceita_aviso_livre says "...ela não serve para o aviso de caso." (lib/escalacao/vocabulario-do-aviso.ts:79-80). Source: `(app/app/agenda/avisos/_components/AvisoDeAgendamento.tsx:163-164,`.
+- **D123 · code review.** Incorrect error text on the calendar screen: FRASE_DO_ERRO_DO_AVISO.canal_nao_aceita_aviso_livre says "...ela não serve para o aviso de caso." (lib/escalation/vocabulario-do-aviso.ts:79-80). Source: `(app/app/agenda/avisos/_components/AvisoDeAgendamento.tsx:163-164,`.
 - **D124 · code review.** The key help lists only the origins 'IA, equipe ou Google Agenda' (AvisoDeAgendamento.tsx:259-261). Source: `(lib/calendar/google/mudanca-vinda-do-google.ts:1-12`.
 - **D125 · code review.** The 'Conexão que envia os avisos' selector shows disconnected numbers without any indication (the only filter is aceitaMensagemLivre, AvisoDeAgendamento.tsx:124 and :209-213).
 - **D126 · code review.** In the 'Últimos avisos' list, 'Cancelado' is both the event type (TITULO_DO_EVENTO, AvisoDeAgendamento.tsx:55) and the delivery status (FRASE_DO_STATUS_DE_AGENDAMENTO.cancelado, lib/calendar/vocabulario-do-aviso-de-agendamento.ts:48).
@@ -520,8 +520,8 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 - **D129 · hypothesis.** Help for the 'Identificador do destino de conversões' field says to look 'no gerenciador de anúncios' (_form.tsx:113).
 - **D130 · code review.** 'Enviar vendas pelo canal da conversa' is always shown (page.tsx:340), but only the Zernio partner-channel adapter implements reportConversion (lib/channels/conversao-pelo-canal.ts:80-82; lib/channels/adapters/zernio.ts).
 - **D131 · hypothesis.** PLAUSIBLE: archived stages appear in Meta and Google stage-based rules. Source: `(app/actions/settings/salvarRegrasDeConversaoMeta.ts:80-85`.
-- **D132 · code review.** The 'Conversões que não foram reportadas' list is truncated to the 20 most recent entries (lib/conversoes/estado-da-conexao.ts:85,95), with no warning or link to view the rest.
-- **D133 · code review.** Diagnostics show environment variable names to nontechnical administrators: 'GOOGLE_ADS_OAUTH_CLIENT_ID e GOOGLE_ADS_OAUTH_CLIENT_SECRET' (lib/conversoes/historico.ts:275).
+- **D132 · code review.** The 'Conversões que não foram reportadas' list is truncated to the 20 most recent entries (lib/conversions/estado-da-conexao.ts:85,95), with no warning or link to view the rest.
+- **D133 · code review.** Diagnostics show environment variable names to nontechnical administrators: 'GOOGLE_ADS_OAUTH_CLIENT_ID e GOOGLE_ADS_OAUTH_CLIENT_SECRET' (lib/conversions/historico.ts:275).
 - **D134 · code review.** The 'Evento enviado à Meta' selector shows the technical English name in parentheses, for example 'Lead enviado (LeadSubmitted)' (_regrasMeta.tsx:170).
 - **D135 · code review.** The pending list includes submissions already received by the platform and awaiting confirmation ('aguardando_processamento') under the title 'Conversões que não foram reportadas' (estado-da-conexao.ts:93; page.tsx:394).
 
@@ -641,8 +641,8 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 ### plano-e-cobranca
 
 - **D210 · code review.** The cancellation banner offers a nonexistent action: with an 'active' subscription and cancela_no_fim=true, FaixaDaCobranca shows 'Sua assinatura termina em DD/MM.' with an 'Assinar de novo' link to /app/settings/billing (components/billing/FaixaDaCobranca.tsx:35-47). Source: `(components/billing/AcoesDaAssinatura.tsx:120`.
-- **D211 · hypothesis.** Plan changes during a free trial promise the opposite of what happens: the server applies the change IMMEDIATELY when estado='trial' and trial_ate is in the future (lib/cobranca/troca.ts:186,370-376,406-407). Source: `(components/billing/AcoesDaAssinatura.tsx:355-366`.
-- **D212 · code review.** 'Números conectados' counts more than connected numbers: lerUsoDaOrganizacao counts every non-archived channel_sessions entry except wacalls (lib/cobranca/uso.ts:39-44). Source: `(components/billing/PainelDaAssinatura.tsx:64`.
+- **D211 · hypothesis.** Plan changes during a free trial promise the opposite of what happens: the server applies the change IMMEDIATELY when estado='trial' and trial_ate is in the future (lib/billing/troca.ts:186,370-376,406-407). Source: `(components/billing/AcoesDaAssinatura.tsx:355-366`.
+- **D212 · code review.** 'Números conectados' counts more than connected numbers: lerUsoDaOrganizacao counts every non-archived channel_sessions entry except wacalls (lib/billing/uso.ts:39-44). Source: `(components/billing/PainelDaAssinatura.tsx:64`.
 - **D213 · code review.** app/app/settings/billing/page.tsx:71-72: the screen where the support email appears tells end customers "Em breve — Fase 2" and "Billing entra na Fase 2 do roadmap.".
 
 ### propostas
@@ -654,7 +654,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 
 ### recursos-opcionais
 
-- **D218 · code review.** Modules fail closed when read. Source: `(lib/instalacao/modulos.ts:136-150`.
+- **D218 · code review.** Modules fail closed when read. Source: `(lib/installation/modulos.ts:136-150`.
 - **D219 · code review.** The subtitle under 'Em cada agente' says 'Estes se ligam em cada agente, em Agente de IA › Agentes.' (app/app/settings/recursos/page.tsx:145).
 - **D220 · code review.** The company screen heading says 'Tudo o que se liga e desliga, num lugar só' (page.tsx:86), but the list omits installation- and server-level resources (Email, Google Calendar, Meta Official API, voice, Nuvemshop, Google Ads, Transcription, Who can create an account), in catalogo.ts:163-350 and page.tsx:55-57.
 - **D221 · code review.** When enabled, the 'Login do Codex por assinatura' module appears as 'Disponível nesta instalação' with no Ajustar button. Source: `lib/navigation/catalogo.ts`.
@@ -720,7 +720,7 @@ These items came from reviewer screenshots. They remain observations or hypothes
 - **V015 · admin-users.** Possible duplicate audit entries: Helena's record shows two organization.deleted entries in the same second (24/10 09:31:20) with the same code prefix (organization · a9166666…).
 - **V016 · api-tokens.** The "Expira em (dias)" field uses placeholder="365".
 - **V017 · automacoes.** Product copy on the Automations screen and Activity tab card: 'o passo a IA decide é pulado' and 'desligou todos os passos a IA decide' use the step name without quotation marks, making the sentence hard to read.
-- **V018 · conversoes.** lib/conversoes/estado-da-conexao.ts:160: the 'venda sem valor' message is the same for both platforms.
+- **V018 · conversoes.** lib/conversions/estado-da-conexao.ts:160: the 'venda sem valor' message is the same for both platforms.
 - **V019 · conversoes.** Numeric placeholders that look like real values ('123456789012345', '104987654321098', 'TEST12345', '+5511999998888') in _form.tsx, _identidadeDaMeta.tsx, and _linksRastreaveis.tsx.
 - **V020 · dados-externos.** In the "Remover esta conexão?" confirmation, the "Remover" button is green like ordinary action buttons, although it should be red for a destructive action.
 - **V021 · dados-externos.** In the MySQL 'Como criar um acesso só de leitura' guide, commands are clipped on the right ('TROQUE_POR_U…', "TO '") and require horizontal scrolling.
@@ -731,7 +731,7 @@ These items came from reviewer screenshots. They remain observations or hypothes
 - **V026 · equipe.** Schedule editor: the header 'Sem janelas, o roteamento aceita conversa a qualquer hora...' remains after windows are published.
 - **V027 · extensoes.** Likely, inferred only from screenshots and not checked in a live browser: the sidebar and top bar stop sticking when a list (Select) or notice (AlertDialog) opens while the page is scrolled.
 - **V028 · extensoes.** Missing space after the semicolon in installed-card permissions: 'Abre Agenda;não lê seus dados.' / 'Abre Contatos e Tarefas;não lê seus dados.'.
-- **V029 · financeiro.** The Accounts section says 'o valor aqui é só o ponto de partida', but the screen has no opening-balance field. opening_balance_cents exists in the API (lib/financeiro/catalogo.ts:46), but the form and list do not display it.
+- **V029 · financeiro.** The Accounts section says 'o valor aqui é só o ponto de partida', but the screen has no opening-balance field. opening_balance_cents exists in the API (lib/finance/catalogo.ts:46), but the form and list do not display it.
 - **V030 · lgpd.** The same request shows a different delay in the list and detail (7c41e9a2).
 - **V031 · lgpd.** A Completed request continues to show the deadline counting down.
 - **V032 · lgpd.** There are two different rules for the 'yellow' state.

@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   NOTICE_DELIVERY_ERRORS,
   NOTICE_ERROR_PHRASE,
-} from "@/lib/escalacao/vocabulario-do-aviso";
+} from "@/lib/escalation/vocabulario-do-aviso";
 
 const ROOT = join(process.cwd(), "supabase");
 const MIGRATIONS = join(ROOT, "migrations");
@@ -76,7 +76,7 @@ describe("the shipping refusal code, in closed vocabulary", () => {
 describe("refusal is not silence — the record of the outcome", () => {
   it("the engine condemns delivery with this code, and not with a generic one", () => {
     const engine = readFileSync(
-      join(process.cwd(), "lib", "escalacao", "aviso-ao-suporte.ts"),
+      join(process.cwd(), "lib", "escalation", "aviso-ao-suporte.ts"),
       "utf8",
     );
     const i = engine.indexOf("destinoEhDaPropriaOrganizacao(orgId, ");

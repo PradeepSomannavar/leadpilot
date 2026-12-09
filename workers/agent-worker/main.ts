@@ -62,7 +62,7 @@ import { createPool } from "@/lib/agent-engine/db/pool";
 import {
   loadBehaviorByPool,
   engineBehaviorFallback,
-} from "@/lib/instalacao/comportamento-sql";
+} from "@/lib/installation/comportamento-sql";
 import { aiDrainReadiness, runDrainLoop } from "@/lib/agent-engine/edge/crm/drain";
 import { syncDrainNotice } from "@/lib/agent-engine/edge/crm/vigilancia-do-drain";
 import { runEventLogDrainLoop } from "@/lib/event-log/drain-loop";

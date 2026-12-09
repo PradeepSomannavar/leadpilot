@@ -6,7 +6,7 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { ConnectionsShell } from "@/components/connections/ConexoesShell";
 import { CHANNEL_LABEL as ROTULO_DO_ROBO } from "@/lib/channels/bot/connect";
 import { graphPartnerChannelEnabled, GRAPH_PARTNER_LABEL } from "@/lib/channels/graph-parceiro/credentials";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { translate } from "@/lib/i18n/dicionario";
 

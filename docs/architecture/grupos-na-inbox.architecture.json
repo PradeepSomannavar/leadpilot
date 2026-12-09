@@ -52,7 +52,7 @@
       "lane": "motor",
       "col": 4,
       "type": "backend",
-      "label": "lib/grupos/ingest.ts",
+      "label": "lib/groups/ingest.ts",
       "sublabel": "remetente p.author, media-persist-worker"
     },
     {

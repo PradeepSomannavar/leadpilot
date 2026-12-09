@@ -1114,8 +1114,8 @@ the conversation that is with human in a lasting way — `bot_silenced_until = '
 **no human activity** (the latest of `last_handoff_at`, `assigned_at` and `last_outbound_at`).
 The return goes through the SAME function of the button (`devolverAtendimentoAoAgente`) and only happens in
 session with published agent or active router; the pause for answering on the cell phone
-(`lib/escalacao/atendimento-manual.ts`, finite silence) does not enter — it wins alone. pure rule and
-reasons for exclusion in `lib/escalacao/devolucao-automatica.ts`. Measured motivation: 12 out of 31
+(`lib/escalation/atendimento-manual.ts`, finite silence) does not enter — it wins alone. pure rule and
+reasons for exclusion in `lib/escalation/devolucao-automatica.ts`. Measured motivation: 12 out of 31
 active conversations from one day were in formal handoff and none were returned — the customer who
 wrote again, went unanswered, with human busy and AI prohibited.
 

@@ -18,7 +18,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
 vi.mock("@/lib/auth/server", () => ({ isMfaOutstandingStrict: h.isMfaOutstanding }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
-vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: async () => h.modulo }));
+vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: async () => h.modulo }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: {

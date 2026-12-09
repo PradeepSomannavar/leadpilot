@@ -5,7 +5,7 @@ import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
 import { startCustomerServiceFlow } from "@/lib/followup/atendimento";
 import { enrollFollowupFlow } from "@/lib/followup/enroll";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modulos";
 
 const TYPE = "start_message_flow";
 

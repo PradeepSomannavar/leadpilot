@@ -50,7 +50,7 @@ describe("OpenRouter assignment comes from the installation, never from the code
     const files = [
       "lib/agent-engine/edge/llm/providers.ts",
       "lib/ai/runtime/agent.ts",
-      "lib/instalacao/prova-de-credito.ts",
+      "lib/installation/prova-de-credito.ts",
       "lib/messaging/media/escada-de-transcricao.ts",
     ];
     for (const rel of files) {

@@ -27,7 +27,7 @@ import { CONVERSATION_PROVIDERS, isSupportedProvider, SUBSCRIPTION_PROVIDER } fr
 import { isSupportedServiceProvider } from "@/lib/ai/pontos/provedores-de-servico";
 import { listSubscriptionModelsOrEmpty } from "@/lib/ai/catalogo/modelos-da-assinatura";
 import { validateBinding } from "@/lib/ai/pontos/validar-binding";
-import { readEnvironment } from "@/lib/instalacao/ambiente";
+import { readEnvironment } from "@/lib/installation/ambiente";
 import { decideTranscription } from "@/lib/messaging/media/escada-de-transcricao";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";

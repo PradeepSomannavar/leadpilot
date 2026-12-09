@@ -1,5 +1,5 @@
 
-import type { HandoffSource } from "@/lib/escalacao/passagem";
+import type { HandoffSource } from "@/lib/escalation/passagem";
 import type { ExportPayload } from "@/lib/lgpd/export-collector";
 
 

@@ -16,16 +16,16 @@ import {
   pauseAiDurably,
   pauseAiForManualCustomerService,
   type PauseFailure,
-} from "@/lib/escalacao/atendimento-manual";
-import { agentAcceptsMobileCommand, readControlCommand } from "@/lib/escalacao/comando-de-canal";
-import { returnCustomerServiceToAgent } from "@/lib/escalacao/retomada";
+} from "@/lib/escalation/atendimento-manual";
+import { agentAcceptsMobileCommand, readControlCommand } from "@/lib/escalation/comando-de-canal";
+import { returnCustomerServiceToAgent } from "@/lib/escalation/retomada";
 import { getWahaClient } from "@/lib/waha/client";
 import { accelerateEventPipeline } from "@/lib/dev/kick-local-pipeline";
 import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
 import { stampContactAttribution, adMetadata } from "@/lib/leads/atribuicao-de-anuncio";
 import { messageCtwaAnchor } from "@/lib/leads/prova-meta-lead-submitted";
 import { extractWahaAttribution } from "@/lib/waha/atribuicao-de-anuncio";
-import { createGroupIngestDb, recordGroupMessage } from "@/lib/grupos/ingest";
+import { createGroupIngestDb, recordGroupMessage } from "@/lib/groups/ingest";
 import type { GroupSender } from "@/lib/messaging/remetente-de-grupo";
 import { messagePreview } from "@/lib/messaging/previa-da-mensagem";
 import { CONTACT_DELETED_MESSAGE_PREVIEW } from "@/lib/messaging/texto-retido";
@@ -44,8 +44,8 @@ import {
   isInternalNoticeNumber,
   recordIgnoredMessage,
   type NoticeChatIdentity,
-} from "@/lib/escalacao/numero-interno-de-aviso";
-import { consumeSupportReplyOnWhatsApp } from "@/lib/escalacao/resposta-whatsapp-ao-caso";
+} from "@/lib/escalation/numero-interno-de-aviso";
+import { consumeSupportReplyOnWhatsApp } from "@/lib/escalation/resposta-whatsapp-ao-caso";
 
 export type Admin = ReturnType<typeof createAdminClient>;
 

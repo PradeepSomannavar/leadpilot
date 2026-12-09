@@ -23443,7 +23443,7 @@ begin
  -- automática não sai dela. Vale para o worker de rodízio e para o handoff da IA,
  -- que entram por esta função; a atribuição MANUAL não passa aqui de propósito.
  -- Módulo `setores` desligado ⇒ a fila não manda (mesma leitura de
- -- lib/instalacao/modulos.ts: só `ligado` liga). Quem liga, usa e desliga não
+ -- lib/installation/modulos.ts: só `ligado` liga). Quem liga, usa e desliga não
  -- fica com a fila velha gravada restringindo o rodízio sem tela que a mostre.
  if c.sector_id is not null
   and exists(select 1 from public.platform_config pc where pc.chave='MODULO_SETORES' and pc.valor='ligado')
@@ -29675,7 +29675,7 @@ notify pgrst, 'reload schema';
 -- All three obvious alternatives break LIVE consumers, and all three were
 -- measured before the table was written:
 --
---   · `conversation_notes` → `lerContinuidadeHumana` (lib/escalacao/
+--   · `conversation_notes` → `lerContinuidadeHumana` (lib/escalation/
 --     continuidade.ts) reads this table and `montarResumo` puts the text, literally,
 --     in the prompt for the agent who talks to the CUSTOMER. The operator's question
 --     would become an instruction to the AI — and the customer would read the consequence.
@@ -30347,7 +30347,7 @@ create table if not exists public.passagens_de_atendimento (
                      'legado_juridico','legado_etapa','legado_confianca','legado_teto',
                      'mcp_externo','runtime_nativo')),
   -- WHY it left automatic mode. This becomes a PHRASE on screen — the code is never
-  -- shown to a person (`lib/escalacao/passagem.ts` → `FRASE_DO_MOTIVO`).
+  -- shown to a person (`lib/escalation/passagem.ts` → `FRASE_DO_MOTIVO`).
   motivo_codigo    text not null check (motivo_codigo in (
                      'requested_human','suspected_optout','orcamento_de_ia','low_sentiment',
                      'low_confidence','critical_stage','legal_mention','refund_mention',
@@ -30364,13 +30364,13 @@ create table if not exists public.passagens_de_atendimento (
   title            text,
   -- `not null` because this is what the screen displays: a card without a body claims there
   -- is no context, when actually the assembly received nothing. The floor
-  -- lives in `lib/escalacao/briefing-da-passagem.ts` (`PISO_DO_BRIEFING`).
+  -- lives in `lib/escalation/briefing-da-passagem.ts` (`PISO_DO_BRIEFING`).
   body             text not null,
   notes            text,
   content          text,
 
   -- Structured, for the card's numbered list. It is NOT "loose free text": it is
-  -- validated by `tentativasDaPassagemSchema` (Zod, `lib/escalacao/passagem.ts`)
+  -- validated by `tentativasDaPassagemSchema` (Zod, `lib/escalation/passagem.ts`)
   -- BEFORE insert and read by a typed parser, never a raw path — the CHECK here
   -- guarantees only the outer shape, because that is what a CHECK can guarantee.
   tentativas       jsonb not null default '[]'::jsonb
@@ -30988,7 +30988,7 @@ notify pgrst, 'reload schema';
 -- notified of anything.
 --
 -- This migration is the SCHEMA and RPCs for that notification. The screen enabling it is the next
--- wave; the engine sending it (`lib/escalacao/aviso-ao-suporte.ts`) lands in the
+-- wave; the engine sending it (`lib/escalation/aviso-ao-suporte.ts`) lands in the
 -- SAME commit as this file.
 --
 -- ─── DIRC DOCTRINE, answered ────────────────────────────────────────────
@@ -31153,7 +31153,7 @@ create table if not exists public.entregas_de_aviso_de_caso (
   channel_session_id  uuid references public.channel_sessions(id) on delete set null,
   status              text not null default 'pendente',
   tentativas          smallint not null default 0,
-  -- CLOSED vocabulary (lib/escalacao/vocabulario-do-aviso.ts), never the
+  -- CLOSED vocabulary (lib/escalation/vocabulario-do-aviso.ts), never the
   -- provider's message: this is what the screen reads and the Central translates.
   erro_codigo         text,
   -- Raw transport text, truncated. The ONLY column in this table capable of
@@ -42203,7 +42203,7 @@ create table if not exists public.channel_session_groups (
 alter table public.channel_session_groups enable row level security;
 
 -- Só o service role ESCREVE (decidido na revisão final): o único escritor
--- legítimo é a API (`lib/grupos/servico.ts`), que confirma o filtro do WhatsApp
+-- legítimo é a API (`lib/groups/servico.ts`), que confirma o filtro do WhatsApp
 -- antes de gravar e audita. Uma policy de escrita para gerente deixava o
 -- PostgREST ligar grupo sem filtro e sem auditoria, ou apontar
 -- `conversation_id` para uma conversa 1:1 (e a mensagem do grupo emitiria
@@ -48002,7 +48002,7 @@ alter table public.organizations
 
 -- ── B. a chave e o limite ────────────────────────────────────────────────────
 -- A régua SQL de "a cobrança está ligada": só `ligado` liga, como em
--- lib/instalacao/modulos.ts (linha ausente ou outro valor = desligada).
+-- lib/installation/modulos.ts (linha ausente ou outro valor = desligada).
 create or replace function public.fn_cobranca_ligada()
 returns boolean
 language sql
@@ -48022,7 +48022,7 @@ grant execute on function public.fn_cobranca_ligada() to service_role;
 -- O limite do plano para um recurso. NULL = sem limite: chave desligada, org sem
 -- assinatura (isenta) ou plano sem teto. O recurso é conferido ANTES da chave,
 -- para um literal errado estourar em qualquer instalação. Vale o plano_id, nunca
--- o agendado (D-3). Os literais são RECURSOS_DO_PLANO (lib/cobranca/vocabulario.ts).
+-- o agendado (D-3). Os literais são RECURSOS_DO_PLANO (lib/billing/vocabulario.ts).
 create or replace function public.fn_limite_do_plano(p_org uuid, p_recurso text)
 returns integer
 language plpgsql
@@ -48113,7 +48113,7 @@ create trigger trg_membro_provisorio_so_pelo_servidor
 -- revoked_at que volta a nulo, provisório que vira definitivo, troca de org de um
 -- ativo. A trava consultiva faz duas entradas simultâneas não verem o mesmo
 -- "cabe mais um". PT402; a MENSAGEM `limite_do_plano:assentos:<teto>` é o
--- contrato com lib/cobranca/limites.ts; DETAIL {recurso, limite, em_uso}.
+-- contrato com lib/billing/limites.ts; DETAIL {recurso, limite, em_uso}.
 create or replace function public.fn_trava_assentos_do_plano()
 returns trigger
 language plpgsql
@@ -51974,7 +51974,7 @@ comment on column public.lgpd_requests.export_claimed_at is
 -- ponto já é o rótulo novo.
 --
 -- O FORMATO (`Cliente Anonimizado #` + 8 dígitos hexadecimais) não muda: o
--- prefixo é o que `lib/escalacao/texto-do-aviso.ts` usa para não cortar o rótulo
+-- prefixo é o que `lib/escalation/texto-do-aviso.ts` usa para não cortar o rótulo
 -- no primeiro token, e o regex de 8 hex casava com o sufixo novo também.
 --
 -- ─── `messages.external_id` ─────────────────────────────────────────────────────────────────
@@ -55060,7 +55060,7 @@ begin
  -- revisão nula.
  --
  -- A conversa ENCERRADA continua saindo cedo: quem reabre grupo é o ingest
- -- (`reabrirSeFechada`, em lib/grupos/ingest.ts), DEPOIS do insert, e carimbar
+ -- (`reabrirSeFechada`, em lib/groups/ingest.ts), DEPOIS do insert, e carimbar
  -- aqui poria a mensagem no episódio VELHO — a revisão sobe na reabertura.
  if c.is_group or coalesce(c.group_chat_id,'') like '%@g.us' then
    if c.status in ('closed','resolved','archived') then return; end if;
@@ -63225,7 +63225,7 @@ revoke execute on function public.fn_trava_canais_do_plano() from public, anon, 
 -- com a régua da 0809 e, havendo vaga, já TOMA a vaga (status `STARTING`) sob a
 -- mesma trava: conferir e tomar são um passo só.
 -- Sem vaga: PT402 `limite_do_plano:canais:<teto>`, o contrato que
--- `lib/cobranca/limites.ts` traduz para 409 `plan_limit_reached`.
+-- `lib/billing/limites.ts` traduz para 409 `plan_limit_reached`.
 --
 -- O que NÃO muda: número pareado (`FAILED` inclusive) e conexão em curso não
 -- passam pela conferência — reconectar um número que já é da empresa nunca é
@@ -66129,7 +66129,7 @@ begin
  -- revisão nula.
  --
  -- A conversa ENCERRADA continua saindo cedo: quem reabre grupo é o ingest
- -- (`reabrirSeFechada`, em lib/grupos/ingest.ts), DEPOIS do insert, e carimbar
+ -- (`reabrirSeFechada`, em lib/groups/ingest.ts), DEPOIS do insert, e carimbar
  -- aqui poria a mensagem no episódio VELHO — a revisão sobe na reabertura.
  if c.is_group or coalesce(c.group_chat_id,'') like '%@g.us' then
    if c.status in ('closed','resolved','archived') then return; end if;
@@ -67414,7 +67414,7 @@ begin
   -- recusa o modelo de outro tenant, mas não sabe de conexão: sem isto, o
   -- envio sairia com uma definição que este número não tem. Se ele está
   -- APROVADO e tem uma variável só é pergunta da rota
-  -- (`lib/escalacao/modelo-do-aviso.ts`), e de novo do envio: o status muda
+  -- (`lib/escalation/modelo-do-aviso.ts`), e de novo do envio: o status muda
   -- na plataforma sem passar por aqui.
   if p_modelo is not null then
     if p_channel is null or not exists (
@@ -67655,7 +67655,7 @@ begin
   -- recusa o modelo de outro tenant, mas não sabe de conexão: sem isto, o
   -- envio sairia com uma definição que este número não tem. Se ele está
   -- APROVADO e tem uma variável só é pergunta da rota
-  -- (`lib/escalacao/modelo-do-aviso.ts`), e de novo do envio: o status muda
+  -- (`lib/escalation/modelo-do-aviso.ts`), e de novo do envio: o status muda
   -- na plataforma sem passar por aqui.
   if p_modelo is not null then
     if p_channel is null or not exists (
@@ -67711,7 +67711,7 @@ begin
   -- pessoa pode ser cliente da própria empresa (agência em que a equipe viaja
   -- pela agência). O número dela não vira INTERNO: o aviso sai e o que chega
   -- dele continua virando contato, conversa e atendimento — é a regra de
-  -- `lib/escalacao/numero-interno-de-aviso.ts`, que lê `whatsapp_e164` para
+  -- `lib/escalation/numero-interno-de-aviso.ts`, que lê `whatsapp_e164` para
   -- saber disto. Perguntar "as mensagens dele vão parar de chegar?" seria
   -- perguntar sobre uma consequência que NÃO acontece neste modo, então a
   -- pergunta não é feita — e a resposta volta para a rota, que a registra.
@@ -67946,7 +67946,7 @@ begin
   -- recusa o modelo de outro tenant, mas não sabe de conexão: sem isto, o
   -- envio sairia com uma definição que este número não tem. Se ele está
   -- APROVADO e tem uma variável só é pergunta da rota
-  -- (`lib/escalacao/modelo-do-aviso.ts`), e de novo do envio: o status muda
+  -- (`lib/escalation/modelo-do-aviso.ts`), e de novo do envio: o status muda
   -- na plataforma sem passar por aqui.
   if p_modelo is not null then
     if p_channel is null or not exists (
@@ -68002,7 +68002,7 @@ begin
   -- pessoa pode ser cliente da própria empresa (agência em que a equipe viaja
   -- pela agência). O número dela não vira INTERNO: o aviso sai e o que chega
   -- dele continua virando contato, conversa e atendimento — é a regra de
-  -- `lib/escalacao/numero-interno-de-aviso.ts`, que lê `whatsapp_e164` para
+  -- `lib/escalation/numero-interno-de-aviso.ts`, que lê `whatsapp_e164` para
   -- saber disto. Perguntar "as mensagens dele vão parar de chegar?" seria
   -- perguntar sobre uma consequência que NÃO acontece neste modo, então a
   -- pergunta não é feita — e a resposta volta para a rota, que a registra.
@@ -70633,7 +70633,7 @@ create table if not exists public.crm_materiais (
 comment on table public.crm_materiais is
   'Material pronto da empresa (catálogo em PDF, tabela de preços, ficha) que o agente envia na conversa pelo caminho de mídia do handler (#4129). NÃO entra no RAG: é enviado, não lido. A tela de cadastro fica para a fatia seguinte.';
 comment on column public.crm_materiais.storage_path is
-  'Caminho em storage/crm-materiais, sempre <organization_id>/<uuid>.<ext>. Quem lê confere o prefixo (lib/materiais/materiais.ts) e o CHECK repete a regra no banco: a cópia por service role não tem RLS.';
+  'Caminho em storage/crm-materiais, sempre <organization_id>/<uuid>.<ext>. Quem lê confere o prefixo (lib/materials/materiais.ts) e o CHECK repete a regra no banco: a cópia por service role não tem RLS.';
 comment on column public.crm_materiais.quando_enviar is
   'A frase que o modelo lê na descrição de send_message ao lado do id: em que situação este material deve ser enviado (#4129).';
 
@@ -78441,7 +78441,7 @@ grant execute on function public.fn_agencia_criar_cliente(uuid,uuid,text,text) t
 --                                the "Voltar à agência" banner would appear with its
 --                                button pointing to a route returning 404;
 --   · `fn_create_tenant_with_owner` → enablement during global creation is refused.
--- Only the value `ligado` enables it (the same rule as `lib/instalacao/modulos.ts`).
+-- Only the value `ligado` enables it (the same rule as `lib/installation/modulos.ts`).
 create or replace function public.fn_agencias_ligado()
 returns boolean language sql stable security definer set search_path=public,pg_temp as $$
  select exists(select 1 from public.platform_config where chave='MODULO_AGENCIAS' and valor='ligado');
@@ -81775,7 +81775,7 @@ alter table public.ai_agent_versions
   check (inbound_debounce_ms is null or (inbound_debounce_ms >= 0 and inbound_debounce_ms <= 60000));
 
 -- ---- the organization's maps key (migration 0504) ----
--- WhatsApp pin → approximate street/city/region (lib/mapas/). Server-side only.
+-- WhatsApp pin → approximate street/city/region (lib/maps/). Server-side only.
 create table if not exists public.map_provider_credentials (
   id uuid primary key default gen_random_uuid(),
   organization_id uuid not null references public.organizations(id) on delete cascade,
@@ -82454,7 +82454,7 @@ $pedido_sem_conector$;
 -- `ai_opt_out` starts disabled: a new contact is served by AI until someone
 -- enables it. Intentionally separate from `force_human` (handoff lock, cleared on
 -- return): returning control MUST NOT clear this flag.
--- manifest: **Contato "sempre atendimento humano" nasce no banco (issue 2379): `contacts.ai_opt_out` com default desligado e índice parcial — a marca PERMANENTE, separada da trava de handoff.** A devolução automática (`lib/escalacao/retomada.ts`, cron `handoff-devolucao`) limpava `contacts.force_human` e trazia a conversa de volta para a IA sem ninguém decidir; a coluna nova é o que ela passa a consultar antes de mexer em qualquer coisa. Quem marcou/quando fica na auditoria, sem coluna extra (mesma decisão do `is_personal`, spec 21 §3.6). Idempotente: `add column if not exists`, `create index if not exists`. Apêndice espelhado no fim do `baseline.sql`; `MANIFEST.md` é histórico e não recebe linha.
+-- manifest: **Contato "sempre atendimento humano" nasce no banco (issue 2379): `contacts.ai_opt_out` com default desligado e índice parcial — a marca PERMANENTE, separada da trava de handoff.** A devolução automática (`lib/escalation/retomada.ts`, cron `handoff-devolucao`) limpava `contacts.force_human` e trazia a conversa de volta para a IA sem ninguém decidir; a coluna nova é o que ela passa a consultar antes de mexer em qualquer coisa. Quem marcou/quando fica na auditoria, sem coluna extra (mesma decisão do `is_personal`, spec 21 §3.6). Idempotente: `add column if not exists`, `create index if not exists`. Apêndice espelhado no fim do `baseline.sql`; `MANIFEST.md` é histórico e não recebe linha.
 
 -- 0624 — the permanent "always human service" lock (issue 2379).
 --
@@ -82651,7 +82651,7 @@ on conflict (model) do update set
 -- inbox message, so nothing to answer; the route returns
 -- `grupo_desligado`).
 --
--- Readers are group ingest (`lib/grupos/ingest.ts`), which routes the
+-- Readers are group ingest (`lib/groups/ingest.ts`), which routes the
 -- inbound message only if the switch is enabled, and the engine drain
 -- (`lib/agent-engine/edge/crm/drain.ts`), which stops skipping the event. Both
 -- reads use the SAME function (`grupoLiberaIa`, `=== true`) — divergence
@@ -82906,14 +82906,14 @@ notify pgrst, 'reload schema';
 -- (right after `create table public.passagens_de_atendimento`), not here:
 -- rebuilding the constraint in a second block is what
 -- `tests/unit/baseline-constraint-reconstruida.test.ts` rejects. Counterpart to
--- `MOTIVOS_DA_PASSAGEM`/`FRASE_DO_MOTIVO` in `lib/escalacao/passagem.ts`.
+-- `MOTIVOS_DA_PASSAGEM`/`FRASE_DO_MOTIVO` in `lib/escalation/passagem.ts`.
 
 -- ---- `restricao_comercial` handover reason (migration 9363) ----
 -- Same design as `verificacao_manual` above: the value was added to the SINGLE
 -- `passagens_de_atendimento_motivo_codigo_check` block and the inline `create
 -- table` CHECK, not here — rebuilding the constraint in a second block is what
 -- `tests/unit/baseline-constraint-reconstruida.test.ts` rejects. Counterpart to
--- `MOTIVOS_DA_PASSAGEM`/`FRASE_DO_MOTIVO` in `lib/escalacao/passagem.ts`.
+-- `MOTIVOS_DA_PASSAGEM`/`FRASE_DO_MOTIVO` in `lib/escalation/passagem.ts`.
 
 -- ---- external database engine and test warning (migration 0691) ----
 alter table public.external_db_connections

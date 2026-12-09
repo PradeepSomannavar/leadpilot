@@ -4,8 +4,8 @@ import type { AddressInfo } from "node:net";
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import type * as ConfigDaInstalacao from "@/lib/instalacao/config";
-import { ProviderError } from "@/lib/cobranca/provedores/contrato";
+import type * as ConfigDaInstalacao from "@/lib/installation/config";
+import { ProviderError } from "@/lib/billing/provedores/contrato";
 
 import { startBillingProvider, type FakeBillingProvider } from "../e2e/fixtures/provedor-de-cobranca";
 import { generateCpf, todayInSaoPaulo } from "../e2e/fixtures/provedor-de-cobranca-asaas";
@@ -16,12 +16,12 @@ const state = vi.hoisted(() => ({
   chave: ["$aact", "hmlg", "000ContratoDoDubleAsaas0123456789"].join("_"),
 }));
 
-vi.mock("@/lib/instalacao/config", async (importOriginal) => ({
+vi.mock("@/lib/installation/config", async (importOriginal) => ({
   ...(await importOriginal<typeof ConfigDaInstalacao>()),
   installationValue: async (key: string) =>
     key === "ASAAS_API_KEY" ? { valor: state.chave, fonte: "banco" as const } : { valor: null, fonte: "ausente" as const },
 }));
-vi.mock("@/lib/cobranca/provedores/base-de-teste", () => ({
+vi.mock("@/lib/billing/provedores/base-de-teste", () => ({
   billingTestBase: () => state.base,
   resolveTestBase: () => state.base,
 }));
@@ -64,7 +64,7 @@ const PROFESSIONAL = { id: "77777777-7777-4777-8777-777777777777", nome: "Profes
 const RETURNS = "http://localhost:3001/app/settings/billing?voltou=1";
 
 async function asaas() {
-  const { adapter: adaptador } = await import("@/lib/cobranca/provedores");
+  const { adapter: adaptador } = await import("@/lib/billing/provedores");
   return adaptador("asaas");
 }
 const puts = () => double.asaas.chamadas.filter((c) => c.metodo === "PUT");

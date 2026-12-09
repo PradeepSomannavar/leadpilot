@@ -9,7 +9,7 @@ const transport = vi.hoisted(() => {
     envia: vi.fn(async () => ({ externalId: "wamid.PROPRIEDADE" })),
   };
 });
-vi.mock("@/lib/escalacao/aviso-ao-suporte.handler", () => ({
+vi.mock("@/lib/escalation/aviso-ao-suporte.handler", () => ({
   createNoticeTransport: vi.fn(async () => transport),
 }));
 vi.mock("@/lib/agent-engine/pacing/ledger-supabase", () => ({

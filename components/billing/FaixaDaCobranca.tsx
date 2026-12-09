@@ -4,9 +4,9 @@ import Link from "next/link";
 
 import { FreeTrialBanner } from "@/components/billing/FaixaDoTesteGratis";
 import { useT } from "@/hooks/i18n/useT";
-import type { BillingBand as Faixa } from "@/lib/cobranca/faixa";
-import { dateFormatter } from "@/lib/cobranca/fuso";
-import { safePaymentLink } from "@/lib/cobranca/link";
+import type { BillingBand as Faixa } from "@/lib/billing/faixa";
+import { dateFormatter } from "@/lib/billing/fuso";
+import { safePaymentLink } from "@/lib/billing/link";
 import { useIdioma } from "@/lib/i18n/IdiomaProvider";
 
 const PANEL = "/app/settings/billing";

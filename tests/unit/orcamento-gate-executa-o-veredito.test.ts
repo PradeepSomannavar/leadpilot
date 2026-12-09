@@ -17,7 +17,7 @@ import {
   LlmBudgetExceededError,
   normalizeError,
 } from "@/lib/agent-engine/edge/llm/run-model-call";
-import { clearModulesMemo } from "@/lib/instalacao/modulos";
+import { clearModulesMemo } from "@/lib/installation/modulos";
 
 
 

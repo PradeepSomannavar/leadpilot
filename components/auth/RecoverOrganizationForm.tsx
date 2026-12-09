@@ -8,7 +8,7 @@ import { NoReplyNotice, useSubmitWithTimeout } from "@/components/auth/teto-da-e
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { SignupPlan } from "@/lib/cobranca/cadastro";
+import type { SignupPlan } from "@/lib/billing/cadastro";
 import { formatCents } from "@/lib/money";
 
 const MESSAGES: Record<string, string> = {

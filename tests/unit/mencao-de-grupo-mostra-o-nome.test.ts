@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { createGroupIngestDb, recordGroupMessage } from "@/lib/grupos/ingest";
+import { createGroupIngestDb, recordGroupMessage } from "@/lib/groups/ingest";
 import {
   readGroupMentions,
   textWithResolvedMentions,

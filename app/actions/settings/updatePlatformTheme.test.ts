@@ -17,7 +17,7 @@ vi.mock("@/lib/auth/escritaDeAdminOuRecusa", () => ({
   requireAdminWriteOrReject: mocks.requireAdminWriteOrReject,
 }));
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: mocks.loadAuthUser }));
-vi.mock("@/lib/instalacao/config", () => ({
+vi.mock("@/lib/installation/config", () => ({
   saveFromScreen: mocks.gravarPelaTela,
   revertToEnvironment: mocks.voltarAoAmbiente,
 }));

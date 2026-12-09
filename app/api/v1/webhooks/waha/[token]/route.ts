@@ -5,7 +5,7 @@ import type { NextRequest, NextResponse } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/archived";
-import { loadInstallationBehavior } from "@/lib/instalacao/comportamento-servidor";
+import { loadInstallationBehavior } from "@/lib/installation/comportamento-servidor";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { checkWahaContract, readWahaRoutingByToken } from "@/lib/waha/envelope";

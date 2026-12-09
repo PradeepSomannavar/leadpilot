@@ -2,7 +2,7 @@
 import { z } from "zod";
 
 import { DEFAULT_SENTIMENT_THRESHOLD } from "@/lib/ai/prompts/sentiment";
-import { NOTICE_PHRASE_CAP } from "@/lib/escalacao/frase-do-aviso-configurada";
+import { NOTICE_PHRASE_CAP } from "@/lib/escalation/frase-do-aviso-configurada";
 
 
 

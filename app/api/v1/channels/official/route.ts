@@ -30,7 +30,7 @@ import { initialChannelMetadata } from "@/lib/ai/elegibilidade/pre-go-live";
 import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
 import { metaWebhookPublicBase } from "@/lib/webhooks/url-publica";
 import { translate } from "@/lib/i18n/dicionario";
-import { translatePlanLimit } from "@/lib/cobranca/limites";
+import { translatePlanLimit } from "@/lib/billing/limites";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

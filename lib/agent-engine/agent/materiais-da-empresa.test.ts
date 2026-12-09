@@ -14,7 +14,7 @@ import {
   customerFacingMaterialName,
   materialType,
   MAX_MATERIAL_SIZE,
-} from "@/lib/materiais/materiais";
+} from "@/lib/materials/materiais";
 
 const ORG = "aaaaaaaa-0000-4000-8000-000000000001";
 const OTHER_ORG = "aaaaaaaa-0000-4000-8000-000000000002";

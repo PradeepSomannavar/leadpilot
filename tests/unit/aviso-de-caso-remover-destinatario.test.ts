@@ -6,7 +6,7 @@ import { fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { isMfaOutstanding } from "@/lib/auth/server";
 import { ROLE_RANK, type AuthUser, type Role } from "@/lib/auth/types";
-import { readNoticeScreenStatus } from "@/lib/escalacao/tela-do-aviso";
+import { readNoticeScreenStatus } from "@/lib/escalation/tela-do-aviso";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -17,11 +17,11 @@ vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async (
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-vi.mock("@/lib/escalacao/tela-do-aviso", () => ({ readNoticeScreenStatus: vi.fn() }));
+vi.mock("@/lib/escalation/tela-do-aviso", () => ({ readNoticeScreenStatus: vi.fn() }));
 
 const { DELETE } = await import("@/app/api/v1/ai/cases/alerta/route");
 const { isInternalNoticeNumber: isNumberInternalOfNotice, clearInternalNumberCache: cleanCacheOfNumberInternal } =
-  await import("@/lib/escalacao/numero-interno-de-aviso");
+  await import("@/lib/escalation/numero-interno-de-aviso");
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ORG_NEIGHBOR = "99999999-9999-4999-8999-999999999999";

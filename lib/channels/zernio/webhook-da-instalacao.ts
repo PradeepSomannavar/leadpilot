@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { z } from "zod";
 
 import { logger } from "@/lib/logger";
-import { saveFromScreen, saveIfAbsent, installationValue } from "@/lib/instalacao/config";
+import { saveFromScreen, saveIfAbsent, installationValue } from "@/lib/installation/config";
 
 import { CHANNEL_PROVIDER_ZERNIO } from "../capabilities";
 import { socialRequest as pedirAoProvedor } from "../social/client";

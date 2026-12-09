@@ -128,7 +128,7 @@ Files that call today with `pg.Pool` and change their internal call (CONFIRMED b
 | `lib/mcp/tools/dados-externos.ts` | `abrirAcesso()` + `listarTabelas` / `colunasDaTabela` / `lerTabela` with `acesso.pool` (describe: `abrirAcesso` ~line 231, `listarTabelas` ~line 236; query: `abrirAcesso` ~line 342, `listarTabelas` ~line 428, `colunasDaTabela` ~lines 419/441, `lerTabela` ~line 483) |
 | `lib/mcp/tools/dados-externos.test.ts:3-11,71` | Simulates `acesso`, `introspeccao` and `leitura` (`pool: {} as never`) |
 | `tests/unit/valor-de-filtro-nao-vai-ao-audit.test.ts:26-39` | Simulates the same three modules |
-| `lib/instalacao/modulos.test.ts:13,116-127` | Simulates the module gate via `abrirAcesso()` with the module turned off |
+| `lib/installation/modulos.test.ts:13,116-127` | Simulates the module gate via `abrirAcesso()` with the module turned off |
 
 MySQL TLS Mapping (measured in C1c:F3): `disable→opção `ssl` omitida`,
 `prefer/require→{rejectUnauthorized:false}`, `verify-ca/verify-full→{rejectUnauthorized:true}`.
@@ -342,7 +342,7 @@ the corresponding row in the hand-copied column table has been corrected.
 READS: `external_db_connections_safe` (`resolverConexao`, `dados-externos.ts:101-106`);
 `external_db_connections` with service client and organization filter (`carregarConexao`,
 `lib/external-db/credenciais.ts:75-87`, CONFIRMED); `platform_config` (key
-`MODULO_BANCO_EXTERNO` via `moduloLigado`, `lib/instalacao/modulos.ts:82,170`, CONFIRMED).
+`MODULO_BANCO_EXTERNO` via `moduloLigado`, `lib/installation/modulos.ts:82,170`, CONFIRMED).
 WRITES: `api_audit_log` (action `mcp.tool_called`, resource `mcp_tool`) — and
 `external_db_connections.last_test_*` only when the admin presses Test (route `/test`).
 
@@ -500,7 +500,7 @@ There is NO new table. The two columns in the list (`source_mode`, `sources`) en
 Why column and not table (CONFIRMED by opening `docs/adr/0002-tabelas-de-modulo-num-banco-so.md`:
 decision D9 rejects "Baseline tables for all" for module with own data; and
 `banco_externo` is a module per FLAG — `MODULOS_OPCIONAIS_POR_FLAG` in
-`lib/instalacao/modulos.ts:71-77`, key `MODULO_BANCO_EXTERNO` in `modulos.ts:82` — whose
+`lib/installation/modulos.ts:71-77`, key `MODULO_BANCO_EXTERNO` in `modulos.ts:82` — whose
 table has already been in the baseline since 0372): a new table would enter the baseline for ALL
 installation and would ask for RLS, FK and entry into insulation test; the column inherits the RLS that already
 exists (select = member, write = `admin`), is deleted along with the connection and is exchanged

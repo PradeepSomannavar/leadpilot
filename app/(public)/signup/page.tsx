@@ -10,8 +10,8 @@ import { createClient } from "@/lib/supabase/server";
 import { visitorLanguage } from "@/lib/i18n/idiomaAnonimo";
 import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { readSignupView, initialSelectorPlan, plansInLinkCurrency } from "@/lib/cobranca/cadastro";
-import { selectLinkPlan } from "@/lib/cobranca/selecao-do-link";
+import { readSignupView, initialSelectorPlan, plansInLinkCurrency } from "@/lib/billing/cadastro";
+import { selectLinkPlan } from "@/lib/billing/selecao-do-link";
 import { publicPageTitle } from "@/lib/i18n/titulo-da-tela-publica";
 
 // The browser tab uses the visitor's language, just like the page body (`lib/i18n/titulo-da-tela-publica.ts`).

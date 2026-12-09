@@ -11,7 +11,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import { ApiError } from "@/lib/api/types";
 import { decideConversationEligibilityViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
-import { commercialRequiresHumanViaSupabase, blocksDueToCommercialRestriction } from "@/lib/escalacao/assunto-comercial";
+import { commercialRequiresHumanViaSupabase, blocksDueToCommercialRestriction } from "@/lib/escalation/assunto-comercial";
 import { authorizationTtlMs } from "@/lib/ai/elegibilidade/gate";
 import { createSupabaseAdminClient, type FollowupJobRequest } from "@/lib/followup/engine";
 import { conversationChannel, decideWindowDeferral } from "@/lib/followup/janela-de-disparo";

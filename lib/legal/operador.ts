@@ -1,6 +1,6 @@
 
 import { env } from "@/lib/env";
-import { installationValue } from "@/lib/instalacao/config";
+import { installationValue } from "@/lib/installation/config";
 import { outputBranding } from "@/lib/branding/saida";
 import { loadAuthUser, activeOrganizationWithoutGate } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
@@ -13,7 +13,7 @@ import {
   type ProviderCountry,
 } from "@/lib/ai/pontos/provedores";
 import { SERVICE_PROVIDERS } from "@/lib/ai/pontos/provedores-de-servico";
-import { readEnvironment, type EnvironmentSource } from "@/lib/instalacao/ambiente";
+import { readEnvironment, type EnvironmentSource } from "@/lib/installation/ambiente";
 
 export interface Operador {
 

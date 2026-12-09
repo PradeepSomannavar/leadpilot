@@ -195,7 +195,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 
 import { GET } from "@/app/api/v1/cron/rodizio-devolucao/route";
-import { ROUND_ROBIN_RETURN_KEY } from "@/lib/escalacao/devolucao-ao-rodizio";
+import { ROUND_ROBIN_RETURN_KEY } from "@/lib/escalation/devolucao-ao-rodizio";
 import { runRoutingWorker } from "@/lib/routing/worker";
 
 function call(secret = SECRET): Promise<Response> {

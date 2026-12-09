@@ -35,8 +35,8 @@ import {
   type AppointmentDeliveryStatus,
 } from "@/lib/calendar/vocabulario-do-aviso-de-agendamento";
 import { ApiError } from "@/lib/api/types";
-import { normalizeNoticePhone, validNoticePhone } from "@/lib/escalacao/estado-do-aviso";
-import { NOTICE_ERROR_PHRASE } from "@/lib/escalacao/vocabulario-do-aviso";
+import { normalizeNoticePhone, validNoticePhone } from "@/lib/escalation/estado-do-aviso";
+import { NOTICE_ERROR_PHRASE } from "@/lib/escalation/vocabulario-do-aviso";
 import { CheckCircle, PaperPlaneTilt, WarningOctagon } from "@/lib/ui/icons";
 
 const SEND_INTERVAL_MESSAGE =

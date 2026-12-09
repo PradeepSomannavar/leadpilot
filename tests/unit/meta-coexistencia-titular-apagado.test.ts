@@ -10,12 +10,12 @@ vi.mock("@/lib/channels/contato-por-telefone", () => ({
   findContactByPhone: async () => null,
   findContactByPhoneWithAnonymization: async () => null,
 }));
-vi.mock("@/lib/escalacao/numero-interno-de-aviso", () => ({
+vi.mock("@/lib/escalation/numero-interno-de-aviso", () => ({
   isInternalNoticeNumber: async () => false,
   recordIgnoredMessage: async () => undefined,
 }));
 vi.mock("@/lib/channels/marcar-conversa", () => ({ markConversationWithMessage: async () => undefined }));
-vi.mock("@/lib/escalacao/atendimento-manual", () => ({ pauseAiForManualCustomerService: async () => true }));
+vi.mock("@/lib/escalation/atendimento-manual", () => ({ pauseAiForManualCustomerService: async () => true }));
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
 
 import { ingestMetaAppContactSync } from "@/lib/channels/meta/ingest";

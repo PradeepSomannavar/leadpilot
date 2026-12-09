@@ -2,7 +2,7 @@
 
 import type pg from 'pg';
 
-import type { PlanResource } from '@/lib/cobranca/vocabulario';
+import type { PlanResource } from '@/lib/billing/vocabulario';
 
 import type { LlmKeySource } from './credentials';
 

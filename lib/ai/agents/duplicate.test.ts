@@ -6,7 +6,7 @@ import { agentMcpCreateSchema } from "./validation";
 
 
 const moduleValue = vi.hoisted(() => ({ loginCodex: false }));
-vi.mock("@/lib/instalacao/modulos", () => ({
+vi.mock("@/lib/installation/modulos", () => ({
   isModuleEnabled: vi.fn(async () => moduleValue.loginCodex),
 }));
 

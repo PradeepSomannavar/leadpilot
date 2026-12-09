@@ -6,7 +6,7 @@ import type { NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { roleAtLeast } from "@/lib/auth/types";
-import { returnCustomerServiceToAgent } from "@/lib/escalacao/retomada";
+import { returnCustomerServiceToAgent } from "@/lib/escalation/retomada";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
 

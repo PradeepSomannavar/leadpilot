@@ -57,7 +57,7 @@ contact, first message, `ctwa_clid`, reliable instant, activation epoch and `eve
    ([migration 0806](../../supabase/migrations/20261026191003_0806_clique_ctwa_some_na_anonimizacao.sql),
    decision doc 199). If Meta resends an old click from that person, it is counted again.
 3. The database mechanism emits `message.received`. The dispatcher records
-   [`conversoes.clique_meta`](../../lib/conversoes/clique-meta.handler.ts), which searches for the line in
+   [`conversoes.clique_meta`](../../lib/conversions/clique-meta.handler.ts), which searches for the line in
    organization, validates the activation, makes a claim via RPC and sends it via
    [transport Meta](../../lib/plataformas-de-anuncio/meta/conversions.ts). The legacy consumer
    `lead.created` remains available for previous events and abstains when there is already a
@@ -92,7 +92,7 @@ grants restricted to `service_role` and explicit organization filters on the con
    [RPC using database time](../../supabase/migrations/20261026191001_0804_ativacao_meta_lead_por_org.sql)
    and audit `conversions.meta_lead_birth_updated`. Disabling this switch does not disconnect the connection
    Meta nor the other events.
-3. The screen displays the [click history](../../lib/conversoes/historico-de-cliques.ts) and
+3. The screen displays the [click history](../../lib/conversions/historico-de-cliques.ts) and
    allows you to request authorized reprocessing. Check the situation in the ledger and the response from
    Meta before considering a submission complete. Do not use test code to account
    real conversions.

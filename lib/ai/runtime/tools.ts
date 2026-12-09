@@ -22,7 +22,7 @@ import { summarizeWriteArguments } from "@/lib/mcp/servidor-externo/auditoria-da
 import { writeNotAllowedRejection } from "@/lib/mcp/servidor-externo/escrita-liberada";
 import { catalogEntry, fromDisabledCapability, fromDisabledModule } from "@/lib/mcp/tools/catalog";
 import type { OrganizationCapability } from "@/lib/organizacao/capacidades";
-import type { OptionalModule } from "@/lib/instalacao/modulos";
+import type { OptionalModule } from "@/lib/installation/modulos";
 import { sanitizePlaceholderUuids } from "@/lib/mcp/uuid-de-aterro";
 import { capabilityRejectionForModel } from "@/lib/mcp/recusa-para-o-modelo";
 import { resultSizeBytes } from "@/lib/mcp/resultado-bytes";

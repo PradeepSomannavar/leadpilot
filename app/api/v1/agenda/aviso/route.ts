@@ -11,9 +11,9 @@ import { readAppointmentNoticeScreenState } from "@/lib/calendar/tela-do-aviso-d
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { mask } from "@/lib/escalacao/aviso-ao-suporte";
-import { clearInternalNumberCache } from "@/lib/escalacao/numero-interno-de-aviso";
-import { createGroupDeps } from "@/lib/grupos/servico";
+import { mask } from "@/lib/escalation/aviso-ao-suporte";
+import { clearInternalNumberCache } from "@/lib/escalation/numero-interno-de-aviso";
+import { createGroupDeps } from "@/lib/groups/servico";
 import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";

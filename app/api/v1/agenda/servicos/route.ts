@@ -14,7 +14,7 @@ import { serviceRpc } from "@/lib/calendar/servicos/escrita";
 import { googleRpc } from "@/lib/calendar/google/sync-store";
 import { translate } from "@/lib/i18n/dicionario";
 import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modulos";
 
 export const dynamic = "force-dynamic";
 const querySchema = z.object({ event_type_id: z.uuid().optional(), de: z.iso.datetime({ offset: true }).optional(), ate: z.iso.datetime({ offset: true }).optional() })

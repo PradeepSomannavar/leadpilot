@@ -4,7 +4,7 @@ import {
   fraseDeExpectativa,
   whoCanTakeOverNow,
   customerServiceExpectation,
-} from "@/lib/escalacao/disponibilidade";
+} from "@/lib/escalation/disponibilidade";
 
 describe("the phrase the agent receives when climbing", () => {
   it("with people available, it authorizes saying that someone will continue afterwards", () => {

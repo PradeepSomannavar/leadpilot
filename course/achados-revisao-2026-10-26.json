@@ -192,7 +192,7 @@
         {
           "origem": "cetico--admin-cobranca.json",
           "indice": 0,
-          "texto": "components/admin/tenants/CardDeCobranca.tsx:151: o aviso 'Suspensa por falta de pagamento. Dar prazo ou tornar isenta a reativa na hora.' promete algo que o botão 'Tornar isenta' recusa no caso típico. A rota DELETE devolve 409 assinatura_viva_no_provedor enquanto houver assinatura viva no provedor (app/api/v1/admin/tenants/[id]/assinatura/route.ts:186-187), e na Stripe uma assinatura past_due/unpaid conta como viva (lib/cobranca/provedores/stripe.ts:179). O aviso deveria dizer 'Dar prazo a reativa na hora; para isentar, cancele antes a assinatura no provedor.'"
+          "texto": "components/admin/tenants/CardDeCobranca.tsx:151: o aviso 'Suspensa por falta de pagamento. Dar prazo ou tornar isenta a reativa na hora.' promete algo que o botão 'Tornar isenta' recusa no caso típico. A rota DELETE devolve 409 assinatura_viva_no_provedor enquanto houver assinatura viva no provedor (app/api/v1/admin/tenants/[id]/assinatura/route.ts:186-187), e na Stripe uma assinatura past_due/unpaid conta como viva (lib/billing/provedores/stripe.ts:179). O aviso deveria dizer 'Dar prazo a reativa na hora; para isentar, cancele antes a assinatura no provedor.'"
         }
       ],
       "anterior": null,
@@ -200,7 +200,7 @@
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
         "(app/api/v1/admin/tenants/[id]/assinatura/route.ts:186-187",
-        "(lib/cobranca/provedores/stripe.ts:179",
+        "(lib/billing/provedores/stripe.ts:179",
         "components/admin/tenants/CardDeCobranca.tsx:151"
       ]
     },
@@ -243,14 +243,14 @@
         {
           "origem": "cetico--admin-cobranca.json",
           "indice": 3,
-          "texto": "app/admin/(protected)/cobranca/_conexao.tsx:150: diz que a Stripe 'aceita boleto' sem condição, mas o Checkout não define meios de pagamento (lib/cobranca/provedores/stripe.ts:52). Então o boleto depende de estar ligado na conta Stripe do revendedor. Não confirmado contra a Stripe: verificar antes de manter a frase."
+          "texto": "app/admin/(protected)/cobranca/_conexao.tsx:150: diz que a Stripe 'aceita boleto' sem condição, mas o Checkout não define meios de pagamento (lib/billing/provedores/stripe.ts:52). Então o boleto depende de estar ligado na conta Stripe do revendedor. Não confirmado contra a Stripe: verificar antes de manter a frase."
         }
       ],
       "anterior": null,
       "id": "D014",
       "conferencia": "hipotese do revisor; precisa conferir causa e reproduzir",
       "referencias": [
-        "(lib/cobranca/provedores/stripe.ts:52",
+        "(lib/billing/provedores/stripe.ts:52",
         "app/admin/(protected)/cobranca/_conexao.tsx:150"
       ]
     },
@@ -276,14 +276,14 @@
         {
           "origem": "cetico--admin-configuracao.json",
           "indice": 1,
-          "texto": "lib/instalacao/catalogo.ts:282: a explicação da \"Chave que tranca as credenciais\" diz \"inclusive as que você digita nesta tela\". Nenhum item editável que sobrou em /admin/configuracao é segredo (SUPPORT_EMAIL e LGPD_DPO_EMAIL são texto e ficam gravados sem cifra). Os segredos digitados agora ficam em /admin/email e /admin/cobranca. Proposta: \"inclusive as que você digita nas telas do Admin\"."
+          "texto": "lib/installation/catalogo.ts:282: a explicação da \"Chave que tranca as credenciais\" diz \"inclusive as que você digita nesta tela\". Nenhum item editável que sobrou em /admin/configuracao é segredo (SUPPORT_EMAIL e LGPD_DPO_EMAIL são texto e ficam gravados sem cifra). Os segredos digitados agora ficam em /admin/email e /admin/cobranca. Proposta: \"inclusive as que você digita nas telas do Admin\"."
         }
       ],
       "anterior": null,
       "id": "D016",
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
-        "lib/instalacao/catalogo.ts:282"
+        "lib/installation/catalogo.ts:282"
       ]
     },
     {
@@ -311,7 +311,7 @@
         {
           "origem": "cetico--admin-configuracao.json",
           "indice": 3,
-          "texto": "lib/instalacao/catalogo.ts:148: a explicação do E-mail de suporte (\"mostra a quem usa\") promete mais do que entrega. O endereço só é mostrado a quem administra a empresa, e só quando a cobrança automática está desligada ou a suspensão não é a de pagamento (app/account-suspended/page.tsx:96-100; app/app/settings/billing/page.tsx:37)."
+          "texto": "lib/installation/catalogo.ts:148: a explicação do E-mail de suporte (\"mostra a quem usa\") promete mais do que entrega. O endereço só é mostrado a quem administra a empresa, e só quando a cobrança automática está desligada ou a suspensão não é a de pagamento (app/account-suspended/page.tsx:96-100; app/app/settings/billing/page.tsx:37)."
         }
       ],
       "anterior": null,
@@ -320,7 +320,7 @@
       "referencias": [
         "(app/account-suspended/page.tsx:96-100",
         "app/app/settings/billing/page.tsx:37",
-        "lib/instalacao/catalogo.ts:148"
+        "lib/installation/catalogo.ts:148"
       ]
     },
     {
@@ -585,19 +585,19 @@
         {
           "origem": "cetico--admin-email.json",
           "indice": 1,
-          "texto": "A explicação da 'Chave do serviço de e-mail' (lib/instalacao/catalogo.ts:126-127) diz 'Sem ela o sistema não consegue enviar e-mail nenhum — nem convite para a equipe, nem recuperação de senha'. Isso é falso quando o servidor próprio está configurado, e a frase aparece em /admin/email logo abaixo do quadro do servidor próprio."
+          "texto": "A explicação da 'Chave do serviço de e-mail' (lib/installation/catalogo.ts:126-127) diz 'Sem ela o sistema não consegue enviar e-mail nenhum — nem convite para a equipe, nem recuperação de senha'. Isso é falso quando o servidor próprio está configurado, e a frase aparece em /admin/email logo abaixo do quadro do servidor próprio."
         },
         {
           "origem": "visual--admin-email.json",
           "indice": 0,
-          "texto": "Texto que se contradiz na mesma tela. Em lib/instalacao/catalogo.ts:127 (RESEND_API_KEY), a explicação diz 'Sem ela o sistema não consegue enviar e-mail nenhum — nem convite para a equipe, nem recuperação de senha.'. Logo acima, no mesmo quadro, a tela diz que o serviço externo é a alternativa ao servidor próprio e que o servidor próprio tem preferência. Com o servidor próprio salvo, a frase é falsa. Correção sugerida: 'Sem ela, e sem o servidor próprio no quadro de cima, o sistema não envia e-mail nenhum.'"
+          "texto": "Texto que se contradiz na mesma tela. Em lib/installation/catalogo.ts:127 (RESEND_API_KEY), a explicação diz 'Sem ela o sistema não consegue enviar e-mail nenhum — nem convite para a equipe, nem recuperação de senha.'. Logo acima, no mesmo quadro, a tela diz que o serviço externo é a alternativa ao servidor próprio e que o servidor próprio tem preferência. Com o servidor próprio salvo, a frase é falsa. Correção sugerida: 'Sem ela, e sem o servidor próprio no quadro de cima, o sistema não envia e-mail nenhum.'"
         }
       ],
       "anterior": null,
       "id": "D033",
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
-        "(lib/instalacao/catalogo.ts:126-127"
+        "(lib/installation/catalogo.ts:126-127"
       ]
     },
     {
@@ -1590,7 +1590,7 @@
         {
           "origem": "cetico--admin-sistema.json",
           "indice": 1,
-          "texto": "A conferência de promessa mostra estados que se contradizem entre duas telas. No /admin/sistema o padrão é ligado (lib/instalacao/comportamento-servidor.ts:46, PROMISE_SEMANTIC_ENABLED !== 'false'), e é esse valor que o worker usa (lib/agent-engine/agent/turn-knobs.ts:58). Já o painel de segurança do agente calcula o padrão como PROMISE_SEMANTIC_ENABLED === 'true', ou seja, desligado por padrão (lib/agent-engine/guardrails/camadas-da-org.ts:149, app/api/v1/ai/guardrail-layers/route.ts:59-68). O painel pode dizer \"Desligada — vem da configuração do servidor\" (PainelDeSeguranca.tsx:110) com a conferência ligada no Admin e rodando de fato."
+          "texto": "A conferência de promessa mostra estados que se contradizem entre duas telas. No /admin/sistema o padrão é ligado (lib/installation/comportamento-servidor.ts:46, PROMISE_SEMANTIC_ENABLED !== 'false'), e é esse valor que o worker usa (lib/agent-engine/agent/turn-knobs.ts:58). Já o painel de segurança do agente calcula o padrão como PROMISE_SEMANTIC_ENABLED === 'true', ou seja, desligado por padrão (lib/agent-engine/guardrails/camadas-da-org.ts:149, app/api/v1/ai/guardrail-layers/route.ts:59-68). O painel pode dizer \"Desligada — vem da configuração do servidor\" (PainelDeSeguranca.tsx:110) com a conferência ligada no Admin e rodando de fato."
         }
       ],
       "anterior": null,
@@ -1600,7 +1600,7 @@
         "(PainelDeSeguranca.tsx:110",
         "(lib/agent-engine/agent/turn-knobs.ts:58",
         "(lib/agent-engine/guardrails/camadas-da-org.ts:149,",
-        "(lib/instalacao/comportamento-servidor.ts:46,",
+        "(lib/installation/comportamento-servidor.ts:46,",
         "app/api/v1/ai/guardrail-layers/route.ts:59-68"
       ]
     },
@@ -2253,7 +2253,7 @@
         {
           "origem": "cetico--aviso-de-agendamento.json",
           "indice": 0,
-          "texto": "Frase de erro errada na tela da agenda: FRASE_DO_ERRO_DO_AVISO.canal_nao_aceita_aviso_livre diz \"...ela não serve para o aviso de caso.\" (lib/escalacao/vocabulario-do-aviso.ts:79-80). A mesma tabela é usada na lista 'Últimos avisos' e no toast do teste do Aviso de agendamento (app/app/agenda/avisos/_components/AvisoDeAgendamento.tsx:163-164, :333-335). Ali a frase precisa ser neutra, por exemplo: \"A conexão escolhida só envia mensagens aprovadas e não serve para estes avisos.\""
+          "texto": "Frase de erro errada na tela da agenda: FRASE_DO_ERRO_DO_AVISO.canal_nao_aceita_aviso_livre diz \"...ela não serve para o aviso de caso.\" (lib/escalation/vocabulario-do-aviso.ts:79-80). A mesma tabela é usada na lista 'Últimos avisos' e no toast do teste do Aviso de agendamento (app/app/agenda/avisos/_components/AvisoDeAgendamento.tsx:163-164, :333-335). Ali a frase precisa ser neutra, por exemplo: \"A conexão escolhida só envia mensagens aprovadas e não serve para estes avisos.\""
         }
       ],
       "anterior": null,
@@ -2261,7 +2261,7 @@
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
         "(app/app/agenda/avisos/_components/AvisoDeAgendamento.tsx:163-164,",
-        "(lib/escalacao/vocabulario-do-aviso.ts:79-80"
+        "(lib/escalation/vocabulario-do-aviso.ts:79-80"
       ]
     },
     {
@@ -2371,7 +2371,7 @@
         {
           "origem": "cetico--conversoes.json",
           "indice": 2,
-          "texto": "'Enviar vendas pelo canal da conversa' aparece sempre (page.tsx:340), mas só o adaptador do canal parceiro Zernio implementa reportConversion (lib/channels/conversao-pelo-canal.ts:80-82; lib/channels/adapters/zernio.ts). A chave também não faz nada quando já existe conexão direta (lib/conversoes/envio.handler.ts:300-301). A tela não diz que número/provedor suporta nem mostra que a chave está sem efeito."
+          "texto": "'Enviar vendas pelo canal da conversa' aparece sempre (page.tsx:340), mas só o adaptador do canal parceiro Zernio implementa reportConversion (lib/channels/conversao-pelo-canal.ts:80-82; lib/channels/adapters/zernio.ts). A chave também não faz nada quando já existe conexão direta (lib/conversions/envio.handler.ts:300-301). A tela não diz que número/provedor suporta nem mostra que a chave está sem efeito."
         }
       ],
       "anterior": null,
@@ -2379,7 +2379,7 @@
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
         "(lib/channels/conversao-pelo-canal.ts:80-82",
-        "(lib/conversoes/envio.handler.ts:300-301",
+        "(lib/conversions/envio.handler.ts:300-301",
         "(page.tsx:340",
         "lib/channels/adapters/zernio.ts"
       ]
@@ -2407,14 +2407,14 @@
         {
           "origem": "cetico--conversoes.json",
           "indice": 4,
-          "texto": "A lista 'Conversões que não foram reportadas' corta nas 20 mais recentes (lib/conversoes/estado-da-conexao.ts:85,95) sem aviso nem link para ver o resto. Pendências mais antigas somem da aba Configuração sem nenhum sinal."
+          "texto": "A lista 'Conversões que não foram reportadas' corta nas 20 mais recentes (lib/conversions/estado-da-conexao.ts:85,95) sem aviso nem link para ver o resto. Pendências mais antigas somem da aba Configuração sem nenhum sinal."
         }
       ],
       "anterior": null,
       "id": "D132",
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
-        "(lib/conversoes/estado-da-conexao.ts:85,95"
+        "(lib/conversions/estado-da-conexao.ts:85,95"
       ]
     },
     {
@@ -2423,14 +2423,14 @@
         {
           "origem": "cetico--conversoes.json",
           "indice": 5,
-          "texto": "O Diagnóstico mostra nomes de variável de ambiente ao administrador leigo: 'GOOGLE_ADS_OAUTH_CLIENT_ID e GOOGLE_ADS_OAUTH_CLIENT_SECRET' (lib/conversoes/historico.ts:275)."
+          "texto": "O Diagnóstico mostra nomes de variável de ambiente ao administrador leigo: 'GOOGLE_ADS_OAUTH_CLIENT_ID e GOOGLE_ADS_OAUTH_CLIENT_SECRET' (lib/conversions/historico.ts:275)."
         }
       ],
       "anterior": null,
       "id": "D133",
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
-        "(lib/conversoes/historico.ts:275"
+        "(lib/conversions/historico.ts:275"
       ]
     },
     {
@@ -3868,7 +3868,7 @@
         {
           "origem": "cetico--plano-e-cobranca.json",
           "indice": 1,
-          "texto": "Troca de plano no teste grátis promete o contrário do que acontece: o servidor aplica a troca NA HORA quando estado='trial' e trial_ate está no futuro (lib/cobranca/troca.ts:186, 370-376, 406-407). A tela não tem ramo de teste grátis (components/billing/AcoesDaAssinatura.tsx:355-366) e mostra 'Ajuste proporcional estimado para hoje: R$ X' (sem cobrança no teste), 'Não foi possível calcular o proporcional... Nenhuma troca será realizada.' quando periodo_pago_desde é nulo (com o botão 'Confirmar troca' ainda ativo, e a troca é feita), ou 'O plano escolhido e seus limites passam a valer na próxima renovação' num downgrade que vale na hora. PLAUSÍVEL pelo código, não reproduzido em tela."
+          "texto": "Troca de plano no teste grátis promete o contrário do que acontece: o servidor aplica a troca NA HORA quando estado='trial' e trial_ate está no futuro (lib/billing/troca.ts:186, 370-376, 406-407). A tela não tem ramo de teste grátis (components/billing/AcoesDaAssinatura.tsx:355-366) e mostra 'Ajuste proporcional estimado para hoje: R$ X' (sem cobrança no teste), 'Não foi possível calcular o proporcional... Nenhuma troca será realizada.' quando periodo_pago_desde é nulo (com o botão 'Confirmar troca' ainda ativo, e a troca é feita), ou 'O plano escolhido e seus limites passam a valer na próxima renovação' num downgrade que vale na hora. PLAUSÍVEL pelo código, não reproduzido em tela."
         }
       ],
       "anterior": null,
@@ -3876,7 +3876,7 @@
       "conferencia": "hipotese do revisor; precisa conferir causa e reproduzir",
       "referencias": [
         "(components/billing/AcoesDaAssinatura.tsx:355-366",
-        "(lib/cobranca/troca.ts:186,"
+        "(lib/billing/troca.ts:186,"
       ]
     },
     {
@@ -3885,7 +3885,7 @@
         {
           "origem": "cetico--plano-e-cobranca.json",
           "indice": 2,
-          "texto": "'Números conectados' conta mais do que números conectados: lerUsoDaOrganizacao conta todo channel_sessions não arquivado, exceto wacalls (lib/cobranca/uso.ts:39-44). Entram aí as contas de Instagram/Facebook (zernio_social, lib/channels/capabilities.ts:170-176) e números desconectados mas não excluídos. O rótulo do painel (components/billing/PainelDaAssinatura.tsx:64) e o da troca (AcoesDaAssinatura.tsx:348) dizem 'Números conectados', e um leigo não entende por que está 'no limite' com um número desligado ou com um Instagram."
+          "texto": "'Números conectados' conta mais do que números conectados: lerUsoDaOrganizacao conta todo channel_sessions não arquivado, exceto wacalls (lib/billing/uso.ts:39-44). Entram aí as contas de Instagram/Facebook (zernio_social, lib/channels/capabilities.ts:170-176) e números desconectados mas não excluídos. O rótulo do painel (components/billing/PainelDaAssinatura.tsx:64) e o da troca (AcoesDaAssinatura.tsx:348) dizem 'Números conectados', e um leigo não entende por que está 'no limite' com um número desligado ou com um Instagram."
         }
       ],
       "anterior": null,
@@ -3894,7 +3894,7 @@
       "referencias": [
         "(AcoesDaAssinatura.tsx:348",
         "(components/billing/PainelDaAssinatura.tsx:64",
-        "(lib/cobranca/uso.ts:39-44",
+        "(lib/billing/uso.ts:39-44",
         "lib/channels/capabilities.ts:170-176"
       ]
     },
@@ -3993,7 +3993,7 @@
         {
           "origem": "cetico--recursos-opcionais.json",
           "indice": 0,
-          "texto": "Os módulos falham fechados na leitura. Se o banco falha, modulosLigados devolve [] (lib/instalacao/modulos.ts:136-150; lib/recursos-opcionais/estado.ts:71-74), e a tela mostra 'Desligado por quem administra o servidor' para todos os módulos. Isso também vale para os recursos que dependem de módulo, como 'Proposta comercial da empresa' e 'Roteiro que não recomeça' (page.tsx:60-67). Quebra o contrato do próprio catálogo, de que falha de leitura nunca vira 'desligado' (catalogo.ts:47-48), e manda o leigo pedir a quem administra o servidor algo que já está ligado."
+          "texto": "Os módulos falham fechados na leitura. Se o banco falha, modulosLigados devolve [] (lib/installation/modulos.ts:136-150; lib/recursos-opcionais/estado.ts:71-74), e a tela mostra 'Desligado por quem administra o servidor' para todos os módulos. Isso também vale para os recursos que dependem de módulo, como 'Proposta comercial da empresa' e 'Roteiro que não recomeça' (page.tsx:60-67). Quebra o contrato do próprio catálogo, de que falha de leitura nunca vira 'desligado' (catalogo.ts:47-48), e manda o leigo pedir a quem administra o servidor algo que já está ligado."
         }
       ],
       "anterior": null,
@@ -4001,7 +4001,7 @@
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
         "(catalogo.ts:47-48",
-        "(lib/instalacao/modulos.ts:136-150",
+        "(lib/installation/modulos.ts:136-150",
         "(page.tsx:60-67",
         "lib/recursos-opcionais/estado.ts:71-74"
       ]
@@ -4656,7 +4656,7 @@
           "modulo": "admin-configuracao",
           "origem": "visual--admin-configuracao.json",
           "indice": 0,
-          "texto": "Frase curta errada na 'Chave que assina os documentos de privacidade' (LGPD_SIGNING_KEY). Em lib/instalacao/catalogo.ts:297 ela está com motivo \"chave_mestra\", então a tela mostra 'É a chave que protege as outras · por quê?', a mesma frase da chave do cofre. A explicação completa da própria entrada diz que é uma chave de assinatura ('trocá-la invalida a conferência dos documentos já assinados'). Falta um motivo próprio no MOTIVO_CURTO de app/admin/(protected)/configuracao/_form.tsx:30-36, por exemplo 'Trocá-la invalida o que já foi assinado'.",
+          "texto": "Frase curta errada na 'Chave que assina os documentos de privacidade' (LGPD_SIGNING_KEY). Em lib/installation/catalogo.ts:297 ela está com motivo \"chave_mestra\", então a tela mostra 'É a chave que protege as outras · por quê?', a mesma frase da chave do cofre. A explicação completa da própria entrada diz que é uma chave de assinatura ('trocá-la invalida a conferência dos documentos já assinados'). Falta um motivo próprio no MOTIVO_CURTO de app/admin/(protected)/configuracao/_form.tsx:30-36, por exemplo 'Trocá-la invalida o que já foi assinado'.",
           "conferencia": "observacao_visual_relata_pelo_revisor; pendente de triagem/reproducao"
         }
       ]
@@ -4880,14 +4880,14 @@
       "id": "V018",
       "modulo": "conversoes",
       "origem_indice": 69,
-      "resumo": "lib/conversoes/estado-da-conexao.ts:160: a mensagem de 'venda sem valor' é uma só para as duas plataformas.",
+      "resumo": "lib/conversions/estado-da-conexao.ts:160: a mensagem de 'venda sem valor' é uma só para as duas plataformas.",
       "conferencia": "observacao visual relatada; sem reproducao independente",
       "relatos": [
         {
           "modulo": "conversoes",
           "origem": "visual--conversoes.json",
           "indice": 0,
-          "texto": "lib/conversoes/estado-da-conexao.ts:160: a mensagem de 'venda sem valor' é uma só para as duas plataformas. Ela termina com 'No Google, você também pode escolher enviar a venda sem valor...' e aparece também em linhas com origem Meta Ads, onde a frase não se aplica.",
+          "texto": "lib/conversions/estado-da-conexao.ts:160: a mensagem de 'venda sem valor' é uma só para as duas plataformas. Ela termina com 'No Google, você também pode escolher enviar a venda sem valor...' e aparece também em linhas com origem Meta Ads, onde a frase não se aplica.",
           "conferencia": "observacao_visual_relata_pelo_revisor; pendente de triagem/reproducao"
         }
       ]
@@ -5063,14 +5063,14 @@
       "id": "V029",
       "modulo": "financeiro",
       "origem_indice": 88,
-      "resumo": "A seção Contas diz 'o valor aqui é só o ponto de partida', mas a tela não tem campo de saldo inicial. opening_balance_cents existe na API (lib/financeiro/catalogo.ts:46), só que o formulário e a lista não mostram esse valor.",
+      "resumo": "A seção Contas diz 'o valor aqui é só o ponto de partida', mas a tela não tem campo de saldo inicial. opening_balance_cents existe na API (lib/finance/catalogo.ts:46), só que o formulário e a lista não mostram esse valor.",
       "conferencia": "observacao visual relatada; sem reproducao independente",
       "relatos": [
         {
           "modulo": "financeiro",
           "origem": "visual--financeiro.json",
           "indice": 0,
-          "texto": "A seção Contas diz 'o valor aqui é só o ponto de partida', mas a tela não tem campo de saldo inicial. opening_balance_cents existe na API (lib/financeiro/catalogo.ts:46), só que o formulário e a lista não mostram esse valor. Arquivo: app/app/settings/tenant/financeiro/_client.tsx:146. O texto fala de algo que o usuário não acha.",
+          "texto": "A seção Contas diz 'o valor aqui é só o ponto de partida', mas a tela não tem campo de saldo inicial. opening_balance_cents existe na API (lib/finance/catalogo.ts:46), só que o formulário e a lista não mostram esse valor. Arquivo: app/app/settings/tenant/financeiro/_client.tsx:146. O texto fala de algo que o usuário não acha.",
           "conferencia": "observacao_visual_relata_pelo_revisor; pendente de triagem/reproducao"
         }
       ]

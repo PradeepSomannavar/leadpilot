@@ -2,7 +2,7 @@
 
 import { useT } from "@/hooks/i18n/useT";
 import { MapPin } from "@/lib/ui/icons";
-import { approximateAddressText } from "@/lib/mapas/geocodificacao";
+import { approximateAddressText } from "@/lib/maps/geocodificacao";
 import { mapLink, type Location } from "@/lib/messaging/localizacao";
 
 export function LocationCard({ localizacao: location }: { localizacao: Location }) {

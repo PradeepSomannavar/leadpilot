@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { recurrenceEnd } from "@/lib/financeiro/recorrencia-do-negocio";
+import { recurrenceEnd } from "@/lib/finance/recorrencia-do-negocio";
 
 import { monthAccountingPeriod, isWithinDeadline } from "./route";
 

@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modulos";
 
 import { isSupportedProvider, PROVIDER_IDS, SUBSCRIPTION_PROVIDER } from "./provedores";
 

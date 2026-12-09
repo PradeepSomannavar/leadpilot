@@ -2,7 +2,7 @@ import { Resend } from "resend";
 
 import { senderWithName } from "@/lib/email/remetente";
 import { env } from "@/lib/env";
-import { installationValue } from "@/lib/instalacao/config";
+import { installationValue } from "@/lib/installation/config";
 
 interface SendArgs {
   to: string | string[];

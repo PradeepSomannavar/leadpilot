@@ -3,7 +3,7 @@ import {
   type TestNoticeDeps,
   type MotivoDoTeste,
   type TestNoticeResult,
-} from "@/lib/escalacao/aviso-de-teste";
+} from "@/lib/escalation/aviso-de-teste";
 
 export const MAX_GROUP_WAIT_MS = 5_000;
 

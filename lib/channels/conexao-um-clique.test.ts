@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type * as Limites from "@/lib/cobranca/limites";
+import type * as Limites from "@/lib/billing/limites";
 
 import type * as ConexaoPelaInstalacao from "./zernio/conexao-pela-instalacao";
 
@@ -34,7 +34,7 @@ vi.mock("./zernio/conexao-pela-instalacao", async (original) => ({
   connectionPageUrl: h.urlDaPagina,
   connectedAccountInProfile: h.contaNoPerfil,
 }));
-vi.mock("@/lib/cobranca/limites", async (original) => ({
+vi.mock("@/lib/billing/limites", async (original) => ({
   ...(await original<typeof Limites>()),
   readPlanLimit: h.limite,
 }));

@@ -8,7 +8,7 @@ import {
   channelCampaignMode,
 } from "@/lib/channels/capabilities";
 import { resendAccountStatus } from "@/lib/email/resend-da-organizacao";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modulos";
 
 import { verifyEmailContent } from "./conteudo-de-email";
 import type { CampaignVariables } from "./modelo";

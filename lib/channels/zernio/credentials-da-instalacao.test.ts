@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({ valor: vi.fn(), decifra: vi.fn() }));
-vi.mock("@/lib/instalacao/config", () => ({ installationValue: h.valor }));
+vi.mock("@/lib/installation/config", () => ({ installationValue: h.valor }));
 vi.mock("@/lib/webhooks/secrets", () => ({ decryptWebhookSecret: h.decifra }));
 
 import { installationKey, zernioCredsForAccountId } from "./credentials";

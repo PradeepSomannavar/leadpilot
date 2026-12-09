@@ -17,14 +17,14 @@ import {
   pauseAiForManualCustomerService,
   type PauseFailure,
   type UnsavedPauseReason,
-} from "@/lib/escalacao/atendimento-manual";
+} from "@/lib/escalation/atendimento-manual";
 import {
   broadcastEcho,
   linkEchoToRecipient,
   echoMetadata,
   type BroadcastEcho,
 } from "@/lib/campaigns/transmissao";
-import { consumeSupportReplyOnWhatsApp } from "@/lib/escalacao/resposta-whatsapp-ao-caso";
+import { consumeSupportReplyOnWhatsApp } from "@/lib/escalation/resposta-whatsapp-ao-caso";
 
 import { applyPostInboundEffects } from "../pos-entrada";
 

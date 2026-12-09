@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { measureNoticeLoop, type LoopCase } from "@/lib/escalacao/laco-do-aviso";
+import { measureNoticeLoop, type LoopCase } from "@/lib/escalation/laco-do-aviso";
 
 const T = (minutes: number) => new Date(Date.UTC(2026, 8, 18, 12, 0, 0) + minutes * 60_000).toISOString();
 

@@ -11,7 +11,7 @@ const m = vi.hoisted(() => ({
   admin: vi.fn(),
 }));
 
-vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: m.modulo }));
+vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: m.modulo }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: m.admin }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: async () => ({ allowed: true }) }));

@@ -12,7 +12,7 @@ import { checkContactGuards } from "@/lib/automation/guarda-do-contato";
 import { deferUntilWindowOpens } from "@/lib/automation/janela-do-canal";
 import { spaceOutSend } from "@/lib/automation/throttle";
 import { isPersonalContact } from "@/lib/contacts/contato-pessoal";
-import { isModuleEnabled, isModuleEnabledWithMemo } from "@/lib/instalacao/modulos";
+import { isModuleEnabled, isModuleEnabledWithMemo } from "@/lib/installation/modulos";
 import { logger } from "@/lib/logger";
 import { isOperating } from "@/lib/organizacao/operante";
 import type { ScheduleWindow } from "@/lib/schemas/routing";

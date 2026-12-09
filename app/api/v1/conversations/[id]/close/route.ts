@@ -8,7 +8,7 @@ import { audit } from "@/lib/audit";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { roleAtLeast } from "@/lib/auth/types";
-import { returnCustomerServiceToAgent, type ResumeResult } from "@/lib/escalacao/retomada";
+import { returnCustomerServiceToAgent, type ResumeResult } from "@/lib/escalation/retomada";
 import { logger } from "@/lib/logger";
 import type { Actor } from "@/lib/api/handlers/types";
 import { createAdminClient } from "@/lib/supabase/admin";

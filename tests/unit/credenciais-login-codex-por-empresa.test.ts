@@ -39,7 +39,7 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
 vi.mock("@/lib/ai/provider-validators", () => ({
   validateProviderKey: vi.fn(async () => ({ ok: true, models: ["codex-mini"] })),
 }));
-vi.mock("@/lib/instalacao/modulos", async (orig) => ({
+vi.mock("@/lib/installation/modulos", async (orig) => ({
   ...((await orig()) as Record<string, unknown>),
   isModuleEnabled: vi.fn(async () => state.modulo),
 }));

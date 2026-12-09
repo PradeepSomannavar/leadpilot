@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   LEAD_TEXT_CAPS,
   sanitizeLeadText,
-} from "@/lib/escalacao/sanitizar-texto-do-lead";
-import { buildCaseNotice, firstName } from "@/lib/escalacao/texto-do-aviso";
+} from "@/lib/escalation/sanitizar-texto-do-lead";
+import { buildCaseNotice, firstName } from "@/lib/escalation/texto-do-aviso";
 
 const BASE = {
   marca: "Acme CRM",

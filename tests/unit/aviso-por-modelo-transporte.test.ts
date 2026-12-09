@@ -13,9 +13,9 @@ vi.mock("@/lib/channels", () => ({
 const sendTemplateDirect = vi.hoisted(() => vi.fn(async () => ({ externalId: "modelo-1" })));
 vi.mock("@/lib/channels/modelo-direto", () => ({ sendTemplateDirectly: sendTemplateDirect }));
 
-import { createNoticeTransport } from "@/lib/escalacao/aviso-ao-suporte.handler";
-import type { NoticeChannel } from "@/lib/escalacao/aviso-ao-suporte";
-import type { NoticeTemplate } from "@/lib/escalacao/modelo-do-aviso";
+import { createNoticeTransport } from "@/lib/escalation/aviso-ao-suporte.handler";
+import type { NoticeChannel } from "@/lib/escalation/aviso-ao-suporte";
+import type { NoticeTemplate } from "@/lib/escalation/modelo-do-aviso";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CHANNEL: NoticeChannel = {

@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   consumeWithResult,
   consumeSupportReplyOnWhatsApp,
-} from "@/lib/escalacao/resposta-whatsapp-ao-caso";
-import { clearInternalNumberCache } from "@/lib/escalacao/numero-interno-de-aviso";
+} from "@/lib/escalation/resposta-whatsapp-ao-caso";
+import { clearInternalNumberCache } from "@/lib/escalation/numero-interno-de-aviso";
 import { senderIdentity, parseChatId, type WahaPayload } from "@/lib/waha/ingest";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -24,7 +24,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
 
-vi.mock("@/lib/escalacao/aviso-ao-suporte.handler", () => ({
+vi.mock("@/lib/escalation/aviso-ao-suporte.handler", () => ({
   createNoticeTransport: async () => ({
     configurado: mocks.config,
     resolveDestino: mocks.resolve,

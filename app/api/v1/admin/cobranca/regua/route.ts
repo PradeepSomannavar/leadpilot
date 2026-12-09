@@ -14,10 +14,10 @@ import {
   requirePlatformAdminWrite,
   type PlatformAdminContext,
 } from "@/lib/auth/requirePlatformAdmin";
-import { MAX_GRACE_PERIOD_DAYS, MIN_GRACE_PERIOD_DAYS, gracePeriodDays } from "@/lib/cobranca/configuracao";
+import { MAX_GRACE_PERIOD_DAYS, MIN_GRACE_PERIOD_DAYS, gracePeriodDays } from "@/lib/billing/configuracao";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { saveFromScreen } from "@/lib/instalacao/config";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { saveFromScreen } from "@/lib/installation/config";
+import { isModuleEnabled } from "@/lib/installation/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";

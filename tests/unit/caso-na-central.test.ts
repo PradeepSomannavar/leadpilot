@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { caseInCentralHandler } from "@/lib/escalacao/caso-na-central.handler";
+import { caseInCentralHandler } from "@/lib/escalation/caso-na-central.handler";
 import { getRegisteredHandlers } from "@/lib/event-log/dispatcher";
 import { ensureHandlersRegistered } from "@/lib/event-log/register-handlers";
 import type { EventRow } from "@/lib/event-log/dispatcher";

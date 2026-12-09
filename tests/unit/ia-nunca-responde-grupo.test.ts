@@ -29,9 +29,9 @@ describe("the AI does not respond in a group (unless the group allows it)", () =
   });
 
   it("the key default is OFF and the value is `=== true` (fail closed)", () => {
-    const service = readFileSync("lib/grupos/servico.ts", "utf8");
+    const service = readFileSync("lib/groups/servico.ts", "utf8");
     expect(service).toMatch(/setGroupAi/);
-    const ingest = readFileSync("lib/grupos/ingest.ts", "utf8");
+    const ingest = readFileSync("lib/groups/ingest.ts", "utf8");
     expect(ingest).toContain("groupAllowsAi");
 
 

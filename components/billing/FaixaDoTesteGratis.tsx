@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 import { useT } from "@/hooks/i18n/useT";
-import { bannerPhrase } from "@/lib/cobranca/faixa";
+import { bannerPhrase } from "@/lib/billing/faixa";
 
 export function FreeTrialBanner({ dias: days }: { dias: number }) {
   const t = useT();

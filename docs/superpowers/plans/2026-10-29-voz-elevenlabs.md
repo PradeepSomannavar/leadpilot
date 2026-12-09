@@ -69,7 +69,7 @@ on that list.
 
 - `lib/ai/agents/validation.ts:21` (`PROVIDERS = IDS_DE_PROVEDOR`) — the version provider
 published by the agent is **conversation**. ElevenLabs that would be an unresponsive agent.
-- `lib/instalacao/ambiente.ts:70` and `lib/instalacao/prova-de-credito.test.ts` — iterate
+- `lib/installation/ambiente.ts:70` and `lib/installation/prova-de-credito.test.ts` — iterate
 `IDS_DE_PROVEDOR` to require proof of credit at the installer. Voice is post-install opt-in; require
 voice key to install CRM would be charging for something that most won't care about.
 

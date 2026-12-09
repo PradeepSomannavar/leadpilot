@@ -203,7 +203,7 @@ it reaches from there (marriage is at the time of the request, not at the time o
 true`). The recorded history is saved; Deleting it is another, deliberate decision.
 
 **Known risk:** `lib/waha/ingest.ts` is a hot spot for change; the group deviation
-is isolated to `lib/grupos/ingest.ts` to reduce conflict.
+is isolated to `lib/groups/ingest.ts` to reduce conflict.
 
 ## Definition of Done applicable
 

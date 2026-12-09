@@ -21,7 +21,7 @@ import {
 import { effectiveLayers } from "@/lib/agent-engine/guardrails/camadas-da-org";
 import { DEFAULT_CLASSIFIER_MODEL } from "@/lib/ai/gateway";
 import { resolvePointModel } from "@/lib/ai/gateway-binding";
-import { readEnvironment } from "@/lib/instalacao/ambiente";
+import { readEnvironment } from "@/lib/installation/ambiente";
 import { logger } from "@/lib/logger";
 import { createPkceSession, generateSiwcNonce, SIWC_DYNAMIC_CLIENT } from "@/lib/ai/pontos/pkce-da-assinatura";
 import { readCodexLogin } from "@/lib/ai/credenciais/login-codex";
@@ -29,7 +29,7 @@ import { readOrCreateSiwcHostId } from "@/lib/ai/credenciais/host-siwc";
 import { issueState } from "@/lib/calendar/google/estado";
 import { env } from "@/lib/env";
 import { SUBSCRIPTION_PROVIDER, CONVERSATION_PROVIDERS } from "@/lib/ai/pontos/provedores";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { tagDeIdioma } from "@/lib/i18n/datas";
 import { CredentialsList } from "./_components/CredentialsList";
