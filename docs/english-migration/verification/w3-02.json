@@ -8,13 +8,20 @@
   "completedChunks": [
     {
       "id": "001",
-      "entries": [1, 10],
+      "entries": [
+        1,
+        10
+      ],
       "moves": 10,
       "movedTrackedFiles": 287,
       "moduleSpecifierEdits": 107,
       "physicalPathEdits": 204,
       "typecheckExit": 0,
-      "focusedTests": { "files": 4, "passed": 40, "failed": 0 },
+      "focusedTests": {
+        "files": 4,
+        "passed": 40,
+        "failed": 0
+      },
       "preservationAudit": {
         "changedCodeFiles": 81,
         "nonLiteralSyntaxChanges": 0,
@@ -23,7 +30,10 @@
     },
     {
       "id": "002",
-      "entries": [11, 20],
+      "entries": [
+        11,
+        20
+      ],
       "moves": 10,
       "movedTrackedFiles": 311,
       "moduleSpecifierEdits": 12,
@@ -37,7 +47,10 @@
     },
     {
       "id": "003",
-      "entries": [21, 30],
+      "entries": [
+        21,
+        30
+      ],
       "moves": 10,
       "movedTrackedFiles": 43,
       "moduleSpecifierEdits": 0,
@@ -52,7 +65,10 @@
     },
     {
       "id": "004",
-      "entries": [31, 40],
+      "entries": [
+        31,
+        40
+      ],
       "moves": 10,
       "movedTrackedFiles": 231,
       "moduleSpecifierEdits": 0,
@@ -68,7 +84,10 @@
     },
     {
       "id": "005",
-      "entries": [41, 50],
+      "entries": [
+        41,
+        50
+      ],
       "moves": 10,
       "movedTrackedFiles": 70,
       "physicalPathEdits": 75,
@@ -83,7 +102,10 @@
     },
     {
       "id": "006",
-      "entries": [51, 60],
+      "entries": [
+        51,
+        60
+      ],
       "moves": 10,
       "movedTrackedFiles": 104,
       "physicalPathEdits": 90,
@@ -98,7 +120,10 @@
     },
     {
       "id": "007",
-      "entries": [61, 70],
+      "entries": [
+        61,
+        70
+      ],
       "moves": 10,
       "movedTrackedFiles": 72,
       "physicalPathEdits": 41,
@@ -113,7 +138,10 @@
     },
     {
       "id": "008",
-      "entries": [71, 80],
+      "entries": [
+        71,
+        80
+      ],
       "moves": 10,
       "movedTrackedFiles": 38,
       "physicalPathEdits": 34,
@@ -128,7 +156,10 @@
     },
     {
       "id": "009",
-      "entries": [81, 90],
+      "entries": [
+        81,
+        90
+      ],
       "moves": 10,
       "movedTrackedFiles": 223,
       "physicalPathEdits": 148,
@@ -142,13 +173,21 @@
     },
     {
       "id": "010",
-      "entries": [91, 100],
+      "entries": [
+        91,
+        100
+      ],
       "moves": 10,
       "movedTrackedFiles": 81,
       "moduleSpecifierEdits": 73,
       "physicalPathEdits": 97,
       "typecheckExit": 0,
-      "shellSyntax": { "files": 4, "exit": 0, "command": "Git Bash -n", "scope": "Parsing only; not the full shell suite." },
+      "shellSyntax": {
+        "files": 4,
+        "exit": 0,
+        "command": "Git Bash -n",
+        "scope": "Parsing only; not the full shell suite."
+      },
       "preservationAudit": {
         "changedCodeFiles": 39,
         "nonLiteralSyntaxChanges": 0,
@@ -158,7 +197,10 @@
     },
     {
       "id": "011",
-      "entries": [101, 110],
+      "entries": [
+        101,
+        110
+      ],
       "moves": 10,
       "movedTrackedFiles": 263,
       "moduleSpecifierEdits": 1101,
@@ -174,7 +216,10 @@
     },
     {
       "id": "012",
-      "entries": [111, 120],
+      "entries": [
+        111,
+        120
+      ],
       "moves": 10,
       "movedTrackedFiles": 171,
       "moduleSpecifierEdits": 994,
@@ -187,11 +232,52 @@
         "changedExternalURLsOrAbsoluteRoutes": 0
       },
       "physicalDestinationCheck": "All ten destinations present and old roots absent."
+    },
+    {
+      "id": "013",
+      "entries": [
+        121,
+        130
+      ],
+      "moves": 10,
+      "movedTrackedFiles": 146,
+      "moduleSpecifierEdits": 513,
+      "physicalPathEdits": 175,
+      "manualSplitPathRepairs": 5,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 356,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All ten destinations present and old roots absent."
+    },
+    {
+      "id": "014",
+      "entries": [
+        131,
+        140
+      ],
+      "moves": 10,
+      "movedTrackedFiles": 56,
+      "moduleSpecifierEdits": 244,
+      "physicalPathEdits": 83,
+      "manualSplitPathRepairs": 5,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 195,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All ten destinations present and old roots absent."
     }
   ],
-  "driverRegressionTests": { "passed": 10, "failed": 0 },
+  "driverRegressionTests": {
+    "passed": 10,
+    "failed": 0
+  },
   "driverLint": "Repository ESLint ignores these tool files; warnings disclosed, not counted as a lint pass.",
-  "nextChunk": "013",
+  "nextChunk": 15,
   "skillIdAuthorization": "User explicitly selected 'Rename IDs too (Recommended)' on 2026-12-09: migrate corresponding skill invocation IDs and all activation references with folders, regenerate mirrors, and keep loader checks strict.",
   "finalGates": "Lint, full unit, build and packaging shell gate deferred until ordered moves finish; no completed broad test suite repeated. Docker Linux engine currently unavailable; four changed shell files passed syntax parsing only.",
   "evidence": "Ignored test-results/english-migration/w3-02 contains chunk manifests, per-stage exits and raw logs.",

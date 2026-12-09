@@ -1,4 +1,4 @@
-# W3-02 checkpoint — chunks 001–012 verified
+# W3-02 checkpoint - chunks 001-014 verified
 
 - Prerequisite PR #57 reviewed and merged only into the private fork's
   `feat/english-code`: `cb207580735c481bc522f29a549f524424799e65`.
@@ -223,3 +223,21 @@ patches accordingly; do not apply the older path-only versions.
   reruns only. Keep stage exits and raw logs so restarts do not repeat completed work.
 - URL route segments belong to W3-06, not this ticket. Runtime strings/serialized
   keys and product behavior stay unchanged. No schema changes or release fragment.
+- Chunk 013 accepted: entries 121-130 / 146 moved files / 513 module edits.
+  All stage exits 0; preservation covered 356 changed-code files without
+  non-literal syntax or URL/route changes; all ten physical moves verified.
+  Next: chunk 014 / entries 131-140, five prepared manual references.
+- Chunk 013 committed/pushed as **`5c3da85dd0`**.
+- Chunk 014 accepted: entries 131-140 / 56 moved files / 244 module edits.
+  All stage exits 0; preservation covered 195 changed-code files without
+  non-literal syntax or URL/route changes; ten physical moves verified.
+  Next: chunk 015 / entries 141-150, skill-ID authorization patches.
+- Chunk 014 committed/pushed as **`7cde7b53e2`**.
+- User authorized skill invocation-ID renames together with the folder moves
+  ("Rename IDs too"); loader assertions stay strict and mirrors are regenerated.
+- Course filename contract pending: lesson/seed files become English in chunks
+  025/026 while serialized module IDs stay Portuguese. Add explicit ID-to-file
+  maps in `course/licao.ts` before those moves and update `capturar.ts`,
+  `atualizacao.ts`, `licoes.test.ts` and `semear-demonstracao.ts`.
+- Relative Markdown/HTML asset links the mover cannot rewrite were scanned:
+  393 references will be repaired in one final pass before the W3-02 gates.
