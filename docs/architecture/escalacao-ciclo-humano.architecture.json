@@ -568,7 +568,7 @@
       "col": 1,
       "type": "database",
       "label": "organizations.settings.jev",
-      "sublabel": "ligado (mestre) · tarefas.<id>.estado · modo (o clima, na língua da onda 1) · aceite {em, por, alcance} — Zod em lib/ai/decisao/config.ts, estado efetivo em tarefas.ts, sem migration"
+      "sublabel": "ligado (mestre) · tarefas.<id>.estado · modo (o clima, na língua da onda 1) · aceite {em, por, alcance} — Zod em lib/ai/decision/config.ts, estado efetivo em tarefas.ts, sem migration"
     },
     {
       "id": "jevChave",
@@ -583,7 +583,7 @@
       "lane": "motor",
       "col": 1,
       "type": "external",
-      "label": "Jev (System One) — lib/ai/decisao",
+      "label": "Jev (System One) — lib/ai/decision",
       "sublabel": "measureMood: cada mensagem recebida, sozinha e sem o histórico, passada por scrubMessage; teto de 1,5 s; disjuntor por organização (e por tarefa na pergunta recusada); nunca lança"
     },
     {
@@ -608,7 +608,7 @@
       "col": 2,
       "type": "service",
       "label": "inbound-turn: camada anti-manipulação (jailbreak_detect)",
-      "sublabel": "3ª perna do Promise.all do classificador de sempre — só com a camada ligada e fora da prévia; observando vale a IA de sempre, decidindo o maior dos dois, sem a IA de sempre 'none' (lib/ai/decisao/manipulacao.ts)"
+      "sublabel": "3ª perna do Promise.all do classificador de sempre — só com a camada ligada e fora da prévia; observando vale a IA de sempre, decidindo o maior dos dois, sem a IA de sempre 'none' (lib/ai/decision/manipulacao.ts)"
     },
     {
       "id": "jevObservacoes",
@@ -623,7 +623,7 @@
       "lane": "motor",
       "col": 7,
       "type": "service",
-      "label": "worker de clima: os pedidos do cliente (lib/ai/decisao/pedidos.ts + workers/ai-sentiment-worker.pedidos.ts)",
+      "label": "worker de clima: os pedidos do cliente (lib/ai/decision/pedidos.ts + workers/ai-sentiment-worker.pedidos.ts)",
       "sublabel": "chamada própria, em paralelo à do clima — só onde a regra de hoje (pedido explícito de pessoa, palavras de passagem de quem pode atender, descadastro pedido ou provável) disse não e o turno do agente rodaria (o portão do dreno, hasSessionCoverage); corte 0,9; em 'Avisar a equipe' abre UM aviso por conversa e pedido (índice único), depois de saber o que o clima fez; nunca passa a conversa, bloqueia ou cala"
     },
     {
@@ -631,7 +631,7 @@
       "lane": "motor",
       "col": 8,
       "type": "service",
-      "label": "followup-turn: o passo 'Classificar (IA)' do follow-up (lib/ai/decisao/followup.ts)",
+      "label": "followup-turn: o passo 'Classificar (IA)' do follow-up (lib/ai/decision/followup.ts)",
       "sublabel": "só com resposta ao envio do fluxo: a mesma pergunta da IA de sempre (followup_classify), em paralelo — as saídas do passo como opções, sem 'nenhuma', só o texto digitado pelo cliente por scrubMessage (mídia não sai); SÓ OBSERVA nesta versão: a saída que move o fluxo é sempre a da IA de sempre, e ninguém espera por ele"
     },
     {

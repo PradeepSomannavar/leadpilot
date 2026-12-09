@@ -21,12 +21,12 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
-import { describeValidationError } from "@/lib/ai/credenciais/erro-de-validacao";
-import type { TaskState } from "@/lib/ai/decisao/config";
-import { JEV_PROVIDER } from "@/lib/ai/decisao/credencial";
-import type { JevSource } from "@/lib/ai/decisao/origem";
-import { ON_DEMAND_ROUTER, ON_DEMAND_ROUTER_WITHOUT_AI, MOOD_TASK, JEV_TASKS, canTaskDecide } from "@/lib/ai/decisao/tarefas";
-import { JEV_NEXT_STEPS } from "@/lib/ai/decisao/textos";
+import { describeValidationError } from "@/lib/ai/credentials/erro-de-validacao";
+import type { TaskState } from "@/lib/ai/decision/config";
+import { JEV_PROVIDER } from "@/lib/ai/decision/credencial";
+import type { JevSource } from "@/lib/ai/decision/origem";
+import { ON_DEMAND_ROUTER, ON_DEMAND_ROUTER_WITHOUT_AI, MOOD_TASK, JEV_TASKS, canTaskDecide } from "@/lib/ai/decision/tarefas";
+import { JEV_NEXT_STEPS } from "@/lib/ai/decision/textos";
 import type { ProviderWithKey } from "@/lib/ai/pontos/provedores";
 
 /** Response shape for `GET /api/v1/ai/jev` (`app/api/v1/ai/jev/route.ts`). */
@@ -81,7 +81,7 @@ export interface JevData {
   /** `tarefa`: label of the failed task. Missing from the previous image. */
   ultima_falha: { motivo: string | null; em: string; tarefa?: string | null } | null;
   /**
-   * WHERE JEV currently responds from (`@/lib/ai/decisao/origem`): TypeSafe
+   * WHERE JEV currently responds from (`@/lib/ai/decision/origem`): TypeSafe
    * directly or through OpenRouter.
    */
   origem?: JevSource;
@@ -309,7 +309,7 @@ function routerOnDemand(d: JevData): boolean {
 const cardOrigin = (d: JevData): JevSource => d.origem ?? "typesafe";
 
 /**
- * Credential provider used by THIS origin (`lib/ai/decisao/origem`): Jev's
+ * Credential provider used by THIS origin (`lib/ai/decision/origem`): Jev's
  * TypeSafe key or the organization's OpenRouter credential.
  */
 const cardCredentialProvider = (d: JevData): ProviderWithKey =>
@@ -479,7 +479,7 @@ function StateBadge({ estado: state, emParte: partly }: { estado: State; emParte
   return <Badge variant="neutral">{t("Off")}</Badge>;
 }
 
-/** WHERE JEV RESPONDS FROM (`lib/ai/decisao/origem`). */
+/** WHERE JEV RESPONDS FROM (`lib/ai/decision/origem`). */
 function ResponseOrigin({ dados: data, recarregar: reload }: { dados: JevData; recarregar: () => Promise<void> }) {
   const t = useT();
   const { mudar: change, enviando: submitting } = useChangeJev(reload);

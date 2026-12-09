@@ -75,7 +75,7 @@ Anyone who uses the same number for sales and for life — family, supplier, fri
   - push on cell phone (`webPushInboundHandler` → `montarPayloadDeInbound` on `lib/notifications/push_payload.ts` → `enviarPushDaOrg` on `lib/notifications/web_push.ts`);
   - follow-up hot (`aplicarEfeitosPosEntrada` → `acelerarPipelineDeEventos` → `followupReactivityHandler` on `lib/followup/reactivity.handler.ts` / `applyReactivityEvent` on `lib/followup/reactivity.ts` / `aplicarTextoNosFollowups` on `lib/followup/aplicar-inbound.ts`) and warm (`aplicarRespostasQueChegaram` on `lib/clock/executar.ts`);
   - campanha (`campanhaRespostaHandler` → `aplicarRespostaNaCampanha`: staff response does not stamp anything);
-  - Jev (`processSentiment` → `medirClima` in `lib/ai/decisao/clima.ts` → `observarPedidos`/`avisarAEquipe` in `lib/ai/decisao/pedidos.ts` → `aiHandoffFromSentimentHandler` in `workers/ai-handoff-from-sentiment.handler.ts`): staff does not enter the path and does not create a review item;
+  - Jev (`processSentiment` → `medirClima` in `lib/ai/decision/clima.ts` → `observarPedidos`/`avisarAEquipe` in `lib/ai/decision/pedidos.ts` → `aiHandoffFromSentimentHandler` in `workers/ai-handoff-from-sentiment.handler.ts`): staff does not enter the path and does not create a review item;
   - external webhook (`automationRulesHandler` → `executeCallWebhook`: personnel event does not match rule);
   - distribution (`runRoutingWorker`/`decideRouting`: staff conversation does not distribute);
   - metrics (`taxasDaCampanha`, counts, SQL tagging function, platform usage): personal does not add up.

@@ -4,7 +4,7 @@ import { test, expect, type Page } from "./helpers/test";
 import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
 import { reconcileAppointment } from "../../lib/calendar/google/sync-executor";
 import { googleRpc } from "../../lib/calendar/google/sync-store";
-import { serviceReceipt } from "../../lib/calendar/servicos/escrita";
+import { serviceReceipt } from "../../lib/calendar/services/escrita";
 
 const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, { auth: { persistSession: false } });

@@ -9,7 +9,7 @@ vi.hoisted(() => {
 import {
   readCodexLoginRenewingIfDue,
   renewWithDatabaseLock,
-} from "@/lib/ai/credenciais/login-codex";
+} from "@/lib/ai/credentials/login-codex";
 import { TokenError, type CodexTokens } from "@/lib/ai/pontos/pkce-da-assinatura";
 import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
 import { renewalRejectionDetail } from "@/lib/ai/pontos/renovacao-da-assinatura";

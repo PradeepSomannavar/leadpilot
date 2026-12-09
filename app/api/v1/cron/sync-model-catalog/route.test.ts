@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/auth/cron-auth", () => ({ authorizeCron: () => mocks.autorizado }));
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
-vi.mock("@/lib/ai/catalogo/models-dev", () => ({
+vi.mock("@/lib/ai/catalog/models-dev", () => ({
   MODELS_DEV_SOURCE: "models.dev",
   syncNativeModels: mocks.nativos,
 }));

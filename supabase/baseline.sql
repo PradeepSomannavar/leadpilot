@@ -39619,7 +39619,7 @@ create trigger trg_apagar_rascunhos_ao_anonimizar
 create table if not exists public.jev_observacoes (
   id uuid primary key default gen_random_uuid(),
   organization_id uuid not null references public.organizations(id) on delete cascade,
-  -- `TAREFAS_DO_JEV` (lib/ai/decisao/tarefas.ts). Vocabulário ABERTO, sem CHECK:
+  -- `TAREFAS_DO_JEV` (lib/ai/decision/tarefas.ts). Vocabulário ABERTO, sem CHECK:
   -- cada tarefa nova seria uma migration só para caber aqui.
   tarefa text not null,
   -- O estado da tarefa quando o Jev respondeu. Desligada não pergunta nada.
@@ -39647,7 +39647,7 @@ create table if not exists public.jev_observacoes (
 );
 
 comment on table public.jev_observacoes is
-  'O Jev ao lado do mecanismo de hoje, tarefa a tarefa: o rótulo de cada um e se concordaram. Sem texto de cliente. Escrita só pelo servidor (lib/ai/decisao); lida pelo cartão do Jev (GET /api/v1/ai/jev). Expurgada por fn_expurgar_observacoes_do_jev (cron data-retention).';
+  'O Jev ao lado do mecanismo de hoje, tarefa a tarefa: o rótulo de cada um e se concordaram. Sem texto de cliente. Escrita só pelo servidor (lib/ai/decision); lida pelo cartão do Jev (GET /api/v1/ai/jev). Expurgada por fn_expurgar_observacoes_do_jev (cron data-retention).';
 
 -- A leitura do cartão: uma organização, uma tarefa, os últimos 30 dias.
 create index if not exists jev_observacoes_org_tarefa_criada_idx
@@ -45513,7 +45513,7 @@ where body = '[mensagem anonimizada]'
 --    precedente é o `agent_inbox_routing_unique` do `routing_unassigned`. Com o
 --    status fora do índice, o "Reabrir" nunca encontra um segundo aberto, e o
 --    pedido novo sobre o mesmo aviso o REABRE em vez de abrir outro (o gravador,
---    lib/ai/decisao/pedidos.ts, faz o insert e trata o 23505). A busca antes da
+--    lib/ai/decision/pedidos.ts, faz o insert e trata o 23505). A busca antes da
 --    escrita, que havia antes, deixava dois drenos simultâneos abrirem dois.
 --    Antes do índice, os repetidos saem (fica o aberto, e o mais novo): só o
 --    banco de quem rodou este PR antes do conserto os tem, mas o `update.sh`

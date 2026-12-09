@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import type { CatalogRow } from "@/lib/ai/catalogo/openrouter";
+import type { CatalogRow } from "@/lib/ai/catalog/openrouter";
 import {
   SuspectCatalogError,
   planSync,
   type ExistingModel,
-} from "@/lib/ai/catalogo/sincronizar";
+} from "@/lib/ai/catalog/sincronizar";
 
 const row = (model_id: string): CatalogRow => ({
   provider: "openrouter",

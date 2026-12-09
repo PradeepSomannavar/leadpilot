@@ -43,7 +43,7 @@ vi.mock("@/lib/ai/elegibilidade/consulta-supabase", () => ({
     bloqueioPorAllowlist: false,
   })),
 }));
-vi.mock("@/lib/ai/decisao/ponto", async (orig) => ({
+vi.mock("@/lib/ai/decision/ponto", async (orig) => ({
   ...(await orig()),
   decideAtPoint: decideInPointMock,
 }));

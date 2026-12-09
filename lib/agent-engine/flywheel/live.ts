@@ -1,7 +1,7 @@
 
 import type pg from 'pg';
 
-import { extractJsonFromText } from '@/lib/agent-engine/texto/extrair-json-do-texto';
+import { extractJsonFromText } from '@/lib/agent-engine/text/extrair-json-do-texto';
 
 import { runModelCall, type LlmEdgeConfig } from '../edge/llm/run-model-call';
 import type { Logger } from '../obs/logger';

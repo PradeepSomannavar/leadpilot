@@ -1,5 +1,5 @@
 
-import { JEV_PROVIDER } from "@/lib/ai/decisao/credencial";
+import { JEV_PROVIDER } from "@/lib/ai/decision/credencial";
 
 export interface DescribedError {
   frase: string;

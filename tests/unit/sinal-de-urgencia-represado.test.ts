@@ -12,7 +12,7 @@ import {
   isRiskDetected,
   recordJevUrgency,
   type JevUrgencyAssessment,
-} from "@/lib/ai/decisao/urgencia";
+} from "@/lib/ai/decision/urgencia";
 
 const ADMIN = "22222222-2222-4222-8222-222222222222";
 const ACCEPT = { em: "2026-09-23T12:00:00.000Z", por: ADMIN };
@@ -221,7 +221,7 @@ describe("the call: status { message } with the two questions typed", () => {
     const body = String((fetchImpl.mock.calls[0]![1] as RequestInit).body);
     expect(body, "o CPF não sai da máquina: é o scrub do aceite").not.toContain("123.456.789-00");
     expect(body).toContain("[CPF]");
-    const source = readFileSync("lib/ai/decisao/urgencia.ts", "utf8");
+    const source = readFileSync("lib/ai/decision/urgencia.ts", "utf8");
     for (const notice of source.matchAll(/logger\.warn\("[^"]*",\s*\{([^}]*)\}/g)) {
       expect(notice[1], "o contexto do log do Jev não pode carregar a frase do cliente").not.toMatch(/mensagem|frase/);
     }

@@ -13,7 +13,7 @@ vi.mock("@/lib/agent-engine/edge/crm/get-lead-context", async (original) => ({
 }));
 vi.mock("@/lib/agent-engine/edge/llm/run-model-call", () => ({ runModelCall }));
 
-vi.mock("@/lib/ai/decisao/followup", () => ({
+vi.mock("@/lib/ai/decision/followup", () => ({
   consultJevInFollowup: () => ({ escolha: Promise.resolve(null), observar: observe }),
 }));
 

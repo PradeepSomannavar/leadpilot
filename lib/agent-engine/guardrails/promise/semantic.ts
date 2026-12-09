@@ -5,7 +5,7 @@ import type { Logger } from "../../obs/logger";
 import type { ProviderRegistry } from "../../edge/llm/providers";
 import { runModelCall, type LlmEdgeConfig } from "../../edge/llm/run-model-call";
 import type { LlmResolveOverride } from "../../edge/llm/credentials";
-import { extractJsonObjectFromText } from "@/lib/agent-engine/texto/extrair-json-do-texto";
+import { extractJsonObjectFromText } from "@/lib/agent-engine/text/extrair-json-do-texto";
 import type { CommercialOfferEvidence } from "./evidencias-comerciais";
 import type { ReviewContext } from "./contexto-da-revisao";
 import type { SchedulingEvidence } from "@/lib/ai/runtime/recibos-de-agendamento";

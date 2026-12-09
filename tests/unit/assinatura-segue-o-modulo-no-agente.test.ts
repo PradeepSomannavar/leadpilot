@@ -70,7 +70,7 @@ vi.mock("@/app/actions/onboarding/_shared", () => ({
   requireOnboardingCtx: vi.fn(async () => ({ orgId: ORG, userId: "u1", role: "admin" })),
   OnboardingError: class extends Error {},
 }));
-vi.mock("@/lib/ai/credenciais/guardar", async (importOriginal) => ({
+vi.mock("@/lib/ai/credentials/guardar", async (importOriginal) => ({
   ...((await importOriginal()) as Record<string, unknown>),
   saveCredential: onboarding.guardar,
 }));

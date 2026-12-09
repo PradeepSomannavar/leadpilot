@@ -6,8 +6,8 @@ import {
   firstTierCovers,
   extractNumbers,
   valueStatedVerbatim,
-} from "@/lib/ai/decisao/campo-do-negocio";
-import { FIELD_CHECK } from "@/lib/ai/decisao/tarefas";
+} from "@/lib/ai/decision/campo-do-negocio";
+import { FIELD_CHECK } from "@/lib/ai/decision/tarefas";
 import {
   checkCustomFields,
   pendingTurnMessages,

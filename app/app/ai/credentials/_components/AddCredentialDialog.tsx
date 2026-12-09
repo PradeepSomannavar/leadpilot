@@ -38,7 +38,7 @@ import {
   type ProviderWithKey,
 } from "@/lib/ai/pontos/provedores";
 import { SERVICE_IDS, SERVICE_PROVIDERS } from "@/lib/ai/pontos/provedores-de-servico";
-import { describeValidationError } from "@/lib/ai/credenciais/erro-de-validacao";
+import { describeValidationError } from "@/lib/ai/credentials/erro-de-validacao";
 import { useT } from "@/hooks/i18n/useT";
 
 /**

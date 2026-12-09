@@ -45,12 +45,12 @@ vi.mock("jose", () => ({
   createRemoteJWKSet: vi.fn(() => vi.fn()),
   jwtVerify,
 }));
-vi.mock("@/lib/ai/credenciais/host-siwc", () => ({
+vi.mock("@/lib/ai/credentials/host-siwc", () => ({
   readOrCreateSiwcHostId: vi.fn(async () => "urn:uuid:host-test"),
 }));
 
 const store = vi.hoisted(() => vi.fn(async (p: unknown) => ({ ok: true as const, id: "cred-1" })));
-vi.mock("@/lib/ai/credenciais/login-codex", () => ({
+vi.mock("@/lib/ai/credentials/login-codex", () => ({
   saveCodexLogin: store,
   disconnectCodexLogin: vi.fn(async () => true),
   readCodexLogin: vi.fn(async () => null),
@@ -72,7 +72,7 @@ vi.mock("@/lib/ai/pontos/pkce-da-assinatura", async (importOriginal) => ({
 
 import { connectCodexLogin } from "@/app/actions/settings/conectarLoginCodex";
 import { audit } from "@/lib/audit";
-import { readCodexLogin } from "@/lib/ai/credenciais/login-codex";
+import { readCodexLogin } from "@/lib/ai/credentials/login-codex";
 import { issueState } from "@/lib/calendar/google/estado";
 import { SIWC_DYNAMIC_CLIENT, readPastedCallback } from "@/lib/ai/pontos/pkce-da-assinatura";
 

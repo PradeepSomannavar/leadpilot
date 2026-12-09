@@ -2,7 +2,7 @@
 import type pg from "pg";
 import type { ModelMessage } from "ai";
 
-import type { CaseChatAuthorKind } from "@/lib/ai/conversa-do-caso/vocabulario";
+import type { CaseChatAuthorKind } from "@/lib/ai/case-conversation/vocabulario";
 
 import { runModelCall, type LlmEdgeConfig, type RunModelCallDeps } from "../edge/llm/run-model-call";
 import type { ConversationPersona } from "./conversa-do-caso/persona";

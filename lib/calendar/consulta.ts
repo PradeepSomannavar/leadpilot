@@ -1,5 +1,5 @@
 import { googleRpc } from "./google/sync-store";
-import { queryService, readService, type ServiceAvailability } from "./servicos/consulta";
+import { queryService, readService, type ServiceAvailability } from "./services/consulta";
 import { readReminderBodies } from "./lembretes";
 import type { SupabaseClient } from "@supabase/supabase-js";
 

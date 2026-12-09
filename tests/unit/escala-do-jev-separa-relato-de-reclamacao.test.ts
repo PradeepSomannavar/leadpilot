@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { MOOD_LEVELS } from "@/lib/ai/decisao/clima";
+import { MOOD_LEVELS } from "@/lib/ai/decision/clima";
 import { DEFAULT_SENTIMENT_THRESHOLD } from "@/lib/ai/prompts/sentiment";
 
 

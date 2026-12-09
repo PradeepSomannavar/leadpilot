@@ -179,7 +179,7 @@ const PAIRS: Array<{
   {
     tabela: "agent_case_chat_messages",
     coluna: "author_kind",
-    arquivo: "lib/ai/conversa-do-caso/vocabulario.ts",
+    arquivo: "lib/ai/case-conversation/vocabulario.ts",
     simbolo: "CASE_CHAT_AUTHOR_KINDS",
   },
   {

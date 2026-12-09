@@ -222,7 +222,7 @@ function columnsThatCalam(text: string): string[] {
   return [...new Set([...inCode, ...inTexts])];
 }
 
-const modulesJev: Module[] = sourceFiles(["lib/ai/decisao"]).map((abs) => ({
+const modulesJev: Module[] = sourceFiles(["lib/ai/decision"]).map((abs) => ({
   arquivo: relativePath(abs),
   texto: readFileSync(abs, "utf8"),
 }));
@@ -275,10 +275,10 @@ const textOfPaste = readFileSync(PASTE_OF_ORDERS, "utf8");
 describe("Jev never shuts up, blocks or responds to the customer", () => {
   it("the scan sees Jev's modules (positive control)", () => {
     const files = modulesJev.map((m) => m.arquivo);
-    expect(files).toContain("lib/ai/decisao/clima.ts");
-    expect(files).toContain("lib/ai/decisao/aviso.ts");
+    expect(files).toContain("lib/ai/decision/clima.ts");
+    expect(files).toContain("lib/ai/decision/aviso.ts");
 
-    expect(files).toContain("lib/ai/decisao/pedidos.ts");
+    expect(files).toContain("lib/ai/decision/pedidos.ts");
     expect(files.some((a) => a.endsWith(".test.ts")), "teste não é módulo do Jev").toBe(false);
   });
 
@@ -327,7 +327,7 @@ describe("Jev never shuts up, blocks or responds to the customer", () => {
   });
 
   it("the raw SQL from Jev's modules is read — and its writes are to Jev's tables (positive control)", () => {
-    const manipulation = modulesJev.find((m) => m.arquivo === "lib/ai/decisao/manipulacao.ts")!;
+    const manipulation = modulesJev.find((m) => m.arquivo === "lib/ai/decision/manipulacao.ts")!;
     const writes = textsDoCode(manipulation.texto).filter((t) => /\binsert\s+into\b/i.test(t));
 
     expect(writes.join(" ")).toMatch(/insert into public\.jev_observacoes/);
@@ -336,7 +336,7 @@ describe("Jev never shuts up, blocks or responds to the customer", () => {
   });
 
   it("customer requests are written only to Jev's and Central's tables, and it doesn't matter what rule the conversation passes (positive control)", () => {
-    const orders = modulesJev.find((m) => m.arquivo === "lib/ai/decisao/pedidos.ts")!;
+    const orders = modulesJev.find((m) => m.arquivo === "lib/ai/decision/pedidos.ts")!;
     expect(orders.texto).toMatch(/\.from\("jev_observacoes"\)\.insert\(/);
     expect(orders.texto).toMatch(/\.from\("llm_calls"\)\.insert\(/);
 
@@ -407,7 +407,7 @@ describe("Jev never shuts up, blocks or responds to the customer", () => {
     expect(importsOfPaste(PASTE_OF_ORDERS, textOfPaste).semOsLeitores).not.toContain("agent-engine/agent/");
     const range = achieved([{ arquivo: PASTE_OF_ORDERS, texto: importsOfPaste(PASTE_OF_ORDERS, textOfPaste).semOsLeitores }]);
     expect(range.map((m) => m.arquivo)).toEqual(
-      expect.arrayContaining(["lib/ai/decisao/pedidos.ts", "lib/ai/agents/quem-atende-a-sessao.ts", "lib/opt-out/deteccao.ts"]),
+      expect.arrayContaining(["lib/ai/decision/pedidos.ts", "lib/ai/agents/quem-atende-a-sessao.ts", "lib/opt-out/deteccao.ts"]),
     );
   });
 

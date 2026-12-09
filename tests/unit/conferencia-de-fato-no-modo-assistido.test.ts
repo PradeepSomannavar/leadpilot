@@ -22,8 +22,8 @@ import { SPINNING_DEFAULTS } from "@/lib/agent-engine/spinning/defaults";
 import {
   createClaimChecker,
   recordApprovedReplySent,
-} from "@/lib/ai/decisao/afirmacao-de-fato";
-import { FACTUAL_CLAIM_TASK } from "@/lib/ai/decisao/tarefas";
+} from "@/lib/ai/decision/afirmacao-de-fato";
+import { FACTUAL_CLAIM_TASK } from "@/lib/ai/decision/tarefas";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ACEITANTE = "22222222-2222-4222-8222-222222222222";

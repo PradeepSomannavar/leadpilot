@@ -10,12 +10,12 @@ import {
   saveCredential,
   saveLoginCredential,
   rotateCredential,
-} from "@/lib/ai/credenciais/guardar";
+} from "@/lib/ai/credentials/guardar";
 import {
   saveCodexLogin,
   readCodexLogin,
   renewWithDatabaseLock,
-} from "@/lib/ai/credenciais/login-codex";
+} from "@/lib/ai/credentials/login-codex";
 import { audit } from "@/lib/audit";
 import { CredentialUnavailableError, loadCredential } from "@/lib/ai/credentials";
 import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";

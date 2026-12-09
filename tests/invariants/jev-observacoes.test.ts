@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { QUERYING_TASK_STATES } from "@/lib/ai/decisao/config";
+import { QUERYING_TASK_STATES } from "@/lib/ai/decision/config";
 import {
   DEFAULT_JEV_OBSERVATION_RETENTION_DAYS,
   MIN_JEV_OBSERVATION_RETENTION_DAYS,
@@ -129,7 +129,7 @@ describe("jev_observacoes — isolation between organizations", () => {
 });
 
 describe("jev_observacoes — what the column accepts", () => {
-  it("the CHECK of `estado` accepts exactly STATES_QUE_QUESTION (lib/ai/decisao/config.ts)", () => {
+  it("the CHECK of `estado` accepts exactly STATES_QUE_QUESTION (lib/ai/decision/config.ts)", () => {
     const def = sql(
       "select pg_get_constraintdef(oid) from pg_constraint where conname = 'jev_observacoes_estado_check';",
     );

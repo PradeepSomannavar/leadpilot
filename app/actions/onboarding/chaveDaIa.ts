@@ -4,7 +4,7 @@
 import { revalidatePath } from "next/cache";
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { saveCredential, SUBSCRIPTION_LOGIN_ONLY_MESSAGE } from "@/lib/ai/credenciais/guardar";
+import { saveCredential, SUBSCRIPTION_LOGIN_ONLY_MESSAGE } from "@/lib/ai/credentials/guardar";
 import { setOrganizationAiDefault } from "@/lib/ai/pontos/padrao-da-organizacao";
 import { PROVIDER_IDS } from "@/lib/ai/pontos/provedores";
 import {

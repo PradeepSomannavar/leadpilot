@@ -37,7 +37,7 @@ import {
 import { useT } from "@/hooks/i18n/useT";
 import { isDecisionProvider, PROVIDERS_WITH_KEYS } from "@/lib/ai/pontos/provedores";
 import { SERVICE_PROVIDERS } from "@/lib/ai/pontos/provedores-de-servico";
-import { describeValidationError } from "@/lib/ai/credenciais/erro-de-validacao";
+import { describeValidationError } from "@/lib/ai/credentials/erro-de-validacao";
 import { WhereTextIsProcessed } from "../../_components/OndeOTextoEProcessado";
 import { RotateCredentialDialog } from "./RotateCredentialDialog";
 

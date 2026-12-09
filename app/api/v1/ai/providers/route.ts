@@ -25,7 +25,7 @@ import {
 import { ROLES, AI_POINTS, POINT_BY_ID } from "@/lib/ai/pontos/registro";
 import { CONVERSATION_PROVIDERS, isSupportedProvider, SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
 import { isSupportedServiceProvider } from "@/lib/ai/pontos/provedores-de-servico";
-import { listSubscriptionModelsOrEmpty } from "@/lib/ai/catalogo/modelos-da-assinatura";
+import { listSubscriptionModelsOrEmpty } from "@/lib/ai/catalog/modelos-da-assinatura";
 import { validateBinding } from "@/lib/ai/pontos/validar-binding";
 import { readEnvironment } from "@/lib/installation/ambiente";
 import { decideTranscription } from "@/lib/messaging/media/escada-de-transcricao";

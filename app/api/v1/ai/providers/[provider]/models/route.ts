@@ -10,8 +10,8 @@ import {
   SubscriptionModelListError,
   listSubscriptionModels,
   type SubscriptionModel,
-} from "@/lib/ai/catalogo/modelos-da-assinatura";
-import { isBatchVariant } from "@/lib/ai/catalogo/variante-em-lote";
+} from "@/lib/ai/catalog/modelos-da-assinatura";
+import { isBatchVariant } from "@/lib/ai/catalog/variante-em-lote";
 
 export const dynamic = "force-dynamic";
 

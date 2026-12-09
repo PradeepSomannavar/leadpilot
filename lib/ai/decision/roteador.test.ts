@@ -8,14 +8,14 @@ import {
   filterMembersByAudience,
 } from "@/lib/agent-engine/agent/publico-no-roteador";
 import type { ContactFacts, AgentAudience } from "@/lib/agent-engine/agent/publico-do-gatilho";
-import { recordFailure } from "@/lib/ai/decisao/disjuntor";
+import { recordFailure } from "@/lib/ai/decision/disjuntor";
 import {
   consultJevInRouter,
   MAX_MEMBERS,
   routerQuestion,
   recordJevRouter,
   type JevChoice,
-} from "@/lib/ai/decisao/roteador";
+} from "@/lib/ai/decision/roteador";
 
 const ADMIN = "22222222-2222-4222-8222-222222222222";
 const ENABLED = { jev: { ligado: true, aceite: { em: "2026-09-23T12:00:00.000Z", por: ADMIN } } };

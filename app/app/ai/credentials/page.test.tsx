@@ -29,8 +29,8 @@ vi.mock("@/lib/ai/pontos/pkce-da-assinatura", () => ({
   generateSiwcNonce: () => "nonce-de-teste",
   SIWC_DYNAMIC_CLIENT: "cliente-dinamico",
 }));
-vi.mock("@/lib/ai/credenciais/login-codex", () => ({ readCodexLogin: async () => null }));
-vi.mock("@/lib/ai/credenciais/host-siwc", () => ({ readOrCreateSiwcHostId: async () => "host-1" }));
+vi.mock("@/lib/ai/credentials/login-codex", () => ({ readCodexLogin: async () => null }));
+vi.mock("@/lib/ai/credentials/host-siwc", () => ({ readOrCreateSiwcHostId: async () => "host-1" }));
 vi.mock("@/lib/calendar/google/estado", () => ({ issueState: () => "estado-assinado" }));
 vi.mock("./_components/CredentialsList", () => ({ CredentialsList: () => null }));
 vi.mock("./_components/PainelDeLoginCodex", () => ({

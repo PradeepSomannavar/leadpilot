@@ -7,7 +7,7 @@ import { generateText, streamText, type ModelMessage } from "ai";
 import { costCents } from "@/lib/agent-engine/edge/llm/pricing";
 import { runModelCall } from "@/lib/agent-engine/edge/llm/run-model-call";
 import { toolPartsAsText } from "@/lib/agent-engine/agent/prune-tool-results";
-import { readCodexLoginRenewingIfDue } from "@/lib/ai/credenciais/login-codex";
+import { readCodexLoginRenewingIfDue } from "@/lib/ai/credentials/login-codex";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 
@@ -20,7 +20,7 @@ vi.mock("ai", () => ({
   tool: (t: unknown) => t,
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({})) }));
-vi.mock("@/lib/ai/credenciais/login-codex", () => ({
+vi.mock("@/lib/ai/credentials/login-codex", () => ({
 
 
   renewSubscriptionOnTurn: vi.fn(),

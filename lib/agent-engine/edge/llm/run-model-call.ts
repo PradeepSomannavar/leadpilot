@@ -8,8 +8,8 @@ import { z } from 'zod';
 
 import { SUBSCRIPTION_PROVIDER } from '@/lib/ai/pontos/provedores';
 import { callWithSingleRetryOn401 } from '@/lib/ai/pontos/renovacao-da-assinatura';
-import { syncSubscriptionNotice } from '@/lib/ai/credenciais/aviso-da-assinatura';
-import { renewSubscriptionOnTurn, readCodexLogin } from '@/lib/ai/credenciais/login-codex';
+import { syncSubscriptionNotice } from '@/lib/ai/credentials/aviso-da-assinatura';
+import { renewSubscriptionOnTurn, readCodexLogin } from '@/lib/ai/credentials/login-codex';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { POINT_BY_ID } from '@/lib/ai/pontos/registro';
 

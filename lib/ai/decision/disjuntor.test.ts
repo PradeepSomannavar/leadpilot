@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { consecutiveFailures, canTry, recordFailure, recordSuccess } from "@/lib/ai/decisao/disjuntor";
+import { consecutiveFailures, canTry, recordFailure, recordSuccess } from "@/lib/ai/decision/disjuntor";
 
 const T0 = 1_000_000;
 const MIN = 60_000;

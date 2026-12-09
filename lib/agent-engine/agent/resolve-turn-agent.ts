@@ -3,8 +3,8 @@ import type pg from 'pg';
 
 import { CLASSIFIER_CONTEXT_MESSAGES, MAX_CLASSIFIER_CONTEXT_MESSAGES, classifierContext } from '@/lib/ai/classifier-context';
 
-import { consultJevInRouter } from '@/lib/ai/decisao/roteador';
-import type { PointDependencies } from '@/lib/ai/decisao/ponto';
+import { consultJevInRouter } from '@/lib/ai/decision/roteador';
+import type { PointDependencies } from '@/lib/ai/decision/ponto';
 
 import type { Logger } from '../obs/logger';
 import type { LlmEdgeConfig } from '../edge/llm/run-model-call';

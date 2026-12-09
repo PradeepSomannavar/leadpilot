@@ -153,6 +153,6 @@ the first attempt met the default threshold, with no typing error reported.
 Checker of the five changed code/test files: zero errors and two
 existing warnings. No product changes to accommodate the environment.
 - The security scan of the original diff has completed; report, SARIF generated
-and regression outputs are at `evidence/security/agenda-no-turno/`.
+and regression outputs are at `evidence/security/calendar-in-turn/`.
   The scan pins `17a67d3da..1adb4ee92`; both new commits were read and tested
 separately. It is not an audit of the entire repository.

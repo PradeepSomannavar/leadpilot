@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { hasOrganizationCoverage } from "@/lib/ai/agents/quem-atende-a-sessao";
-import { FOLLOWUP_TASK } from "@/lib/ai/decisao/tarefas";
+import { FOLLOWUP_TASK } from "@/lib/ai/decision/tarefas";
 import { resolvePointModel } from "@/lib/ai/gateway-binding";
 import { DEFAULT_SENTIMENT_THRESHOLD } from "@/lib/ai/prompts/sentiment";
 import { fail } from "@/lib/api/wrappers";

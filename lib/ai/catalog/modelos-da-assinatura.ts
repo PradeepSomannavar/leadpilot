@@ -1,5 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
-import { readCodexLoginRenewingIfDue } from "@/lib/ai/credenciais/login-codex";
+import { readCodexLoginRenewingIfDue } from "@/lib/ai/credentials/login-codex";
 import { OPENAI_MODELS_ENDPOINT } from "@/lib/agent-engine/edge/llm/providers";
 import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
 

@@ -1,7 +1,7 @@
 import { guardServiceEffect } from "@/lib/customer-service/fronteira-server";
 import { currentExecutionBoundary } from "@/lib/customer-service/fronteira-server";
-import { updateServiceSources } from "@/lib/calendar/servicos/consulta";
-import { serviceExecution, serviceReceipt, serviceRpc } from "@/lib/calendar/servicos/escrita";
+import { updateServiceSources } from "@/lib/calendar/services/consulta";
+import { serviceExecution, serviceReceipt, serviceRpc } from "@/lib/calendar/services/escrita";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { randomUUID } from "node:crypto";
 import type { Json } from "@/lib/database.types";

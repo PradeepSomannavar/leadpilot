@@ -2,8 +2,8 @@
 import type pg from "pg";
 import { describe, expect, it, vi } from "vitest";
 
-import { consultJevInFollowup, followupQuestion, type FollowupInput } from "@/lib/ai/decisao/followup";
-import { MAX_OUTPUTS, FOLLOWUP_TASK } from "@/lib/ai/decisao/tarefas";
+import { consultJevInFollowup, followupQuestion, type FollowupInput } from "@/lib/ai/decision/followup";
+import { MAX_OUTPUTS, FOLLOWUP_TASK } from "@/lib/ai/decision/tarefas";
 
 const ADMIN = "22222222-2222-4222-8222-222222222222";
 const CONSENT = { em: "2026-09-23T12:00:00.000Z", por: ADMIN };

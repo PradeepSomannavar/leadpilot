@@ -4,7 +4,7 @@ import { expect, test } from "./helpers/test";
 
 import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
 import { AI_POINTS } from "@/lib/ai/pontos/registro";
-import { MODELS_DEV_SOURCE, syncNativeModels } from "@/lib/ai/catalogo/models-dev";
+import { MODELS_DEV_SOURCE, syncNativeModels } from "@/lib/ai/catalog/models-dev";
 
 import { readCredentials, loginAsAdmin, type E2eCredentials } from "./helpers/login-admin";
 

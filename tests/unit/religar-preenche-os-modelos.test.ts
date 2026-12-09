@@ -4,9 +4,9 @@ import { NextRequest } from "next/server";
 import { POST } from "@/app/api/v1/ai/credentials/[id]/revalidate/route";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { renewWithDatabaseLock } from "@/lib/ai/credenciais/login-codex";
-import { listSubscriptionModels } from "@/lib/ai/catalogo/modelos-da-assinatura";
-import { closeSubscriptionNotice } from "@/lib/ai/credenciais/aviso-da-assinatura";
+import { renewWithDatabaseLock } from "@/lib/ai/credentials/login-codex";
+import { listSubscriptionModels } from "@/lib/ai/catalog/modelos-da-assinatura";
+import { closeSubscriptionNotice } from "@/lib/ai/credentials/aviso-da-assinatura";
 import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
@@ -18,11 +18,11 @@ vi.mock("@/lib/logger", () => ({
 }));
 vi.mock("@/lib/ai/provider-validators", () => ({ validateProviderKey: vi.fn() }));
 vi.mock("@/lib/ai/pontos/pkce-da-assinatura", () => ({ renewWithRefreshToken: vi.fn() }));
-vi.mock("@/lib/ai/credenciais/login-codex", () => ({ renewWithDatabaseLock: vi.fn() }));
-vi.mock("@/lib/ai/credenciais/aviso-da-assinatura", () => ({
+vi.mock("@/lib/ai/credentials/login-codex", () => ({ renewWithDatabaseLock: vi.fn() }));
+vi.mock("@/lib/ai/credentials/aviso-da-assinatura", () => ({
   closeSubscriptionNotice: vi.fn(async () => "resolvido"),
 }));
-vi.mock("@/lib/ai/catalogo/modelos-da-assinatura", () => ({
+vi.mock("@/lib/ai/catalog/modelos-da-assinatura", () => ({
   SubscriptionModelListError: class FailureToListTemplatesOfSignature extends Error {
     motivo = "http_401";
     status = 401;

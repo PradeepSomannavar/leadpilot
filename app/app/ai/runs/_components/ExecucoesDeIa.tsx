@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
-import { JEV_PROVIDER } from "@/lib/ai/decisao/credencial";
+import { JEV_PROVIDER } from "@/lib/ai/decision/credencial";
 import { RoutingResults } from "./RoteamentoResultados";
 
 /**

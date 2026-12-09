@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
 import { detectHumanHandoffRequest } from "@/lib/agent-engine/agent/human-handoff";
-import { readJevConfig } from "@/lib/ai/decisao/config";
-import { STOP_REQUEST_TASK } from "@/lib/ai/decisao/tarefas";
+import { readJevConfig } from "@/lib/ai/decision/config";
+import { STOP_REQUEST_TASK } from "@/lib/ai/decision/tarefas";
 import { NOTICE_POLICIES } from "@/lib/ai/inbox-destino";
 import {
   RULE_NOTICES,
@@ -19,7 +19,7 @@ import {
   type RequestsInput,
   type TurnFacts,
   type RuleMatch,
-} from "@/lib/ai/decisao/pedidos";
+} from "@/lib/ai/decision/pedidos";
 import { isOptOutRequest } from "@/lib/opt-out/deteccao";
 import { applyCurrentRule as regraDoWorker } from "@/workers/ai-sentiment-worker.pedidos";
 

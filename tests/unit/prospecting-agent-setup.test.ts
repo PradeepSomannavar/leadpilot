@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   platform: vi.fn(),
   catalogoDaConta: vi.fn(async (): Promise<Array<Record<string, unknown>>> => []),
 }));
-vi.mock("@/lib/ai/catalogo/modelos-da-assinatura", () => ({
+vi.mock("@/lib/ai/catalog/modelos-da-assinatura", () => ({
   listSubscriptionModelsOrEmpty: mocks.catalogoDaConta,
 }));
 vi.mock("@/lib/ai/agents/publish", () => ({ publishAgentVersion: mocks.publish }));

@@ -65,7 +65,7 @@ import { HANDOFF_REASON_ORCAMENTO } from '../edge/llm/orcamento';
 import { bindingOrNull } from '../edge/llm/binding-do-ponto';
 import { openMirrorRejectedNotice, mirrorLeadStageToCrm } from '../edge/crm/move-lead-stage';
 import { insertInboxItem } from '../db/repository';
-import { createClaimChecker } from '@/lib/ai/decisao/afirmacao-de-fato';
+import { createClaimChecker } from '@/lib/ai/decision/afirmacao-de-fato';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { moveLeadToHandoffStage } from '@/lib/leads/handoff-stage-move';
 import { detectUrgencySignal } from '../guardrails/sinal-de-urgencia';
@@ -321,9 +321,9 @@ import {
   askJevAboutManipulation,
   recordJevManipulation,
   type JevManipulationAssessment,
-} from '@/lib/ai/decisao/manipulacao';
-import type { PointDependencies } from '@/lib/ai/decisao/ponto';
-import { askJevAboutUrgency, recordJevUrgency } from '@/lib/ai/decisao/urgencia';
+} from '@/lib/ai/decision/manipulacao';
+import type { PointDependencies } from '@/lib/ai/decision/ponto';
+import { askJevAboutUrgency, recordJevUrgency } from '@/lib/ai/decision/urgencia';
 import { organizationFacts } from './fatos-da-organizacao';
 import { organizationTimeZone } from './fuso-da-org';
 import { holidayBlock, isNationalHolidayInTimeZone, readTurnHoliday } from './feriado-nacional';

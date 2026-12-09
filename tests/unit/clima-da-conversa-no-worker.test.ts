@@ -27,11 +27,11 @@ vi.mock("@/lib/crypto/aes_gcm", () => ({
 import { generateObject } from "ai";
 
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
-import { MOOD_LEVELS } from "@/lib/ai/decisao/clima";
-import { recordFailure } from "@/lib/ai/decisao/disjuntor";
-import { REQUEST_NOTICES } from "@/lib/ai/decisao/pedidos";
-import { JEV_NOTICE, JEV_NEXT_STEPS } from "@/lib/ai/decisao/textos";
-import { LEGACY_JEV_NOTICE_TITLES } from "@/lib/ai/decisao/textos";
+import { MOOD_LEVELS } from "@/lib/ai/decision/clima";
+import { recordFailure } from "@/lib/ai/decision/disjuntor";
+import { REQUEST_NOTICES } from "@/lib/ai/decision/pedidos";
+import { JEV_NOTICE, JEV_NEXT_STEPS } from "@/lib/ai/decision/textos";
+import { LEGACY_JEV_NOTICE_TITLES } from "@/lib/ai/decision/textos";
 import { DEFAULT_SENTIMENT_THRESHOLD } from "@/lib/ai/prompts/sentiment";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { translate } from "@/lib/i18n/dicionario";

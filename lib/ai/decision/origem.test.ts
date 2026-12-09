@@ -46,10 +46,10 @@ vi.mock("@/lib/logger", () => ({
   logger: { warn: () => undefined, info: () => undefined, error: () => undefined, debug: () => undefined },
 }));
 
-import { decide } from "@/lib/ai/decisao/cliente";
-import { TYPESAFE_MODEL, OPENROUTER_MODEL, sourceModel, DEFAULT_SOURCE, credentialProvider } from "@/lib/ai/decisao/origem";
-import { decideAtPoint, taskDestination } from "@/lib/ai/decisao/ponto";
-import { MOOD_TASK } from "@/lib/ai/decisao/tarefas";
+import { decide } from "@/lib/ai/decision/cliente";
+import { TYPESAFE_MODEL, OPENROUTER_MODEL, sourceModel, DEFAULT_SOURCE, credentialProvider } from "@/lib/ai/decision/origem";
+import { decideAtPoint, taskDestination } from "@/lib/ai/decision/ponto";
+import { MOOD_TASK } from "@/lib/ai/decision/tarefas";
 import { validateTypeSafeKey } from "@/lib/ai/provider-validators";
 
 const ORG = "11111111-1111-4111-8111-111111111111";

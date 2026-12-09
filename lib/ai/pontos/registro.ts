@@ -379,7 +379,7 @@ export const AI_POINTS: readonly AiPoint[] = [
       "Reads the reply the assistant is about to send and checks, against the evidence consulted in this turn, whether what it says about the business is written there — or whether the material says the opposite.",
     papel: "proteger",
     exige: {},
-    emissor: "lib/ai/decisao/afirmacao-de-fato.ts",
+    emissor: "lib/ai/decision/afirmacao-de-fato.ts",
     sintomaDeFalha:
       "The agent tells the customer a time, a price or an address that isn't in any material, and the person goes to the store or the front desk for something that isn't true.",
     registraEm: "llm_calls",

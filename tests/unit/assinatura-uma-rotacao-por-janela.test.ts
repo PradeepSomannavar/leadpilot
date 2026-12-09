@@ -7,7 +7,7 @@ vi.hoisted(() => {
 import {
   LOCK_WINDOW_MS,
   readCodexLoginRenewingIfDue,
-} from "@/lib/ai/credenciais/login-codex";
+} from "@/lib/ai/credentials/login-codex";
 import type { CodexTokens } from "@/lib/ai/pontos/pkce-da-assinatura";
 import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
 import {
@@ -16,7 +16,7 @@ import {
   nextRenewalAt,
 } from "@/lib/ai/pontos/renovacao-da-assinatura";
 import { bufToBytea, byteaToBuffer, decryptKey, encryptKey } from "@/lib/crypto/aes_gcm";
-import { closeSubscriptionNotice } from "@/lib/ai/credenciais/aviso-da-assinatura";
+import { closeSubscriptionNotice } from "@/lib/ai/credentials/aviso-da-assinatura";
 
 import { FakeSupabase } from "./helpers/fake-ai-credentials";
 
@@ -29,7 +29,7 @@ vi.mock("@/lib/ai/provider-validators", () => ({ validateProviderKey: vi.fn() })
 vi.mock("@/lib/logger", () => ({
   logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
-vi.mock("@/lib/ai/credenciais/aviso-da-assinatura", () => ({
+vi.mock("@/lib/ai/credentials/aviso-da-assinatura", () => ({
   closeSubscriptionNotice: vi.fn(async () => "resolvido"),
 }));
 

@@ -9,7 +9,7 @@ vi.mock("@/lib/env", () => ({
   },
 }));
 
-import { decide, JEV_MODEL, DEFAULT_TIMEOUT_MS } from "@/lib/ai/decisao/cliente";
+import { decide, JEV_MODEL, DEFAULT_TIMEOUT_MS } from "@/lib/ai/decision/cliente";
 
 const KEY = "tsk_teste";
 const QUESTIONS = {

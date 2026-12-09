@@ -2,7 +2,7 @@ import { serviceFromMessage } from "@/lib/customer-service/origem-mensagem";
 /** Handler: ai-handoff-from-sentiment.v1 */
 
 import type { EventHandler, HandlerResult } from "@/lib/event-log/dispatcher";
-import { MOOD_KEYS } from "@/lib/ai/decisao/metadados-do-clima";
+import { MOOD_KEYS } from "@/lib/ai/decision/metadados-do-clima";
 import { triggerHandoff } from "@/lib/ai/handoff/orchestrator";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";

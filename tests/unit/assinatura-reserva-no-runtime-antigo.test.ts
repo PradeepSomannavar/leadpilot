@@ -11,7 +11,7 @@ vi.mock("@ai-sdk/openai", () => ({
 }));
 
 const readLogin = vi.fn(async (): Promise<unknown> => null);
-vi.mock("@/lib/ai/credenciais/login-codex", () => ({
+vi.mock("@/lib/ai/credentials/login-codex", () => ({
   readCodexLoginRenewingIfDue: readLogin,
 }));
 

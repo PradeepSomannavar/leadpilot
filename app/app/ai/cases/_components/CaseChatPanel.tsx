@@ -10,7 +10,7 @@ import { CitationButton } from "@/components/ai/CitationButton";
 import { useCaseChat, useAskCase, type CaseChatMessage } from "@/hooks/ai/useCaseChat";
 import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
-import { failurePhrase } from "@/lib/ai/conversa-do-caso/frases";
+import { failurePhrase } from "@/lib/ai/case-conversation/frases";
 import { ApiError } from "@/lib/api/types";
 import { ChatCircle, PaperPlaneTilt, Warning } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";

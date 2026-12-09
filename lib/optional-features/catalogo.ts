@@ -3,7 +3,7 @@ import { MODULES_NOT_YET_ENABLEABLE, OPTIONAL_MODULES, OPTIONAL_MODULES_BY_FLAG,
 import { catalogModule } from "@/lib/modules/catalogo";
 import { NAV_CATALOG, type NavMetadata } from "@/lib/navigation/catalogo";
 import { channelSalesEnabled } from "@/lib/conversions/venda-pelo-canal";
-import { readJevConfig } from "@/lib/ai/decisao/config";
+import { readJevConfig } from "@/lib/ai/decision/config";
 import { enabledCapabilities, type OrganizationCapability } from "@/lib/organization/capacidades";
 import { shouldKeepConversationWithHandlingAgent } from "@/lib/schemas/routing";
 import { signatureConfig } from "@/lib/messaging/assinatura";

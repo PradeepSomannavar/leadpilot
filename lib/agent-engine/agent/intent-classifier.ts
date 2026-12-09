@@ -1,7 +1,7 @@
 
 import type pg from 'pg';
 
-import { extractJsonObjectFromText } from '@/lib/agent-engine/texto/extrair-json-do-texto';
+import { extractJsonObjectFromText } from '@/lib/agent-engine/text/extrair-json-do-texto';
 import { classifierContext, type ClassifierContextMessage } from '@/lib/ai/classifier-context';
 
 import type { Logger } from '../obs/logger';

@@ -1,5 +1,5 @@
 
-import type { Answer } from "@/lib/ai/decisao/cliente";
+import type { Answer } from "@/lib/ai/decision/cliente";
 
 
 export const CLAIM_THRESHOLD = 0.7;

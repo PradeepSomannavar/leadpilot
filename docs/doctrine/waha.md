@@ -26,7 +26,7 @@ ambiguous layer and constructions with trapped pronoun ("escribirme"). To see th
 in effect without relying on this line:
 `sed -n '/PALAVRAS_DE_OPT_OUT/,/^]/p' lib/opt-out/deteccao.ts | grep -E '^ *"'`, and the control phrases in
   `tests/unit/opt-out-deteccao.test.ts`.
-The Jev (`lib/ai/decisao/pedidos.ts`) is only asked where this rule said no, and never blocks
+The Jev (`lib/ai/decision/pedidos.ts`) is only asked where this rule said no, and never blocks
 nobody — at most opens a notice in the Central ("Warn the team"): the rule remains the only one that blocks
   (cerca: `tests/unit/jev-nunca-cala-bloqueia-nem-responde.test.ts`).
 - Media: upload to Supabase Storage first, pass URL to WAHA (not inline base64)

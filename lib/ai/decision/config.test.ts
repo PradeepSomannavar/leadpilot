@@ -8,7 +8,7 @@ import {
   merge,
   type ConfigChange,
   type SavedTask,
-} from "@/lib/ai/decisao/config";
+} from "@/lib/ai/decision/config";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ADMIN = "22222222-2222-4222-8222-222222222222";

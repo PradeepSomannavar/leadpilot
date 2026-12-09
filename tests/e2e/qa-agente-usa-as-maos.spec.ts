@@ -79,7 +79,7 @@ const CAPABILITIES_OF_TESTE = WITHOUT_OPERATION
 const PROMPT_KIND = process.env.QA_PROMPT === "atendimento" ? "atendimento" : "operador";
 const PROMPT = PROMPT_KIND === "atendimento" ? PROMPT_SERVICE : PROMPT_OPERADOR;
 
-const SHIFTS = path.join(SAIDA, "medicao-vazamento", "turnos");
+const SHIFTS = path.join(SAIDA, "measurement-leak", "turnos");
 
 const SCENARIOS_CUSTOMER = [
   {

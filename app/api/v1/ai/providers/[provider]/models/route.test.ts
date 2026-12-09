@@ -6,15 +6,15 @@ import { fail } from "@/lib/api/wrappers";
 import {
   SubscriptionModelListError,
   listSubscriptionModels,
-} from "@/lib/ai/catalogo/modelos-da-assinatura";
+} from "@/lib/ai/catalog/modelos-da-assinatura";
 import { createClient } from "@/lib/supabase/server";
 import type { AuthUser } from "@/lib/auth/types";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 // The real module stays importable (the route uses `FalhaAoListarModelosDaAssinatura`
 // to pass the failure reason to the operator, #2602); only the listing is a double.
-vi.mock("@/lib/ai/catalogo/modelos-da-assinatura", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/ai/catalogo/modelos-da-assinatura")>()),
+vi.mock("@/lib/ai/catalog/modelos-da-assinatura", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/ai/catalog/modelos-da-assinatura")>()),
   listSubscriptionModels: vi.fn(),
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));

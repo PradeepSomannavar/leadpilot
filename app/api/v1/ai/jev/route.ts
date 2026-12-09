@@ -9,7 +9,7 @@ import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { llmEdgeConfigFromEnv, hasUsualAi } from "@/lib/agent-engine/edge/llm/credentials";
 import { effectiveLayers } from "@/lib/agent-engine/guardrails/camadas-da-org";
 import { hasOrganizationCoverage } from "@/lib/ai/agents/quem-atende-a-sessao";
-import { credentialInUseByJev, JEV_PROVIDER } from "@/lib/ai/decisao/credencial";
+import { credentialInUseByJev, JEV_PROVIDER } from "@/lib/ai/decision/credencial";
 import {
   STATE_BY_MODE,
   TASK_STATES,
@@ -18,13 +18,13 @@ import {
   readJevConfig,
   type JevConfig,
   type ConfigChange,
-} from "@/lib/ai/decisao/config";
-import { MOOD_KEYS, type MoodEngine } from "@/lib/ai/decisao/metadados-do-clima";
+} from "@/lib/ai/decision/config";
+import { MOOD_KEYS, type MoodEngine } from "@/lib/ai/decision/metadados-do-clima";
 import {
   JEV_SOURCES,
   credentialProvider,
   type JevSource,
-} from "@/lib/ai/decisao/origem";
+} from "@/lib/ai/decision/origem";
 import {
   stateWhenEnabled,
   effectiveTaskState,
@@ -43,8 +43,8 @@ import {
   isTaskMissingWorkflow,
   isTaskMissingRouter,
   type NoAgentReason,
-} from "@/lib/ai/decisao/tarefas";
-import { NETWORK_UNAVAILABLE_CODES } from "@/lib/ai/decisao/textos";
+} from "@/lib/ai/decision/tarefas";
+import { NETWORK_UNAVAILABLE_CODES } from "@/lib/ai/decision/textos";
 import { DEFAULT_CLASSIFIER_MODEL } from "@/lib/ai/gateway";
 import { resolvePointModel } from "@/lib/ai/gateway-binding";
 import { NOTICE_REFERENCES } from "@/lib/ai/inbox-destino";

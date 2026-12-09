@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { recordJevFollowup, type JevChoice } from "@/lib/ai/decisao/followup";
+import { recordJevFollowup, type JevChoice } from "@/lib/ai/decision/followup";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {

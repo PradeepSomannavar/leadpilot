@@ -1,6 +1,6 @@
 
 import { byteaToBuffer, decryptKey } from "@/lib/crypto/aes_gcm";
-import { saveLoginCredential, rotateCredential } from "@/lib/ai/credenciais/guardar";
+import { saveLoginCredential, rotateCredential } from "@/lib/ai/credentials/guardar";
 import { isModuleEnabled } from "@/lib/installation/modulos";
 import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
 import {
@@ -10,7 +10,7 @@ import {
   renewIfDue,
 } from "@/lib/ai/pontos/renovacao-da-assinatura";
 import { logger } from "@/lib/logger";
-import { closeSubscriptionNotice } from "@/lib/ai/credenciais/aviso-da-assinatura";
+import { closeSubscriptionNotice } from "@/lib/ai/credentials/aviso-da-assinatura";
 import { renewWithRefreshToken, type CodexTokens } from "@/lib/ai/pontos/pkce-da-assinatura";
 import type { createAdminClient } from "@/lib/supabase/admin";
 

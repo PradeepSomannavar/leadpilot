@@ -26,8 +26,8 @@ import {
   checkClaims,
   createClaimChecker,
   claimQuestions,
-} from "@/lib/ai/decisao/afirmacao-de-fato";
-import { FACTUAL_CLAIM_TASK } from "@/lib/ai/decisao/tarefas";
+} from "@/lib/ai/decision/afirmacao-de-fato";
+import { FACTUAL_CLAIM_TASK } from "@/lib/ai/decision/tarefas";
 
 const notices = vi.hoisted(() => [] as Array<[string, Record<string, unknown>]>);
 vi.mock("@/lib/logger", () => ({

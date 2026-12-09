@@ -84,7 +84,7 @@ import {
   type WaitToPlan,
   type RawWaitProposal,
 } from './followup-flow-classify';
-import { consultJevInFollowup } from '@/lib/ai/decisao/followup';
+import { consultJevInFollowup } from '@/lib/ai/decision/followup';
 import { sendWithConfigurableOptOut } from "@/lib/prospecting/saida-configuravel";
 import { wordingAllowedInWindow } from "@/lib/followup/variacoes-do-passo";
 import { loadRecentCopies, loadSpinningKnobs } from "../spinning/store";

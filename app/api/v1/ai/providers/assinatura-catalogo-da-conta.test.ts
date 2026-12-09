@@ -10,7 +10,7 @@ const database = vi.hoisted(() => ({
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-vi.mock("@/lib/ai/credenciais/login-codex", () => ({
+vi.mock("@/lib/ai/credentials/login-codex", () => ({
   readCodexLoginRenewingIfDue: vi.fn(async () => ({ access_token: "at" })),
 }));
 

@@ -5,14 +5,14 @@ import { headers } from "next/headers";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { z } from "zod";
 
-import { disconnectCodexLogin, saveCodexLogin, readCodexLogin } from "@/lib/ai/credenciais/login-codex";
-import { closeSubscriptionNotice } from "@/lib/ai/credenciais/aviso-da-assinatura";
+import { disconnectCodexLogin, saveCodexLogin, readCodexLogin } from "@/lib/ai/credentials/login-codex";
+import { closeSubscriptionNotice } from "@/lib/ai/credentials/aviso-da-assinatura";
 import {
   SubscriptionModelListError,
   listSubscriptionModels,
-} from "@/lib/ai/catalogo/modelos-da-assinatura";
+} from "@/lib/ai/catalog/modelos-da-assinatura";
 import { logger } from "@/lib/logger";
-import { readOrCreateSiwcHostId } from "@/lib/ai/credenciais/host-siwc";
+import { readOrCreateSiwcHostId } from "@/lib/ai/credentials/host-siwc";
 import {
   SIWC_DYNAMIC_CLIENT,
   JWKS_ENDPOINT,

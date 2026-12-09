@@ -1,6 +1,6 @@
 import type pg from 'pg';
 import { costCents } from '@/lib/agent-engine/edge/llm/pricing';
-import type { JevChoice } from '@/lib/ai/decisao/roteador';
+import type { JevChoice } from '@/lib/ai/decision/roteador';
 import type { TurnAgentResolution } from './resolve-turn-agent';
 import { logger } from '@/lib/logger';
 

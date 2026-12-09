@@ -2,16 +2,16 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const MIGRADOS: ReadonlyArray<{ caminho: string; helper: string }> = [
-  { caminho: "lib/agent-engine/agent/compaction.ts", helper: "@/lib/agent-engine/texto/extrair-json-do-texto" },
-  { caminho: "lib/agent-engine/agent/abertura/checkpoint.ts", helper: "@/lib/agent-engine/texto/extrair-json-do-texto" },
-  { caminho: "lib/agent-engine/flywheel/live.ts", helper: "@/lib/agent-engine/texto/extrair-json-do-texto" },
-  { caminho: "lib/agent-engine/agent/intent-classifier.ts", helper: "@/lib/agent-engine/texto/extrair-json-do-texto" },
+  { caminho: "lib/agent-engine/agent/compaction.ts", helper: "@/lib/agent-engine/text/extrair-json-do-texto" },
+  { caminho: "lib/agent-engine/agent/abertura/checkpoint.ts", helper: "@/lib/agent-engine/text/extrair-json-do-texto" },
+  { caminho: "lib/agent-engine/flywheel/live.ts", helper: "@/lib/agent-engine/text/extrair-json-do-texto" },
+  { caminho: "lib/agent-engine/agent/intent-classifier.ts", helper: "@/lib/agent-engine/text/extrair-json-do-texto" },
 
-  { caminho: "lib/onboarding/sugerir-funil.ts", helper: "@/lib/agent-engine/texto/extrair-json-do-texto" },
-  { caminho: "lib/agent-engine/agent/flow-validate.ts", helper: "@/lib/agent-engine/texto/extrair-json-do-texto" },
-  { caminho: "lib/agent-engine/agent/followup-flow-classify.ts", helper: "@/lib/agent-engine/texto/extrair-json-do-texto" },
-  { caminho: "lib/agent-engine/guardrails/jailbreak/classifier.ts", helper: "@/lib/agent-engine/texto/extrair-json-do-texto" },
-  { caminho: "lib/agent-engine/guardrails/promise/semantic.ts", helper: "@/lib/agent-engine/texto/extrair-json-do-texto" },
+  { caminho: "lib/onboarding/sugerir-funil.ts", helper: "@/lib/agent-engine/text/extrair-json-do-texto" },
+  { caminho: "lib/agent-engine/agent/flow-validate.ts", helper: "@/lib/agent-engine/text/extrair-json-do-texto" },
+  { caminho: "lib/agent-engine/agent/followup-flow-classify.ts", helper: "@/lib/agent-engine/text/extrair-json-do-texto" },
+  { caminho: "lib/agent-engine/guardrails/jailbreak/classifier.ts", helper: "@/lib/agent-engine/text/extrair-json-do-texto" },
+  { caminho: "lib/agent-engine/guardrails/promise/semantic.ts", helper: "@/lib/agent-engine/text/extrair-json-do-texto" },
 ];
 
 describe("extract-json-from-text — owner's fence (no fragile parser re-germinates)", () => {

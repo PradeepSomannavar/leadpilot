@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
 
   jev: vi.fn(() => ({ estado: Promise.resolve('desligada'), escolha: Promise.resolve(null), observar: vi.fn() })),
 }));
-vi.mock('@/lib/ai/decisao/roteador', () => ({ consultJevInRouter: mocks.jev }));
+vi.mock('@/lib/ai/decision/roteador', () => ({ consultJevInRouter: mocks.jev }));
 vi.mock('@/lib/agent-engine/agent/router-config', () => ({ loadActiveRouter: mocks.router }));
 vi.mock('@/lib/agent-engine/agent/intent-classifier', () => ({ classifyIntent: mocks.classify }));
 vi.mock('@/lib/agent-engine/agent/agent-config', () => ({

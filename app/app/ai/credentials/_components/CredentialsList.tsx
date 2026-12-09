@@ -17,9 +17,9 @@ import {
   type CredentialRow,
   type ServiceProvider,
 } from "@/hooks/ai/useCredentials";
-import { credentialInUseByJev } from "@/lib/ai/decisao/credencial";
-import type { JevSource } from "@/lib/ai/decisao/origem";
-import { jevKeyDeletionNotice } from "@/lib/ai/decisao/textos";
+import { credentialInUseByJev } from "@/lib/ai/decision/credencial";
+import type { JevSource } from "@/lib/ai/decision/origem";
+import { jevKeyDeletionNotice } from "@/lib/ai/decision/textos";
 import { useT } from "@/hooks/i18n/useT";
 import { CredentialCard } from "./CredentialCard";
 import { AddCredentialDialog } from "./AddCredentialDialog";

@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { saveCredential, SUBSCRIPTION_LOGIN_ONLY_MESSAGE } from "@/lib/ai/credenciais/guardar";
+import { saveCredential, SUBSCRIPTION_LOGIN_ONLY_MESSAGE } from "@/lib/ai/credentials/guardar";
 import { IDS_WITH_KEYS } from "@/lib/ai/pontos/provedores";
 import { SERVICE_IDS } from "@/lib/ai/pontos/provedores-de-servico";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -108,7 +108,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   // The core — encrypt, save, audit and validate in the background — lives in
-  // `lib/ai/credenciais/guardar.ts` because the wizard needs exactly the same …
+  // `lib/ai/credentials/guardar.ts` because the wizard needs exactly the same …
   const stored = await saveCredential({
     admin: createAdminClient(),
     orgId: activeOrg.orgId,

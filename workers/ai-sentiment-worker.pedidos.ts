@@ -7,13 +7,13 @@ import { detectHumanHandoffRequest, isLeadInHandoff } from "@/lib/agent-engine/a
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { messageBody, type MessageBodyRow } from "@/lib/agent-engine/edge/crm/get-lead-context";
 import { hasSessionCoverage, coverageLabels } from "@/lib/ai/agents/quem-atende-a-sessao";
-import type { JevConfig } from "@/lib/ai/decisao/config";
+import type { JevConfig } from "@/lib/ai/decision/config";
 import {
   observeRequests,
   type CurrentConversation,
   type ObservedRequests,
   type RuleMatch,
-} from "@/lib/ai/decisao/pedidos";
+} from "@/lib/ai/decision/pedidos";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
 import { isLikelyOptOut, isOptOutRequest } from "@/lib/opt-out/deteccao";

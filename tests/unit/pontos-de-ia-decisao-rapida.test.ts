@@ -12,7 +12,7 @@ const CALL = /ponto:\s*["']([a-z_]+)["']/g;
 
 function callers(): Map<string, { arquivo: string; fonte: string }[]> {
   const map = new Map<string, { arquivo: string; fonte: string }[]>();
-  for (const abs of sourceFiles(["lib/ai/decisao"])) {
+  for (const abs of sourceFiles(["lib/ai/decision"])) {
     const source = readFileSync(abs, "utf8");
     for (const m of source.matchAll(CALL)) {
       const list = map.get(m[1]!) ?? [];
@@ -84,7 +84,7 @@ describe("quick decision: registration × Jev's caller", () => {
   it("each caller's module has people using it outside of lib/ai/decision", () => {
     const out = sourceFiles(["app", "lib", "workers", "components", "hooks"])
       .map(relativePath)
-      .filter((c) => !c.startsWith("lib/ai/decisao/"))
+      .filter((c) => !c.startsWith("lib/ai/decision/"))
       .map((c) => readFileSync(c, "utf8"));
     const withoutConsumer = tagged.flatMap((p) =>
       (byPoint.get(p.id) ?? [])
@@ -109,7 +109,7 @@ describe("quick decision: registration × Jev's caller", () => {
 
   const raizes = sourceFiles(["app", "lib", "workers", "components", "hooks"])
     .map(relativePath)
-    .filter((c) => c !== "lib/ai/decisao/ponto.ts")
+    .filter((c) => c !== "lib/ai/decision/ponto.ts")
     .map((c) => ({ arquivo: c, chamadas: pointsOfCalls(readFileSync(c, "utf8")) }))
     .filter((c) => c.chamadas.length > 0);
 
@@ -122,12 +122,12 @@ describe("quick decision: registration × Jev's caller", () => {
     expect(soltos, "chamada ao Jev sem ponto marcado (ou com o ponto numa variável)").toEqual([]);
   });
 
-  it("the module that calls without a period has people using it outside of lib/ai/decisao", () => {
+  it("the module that calls without a period has people using it outside of lib/ai/decision", () => {
     const withoutPoint = raizes.filter((r) => r.chamadas.includes(null)).map((r) => r.arquivo);
-    expect(withoutPoint, "a chamada sem ponto dos pedidos do cliente (controle positivo)").toContain("lib/ai/decisao/pedidos.ts");
+    expect(withoutPoint, "a chamada sem ponto dos pedidos do cliente (controle positivo)").toContain("lib/ai/decision/pedidos.ts");
     const out = sourceFiles(["app", "lib", "workers", "components", "hooks"])
       .map(relativePath)
-      .filter((c) => !c.startsWith("lib/ai/decisao/"))
+      .filter((c) => !c.startsWith("lib/ai/decision/"))
       .map((c) => readFileSync(c, "utf8"));
     const withoutConsumer = withoutPoint
       .map((c) => c.replace(/\.tsx?$/, ""))

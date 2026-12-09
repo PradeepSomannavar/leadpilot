@@ -5,7 +5,7 @@ import { audit } from "@/lib/audit";
 import { createMcpAgentDraft } from "@/lib/ai/agents/create-draft";
 import { publishAgentVersion } from "@/lib/ai/agents/publish";
 import { chooseProviderModel } from "@/lib/ai/agents/escolher-modelo";
-import { listSubscriptionModelsOrEmpty } from "@/lib/ai/catalogo/modelos-da-assinatura";
+import { listSubscriptionModelsOrEmpty } from "@/lib/ai/catalog/modelos-da-assinatura";
 import { defaultOnboardingCapabilities } from "@/lib/ai/agents/capacidades-padrao";
 import { versionCreateSchema } from "@/lib/ai/agents/validation";
 import { lockRouter, writeRouterMembers } from "@/lib/ai/agents/router-members";

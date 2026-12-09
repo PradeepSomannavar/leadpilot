@@ -8,15 +8,15 @@ import { resolveConversationAgent } from "@/lib/ai/agents/agente-da-conversa";
 import { isAgentServing, needsLegacyRecovery } from "@/lib/ai/agents/no-ar";
 import { canSpendOnAi } from "@/lib/ai/budget/pode-gastar";
 import { computeCost } from "@/lib/ai/cost";
-import { postNoticeToInbox, closeJevNotice } from "@/lib/ai/decisao/aviso";
-import { JEV_MODEL } from "@/lib/ai/decisao/cliente";
-import { measureMood, type MeasuredMood } from "@/lib/ai/decisao/clima";
-import { readJevConfig } from "@/lib/ai/decisao/config";
-import { consecutiveFailures } from "@/lib/ai/decisao/disjuntor";
-import { MOOD_KEYS, type MoodEngine } from "@/lib/ai/decisao/metadados-do-clima";
-import { notifyTeam, REQUEST_TASKS, type ObservedRequests } from "@/lib/ai/decisao/pedidos";
-import { effectiveTaskState, MOOD_TASK } from "@/lib/ai/decisao/tarefas";
-import { jevErrorCode } from "@/lib/ai/decisao/textos";
+import { postNoticeToInbox, closeJevNotice } from "@/lib/ai/decision/aviso";
+import { JEV_MODEL } from "@/lib/ai/decision/cliente";
+import { measureMood, type MeasuredMood } from "@/lib/ai/decision/clima";
+import { readJevConfig } from "@/lib/ai/decision/config";
+import { consecutiveFailures } from "@/lib/ai/decision/disjuntor";
+import { MOOD_KEYS, type MoodEngine } from "@/lib/ai/decision/metadados-do-clima";
+import { notifyTeam, REQUEST_TASKS, type ObservedRequests } from "@/lib/ai/decision/pedidos";
+import { effectiveTaskState, MOOD_TASK } from "@/lib/ai/decision/tarefas";
+import { jevErrorCode } from "@/lib/ai/decision/textos";
 import { decideConversationEligibilityViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
 import {
   authorizationTtlMs,

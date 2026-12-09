@@ -6,7 +6,7 @@ vi.hoisted(() => {
   process.env.AI_CRED_AES_KEY = "iBc1Z2gYaAH4rEHs1dHQ2dvNQ6t4OfrdE1/Y6OSvtZY=";
 });
 
-import { readCodexLoginRenewingIfDue } from "@/lib/ai/credenciais/login-codex";
+import { readCodexLoginRenewingIfDue } from "@/lib/ai/credentials/login-codex";
 import {
   PROVIDER_IDS,
   CONVERSATION_PROVIDERS,

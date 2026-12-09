@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { taskIdSchema, readJevConfig, type JevConfig } from "@/lib/ai/decisao/config";
+import { taskIdSchema, readJevConfig, type JevConfig } from "@/lib/ai/decision/config";
 import {
   hasClassifyingWorkflow,
   hasQueryableRouter,
@@ -24,7 +24,7 @@ import {
   canTaskDecide,
   isTaskMissingWorkflow,
   type JevTask,
-} from "@/lib/ai/decisao/tarefas";
+} from "@/lib/ai/decision/tarefas";
 import { INPUT_CHECK, OUTPUT_CHECKS } from "@/lib/ai/guardrails/lista-de-conferencia";
 import { AI_POINTS } from "@/lib/ai/pontos/registro";
 

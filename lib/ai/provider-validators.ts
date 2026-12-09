@@ -1,6 +1,6 @@
 
-import { jevApiBaseUrl } from "@/lib/ai/decisao/cliente";
-import { verificationPath, DEFAULT_SOURCE, type JevSource } from "@/lib/ai/decisao/origem";
+import { jevApiBaseUrl } from "@/lib/ai/decision/cliente";
+import { verificationPath, DEFAULT_SOURCE, type JevSource } from "@/lib/ai/decision/origem";
 import { SUBSCRIPTION_PROVIDER, type ProviderWithKey } from "@/lib/ai/pontos/provedores";
 import { SERVICE_PROVIDERS } from "@/lib/ai/pontos/provedores-de-servico";
 import { destinationRejectionReason } from "@/lib/automation/destinos-internos-autorizados";

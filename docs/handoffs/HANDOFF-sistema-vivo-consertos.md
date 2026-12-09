@@ -157,7 +157,7 @@ precondition. Test: I deleted the block and the test advanced from line 124 to 1
 - **The same spec triggered `tsx --env-file=.env.local`** — the file whose absence is the protection. Unique
 **runnable** occurrence in repo; gate didn't catch it because its regex looks for `readFileSync`.
 - **The suite destroyed versioned evidence.** `qa-agente-usa-as-maos.spec.ts` writes to
-`evidence/ai-360-w4/medicao-vazamento/turnos/`, which is `projecao-conversador.test.ts`'s fixture. Without
+`evidence/ai-360-w4/measurement-leak/turnos/`, which is `projecao-conversador.test.ts`'s fixture. Without
 AI key, the 10 scenarios returned HTTP 400 and the `rodou: false` stamp covered the actual shifts — the
 historical leakage measurement of 30%. Three unit tests turned red and the **control
 positive of them** said why. The fault now goes to `__falhou.json`, next door.

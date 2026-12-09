@@ -11,8 +11,8 @@ import { useT } from "@/hooks/i18n/useT";
 import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { apiClient } from "@/lib/api/client";
 import { localDayISO } from "@/lib/calendar/fuso";
-import { SERVICE_REASONS } from "@/lib/calendar/servicos/motivos";
-import type { ServiceAvailability } from "@/lib/calendar/servicos/consulta";
+import { SERVICE_REASONS } from "@/lib/calendar/services/motivos";
+import type { ServiceAvailability } from "@/lib/calendar/services/consulta";
 
 type Service = { id: string; name: string; service_enabled?: boolean; requires_confirmation: boolean; booking_mode?: string };
 type Receipt = { id: string; status: string; starts_at: string; ends_at: string; time_zone: string; participant_name: string | null; google_publication: string; human_confirmation: string; deduplicated?: boolean };

@@ -14,7 +14,7 @@ import {
   REQUESTY_ENDPOINT,
 } from "@/lib/agent-engine/edge/llm/providers";
 import { CredentialUnavailableError, loadCredential } from "@/lib/ai/credentials";
-import { readCodexLoginRenewingIfDue } from "@/lib/ai/credenciais/login-codex";
+import { readCodexLoginRenewingIfDue } from "@/lib/ai/credentials/login-codex";
 import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
 import { SUBSCRIPTION_FALLBACK_PROVIDER } from "@/lib/ai/pontos/reserva-da-assinatura";
 import { fetchOrganizationDestination } from "@/lib/automation/destinos-internos-autorizados";

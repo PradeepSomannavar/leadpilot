@@ -6,7 +6,7 @@ import type { ProviderRegistry } from '../edge/llm/providers';
 import { runModelCall, type LlmEdgeConfig } from '../edge/llm/run-model-call';
 import { hasResponseEvidence, valueMatchesType } from '@/lib/followup/captura-do-fluxo';
 import type { ContactFlowFieldType } from '@/lib/followup/graph-schema';
-import { extractJsonObjectFromText } from '@/lib/agent-engine/texto/extrair-json-do-texto';
+import { extractJsonObjectFromText } from '@/lib/agent-engine/text/extrair-json-do-texto';
 import type { AuxModelArgs } from './aux-model-args';
 
 

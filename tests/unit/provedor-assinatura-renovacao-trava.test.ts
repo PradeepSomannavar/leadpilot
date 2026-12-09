@@ -11,7 +11,7 @@ import {
 } from "@/lib/ai/pontos/renovacao-da-assinatura";
 
 const SOURCE_OF_RENOVATION = path.join(process.cwd(), "lib/ai/pontos/renovacao-da-assinatura.ts");
-const SOURCE_DO_LOGIN = path.join(process.cwd(), "lib/ai/credenciais/login-codex.ts");
+const SOURCE_DO_LOGIN = path.join(process.cwd(), "lib/ai/credentials/login-codex.ts");
 const renovation = fs.readFileSync(SOURCE_OF_RENOVATION, "utf8");
 const login = fs.readFileSync(SOURCE_DO_LOGIN, "utf8");
 

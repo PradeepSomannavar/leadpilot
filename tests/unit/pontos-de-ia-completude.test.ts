@@ -9,7 +9,7 @@ import {
   CUSTOMER_REQUESTS,
   jevCallLabel,
   URGENCY_SIGNAL,
-} from "@/lib/ai/decisao/tarefas";
+} from "@/lib/ai/decision/tarefas";
 import {
   AI_POINTS,
   pointsByRole,

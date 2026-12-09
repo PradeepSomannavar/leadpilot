@@ -46,7 +46,7 @@ export type ChoiceSource =
   | "jev_teste"
   /**
    * O Jev estava ligado e não respondeu: a IA de sempre mediu no lugar dele. No
-   * roteador decidindo, é a linha de ERRO do Jev que a leva (`lib/ai/decisao/roteador.ts`).
+   * roteador decidindo, é a linha de ERRO do Jev que a leva (`lib/ai/decision/roteador.ts`).
    */
   | "reserva_do_jev"
   /** Observação: a IA de sempre falhou, e a nota do Jev, já medida, decidiu. */

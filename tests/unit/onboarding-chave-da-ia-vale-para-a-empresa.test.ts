@@ -38,12 +38,12 @@ vi.mock("@/lib/supabase/server", () => ({
     );
   },
 }));
-vi.mock("@/lib/ai/credenciais/guardar", () => ({
+vi.mock("@/lib/ai/credentials/guardar", () => ({
   saveCredential: vi.fn(async () => ({ ok: true, id: "cred-1", last4: "7193" })),
 }));
 
 import { saveAiKey } from "@/app/actions/onboarding/chaveDaIa";
-import { saveCredential } from "@/lib/ai/credenciais/guardar";
+import { saveCredential } from "@/lib/ai/credentials/guardar";
 
 
 function customerFalse() {

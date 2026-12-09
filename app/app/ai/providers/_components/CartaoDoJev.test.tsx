@@ -9,7 +9,7 @@ import {
   STOP_REQUEST_TASK,
   ROUTER_TASK,
   FOLLOWUP_TASK,
-} from "@/lib/ai/decisao/tarefas";
+} from "@/lib/ai/decision/tarefas";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 
 import { JevCard, isJevReady, useJevData, type JevData } from "./CartaoDoJev";

@@ -5,7 +5,7 @@ import {
   translateCatalog,
   translateModel,
   type OpenRouterModel,
-} from "@/lib/ai/catalogo/openrouter";
+} from "@/lib/ai/catalog/openrouter";
 
 
 const OPUS_5_FAST: OpenRouterModel = {

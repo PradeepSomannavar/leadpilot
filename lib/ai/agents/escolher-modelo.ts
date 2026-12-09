@@ -2,7 +2,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { isBatchVariant } from "@/lib/ai/catalogo/variante-em-lote";
+import { isBatchVariant } from "@/lib/ai/catalog/variante-em-lote";
 
 export interface CatalogModel {
   model_id: string;

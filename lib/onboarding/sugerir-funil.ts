@@ -1,5 +1,5 @@
 /** A SUGESTÃO DO QUADRO — o que se pergunta à IA e o que se faz com a resposta. */
-import { extractJsonObjectFromText } from "@/lib/agent-engine/texto/extrair-json-do-texto";
+import { extractJsonObjectFromText } from "@/lib/agent-engine/text/extrair-json-do-texto";
 import {
   normalizeProposal,
   validateProposal,

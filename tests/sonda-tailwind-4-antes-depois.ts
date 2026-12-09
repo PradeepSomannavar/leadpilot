@@ -77,7 +77,7 @@ function comparePng(a: string, b: string): { antes: string; depois: string; igua
 }
 
 (async () => {
-  for (const d of ["antes", "depois"]) fs.mkdirSync(path.join(ROOT, d), { recursive: true });
+  for (const d of ["before", "after"]) fs.mkdirSync(path.join(ROOT, d), { recursive: true });
 
   const browser = await chromium.launch();
   const report: Record<string, unknown> = {};
@@ -99,7 +99,7 @@ function comparePng(a: string, b: string): { antes: string; depois: string; igua
         }
         retratos[side]![name] = await snapshotOfScreen(page);
         await page.screenshot({
-          path: path.join(ROOT, side, `${name}-${theme}.png`),
+          path: path.join(ROOT, side === "antes" ? "before" : "after", `${name}-${theme}.png`),
           fullPage: true,
         });
       }
@@ -127,8 +127,8 @@ function comparePng(a: string, b: string): { antes: string; depois: string; igua
         }
       }
       const png = comparePng(
-        path.join(ROOT, "antes", `${name}-${theme}.png`),
-        path.join(ROOT, "depois", `${name}-${theme}.png`),
+        path.join(ROOT, "before", `${name}-${theme}.png`),
+        path.join(ROOT, "after", `${name}-${theme}.png`),
       );
       report[`${name}/${theme}`] = {
         elementosComparados: elementsComparados,

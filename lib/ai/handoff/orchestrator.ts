@@ -23,7 +23,7 @@ import {
   type RecordedHandoffReason,
   type HandoffSource,
 } from "@/lib/escalation/passagem";
-import { MOOD_KEYS, type MoodEngine } from "@/lib/ai/decisao/metadados-do-clima";
+import { MOOD_KEYS, type MoodEngine } from "@/lib/ai/decision/metadados-do-clima";
 import { translate } from "@/lib/i18n/dicionario";
 import { normalizeLanguage, type Idioma } from "@/lib/i18n/idiomas";
 

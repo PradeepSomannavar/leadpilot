@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const update = vi.hoisted(() => vi.fn());
 const withoutAccount = vi.hoisted(() => vi.fn((): { access_token: string } | null => ({ access_token: "at" })));
 
-vi.mock("@/lib/ai/credenciais/login-codex", () => ({
+vi.mock("@/lib/ai/credentials/login-codex", () => ({
   readCodexLoginRenewingIfDue: vi.fn(async () => withoutAccount()),
 }));
 vi.mock("@/lib/supabase/admin", () => ({

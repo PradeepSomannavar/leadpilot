@@ -1,13 +1,13 @@
 
 import { detectHumanHandoffRequest } from "@/lib/agent-engine/agent/human-handoff";
-import { readJevConfig } from "@/lib/ai/decisao/config";
+import { readJevConfig } from "@/lib/ai/decision/config";
 import {
   notifyTeam,
   notifyByRule,
   wouldRunTurn,
   type RequestId,
   type ObservedRequests,
-} from "@/lib/ai/decisao/pedidos";
+} from "@/lib/ai/decision/pedidos";
 import { decideConversationEligibilityViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
 import { authorizationTtlMs } from "@/lib/ai/elegibilidade/gate";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";

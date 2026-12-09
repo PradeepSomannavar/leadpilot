@@ -44,7 +44,7 @@ import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { parseServiceBoundary, assertCurrentServiceBoundary } from "@/lib/customer-service/fronteira";
 import { readCurrentServiceBoundary } from "@/lib/customer-service/fronteira-server";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
-import { caseConversationReason } from "@/lib/ai/conversa-do-caso/motivo";
+import { caseConversationReason } from "@/lib/ai/case-conversation/motivo";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";

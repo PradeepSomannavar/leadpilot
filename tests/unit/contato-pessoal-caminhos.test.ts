@@ -159,7 +159,7 @@ describe("path 6 — campaign does not stamp staff response", () => {
 
 describe("path 7 — Jev is not asked for personal (belt)", () => {
   it("observeOrders returns nothing before asking", () => {
-    const src = withoutComments(source("lib", "ai", "decisao", "pedidos.ts"));
+    const src = withoutComments(source("lib", "ai", "decision", "pedidos.ts"));
     expect(src).toMatch(/is_personal/);
   });
 });

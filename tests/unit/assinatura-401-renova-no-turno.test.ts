@@ -7,9 +7,9 @@ import {
   readCodexLogin,
   readCodexLoginRenewingIfDue,
   renewSubscriptionOnTurn,
-} from "@/lib/ai/credenciais/login-codex";
+} from "@/lib/ai/credentials/login-codex";
 import { callWithSingleRetryOn401 } from "@/lib/ai/pontos/renovacao-da-assinatura";
-import { syncSubscriptionNotice } from "@/lib/ai/credenciais/aviso-da-assinatura";
+import { syncSubscriptionNotice } from "@/lib/ai/credentials/aviso-da-assinatura";
 
 vi.mock("ai", () => ({
   generateText: vi.fn(),
@@ -19,10 +19,10 @@ vi.mock("ai", () => ({
   tool: (t: unknown) => t,
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({})) }));
-vi.mock("@/lib/ai/credenciais/aviso-da-assinatura", () => ({
+vi.mock("@/lib/ai/credentials/aviso-da-assinatura", () => ({
   syncSubscriptionNotice: vi.fn(async () => "aberto"),
 }));
-vi.mock("@/lib/ai/credenciais/login-codex", () => ({
+vi.mock("@/lib/ai/credentials/login-codex", () => ({
   readCodexLoginRenewingIfDue: vi.fn(async () => ({
     access_token: "token-de-assinatura-de-teste",
     refresh_token: "refresh-de-teste",
