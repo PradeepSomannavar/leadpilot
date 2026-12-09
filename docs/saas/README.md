@@ -78,7 +78,7 @@ The company starts with a free trial for the days of the plan. Without a plan, s
 4. The invitation is valid for 24 hours. Without an email configured, use **Copy invitation** and send the link.
 5. While the client does not accept, you are a provisional administrator and can get the company ready.
 To set up agents, routers and follow-ups by niche, use the guide
-[`deskcomm-cliente-novo`](../../.agents/skills/deskcomm-cliente-novo/SKILL.md).
+[`deskcomm-new-customer`](../../.agents/skills/deskcomm-new-customer/SKILL.md).
 
 **Deleting a company** is only possible after suspending it by hand (Tenants › company ›
 Suspend tenant, then Delete tenant). The access email of those who are in a company changes

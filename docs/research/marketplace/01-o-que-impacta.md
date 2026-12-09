@@ -461,7 +461,7 @@ of this repository** and the doctrine says that what is valid for PR is the law 
 Where I quote "PROG-017 §11" I am repeating the doctrinal pointer, not the content.
 9. **I didn't check the protection branch.** I repeat `CLAUDE.md`'s list; the command that measures it is
    `gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")'`.
-10. **I haven't read `scripts/sincronizar-skills.ts` nor `scripts/skills-embutidas/espelho.ts`.** I described the
+10. **I haven't read `scripts/sincronizar-skills.ts` nor `scripts/bundled-skills/espelho.ts`.** I described the
 mirror by the test header and `diff -rq` of a single skill.
 11. **I didn't measure the stock of `.changes/`** (I only saw that the directory exists and has fragments), nor did I run it
     `pnpm release:conferir`.

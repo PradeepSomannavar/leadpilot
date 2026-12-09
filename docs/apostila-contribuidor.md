@@ -165,7 +165,7 @@ git config --global user.email "o-email-da-sua-conta@github.com"
 
 ```bash
 pnpm install
-bash .agents/skills/deskcomm-contribuir/scripts/armar-hooks.sh
+bash .agents/skills/deskcomm-contribute/scripts/armar-hooks.sh
 ```
 
 The second command installs three git guards that prevent the most expensive mistakes: commit
@@ -193,7 +193,7 @@ documentation, `chore/...` for maintenance.
 ## 3. Upload the local database
 
 Source: the same script that CI uses, in
-[`receita-e2e-local.md`](../.agents/skills/deskcomm-contribuir/references/receita-e2e-local.md).
+[`receita-e2e-local.md`](../.agents/skills/deskcomm-contribute/references/receita-e2e-local.md).
 
 ### 3.1 Why not "run migrations"
 
@@ -558,7 +558,7 @@ unsaved work has deleted fixes on this project more than once.
 Playwright is a robot that opens a real browser, clicks and reads the screen like a person would.
 In this project, it is **proof that the experiment works** — API call (`curl`) proves the
 server, not what the user sees. Source of income:
-[`receita-e2e-local.md`](../.agents/skills/deskcomm-contribuir/references/receita-e2e-local.md) and,
+[`receita-e2e-local.md`](../.agents/skills/deskcomm-contribute/references/receita-e2e-local.md) and,
 above it, [`.github/workflows/e2e.yml`](../.github/workflows/e2e.yml) himself.
 
 ### 10.1 Prepare (once)
@@ -673,7 +673,7 @@ The screen test remains with whoever maintains the project — it is the public 
 Before opening, run the script that measures the same thing that the review will measure:
 
 ```bash
-bash .agents/skills/deskcomm-contribuir/scripts/pre-voo.sh
+bash .agents/skills/deskcomm-contribute/scripts/pre-voo.sh
 ```
 
 It points out: branch behind `main`, files that are not from the product (your brand, your
@@ -731,13 +731,13 @@ The `.agents/skills/` folder contains **guides** that the wizards load by themse
 
 | Guide | When it comes into action |
 |---|---|
-| `deskcomm-contribuir` | Contribute: PR ruler, pre-flight, sabotage, screen proof |
-| `deskcomm-doutrina` | Writing or reviewing code: the `CLAUDE.md` rules |
+| `deskcomm-contribute` | Contribute: PR ruler, pre-flight, sabotage, screen proof |
+| `deskcomm-doctrine` | Writing or reviewing code: the `CLAUDE.md` rules |
 | `sistema-vivo` | Create a new part of the system (screen, worker, metric…) |
-| `deskcomm-instalar` | Instalar numa VPS |
-| `deskcomm-prompt`, `deskcomm-metricas`, `deskcomm-cliente-novo`… | Operate and tune an installation |
+| `deskcomm-install` | Instalar numa VPS |
+| `deskcomm-prompt`, `deskcomm-metricas`, `deskcomm-new-customer`… | Operate and tune an installation |
 
-In Claude Code, call by name with `/deskcomm-contribuir`; in the Codex, `$deskcomm-contribuir`; us
+In Claude Code, call by name with `/deskcomm-contribute`; in the Codex, `$deskcomm-contribute`; us
 Otherwise, ask in Portuguese ("I want to contribute to DeskcommCRM").
 
 Assistants also read the [`CLAUDE.md`](../CLAUDE.md) (Claude Code) or the
@@ -753,7 +753,7 @@ Assistants also read the [`CLAUDE.md`](../CLAUDE.md) (Claude Code) or the
 
 **Implement an issue:**
 
-> I want to resolve issue #<N> from DeskcommCRM. Load the guide `deskcomm-contribuir`. Before
+> I want to resolve issue #<N> from DeskcommCRM. Load the guide `deskcomm-contribute`. Before
 > codar: read the issue, the `CLAUDE.md` and the code it touches, and show me a short plan with the
 > files that will change and the test that will turn red without the fix. Only code after
 > I approve the plan.
@@ -767,7 +767,7 @@ Assistants also read the [`CLAUDE.md`](../CLAUDE.md) (Claude Code) or the
 
 **Review before PR:**
 
-> Rotate the pre-flight (`.agents/skills/deskcomm-contribuir/scripts/pre-voo.sh`) and the flight ladder
+> Rotate the pre-flight (`.agents/skills/deskcomm-contribute/scripts/pre-voo.sh`) and the flight ladder
 > chapter 9 of the booklet. For each item, show the command and output footer. Then write the
 > body of the PR with sections "what changes", "what I measured" and "what I DIDN'T measure".
 

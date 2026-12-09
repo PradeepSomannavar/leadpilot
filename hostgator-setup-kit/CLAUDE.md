@@ -9,17 +9,17 @@ solving problems yourself.
 This file is the short script. The entire guide — every field the installer asks for, what happens
 if you skip each optional, domain and DNS per registrar, Supabase (token, free plan, own),
 hosting proxy, agency installing for client, and the catalog of problems with the command
-each — lives at `.agents/skills/deskcomm-instalar/SKILL.md` in the root of the repository.
+each — lives at `.agents/skills/deskcomm-install/SKILL.md` in the root of the repository.
 
 If you're only seeing this folder, clone the repository (the installer needs it anyway):
 
 ```bash
 git clone --depth 1 https://github.com/melgarafael/DeskcommCRM.git deskcommcrm
 cd deskcommcrm
-cat .agents/skills/deskcomm-instalar/SKILL.md
+cat .agents/skills/deskcomm-install/SKILL.md
 ```
 
-When Claude Code is opened inside the clone, the guide loads automatically (`.claude/skills/deskcomm-instalar`);
+When Claude Code is opened inside the clone, the guide loads automatically (`.claude/skills/deskcomm-install`);
 in Codex, Cursor, OpenCode and Antigravity too (`.agents/skills`). When this itinerary is the guide
 discordarem, vale o guia; quando o guia e `install.sh` discordarem, vale o instalador.
 
@@ -90,7 +90,7 @@ version"); `bash hostgator-setup-kit/update.sh` is the manual path, with backup 
 | Is everything up in the air? | `bash hostgator-setup-kit/healthcheck.sh` |
 
 The entire catalog (hosting proxy, Cloudflare, WAHA 401, QR, "user already exists", `update.sh`
-refusing, Windows) is in the guide: `.agents/skills/deskcomm-instalar/references/problemas-e-armadilhas.md`.
+refusing, Windows) is in the guide: `.agents/skills/deskcomm-install/references/problemas-e-armadilhas.md`.
 
 ## What you DON'T do
 

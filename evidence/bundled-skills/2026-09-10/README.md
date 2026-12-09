@@ -5,7 +5,7 @@ description, when a lay person asks a common question — without mentioning the
 that it exists — in three interfaceless CLIs. Automated testing does not prove triggering; real session
 proof.
 
-**As measured.** `scripts/skills-embutidas/provar.mjs` runs each question in a clone of the epic
+**As measured.** `scripts/bundled-skills/provar.mjs` runs each question in a clone of the epic
 **without `node_modules`**, with contributor identity (`user.email` from fork, `GH_TOKEN`
 invalid for `gh` not to report the maintainer), and summarizes tools used, readings of
 `SKILL.md`, shifts, duration and cost. Claude Code 2.1.263 (`claude -p`, flat mode), Codex CLI

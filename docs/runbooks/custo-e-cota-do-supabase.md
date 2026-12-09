@@ -124,14 +124,14 @@ from the provider, not from this repo: check its pricing page before counting on
 **3. Self-host Supabase.** For a **new** installation, the path is the one in the setup guide itself —
 `ubuntu-local-installer.sh` goes up Supabase location at Docker (PostgreSQL with `pgvector`, Auth, PostgREST,
 Storage and Realtime) — `docs/SETUP.md:11-25`. On VPS, the kit has single-server mode, described in
-`.claude/skills/deskcomm-instalar/references/supabase-local.md`.
+`.claude/skills/deskcomm-install/references/supabase-local.md`.
 
 For those who **already have data in the Supabase of the cloud**, the file itself tells you to stop: do not run the
 `install-single-server.sh` over (he records a new owner and runs the `install.sh`; the local bank
 would be born empty), and “the migration (uploading the Supabase isolated location, restoring the backup, copying the
 attached files, changing the `.env` keys and reconnecting the CRM with the overlay) there are steps that the
 `restore.sh` doesn’t cover it today — **ask for help first**”
-(`.claude/skills/deskcomm-instalar/references/supabase-local.md:116-122`).
+(`.claude/skills/deskcomm-install/references/supabase-local.md:116-122`).
 
 `restore.sh` restores attachments when backup brings `storage-*.tgz`
 (`hostgator-setup-kit/restore.sh:282-291`), and this tar comes from `backup.sh` of an installation

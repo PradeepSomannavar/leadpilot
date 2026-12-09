@@ -9,11 +9,11 @@ const ROOT = process.cwd();
 const LEI = "docs/doctrine/prova-em-par.md";
 
 const GUIDES_OF_ACCEPT = [
-  ".agents/skills/deskcomm-contribuir/SKILL.md",
-  ".agents/skills/deskcomm-contribuir/references/pre-voo.md",
+  ".agents/skills/deskcomm-contribute/SKILL.md",
+  ".agents/skills/deskcomm-contribute/references/pre-voo.md",
 
-  ".claude/skills/deskcomm-contribuir/SKILL.md",
-  ".claude/skills/deskcomm-contribuir/references/pre-voo.md",
+  ".claude/skills/deskcomm-contribute/SKILL.md",
+  ".claude/skills/deskcomm-contribute/references/pre-voo.md",
 ] as const;
 
 function read(path: string): string {

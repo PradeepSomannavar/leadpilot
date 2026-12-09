@@ -68,7 +68,7 @@ project. The owner of a facility who charges its companies is another axis
 | Per-client isolation | RLS and database invariants in CI |
 | Agent who **talks**, not just talks | `lib/wacalls/` and `lib/voice/` |
 | Channel agnostic | `lib/channels/capabilities.ts` and [`restricao-de-canal.md`](./restricao-de-canal.md) |
-| Delivery method already written | the skills `deskcomm-instalar`, `deskcomm-cliente-novo`, `deskcomm-prompt` and `deskcomm-metricas` |
+| Delivery method already written | the skills `deskcomm-install`, `deskcomm-new-customer`, `deskcomm-prompt` and `deskcomm-metricas` |
 | Own brand (the client resells) | `lib/branding/`, `platform_branding`, and the gate that prohibits the product name in code from reaching the user |
 
 Measurement commands — **CONFIRMED**, run against this commit:

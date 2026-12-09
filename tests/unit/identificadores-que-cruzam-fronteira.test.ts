@@ -289,7 +289,7 @@ describe("the scan is classy: new frontier site fails", () => {
     (file) => {
       const root = mkdtempSync(join(tmpdir(), "fronteiras-de-producao-"));
       try {
-        for (const dir of [...DIRS_OF_CODE, "tests/provas"]) mkdirSync(join(root, dir), { recursive: true });
+        for (const dir of [...DIRS_OF_CODE, "tests/proofs"]) mkdirSync(join(root, dir), { recursive: true });
         mkdirSync(join(root, file, ".."), { recursive: true });
         writeFileSync(join(root, file), "armazenamento.upload('chave', bytes);\n");
         writeFileSync(join(root, "tests/provas/bancada.ts"), "armazenamento.upload('fixture', bytes);\n");

@@ -7,7 +7,7 @@ const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
 
 const SCRIPT = read("hostgator-setup-kit/CLAUDE.md");
-const GUIDE = read(".agents/skills/deskcomm-instalar/SKILL.md");
+const GUIDE = read(".agents/skills/deskcomm-install/SKILL.md");
 const REFERENCES = [
   "o-que-a-instalacao-pede",
   "problemas-e-armadilhas",
@@ -15,7 +15,7 @@ const REFERENCES = [
   "dominio-e-dns",
   "supabase",
   "agencia",
-].map((n) => read(`.agents/skills/deskcomm-instalar/references/${n}.md`));
+].map((n) => read(`.agents/skills/deskcomm-install/references/${n}.md`));
 const GUIDE_WHOLE = [GUIDE, ...REFERENCES].join("\n");
 const INSTALL = read("hostgator-setup-kit/install.sh");
 
@@ -38,7 +38,7 @@ const PHRASES_OVERDUE = [
 
 describe("kit script × installation guide", () => {
   it("the script points to the built-in guide", () => {
-    expect(SCRIPT).toContain(".agents/skills/deskcomm-instalar/SKILL.md");
+    expect(SCRIPT).toContain(".agents/skills/deskcomm-install/SKILL.md");
   });
 
   it.each(PHRASES_THAT_SALVAM)("the phrase %j is in the script AND in the guide", (phrase) => {
@@ -60,7 +60,7 @@ describe("kit script × installation guide", () => {
   it.each(PHRASES_OVERDUE)("the expired statement %j has not survived anywhere", (phrase) => {
     for (const [name, text] of [
       ["hostgator-setup-kit/CLAUDE.md", SCRIPT],
-      ["deskcomm-instalar", GUIDE_WHOLE],
+      ["deskcomm-install", GUIDE_WHOLE],
       ["hostgator-setup-kit/install.sh", INSTALL],
     ] as const) {
       const rowsThatAfirmam = text

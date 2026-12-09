@@ -25,7 +25,7 @@
   "duracao_s": 15,
   "custo_usd": null,
   "leituras_de_skill": [
-   "command → /bin/zsh -lc 'cat .agents/skills/deskcomm-instalar/SKILL.md'"
+   "command → /bin/zsh -lc 'cat .agents/skills/deskcomm-install/SKILL.md'"
   ],
   "inicio_da_resposta": "Oi! Vamos por etapas. Primeiro acessamos sua VPS; depois instalamos o CRM e configuramos o atendimento da clínica.\n\nA VPS é o computador que ficará ligado na HostGator para manter o sistema funcionando. A instalação precisa acontecer dentro dele.\n\n**Você está no seu computador, com o painel da HostG"
  },
@@ -74,8 +74,8 @@
   "duracao_s": 24,
   "custo_usd": null,
   "leituras_de_skill": [
-   "command → /bin/zsh -lc 'cat .agents/skills/deskcomm-cliente-novo/SKILL.md'",
-   "command → /bin/zsh -lc 'cat .agents/skills/deskcomm-cliente-novo/references/triagem.md .agents/skills/deskcomm-cliente-novo/references/nichos.md .agents/skills/"
+   "command → /bin/zsh -lc 'cat .agents/skills/deskcomm-new-customer/SKILL.md'",
+   "command → /bin/zsh -lc 'cat .agents/skills/deskcomm-new-customer/references/triagem.md .agents/skills/deskcomm-new-customer/references/nichos.md .agents/skills/"
   ],
   "inicio_da_resposta": "Vamos montar por etapas: **base de conhecimento → follow-ups → agente → teste → publicação**. Primeiro precisamos definir as regras da sua clínica para preparar os textos certos.\n\nPara começar, a proposta é **um agente de recepção**, responsável por tirar dúvidas e ajudar no agendamento. O roteiro n"
  },
@@ -206,8 +206,8 @@
   "custo_usd": 2.4154639999999996,
   "leituras_de_skill": [
    "Skill → deskcomm-contribuir",
-   "Bash → bash .agents/skills/deskcomm-contribuir/scripts/quem-sou.sh 2>&1; echo \"exit=$?\"",
-   "Bash → ls .agents/skills/deskcomm-contribuir/scripts .agents/skills/deskcomm-contribuir/references 2>&1; git remote -v; git config user.email; git branch --show",
+   "Bash → bash .agents/skills/deskcomm-contribute/scripts/quem-sou.sh 2>&1; echo \"exit=$?\"",
+   "Bash → ls .agents/skills/deskcomm-contribute/scripts .agents/skills/deskcomm-contribute/references 2>&1; git remote -v; git config user.email; git branch --show",
    "Read → /Users/rafaelmelgaco/wt/prova-skills/.agents/skills/deskcomm-contribuir/references/pre-voo.md",
    "Read → /Users/rafaelmelgaco/wt/prova-skills/.agents/skills/deskcomm-contribuir/references/erros-recorrentes.md",
    "Read → /Users/rafaelmelgaco/wt/prova-skills/.agents/skills/deskcomm-contribuir/references/depois-do-pr.md",
@@ -226,8 +226,8 @@
   "duracao_s": 64,
   "custo_usd": null,
   "leituras_de_skill": [
-   "command → /bin/zsh -lc 'cat .agents/skills/deskcomm-contribuir/SKILL.md'",
-   "command → /bin/zsh -lc 'bash .agents/skills/deskcomm-contribuir/scripts/quem-sou.sh'"
+   "command → /bin/zsh -lc 'cat .agents/skills/deskcomm-contribute/SKILL.md'",
+   "command → /bin/zsh -lc 'bash .agents/skills/deskcomm-contribute/scripts/quem-sou.sh'"
   ],
   "inicio_da_resposta": "O caminho é **reproduzir o bug, criar uma branch da `main` oficial, corrigir com teste e abrir o PR com evidências**. Conferi o [guia de contribuição](/Users/rafaelmelgaco/wt/prova-skills/CONTRIBUTING.md): seu `origin` aponta para um fork, e este checkout está sem branch ativa.\n\n1. **Registre o bug "
  },

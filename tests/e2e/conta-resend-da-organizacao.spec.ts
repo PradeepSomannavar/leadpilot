@@ -171,7 +171,7 @@ test("admin connects and reloads without secret, checks DNS, sends via two accou
   };
   const run = async (id: string, subject: string) => {
     const receipt = await runEmailProofChild(
-      ["--import", "tsx", "scripts/provas/enviar-email-da-organizacao.ts"],
+      ["--import", "tsx", "scripts/proofs/enviar-email-da-organizacao.ts"],
       { organization_id: id, recipient: `prova-${suffix}@destino.email-e2e.invalid`, subject },
     );
     children.push({ pid: receipt.pid, closed_before_cleanup: receipt.closed_before_cleanup });

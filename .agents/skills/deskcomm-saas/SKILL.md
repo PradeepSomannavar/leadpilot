@@ -35,8 +35,8 @@ and explain the discrepancy.
    into chat, do not use it; ask them to generate a new one with the provider and revoke the exposed key.
 4. **Use a production key only after a test purchase succeeds.** Never enter `sk_live_`, `rk_live_`,
    or `$aact_prod_` before then, not even "just for testing".
-5. Installation, updates, and repairs belong to `deskcomm-instalar`; setting up a client's
-    agents for a client by niche belong to `deskcomm-cliente-novo`. Hand off when the request is
+5. Installation, updates, and repairs belong to `deskcomm-install`; setting up a client's
+    agents for a client by niche belong to `deskcomm-new-customer`. Hand off when the request is
     about that setup.
 
 ## First: understand where the user is
@@ -45,7 +45,7 @@ Ask one question at a time, skipping anything already clear:
 
 | Question | If the answer is… | Go to |
 |---|---|---|
-| Is the CRM installed? | No | `docs/saas/coolify.md` (or `deskcomm-instalar`) |
+| Is the CRM installed? | No | `docs/saas/coolify.md` (or `deskcomm-install`) |
 | Which version is installed? | Not sure | Ask them to run `curl -s https://SEU_DOMINIO/api/v1/health` and read `"version"`. Stripe billing requires 1.78.0 or later; Asaas requires 1.79.0 or later. Update first if the version is older. |
 | Has a customer already been created in the dashboard? | No | `docs/saas/README.md`, steps 3 and 4 |
 | Will billing run inside the system? | Yes | `docs/saas/cobranca.md` |

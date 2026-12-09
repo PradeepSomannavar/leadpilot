@@ -1,6 +1,6 @@
 # Update the course with AI
 
-`/deskcomm-curso` conducts maintenance in the Claude or Codex session: reads changes, reviews
+`/deskcomm-course` conducts maintenance in the Claude or Codex session: reads changes, reviews
 material, fix selectors, capture the real app and prepare for publication. The program
 `course/planejar-atualizacao.ts` does deterministic screening; it doesn't call models, it doesn't open the
 app and does not publish. There is no daemon or additional AI charge implied.
@@ -8,10 +8,10 @@ app and does not publish. There is no daemon or additional AI charge implied.
 **CONFIRMED:** lessons in `course/lessons/*.json`, itineraries in `course/demos/*.json`,
 capturers at `course/capturar.ts` and `course/capturar-jornadas.ts`, assembly at `course/montar.ts`.
 The public site belongs to **melgarafael/deskcomm-site**, in another clone/PR. The canonical source of
-skill lives in `.agents/skills/deskcomm-curso/`; `pnpm skills:sync` generates the Claude mirror.
+skill lives in `.agents/skills/deskcomm-course/`; `pnpm skills:sync` generates the Claude mirror.
 `scripts/instalar-guias.sh` installs the `deskcomm-*` guides for Claude and Codex.
 
-Call **`/deskcomm-curso` on Claude Code** or **`$deskcomm-curso` on Codex**, followed by the request
+Call **`/deskcomm-course` on Claude Code** or **`$deskcomm-course` on Codex**, followed by the request
 update. To make the guide available outside of the clone, run
 `bash scripts/instalar-guias.sh --fonte .` in the root and open a new CLI session. When developing
 the guide, this `--fonte` prevents an old global copy from taking precedence over the project version.

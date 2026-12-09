@@ -4,8 +4,8 @@
 # no file exists from which to reread a comment — --help previously printed nothing and exited 0.
 ajuda() {
   cat <<'AJUDA'
-instalar-guias.sh — deixa os guias do assistente (deskcomm-instalar, deskcomm-cliente-novo,
-deskcomm-metricas, deskcomm-prompt, deskcomm-contribuir, deskcomm-doutrina e deskcomm-curso) disponíveis
+instalar-guias.sh — deixa os guias do assistente (deskcomm-install, deskcomm-new-customer,
+deskcomm-metricas, deskcomm-prompt, deskcomm-contribute, deskcomm-doctrine e deskcomm-course) disponíveis
 em QUALQUER pasta, não só dentro de um clone do DeskcommCRM.
 
 ── Por que existe ────────────────────────────────────────────────────────────
@@ -272,7 +272,7 @@ echo "ok: ${#guias[@]} guias em ${#DESTINOS[@]} pastas — $ligados ligados, $co
 printf '  %s\n' "${guias[@]}"
 [ "$obsoletos" = 0 ] || echo "  (removi $obsoletos instalação(ões) de guia que saiu da fonte)"
 echo "Abra uma sessão NOVA do seu assistente e peça o assunto em português (ex.: \"quero instalar o CRM na minha VPS\") — o guia certo carrega sozinho em qualquer um deles."
-echo "Para chamar pelo nome: /deskcomm-instalar no Claude Code, no Cursor e no Antigravity; \$deskcomm-instalar no Codex; no OpenCode, peça pelo nome (\"use o guia deskcomm-instalar\")."
+echo "Para chamar pelo nome: /deskcomm-install no Claude Code, no Cursor e no Antigravity; \$deskcomm-install no Codex; no OpenCode, peça pelo nome (\"use o guia deskcomm-install\")."
 if [ -z "$fonte" ] || [ "$copiados" -gt 0 ]; then
   echo "Os guias NÃO se atualizam sozinhos: rode este comando de novo para trazer a versão nova."
 fi

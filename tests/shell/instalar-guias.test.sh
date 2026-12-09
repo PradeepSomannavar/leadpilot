@@ -59,7 +59,7 @@ montar_repo() {  # montar_repo <pasta>
   local r="$1" n
   mkdir -p "$r"
   git -C "$r" init -q -b main
-  for n in deskcomm-instalar deskcomm-prompt sistema-vivo; do
+  for n in deskcomm-install deskcomm-prompt sistema-vivo; do
     mkdir -p "$r/.agents/skills/$n"
     printf -- "---\nname: %s\ndescription: 'guia %s'\n---\n\nversão 1\n" "$n" "$n" > "$r/.agents/skills/$n/SKILL.md"
   done
@@ -89,16 +89,16 @@ echo "1. instalar a partir do repositório"
 saida="$(bash "$SCRIPT" 2>&1)"; code=$?
 checa "[ $code = 0 ]" "sai com 0"
 for dest in .claude/skills .agents/skills .gemini/config/skills; do
-  checa "[ -L \"\$HOME/$dest/deskcomm-instalar\" ] && [ -f \"\$HOME/$dest/deskcomm-instalar/SKILL.md\" ]" "deskcomm-instalar ligado em ~/$dest"
+  checa "[ -L \"\$HOME/$dest/deskcomm-install\" ] && [ -f \"\$HOME/$dest/deskcomm-install/SKILL.md\" ]" "deskcomm-install ligado em ~/$dest"
   checa "[ -L \"\$HOME/$dest/deskcomm-prompt\" ]" "deskcomm-prompt ligado em ~/$dest"
   checa "[ ! -e \"\$HOME/$dest/sistema-vivo\" ]" "sistema-vivo (não é guia deskcomm-*) fica de fora de ~/$dest"
 done
-checa "grep -qE '^  deskcomm-instalar\$' <<<\"\$saida\" && ! grep -qE '^ +/deskcomm-' <<<\"\$saida\"" "a saída lista os guias pelo NOME, sem a barra que o Codex e o OpenCode não entendem"
+checa "grep -qE '^  deskcomm-install\$' <<<\"\$saida\" && ! grep -qE '^ +/deskcomm-' <<<\"\$saida\"" "a saída lista os guias pelo NOME, sem a barra que o Codex e o OpenCode não entendem"
 checa "grep -q 'sessão NOVA' <<<\"\$saida\"" "a saída avisa para abrir sessão nova"
 checa "[ -d \"\$HOME/.deskcomm/guias/.agents/skills\" ] && [ ! -e \"\$HOME/.deskcomm/guias/app\" ]" "a cópia é esparsa: traz .agents/skills e não traz app/"
 checa "grep -q 'NÃO se atualizam sozinhos' <<<\"\$saida\"" "a saída diz que os guias não se atualizam sozinhos"
 checa "grep -q 'Claude Code, um guia instalado aqui vale mais' <<<\"\$saida\"" "a saída diz que no Claude Code o guia global vence o do clone"
-checa "grep -qF '\$deskcomm-instalar no Codex' <<<\"\$saida\" && ! grep -q 'digite /deskcomm-' <<<\"\$saida\"" "a saída ensina \$ no Codex, sem mandar digitar / em todos"
+checa "grep -qF '\$deskcomm-install no Codex' <<<\"\$saida\" && ! grep -q 'digite /deskcomm-' <<<\"\$saida\"" "a saída ensina \$ no Codex, sem mandar digitar / em todos"
 
 echo "2. não sobrescreve skill da pessoa"
 rm -f "$HOME/.claude/skills/deskcomm-prompt"; mkdir -p "$HOME/.claude/skills/deskcomm-prompt"
@@ -108,21 +108,21 @@ checa "grep -q 'pulei .*deskcomm-prompt' <<<\"\$saida\"" "avisa que pulou"
 checa "grep -q 'minha versão' \"\$HOME/.claude/skills/deskcomm-prompt/SKILL.md\"" "a skill da pessoa ficou intacta"
 
 echo "3. atualizar"
-sed -i.bak 's/versão 1/versão 2/' "$repo/.agents/skills/deskcomm-instalar/SKILL.md" && rm -f "$repo/.agents/skills/deskcomm-instalar/SKILL.md.bak"
+sed -i.bak 's/versão 1/versão 2/' "$repo/.agents/skills/deskcomm-install/SKILL.md" && rm -f "$repo/.agents/skills/deskcomm-install/SKILL.md.bak"
 git -C "$repo" commit -qam "v2"
 bash "$SCRIPT" >/dev/null 2>&1
-checa "grep -q 'versão 2' \"\$HOME/.agents/skills/deskcomm-instalar/SKILL.md\"" "a versão nova chega pelo link"
+checa "grep -q 'versão 2' \"\$HOME/.agents/skills/deskcomm-install/SKILL.md\"" "a versão nova chega pelo link"
 
 echo "4. --fonte DIR"
 clone="$TMP/clone"; git clone -q "$repo" "$clone"
-sed -i.bak 's/versão 2/versão local/' "$clone/.agents/skills/deskcomm-instalar/SKILL.md" && rm -f "$clone/.agents/skills/deskcomm-instalar/SKILL.md.bak"
+sed -i.bak 's/versão 2/versão local/' "$clone/.agents/skills/deskcomm-install/SKILL.md" && rm -f "$clone/.agents/skills/deskcomm-install/SKILL.md.bak"
 bash "$SCRIPT" --fonte "$clone" >/dev/null 2>&1
-checa "grep -q 'versão local' \"\$HOME/.claude/skills/deskcomm-instalar/SKILL.md\"" "o link passa a apontar para o clone local"
+checa "grep -q 'versão local' \"\$HOME/.claude/skills/deskcomm-install/SKILL.md\"" "o link passa a apontar para o clone local"
 
 echo "5. --remover"
 saida="$(bash "$SCRIPT" --remover 2>&1)"; code=$?
 checa "[ $code = 0 ]" "sai com 0"
-checa "[ ! -e \"\$HOME/.agents/skills/deskcomm-instalar\" ] && [ ! -L \"\$HOME/.agents/skills/deskcomm-instalar\" ]" "remove o link"
+checa "[ ! -e \"\$HOME/.agents/skills/deskcomm-install\" ] && [ ! -L \"\$HOME/.agents/skills/deskcomm-install\" ]" "remove o link"
 checa "[ -f \"\$HOME/.claude/skills/deskcomm-prompt/SKILL.md\" ]" "não remove a skill da pessoa"
 
 echo "6. opção inválida"
@@ -151,15 +151,15 @@ cenario copia
 mkdir -p "$TMP/ln-falso"; printf '#!/bin/sh\nexit 1\n' > "$TMP/ln-falso/ln"; chmod +x "$TMP/ln-falso/ln"
 saida="$(PATH="$TMP/ln-falso:$PATH" bash "$SCRIPT" 2>&1)"; code=$?
 checa "[ $code = 0 ] && grep -q '0 ligados, 6 copiados' <<<\"\$saida\"" "sem ln, copia os 6 e sai com 0"
-checa "[ ! -L \"\$HOME/.agents/skills/deskcomm-instalar\" ] && [ -f \"\$HOME/.agents/skills/deskcomm-instalar/.deskcomm-guia\" ]" "a cópia leva a marca .deskcomm-guia"
-sed -i.bak 's/versão 1/versão 2/' "$repo/.agents/skills/deskcomm-instalar/SKILL.md" && rm -f "$repo/.agents/skills/deskcomm-instalar/SKILL.md.bak"
+checa "[ ! -L \"\$HOME/.agents/skills/deskcomm-install\" ] && [ -f \"\$HOME/.agents/skills/deskcomm-install/.deskcomm-guia\" ]" "a cópia leva a marca .deskcomm-guia"
+sed -i.bak 's/versão 1/versão 2/' "$repo/.agents/skills/deskcomm-install/SKILL.md" && rm -f "$repo/.agents/skills/deskcomm-install/SKILL.md.bak"
 git -C "$repo" mv .agents/skills/deskcomm-prompt .agents/skills/deskcomm-prompt-agente
 git -C "$repo" commit -qam "v2 e renomeia"
 saida="$(PATH="$TMP/ln-falso:$PATH" bash "$SCRIPT" 2>&1)"
-checa "grep -q 'versão 2' \"\$HOME/.agents/skills/deskcomm-instalar/SKILL.md\" && ! grep -q pulei <<<\"\$saida\"" "a segunda execução atualiza a cópia (não pula)"
+checa "grep -q 'versão 2' \"\$HOME/.agents/skills/deskcomm-install/SKILL.md\" && ! grep -q pulei <<<\"\$saida\"" "a segunda execução atualiza a cópia (não pula)"
 checa "[ ! -e \"\$HOME/.claude/skills/deskcomm-prompt\" ]" "a cópia do guia renomeado sai"
 saida="$(bash "$SCRIPT" --remover 2>&1)"
-checa "grep -q 'ok: 6 ligação' <<<\"\$saida\" && [ ! -e \"\$HOME/.agents/skills/deskcomm-instalar\" ]" "--remover apaga as 6 cópias"
+checa "grep -q 'ok: 6 ligação' <<<\"\$saida\" && [ ! -e \"\$HOME/.agents/skills/deskcomm-install\" ]" "--remover apaga as 6 cópias"
 
 echo "9. execução interrompida no sparse-checkout"
 cenario interrompido
@@ -168,7 +168,7 @@ git_falso "$TMP/git-mata" 'kill -KILL "$PPID"; exit 130'
 { PATH="$TMP/git-mata:$PATH" bash "$SCRIPT" >/dev/null 2>&1; } 2>/dev/null; code=$?   # the "Killed" warning is from outside bash
 checa "[ $code != 0 ]" "(pré-condição) a primeira execução morre no meio"
 saida="$(bash "$SCRIPT" 2>&1)"; code=$?
-checa "[ $code = 0 ] && [ -f \"\$HOME/.claude/skills/deskcomm-instalar/SKILL.md\" ]" "a execução seguinte se cura e liga os guias"
+checa "[ $code = 0 ] && [ -f \"\$HOME/.claude/skills/deskcomm-install/SKILL.md\" ]" "a execução seguinte se cura e liga os guias"
 
 echo "10. sparse-checkout que falha num clone novo"
 cenario sparse-falha
@@ -178,20 +178,20 @@ checa "[ $code != 0 ] && [ ! -e \"\$HOME/.deskcomm/guias\" ]" "sai com erro e n�
 
 echo "11. nenhum guia na fonte"
 cenario sem-guias
-git -C "$repo" rm -rq .agents/skills/deskcomm-instalar .agents/skills/deskcomm-prompt && git -C "$repo" commit -qm "sem guias"
+git -C "$repo" rm -rq .agents/skills/deskcomm-install .agents/skills/deskcomm-prompt && git -C "$repo" commit -qm "sem guias"
 saida="$(bash "$SCRIPT" 2>&1)"; code=$?
 checa "[ $code = 1 ] && grep -qF \"rm -rf \\\"\$HOME/.deskcomm/guias\\\"\" <<<\"\$saida\"" "sai com 1 e diz como apagar a cópia"
 
 echo "12. edição à mão pela pasta global"
 cenario editado
 bash "$SCRIPT" >/dev/null 2>&1
-echo "anotação local" >> "$HOME/.claude/skills/deskcomm-instalar/SKILL.md"
+echo "anotação local" >> "$HOME/.claude/skills/deskcomm-install/SKILL.md"
 echo "anotação local" >> "$HOME/.claude/skills/deskcomm-prompt/SKILL.md"
-sed -i.bak 's/versão 1/versão 2/' "$repo/.agents/skills/deskcomm-instalar/SKILL.md" && rm -f "$repo/.agents/skills/deskcomm-instalar/SKILL.md.bak"
+sed -i.bak 's/versão 1/versão 2/' "$repo/.agents/skills/deskcomm-install/SKILL.md" && rm -f "$repo/.agents/skills/deskcomm-install/SKILL.md.bak"
 git -C "$repo" commit -qam v2
 saida="$(bash "$SCRIPT" 2>&1)"; code=$?
 checa "[ $code = 0 ]" "a atualização não trava (sai com 0)"
-checa "grep -q 'versão 2' \"\$HOME/.claude/skills/deskcomm-instalar/SKILL.md\" && ! grep -q 'anotação' \"\$HOME/.claude/skills/deskcomm-instalar/SKILL.md\"" "o guia editado E mudado na main chega na versão nova"
+checa "grep -q 'versão 2' \"\$HOME/.claude/skills/deskcomm-install/SKILL.md\" && ! grep -q 'anotação' \"\$HOME/.claude/skills/deskcomm-install/SKILL.md\"" "o guia editado E mudado na main chega na versão nova"
 checa "! grep -q 'anotação' \"\$HOME/.claude/skills/deskcomm-prompt/SKILL.md\"" "a edição que não conflita também não sobrevive calada"
 checa "grep -q 'descartad' <<<\"\$saida\"" "avisa que descartou a alteração"
 
@@ -200,18 +200,18 @@ cenario pasta-alheia
 mkdir -p "$TMP/pasta-alheia/minha"; echo nota > "$TMP/pasta-alheia/minha/nota.txt"
 saida="$(DESKCOMM_GUIAS_HOME="$TMP/pasta-alheia/minha" bash "$SCRIPT" 2>&1)"; code=$?
 checa "[ $code != 0 ] && [ -f \"\$TMP/pasta-alheia/minha/nota.txt\" ] && grep -q 'não mexo' <<<\"\$saida\"" "pasta com arquivo e sem .git: recusa e a nota fica"
-alheio="$TMP/pasta-alheia/clone-alheio"; git clone -q "$repo" "$alheio"; echo "trabalho" >> "$alheio/.agents/skills/deskcomm-instalar/SKILL.md"
+alheio="$TMP/pasta-alheia/clone-alheio"; git clone -q "$repo" "$alheio"; echo "trabalho" >> "$alheio/.agents/skills/deskcomm-install/SKILL.md"
 DESKCOMM_GUIAS_HOME="$alheio" bash "$SCRIPT" >/dev/null 2>&1; code=$?
-checa "[ $code != 0 ] && grep -q 'trabalho' \"\$alheio/.agents/skills/deskcomm-instalar/SKILL.md\"" "clone que não é a cópia do script: recusa e o trabalho não commitado fica"
+checa "[ $code != 0 ] && grep -q 'trabalho' \"\$alheio/.agents/skills/deskcomm-install/SKILL.md\"" "clone que não é a cópia do script: recusa e o trabalho não commitado fica"
 mkdir -p "$TMP/pasta-alheia/vazia"
 PATH="$TMP/git-falha:$PATH" DESKCOMM_GUIAS_HOME="$TMP/pasta-alheia/vazia" bash "$SCRIPT" >/dev/null 2>&1
 checa "[ -d \"\$TMP/pasta-alheia/vazia\" ]" "pasta vazia que já existia: uma falha não a apaga"
 DESKCOMM_GUIAS_HOME="$TMP/pasta-alheia/vazia" bash "$SCRIPT" >/dev/null 2>&1; code=$?
-checa "[ $code = 0 ] && [ -f \"\$HOME/.agents/skills/deskcomm-instalar/SKILL.md\" ]" "pasta vazia que já existia: é aceita"
+checa "[ $code = 0 ] && [ -f \"\$HOME/.agents/skills/deskcomm-install/SKILL.md\" ]" "pasta vazia que já existia: é aceita"
 cenario relativo
 mkdir -p "$TMP/relativo/cwd"
 (cd "$TMP/relativo/cwd" && DESKCOMM_GUIAS_HOME=cache-rel bash "$SCRIPT" >/dev/null 2>&1)
-checa "[ -f \"\$HOME/.claude/skills/deskcomm-instalar/SKILL.md\" ]" "caminho relativo: o link resolve (vira absoluto)"
+checa "[ -f \"\$HOME/.claude/skills/deskcomm-install/SKILL.md\" ]" "caminho relativo: o link resolve (vira absoluto)"
 
 echo "14. --help"
 # Through the pipe, the script arrives via standard input and `$0` is worth `bash`: a --help that
@@ -234,9 +234,9 @@ echo "15. --fonte com link segue a árvore viva do clone"
 cenario fonte-viva
 clone_vivo="$TMP/fonte-viva/clone"; git clone -q "$repo" "$clone_vivo"
 bash "$SCRIPT" --fonte "$clone_vivo" >/dev/null 2>&1
-sed -i.bak 's/versão 1/versão editada sem rodar de novo/' "$clone_vivo/.agents/skills/deskcomm-instalar/SKILL.md"
-rm -f "$clone_vivo/.agents/skills/deskcomm-instalar/SKILL.md.bak"
-checa "grep -q 'versão editada sem rodar de novo' \"\$HOME/.claude/skills/deskcomm-instalar/SKILL.md\"" "a edição no clone chega pela pasta global SEM rodar o script de novo"
+sed -i.bak 's/versão 1/versão editada sem rodar de novo/' "$clone_vivo/.agents/skills/deskcomm-install/SKILL.md"
+rm -f "$clone_vivo/.agents/skills/deskcomm-install/SKILL.md.bak"
+checa "grep -q 'versão editada sem rodar de novo' \"\$HOME/.claude/skills/deskcomm-install/SKILL.md\"" "a edição no clone chega pela pasta global SEM rodar o script de novo"
 
 echo "16. cópia de uma versão anterior do script"
 cenario copia-sem-marca
@@ -245,11 +245,11 @@ bash "$SCRIPT" >/dev/null 2>&1
 # still didn't record it. Removing the tag reproduces this state without locking the test to a SHA.
 git -C "$HOME/.deskcomm/guias" config --unset deskcomm.guias
 antes="$(git -C "$HOME/.deskcomm/guias" rev-parse HEAD)"
-sed -i.bak 's/versão 1/versão 2/' "$repo/.agents/skills/deskcomm-instalar/SKILL.md"
-rm -f "$repo/.agents/skills/deskcomm-instalar/SKILL.md.bak"; git -C "$repo" commit -qam v2
+sed -i.bak 's/versão 1/versão 2/' "$repo/.agents/skills/deskcomm-install/SKILL.md"
+rm -f "$repo/.agents/skills/deskcomm-install/SKILL.md.bak"; git -C "$repo" commit -qam v2
 saida="$(bash "$SCRIPT" 2>&1)"; code=$?
 checa "[ $code = 0 ] && ! grep -q 'não mexo nela' <<<\"\$saida\"" "a cópia sem a marca é adotada, não recusada"
-checa "grep -q 'versão 2' \"\$HOME/.claude/skills/deskcomm-instalar/SKILL.md\" && [ \"\$(git -C \"\$HOME/.deskcomm/guias\" rev-parse HEAD)\" != \"\$antes\" ]" "e a versão nova chega (os guias não congelam no dia da instalação)"
+checa "grep -q 'versão 2' \"\$HOME/.claude/skills/deskcomm-install/SKILL.md\" && [ \"\$(git -C \"\$HOME/.deskcomm/guias\" rev-parse HEAD)\" != \"\$antes\" ]" "e a versão nova chega (os guias não congelam no dia da instalação)"
 checa "[ \"\$(git -C \"\$HOME/.deskcomm/guias\" config --get deskcomm.guias)\" = true ]" "a marca fica gravada, e a execução seguinte não reprecisa adotar"
 
 # The four signs that hold back adoption, one case for each. The clone of the 13 case
@@ -279,9 +279,9 @@ checa "[ $code != 0 ] && grep -q 'não mexo nela' <<<\"\$saida\" && [ -z \"\$(gi
 
 cenario adocao-sujo
 mkdir -p "$HOME/.deskcomm"; git clone -q --depth 1 "file://$repo" "$HOME/.deskcomm/guias"
-echo "trabalho" >> "$HOME/.deskcomm/guias/.agents/skills/deskcomm-instalar/SKILL.md"
+echo "trabalho" >> "$HOME/.deskcomm/guias/.agents/skills/deskcomm-install/SKILL.md"
 saida="$(bash "$SCRIPT" 2>&1)"; code=$?
-checa "[ $code != 0 ] && grep -q 'trabalho' \"\$HOME/.deskcomm/guias/.agents/skills/deskcomm-instalar/SKILL.md\"" "clone raso do mesmo repositório com pendência: recusado e o trabalho fica"
+checa "[ $code != 0 ] && grep -q 'trabalho' \"\$HOME/.deskcomm/guias/.agents/skills/deskcomm-install/SKILL.md\"" "clone raso do mesmo repositório com pendência: recusado e o trabalho fica"
 
 echo "18. --remover poupa o link que a pessoa fez à mão"
 cenario remover-alheio
@@ -292,7 +292,7 @@ saida="$(bash "$SCRIPT" --remover 2>&1)"
 checa "grep -q 'ok: 0 ligação' <<<\"\$saida\" && [ -L \"\$HOME/.claude/skills/deskcomm-meu-fork\" ]" "sem instalação nenhuma, --remover não tem o que desfazer e não toca o link da pessoa"
 bash "$SCRIPT" >/dev/null 2>&1
 saida="$(bash "$SCRIPT" --remover 2>&1)"
-checa "grep -q 'ok: 6 ligação' <<<\"\$saida\" && [ -L \"\$HOME/.claude/skills/deskcomm-meu-fork\" ] && [ ! -e \"\$HOME/.agents/skills/deskcomm-instalar\" ]" "com instalação, --remover tira as 6 ligações e o link da pessoa fica"
+checa "grep -q 'ok: 6 ligação' <<<\"\$saida\" && [ -L \"\$HOME/.claude/skills/deskcomm-meu-fork\" ] && [ ! -e \"\$HOME/.agents/skills/deskcomm-install\" ]" "com instalação, --remover tira as 6 ligações e o link da pessoa fica"
 
 echo "19. o comando de desfazer que a documentação ensina"
 cenario documentacao
@@ -311,7 +311,7 @@ for doc in "$RAIZ/README.md" "$RAIZ/CHANGELOG.md" "$RAIZ"/.changes/*.md; do
   documentos=$((documentos + 1))
   bash "$SCRIPT" >/dev/null 2>&1
   saida="$(cat "$SCRIPT" | eval "$desfaz" 2>&1)"; code=$?
-  checa "[ $code = 0 ] && [ ! -e \"\$HOME/.agents/skills/deskcomm-instalar\" ]" "o comando de $(basename "$doc") desfaz de verdade (é: $desfaz)"
+  checa "[ $code = 0 ] && [ ! -e \"\$HOME/.agents/skills/deskcomm-install\" ]" "o comando de $(basename "$doc") desfaz de verdade (é: $desfaz)"
 done
 # The README (LeadPilot, only in English) no longer teaches how to install the guides; the command follows in CHANGELOG.
 checa "[ $documentos -ge 1 ]" "o comando foi lido de pelo menos um documento (guarda de vacuidade)"

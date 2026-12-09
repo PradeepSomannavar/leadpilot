@@ -10,7 +10,7 @@ import {
   discrepancies,
   listSkills,
   orphanedMirrorSkills,
-} from "../../scripts/skills-embutidas/espelho";
+} from "../../scripts/bundled-skills/espelho";
 
 const ROOT = process.cwd();
 const SKILLS = listSkills(ROOT);
@@ -160,7 +160,7 @@ describe("skills embutidas — as portas de acionamento conhecem todas as skills
   it.each([".claude/settings.json", ".codex/hooks.json"])("%s is valid JSON and points to the session hook", (file) => {
     const json = JSON.parse(readFileSync(join(ROOT, file), "utf8")) as { hooks?: { SessionStart?: unknown[] } };
     expect(json.hooks?.SessionStart?.length ?? 0).toBeGreaterThan(0);
-    expect(JSON.stringify(json)).toContain("deskcomm-contribuir/scripts/hooks/sessao.sh");
+    expect(JSON.stringify(json)).toContain("deskcomm-contribute/scripts/hooks/sessao.sh");
   });
 });
 

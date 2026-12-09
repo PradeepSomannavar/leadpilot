@@ -25,7 +25,7 @@ This kit uploads **DeskcommCRM** to your HostGator VPS server. You have two path
 2. Clone the repository (`git clone --depth 1 https://github.com/melgarafael/DeskcommCRM.git deskcommcrm`)
 and open the folder in **Claude Code, Codex, Cursor, OpenCode or Antigravity** inside the VPS —
 or just throw this folder in the chat: `CLAUDE.md` here will clone it and open the guide.
-3. Say: *"install DeskcommCRM for me"*. The `deskcomm-instalar` guide walks you through everything —
+3. Say: *"install DeskcommCRM for me"*. The `deskcomm-install` guide walks you through everything —
 create the database, generate the passwords, upload the CRM and help you connect WhatsApp.
 
 ## ⚙️ Manual way: one command

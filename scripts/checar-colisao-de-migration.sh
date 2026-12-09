@@ -14,7 +14,7 @@
 # ## The rule is the one that repo already practices — the same, against REMOTO
 #
 # Mirrors the NNNN/timestamp part of
-# `.agents/skills/deskcomm-contribuir/scripts/hooks/check-migration-triple.sh`, replacing the
+# `.agents/skills/deskcomm-contribute/scripts/hooks/check-migration-triple.sh`, replacing the
 # index with the PR diff (the CI has nothing staged). What the measurement criterion decides:
 #
 #   * only the file that the PR ADDS enters the account (`--diff-filter=A`): edit or

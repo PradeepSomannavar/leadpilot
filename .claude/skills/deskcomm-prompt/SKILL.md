@@ -70,7 +70,7 @@ one line per change, linked to a diagnostic signal.
 
 ## Step 3 — before/after with the Testar button
 
-Prepare 5–8 niche-specific messages (scripts are in `deskcomm-cliente-novo`) covering the issue.
+Prepare 5–8 niche-specific messages (scripts are in `deskcomm-new-customer`) covering the issue.
 Run each through the Testar button on both the published version **and** the new draft; compare
 the text, attempted actions, and guardrails. Record the results in the "before/after" table in
 `references/diagnostico.md`. If the new version does not improve the problem, do not publish—return

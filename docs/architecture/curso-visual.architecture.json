@@ -51,8 +51,8 @@
     {
       "id": "skill",
       "lane": "manutencao",
-      "label": "deskcomm-curso · Claude e Codex",
-      "sublabel": ".agents/skills/deskcomm-curso/SKILL.md + espelho gerado .claude/skills",
+      "label": "deskcomm-course · Claude e Codex",
+      "sublabel": ".agents/skills/deskcomm-course/SKILL.md + espelho gerado .claude/skills",
       "type": "lib",
       "dot": "violet"
     },

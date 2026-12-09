@@ -16,7 +16,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 const INVARIANTES = "loop/hooks/guard-invariants.sh";
 const MIG_MAINTAINER = "loop/hooks/check-migration-triple.sh";
-const MIG_CONTRIBUIDOR = ".agents/skills/deskcomm-contribuir/scripts/hooks/check-migration-triple.sh";
+const MIG_CONTRIBUIDOR = ".agents/skills/deskcomm-contribute/scripts/hooks/check-migration-triple.sh";
 const PLAN_GUARD = "loop/hooks/validate-features.sh";
 const POPULATION = "scripts/migration-populacao.sh";
 

@@ -39,7 +39,7 @@ of lowest precedence and register.
 | [`docs/apostila-contribuidor.md`](apostila-contribuidor.md) | **Step-by-step handout for laypeople (and their AI):** install the tools, upload the local environment, develop, test with Playwright and open the PR |
 | [`CHANGELOG.md`](../CHANGELOG.md) | Changes by version (SemVer). **Whoever runs VPS reads before `update.sh`** — changes that require manual action appear under "⚠️ Requires attention" |
 | [`docs/current-state.md`](current-state.md) | **What is ready, incomplete and broken today** |
-| [`.agents/skills/`](../.agents/skills/deskcomm-instalar/SKILL.md) | **Wizard Guides** — install, set up client by niche, metrics, prompt, contribute. Skills read by Claude Code, Codex, Cursor, OpenCode and Antigravity (not to be confused with the *Skills* of the AI agent, on the AI › Skills screen) |
+| [`.agents/skills/`](../.agents/skills/deskcomm-install/SKILL.md) | **Wizard Guides** — install, set up client by niche, metrics, prompt, contribute. Skills read by Claude Code, Codex, Cursor, OpenCode and Antigravity (not to be confused with the *Skills* of the AI agent, on the AI › Skills screen) |
 
 ## 2. Product and intent
 

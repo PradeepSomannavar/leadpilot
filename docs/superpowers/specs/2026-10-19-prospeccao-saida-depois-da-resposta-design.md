@@ -363,7 +363,7 @@ offered). Repeat for the 3rd (**[removed by decision of the maintainer (doc 170 
 8. **[not implemented in this PR; depends on maintainer's decision]** **Commit separate from mode `off`**: refine, `store.ts` (accepted by actor),
    `prospecting.exit_offer_disabled`, warning box on screen, tests.
 9. **Docs + mapa + fragmento.**
-10. **Pre-flight** (`bash .agents/skills/deskcomm-contribuir/scripts/pre-voo.sh`) and the CI gates at
+10. **Pre-flight** (`bash .agents/skills/deskcomm-contribute/scripts/pre-voo.sh`) and the CI gates at
 Internal PR of the fork (this machine does not run Docker test).
 11. **On-screen test** in a test installation — non-STOP opening; response; 2nd (or 3rd — **[removed by decision of the maintainer (doc 170 = B, 20/10): only 1st and 2nd]**) with
 TO STOP; "STOP" responded to opening blocking; "Do not offer" requiring acceptance (**[not implemented in this PR; depends on maintainer's decision]**) — with

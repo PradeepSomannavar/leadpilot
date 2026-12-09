@@ -13,8 +13,8 @@ const URL_PRODUCT = "https://github.com/melgarafael/DeskcommCRM.git";
 const REPO_PRODUCT = "melgarafael/DeskcommCRM";
 
 const CONSUMIDORES = [
-  ".agents/skills/deskcomm-contribuir/scripts/pre-voo.sh",
-  ".agents/skills/deskcomm-contribuir/scripts/hooks/check-migration-triple.sh",
+  ".agents/skills/deskcomm-contribute/scripts/pre-voo.sh",
+  ".agents/skills/deskcomm-contribute/scripts/hooks/check-migration-triple.sh",
   "loop/hooks/check-migration-triple.sh",
   "triage/scripts/complemento.sh",
 ] as const;
@@ -153,10 +153,10 @@ describe("the population library exists and is consumed by all eight places", ()
       "scripts/hooks/check-migration-triple.sh",
     ]) {
       const source = fs.readFileSync(
-        path.join(ROOT, ".agents/skills/deskcomm-contribuir", rel),
+        path.join(ROOT, ".agents/skills/deskcomm-contribute", rel),
         "utf8",
       );
-      const mirror = path.join(ROOT, ".claude/skills/deskcomm-contribuir", rel);
+      const mirror = path.join(ROOT, ".claude/skills/deskcomm-contribute", rel);
       if (!fs.existsSync(mirror)) continue;
       expect(fs.readFileSync(mirror, "utf8"), `espelho divergente: ${rel}`).toBe(source);
     }

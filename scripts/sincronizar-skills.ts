@@ -2,7 +2,7 @@
 
 
 
-import { discrepancies, mirror, listSkills, orphanedMirrorSkills } from "./skills-embutidas/espelho";
+import { discrepancies, mirror, listSkills, orphanedMirrorSkills } from "./bundled-skills/espelho";
 
 const root = process.cwd();
 const onlyCheck = process.argv.includes("--check");

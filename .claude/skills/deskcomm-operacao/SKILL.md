@@ -26,19 +26,19 @@ questions to a specialized guide when they go beyond everyday operations.
 ## When to use another skill
 
 - Installation, updates, VPS, domain, Supabase, broken WhatsApp, or recovery:
-  `deskcomm-instalar`.
+  `deskcomm-install`.
 - Setting up the CRM for a customer/niche, configuring agents, routers, follow-ups, and knowledge:
-  `deskcomm-cliente-novo`.
+  `deskcomm-new-customer`.
 - The agent responds incorrectly, escalates too often, or does not use tools:
   `deskcomm-prompt`.
 - Conversion, performance, cost, pipeline, and reports:
   `deskcomm-metricas`.
 - Changing/reviewing code:
-  `deskcomm-doutrina`.
+  `deskcomm-doctrine`.
 - Contributing/opening a PR:
-  `deskcomm-contribuir`.
+  `deskcomm-contribute`.
 - Creating a niche extension/module:
-  `deskcomm-extensao`.
+  `deskcomm-extension`.
 
 Do not duplicate the specialized procedure here; load the guide responsible for that topic.
 
