@@ -55,7 +55,7 @@ from the first access, from the name of the business to Inbox, skipping WhatsApp
   Monday to Friday, 08:00–18:00, `America/Sao_Paulo`. At the database:
   `{"windows":[{"dow":1..5,"start":"08:00","end":"18:00"}],"timezone":"America/Sao_Paulo"}`.
 - `897-preparo-google-do-dono.sql` — the SQL that simulates the owner's Google (there is no
-  Google real), adapted from `evidence/triagem-15set-l10/883-preparo-google-do-dono.sql`:
+  Google real), adapted from `evidence/triage-15set-l10/883-preparo-google-do-dono.sql`:
   connection `healthy`, a schedule that counts for conflict with coverage from 09/01 to
   12/31, and an event `confirmed`/`opaque` on **Monday 21, 10:00–11:00** with the
   sensitive title "Secret therapy on Thursdays". It is the residue that a synchronization

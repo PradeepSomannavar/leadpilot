@@ -206,7 +206,7 @@ test("Partial API: manager only reads your tenant, viewer is refused and the rec
       else throw new Error(`Cleanup da prova: ${problems.join(", ")}`);
     }
   }
-  mkdirSync("evidence/tracos-3516", { recursive: true });
+  mkdirSync("evidence/traces-3516", { recursive: true });
   writeFileSync(
     "evidence/tracos-3516/recibo-api.json",
     JSON.stringify(

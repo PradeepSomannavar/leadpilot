@@ -1,4 +1,4 @@
-# W3-02 checkpoint — chunks 001–008 verified
+# W3-02 checkpoint — chunks 001–009 verified
 
 - Prerequisite PR #57 reviewed and merged only into the private fork's
   `feat/english-code`: `cb207580735c481bc522f29a549f524424799e65`.
@@ -138,6 +138,14 @@ patches accordingly; do not apply the older path-only versions.
   all stages exit 0. Six changed-code files audited with no syntax or URL/route
   changes. All ten physical moves verified. Next: chunk 009, entries 81–90,
   which has no additional confirmed manual-reference repair.
+- Chunk 008 committed/pushed as **`86ff57b56b`**.
+- Chunk 009 accepted: entries 81–90 / 223 moved files / 148 physical path
+  edits. All stage exits 0; five changed-code files audited, no syntax or
+  URL/route changes, all ten physical destinations verified.
+- Next: chunk 010. Apply its prepared eleven-site patch before moving;
+  maintenance directory changes require the final packaging shell gate.
+  No application route, invocation contract or installed container/router/env
+  identifier is renamed in chunk010.
 
 - Chunks 015/016 move source skill directories, but loader tests enforce
   frontmatter `name === directory` and use directory names as invocation IDs.

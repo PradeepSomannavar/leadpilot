@@ -64,7 +64,7 @@ test("revoke paints the line BEFORE the server responds", async ({ page }) => {
   expect(orderCame, "o pedido nem chegou a sair — o teste mediu outra coisa").toBe(true);
 
   await page.screenshot({
-    path: "evidence/triagem-14set/719-revogado-antes-da-resposta.png",
+    path: "evidence/triage-14set/719-revogado-antes-da-resposta.png",
     fullPage: false,
   });
 
@@ -117,7 +117,7 @@ test("the server's refusal UNDOES the painting to return access", async ({ page 
     "o servidor recusou e a tela continuou dizendo que o acesso voltou",
   ).toBeVisible({ timeout: 10_000 });
   await page.screenshot({
-    path: "evidence/triagem-14set/719-rollback-apos-recusa.png",
+    path: "evidence/triage-14set/719-rollback-apos-recusa.png",
     fullPage: false,
   });
 

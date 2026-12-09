@@ -199,7 +199,7 @@ test("reject takes the suggestion off the screen and says it rejected; without p
     });
     await expect(panel(page).getByLabel("Suggested reply")).toBeVisible({ timeout: 20_000 });
     await page.screenshot({
-      path: "evidence/triagem-14set/740-a-sugestao-na-tela.png",
+      path: "evidence/triage-14set/740-a-sugestao-na-tela.png",
       fullPage: false,
     });
 
@@ -240,7 +240,7 @@ test("reject takes the suggestion off the screen and says it rejected; without p
       ).rows[0].status,
     ).toBe("dismissed");
     await page.screenshot({
-      path: "evidence/triagem-14set/740-b-rejeitada-saiu-da-tela.png",
+      path: "evidence/triage-14set/740-b-rejeitada-saiu-da-tela.png",
       fullPage: false,
     });
 
@@ -263,7 +263,7 @@ test("reject takes the suggestion off the screen and says it rejected; without p
       "a falha não disse o motivo na tela",
     ).toBeVisible({ timeout: 15_000 });
     await page.screenshot({
-      path: "evidence/triagem-14set/740-c-falha-com-motivo.png",
+      path: "evidence/triage-14set/740-c-falha-com-motivo.png",
       fullPage: false,
     });
   } finally {

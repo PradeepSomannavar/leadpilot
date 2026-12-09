@@ -1003,7 +1003,7 @@
    justamente na faixa onde ela desenha. Borda com `box-sizing: border-box`
    desenha para dentro da própria caixa e não depende do overflow do pai.
    Provado na tela nos três cenários (claro, escuro, reduce) —
-   `evidence/wave3-pulso/`. */
+   `evidence/wave3-pulse/`. */
 @keyframes deskcomm-card-pulse {
   from {
     border-color: var(--color-accent);

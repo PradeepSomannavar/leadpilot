@@ -2644,7 +2644,7 @@ Correction: the ring became **2 px border with `box-sizing: border-box`** — dr
 own box and does not depend on the parent's overflow. And reduced movement is no longer a way
 *worse*: it's the same ring, still.
 
-Test at `evidence/wave3-pulso/` — light, dark and reduce, each with *before* and *during*, plus
+Test at `evidence/wave3-pulse/` — light, dark and reduce, each with *before* and *during*, plus
 *ceased*. The overlay exits the DOM when the pulse ends (`count === 0`), so cessation is
 structural, not just visual.
 
@@ -3070,7 +3070,7 @@ handoff describes; the handoff point was missing.
 | `wave3-pulso/pulso-reduce-1-antes.png` · `wave3-pulso/pulso-reduce-2-durante.png` | reduced movement: no animation, still readable status |
 | `wave3-pulso/pulso-claro-1-antes.png` | rest, reference for the comparisons above |
 
-**Finding 8, and the subfolder was born in this wave:** `evidence/wave3-pulso/` could only be cited by
+**Finding 8, and the subfolder was born in this wave:** `evidence/wave3-pulse/` could only be cited by
 relative path — which has a slash and does not start with `evidence/`, so the guard would treat it as
 **mention**, silently ignoring. **Proof in subfolder was the only place where the citation could
 die without anyone seeing.** Fixed: path whose first segment is **real subfolder** of

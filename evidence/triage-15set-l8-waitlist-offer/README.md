@@ -2,7 +2,7 @@
 
 The QA of batch 8 marked #858 as **SCREEN FAILED**: the server accepted that a
 one of the team scored outside the grid, and no screen reached there
-(`evidence/triagem-15set-l8/858-02-painel-oferece-so-hora-cheia.png`). This folder is
+(`evidence/triage-15set-l8/858-02-painel-oferece-so-hora-cheia.png`). This folder is
 proof of the missing door: "Other time" on the dial panel.
 
 Branch `triagem/lote-8-encaixe-na-tela`, tested on SHA **`0c71973d4`** (worktree

@@ -1,5 +1,5 @@
 -- Setup for journey #897 — the OWNER'S Google Calendar, without real Google.
--- Adapted from evidence/triagem-15set-l10/883-preparo-google-do-dono.sql (same
+-- Adapted from evidence/triage-15set-l10/883-preparo-google-do-dono.sql (same
 -- design; changes the owner's email, event id and title).
 -- Applied with psql to Postgres in the local qa-l11 stack (127.0.0.1:61322), as
 -- superuser, after baseline.sql.
