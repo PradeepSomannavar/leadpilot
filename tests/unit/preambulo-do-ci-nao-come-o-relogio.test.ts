@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const DIR_WORKFLOWS = join(process.cwd(), ".github/workflows");
-const ACTION = join(process.cwd(), ".github/actions/preparar-node/action.yml");
+const ACTION = join(process.cwd(), ".github/actions/setup-node/action.yml");
 
 const CEILINGS: Record<string, { minutos: number; razao: string }> = {
   "ci.yml::verify-parte": {
@@ -76,7 +76,7 @@ describe("the CI preamble does not eat into the testing budget", () => {
     expect(files.length, "workflows em .github/workflows").toBeGreaterThanOrEqual(4);
 
     const usos = rowsEfetivas(DIR_WORKFLOWS, files).filter((l) =>
-      /uses:\s*\.\/\.github\/actions\/preparar-node\s*$/.test(l.texto),
+      /uses:\s*\.\/\.github\/actions\/setup-node\s*$/.test(l.texto),
     );
     expect(usos.length, "pontos que usam ./.github/actions/preparar-node").toBeGreaterThanOrEqual(6);
   });
@@ -97,7 +97,7 @@ describe("the CI preamble does not eat into the testing budget", () => {
     for (const file of workflows()) {
       const rows = readFileSync(join(DIR_WORKFLOWS, file), "utf8").split("\n");
       rows.forEach((text, i) => {
-        if (!/uses:\s*\.\/\.github\/actions\/preparar-node\s*$/.test(text)) return;
+        if (!/uses:\s*\.\/\.github\/actions\/setup-node\s*$/.test(text)) return;
 
 
         const indent = text.length - text.trimStart().length;

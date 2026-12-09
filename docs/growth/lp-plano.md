@@ -204,7 +204,7 @@ Five items, each with a mini-diagram and verifiable wording:
 | 4 | **Invisible log is dead log** | every relevant mutation becomes an activity on the timeline, on the screen |
 | 5 | **Follow-up is the anti-death** | open demand with no next step is treated as a leak |
 
-> **Closing:** This is not what we promised. It is the criteria that a change must pass to enter the system — it is at `docs/doctrine/sistema-vivo.md`, and the checklist of seven questions is answered before each merge.
+> **Closing:** This is not what we promised. It is the criteria that a change must pass to enter the system — it is at `docs/doctrine/living-system.md`, and the checklist of seven questions is answered before each merge.
 
 ---
 

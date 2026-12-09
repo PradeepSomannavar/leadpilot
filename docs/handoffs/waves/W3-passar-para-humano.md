@@ -10,7 +10,7 @@
 Read **first of all**, in this order:
 
 1. `docs/handoffs/BRIEFING-ia-360.md` — the entire contract. It is not optional.
-2. `docs/doctrine/sistema-vivo.md` — **invariant 2 is yours.**
+2. `docs/doctrine/living-system.md` — **invariant 2 is yours.**
 3. `HANDOFF-ia-360.md` — the measured baseline.
 
 ### Why does this wave exist

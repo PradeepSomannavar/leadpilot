@@ -14,7 +14,7 @@
 -- ## Por que NÃO fechar a demanda aqui
 --
 -- A doutrina é o contrário, e estava num lugar difícil de achar:
--- `docs/doctrine/sistema-vivo/05-unidade-de-demanda.md:77` — "O sistema não pode
+-- `docs/doctrine/living-system/05-unidade-de-demanda.md:77` — "O sistema não pode
 -- ser o único a decidir que uma demanda acabou" — e a 0222 REMOVEU o fecho
 -- automático por conversa da 0138 (`drop trigger if exists
 -- trg_demanda_fecha_com_conversa`, sem nenhum `create` depois). Um gatilho que

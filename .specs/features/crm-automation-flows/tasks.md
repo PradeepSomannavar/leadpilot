@@ -1,6 +1,6 @@
 # CRM Automation — Visual Flows — Tasks
 
-**Design:** `.specs/features/crm-automacao-fluxos/design.md`
+**Design:** `.specs/features/crm-automation-flows/design.md`
 **Status:** Draft
 
 ---

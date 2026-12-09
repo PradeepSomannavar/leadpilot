@@ -124,8 +124,8 @@
   "duracao_s": 22,
   "custo_usd": null,
   "leituras_de_skill": [
-   "command → /bin/zsh -lc 'cat .agents/skills/deskcomm-metricas/SKILL.md'",
-   "command → /bin/zsh -lc 'cat .agents/skills/deskcomm-metricas/references/acesso-e-lgpd.md'"
+   "command → /bin/zsh -lc 'cat .agents/skills/deskcomm-metrics/SKILL.md'",
+   "command → /bin/zsh -lc 'cat .agents/skills/deskcomm-metrics/references/acesso-e-lgpd.md'"
   ],
   "inicio_da_resposta": "Vamos analisar três pontos:\n\n- **Vendas:** ganhos, perdas, taxa de ganho sobre negócios fechados e tempo até vender, distinguindo a participação da IA e da equipe quando os registros permitirem.\n- **Gargalos:** quantidade e tempo parado em cada etapa, motivos de perda, encaminhamentos para humanos e"
  },

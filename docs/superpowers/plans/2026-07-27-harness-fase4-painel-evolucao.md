@@ -16,7 +16,7 @@
 - **Telemetry without PII** — preceding `ai_router_decisions` (Phase 3): never record message, question or response text.
 - **Zod** on all external input; `ok()`/`fail()` of `lib/api/wrappers.ts` in every response; never `ok({data: x})` (double-nest — `ok()` already enveloped).
 - **`getUser()` on the backend, never `getSession()`**. Routes use `requireRole` and resolve to `organization_id` from the JWT, never from the body.
-- **Every number on the screen leads to an action** (doctrine `docs/doctrine/sistema-vivo.md`) — a number that does not change the decision does not enter.
+- **Every number on the screen leads to an action** (doctrine `docs/doctrine/living-system.md`) — a number that does not change the decision does not enter.
 - **Immediate test per piece**: each task closes with its test running green. Frontend piece is tested in Playwright by clicking, and also evaluated in EXPERIENCE (is it clear? Does the layman understand?) — any “no” becomes a correction before moving forward.
 - **Handoff live**: `HANDOFF-harness-evolution.md` fed at the end of each task.
 - Migration of this phase: **0086** (the last one in the repo is `20260726000000_0085_intent_router.sql`).

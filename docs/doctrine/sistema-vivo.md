@@ -8,7 +8,7 @@
 |---|---|
 | Know what needs to be answered before the merge | This file (§ invariants + checklist) |
 | Understand *why*, or apply this to another system | [`sistema-vivo/README.md`](sistema-vivo/README.md) |
-| The operational gate in a code session | `.claude/skills/sistema-vivo/SKILL.md` |
+| The operational gate in a code session | `.claude/skills/living-system/SKILL.md` |
 
 When changing an invariant here, update [`sistema-vivo/02-lei-dos-invariantes.md`](sistema-vivo/02-lei-dos-invariantes.md) in the same session — it is the commented mirror of this list, and two texts that differ will no longer be consulted.
 
@@ -162,7 +162,7 @@ First pass anchored in the graph (`graphify`) + `docs/architecture/`. The doctri
 
 | Layer | Artifact | Guarantees |
 |---|---|---|
-| Mindset | Skill `sistema-vivo` (`.claude/skills/`) | Inject the checklist into every feature/refactor |
+| Mindset | Skill `living-system` (`.claude/skills/`) | Inject the checklist into every feature/refactor |
 | Session Gate | "Living System Checklist" item in DoD (`CLAUDE.md`) | No task closes without completing the checklist |
 | Persistent context | Project memory | Future sessions carry the doctrine |
 | Living map | archify + graphify | New part appears with ≥2 edges |

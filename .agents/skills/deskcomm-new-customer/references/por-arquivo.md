@@ -25,7 +25,7 @@ was configured), not for setup.
 
 - **Read and verify**: with the installation's `.env` connection string (`SUPABASE_DB_URL`),
   aggregate queries show what exists — agents and published versions, routers and members, active
-  flows, sources and indexing status, published memory. The `deskcomm-metricas` guide provides
+  flows, sources and indexing status, published memory. The `deskcomm-metrics` guide provides
   ready-to-use queries.
 - **Prepare content**: the complete package (prompt, paired FAQs, documents, intents, described
   flows) lives in files that users paste into the screens. This guide generates that content.

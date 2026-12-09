@@ -206,18 +206,18 @@ cite cada um:
 | Situação                                                                            | Guia                    |
 | ----------------------------------------------------------------------------------- | ----------------------- |
 | Instalar, atualizar ou consertar a instalação numa VPS; domínio, Supabase, WhatsApp | `deskcomm-install`     |
-| Usar o CRM no dia a dia; encontrar telas, fluxos e configurações pela interface     | `deskcomm-operacao`     |
+| Usar o CRM no dia a dia; encontrar telas, fluxos e configurações pela interface     | `deskcomm-operations`     |
 | Atualizar aulas, traduções e capturas do curso com as mudanças do produto           | `deskcomm-course`        |
 | Configurar o CRM para um cliente ou nicho: agentes, roteadores, follow-ups, base    | `deskcomm-new-customer` |
 | Revender como SaaS: planos, cobrança pela Stripe ou Asaas, régua, contrato          | `deskcomm-saas`         |
-| Desempenho, conversão, custo de IA, funil, relatório                                | `deskcomm-metricas`     |
+| Desempenho, conversão, custo de IA, funil, relatório                                | `deskcomm-metrics`     |
 | O agente responde errado, passa tudo para humano, não usa a agenda; afinar o prompt | `deskcomm-prompt`       |
 | Contribuir: corrigir bug, abrir ou atualizar PR, migration, conflito com a `main`   | `deskcomm-contribute`   |
 | Criar extensão/plugin/módulo de nicho, ou transformar um PR de nicho em pacote      | `deskcomm-extension`     |
 | Escrever ou revisar código aqui                                                     | `deskcomm-doctrine`     |
 
-O gate de arquitetura de qualquer peça que atende pessoas é a skill `sistema-vivo` (lei em
-[`docs/doctrine/sistema-vivo.md`](docs/doctrine/sistema-vivo.md)).
+O gate de arquitetura de qualquer peça que atende pessoas é a skill `living-system` (lei em
+[`docs/doctrine/living-system.md`](docs/doctrine/living-system.md)).
 
 ## Code Conventions & Common Patterns
 
@@ -428,7 +428,7 @@ sed -n '/^## Definition of Done/,/^Um staff engineer/p' CLAUDE.md | grep -cE '^[
 Em resumo: typecheck/lint zerados, testes relevantes verdes, RLS testada se tocou tabela
 tenant-aware, `audit()` se houve mutação, Zod em todo input externo, migration + baseline +
 `-- manifest:` da tripla se mudou schema, prova visual se mudou UI, `pnpm test:shell` se tocou packaging,
-Living System Checklist respondido (lei em `docs/doctrine/sistema-vivo.md`) e mapa vivo em
+Living System Checklist respondido (lei em `docs/doctrine/living-system.md`) e mapa vivo em
 `docs/architecture/` atualizado para peça nova.
 
 ## Limitações conhecidas
@@ -557,11 +557,11 @@ casar, mesmo que a pessoa não saiba que ele existe. Fora de um clone (ou num cl
 | instalar, atualizar ou consertar a instalação numa VPS; domínio, Supabase, WhatsApp que não conecta | `deskcomm-install` |
 | configurar o CRM para um cliente ou nicho: agentes, roteadores, follow-ups, base de conhecimento | `deskcomm-new-customer` |
 | revender como SaaS: painel do dono, planos, cobrança pela Stripe ou pelo Asaas, régua, contrato com o cliente final | `deskcomm-saas` |
-| desempenho, conversão, custo de IA, funil, relatório | `deskcomm-metricas` |
+| desempenho, conversão, custo de IA, funil, relatório | `deskcomm-metrics` |
 | atualizar aulas, traduções e capturas do curso com as mudanças do produto | `deskcomm-course` |
 | o agente responde errado, passa tudo para humano, não usa a agenda; melhorar o prompt | `deskcomm-prompt` |
 | contribuir: corrigir bug, abrir ou atualizar PR, migration, conflito com a `main` | `deskcomm-contribute` — que fica quieto quando `bash .agents/skills/deskcomm-contribute/scripts/quem-sou.sh` responde `mantenedor` |
-| escrever ou revisar código aqui | `deskcomm-doctrine` (as três regras que mais custam) e `sistema-vivo` (o gate de arquitetura) |
+| escrever ou revisar código aqui | `deskcomm-doctrine` (as três regras que mais custam) e `living-system` (o gate de arquitetura) |
 
 Os guias têm vitrine pública em [deskcomm.com.br/guias](https://www.deskcomm.com.br/guias) (pt-BR,
 en, es), escrita à mão no repositório `deskcomm-site` (`conteudo/guias.ts`). Guia criado,

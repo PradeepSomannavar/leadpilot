@@ -38,8 +38,8 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
 }));
 
-import { listOmbudsmanReports } from "@/app/actions/ouvidoria/listar-manifestacoes";
-import { changeReportStatus } from "@/app/actions/ouvidoria/mudar-status-manifestacao";
+import { listOmbudsmanReports } from "@/app/actions/ombudsman/listar-manifestacoes";
+import { changeReportStatus } from "@/app/actions/ombudsman/mudar-status-manifestacao";
 import ManifestacaoPage from "@/app/app/ouvidoria/[id]/page";
 import OmbudsmanPage from "@/app/app/ouvidoria/page";
 import { createClient } from "@/lib/supabase/server";

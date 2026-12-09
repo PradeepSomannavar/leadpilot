@@ -35,7 +35,7 @@ None were forced to answer **"and how do you get to it without knowing the URL?"
 
 The feature has a screen. The screen has no port. The checklist doesn't ask for the door — and nothing in CI asks for it.
 
-`docs/doctrine/sistema-vivo.md:111` predicted exactly this moment: mechanical enforcement would come in *"only if the doctrine starts to leak into practice"*. Eleven screens without a door is the leak.
+`docs/doctrine/living-system.md:111` predicted exactly this moment: mechanical enforcement would come in *"only if the doctrine starts to leak into practice"*. Eleven screens without a door is the leak.
 
 ---
 
@@ -236,7 +236,7 @@ The allowlist is explicit and commented: deleting a screen becomes a recorded de
 
 ### 9.2 A doutrina
 
-A new line in the Living System Checklist (`docs/doctrine/sistema-vivo.md` + DoD from `CLAUDE.md`):
+A new line in the Living System Checklist (`docs/doctrine/living-system.md` + DoD from `CLAUDE.md`):
 
 ```
 [ ] Por qual porta se chega até mim?  (entrada no registro de navegação, ou allowlist justificada)

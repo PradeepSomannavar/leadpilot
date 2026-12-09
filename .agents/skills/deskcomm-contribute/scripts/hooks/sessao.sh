@@ -21,6 +21,6 @@ cat <<TXT
 [DeskcommCRM] Este clone é de um contribuidor (não do mantenedor). Antes de codar ou commitar,
 carregue a skill deskcomm-contribute: ela mede o que a triagem mede (branch atrasada, tripla de
 migration, marca do fork no diff, fragmento de release) e evita retrabalho. $estado_hooks.
-Guias para outras situações: deskcomm-install, deskcomm-new-customer, deskcomm-metricas, deskcomm-prompt.
+Guias para outras situações: deskcomm-install, deskcomm-new-customer, deskcomm-metrics, deskcomm-prompt.
 TXT
 exit 0

@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * GET /api/v1/metrics/atrito — the Friction Index (spec 17; doctrine
- * `docs/doctrine/sistema-vivo/03-medida-do-proposito.md`).
+ * `docs/doctrine/living-system/03-medida-do-proposito.md`).
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";

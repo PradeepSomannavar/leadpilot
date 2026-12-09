@@ -4,7 +4,7 @@
 >
 > Base: `origin/main` = **`b9f2ca51`** · branch `fix/sistema-vivo-operador` · worktree `DeskcommCRM-sv`
 > Source: PR audit #181 ("the three roles of the agent", squash `9249e6f2`) against
-> [`docs/doctrine/sistema-vivo.md`](../../docs/doctrine/sistema-vivo.md) — 13 agents, 86 finds,
+> [`docs/doctrine/living-system.md`](../../docs/doctrine/sistema-vivo.md) — 13 agents, 86 finds,
 > **79 survived** the skeptic, plus 8 from the completeness critic.
 
 ---

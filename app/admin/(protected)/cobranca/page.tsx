@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { CopyPaymentLink } from "@/components/admin/cobranca/CopiarLinkDePagamento";
+import { CopyPaymentLink } from "@/components/admin/billing/CopiarLinkDePagamento";
 import { requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { gracePeriodDays } from "@/lib/billing/configuracao";
 import { ERROR_LABEL, STATE_LABEL } from "@/lib/billing/rotulos";

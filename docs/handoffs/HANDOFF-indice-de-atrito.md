@@ -9,7 +9,7 @@
 |---|---|
 | **Branch** | `feat/indice-de-atrito` (stacked on top of `docs/doutrina-sistema-vivo-manual`) |
 | **Spec** | [`docs/specs/17-spec-indice-de-atrito.md`](../specs/17-spec-indice-de-atrito.md) |
-| **Doctrine** | [`docs/doctrine/sistema-vivo/03-medida-do-proposito.md`](../doctrine/sistema-vivo/03-medida-do-proposito.md) |
+| **Doctrine** | [`docs/doctrine/living-system/03-medida-do-proposito.md`](../doctrine/sistema-vivo/03-medida-do-proposito.md) |
 | **Phase** | 4 of 4 — ALL tested, including on screen |
 | **Database gate** | `pnpm test:db` **green**: 73 files · 503 passed · 1 skipped · `install ok` + `update ok` |
 | **E2E** | **20 passed / 0 failed** in the 8 CI part 1 specs that touch this work (includes `inbox-scope`, `risk-radar`, `queue-assign`, `rbac-roles`) |

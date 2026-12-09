@@ -45,7 +45,7 @@
 | `components/shell/SearchTrigger.tsx` | `console.info` morto → abre a paleta |
 | `app/app/ai/layout.tsx` | Remove `<AiSectionTabs />` |
 | `app/app/templates/page.tsx` | Title → "Quick Answers" |
-| `docs/doctrine/sistema-vivo.md` | Door Line in Living System Checklist |
+| `docs/doctrine/living-system.md` | Door Line in Living System Checklist |
 | `CLAUDE.md` | Same line at DoD |
 
 **Delete:** `app/app/ai/_components/AiSectionTabs.tsx` — the hub replaces it; it was the cause of the 6 invisible screens.
@@ -235,7 +235,7 @@ Accessibility is not optional: `role="dialog"`, focus on input when opening, foc
 
 ### Task 6: Quick responses + doctrine
 
-**Files:** Modify `app/app/templates/page.tsx`, `docs/doctrine/sistema-vivo.md`, `CLAUDE.md`
+**Files:** Modify `app/app/templates/page.tsx`, `docs/doctrine/living-system.md`, `CLAUDE.md`
 
 Title and subtitle of `/app/templates` → "Quick responses" (spec §5.1: releases the name "Templates" for that of Meta, which PR #105 brings). The URL **doesn't** change.
 

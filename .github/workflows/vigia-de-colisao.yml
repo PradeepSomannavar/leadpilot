@@ -52,7 +52,7 @@ jobs:
       - name: Buscar a main de agora
         run: git fetch --no-tags --depth=1 origin +refs/heads/main:refs/remotes/origin/main
 
-      - uses: ./.github/actions/preparar-node
+      - uses: ./.github/actions/setup-node
         timeout-minutes: 5
 
       - name: Remedir os PRs de schema abertos contra a main de agora

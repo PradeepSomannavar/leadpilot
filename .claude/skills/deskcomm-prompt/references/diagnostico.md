@@ -1,6 +1,6 @@
 # Diagnosis — signals that point to the cause, without reading conversations
 
-Access and limits: follow `deskcomm-metricas` (`SUPABASE_DB_URL` from inside the VPS or a read-only
+Access and limits: follow `deskcomm-metrics` (`SUPABASE_DB_URL` from inside the VPS or a read-only
 role created by the user; always filter by `organization_id`; use aggregates). Use `:org`,
 `:agente`, `:de`, and `:ate` as parameters. First find the published version and date:
 
@@ -115,4 +115,4 @@ select m.conversation_id, m.sent_at, m.body
 |---|---|---|---|
 
 After publication, review vetoes, handoffs, successful knowledge-base queries, cost per turn, and
-conversion after 7–14 days—compared **by publication date** using `deskcomm-metricas`.
+conversion after 7–14 days—compared **by publication date** using `deskcomm-metrics`.

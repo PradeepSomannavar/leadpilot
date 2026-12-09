@@ -7,7 +7,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { changeReportStatus } from "@/app/actions/ouvidoria/mudar-status-manifestacao";
+import { changeReportStatus } from "@/app/actions/ombudsman/mudar-status-manifestacao";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";

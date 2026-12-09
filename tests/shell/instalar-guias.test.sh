@@ -59,7 +59,7 @@ montar_repo() {  # montar_repo <pasta>
   local r="$1" n
   mkdir -p "$r"
   git -C "$r" init -q -b main
-  for n in deskcomm-install deskcomm-prompt sistema-vivo; do
+  for n in deskcomm-install deskcomm-prompt living-system; do
     mkdir -p "$r/.agents/skills/$n"
     printf -- "---\nname: %s\ndescription: 'guia %s'\n---\n\nversão 1\n" "$n" "$n" > "$r/.agents/skills/$n/SKILL.md"
   done
@@ -91,7 +91,7 @@ checa "[ $code = 0 ]" "sai com 0"
 for dest in .claude/skills .agents/skills .gemini/config/skills; do
   checa "[ -L \"\$HOME/$dest/deskcomm-install\" ] && [ -f \"\$HOME/$dest/deskcomm-install/SKILL.md\" ]" "deskcomm-install ligado em ~/$dest"
   checa "[ -L \"\$HOME/$dest/deskcomm-prompt\" ]" "deskcomm-prompt ligado em ~/$dest"
-  checa "[ ! -e \"\$HOME/$dest/sistema-vivo\" ]" "sistema-vivo (não é guia deskcomm-*) fica de fora de ~/$dest"
+  checa "[ ! -e \"\$HOME/$dest/living-system\" ]" "living-system (não é guia deskcomm-*) fica de fora de ~/$dest"
 done
 checa "grep -qE '^  deskcomm-install\$' <<<\"\$saida\" && ! grep -qE '^ +/deskcomm-' <<<\"\$saida\"" "a saída lista os guias pelo NOME, sem a barra que o Codex e o OpenCode não entendem"
 checa "grep -q 'sessão NOVA' <<<\"\$saida\"" "a saída avisa para abrir sessão nova"

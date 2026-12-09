@@ -270,6 +270,50 @@
         "changedExternalURLsOrAbsoluteRoutes": 0
       },
       "physicalDestinationCheck": "All ten destinations present and old roots absent."
+    },
+    {
+      "id": "015",
+      "entries": [
+        141,
+        150
+      ],
+      "moves": 10,
+      "movedTrackedFiles": 51,
+      "moduleSpecifierEdits": 2,
+      "physicalPathEdits": 97,
+      "manualPostApplyRepairs": 4,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 9,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "skillIdAuthorization": "Invocation IDs renamed with their folders; loader assertions stayed strict; generated .claude/skills mirrors removed and regenerated with pnpm skills:sync.",
+      "physicalDestinationCheck": "All ten destinations present and old roots absent."
+    },
+    {
+      "id": "016",
+      "entries": [
+        151,
+        160
+      ],
+      "moves": 10,
+      "movedTrackedFiles": 48,
+      "moduleSpecifierEdits": 8,
+      "physicalPathEdits": 66,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 12,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "skillIdAuthorization": "Operations, metrics and living-system ids renamed with their folders; obsolete mirrors removed and regenerated.",
+      "postApplyChecks": {
+        "skillsMirrorTest": "99/99 passed",
+        "contributorShellTest": "112/112 passed in Git Bash",
+        "installGuidesShellTest": "17/80 failed on this Windows host: Git Bash ln -s copies instead of linking, so -L assertions and copy/link-specific cases cannot pass; inherited platform limitation, not a regression."
+      },
+      "physicalDestinationCheck": "All ten destinations present and old roots absent."
     }
   ],
   "driverRegressionTests": {
@@ -277,7 +321,7 @@
     "failed": 0
   },
   "driverLint": "Repository ESLint ignores these tool files; warnings disclosed, not counted as a lint pass.",
-  "nextChunk": 15,
+  "nextChunk": 17,
   "skillIdAuthorization": "User explicitly selected 'Rename IDs too (Recommended)' on 2026-12-09: migrate corresponding skill invocation IDs and all activation references with folders, regenerate mirrors, and keep loader checks strict.",
   "finalGates": "Lint, full unit, build and packaging shell gate deferred until ordered moves finish; no completed broad test suite repeated. Docker Linux engine currently unavailable; four changed shell files passed syntax parsing only.",
   "evidence": "Ignored test-results/english-migration/w3-02 contains chunk manifests, per-stage exits and raw logs.",

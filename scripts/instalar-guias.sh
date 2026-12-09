@@ -5,7 +5,7 @@
 ajuda() {
   cat <<'AJUDA'
 instalar-guias.sh — deixa os guias do assistente (deskcomm-install, deskcomm-new-customer,
-deskcomm-metricas, deskcomm-prompt, deskcomm-contribute, deskcomm-doctrine e deskcomm-course) disponíveis
+deskcomm-metrics, deskcomm-prompt, deskcomm-contribute, deskcomm-doctrine e deskcomm-course) disponíveis
 em QUALQUER pasta, não só dentro de um clone do DeskcommCRM.
 
 ── Por que existe ────────────────────────────────────────────────────────────

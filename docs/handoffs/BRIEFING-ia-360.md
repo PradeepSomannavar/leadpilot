@@ -36,7 +36,7 @@ that cannot schedule a follow-up cannot fulfill the system's mission.
 > **responsible for the request's entire timeline until resolution or closure
 > declared by the lead.**
 
-Source: `docs/doctrine/sistema-vivo.md`. **Read the entire doctrine before beginning.** This is not
+Source: `docs/doctrine/living-system.md`. **Read the entire doctrine before beginning.** This is not
 an aspiration; it is an acceptance criterion.
 
 ---

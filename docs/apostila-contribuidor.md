@@ -733,9 +733,9 @@ The `.agents/skills/` folder contains **guides** that the wizards load by themse
 |---|---|
 | `deskcomm-contribute` | Contribute: PR ruler, pre-flight, sabotage, screen proof |
 | `deskcomm-doctrine` | Writing or reviewing code: the `CLAUDE.md` rules |
-| `sistema-vivo` | Create a new part of the system (screen, worker, metric…) |
+| `living-system` | Create a new part of the system (screen, worker, metric…) |
 | `deskcomm-install` | Instalar numa VPS |
-| `deskcomm-prompt`, `deskcomm-metricas`, `deskcomm-new-customer`… | Operate and tune an installation |
+| `deskcomm-prompt`, `deskcomm-metrics`, `deskcomm-new-customer`… | Operate and tune an installation |
 
 In Claude Code, call by name with `/deskcomm-contribute`; in the Codex, `$deskcomm-contribute`; us
 Otherwise, ask in Portuguese ("I want to contribute to DeskcommCRM").

@@ -1192,7 +1192,7 @@ function PipelineEditor({
           O ajuste existia só no BANCO: a etapa declarada já valia, o fallback
           já era provado — e ninguém conseguia ligar, porque nenhum ponto da
           interface mandava a chave. A doutrina
-          (`docs/doctrine/sistema-vivo.md`, invariante 6) pede tela para ver,
+          (`docs/doctrine/living-system.md`, invariante 6) pede tela para ver,
           tela para mudar e aviso visível quando falha; a issue #3011 pede a
           escolha na edição do funil.
 

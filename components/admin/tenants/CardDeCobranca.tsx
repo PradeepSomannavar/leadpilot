@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { CopyPaymentLink } from "@/components/admin/cobranca/CopiarLinkDePagamento";
+import { CopyPaymentLink } from "@/components/admin/billing/CopiarLinkDePagamento";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const ROOT = process.cwd();
-const SKILL = join(ROOT, ".agents/skills/deskcomm-operacao");
+const SKILL = join(ROOT, ".agents/skills/deskcomm-operations");
 const SEARCH = join(SKILL, "scripts/buscar.sh");
 const CHECK = join(SKILL, "scripts/conferir-mapa.sh");
 const CATALOG = readFileSync(join(ROOT, "lib/navigation/catalogo.ts"), "utf8");
@@ -40,7 +40,7 @@ function wheel(script: string, args: string[], root: string): { saida: string; r
 function rootFalse(citadas: string[], names: Record<string, string> = {}): string {
   const dir = mkdtempSync(join(tmpdir(), "mapa-"));
   mkdirSync(join(dir, "lib/navigation"), { recursive: true });
-  mkdirSync(join(dir, ".agents/skills/deskcomm-operacao/references"), { recursive: true });
+  mkdirSync(join(dir, ".agents/skills/deskcomm-operations/references"), { recursive: true });
   const screens = [
     { href: "/app/inbox", label: "Inbox" },
     { href: "/app/radar", label: "Radar" },
@@ -57,7 +57,7 @@ function rootFalse(citadas: string[], names: Record<string, string> = {}): strin
       .map((h) => `| ${names[h] ?? screens.find((x) => x.href === h)?.label ?? "Tela"} | Caminho \`${h}\` |\n`)
       .join("") +
     "\n";
-  writeFileSync(join(dir, ".agents/skills/deskcomm-operacao/references/mapa-da-interface.md"), map);
+  writeFileSync(join(dir, ".agents/skills/deskcomm-operations/references/mapa-da-interface.md"), map);
   return dir;
 }
 

@@ -24,7 +24,7 @@ checking the data can trade one problem for another. This guide starts with diag
 - **Use the smallest conversation sample, with the user's knowledge.** Reading messages means
   reading other people's personal data. If necessary, inspect only a few conversations and only the
   relevant excerpts, on the installation, with the user's knowledge. Prefer aggregates (covered by
-  `deskcomm-metricas`).
+  `deskcomm-metrics`).
 - **Create a new version; never edit the published one.** Make the optimization a draft and test it
   with the same script before and after. The user clicks Publicar. Published versions are immutable
   and reversible.
@@ -78,7 +78,7 @@ to diagnosis.
 
 ## Step 4 — publish (the user) and measure (you, later)
 
-The user clicks Publicar. Record the date and version. After 7–14 days, use `deskcomm-metricas` to
+The user clicks Publicar. Record the date and version. After 7–14 days, use `deskcomm-metrics` to
 compare handoffs, vetoes, cost per turn, and conversion before and after **the publication date**—
 the only evidence that the optimization helped. If results get worse, **Reverter** creates a
 version from the previous one in seconds.

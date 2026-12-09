@@ -10,7 +10,7 @@
 Read **first of all**, in this order:
 
 1. `docs/handoffs/BRIEFING-ia-360.md` — the entire contract. It is not optional.
-2. `docs/doctrine/sistema-vivo.md` — the law of repo architecture.
+2. `docs/doctrine/living-system.md` — the law of repo architecture.
 3. `HANDOFF-ia-360.md` — the measured baseline and what Wave 0 has already delivered.
 
 The summary of why: DeskcommCRM has an AI agent that knows how to talk but doesn't know how to operate, and the

@@ -241,3 +241,27 @@ patches accordingly; do not apply the older path-only versions.
   `atualizacao.ts`, `licoes.test.ts` and `semear-demonstracao.ts`.
 - Relative Markdown/HTML asset links the mover cannot rewrite were scanned:
   393 references will be repaired in one final pass before the W3-02 gates.
+- Chunk 015 accepted: entries 141-150 / 51 moved files / 2 module edits.
+  All pipeline exits 0; preservation covered 9 changed-code files without
+  non-literal syntax or URL/route changes; ten physical moves verified.
+  Skill invocation IDs renamed with their folders; the six obsolete generated
+  mirror directories were removed and `pnpm skills:sync` regenerated them.
+- Chunk 015 post-apply repairs: aligned the Cursor guide body with the source
+  rule body, updated the session-hook comment/paths, and fixed the contributor
+  shell test's stale `triagem/scripts` copy paths. That suite now passes
+  112/112 in Git Bash. `tests/unit/skills-embutidas.test.ts` passes 99/99.
+- Chunk 015 committed/pushed as **`60a0aa26a4`**.
+- Next: chunk 016 / entries 151-160; patch 016 refreshed for the English Cursor
+  body and verified at 35 files / 54 hunks with zero fuzzy matches.
+- Chunk 016 accepted: entries 151-160 / 48 moved files / 8 module edits.
+  All pipeline exits 0; preservation covered 12 changed-code files without
+  non-literal syntax or URL/route changes; ten physical moves verified.
+  Operations, metrics and living-system IDs renamed with their folders;
+  obsolete mirrors removed and regenerated.
+- Chunk 016 committed/pushed as **`TBD`**. Post-apply checks: skills mirror
+  99/99. Contributor shell suite 112/112 in Git Bash. Install-guides shell
+  test is 17/80 red on this Windows host because Git Bash `ln -s` copies
+  instead of creating symlinks; those `-L` and copy/link-specific cases are
+  an inherited platform limitation, not a regression.
+- Next: chunks 017-024 in order. Patch 022 contexts were corrected to keep
+  `measurement-leak` and change only `turnos` -> `turns`.

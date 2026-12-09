@@ -18,7 +18,7 @@
 - **API**: `ok()`/`fail()` of `@/lib/api/wrappers` — `ok()` already wraps in `{data}`, never `ok({data:...})`. Zod on every input. `requireRole` + `audit` changing.
 - **`.zip`** security limits (untrusted input): total size ≤ 5 MB, ≤ 64 files, each file ≤ 1 MB uncompressed, no path traversal (`..`, absolute path), whitelisted asset extensions. Zip-bomb: refuse if the sum of the uncompressed sizes passes the ceiling BEFORE materializing.
 - **Immediate test per piece** (epic protocol): front = Playwright clicking + experience evaluation (layman understands?), any "no" corrects before moving on; back = functional test on time; never accumulate to the end. **Shared environment**: before real tests, inventory live processes (`lsof -iTCP:3000/-iTCP:8787` + `ps -o lstart`) and coordinate with Rafael; the proof worker is the one from the MAIN REPO (not worktree). Clear test data from the shared bank/storage at the end.
-- **Live Handoff** `HANDOFF-harness-evolution.md` fed at the end of EACH task. Doctrine **living system** (`docs/doctrine/sistema-vivo.md`): the skills piece enters the map `docs/architecture/` with ≥2 edges. Never `cmd | tail`; `graphify query` before reading code; copy pt-br; commits `feat(harness-f2): ...`.
+- **Live Handoff** `HANDOFF-harness-evolution.md` fed at the end of EACH task. Doctrine **living system** (`docs/doctrine/living-system.md`): the skills piece enters the map `docs/architecture/` with ≥2 edges. Never `cmd | tail`; `graphify query` before reading code; copy pt-br; commits `feat(harness-f2): ...`.
 
 ---
 

@@ -11,7 +11,7 @@
 ## Estado atual
 **Waves 1-6 complete and revised. Wave 7 (E2E test) PARTIAL** — interrupted by WEEKLY API limit (resets 25/Jul 02h). All green code: `test:unit` 533/533, `test:db` 236, typecheck/lint 0.
 
-### What the E2E test showed (docs/evidence/casos-humanos/, 7 screens, real scenario "subscription inactive after payment", agent anthropic real)
+### What the E2E test showed (docs/evidence/human-cases/, 7 screens, real scenario "subscription inactive after payment", agent anthropic real)
 - **PROVEN on the screen:** case opening by AI (summary/blocker written by the agent) · list with "Waiting for you" · detail with labeled blocks · action "I need customer information" → badge becomes "Waiting for the customer" + panel disabled with the right reason · conclusion → "Open (0)" tab + empty state. **UX approved by me**: clear, teaches, whose-the-ball is obvious, 3 unambiguous actions, zero raw enum. The W6 fix (without pre-selection) confirmed live.
 - **NOT tried live (re-prove after reset):** step C — lead responds → AI calls `provide_case_update` alone. In the test, the model responded to the client but did not call the tool (the `case_id` was missing in the context). **Fixed in code** (`getCaseAwaitingLead`, commit f111c58) but the re-test fell into the limit; The test continued with the transition applied by hand (honestly documented in the case timeline).
 - **NOT proven:** sending REAL outbound to the lead (WAHA) at each stage; end-to-end lineup (E). It needed re-running.

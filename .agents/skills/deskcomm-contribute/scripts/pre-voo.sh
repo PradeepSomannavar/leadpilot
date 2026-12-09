@@ -224,13 +224,13 @@ fi
 # only: the author decides whether the map needs updating, not this script.
 mapa_tocado="$(echo "$diff_nomes" | grep -c '^lib/navigation/catalogo\.ts$' || true)"
 if [ -n "$frag" ] || [ "$mapa_tocado" -gt 0 ]; then
-  conferir="$raiz/.agents/skills/deskcomm-operacao/scripts/conferir-mapa.sh"
+  conferir="$raiz/.agents/skills/deskcomm-operations/scripts/conferir-mapa.sh"
   if [ -x "$conferir" ] || [ -f "$conferir" ]; then
     mapa_faltas="$(bash "$conferir" 2>/dev/null | grep '^⚠' || true)"
     if [ -n "$mapa_faltas" ]; then
       echo "$mapa_faltas" | while IFS= read -r linha; do olhe "${linha#⚠ }"; done
     else
-      ok "mapa da skill de operação cobre as telas do menu (comando: bash .agents/skills/deskcomm-operacao/scripts/conferir-mapa.sh)"
+      ok "mapa da skill de operação cobre as telas do menu (comando: bash .agents/skills/deskcomm-operations/scripts/conferir-mapa.sh)"
     fi
   else
     nao "mapa da skill de operação: script ausente neste clone"

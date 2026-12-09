@@ -1,5 +1,5 @@
 ---
-name: deskcomm-metricas
+name: deskcomm-metrics
 description: 'Guide to analyzing the metrics of a DeskcommCRM installation like an experienced data analyst — conversion, pipeline, response time, handoff, follow-ups, AI cost, loss reasons, peak hours — reading the database through aggregate queries without personal data. ALWAYS use when someone asks "how is performance?", "is the agent selling?", "why did conversion drop?", "how much am I spending on AI?", "where does the pipeline get stuck?", "how many service interactions", "what time do customers talk most", asks for a report, dashboard, or strategic analysis of conversations, or wants to know whether optimizing the prompt is worth it. States the definition of each number, the time zone, and what was not measured.'
 metadata:
   publico: business owner, agency, operator

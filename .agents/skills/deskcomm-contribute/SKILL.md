@@ -111,7 +111,7 @@ profile. Maintainers use their own hooks (`loop/hooks`); the script refuses to o
   instructs you to read `CLAUDE.md` from `origin/main`, not a summary.
 - Issue: comment "I'll take this" before coding; a maintainer will assign it. If there is no response within 48 hours, start and
   mention it in the PR. Do not duplicate an issue assigned to someone.
-- System component (lead, agent, follow-up, screen, worker, metric)? Load `sistema-vivo`
+- System component (lead, agent, follow-up, screen, worker, metric)? Load `living-system`
   — the Living System Checklist is part of the Definition of Done.
 
 ## Step 4 — preflight before opening the PR

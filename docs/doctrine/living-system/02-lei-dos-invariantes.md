@@ -138,7 +138,7 @@ The test for admitting a new invariant: **is it possible to write the check?** a
 
 | Layer | Artifact | Guarantee |
 |---|---|---|
-| Mindset | Skill `sistema-vivo` | Inject the checklist into every feature |
+| Mindset | Skill `living-system` | Inject the checklist into every feature |
 | Session Gate | "Living System Checklist" item in DoD (`CLAUDE.md`) | No task closes without responding |
 | Living map | `docs/architecture/` + `graphify-out/` | New part appears with ≥2 edges |
 | CI (mechanical) | `tests/unit/navegacao-completude.test.ts` | Screen without port fails the build |

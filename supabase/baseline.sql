@@ -9971,7 +9971,7 @@ create index if not exists idx_contacts_avatar_refresh
 -- muda o comportamento do sistema quando ninguém está olhando: sem esta coluna,
 -- a tela mostra "Ativa" e não diz mais nada. O `api_audit_log` registra, mas
 -- nenhuma tela de configuração o lê — e log que não aparece é log morto
--- (docs/doctrine/sistema-vivo.md, invariante 3).
+-- (docs/doctrine/living-system.md, invariante 3).
 --
 -- ⚠️ NÃO HÁ COLUNA DE "QUAL AGENTE", E É DELIBERADO: `Actor.id` para `ai_agent`
 -- ainda não é chave estável de agente nos três caminhos — `lib/mcp/auth.ts`

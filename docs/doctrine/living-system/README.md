@@ -62,7 +62,7 @@ If the manual contradicts the law, the law wins and **the manual is defective** 
 
 The manual was written for traveling. The minimum path:
 
-1. Copy `docs/doctrine/sistema-vivo/` and `docs/doctrine/sistema-vivo.md`.
+1. Copy `docs/doctrine/living-system/` and `docs/doctrine/living-system.md`.
 2. **Rewrite all "Reference Application"** sections for your system artifacts. As long as they quote DeskcommCRM, the doctrine is decoration.
 3. State the purpose of your system in **terminal state**, not in activity (chapter 3). Without this, nothing else works.
 4. Choose your demand unit (chapter 5).
@@ -79,7 +79,7 @@ From 1 to 5 is half a day's work and is what separates "we have a doctrine" from
 | **Version** | 1.0 |
 | **Criado** | 2026-08-06 |
 | **Corresponding law** | [`../sistema-vivo.md`](../sistema-vivo.md) |
-| **Operational skill** | `.claude/skills/sistema-vivo/SKILL.md` |
+| **Operational skill** | `.claude/skills/living-system/SKILL.md` |
 | **Reference implementation** | DeskcommCRM |
 
 **By changing the law, this manual becomes outdated.** Chapter 2 is a direct mirror of `../sistema-vivo.md` — changed an invariant there, update it here in the same session, or the two texts start lying about each other.

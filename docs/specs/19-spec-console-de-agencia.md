@@ -30,7 +30,7 @@ an agent model and record acceptance before delivery.
 
 **What this spec is NOT.** It is not the customer's CRM (this already exists), it is not billing and it is not a
 new agent runtime. It is the **operation layer** that today only exists as a manual procedure
-described in skills `deskcomm-new-customer` and `deskcomm-metricas`.
+described in skills `deskcomm-new-customer` and `deskcomm-metrics`.
 
 ### 1.2 Closed product decisions
 

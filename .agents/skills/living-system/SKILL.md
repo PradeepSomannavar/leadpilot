@@ -1,11 +1,11 @@
 ---
-name: sistema-vivo
-description: 'Living System architecture doctrine — the method for building software where nothing dies from lack of response, resolution, or visibility. ALWAYS use when implementing, designing, or refactoring ANY part of a system that serves people (lead, agent, attendant, follow-up, conversation, pipeline, handoff, request, case, metric, dashboard, log, screen, worker, route, table). Applies the 7 invariants — nothing is an island, AI↔human continuity in both directions, universal and visible logging, no request without a next step, information with purpose, configuration with a surface, every loop closes — plus the time rule (observe in real time, act at the human pace). Triggers on any task that adds or changes behavior, data, a route, a component, a worker, or a metric. Source: docs/doctrine/sistema-vivo.md (law) and docs/doctrine/sistema-vivo/ (manual).'
+name: living-system
+description: 'Living System architecture doctrine — the method for building software where nothing dies from lack of response, resolution, or visibility. ALWAYS use when implementing, designing, or refactoring ANY part of a system that serves people (lead, agent, attendant, follow-up, conversation, pipeline, handoff, request, case, metric, dashboard, log, screen, worker, route, table). Applies the 7 invariants — nothing is an island, AI↔human continuity in both directions, universal and visible logging, no request without a next step, information with purpose, configuration with a surface, every loop closes — plus the time rule (observe in real time, act at the human pace). Triggers on any task that adds or changes behavior, data, a route, a component, a worker, or a metric. Source: docs/doctrine/living-system.md (law) and docs/doctrine/living-system/ (manual).'
 ---
 
 # Living System — architecture gate
 
-This skill is the **operational gate**. The law is in `docs/doctrine/sistema-vivo.md`; the full rationale is in the manual `docs/doctrine/sistema-vivo/`.
+This skill is the **operational gate**. The law is in `docs/doctrine/living-system.md`; the full rationale is in the manual `docs/doctrine/living-system/`.
 
 > **Portability:** sections 1 to 6 are universal — they apply to any system that adopts the doctrine. Section 7 (*Binding*) is what changes from repository to repository. When taking this skill to another system, **rewrite only section 7**.
 
@@ -139,7 +139,7 @@ This skill covers **connectivity and life**; the others cover correctness on spe
 
 ## When to read the manual
 
-The skill is enough for most implementations. Go to the manual (`docs/doctrine/sistema-vivo/`) when:
+The skill is enough for most implementations. Go to the manual (`docs/doctrine/living-system/`) when:
 
 | Situation | Chapter |
 |---|---|

@@ -110,7 +110,7 @@ Legenda: ✅ existing and functional · ⚠️ existing but incomplete · ❌ no
 | 16 | Protection against secrets | ⚠️ | `.gitignore` covers `.env*` (except for `.example`) and Sentry has `beforeSend` that sanitizes PII. **No** gitleaks/trufflehog on CI, **no** pre-commit hook |
 | 17 | Architectural documentation | ✅ | `ARCHITECTURE.md` (1 page) + `docs/specs/` (16 docs with schema and payloads) + `docs/architecture/agent-turn` + `graphify-out/` |
 | 18 | Rules for AI agents | ✅ | `CLAUDE.md` doctrinal (non-negotiable conventions, anti-patterns, migration/QA/branch doctrines), `.claude/agents/` with specialized fleet, `loop/` with maker≠checker. **`AGENTS.md` created in this audit** — previously, non-Claude agents entered without context |
-| 19 | Task Completion Criteria | ✅ | Definition of Done of 13 items in `CLAUDE.md`; `docs/doctrine/sistema-vivo.md` with the Living System Checklist; PR template with checklist |
+| 19 | Task Completion Criteria | ✅ | Definition of Done of 13 items in `CLAUDE.md`; `docs/doctrine/living-system.md` with the Living System Checklist; PR template with checklist |
 | 20 | Reproducible environment | ✅ | `docker-compose.yml` (dev), `.prod.yml`, `Dockerfile` + `Dockerfile.worker`, `baseline.sql` self-healing covering up to migration 0092, `scripts/test-db.sh` with Postgres ephemeral pg15 running on CI. ⚠️ Fresh environment recipe has pitfalls that only exist in doc (`node_modules` real and not symlink, outside of `/tmp`) — reproducible, but with tacit knowledge |
 
 ---

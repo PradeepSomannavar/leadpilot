@@ -177,13 +177,13 @@ To check what the current fragments would produce, without writing anything:
 pnpm release:conferir
 ```
 
-**The operation skill fragment and map.** The skill `deskcomm-operacao`
+**The operation skill fragment and map.** The skill `deskcomm-operations`
 teaches the operator where each screen is, and a fragment of `capacidade_nova`
 It usually brings a new screen or button. Therefore, when a PR brings a fragment (or
 touch the menu), the pre-flight and CI check if the entire `catalogo.ts` screen is on
 skill map and NOTIFY (never disapprove). The fix is to add the screen to
 `references/mapa-da-interface.md` and run `pnpm skills:sync`. Command:
-`bash .agents/skills/deskcomm-operacao/scripts/conferir-mapa.sh`.
+`bash .agents/skills/deskcomm-operations/scripts/conferir-mapa.sh`.
 
 Three properties, and each resolves a measured defect:
 

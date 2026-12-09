@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
-import { listOmbudsmanReports } from "@/app/actions/ouvidoria/listar-manifestacoes";
+import { listOmbudsmanReports } from "@/app/actions/ombudsman/listar-manifestacoes";
 import { translate } from "@/lib/i18n/dicionario";
 import { ombudsmanAccess } from "@/lib/ombudsman/acesso";
 import { requestedStatus } from "@/lib/ombudsman/tela";

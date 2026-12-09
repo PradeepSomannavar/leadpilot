@@ -4212,7 +4212,7 @@ awk '/^## Definition of Done/,/^Um staff engineer/' CLAUDE.md | grep -cE '^[0-9]
 15
 ```
 
-**Suggestion:** | 19 | Task Completion Criteria | ✅ | Definition of Done at `CLAUDE.md` (`awk '/^## Definition of Done/,/^Um staff engineer/' CLAUDE.md \| grep -cE '^[0-9]+\\.'`); `docs/doctrine/sistema-vivo.md` with the Living System Checklist; PR template with checklist |
+**Suggestion:** | 19 | Task Completion Criteria | ✅ | Definition of Done at `CLAUDE.md` (`awk '/^## Definition of Done/,/^Um staff engineer/' CLAUDE.md \| grep -cE '^[0-9]+\\.'`); `docs/doctrine/living-system.md` with the Living System Checklist; PR template with checklist |
 
 ### L78 · FALSA · gravidade media · contagem
 
@@ -4696,7 +4696,7 @@ QUEBRADOS: []
 - docs/deploy-selfhost/README.md — AUDITED WITHOUT FINDING: the 10 paths and 12 env vars that you mention exist; the flow matches update.sh.
 - docs/ATUALIZANDO.md — AUDITED WITHOUT FINDING: checked against hostgator-setup-kit/update.sh line by line; the 6 steps, the backup and the 3 scripts mentioned check out.
 - docs/architecture/README.md — AUDITED WITHOUT FINDING: the table of 10 maps matches `ls docs/architecture/*.json` (10).
-- docs/doctrine/sistema-vivo.md — AUDITED WITH NO FINDINGS: '10 gates before-send' matches BEFORE_SEND_GATES (10 entries).
+- docs/doctrine/living-system.md — AUDITED WITH NO FINDINGS: '10 gates before-send' matches BEFORE_SEND_GATES (10 entries).
 - docs/white-label.md — AUDITED WITHOUT FINDING: /admin/marca, /app/settings/marca, X-Deskcomm-Signature and 'the budget alarm does not have a cron' match.
 - docs/SETUP.md, docs/runbooks/waha-hostgator.md, docs/runbooks/ai-credentials-rotation.md, VISION.md, docs/business-rules/, docs/doctrine/restricao-de-canal.md, docs/doctrine/separacao-fala-e-operacao.md — scanned by path existence and by count; zero dead path, zero count. The rotation runbook cites `scripts/rotate-ai-cred-aes-key.ts` but STATES that it doesn't exist — honestly, it's not found.
 - Outside the literal scope of the brief (not root or docs/) but not covered and state asserted: .claude/agents/triagem-medidor.md, .claude/skills/sistema-vivo/SKILL.md, hostgator-setup-kit/README.md, hostgator-setup-kit/CLAUDE.md, plan/progress.md, tasks/todo.md.

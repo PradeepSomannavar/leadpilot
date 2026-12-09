@@ -906,7 +906,7 @@ test:unit **389 files / 4426** · test:shell **265 ✓ / 0 ✗** · build 0 with
 
 ## Living System Checklist — private label (the entire epic)
 
-Ruler: `docs/doctrine/sistema-vivo.md`. An answer that does not name a concrete artifact is not valid.
+Ruler: `docs/doctrine/living-system.md`. An answer that does not name a concrete artifact is not valid.
 
 | # | Question | Answer, with the artifact |
 |---|---|---|

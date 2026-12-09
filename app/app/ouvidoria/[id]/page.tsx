@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
-import { readOmbudsmanReport } from "@/app/actions/ouvidoria/ler-manifestacao";
+import { readOmbudsmanReport } from "@/app/actions/ombudsman/ler-manifestacao";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";

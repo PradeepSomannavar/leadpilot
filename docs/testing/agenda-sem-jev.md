@@ -16,4 +16,4 @@ The runtime import graph of the tools MCP, service query/writing, service collec
 
 Fixtures use next Tuesday as the writing respects the database's actual clock. Absolute due dates do not measure availability. Booking destination configuration and block calendars remain independent; publication and external delivery are not inferred from a local reservation.
 
-The historical proof at `docs/evidence/agendas-servicos/prova-em-par.json` belongs to the original integrated candidate and is identified as such. It is not proof of the actual model in this extraction nor authorization to activate external review. No corporate data or private diagnostic packages are included in the contribution.
+The historical proof at `docs/evidence/calendar-services/prova-em-par.json` belongs to the original integrated candidate and is identified as such. It is not proof of the actual model in this extraction nor authorization to activate external review. No corporate data or private diagnostic packages are included in the contribution.

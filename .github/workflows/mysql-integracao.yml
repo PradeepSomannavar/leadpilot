@@ -40,7 +40,7 @@ jobs:
           --health-retries=30
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/preparar-node
+      - uses: ./.github/actions/setup-node
         timeout-minutes: 5
       - name: Integração com MySQL de verdade
         run: pnpm test:mysql
@@ -57,7 +57,7 @@ jobs:
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/preparar-node
+      - uses: ./.github/actions/setup-node
         timeout-minutes: 5
       - name: Build
         run: pnpm build

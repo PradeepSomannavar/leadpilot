@@ -1,5 +1,5 @@
 ---
-name: deskcomm-operacao
+name: deskcomm-operations
 description: 'Daily operations guide for users who already have the system installed and need to find screens, understand workflows, configure everyday features, or get help using the product without changing code. Use when someone asks "where is it?", "how do I use it?", "how do I configure it in the UI?", "what does this menu do?", or "what is the right order of operations?", or needs a product map covering Inbox, CRM, AI, Channels, Analytics, and Organization. Route installation, new-customer setup, prompts, metrics, and development to the relevant specialized guides.'
 metadata:
   publico: operator, manager, implementer
@@ -32,7 +32,7 @@ questions to a specialized guide when they go beyond everyday operations.
 - The agent responds incorrectly, escalates too often, or does not use tools:
   `deskcomm-prompt`.
 - Conversion, performance, cost, pipeline, and reports:
-  `deskcomm-metricas`.
+  `deskcomm-metrics`.
 - Changing/reviewing code:
   `deskcomm-doctrine`.
 - Contributing/opening a PR:

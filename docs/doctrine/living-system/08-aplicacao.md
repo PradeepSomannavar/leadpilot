@@ -119,7 +119,7 @@ Doctrine dies in three ways, and it is worth recognizing them early:
 
 # Reference application — DeskcommCRM
 
-**Where the checklist is charged:** item "Living System Checklist" from Definition of Done (`CLAUDE.md`) and the skill `sistema-vivo` (`.claude/skills/sistema-vivo/SKILL.md`), which injects it into every implementation session.
+**Where the checklist is charged:** item "Living System Checklist" from Definition of Done (`CLAUDE.md`) and the skill `living-system` (`.claude/skills/living-system/SKILL.md`), which injects it into every implementation session.
 
 **Mechanical gates connected:**
 

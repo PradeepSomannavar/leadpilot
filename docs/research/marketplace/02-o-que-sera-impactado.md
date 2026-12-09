@@ -751,7 +751,7 @@ Explicit, so that no one can measure against the wrong ruler:
    four lines from `CLAUDE.md` and measured the kit by `grep`.
 7. **I haven't read `docs/white-label.md`.** Section 4 relies on `tests/unit/branding.test.ts` (which is
    the mechanism) and `CLAUDE.md` (which is the doctrine).
-8. **I haven't read `docs/doctrine/sistema-vivo.md` beyond the titles of the 7 invariants** (`grep` of
+8. **I haven't read `docs/doctrine/living-system.md` beyond the titles of the 7 invariants** (`grep` of
 heading). I didn't answer the Living System Checklist for the feature — that's PR's job.
 9. **I didn't read `docs/architecture/extensoes-declarativas.architecture.json`** — I just confirmed that
 exists. The live map needs the new part with ≥2 edges (DoD 13) and I didn't measure the edges
