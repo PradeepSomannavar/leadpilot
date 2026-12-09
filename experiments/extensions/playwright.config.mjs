@@ -17,7 +17,7 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   webServer: {
-    command: 'node experiments/extensoes/console.mjs',
+    command: 'node experiments/extensions/console.mjs',
     url: 'http://127.0.0.1:38761',
     reuseExistingServer: true,
     timeout: 15000,

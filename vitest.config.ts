@@ -31,7 +31,7 @@ export default defineConfig({
       "tests/journeys/**",
 
 
-      "experiments/extensoes/**",
+      "experiments/extensions/**",
     ],
 
 

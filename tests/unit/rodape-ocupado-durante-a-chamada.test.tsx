@@ -13,7 +13,7 @@ vi.mock("@/components/shell/BarraDeProgressoNavegacao", () => ({
   NavigationProgressBar: () => null,
 }));
 vi.mock("@/components/shell/BarraInferior", () => ({ BottomBar: () => null }));
-vi.mock("@/hooks/atendimento/useSinalDePresenca", () => ({ usePresenceSignal: () => {} }));
+vi.mock("@/hooks/customer-service/useSinalDePresenca", () => ({ usePresenceSignal: () => {} }));
 vi.mock("@/hooks/notifications/useInboundMessageAlerts", () => ({
   useInboundMessageAlerts: () => {},
 }));

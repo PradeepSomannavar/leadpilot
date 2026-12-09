@@ -68,17 +68,17 @@ vi.mock("@/hooks/i18n/useLocaleDeData", async () => {
   return { useDateLocale: () => ptBR, useLanguageTag: () => "pt-BR" };
 });
 
-vi.mock("@/hooks/agenda/useAgendamentos", () => ({
+vi.mock("@/hooks/calendar/useAgendamentos", () => ({
   // `undefined` means the hook has not returned data yet. The screen falls
   // back to the first server render (`agendamentosIniciais`), as tested here.
   useAppointments: () => ({ data: undefined, isError: false, isLoading: false }),
 }));
 
-vi.mock("@/hooks/agenda/usePessoasDaAgenda", () => ({
+vi.mock("@/hooks/calendar/usePessoasDaAgenda", () => ({
   useCalendarPeople: () => ({ data: state.pessoas, isError: false, isLoading: false }),
 }));
 
-vi.mock("@/hooks/agenda/useHorariosLivres", () => ({
+vi.mock("@/hooks/calendar/useHorariosLivres", () => ({
   useAvailableSlots: (filter: Record<string, unknown> | null) => {
     state.consultas.push(filter);
     return {
@@ -89,7 +89,7 @@ vi.mock("@/hooks/agenda/useHorariosLivres", () => ({
   },
 }));
 
-vi.mock("@/hooks/agenda/useMarcarAgendamento", () => ({
+vi.mock("@/hooks/calendar/useMarcarAgendamento", () => ({
   useBookAppointment: () => ({
     mutateAsync: async (body: Record<string, unknown>) => {
       state.marcar?.(body);
@@ -99,7 +99,7 @@ vi.mock("@/hooks/agenda/useMarcarAgendamento", () => ({
   }),
 }));
 
-vi.mock("@/hooks/agenda/useRemarcarAgendamento", () => ({
+vi.mock("@/hooks/calendar/useRemarcarAgendamento", () => ({
   useRescheduleAppointment: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useCancelAppointment: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useRecordOutcome: () => ({ mutateAsync: vi.fn(), isPending: false }),

@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useCadence } from "@/hooks/cadencias/useCadencias";
+import { useCadence } from "@/hooks/cadences/useCadencias";
 import { useT } from "@/hooks/i18n/useT";
 import {
   updateStep,

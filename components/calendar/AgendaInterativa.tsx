@@ -8,9 +8,9 @@ import { differenceInMinutes, format } from "date-fns";
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";
-import { useAvailableSlots } from "@/hooks/agenda/useHorariosLivres";
-import { useAvailableSlotsByPerson } from "@/hooks/agenda/useHorariosLivresPorPessoa";
-import { useRescheduleAppointment } from "@/hooks/agenda/useRemarcarAgendamento";
+import { useAvailableSlots } from "@/hooks/calendar/useHorariosLivres";
+import { useAvailableSlotsByPerson } from "@/hooks/calendar/useHorariosLivresPorPessoa";
+import { useRescheduleAppointment } from "@/hooks/calendar/useRemarcarAgendamento";
 import type { ScheduleClosure } from "@/lib/agenda/fechamentos-na-grade";
 import type { ScheduleLockReason } from "@/lib/agenda/grade-interativa";
 import { cn } from "@/lib/utils";

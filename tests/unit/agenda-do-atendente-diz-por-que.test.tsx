@@ -183,7 +183,7 @@ describe("(c) the Attendant reads the list of people on the agenda", () => {
   });
 
   it("the agenda asks for the minimum list, not the team route", () => {
-    const hook = source("hooks/agenda/usePessoasDaAgenda.ts");
+    const hook = source("hooks/calendar/usePessoasDaAgenda.ts");
 
     expect(hook).toContain("ROTA_DA_LISTA_DE_PESSOAS");
     expect(hook).not.toContain('apiClient.get<{ data: MembroDto[] }>("/api/v1/team")');
@@ -198,7 +198,7 @@ describe("(c) the Attendant reads the list of people on the agenda", () => {
     expect(notice).not.toBe("You don't have permission for this action.");
     expect(notice).not.toContain("You don't have permission for this action");
 
-    const hook = source("hooks/agenda/usePessoasDaAgenda.ts");
+    const hook = source("hooks/calendar/usePessoasDaAgenda.ts");
     expect(hook).toContain("peopleListFailureReason");
   });
 });

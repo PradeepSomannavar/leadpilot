@@ -32,7 +32,7 @@ import {
   usePhoneNumbers,
   useUpdatePhoneNumber,
   type PhoneNumberRow,
-} from "@/hooks/telefonia/usePhoneNumbers";
+} from "@/hooks/telephony/usePhoneNumbers";
 import type { RoutingMode } from "@/lib/schemas/phone-numbers";
 
 const WITHOUT_AGENT = "__none__";

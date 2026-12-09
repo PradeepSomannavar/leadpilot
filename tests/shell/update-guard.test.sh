@@ -201,7 +201,7 @@ cp "$REPO_ROOT/hostgator-setup-kit/_common.sh" "$REPO_ROOT/hostgator-setup-kit/_
 # red that talks about maintenance: from 22 there are scattered red cases,
 # all saying "a atualizacao nao explicou nada" — because the script dies on the
 # 21 line, before any message. That's exactly what happened when writing this.
-cp -R "$REPO_ROOT/hostgator-setup-kit/manutencao" "$PROJ/hostgator-setup-kit/"
+cp -R "$REPO_ROOT/hostgator-setup-kit/maintenance" "$PROJ/hostgator-setup-kit/"
 # backup.sh of lies: leaves a trail. It's the "o script já começou a
 # mexer" milestone — the throwback guard is only valid if you abort BEFORE it.
 BACKUP_MARK="$WORK/backup-rodou"

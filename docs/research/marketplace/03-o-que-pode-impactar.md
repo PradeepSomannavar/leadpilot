@@ -246,7 +246,7 @@ non-negotiable 11 says: "Screen, README or changelog do not promise SDK, isolate
 | # | The promise that the window would make | What actually exists | Status |
 |---|---|---|---|
 | 1 | "Install it on your VPS as easily as installing CRM" | Installing requires **being an installation administrator, with MFA when applicable** (`http.ts:41-91`), **pasting a catalog file** obtained outside the response to check (spec:90) and knowing the publisher/name/version. There is no "one click from the storefront to my VPS", and the spec **refuses in writing** to accept package URL from the browser (spec:94) | **DOES NOT COMPLY — and the refusal is deliberate** |
-| 2 | "Anyone creates and publishes" | There is no publishing service. What exists is `experiments/extensoes/catalog/catalog.py` — CLI with SQLite, **in `experiments/`**, running in `127.0.0.1` | **DOES NOT COMPLY** |
+| 2 | "Anyone creates and publishes" | There is no publishing service. What exists is `experiments/extensions/catalog/catalog.py` — CLI with SQLite, **in `experiments/`**, running in `127.0.0.1` | **DOES NOT COMPLY** |
 | 3 | "Extensions that do X" (any X that is not text) | A v1 extension renders up to 4 text cards and a button that opens Tasks. `capability: z.literal("tasks.open")` (`manifest.ts:175`) is the **entire** vocabulary | **DOES NOT COMPLY** |
 | 4 | "Extensions save your data" | `data: {mode:"none"}` literal (`manifest.ts:147`). ADR-0002 was **accepted on 09/17/2026 and "not yet built"** (`extensoes.md:147`) | **DOES NOT COMPLY** |
 | 5 | "Community Reviews and Ratings" | Zero code. `grep -rn -i "avalia\|rating\|review" lib/extensions/ app/api/v1/extensions/` → empty | **DOES NOT COMPLY** |
@@ -254,7 +254,7 @@ non-negotiable 11 says: "Screen, README or changelog do not promise SDK, isolate
 | 7 | "Publish in whatever license you want" | `z.literal("MIT")` in TS (`manifest.ts:215`) **and** `v_entry->>'license' <> 'MIT'` in SQL (migration:195). Apache-2.0 and GPL **do not apply** | **DOES NOT COMPLY** |
 | 8 | "Catalog with hundreds of extensions" | Ceiling of **128 entries per catalog** (`manifest.ts:12`, migration:189) and **8 catalogs per installation** (migration:213-214) | **DOES NOT MEET above 128** |
 | 9 | "In any language" | The manifest accepts **`pt-BR` (required) and `es` (optional)**, and only (`manifest.ts:22, 104-107`) | **DOES NOT COMPLY** |
-| 10 | "Isolated execution, sandbox, SDK" | `experiments/extensoes/runtime/` has WASM and container probes — it's **bench**, not product. No import of `experiments/` into `lib/`, `app/` or `components/` | **DOES NOT FULFILL — and non-negotiable 11 prohibits promising** |
+| 10 | "Isolated execution, sandbox, SDK" | `experiments/extensions/runtime/` has WASM and container probes — it's **bench**, not product. No import of `experiments/` into `lib/`, `app/` or `components/` | **DOES NOT FULFILL — and non-negotiable 11 prohibits promising** |
 | 11 | "Version by organization" / "version history" | One version per installation; **undo achieves ONE change** — `previous_artifact_id` is a single column (migration:387-390). History of more than one step is **refused in writing** | **DOES NOT COMPLY** |
 | 12 | "If a dangerous version comes out, we'll let you know" | No path in code requeries catalog after install (§3) | **DOES NOT COMPLY** |
 | 13 | "Works in upcoming versions of CRM" | `HOST_API_VERSION = 1` fixed (`manifest.ts:87`); see §8 for what happens when it rises | **DOES NOT COMPLY — and the failure mode is silent** |
@@ -276,7 +276,7 @@ grep -rl --include='*.json' '"declarative"' . | grep -v node_modules | wc -l   #
 ```
 
 Zero `.json` manifests on disk. The only package is `command_make_example`
-(`experiments/extensoes/catalog/catalog.py:248-295`): `laboratorio-local/tarefas-praticas` 1.0.0,
+(`experiments/extensions/catalog/catalog.py:248-295`): `laboratorio-local/tarefas-praticas` 1.0.0,
 **one** card (`organizar-proximo-passo`), **one** block, "Open tasks" action. E2E fixtures
 (`tests/e2e/fixtures/catalogo-extensoes.ts:356-373, 601-636`) call `make-example` and **rewrite
 publisher/name/version** to assemble variants — including the "changed package" that exists just to
@@ -307,7 +307,7 @@ extensions *are*).
 ### Who hosts — HYPOTHETICAL, because it doesn’t exist
 
 There is no storefront infrastructure in the repository. The catalog is a local process with SQLite
-(`experiments/extensoes/catalog/catalog.py`, spec:98: "separate process, with its own bank SQLite";
+(`experiments/extensions/catalog/catalog.py`, spec:98: "separate process, with its own bank SQLite";
 "Local publishing and export of the admission file happens via CLI"). There is no public `app/`
 showcase, there is no deployment workflow for it, there is no domain.
 
@@ -542,7 +542,7 @@ I raise in §5 and §6.
 `01-o-que-impacta.md` and `02-o-que-sera-impactado.md` exist and I only read the header of the first one, to
 Do not duplicate ruler. **If any of them contradict a number of mine, redo it — don't assume which one is
 right.**
-9. **`experiments/extensoes/runtime/` and `events/` I only listed the contents.** That no code
+9. **`experiments/extensions/runtime/` and `events/` I only listed the contents.** That no code
 product imports them **I measured**: `grep -rn "experiments/" lib/ app/ components/ | wc -l` → **0**.
 What I **didn't** measure is what these probes concluded — I didn't read `runtime/probe.mjs`,
 `container/engine.mjs` nor `events/worker.mjs`, and PROG-020 ("bench results") was

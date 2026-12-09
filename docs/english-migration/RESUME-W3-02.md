@@ -1,4 +1,4 @@
-# W3-02 checkpoint — chunks 001–009 verified
+# W3-02 checkpoint — chunks 001–010 verified
 
 - Prerequisite PR #57 reviewed and merged only into the private fork's
   `feat/english-code`: `cb207580735c481bc522f29a549f524424799e65`.
@@ -146,6 +146,19 @@ patches accordingly; do not apply the older path-only versions.
   maintenance directory changes require the final packaging shell gate.
   No application route, invocation contract or installed container/router/env
   identifier is renamed in chunk010.
+- Chunk 009 committed/pushed as **`b62b11df64`**.
+- Chunk 010's prepared manual repairs are applied; its pipeline is active.
+  Check `chunk010-exits.json` before resuming. Maintenance shell filename,
+  function names, router/container IDs and environment keys remain unchanged.
+- Final packaging validation prerequisite measured once on 2026-12-09:
+  Git Bash exists, but **Docker Desktop Linux engine is unavailable**
+  (`docker version` cannot reach its named pipe). Do not claim Linux shell-gate
+  success. Windows Unix permission limitations from W1 remain applicable.
+- Chunk 010 accepted: entries 91–100 / 81 moved files; all stage exits 0.
+  Seventy-three module-specifier and 97 physical-path edits. Preservation:
+  39 changed-code files, no syntax or URL/route changes. All ten physical
+  destinations verified. Four changed shell files passed Git Bash `-n`
+  (syntax only, not a shell-suite pass). Next: chunk 011 / entries 101–110.
 
 - Chunks 015/016 move source skill directories, but loader tests enforce
   frontmatter `name === directory` and use directory names as invocation IDs.

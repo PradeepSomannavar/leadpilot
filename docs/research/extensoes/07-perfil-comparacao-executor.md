@@ -44,7 +44,7 @@ mobile. Upstream maintenance is presented on the [official Node image page](http
 | Linux arm64/v8 | `111d09056e51bb52d1bfca06a3e73476d6022b156dc4c36c5379503cd307660b` |
 
 ```bash
-node experiments/extensoes/runtime/container/verify-image.mjs
+node experiments/extensions/runtime/container/verify-image.mjs
 ```
 
 The command only queries metadata over HTTPS in the official Registry, with token
@@ -106,16 +106,16 @@ separate operational; the recovery of this session was authorized and made by th
 
 ```bash
 # Sempre termina com prazo; nenhum pull/create/start.
-node experiments/extensoes/runtime/container/runner.mjs --check
+node experiments/extensions/runtime/container/runner.mjs --check
 
 # Somente quando o preflight estiver ready: baixar a imagem upstream fixada.
-node experiments/extensoes/runtime/container/runner.mjs --pull
+node experiments/extensions/runtime/container/runner.mjs --pull
 
 # Exige imagem local conferida; nunca baixa implicitamente.
-node experiments/extensoes/runtime/container/runner.mjs --run
+node experiments/extensions/runtime/container/runner.mjs --run
 
 # Cinco provas sequenciais, mesmas quotas; não repete as amostras de desempenho.
-node experiments/extensoes/runtime/container/quotas.mjs
+node experiments/extensions/runtime/container/quotas.mjs
 ```
 
 With no argument, the mode is `--check`. The two known sockets are tried in order
@@ -261,7 +261,7 @@ pending in the journal. After the **same own resource** is again
 achievable, the restricted resumption is:
 
 ```bash
-node experiments/extensoes/runtime/container/runner.mjs --cleanup UUID-DA-RODADA
+node experiments/extensions/runtime/container/runner.mjs --cleanup UUID-DA-RODADA
 ```
 
 The argument only accepts UUID. The journal must belong to the current root, and each resource
@@ -283,11 +283,11 @@ honest until there is additional confirmation, which this protocol does not yet 
 ## Check already performed
 
 ```bash
-node --test experiments/extensoes/runtime/container/profile.test.mjs
-node --test experiments/extensoes/runtime/container/quotas.test.mjs
-pnpm exec eslint experiments/extensoes/runtime/container/*.mjs
-node experiments/extensoes/runtime/container/verify-image.mjs
-node experiments/extensoes/runtime/container/runner.mjs --check
+node --test experiments/extensions/runtime/container/profile.test.mjs
+node --test experiments/extensions/runtime/container/quotas.test.mjs
+pnpm exec eslint experiments/extensions/runtime/container/*.mjs
+node experiments/extensions/runtime/container/verify-image.mjs
+node experiments/extensions/runtime/container/runner.mjs --check
 ```
 
 Resultados: twelve profile tests and seven quota tests passed, ESLint no exit,

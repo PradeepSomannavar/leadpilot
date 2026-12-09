@@ -1,6 +1,6 @@
 # State, data and authority bench
 
-**CONFIRMED on local bench, 14/Sep/2026:** `experiments/extensoes/state/probe.mjs`'s five scenarios passed on native PostgreSQL **16.10**, macOS ARM64, Node **22.22.3**. The trial uses SQL and real connections in a unique cluster. It does not change the CRM, does not publish schema and does not demonstrate its installation or usage journey.
+**CONFIRMED on local bench, 14/Sep/2026:** `experiments/extensions/state/probe.mjs`'s five scenarios passed on native PostgreSQL **16.10**, macOS ARM64, Node **22.22.3**. The trial uses SQL and real connections in a unique cluster. It does not change the CRM, does not publish schema and does not demonstrate its installation or usage journey.
 
 The return is `runProbe({ databaseUrl, repoRoot, evidenceDir })`, in the PROG-019 contract. `status: passed` covers the checks below. The limitations continue to be present in the JSON consumed by the bench console.
 
@@ -50,8 +50,8 @@ At the root of the worktree:
 
 ```bash
 node --input-type=module - <<'NODE'
-import { runProbe } from './experiments/extensoes/state/probe.mjs';
-import { readContext, writeJsonAtomic } from './experiments/extensoes/common.mjs';
+import { runProbe } from './experiments/extensions/state/probe.mjs';
+import { readContext, writeJsonAtomic } from './experiments/extensions/common.mjs';
 const context = await readContext(process.cwd());
 const result = await runProbe(context);
 await writeJsonAtomic(context.evidenceDir + '/state-report.json', result);
@@ -59,8 +59,8 @@ process.stdout.write(JSON.stringify(result, null, 2) + '\n');
 if (result.status !== 'passed') process.exitCode = 1;
 NODE
 
-node --check experiments/extensoes/state/probe.mjs
-pnpm exec eslint experiments/extensoes/state/probe.mjs
+node --check experiments/extensions/state/probe.mjs
+pnpm exec eslint experiments/extensions/state/probe.mjs
 ```
 
 Local artifacts at `.superpowers/evidence/extensoes-bancada/`: `state-report.json`, `state-redacted-export.json`, `state-mutation-no-lock.json`, `state-mutation-strict-contract.json`, `state-mutation-always-private.json`, and `state-review-fixes-report.json`. Only synthetic data is generated. The removal exclusively affects the file created in a `state-executable-*` subdirectory of this directory. Reports should not be confused with customer data or logs.

@@ -2,8 +2,8 @@
 # Install DeskcommCRM's own executor on an Ubuntu 24.04 amd64 machine
 # DEDICATED to this. Run as root, from within a clone of the repository:
 #
-#   sudo bash infra/executor-proprio/instalar.sh # install or reinstall
-#   sudo bash infra/executor-proprio/instalar.sh update # rebuild the image
+#   sudo bash infra/custom-executor/instalar.sh # install or reinstall
+#   sudo bash infra/custom-executor/instalar.sh update # rebuild the image
 #
 # What it does, and nothing more:
 #   1. install Docker and Sysbox (Docker isolated within each space);

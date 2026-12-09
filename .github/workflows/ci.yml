@@ -663,11 +663,11 @@ jobs:
     # ausente — fica no `ubuntu-latest`. A TRAVA não mora aqui: num PR de fork o
     # GitHub roda o ci.yml do fork, que pode reescrever este `runs-on`. Quem
     # recusa fork e bot é o gancho de entrada no host
-    # (infra/executor-proprio/so-o-que-e-nosso.sh; ver o README de lá).
+    # (infra/custom-executor/so-o-que-e-nosso.sh; ver o README de lá).
     # Dois jobs no MESMO host dividem o daemon Docker e o usuário: porta e nome
     # de contêiner já são únicos nos scripts (porta do daemon, `$$`), o HOME é
     # do job (passo abaixo) e a limpeza no fim é `always()` aqui e no gancho de
-    # saída do host (infra/executor-proprio/limpa-depois.sh).
+    # saída do host (infra/custom-executor/limpa-depois.sh).
     # RISCO: se os dois runners caírem, estas pernas ESPERAM na fila (até o
     # GitHub desistir, ~24h) em vez de falhar — e o check `invariants` espera junto.
     # COMO DESLIGAR, sem PR: `gh variable set RUNNER_PROPRIO --body desligado`
@@ -703,7 +703,7 @@ jobs:
       # RUNNER_TEMP, que é do job e que os ganchos do host esvaziam: tira o
       # caminho ACIDENTAL de um job herdar cache do anterior. Não é barreira — o
       # runner está no grupo `docker` (equivale a root no host); o risco inteiro
-      # está em infra/executor-proprio/README.md.
+      # está em infra/custom-executor/README.md.
       # Custo: cache frio a cada job, pago no teto de 5 min do preâmbulo.
       - name: HOME próprio deste job (só no runner próprio)
         if: runner.environment == 'self-hosted'

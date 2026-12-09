@@ -52,7 +52,7 @@ export async function validateRuntimeWorkspace(context) {
 export async function runtimeExecutablePaths(context) {
   const owned = await validateRuntimeWorkspace(context);
   const python = join(owned.evidenceDir, 'venv/bin/python');
-  const script = join(owned.repoRoot, 'experiments/extensoes/runtime/wasm_probe.py');
+  const script = join(owned.repoRoot, 'experiments/extensions/runtime/wasm_probe.py');
   await inspectPath(owned.repoRoot, script, { file: true });
   const available = await inspectPath(owned.evidenceDir, python, { file: true, missing: true });
   return { ...owned, python, script, available };

@@ -52,11 +52,11 @@ start`), with the app run by Playwright:
 
 | Image | What proves |
 |---|---|
-| `evidence/webhooks-historico-e-ia/01-leads-recebidos.png` | The new tab with the table: who, contact, source, when, origin, result — and a line **"Did not enter"** next to those that became a lead |
-| `evidence/webhooks-historico-e-ia/02-detalhe-da-captacao.png` | The panel: form fields, date and time in full, source page, **IP address** and browser, with the link to the lead |
-| `evidence/webhooks-historico-e-ia/03-atividade-diz-falhou.png` | Report repair: badge **Failed** and the phrase "We were unable to reach the WhatsApp service. Check if it is online." — where before there was ✓ Success |
-| `evidence/webhooks-historico-e-ia/04-acao-mensagem-pela-ia.png` | The new action in ENTÃO: published agent, number, and the field "What should the AI do with the data" filled in |
-| `evidence/webhooks-historico-e-ia/05-mobile-390.png` | 390px: stacked filters and the table scrolling INSIDE the container itself — the page body does not scroll horizontally (measured: `scrollWidth` 390 = `clientWidth` 390) |
+| `evidence/webhooks-history-and-ai/01-leads-recebidos.png` | The new tab with the table: who, contact, source, when, origin, result — and a line **"Did not enter"** next to those that became a lead |
+| `evidence/webhooks-history-and-ai/02-detalhe-da-captacao.png` | The panel: form fields, date and time in full, source page, **IP address** and browser, with the link to the lead |
+| `evidence/webhooks-history-and-ai/03-atividade-diz-falhou.png` | Report repair: badge **Failed** and the phrase "We were unable to reach the WhatsApp service. Check if it is online." — where before there was ✓ Success |
+| `evidence/webhooks-history-and-ai/04-acao-mensagem-pela-ia.png` | The new action in ENTÃO: published agent, number, and the field "What should the AI do with the data" filled in |
+| `evidence/webhooks-history-and-ai/05-mobile-390.png` | 390px: stacked filters and the table scrolling INSIDE the container itself — the page body does not scroll horizontally (measured: `scrollWidth` 390 = `clientWidth` 390) |
 
 Measurements by tool, not by eye (`getBoundingClientRect` via Playwright): a
 `TabsList` with four tabs measures **431.94px** in 1440px viewport — the skeleton

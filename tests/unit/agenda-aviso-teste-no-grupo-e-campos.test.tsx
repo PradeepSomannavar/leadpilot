@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AppointmentTestResult } from "@/hooks/agenda/useAvisoDeAgendamento";
+import type { AppointmentTestResult } from "@/hooks/calendar/useAvisoDeAgendamento";
 import type { AppointmentNoticeScreenState } from "@/lib/agenda/tela-do-aviso-de-agendamento";
 
 const { consulta: query, testar: sendTest, toast, resultado: result } = vi.hoisted(() => ({
@@ -13,7 +13,7 @@ const { consulta: query, testar: sendTest, toast, resultado: result } = vi.hoist
 }));
 
 vi.mock("sonner", () => ({ toast }));
-vi.mock("@/hooks/agenda/useAvisoDeAgendamento", () => ({
+vi.mock("@/hooks/calendar/useAvisoDeAgendamento", () => ({
   APPOINTMENT_NOTICE_KEY: ["agenda-aviso-de-agendamento"],
   useAppointmentNotice: () => query(),
   useConnectionGroups: (id: string | null) => ({

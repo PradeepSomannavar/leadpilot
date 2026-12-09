@@ -22,8 +22,8 @@ import {
   useCampaignTemplates,
   type CampaignAction,
   type CampaignDetails,
-} from "@/hooks/campanhas/useCampanhas";
-import { usePublishedAgents, usePipelines } from "@/hooks/campanhas/useDestinoDaCampanha";
+} from "@/hooks/campaigns/useCampanhas";
+import { usePublishedAgents, usePipelines } from "@/hooks/campaigns/useDestinoDaCampanha";
 import { channelLabel, useChannelSessions } from "@/hooks/channels/useChannelSessions";
 import { useContactList } from "@/hooks/contacts/useContactList";
 import { useT } from "@/hooks/i18n/useT";

@@ -39,9 +39,9 @@ export async function probeReservation(context) {
 export async function prepareProbe(context, id, { timeoutMs = 60000 } = {}) {
   if (!ids.includes(id) || !Number.isInteger(timeoutMs) || timeoutMs <= 0) throw new Error('Prova inválida.');
   const owned = await ownedContext(context);
-  const child = spawn('python3', ['-I', path.join(owned.repoRoot, 'experiments/extensoes/probe-supervisor.py'),
+  const child = spawn('python3', ['-I', path.join(owned.repoRoot, 'experiments/extensions/probe-supervisor.py'),
     owned.evidenceDir, owned.repoRoot, id, process.execPath,
-    path.join(owned.repoRoot, 'experiments/extensoes/probe-supervisor-worker.mjs'), String(timeoutMs / 1000)], {
+    path.join(owned.repoRoot, 'experiments/extensions/probe-supervisor-worker.mjs'), String(timeoutMs / 1000)], {
     cwd: owned.repoRoot, env: childEnvironment(), detached: true, stdio: ['pipe', 'pipe', 'pipe', 'pipe'],
   });
   child.closed = new Promise(resolve => child.once('close', resolve));

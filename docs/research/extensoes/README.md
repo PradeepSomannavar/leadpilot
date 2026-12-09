@@ -38,7 +38,7 @@ The proposal diagram describes future responsibilities. It was not published as 
 | [06 — Status and data](06-bancada-estado-e-dados.md) | True legacy task compatibility, fixture RLS, deactivation and anonymization |
 | [07 — Container profile](07-perfil-comparacao-executor.md) | Still image, real Docker round, exercised limits and bounded comparison |
 
-The [bench runbook](../../../experiments/extensoes/README.md) allows you to repeat experiments in your own environment. PROG-020 *(internal decision document)* is the synthesis to monitor the execution without reading the code.
+The [bench runbook](../../../experiments/extensions/README.md) allows you to repeat experiments in your own environment. PROG-020 *(internal decision document)* is the synthesis to monitor the execution without reading the code.
 
 ## First CRM integration
 

@@ -69,7 +69,7 @@ set -euo pipefail
 NOME_DA_MANUTENCAO="deskcomm-manutencao"
 
 manutencao_sobe() {
-  local html="$KIT_DIR/manutencao"
+  local html="$KIT_DIR/maintenance"
   [ -d "$html" ] || return 0
   docker rm -f "$NOME_DA_MANUTENCAO" >/dev/null 2>&1 || true
 

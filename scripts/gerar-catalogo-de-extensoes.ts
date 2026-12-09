@@ -6,7 +6,7 @@ import { join, relative } from "node:path";
 import { checkCompatibility, parseManifest, type CatalogEntry } from "../lib/extensions/manifest";
 
 const ROOT = join(__dirname, "..");
-const PACKAGES = join(ROOT, "extensions", "pacotes");
+const PACKAGES = join(ROOT, "extensions", "packages");
 const DESTINATION = join(ROOT, "extensions", "catalogo.json");
 
 
@@ -65,7 +65,7 @@ async function main() {
     });
   }
 
-  if (entries.length === 0) throw new Error("nenhum pacote em extensions/pacotes/");
+  if (entries.length === 0) throw new Error("nenhum pacote em extensions/packages/");
 
 
 

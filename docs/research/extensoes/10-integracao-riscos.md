@@ -21,7 +21,7 @@ Autoridade: PROG-017 *(internal decision document)* §§5–6, 9–11 and PROG-0
 | Interface Reconciliation | `hooks/auth/InterfaceRefresh.tsx:23–62,70–95`: generation by user/org, no-store reading, org comparison, Realtime, focus/online and polling | Extend the default for activation/configuration review. Today it observes preferences in user_organizations, not installed extension. |
 | Protected network on other streams | `lib/automation/outbound-url.ts:18`; `outbound-ip.ts:95`; `actions/call-webhook.ts:68–75,112–121`: scheme/IP/DNS, manual redirect, timeout | Reuse criteria; `outbound-ip.ts:88–93` admits interval between DNS validation and connection. Do not claim that copying the guards terminates SSRF/rebinding. |
 | IA runtime allowlist | `lib/agent-engine/edge/egress.ts:80–110`: config derived host/port, manual redirect | Authority reference outside the payload; It is not package-ready client: it lacks full origin policy, bytes, authenticity and persistence. |
-| Deactivation in effect | `experiments/extensoes/state/fixture.sql:114–122`, `state/probe.mjs:147–174`: storage with shared lock and loose reading check | Previous experimental evidence; There is no such contract integrated into the product yet. `lib/agent-engine/agent/skills.ts:170–190` recharges skills at the start of the run, without proving revocation during the run. |
+| Deactivation in effect | `experiments/extensions/state/fixture.sql:114–122`, `state/probe.mjs:147–174`: storage with shared lock and loose reading check | Previous experimental evidence; There is no such contract integrated into the product yet. `lib/agent-engine/agent/skills.ts:170–190` recharges skills at the start of the run, without proving revocation during the run. |
 
 ## Compatibility that needs to be explicit
 

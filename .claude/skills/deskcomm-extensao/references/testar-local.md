@@ -18,7 +18,7 @@ It does not judge the content: an empty-of-meaning package passes here. Passing 
 
 ## Rung 2 — the rehearsal catalog (local, no Docker)
 
-There is a lab catalog in `experiments/extensoes/catalog/` — its own process, its own SQLite,
+There is a lab catalog in `experiments/extensions/catalog/` — its own process, its own SQLite,
 serving artifacts only on `127.0.0.1`. Its README has the sequence
 (`init` → `make-example` → `publish` → `export` → `serve`), and the CRM admits the exported file through the
 Extensions screen.
@@ -27,7 +27,7 @@ Extensions screen.
 **its own** copy of the rules, written for the v1 contract:
 
 ```bash
-grep -n "navigation.tasks\|tasks.open\|host_api" experiments/extensoes/catalog/catalog.py
+grep -n "navigation.tasks\|tasks.open\|host_api" experiments/extensions/catalog/catalog.py
 ```
 
 If the output still requires `permissions == ["navigation.tasks"]` and `capability == "tasks.open"`, the CLI

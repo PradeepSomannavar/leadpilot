@@ -1,7 +1,7 @@
 # Event bench: capture, delivery and uncertain effect
 
 This document covers the PROG-019 task 3 proof of mechanism. The code lives in
-`experiments/extensoes/events/`; it does not implement extensions in the CRM runtime.
+`experiments/extensions/events/`; it does not implement extensions in the CRM runtime.
 
 ## Question and border
 
@@ -102,7 +102,7 @@ individual samples, mean, p50, p95, maximum and difference in means.
 With the exclusive cluster already prepared, at the root of the worktree:
 
 ```sh
-node experiments/extensoes/events/probe.mjs
+node experiments/extensions/events/probe.mjs
 ```
 
 The console calls the same exported interface:
@@ -118,7 +118,7 @@ checks run green and remain limited to the scope of mechanism described.
 Connection factory integration has independent targeted verification:
 
 ```sh
-node --test experiments/extensoes/events/connection.test.mjs
+node --test experiments/extensions/events/connection.test.mjs
 ```
 
 It opens the four physical clients, checks their identities and schemas, runs

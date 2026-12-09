@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const STORES = "infra/executor-proprio/so-o-que-e-nosso.sh";
+const STORES = "infra/custom-executor/so-o-que-e-nosso.sh";
 const REPO = "melgarafael/DeskcommCRM";
 
 function stores(event: string, payload: unknown, repo = REPO, actor = "melgarafael"): number {
@@ -65,7 +65,7 @@ describe("machine guard", () => {
   });
 
   it("the image installs the guard as the runner's input hook", () => {
-    const dockerfile = readFileSync("infra/executor-proprio/Dockerfile", "utf-8");
+    const dockerfile = readFileSync("infra/custom-executor/Dockerfile", "utf-8");
     expect(dockerfile).toContain("ACTIONS_RUNNER_HOOK_JOB_STARTED=/opt/deskcomm/so-o-que-e-nosso.sh");
     expect(dockerfile).toMatch(/COPY so-o-que-e-nosso\.sh .*\/opt\/deskcomm\//);
   });
@@ -139,7 +139,7 @@ describe("workflow routing", () => {
   });
 
   it("the output hook cleans by the SAME label that the scripts write", () => {
-    const gancho = readFileSync("infra/executor-proprio/limpa-depois.sh", "utf-8");
+    const gancho = readFileSync("infra/custom-executor/limpa-depois.sh", "utf-8");
     expect(gancho).toContain('--filter "label=deskcomm.worktree=${GITHUB_WORKSPACE}"');
 
 

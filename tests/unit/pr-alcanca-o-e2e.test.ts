@@ -56,7 +56,7 @@ describe("pr-alcanca-o-e2e", () => {
         ".github/workflows/ci.yml",
         ".github/PULL_REQUEST_TEMPLATE.md",
         "CLAUDE.md",
-        "infra/executor-proprio/vaga.sh",
+        "infra/custom-executor/vaga.sh",
       ]),
     ).toBe("nao");
   });

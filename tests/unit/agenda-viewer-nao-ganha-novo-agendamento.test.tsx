@@ -48,7 +48,7 @@ vi.mock("@/hooks/i18n/useLocaleDeData", async () => {
   return { useDateLocale: () => ptBR, useLanguageTag: () => "pt-BR" };
 });
 
-vi.mock("@/hooks/agenda/useHorariosLivres", () => ({
+vi.mock("@/hooks/calendar/useHorariosLivres", () => ({
   useAvailableSlots: () => ({
     data: { slots: [], fuso_da_regra: "America/Sao_Paulo", publicou_horarios: true },
     isError: false,
@@ -56,21 +56,21 @@ vi.mock("@/hooks/agenda/useHorariosLivres", () => ({
   }),
 }));
 
-vi.mock("@/hooks/agenda/useAgendamentos", () => ({
+vi.mock("@/hooks/calendar/useAgendamentos", () => ({
   useAppointments: () => ({ data: [], isError: false, isLoading: false }),
 }));
 
-vi.mock("@/hooks/agenda/useMarcarAgendamento", () => ({
+vi.mock("@/hooks/calendar/useMarcarAgendamento", () => ({
   useBookAppointment: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
-vi.mock("@/hooks/agenda/useRemarcarAgendamento", () => ({
+vi.mock("@/hooks/calendar/useRemarcarAgendamento", () => ({
   useRescheduleAppointment: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useCancelAppointment: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useRecordOutcome: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
-vi.mock("@/hooks/agenda/usePessoasDaAgenda", () => ({
+vi.mock("@/hooks/calendar/usePessoasDaAgenda", () => ({
   useCalendarPeople: () => ({ data: [], isError: false, isLoading: false }),
 }));
 

@@ -8,15 +8,15 @@ After building the application, create and publish the test package:
 
 ```bash
 pnpm build
-python3 experiments/extensoes/catalog/catalog.py init \
+python3 experiments/extensions/catalog/catalog.py init \
   --db /tmp/extensions-catalog.sqlite \
   --origin http://127.0.0.1:8787
-python3 experiments/extensoes/catalog/catalog.py make-example \
+python3 experiments/extensions/catalog/catalog.py make-example \
   --output /tmp/tasks-guide.json
-python3 experiments/extensoes/catalog/catalog.py publish \
+python3 experiments/extensions/catalog/catalog.py publish \
   --db /tmp/extensions-catalog.sqlite \
   --manifest /tmp/tasks-guide.json
-python3 experiments/extensoes/catalog/catalog.py export \
+python3 experiments/extensions/catalog/catalog.py export \
   --db /tmp/extensions-catalog.sqlite \
   --output /tmp/extensions-catalog-admission.json
 ```
@@ -25,7 +25,7 @@ Admit `/tmp/extensions-catalog-admission.json` through the application and, only
 the package server:
 
 ```bash
-python3 experiments/extensoes/catalog/catalog.py serve \
+python3 experiments/extensions/catalog/catalog.py serve \
   --db /tmp/extensions-catalog.sqlite \
   --host 127.0.0.1 \
   --port 8787
@@ -37,5 +37,5 @@ bytes of an already published identity. Each `export` creates a monotonic revisi
 Focused Testing:
 
 ```bash
-python3 -m unittest experiments/extensoes/catalog/test_catalog.py -v
+python3 -m unittest experiments/extensions/catalog/test_catalog.py -v
 ```

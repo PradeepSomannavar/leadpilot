@@ -1,6 +1,6 @@
 # Extensions executor bench
 
-Measured on 2026-09-14, on the `experiments/extensoes/runtime/` isolated bench.
+Measured on 2026-09-14, on the `experiments/extensions/runtime/` isolated bench.
 **CONFIRMED:** the 14 test controls passed in Wasmtime 48.0.0, macOS ARM64,
 Python 3.14.6 and Node 22.22.3. In the first round, the comparison with containers was
 **blocked**: daemon did not respond to `/_ping` within two seconds on both sockets
@@ -29,9 +29,9 @@ With the bench's virtual environment already prepared with `wasmtime==48.0.0` an
 regular Python executable (`python -m venv --copies` on creation):
 
 ```bash
-node experiments/extensoes/runtime/verify.mjs
-pnpm exec eslint experiments/extensoes/runtime/*.mjs
-node --test experiments/extensoes/runtime/workspace.test.mjs
+node experiments/extensions/runtime/verify.mjs
+pnpm exec eslint experiments/extensions/runtime/*.mjs
+node --test experiments/extensions/runtime/workspace.test.mjs
 ```
 
 The first command actually runs Wasmtime, validates the contract and writes all
@@ -44,7 +44,7 @@ verify that absent venv produces `blocked` only within its own area;
 external or symbolic context is declined before executing or writing.
 
 The integration uses `runProbe({ repoRoot, evidenceDir, databaseUrl })` exported in
-`experiments/extensoes/runtime/probe.mjs`. Erros inesperados produzem `failed`.
+`experiments/extensions/runtime/probe.mjs`. Erros inesperados produzem `failed`.
 `passed` covers the controls performed; the separate object
 `measurements.container_comparison.status` informs `not_run`: this command does not run
 o perfil Docker. `daemon_status` informa separadamente `ready` ou `blocked`. Os

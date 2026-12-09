@@ -2036,13 +2036,13 @@ montar_vps() {
   # him in the sandbox, that `bash` failed, `|| true` swallowed, and every scenario
   # I measured an installation in which the access email step simply did not
   # happen — the easiest link to break without anyone seeing. `manutencao.sh` and
-  # the `manutencao/` folder come in for the SAME reason, and the list above was
+  # the `maintenance/` folder come in for the SAME reason, and the list above was
   # born short twice: `update.sh` loads them with `source` HARD, at the top, the
   # same as `_common.sh`. Without them here, the script dies on LINE 21 — before
   # any message — and every scenario reports "o update.sh nao chegou ao banco /
   # ao fim / ao up -d", which reads as a product defect and is a missing scenario.
   cp install.sh update.sh backup.sh _common.sh _manifestos.sh _i18n.sh marca-emails.sh manutencao.sh "$raiz/"
-  cp -R manutencao "$raiz/"
+  cp -R maintenance "$raiz/"
   : > "$VPS_PROJ/docker-compose.prod.yml"
   cat > "$raiz/bin/docker"
   # The body provided by each scenario continues to take care of compose/exec.

@@ -43,16 +43,16 @@ import { useBookingLink } from "@/lib/agenda/vinculo-da-marcacao";
 import { Button } from "@/components/ui/button";
 import { BookingPanel } from "@/components/calendar/PainelDeMarcacao";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { useAppointments } from "@/hooks/agenda/useAgendamentos";
-import { useCalendarGridClosures } from "@/hooks/agenda/useFechamentosDaGrade";
-import { useAvailableSlots } from "@/hooks/agenda/useHorariosLivres";
-import { useBookAppointment } from "@/hooks/agenda/useMarcarAgendamento";
+import { useAppointments } from "@/hooks/calendar/useAgendamentos";
+import { useCalendarGridClosures } from "@/hooks/calendar/useFechamentosDaGrade";
+import { useAvailableSlots } from "@/hooks/calendar/useHorariosLivres";
+import { useBookAppointment } from "@/hooks/calendar/useMarcarAgendamento";
 import {
   useCancelAppointment,
   useRecordOutcome,
   useRescheduleAppointment,
-} from "@/hooks/agenda/useRemarcarAgendamento";
-import { useCalendarPeople } from "@/hooks/agenda/usePessoasDaAgenda";
+} from "@/hooks/calendar/useRemarcarAgendamento";
+import { useCalendarPeople } from "@/hooks/calendar/usePessoasDaAgenda";
 import { CalendarPlus, CaretLeft, CaretRight } from "@/lib/ui/icons";
 import type { PipelineWithDates } from "@/lib/agenda/datas-dos-negocios";
 import { cn } from "@/lib/utils";

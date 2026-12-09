@@ -226,7 +226,7 @@ jobs:
     # repo) quando a variável de repositório EXECUTOR_PROPRIO vale `ligado`;
     # máquinas do GitHub para todo o resto, fork inclusive. A expressão decide
     # só para quem não a edita — a guarda que vale contra fork mora na máquina
-    # (infra/executor-proprio/so-o-que-e-nosso.sh). Vigiado por
+    # (infra/custom-executor/so-o-que-e-nosso.sh). Vigiado por
     # tests/unit/executor-proprio-so-roda-o-que-e-nosso.test.ts.
     runs-on: ${{ vars.EXECUTOR_PROPRIO == 'ligado' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && 'deskcomm-proprio' || 'ubuntu-latest' }}
     # O teto FICA EM 30, e essa foi uma correção de rumo desta branch.

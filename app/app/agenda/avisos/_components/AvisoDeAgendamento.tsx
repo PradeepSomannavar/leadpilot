@@ -18,7 +18,7 @@ import {
   useConnectionGroups,
   useSaveAppointmentNotice,
   useTestAppointmentNotice,
-} from "@/hooks/agenda/useAvisoDeAgendamento";
+} from "@/hooks/calendar/useAvisoDeAgendamento";
 import { useExamplePhone } from "@/hooks/contacts/useTelefoneExemplo";
 import { useT } from "@/hooks/i18n/useT";
 import {

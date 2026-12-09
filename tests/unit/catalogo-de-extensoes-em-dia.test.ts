@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { checkCompatibility, parseCatalog, parseManifest } from "@/lib/extensions/manifest";
 
 const ROOT = join(__dirname, "..", "..");
-const DIR = join(ROOT, "extensions", "pacotes");
+const DIR = join(ROOT, "extensions", "packages");
 const CATALOG = join(ROOT, "extensions", "catalogo.json");
 
 function packages(dir: string): string[] {

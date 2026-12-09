@@ -12,7 +12,7 @@ vi.mock("@/lib/api/client", () => ({ apiClient: { get: (url: string) => getSpy(u
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 
 import { showApiError } from "@/components/feedback/ApiErrorToast";
-import { useAppointments } from "@/hooks/agenda/useAgendamentos";
+import { useAppointments } from "@/hooks/calendar/useAgendamentos";
 
 const CROP = { de: "2026-09-01T03:00:00.000Z", ate: "2026-09-08T03:00:00.000Z" };
 

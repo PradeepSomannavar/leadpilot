@@ -69,17 +69,17 @@ vi.mock("@/hooks/i18n/useLocaleDeData", async () => {
   return { useDateLocale: () => ptBR, useLanguageTag: () => "pt-BR" };
 });
 
-vi.mock("@/hooks/agenda/useAgendamentos", () => ({
+vi.mock("@/hooks/calendar/useAgendamentos", () => ({
   // Use the live list: the board switches to a day-long range, and the initial
   // server render only applies to the range it was generated for.
   useAppointments: () => ({ data: state.vivos, isError: false, isLoading: false }),
 }));
 
-vi.mock("@/hooks/agenda/usePessoasDaAgenda", () => ({
+vi.mock("@/hooks/calendar/usePessoasDaAgenda", () => ({
   useCalendarPeople: () => ({ data: state.pessoas, isError: false, isLoading: false }),
 }));
 
-vi.mock("@/hooks/agenda/useHorariosLivres", () => ({
+vi.mock("@/hooks/calendar/useHorariosLivres", () => ({
   useAvailableSlots: (filter: Record<string, unknown> | null) => {
     state.consultas.push(filter);
     return {
@@ -90,7 +90,7 @@ vi.mock("@/hooks/agenda/useHorariosLivres", () => ({
   },
 }));
 
-vi.mock("@/hooks/agenda/useHorariosLivresPorPessoa", () => ({
+vi.mock("@/hooks/calendar/useHorariosLivresPorPessoa", () => ({
       // Each staff member has one open slot at 16:00. That is enough to verify
       // whose row was clicked; the actual scheduling engine has its own suite.
   useAvailableSlotsByPerson: (eventTypeId: string | null, ids: string[]) =>
@@ -108,7 +108,7 @@ vi.mock("@/hooks/agenda/useHorariosLivresPorPessoa", () => ({
     ),
 }));
 
-vi.mock("@/hooks/agenda/useMarcarAgendamento", () => ({
+vi.mock("@/hooks/calendar/useMarcarAgendamento", () => ({
   useBookAppointment: () => ({
     mutateAsync: async (body: Record<string, unknown>) => {
       state.marcar?.(body);
@@ -118,7 +118,7 @@ vi.mock("@/hooks/agenda/useMarcarAgendamento", () => ({
   }),
 }));
 
-vi.mock("@/hooks/agenda/useRemarcarAgendamento", () => ({
+vi.mock("@/hooks/calendar/useRemarcarAgendamento", () => ({
   useRescheduleAppointment: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useCancelAppointment: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useRecordOutcome: () => ({ mutateAsync: vi.fn(), isPending: false }),

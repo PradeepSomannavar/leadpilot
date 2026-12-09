@@ -173,12 +173,12 @@ any list here**, with the command above.
 
 **Where the jobs run.** The account has the Pro plan: up to **40** simultaneous jobs on GitHub machines
 (measured 39 on 09/18/2026, with 180 in line). The heavy jobs of **our** work (push on `main`
-and branch PR from this repository) can go to **own executor** (`infra/executor-proprio/`)
+and branch PR from this repository) can go to **own executor** (`infra/custom-executor/`)
 when the repository variable `EXECUTOR_PROPRIO` is worth `ligado`; Fork PR always runs on GitHub,
 and the publication of `main` too. Two rules that cannot be negotiated:
 
 - **Fork guard lives on the machine, not in YAML.** In fork PR, GitHub runs the workflow
-fork, which can rewrite `runs-on:`. The one who refuses is `infra/executor-proprio/so-o-que-e-nosso.sh`,
+fork, which can rewrite `runs-on:`. The one who refuses is `infra/custom-executor/so-o-que-e-nosso.sh`,
 recorded in the image as a runner input hook. Changing the expression of `runs-on` is not changing the
 security — and relaxing your guard is.
 - **Image that the park installs is never built on our machine.** `build-and-push` and

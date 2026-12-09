@@ -26,7 +26,7 @@
 #   - `*.md` of the ROOT and `.github/*.md`: inert. Markdown in subdirectory is
 #     outside the rule: there is code that reads `.md`
 #     from the disk itself (lib/agent-engine/playbooks/*.md).
-#   - infra/executor-proprio/: the machine that RUN the jobs, not the product.
+#   - infra/custom-executor/: the machine that RUN the jobs, not the product.
 set -euo pipefail
 
 algum=nao
@@ -35,7 +35,7 @@ while IFS= read -r caminho || [ -n "$caminho" ]; do
   algum=sim
   case "$caminho" in
     .github/workflows/e2e.yml) echo sim; exit 0 ;;
-    docs/* | tasks/* | .changes/* | evidence/* | infra/executor-proprio/* \
+    docs/* | tasks/* | .changes/* | evidence/* | infra/custom-executor/* \
       | .agents/* | .agent/* | .claude/* | .codex/* | .cursor/* | .opencode/* \
       | .specs/* | .lina/* | scratchpad/*) ;;
     tests/unit/* | tests/invariants/* | tests/cercas/* | tests/shell/*) ;;

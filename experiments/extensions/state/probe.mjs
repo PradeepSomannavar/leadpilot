@@ -81,7 +81,7 @@ export async function runProbe({ databaseUrl, repoRoot, evidenceDir }) {
       else assert.ok(Object.values(existing).every(value => value === false), 'Papel existente tem privilégios inesperados');
     }
     await admin.query('drop schema if exists bench_state cascade');
-    const fixtureDir = path.join(repoRoot, 'experiments/extensoes/state');
+    const fixtureDir = path.join(repoRoot, 'experiments/extensions/state');
     await admin.query(await readFile(path.join(fixtureDir, 'fixture.sql'), 'utf8'));
     await admin.query("insert into bench_state.subjects values ($1,'subject','Pessoa Sintetica A',1,false),($2,'subject','Pessoa Sintetica B',1,false)", [A, B]);
     const a = await connect(roles[0]);

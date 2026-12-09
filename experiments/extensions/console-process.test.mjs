@@ -21,16 +21,16 @@ async function until(fn) {
 async function fixture() {
   const owned = await readContext(root);
   const directory = await mkdtemp(path.join(owned.evidenceDir, 'console-process-'));
-  const source = path.join(directory, 'experiments/extensoes');
+  const source = path.join(directory, 'experiments/extensions');
   const evidence = path.join(directory, '.superpowers/evidence/extensoes-bancada');
   await mkdir(source, { recursive: true });
   await mkdir(evidence, { recursive: true });
   await writeFile(path.join(evidence, 'owner.json'), JSON.stringify({ purpose: 'extensions-architecture-bench', repo_root: directory }));
   await writeFile(path.join(evidence, 'database.json'), JSON.stringify({ database_url: 'postgresql://extensions_bench_owner@127.0.0.1:59999/extensions_bench' }));
   await symlink(path.join(root, 'node_modules'), path.join(directory, 'node_modules'));
-  for (const name of await readdir(path.join(root, 'experiments/extensoes'))) {
+  for (const name of await readdir(path.join(root, 'experiments/extensions'))) {
     if (['console.mjs', 'console.html', 'runner.mjs', 'common.mjs'].includes(name) || name.startsWith('probe-supervisor') && !name.includes('.test.')) {
-      await cp(path.join(root, 'experiments/extensoes', name), path.join(source, name));
+      await cp(path.join(root, 'experiments/extensions', name), path.join(source, name));
     }
   }
   for (const id of ['runtime', 'events', 'state']) {
@@ -50,7 +50,7 @@ export async function runProbe(context) {
   return { directory, source, evidence };
 }
 function start(directory, command = 'console.mjs', args = []) {
-  const child = spawn(process.execPath, [path.join(directory, 'experiments/extensoes', command), ...args], {
+  const child = spawn(process.execPath, [path.join(directory, 'experiments/extensions', command), ...args], {
     cwd: directory, env: childEnvironment(), stdio: ['ignore', 'pipe', 'pipe'],
   });
   child.output = '';

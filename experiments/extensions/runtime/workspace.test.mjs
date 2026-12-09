@@ -13,7 +13,7 @@ async function fixture(t) {
   t.after(() => rm(temporary, { recursive: true, force: true }));
   const root = join(temporary, 'own-worktree');
   const foreign = join(temporary, 'other-worktree');
-  const runtime = join(root, 'experiments/extensoes/runtime');
+  const runtime = join(root, 'experiments/extensions/runtime');
   await mkdir(runtime, { recursive: true });
   await mkdir(foreign);
   // Cópias idênticas do código: a raiz confiável deriva da localização do módulo,

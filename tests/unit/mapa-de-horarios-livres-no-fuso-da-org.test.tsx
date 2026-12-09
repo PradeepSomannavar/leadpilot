@@ -8,7 +8,7 @@ import { ptBR } from "date-fns/locale";
 
 const SLOT = "2026-09-16T13:00:00.000Z";
 
-vi.mock("@/hooks/agenda/useHorariosLivres", () => ({
+vi.mock("@/hooks/calendar/useHorariosLivres", () => ({
   useAvailableSlots: () => ({
     data: {
       slots: [{ inicio: SLOT, fim: "2026-09-16T13:30:00.000Z" }],
@@ -20,7 +20,7 @@ vi.mock("@/hooks/agenda/useHorariosLivres", () => ({
   }),
 }));
 
-vi.mock("@/hooks/agenda/useHorariosLivresPorPessoa", () => ({
+vi.mock("@/hooks/calendar/useHorariosLivresPorPessoa", () => ({
   useAvailableSlotsByPerson: () => ({}),
 }));
 
@@ -34,7 +34,7 @@ vi.mock("@/hooks/i18n/useLocaleDeData", () => ({
   useDateLocale: () => ptBR,
 }));
 
-vi.mock("@/hooks/agenda/useRemarcarAgendamento", () => ({
+vi.mock("@/hooks/calendar/useRemarcarAgendamento", () => ({
   useRescheduleAppointment: () => ({ remarcar: vi.fn() }),
 }));
 

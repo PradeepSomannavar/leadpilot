@@ -11,7 +11,7 @@ const { consulta: query, salvar: save, grupos: groups } = vi.hoisted(() => ({
 }));
 
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
-vi.mock("@/hooks/agenda/useAvisoDeAgendamento", () => ({
+vi.mock("@/hooks/calendar/useAvisoDeAgendamento", () => ({
   APPOINTMENT_NOTICE_KEY: ["agenda-aviso-de-agendamento"],
   useAppointmentNotice: () => query(),
   useConnectionGroups: (id: string | null) => groups(id),

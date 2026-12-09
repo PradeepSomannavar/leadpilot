@@ -7,9 +7,9 @@ PROG-019 local instruments. Synthetic data, unique PostgreSQL, and separate CRM 
 Run in the worktree containing these files, with lockfile dependencies installed, Node ≥22, and Python 3. The lifecycle uses Python's `fcntl.flock` for inter-process deletion. Native PostgreSQL needs to provide `initdb`, `pg_ctl` and `pg_controldata`; the default is `/opt/homebrew/opt/postgresql@16/bin`. For another location, set `EXTENSIONS_BENCH_PG_BIN` explicitly. This does not start Docker or search for existing databases.
 
 ```bash
-node experiments/extensoes/db-harness.mjs start
-node experiments/extensoes/db-harness.mjs status
-node experiments/extensoes/db-harness.mjs stop
+node experiments/extensions/db-harness.mjs start
+node experiments/extensions/db-harness.mjs status
+node experiments/extensions/db-harness.mjs stop
 ```
 
 `start` creates the workbench at `.superpowers/evidence/extensoes-bancada/`, chooses a free port at `127.0.0.1` and registers its identity. The port reservation is closed before PostgreSQL starts; if another process occupies it in that interval, the start fails. Never choose an existing server as a replacement. `stop` preserves all data and only operates after proving offline ownership and, if the server is active, your identity in a real connection. `status` also informs the persisted phase, which may be incomplete after interruption.
@@ -20,7 +20,7 @@ To prepare only the Wasmtime executor in the area already marked by `start`:
 
 ```bash
 python3 -m venv --copies .superpowers/evidence/extensoes-bancada/venv
-.superpowers/evidence/extensoes-bancada/venv/bin/python -m pip install -r experiments/extensoes/requirements.txt
+.superpowers/evidence/extensoes-bancada/venv/bin/python -m pip install -r experiments/extensions/requirements.txt
 ```
 
 This downloads the dependency pinned to `requirements.txt`. `--copies` is necessary because the guard refuses links in the interpreter path. The runtime runner validates the owner before running this environment or writing evidence.
@@ -28,16 +28,16 @@ This downloads the dependency pinned to `requirements.txt`. `--copies` is necess
 ## Console and test via browser
 
 ```bash
-node experiments/extensoes/console.mjs
+node experiments/extensions/console.mjs
 # Abra http://127.0.0.1:38761
-pnpm exec playwright test -c experiments/extensoes/playwright.config.mjs
+pnpm exec playwright test -c experiments/extensions/playwright.config.mjs
 ```
 
 The port is fixed to refuse competing consoles, without terminating the process that already occupies it. The console only accepts the three listed tests. A Python supervisor maintains the exclusion between console and CLI during the real life of the job, including if the console dies. The results and traces are in the exclusive area of the bench; failure and incomplete environment did not see success. Quit the console with Ctrl+C. This does not stop PostgreSQL, which is terminated by the `stop` command above.
 
 Each start uses a persisted request and receipt UUID before authorizing the job. If the answer is lost, the screen informs you that confirmation is pending and consults the same receipt; resending the same ID does not execute again. Reloading recovers already saved results. It does not reconstruct a report lost due to the executor's interruption.
 
-The CLI path is `node experiments/extensoes/runner.mjs runtime` (or `events`/`state`). He shares custody of the console. Supervisor Timeout or SIGTERM terminates its own process group and confirms its completion before releasing the reservation. SIGKILL of the supervisor or abnormal exit of the runner preserves the reservation and refuses new execution. In this case, inspect the processes and reserve the area before any manual recovery; do not delete the lock file to force an execution, nor kill PIDs file reads without confirming their identity. The bench does not make this uncertain recovery automatically.
+The CLI path is `node experiments/extensions/runner.mjs runtime` (or `events`/`state`). He shares custody of the console. Supervisor Timeout or SIGTERM terminates its own process group and confirms its completion before releasing the reservation. SIGKILL of the supervisor or abnormal exit of the runner preserves the reservation and refuses new execution. In this case, inspect the processes and reserve the area before any manual recovery; do not delete the lock file to force an execution, nor kill PIDs file reads without confirming their identity. The bench does not make this uncertain recovery automatically.
 
 Browser proof validates the identity of the worktree before submitting mutations. The missing environment scenario temporarily moves the exclusive venv and restores it to `finally`; do not run another Wasmtime test simultaneously via CLI during this journey. The next successful run verifies recovery. The bench suite uses its own configuration and is outside the Vitest of the product.
 
@@ -56,7 +56,7 @@ A non-empty `postgres/` without creation record is rejected, even with `owner.js
 The only migration of legacy metadata is explicit and requires that the old workbench is alive, has `database.json` and has a previously known identifier:
 
 ```bash
-node experiments/extensoes/db-harness.mjs upgrade IDENTIFICADOR_PREVIAMENTE_REGISTRADO
+node experiments/extensions/db-harness.mjs upgrade IDENTIFICADOR_PREVIAMENTE_REGISTRADO
 ```
 
 The command compares the argument with the previous record, with `pg_controldata` offline, and with the actual connection, in addition to the/settings directory. Only then do you record the new marker and install the attestation; does not restart the service. It is not suitable for adopting an unknown cluster or recovering a legacy installation without trusted registration.
@@ -85,8 +85,8 @@ Attestation protects against accidental misdestination and port reuse between co
 ## Focused evidence from the base
 
 ```bash
-node --test experiments/extensoes/common.test.mjs experiments/extensoes/db-harness.test.mjs
-pnpm exec eslint experiments/extensoes/common.mjs experiments/extensoes/common.test.mjs experiments/extensoes/db-harness.mjs experiments/extensoes/db-harness.test.mjs
+node --test experiments/extensions/common.test.mjs experiments/extensions/db-harness.test.mjs
+pnpm exec eslint experiments/extensions/common.mjs experiments/extensions/common.test.mjs experiments/extensions/db-harness.mjs experiments/extensions/db-harness.test.mjs
 ```
 
 Protocol proofs use only synthetic sentinels: the insecure control needs to transmit the sentinel and the secure factory needs to refuse without password packet. Lifecycle tests create their own clusters under `extensoes-bancada/lifecycle-tests/`, stop their supervisors with SIGKILL after initdb/start/bank creation and check refusal, resumption and termination. They do not stop the main bench cluster. Test resources are only deleted after confirming their closure; Cleanup failure preserves files for inspection.

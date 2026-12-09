@@ -22,7 +22,7 @@ function cardsDeclared(manifest: {
 
 const run = promisify(execFile);
 const ORIGEM_CATALOG = "http://127.0.0.1:56331";
-const PATH_CLI = "experiments/extensoes/catalog/catalog.py";
+const PATH_CLI = "experiments/extensions/catalog/catalog.py";
 
 export interface ExtensionActors {
   db: SupabaseClient;

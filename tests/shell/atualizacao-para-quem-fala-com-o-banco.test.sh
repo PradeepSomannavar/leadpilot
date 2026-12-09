@@ -487,7 +487,7 @@ fi
 echo "caso 29 — a pagina responde 503, e nao 200"
 # A monitoring robot that receives 200 does not notify anyone, and a search
 # engine would index "estamos atualizando" as if it were the CRM home screen.
-case "$(cat "$KIT_DIR/manutencao/nginx.conf")" in
+case "$(cat "$KIT_DIR/maintenance/nginx.conf")" in
   *"return 503"*) ok "diz 503 a quem pergunta por maquina" ;;
   *) nao "503" "return 503" "ausente" ;;
 esac
@@ -521,7 +521,7 @@ echo "caso 31 — ⛔ a pagina NAO responde pela API do agente"
 # uses. With the pe warning he received the ENTIRE PAGE back — 18 KB of HTML
 # in his error log — and was left blind precisely during the window that
 # needs to narrate. Tested with real nginx on VPS: browser 503+page, API 503+JSON.
-CONF="$(cat "$KIT_DIR/manutencao/nginx.conf")"
+CONF="$(cat "$KIT_DIR/maintenance/nginx.conf")"
 case "$CONF" in
   *"location ^~ /api/"*) ok "a API tem rota propria" ;;
   *) nao "rota propria para a API" "location ^~ /api/" "ausente" ;;
