@@ -39,7 +39,7 @@ source only (`lib/onboarding/passos.ts`) — there were three lists that disagre
 | J1.1 | Login with bootstrap credentials | enters and is redirected to `/onboarding` (org without `onboarded_at`) |
 | J1.2 | Login with wrong password | clear message "Incorrect email or password", no stack |
 | J1.3 | Welcome: terms not accepted | advance button disabled |
-| J1.4 | Welcome: org name + saved timezone | writes `display_name`/`timezone`, advances to WhatsApp; the selector continues to work if the browser translation replaces the selected text (`components/ui/select.test.tsx`, `tests/e2e/vps-fresh-onboarding.spec.ts`). Local evidence with simulated translation and synthetic data: `evidence/select-traducao-do-navegador/localizacao-selecionada.png` |
+| J1.4 | Welcome: org name + saved timezone | writes `display_name`/`timezone`, advances to WhatsApp; the selector continues to work if the browser translation replaces the selected text (`components/ui/select.test.tsx`, `tests/e2e/vps-fresh-onboarding.spec.ts`). Local evidence with simulated translation and synthetic data: `evidence/select-browser-translation/localizacao-selecionada.png` |
 | J1.5 | Connect WhatsApp: WAHA active → QR appears | session created, QR renders via proxy, status poll runs |
 | J1.6 | Connect WhatsApp: "Skip for now" | advances to the correct step (setup-ai when Nuvemshop off) |
 | J1.7 | IA Setup: create default agent | `ai_agents` created **and the published version points to the provider the installation chose**, with the model curated FROM THAT provider; advances. **No AI key** (`install.sh` lets it skip, and is the fresh VPS environment in CI): the agent is born draft, without version, the notice names the provider and "Continue without publishing" advances to "Where it organizes" (`tests/e2e/vps-fresh-onboarding.spec.ts`) |
@@ -1474,11 +1474,11 @@ spec does not publish an agent — the one who proves the veto is `lib/ai/elegib
 `tests/invariants/org-suspensa.test.ts` and gate control in the spec itself);
 APPROVE a request from LGPD via the hub (the spec opens the request, does not approve it).
 
-**Evidence:** `evidence/suspensao-administrativa/leitura-recusada.png`,
-`evidence/suspensao-administrativa/hub-admin.png`,
-`evidence/suspensao-administrativa/hub-pedido-lgpd.png`,
-`evidence/suspensao-administrativa/hub-atendente.png`,
-`evidence/suspensao-administrativa/central-apos-reativar.png`.
+**Evidence:** `evidence/administrative-suspension/leitura-recusada.png`,
+`evidence/administrative-suspension/hub-admin.png`,
+`evidence/administrative-suspension/hub-pedido-lgpd.png`,
+`evidence/administrative-suspension/hub-atendente.png`,
+`evidence/administrative-suspension/central-apos-reativar.png`.
 
 ## J41 — The owner creates plans and the limits of people, numbers and AI are truly valid `[P1]` (2026-09-30)
 
@@ -3547,7 +3547,7 @@ Cobertura: inbox-enrichment-route.test.ts and inbox-demandas-abertas.test.tsx.
 
 ### Queued site audit (spec 24) `[P1]`
 
-Candidates with `data.site` display verdict, X-ray, strategy and score in the Prospecting queue and on the Inbox panel; the queue orders by score; reanalysis and preview per candidate. Coverage: `tests/e2e/prospeccao-auditoria-do-site.spec.ts` (exact values: verdict, reason, average KPI, reordering) + classification/strategy/score unit with sabotage. Reanalysis (real fetch) and preview (LLM) outside of e2e on purpose. Evidence: `evidence/prospeccao-auditoria-do-site/fila-com-auditoria.png`.
+Candidates with `data.site` display verdict, X-ray, strategy and score in the Prospecting queue and on the Inbox panel; the queue orders by score; reanalysis and preview per candidate. Coverage: `tests/e2e/prospeccao-auditoria-do-site.spec.ts` (exact values: verdict, reason, average KPI, reordering) + classification/strategy/score unit with sabotage. Reanalysis (real fetch) and preview (LLM) outside of e2e on purpose. Evidence: `evidence/prospecting-site-audit/fila-com-auditoria.png`.
 
 ### Prospecting from the spreadsheet itself (spec 30) `[P1]`
 
@@ -3752,7 +3752,7 @@ yes. Fixed by order: publish first, decide port later.
 
 ### Step rules for Meta without direct connection (06/10/2026)
 
-- [P1] `tests/e2e/conversoes-reprocessamento.spec.ts`: organization WITHOUT direct connection to Meta. With the "Send sales via conversation channel" switch turned off, the section "What each stage of the pipeline tells Meta" does not appear; On, it appears with the pipeline steps to edit. Evidence: `evidence/regras-meta-pelo-canal/01-regras-visiveis-sem-conexao-direta.png`. It does not prove sending to the provider (covered by `tests/unit/conversao-pelo-canal.test.ts`).
+- [P1] `tests/e2e/conversoes-reprocessamento.spec.ts`: organization WITHOUT direct connection to Meta. With the "Send sales via conversation channel" switch turned off, the section "What each stage of the pipeline tells Meta" does not appear; On, it appears with the pipeline steps to edit. Evidence: `evidence/meta-rules-through-channel/01-regras-visiveis-sem-conexao-direta.png`. It does not prove sending to the provider (covered by `tests/unit/conversao-pelo-canal.test.ts`).
 
 ### Conversions Google: capture and qualification
 
@@ -3807,7 +3807,7 @@ Migration 0441. Spec: `tests/e2e/sons-dos-avisos.spec.ts` (job e2e, part 1). The
 
 **NOT covered by this spec:** the sound coming from a real speaker, and the browser that refuses audio before the person interacts (the hook drops to the beep and, if not, the warning remains visible).
 
-Evidence: `evidence/sons-dos-avisos/01-som-personalizado.png` (the manager with the sound chosen for “Need a person”) and `evidence/sons-dos-avisos/02-visualizadora.png` (the viewer, without the change button).
+Evidence: `evidence/notice-sounds/01-som-personalizado.png` (the manager with the sound chosen for “Need a person”) and `evidence/notice-sounds/02-visualizadora.png` (the viewer, without the change button).
 
 ### The push of notices on your cell phone `[P1]` (2026-09-27)
 

@@ -110,11 +110,26 @@
         "changedExternalURLsOrAbsoluteRoutes": 0
       },
       "physicalDestinationCheck": "All ten destinations present and old roots absent."
+    },
+    {
+      "id": "008",
+      "entries": [71, 80],
+      "moves": 10,
+      "movedTrackedFiles": 38,
+      "physicalPathEdits": 34,
+      "manualSplitPathRepairs": 2,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 6,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All ten destinations present and old roots absent."
     }
   ],
   "driverRegressionTests": { "passed": 10, "failed": 0 },
   "driverLint": "Repository ESLint ignores these tool files; warnings disclosed, not counted as a lint pass.",
-  "nextChunk": "008",
+  "nextChunk": "009",
   "skillIdAuthorization": "User explicitly selected 'Rename IDs too (Recommended)' on 2026-12-09: migrate corresponding skill invocation IDs and all activation references with folders, regenerate mirrors, and keep loader checks strict.",
   "finalGates": "Lint, full unit and build deferred until the ordered move application finishes; no completed broad test suite repeated.",
   "evidence": "Ignored test-results/english-migration/w3-02 contains chunk manifests, per-stage exits and raw logs.",

@@ -22,7 +22,7 @@ const admin = createClient(URL_SUPABASE, env.SUPABASE_SERVICE_ROLE_KEY ?? "", {
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
-const EVIDENCE = path.join(process.cwd(), "evidence", "prospeccao-auditoria-do-site");
+const EVIDENCE = path.join(process.cwd(), "evidence", "prospecting-site-audit");
 const NAME_CAMPAIGN = "E2E Auditoria de site";
 const SUFFIX = "qa24";
 

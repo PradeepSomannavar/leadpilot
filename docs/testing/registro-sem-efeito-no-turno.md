@@ -41,10 +41,10 @@ shows the entire list, open, and without decorative switch”, in
 from head `1041c3e7`: 1.9 seconds, with real login and seeded agent. The case
 checks the line, the fixed motif and zero switches, without `page.route`.
 
-The actual landline pickup is at `evidence/registro-no-envio/linha-fixa.png`.
+The actual landline pickup is at `evidence/send-time-record/linha-fixa.png`.
 
 The PNG is the original capture of the element after the assertions, without editing. O
-[source receipt](../../evidence/registro-no-envio/origem.json) registers head,
+[source receipt](../../evidence/send-time-record/origem.json) registers head,
 checkout, run, job, artifact and SHA256. The image proves the rendered line;
 does not measure a full turn or effect per object. The five checks of the next
 head are still necessary; the green in this part does not complete the composition.

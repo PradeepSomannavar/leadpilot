@@ -419,14 +419,14 @@ Each row in the table above has the corresponding image:
 
 | Screen | Image |
 |---|---|
-| Open panel, grouped by role | `evidence/provedores/01-painel-agrupado.png` |
-| Advanced, peer-to-peer configuration | `evidence/provedores/02-configuracao-avancada.png` |
-| Fixed point with written reason | `evidence/provedores/03-ponto-fixo-com-razao.png` |
-| OpenRouter models in the selector | `evidence/provedores/04-modelos-openrouter.png` |
-| The model change took effect | `evidence/provedores/05-troca-valeu.png` |
-| Purpose requiring tools | `evidence/provedores/06-exige-ferramentas.png` |
-| Executions screen | `evidence/provedores/07-execucoes.png` |
-| Installation without published agent, with both main points unlocked | `evidence/provedores/08-sem-agente-publicado-destravado.png` |
+| Open panel, grouped by role | `evidence/providers/01-painel-agrupado.png` |
+| Advanced, peer-to-peer configuration | `evidence/providers/02-configuracao-avancada.png` |
+| Fixed point with written reason | `evidence/providers/03-ponto-fixo-com-razao.png` |
+| OpenRouter models in the selector | `evidence/providers/04-modelos-openrouter.png` |
+| The model change took effect | `evidence/providers/05-troca-valeu.png` |
+| Purpose requiring tools | `evidence/providers/06-exige-ferramentas.png` |
+| Executions screen | `evidence/providers/07-execucoes.png` |
+| Installation without published agent, with both main points unlocked | `evidence/providers/08-sem-agente-publicado-destravado.png` |
 
 The eighth is from 2026-08-08 and records a fix, not the feature: `mandadoPeloAgente`
 was unconditional, and on a fresh install — no agent version

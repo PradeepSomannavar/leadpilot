@@ -188,7 +188,7 @@ test("Goal stage rules: without direct connection, appear when the sale goes thr
     await expect(page.getByText(stageLocal, { exact: true })).toBeVisible();
     await titulo.scrollIntoViewIfNeeded();
     await page.screenshot({
-      path: "evidence/regras-meta-pelo-canal/01-regras-visiveis-sem-conexao-direta.png",
+      path: "evidence/meta-rules-through-channel/01-regras-visiveis-sem-conexao-direta.png",
       fullPage: true,
     });
   } finally {

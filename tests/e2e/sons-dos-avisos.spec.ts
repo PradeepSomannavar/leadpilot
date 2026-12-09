@@ -10,7 +10,7 @@ import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
 const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, { auth: { persistSession: false } });
 
-const EVIDENCE = path.join(process.cwd(), "evidence", "sons-dos-avisos");
+const EVIDENCE = path.join(process.cwd(), "evidence", "notice-sounds");
 fs.mkdirSync(EVIDENCE, { recursive: true });
 
 const WAIT = 60_000;

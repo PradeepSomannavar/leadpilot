@@ -111,8 +111,8 @@ test.describe("The paper flap that organizes the system", () => {
     await expect(fixed).toContainText("This can't be turned off.");
     await expect(fixed).toContainText("Regra fixa, sem custo.");
     await expect(record.getByRole("switch")).toHaveCount(0);
-    mkdirSync("evidence/registro-no-envio", { recursive: true });
-    await record.screenshot({ path: "evidence/registro-no-envio/linha-fixa.png" });
+    mkdirSync("evidence/send-time-record", { recursive: true });
+    await record.screenshot({ path: "evidence/send-time-record/linha-fixa.png" });
   });
 
   test("turned off, the screen tells you what KEEP happening — not just what stops", async () => {

@@ -32,7 +32,7 @@ test("F0/F1 — the panel opens grouped, explains the points and tells the origi
   for (const role of ["atender", "entender", "proteger", "lembrar", "perceber", "melhorar"]) {
     await expect(page.locator(`[data-testid="papel-${role}"]`)).toBeVisible();
   }
-  await page.screenshot({ path: "evidence/provedores/01-painel-agrupado.png", fullPage: true });
+  await page.screenshot({ path: "evidence/providers/01-painel-agrupado.png", fullPage: true });
 
   await page.click('[data-testid="avancado-entender"]');
   const card = page.locator('[data-testid="ponto-stage_classifier"]');
@@ -41,7 +41,7 @@ test("F0/F1 — the panel opens grouped, explains the points and tells the origi
   await expect(page.locator('[data-testid="origem-stage_classifier"]')).toContainText(
     /padrão da organização|painel|instalação|agente/i,
   );
-  await page.screenshot({ path: "evidence/provedores/02-configuracao-avancada.png", fullPage: true });
+  await page.screenshot({ path: "evidence/providers/02-configuracao-avancada.png", fullPage: true });
 });
 
 test("F1 — fixed point shows the REASON, not a dumb lock", async ({ page }) => {
@@ -52,7 +52,7 @@ test("F1 — fixed point shows the REASON, not a dumb lock", async ({ page }) =>
     "mesmo modelo",
   );
   await expect(page.locator('[data-testid="provider-embedding_indexar"]')).toHaveCount(0);
-  await page.screenshot({ path: "evidence/provedores/03-ponto-fixo-com-razao.png", fullPage: true });
+  await page.screenshot({ path: "evidence/providers/03-ponto-fixo-com-razao.png", fullPage: true });
 });
 
 test("F3 — OpenRouter is offered and its models are in the selector", async ({ page }) => {
@@ -68,7 +68,7 @@ test("F3 — OpenRouter is offered and its models are in the selector", async ({
   await expect(page.getByRole("option").first()).toBeVisible();
   const howMany = await page.getByRole("option").count();
   expect(howMany, "o seletor não trouxe modelos da OpenRouter").toBeGreaterThan(50);
-  await page.screenshot({ path: "evidence/provedores/04-modelos-openrouter.png", fullPage: true });
+  await page.screenshot({ path: "evidence/providers/04-modelos-openrouter.png", fullPage: true });
 });
 
 test("new synchronized native models arrive in the selector without changing the default", async ({
@@ -172,7 +172,7 @@ test("F1 — change the model RECORDS, and the screen starts showing the new", a
   await expect(page.locator('[data-testid="origem-stage_classifier"]')).toContainText(
     /Escolhido por você/i,
   );
-  await page.screenshot({ path: "evidence/provedores/05-troca-valeu.png", fullPage: true });
+  await page.screenshot({ path: "evidence/providers/05-troca-valeu.png", fullPage: true });
 });
 
 test("F1/F3 — ratchet REFUSES model without tools at the point that creates the lead", async ({ page }) => {
@@ -183,7 +183,7 @@ test("F1/F3 — ratchet REFUSES model without tools at the point that creates th
   const card = page.locator('[data-testid="ponto-operator_turn"]');
   await expect(card).toBeVisible();
   await expect(card).toContainText("needs tools");
-  await page.screenshot({ path: "evidence/provedores/06-exige-ferramentas.png", fullPage: true });
+  await page.screenshot({ path: "evidence/providers/06-exige-ferramentas.png", fullPage: true });
 });
 
 test("F2 — the executions screen opens and responds 'is everything ok?'", async ({ page }) => {
@@ -192,7 +192,7 @@ test("F2 — the executions screen opens and responds 'is everything ok?'", asyn
   await expect(page.getByRole("heading", { name: "AI runs" })).toBeVisible();
   await expect(page.locator('[data-testid="resumo"]')).toBeVisible();
   await expect(page.locator('[data-testid="filtro-erros"]')).toBeVisible();
-  await page.screenshot({ path: "evidence/provedores/07-execucoes.png", fullPage: true });
+  await page.screenshot({ path: "evidence/providers/07-execucoes.png", fullPage: true });
 });
 
 test("both screens have a navigation port — via the AI hub", async ({ page }) => {
@@ -242,7 +242,7 @@ test("published agentless installation: the two main points are EDITABLE", async
     await page.waitForSelector('[data-testid="painel-de-provedores"]');
     await page.click('[data-testid="avancado-atender"]');
     await expect(page.locator('[data-testid="provider-agent_turn"]')).toBeVisible();
-    await page.screenshot({ path: "evidence/provedores/08-sem-agente-publicado-destravado.png", fullPage: true });
+    await page.screenshot({ path: "evidence/providers/08-sem-agente-publicado-destravado.png", fullPage: true });
   } finally {
     if (archived.length > 0) {
       const { error } = await admin.from("ai_agents").update({ archived_at: null }).in("id", archived);

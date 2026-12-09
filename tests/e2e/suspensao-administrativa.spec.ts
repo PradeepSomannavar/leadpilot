@@ -11,7 +11,7 @@ const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, { auth: { persistSession: false } });
 const password = `Local-${randomUUID()}!`;
 const suffix = randomUUID().slice(0, 8);
-const EVIDENCE = "evidence/suspensao-administrativa";
+const EVIDENCE = "evidence/administrative-suspension";
 
 async function insert(table: string, value: Record<string, unknown>): Promise<string> {
   const { data: date, error } = await db.from(table).insert(value).select("id").single();
