@@ -19,7 +19,7 @@ The source of truth is the guides in this repository's `docs/saas/` directory:
 | Installing on a VPS with Coolify and the database on that VPS; updates; backups | `docs/saas/coolify.md` |
 | Plans, Stripe or Asaas, dunning schedule, plan changes, invoices, manual workflow | `docs/saas/cobranca.md` |
 | Contract and LGPD for the end customer | `docs/saas/contrato-e-lgpd.md` |
-| Teaching scripts | `docs/saas/aulas/` |
+| Teaching scripts | `docs/saas/lessons/` |
 
 **Read the relevant guide before responding.** If this file conflicts with a guide, the guide takes
 precedence; if the guide conflicts with the code, the code takes precedence: read the relevant code

@@ -41,7 +41,7 @@ The CLI path is `node experiments/extensions/runner.mjs runtime` (or `events`/`s
 
 Browser proof validates the identity of the worktree before submitting mutations. The missing environment scenario temporarily moves the exclusive venv and restores it to `finally`; do not run another Wasmtime test simultaneously via CLI during this journey. The next successful run verifies recovery. The bench suite uses its own configuration and is outside the Vitest of the product.
 
-The Docker profile uses its own commands and journals, described in [report 07](../../docs/research/extensoes/07-perfil-comparacao-executor.md). It is not triggered by the three buttons or the supervisor's guard above. Run it separately, without competition with other measurements. Wasmtime assay diagnostics distinguishes profile execution Docker availability: `container_comparison.status=not_run` means that report did not run containers, even when `daemon_status=ready`.
+The Docker profile uses its own commands and journals, described in [report 07](../../docs/research/extensions/07-perfil-comparacao-executor.md). It is not triggered by the three buttons or the supervisor's guard above. Run it separately, without competition with other measurements. Wasmtime assay diagnostics distinguishes profile execution Docker availability: `container_comparison.status=not_run` means that report did not run containers, even when `daemon_status=ready`.
 
 ## Recovery and property
 

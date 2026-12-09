@@ -450,7 +450,7 @@ I assumed (INFERRED) that they live in migration and `lib/extensions/download.ts
    `instalada.ts`, `versao.ts`, `view.ts`, `vocabulario.ts`, `service.ts` (1 000+ linhas) por
 integer** — I only grouted symbols. SSRF guarding, DNS rebinding, and code list
 bank error **they were not audited by me**.
-6. **I haven't read `docs/research/extensoes/`**'s 10 reports in addition to `README.md`. In particular, the
+6. **I haven't read `docs/research/extensions/`**'s 10 reports in addition to `README.md`. In particular, the
 `01-o-que-impacta.md` from that folder answers a question similar to mine, in a SHA
 previous (`25edc35b0`), and I **did not reconcile** my findings with his.
 7. **I didn't open `deskcomm-site`.** Everything I say about the LP comes from `docs/doctrine/versionamento.md`,

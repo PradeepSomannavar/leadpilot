@@ -269,7 +269,7 @@ the market for tampered modules. We do not copy that approach.
 There is no inventory of hypothetical hooks (the doctrine's "Both" criterion). Each new extension
 point needs a contract, a consumer, and verification on both sides. The three with documented demand
 are **payments and tax** (a community request detailed in
-[`docs/research/modulos/pagamentos-e-fiscal.md`](../research/modulos/pagamentos-e-fiscal.md)),
+[`docs/research/modules/pagamentos-e-fiscal.md`](../research/modulos/pagamentos-e-fiscal.md)),
 **prospecting** (#1758), and **calendar** (#1754). In each case, **the extension point is core,
 and the provider is a module**.
 

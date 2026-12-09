@@ -881,7 +881,7 @@ API, 2 screens, 5 components, 13 `lib` modules, migration applied.
 | Architecture | `docs/architecture/extensoes-declarativas.architecture.json` | at `main` |
 | Pesquisa (11 arquivos, ~174 KB) | `docs/research/extensoes/01-…` a `10-…` + `README.md` | `f65d04667`, `e24a2b94e`, `cb72a9f2c`, `213dee0d4`, `0e97e2d79` |
 
-⚠️ **There is already a `02-o-que-sera-impactado.md` in `docs/research/extensoes/`** — a
+⚠️ **There is already a `02-o-que-sera-impactado.md` in `docs/research/extensions/`** — a
 same number as this investigation. Extensions Epic used exactly this
 method; It's worth reading before redoing the work.
 
@@ -980,7 +980,7 @@ statement "`install.sh` promotes the owner to platform admin" is a **quote** fro
 `app/admin/(protected)/layout.tsx:11-13` and `politica-mfa.ts:7-9`, not measurement
 in the script.
 6. **I haven't read the extension spec** (`docs/specs/extensoes-declarativas-v1.md`) nor
-`docs/research/extensoes/`'s 11 files — I only confirmed that they exist, with
+`docs/research/extensions/`'s 11 files — I only confirmed that they exist, with
 path and commit. What I say about the drawing comes from the header of migration 0271 and the
    `lib/extensions/http.ts`.
 7. **I did not measure the number of `event_log` handlers accurately.** `grep -c register`
