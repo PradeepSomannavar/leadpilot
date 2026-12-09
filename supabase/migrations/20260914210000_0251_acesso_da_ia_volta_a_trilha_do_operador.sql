@@ -20,7 +20,7 @@
 -- ─── A correção ────────────────────────────────────────────────────────────
 --
 -- `ai_gate_mode` recebe o modo REAL da chamada (`p_modo`), no mesmo vocabulário
--- do contrato da tela (`lib/ai/elegibilidade/pre-go-live.ts`,
+-- do contrato da tela (`lib/ai/eligibility/pre-go-live.ts`,
 -- `aiAccessUpdateSchema`: 'open' | 'pre_go_live'). Abrir ao público passa a
 -- gravar 'open'; o marcador 'pre_go_live' só existe enquanto o canal está em
 -- teste, que é o que a tela mostra e o que `lerModoDeAcessoDaIa` lê.

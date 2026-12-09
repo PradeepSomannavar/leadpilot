@@ -10,9 +10,9 @@ import {
   readCodexLoginRenewingIfDue,
   renewWithDatabaseLock,
 } from "@/lib/ai/credentials/login-codex";
-import { TokenError, type CodexTokens } from "@/lib/ai/pontos/pkce-da-assinatura";
-import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
-import { renewalRejectionDetail } from "@/lib/ai/pontos/renovacao-da-assinatura";
+import { TokenError, type CodexTokens } from "@/lib/ai/points/pkce-da-assinatura";
+import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/points/provedores";
+import { renewalRejectionDetail } from "@/lib/ai/points/renovacao-da-assinatura";
 import { bufToBytea, encryptKey } from "@/lib/crypto/aes_gcm";
 import { logger } from "@/lib/logger";
 

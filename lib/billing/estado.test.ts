@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { Status } from "@/lib/billing/provedores/contrato";
+import type { Status } from "@/lib/billing/providers/contrato";
 
 import { applyReading, translateStatus, type CurrentSubscription } from "./estado";
 

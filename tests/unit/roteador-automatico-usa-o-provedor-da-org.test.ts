@@ -3,7 +3,7 @@ import type pg from "pg";
 
 import { loadActiveRouter } from "@/lib/agent-engine/agent/router-config";
 import { classifyIntent } from "@/lib/agent-engine/agent/intent-classifier";
-import { decideBinding } from "@/lib/ai/pontos/resolver";
+import { decideBinding } from "@/lib/ai/points/resolver";
 
 function poolRouter(config: Record<string, unknown>): pg.Pool {
   const query = vi

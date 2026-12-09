@@ -1,6 +1,6 @@
 
 
-import type { HeadquartersCountry, ProviderCountry } from "@/lib/ai/pontos/provedores";
+import type { HeadquartersCountry, ProviderCountry } from "@/lib/ai/points/provedores";
 
 
 export interface ServiceProvider {

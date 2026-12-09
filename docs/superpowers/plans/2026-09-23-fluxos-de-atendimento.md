@@ -357,7 +357,7 @@ contact with the key already at `custom_fields` there is no pending question.
 ### Task 5: o validador (`flow_validate`)
 
 **Files:** Create `lib/agent-engine/agent/flow-validate.ts` (+ teste, port); Modify
-`lib/ai/pontos/registro.ts` (ponto `flow_validate`, papel `entender`).
+`lib/ai/points/registro.ts` (ponto `flow_validate`, papel `entender`).
 
 - [ ] Port literal + author test. Call with the shift auxiliary model (`argsAux`).
 - [ ] Our test: none of the module's `log.*` receives the client's text.

@@ -74,7 +74,7 @@ vi.mock("@/lib/ai/credentials/guardar", async (importOriginal) => ({
   ...((await importOriginal()) as Record<string, unknown>),
   saveCredential: onboarding.guardar,
 }));
-vi.mock("@/lib/ai/pontos/padrao-da-organizacao", () => ({
+vi.mock("@/lib/ai/points/padrao-da-organizacao", () => ({
   setOrganizationAiDefault: onboarding.padrao,
 }));
 

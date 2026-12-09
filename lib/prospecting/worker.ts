@@ -21,8 +21,8 @@ import {
   coldOutreachDailyCap,
 } from "./ritmo-da-esteira-fria";
 import { parseServiceBoundary } from "@/lib/customer-service/fronteira";
-import { authorizeContactForAi } from "@/lib/ai/elegibilidade/autorizacao";
-import { decideChannelPreGoLiveViaSupabase } from "@/lib/ai/elegibilidade/consulta-pre-go-live";
+import { authorizeContactForAi } from "@/lib/ai/eligibility/autorizacao";
+import { decideChannelPreGoLiveViaSupabase } from "@/lib/ai/eligibility/consulta-pre-go-live";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import {

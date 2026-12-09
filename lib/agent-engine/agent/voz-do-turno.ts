@@ -6,7 +6,7 @@ import { applyBudget, LlmBudgetExceededError, type CallTrace } from '../edge/llm
 import { installationBudgetKey } from '@/lib/installation/comportamento';
 import { logger } from '@/lib/logger';
 import type { ChannelCapabilities } from '@/lib/channels/types';
-import { voiceFormatForChannel, type VoiceFormat } from '@/lib/ai/voz/formato';
+import { voiceFormatForChannel, type VoiceFormat } from '@/lib/ai/voice/formato';
 import { readAudioRequest } from './pedido-de-audio';
 
 export type VoiceReplyPolicy = 'nunca' | 'espelhar' | 'sempre' | 'quando_pede';

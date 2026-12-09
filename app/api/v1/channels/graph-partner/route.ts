@@ -7,14 +7,14 @@ import { z } from "zod";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { graphPartnerChannelEnabled, GRAPH_PARTNER_LABEL } from "@/lib/channels/graph-parceiro/credentials";
+import { graphPartnerChannelEnabled, GRAPH_PARTNER_LABEL } from "@/lib/channels/partner-graph/credentials";
 import {
   findGraphPartnerSession,
   saveGraphPartnerSession,
   saveGraphPartnerSigningSecret,
-} from "@/lib/channels/graph-parceiro/session";
-import { validateGraphPartnerCredentials } from "@/lib/channels/graph-parceiro/validate-credentials";
-import { SECRET_PREFIX } from "@/lib/channels/graph-parceiro/webhook";
+} from "@/lib/channels/partner-graph/session";
+import { validateGraphPartnerCredentials } from "@/lib/channels/partner-graph/validate-credentials";
+import { SECRET_PREFIX } from "@/lib/channels/partner-graph/webhook";
 import { translate } from "@/lib/i18n/dicionario";
 import { translatePlanLimit } from "@/lib/billing/limites";
 import { createAdminClient } from "@/lib/supabase/admin";

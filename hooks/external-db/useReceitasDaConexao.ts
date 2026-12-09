@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { apiClient } from "@/lib/api/client";
-import type { InstanciaDeReceita } from "@/lib/external-db/receitas/tipos";
+import type { InstanciaDeReceita } from "@/lib/external-db/recipes/tipos";
 
 export interface ConnectionRecipes {
   receitas: InstanciaDeReceita[];

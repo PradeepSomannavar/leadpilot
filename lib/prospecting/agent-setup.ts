@@ -11,7 +11,7 @@ import { versionCreateSchema } from "@/lib/ai/agents/validation";
 import { lockRouter, writeRouterMembers } from "@/lib/ai/agents/router-members";
 import { platformKey } from "@/lib/ai/runtime/agent";
 import { PROVIDERS } from "@/lib/ai/agents/validation";
-import { isProviderOffered } from "@/lib/ai/pontos/provedores-oferecidos";
+import { isProviderOffered } from "@/lib/ai/points/provedores-oferecidos";
 import { capabilitiesOf } from "@/lib/channels/capabilities";
 import type { ChannelProvider } from "@/lib/channels/types";
 import { prospectingAgentSetupSchema, type ProspectingAgentSetupInput } from "./agent-setup-schema";

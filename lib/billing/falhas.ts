@@ -1,5 +1,5 @@
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
-import { ProviderError } from "@/lib/billing/provedores/contrato";
+import { ProviderError } from "@/lib/billing/providers/contrato";
 
 export async function providerLimitPerOrg(orgId: string): Promise<boolean> {
   return (await checkRateLimit(`cobranca-provedor:${orgId}`, 10, 60)).allowed;

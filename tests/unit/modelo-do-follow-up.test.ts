@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { runModelCall } from "@/lib/agent-engine/edge/llm/run-model-call";
-import type { BindingRow } from "@/lib/ai/pontos/resolver";
+import type { BindingRow } from "@/lib/ai/points/resolver";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 

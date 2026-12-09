@@ -2,13 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { args, fakeDb, filters, operation, filterValue, type FakeDb, type Chain, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
 
-vi.mock("@/lib/billing/provedores", () => ({
+vi.mock("@/lib/billing/providers", () => ({
   adapter: () => {
     throw new Error("use deps.adaptador no teste");
   },
 }));
 
-import { ProviderError, type BillingAdapter } from "@/lib/billing/provedores/contrato";
+import { ProviderError, type BillingAdapter } from "@/lib/billing/providers/contrato";
 
 import { switchOrganizationPlan } from "./troca";
 

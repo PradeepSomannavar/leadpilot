@@ -2,7 +2,7 @@
 --
 -- manifest: Reserva de modelo por versão do agente (`reserve_provider` + `reserve_model`, NULL = desligado): qualquer provedor cadastrado pode atender a queda que só acontece em cota (429), 5xx e tempo esgotado — nunca em erro de pedido —, uma tentativa, e as duas colunas entram na trava de imutabilidade da versão publicada.
 --
--- A política de queda que já existia (`lib/ai/pontos/reserva-da-assinatura.ts`)
+-- A política de queda que já existia (`lib/ai/points/reserva-da-assinatura.ts`)
 -- só sabia cair de UM provedor para outro FIXO: o da assinatura do ChatGPT. Com
 -- provedor personalizado, OpenRouter, DeepSeek e afins não havia degrau nenhum —
 -- cota estourada (429), 5xx ou tempo esgotado derrubavam o turno e o cliente
@@ -59,7 +59,7 @@ comment on column public.ai_agent_versions.reserve_provider is
   'cota (429), servidor (5xx) ou tempo esgotado — qualquer provedor já cadastrado. '
   'NULL (default) = sem reserva, comportamento de antes. Lido em '
   'lib/agent-engine/agent/agent-config.ts e decidido em '
-  'lib/ai/pontos/reserva-da-assinatura.ts (decidirQuedaDoModeloDeReserva).';
+  'lib/ai/points/reserva-da-assinatura.ts (decidirQuedaDoModeloDeReserva).';
 
 comment on column public.ai_agent_versions.reserve_model is
   'Migration 9368. Modelo do provedor de reserva. Os dois campos são configurados '

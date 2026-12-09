@@ -28,7 +28,7 @@ by organization, and `workers/media-derive-worker.ts` already knows how to read 
 ## 1. Decision 1 — where the ElevenLabs key is registered
 
 **The problem.** `app/api/v1/ai/credentials/route.ts:36` validates with `z.enum(IDS_DE_PROVEDOR)`,
-derived from `lib/ai/pontos/provedores.ts`. That list is matched to the execution registry by
+derived from `lib/ai/points/provedores.ts`. That list is matched to the execution registry by
 `tests/unit/provedores-x-registry.test.ts`, which reproves in both senses — and the sense that
 catch is the first: *"the screen would offer a provider that every call would refuse with
 `llm_provider_unknown`"*. ElevenLabs does not perform conversation shifts. He **cannot** enter
@@ -48,7 +48,7 @@ on that list.
 
 **The drawing of (b):**
 
-1. New `lib/ai/pontos/provedores-de-servico.ts` — same form as `ProvedorSuportado`, same
+1. New `lib/ai/points/provedores-de-servico.ts` — same form as `ProvedorSuportado`, same
    `as const satisfies` (the comment at `provedores.ts:107` explains why the type annotation
    would void the warranty). First entry: `elevenlabs`, with `ondePegarAChave`,
    `prefixoDaChave: "sk_…"` and `quandoUsar` written for those who don't follow the market.
@@ -77,7 +77,7 @@ voice key to install CRM would be charging for something that most won't care ab
 
 ## 2. Decision 2 — "fixed point" needs to become "point with options"
 
-`lib/ai/pontos/registro.ts:400` declares `transcricao_de_audio` as `fixo`, with
+`lib/ai/points/registro.ts:400` declares `transcricao_de_audio` as `fixo`, with
 `usa: { provider: "openai", modelId: "whisper-1" }`. The comment above tells why `usa`
 existe: without it the screen announced `claude-sonnet-5` at that point, contradicting the text itself when
 side. `fixo` today means two things at the same time: *"not a conversation model"* and
@@ -131,13 +131,13 @@ Here are the decisions that separate the good feature from the embarrassing one.
 
 ### 4.1 The point and the module
 
-- New point in `lib/ai/pontos/registro.ts`: `id: "sintese_de_voz"`, `rotulo: "Falar com o
+- New point in `lib/ai/points/registro.ts`: `id: "sintese_de_voz"`, `rotulo: "Falar com o
   cliente em áudio"`, `papel: "atender"`, `fixo` with `opcoes`,
-`emissor: "lib/ai/voz/sintetizar.ts"`, `sintomaDeFalha` written as a result of business.
+`emissor: "lib/ai/voice/sintetizar.ts"`, `sintomaDeFalha` written as a result of business.
 **Saved by `tests/unit/pontos-de-ia-completude.test.ts`**, which scans the AST looking for
 literal `purpose:` properties — so the sender needs to pass `purpose: "sintese_de_voz"`
 for real, and the point enters **in the same commit** as the call.
-- New `lib/ai/voz/sintetizar.ts`: `POST /v1/text-to-speech/{voice_id}` → MP3 Buffer.
+- New `lib/ai/voice/sintetizar.ts`: `POST /v1/text-to-speech/{voice_id}` → MP3 Buffer.
 - Per-org config in `organizations.settings->'voz'` (`voice_id`, `model_id`, `stability`,
 `similarity_boost`), read with each call — same pattern as `settings->'llm'` described in
 `lib/agent-engine/edge/llm/credentials.ts:17`: changing voice is UPDATE, without restart or deploy.
@@ -167,7 +167,7 @@ as doctrine requires.
 The agent's response has emoji, markdown, link and price. Read out loud, this is rubbish:
 "asterisk asterisk promotion", "agá tê tê colon slash slash".
 
-New `lib/ai/voz/texto-falavel.ts`, pure and testable: remove emoji and tagging, swap
+New `lib/ai/voice/texto-falavel.ts`, pure and testable: remove emoji and tagging, swap
 `R$ 1.234,56` for "one thousand two hundred and thirty-four reais and fifty-six cents", take URL
 (audio does not have a clickable link — the link is in the text message), and applies a **ceiling
 characters** (cost is per character, and no one listens to a three-minute voice note).
@@ -241,7 +241,7 @@ go for a ride on this front.
 
 **Why is Phase 5 "orphaned" on purpose.** `sintetizarVoz()` and `custoDeVozCents()` are real,
 tested and callable — but **nothing in the agent runtime calls them yet**, and the point `sintese_de_voz`
-**not registered** to `lib/ai/pontos/registro.ts`. Register the point or record cost in
+**not registered** to `lib/ai/points/registro.ts`. Register the point or record cost in
 `llm_calls` without a production caller would be the defect that
 `tests/unit/pontos-de-ia-completude.test.ts` exists to pick up (point/spend than no route, cron
 or tool triggers). Phase 6 is the real caller's caller — and it's also the riskiest phase left:

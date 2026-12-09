@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import type * as ModuloDeEnv from "@/lib/env";
 
 import { modelCapabilities } from "@/lib/agent-engine/edge/llm/capabilities";
-import { decideBinding } from "@/lib/ai/pontos/resolver";
-import { supportsImages, effectiveVision } from "@/lib/ai/pontos/capacidade-em-vigor";
+import { decideBinding } from "@/lib/ai/points/resolver";
+import { supportsImages, effectiveVision } from "@/lib/ai/points/capacidade-em-vigor";
 import {
   decideTranscription,
   type TranscriptionDecision,
@@ -153,7 +153,7 @@ describe("the screen and engine agree on who HEARS the audio", () => {
       "a rota voltou a anunciar o degrau OpenAI por conta própria, como se fosse o único caminho",
     ).not.toMatch(/activeTranscriptionModel/);
 
-    const record = await read("lib/ai/pontos/registro.ts");
+    const record = await read("lib/ai/points/registro.ts");
     const point = record.slice(
       record.indexOf('id: "transcricao_de_audio"'),
       record.indexOf('id: "visao_de_imagem"'),
@@ -291,7 +291,7 @@ describe("the three places that decided alone continue to ask the rule", () => {
   it("the provider route resolves the view by rule, not by column", async () => {
     const source = await read("app/api/v1/ai/providers/route.ts");
     expect(source, "a rota parou de importar a regra").toMatch(
-      /import \{[^}]*supportsImages[^}]*\} from "@\/lib\/ai\/pontos\/capacidade-em-vigor"/s,
+      /import \{[^}]*supportsImages[^}]*\} from "@\/lib\/ai\/points\/capacidade-em-vigor"/s,
     );
 
     expect(

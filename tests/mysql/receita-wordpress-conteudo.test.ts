@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createReadDialect, SourceNotAllowedError } from "@/lib/external-db/dialeto";
-import { getMysqlPool } from "@/lib/external-db/dialetos/mysql/conexao";
-import { RECEITA_WORDPRESS_CONTEUDO } from "@/lib/external-db/receitas/wordpress-conteudo";
-import { validateRecipeQuery } from "@/lib/external-db/receitas/validador";
+import { getMysqlPool } from "@/lib/external-db/dialects/mysql/conexao";
+import { RECEITA_WORDPRESS_CONTEUDO } from "@/lib/external-db/recipes/wordpress-conteudo";
+import { validateRecipeQuery } from "@/lib/external-db/recipes/validador";
 
 import { dropDatabase, connectAsRoot, connectionFor, createDatabase, record } from "./ajudante";
 import type { Root } from "./ajudante";

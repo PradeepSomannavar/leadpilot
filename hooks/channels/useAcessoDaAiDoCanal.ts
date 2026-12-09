@@ -2,7 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
-import type { AiAccessMode } from "@/lib/ai/elegibilidade/pre-go-live";
+import type { AiAccessMode } from "@/lib/ai/eligibility/pre-go-live";
 
 export interface LoadedAiAccess {
   mode: AiAccessMode;

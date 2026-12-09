@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { AI_POINTS } from "@/lib/ai/pontos/registro";
+import { AI_POINTS } from "@/lib/ai/points/registro";
 
 import { sourceFiles, relativePath } from "./helpers/varrer-codigo";
 

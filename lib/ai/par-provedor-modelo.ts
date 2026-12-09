@@ -1,6 +1,6 @@
 
 import { logger } from "@/lib/logger";
-import { PROVIDER_IDS, SUBSCRIPTION_PROVIDER } from "./pontos/provedores";
+import { PROVIDER_IDS, SUBSCRIPTION_PROVIDER } from "./points/provedores";
 
 
 const ADDRESS_VENDOR: Readonly<Record<string, string>> = {

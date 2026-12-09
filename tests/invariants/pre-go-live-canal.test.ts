@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
-import { decideConversationEligibility } from "../../lib/ai/elegibilidade/consulta-pg";
+import { decideConversationEligibility } from "../../lib/ai/eligibility/consulta-pg";
 
 if (!process.env.TEST_DB_CONTAINER) throw new Error("Rode via pnpm test:db");
 const pool = new pg.Pool({ connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT}/postgres` });

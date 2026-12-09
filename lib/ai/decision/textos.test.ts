@@ -11,7 +11,7 @@ import {
   JEV_NEXT_STEPS,
 } from "@/lib/ai/decision/textos";
 import { MOOD_TASK, ROUTER_TASK } from "@/lib/ai/decision/tarefas";
-import { SOURCE_EXPLANATION } from "@/lib/ai/pontos/resolver";
+import { SOURCE_EXPLANATION } from "@/lib/ai/points/resolver";
 import { translate } from "@/lib/i18n/dicionario";
 
 const TEXTS = [

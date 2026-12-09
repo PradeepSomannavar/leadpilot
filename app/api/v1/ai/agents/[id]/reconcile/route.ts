@@ -9,7 +9,7 @@ import { publishFirstVersion } from "@/lib/ai/agents/first-publication";
 import { scopeCode, scopeMessage, validateVersionScope } from "@/lib/ai/agents/escopo";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { isSupportedProvider } from "@/lib/ai/pontos/provedores";
+import { isSupportedProvider } from "@/lib/ai/points/provedores";
 const input = z.object({
   channel_id: z.uuid(),
   // Only one that CONVERSES: Jev can have a registered key, but choosing it as the

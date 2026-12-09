@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { decideTestModeNotice } from "@/lib/ai/elegibilidade/aviso-do-modo-de-teste";
+import { decideTestModeNotice } from "@/lib/ai/eligibility/aviso-do-modo-de-teste";
 
 const CHANNEL_EMPTY = { mode: "pre_go_live" as const, testNumbersCount: 0 };
 const CHANNEL_WITH_TWO = { mode: "pre_go_live" as const, testNumbersCount: 2 };

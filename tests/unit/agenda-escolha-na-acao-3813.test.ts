@@ -43,10 +43,10 @@ vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({
 vi.mock("@/lib/automation/dados-do-formulario", () => ({
   formDataFromContext: vi.fn(async () => ({ dados: {}, origem: null, origemDaAbordagem: "automacao" })),
 }));
-vi.mock("@/lib/ai/elegibilidade/consulta-pre-go-live", () => ({
+vi.mock("@/lib/ai/eligibility/consulta-pre-go-live", () => ({
   decideChannelPreGoLiveViaSupabase: vi.fn(async () => ({ permite: true })),
 }));
-vi.mock("@/lib/ai/elegibilidade/autorizacao", () => ({ authorizeContactForAi: vi.fn(async () => {}) }));
+vi.mock("@/lib/ai/eligibility/autorizacao", () => ({ authorizeContactForAi: vi.fn(async () => {}) }));
 vi.mock("@/lib/ai/handoff/orchestrator", () => ({ triggerHandoff: vi.fn(async () => {}) }));
 vi.mock("@/lib/escalation/assunto-comercial", () => ({
   commercialRequiresHumanViaSupabase: vi.fn(async () => ({ exige: false })),

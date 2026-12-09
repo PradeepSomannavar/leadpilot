@@ -5,7 +5,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
-import { normalizeTimestamp } from "@/lib/ai/elegibilidade/gate";
+import { normalizeTimestamp } from "@/lib/ai/eligibility/gate";
 import { MAX_DEADLINE_MINUTES, MIN_DEADLINE_MINUTES } from "@/lib/escalation/devolucao-automatica";
 
 

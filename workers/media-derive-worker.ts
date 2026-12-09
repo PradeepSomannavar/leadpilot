@@ -7,8 +7,8 @@ import type pg from "pg";
 
 import { extractPdfText } from "@/lib/ai/rag/extractors/pdf";
 import { callProvider } from "@/lib/ai/log-invocation";
-import { effectiveVision } from "@/lib/ai/pontos/capacidade-em-vigor";
-import { AUDIO_TRANSCRIPTION_POINT, IMAGE_VISION_POINT } from "@/lib/ai/pontos/registro";
+import { effectiveVision } from "@/lib/ai/points/capacidade-em-vigor";
+import { AUDIO_TRANSCRIPTION_POINT, IMAGE_VISION_POINT } from "@/lib/ai/points/registro";
 import { costCents, type TokenUsage } from "@/lib/agent-engine/edge/llm/pricing";
 import { modelCostOutsideEngine } from "@/lib/agent-engine/edge/llm/pricing-do-catalogo";
 import {

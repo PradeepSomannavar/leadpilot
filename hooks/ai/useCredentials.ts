@@ -2,8 +2,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
-import type { CONVERSATION_PROVIDERS, ProviderWithKey } from "@/lib/ai/pontos/provedores";
-import type { SERVICE_PROVIDERS } from "@/lib/ai/pontos/provedores-de-servico";
+import type { CONVERSATION_PROVIDERS, ProviderWithKey } from "@/lib/ai/points/provedores";
+import type { SERVICE_PROVIDERS } from "@/lib/ai/points/provedores-de-servico";
 
 export type Provider = (typeof CONVERSATION_PROVIDERS)[number]["id"];
 

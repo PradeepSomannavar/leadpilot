@@ -8,13 +8,13 @@ import {
   LOCK_WINDOW_MS,
   readCodexLoginRenewingIfDue,
 } from "@/lib/ai/credentials/login-codex";
-import type { CodexTokens } from "@/lib/ai/pontos/pkce-da-assinatura";
-import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
+import type { CodexTokens } from "@/lib/ai/points/pkce-da-assinatura";
+import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/points/provedores";
 import {
   LIFETIME_FRACTION_FOR_RENEWAL,
   needsRefresh,
   nextRenewalAt,
-} from "@/lib/ai/pontos/renovacao-da-assinatura";
+} from "@/lib/ai/points/renovacao-da-assinatura";
 import { bufToBytea, byteaToBuffer, decryptKey, encryptKey } from "@/lib/crypto/aes_gcm";
 import { closeSubscriptionNotice } from "@/lib/ai/credentials/aviso-da-assinatura";
 

@@ -8,7 +8,7 @@ import {
   POINTS_INHERITING_FROM_AGENT,
   type PublishedAgent,
   type DecisionInput,
-} from "@/lib/ai/pontos/resolver";
+} from "@/lib/ai/points/resolver";
 import { runModelCall } from "@/lib/agent-engine/edge/llm/run-model-call";
 
 const PATTERN = { provider: "anthropic", defaultModel: "claude-sonnet-4-5" };

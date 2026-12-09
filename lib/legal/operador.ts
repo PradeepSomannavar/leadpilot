@@ -11,8 +11,8 @@ import {
   PROVIDERS_WITH_KEYS,
   type HeadquartersCountry,
   type ProviderCountry,
-} from "@/lib/ai/pontos/provedores";
-import { SERVICE_PROVIDERS } from "@/lib/ai/pontos/provedores-de-servico";
+} from "@/lib/ai/points/provedores";
+import { SERVICE_PROVIDERS } from "@/lib/ai/points/provedores-de-servico";
 import { readEnvironment, type EnvironmentSource } from "@/lib/installation/ambiente";
 
 export interface Operador {

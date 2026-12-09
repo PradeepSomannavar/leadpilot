@@ -120,7 +120,7 @@ describe("all writing to `organizations` goes through the admin client", () => {
   it("CONTROL: admin client received by parameter is accepted — typed here, imported, inherited or passed", () => {
     const accepted: readonly { forma: string; codigo: string }[] = [
       {
-        forma: "propriedade de `interface` (a forma de `lib/ai/pontos/padrao-da-organizacao.ts`)",
+        forma: "propriedade de `interface` (a forma de `lib/ai/points/padrao-da-organizacao.ts`)",
         codigo:
           MATTERS_FACTORY +
           "interface Pedido { admin: ReturnType<typeof createAdminClient>; orgId: string }\n" +

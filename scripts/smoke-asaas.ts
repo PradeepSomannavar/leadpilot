@@ -4,8 +4,8 @@
 
 import { randomUUID } from "node:crypto";
 
-import { ProviderError } from "@/lib/billing/provedores/contrato";
-import { ASAAS_API_BASE, createAsaasAdapter } from "@/lib/billing/provedores/asaas";
+import { ProviderError } from "@/lib/billing/providers/contrato";
+import { ASAAS_API_BASE, createAsaasAdapter } from "@/lib/billing/providers/asaas";
 
 import { generateCpf, todayInSaoPaulo, addBillingCycle } from "../tests/e2e/fixtures/provedor-de-cobranca-asaas";
 

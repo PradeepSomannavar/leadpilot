@@ -51,7 +51,7 @@ vi.mock('@/lib/agent-engine/agent/playbook', async (importOriginal) => ({
   loadPlaybook: vi.fn(async () => ({ prompt: '## Identidade\nTeste.', versionIds: {} })),
 }));
 vi.mock('@/lib/agent-engine/agent/fuso-da-org', () => ({ organizationTimeZone: vi.fn(async () => 'UTC') }));
-vi.mock('@/lib/ai/elegibilidade/consulta-pg', () => ({ decideConversationEligibility: vi.fn(async () => null) }));
+vi.mock('@/lib/ai/eligibility/consulta-pg', () => ({ decideConversationEligibility: vi.fn(async () => null) }));
 
 import { createInboundTurnHandler, type InboundTurnDeps } from '@/lib/agent-engine/agent/inbound-turn';
 

@@ -49,7 +49,7 @@ Generic list copied from another contract does not describe your treatment.
 
 The list rules are encoded in `clausulaDeTransferenciaInternacional`, in
 `lib/legal/operador.ts`, which makes up the clause from the provider catalog (fields `sede` and
-`paisDeclarado` in `lib/ai/pontos/provedores.ts` and `lib/ai/pontos/provedores-de-servico.ts`) and the
+`paisDeclarado` in `lib/ai/points/provedores.ts` and `lib/ai/points/provedores-de-servico.ts`) and the
 which is active on this installation (`provedoresAtivosDaInstalacao` reads `ai_provider_credentials` —
 active and validated — and `.env` platform keys). While no screen prints the clause,
 write it by hand following the same rules:

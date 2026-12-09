@@ -5,7 +5,7 @@ import {
   SOURCE_EXPLANATION,
   chooseEconomyModel,
   type EconomyCatalogModel,
-} from "@/lib/ai/pontos/resolver";
+} from "@/lib/ai/points/resolver";
 import { translate } from "@/lib/i18n/dicionario";
 import { decideForSeam, clearEconomyCatalog } from "@/lib/agent-engine/edge/llm/binding-do-ponto";
 import { modelPrice, hasEnginePrice } from "@/lib/agent-engine/edge/llm/pricing";

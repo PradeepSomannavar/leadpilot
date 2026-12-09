@@ -7,7 +7,7 @@ import type pg from "pg";
 import { needsRefresh } from "@/lib/calendar/google/oauth";
 import { snapshotUtterances } from "@/lib/agent-engine/agent/conversa-do-caso/leitura";
 import { pendingDerivableMedia } from "@/lib/agent-engine/edge/crm/midia-derivavel";
-import { normalizeTimestamp } from "@/lib/ai/elegibilidade/gate";
+import { normalizeTimestamp } from "@/lib/ai/eligibility/gate";
 import { isPresent } from "@/lib/customer-service/presenca";
 import { scheduleAction } from "@/lib/channels/agenda-de-pausa";
 import { serializeValue } from "@/lib/external-db/montagem";
@@ -87,7 +87,7 @@ export function dateSchedules(pool: pg.Pool): DateSchedule[] {
     },
     {
       nome: "normalizeTimestamp",
-      onde: "lib/ai/elegibilidade/gate.ts:238",
+      onde: "lib/ai/eligibility/gate.ts:238",
 
 
       entrada: "valor",
@@ -182,7 +182,7 @@ export const NOT_LISTED: readonly { arquivo: string; motivo: string }[] = [
   {
     arquivo: "lib/escalation/atendimento-manual.ts",
     motivo:
-      "consome `normalizeTimestamp` (lib/ai/elegibilidade/gate.ts, na lista) e só desembrulha o `Date` que ele devolve; não lê data crua",
+      "consome `normalizeTimestamp` (lib/ai/eligibility/gate.ts, na lista) e só desembrulha o `Date` que ele devolve; não lê data crua",
   },
   {
     arquivo: "lib/followup/retorno-pg.ts",

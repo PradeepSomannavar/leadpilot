@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { chooseCanonicalContact } from "@/lib/channels/contato-por-telefone";
-import { chatIdentity } from "@/lib/channels/historico/mapear";
+import { chatIdentity } from "@/lib/channels/history/mapear";
 import { phoneLookupVariants } from "@/lib/channels/phone-variants";
 import { parseChatId, alternatePhoneFrom, type WahaPayload } from "@/lib/waha/ingest";
 

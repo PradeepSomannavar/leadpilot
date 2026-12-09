@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { OPERATING_STATUS } from "@/lib/organization/operante";
-import { decideEligibility, buildEligibilityState, authorizationTtlMs } from "@/lib/ai/elegibilidade/gate";
-import { AI_WITH_OWNER_KEY } from "@/lib/ai/elegibilidade/ia-com-dono";
+import { decideEligibility, buildEligibilityState, authorizationTtlMs } from "@/lib/ai/eligibility/gate";
+import { AI_WITH_OWNER_KEY } from "@/lib/ai/eligibility/ia-com-dono";
 import type { ServiceBoundary } from "@/lib/customer-service/fronteira";
 import type { JobClaim } from "@/lib/agent-engine/queue/claim";
 import type { Queryable } from "@/lib/agent-engine/queue/queue";

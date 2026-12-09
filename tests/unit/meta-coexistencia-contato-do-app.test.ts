@@ -397,7 +397,7 @@ describe("partner channel: app contact from ANOTHER number does not leak", () =>
     vi.resetModules();
     vi.stubEnv("DATAFY_ENABLED", "true");
     const synchronized: unknown[] = [];
-    vi.doMock("@/lib/channels/graph-parceiro/session", () => ({
+    vi.doMock("@/lib/channels/partner-graph/session", () => ({
       sessionGraphPartnerRefs: async () => ({ phoneNumberId: "phone-1", wabaId: "waba-1" }),
     }));
     vi.doMock("@/lib/channels/meta/titular-apagado", () => ({

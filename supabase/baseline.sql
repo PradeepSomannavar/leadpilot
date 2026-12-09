@@ -11501,7 +11501,7 @@ create trigger ai_purpose_bindings_updated_at
   for each row execute function public.fn_set_updated_at();
 
 comment on table public.ai_purpose_bindings is
-  'Migration 0126: qual provedor/credencial/modelo cada ponto do sistema que usa IA deve usar, por organização. O catálogo dos pontos vive em lib/ai/pontos/registro.ts e o par é vigiado por tests/unit/pontos-de-ia-completude.test.ts.';
+  'Migration 0126: qual provedor/credencial/modelo cada ponto do sistema que usa IA deve usar, por organização. O catálogo dos pontos vive em lib/ai/points/registro.ts e o par é vigiado por tests/unit/pontos-de-ia-completude.test.ts.';
 
 
 
@@ -37191,7 +37191,7 @@ grant all on public.campaign_channel_sessions to service_role;
 -- ═══ `agent_id` — quem atende quem responde ═══
 --
 -- A dívida estava DECLARADA no repo desde antes desta entrega, em
--- `lib/ai/elegibilidade/campanha.ts`: "encaminhar por campanha exige levar o
+-- `lib/ai/eligibility/campanha.ts`: "encaminhar por campanha exige levar o
 -- agent_id (…) e o resolve-turn-agent respeitá-lo — não feito nesta entrega".
 -- O schema de lá já aceitava `agent_id` e o ignorava.
 --
@@ -45695,7 +45695,7 @@ grant execute on function public.fn_service_status(uuid,uuid,text,bigint) to ser
 -- `ai_routers.config` semeava `'classifier_model', 'claude-haiku-4-5'`: id fixo
 -- do Anthropic num produto multi-provedor. Numa organização configurada na
 -- OpenRouter, ele vencia o padrão da organização (precedência 3 de
--- `decidirBinding`, `lib/ai/pontos/resolver.ts`) e ia para o endpoint errado —
+-- `decidirBinding`, `lib/ai/points/resolver.ts`) e ia para o endpoint errado —
 -- medido em 2026-10-02: 400 `claude-haiku-4-5 is not a valid model ID`, três
 -- vezes, e TODO turno caía no fallback do roteador. Na OpenRouter o modelo é
 -- `anthropic/claude-haiku-4.5`, com PONTO (catálogo público, 464 ids).
@@ -57427,7 +57427,7 @@ notify pgrst, 'reload schema';
 -- ---- estado da importação do histórico do WhatsApp (migration 0761, #999) ----
 --
 -- A importação traz do celular as conversas anteriores à conexão do número, em
--- RODADAS curtas que retomam de onde pararam (`lib/channels/historico/rodada.ts`).
+-- RODADAS curtas que retomam de onde pararam (`lib/channels/history/rodada.ts`).
 -- O cursor e os contadores precisam sobreviver entre uma rodada e outra, e a
 -- tela precisa ler o andamento: daí a tabela.
 --
@@ -69374,7 +69374,7 @@ comment on column public.ai_agent_versions.reserve_provider is
   'cota (429), servidor (5xx) ou tempo esgotado — qualquer provedor já cadastrado. '
   'NULL (default) = sem reserva, comportamento de antes. Lido em '
   'lib/agent-engine/agent/agent-config.ts e decidido em '
-  'lib/ai/pontos/reserva-da-assinatura.ts (decidirQuedaDoModeloDeReserva).';
+  'lib/ai/points/reserva-da-assinatura.ts (decidirQuedaDoModeloDeReserva).';
 
 comment on column public.ai_agent_versions.reserve_model is
   'Migration 9368. Modelo do provedor de reserva. Os dois campos são configurados '
@@ -70824,7 +70824,7 @@ begin
   end if;
 
   -- (b) O CANAL ESTÁ EM PRÉ-GO-LIVE? Espelho de `numeroPodeTestar`
-  -- (lib/ai/elegibilidade/pre-go-live.ts): a lista do canal é a ÚNICA
+  -- (lib/ai/eligibility/pre-go-live.ts): a lista do canal é a ÚNICA
   -- autorização positiva, e o nono dígito é comparado nas duas direções por
   -- `fn_telefone_variantes` — a mesma função que o resto do banco usa.
   select s.metadata

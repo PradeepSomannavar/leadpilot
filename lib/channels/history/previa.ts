@@ -5,7 +5,7 @@ import {
   crmRecordForChat,
   chatPhonesForRecord,
   type ImportScope,
-} from "@/lib/channels/historico/fichas-do-crm";
+} from "@/lib/channels/history/fichas-do-crm";
 import { getWahaClient } from "@/lib/waha/client";
 import { isReaction, parseChatId, resolveMessageType, type WahaPayload } from "@/lib/waha/ingest";
 

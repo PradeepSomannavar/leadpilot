@@ -14,7 +14,7 @@ import {
   AI_POINTS,
   pointsByRole,
   type AiPoint,
-} from "@/lib/ai/pontos/registro";
+} from "@/lib/ai/points/registro";
 
 import { sourceFiles, REPO_ROOT } from "./helpers/varrer-codigo";
 

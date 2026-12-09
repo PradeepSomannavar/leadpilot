@@ -3,9 +3,9 @@ import { z } from "zod";
 
 import { redactRecipeArgs } from "@/lib/ai/runtime/serialize";
 import { openAccess } from "@/lib/external-db/acesso";
-import { readRecipesFromDatabase } from "@/lib/external-db/receitas/instancias";
-import { recipeLimit } from "@/lib/external-db/receitas/limite";
-import { receitaDe } from "@/lib/external-db/receitas/registro";
+import { readRecipesFromDatabase } from "@/lib/external-db/recipes/instancias";
+import { recipeLimit } from "@/lib/external-db/recipes/limite";
+import { receitaDe } from "@/lib/external-db/recipes/registro";
 import type { McpContext, McpToolDefinition } from "@/lib/mcp/types";
 
 const NOTICE_DATA_NOT_TRUSTED =

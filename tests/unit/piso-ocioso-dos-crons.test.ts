@@ -35,7 +35,7 @@ vi.mock("@/lib/logger", () => ({
 vi.mock("@/lib/prospecting/worker", () => ({ tickProspecting: h.tickProspecting }));
 vi.mock("@/lib/routing/worker", () => ({ runRoutingWorker: h.routing }));
 vi.mock("@/lib/campaigns/rodada", () => ({ runCampaignRound: h.rodadaDeCampanha }));
-vi.mock("@/lib/channels/historico/rodada", () => ({
+vi.mock("@/lib/channels/history/rodada", () => ({
   runRound: h.rodadaDeHistorico,
   DEFAULT_LIMIT: {},
 }));

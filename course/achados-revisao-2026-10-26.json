@@ -192,7 +192,7 @@
         {
           "origem": "cetico--admin-cobranca.json",
           "indice": 0,
-          "texto": "components/admin/tenants/CardDeCobranca.tsx:151: o aviso 'Suspensa por falta de pagamento. Dar prazo ou tornar isenta a reativa na hora.' promete algo que o botão 'Tornar isenta' recusa no caso típico. A rota DELETE devolve 409 assinatura_viva_no_provedor enquanto houver assinatura viva no provedor (app/api/v1/admin/tenants/[id]/assinatura/route.ts:186-187), e na Stripe uma assinatura past_due/unpaid conta como viva (lib/billing/provedores/stripe.ts:179). O aviso deveria dizer 'Dar prazo a reativa na hora; para isentar, cancele antes a assinatura no provedor.'"
+          "texto": "components/admin/tenants/CardDeCobranca.tsx:151: o aviso 'Suspensa por falta de pagamento. Dar prazo ou tornar isenta a reativa na hora.' promete algo que o botão 'Tornar isenta' recusa no caso típico. A rota DELETE devolve 409 assinatura_viva_no_provedor enquanto houver assinatura viva no provedor (app/api/v1/admin/tenants/[id]/assinatura/route.ts:186-187), e na Stripe uma assinatura past_due/unpaid conta como viva (lib/billing/providers/stripe.ts:179). O aviso deveria dizer 'Dar prazo a reativa na hora; para isentar, cancele antes a assinatura no provedor.'"
         }
       ],
       "anterior": null,
@@ -200,7 +200,7 @@
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
         "(app/api/v1/admin/tenants/[id]/assinatura/route.ts:186-187",
-        "(lib/billing/provedores/stripe.ts:179",
+        "(lib/billing/providers/stripe.ts:179",
         "components/admin/tenants/CardDeCobranca.tsx:151"
       ]
     },
@@ -243,14 +243,14 @@
         {
           "origem": "cetico--admin-cobranca.json",
           "indice": 3,
-          "texto": "app/admin/(protected)/cobranca/_conexao.tsx:150: diz que a Stripe 'aceita boleto' sem condição, mas o Checkout não define meios de pagamento (lib/billing/provedores/stripe.ts:52). Então o boleto depende de estar ligado na conta Stripe do revendedor. Não confirmado contra a Stripe: verificar antes de manter a frase."
+          "texto": "app/admin/(protected)/cobranca/_conexao.tsx:150: diz que a Stripe 'aceita boleto' sem condição, mas o Checkout não define meios de pagamento (lib/billing/providers/stripe.ts:52). Então o boleto depende de estar ligado na conta Stripe do revendedor. Não confirmado contra a Stripe: verificar antes de manter a frase."
         }
       ],
       "anterior": null,
       "id": "D014",
       "conferencia": "hipotese do revisor; precisa conferir causa e reproduzir",
       "referencias": [
-        "(lib/billing/provedores/stripe.ts:52",
+        "(lib/billing/providers/stripe.ts:52",
         "app/admin/(protected)/cobranca/_conexao.tsx:150"
       ]
     },

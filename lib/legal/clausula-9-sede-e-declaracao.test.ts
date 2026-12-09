@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { CONVERSATION_PROVIDERS, DECISION_PROVIDERS } from "@/lib/ai/pontos/provedores";
-import { SERVICE_PROVIDERS } from "@/lib/ai/pontos/provedores-de-servico";
+import { CONVERSATION_PROVIDERS, DECISION_PROVIDERS } from "@/lib/ai/points/provedores";
+import { SERVICE_PROVIDERS } from "@/lib/ai/points/provedores-de-servico";
 import { internationalTransferClause } from "@/lib/legal/operador";
 
 interface RowMeasurement {

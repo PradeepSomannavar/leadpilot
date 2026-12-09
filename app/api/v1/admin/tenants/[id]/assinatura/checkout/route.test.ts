@@ -29,11 +29,11 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.banco.client
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 vi.mock("@/lib/billing/emails", () => ({ companyAdminEmail: h.email }));
 vi.mock("@/lib/billing/configuracao", () => ({ installationProvider: async () => h.provedor }));
-vi.mock("@/lib/billing/provedores", () => ({ adapter: () => h.ad, providerMode: async () => "teste" }));
+vi.mock("@/lib/billing/providers", () => ({ adapter: () => h.ad, providerMode: async () => "teste" }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: async () => ({ allowed: h.taxaOk }) }));
 
 import { PlatformAdminWriteDenied } from "@/lib/auth/requirePlatformAdmin";
-import { ProviderError } from "@/lib/billing/provedores/contrato";
+import { ProviderError } from "@/lib/billing/providers/contrato";
 
 import { POST } from "./route";
 

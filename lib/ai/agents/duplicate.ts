@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   PROVIDER_DISABLED_MESSAGE,
   isProviderDisabledForInstallation,
-} from "@/lib/ai/pontos/provedores-oferecidos";
+} from "@/lib/ai/points/provedores-oferecidos";
 import { copyName } from "@/lib/followup/nome-da-copia";
 
 import { mcpAgentDraftRecords } from "./create-draft";

@@ -14,7 +14,7 @@ vi.mock("@/lib/audit", () => ({ audit: deps.audit }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: deps.client }));
 
 import { POST } from "./route";
-import { FOLLOWUP_TEMPLATES, templateById } from "@/lib/followup/modelos";
+import { FOLLOWUP_TEMPLATES, templateById } from "@/lib/followup/templates";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const EU = "22222222-2222-4222-8222-222222222222";

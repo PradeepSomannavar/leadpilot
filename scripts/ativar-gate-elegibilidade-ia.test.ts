@@ -9,7 +9,7 @@ import {
   type PgQuery,
   type ActivationContext,
 } from "./lib/gate-ativacao";
-import type { WhatsappCampaign } from "../lib/ai/elegibilidade/campanha";
+import type { WhatsappCampaign } from "../lib/ai/eligibility/campanha";
 
 const DAY = 86_400_000;
 

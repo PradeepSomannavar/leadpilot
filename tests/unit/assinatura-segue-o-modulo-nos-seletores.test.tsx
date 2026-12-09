@@ -19,7 +19,7 @@ vi.mock("@/app/actions/onboarding/chaveDaIa", () => ({ saveAiKey: vi.fn() }));
 
 import { AgentForm, initialProvider } from "@/app/app/ai/agents/[id]/_components/AgentForm";
 import { AiKeySetup } from "@/app/onboarding/setup-ai/_inteligencia";
-import { PROVIDER_IDS, SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
+import { PROVIDER_IDS, SUBSCRIPTION_PROVIDER } from "@/lib/ai/points/provedores";
 
 const LABEL = "OpenAI through the subscription (ChatGPT)";
 const WITH_SHE: readonly string[] = PROVIDER_IDS;

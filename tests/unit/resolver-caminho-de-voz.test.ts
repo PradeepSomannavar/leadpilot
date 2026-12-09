@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/ai/voz/sintetizar", () => ({
+vi.mock("@/lib/ai/voice/sintetizar", () => ({
   synthesizeVoice: vi.fn(async (input: { texto: string }) => ({
     audio: Buffer.from("audio-fake"),
     mimeType: "audio/mpeg",
@@ -8,7 +8,7 @@ vi.mock("@/lib/ai/voz/sintetizar", () => ({
   })),
 }));
 
-import { synthesizeVoice } from "@/lib/ai/voz/sintetizar";
+import { synthesizeVoice } from "@/lib/ai/voice/sintetizar";
 import { resolveVoicePath, VoiceLedgerTerminalError } from "@/lib/agent-engine/edge/crm/send-voice";
 import type { LedgerStore, Row } from "@/lib/agent-engine/edge/crm/send-ledger";
 

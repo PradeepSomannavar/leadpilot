@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb, type Chain, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
 
 vi.mock("@/lib/billing/configuracao", () => ({ installationProvider: async () => null }));
-vi.mock("@/lib/billing/provedores", () => ({ providerMode: async () => "teste" }));
-vi.mock("@/lib/billing/provedores/base-de-teste", () => ({ billingTestBase: () => null }));
+vi.mock("@/lib/billing/providers", () => ({ providerMode: async () => "teste" }));
+vi.mock("@/lib/billing/providers/base-de-teste", () => ({ billingTestBase: () => null }));
 vi.mock("@/lib/installation/config", () => ({ screenState: async () => ({ last4: "4242" }) }));
 vi.mock("@/lib/email/roteador", () => ({ emailConfigured: async () => false }));
 

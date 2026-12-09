@@ -92,7 +92,7 @@ vi.mock("@/lib/automation/guarda-do-contato", () => ({
     contact: { id: "contato-1", name: "Fulano", phone_number: "+5511999998888" },
   }),
 }));
-vi.mock("@/lib/ai/elegibilidade/consulta-pre-go-live", () => ({
+vi.mock("@/lib/ai/eligibility/consulta-pre-go-live", () => ({
   decideChannelPreGoLiveViaSupabase: (...args: unknown[]) =>
     decidePreGoLiveOfChannelViaSupabase(...args),
 }));

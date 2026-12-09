@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { ApiError } from "@/lib/api/types";
 
 import ReadyMadeRecipes from "./ReceitasProntas";
-import type { InstanciaDeReceita } from "@/lib/external-db/receitas/tipos";
+import type { InstanciaDeReceita } from "@/lib/external-db/recipes/tipos";
 
 const receitasMock = vi.hoisted(() => ({
   mapa: new Map([
@@ -48,7 +48,7 @@ const receitasMock = vi.hoisted(() => ({
   ]),
 }));
 
-vi.mock("@/lib/external-db/receitas/registro", () => ({
+vi.mock("@/lib/external-db/recipes/registro", () => ({
   RECIPES: receitasMock.mapa,
   receitaDe: (id: string) => receitasMock.mapa.get(id),
 }));

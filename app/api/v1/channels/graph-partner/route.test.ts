@@ -18,16 +18,16 @@ vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: h.support }))
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 vi.mock("@/lib/webhooks/secrets", () => ({ encryptWebhookSecret: h.encrypt, decryptWebhookSecret: h.decrypt }));
-vi.mock("@/lib/channels/graph-parceiro/session", () => ({
+vi.mock("@/lib/channels/partner-graph/session", () => ({
   findGraphPartnerSession: h.find,
   saveGraphPartnerSession: h.save,
   saveGraphPartnerSigningSecret: h.saveSecret,
 }));
-vi.mock("@/lib/channels/graph-parceiro/credentials", () => ({
+vi.mock("@/lib/channels/partner-graph/credentials", () => ({
   graphPartnerChannelEnabled: h.ligado,
   GRAPH_PARTNER_LABEL: "Parceiro",
 }));
-vi.mock("@/lib/channels/graph-parceiro/validate-credentials", () => ({
+vi.mock("@/lib/channels/partner-graph/validate-credentials", () => ({
   validateGraphPartnerCredentials: h.validate,
 }));
 

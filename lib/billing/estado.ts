@@ -1,4 +1,4 @@
-import type { Status } from "@/lib/billing/provedores/contrato";
+import type { Status } from "@/lib/billing/providers/contrato";
 import type { ReadError, SubscriptionState } from "@/lib/billing/vocabulario";
 
 export function translateStatus(s: Status, trialUntil: Date | null, now: Date): SubscriptionState {

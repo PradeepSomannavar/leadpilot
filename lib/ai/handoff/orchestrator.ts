@@ -6,9 +6,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
 import { moveLeadToHandoffStage } from "@/lib/leads/handoff-stage-move";
 import { leadCardFields } from "@/lib/leads/campos-do-resumo-da-passagem";
-import { decideConversationEligibilityViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
-import { readAiWithOwnerMode } from "@/lib/ai/elegibilidade/ia-com-dono";
-import { authorizationTtlMs } from "@/lib/ai/elegibilidade/gate";
+import { decideConversationEligibilityViaSupabase } from "@/lib/ai/eligibility/consulta-supabase";
+import { readAiWithOwnerMode } from "@/lib/ai/eligibility/ia-com-dono";
+import { authorizationTtlMs } from "@/lib/ai/eligibility/gate";
 
 import { notifyCrmLead, type CrmNoticeOutcome } from "./aviso-ao-lead";
 import {

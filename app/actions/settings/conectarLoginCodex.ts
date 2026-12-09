@@ -18,7 +18,7 @@ import {
   JWKS_ENDPOINT,
   readPastedCallback,
   exchangeCodeForTokens,
-} from "@/lib/ai/pontos/pkce-da-assinatura";
+} from "@/lib/ai/points/pkce-da-assinatura";
 import { verifyState } from "@/lib/calendar/google/estado";
 import { audit } from "@/lib/audit";
 import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";

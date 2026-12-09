@@ -8,7 +8,7 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { providerLimitPerOrg, providerRejection } from "@/lib/billing/falhas";
-import { adapter } from "@/lib/billing/provedores";
+import { adapter } from "@/lib/billing/providers";
 import { synchronize } from "@/lib/billing/sincronizar";
 import type { BillingProvider } from "@/lib/billing/vocabulario";
 import { requireSupportWrite } from "@/lib/impersonate/support";

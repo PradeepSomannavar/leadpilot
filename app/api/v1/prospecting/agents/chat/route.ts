@@ -5,7 +5,7 @@ import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { ok, fail } from "@/lib/api/wrappers";
 import { agentChatInputSchema } from "@/lib/prospecting/agent-chat-schema";
 import { chatAboutAgent } from "@/lib/prospecting/agent-chat";
-import { isProviderOffered } from "@/lib/ai/pontos/provedores-oferecidos";
+import { isProviderOffered } from "@/lib/ai/points/provedores-oferecidos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { AgentSetupError } from "@/lib/prospecting/agent-setup";
 import { beginAgentChat, finishAgentChat } from "@/lib/prospecting/agent-session";

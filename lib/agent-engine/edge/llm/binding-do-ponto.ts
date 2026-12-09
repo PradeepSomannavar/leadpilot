@@ -9,7 +9,7 @@ import {
   type BindingDecision,
   type BindingRow,
   type EconomyCatalogModel,
-} from '../../../ai/pontos/resolver';
+} from '../../../ai/points/resolver';
 import { hasEnginePrice } from './pricing';
 
 /**

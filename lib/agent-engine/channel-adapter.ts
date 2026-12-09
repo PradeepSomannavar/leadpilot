@@ -1,4 +1,4 @@
-import type { VoiceFormat } from '@/lib/ai/voz/formato';
+import type { VoiceFormat } from '@/lib/ai/voice/formato';
 import type { AgentOperationContext } from '@/lib/ai/agents/operation';
 import type { JobClaim } from './queue/claim';
 

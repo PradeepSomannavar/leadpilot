@@ -8,7 +8,7 @@ import { checkResourceAllowed } from "@modelcontextprotocol/sdk/shared/auth-util
 import type { FetchLike } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { z } from "zod";
 
-import { codeChallengeS256, generateCodeVerifier } from "@/lib/ai/pontos/pkce-da-assinatura";
+import { codeChallengeS256, generateCodeVerifier } from "@/lib/ai/points/pkce-da-assinatura";
 
 import { MCP_CLIENT_NAME, outboundFetch } from "../chamada";
 import type { OauthMetadata } from "./registro";

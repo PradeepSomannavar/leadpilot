@@ -9,7 +9,7 @@
 --   origem_da_escolha "variavel_de_ambiente"
 --
 -- O id fixo entra pela PRECEDÊNCIA 3 de `decidirBinding`
--- (`lib/ai/pontos/resolver.ts`): modelo do call site vence o padrão da
+-- (`lib/ai/points/resolver.ts`): modelo do call site vence o padrão da
 -- organização, e como `classifyIntent` só passa `model` quando o roteador tem
 -- um, o roteador nascia com o id do Anthropic e ele ia para o endpoint da
 -- OpenRouter — `origin` = provider da org, `modelId` = id do call site, sem

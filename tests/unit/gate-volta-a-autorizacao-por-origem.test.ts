@@ -4,8 +4,8 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { decideEligibility, buildEligibilityState } from "@/lib/ai/elegibilidade/gate";
-import { readAiAccessMode, initialChannelMetadata } from "@/lib/ai/elegibilidade/pre-go-live";
+import { decideEligibility, buildEligibilityState } from "@/lib/ai/eligibility/gate";
+import { readAiAccessMode, initialChannelMetadata } from "@/lib/ai/eligibility/pre-go-live";
 import {
   checkWritePlan,
   metadataWithGate,

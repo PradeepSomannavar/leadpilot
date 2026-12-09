@@ -53,8 +53,8 @@ and *no-show* (reschedule a missed appointment; starts when someone confirms the
 calendar). Installing **does not send a message**: the flow starts as a draft with its trigger set
 and opens in the builder so the user can review the messages in the clinic's voice. In all four
 flows, any reply ends the flow and returns the conversation to the agent. Templates are in
-`lib/followup/modelos/`; to check which ones exist rather than relying on this description:
-`grep -n 'jornada:' lib/followup/modelos/clinica.ts`.
+`lib/followup/templates/`; to check which ones exist rather than relying on this description:
+`grep -n 'jornada:' lib/followup/templates/clinica.ts`.
 
 ⚠️ After installing, **two** steps remain. Without them, the flow appears in the list but never runs:
 click **Publicar** in the builder, then enable the flow on the agent (step 7 below, the

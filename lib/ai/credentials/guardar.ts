@@ -1,7 +1,7 @@
 
 import { audit } from "@/lib/audit";
 import { bufToBytea, encryptKey } from "@/lib/crypto/aes_gcm";
-import { SUBSCRIPTION_PROVIDER, type ProviderWithKey } from "@/lib/ai/pontos/provedores";
+import { SUBSCRIPTION_PROVIDER, type ProviderWithKey } from "@/lib/ai/points/provedores";
 import { validateProviderKey, type ServiceProvider } from "@/lib/ai/provider-validators";
 import type { createAdminClient } from "@/lib/supabase/admin";
 

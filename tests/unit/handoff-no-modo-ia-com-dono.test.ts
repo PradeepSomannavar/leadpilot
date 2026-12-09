@@ -9,7 +9,7 @@ const updates: Array<Record<string, unknown>> = [];
 let row: Record<string, unknown> = {};
 
 vi.mock("@/lib/ai/handoff/aviso-ao-lead", () => ({ notifyCrmLead: vi.fn(async () => ({ avisado: true })) }));
-vi.mock("@/lib/ai/elegibilidade/consulta-supabase", () => ({
+vi.mock("@/lib/ai/eligibility/consulta-supabase", () => ({
   decideConversationEligibilityViaSupabase: vi.fn(async () => ({
     permite: true,
     motivo: "gate_aberto",

@@ -36,7 +36,7 @@ vi.mock("@/lib/ai/agents/quem-atende-a-sessao", async (orig) => ({
   hasSessionCoverage: vi.fn(async () => true),
   coverageLabels: vi.fn(async () => []),
 }));
-vi.mock("@/lib/ai/elegibilidade/consulta-supabase", () => ({
+vi.mock("@/lib/ai/eligibility/consulta-supabase", () => ({
   decideConversationEligibilityViaSupabase: vi.fn(async () => ({
     permite: true,
     motivo: "autorizado",

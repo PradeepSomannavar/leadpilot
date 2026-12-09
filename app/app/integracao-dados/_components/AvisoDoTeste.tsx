@@ -6,7 +6,7 @@ import {
   BROAD_READ_NOTICE,
   ROLE_NOTICE,
   UNCHECKED_NOTICE,
-} from "@/lib/external-db/dialetos/mysql/grants";
+} from "@/lib/external-db/dialects/mysql/grants";
 
 /**
  * O aviso do último teste, em amarelo e SEPARADO do erro: o teste passou, mas há

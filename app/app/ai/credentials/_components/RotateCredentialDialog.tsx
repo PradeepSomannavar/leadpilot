@@ -24,7 +24,7 @@ import {
   credentialsListQueryKey,
   type CredentialRow,
 } from "@/hooks/ai/useCredentials";
-import { isDecisionProvider, PROVIDERS_WITH_KEYS } from "@/lib/ai/pontos/provedores";
+import { isDecisionProvider, PROVIDERS_WITH_KEYS } from "@/lib/ai/points/provedores";
 import { describeValidationError } from "@/lib/ai/credentials/erro-de-validacao";
 import { useT } from "@/hooks/i18n/useT";
 

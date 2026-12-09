@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import ReadyMadeRecipes from "./ReceitasProntas";
-import type { InstanciaDeReceita } from "@/lib/external-db/receitas/tipos";
+import type { InstanciaDeReceita } from "@/lib/external-db/recipes/tipos";
 
 const deps = vi.hoisted(() => ({
   useReceitasDaConexao: vi.fn(),

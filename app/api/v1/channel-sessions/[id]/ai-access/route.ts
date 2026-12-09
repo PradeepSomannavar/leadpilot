@@ -9,7 +9,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   aiAccessUpdateSchema, readAiAccessMode, readTestNumbers,
-} from "@/lib/ai/elegibilidade/pre-go-live";
+} from "@/lib/ai/eligibility/pre-go-live";
 
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ id: string }> };

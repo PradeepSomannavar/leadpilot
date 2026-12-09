@@ -4,8 +4,8 @@ import { fakeDb, filterValue, type Chain, type Answer } from "@/tests/helpers/ba
 
 const h = vi.hoisted(() => ({ provedor: "stripe" as string | null, lidas: [] as string[] }));
 vi.mock("@/lib/billing/configuracao", () => ({ installationProvider: async () => h.provedor }));
-vi.mock("@/lib/billing/provedores", () => ({ providerMode: async () => "teste" }));
-vi.mock("@/lib/billing/provedores/base-de-teste", () => ({ billingTestBase: () => null }));
+vi.mock("@/lib/billing/providers", () => ({ providerMode: async () => "teste" }));
+vi.mock("@/lib/billing/providers/base-de-teste", () => ({ billingTestBase: () => null }));
 vi.mock("@/lib/installation/config", () => ({
   screenState: async (key: string) => {
     h.lidas.push(key);

@@ -117,7 +117,7 @@ vi.mock("@/lib/agent-engine/edge/llm/providers", () => ({
   openRouterAttributionHeaders: () => undefined,
 }));
 
-vi.mock("@/lib/ai/pontos/capacidade-em-vigor", () => ({
+vi.mock("@/lib/ai/points/capacidade-em-vigor", () => ({
   effectiveVision: vi.fn(async () => ({ enxerga: true, sabemos: true })),
 }));
 

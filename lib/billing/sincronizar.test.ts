@@ -2,12 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { args, fakeDb, filters, operation, type FakeDb, type Chain, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
 
-import type { BillingAdapter, Status } from "@/lib/billing/provedores/contrato";
+import type { BillingAdapter, Status } from "@/lib/billing/providers/contrato";
 
 const h = vi.hoisted(() => ({ audit: vi.fn(), invalidateOrganization: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 vi.mock("@/lib/auth/cache-curto", () => ({ invalidateOrganization: h.invalidateOrganization }));
-vi.mock("@/lib/billing/provedores", () => ({
+vi.mock("@/lib/billing/providers", () => ({
   adapter: () => {
     throw new Error("use deps.adaptador no teste");
   },
@@ -15,7 +15,7 @@ vi.mock("@/lib/billing/provedores", () => ({
 vi.mock("@/lib/billing/emails", () => ({ sendNoticeToAdmins: vi.fn() }));
 vi.mock("@/lib/billing/configuracao", () => ({ gracePeriodDays: async () => 7 }));
 
-import { ProviderError } from "@/lib/billing/provedores/contrato";
+import { ProviderError } from "@/lib/billing/providers/contrato";
 
 import { synchronize, type BillingDependencies } from "./sincronizar";
 

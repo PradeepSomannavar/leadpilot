@@ -92,7 +92,7 @@ everything the catalog and capacity validation needs comes in the same response.
 
 ## Front 0 — AI Points Record ✅
 
-**Delivered:** `lib/ai/pontos/registro.ts` — the **23 points** that call model,
+**Delivered:** `lib/ai/points/registro.ts` — the **23 points** that call model,
 each with a lay label, what it does, paper (for screen grouping),
 required capacity (`tools`/`imagem`/`audio`/`embeddingDims`), issuer file,
 the **symptom the user sees** when it fails, and whether it is fixed-per-architecture with the
@@ -132,10 +132,10 @@ Zero is indistinguishable from "everything is in order."
 
 - `supabase/migrations/20260807120000_0126_ai_purpose_bindings.sql` + appendix
   idempotent in `baseline.sql` + line in `MANIFEST.md` (the triple).
-- `lib/ai/pontos/resolver.ts` — the order among the origins that can decide the
+- `lib/ai/points/resolver.ts` — the order among the origins that can decide the
   one-point model, with the **origin returned along with the value**. To see
   How many are there today without relying on this line:
-  `grep -A8 'export type OrigemDaEscolha' lib/ai/pontos/resolver.ts`.
+  `grep -A8 'export type OrigemDaEscolha' lib/ai/points/resolver.ts`.
 - `tests/unit/pontos-de-ia-resolver.test.ts` (21 tests) and
   `tests/invariants/ai-purpose-bindings.test.ts` (8 tests).
 
@@ -271,7 +271,7 @@ who installed it. Tokens at zero and cost at NULL in the error line.
 | P5 | `psql-transporte.ts` duplicates ~10 lines of `gov-helpers.ts`. I didn't extend the original because `tests/invariants/**` is frozen by hook, and using the escape variable would be deciding a question for the repo owner alone | `tests/invariants/` | awaits Rafael's decision |
 | P6 | Resolvedor plugado no seam (`c2a78b31`) | `lib/agent-engine/edge/llm/` | ✅ resolvido |
 | P7 | `sentiment_classify` e `bot_respond` agora honram o painel via `lib/ai/gateway-binding.ts` (`23f7c64f`) | `lib/ai/` | ✅ resolvido |
-| P10 | `teste_de_agente` marked as **fixed** — the essay uses the model of the version that will be published, and that is what makes it valid | `lib/ai/pontos/` | ✅ resolved (with the ratio reversed) |
+| P10 | `teste_de_agente` marked as **fixed** — the essay uses the model of the version that will be published, and that is what makes it valid | `lib/ai/points/` | ✅ resolved (with the ratio reversed) |
 | P11 | `gateway-binding.ts` duplicates `createDefaultRegistry`'s provider instantiation. Conscious bridge: unifying requires workers to speak `pg.Pool` | `lib/ai/` | open |
 | P8 | Executions screen | `app/app/ai/runs` | ✅ resolved in `85f4532e` |
 | P9 | `ai_invocations` unificada em `llm_calls` (migration 0130), backfill idempotente provado | `app/api/v1/ai/usage` | ✅ resolvido |

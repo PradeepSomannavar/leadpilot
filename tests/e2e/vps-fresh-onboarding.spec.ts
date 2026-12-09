@@ -19,7 +19,7 @@ import * as path from "node:path";
 import { test, expect, type Page } from "./helpers/test";
 import { createClient } from "@supabase/supabase-js";
 
-import { PROVIDER_BY_ID } from "@/lib/ai/pontos/provedores";
+import { PROVIDER_BY_ID } from "@/lib/ai/points/provedores";
 
 import { generateTotp, msUntilNextTotpWindow } from "./utils/totp";
 

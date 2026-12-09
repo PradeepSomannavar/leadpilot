@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { TEMPLATE_PROVIDERS } from "@/lib/ai/molde-de-ia";
-import { IDS_WITH_KEYS, SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
+import { IDS_WITH_KEYS, SUBSCRIPTION_PROVIDER } from "@/lib/ai/points/provedores";
 
 import { asServer, createUsers, number, makePlatformAdmin, uuid, value } from "./cobranca-helpers";
 import { sql } from "./gov-helpers";

@@ -8,8 +8,8 @@ import {
   type Result,
   type Status,
 } from "./lib/gate-ativacao";
-import { readGateMode, authorizationTtlMs } from "../lib/ai/elegibilidade/gate";
-import { readAiAccessMode } from "../lib/ai/elegibilidade/pre-go-live";
+import { readGateMode, authorizationTtlMs } from "../lib/ai/eligibility/gate";
+import { readAiAccessMode } from "../lib/ai/eligibility/pre-go-live";
 
 // ─── Args ─────────────────────────────────────────────────────────────────
 

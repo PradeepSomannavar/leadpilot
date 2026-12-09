@@ -6,21 +6,21 @@ import { generateText, stepCountIs, streamText, type ModelMessage, type StopCond
 import type pg from 'pg';
 import { z } from 'zod';
 
-import { SUBSCRIPTION_PROVIDER } from '@/lib/ai/pontos/provedores';
-import { callWithSingleRetryOn401 } from '@/lib/ai/pontos/renovacao-da-assinatura';
+import { SUBSCRIPTION_PROVIDER } from '@/lib/ai/points/provedores';
+import { callWithSingleRetryOn401 } from '@/lib/ai/points/renovacao-da-assinatura';
 import { syncSubscriptionNotice } from '@/lib/ai/credentials/aviso-da-assinatura';
 import { renewSubscriptionOnTurn, readCodexLogin } from '@/lib/ai/credentials/login-codex';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { POINT_BY_ID } from '@/lib/ai/pontos/registro';
+import { POINT_BY_ID } from '@/lib/ai/points/registro';
 
 import { InvalidProviderModelPairError, validateProviderModelPair } from '@/lib/ai/par-provedor-modelo';
-import { decideProviderFailover, decideModelFallbackFailover } from '@/lib/ai/pontos/reserva-da-assinatura';
+import { decideProviderFailover, decideModelFallbackFailover } from '@/lib/ai/points/reserva-da-assinatura';
 import { scrubMessage } from '@/lib/sentry/scrub';
 import { identifyBlockedContent } from './conteudo-bloqueado';
 
 import type { Logger } from '../../obs/logger';
 import { decideForSeam, markFailedEconomyModel } from './binding-do-ponto';
-import type { BindingDecision } from '@/lib/ai/pontos/resolver';
+import type { BindingDecision } from '@/lib/ai/points/resolver';
 import {
   resolveOrgLlmConfig,
   hasFallbackKey,

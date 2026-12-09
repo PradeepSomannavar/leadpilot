@@ -11,7 +11,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
-import { summarizeImportError } from "@/lib/channels/historico/resumo-do-erro";
+import { summarizeImportError } from "@/lib/channels/history/resumo-do-erro";
 
 interface Preview {
   conversas: number;

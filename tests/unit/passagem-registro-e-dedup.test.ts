@@ -11,7 +11,7 @@ const openInCentral: { valor: { id: string; body: string } | null } = { valor: n
 vi.mock("@/lib/ai/handoff/aviso-ao-lead", () => ({
   notifyCrmLead: vi.fn(async () => ({ avisado: true })),
 }));
-vi.mock("@/lib/ai/elegibilidade/consulta-supabase", () => ({
+vi.mock("@/lib/ai/eligibility/consulta-supabase", () => ({
   decideConversationEligibilityViaSupabase: vi.fn(async () => ({
     permite: true,
     motivo: "autorizado",

@@ -44,7 +44,7 @@ Group C: 16 items (final paragraph).
 
 **A1. Follow-ups: the ready-made "Consulta · retomar quem sumiu na marcação" template has no limits.**
 - Observation: the installed template has no "maximum silence," repetition limit, or "only if the team has replied" setting. On its first sweep, it reaches every contact silent for over a day, including people who went quiet months ago. People who never reply receive "Esta é a última vez que eu apareço sobre isso" again, and the cycle never ends. It also reaches patients who wrote but never received a response. No trigger verifies the promise that the appointment is still unbooked.
-- Cause: `lib/followup/modelos/clinica.ts:54-58` (trigger uses only `threshold_minutes`). The three gaps correspond to warnings in `lib/followup/validate-publish.ts:157-177`.
+- Cause: `lib/followup/templates/clinica.ts:54-58` (trigger uses only `threshold_minutes`). The three gaps correspond to warnings in `lib/followup/validate-publish.ts:157-177`.
 - Fix: add `max_silence_minutes`, `max_enrollments_por_contato`, and `exige_resposta_da_equipe` to the template trigger, and add a test that rejects a template that produces a publish warning.
 - Verification: confirmed in code.
 
@@ -270,7 +270,7 @@ Group C: 16 items (final paragraph).
 | A82 | Agents | Two "Estilo de resposta" cards; the second says "Desligada por você" even though no one chose it | `AjustesDeEstilo.tsx:29`, `:45-47` | Rename it and say it is off by default | Confirmed |
 | A83 | Agents | "Fuso horário" is a free-text field that expects `America/Sao_Paulo` | `TriggerEditor.tsx:200-206` | Time zone selector (`Intl.supportedValuesOf`) | Confirmed |
 | A84 | Agents | With unsaved changes to a published agent, the warning says "Sem rascunho para publicar." | `lib/ai/agents/bloqueio-de-publicacao.ts:102-104` (check order) | Check `alteracoesNaoSalvas` first | Confirmed |
-| A85 | Follow-ups | The builder opens an installed template with "Início" and the end off-screen | `lib/followup/modelos/escada.ts:44`; `FlowCanvas.tsx:384` has no `minZoom` | Lower `minZoom` or use a multi-row layout | Missing `minZoom` confirmed |
+| A85 | Follow-ups | The builder opens an installed template with "Início" and the end off-screen | `lib/followup/templates/escada.ts:44`; `FlowCanvas.tsx:384` has no `minZoom` | Lower `minZoom` or use a multi-row layout | Missing `minZoom` confirmed |
 | A86 | Follow-ups | When the agent editor is scrolled to Follow-up, the left half is blank | No file cited | Investigate the layout | Unconfirmed (seen in screenshot) |
 | A87 | Cases | A long title cannot be read: truncated in the list and absent from the detail page | `CaseList.tsx:134`; `CaseDetail.tsx` does not use `title` | Show the title on the detail page and add `title=` in the list | Confirmed |
 | A88 | Cases | "Abrir IA › Provedores" appears for all roles and leads to /403 | `CaseChatPanel.tsx:265-267`; `app/app/ai/providers/page.tsx:27` | Hide from roles below manager | Confirmed |
@@ -336,7 +336,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 - **D011 · code review.** components/admin/tenants/CardDeCobranca.tsx:151: the warning 'Suspensa por falta de pagamento. Source: `(app/api/v1/admin/tenants/[id]/assinatura/route.ts:186-187`.
 - **D012 · code review.** app/admin/(protected)/cobranca/_planos.tsx:212: the 'Plano do cadastro' badge remains on an archived plan because it does not check arquivado_em. Source: `(supabase/baseline.sql:47669`.
 - **D013 · code review.** app/admin/(protected)/cobranca/_visao-geral.tsx:101: 'mais de 7 horas: confira se o agendador está rodando.' uses jargon ('agendador', the Compose scheduler service) and gives nontechnical resellers no actionable next step.
-- **D014 · hypothesis.** app/admin/(protected)/cobranca/_conexao.tsx:150: the screen says Stripe 'aceita boleto' unconditionally, but Checkout does not specify payment methods (lib/billing/provedores/stripe.ts:52).
+- **D014 · hypothesis.** app/admin/(protected)/cobranca/_conexao.tsx:150: the screen says Stripe 'aceita boleto' unconditionally, but Checkout does not specify payment methods (lib/billing/providers/stripe.ts:52).
 
 ### admin-configuracao
 

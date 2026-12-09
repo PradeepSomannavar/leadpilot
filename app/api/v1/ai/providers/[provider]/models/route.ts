@@ -5,7 +5,7 @@ import { type NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
-import { isSupportedProvider, SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
+import { isSupportedProvider, SUBSCRIPTION_PROVIDER } from "@/lib/ai/points/provedores";
 import {
   SubscriptionModelListError,
   listSubscriptionModels,
@@ -15,7 +15,7 @@ import { isBatchVariant } from "@/lib/ai/catalog/variante-em-lote";
 
 export const dynamic = "force-dynamic";
 
-// The single list (`lib/ai/pontos/provedores.ts`) — not a fourth copy. This
+// The single list (`lib/ai/points/provedores.ts`) — not a fourth copy. This
 // route feeds the model selector;
 
 const MODEL_COLUMNS =

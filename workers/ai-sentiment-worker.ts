@@ -17,11 +17,11 @@ import { MOOD_KEYS, type MoodEngine } from "@/lib/ai/decision/metadados-do-clima
 import { notifyTeam, REQUEST_TASKS, type ObservedRequests } from "@/lib/ai/decision/pedidos";
 import { effectiveTaskState, MOOD_TASK } from "@/lib/ai/decision/tarefas";
 import { jevErrorCode } from "@/lib/ai/decision/textos";
-import { decideConversationEligibilityViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
+import { decideConversationEligibilityViaSupabase } from "@/lib/ai/eligibility/consulta-supabase";
 import {
   authorizationTtlMs,
   type ConversationDecision,
-} from "@/lib/ai/elegibilidade/gate";
+} from "@/lib/ai/eligibility/gate";
 import { DEFAULT_CLASSIFIER_MODEL } from "@/lib/ai/gateway";
 import { resolvePointModel } from "@/lib/ai/gateway-binding";
 import { logInvocation, type LogInvocationInput } from "@/lib/ai/log-invocation";

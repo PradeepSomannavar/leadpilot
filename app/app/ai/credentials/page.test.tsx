@@ -24,7 +24,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: moduleEnabledMock }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("@/lib/ai/gateway-binding", () => ({ resolvePointModel: async () => null }));
-vi.mock("@/lib/ai/pontos/pkce-da-assinatura", () => ({
+vi.mock("@/lib/ai/points/pkce-da-assinatura", () => ({
   createPkceSession: createPkceSessionMock,
   generateSiwcNonce: () => "nonce-de-teste",
   SIWC_DYNAMIC_CLIENT: "cliente-dinamico",

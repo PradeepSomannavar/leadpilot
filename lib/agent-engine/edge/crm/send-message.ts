@@ -29,7 +29,7 @@ import { parseServiceBoundary } from '@/lib/customer-service/fronteira';
  */
 import { sendWithLedger, pgSendLedger, type SendOutcome } from './send-ledger';
 import { recordVoiceCost, resolveVoicePath, VoiceLedgerTerminalError } from './send-voice';
-import type { VoiceFormat } from '@/lib/ai/voz/formato';
+import type { VoiceFormat } from '@/lib/ai/voice/formato';
 import { logger } from '@/lib/logger';
 export type { SendOutcome, SendLedgerStatus } from './send-ledger';
 

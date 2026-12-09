@@ -113,7 +113,7 @@ vi.mock("@/lib/agent-engine/edge/llm/providers", () => ({
   openRouterAttributionHeaders: () => undefined,
 }));
 
-vi.mock("@/lib/ai/pontos/capacidade-em-vigor", () => ({
+vi.mock("@/lib/ai/points/capacidade-em-vigor", () => ({
   effectiveVision: vi.fn(async () => ({ enxerga: true, sabemos: true })),
 }));
 
@@ -155,7 +155,7 @@ vi.mock("@/lib/env", async (importOriginal) => {
 
 import { deriveMessageMedia, UNREAD_MARKER as MARCADOR_NAO_LIDA } from "@/workers/media-derive-worker";
 import { forgetInternalDestinations } from "@/lib/automation/destinos-internos-autorizados";
-import { AUDIO_TRANSCRIPTION_POINT, IMAGE_VISION_POINT } from "@/lib/ai/pontos/registro";
+import { AUDIO_TRANSCRIPTION_POINT, IMAGE_VISION_POINT } from "@/lib/ai/points/registro";
 import { deriveMediaText, type DeriveDeps } from "@/lib/messaging/media/derive";
 import { generateText } from "ai";
 import type { Env } from "@/lib/env";

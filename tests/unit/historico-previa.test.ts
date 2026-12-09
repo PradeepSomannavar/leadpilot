@@ -5,13 +5,13 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
 
 const records = vi.hoisted(() => ({ comFicha: new Set<string>(["5511900000001"]) }));
-vi.mock("@/lib/channels/historico/fichas-do-crm", async (orig) => ({
-  ...(await orig<typeof import("@/lib/channels/historico/fichas-do-crm")>()),
+vi.mock("@/lib/channels/history/fichas-do-crm", async (orig) => ({
+  ...(await orig<typeof import("@/lib/channels/history/fichas-do-crm")>()),
   crmRecordForChat: async (admin: unknown, args: { telefones: string[] }) =>
     args.telefones.some((t) => records.comFicha.has(t)) ? { contactId: "ct-1" } : null,
 }));
 
-import { calculatePreview, MAX_PREVIEW_CALLS } from "@/lib/channels/historico/previa";
+import { calculatePreview, MAX_PREVIEW_CALLS } from "@/lib/channels/history/previa";
 
 const NOW = Date.UTC(2026, 9, 20, 12, 0, 0);
 const DAY = 86_400;

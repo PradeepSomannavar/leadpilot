@@ -16,7 +16,7 @@ vi.mock('@/lib/agent-engine/agent/aviso-de-escalacao', async (importOriginal) =>
   notifyLeadAfterLoadingContact: mocks.aviso,
 }));
 vi.mock('@/lib/agent-engine/agent/resolve-turn-agent', () => ({ resolveConversationTurn: mocks.roteador }));
-vi.mock('@/lib/ai/elegibilidade/consulta-pg', () => ({ decideConversationEligibility: vi.fn(async () => null) }));
+vi.mock('@/lib/ai/eligibility/consulta-pg', () => ({ decideConversationEligibility: vi.fn(async () => null) }));
 
 import { createInboundTurnHandler, type InboundTurnDeps } from '@/lib/agent-engine/agent/inbound-turn';
 

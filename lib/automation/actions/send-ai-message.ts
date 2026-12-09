@@ -24,8 +24,8 @@ import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { llmEdgeConfigFromEnv } from "@/lib/agent-engine/edge/llm/credentials";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
-import { authorizeContactForAi } from "@/lib/ai/elegibilidade/autorizacao";
-import { decideChannelPreGoLiveViaSupabase } from "@/lib/ai/elegibilidade/consulta-pre-go-live";
+import { authorizeContactForAi } from "@/lib/ai/eligibility/autorizacao";
+import { decideChannelPreGoLiveViaSupabase } from "@/lib/ai/eligibility/consulta-pre-go-live";
 import { errorMessage } from "@/lib/automation/actions/erro-legivel";
 import {
   commercialRequiresHumanViaSupabase,

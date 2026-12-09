@@ -9,7 +9,7 @@ import {
   decideEligibility,
   buildEligibilityState,
   authorizationTtlMs,
-} from "@/lib/ai/elegibilidade/gate";
+} from "@/lib/ai/eligibility/gate";
 import { logger } from "@/lib/logger";
 
 import { flowGraphSchema } from "./graph-schema";

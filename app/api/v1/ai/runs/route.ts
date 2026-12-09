@@ -12,9 +12,9 @@ import {
   JEV_FAILED_WITHOUT_FALLBACK,
   JEV_NEXT_STEPS,
 } from "@/lib/ai/decision/textos";
-import { providerLabel } from "@/lib/ai/pontos/provedores";
-import { POINT_BY_ID } from "@/lib/ai/pontos/registro";
-import { SOURCE_EXPLANATION, type ChoiceSource } from "@/lib/ai/pontos/resolver";
+import { providerLabel } from "@/lib/ai/points/provedores";
+import { POINT_BY_ID } from "@/lib/ai/points/registro";
+import { SOURCE_EXPLANATION, type ChoiceSource } from "@/lib/ai/points/resolver";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
 

@@ -9,7 +9,7 @@ import { SEND_CHOICES } from "@/lib/calendar/escolha-no-envio";
 import { VALID_TOOL_IDS } from "@/lib/mcp/tools/catalog";
 import { TOOLS_PER_AGENT_CAP } from "@/lib/mcp/tools/selecao-por-pacote";
 import { AUDIENCE_CAP } from "@/lib/agent-engine/agent/publico-do-gatilho";
-import { PROVIDER_IDS } from "@/lib/ai/pontos/provedores";
+import { PROVIDER_IDS } from "@/lib/ai/points/provedores";
 
 
 export const PROVIDERS = PROVIDER_IDS;

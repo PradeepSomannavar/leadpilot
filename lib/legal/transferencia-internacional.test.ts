@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { CONVERSATION_PROVIDERS, DECISION_PROVIDERS } from "@/lib/ai/pontos/provedores";
-import { SERVICE_PROVIDERS } from "@/lib/ai/pontos/provedores-de-servico";
+import { CONVERSATION_PROVIDERS, DECISION_PROVIDERS } from "@/lib/ai/points/provedores";
+import { SERVICE_PROVIDERS } from "@/lib/ai/points/provedores-de-servico";
 import {
   internationalTransferClause,
   COUNTRY_LOOKUP_URL,

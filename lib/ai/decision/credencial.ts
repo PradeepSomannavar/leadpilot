@@ -1,7 +1,7 @@
 
 import { DEFAULT_SOURCE, credentialProvider, type JevSource } from "./origem";
 
-import type { DECISION_PROVIDER_IDS } from "@/lib/ai/pontos/provedores";
+import type { DECISION_PROVIDER_IDS } from "@/lib/ai/points/provedores";
 
 export const JEV_PROVIDER = "typesafe" satisfies (typeof DECISION_PROVIDER_IDS)[number];
 

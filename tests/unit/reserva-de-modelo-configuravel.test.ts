@@ -8,7 +8,7 @@ import {
   hasTimedOut,
   fallbackProvider,
   type ModelFailureReason,
-} from "@/lib/ai/pontos/reserva-da-assinatura";
+} from "@/lib/ai/points/reserva-da-assinatura";
 import { agentLlmOverride, type PublishedAgentConfig } from "@/lib/agent-engine/agent/agent-config";
 import { versionModelFallback } from "@/lib/agent-engine/agent/reserva-do-modelo-da-versao";
 

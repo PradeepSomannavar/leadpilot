@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
-import { summarizeImportError } from "@/lib/channels/historico/resumo-do-erro";
+import { summarizeImportError } from "@/lib/channels/history/resumo-do-erro";
 import { fetchInBatches } from "@/lib/supabase/em-lotes";
 import { getWahaClient } from "@/lib/waha/client";
 import {
@@ -13,24 +13,24 @@ import {
   type WahaPayload,
 } from "@/lib/waha/ingest";
 import { messagePreview } from "@/lib/messaging/previa-da-mensagem";
-import { CALL_MARGIN_MS, MAX_DOWNLOAD_MS } from "@/lib/channels/historico/prazo";
+import { CALL_MARGIN_MS, MAX_DOWNLOAD_MS } from "@/lib/channels/history/prazo";
 import {
   externalIdCandidates,
   chatIdentity,
   mapArchivedMessage,
   type ImportedMessageRow,
-} from "@/lib/channels/historico/mapear";
+} from "@/lib/channels/history/mapear";
 import {
   crmRecordForChat,
   chatPhonesForRecord,
   type ImportScope,
   type CrmRecord,
-} from "@/lib/channels/historico/fichas-do-crm";
+} from "@/lib/channels/history/fichas-do-crm";
 import {
   notifyUnansweredCustomer,
   notifyRecoverySummary,
   closeRecoverySummary,
-} from "@/lib/channels/historico/avisos-da-queda";
+} from "@/lib/channels/history/avisos-da-queda";
 import {
   applyRecoveryEffects,
   type RecoveryInbound,

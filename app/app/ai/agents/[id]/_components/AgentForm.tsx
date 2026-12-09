@@ -24,12 +24,12 @@ import { useT } from "@/hooks/i18n/useT";
 import Link from "next/link";
 
 import { TOOLS_PER_AGENT_CAP } from "@/lib/mcp/tools/selecao-por-pacote";
-import { SUBSCRIPTION_PROVIDER, CONVERSATION_PROVIDERS } from "@/lib/ai/pontos/provedores";
+import { SUBSCRIPTION_PROVIDER, CONVERSATION_PROVIDERS } from "@/lib/ai/points/provedores";
 
 import { ModelPicker, useModelMeta } from "./ModelPicker";
 import { INSTALLATION_KEY, CredentialPicker, STATUS_LABEL, findCredential } from "./CredentialPicker";
 import { channelStateLabel } from "@/lib/channels/estado";
-import { decideTestModeNotice } from "@/lib/ai/elegibilidade/aviso-do-modo-de-teste";
+import { decideTestModeNotice } from "@/lib/ai/eligibility/aviso-do-modo-de-teste";
 import { TestModeNotice } from "./AvisoDoModoDeTeste";
 import { publicationBlock } from "@/lib/ai/agents/bloqueio-de-publicacao";
 import { sameDraft } from "@/lib/ai/agents/mesmo-rascunho";

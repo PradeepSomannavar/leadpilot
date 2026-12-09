@@ -2,8 +2,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { bodyHash, resolveLedgerKey, type Intent, type LedgerStore } from "./send-ledger";
-import { mimeFromVoicePath } from "@/lib/ai/voz/formato";
-import { synthesizeVoice, type SynthesizeVoiceInput } from "@/lib/ai/voz/sintetizar";
+import { mimeFromVoicePath } from "@/lib/ai/voice/formato";
+import { synthesizeVoice, type SynthesizeVoiceInput } from "@/lib/ai/voice/sintetizar";
 import { voiceCostCents } from "@/lib/agent-engine/edge/llm/pricing";
 import { logger } from "@/lib/logger";
 

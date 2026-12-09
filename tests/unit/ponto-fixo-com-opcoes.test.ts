@@ -8,8 +8,8 @@ import {
   decideBinding,
   type DecisionInput,
   type BindingRow,
-} from "@/lib/ai/pontos/resolver";
-import { validateBinding } from "@/lib/ai/pontos/validar-binding";
+} from "@/lib/ai/points/resolver";
+import { validateBinding } from "@/lib/ai/points/validar-binding";
 import { decideTranscription } from "@/lib/messaging/media/escada-de-transcricao";
 
 const PATTERN = { provider: "anthropic", defaultModel: "claude-sonnet-5" };

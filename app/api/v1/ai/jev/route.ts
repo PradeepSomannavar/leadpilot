@@ -48,7 +48,7 @@ import { NETWORK_UNAVAILABLE_CODES } from "@/lib/ai/decision/textos";
 import { DEFAULT_CLASSIFIER_MODEL } from "@/lib/ai/gateway";
 import { resolvePointModel } from "@/lib/ai/gateway-binding";
 import { NOTICE_REFERENCES } from "@/lib/ai/inbox-destino";
-import { PROVIDER_BY_ID, DECISION_PROVIDERS } from "@/lib/ai/pontos/provedores";
+import { PROVIDER_BY_ID, DECISION_PROVIDERS } from "@/lib/ai/points/provedores";
 import { DEFAULT_SENTIMENT_THRESHOLD } from "@/lib/ai/prompts/sentiment";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";

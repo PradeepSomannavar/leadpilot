@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { CONVERSATION_PROVIDERS, SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
+import { CONVERSATION_PROVIDERS, SUBSCRIPTION_PROVIDER } from "@/lib/ai/points/provedores";
 import { isBatchVariant } from "@/lib/ai/catalog/variante-em-lote";
 import { formatDollarsPerMillion } from "@/lib/ai/catalog/preco-do-modelo";
 import { cn } from "@/lib/utils";
@@ -18,7 +18,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { useIdioma } from "@/lib/i18n/IdiomaProvider";
 
 /**
- * Derived from `lib/ai/pontos/provedores.ts` — the same single list used by the
+ * Derived from `lib/ai/points/provedores.ts` — the same single list used by the
  * Credentials screen and the route.
  */
 export type Provider = (typeof CONVERSATION_PROVIDERS)[number]["id"];

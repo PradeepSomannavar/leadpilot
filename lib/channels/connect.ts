@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { logger } from "@/lib/logger";
-import { initialChannelMetadata } from "@/lib/ai/elegibilidade/pre-go-live";
+import { initialChannelMetadata } from "@/lib/ai/eligibility/pre-go-live";
 
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "./archived";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";

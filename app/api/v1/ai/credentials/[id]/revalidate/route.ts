@@ -15,8 +15,8 @@ import {
   listSubscriptionModels,
 } from "@/lib/ai/catalog/modelos-da-assinatura";
 import { renewWithDatabaseLock } from "@/lib/ai/credentials/login-codex";
-import { renewWithRefreshToken } from "@/lib/ai/pontos/pkce-da-assinatura";
-import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
+import { renewWithRefreshToken } from "@/lib/ai/points/pkce-da-assinatura";
+import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/points/provedores";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { translate } from "@/lib/i18n/dicionario";

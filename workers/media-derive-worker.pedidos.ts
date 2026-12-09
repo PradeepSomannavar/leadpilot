@@ -8,8 +8,8 @@ import {
   type RequestId,
   type ObservedRequests,
 } from "@/lib/ai/decision/pedidos";
-import { decideConversationEligibilityViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
-import { authorizationTtlMs } from "@/lib/ai/elegibilidade/gate";
+import { decideConversationEligibilityViaSupabase } from "@/lib/ai/eligibility/consulta-supabase";
+import { authorizationTtlMs } from "@/lib/ai/eligibility/gate";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
 import { isLikelyOptOut, isOptOutRequest } from "@/lib/opt-out/deteccao";

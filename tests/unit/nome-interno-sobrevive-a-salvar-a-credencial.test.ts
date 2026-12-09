@@ -36,11 +36,11 @@ vi.mock("@/lib/channels/connect", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   validatePartnerCredentials: h.validarParceiro,
 }));
-vi.mock("@/lib/channels/graph-parceiro/credentials", () => ({
+vi.mock("@/lib/channels/partner-graph/credentials", () => ({
   graphPartnerChannelEnabled: () => true,
   GRAPH_PARTNER_LABEL: "Parceiro",
 }));
-vi.mock("@/lib/channels/graph-parceiro/validate-credentials", () => ({
+vi.mock("@/lib/channels/partner-graph/validate-credentials", () => ({
   validateGraphPartnerCredentials: h.validarEspelho,
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => doubleDatabase() }));

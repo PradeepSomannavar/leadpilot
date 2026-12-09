@@ -68,7 +68,7 @@ const ORIGENS: SourceDeclaration[] = [
     expressao: "acesso.motivo",
     porque:
       "o pré-go-live do canal devolve `motivo` quando o número não pode ser testado; os códigos possíveis vêm do produtor declarado ao lado",
-    produtor: { arquivo: "lib/ai/elegibilidade/consulta-pre-go-live.ts" },
+    produtor: { arquivo: "lib/ai/eligibility/consulta-pre-go-live.ts" },
   },
   {
     arquivo: "lib/automation/actions/send-ai-message.ts",

@@ -28,7 +28,7 @@ vi.mock("@/lib/channels/meta/session", async (original) => ({
   metaWabaForNumber: h.wabaDoNumero,
 }));
 vi.mock("@/lib/channels/meta/credentials", () => ({ resolveMetaCreds: h.creds }));
-vi.mock("@/lib/channels/graph-parceiro/credentials", () => ({
+vi.mock("@/lib/channels/partner-graph/credentials", () => ({
   resolveGraphPartnerCreds: h.credsParceiro,
   graphPartnerGraphBase: () => "https://cloud.do-parceiro.test/v1",
 }));
@@ -66,7 +66,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 
 import { GET, POST } from "@/app/api/v1/channels/templates/route";
-import { graphPartnerTemplateOps } from "@/lib/channels/graph-parceiro/templates";
+import { graphPartnerTemplateOps } from "@/lib/channels/partner-graph/templates";
 
 const URL_ROUTE = "https://crm.test/api/v1/channels/templates";
 const post = (body: unknown) => {

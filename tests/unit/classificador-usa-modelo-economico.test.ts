@@ -5,7 +5,7 @@ import {
   chooseEconomyModel,
   type DecisionInput,
   type EconomyCatalogModel,
-} from "@/lib/ai/pontos/resolver";
+} from "@/lib/ai/points/resolver";
 import { clearEconomyCatalog } from "@/lib/agent-engine/edge/llm/binding-do-ponto";
 import { runModelCall } from "@/lib/agent-engine/edge/llm/run-model-call";
 

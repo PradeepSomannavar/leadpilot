@@ -18,11 +18,11 @@ import {
 } from "@/lib/ai/credentials/login-codex";
 import { audit } from "@/lib/audit";
 import { CredentialUnavailableError, loadCredential } from "@/lib/ai/credentials";
-import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
+import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/points/provedores";
 import { resolveOrgLlmConfig } from "@/lib/agent-engine/edge/llm/credentials";
 import { bufToBytea, encryptKey } from "@/lib/crypto/aes_gcm";
 import { validateProviderKey } from "@/lib/ai/provider-validators";
-import type { CodexTokens } from "@/lib/ai/pontos/pkce-da-assinatura";
+import type { CodexTokens } from "@/lib/ai/points/pkce-da-assinatura";
 
 import { FakeSupabase } from "./helpers/fake-ai-credentials";
 

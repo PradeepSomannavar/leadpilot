@@ -37,7 +37,7 @@ with checkout hosted Stripe or Asaas, Pix and recurring boleto by Asaas, a webho
 keyed capacity, off by default. **It is not** useful for the company to charge its end customer:
 
 ```bash
-ls lib/billing/provedores/                 # contrato.ts, stripe.ts, asaas.ts
+ls lib/billing/providers/                 # contrato.ts, stripe.ts, asaas.ts
 grep -oE 'create table (if not exists )?public\.(cobranc|charge|invoice|nota|documento_fiscal|recebiment)[a-z_]*' supabase/baseline.sql | grep -v 'cobranca_'
 # vazio = nenhuma tabela de cobrança do cliente final nem de documento fiscal
 ```
@@ -67,7 +67,7 @@ in the user's face instead of pretending.
 of credentials, N warning formats and N state vocabularies. It is the definition of an extension point —
 and it is the same format that the product has already solved **three** times: in the message channel (`ChannelAdapter`),
 in ad conversion transport and — closest to this case — in the **advertisement provider agreement
-charge** of axis 3 (`lib/billing/provedores/contrato.ts`, with Stripe and Asaas). Before drawing a
+charge** of axis 3 (`lib/billing/providers/contrato.ts`, with Stripe and Asaas). Before drawing a
 new contract, it's worth evaluating reusing that one: it already has `Situacao` reread in the API, `SinalDoWebhook`
 and `ErroDoProvedor` without leaking provider body to log.
 

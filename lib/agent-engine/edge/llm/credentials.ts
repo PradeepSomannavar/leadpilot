@@ -5,9 +5,9 @@
 import type pg from 'pg';
 
 import { readCodexLoginRenewingIfDue } from '@/lib/ai/credentials/login-codex';
-import { SUBSCRIPTION_PROVIDER } from '@/lib/ai/pontos/provedores';
-import { SUBSCRIPTION_FALLBACK_PROVIDER } from '@/lib/ai/pontos/reserva-da-assinatura';
-import type { CodexTokens } from '@/lib/ai/pontos/pkce-da-assinatura';
+import { SUBSCRIPTION_PROVIDER } from '@/lib/ai/points/provedores';
+import { SUBSCRIPTION_FALLBACK_PROVIDER } from '@/lib/ai/points/reserva-da-assinatura';
+import type { CodexTokens } from '@/lib/ai/points/pkce-da-assinatura';
 import { z } from 'zod';
 
 import { byteaToBuffer, decryptKey } from '@/lib/crypto/aes_gcm';

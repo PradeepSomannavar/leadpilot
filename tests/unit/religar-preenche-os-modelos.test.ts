@@ -7,7 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { renewWithDatabaseLock } from "@/lib/ai/credentials/login-codex";
 import { listSubscriptionModels } from "@/lib/ai/catalog/modelos-da-assinatura";
 import { closeSubscriptionNotice } from "@/lib/ai/credentials/aviso-da-assinatura";
-import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
+import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/points/provedores";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
@@ -17,7 +17,7 @@ vi.mock("@/lib/logger", () => ({
   logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 vi.mock("@/lib/ai/provider-validators", () => ({ validateProviderKey: vi.fn() }));
-vi.mock("@/lib/ai/pontos/pkce-da-assinatura", () => ({ renewWithRefreshToken: vi.fn() }));
+vi.mock("@/lib/ai/points/pkce-da-assinatura", () => ({ renewWithRefreshToken: vi.fn() }));
 vi.mock("@/lib/ai/credentials/login-codex", () => ({ renewWithDatabaseLock: vi.fn() }));
 vi.mock("@/lib/ai/credentials/aviso-da-assinatura", () => ({
   closeSubscriptionNotice: vi.fn(async () => "resolvido"),

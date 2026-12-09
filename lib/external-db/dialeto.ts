@@ -4,7 +4,7 @@ import type pg from "pg";
 import { applyToCatalog, allowedColumns, isTableAllowed, type SourceRule } from "./fontes";
 import { describeTable, listTables } from "./introspeccao";
 import { InvalidReadError, readTable, type ReadResult } from "./leitura";
-import { validateRecipeQuery } from "./receitas/validador";
+import { validateRecipeQuery } from "./recipes/validador";
 import type { ReadRequest, ExternalTable } from "./types";
 
 

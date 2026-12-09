@@ -3,9 +3,9 @@ import {
   PROVIDER_DISABLED_MESSAGE,
   isProviderDisabledForInstallation,
   isProviderOffered,
-} from "@/lib/ai/pontos/provedores-oferecidos";
+} from "@/lib/ai/points/provedores-oferecidos";
 /** GET/PUT /api/v1/ai/providers — the AI configuration of each system point. */
-import { supportsImages } from "@/lib/ai/pontos/capacidade-em-vigor";
+import { supportsImages } from "@/lib/ai/points/capacidade-em-vigor";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
@@ -21,12 +21,12 @@ import {
   PUBLISHED_AGENT_POINTS,
   POINTS_INHERITING_FROM_AGENT,
   type BindingRow,
-} from "@/lib/ai/pontos/resolver";
-import { ROLES, AI_POINTS, POINT_BY_ID } from "@/lib/ai/pontos/registro";
-import { CONVERSATION_PROVIDERS, isSupportedProvider, SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
-import { isSupportedServiceProvider } from "@/lib/ai/pontos/provedores-de-servico";
+} from "@/lib/ai/points/resolver";
+import { ROLES, AI_POINTS, POINT_BY_ID } from "@/lib/ai/points/registro";
+import { CONVERSATION_PROVIDERS, isSupportedProvider, SUBSCRIPTION_PROVIDER } from "@/lib/ai/points/provedores";
+import { isSupportedServiceProvider } from "@/lib/ai/points/provedores-de-servico";
 import { listSubscriptionModelsOrEmpty } from "@/lib/ai/catalog/modelos-da-assinatura";
-import { validateBinding } from "@/lib/ai/pontos/validar-binding";
+import { validateBinding } from "@/lib/ai/points/validar-binding";
 import { readEnvironment } from "@/lib/installation/ambiente";
 import { decideTranscription } from "@/lib/messaging/media/escada-de-transcricao";
 import { createAdminClient } from "@/lib/supabase/admin";

@@ -7,7 +7,7 @@ import Link from "next/link";
 
 import { useT } from "@/hooks/i18n/useT";
 import { Info } from "@/lib/ui/icons";
-import type { TestModeNotice as Aviso } from "@/lib/ai/elegibilidade/aviso-do-modo-de-teste";
+import type { TestModeNotice as Aviso } from "@/lib/ai/eligibility/aviso-do-modo-de-teste";
 
 /** Where test numbers are registered — the same channel card in Connections. */
 export const AI_ACCESS_DESTINATION = "/app/connections";

@@ -125,7 +125,7 @@ vi.mock("@/lib/logger", async (importOriginal) => {
   return { ...real, logger: { ...real.logger, warn: vi.fn(), info: vi.fn(), error: vi.fn() } };
 });
 
-vi.mock("@/lib/ai/pontos/capacidade-em-vigor", () => ({
+vi.mock("@/lib/ai/points/capacidade-em-vigor", () => ({
   effectiveVision: vi.fn(async () => ({ enxerga: true, sabemos: true })),
 }));
 
@@ -172,7 +172,7 @@ vi.mock("@/lib/env", async (importOriginal) => {
 
 import { deriveMessageMedia } from "@/workers/media-derive-worker";
 import { forgetInternalDestinations } from "@/lib/automation/destinos-internos-autorizados";
-import { AUDIO_TRANSCRIPTION_POINT, IMAGE_VISION_POINT } from "@/lib/ai/pontos/registro";
+import { AUDIO_TRANSCRIPTION_POINT, IMAGE_VISION_POINT } from "@/lib/ai/points/registro";
 import { deriveMediaText, type DeriveDeps } from "@/lib/messaging/media/derive";
 import type { Env } from "@/lib/env";
 import { TranscriptionTooLargeError } from "@/lib/messaging/media/transcription";
@@ -572,7 +572,7 @@ describe("media worker: paid call writes to llm_calls", () => {
 
 describe("the purpose constants of the media match the recording of points", () => {
   it("each is the id of an entry — otherwise the line in llm_calls is left unlabeled in Executions", async () => {
-    const { POINT_BY_ID: POINT_BY_ID } = await import("@/lib/ai/pontos/registro");
+    const { POINT_BY_ID: POINT_BY_ID } = await import("@/lib/ai/points/registro");
     expect(POINT_BY_ID.get(AUDIO_TRANSCRIPTION_POINT)?.registraEm).toBe("llm_calls");
     expect(POINT_BY_ID.get(IMAGE_VISION_POINT)).toBeDefined();
   });

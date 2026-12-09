@@ -6,7 +6,7 @@ import {
   PROVIDER_IDS,
   CONVERSATION_PROVIDERS,
   PROVIDER_BY_ID,
-} from "@/lib/ai/pontos/provedores";
+} from "@/lib/ai/points/provedores";
 
 const registry = createDefaultRegistry();
 
@@ -128,7 +128,7 @@ describe("list of providers × WRITE points", () => {
 
     expect(
       sobras,
-      "estes arquivos ainda enumeram os três provedores à mão — derive de lib/ai/pontos/provedores.ts",
+      "estes arquivos ainda enumeram os três provedores à mão — derive de lib/ai/points/provedores.ts",
     ).toEqual([]);
   });
 });
@@ -196,6 +196,6 @@ describe("the entire chain: list × execution × screen", () => {
       literals,
       "o seletor voltou a listar provedores à mão — o próximo provedor da lista nasce invisível na tela",
     ).toEqual([]);
-    expect(source).toMatch(/from "@\/lib\/ai\/pontos\/provedores"/);
+    expect(source).toMatch(/from "@\/lib\/ai\/points\/provedores"/);
   });
 });

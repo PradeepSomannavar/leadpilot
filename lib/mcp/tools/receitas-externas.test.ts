@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type * as Registro from "@/lib/external-db/receitas/registro";
+import type * as Registro from "@/lib/external-db/recipes/registro";
 
 const mocks = vi.hoisted(() => ({ abrirAcesso: vi.fn(), receitaDe: vi.fn() }));
 
 vi.mock("@/lib/external-db/acesso", () => ({ openAccess: mocks.abrirAcesso }));
 
-vi.mock("@/lib/external-db/receitas/registro", async (importOriginal) => ({
+vi.mock("@/lib/external-db/recipes/registro", async (importOriginal) => ({
   ...(await importOriginal<typeof Registro>()),
   receitaDe: mocks.receitaDe,
 }));

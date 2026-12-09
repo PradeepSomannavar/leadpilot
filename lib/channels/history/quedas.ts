@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { audit } from "@/lib/audit";
 import { readKeepHistory } from "@/lib/channels/acervo-do-historico";
 import { CHANNEL_PROVIDER_WAHA } from "@/lib/channels/capabilities";
-import { notifyRecoverySummary, type SummaryReason } from "@/lib/channels/historico/avisos-da-queda";
+import { notifyRecoverySummary, type SummaryReason } from "@/lib/channels/history/avisos-da-queda";
 import { observedSessionNumber } from "@/lib/channels/numero-observado";
 import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
 import { logger } from "@/lib/logger";

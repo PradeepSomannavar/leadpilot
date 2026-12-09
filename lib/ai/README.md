@@ -12,7 +12,7 @@ to the screen (attend, understand, protect, remember, perceive, improve). He fee
 sentidos: call outside the register and registered point that no code calls. To see the points:
 
 ```bash
-grep -nE '^\s*id: "' lib/ai/pontos/registro.ts
+grep -nE '^\s*id: "' lib/ai/points/registro.ts
 ```
 
 ## Which model and which key

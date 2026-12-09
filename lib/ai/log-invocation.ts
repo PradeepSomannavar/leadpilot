@@ -6,7 +6,7 @@
  */
 
 import { normalizeError } from "@/lib/agent-engine/edge/llm/run-model-call";
-import type { ChoiceSource } from "@/lib/ai/pontos/resolver";
+import type { ChoiceSource } from "@/lib/ai/points/resolver";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -41,7 +41,7 @@ export interface LogInvocationInput {
    * `ai_purpose_bindings.provider`, coluna de texto livre desde a 0127 (o CHECK
    * saiu para a OpenRouter e o provedor personalizado caberem). Estreitar o tipo
    * aqui só obrigaria um `as` em cada chamador — a garantia de que a tela não
-   * oferece provedor inválido mora em `lib/ai/pontos/provedores.ts`.
+   * oferece provedor inválido mora em `lib/ai/points/provedores.ts`.
    */
   provider?: string;
 

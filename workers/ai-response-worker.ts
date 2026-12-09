@@ -31,9 +31,9 @@ import { logInvocation } from "@/lib/ai/log-invocation";
 import { isEligibleForLegacyWorker, needsLegacyRecovery } from "@/lib/ai/agents/no-ar";
 import { renderSystemPrompt } from "@/lib/ai/render-system-prompt";
 import { triggerHandoff } from "@/lib/ai/handoff/orchestrator";
-import { decideConversationEligibilityViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
-import { authorizationTtlMs } from "@/lib/ai/elegibilidade/gate";
-import { doesHumanOwnerBlockAi, readAiWithOwnerMode } from "@/lib/ai/elegibilidade/ia-com-dono";
+import { decideConversationEligibilityViaSupabase } from "@/lib/ai/eligibility/consulta-supabase";
+import { authorizationTtlMs } from "@/lib/ai/eligibility/gate";
+import { doesHumanOwnerBlockAi, readAiWithOwnerMode } from "@/lib/ai/eligibility/ia-com-dono";
 import { checkG1, checkG3, checkG4Legal, checkG4Stage } from "@/lib/ai/handoff/triggers";
 import type {
   BotContext,

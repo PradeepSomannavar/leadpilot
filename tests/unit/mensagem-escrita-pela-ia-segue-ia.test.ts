@@ -29,10 +29,10 @@ vi.mock("@/lib/automation/dados-do-formulario", () => ({
 }));
 
 
-vi.mock("@/lib/ai/elegibilidade/consulta-pre-go-live", () => ({
+vi.mock("@/lib/ai/eligibility/consulta-pre-go-live", () => ({
   decideChannelPreGoLiveViaSupabase: vi.fn(async () => ({ permite: true })),
 }));
-vi.mock("@/lib/ai/elegibilidade/autorizacao", () => ({ authorizeContactForAi: vi.fn(async () => {}) }));
+vi.mock("@/lib/ai/eligibility/autorizacao", () => ({ authorizeContactForAi: vi.fn(async () => {}) }));
 vi.mock("@/lib/customer-service/origem-automacao", () => ({
   serviceForAutomation: vi.fn(async () => BOUNDARY),
 }));

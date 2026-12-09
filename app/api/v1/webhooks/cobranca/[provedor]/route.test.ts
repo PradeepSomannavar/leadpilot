@@ -15,7 +15,7 @@ const h = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: async () => h.ligada }));
 vi.mock("@/lib/billing/configuracao", () => ({ webhookSecret: async () => h.segredo }));
-vi.mock("@/lib/billing/provedores", () => ({ adapter: () => ({ verificarWebhook: () => h.sinal }) }));
+vi.mock("@/lib/billing/providers", () => ({ adapter: () => ({ verificarWebhook: () => h.sinal }) }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({
   checkRateLimit: async (bucket: string) => {
     h.baldes.push(bucket);

@@ -20,12 +20,12 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: h.role }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn() } }));
-vi.mock("@/lib/channels/graph-parceiro/credentials", () => ({
+vi.mock("@/lib/channels/partner-graph/credentials", () => ({
   graphPartnerChannelEnabled: h.ligado,
   resolveGraphPartnerCreds: async () => null,
   graphPartnerGraphBase: () => "https://graph.facebook.com/v22.0",
 }));
-vi.mock("@/lib/channels/graph-parceiro/session", () => ({ findGraphPartnerSession: h.find }));
+vi.mock("@/lib/channels/partner-graph/session", () => ({ findGraphPartnerSession: h.find }));
 vi.mock("@/lib/channels", async (original) => ({
   ...(await original<typeof Canais>()),
   getAdapter: () => ({ templates: { create: h.create, list: h.list, update: h.update, remove: h.remove } }),

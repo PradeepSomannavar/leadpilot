@@ -5,7 +5,7 @@
  * contract asks and the UI did not previously answer (#4519).
  */
 import { useT } from "@/hooks/i18n/useT";
-import { COUNTRY_NAME } from "@/lib/ai/pontos/provedores";
+import { COUNTRY_NAME } from "@/lib/ai/points/provedores";
 
 export interface ProviderWithCountry {
   /** Catalog code (`PaisDoProvedor`). Intentionally typed as `string`: */

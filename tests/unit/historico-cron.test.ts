@@ -21,7 +21,7 @@ vi.mock("@/lib/auth/cron-auth", () => ({ authorizeCron: () => h.autoriza }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 const auditSpy = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/audit", () => ({ audit: auditSpy }));
-vi.mock("@/lib/channels/historico/rodada", () => ({
+vi.mock("@/lib/channels/history/rodada", () => ({
   DEFAULT_LIMIT: { conversas: 3, mensagens: 300, chamadas: 20 },
   runRound: vi.fn(async (admin: unknown, id: string, ceiling: unknown, options?: { prazo?: number }) => {
     h.rodadas.push({ id, teto: ceiling, opcoes: options });
@@ -37,12 +37,12 @@ const fallsSpy = vi.hoisted(() => ({
   preparar: vi.fn(async () => ({ promovidas: 0, canceladas: 0 })),
   operantes: vi.fn(async () => [] as string[]),
 }));
-vi.mock("@/lib/channels/historico/quedas", () => ({
+vi.mock("@/lib/channels/history/quedas", () => ({
   openDisconnectionRecoveries: fallsSpy.abrir,
   preparePendingRecoveries: fallsSpy.preparar,
   operatingOrganizations: fallsSpy.operantes,
 }));
-vi.mock("@/lib/channels/historico/avisos-da-queda", () => ({ closeAnsweredCustomerNotices: vi.fn(async () => 0) }));
+vi.mock("@/lib/channels/history/avisos-da-queda", () => ({ closeAnsweredCustomerNotices: vi.fn(async () => 0) }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: (t: string) => {
@@ -78,7 +78,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 
 const { GET } = await import("@/app/api/v1/cron/historico-import/route");
-const { CALL_MARGIN_MS: MARGEM_TO_CALL_MS, CALL_DEADLINE_MS: DEADLINE_OF_CALL_MS } = await import("@/lib/channels/historico/prazo");
+const { CALL_MARGIN_MS: MARGEM_TO_CALL_MS, CALL_DEADLINE_MS: DEADLINE_OF_CALL_MS } = await import("@/lib/channels/history/prazo");
 const call = () => GET(new Request("http://localhost/api/v1/cron/historico-import") as never);
 const row = (id: string, extra: Row = {}): Row => ({
   id,
@@ -160,7 +160,7 @@ describe("history import cron (#999)", () => {
 
   it("the margin for a call is the WAHA customer's standard ceiling, and it is up to the download", async () => {
     const { DEFAULT_TIMEOUT_MS: CEILING_PATTERN_MS } = await vi.importActual<typeof ClienteWaha>("@/lib/waha/client");
-    const { MAX_DOWNLOAD_MS: CEILING_DOWNLOAD_MS } = await import("@/lib/channels/historico/prazo");
+    const { MAX_DOWNLOAD_MS: CEILING_DOWNLOAD_MS } = await import("@/lib/channels/history/prazo");
     expect(MARGEM_TO_CALL_MS).toBe(CEILING_PATTERN_MS);
     expect(CEILING_DOWNLOAD_MS).toBeLessThanOrEqual(MARGEM_TO_CALL_MS);
   });

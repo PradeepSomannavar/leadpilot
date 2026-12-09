@@ -20,7 +20,7 @@ const h = vi.hoisted(() => ({
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: h.papel }));
 vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: async () => h.ligada }));
 vi.mock("@/lib/billing/configuracao", () => ({ installationProvider: async () => h.provedor }));
-vi.mock("@/lib/billing/provedores", () => ({ adapter: () => h.ad, providerMode: async () => "teste" }));
+vi.mock("@/lib/billing/providers", () => ({ adapter: () => h.ad, providerMode: async () => "teste" }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 // The double records the requestId like the real logger does (lib/logger.ts): without it,
 // fail() does not know the route already logged and writes a 2nd line that does not exist in production.
@@ -39,7 +39,7 @@ vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: async () => (
 vi.mock("@/lib/billing/emails", () => ({ companyAdminEmail: h.emailDoAdmin }));
 vi.mock("@/lib/billing/contratacao", () => ({ readSubscriptionSignupIntent: h.intencao }));
 
-import { ProviderError } from "@/lib/billing/provedores/contrato";
+import { ProviderError } from "@/lib/billing/providers/contrato";
 
 import { POST } from "./route";
 

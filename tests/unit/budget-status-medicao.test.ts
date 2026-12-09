@@ -6,7 +6,7 @@ vi.mock("@/lib/logger", () => ({
 }));
 
 import { getBudgetStatus } from "@/lib/ai/budget/check";
-import { AUDIO_TRANSCRIPTION_POINT } from "@/lib/ai/pontos/registro";
+import { AUDIO_TRANSCRIPTION_POINT } from "@/lib/ai/points/registro";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 

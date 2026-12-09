@@ -1,7 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { graphPartnerChannelEnabled, graphPartnerGraphBase, resolveGraphPartnerCreds } from "../graph-parceiro/credentials";
-import { graphPartnerTemplateOps } from "../graph-parceiro/templates";
+import { graphPartnerChannelEnabled, graphPartnerGraphBase, resolveGraphPartnerCreds } from "../partner-graph/credentials";
+import { graphPartnerTemplateOps } from "../partner-graph/templates";
 import { sendTemplateForSession } from "../meta/send-template-for-session";
 import type {
   ChannelAdapter,

@@ -20,8 +20,8 @@ import {
   listProviderVoices,
   buildVoiceCatalog,
   type ProviderVoice,
-} from "@/lib/ai/voz/catalogo-do-provedor";
-import { VOICE_ID_PATTERN } from "@/lib/ai/voz/voice-id";
+} from "@/lib/ai/voice/catalogo-do-provedor";
+import { VOICE_ID_PATTERN } from "@/lib/ai/voice/voice-id";
 
 export const dynamic = "force-dynamic";
 

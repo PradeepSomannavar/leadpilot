@@ -7,8 +7,8 @@ import { z } from "zod";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { saveCredential, SUBSCRIPTION_LOGIN_ONLY_MESSAGE } from "@/lib/ai/credentials/guardar";
-import { IDS_WITH_KEYS } from "@/lib/ai/pontos/provedores";
-import { SERVICE_IDS } from "@/lib/ai/pontos/provedores-de-servico";
+import { IDS_WITH_KEYS } from "@/lib/ai/points/provedores";
+import { SERVICE_IDS } from "@/lib/ai/points/provedores-de-servico";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
@@ -19,7 +19,7 @@ const SAFE_COLUMNS =
   "id, organization_id, provider, label, api_key_last4, base_url, validated_at, validation_error, models_available, is_active, created_by, created_at, updated_at";
 
 const createSchema = z.object({
-  // Derived from `lib/ai/pontos/provedores.ts`, the single list since migration
+  // Derived from `lib/ai/points/provedores.ts`, the single list since migration
   // 0127.
   provider: z.enum([...IDS_WITH_KEYS, ...SERVICE_IDS]),
   label: z.string().trim().min(1).max(80),

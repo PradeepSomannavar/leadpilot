@@ -13,7 +13,7 @@ import {
   DECISION_PROVIDER_IDS,
   CONVERSATION_PROVIDERS,
   DECISION_PROVIDERS,
-} from "@/lib/ai/pontos/provedores";
+} from "@/lib/ai/points/provedores";
 import { buildModel } from "@/lib/ai/runtime/agent";
 import { POST as reconciliarAgente } from "@/app/api/v1/ai/agents/[id]/reconcile/route";
 
@@ -111,7 +111,7 @@ describe("only the KEY surfaces require union", () => {
     /\b(PROVIDERS_WITH_KEYS|IDS_WITH_KEYS|DECISION_PROVIDERS|DECISION_PROVIDER_IDS|ProviderWithKey|isDecisionProvider)\b/;
 
   const DECLARED = [
-    "lib/ai/pontos/provedores.ts",
+    "lib/ai/points/provedores.ts",
     "lib/ai/provider-validators.ts",
     "lib/ai/log-invocation.ts",
     "lib/ai/decision/credencial.ts",
@@ -138,7 +138,7 @@ describe("only the KEY surfaces require union", () => {
     .sort();
 
   it("the scan sees the code (positive control)", () => {
-    expect(use).toContain("lib/ai/pontos/provedores.ts");
+    expect(use).toContain("lib/ai/points/provedores.ts");
   });
 
   it("no one outside the declared list uses the union", () => {
@@ -162,7 +162,7 @@ describe("only the KEY surfaces require union", () => {
     }
     expect(APELIDO.test("const provedor = PROVIDERS_WITH_KEYS.find((p) => p.id === x);")).toBe(false);
     const apelidam = use.filter(
-      (c) => c !== "lib/ai/pontos/provedores.ts" && APELIDO.test(readFileSync(c, "utf8")),
+      (c) => c !== "lib/ai/points/provedores.ts" && APELIDO.test(readFileSync(c, "utf8")),
     );
     expect(apelidam, "use o nome da lista (ProviderWithKey), não um apelido").toEqual([]);
   });

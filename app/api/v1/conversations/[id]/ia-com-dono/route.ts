@@ -14,7 +14,7 @@ import { roleAtLeast } from "@/lib/auth/types";
 import {
   AI_WITH_OWNER_KEY,
   metadataWithAiWithOwnerMode,
-} from "@/lib/ai/elegibilidade/ia-com-dono";
+} from "@/lib/ai/eligibility/ia-com-dono";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Conversation } from "@/lib/types/messaging";

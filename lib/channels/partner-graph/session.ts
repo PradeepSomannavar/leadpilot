@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { initialChannelMetadata } from "@/lib/ai/elegibilidade/pre-go-live";
+import { initialChannelMetadata } from "@/lib/ai/eligibility/pre-go-live";
 
 import { CHANNEL_PROVIDER_DATAFY } from "../capabilities";
 import { reactivateChannelSession } from "../reactivate";

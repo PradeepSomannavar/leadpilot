@@ -2,8 +2,8 @@
 import { closePool as fecharPoolPostgres, closeAllPools as fecharTodosPostgres, getPool, testConnection as testarPostgres } from "./conexao";
 import type { TestResult } from "./conexao";
 import { createPostgresDialect, type Dialect } from "./dialeto";
-import { createMysqlDialect } from "./dialetos/mysql/dialeto";
-import { closeMysqlPool, closeAllMysqlPools, testMysqlConnection } from "./dialetos/mysql/conexao";
+import { createMysqlDialect } from "./dialects/mysql/dialeto";
+import { closeMysqlPool, closeAllMysqlPools, testMysqlConnection } from "./dialects/mysql/conexao";
 import type { ExternalConnection, DatabaseType } from "./types";
 
 export type { TestResult };

@@ -1,6 +1,6 @@
 
 
-import { doesModeProtectOwner } from "@/lib/ai/elegibilidade/ia-com-dono";
+import { doesModeProtectOwner } from "@/lib/ai/eligibility/ia-com-dono";
 
 
 export const MIN_DEADLINE_MINUTES = 5;

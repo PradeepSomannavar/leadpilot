@@ -42,8 +42,8 @@ import { clientIpForInet } from "@/lib/http/ip-do-cliente";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
 import { openCardReusedByLeadCapture } from "@/lib/automation/captacao-reusa-card-aberto";
 import { ApiError } from "@/lib/api/types";
-import { authorizeLeadCaptureForAi, leadCaptureFields } from "@/lib/ai/elegibilidade/formulario";
-import { authorizeContactForAi } from "@/lib/ai/elegibilidade/autorizacao";
+import { authorizeLeadCaptureForAi, leadCaptureFields } from "@/lib/ai/eligibility/formulario";
+import { authorizeContactForAi } from "@/lib/ai/eligibility/autorizacao";
 import { kickLocalPipeline } from "@/lib/dev/kick-local-pipeline";
 import {
   normalizeNumericFields,

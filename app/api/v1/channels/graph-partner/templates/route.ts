@@ -18,8 +18,8 @@ import {
   type ChannelProvider,
   type ChannelSessionRef,
 } from "@/lib/channels";
-import { graphPartnerChannelEnabled } from "@/lib/channels/graph-parceiro/credentials";
-import { findGraphPartnerSession } from "@/lib/channels/graph-parceiro/session";
+import { graphPartnerChannelEnabled } from "@/lib/channels/partner-graph/credentials";
+import { findGraphPartnerSession } from "@/lib/channels/partner-graph/session";
 import { deleteActionSchema, editActionSchema, executeManagement } from "@/lib/channels/gestao-de-modelos";
 import { slotKey } from "@/lib/channels/meta/build-components";
 import { hashContract } from "@/lib/channels/meta/contract-hash";

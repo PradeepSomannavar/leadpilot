@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 
-import { adapter as adaptadorPadrao } from "@/lib/billing/provedores";
-import { ProviderError, type BillingAdapter } from "@/lib/billing/provedores/contrato";
+import { adapter as adaptadorPadrao } from "@/lib/billing/providers";
+import { ProviderError, type BillingAdapter } from "@/lib/billing/providers/contrato";
 import { planOverage, readOrganizationUsage } from "@/lib/billing/uso";
 import { calculateProration, NO_PLAN_SWITCH } from "@/lib/billing/prorata";
 import { companyDashboardUrl } from "@/lib/billing/url";

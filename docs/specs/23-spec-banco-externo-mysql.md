@@ -108,9 +108,9 @@ CONFIRMED metadata `{label, host, port, ssl_mode}`) starts recording `db_type` a
 | Archive | Change |
 |---|---|
 | `types.ts` | `TipoBanco = "postgres" \| "mysql"` (new symbol); field `dbType` in `ConexaoExterna`. `ModoTls` unchanged. |
-| `lib/external-db/dialetos/mysql/conexao.ts` (new) | Pool `mysql2/promise` per connection; `testarConexao` with disposable `SELECT 1`; `SHOW GRANTS` of the privilege warning (D5). Own folder not to be confused with `conexao.ts`. |
-| `lib/external-db/dialetos/mysql/introspeccao.ts` (new) | Same contract `TabelaExterna`; see introspection section. |
-| `lib/external-db/dialetos/mysql/leitura.ts` (new) | `montarConsulta()` from dialect: crasis, `?`, `ESCAPE '!'`; full expression in "`contem` / `comeca_com` in MySQL". |
+| `lib/external-db/dialects/mysql/conexao.ts` (new) | Pool `mysql2/promise` per connection; `testarConexao` with disposable `SELECT 1`; `SHOW GRANTS` of the privilege warning (D5). Own folder not to be confused with `conexao.ts`. |
+| `lib/external-db/dialects/mysql/introspeccao.ts` (new) | Same contract `TabelaExterna`; see introspection section. |
+| `lib/external-db/dialects/mysql/leitura.ts` (new) | `montarConsulta()` from dialect: crasis, `?`, `ESCAPE '!'`; full expression in "`contem` / `comeca_com` in MySQL". |
 | `conexao.ts` | Turn **facade**: choose the dialect using `dbType`. Pool key: today `chaveDaConexao` = id, version (`updated_at`), host, port, bank, user and TLS mode (`conexao.ts:35-37`, CONFIRMED) — phase 1 only **ADD** `dbType`. `fecharPool(id)` and `fecharTodosOsPools()` proceed to drop the connection's dialect pool (and all dialects, plural). `fecharTodosOsPools` callers today: `lib/external-db/conexao.test.ts:3,27` only (CONFIRMED by `grep` in lib/app/workers/tests/hooks at `main` `17a67d3da`) — no product callers change. |
 | `introspeccao.ts` / `leitura.ts` | They saw a facade by `dbType`. Current PostgreSQL tests (`leitura.test.ts`, `introspeccao.test.ts`, `conexao.test.ts`, `credenciais.test.ts`, `guardas.test.ts`, `schemas.test.ts`) remain as is. |
 | `acesso.ts` | Returns `{ ok: true; conexao; dialeto }` instead of `{ ...; pool: pg.Pool }` (already in Slice 2a). Revalidation of unchanged host and module gate. |
@@ -199,7 +199,7 @@ and `set local idle_in_transaction_session_timeout` (`conexao.ts:134-137`, CONFI
 | `idle_in_transaction_session_timeout` | No direct equivalent — INFERRED (documentation, not measured). Accept: InnoDB read consistent (MVCC) does not hang waiting for write lock. | Approximate parity at no cost. |
 | MyISAM (any crash) | **MEASURED**: INSERT is also refused in MyISAM. **NOT MEASURED**: the effect of read locks in MyISAM (INFERRED, documentation: MyISAM locks the entire table on read). | Don't promise what hasn't been measured. |
 
-### MySQL Introspection (`lib/external-db/dialetos/mysql/introspeccao.ts`)
+### MySQL Introspection (`lib/external-db/dialects/mysql/introspeccao.ts`)
 
 Decisions (checked the PG's SQL at `lib/external-db/introspeccao.ts:35-64`; the MySQL side is
 INFERRED — documentation, not measured):

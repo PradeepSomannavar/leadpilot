@@ -20,8 +20,8 @@ const { criarDialetoMysqlMock: createDialectMysqlMock, testarMysql: checkMysql, 
   fecharMysql: vi.fn(async () => undefined),
   fecharTodosMysql: vi.fn(async () => undefined),
 }));
-vi.mock("./dialetos/mysql/dialeto", () => ({ createMysqlDialect: createDialectMysqlMock }));
-vi.mock("./dialetos/mysql/conexao", () => ({
+vi.mock("./dialects/mysql/dialeto", () => ({ createMysqlDialect: createDialectMysqlMock }));
+vi.mock("./dialects/mysql/conexao", () => ({
   testMysqlConnection: checkMysql,
   closeMysqlPool: closeMysql,
   closeAllMysqlPools: closeAllMysql,

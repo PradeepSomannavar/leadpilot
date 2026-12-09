@@ -19,11 +19,11 @@ vi.mock("@/lib/audit", () => ({ audit: deps.audit }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: deps.admin }));
 vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: deps.modulo }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: deps.rate }));
-vi.mock("@/lib/external-db/receitas/instancias", () => ({
+vi.mock("@/lib/external-db/recipes/instancias", () => ({
   readRecipesFromDatabase: deps.receitas,
 }));
-vi.mock("@/lib/external-db/receitas/registro", () => ({ receitaDe: deps.receitaDe }));
-import type { receitaDe } from "@/lib/external-db/receitas/registro";
+vi.mock("@/lib/external-db/recipes/registro", () => ({ receitaDe: deps.receitaDe }));
+import type { receitaDe } from "@/lib/external-db/recipes/registro";
 vi.mock("@/lib/external-db/acesso", () => ({ openAccess: deps.acessar }));
 
 import { POST } from "./route";

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { synthesizeVoice } from "@/lib/ai/voz/sintetizar";
+import { synthesizeVoice } from "@/lib/ai/voice/sintetizar";
 
 function answerOfAudio(bytes: number[], contentType = "audio/mpeg") {
   return new Response(new Uint8Array(bytes), {

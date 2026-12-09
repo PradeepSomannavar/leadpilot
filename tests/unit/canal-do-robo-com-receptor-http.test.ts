@@ -31,7 +31,7 @@ vi.mock("@/lib/webhooks/secrets", () => ({
   decryptWebhookSecret: async (_a: unknown, encrypted: string) => encrypted.replace(/^enc:/, ""),
 }));
 vi.mock("@/lib/channels/reactivate", () => ({ reactivateChannelSession: async () => ({ error: null }) }));
-vi.mock("@/lib/ai/elegibilidade/pre-go-live", () => ({ initialChannelMetadata: () => ({}) }));
+vi.mock("@/lib/ai/eligibility/pre-go-live", () => ({ initialChannelMetadata: () => ({}) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 vi.mock("@/lib/channels/bot/credentials", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/channels/bot/credentials")>();

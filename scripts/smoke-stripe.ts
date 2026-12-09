@@ -4,7 +4,7 @@
 
 import { randomUUID } from "node:crypto";
 
-import { createStripeAdapter, inForm, stripeKeyMode, STRIPE_API_BASE, STRIPE_VERSION } from "@/lib/billing/provedores/stripe";
+import { createStripeAdapter, inForm, stripeKeyMode, STRIPE_API_BASE, STRIPE_VERSION } from "@/lib/billing/providers/stripe";
 
 const key = process.env.STRIPE_TEST_SECRET_KEY ?? "";
 if (!key) {

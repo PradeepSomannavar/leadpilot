@@ -13,7 +13,7 @@ import {
   type DecisionInput,
   type ChoiceSource,
   type BindingRow,
-} from "@/lib/ai/pontos/resolver";
+} from "@/lib/ai/points/resolver";
 
 const PATTERN = { provider: "anthropic", defaultModel: "claude-sonnet-5" };
 
@@ -155,7 +155,7 @@ describe("model and credential come from the SAME place (PR #151)", () => {
 describe("the decision explains itself", () => {
   it("every possible origin has a written explanation for the user", () => {
     const source = readFileSync(
-      join(process.cwd(), "lib/ai/pontos/resolver.ts"),
+      join(process.cwd(), "lib/ai/points/resolver.ts"),
       "utf-8",
     );
     const union = /export type ChoiceSource =([^;]+);/.exec(source)?.[1] ?? "";

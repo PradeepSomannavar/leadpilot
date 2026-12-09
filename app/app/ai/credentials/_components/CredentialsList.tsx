@@ -9,8 +9,8 @@ import {
   isSupportedProvider,
   PROVIDERS_WITH_KEYS,
   type ProviderWithKey,
-} from "@/lib/ai/pontos/provedores";
-import { SERVICE_PROVIDERS } from "@/lib/ai/pontos/provedores-de-servico";
+} from "@/lib/ai/points/provedores";
+import { SERVICE_PROVIDERS } from "@/lib/ai/points/provedores-de-servico";
 import {
   credentialStatus,
   useCredentialsList,

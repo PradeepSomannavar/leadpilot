@@ -8,7 +8,7 @@ import {
   readCodexLoginRenewingIfDue,
   renewSubscriptionOnTurn,
 } from "@/lib/ai/credentials/login-codex";
-import { callWithSingleRetryOn401 } from "@/lib/ai/pontos/renovacao-da-assinatura";
+import { callWithSingleRetryOn401 } from "@/lib/ai/points/renovacao-da-assinatura";
 import { syncSubscriptionNotice } from "@/lib/ai/credentials/aviso-da-assinatura";
 
 vi.mock("ai", () => ({

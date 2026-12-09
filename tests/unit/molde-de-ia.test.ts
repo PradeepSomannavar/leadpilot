@@ -10,7 +10,7 @@ import {
   summarizeTemplate,
   type TemplateBinding,
 } from "@/lib/ai/molde-de-ia";
-import { IDS_WITH_KEYS, SUBSCRIPTION_PROVIDER, DECISION_PROVIDER_IDS } from "@/lib/ai/pontos/provedores";
+import { IDS_WITH_KEYS, SUBSCRIPTION_PROVIDER, DECISION_PROVIDER_IDS } from "@/lib/ai/points/provedores";
 import { readEnvironment } from "@/lib/installation/ambiente";
 
 const ROOT = join(__dirname, "..", "..");

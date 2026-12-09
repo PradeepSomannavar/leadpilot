@@ -30,7 +30,7 @@ import {
   templateHorizonMs,
   templateTouches,
   type FollowupTemplate,
-} from "@/lib/followup/modelos";
+} from "@/lib/followup/templates";
 import { Clock, PaperPlaneTilt } from "@/lib/ui/icons";
 
 /** The TEMPLATE GALLERY — the entry point for a clinic starting from scratch. */

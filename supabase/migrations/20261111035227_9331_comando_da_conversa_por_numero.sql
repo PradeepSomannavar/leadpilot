@@ -21,7 +21,7 @@
 --
 -- A régua NÃO é nova: é a MESMA que o dreno já aplica antes de gastar
 -- (`lib/ai/agents/quem-atende-a-sessao.ts`, `haQuemAtendaASessao`) mais o
--- portão de pré-go-live (`lib/ai/elegibilidade/pre-go-live.ts`,
+-- portão de pré-go-live (`lib/ai/eligibility/pre-go-live.ts`,
 -- `numeroPodeTestar`). O que muda é quem pode perguntá-la: até aqui só o
 -- TypeScript do worker, porque a resposta exigia ler `ai_agents`,
 -- `ai_agent_versions` e `ai_routers` — tabelas fora do alcance de um campo
@@ -114,7 +114,7 @@ begin
   end if;
 
   -- (b) O CANAL ESTÁ EM PRÉ-GO-LIVE? Espelho de `numeroPodeTestar`
-  -- (lib/ai/elegibilidade/pre-go-live.ts): a lista do canal é a ÚNICA
+  -- (lib/ai/eligibility/pre-go-live.ts): a lista do canal é a ÚNICA
   -- autorização positiva, e o nono dígito é comparado nas duas direções por
   -- `fn_telefone_variantes` — a mesma função que o resto do banco usa.
   select s.metadata

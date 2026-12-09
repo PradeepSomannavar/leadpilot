@@ -21,7 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useT } from "@/hooks/i18n/useT";
-import { normalizeVoiceId, voiceIdIssue } from "@/lib/ai/voz/voice-id";
+import { normalizeVoiceId, voiceIdIssue } from "@/lib/ai/voice/voice-id";
 
 import { WhereTextIsProcessed } from "../../_components/OndeOTextoEProcessado";
 import { MapsCard } from "./CartaoDeMapas";
@@ -680,7 +680,7 @@ function PointCard({
   const providerModels = data.modelos.filter((m) => m.provider === provider);
   const credsDoProvider = data.credenciais.filter((c) => c.provider === provider);
   // A custom endpoint only makes sense for an OpenAI-compatible provider,
-  // matching the condition in `lib/ai/pontos/provedores.ts` and ...
+  // matching the condition in `lib/ai/points/provedores.ts` and ...
   const pointProvider = data.provedores.find((p) => p.id === provider);
   const supportsCustomEndpoint = pointProvider?.aceitaEndpointProprio === true;
 

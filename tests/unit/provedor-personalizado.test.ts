@@ -5,7 +5,7 @@ import { createDefaultRegistry } from "@/lib/agent-engine/edge/llm/providers";
 import { buildModel } from "@/lib/ai/runtime/agent";
 import { describeValidationError } from "@/lib/ai/credentials/erro-de-validacao";
 import { validateCustomKey, validateProviderKey } from "@/lib/ai/provider-validators";
-import { IDS_WITH_KEYS, CONVERSATION_PROVIDERS, PROVIDER_BY_ID } from "@/lib/ai/pontos/provedores";
+import { IDS_WITH_KEYS, CONVERSATION_PROVIDERS, PROVIDER_BY_ID } from "@/lib/ai/points/provedores";
 import { fetchOrganizationDestination } from "@/lib/automation/destinos-internos-autorizados";
 
 const dns = vi.hoisted(() => ({

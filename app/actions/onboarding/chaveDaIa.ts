@@ -5,12 +5,12 @@ import { revalidatePath } from "next/cache";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { saveCredential, SUBSCRIPTION_LOGIN_ONLY_MESSAGE } from "@/lib/ai/credentials/guardar";
-import { setOrganizationAiDefault } from "@/lib/ai/pontos/padrao-da-organizacao";
-import { PROVIDER_IDS } from "@/lib/ai/pontos/provedores";
+import { setOrganizationAiDefault } from "@/lib/ai/points/padrao-da-organizacao";
+import { PROVIDER_IDS } from "@/lib/ai/points/provedores";
 import {
   PROVIDER_DISABLED_MESSAGE,
   isProviderDisabledForInstallation,
-} from "@/lib/ai/pontos/provedores-oferecidos";
+} from "@/lib/ai/points/provedores-oferecidos";
 import { requireOnboardingCtx, OnboardingError } from "./_shared";
 
 export type KeyResult =

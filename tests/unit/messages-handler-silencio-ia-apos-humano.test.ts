@@ -15,7 +15,7 @@ const generation = vi.hoisted(() => ({ run: async () => ({ ok: true as const, te
 vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({ generateFormOutreach: () => generation.run() }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => ({}) }));
 vi.mock("@/lib/automation/dados-do-formulario", () => ({ formDataFromContext: async () => ({ dados: {}, origem: "form", origemDaAbordagem: "formulario" }) }));
-vi.mock("@/lib/ai/elegibilidade/autorizacao", () => ({ authorizeContactForAi: generation.authorize }));
+vi.mock("@/lib/ai/eligibility/autorizacao", () => ({ authorizeContactForAi: generation.authorize }));
 const pacing = vi.hoisted(() => ({ run: async () => {} }));
 vi.mock("@/lib/automation/throttle", () => ({ spaceOutSend: () => pacing.run(), checkDailyLimit: vi.fn() }));
 

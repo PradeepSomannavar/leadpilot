@@ -6,8 +6,8 @@ import {
   readKeywordFilter,
 } from "@/lib/agent-engine/agent/palavra-chave-do-gatilho";
 import { isAgentServing, type AgentFacts } from "@/lib/ai/agents/no-ar";
-import { decideConversationEligibilityViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
-import { authorizationTtlMs } from "@/lib/ai/elegibilidade/gate";
+import { decideConversationEligibilityViaSupabase } from "@/lib/ai/eligibility/consulta-supabase";
+import { authorizationTtlMs } from "@/lib/ai/eligibility/gate";
 import { conversationControl } from "@/lib/inbox/comando-da-conversa";
 import { resolveRoutingByNumber } from "@/lib/routing/decide";
 import { isOnDuty } from "@/lib/routing/eligibility";

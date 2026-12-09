@@ -8,8 +8,8 @@ import {
   JEV_NEXT_STEPS,
 } from "@/lib/ai/decision/textos";
 import { FIELD_CHECK, CUSTOMER_REQUESTS } from "@/lib/ai/decision/tarefas";
-import { POINT_BY_ID } from "@/lib/ai/pontos/registro";
-import { SOURCE_EXPLANATION } from "@/lib/ai/pontos/resolver";
+import { POINT_BY_ID } from "@/lib/ai/points/registro";
+import { SOURCE_EXPLANATION } from "@/lib/ai/points/resolver";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 

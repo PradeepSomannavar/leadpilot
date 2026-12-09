@@ -8,7 +8,7 @@
 -- em conversations) emite `conversation.routing_requested` e o `routing-worker`
 -- entrega a conversa a uma pessoa em menos de 1 min — antes de a IA qualificar.
 -- A atribuição grava `assignee_kind = 'user'` e o gate da IA cala o agente com o
--- motivo `conversa_de_humano` (`lib/ai/elegibilidade/gate.ts`): a própria fila
+-- motivo `conversa_de_humano` (`lib/ai/eligibility/gate.ts`): a própria fila
 -- desligava a IA que deveria qualificar.
 --
 -- ─── O que mudou em relação ao #4238 (doc 311, alternativa A) ───────────────

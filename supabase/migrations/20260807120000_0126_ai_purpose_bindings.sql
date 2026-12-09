@@ -2,7 +2,7 @@
 -- 0126 — ONDE A ESCOLHA DE MODELO DE CADA PONTO DO SISTEMA PASSA A MORAR.
 --
 -- O problema: o DeskcommCRM chama modelo em 23 lugares (catalogados em
--- lib/ai/pontos/registro.ts) e a escolha de QUAL modelo estava espalhada por
+-- lib/ai/points/registro.ts) e a escolha de QUAL modelo estava espalhada por
 -- três pilhas que não se falam e por sete variáveis de ambiente. Não havia
 -- superfície para configurar, então o operador não conseguia nem descobrir
 -- quem usava o quê, nem corrigir quando um ponto falhava.
@@ -28,7 +28,7 @@ create table if not exists public.ai_purpose_bindings (
   id uuid primary key default gen_random_uuid(),
   organization_id uuid not null references public.organizations(id) on delete cascade,
 
-  -- id do ponto em lib/ai/pontos/registro.ts (= `purpose` do seam, quando passa por ele)
+  -- id do ponto em lib/ai/points/registro.ts (= `purpose` do seam, quando passa por ele)
   purpose text not null,
 
   provider text not null,
@@ -83,7 +83,7 @@ create trigger ai_purpose_bindings_updated_at
 
 comment on table public.ai_purpose_bindings is
   'Migration 0126: qual provedor/credencial/modelo cada ponto do sistema que usa IA deve usar, '
-  'por organização. O catálogo dos pontos vive em lib/ai/pontos/registro.ts e o par é vigiado por '
+  'por organização. O catálogo dos pontos vive em lib/ai/points/registro.ts e o par é vigiado por '
   'tests/unit/pontos-de-ia-completude.test.ts. Ausência de linha = comportamento padrão (variável '
   'de ambiente do ponto, depois organizations.settings.llm).';
 

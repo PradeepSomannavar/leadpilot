@@ -5,14 +5,14 @@ import type { NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { authorizeCron } from "@/lib/auth/cron-auth";
-import { closeAnsweredCustomerNotices } from "@/lib/channels/historico/avisos-da-queda";
-import { CALL_MARGIN_MS, CALL_DEADLINE_MS } from "@/lib/channels/historico/prazo";
+import { closeAnsweredCustomerNotices } from "@/lib/channels/history/avisos-da-queda";
+import { CALL_MARGIN_MS, CALL_DEADLINE_MS } from "@/lib/channels/history/prazo";
 import {
   openDisconnectionRecoveries,
   operatingOrganizations,
   preparePendingRecoveries,
-} from "@/lib/channels/historico/quedas";
-import { runRound, DEFAULT_LIMIT } from "@/lib/channels/historico/rodada";
+} from "@/lib/channels/history/quedas";
+import { runRound, DEFAULT_LIMIT } from "@/lib/channels/history/rodada";
 import { idleResource } from "@/lib/cron/piso-ocioso";
 import { logger } from "@/lib/logger";
 import { OPERATING_STATUS, isOperating, embeddedOrgStatus } from "@/lib/organization/operante";

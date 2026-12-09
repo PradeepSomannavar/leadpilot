@@ -9,7 +9,7 @@ import {
   pauseAiForManualCustomerServiceDetailed,
   type PauseFailure,
 } from "./atendimento-manual";
-import { decideEligibility, normalizeTimestamp } from "@/lib/ai/elegibilidade/gate";
+import { decideEligibility, normalizeTimestamp } from "@/lib/ai/eligibility/gate";
 import { logger } from "@/lib/logger";
 
 function filesOfIngestion(): string[] {

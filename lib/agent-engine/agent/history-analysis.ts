@@ -10,7 +10,7 @@ import {
   qualificationFilled,
   type HistoryMessageForAnalysis,
   type AnalysisSkipReason,
-} from "@/lib/channels/historico/analise";
+} from "@/lib/channels/history/analise";
 import { resolveActiveLeadForContact, type LeadCandidate } from "@/lib/leads/active-lead";
 import { recalculateLeadScore } from "@/lib/leads/score-writer";
 

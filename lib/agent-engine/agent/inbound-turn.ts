@@ -51,7 +51,7 @@ import { WahaChannelAdapter } from '../edge/channel/waha-adapter';
 // egress de canal — o envio em si vai pelo adapter (ChannelAdapter). Ver F2-25.
 import { applySendOutcome } from '../edge/crm/send-message';
 import { voiceReplyBlock, resolveTurnVoice } from './voz-do-turno';
-import { textToSpeak } from '@/lib/ai/voz/texto-falavel';
+import { textToSpeak } from '@/lib/ai/voice/texto-falavel';
 import {
   LlmBudgetExceededError,
   runModelCall,
@@ -329,7 +329,7 @@ import { organizationTimeZone } from './fuso-da-org';
 import { holidayBlock, isNationalHolidayInTimeZone, readTurnHoliday } from './feriado-nacional';
 import { localizedBlocks, languageDirective, localizedTools } from './idioma-do-turno';
 import { renderNow } from '@/lib/time/agora';
-import { decideConversationEligibility } from '@/lib/ai/elegibilidade/consulta-pg';
+import { decideConversationEligibility } from '@/lib/ai/eligibility/consulta-pg';
 import {
   noteLastSeenInbound,
   hasReplyBecomeStale,

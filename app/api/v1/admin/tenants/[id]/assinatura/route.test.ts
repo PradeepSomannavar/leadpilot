@@ -24,10 +24,10 @@ vi.mock("@/lib/installation/modulos", async (importOriginal) => ({
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.banco.cliente }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
-vi.mock("@/lib/billing/provedores", () => ({ adapter: () => h.adaptador }));
+vi.mock("@/lib/billing/providers", () => ({ adapter: () => h.adaptador }));
 
 import { PlatformAdminWriteDenied } from "@/lib/auth/requirePlatformAdmin";
-import { ProviderError } from "@/lib/billing/provedores/contrato";
+import { ProviderError } from "@/lib/billing/providers/contrato";
 
 import { DELETE, PATCH, POST } from "./route";
 

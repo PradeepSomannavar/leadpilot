@@ -6,7 +6,7 @@ import {
   patternPath,
   tokenPort,
   type PortPattern,
-} from "@/lib/auth/portas-de-token/porta";
+} from "@/lib/auth/token-entry-points/porta";
 
 const UUID = "3f2b8c1e-9a4d-4e7b-8c21-0d5e6f7a8b9c";
 const OTHER_UUID = "7a1c5e90-2b3d-4f68-9a0e-1c2d3e4f5a6b";

@@ -15,7 +15,7 @@ import {
   type PlatformAdminContext,
 } from "@/lib/auth/requirePlatformAdmin";
 import { readTenantOrganization, readPlan, reactivateIfSuspendedForBilling } from "@/lib/billing/dono";
-import { adapter } from "@/lib/billing/provedores";
+import { adapter } from "@/lib/billing/providers";
 import { switchOrganizationPlan } from "@/lib/billing/troca";
 import type { SubscriptionState, BillingProvider } from "@/lib/billing/vocabulario";
 import { requireSupportWrite } from "@/lib/impersonate/support";

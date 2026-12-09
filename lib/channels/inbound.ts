@@ -12,13 +12,13 @@ import {
   CHANNEL_PROVIDER_TELEGRAM,
   CHANNEL_PROVIDER_ZERNIO,
 } from "./capabilities";
-import { graphPartnerChannelEnabled } from "./graph-parceiro/credentials";
-import { sessionGraphPartnerRefs } from "./graph-parceiro/session";
+import { graphPartnerChannelEnabled } from "./partner-graph/credentials";
+import { sessionGraphPartnerRefs } from "./partner-graph/session";
 import {
   SIGNATURE_HEADER,
   HEADER_TIMESTAMP,
   verifyGraphPartnerSignature,
-} from "./graph-parceiro/webhook";
+} from "./partner-graph/webhook";
 import { synchronizeConnectionHealth } from "./health";
 import { readMetaEnvelope } from "./meta/envelope";
 import { notifyTemplateStatus, noticeOutcome } from "./meta/aviso-do-modelo";

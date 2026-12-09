@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type * as PkceDaAssinatura from "@/lib/ai/pontos/pkce-da-assinatura";
+import type * as PkceDaAssinatura from "@/lib/ai/points/pkce-da-assinatura";
 
 const { SEGREDO: SECRET, ORG, PESSOA: PERSON } = vi.hoisted(() => ({
   SEGREDO: "segredo-de-teste-com-mais-de-16-caracteres",
@@ -65,7 +65,7 @@ const switchValue = vi.hoisted(() =>
     expires_at: null,
   })),
 );
-vi.mock("@/lib/ai/pontos/pkce-da-assinatura", async (importOriginal) => ({
+vi.mock("@/lib/ai/points/pkce-da-assinatura", async (importOriginal) => ({
   ...(await importOriginal<typeof PkceDaAssinatura>()),
   exchangeCodeForTokens: switchValue,
 }));
@@ -74,7 +74,7 @@ import { connectCodexLogin } from "@/app/actions/settings/conectarLoginCodex";
 import { audit } from "@/lib/audit";
 import { readCodexLogin } from "@/lib/ai/credentials/login-codex";
 import { issueState } from "@/lib/calendar/google/estado";
-import { SIWC_DYNAMIC_CLIENT, readPastedCallback } from "@/lib/ai/pontos/pkce-da-assinatura";
+import { SIWC_DYNAMIC_CLIENT, readPastedCallback } from "@/lib/ai/points/pkce-da-assinatura";
 
 const VERIFIER = "v".repeat(60);
 

@@ -105,4 +105,4 @@ mistakes:
 - CRM availability: `curl -sSI https://SEU_DOMINIO/app | head -1` returns `HTTP/2 307`. The root
   returns `200` because it is a public page.
 - Plan-change rules: top comment in `lib/billing/troca.ts`.
-- Billing providers: `lib/billing/provedores/`.
+- Billing providers: `lib/billing/providers/`.

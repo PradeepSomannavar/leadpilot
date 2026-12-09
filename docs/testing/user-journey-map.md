@@ -489,7 +489,7 @@ Code context: the follow-up engine has been intact since 0054, and even then
 a new installation has NO flow at all — having the first required opening the
 builder and draw node, branch and deadline for free, in addition to writing the texts. It is
 first impression (`[P0]`) for this reason: the empty screen promises "without depending on
-someone remember to send a message" and doesn't deliver anything. `lib/followup/modelos/`
+someone remember to send a message" and doesn't deliver anything. `lib/followup/templates/`
 brings the four clinical days (consultation, examination, surgery, absence) and the
 gallery installs one of them as a DRAFT, with the trigger already armed.
 
@@ -506,7 +506,7 @@ that appears in the constructor is that of the catalogue, recorded by the actual
 | J31.5 | Step model without chosen step | "Install" button stuck; the route refuses with `trigger_stage_missing` | **UNIT/ROUTE PASS**, screen **NOT MEASURE** |
 | J31.6 | Install the same model twice | "Already installed" seal; route responds 409 naming existing flow | **UNIT/ROUTE PASS**, screen **NOT MEASURE** |
 | J31.7 | Viewer on screen | can't see the gallery (`canWrite`) | **NOT MEASURED ON SCREEN** |
-| J31.8 | Every model in the catalog is publishable | `validateFlowForPublish` approves all 4 without error | **PASS** — `lib/followup/modelos/modelos.test.ts` |
+| J31.8 | Every model in the catalog is publishable | `validateFlowForPublish` approves all 4 without error | **PASS** — `lib/followup/templates/modelos.test.ts` |
 
 ⚠️ **What the gallery DOES NOT do, and the screen says:** publish and set up the flow on the agent
 they continue to be acts of people. Without a PUBLISHED agent with the pointer in
@@ -1204,7 +1204,7 @@ that wasn't hers.
 `channel_sessions.metadata.ai_gate = 'allowlist'` (absent / `'open'` =
 today's behavior). With gate, the AI only responds when
 `contacts.ai_authorized_at` is set (by an eligible source) and within the
-window `AI_ALLOWLIST_TTL_DAYS`. The decision is `lib/ai/elegibilidade/gate.ts`
+window `AI_ALLOWLIST_TTL_DAYS`. The decision is `lib/ai/eligibility/gate.ts`
 (pure), consulted by the drain (`lib/agent-engine/edge/crm/drain.ts`, decides
 enqueue) and in turn (`lib/agent-engine/agent/inbound-turn.ts`, decide
 rotate). Sources that authorize: Respondi webhook
@@ -1240,7 +1240,7 @@ green. For J20.19: `order by id desc` alone elects the OLD message — the
 invariant itself proves this in the sanity assertion.
 
 **Send path coverage (R1 — no shortcuts):** the gate
-(`lib/ai/elegibilidade/gate.ts`, pure rule) is consulted by ALL producers
+(`lib/ai/eligibility/gate.ts`, pure rule) is consulted by ALL producers
 auto-response: drain + agent-engine shift (`consulta-pg.ts`),
 `ai-response-worker` legacy, `enviarTextoFixoPendente`, `runAgent` legacy
 (`lib/ai/runtime/agent.ts`), `triggerHandoff` and the sentiment worker
@@ -1470,7 +1470,7 @@ panel suspended and reactivated companies.
 
 **Not covered by the screen:** suspension for non-payment and the
 payment at the hub (PR 3a); silent AI with a real published agent (the
-spec does not publish an agent — the one who proves the veto is `lib/ai/elegibilidade/gate.test.ts`,
+spec does not publish an agent — the one who proves the veto is `lib/ai/eligibility/gate.test.ts`,
 `tests/invariants/org-suspensa.test.ts` and gate control in the spec itself);
 APPROVE a request from LGPD via the hub (the spec opens the request, does not approve it).
 
@@ -1544,7 +1544,7 @@ It is P0 because it is the first impression of those who install it to sell: if 
 | Delay: notice in the Center and banner with the payment link; final notice; suspension only 48 hours after it | ditto | CI |
 | In the hub, "I've already paid" without paying does not reactivate; pay the reactive invoice alone, without a burst, with a review item | ditto | CI |
 | The double and the adapter speak the same language (headers, idempotence, basil forms, warning signature) | `tests/unit/cobranca-duble-fala-a-lingua-do-adaptador.test.ts` | unit |
-| The test base is only valid in loopback and with the app in loopback | `lib/billing/provedores/base-de-teste.test.ts` | unit |
+| The test base is only valid in loopback and with the app in loopback | `lib/billing/providers/base-de-teste.test.ts` | unit |
 | The living map has the money path from end to end | `tests/unit/mapas-de-arquitetura.test.ts` | unit |
 
 **Not covered by the screen:** publication (exchange of test key for production key, D-7); "Become exempt" with a live signature at the provider; the warning of 80% of the AI cap; the email for notifications (fresco does not have sending configured, and the checklist shows this); the cancellation of redacted org. Where they are proven: in the unit tests of the routes and the ruler (`lib/billing/regua.test.ts`, `lib/billing/estado.test.ts`) and in the invariants of PR 3a. The suspension uses indented dates in the bank, not fake clock: cron and ruler run with the real `now()`.
@@ -1606,7 +1606,7 @@ It is P0 because it is the first charge from those who sell to Brazilian custome
 | Pix paid: the notice arrives with the token and only wakes up reading (body `{id,type}`, null org, no headers, no signature, token out of line). No valid notice is left without a company (Subscribe's `SUBSCRIPTION_CREATED` finds the customer). Wrong token gets 401. Screen says "Up to date" | ditto | CI |
 | Cancel shows "You maintain access until DD/MM", the end of the paid period, read with `includeDeleted` | ditto | CI |
 | The /v3 dialect of the double and the adapter speak the same language: civil dates at the end of the day in SP, `existe` only with confirmed payment, future pendings generated after a payment in the double (the sandbox generates 1 at creation, measured; the background cadence was not measured), `nextDueDate` ≠ end of payment, storage of `trocarPlano` and the future pending with the new value, `includeDeleted`, automatic and manual webhook, key only in header, own User-Agent, production key that never leaves for the double | `tests/unit/cobranca-duble-fala-a-lingua-do-asaas.test.ts` | unit |
-| The traps in §6.2, one per case: leaked token, charge generated 40 days before, removed without `includeDeleted`, exchange with future pending, change of day in SP | `lib/billing/provedores/asaas.test.ts` | unit |
+| The traps in §6.2, one per case: leaked token, charge generated 40 days before, removed without `includeDeleted`, exchange with future pending, change of day in SP | `lib/billing/providers/asaas.test.ts` | unit |
 | The live map has Asaas in the same slot | `tests/unit/mapas-de-arquitetura.test.ts` | unit |
 | The real sandbox: the two bases, the User-Agent, the API webhook (or the manual) and the reconnection with the same URL, `includeDeleted`, the dates, the `nextDueDate` in addition to all the charges generated, how many are born straight away, the notifications from Asaas and the alphanumeric CNPJ | `scripts/smoke-asaas.ts` | outside the CI (owner's key); blocks the merge |
 
@@ -2030,7 +2030,7 @@ default agent, in an organization with the key at `.env`. Other than that, measu
 |---|---|---|
 | 1 | 🔴 **The indexer resolved the agent by ORGANIZATION** (`resolveAgent(organizationId)` → `is_default desc, created_at asc, limit 1`) and ignored the `agent_id` that the three issuers sent in the payload | With two assistants, the second's material never became excerpts. No error, no state, nothing on screen |
 | 2 | 🔴 **The knowledge screen was attached to `is_default = true`** — and every agent created by the interface is born `is_default: false` | any assistant's collection you created was unobtainable |
-| 3 | 🔴 **Registering the OpenAI key on the screen didn't enable anything.** `lib/ai/embed.ts` only read `process.env`, while `lib/ai/pontos/provedores.ts` promises on the screen that OpenAI is "necessary to index your material" | the person registered the key in AI › Credentials and the material remained frozen |
+| 3 | 🔴 **Registering the OpenAI key on the screen didn't enable anything.** `lib/ai/embed.ts` only read `process.env`, while `lib/ai/points/provedores.ts` promises on the screen that OpenAI is "necessary to index your material" | the person registered the key in AI › Credentials and the material remained frozen |
 | 4 | 🔴 **Without a key, the event was consumed forever.** The worker returned `skipped`, and `drain.ts` counts `skipped` as success | registering the key later did not recover what was left behind |
 | 5 | 🔴 **File upload extracted the text and DISCARDED** (`ingestPolicyFile` returned `{ chunkCount }` without persisting), and the route had no caller on the interface | the PDF would go up and the agent never knew what was in it |
 | 6 | 🔴 **Preparing one material overturned the other**: ingesting conversations and FAQs competed for the agent's only `active_kb_version_id` | whoever indexed last deleted the other's collection |

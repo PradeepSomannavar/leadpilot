@@ -131,7 +131,7 @@ CRONS="
 # está olhando o andamento. Barato quando não há importação rodando: uma
 # leitura e nada mais. A rota trava cada importação antes de rodar, então uma
 # rodada lenta que passe do minuto não roda em dobro. O -m (60) fica acima do
-# prazo da chamada (45 s, lib/channels/historico/prazo.ts) com folga para o
+# prazo da chamada (45 s, lib/channels/history/prazo.ts) com folga para o
 # banco; tests/unit/historico-cron.test.ts recusa se os dois se aproximarem.
 * * * * *|60|api/v1/cron/historico-import
 17 * * * *|60|api/v1/cron/contact-proposals-watcher

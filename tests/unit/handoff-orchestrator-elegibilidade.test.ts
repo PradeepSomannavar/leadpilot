@@ -8,7 +8,7 @@ const warnLeadCrm = vi.fn(async (..._a: unknown[]) => ({ avisado: true }));
 const decide = vi.fn();
 
 vi.mock("@/lib/ai/handoff/aviso-ao-lead", () => ({ notifyCrmLead: (...a: unknown[]) => warnLeadCrm(...a) }));
-vi.mock("@/lib/ai/elegibilidade/consulta-supabase", () => ({
+vi.mock("@/lib/ai/eligibility/consulta-supabase", () => ({
   decideConversationEligibilityViaSupabase: (...a: unknown[]) => decide(...a),
 }));
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));

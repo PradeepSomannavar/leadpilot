@@ -24,7 +24,7 @@ import {
 } from '@/lib/messaging/media/leitura-adiada';
 import { pendingDerivableMedia } from './midia-derivavel';
 import { hasSessionCoverage } from '@/lib/ai/agents/quem-atende-a-sessao';
-import { decideConversationEligibility } from '@/lib/ai/elegibilidade/consulta-pg';
+import { decideConversationEligibility } from '@/lib/ai/eligibility/consulta-pg';
 import { shouldYieldTurnToCallback } from '@/lib/followup/ceder-turno-ao-retorno';
 import { groupAllowsAi } from '@/lib/groups/ia-no-grupo';
 import { isOperating } from '@/lib/organization/operante';

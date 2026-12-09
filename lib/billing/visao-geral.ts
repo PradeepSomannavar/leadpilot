@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { installationProvider } from "@/lib/billing/configuracao";
-import { providerMode } from "@/lib/billing/provedores";
-import { billingTestBase } from "@/lib/billing/provedores/base-de-teste";
+import { providerMode } from "@/lib/billing/providers";
+import { billingTestBase } from "@/lib/billing/providers/base-de-teste";
 import { billingWebhookUrl } from "@/lib/billing/url";
 import type { Mode, BillingProvider } from "@/lib/billing/vocabulario";
 import { emailConfigured } from "@/lib/email/roteador";

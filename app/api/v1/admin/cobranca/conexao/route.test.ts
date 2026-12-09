@@ -30,13 +30,13 @@ vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => ({
 }));
 vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: async () => h.ligada }));
 vi.mock("@/lib/billing/url", () => ({ billingWebhookUrl: () => h.url }));
-vi.mock("@/lib/billing/provedores/base-de-teste", () => ({ billingTestBase: () => null }));
+vi.mock("@/lib/billing/providers/base-de-teste", () => ({ billingTestBase: () => null }));
 vi.mock("@/lib/billing/configuracao", () => ({
   installationProvider: async () => h.provedorAtual,
   providerKey: async () => h.chaveAntiga,
   webhookSecret: async () => h.segredoAntigo,
 }));
-vi.mock("@/lib/billing/provedores", () => ({
+vi.mock("@/lib/billing/providers", () => ({
   adapter: (_id: string, options?: { chave?: () => Promise<string | null> }) => {
     h.chaveUsada ??= options?.chave;
     return h.ad;
@@ -290,7 +290,7 @@ describe("billing connection", () => {
   });
 
   it("provider unavailable while registering webhook: 503 and nothing saved", async () => {
-    const { ProviderError: ProviderError } = await import("@/lib/billing/provedores/contrato");
+    const { ProviderError: ProviderError } = await import("@/lib/billing/providers/contrato");
     h.ad.prepararWebhook.mockRejectedValue(new ProviderError(503, "api_error", true));
     const res = await connect();
     expect((await providerError(res)).code).toBe("provedor_indisponivel");

@@ -30,7 +30,7 @@ vi.mock("@/lib/channels/pos-entrada", () => ({
   applyRecoveryEffects: espioes.recuperacao,
 }));
 vi.mock("@/lib/channels/marcar-conversa", () => ({ markConversationWithMessage: espioes.marcar }));
-vi.mock("@/lib/channels/historico/avisos-da-queda", () => ({
+vi.mock("@/lib/channels/history/avisos-da-queda", () => ({
   notifyUnansweredCustomer: notices.cliente,
   notifyRecoverySummary: notices.resumo,
   closeRecoverySummary: notices.fechar,
@@ -83,7 +83,7 @@ vi.mock("@/lib/waha/client", () => ({
   }),
 }));
 
-import { runRound } from "@/lib/channels/historico/rodada";
+import { runRound } from "@/lib/channels/history/rodada";
 
 const ORG = "org-1";
 const SESSION = "sess-1";

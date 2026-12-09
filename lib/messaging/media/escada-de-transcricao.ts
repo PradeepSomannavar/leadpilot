@@ -15,7 +15,7 @@
  *
  *  0. **ElevenLabs Scribe escolhido pela organização** — a única escolha que o
  *     painel oferece neste ponto (menu de `transcricao_de_audio` em
- *     `lib/ai/pontos/registro.ts`; o outro item é "Automático", a escada daqui
+ *     `lib/ai/points/registro.ts`; o outro item é "Automático", a escada daqui
  *     para baixo). Vem antes de tudo porque é escolha EXPLÍCITA de quem
  *     administra a organização, para ESTE ponto. Sem chave do ElevenLabs
  *     utilizável o degrau não existe e a escada segue — nunca um áudio mudo
@@ -62,7 +62,7 @@
  *
  * Por isso cada degrau devolve, junto do transcriber, o `anuncio` — provider e
  * modelo daquele degrau. A rota do painel roda esta escada e entrega a decisão
- * ao resolvedor (`lib/ai/pontos/resolver.ts`), que é quem fala com o operador:
+ * ao resolvedor (`lib/ai/points/resolver.ts`), que é quem fala com o operador:
  * UM lugar decide, os dois lados leem o mesmo lugar, e a régua em
  * `tests/unit/a-tela-e-o-motor-concordam-sobre-imagem.test.ts` compara os dois.
  *

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { PROVIDER_IDS } from "@/lib/ai/pontos/provedores";
+import { PROVIDER_IDS } from "@/lib/ai/points/provedores";
 import {
   SUBSCRIPTION_FALLBACK_PROVIDER,
   SUBSCRIPTION_PROVIDER,
@@ -10,7 +10,7 @@ import {
   fallbackProvider,
   type FailoverDecision,
   type FailureReason,
-} from "@/lib/ai/pontos/reserva-da-assinatura";
+} from "@/lib/ai/points/reserva-da-assinatura";
 
 describe("classifySubscriptionFailed — what happened", () => {
   const cases: [string, number | null, string | null, FailureReason | null][] = [

@@ -9,14 +9,14 @@ import { firstPaymentPending } from "@/lib/billing/contratacao";
 import { sendNoticeToAdmins } from "@/lib/billing/emails";
 import { applyReading } from "@/lib/billing/estado";
 import { NO_PLAN_SWITCH } from "@/lib/billing/prorata";
-import { adapter as adaptadorPadrao } from "@/lib/billing/provedores";
+import { adapter as adaptadorPadrao } from "@/lib/billing/providers";
 import {
   ProviderError,
   toReadError,
   type BillingAdapter,
   type BillingProvider,
   type Status,
-} from "@/lib/billing/provedores/contrato";
+} from "@/lib/billing/providers/contrato";
 import { decideDunning, type DunningAction } from "@/lib/billing/regua";
 import type { DunningNotice, ReadError, SubscriptionState, Currency } from "@/lib/billing/vocabulario";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";

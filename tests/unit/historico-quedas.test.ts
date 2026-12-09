@@ -12,7 +12,7 @@ const auditSpy = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/audit", () => ({ audit: auditSpy }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 const noticeSpy = vi.hoisted(() => vi.fn(async () => undefined));
-vi.mock("@/lib/channels/historico/avisos-da-queda", () => ({
+vi.mock("@/lib/channels/history/avisos-da-queda", () => ({
   notifyRecoverySummary: noticeSpy,
   closeAnsweredCustomerNotices: vi.fn(async () => 0),
 }));
@@ -21,7 +21,7 @@ vi.mock("@/lib/waha/client", () => ({
 }));
 
 const { openDisconnectionRecoveries: openRecoveriesFalls, preparePendingRecoveries: prepareRecoveriesWaiting, disconnectionsFromEvents: fallsOfEvents, MIN_DURATION_MS: DURATION_MINIMAL_MS, BEFORE_MARGIN_MS: MARGEM_BEFORE_MS, LOOKBACK_MS: LOOK_TO_BEHIND_MS } =
-  await import("@/lib/channels/historico/quedas");
+  await import("@/lib/channels/history/quedas");
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const OTHER = "33333333-3333-4333-8333-333333333333";

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Pool } from "pg";
-import { initialChannelMetadata } from "../../lib/ai/elegibilidade/pre-go-live";
+import { initialChannelMetadata } from "../../lib/ai/eligibility/pre-go-live";
 import { WAHA_SESSION_NAME_LIMIT } from "../../lib/channels/nome-da-sessao";
 
 if (!process.env.TEST_DB_CONTAINER) throw new Error("Rode via pnpm test:db");

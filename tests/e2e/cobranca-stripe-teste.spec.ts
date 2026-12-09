@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
 
-import { STRIPE_API_BASE, STRIPE_VERSION } from "@/lib/billing/provedores/stripe";
+import { STRIPE_API_BASE, STRIPE_VERSION } from "@/lib/billing/providers/stripe";
 
 import { waitForRevealOnLoads, test, expect, type BrowserContext } from "./helpers/test";
 import { readStripeTestKey } from "./helpers/chave-stripe-de-teste";

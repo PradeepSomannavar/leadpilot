@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/channels/graph-parceiro/session", () => ({
+vi.mock("@/lib/channels/partner-graph/session", () => ({
   sessionGraphPartnerRefs: vi.fn(async () => ({ phoneNumberId: "PN", wabaId: "WABA" })),
 }));
 vi.mock("@/lib/channels/meta/ingest", () => ({
@@ -11,7 +11,7 @@ vi.mock("@/lib/channels/meta/ingest", () => ({
 }));
 
 import { CHANNEL_PROVIDER_DATAFY } from "@/lib/channels/capabilities";
-import { graphPartnerChannelEnabled } from "@/lib/channels/graph-parceiro/credentials";
+import { graphPartnerChannelEnabled } from "@/lib/channels/partner-graph/credentials";
 import {
   acceptsInboundWebhook,
   handleInboundWebhook,

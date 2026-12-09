@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { getMysqlPool } from "@/lib/external-db/dialetos/mysql/conexao";
-import { DIRECT_TABLE_RECIPE } from "@/lib/external-db/receitas/tabela-direta";
+import { getMysqlPool } from "@/lib/external-db/dialects/mysql/conexao";
+import { DIRECT_TABLE_RECIPE } from "@/lib/external-db/recipes/tabela-direta";
 
 import { dropDatabase, connectAsRoot, connectionFor, createDatabase, record } from "./ajudante";
 import type { Root } from "./ajudante";

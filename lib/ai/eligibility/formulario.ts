@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { logger } from "@/lib/logger";
-import { authorizationTtlMs } from "@/lib/ai/elegibilidade/gate";
+import { authorizationTtlMs } from "@/lib/ai/eligibility/gate";
 
 /** Reservados: preserva os tipos do envio, sem converter privacidade em consentimento. */
 export function formAuthorizationFields(payload: Record<string, unknown>) {

@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { PORT_PATTERNS, patternPath, type PortPattern } from "@/lib/auth/portas-de-token";
+import { PORT_PATTERNS, patternPath, type PortPattern } from "@/lib/auth/token-entry-points";
 import { isPublicPath } from "@/lib/auth/public-paths";
 
 const ROOT = process.cwd();
@@ -64,7 +64,7 @@ describe("routes with resolveAuthDual have port on proxy", () => {
   it.each(routesBearer.filter((rel) => !(rel in SESSION_ONLY_BY_DESIGN)))("%s has port on proxy", (rel) => {
     expect(
       isPublicPath(routePath(rel)),
-      `${rel}: chama resolveAuthDual mas o proxy recusa o token antes do handler — acrescente a porta (lib/auth/portas-de-token/) ou justifique em SO_SESSAO_POR_DESENHO`,
+      `${rel}: chama resolveAuthDual mas o proxy recusa o token antes do handler — acrescente a porta (lib/auth/token-entry-points/) ou justifique em SO_SESSAO_POR_DESENHO`,
     ).toBe(true);
   });
 

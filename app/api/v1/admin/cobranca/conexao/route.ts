@@ -17,9 +17,9 @@ import {
 } from "@/lib/auth/requirePlatformAdmin";
 import { providerKey, installationProvider, webhookSecret } from "@/lib/billing/configuracao";
 import { notifyKeyChange } from "@/lib/billing/emails";
-import { adapter, providerMode } from "@/lib/billing/provedores";
-import { billingTestBase } from "@/lib/billing/provedores/base-de-teste";
-import { ProviderError } from "@/lib/billing/provedores/contrato";
+import { adapter, providerMode } from "@/lib/billing/providers";
+import { billingTestBase } from "@/lib/billing/providers/base-de-teste";
+import { ProviderError } from "@/lib/billing/providers/contrato";
 import { applyDunning } from "@/lib/billing/sincronizar";
 import { billingWebhookUrl } from "@/lib/billing/url";
 import { BILLING_PROVIDERS, type BillingProvider } from "@/lib/billing/vocabulario";

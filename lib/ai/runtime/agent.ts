@@ -15,11 +15,11 @@ import {
 } from "@/lib/agent-engine/edge/llm/providers";
 import { CredentialUnavailableError, loadCredential } from "@/lib/ai/credentials";
 import { readCodexLoginRenewingIfDue } from "@/lib/ai/credentials/login-codex";
-import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
-import { SUBSCRIPTION_FALLBACK_PROVIDER } from "@/lib/ai/pontos/reserva-da-assinatura";
+import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/points/provedores";
+import { SUBSCRIPTION_FALLBACK_PROVIDER } from "@/lib/ai/points/reserva-da-assinatura";
 import { fetchOrganizationDestination } from "@/lib/automation/destinos-internos-autorizados";
-import { decideConversationEligibilityViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
-import { authorizationTtlMs } from "@/lib/ai/elegibilidade/gate";
+import { decideConversationEligibilityViaSupabase } from "@/lib/ai/eligibility/consulta-supabase";
+import { authorizationTtlMs } from "@/lib/ai/eligibility/gate";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { lastReceivedAddress } from "@/lib/channels/endereco-da-ultima-recebida";
 import { audit } from "@/lib/audit";

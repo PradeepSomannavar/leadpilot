@@ -27,7 +27,7 @@ import { JEV_PROVIDER } from "@/lib/ai/decision/credencial";
 import type { JevSource } from "@/lib/ai/decision/origem";
 import { ON_DEMAND_ROUTER, ON_DEMAND_ROUTER_WITHOUT_AI, MOOD_TASK, JEV_TASKS, canTaskDecide } from "@/lib/ai/decision/tarefas";
 import { JEV_NEXT_STEPS } from "@/lib/ai/decision/textos";
-import type { ProviderWithKey } from "@/lib/ai/pontos/provedores";
+import type { ProviderWithKey } from "@/lib/ai/points/provedores";
 
 /** Response shape for `GET /api/v1/ai/jev` (`app/api/v1/ai/jev/route.ts`). */
 export interface JevData {

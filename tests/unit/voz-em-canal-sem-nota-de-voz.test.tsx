@@ -12,7 +12,7 @@ import {
   capabilitiesOf,
 } from "@/lib/channels/capabilities";
 import { getAdapter } from "@/lib/channels";
-import { voiceFormatForChannel } from "@/lib/ai/voz/formato";
+import { voiceFormatForChannel } from "@/lib/ai/voice/formato";
 import { listSelectableChannels } from "@/lib/channels/selectable";
 
 const ORG = "33333333-3333-4333-8333-333333333333";

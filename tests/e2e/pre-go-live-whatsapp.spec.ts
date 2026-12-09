@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { test, expect } from "./helpers/test";
 import { createClient } from "@supabase/supabase-js";
-import { initialChannelMetadata } from "../../lib/ai/elegibilidade/pre-go-live";
+import { initialChannelMetadata } from "../../lib/ai/eligibility/pre-go-live";
 import { sessionNameFitsWaha, newSessionName } from "../../lib/channels/nome-da-sessao";
 
 test.use({ locale: "pt-BR" });

@@ -8,7 +8,7 @@ import { test, expect } from "./helpers/test";
 
 import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
 import { readCredentials, loginAsAdmin, type E2eCredentials } from "./helpers/login-admin";
-import { WRITE_NOTICE } from "../../lib/external-db/dialetos/mysql/grants";
+import { WRITE_NOTICE } from "../../lib/external-db/dialects/mysql/grants";
 
 const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, { auth: { persistSession: false } });

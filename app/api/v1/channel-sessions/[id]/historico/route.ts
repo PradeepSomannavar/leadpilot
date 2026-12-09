@@ -10,8 +10,8 @@ import {
   MAX_CUSTOMERS_PER_ROUND,
   historyAnalysisPreviewSchema,
   type HistoryAnalysisPreview,
-} from "@/lib/channels/historico/analise";
-import { calculatePreview, readHistorySession, type HistorySession } from "@/lib/channels/historico/previa";
+} from "@/lib/channels/history/analise";
+import { calculatePreview, readHistorySession, type HistorySession } from "@/lib/channels/history/previa";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
