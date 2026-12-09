@@ -50,7 +50,7 @@ import { LgpdExportPdf } from "@/lib/lgpd/pdf-renderer";
 import { triggerSlaAlarm, type AlarmThreshold } from "@/lib/lgpd/sla-alarm";
 import type { LgpdRequest } from "@/lib/lgpd/types";
 
-const FIXTURES = join(__dirname, "..", "fixtures", "lgpd-brasil-antes-do-doc88");
+const FIXTURES = join(__dirname, "..", "fixtures", "lgpd-brasil-before-doc88");
 const fixture = (name: string) => readFileSync(join(FIXTURES, name), "utf8");
 
 const BRAND = {

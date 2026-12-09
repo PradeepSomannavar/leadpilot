@@ -6,14 +6,14 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
 import { pickToolsFromMcp } from "@/lib/ai/runtime/tools";
-import { loadExternalMcpServer } from "@/lib/mcp/servidor-externo/carregar";
-import type { RemoteTool } from "@/lib/mcp/servidor-externo/chamada";
-import { remoteToolId } from "@/lib/mcp/servidor-externo/ids";
-import type { ExternalMcpServer } from "@/lib/mcp/servidor-externo/registro";
+import { loadExternalMcpServer } from "@/lib/mcp/external-server/carregar";
+import type { RemoteTool } from "@/lib/mcp/external-server/chamada";
+import { remoteToolId } from "@/lib/mcp/external-server/ids";
+import type { ExternalMcpServer } from "@/lib/mcp/external-server/registro";
 import { defineRemoteTools } from "@/lib/mcp/tools/externo";
 import type { McpAuthResult } from "@/lib/mcp/auth";
 import type { McpContext } from "@/lib/mcp/types";
-import { isRemoteRead } from "@/lib/mcp/servidor-externo/leitura-remota";
+import { isRemoteRead } from "@/lib/mcp/external-server/leitura-remota";
 
 const ORG = "bcc12320-f555-4fef-8d90-38a0ac5950e0";
 const CONTACT = "11111111-1111-4111-8111-111111111111";

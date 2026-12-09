@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { BASE_TEMPLATES } from "../modelos/catalogo-base";
+import { BASE_TEMPLATES } from "../templates/catalogo-base";
 import { extractVariables } from "./variaveis";
 import { VARIABLE_LABEL, fillLocation, variableLabel, dealLabels } from "./rotulos-das-variaveis";
 

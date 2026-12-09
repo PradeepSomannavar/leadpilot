@@ -9,7 +9,7 @@ import { IDIOMA_PADRAO, IDIOMAS } from "@/lib/i18n/idiomas";
 import { LANGUAGE_REGISTRY } from "@/lib/i18n/registro";
 
 const ROOT = join(__dirname, "..", "..");
-const FOLDER = join(ROOT, "lib", "i18n", "traducoes");
+const FOLDER = join(ROOT, "lib", "i18n", "translations");
 
 
 const LOCALE_CATALOG: Record<string, typeof zhCN> = { "zh-CN": zhCN, en: enUS, tr };
@@ -94,10 +94,10 @@ function catalogsImported(path: string, source: string): string[] {
 describe("the catalog only travels to the browser by the reader, and only the one who appears", () => {
   it("the detector finds static, relative and dynamic import", () => {
     const inValue = (file: string) => join(ROOT, file);
-    expect(catalogsImported(inValue("app/x.tsx"), 'import en from "@/lib/i18n/traducoes/en.json";')).toEqual(["en"]);
-    expect(catalogsImported(inValue("lib/i18n/x.ts"), 'import tr from "./traducoes/tr.json";')).toEqual(["tr"]);
+    expect(catalogsImported(inValue("app/x.tsx"), 'import en from "@/lib/i18n/translations/en.json";')).toEqual(["en"]);
+    expect(catalogsImported(inValue("lib/i18n/x.ts"), 'import tr from "./translations/tr.json";')).toEqual(["tr"]);
     expect(
-      catalogsImported(inValue("lib/outro/x.ts"), 'const c = await import("../i18n/traducoes/zh-CN.json");'),
+      catalogsImported(inValue("lib/outro/x.ts"), 'const c = await import("../i18n/translations/zh-CN.json");'),
     ).toEqual(["zh-CN"]);
     expect(catalogsImported(inValue("lib/i18n/x.ts"), 'import { a } from "./traducoes-util";')).toEqual([]);
   });

@@ -1820,7 +1820,7 @@
         {
           "origem": "cetico--admin-usage.json",
           "indice": 1,
-          "texto": "O título do gráfico diz \"Custo AI / dia (R$)\" (components/admin/usage/UsageCharts.tsx:120; também em lib/i18n/traducoes/en.json:3181 e lib/i18n/dicionario.ts:5711), mas os valores são em dólar (formatCentsUSD, lib/money.ts:133-135). O eixo mostra \"US$\" embaixo de um título em reais."
+          "texto": "O título do gráfico diz \"Custo AI / dia (R$)\" (components/admin/usage/UsageCharts.tsx:120; também em lib/i18n/translations/en.json:3181 e lib/i18n/dicionario.ts:5711), mas os valores são em dólar (formatCentsUSD, lib/money.ts:133-135). O eixo mostra \"US$\" embaixo de um título em reais."
         },
         {
           "origem": "cetico--admin-usage.json",
@@ -3428,7 +3428,7 @@
         {
           "origem": "cetico--modelos-de-proposta.json",
           "indice": 0,
-          "texto": "O campo 'Para que serve (opcional)' dos modelos (proposal_templates.descricao) não é lido por ninguém. Ele é gravado pelo POST/PATCH (app/api/v1/settings/proposal-templates/route.ts:167; [slug]/route.ts:115) e lido só pelo GET do editor. A listagem (lib/proposals/modelos/catalogo-da-organizacao.ts:36-40), o seletor da proposta (DocumentoCanvas.tsx:190) e a IA (lib/mcp/tools/propostas.ts:265) nunca o veem. Segundo a doutrina Sistema Vivo, é um campo sem saída: ou ele aparece no seletor e no prompt da IA, ou sai da tela."
+          "texto": "O campo 'Para que serve (opcional)' dos modelos (proposal_templates.descricao) não é lido por ninguém. Ele é gravado pelo POST/PATCH (app/api/v1/settings/proposal-templates/route.ts:167; [slug]/route.ts:115) e lido só pelo GET do editor. A listagem (lib/proposals/templates/catalogo-da-organizacao.ts:36-40), o seletor da proposta (DocumentoCanvas.tsx:190) e a IA (lib/mcp/tools/propostas.ts:265) nunca o veem. Segundo a doutrina Sistema Vivo, é um campo sem saída: ou ele aparece no seletor e no prompt da IA, ou sai da tela."
         }
       ],
       "anterior": null,
@@ -3438,7 +3438,7 @@
         "(DocumentoCanvas.tsx:190",
         "(app/api/v1/settings/proposal-templates/route.ts:167",
         "(lib/mcp/tools/propostas.ts:265",
-        "(lib/proposals/modelos/catalogo-da-organizacao.ts:36-40",
+        "(lib/proposals/templates/catalogo-da-organizacao.ts:36-40",
         "[slug]/route.ts:115"
       ]
     },
@@ -3448,7 +3448,7 @@
         {
           "origem": "cetico--modelos-de-proposta.json",
           "indice": 1,
-          "texto": "A caixa 'Obrigatória' do editor de modelo não tem efeito no documento. O renderer só consulta required para anular conditional (lib/proposals/documento/renderer.ts:35). Uma parte com as duas caixas desmarcadas sai sempre, igual a uma 'Obrigatória'. O controle promete uma escolha que não existe ([slug]/_client.tsx:180-183)."
+          "texto": "A caixa 'Obrigatória' do editor de modelo não tem efeito no documento. O renderer só consulta required para anular conditional (lib/proposals/document/renderer.ts:35). Uma parte com as duas caixas desmarcadas sai sempre, igual a uma 'Obrigatória'. O controle promete uma escolha que não existe ([slug]/_client.tsx:180-183)."
         }
       ],
       "anterior": null,
@@ -3456,7 +3456,7 @@
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
         "([slug]/_client.tsx:180-183",
-        "(lib/proposals/documento/renderer.ts:35"
+        "(lib/proposals/document/renderer.ts:35"
       ]
     },
     {
@@ -3507,7 +3507,7 @@
         {
           "origem": "cetico--modelos-de-proposta.json",
           "indice": 4,
-          "texto": "O editor de modelo não mostra quais campos existem. Quem escreve precisa adivinhar nomes técnicos em inglês, como {{project.objective}}. O quadro 'Campos usados' lista só o que já está no texto ([slug]/_client.tsx:202-209), embora o catálogo de rótulos exista (lib/proposals/documento/rotulos-das-variaveis.ts:8-43). Campo com acento é recusado só na hora de salvar (validar-modelo.ts:41-45)."
+          "texto": "O editor de modelo não mostra quais campos existem. Quem escreve precisa adivinhar nomes técnicos em inglês, como {{project.objective}}. O quadro 'Campos usados' lista só o que já está no texto ([slug]/_client.tsx:202-209), embora o catálogo de rótulos exista (lib/proposals/document/rotulos-das-variaveis.ts:8-43). Campo com acento é recusado só na hora de salvar (validar-modelo.ts:41-45)."
         }
       ],
       "anterior": null,
@@ -3515,7 +3515,7 @@
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
         "([slug]/_client.tsx:202-209",
-        "(lib/proposals/documento/rotulos-das-variaveis.ts:8-43",
+        "(lib/proposals/document/rotulos-das-variaveis.ts:8-43",
         "(validar-modelo.ts:41-45"
       ]
     },
@@ -4179,7 +4179,7 @@
         {
           "origem": "cetico--servidor-mcp-externo.json",
           "indice": 0,
-          "texto": "Cadastrar o servidor MCP externo não tem efeito em nenhum agente, e não há porta na interface para isso. O runtime só usa ferramentas remotas cujo id 'mcp_externo:<leitura|escrita>:<nome>' esteja em tool_ids (lib/ai/runtime/tools.ts:633-645; lib/mcp/servidor-externo/carregar.ts:245). O ToolPicker do agente (app/app/ai/agents/[id]/_components/ToolPicker.tsx) só lista o catálogo próprio. listarFerramentasMcpExternas, cujo cabeçalho diz que é 'para o EDITOR do agente', só é chamada pela tela de configurações. Resultado: o dono cadastra, testa, vê as ferramentas e não tem como dá-las a um agente."
+          "texto": "Cadastrar o servidor MCP externo não tem efeito em nenhum agente, e não há porta na interface para isso. O runtime só usa ferramentas remotas cujo id 'mcp_externo:<leitura|escrita>:<nome>' esteja em tool_ids (lib/ai/runtime/tools.ts:633-645; lib/mcp/external-server/carregar.ts:245). O ToolPicker do agente (app/app/ai/agents/[id]/_components/ToolPicker.tsx) só lista o catálogo próprio. listarFerramentasMcpExternas, cujo cabeçalho diz que é 'para o EDITOR do agente', só é chamada pela tela de configurações. Resultado: o dono cadastra, testa, vê as ferramentas e não tem como dá-las a um agente."
         }
       ],
       "anterior": null,
@@ -4188,7 +4188,7 @@
       "referencias": [
         "(app/app/ai/agents/[id]/_components/ToolPicker.tsx",
         "(lib/ai/runtime/tools.ts:633-645",
-        "lib/mcp/servidor-externo/carregar.ts:245"
+        "lib/mcp/external-server/carregar.ts:245"
       ]
     },
     {

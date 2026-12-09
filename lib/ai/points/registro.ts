@@ -204,7 +204,7 @@ export const AI_POINTS: readonly AiPoint[] = [
       "Reads the proposal the company already uses (PDF or text) and splits it into template sections, swapping a specific client's data for fillable fields, for a person to review before saving.",
     papel: "atender",
     exige: { tools: true },
-    emissor: "lib/proposals/modelos/importar.ts",
+    emissor: "lib/proposals/templates/importar.ts",
     sintomaDeFalha:
       "The button to create a template from a file returns nothing, and the person builds the template section by section by hand.",
     registraEm: "llm_calls",

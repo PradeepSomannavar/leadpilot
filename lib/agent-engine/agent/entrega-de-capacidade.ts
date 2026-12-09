@@ -1,6 +1,6 @@
 
 import { catalogEntry } from '@/lib/mcp/tools/catalogo';
-import { EXTERNAL_MCP_TOOL_ID_PREFIX, readRemoteToolId } from '@/lib/mcp/servidor-externo/ids';
+import { EXTERNAL_MCP_TOOL_ID_PREFIX, readRemoteToolId } from '@/lib/mcp/external-server/ids';
 
 
 export const OPERATOR_EQUIVALENT: Readonly<Record<string, readonly string[]>> = {

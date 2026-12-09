@@ -10,7 +10,7 @@ import {
 } from "@/lib/campaigns/renderizador";
 import { sourceValue, type VariableSource } from "@/lib/channels/meta/variaveis-do-fluxo";
 import { interpolateTemplate } from "@/lib/inbox/template-vars";
-import { replaceVariables } from "@/lib/proposals/documento/variaveis";
+import { replaceVariables } from "@/lib/proposals/document/variaveis";
 import {
   RESOLVER_FILES,
   KNOWN_GAPS,
@@ -35,7 +35,7 @@ const CAMPAIGN = "lib/campaigns/renderizador.ts";
 const AUTOMATION = "lib/automation/template.ts";
 const FLOW = "lib/channels/meta/variaveis-do-fluxo.ts";
 const SELECTOR = "app/app/webhooks/_components/ActionConfigForm.tsx";
-const PROPOSAL = "lib/proposals/documento/variaveis.ts";
+const PROPOSAL = "lib/proposals/document/variaveis.ts";
 
 const source = (file: string): string => readFileSync(join(ROOT, file), "utf8");
 

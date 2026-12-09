@@ -6,7 +6,7 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { authorizeCron } from "@/lib/auth/cron-auth";
 import { idleResource } from "@/lib/cron/piso-ocioso";
 import { logger } from "@/lib/logger";
-import { revokeExpired } from "@/lib/mcp/servidor-externo/do-agente/revogacao";
+import { revokeExpired } from "@/lib/mcp/external-server/do-agente/revogacao";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";

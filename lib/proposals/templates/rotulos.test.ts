@@ -1,4 +1,4 @@
-// lib/proposals/modelos/rotulos.test.ts
+// lib/proposals/templates/rotulos.test.ts
 import { describe, expect, it } from "vitest";
 import { BASE_TEMPLATES } from "./catalogo-base";
 import { TEMPLATE_LABEL } from "./rotulos";

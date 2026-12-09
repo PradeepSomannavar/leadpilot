@@ -6,7 +6,7 @@ import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/ser
 import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { normalizeUtm } from "@/lib/leads/origem-do-site";
-import { linkSchema, type LinkInput } from "@/lib/ad-platforms/rastreio/contrato";
+import { linkSchema, type LinkInput } from "@/lib/ad-platforms/tracking/contrato";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function saveTrackableLink(

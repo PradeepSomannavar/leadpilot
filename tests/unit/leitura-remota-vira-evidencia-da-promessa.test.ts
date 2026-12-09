@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
 import { pickToolsFromMcp } from "@/lib/ai/runtime/tools";
-import type { RemoteTool } from "@/lib/mcp/servidor-externo/chamada";
-import { remoteToolId } from "@/lib/mcp/servidor-externo/ids";
+import type { RemoteTool } from "@/lib/mcp/external-server/chamada";
+import { remoteToolId } from "@/lib/mcp/external-server/ids";
 import type { McpAuthResult } from "@/lib/mcp/auth";
 import type { McpContext } from "@/lib/mcp/types";
 

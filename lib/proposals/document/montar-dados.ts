@@ -1,4 +1,4 @@
-// lib/proposals/documento/montar-dados.ts
+// lib/proposals/document/montar-dados.ts
 import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import { formatCents } from "@/lib/money";
 

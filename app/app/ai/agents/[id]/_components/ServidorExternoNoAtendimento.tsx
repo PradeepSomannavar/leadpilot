@@ -25,8 +25,8 @@ import {
   selectRemoteTool,
   removeOrphanedRemoteTools,
   orphanedRemoteTools,
-} from "@/lib/mcp/servidor-externo/escolha-do-editor";
-import { remoteChoices, type RemoteMark } from "@/lib/mcp/servidor-externo/ids";
+} from "@/lib/mcp/external-server/escolha-do-editor";
+import { remoteChoices, type RemoteMark } from "@/lib/mcp/external-server/ids";
 import { TOOLS_PER_AGENT_CAP } from "@/lib/mcp/tools/selecao-por-pacote";
 
 interface Props {

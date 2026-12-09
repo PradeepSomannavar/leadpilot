@@ -1,4 +1,4 @@
-// lib/proposals/documento/variaveis.test.ts
+// lib/proposals/document/variaveis.test.ts
 import { describe, expect, it } from "vitest";
 
 import { extractVariables, replaceVariables } from "./variaveis";

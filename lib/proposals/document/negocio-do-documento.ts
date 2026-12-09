@@ -1,4 +1,4 @@
-// lib/proposals/documento/negocio-do-documento.ts
+// lib/proposals/document/negocio-do-documento.ts
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 

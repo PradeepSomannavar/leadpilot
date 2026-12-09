@@ -14,12 +14,12 @@ import {
   defineRemoteTools,
   accessRequestTool,
 } from "@/lib/mcp/tools/externo";
-import type { BuiltExternalMcpServer } from "@/lib/mcp/servidor-externo/carregar";
-import type { AgentServerForTurn } from "@/lib/mcp/servidor-externo/do-agente/carregar";
-import { serverChoices, remoteChoices } from "@/lib/mcp/servidor-externo/ids";
-import { markRemoteRead } from "@/lib/mcp/servidor-externo/leitura-remota";
-import { summarizeWriteArguments } from "@/lib/mcp/servidor-externo/auditoria-da-escrita";
-import { writeNotAllowedRejection } from "@/lib/mcp/servidor-externo/escrita-liberada";
+import type { BuiltExternalMcpServer } from "@/lib/mcp/external-server/carregar";
+import type { AgentServerForTurn } from "@/lib/mcp/external-server/do-agente/carregar";
+import { serverChoices, remoteChoices } from "@/lib/mcp/external-server/ids";
+import { markRemoteRead } from "@/lib/mcp/external-server/leitura-remota";
+import { summarizeWriteArguments } from "@/lib/mcp/external-server/auditoria-da-escrita";
+import { writeNotAllowedRejection } from "@/lib/mcp/external-server/escrita-liberada";
 import { catalogEntry, fromDisabledCapability, fromDisabledModule } from "@/lib/mcp/tools/catalog";
 import type { OrganizationCapability } from "@/lib/organization/capacidades";
 import type { OptionalModule } from "@/lib/installation/modulos";

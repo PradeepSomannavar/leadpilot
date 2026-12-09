@@ -470,7 +470,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 ### admin-usage
 
 - **D099 · code review.** Counts are truncated above 1,000 rows. app/api/v1/admin/usage/route.ts:139-147, 159-163, 185-189, 264-268, 283-287 reads messages, conversations, and llm_calls rows and sums them in application code, but PostgREST returns at most 1,000 rows (supabase/config.toml:12). Source: `(lib/ai/usage/aggregate.ts:5-8`.
-- **D100 · code review.** The chart title says "Custo AI / dia (R$)" (components/admin/usage/UsageCharts.tsx:120; also in lib/i18n/traducoes/en.json:3181 and lib/i18n/dicionario.ts:5711), but the values are in dollars (formatCentsUSD, lib/money.ts:133-135).
+- **D100 · code review.** The chart title says "Custo AI / dia (R$)" (components/admin/usage/UsageCharts.tsx:120; also in lib/i18n/translations/en.json:3181 and lib/i18n/dicionario.ts:5711), but the values are in dollars (formatCentsUSD, lib/money.ts:133-135).
 - **D101 · code review.** The CSV does not open correctly in Portuguese Excel (UsageTable.tsx:58-59): it uses commas as separators and periods for decimals, and is UTF-8 without a BOM.
 - **D102 · code review.** The "Agente" column shows paused agents as if they were handling conversations. Source: `(app/api/v1/ai/agents/[id]/pause/route.ts:5-7`.
 - **D103 · code review.** The "Mensagens / dia" chart counts personal contacts (route.ts:264-268), but the "Mensagens" column does not (route.ts:144-146), so the chart and table do not reconcile.

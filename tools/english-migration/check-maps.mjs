@@ -74,7 +74,7 @@ function buildVocab() {
       if (typeof v === "string") words(v).forEach((w) => en.add(w));
     }
   };
-  add(JSON.parse(readFileSync(join(ROOT, "lib/i18n/traducoes/en.json"), "utf8")));
+  add(JSON.parse(readFileSync(join(ROOT, "lib/i18n/translations/en.json"), "utf8")));
   try {
     add(JSON.parse(readFileSync(join(HERE, "glossary/f3-catalogo.json"), "utf8")));
   } catch {}
@@ -479,7 +479,7 @@ summary.portugueseNew = { paths: ptPath, routes: ptRoute, identifiers: ptIdentif
 // ---------------------------------------------------------------------------
 // 5. terms.json conflicts
 // ---------------------------------------------------------------------------
-const glossary = JSON.parse(readFileSync(join(ROOT, "lib/i18n/traducoes/en.json"), "utf8"));
+const glossary = JSON.parse(readFileSync(join(ROOT, "lib/i18n/translations/en.json"), "utf8"));
 const normalizeTerm = (s) => s.trim().toLowerCase();
 const termsByEnglish = new Map();
 let ptTerm = 0;

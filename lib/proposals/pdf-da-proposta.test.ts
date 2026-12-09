@@ -1,7 +1,7 @@
 // lib/proposals/pdf-da-proposta.test.ts
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { MissingField } from "./documento/documento-da-proposta";
+import type { MissingField } from "./document/documento-da-proposta";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const mocks: Record<string, any> = vi.hoisted(() => ({
@@ -12,11 +12,11 @@ const mocks: Record<string, any> = vi.hoisted(() => ({
 
 const state: { camposFaltando: MissingField[] } = vi.hoisted(() => ({ camposFaltando: [] }));
 
-vi.mock("./documento/documento-da-proposta", async (importOriginal) => {
+vi.mock("./document/documento-da-proposta", async (importOriginal) => {
   const original = (await importOriginal()) as Record<string, unknown>;
   return { ...original, buildProposalDocument: mocks.montarDocumentoDaProposta };
 });
-vi.mock("./documento/pdf-do-documento", () => ({ renderPdfDocument: mocks.renderDocumentoPdf }));
+vi.mock("./document/pdf-do-documento", () => ({ renderPdfDocument: mocks.renderDocumentoPdf }));
 vi.mock("./marca-da-organizacao-para-pdf", () => ({
   organizationBrandForPdf: mocks.marcaDaOrganizacaoParaPdf,
 }));

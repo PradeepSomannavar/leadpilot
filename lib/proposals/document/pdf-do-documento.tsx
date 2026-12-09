@@ -1,4 +1,4 @@
-// lib/proposals/documento/pdf-do-documento.tsx
+// lib/proposals/document/pdf-do-documento.tsx
 import { Document, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import React from "react";
 

@@ -1,6 +1,6 @@
 import { TrackableLinks } from "./_linksRastreaveis";
 import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
-import { listLinks, linkMetrics } from "@/lib/ad-platforms/rastreio/links";
+import { listLinks, linkMetrics } from "@/lib/ad-platforms/tracking/links";
 /**
  * Configurações → Conversões. Onde o dono do tráfego conecta a conta de anúncios
  * e vê quais vendas foram (ou não foram) reportadas de volta.

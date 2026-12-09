@@ -1,5 +1,5 @@
-// lib/proposals/modelos/validar-modelo.ts
-import { extractVariables } from "../documento/variaveis";
+// lib/proposals/templates/validar-modelo.ts
+import { extractVariables } from "../document/variaveis";
 import type { TemplateSection } from "./tipos";
 
 export interface EditableTemplate {

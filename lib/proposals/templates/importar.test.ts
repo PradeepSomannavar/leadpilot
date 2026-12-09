@@ -1,4 +1,4 @@
-// lib/proposals/modelos/importar.test.ts
+// lib/proposals/templates/importar.test.ts
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const runModelCall = vi.hoisted(() => vi.fn());

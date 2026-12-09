@@ -3,7 +3,7 @@
 The organization can register **an external MCP server** (an ERP, a
 stock, anything that speaks the MCP protocol over Streamable HTTP) and each
 AI agent chooses which tools it can use. The code lives in
-`lib/mcp/servidor-externo/`; the explanation of each decision is in the header of
+`lib/mcp/external-server/`; the explanation of each decision is in the header of
 each file.
 
 ## How it works
@@ -11,9 +11,9 @@ each file.
 | Ask | Where |
 |---|---|
 | **Record** — address in `organizations.settings.mcp_externo`, encrypted key in columns `mcp_externo_chave_*`. Only those who manage the installation record. | `app/actions/settings/definirServidorMcpExterno.ts` |
-| **Choose by agent** — ids `mcp_externo:<leitura\|escrita>:<nome>` in `tool_ids` of the version. Without a choice, nothing opens the network. | `lib/mcp/servidor-externo/ids.ts` |
-| **Call** — SDK client MCP, key `Authorization: Bearer` in every request, output by the webhooks anti-SSRF guard. | `lib/mcp/servidor-externo/chamada.ts` |
-| **Shift load** — reads the log, discovers the tools, decides whether the shift gets a server. | `lib/mcp/servidor-externo/carregar.ts` |
+| **Choose by agent** — ids `mcp_externo:<leitura\|escrita>:<nome>` in `tool_ids` of the version. Without a choice, nothing opens the network. | `lib/mcp/external-server/ids.ts` |
+| **Call** — SDK client MCP, key `Authorization: Bearer` in every request, output by the webhooks anti-SSRF guard. | `lib/mcp/external-server/chamada.ts` |
+| **Shift load** — reads the log, discovers the tools, decides whether the shift gets a server. | `lib/mcp/external-server/carregar.ts` |
 
 Every remote call goes through the same `wrapMcpTool` of the
 product and is at `api_audit_log` with `action = 'mcp.tool_called'`.

@@ -1,7 +1,7 @@
-// lib/proposals/documento/documento-da-proposta.ts
+// lib/proposals/document/documento-da-proposta.ts
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { resolveTemplate, type ResolvedTemplate } from "../modelos/resolver";
+import { resolveTemplate, type ResolvedTemplate } from "../templates/resolver";
 import { buildDocumentData, type ContactForDocument, type ProposalDataForDocument } from "./montar-dados";
 import { readDocumentDeal } from "./negocio-do-documento";
 import { renderDocument, type RenderedSection } from "./renderer";

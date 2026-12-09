@@ -177,7 +177,7 @@ hostgator-setup-kit/    VPS install and update scripts
 ## Languages
 
 The interface supports several languages through [`lib/i18n/`](lib/i18n/idiomas.ts). Translations live in
-`lib/i18n/traducoes/` (English is in `en.json`). To add a language, add a new translation file there.
+`lib/i18n/translations/` (English is in `en.json`). To add a language, add a new translation file there.
 
 ## Tests
 

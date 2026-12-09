@@ -12,7 +12,7 @@ import { allocateNumber } from "@/lib/proposals/numeracao";
 import { decideVersion } from "@/lib/proposals/versao";
 import { saveProposalPdf } from "@/lib/proposals/storage";
 import { buildProposalPdf } from "@/lib/proposals/pdf-da-proposta";
-import { buildProposalDocument } from "@/lib/proposals/documento/documento-da-proposta";
+import { buildProposalDocument } from "@/lib/proposals/document/documento-da-proposta";
 import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
 import { agendaRetornoNoCrm } from "@/lib/followup/retorno-crm";

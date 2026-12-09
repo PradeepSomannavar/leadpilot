@@ -1,4 +1,4 @@
-// lib/proposals/documento/montar-dados.test.ts
+// lib/proposals/document/montar-dados.test.ts
 import { describe, expect, it } from "vitest";
 
 import { BLANK_LINE, buildDocumentData } from "./montar-dados";

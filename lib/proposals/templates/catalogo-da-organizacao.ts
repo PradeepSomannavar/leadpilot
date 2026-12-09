@@ -1,4 +1,4 @@
-// lib/proposals/modelos/catalogo-da-organizacao.ts
+// lib/proposals/templates/catalogo-da-organizacao.ts
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { BASE_TEMPLATES } from "./catalogo-base";

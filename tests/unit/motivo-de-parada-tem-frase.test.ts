@@ -15,7 +15,7 @@ import {
 
 const ROOT = join(__dirname, "..", "..");
 const SCREEN = "app/app/webhooks/_components/ActivityTab.tsx";
-const ROOT_OF_FIXTURES = "tests/fixtures/catraca-do-motivo-de-parada";
+const ROOT_OF_FIXTURES = "tests/fixtures/stop-reason-gate";
 
 
 const AREAS_THAT_EMITEM = ["lib/automation"];

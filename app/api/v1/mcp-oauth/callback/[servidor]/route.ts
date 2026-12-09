@@ -7,7 +7,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { isModuleEnabled } from "@/lib/installation/modulos";
 import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
-import { outcomePage, processCallback } from "@/lib/mcp/servidor-externo/do-agente/retorno";
+import { outcomePage, processCallback } from "@/lib/mcp/external-server/do-agente/retorno";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { withRequestId } from "@/lib/api/wrappers";
 

@@ -3,8 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import { logger } from "@/lib/logger";
-import { buildProposalDocument, type ProposalForDocument } from "./documento/documento-da-proposta";
-import type { ContactForDocument } from "./documento/montar-dados";
+import { buildProposalDocument, type ProposalForDocument } from "./document/documento-da-proposta";
+import type { ContactForDocument } from "./document/montar-dados";
 
 
 export const PROPOSAL_READY_FOR_REVIEW_EVENT = "proposal.ready_for_review";

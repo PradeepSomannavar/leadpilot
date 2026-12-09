@@ -68,7 +68,7 @@ function buildVocab() {
       if (typeof v === "string") words(v).forEach((w) => en.add(w));
     }
   };
-  add(JSON.parse(readFileSync(join(ROOT, "lib/i18n/traducoes/en.json"), "utf8")));
+  add(JSON.parse(readFileSync(join(ROOT, "lib/i18n/translations/en.json"), "utf8")));
   try { add(JSON.parse(readFileSync(join(HERE, "glossary/f3-catalogo.json"), "utf8"))); } catch {}
   const voc = new Set([...pt].filter((w) => !en.has(w)));
   for (const w of EXTRA) if (w.length >= 3) voc.add(strip(w));

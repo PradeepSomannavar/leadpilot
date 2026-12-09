@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { LANGUAGE_REGISTRY } from "@/lib/i18n/registro";
 
-const PATH = join(__dirname, "..", "..", "lib", "i18n", "traducoes", "en.json");
+const PATH = join(__dirname, "..", "..", "lib", "i18n", "translations", "en.json");
 const CATALOG = JSON.parse(readFileSync(PATH, "utf8")) as Record<string, string>;
 
 const LETTER_DO_PORTUGUESE = /[ãõçáéíóúâêôà]/i;

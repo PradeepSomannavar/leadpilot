@@ -11,11 +11,11 @@ import {
 } from "@/lib/proposals/briefing-universal";
 import { organizationCurrency } from "@/lib/catalog/moeda-da-org";
 import { organizationTimeZone, addDaysInTimeZone } from "@/lib/proposals/data-no-fuso";
-import { variableLabel } from "@/lib/proposals/documento/rotulos-das-variaveis";
-import { extractVariables } from "@/lib/proposals/documento/variaveis";
+import { variableLabel } from "@/lib/proposals/document/rotulos-das-variaveis";
+import { extractVariables } from "@/lib/proposals/document/variaveis";
 import { resolveProposalItems } from "@/lib/proposals/itens";
-import { listActiveTemplates } from "@/lib/proposals/modelos/catalogo-da-organizacao";
-import { resolveTemplate } from "@/lib/proposals/modelos/resolver";
+import { listActiveTemplates } from "@/lib/proposals/templates/catalogo-da-organizacao";
+import { resolveTemplate } from "@/lib/proposals/templates/resolver";
 import { organizationCapabilities } from "@/lib/organization/capacidades";
 import { DERIVATION_FINISHED, DERIVABLE_TYPES } from "@/lib/messaging/media/derivable";
 import type { Actor } from "@/lib/api/handlers/types";

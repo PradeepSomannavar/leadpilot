@@ -98,8 +98,8 @@ const MUTATES_BY_CUSTOMER_PAST =
 
 const MODULE_ALIAS_CUSTOMER_ADMIN = "@/lib/waha/ingest";
 
-const FIXTURE_GREEN = "@/tests/fixtures/escrita-em-organizations/verde/cliente";
-const FIXTURE_RED = "@/tests/fixtures/escrita-em-organizations/vermelha/cliente";
+const FIXTURE_GREEN = "@/tests/fixtures/organizations-write/verde/cliente";
+const FIXTURE_RED = "@/tests/fixtures/organizations-write/vermelha/cliente";
 
 describe("all writing to `organizations` goes through the admin client", () => {
   it("CONTROL: the scan sees the files that touch the table", () => {

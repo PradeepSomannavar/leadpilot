@@ -1,6 +1,6 @@
-// lib/proposals/documento/renderer.ts
+// lib/proposals/document/renderer.ts
 import { extractVariables, replaceVariables } from "./variaveis";
-import type { BaseTemplate, TemplateSection } from "../modelos/tipos";
+import type { BaseTemplate, TemplateSection } from "../templates/tipos";
 
 export interface RenderedSection {
   id: string;

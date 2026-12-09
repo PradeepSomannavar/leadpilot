@@ -28,7 +28,7 @@ import { isLayerEnabled, readOrganizationLayers } from '../guardrails/camadas-da
 import { loadDisclosureTemplate, countPriorAcceptedSends } from '../guardrails/disclosure/template';
 import { DEFAULT_CHANNEL_PROVIDER } from '@/lib/channels/capabilities';
 import { getToolByName } from '@/lib/mcp/tools';
-import { isRemoteRead } from '@/lib/mcp/servidor-externo/leitura-remota';
+import { isRemoteRead } from '@/lib/mcp/external-server/leitura-remota';
 import type { Logger } from '../obs/logger';
 import type { Citation } from '@/lib/ai/citations/types';
 import type { PreparedPhotos, PreparedMedia } from './fotos-do-produto';

@@ -8,10 +8,10 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { translate } from "@/lib/i18n/dicionario";
-import { BASE_TEMPLATES } from "@/lib/proposals/modelos/catalogo-base";
-import { TEMPLATE_LABEL } from "@/lib/proposals/modelos/rotulos";
-import { validateTemplate } from "@/lib/proposals/modelos/validar-modelo";
-import { nextVersion, sectionSchema, sectionsToSave } from "@/lib/proposals/modelos/gravacao";
+import { BASE_TEMPLATES } from "@/lib/proposals/templates/catalogo-base";
+import { TEMPLATE_LABEL } from "@/lib/proposals/templates/rotulos";
+import { validateTemplate } from "@/lib/proposals/templates/validar-modelo";
+import { nextVersion, sectionSchema, sectionsToSave } from "@/lib/proposals/templates/gravacao";
 import { ifProposalsDisabled } from "@/lib/proposals/porta";
 import { createAdminClient } from "@/lib/supabase/admin";
 

@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: mocks.requireRole }));
-vi.mock("@/lib/modules/dados/tabela", () => ({ objectTable: mocks.tabelaDoObjeto }));
+vi.mock("@/lib/modules/data/tabela", () => ({ objectTable: mocks.tabelaDoObjeto }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: () => {

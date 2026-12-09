@@ -226,7 +226,7 @@ intact) and **Use my spreadsheet**:
 - After sending: summary on the screen ("312 lines · 280 entered · 32 left out") and the
   list of those left out with line, reason and — in the repeated telephone number — the line of the first
   occurrence. The campaign appears in "Your campaigns" with the label **"Spreadsheet"** in place of the search status.
-- New strings in `lib/i18n/dicionario.ts` (es) and `lib/i18n/traducoes/*.json`, like the current ones.
+- New strings in `lib/i18n/dicionario.ts` (es) and `lib/i18n/translations/*.json`, like the current ones.
 
 ### 3.6 Agent context
 

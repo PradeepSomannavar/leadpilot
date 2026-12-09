@@ -1,4 +1,4 @@
-// lib/proposals/documento/variaveis.ts
+// lib/proposals/document/variaveis.ts
 const DEFAULT_VARIABLE = /\{\{([a-zA-Z0-9_.]+)\}\}/g;
 
 export function extractVariables(text: string): string[] {

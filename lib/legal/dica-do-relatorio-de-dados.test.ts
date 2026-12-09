@@ -59,7 +59,7 @@ describe("in Brazil outside Portuguese, text matches main", () => {
 
   it("in English (catalog under construction), byte-identical text from before #2503", () => {
     const catalog = JSON.parse(
-      readFileSync(path.join(process.cwd(), "lib/i18n/traducoes/en.json"), "utf8"),
+      readFileSync(path.join(process.cwd(), "lib/i18n/translations/en.json"), "utf8"),
     ) as Record<string, string>;
     const en = (text: string) => catalog[text] ?? text;
     expect(reportTip(en, BR)).toBe(

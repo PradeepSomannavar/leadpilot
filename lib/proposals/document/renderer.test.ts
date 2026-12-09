@@ -1,8 +1,8 @@
-// lib/proposals/documento/renderer.test.ts
+// lib/proposals/document/renderer.test.ts
 import { describe, expect, it } from "vitest";
 
 import { renderDocument } from "./renderer";
-import type { BaseTemplate } from "../modelos/tipos";
+import type { BaseTemplate } from "../templates/tipos";
 
 const TEMPLATE: BaseTemplate = {
   slug: "teste",

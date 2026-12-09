@@ -22,7 +22,7 @@ vi.mock("@/lib/ai/credentials", () => ({
   CredentialUnavailableError: class extends Error {},
   loadCredential: vi.fn(async () => ({ apiKey: "chave", baseUrl: null })),
 }));
-vi.mock("@/lib/mcp/servidor-externo/carregar", () => ({ loadTurnExternalMcpServer: loadServerMcpExternoShift }));
+vi.mock("@/lib/mcp/external-server/carregar", () => ({ loadTurnExternalMcpServer: loadServerMcpExternoShift }));
 const finalizeRun = vi.fn(async (args: Record<string, unknown>) => {});
 vi.mock("@/lib/ai/runtime/finalize", () => ({ finalizeRun, sendFinalResponse: vi.fn() }));
 

@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { objectTable } from "@/lib/modules/dados/tabela";
+import { objectTable } from "@/lib/modules/data/tabela";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";

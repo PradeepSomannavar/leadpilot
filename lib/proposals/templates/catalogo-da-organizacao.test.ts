@@ -1,4 +1,4 @@
-// lib/proposals/modelos/catalogo-da-organizacao.test.ts
+// lib/proposals/templates/catalogo-da-organizacao.test.ts
 import { describe, expect, it } from "vitest";
 
 import { listActiveTemplates, listOrganizationTemplates } from "./catalogo-da-organizacao";

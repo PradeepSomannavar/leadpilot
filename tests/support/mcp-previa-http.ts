@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { outboundFetch } from "@/lib/mcp/servidor-externo/chamada";
+import { outboundFetch } from "@/lib/mcp/external-server/chamada";
 import { assertSafeOutboundUrl } from "@/lib/automation/outbound-url";
 import { assertSafeResolvedDestination } from "@/lib/automation/outbound-ip";
 

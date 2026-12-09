@@ -6,8 +6,8 @@ import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import {
   buildProposalDocument,
   type ProposalForDocument,
-} from "./documento/documento-da-proposta";
-import { renderPdfDocument } from "./documento/pdf-do-documento";
+} from "./document/documento-da-proposta";
+import { renderPdfDocument } from "./document/pdf-do-documento";
 import { organizationBrandForPdf } from "./marca-da-organizacao-para-pdf";
 
 /** A proposta como o PDF a lê — as colunas que `crm_proposals` precisa entregar. */

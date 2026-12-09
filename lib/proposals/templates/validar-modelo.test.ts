@@ -1,4 +1,4 @@
-// lib/proposals/modelos/validar-modelo.test.ts
+// lib/proposals/templates/validar-modelo.test.ts
 import { describe, expect, it } from "vitest";
 
 import { BASE_TEMPLATES } from "./catalogo-base";

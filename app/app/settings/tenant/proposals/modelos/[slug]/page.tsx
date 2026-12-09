@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { pipelineFields } from "@/lib/leads/campos-do-funil";
-import type { PipelineFieldForLabel } from "@/lib/proposals/documento/rotulos-das-variaveis";
+import type { PipelineFieldForLabel } from "@/lib/proposals/document/rotulos-das-variaveis";
 import { createClient } from "@/lib/supabase/server";
 import { TemplateEditor } from "./_client";
 

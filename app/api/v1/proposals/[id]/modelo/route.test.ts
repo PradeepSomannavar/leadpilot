@@ -18,7 +18,7 @@ vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: mocks.require
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.createAdminClient }));
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/i18n/dicionario", () => ({ translate: mocks.traduzir }));
-vi.mock("@/lib/proposals/modelos/resolver", () => ({ resolveTemplate: mocks.resolverModelo }));
+vi.mock("@/lib/proposals/templates/resolver", () => ({ resolveTemplate: mocks.resolverModelo }));
 vi.mock("@/lib/proposals/aviso-de-revisao", () => ({ resolveReviewNoticeIfReadyOrClosed: mocks.resolverAvisoDeRevisaoSeProntaOuEncerrada }));
 
 import { PATCH } from "./route";

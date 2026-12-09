@@ -2,7 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { revokeContactAccess } from "@/lib/mcp/servidor-externo/do-agente/revogacao";
+import { revokeContactAccess } from "@/lib/mcp/external-server/do-agente/revogacao";
 import { logger } from "@/lib/logger";
 import { observeServiceOrigin } from "@/lib/customer-service/origem";
 import { ApiError } from "@/lib/api/types";

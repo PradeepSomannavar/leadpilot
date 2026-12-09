@@ -3,7 +3,7 @@ import { z } from "zod";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { clientIp, exitPage } from "@/lib/ad-platforms/pagina-de-captura";
-import { linkDestination, type TrackableLink } from "@/lib/ad-platforms/rastreio/links";
+import { linkDestination, type TrackableLink } from "@/lib/ad-platforms/tracking/links";
 import { withRequestId } from "@/lib/api/wrappers";
 
 export const dynamic = "force-dynamic";

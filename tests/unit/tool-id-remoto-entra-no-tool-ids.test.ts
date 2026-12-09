@@ -19,7 +19,7 @@ vi.mock("@/lib/auth/server", () => ({
   isMfaOutstandingStrict: vi.fn(async () => false),
   sessionAal: vi.fn(async () => "aal2"),
 }));
-vi.mock("@/lib/mcp/servidor-externo/carregar", () => ({
+vi.mock("@/lib/mcp/external-server/carregar", () => ({
   loadExternalMcpServer: vi.fn(async () => state.montado),
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
@@ -52,7 +52,7 @@ import {
   readRemoteToolId,
   isToolIdAccepted,
   remoteToolId,
-} from "@/lib/mcp/servidor-externo/ids";
+} from "@/lib/mcp/external-server/ids";
 
 const CATALOG = new Set(["crm_search_products", "crm_list_followups"]);
 

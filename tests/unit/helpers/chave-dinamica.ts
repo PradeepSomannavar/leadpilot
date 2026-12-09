@@ -443,7 +443,7 @@ export function scanI18nKeys(raizes: readonly string[]): KeyScan {
 }
 
 
-export const FIXTURE_ROOT = `${DIRECTORY_OF_FIXTURES}/catraca-do-espanhol`;
+export const FIXTURE_ROOT = `${DIRECTORY_OF_FIXTURES}/spanish-language-gate`;
 
 
 export interface SpanishTranslationGap {

@@ -23,7 +23,7 @@ import {
 } from "@/lib/ai/agents/validation";
 import { publishAgentVersion } from "@/lib/ai/agents/publish";
 import { chooseDisplayVersions } from "@/lib/ai/agents/versoes-da-tela";
-import { isToolIdAccepted } from "@/lib/mcp/servidor-externo/ids";
+import { isToolIdAccepted } from "@/lib/mcp/external-server/ids";
 import { VALID_TOOL_IDS } from "@/lib/mcp/tools";
 
 const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

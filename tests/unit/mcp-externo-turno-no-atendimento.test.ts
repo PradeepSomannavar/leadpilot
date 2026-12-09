@@ -17,13 +17,13 @@ vi.hoisted(() => {
 });
 
 import { buildMcpTurnTools } from "@/lib/agent-engine/edge/crm/mcp-tools";
-import { CONTACT_HEADERS } from "@/lib/mcp/servidor-externo/chamada";
-import { remoteToolId } from "@/lib/mcp/servidor-externo/ids";
-import { encryptExternalMcpKey } from "@/lib/mcp/servidor-externo/segredo";
+import { CONTACT_HEADERS } from "@/lib/mcp/external-server/chamada";
+import { remoteToolId } from "@/lib/mcp/external-server/ids";
+import { encryptExternalMcpKey } from "@/lib/mcp/external-server/segredo";
 import {
   TURN_CALL_TIMEOUT_MS,
   TURN_DISCOVERY_TIMEOUT_MS,
-} from "@/lib/mcp/servidor-externo/tempos-do-turno";
+} from "@/lib/mcp/external-server/tempos-do-turno";
 
 const ORG = "bcc12320-f555-4fef-8d90-38a0ac5950e0";
 const OTHER_ORG = "9e9e9e9e-0000-4000-8000-000000000002";

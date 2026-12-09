@@ -10,7 +10,7 @@ import { join } from "node:path";
 import ts from "C:/Users/Asus/DeskcommCRM/node_modules/typescript/lib/typescript.js";
 
 const [raiz, saida] = process.argv.slice(2);
-const en = JSON.parse(readFileSync(join(raiz!, "lib/i18n/traducoes/en.json"), "utf8")) as Record<string, string>;
+const en = JSON.parse(readFileSync(join(raiz!, "lib/i18n/translations/en.json"), "utf8")) as Record<string, string>;
 const palavras = (s: string) => s.toLowerCase().split(/[^\p{L}]+/u).filter((w) => w.length >= 2);
 const ptVoc = new Set<string>(), enVoc = new Set<string>();
 for (const [k, v] of Object.entries(en)) { palavras(k).forEach((w) => ptVoc.add(w)); palavras(v).forEach((w) => enVoc.add(w)); }

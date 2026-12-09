@@ -1,11 +1,11 @@
-// lib/proposals/modelos/importar.ts
+// lib/proposals/templates/importar.ts
 import { tool, type ModelMessage } from "ai";
 import type pg from "pg";
 import { z } from "zod";
 
 import type { LlmEdgeConfig } from "@/lib/agent-engine/edge/llm/credentials";
 import { runModelCall } from "@/lib/agent-engine/edge/llm/run-model-call";
-import { VARIABLE_LABEL } from "../documento/rotulos-das-variaveis";
+import { VARIABLE_LABEL } from "../document/rotulos-das-variaveis";
 import type { TemplateSection } from "./tipos";
 
 const TEXT_MAXIMUM = 30_000;

@@ -1,6 +1,6 @@
 
 import type { Idioma } from "./idiomas";
-import en from "./traducoes/en.json";
+import en from "./translations/en.json";
 
 
 const CATALOGS: Partial<Record<Idioma, Readonly<Record<string, string>>>> = { en };

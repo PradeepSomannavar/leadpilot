@@ -5,20 +5,20 @@ import {
   callRemoteTool,
   type RemoteTool,
   type CallOptions,
-} from "@/lib/mcp/servidor-externo/chamada";
-import type { RemoteChoice } from "@/lib/mcp/servidor-externo/ids";
-import { SHARED_CONNECTION, isWriteAllowed } from "@/lib/mcp/servidor-externo/escrita-liberada";
-import { endpointHost, type ExternalMcpServer } from "@/lib/mcp/servidor-externo/registro";
+} from "@/lib/mcp/external-server/chamada";
+import type { RemoteChoice } from "@/lib/mcp/external-server/ids";
+import { SHARED_CONNECTION, isWriteAllowed } from "@/lib/mcp/external-server/escrita-liberada";
+import { endpointHost, type ExternalMcpServer } from "@/lib/mcp/external-server/registro";
 import type {
   AgentServerForTurn,
   ReadyAgentServerForTurn,
-} from "@/lib/mcp/servidor-externo/do-agente/carregar";
-import { challengeParameter } from "@/lib/mcp/servidor-externo/do-agente/oauth";
-import { TURN_CALL_TIMEOUT_MS } from "@/lib/mcp/servidor-externo/tempos-do-turno";
+} from "@/lib/mcp/external-server/do-agente/carregar";
+import { challengeParameter } from "@/lib/mcp/external-server/do-agente/oauth";
+import { TURN_CALL_TIMEOUT_MS } from "@/lib/mcp/external-server/tempos-do-turno";
 import {
   accessToolName,
   modelFacingName,
-} from "@/lib/mcp/servidor-externo/do-agente/registro";
+} from "@/lib/mcp/external-server/do-agente/registro";
 import type { McpToolDefinition } from "@/lib/mcp/types";
 import { logger } from "@/lib/logger";
 

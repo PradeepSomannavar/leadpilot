@@ -165,7 +165,7 @@ creation wins `db_type` + `source_mode`).
   `ListaDeConexoes.tsx:111-113` says "when your other system writes to a PostgreSQL"
   (CONFIRMED) — become "a PostgreSQL or MySQL database". New entries in the dictionary
   (`lib/i18n/dicionario.ts`; languages: pt in key, `es`, `en`, `zh-CN` — CONFIRMED
-  `dicionario.ts` with `es:` and `lib/i18n/traducoes/{en,zh-CN}.json`).
+  `dicionario.ts` with `es:` and `lib/i18n/translations/{en,zh-CN}.json`).
 - `last_test_aviso`'s yellow notice is next to today's test message: the card
   shows `last_test_error` in `ListaDeConexoes.tsx:158-160` (CONFIRMED) and the button `Testar`
   at `ListaDeConexoes.tsx:174-181`; the form suggests "Use Test to check access"

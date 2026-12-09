@@ -190,7 +190,7 @@ describe("the legal matter switch on the screen", () => {
       "Desligue se assunto jurídico é o trabalho normal deste agente. Quem pede para falar com uma pessoa continua sendo passado.";
 
     const en = JSON.parse(
-      readFileSync(join(process.cwd(), "lib/i18n/traducoes/en.json"), "utf8"),
+      readFileSync(join(process.cwd(), "lib/i18n/translations/en.json"), "utf8"),
     ) as Record<string, string>;
     expect(en[label], "sem inglês em en.json").toBeTruthy();
     expect(en[help], "sem inglês em en.json").toBeTruthy();

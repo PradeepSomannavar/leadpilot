@@ -30,7 +30,7 @@ import {
 } from "@/lib/mcp/tools/selecao-por-pacote";
 // An external MCP server tool ID (`mcp_externo:*`, #3586) is not a
 // capability in this catalog — it is selected in the external server card, and this …
-import { isRemoteToolId } from "@/lib/mcp/servidor-externo/ids";
+import { isRemoteToolId } from "@/lib/mcp/external-server/ids";
 
 /** What the `/api/v1/mcp/tools` route serves (snake_case on the wire). */
 export interface McpToolMeta extends SelectableCapability {

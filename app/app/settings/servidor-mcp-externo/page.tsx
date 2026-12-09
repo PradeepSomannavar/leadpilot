@@ -7,7 +7,7 @@ import {
   SHARED_CONNECTION,
   connectionWriteAllowlist,
   readWriteAllowlist,
-} from "@/lib/mcp/servidor-externo/escrita-liberada";
+} from "@/lib/mcp/external-server/escrita-liberada";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ExternalMcpServerRegistration } from "./_components/CadastroDoServidorMcpExterno";
 

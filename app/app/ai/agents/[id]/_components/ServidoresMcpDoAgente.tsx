@@ -23,8 +23,8 @@ import {
   deselectServer,
   remoteToolMark,
   selectRemoteTool,
-} from "@/lib/mcp/servidor-externo/escolha-do-editor";
-import { serverChoices, type RemoteMark } from "@/lib/mcp/servidor-externo/ids";
+} from "@/lib/mcp/external-server/escolha-do-editor";
+import { serverChoices, type RemoteMark } from "@/lib/mcp/external-server/ids";
 import { TOOLS_PER_AGENT_CAP } from "@/lib/mcp/tools/selecao-por-pacote";
 import { randomId } from "@/lib/random-id";
 

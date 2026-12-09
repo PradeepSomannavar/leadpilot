@@ -1,4 +1,4 @@
-// lib/proposals/modelos/gravacao.ts
+// lib/proposals/templates/gravacao.ts
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 

@@ -45,7 +45,7 @@ describe("the origin of the business leaves the conversation channel", () => {
 });
 
 describe("the reason for birth has a translation", () => {
-  const en = JSON.parse(readFileSync("lib/i18n/traducoes/en.json", "utf8")) as Record<string, string>;
+  const en = JSON.parse(readFileSync("lib/i18n/translations/en.json", "utf8")) as Record<string, string>;
   const reasons = [
     WHATSAPP_SOURCE.motivo,
     ...SOCIAL_NETWORKS.filter((r) => r.inbox).map((r) => dealSourceFromChannel(r.id).motivo),
