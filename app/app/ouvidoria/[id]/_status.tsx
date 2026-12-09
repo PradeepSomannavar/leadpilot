@@ -11,7 +11,7 @@ import { changeReportStatus } from "@/app/actions/ouvidoria/mudar-status-manifes
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
-import type { OmbudsmanStatus } from "@/lib/ouvidoria/registro";
+import type { OmbudsmanStatus } from "@/lib/ombudsman/registro";
 
 const STATUS_ROTULO: Record<OmbudsmanStatus, string> = {
   recebida: "Received",

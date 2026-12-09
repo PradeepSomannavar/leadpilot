@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { metaClickConversionHandler } from "@/lib/conversions/clique-meta.handler";
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { readCredential } from "@/lib/plataformas-de-anuncio/credenciais";
-import { transportFor } from "@/lib/plataformas-de-anuncio/registry";
+import { readCredential } from "@/lib/ad-platforms/credenciais";
+import { transportFor } from "@/lib/ad-platforms/registry";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
-vi.mock("@/lib/plataformas-de-anuncio/credenciais", () => ({ readCredential: vi.fn() }));
-vi.mock("@/lib/plataformas-de-anuncio/registry", () => ({ transportFor: vi.fn() }));
+vi.mock("@/lib/ad-platforms/credenciais", () => ({ readCredential: vi.fn() }));
+vi.mock("@/lib/ad-platforms/registry", () => ({ transportFor: vi.fn() }));
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CONTACT = "22222222-2222-4222-8222-222222222222";

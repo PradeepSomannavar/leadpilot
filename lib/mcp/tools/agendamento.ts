@@ -18,7 +18,7 @@ import {
 } from "@/app/api/v1/agenda/agendamentos/_handler";
 import { ApiError } from "@/lib/api/types";
 import { APPOINTMENT_STATES } from "@/lib/calendar/tipos";
-import { dealContact } from "@/lib/operacao/modelos-de-mensagem";
+import { dealContact } from "@/lib/operations/modelos-de-mensagem";
 import type { McpContext, McpToolDefinition } from "@/lib/mcp/types";
 import { agentNamesWith } from "@/lib/users/nome-do-atendente";
 

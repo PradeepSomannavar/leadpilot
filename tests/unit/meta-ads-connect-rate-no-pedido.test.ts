@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { readInsights } from "@/lib/plataformas-de-anuncio/meta/insights";
+import { readInsights } from "@/lib/ad-platforms/meta/insights";
 
 function fieldsOrders(urls: string[]): string[] {
   const first = urls[0];

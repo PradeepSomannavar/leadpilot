@@ -202,4 +202,4 @@ and measured table size.
 all as recommended. Acceptance does not implement anything. The build order is in design §14:
 effective suspension; plans and limits; contract, Stripe, and dunning schedule; Asaas; the Coolify
 installation guide; and reseller materials. To see what has already landed on `main`:
-`git log --oneline origin/main -- lib/billing lib/organizacao/operante.ts`.
+`git log --oneline origin/main -- lib/billing lib/organization/operante.ts`.

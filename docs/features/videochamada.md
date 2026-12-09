@@ -129,9 +129,9 @@ pass through Zod again.
 
 ## Where it appears to the server owner
 
-`lib/recursos-opcionais/catalogo.ts` — line **Video Call (Jitsi Meet)**,
+`lib/optional-features/catalogo.ts` — line **Video Call (Jitsi Meet)**,
 level `servidor`, next to "Voice call by WhatsApp". Turned off by
-pattern; `lib/recursos-opcionais/estado.ts` marks as on when
+pattern; `lib/optional-features/estado.ts` marks as on when
 `JITSI_SERVER_URL` resolves to an origin `http(s)`. The same value that connects the
 button is what the Optional Features screen shows, so there is no way to both
 screens disagree.
@@ -187,6 +187,6 @@ conversation." — the way back is to copy, not give up.
 - `components/inbox/ConversationHeader.tsx` — assembly, `bloqueio` and `encerrada`.
 - `lib/inbox/motivo-do-envio-bloqueado.ts` — the blocking texts, the same as in the composer.
 - `lib/env.ts` — `JITSI_SERVER_URL` validada (`.refine().catch()`).
-- `lib/recursos-opcionais/{catalogo,estado}.ts` — the line in the catalog.
+- `lib/optional-features/{catalogo,estado}.ts` — the line in the catalog.
 - `app/public-env-script.tsx` + `types/public-env.d.ts` — injection at runtime.
 - `.env.example` § Videochamada — como ligar.

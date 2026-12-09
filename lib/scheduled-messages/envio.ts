@@ -4,7 +4,7 @@ import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { ApiError } from "@/lib/api/types";
 import { beginServiceAtOrigin } from "@/lib/customer-service/origem";
 import { roleAtLeast } from "@/lib/auth/types";
-import { InactiveOrgError } from "@/lib/organizacao/operante";
+import { InactiveOrgError } from "@/lib/organization/operante";
 import type { SendMessageInput } from "@/lib/schemas";
 
 export interface ScheduledMessageToSend {

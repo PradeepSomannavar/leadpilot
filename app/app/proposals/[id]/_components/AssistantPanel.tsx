@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import type { ApiSuccess } from "@/lib/api/wrappers";
-import type { Change } from "@/lib/propostas/assistente";
+import type { Change } from "@/lib/proposals/assistente";
 
 interface AssistantResponse {
   disponivel: boolean;

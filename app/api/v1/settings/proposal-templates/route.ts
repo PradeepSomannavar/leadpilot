@@ -8,12 +8,12 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { translate } from "@/lib/i18n/dicionario";
-import { BASE_TEMPLATES } from "@/lib/propostas/modelos/catalogo-base";
-import { listOrganizationTemplates } from "@/lib/propostas/modelos/catalogo-da-organizacao";
-import { nextVersion, sectionSchema, sectionsToSave } from "@/lib/propostas/modelos/gravacao";
-import { TEMPLATE_LABEL } from "@/lib/propostas/modelos/rotulos";
-import { companySlug, validateTemplate } from "@/lib/propostas/modelos/validar-modelo";
-import { ifProposalsDisabled } from "@/lib/propostas/porta";
+import { BASE_TEMPLATES } from "@/lib/proposals/modelos/catalogo-base";
+import { listOrganizationTemplates } from "@/lib/proposals/modelos/catalogo-da-organizacao";
+import { nextVersion, sectionSchema, sectionsToSave } from "@/lib/proposals/modelos/gravacao";
+import { TEMPLATE_LABEL } from "@/lib/proposals/modelos/rotulos";
+import { companySlug, validateTemplate } from "@/lib/proposals/modelos/validar-modelo";
+import { ifProposalsDisabled } from "@/lib/proposals/porta";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";

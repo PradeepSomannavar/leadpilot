@@ -1,7 +1,7 @@
 /** Maps a read failure to an HTTP response. */
 import { fail, type ApiError } from "@/lib/api/wrappers";
 import type { NextResponse } from "next/server";
-import type { ReadFailure } from "@/lib/plataformas-de-anuncio/types";
+import type { ReadFailure } from "@/lib/ad-platforms/types";
 
 interface Options {
   requestId?: string;

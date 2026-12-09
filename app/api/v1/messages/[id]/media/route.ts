@@ -25,7 +25,7 @@ import {
 } from "@/lib/channels";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { downloadName } from "@/lib/messaging/media/nome-para-baixar";
-import { organizationTimeZone } from "@/lib/propostas/data-no-fuso";
+import { organizationTimeZone } from "@/lib/proposals/data-no-fuso";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";

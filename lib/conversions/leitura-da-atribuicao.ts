@@ -1,11 +1,11 @@
 import {
   readGoogleIdentifiers,
   type GoogleIdentifiers,
-} from "@/lib/plataformas-de-anuncio/google/identificadores";
+} from "@/lib/ad-platforms/google/identificadores";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { isKnownPlatform } from "@/lib/plataformas-de-anuncio/registry";
-import type { AdPlatform } from "@/lib/plataformas-de-anuncio/types";
+import { isKnownPlatform } from "@/lib/ad-platforms/registry";
+import type { AdPlatform } from "@/lib/ad-platforms/types";
 
 export interface AttributionForSend {
   plataforma: AdPlatform;

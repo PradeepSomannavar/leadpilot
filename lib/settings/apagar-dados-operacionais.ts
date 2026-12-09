@@ -67,7 +67,7 @@ export async function deleteOrganizationOperationalData(
   }
 
   // D10: os PDFs de proposta (bucket `propostas`, path `<org>/<id>.pdf` —
-  // lib/propostas/storage.ts) não têm FK nenhuma que os apague sozinhos;
+  // lib/proposals/storage.ts) não têm FK nenhuma que os apague sozinhos;
   let removedPdfs = 0;
   const BATCH = 100;
   for (;;) {

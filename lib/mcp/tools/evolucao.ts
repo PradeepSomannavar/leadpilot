@@ -9,7 +9,7 @@ import {
   searchKnowledge,
   resolveAgentKnowledgeCollection,
 } from "@/lib/ai/knowledge/busca";
-import { isoDateInTimeZone, organizationTimeZone } from "@/lib/propostas/data-no-fuso";
+import { isoDateInTimeZone, organizationTimeZone } from "@/lib/proposals/data-no-fuso";
 import type { McpToolDefinition } from "../types";
 
 // buscar no acervo

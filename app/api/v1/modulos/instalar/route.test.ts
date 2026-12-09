@@ -2,13 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fail } from "@/lib/api/wrappers";
 import { requireExtensionPlatform } from "@/lib/extensions/http";
-import { installModule } from "@/lib/modulos/service";
+import { installModule } from "@/lib/modules/service";
 
 vi.mock("@/lib/extensions/http", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/extensions/http")>()),
   requireExtensionPlatform: vi.fn(),
 }));
-vi.mock("@/lib/modulos/service", () => ({ installModule: vi.fn() }));
+vi.mock("@/lib/modules/service", () => ({ installModule: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 
 const ACTOR = "11111111-1111-4111-8111-111111111111";

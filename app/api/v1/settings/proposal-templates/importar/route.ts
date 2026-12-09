@@ -15,9 +15,9 @@ import { PdfExtractError, extractPdfText } from "@/lib/ai/rag/extractors/pdf";
 import { extractMarkdownText } from "@/lib/ai/rag/extractors/markdown";
 import { resolveExtension } from "@/lib/ai/rag/ingest/documento";
 import { translate } from "@/lib/i18n/dicionario";
-import { generateTemplateFromText } from "@/lib/propostas/modelos/importar";
-import { validateTemplate } from "@/lib/propostas/modelos/validar-modelo";
-import { ifProposalsDisabled } from "@/lib/propostas/porta";
+import { generateTemplateFromText } from "@/lib/proposals/modelos/importar";
+import { validateTemplate } from "@/lib/proposals/modelos/validar-modelo";
+import { ifProposalsDisabled } from "@/lib/proposals/porta";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;

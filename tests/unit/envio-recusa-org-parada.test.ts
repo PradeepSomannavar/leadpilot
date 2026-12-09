@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
-import { InactiveOrgError } from "@/lib/organizacao/operante";
+import { InactiveOrgError } from "@/lib/organization/operante";
 import type { SendMessageInput } from "@/lib/schemas";
 import { createHandlerDouble } from "@/tests/helpers/duble-do-handler";
 

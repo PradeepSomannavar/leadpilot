@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import type { GoogleConnectionState } from "@/lib/plataformas-de-anuncio/google/estado-da-conexao";
+import type { GoogleConnectionState } from "@/lib/ad-platforms/google/estado-da-conexao";
 import {
   CONVERSION_CATEGORIES,
   type ConversionCategory,

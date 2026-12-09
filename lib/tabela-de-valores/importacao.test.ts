@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { SheetMatrix } from "@/lib/planilha/ler-arquivo";
+import type { SheetMatrix } from "@/lib/spreadsheet/ler-arquivo";
 import { fileKey, buildPreview } from "@/lib/tabela-de-valores/importacao";
 import { readPriceTableSpreadsheet } from "@/lib/tabela-de-valores/planilha";
 import type { PriceTableReadResult } from "@/lib/tabela-de-valores/tipos";

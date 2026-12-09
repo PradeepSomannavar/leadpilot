@@ -1,6 +1,6 @@
 import { TrackableLinks } from "./_linksRastreaveis";
 import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
-import { listLinks, linkMetrics } from "@/lib/plataformas-de-anuncio/rastreio/links";
+import { listLinks, linkMetrics } from "@/lib/ad-platforms/rastreio/links";
 /**
  * Configurações → Conversões. Onde o dono do tráfego conecta a conta de anúncios
  * e vê quais vendas foram (ou não foram) reportadas de volta.
@@ -27,9 +27,9 @@ import { formatCentsBRL } from "@/lib/money";
 import {
   missingGoogleAdsConnectionRequirements,
   isGoogleAdsConfigured,
-} from "@/lib/plataformas-de-anuncio/google/config";
-import { readGoogleConnectionState } from "@/lib/plataformas-de-anuncio/google/estado-da-conexao";
-import { readCaptureState } from "@/lib/plataformas-de-anuncio/landing-config";
+} from "@/lib/ad-platforms/google/config";
+import { readGoogleConnectionState } from "@/lib/ad-platforms/google/estado-da-conexao";
+import { readCaptureState } from "@/lib/ad-platforms/landing-config";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { ReprocessConversion } from "./_reprocessar";
@@ -54,7 +54,7 @@ import { LeadSubmittedCausal } from "./_leadSubmittedCausal";
 import { metaLeadActivation } from "@/lib/conversions/ativacao-lead-meta";
 import { channelSalesEnabled } from "@/lib/conversions/venda-pelo-canal";
 import { isTimeBasedSourceEnabled } from "@/lib/leads/origem-por-horario";
-import { metaIdentity } from "@/lib/plataformas-de-anuncio/meta/identidade";
+import { metaIdentity } from "@/lib/ad-platforms/meta/identidade";
 import { GoogleConversionRules, type OpenStage } from "./_regrasGoogle";
 import { listGoogleRules } from "@/lib/conversions/regras-google";
 import { MetaConversionRules } from "./_regrasMeta";

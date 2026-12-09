@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { readAttribution } from "@/lib/conversions/leitura-da-atribuicao";
 import { stampContactAttribution } from "@/lib/leads/atribuicao-de-anuncio";
-import { INTERNALS, metaTransport } from "@/lib/plataformas-de-anuncio/meta/conversions";
-import type { OfflineConversion } from "@/lib/plataformas-de-anuncio/types";
+import { INTERNALS, metaTransport } from "@/lib/ad-platforms/meta/conversions";
+import type { OfflineConversion } from "@/lib/ad-platforms/types";
 import { extractInboundAttribution, mapInboundPayload } from "@/lib/webhooks/inbound";
 
 const ORG = "11111111-1111-1111-1111-111111111111";

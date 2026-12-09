@@ -189,7 +189,7 @@ export default async function PrivacyPage() {
           Google: o que é lido, para quê, que não se vende nem treina modelo, o
           selo de Uso Limitado e como desfazer. Cada frase aqui descreve o que o
           código faz (escopos em `lib/calendar/google/oauth.ts` e
-          `lib/plataformas-de-anuncio/google/oauth.ts`) — acrescentar acesso novo
+          `lib/ad-platforms/google/oauth.ts`) — acrescentar acesso novo
           ao Google sem acrescentar a frase correspondente é descumprir a política
           de dados de usuário do Google. */}
       <section className="space-y-2" id="dados-do-google">

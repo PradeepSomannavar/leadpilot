@@ -57,8 +57,8 @@ vi.mock("@/lib/agent-engine/pacing/engine", () => ({
 vi.mock("@/lib/env", () => ({ env: {} }));
 
 
-vi.mock("@/lib/organizacao/operante", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/organizacao/operante")>()),
+vi.mock("@/lib/organization/operante", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/organization/operante")>()),
   inactiveOrgIds: mocks.paradas,
 }));
 vi.mock("@/lib/prospecting/store", () => ({
@@ -73,7 +73,7 @@ vi.mock("@/lib/prospecting/preparo", () => ({ prepareCandidates: mocks.preparo }
 import { sendNextCandidate, tickProspecting } from "@/lib/prospecting/worker";
 import { optOutFooter } from "@/lib/prospecting/rodape-de-saida";
 import { ProspectingError } from "@/lib/prospecting/provider";
-import { InactiveOrgError } from "@/lib/organizacao/operante";
+import { InactiveOrgError } from "@/lib/organization/operante";
 import { withProspectingLock } from "@/lib/prospecting/store";
 import type { Campaign } from "@/lib/prospecting/store";
 const id = "10000000-0000-4000-8000-000000000001";

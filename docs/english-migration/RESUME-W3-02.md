@@ -198,6 +198,13 @@ patches accordingly; do not apply the older path-only versions.
   post019 `measurement-leak` in both removed/added contexts, changing only
   `turnos` → `turns`. Patch021 also repairs tools' own translation-catalog paths;
   the driver's intentional tool-directory exclusion does not excuse stale readers.
+- Chunk 012 committed/pushed as **`f5bceca189`**.
+- Chunk 013's five manual references are repaired and its pipeline is active.
+- Preservation helper now reads HEAD blobs through one `git cat-file --batch`
+  rather than spawning Git per source file. The same AST and literal checks
+  remain; byte-safe parser verified with Unicode/empty/malformed/truncated
+  fixtures plus parity checks against two real Git blobs.
+  Dependency: approved-temp `w3-git-batch.cjs`; preserve alongside audit script.
 
 - Chunks 015/016 move source skill directories, but loader tests enforce
   frontmatter `name === directory` and use directory names as invocation IDs.

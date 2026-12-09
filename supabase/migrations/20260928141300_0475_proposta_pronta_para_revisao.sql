@@ -4,7 +4,7 @@
 -- interno... acompanha a proposta até ter valor"). Nasce ao rascunhar
 -- (lib/mcp/tools/propostas.ts) e se resolve sozinho quando as duas
 -- pendências somem, ou quando a proposta é enviada ou descartada
--- (lib/propostas/aviso-de-revisao.ts).
+-- (lib/proposals/aviso-de-revisao.ts).
 alter table public.agent_inbox_items
   drop constraint if exists agent_inbox_items_kind_check;
 alter table public.agent_inbox_items

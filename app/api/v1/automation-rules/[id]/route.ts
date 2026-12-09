@@ -19,7 +19,7 @@ import {
   readActionStages,
   lostStageWithoutReasonMessage,
 } from "@/lib/automation/motivo-da-perda-na-acao";
-import { changeAuthorship } from "@/lib/operacao/autoria";
+import { changeAuthorship } from "@/lib/operations/autoria";
 import type { Conditions } from "@/lib/automation/conditions";
 import { updateAutomationRuleSchema } from "@/lib/schemas";
 import {

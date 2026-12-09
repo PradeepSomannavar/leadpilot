@@ -15,7 +15,7 @@ import { LossesPanel } from "./PerdasPanel";
 import { ForecastPanel } from "./PrevisaoPanel";
 import { TimeSeriesPanel } from "./SeriePanel";
 import { useMonthlyGoals } from "@/hooks/metrics/useMetasDoMes";
-import { monthWindow, localMonth } from "@/lib/metas/periodo";
+import { monthWindow, localMonth } from "@/lib/goals/periodo";
 import { useTeamMembers } from "@/hooks/team/useTeamMembers";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -58,7 +58,7 @@ export function MetricsClient({ canCompare, currentUserId }: Props) {
   const team = useTeamMembers({ enabled: canCompare });
 
   // A meta é MENSAL e a janela é o mês corrente de quem está olhando a tela
-  // (o mês é o dele, não um instante UTC — ver `lib/metas/periodo.ts`).
+  // (o mês é o dele, não um instante UTC — ver `lib/goals/periodo.ts`).
   const [janelaDaMeta] = useState(() => monthWindow(localMonth()));
   const metasDoMes = useMonthlyGoals(janelaDaMeta);
   const estadoDaMeta: GoalState = metasDoMes.isLoading

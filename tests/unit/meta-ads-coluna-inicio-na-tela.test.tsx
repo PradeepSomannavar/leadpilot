@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { CampaignsTable } from "@/app/app/ads/meta/_components/TabelaDeCampanhas";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
-import type { CampaignRow } from "@/lib/plataformas-de-anuncio/types";
+import type { CampaignRow } from "@/lib/ad-platforms/types";
 
 afterEach(cleanup);
 

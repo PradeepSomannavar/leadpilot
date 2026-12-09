@@ -1,8 +1,8 @@
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import { metaLeadActivation, leadCreatedAfterActivation } from "@/lib/conversions/ativacao-lead-meta";
 import { readMetaLeadSubmittedProof } from "@/lib/leads/prova-meta-lead-submitted";
-import { readCredential } from "@/lib/plataformas-de-anuncio/credenciais";
-import { transportFor } from "@/lib/plataformas-de-anuncio/registry";
+import { readCredential } from "@/lib/ad-platforms/credenciais";
+import { transportFor } from "@/lib/ad-platforms/registry";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const KEY = "conversoes.nascimento_meta";

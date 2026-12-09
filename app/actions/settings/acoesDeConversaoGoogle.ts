@@ -16,7 +16,7 @@ import {
   listConversionActions,
   type ConversionAction,
   type GoogleApiFailure,
-} from "@/lib/plataformas-de-anuncio/google/api-google-ads";
+} from "@/lib/ad-platforms/google/api-google-ads";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 type AccessError =

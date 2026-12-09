@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { ROLE_RANK, type Role } from "@/lib/auth/types";
 import type { OptionalModule } from "@/lib/installation/modulos";
-import type { OrganizationCapability } from "@/lib/organizacao/capacidades";
+import type { OrganizationCapability } from "@/lib/organization/capacidades";
 import { NAV_CATALOG, type NavMetadata, type NavDestinationId } from "./catalogo";
 
 const ids = NAV_CATALOG.map((d) => d.href);

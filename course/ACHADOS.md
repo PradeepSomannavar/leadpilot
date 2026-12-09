@@ -358,7 +358,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 
 ### admin-destinos-internos
 
-- **D027 · code review.** lib/recursos-opcionais/catalogo.ts:212 describes Destinos internos as something that 'Libera endereços da rede interna, como um modelo de IA rodando na própria máquina.' This is false. Source: `(lib/ai/provider-validators.ts:351,`.
+- **D027 · code review.** lib/optional-features/catalogo.ts:212 describes Destinos internos as something that 'Libera endereços da rede interna, como um modelo de IA rodando na própria máquina.' This is false. Source: `(lib/ai/provider-validators.ts:351,`.
 - **D028 · code review.** app/app/ai/providers/_components/PainelDeProvedores.tsx:661 points to a path that does not exist: 'só funciona se quem administra a instalação o tiver liberado em Destinos internos — e, mesmo liberado, ele não vale para o endereço que esta empresa escolhe aqui'.
 - **D029 · hypothesis.** Even when allowlisted, an internal address using HTTP is rejected by the actual server: unsafe_url:https_required (outbound-url.ts:28-30) runs before the allowlist exception (destinos-internos-autorizados.ts:300-303).
 - **D030 · code review.** app/admin/(protected)/destinos-internos/_form.tsx:28: after saving, the field is not updated with the list actually stored (deduplicated and normalized by the action in updateDestinosInternos.ts:64-74).
@@ -440,7 +440,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 - **D079 · code review.** The suspension reason appears unprocessed to administrators. motivo_suspensao receives Postgres sqlerrm (supabase/baseline.sql:33532), and ModulosManager.tsx:90-93 displays it untranslated: technical text, often in English, for a nontechnical user.
 - **D080 · code review.** The 'Acesso negado' page (app/admin/forbidden/page.tsx:36) says it is 'restrita a administradores da plataforma com MFA ativo' and instructs users to 'contate o time de operações'.
 - **D081 · code review.** The screen uses jargon where nontechnical users will see it. Source: `(app/admin/(protected)/modulos/page.tsx:35`.
-- **D082 · hypothesis.** The generic error message 'Não foi possível confirmar o resultado. Source: `(lib/modulos/service.ts:56`.
+- **D082 · hypothesis.** The generic error message 'Não foi possível confirmar o resultado. Source: `(lib/modules/service.ts:56`.
 
 ### admin-platform-admins
 
@@ -566,7 +566,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 - **D160 · code review.** Deactivation (accounts, payment methods, plans) and the '×' for recurring accounts take effect immediately, without confirmation (_client.tsx:447, _recorrencias.tsx:213-220), and no screen allows reactivation: the API accepts ?inativos=1 (app/api/v1/financeiro/catalogo/[tipo]/route.ts:71), but nothing uses it.
 - **D161 · code review.** The recurring-account cron ignores the registration date: an account registered with a day of the month that has already passed generates the current month's pending entry on the next run (app/api/v1/cron/recurring-entries/route.ts:75-81).
 - **D162 · code review.** Label mismatch: the recurring-account '×' has aria-label 'Remover lançamento recorrente' (_recorrencias.tsx:215), but the action only deactivates the entry.
-- **D163 · code review.** The screen copy assumes Comandas is enabled: the 'Formas de pagamento' description ('quando a comanda é fechada', _client.tsx:214) and 'sem conta definida' notice also appear on a fresh installation, where the module is disabled (lib/modulos/catalogo.ts:29-36) and payment methods are unused.
+- **D163 · code review.** The screen copy assumes Comandas is enabled: the 'Formas de pagamento' description ('quando a comanda é fechada', _client.tsx:214) and 'sem conta definida' notice also appear on a fresh installation, where the module is disabled (lib/modules/catalogo.ts:29-36) and payment methods are unused.
 
 ### lgpd
 
@@ -650,7 +650,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 - **D214 · code review.** The default validity period is ignored for manually created proposals. app/app/proposals/novo/_client.tsx:57-60,81 sets a fixed today + 15 days without reading 'Validade padrão (dias)'. Source: `(app/api/v1/proposals/route.ts:128-132`.
 - **D215 · hypothesis.** Settings › Proposals gives no confirmation when saving (app/app/settings/tenant/proposals/_client.tsx:34-49).
 - **D216 · code review.** The validity field has min=1 but no max=365 (_client.tsx:69-75), although the server rejects values above 365 (route.ts:17).
-- **D217 · code review.** The helper for 'Avisar no WhatsApp da equipe…' only says 'Sem ele configurado e ligado, nada é enviado' (_client.tsx:96-98). Source: `(lib/propostas/aviso-no-whatsapp.ts:126-133`.
+- **D217 · code review.** The helper for 'Avisar no WhatsApp da equipe…' only says 'Sem ele configurado e ligado, nada é enviado' (_client.tsx:96-98). Source: `(lib/proposals/aviso-no-whatsapp.ts:126-133`.
 
 ### recursos-opcionais
 

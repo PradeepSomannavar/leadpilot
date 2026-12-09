@@ -19,7 +19,7 @@ import {
 } from "../../lib/ai/elegibilidade/gate";
 import { readAiAccessMode } from "../../lib/ai/elegibilidade/pre-go-live";
 import { AI_WITH_OWNER_KEY } from "../../lib/ai/elegibilidade/ia-com-dono";
-import { OPERATING_STATUS } from "../../lib/organizacao/operante";
+import { OPERATING_STATUS } from "../../lib/organization/operante";
 
 // Tipos
 

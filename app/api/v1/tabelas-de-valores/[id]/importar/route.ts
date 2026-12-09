@@ -14,7 +14,7 @@ import {
   isCsvFilename,
   isXlsxFilename,
   parseImportFile,
-} from "@/lib/planilha/ler-arquivo";
+} from "@/lib/spreadsheet/ler-arquivo";
 import { fileKey } from "@/lib/tabela-de-valores/importacao";
 import { readPriceTableSpreadsheet } from "@/lib/tabela-de-valores/planilha";
 import {

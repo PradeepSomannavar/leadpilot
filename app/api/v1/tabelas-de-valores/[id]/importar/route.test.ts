@@ -22,7 +22,7 @@ vi.mock("@/lib/api/corpo-com-teto", () => ({
 }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => ({}) }));
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
-vi.mock("@/lib/planilha/ler-arquivo", () => ({
+vi.mock("@/lib/spreadsheet/ler-arquivo", () => ({
   IMPORT_MAX_BYTES: 2 * 1024 * 1024,
   isCsvFilename: (n: string) => n.endsWith(".csv"),
   isXlsxFilename: (n: string) => n.endsWith(".xlsx"),

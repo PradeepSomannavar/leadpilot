@@ -13,7 +13,7 @@ import {
 } from "@/lib/auth/senha-provisoria";
 import { ROLE_RANK, type ActiveOrg, type AuthUser, type Role } from "@/lib/auth/types";
 import { translate } from "@/lib/i18n/dicionario";
-import { OPERATING_STATUS, isOperating } from "@/lib/organizacao/operante";
+import { OPERATING_STATUS, isOperating } from "@/lib/organization/operante";
 import { createClient } from "@/lib/supabase/server";
 
 export type RoleCheck =

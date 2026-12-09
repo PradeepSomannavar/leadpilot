@@ -24,9 +24,9 @@ import { env } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { enabledModules } from "@/lib/installation/modulos";
-import { enabledCapabilities } from "@/lib/organizacao/capacidades";
+import { enabledCapabilities } from "@/lib/organization/capacidades";
 import { isTelephonyInUse } from "@/lib/telefonia/em-uso";
-import { isOperating } from "@/lib/organizacao/operante";
+import { isOperating } from "@/lib/organization/operante";
 import {
   ImpersonateBanner,
 } from "@/components/app/ImpersonateBanner";

@@ -34,7 +34,7 @@ import {
   type MinimumMfaRole,
 } from "@/lib/auth/politica-mfa";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
-import { OPERATING_STATUS, isOperating } from "@/lib/organizacao/operante";
+import { OPERATING_STATUS, isOperating } from "@/lib/organization/operante";
 import type { AuthUser, Role, UserOrgMembership, ActiveOrg } from "./types";
 
 const ACTIVE_ORG_COOKIE = "active_org";

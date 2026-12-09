@@ -8,8 +8,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Actor } from "@/lib/api/handlers/types";
 import { renderTemplate } from "@/lib/automation/template";
-import type { OperationsDeps } from "@/lib/operacao/entradas-automaticas";
-import { fillMessageTemplate } from "@/lib/operacao/modelos-de-mensagem";
+import type { OperationsDeps } from "@/lib/operations/entradas-automaticas";
+import { fillMessageTemplate } from "@/lib/operations/modelos-de-mensagem";
 import type { CustomFieldDef } from "@/lib/schemas/settings";
 import { ORG_ID, PIPE, USER_ID, pipelineRow, makeDb, deal } from "@/tests/helpers/stages-db-double";
 

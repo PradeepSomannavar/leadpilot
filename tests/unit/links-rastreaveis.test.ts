@@ -4,13 +4,13 @@ import {
   linkDestination,
   listLinks,
   linkMetrics,
-} from "@/lib/plataformas-de-anuncio/rastreio/links";
+} from "@/lib/ad-platforms/rastreio/links";
 import {
   linkSchema,
   messageWithRef,
   linkUtms,
   type TrackableLink,
-} from "@/lib/plataformas-de-anuncio/rastreio/contrato";
+} from "@/lib/ad-platforms/rastreio/contrato";
 import { isPublicPath } from "@/lib/auth/public-paths";
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn() } }));
 const link: TrackableLink = {

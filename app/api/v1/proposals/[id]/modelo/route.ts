@@ -8,10 +8,10 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { translate } from "@/lib/i18n/dicionario";
-import { resolveTemplate } from "@/lib/propostas/modelos/resolver";
-import { readEditedSections } from "@/lib/propostas/documento/documento-da-proposta";
-import { ifProposalsDisabled } from "@/lib/propostas/porta";
-import { resolveReviewNoticeIfReadyOrClosed } from "@/lib/propostas/aviso-de-revisao";
+import { resolveTemplate } from "@/lib/proposals/modelos/resolver";
+import { readEditedSections } from "@/lib/proposals/documento/documento-da-proposta";
+import { ifProposalsDisabled } from "@/lib/proposals/porta";
+import { resolveReviewNoticeIfReadyOrClosed } from "@/lib/proposals/aviso-de-revisao";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";

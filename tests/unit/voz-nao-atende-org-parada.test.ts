@@ -14,7 +14,7 @@ function bodyOf(name: string): string {
 
 describe("voice × stopped organization", () => {
   it("matter the single ruler", () => {
-    expect(SOURCE).toMatch(/import \{ isOperating \} from "@\/lib\/organizacao\/operante";/);
+    expect(SOURCE).toMatch(/import \{ isOperating \} from "@\/lib\/organization\/operante";/);
   });
 
   it("reads org status and terminates BEFORE mounting voice agent", () => {

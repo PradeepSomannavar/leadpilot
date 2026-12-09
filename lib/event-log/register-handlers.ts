@@ -30,7 +30,7 @@ import { notifyPortfolioOwner } from "@/lib/portfolio/aviso-ao-dono";
 import { wonDealOrderTicketHandler } from "@/lib/finance/comanda-do-ganho.handler";
 import { supportCaseNoticeHandler } from "@/lib/escalation/aviso-ao-suporte.handler";
 import { handoffNoticeHandler } from "@/lib/escalation/aviso-de-handoff.handler";
-import { proposalNoticeOnWhatsAppHandler } from "@/lib/propostas/aviso-no-whatsapp.handler";
+import { proposalNoticeOnWhatsAppHandler } from "@/lib/proposals/aviso-no-whatsapp.handler";
 import { appointmentNoticeOnWhatsAppHandler } from "@/lib/calendar/aviso-de-agendamento.handler";
 import { billingSignalHandler } from "@/lib/billing/sinal.handler";
 import { throttledRetryHandler } from "@/lib/messaging/reenvio-desacelerado.handler";

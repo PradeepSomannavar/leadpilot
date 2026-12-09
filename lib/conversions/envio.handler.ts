@@ -1,13 +1,13 @@
 import { channelReportingConversion } from "@/lib/channels/conversao-pelo-canal";
 import type { ChannelConversionInput, ChannelConversionResult } from "@/lib/channels/types";
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
-import { readCredential } from "@/lib/plataformas-de-anuncio/credenciais";
-import { transportFor, isKnownPlatform } from "@/lib/plataformas-de-anuncio/registry";
+import { readCredential } from "@/lib/ad-platforms/credenciais";
+import { transportFor, isKnownPlatform } from "@/lib/ad-platforms/registry";
 import type {
   OfflineConversion,
   EventName,
   SendResult,
-} from "@/lib/plataformas-de-anuncio/types";
+} from "@/lib/ad-platforms/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { readAttribution } from "./leitura-da-atribuicao";
 import { readConversationValue } from "./valor-da-conversa";

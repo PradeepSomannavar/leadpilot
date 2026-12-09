@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { normalizeGoogleMetadata } from "@/lib/plataformas-de-anuncio/google/metadados-da-campanha";
-import { createClickRef } from "@/lib/plataformas-de-anuncio/google/captura-de-clique";
-import { extractAndStampGoogleAttribution } from "@/lib/plataformas-de-anuncio/google/atribuicao";
+import { normalizeGoogleMetadata } from "@/lib/ad-platforms/google/metadados-da-campanha";
+import { createClickRef } from "@/lib/ad-platforms/google/captura-de-clique";
+import { extractAndStampGoogleAttribution } from "@/lib/ad-platforms/google/atribuicao";
 import { ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
 import { readAttribution } from "@/lib/conversions/leitura-da-atribuicao";
 

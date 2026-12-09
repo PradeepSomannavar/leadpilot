@@ -4,9 +4,9 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { MODULES_NOT_YET_ENABLEABLE, OPTIONAL_MODULES, OPTIONAL_MODULES_BY_FLAG, type OptionalModule } from "@/lib/installation/modulos";
-import { catalogModule } from "@/lib/modulos/catalogo";
+import { catalogModule } from "@/lib/modules/catalogo";
 import { NAV_CATALOG, type NavMetadata } from "@/lib/navigation/catalogo";
-import { ORGANIZATION_CAPABILITIES } from "@/lib/organizacao/capacidades";
+import { ORGANIZATION_CAPABILITIES } from "@/lib/organization/capacidades";
 import {
   COMPANY_MODULES,
   OPTIONAL_FEATURES,
@@ -15,7 +15,7 @@ import {
   DEFAULT_LABEL,
   featureState,
   type StateSources,
-} from "@/lib/recursos-opcionais/catalogo";
+} from "@/lib/optional-features/catalogo";
 
 const PORTAS = NAV_CATALOG as readonly NavMetadata[];
 const byFlag = (m: OptionalModule) => (OPTIONAL_MODULES_BY_FLAG as readonly OptionalModule[]).includes(m);
@@ -33,7 +33,7 @@ describe("the catalog of optional features leaves no feature out", () => {
     );
     expect(
       withoutRow,
-      `Módulo sem linha em lib/recursos-opcionais/catalogo.ts (TEXTO_DO_MODULO):\n  ${withoutRow.join("\n  ")}`,
+      `Módulo sem linha em lib/optional-features/catalogo.ts (TEXTO_DO_MODULO):\n  ${withoutRow.join("\n  ")}`,
     ).toEqual([]);
   });
 

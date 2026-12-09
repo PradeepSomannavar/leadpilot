@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { InactiveOrgError } from "@/lib/organizacao/operante";
+import { InactiveOrgError } from "@/lib/organization/operante";
 
 const mocks = vi.hoisted(() => ({
   enviar: vi.fn(),

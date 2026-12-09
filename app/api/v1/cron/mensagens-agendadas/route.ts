@@ -4,7 +4,7 @@ import type { NextRequest } from "next/server";
 import { authorizeCron } from "@/lib/auth/cron-auth";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { inactiveOrgIds } from "@/lib/organizacao/operante";
+import { inactiveOrgIds } from "@/lib/organization/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   doesAuthorStillHaveAccess,

@@ -4,7 +4,7 @@
  */
 import type { TRIGGER_EVENTS } from "@/lib/schemas/webhooks";
 import type { OptionalModule } from "@/lib/installation/modulos";
-import type { OrganizationCapability } from "@/lib/organizacao/capacidades";
+import type { OrganizationCapability } from "@/lib/organization/capacidades";
 
 export type TriggerEvent = (typeof TRIGGER_EVENTS)[number];
 export type ActionType =

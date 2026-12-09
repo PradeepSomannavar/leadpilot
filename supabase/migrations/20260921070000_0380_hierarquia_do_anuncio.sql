@@ -12,7 +12,7 @@
 -- ─── Por que uma tabela de CACHE, e não uma consulta por abertura de ficha ───
 -- Isto NÃO é otimização prematura: é a condição para a feature funcionar um dia
 -- inteiro. A conta sondada responde `ads_api_access_tier: "development_access"`
--- (medido, e registrado no cabeçalho de lib/plataformas-de-anuncio/meta/insights.ts),
+-- (medido, e registrado no cabeçalho de lib/ad-platforms/meta/insights.ts),
 -- que é o degrau de cota mais baixo da plataforma.
 --
 -- A conta é simples: um anúncio que presta gera centenas de contatos. Sem cache,

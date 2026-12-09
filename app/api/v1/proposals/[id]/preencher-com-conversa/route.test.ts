@@ -4,17 +4,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { buildProposalDocument } from "@/lib/propostas/documento/documento-da-proposta";
-import { suggestConversationValues } from "@/lib/propostas/preencher-com-conversa";
+import { buildProposalDocument } from "@/lib/proposals/documento/documento-da-proposta";
+import { suggestConversationValues } from "@/lib/proposals/preencher-com-conversa";
 import { LlmBudgetExceededError } from "@/lib/agent-engine/edge/llm/run-model-call";
 
-vi.mock("@/lib/propostas/porta", () => ({ ifProposalsDisabled: vi.fn(async () => null) }));
+vi.mock("@/lib/proposals/porta", () => ({ ifProposalsDisabled: vi.fn(async () => null) }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
-vi.mock("@/lib/propostas/documento/documento-da-proposta", () => ({ buildProposalDocument: vi.fn() }));
-vi.mock("@/lib/propostas/preencher-com-conversa", async (importOriginal) => {
-  const real = await importOriginal<typeof import("@/lib/propostas/preencher-com-conversa")>();
+vi.mock("@/lib/proposals/documento/documento-da-proposta", () => ({ buildProposalDocument: vi.fn() }));
+vi.mock("@/lib/proposals/preencher-com-conversa", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/proposals/preencher-com-conversa")>();
   return { ...real, suggestConversationValues: vi.fn() };
 });
 

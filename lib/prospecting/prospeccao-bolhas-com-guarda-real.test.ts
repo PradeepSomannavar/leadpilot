@@ -84,8 +84,8 @@ vi.mock("@/lib/agent-engine/pacing/engine", () => ({
   },
 }));
 vi.mock("@/lib/env", () => ({ env: {} }));
-vi.mock("@/lib/organizacao/operante", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/organizacao/operante")>()),
+vi.mock("@/lib/organization/operante", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/organization/operante")>()),
   inactiveOrgIds: mocks.paradas,
 }));
 vi.mock("@/lib/prospecting/store", () => ({

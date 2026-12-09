@@ -20,7 +20,7 @@ vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: 
 
 import { sendPendingFixedText } from "./enviar-texto-fixo";
 import { StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
-import { InactiveOrgError } from "@/lib/organizacao/operante";
+import { InactiveOrgError } from "@/lib/organization/operante";
 import { CHANNEL_CAPABILITIES, MESSAGE_PROVIDERS } from "@/lib/channels/capabilities";
 
 const boundary = { organization_id: "org-1", contact_id: "contact-1", conversation_id: "conv-1", service_revision: 1, demanda_id: null, demanda_revision: null };

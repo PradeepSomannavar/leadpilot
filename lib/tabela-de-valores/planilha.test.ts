@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { translate } from "@/lib/i18n/dicionario";
-import type { SheetMatrix } from "@/lib/planilha/ler-arquivo";
+import type { SheetMatrix } from "@/lib/spreadsheet/ler-arquivo";
 import {
   fieldFromHeader,
   centsFrom,

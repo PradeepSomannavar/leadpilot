@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseImportFile, type SheetMatrix } from "@/lib/planilha/ler-arquivo";
+import { parseImportFile, type SheetMatrix } from "@/lib/spreadsheet/ler-arquivo";
 import { readProspectingSpreadsheet, SPREADSHEET_MAX_ROWS } from "@/lib/prospecting/planilha";
 
 function ok(sheet: SheetMatrix) {

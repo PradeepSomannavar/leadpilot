@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
-import { resolveContactHierarchy } from "@/lib/plataformas-de-anuncio/hierarquia-do-contato";
+import { resolveContactHierarchy } from "@/lib/ad-platforms/hierarquia-do-contato";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 

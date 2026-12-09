@@ -6,7 +6,7 @@ import { audit } from "@/lib/audit";
 import { authorizeCron } from "@/lib/auth/cron-auth";
 import { logger } from "@/lib/logger";
 import { enabledModules, type OptionalModule } from "@/lib/installation/modulos";
-import { enabledCapabilities } from "@/lib/organizacao/capacidades";
+import { enabledCapabilities } from "@/lib/organization/capacidades";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";

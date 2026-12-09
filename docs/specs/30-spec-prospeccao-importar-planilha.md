@@ -109,7 +109,7 @@ automatic column mapping, refused row reporting and the rest of the mat unchange
 
 ### 3.1 Neutral reader (refactor without behavior change)
 
-- Move `parseImportFile`, `isCsvFilename`, `isXlsxFilename`, `IMPORT_MAX_BYTES` and the XLSX reader from `lib/crm-b2b/spreadsheet.ts` to **`lib/planilha/ler-arquivo.ts`**.
+- Move `parseImportFile`, `isCsvFilename`, `isXlsxFilename`, `IMPORT_MAX_BYTES` and the XLSX reader from `lib/crm-b2b/spreadsheet.ts` to **`lib/spreadsheet/ler-arquivo.ts`**.
 - `lib/crm-b2b/spreadsheet.ts` starts **re-exporting** (maintains `suggestColumnMapping`/`applyMapping`, which are from the B2B domain). `lib/crm-b2b/spreadsheet.test.ts` remains green without editing.
 - The line ceiling becomes a parameter (`maxLinhas`, default 2,000 = current behavior).
 
@@ -249,7 +249,7 @@ qualified.” Change this to "A business on the campaign list is not yet a quali
 
 | test | proof | sabotage that needs to turn you red |
 |---|---|---|
-| `lib/planilha/ler-arquivo.test.ts` (+ `crm-b2b/spreadsheet.test.ts` unchanged) | the refactor doesn't change CSV/XLSX/zip-bomba | change the XML ceiling |
+| `lib/spreadsheet/ler-arquivo.test.ts` (+ `crm-b2b/spreadsheet.test.ts` unchanged) | the refactor doesn't change CSV/XLSX/zip-bomba | change the XML ceiling |
 | `lib/prospecting/planilha.test.ts` | nicknames pt/es, telephone number 10/11 digits/+351, repeated in the file, no name, > 500 lines, missing columns | accept phone `null`; do not refuse the repeated |
 | `lib/prospecting/schema.test.ts` (or the existing `telefone-estrangeiro.test.ts`) | `normalizeProspectPhone` exported with the same ruler | — |
 | `app/api/v1/prospecting/importar/route.test.ts` | 401 no session; 403 for `manager`; bearer refused; `requireSupportWrite`; 422 file; even `request_id` returns the same campaign; `audit` called once without file name | remove the `organization_id` filter |
@@ -299,14 +299,14 @@ The list of alternatives is below.
 
 ## 8. Entrega
 
-- **Destination:** core (prospecting is core; the reader leaves the B2B module for `lib/planilha/`).
+- **Destination:** core (prospecting is core; the reader leaves the B2B module for `lib/spreadsheet/`).
 - **Schema:** none. No migration, no appendix in the baseline (statement to check in the PR: `git diff --stat origin/main -- supabase/` empty).
 - **Env:** none.
 - **Dependency:** none (`fflate` is already in the project).
 - **Docs:** section "Own list (spreadsheet)" in `docs/features/prospeccao-nativa.md`; map from §7.10.
 - **Release:** fragment `.changes/prospeccao-por-planilha.md` with `capacidade_nova`.
 - **Suggested PR slices:**
-  1. Reader refactor to `lib/planilha/` + `normalizeProspectPhone` exported (no new behavior).
+  1. Reader refactor to `lib/spreadsheet/` + `normalizeProspectPhone` exported (no new behavior).
   2. `lib/prospecting/planilha.ts` + `gravarCandidatos` comum + rota + testes + invariantes.
   3. Screen, i18n, downloadable model, doc, map, E2E and evidence.
 

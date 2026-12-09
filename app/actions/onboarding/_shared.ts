@@ -6,7 +6,7 @@ import { invalidateOrganization } from "@/lib/auth/cache-curto";
 import { permanentAccessError, supportWriteError } from "@/lib/impersonate/support";
 import { loadAuthUser, resolveActiveOrg } from "@/lib/auth/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { isOperating } from "@/lib/organizacao/operante";
+import { isOperating } from "@/lib/organization/operante";
 import { redirect } from "next/navigation";
 import type { OnboardingState } from "@/lib/schemas/onboarding";
 

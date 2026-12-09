@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = join(__dirname, "..", "..");
 const RAIZES = ["app", "lib", "workers"];
-const RULE = "lib/organizacao/operante.ts";
+const RULE = "lib/organization/operante.ts";
 const TRANSITION_OF_STATE = ["app/admin/", "app/api/v1/admin/"];
 const STATUS_OF_ORG = new Set(["active", "suspended", "redacted", "archived"]);
 const RECEPTOR_OF_ORG = /(^|[^a-z])org|Org|organi[sz]a[tcç]/;
@@ -181,7 +181,7 @@ describe("the repository", () => {
       .map(([file, rows]) => `${file}:${rows.join(",")}`);
     expect(
       out,
-      "Use ehOperante / idsDeOrgsParadas / assertOrgOperante (lib/organizacao/operante.ts) " +
+      "Use ehOperante / idsDeOrgsParadas / assertOrgOperante (lib/organization/operante.ts) " +
         "ou fn_org_operante no SQL, em vez de comparar organizations.status com literal.",
     ).toEqual([]);
   });

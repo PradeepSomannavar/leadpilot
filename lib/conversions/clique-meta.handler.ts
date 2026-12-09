@@ -1,7 +1,7 @@
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import { metaLeadActivation, leadCreatedAfterActivation } from "./ativacao-lead-meta";
-import { readCredential } from "@/lib/plataformas-de-anuncio/credenciais";
-import { transportFor } from "@/lib/plataformas-de-anuncio/registry";
+import { readCredential } from "@/lib/ad-platforms/credenciais";
+import { transportFor } from "@/lib/ad-platforms/registry";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const KEY = "conversoes.clique_meta";

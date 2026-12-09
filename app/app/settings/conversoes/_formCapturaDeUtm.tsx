@@ -19,7 +19,7 @@ import { copyToClipboard } from "@/lib/clipboard";
 import { useExamplePhone } from "@/hooks/contacts/useTelefoneExemplo";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import type { CaptureState } from "@/lib/plataformas-de-anuncio/landing-config";
+import type { CaptureState } from "@/lib/ad-platforms/landing-config";
 
 const ERRO_EM_PORTUGUES: Record<string, string> = {
   validation_failed: "Check the fields: some value is not in the expected format.",

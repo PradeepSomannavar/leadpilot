@@ -41,8 +41,8 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 
 import { GET } from "@/app/api/v1/anuncios/meta/[org]/route";
-import { matchClickRef } from "@/lib/plataformas-de-anuncio/meta/captura-de-clique";
-import { textWithoutRef as textoSemRef } from "@/lib/plataformas-de-anuncio/pagina-de-captura";
+import { matchClickRef } from "@/lib/ad-platforms/meta/captura-de-clique";
+import { textWithoutRef as textoSemRef } from "@/lib/ad-platforms/pagina-de-captura";
 
 const call = (query: string) =>
   GET(

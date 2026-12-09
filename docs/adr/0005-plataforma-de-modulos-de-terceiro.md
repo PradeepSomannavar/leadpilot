@@ -70,7 +70,7 @@ step that fails visibly. Check the source for the current official modules:
 
 ```bash
 grep -n 'fn_modulo_instalar\|fn_proteger_modulo_provisionado\|fn_conferir_modulos_instalados' supabase/baseline.sql
-grep -n 'slug:' lib/modulos/catalogo.ts   # a vitrine; quem decide é a provisionadora no banco
+grep -n 'slug:' lib/modules/catalogo.ts   # a vitrine; quem decide é a provisionadora no banco
 ```
 
 The lifecycle is not what third parties are missing. The limitation is that the slug still comes

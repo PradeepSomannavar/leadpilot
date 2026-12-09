@@ -8,7 +8,7 @@ import { logger } from "@/lib/logger";
 import { readGroupSender, senderLabel } from "@/lib/messaging/remetente-de-grupo";
 import { tagDeIdioma } from "@/lib/i18n/datas";
 import { IDIOMA_PADRAO, type Idioma } from "@/lib/i18n/idiomas";
-import { organizationBrandForPdf, type OrganizationBrandForPdf } from "@/lib/propostas/marca-da-organizacao-para-pdf";
+import { organizationBrandForPdf, type OrganizationBrandForPdf } from "@/lib/proposals/marca-da-organizacao-para-pdf";
 
 export const MESSAGE_LIMIT = 500;
 

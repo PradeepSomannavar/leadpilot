@@ -1,11 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { organizationCapabilities } from "@/lib/organizacao/capacidades";
+import { organizationCapabilities } from "@/lib/organization/capacidades";
 
 import { presentationOfferedInTurn } from "./apresentacao-ligada";
 
-vi.mock("@/lib/organizacao/capacidades", () => ({ organizationCapabilities: vi.fn() }));
+vi.mock("@/lib/organization/capacidades", () => ({ organizationCapabilities: vi.fn() }));
 
 const ORG = "11000000-0000-4000-8000-000000000001";
 const admin = {} as SupabaseClient;

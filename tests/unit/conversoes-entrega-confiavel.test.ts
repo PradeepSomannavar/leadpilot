@@ -2,17 +2,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   googleTransport,
   readUploadResult,
-} from "@/lib/plataformas-de-anuncio/google/conversions";
+} from "@/lib/ad-platforms/google/conversions";
 import {
   sendToDataManager,
   queryDataManager,
-} from "@/lib/plataformas-de-anuncio/google/data-manager";
-import { metaTransport } from "@/lib/plataformas-de-anuncio/meta/conversions";
-import { buildConsentUrl } from "@/lib/plataformas-de-anuncio/google/oauth";
-import { issueState, verifyState } from "@/lib/plataformas-de-anuncio/google/estado";
-import type { OfflineConversion, ConversionCredential } from "@/lib/plataformas-de-anuncio/types";
+} from "@/lib/ad-platforms/google/data-manager";
+import { metaTransport } from "@/lib/ad-platforms/meta/conversions";
+import { buildConsentUrl } from "@/lib/ad-platforms/google/oauth";
+import { issueState, verifyState } from "@/lib/ad-platforms/google/estado";
+import type { OfflineConversion, ConversionCredential } from "@/lib/ad-platforms/types";
 
-vi.mock("@/lib/plataformas-de-anuncio/google/config", () => ({
+vi.mock("@/lib/ad-platforms/google/config", () => ({
   googleAdsConfig: () => ({
     clientId: "cid",
     clientSecret: "segredo-teste",
@@ -20,7 +20,7 @@ vi.mock("@/lib/plataformas-de-anuncio/google/config", () => ({
     redirectUri: "https://example.test/callback",
   }),
 }));
-vi.mock("@/lib/plataformas-de-anuncio/google/token", () => ({
+vi.mock("@/lib/ad-platforms/google/token", () => ({
   refreshToken: async () => ({ ok: true, token: { access_token: "token-teste" } }),
 }));
 

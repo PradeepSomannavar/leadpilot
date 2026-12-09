@@ -12,14 +12,14 @@ import {
   listAutomaticIntakes,
   intakeReceipts,
   type OperationsDeps,
-} from "@/lib/operacao/entradas-automaticas";
-import { listMarkers, listTeam } from "@/lib/operacao/marcadores-e-time";
-import { fillMessageTemplate } from "@/lib/operacao/modelos-de-mensagem";
+} from "@/lib/operations/entradas-automaticas";
+import { listMarkers, listTeam } from "@/lib/operations/marcadores-e-time";
+import { fillMessageTemplate } from "@/lib/operations/modelos-de-mensagem";
 import {
   setRuleActive,
   ruleExecutions,
   listAutomaticRules,
-} from "@/lib/operacao/regras-automaticas";
+} from "@/lib/operations/regras-automaticas";
 import { CONTACT_DATE_FIELD_MESSAGE } from "@/lib/automation/campo-do-gatilho-de-data";
 import { ORG_ID, OTHER_ORG, PIPE, USER_ID, stage, pipelineRow, makeDb } from "@/tests/helpers/stages-db-double";
 

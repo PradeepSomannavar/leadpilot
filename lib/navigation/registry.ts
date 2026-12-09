@@ -53,7 +53,7 @@ import {
   movesToSidebar,
 } from "./catalogo";
 import type { OptionalModule } from "@/lib/installation/modulos";
-import type { OrganizationCapability } from "@/lib/organizacao/capacidades";
+import type { OrganizationCapability } from "@/lib/organization/capacidades";
 
 import { interfaceDestinations, type InterfaceSettings } from "./interface";
 export { NAV_GROUPS, FOOTER_GROUP } from "./catalogo";

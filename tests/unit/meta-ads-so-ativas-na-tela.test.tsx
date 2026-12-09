@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CampaignsTable } from "@/app/app/ads/meta/_components/TabelaDeCampanhas";
-import type { CampaignRow } from "@/lib/plataformas-de-anuncio/types";
+import type { CampaignRow } from "@/lib/ad-platforms/types";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 

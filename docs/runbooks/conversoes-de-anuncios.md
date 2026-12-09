@@ -78,7 +78,7 @@ Migration 0401 adds connection API and sending protocol, preserves existing RLS/
 ### Living System Checklist
 
 1. Input: public capture Google configured at `_formCapturaDeUtm`, pipeline events and reprocess button.
-2. Exit: `qualificacao.handler.ts` and `envio.handler.ts` use transport at `lib/plataformas-de-anuncio/`; without a direct connection to Meta and with the **Send sales via conversation channel** key turned on, `envio.handler.ts` uses the conversation channel when it has the `reportConversion` capability.
+2. Exit: `qualificacao.handler.ts` and `envio.handler.ts` use transport at `lib/ad-platforms/`; without a direct connection to Meta and with the **Send sales via conversation channel** key turned on, `envio.handler.ts` uses the conversation channel when it has the `reportConversion` capability.
 3. Registration: `ad_conversion_dispatches`, `event_log` and `ad_conversion.retry_requested` in the audit.
 4. Screen: `/app/settings/conversoes`, origin, pending and next step.
 5. Port: Existing navigation of Settings → Conversions.

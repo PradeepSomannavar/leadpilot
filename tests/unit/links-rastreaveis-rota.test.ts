@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 const m = vi.hoisted(() => ({ admin: vi.fn(), rate: vi.fn(), dest: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: m.admin }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: m.rate }));
-vi.mock("@/lib/plataformas-de-anuncio/rastreio/links", () => ({ linkDestination: m.dest }));
+vi.mock("@/lib/ad-platforms/rastreio/links", () => ({ linkDestination: m.dest }));
 import { GET } from "@/app/api/v1/rastreio/[id]/route";
 const id = "12345678-1234-4123-8123-123456789012";
 const q = { select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), maybeSingle: vi.fn() };

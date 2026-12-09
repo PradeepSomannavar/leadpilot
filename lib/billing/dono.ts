@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { invalidateOrganization } from "@/lib/auth/cache-curto";
 import { logger } from "@/lib/logger";
-import { isOperating, type SuspensionType } from "@/lib/organizacao/operante";
+import { isOperating, type SuspensionType } from "@/lib/organization/operante";
 
 export interface TenantOrganization {
   id: string;

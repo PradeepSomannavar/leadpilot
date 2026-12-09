@@ -29150,7 +29150,7 @@ notify pgrst, 'reload schema';
 
 
 -- ---- Google Ads: gclid capture landing page (migration 0306) ----
--- `lib/plataformas-de-anuncio/registry.ts` (0213) already explained why `google_ads`
+-- `lib/ad-platforms/registry.ts` (0213) already explained why `google_ads`
 -- has no conversion transport: without a gclid extractor there is nothing to report.
 -- What was missing was the LANDING PAGE that captures the click and carries it into the
 -- WhatsApp conversation (Google Ads, unlike Meta, has no native
@@ -49771,7 +49771,7 @@ create trigger trg_cobranca_trava_exclusao_com_assinatura_viva
 -- antes de sumir. Suspensão por COBRANÇA é recusada (`PT409`
 -- `organizacao_com_cobranca_pendente`): excluir a empresa deixaria a assinatura
 -- cobrando no provedor. Tipo nulo vale como administrativa (regra de
--- `lib/organizacao/operante.ts`). A rota confere o tipo antes de tocar em
+-- `lib/organization/operante.ts`). A rota confere o tipo antes de tocar em
 -- nada; aqui é conferido de novo porque `fn_suspender_organizacao` pode trocar
 -- o tipo entre a leitura da rota e esta transação.
 --
@@ -66981,7 +66981,7 @@ begin
   begin
     if to_regclass('public.ouvidoria_manifestacoes') is not null then
       comment on column public.ouvidoria_manifestacoes.protocolo is
-        'Protocolo da manifestação, GERADO NO SERVIDOR (lib/ouvidoria/registro.ts) — nunca aceito do cliente. Único POR ORGANIZAÇÃO (índice ouvidoria_manifestacoes_protocolo_org_idx); a forma OUV-AAAAMMDD-XXXXXXXX é cobrada pelo CHECK da coluna (9040).';
+        'Protocolo da manifestação, GERADO NO SERVIDOR (lib/ombudsman/registro.ts) — nunca aceito do cliente. Único POR ORGANIZAÇÃO (índice ouvidoria_manifestacoes_protocolo_org_idx); a forma OUV-AAAAMMDD-XXXXXXXX é cobrada pelo CHECK da coluna (9040).';
       comment on column public.ouvidoria_manifestacoes.contact_id is
         'Contato do CRM que relatou, OPCIONAL. on delete set null: apagar ou anonimizar a pessoa NÃO apaga a manifestação nem o protocolo (decisão escrita no catálogo LGPD dos invariantes).';
       comment on column public.ouvidoria_manifestacoes.status is

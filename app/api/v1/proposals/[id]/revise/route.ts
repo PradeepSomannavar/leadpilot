@@ -10,11 +10,11 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { resolveProposalItems } from "@/lib/propostas/itens";
-import { decideReview } from "@/lib/propostas/versao";
+import { resolveProposalItems } from "@/lib/proposals/itens";
+import { decideReview } from "@/lib/proposals/versao";
 import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { ifProposalsDisabled } from "@/lib/propostas/porta";
+import { ifProposalsDisabled } from "@/lib/proposals/porta";
 
 export const dynamic = "force-dynamic";
 

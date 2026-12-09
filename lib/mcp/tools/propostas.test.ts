@@ -2,12 +2,12 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { crmDraftProposal, crmPrepareProposal } from "./propostas";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import { notifyProposalNeedsReview } from "@/lib/propostas/aviso-de-revisao";
+import { notifyProposalNeedsReview } from "@/lib/proposals/aviso-de-revisao";
 import { audit } from "@/lib/audit";
 import type { McpContext } from "../types";
 
 vi.mock("@/lib/leads/activity-emitter", () => ({ emitLeadActivity: vi.fn(async () => ({ ok: true })) }));
-vi.mock("@/lib/propostas/aviso-de-revisao", () => ({ notifyProposalNeedsReview: vi.fn(async () => undefined) }));
+vi.mock("@/lib/proposals/aviso-de-revisao", () => ({ notifyProposalNeedsReview: vi.fn(async () => undefined) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
 interface MessageMock {

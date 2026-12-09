@@ -1,22 +1,22 @@
 import { z } from "zod";
 import { audit } from "@/lib/audit";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import { notifyProposalNeedsReview } from "@/lib/propostas/aviso-de-revisao";
-import { fetchOrganizationDefaults } from "@/lib/propostas/padroes-da-organizacao";
+import { notifyProposalNeedsReview } from "@/lib/proposals/aviso-de-revisao";
+import { fetchOrganizationDefaults } from "@/lib/proposals/padroes-da-organizacao";
 import {
   BRIEFING_CATEGORIES,
   missingCategories,
   phraseMatches,
   categoryLabel,
-} from "@/lib/propostas/briefing-universal";
+} from "@/lib/proposals/briefing-universal";
 import { organizationCurrency } from "@/lib/catalog/moeda-da-org";
-import { organizationTimeZone, addDaysInTimeZone } from "@/lib/propostas/data-no-fuso";
-import { variableLabel } from "@/lib/propostas/documento/rotulos-das-variaveis";
-import { extractVariables } from "@/lib/propostas/documento/variaveis";
-import { resolveProposalItems } from "@/lib/propostas/itens";
-import { listActiveTemplates } from "@/lib/propostas/modelos/catalogo-da-organizacao";
-import { resolveTemplate } from "@/lib/propostas/modelos/resolver";
-import { organizationCapabilities } from "@/lib/organizacao/capacidades";
+import { organizationTimeZone, addDaysInTimeZone } from "@/lib/proposals/data-no-fuso";
+import { variableLabel } from "@/lib/proposals/documento/rotulos-das-variaveis";
+import { extractVariables } from "@/lib/proposals/documento/variaveis";
+import { resolveProposalItems } from "@/lib/proposals/itens";
+import { listActiveTemplates } from "@/lib/proposals/modelos/catalogo-da-organizacao";
+import { resolveTemplate } from "@/lib/proposals/modelos/resolver";
+import { organizationCapabilities } from "@/lib/organization/capacidades";
 import { DERIVATION_FINISHED, DERIVABLE_TYPES } from "@/lib/messaging/media/derivable";
 import type { Actor } from "@/lib/api/handlers/types";
 import type { McpContext, McpToolDefinition } from "@/lib/mcp/types";

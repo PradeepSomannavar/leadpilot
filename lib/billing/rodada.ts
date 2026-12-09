@@ -4,7 +4,7 @@ import type { DunningAction } from "@/lib/billing/regua";
 import { translate } from "@/lib/i18n/dicionario";
 import { normalizeLanguage, type Idioma } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
-import { isOperating } from "@/lib/organizacao/operante";
+import { isOperating } from "@/lib/organization/operante";
 
 import { applyDunning, synchronize, type BillingDependencies } from "./sincronizar";
 

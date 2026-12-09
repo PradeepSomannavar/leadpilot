@@ -1,6 +1,6 @@
 
 import type { OptionalModule } from "@/lib/installation/modulos";
-import type { OrganizationCapability } from "@/lib/organizacao/capacidades";
+import type { OrganizationCapability } from "@/lib/organization/capacidades";
 
 import type { McpToolCategory } from "../../types";
 import type { ToolBundle, ToolRisk } from "../pacotes";
@@ -25,7 +25,7 @@ export interface McpToolCatalogEntry {
   apenasHumano?: boolean;
 
   modulo?: OptionalModule;
-  /** Capacidade que a ORGANIZACAO liga para si (`lib/organizacao/capacidades.ts`). */
+  /** Capacidade que a ORGANIZACAO liga para si (`lib/organization/capacidades.ts`). */
   capacidade?: OrganizationCapability;
 }
 

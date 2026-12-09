@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { copyToClipboard } from "@/lib/clipboard";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import type { CaptureState } from "@/lib/plataformas-de-anuncio/landing-config";
+import type { CaptureState } from "@/lib/ad-platforms/landing-config";
 
 const subscribe = () => () => {};
 const clientOrigin = () => window.location.origin;

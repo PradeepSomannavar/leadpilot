@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import { createAdminClient } from "@/lib/supabase/admin";
-import type { EventName } from "@/lib/plataformas-de-anuncio/types";
+import type { EventName } from "@/lib/ad-platforms/types";
 import { processConversion } from "./envio.handler";
 import { readRecord } from "./registro-de-envio";
 import { channelMatches, leadChannel, isStageEvent, readStageRule } from "./regras-google";

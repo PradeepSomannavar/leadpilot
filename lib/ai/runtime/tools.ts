@@ -21,7 +21,7 @@ import { markRemoteRead } from "@/lib/mcp/servidor-externo/leitura-remota";
 import { summarizeWriteArguments } from "@/lib/mcp/servidor-externo/auditoria-da-escrita";
 import { writeNotAllowedRejection } from "@/lib/mcp/servidor-externo/escrita-liberada";
 import { catalogEntry, fromDisabledCapability, fromDisabledModule } from "@/lib/mcp/tools/catalog";
-import type { OrganizationCapability } from "@/lib/organizacao/capacidades";
+import type { OrganizationCapability } from "@/lib/organization/capacidades";
 import type { OptionalModule } from "@/lib/installation/modulos";
 import { sanitizePlaceholderUuids } from "@/lib/mcp/uuid-de-aterro";
 import { capabilityRejectionForModel } from "@/lib/mcp/recusa-para-o-modelo";

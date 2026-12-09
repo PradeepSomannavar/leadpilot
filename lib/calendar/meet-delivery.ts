@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { OPERATING_STATUS } from "@/lib/organizacao/operante";
+import { OPERATING_STATUS } from "@/lib/organization/operante";
 import { decideEligibility, buildEligibilityState, authorizationTtlMs } from "@/lib/ai/elegibilidade/gate";
 import { AI_WITH_OWNER_KEY } from "@/lib/ai/elegibilidade/ia-com-dono";
 import type { ServiceBoundary } from "@/lib/customer-service/fronteira";

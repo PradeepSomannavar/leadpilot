@@ -19,7 +19,7 @@ import { feedSourceView } from "@/lib/catalog/fonte-do-feed";
 import { tagDeIdioma } from "@/lib/i18n/datas";
 import { translate } from "@/lib/i18n/dicionario";
 import { isModuleEnabled } from "@/lib/installation/modulos";
-import { organizationCapabilities } from "@/lib/organizacao/capacidades";
+import { organizationCapabilities } from "@/lib/organization/capacidades";
 import { PRODUCT_COLUMNS, type Product } from "@/lib/schemas/produtos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";

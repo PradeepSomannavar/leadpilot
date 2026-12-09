@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import type { AdPlatform } from "@/lib/plataformas-de-anuncio/types";
+import type { AdPlatform } from "@/lib/ad-platforms/types";
 import { CHANNEL_STAGE_EVENTS, metaEventLabel } from "./regras-meta";
 
 export interface ConnectionState {

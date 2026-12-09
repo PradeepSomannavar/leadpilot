@@ -17,8 +17,8 @@ import {
   listAutomaticIntakes,
   intakeReceipts,
   type OperationsDeps,
-} from "@/lib/operacao/entradas-automaticas";
-import { listMarkers, listTeam } from "@/lib/operacao/marcadores-e-time";
+} from "@/lib/operations/entradas-automaticas";
+import { listMarkers, listTeam } from "@/lib/operations/marcadores-e-time";
 import { agentNamesWith } from "@/lib/users/nome-do-atendente";
 import {
   MAX_VALUE_KEY,
@@ -26,12 +26,12 @@ import {
   dealContact,
   listMessageTemplates,
   fillMessageTemplate,
-} from "@/lib/operacao/modelos-de-mensagem";
+} from "@/lib/operations/modelos-de-mensagem";
 import {
   setRuleActive,
   ruleExecutions,
   listAutomaticRules,
-} from "@/lib/operacao/regras-automaticas";
+} from "@/lib/operations/regras-automaticas";
 import type { McpContext, McpToolDefinition } from "../types";
 
 

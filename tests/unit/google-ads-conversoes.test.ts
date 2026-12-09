@@ -4,10 +4,10 @@ import {
   mergeTokens,
   readTokenResponse,
   buildConsentUrl,
-} from "@/lib/plataformas-de-anuncio/google/oauth";
-import { issueState, verifyState } from "@/lib/plataformas-de-anuncio/google/estado";
-import { INTERNALS } from "@/lib/plataformas-de-anuncio/google/conversions";
-import { readCredential } from "@/lib/plataformas-de-anuncio/credenciais";
+} from "@/lib/ad-platforms/google/oauth";
+import { issueState, verifyState } from "@/lib/ad-platforms/google/estado";
+import { INTERNALS } from "@/lib/ad-platforms/google/conversions";
+import { readCredential } from "@/lib/ad-platforms/credenciais";
 
 const SECRET = "0123456789abcdef0123456789abcdef";
 const ORG = "11111111-1111-1111-1111-111111111111";

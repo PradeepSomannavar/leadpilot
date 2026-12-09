@@ -3,16 +3,16 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { INTERNALS } from "@/lib/plataformas-de-anuncio/google/conversions";
-import { GOOGLE_ADS_API_VERSION } from "@/lib/plataformas-de-anuncio/google/versao-da-api";
+import { INTERNALS } from "@/lib/ad-platforms/google/conversions";
+import { GOOGLE_ADS_API_VERSION } from "@/lib/ad-platforms/google/versao-da-api";
 
 const ROOT = path.join(__dirname, "..", "..");
 
 
 const FLOOR_OF_WINDOW_LIVE = 22;
 
-const MODULE_UNIQUE = path.join("lib", "plataformas-de-anuncio", "google", "versao-da-api.ts");
-const FOLDER_DO_GOOGLE_ADS = path.join("lib", "plataformas-de-anuncio", "google");
+const MODULE_UNIQUE = path.join("lib", "ad-platforms", "google", "versao-da-api.ts");
+const FOLDER_DO_GOOGLE_ADS = path.join("lib", "ad-platforms", "google");
 const WHERE_SEARCH = ["app", "lib", "components", "hooks", "workers", "scripts"];
 const FOLDERS_IGNORED = new Set(["node_modules", ".git", ".next"]);
 const CODE = /\.(ts|tsx|mjs|js)$/;

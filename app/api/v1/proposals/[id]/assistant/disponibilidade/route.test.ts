@@ -10,12 +10,12 @@ const mocks = vi.hoisted(() => ({
   orcamentoDeIaDisponivel: vi.fn(),
 }));
 
-vi.mock("@/lib/propostas/porta", () => ({ ifProposalsDisabled: vi.fn(async () => null) }));
+vi.mock("@/lib/proposals/porta", () => ({ ifProposalsDisabled: vi.fn(async () => null) }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: mocks.requireRole }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: mocks.requireSupportWrite }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.createAdminClient }));
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
-vi.mock("@/lib/propostas/orcamento-de-ia-disponivel", () => ({
+vi.mock("@/lib/proposals/orcamento-de-ia-disponivel", () => ({
   availableAiBudget: mocks.orcamentoDeIaDisponivel,
 }));
 

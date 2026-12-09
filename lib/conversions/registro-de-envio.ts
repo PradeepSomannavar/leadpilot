@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
-import type { EventName, AdPlatform } from "@/lib/plataformas-de-anuncio/types";
+import type { EventName, AdPlatform } from "@/lib/ad-platforms/types";
 
 export type SendStatus = "sent" | "skipped" | "error";
 

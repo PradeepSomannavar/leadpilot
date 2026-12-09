@@ -16,7 +16,7 @@ import {
   failurePhrase,
 } from "@/lib/channels/erro-da-plataforma";
 import { logger } from "@/lib/logger";
-import { InactiveOrgError, OPERATING_STATUS, isOperating, embeddedOrgStatus } from "@/lib/organizacao/operante";
+import { InactiveOrgError, OPERATING_STATUS, isOperating, embeddedOrgStatus } from "@/lib/organization/operante";
 
 import { campaignBubbles, sendInBubbles, pauseBetweenBubbles } from "./baloes";
 import { exclusionReason, optedOutOfMarketing, exitStatus } from "./elegibilidade";

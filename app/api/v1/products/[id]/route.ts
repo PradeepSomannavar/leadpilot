@@ -12,7 +12,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { removeCatalogPresentationAudio } from "@/lib/catalog/apresentacao-no-bucket";
 import { deleteFromBucket } from "@/lib/catalog/fotos-no-bucket";
 import { storePhotosByUrl } from "@/lib/catalog/fotos-por-url";
-import { organizationCapabilities } from "@/lib/organizacao/capacidades";
+import { organizationCapabilities } from "@/lib/organization/capacidades";
 import { PRODUCT_COLUMNS, productPatchSchema } from "@/lib/schemas/produtos";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";

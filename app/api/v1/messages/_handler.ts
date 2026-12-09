@@ -27,7 +27,7 @@ import { decideChannelPreGoLiveViaSupabase } from "@/lib/ai/elegibilidade/consul
 import type { Actor, HandlerCtx } from "@/lib/api/handlers/types";
 import { audit, isServiceRoleConfigured } from "@/lib/audit";
 import { translate } from "@/lib/i18n/dicionario";
-import { assertOrgIsOperating } from "@/lib/organizacao/operante";
+import { assertOrgIsOperating } from "@/lib/organization/operante";
 import {
   CHANNEL_SESSION_REF_COLUMNS,
   DEFAULT_CHANNEL_PROVIDER,

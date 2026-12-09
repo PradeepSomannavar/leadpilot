@@ -30,7 +30,7 @@
 --     de leitura os deixaria nulos para sempre, e a tabela passaria a ter
 --     colunas cujo significado depende de qual feature escreveu a linha.
 --
---  4. Raio de explosão. `lerCredencial()` (`lib/plataformas-de-anuncio/credenciais.ts`)
+--  4. Raio de explosão. `lerCredencial()` (`lib/ad-platforms/credenciais.ts`)
 --     é lido pelo worker que despacha `lead.won`. Um upsert desta feature na
 --     linha compartilhada — um `enabled` distraído, um token trocado — derruba
 --     o reporte de vendas de quem nunca abriu esta tela.

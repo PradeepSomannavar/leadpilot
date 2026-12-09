@@ -6,14 +6,14 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { normalizeUtm } from "@/lib/leads/origem-do-site";
-import { createClickRef } from "@/lib/plataformas-de-anuncio/captura-de-clique";
-import { readLandingConfig } from "@/lib/plataformas-de-anuncio/landing-config";
+import { createClickRef } from "@/lib/ad-platforms/captura-de-clique";
+import { readLandingConfig } from "@/lib/ad-platforms/landing-config";
 import {
   clientIp,
   exitPage,
   textWithoutRef,
   whatsAppUrl,
-} from "@/lib/plataformas-de-anuncio/pagina-de-captura";
+} from "@/lib/ad-platforms/pagina-de-captura";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { withRequestId } from "@/lib/api/wrappers";

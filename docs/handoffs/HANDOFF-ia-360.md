@@ -1079,7 +1079,7 @@ seen to fail: fixing only the observed instance gives the sisters an alibi.
   with transport; `app/api/v1/pipelines/[id]/stages/_funil.ts` was absorbed and removed.
 - `lib/api/recusa.ts` (new) — `respostaDeRecusa()`: `ApiError` from domain → `Response`. Error
   which is not `ApiError` **sobe**: translating it to a polite 500 would erase the stack trace.
-- `lib/operacao/autoria.ts` + **migration 0101** — `last_change_actor_kind` (`user|ai|system`,
+- `lib/operations/autoria.ts` + **migration 0101** — `last_change_actor_kind` (`user|ai|system`,
   with CHECK) and `last_change_at` in `crm_stages`, `webhook_sources`, `automation_rules`.
 Migration + idempotent appendage in `baseline.sql` + line in MANIFEST, all three together.
 
@@ -1113,7 +1113,7 @@ Restaurado: `3 passed`.
 #### Milestone 2 — the 15 capabilities of `organizar` (`9ccec11`, clean tree)
 
 `lib/mcp/tools/catalogo/operacao.ts` (new, mine) + two lines in aggregator, handlers in
-`lib/mcp/tools/operacao.ts`, rule at `lib/operacao/*`.
+`lib/mcp/tools/operacao.ts`, rule at `lib/operations/*`.
 
 | # | capacity | category · risk |
 |---|---|---|
@@ -1161,7 +1161,7 @@ A label that describes something wrong is more confusing than a technical term. 
 npx vitest run tests/unit/catalogo-tools-leigo-friendly.test.ts   → 101 passed
 npx vitest run tests/unit/operacao-do-agente.test.ts              →  19 passed
 npx vitest run tests/unit/capacidade-alcancavel-pelo-agente.test.ts →  5 passed
-npx tsc --noEmit → exit 0 · npx eslint lib/operacao → 0 problemas
+npx tsc --noEmit → exit 0 · npx eslint lib/operations → 0 problemas
 pnpm test:db → install ok · update ok · 412 passed | 1 failed (ver "Medições" abaixo)
 ```
 
@@ -1373,7 +1373,7 @@ getting it out would require changing what `mintEphemeralToken` writes — trans
 from being touched by the base. **For the Maestro.**
 
 This also forced me to **correct five of my texts that have aged lying** (the comment
-from `lib/operacao/autoria.ts`, migration 0101, the `baseline.sql` appendix, the MANIFEST line
+from `lib/operations/autoria.ts`, migration 0101, the `baseline.sql` appendix, the MANIFEST line
 and the living map card). Everyone said "the three paths disagree", which is no longer true
 30 minutes after I wrote. The decision not to create FK remains correct; the **reason** has changed,
 and wrong reason in the repo is worse than missing reason — the next person to read it decides with him.
@@ -2379,7 +2379,7 @@ depois → assistente: 1 · você/time: 0   (100%)
 ```
 
 Seven lines telling the owner that he was the one who messed with it, drowning out the only one he needs to see.
-**Correction:** changes made by a person do not generate a stamp (`lib/operacao/autoria.ts`). The ambiguity
+**Correction:** changes made by a person do not generate a stamp (`lib/operations/autoria.ts`). The ambiguity
 resulting is innocuous — without a seal it means "it was a person" **or** "it is before 0101", and
 In both cases the answer to the question that matters is the same. Saved in
 `tests/e2e/qa-selo-no-funil-usado.spec.ts`, which fails if the noise returns. The final state is in

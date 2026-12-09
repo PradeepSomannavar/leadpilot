@@ -1,7 +1,7 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
-import type { SuspensionType } from "@/lib/organizacao/operante";
+import type { SuspensionType } from "@/lib/organization/operante";
 
 // Types
 

@@ -2,12 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { saleConversionHandler } from "@/lib/conversions/envio.handler";
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { INTERNALS, metaTransport } from "@/lib/plataformas-de-anuncio/meta/conversions";
+import { INTERNALS, metaTransport } from "@/lib/ad-platforms/meta/conversions";
 import {
   NO_IDENTITY,
   metaIdentity,
-} from "@/lib/plataformas-de-anuncio/meta/identidade";
-import { PLATFORMS, transportFor } from "@/lib/plataformas-de-anuncio/registry";
+} from "@/lib/ad-platforms/meta/identidade";
+import { PLATFORMS, transportFor } from "@/lib/ad-platforms/registry";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));

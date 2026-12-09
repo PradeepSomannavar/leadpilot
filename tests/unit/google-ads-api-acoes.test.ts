@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ config: vi.fn(), renovar: vi.fn() }));
-vi.mock("@/lib/plataformas-de-anuncio/google/config", () => ({
+vi.mock("@/lib/ad-platforms/google/config", () => ({
   googleAdsConfig: mocks.config,
 }));
-vi.mock("@/lib/plataformas-de-anuncio/google/token", () => ({ refreshToken: mocks.renovar }));
+vi.mock("@/lib/ad-platforms/google/token", () => ({ refreshToken: mocks.renovar }));
 
 const {
   classifyRejection: sortRefusal,
@@ -12,7 +12,7 @@ const {
   listConversionActions: listActionsOfConversion,
   readCampaigns: readCampaigns,
   listMessageAssets: listResourcesOfMessage,
-} = await import("@/lib/plataformas-de-anuncio/google/api-google-ads");
+} = await import("@/lib/ad-platforms/google/api-google-ads");
 
 const connection = { refreshToken: "r", customerId: "1234567890", loginCustomerId: "9998887776" };
 

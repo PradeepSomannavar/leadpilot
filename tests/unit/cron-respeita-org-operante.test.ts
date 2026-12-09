@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = join(__dirname, "..", "..");
 const DIR_CRON = join(ROOT, "app", "api", "v1", "cron");
-const MODULE_OF_RULE = "@/lib/organizacao/operante";
+const MODULE_OF_RULE = "@/lib/organization/operante";
 const FUNCTION_SQL_OF_RULE = "fn_org_operante(";
 
 const SYMBOLS_OF_FILTER = new Set(["inactiveOrgIds", "isOperating"]);
@@ -159,7 +159,7 @@ function routeRespect(route: string): boolean {
 
 describe("a sonda", () => {
   it("recognizes ruler call and SQL function (positive controls)", () => {
-    expect(usesRuleInSource(`import { inactiveOrgIds } from "@/lib/organizacao/operante";\nawait inactiveOrgIds(admin);`, "a.ts")).toBe(true);
+    expect(usesRuleInSource(`import { inactiveOrgIds } from "@/lib/organization/operante";\nawait inactiveOrgIds(admin);`, "a.ts")).toBe(true);
     expect(
       usesRuleInSource("await pool.query(`select public.fn_org_operante($1) as operante`, [id]);", "b.ts"),
     ).toBe(true);
@@ -173,28 +173,28 @@ describe("a sonda", () => {
 
     expect(
       usesRuleInSource(
-        `import { InactiveOrgError } from "@/lib/organizacao/operante";\nif (e instanceof InactiveOrgError) x();`,
+        `import { InactiveOrgError } from "@/lib/organization/operante";\nif (e instanceof InactiveOrgError) x();`,
         "e.ts",
       ),
     ).toBe(false);
     expect(
-      usesRuleInSource(`import { assertOrgIsOperating } from "@/lib/organizacao/operante";\nawait assertOrgIsOperating(db, id);`, "f.ts"),
+      usesRuleInSource(`import { assertOrgIsOperating } from "@/lib/organization/operante";\nawait assertOrgIsOperating(db, id);`, "f.ts"),
     ).toBe(false);
 
-    expect(usesRuleInSource(`import { isOperating } from "@/lib/organizacao/operante";\nexport const x = 1;`, "g.ts")).toBe(false);
+    expect(usesRuleInSource(`import { isOperating } from "@/lib/organization/operante";\nexport const x = 1;`, "g.ts")).toBe(false);
 
     expect(
-      usesRuleInSource(`import { type SuspensionType } from "@/lib/organizacao/operante";\nlet t: SuspensionType;`, "h.ts"),
+      usesRuleInSource(`import { type SuspensionType } from "@/lib/organization/operante";\nlet t: SuspensionType;`, "h.ts"),
     ).toBe(false);
   });
 
   it("using an account filter symbol, including with alias (positive controls)", () => {
     expect(
-      usesRuleInSource(`import { isOperating as op } from "@/lib/organizacao/operante";\nif (!op(s)) return;`, "i.ts"),
+      usesRuleInSource(`import { isOperating as op } from "@/lib/organization/operante";\nif (!op(s)) return;`, "i.ts"),
     ).toBe(true);
     expect(
       usesRuleInSource(
-        `import { type SuspensionType, inactiveOrgIds } from "@/lib/organizacao/operante";\nawait inactiveOrgIds(admin);`,
+        `import { type SuspensionType, inactiveOrgIds } from "@/lib/organization/operante";\nawait inactiveOrgIds(admin);`,
         "j.ts",
       ),
     ).toBe(true);
@@ -215,13 +215,13 @@ describe("a sonda", () => {
           return target in files ? target : null;
         },
       );
-    const usesTwoLevelsBelow = `import { inactiveOrgIds } from "@/lib/organizacao/operante";\nexport const b = () => inactiveOrgIds(admin);`;
+    const usesTwoLevelsBelow = `import { inactiveOrgIds } from "@/lib/organization/operante";\nexport const b = () => inactiveOrgIds(admin);`;
     expect(respectIn(tree(usesTwoLevelsBelow))).toEqual([
       join(ROOT, "rota.ts"),
       join(ROOT, "lib", "a.ts"),
       join(ROOT, "lib", "b.ts"),
     ]);
-    const onlyClassOfError = `import { InactiveOrgError } from "@/lib/organizacao/operante";\nexport const b = () => { throw new InactiveOrgError("o", null); };`;
+    const onlyClassOfError = `import { InactiveOrgError } from "@/lib/organization/operante";\nexport const b = () => { throw new InactiveOrgError("o", null); };`;
     expect(respectIn(tree(onlyClassOfError))).toBeNull();
 
     expect(respectIn(tree(usesTwoLevelsBelow, `import { type a } from "@/lib/a";`))).toBeNull();
@@ -229,7 +229,7 @@ describe("a sonda", () => {
 
   it("You can't make mistakes with comments or imports just by type (negative controls)", () => {
     expect(usesRuleInSource("// não chama fn_org_operante( aqui\nexport const x = 1;", "c.ts")).toBe(false);
-    expect(usesRuleInSource(`import type { SuspensionType } from "@/lib/organizacao/operante";`, "d.ts")).toBe(false);
+    expect(usesRuleInSource(`import type { SuspensionType } from "@/lib/organization/operante";`, "d.ts")).toBe(false);
   });
 });
 

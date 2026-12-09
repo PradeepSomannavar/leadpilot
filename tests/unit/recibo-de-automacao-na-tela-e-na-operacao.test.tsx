@@ -8,7 +8,7 @@ import {
   executionFailureForReceipt,
   resultForReceipt,
 } from "@/lib/automation/resultado-para-recibo";
-import { ruleExecutions } from "@/lib/operacao/regras-automaticas";
+import { ruleExecutions } from "@/lib/operations/regras-automaticas";
 
 const state = vi.hoisted(() => ({ runs: [] as AutomationRuleRunRow[] }));
 vi.mock("@/hooks/webhooks/useAutomationRules", () => ({

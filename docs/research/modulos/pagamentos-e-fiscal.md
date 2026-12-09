@@ -27,7 +27,7 @@ commands are only born where the official module `financeiro` is installed (ADR-
 
 ```bash
 head -1 supabase/migrations/20261009113329_0619_provisionadora_do_financeiro.sql
-grep -n 'slug:' lib/modulos/catalogo.ts
+grep -n 'slug:' lib/modules/catalogo.ts
 ```
 
 **Charging with automatic confirmation already exists — but from another axis.** Since 05–06/10 (ADR-0004, accepted in

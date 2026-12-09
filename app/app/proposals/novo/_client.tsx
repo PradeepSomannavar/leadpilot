@@ -30,7 +30,7 @@ import { localDateToday } from "@/lib/ai/pacing-knobs";
 import { apiClient } from "@/lib/api/client";
 import type { ApiSuccess } from "@/lib/api/wrappers";
 import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
-import { filterDeals } from "@/lib/propostas/filtrar-negocios";
+import { filterDeals } from "@/lib/proposals/filtrar-negocios";
 
 export interface LeadOption {
   id: string;

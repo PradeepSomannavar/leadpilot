@@ -52,7 +52,7 @@ import {
   CAPTION_CAP,
   DAILY_MEDIA_CAP_PER_NUMBER,
 } from "./midia-da-abordagem";
-import { InactiveOrgError } from "@/lib/organizacao/operante";
+import { InactiveOrgError } from "@/lib/organization/operante";
 import {
   withProspectingLock,
   synchronizeSearch,

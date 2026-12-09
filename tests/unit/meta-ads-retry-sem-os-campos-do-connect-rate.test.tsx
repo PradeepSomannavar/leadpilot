@@ -6,9 +6,9 @@ import { logger } from "@/lib/logger";
 import {
   MISSING_CONNECT_RATE_NOTICE,
   readInsights,
-} from "@/lib/plataformas-de-anuncio/meta/insights";
-import { buildCampaignTable } from "@/lib/plataformas-de-anuncio/meta/tabela-de-campanhas";
-import type { RawCampaign } from "@/lib/plataformas-de-anuncio/meta/insights";
+} from "@/lib/ad-platforms/meta/insights";
+import { buildCampaignTable } from "@/lib/ad-platforms/meta/tabela-de-campanhas";
+import type { RawCampaign } from "@/lib/ad-platforms/meta/insights";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 

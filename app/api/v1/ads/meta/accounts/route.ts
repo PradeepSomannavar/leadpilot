@@ -2,8 +2,8 @@
 import { randomUUID } from "node:crypto";
 
 import { requireRole } from "@/lib/auth/require-role";
-import { listAccounts } from "@/lib/plataformas-de-anuncio/meta/insights";
-import { readReadCredential } from "@/lib/plataformas-de-anuncio/credenciais-de-leitura";
+import { listAccounts } from "@/lib/ad-platforms/meta/insights";
+import { readReadCredential } from "@/lib/ad-platforms/credenciais-de-leitura";
 import { ok } from "@/lib/api/wrappers";
 import { createAdminClient } from "@/lib/supabase/admin";
 

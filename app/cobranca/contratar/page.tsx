@@ -18,7 +18,7 @@ import type { Idioma } from "@/lib/i18n/idiomas";
 import { isModuleEnabled } from "@/lib/installation/modulos";
 import { logger } from "@/lib/logger";
 import { formatCents } from "@/lib/money";
-import { isOperating } from "@/lib/organizacao/operante";
+import { isOperating } from "@/lib/organization/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { BillingProvider } from "@/lib/billing/vocabulario";
 import { ContinuePayment } from "@/components/billing/ContinuarPagamento";

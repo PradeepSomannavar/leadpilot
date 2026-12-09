@@ -3,8 +3,8 @@ import { notFound, redirect } from "next/navigation";
 
 import { listOmbudsmanReports } from "@/app/actions/ouvidoria/listar-manifestacoes";
 import { translate } from "@/lib/i18n/dicionario";
-import { ombudsmanAccess } from "@/lib/ouvidoria/acesso";
-import { requestedStatus } from "@/lib/ouvidoria/tela";
+import { ombudsmanAccess } from "@/lib/ombudsman/acesso";
+import { requestedStatus } from "@/lib/ombudsman/tela";
 import { isOmbudsmanEnabled } from "@/lib/schemas/settings";
 import { createClient } from "@/lib/supabase/server";
 

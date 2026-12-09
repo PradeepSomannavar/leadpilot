@@ -41,7 +41,7 @@ vi.mock("@/lib/ai/knowledge/busca", () => ({
   searchKnowledge: async () => ({ trechos: [] }),
   resolveAgentKnowledgeCollection: async () => [],
 }));
-vi.mock("@/lib/organizacao/operante", () => ({ isOperating: () => true }));
+vi.mock("@/lib/organization/operante", () => ({ isOperating: () => true }));
 vi.mock("@/lib/ai/usage/registrar-chamada", () => ({
   recordAiCall: async (admin: unknown, row: Record<string, unknown>) => {
     fakes.registradas.push(row);

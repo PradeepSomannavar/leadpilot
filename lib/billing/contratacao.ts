@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { isSuspended } from "@/lib/organizacao/operante";
+import { isSuspended } from "@/lib/organization/operante";
 import { roleAtLeast, type AuthUser, type Role } from "@/lib/auth/types";
 import { verifySubscriptionSignupIntent, INTENT_VALIDITY_MS } from "./intencao-assinada";
 export { INTENT_VALIDITY_MS } from "./intencao-assinada";

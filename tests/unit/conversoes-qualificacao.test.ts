@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.admin }));
 vi.mock("@/lib/conversions/leitura-da-atribuicao", () => ({ readAttribution: mocks.atribuicao }));
-vi.mock("@/lib/plataformas-de-anuncio/credenciais", () => ({
+vi.mock("@/lib/ad-platforms/credenciais", () => ({
   readCredential: async () => ({
     ok: true,
     credencial: {
@@ -20,7 +20,7 @@ vi.mock("@/lib/plataformas-de-anuncio/credenciais", () => ({
     },
   }),
 }));
-vi.mock("@/lib/plataformas-de-anuncio/registry", () => ({
+vi.mock("@/lib/ad-platforms/registry", () => ({
   isKnownPlatform: (p: string) => ["google_ads", "meta_ads"].includes(p),
   transportFor: () => ({ enviar: mocks.enviar, consultar: mocks.consultar }),
 }));

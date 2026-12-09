@@ -126,7 +126,7 @@ treated `lib/channels/` as *the* border because, until now, there was only one t
 external transport. Reporting sales to the platform that brought the lead is the second — and
 **not a channel**.
 
-| | **Channel** (`lib/channels/`) | **Advertising platform** (`lib/plataformas-de-anuncio/`) |
+| | **Channel** (`lib/channels/`) | **Advertising platform** (`lib/ad-platforms/`) |
 |---|---|---|
 | What does it do | deliver MESSAGE to a contact | returns a FACT about a contact |
 | Has a recipient | yes | no |
@@ -152,7 +152,7 @@ transport is **declared in the registry with `null`** — not absent. Declared, 
 `skipped: 'plataforma_sem_transporte'` in the ledger, which the screen shows; omitted, would turn
 `undefined` and the caller would treat it as a bug. Today none are in that state — `meta_ads` and
 `google_ads` have transport (that of Google since migrations 0306/0307); to check without
-trust this line: `grep -n "TRANSPORTES" -A4 lib/plataformas-de-anuncio/registry.ts`.
+trust this line: `grep -n "TRANSPORTES" -A4 lib/ad-platforms/registry.ts`.
 
 ---
 

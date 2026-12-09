@@ -46,7 +46,7 @@ describe("stopped companies did not see a list of ids in the URL", () => {
   });
 
   it("the ruler continues exporting the SQL pair (the list of ids continues where the bank decides)", () => {
-    const operante = sourceOf("lib/organizacao/operante.ts");
+    const operante = sourceOf("lib/organization/operante.ts");
     expect(operante).toMatch(/export async function inactiveOrgIds/);
     expect(operante).toMatch(/export function embeddedOrgStatus/);
   });

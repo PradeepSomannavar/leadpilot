@@ -4,13 +4,13 @@ import {
   readCampaigns,
   type RawCampaign,
   type RawInsightRow,
-} from "@/lib/plataformas-de-anuncio/meta/insights";
+} from "@/lib/ad-platforms/meta/insights";
 import {
   buildCampaignTable,
   DEFAULT_ORDER,
   sortCampaigns,
-} from "@/lib/plataformas-de-anuncio/meta/tabela-de-campanhas";
-import type { CampaignRow } from "@/lib/plataformas-de-anuncio/types";
+} from "@/lib/ad-platforms/meta/tabela-de-campanhas";
+import type { CampaignRow } from "@/lib/ad-platforms/types";
 
 
 const CAMPAIGNS_IN_ORDER_OF_API: RawCampaign[] = [

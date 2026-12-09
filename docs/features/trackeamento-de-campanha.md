@@ -101,9 +101,9 @@ The code travels in the text, and the customer can delete it when editing the me
 | Ask | Archive |
 |------|---------|
 | Contract `[dk1:]` and the list of keys | `lib/leads/origem-do-site.ts` |
-| Short code mechanism (generator, pattern) | `lib/plataformas-de-anuncio/captura-de-clique.ts` |
-| Par ref↔UTM (consumo) | `lib/plataformas-de-anuncio/meta/captura-de-clique.ts` |
-| Par token↔gclid (Google Ads) | `lib/plataformas-de-anuncio/google/captura-de-clique.ts` |
+| Short code mechanism (generator, pattern) | `lib/ad-platforms/captura-de-clique.ts` |
+| Par ref↔UTM (consumo) | `lib/ad-platforms/meta/captura-de-clique.ts` |
+| Par token↔gclid (Google Ads) | `lib/ad-platforms/google/captura-de-clique.ts` |
 | UTM capture address | `app/api/v1/anuncios/meta/[org]/route.ts` |
 | gclid capture address | `app/api/v1/anuncios/google/[org]/route.ts` |
 | Consumption at intake | `lib/channels/pos-entrada.ts` (`guardarOrigemDaPagina`) |

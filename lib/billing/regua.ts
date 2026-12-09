@@ -1,5 +1,5 @@
 import type { DunningNotice, SubscriptionState } from "@/lib/billing/vocabulario";
-import { isOperating, suspensionType } from "@/lib/organizacao/operante";
+import { isOperating, suspensionType } from "@/lib/organization/operante";
 
 export const GRACE_PERIOD_FLOOR_DAYS = 5;
 

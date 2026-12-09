@@ -23,7 +23,7 @@
 -- ─── Não é desenho novo: é a captura do Google Ads espelhada ───────────────
 -- A migration 0306 já criou exatamente este par de tabelas para o `gclid`
 -- (`google_ads_landing_pages` + `google_ads_click_refs`), e o mecanismo do
--- token curto é o MESMO código (`lib/plataformas-de-anuncio/captura-de-clique.ts`).
+-- token curto é o MESMO código (`lib/ad-platforms/captura-de-clique.ts`).
 -- O que muda é o DADO guardado: lá um clique pago identificado por `gclid`,
 -- aqui as UTMs que a página ou a macro de URL do anúncio trouxe na query.
 --

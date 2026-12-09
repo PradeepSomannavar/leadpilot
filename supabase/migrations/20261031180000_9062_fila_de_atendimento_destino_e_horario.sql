@@ -6,7 +6,7 @@
 -- ─── O defeito que esta migration abre a porta para consertar ──────────────
 --
 -- A 0801 criou `attendant_sectors` e os atendentes por setor. O docblock dela e
--- o texto do catálogo (`lib/recursos-opcionais/catalogo.ts`) dizem a mesma
+-- o texto do catálogo (`lib/optional-features/catalogo.ts`) dizem a mesma
 -- coisa, de propósito: *"Agrupa os atendentes por área e filtra a aba Atendimento
 -- por setor. **Não muda quem recebe as conversas**."* Medido na `main` em
 -- 31/10/2026: nenhuma coluna em `conversations` aponta para um setor, e o

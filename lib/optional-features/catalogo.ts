@@ -1,0 +1,772 @@
+import { type Role, isVisibilityRestrictedToAttendant } from "@/lib/auth/types";
+import { MODULES_NOT_YET_ENABLEABLE, OPTIONAL_MODULES, OPTIONAL_MODULES_BY_FLAG, INSTALLATION_ONLY_MODULES, type OptionalModule } from "@/lib/installation/modulos";
+import { catalogModule } from "@/lib/modules/catalogo";
+import { NAV_CATALOG, type NavMetadata } from "@/lib/navigation/catalogo";
+import { channelSalesEnabled } from "@/lib/conversions/venda-pelo-canal";
+import { readJevConfig } from "@/lib/ai/decisao/config";
+import { enabledCapabilities, type OrganizationCapability } from "@/lib/organization/capacidades";
+import { shouldKeepConversationWithHandlingAgent } from "@/lib/schemas/routing";
+import { signatureConfig } from "@/lib/messaging/assinatura";
+
+export type FeatureLevel = "instalacao" | "organizacao" | "agente" | "servidor";
+
+export type FeatureState = "ligado" | "desligado" | "varia" | "nao_verificado" | "nao_lido";
+
+export type DecisionMaker = "dono_do_servidor" | "admin" | "manager";
+
+export interface StateSources {
+  modulos: readonly OptionalModule[] | null;
+  settings: Record<string, unknown> | null;
+  servidor: Readonly<Record<string, boolean | null>>;
+  telefonia: boolean | null;
+}
+
+export interface OptionalFeature {
+  id: string;
+  nome: string;
+  oQueFaz: string;
+  nivel: FeatureLevel;
+  padrao: "ligado" | "desligado" | "varia";
+  quemDecide: DecisionMaker;
+  href: string | null;
+  modulo?: OptionalModule;
+  capacidade?: OrganizationCapability;
+  comoLigar?: string;
+  ler?: (f: StateSources) => FeatureState;
+}
+
+function object(v: unknown): Record<string, unknown> | null {
+  return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+}
+
+const varies = (): FeatureState => "varia";
+
+function bySettings(enabled: (s: Record<string, unknown>) => boolean) {
+  return (f: StateSources): FeatureState =>
+    f.settings === null ? "nao_lido" : enabled(f.settings) ? "ligado" : "desligado";
+}
+
+function byServer(id: string) {
+  return (f: StateSources): FeatureState => {
+    const v = f.servidor[id];
+    return v === true ? "ligado" : v === false ? "desligado" : "nao_lido";
+  };
+}
+
+const TEXT_OF_MODULE: Record<OptionalModule, { nome: string; oQueFaz: string }> = {
+  banco_externo: {
+    nome: "External database",
+    oQueFaz: "The agent queries the database of another system the company uses, like an ERP or another CRM.",
+  },
+  fluxos_atendimento: {
+    nome: "Support flows",
+    oQueFaz: "The AI runs a script of questions in the conversation and saves the answers to the client's record.",
+  },
+  propostas: {
+    nome: "Commercial proposals",
+    oQueFaz: "The AI builds the proposal from the company's templates and the PDF goes out over WhatsApp.",
+  },
+  crm_b2b: {
+    nome: "Companies and people (B2B sales)",
+    oQueFaz: "Company registration by CNPJ, the people who decide within them, and spreadsheet import.",
+  },
+  cadencias: { nome: "Email sequences", oQueFaz: "Optional email sequences per deal, with unsubscribe and authorized tracking." },
+  honorarios: {
+    nome: "Fees",
+    oQueFaz: "Fee contracts with installments and tracking of what's already been paid.",
+  },
+  financeiro: {
+    nome: "Service orders",
+    oQueFaz: "The service tab: items, payment method, commissions and loyalty.",
+  },
+  lista_de_espera: {
+    nome: "Calendar waitlist",
+    oQueFaz: "When a time slot opens, the spot is offered to one person at a time, among those who agreed to be notified.",
+  },
+  ouvidoria: {
+    nome: "Ombudsman",
+    oQueFaz: "Complaints, reports, compliments and suggestions with their own protocol number, read only by administrators and outside the pipeline.",
+  },
+  cobranca: {
+    nome: "Billing your customers",
+    oQueFaz: "You create plans and bill the companies in this installation, with a free trial and suspension for those who don't pay.",
+  },
+  login_codex: {
+    nome: "Codex subscription login",
+    oQueFaz:
+      "Connects the ChatGPT subscription (the same login as Codex): each company connects its own account, in Credentials, with the same company's API key as a fallback. Off by default.",
+  },
+  setores: {
+    nome: "Service sectors",
+    oQueFaz:
+      "Groups the team's agents by area and distributes conversations that have a department set among those serving that area, within the department's hours. Conversations without a department still go by number, as before.",
+  },
+  avisos: {
+    nome: "Team announcements",
+    oQueFaz: "The company admin writes an announcement and it arrives as a notification on the team's devices.",
+  },  conferir_whatsapp: {
+    nome: "Check WhatsApp in prospecting",
+    oQueFaz: "Before reaching out, asks WhatsApp whether the found company's phone has an account, and leaves out those that don't.",
+  },
+  mcp_por_agente: {
+    nome: "External tools per agent",
+    oQueFaz:
+      "Each agent connects its own external tool servers, and the customer can authorize, through the conversation, access to their account in a third-party system.",
+  },
+  cold_call: {
+    nome: "Cold Call (call queue)",
+    oQueFaz: "A queue to call a list of leads, one at a time, with a script and each call's outcome moving the lead in the pipeline.",
+  },
+  status_whatsapp: {
+    nome: "WhatsApp Status through integrations",
+    oQueFaz: "Posts an image to the Status of a number connected by QR code, at the request of a system connected to the MCP server, to a contact list or to everyone.",
+  },
+  painel_atendimento: {
+    nome: "Support dashboard",
+    oQueFaz: "A screen with three columns, per number: who's waiting for a reply, who's being served and who was served today.",
+  },
+  reservas_de_lugar: {
+    nome: "Place reservations",
+    oQueFaz: "The calendar books a place, such as a table, box or court, with capacity in people.",
+  },
+  link_de_pagamento: {
+    nome: "Payment link in the conversation",
+    oQueFaz:
+      "The amount to charge is recorded on a conversation through the API, at /api/v1/conversations/[id]/pagamentos (an integration; there is no button on screen yet), and the response includes an address to paste into the payment link; when the customer pays, the provider sends a notice and the deal moves to won.",
+  },
+  canal_bot: {
+    nome: "Messaging bot (@BotFather)",
+    oQueFaz: "Each company connects in Connections a bot created with @BotFather, and private conversations with it arrive in the Inbox.",
+  },
+  campanha_por_email: {
+    nome: "Email campaign (under construction)",
+    oQueFaz: "The foundation of email campaigns: subject, body and audience. It can't be turned on yet, because sending with unsubscribe is missing.",
+  },
+  revisao_por_km: {
+    nome: "Mileage-based service",
+    oQueFaz: "The mileage entered on the deal becomes the expected date of the next service, in the date field the pipeline chose.",
+  },  agencias: {
+    nome: "Agencies manage clients",
+    oQueFaz: "An agency company creates its clients' companies and enters them to manage, without a separate login in each one; everything it does there is recorded with the agency's name.",
+  },
+  catalogo_por_feed: {
+    nome: "Catalog synced by feed",
+    oQueFaz:
+      "The catalog follows on its own the feed the reseller's inventory system publishes: every 2 hours it creates, updates and deactivates products, without deleting any.",
+  },
+};
+
+export function companyModuleEntryPoint(module: OptionalModule): { href: string; minRole?: Role } | null {
+  const entry = (NAV_CATALOG as readonly NavMetadata[]).find((d) => d.modulo === module);
+  return entry ? { href: entry.href, minRole: entry.minRole } : null;
+}
+
+const byFlag = (moduleLocal: OptionalModule) => (OPTIONAL_MODULES_BY_FLAG as readonly OptionalModule[]).includes(moduleLocal);
+
+function moduleHasRow(moduleLocal2: OptionalModule): boolean {
+  return byFlag(moduleLocal2) || catalogModule(moduleLocal2) !== undefined;
+}
+
+const MODULES: OptionalFeature[] = OPTIONAL_MODULES.filter(moduleHasRow).map((moduleLocal3) => ({
+  id: `modulo:${moduleLocal3}`,
+  ...TEXT_OF_MODULE[moduleLocal3],
+  nivel: "instalacao" as const,
+  padrao: "desligado" as const,
+  quemDecide: "dono_do_servidor" as const,
+  href: byFlag(moduleLocal3) ? "/admin/sistema" : "/admin/modulos",
+  modulo: moduleLocal3,
+  ler: (f: StateSources): FeatureState =>
+    f.modulos === null ? "nao_lido" : f.modulos.includes(moduleLocal3) ? "ligado" : "desligado",
+}));
+
+const OF_INSTALLATION: OptionalFeature[] = [
+  {
+    id: "orcamento_de_ia",
+    nome: "AI spend protection",
+    oQueFaz: "Decides what happens when a company goes over the AI spend cap.",
+    nivel: "instalacao",
+    padrao: "ligado",
+    quemDecide: "dono_do_servidor",
+    href: "/admin/sistema",
+  },
+  {
+    id: "assinatura_no_webhook",
+    nome: "Require signature on channel deliveries",
+    oQueFaz: "Refuses to deliver a WhatsApp message that doesn't arrive signed.",
+    nivel: "instalacao",
+    padrao: "desligado",
+    quemDecide: "dono_do_servidor",
+    href: "/admin/sistema",
+  },
+  {
+    id: "divulgacao_de_pagamento",
+    nome: "Payment disclosure in support",
+    oQueFaz: "Adds the disclosure text to the first message, or blocks sending without it.",
+    nivel: "instalacao",
+    padrao: "ligado",
+    quemDecide: "dono_do_servidor",
+    href: "/admin/sistema",
+  },
+  {
+    id: "promessa_semantica",
+    nome: "Promise check before sending",
+    oQueFaz: "Every AI message is checked so it doesn't promise what the company can't deliver.",
+    nivel: "instalacao",
+    padrao: "ligado",
+    quemDecide: "dono_do_servidor",
+    href: "/admin/sistema",
+  },
+  {
+    id: "cadastro",
+    nome: "Who can create an account",
+    oQueFaz: "Open sign-up, invite-only, or with approval.",
+    nivel: "instalacao",
+    padrao: "ligado",
+    quemDecide: "dono_do_servidor",
+    href: "/admin/cadastro",
+  },
+  {
+    id: "destinos_internos",
+    nome: "Internal destinations",
+    oQueFaz: "Allows internal network addresses, like an AI model running on the machine itself.",
+    nivel: "instalacao",
+    padrao: "desligado",
+    quemDecide: "dono_do_servidor",
+    href: "/admin/destinos-internos",
+  },
+];
+
+const OF_SERVER: OptionalFeature[] = [
+  {
+    id: "email",
+    nome: "Email",
+    oQueFaz: "Without it, no team invitation, password recovery, or LGPD data delivery goes out.",
+    nivel: "servidor",
+    padrao: "desligado",
+    quemDecide: "dono_do_servidor",
+    href: "/admin/email",
+    comoLigar: "Register the mail server or the external service on the Email screen.",
+    ler: byServer("email"),
+  },
+  {
+    id: "google_agenda",
+    nome: "Google Calendar",
+    oQueFaz: "Each person connects their own Google calendar in Calendar.",
+    nivel: "servidor",
+    padrao: "desligado",
+    quemDecide: "dono_do_servidor",
+    href: "/admin/google",
+    comoLigar: "Register the Google app on the Google Calendar screen.",
+    ler: byServer("google_agenda"),
+  },
+  {
+    id: "meta",
+    nome: "Meta Official API",
+    oQueFaz: "Lets you connect numbers through WhatsApp's official API.",
+    nivel: "servidor",
+    padrao: "desligado",
+    quemDecide: "dono_do_servidor",
+    href: "/admin/meta",
+    comoLigar: "Register the Meta app on the Official API (Meta) screen.",
+    ler: byServer("meta"),
+  },
+  {
+    id: "graph_parceiro",
+    nome: "Official WhatsApp via partner",
+    oQueFaz: "A second official WhatsApp provider, in its own tab under Connections.",
+    nivel: "servidor",
+    padrao: "desligado",
+    quemDecide: "dono_do_servidor",
+    href: null,
+    comoLigar: "In the server's environment file, turn on the partner's channel (the partner's block in .env.example) and restart the app.",
+    ler: byServer("graph_parceiro"),
+  },
+  {
+    id: "voz_whatsapp",
+    nome: "WhatsApp voice calling",
+    oQueFaz: "Make and receive voice calls through the number. Then each company accepts the risk and turns it on.",
+    nivel: "servidor",
+    padrao: "desligado",
+    quemDecide: "dono_do_servidor",
+    href: null,
+    comoLigar: "In the environment file, WACALLS_API_BASE_URL and WACALLS_API_TOKEN, and voice in COMPOSE_PROFILES.",
+    ler: byServer("voz_whatsapp"),
+  },
+  {
+    id: "videochamada_jitsi",
+    nome: "Video call (Jitsi Meet)",
+    oQueFaz:
+      "Open a video room in the conversation header: the contact joins through the link in the chat, without installing anything.",
+    nivel: "servidor",
+    padrao: "desligado",
+    quemDecide: "dono_do_servidor",
+    href: null,
+    comoLigar:
+      "In the environment file, JITSI_SERVER_URL pointing to the room's origin (e.g.: https://meet.jit.si). Empty = the Video button doesn't appear.",
+    ler: byServer("videochamada_jitsi"),
+  },
+  {
+    id: "telefonia_sip",
+    nome: "SIP telephony",
+    oQueFaz: "Answer and make real phone calls, with a voice agent.",
+    nivel: "servidor",
+    padrao: "desligado",
+    quemDecide: "dono_do_servidor",
+    href: null,
+    comoLigar: "On the server, telephony in COMPOSE_PROFILES and the Asterisk files. This app can't see that.",
+    ler: () => "nao_verificado",
+  },
+  {
+    id: "nuvemshop",
+    nome: "Nuvemshop",
+    oQueFaz: "Connects the company's Nuvemshop store: orders and customers.",
+    nivel: "servidor",
+    padrao: "desligado",
+    quemDecide: "dono_do_servidor",
+    href: null,
+    comoLigar: "In the environment file, NUVEMSHOP_APP_ID, NUVEMSHOP_CLIENT_ID and NUVEMSHOP_CLIENT_SECRET.",
+    ler: byServer("nuvemshop"),
+  },
+  {
+    id: "google_ads",
+    nome: "Google Ads",
+    oQueFaz: "Lets companies report the sale back to the Google ad.",
+    nivel: "servidor",
+    padrao: "desligado",
+    quemDecide: "dono_do_servidor",
+    href: null,
+    comoLigar: "In the environment file, the three GOOGLE_ADS_* variables.",
+    ler: byServer("google_ads"),
+  },
+  {
+    id: "web_push",
+    nome: "Notification with the tab closed",
+    oQueFaz: "Alerts reach the computer's tray even with the system closed.",
+    nivel: "servidor",
+    padrao: "ligado",
+    quemDecide: "dono_do_servidor",
+    href: null,
+    comoLigar: "Comes ready with the installation kit, but only works on an https address (on http://IP no browser delivers the notification with the system closed). If it shows as off, run on the server: bash hostgator-setup-kit/update.sh",
+    ler: byServer("web_push"),
+  },
+  {
+    id: "transcricao",
+    nome: "Audio transcription by another service",
+    oQueFaz: "Sends audio transcription to a compatible service you choose.",
+    nivel: "servidor",
+    padrao: "desligado",
+    quemDecide: "dono_do_servidor",
+    href: null,
+    comoLigar: "In the environment file, TRANSCRIPTION_BASE_URL.",
+    ler: byServer("transcricao"),
+  },
+];
+
+const OF_COMPANY: OptionalFeature[] = [
+  { id: "cadencias_da_empresa", nome: "Company email sequences", oQueFaz: "Optional sequences with manual enrollment and unsubscribe, using the installation's email.", nivel: "organizacao", padrao: "desligado", quemDecide: "admin", href: "/app/settings/cadencias", modulo: "cadencias", capacidade: "cadencias", ler: (f) => f.settings === null || f.modulos === null ? "nao_lido" : enabledCapabilities(f.settings, f.modulos).includes("cadencias") ? "ligado" : "desligado" },
+  {
+    id: "conversa_fica_com_quem_atendeu",
+    nome: "The conversation stays with whoever handled it",
+    oQueFaz: "Whoever replies becomes the conversation's owner, and the AI stays quiet until someone hands it back.",
+    nivel: "organizacao",
+    padrao: "desligado",
+    quemDecide: "manager",
+    href: "/app/settings/atendimento",
+    ler: bySettings((s) => shouldKeepConversationWithHandlingAgent(s)),
+  },
+  {
+    id: "ia_volta_sozinha",
+    nome: "The AI comes back on its own with no reply from the team",
+    oQueFaz: "Hands the conversation back to the agent after a while with no reply from a person.",
+    nivel: "organizacao",
+    padrao: "desligado",
+    quemDecide: "manager",
+    href: "/app/settings/atendimento",
+    ler: bySettings((s) => typeof object(s.routing)?.handoff_return_after_minutes === "number"),
+  },
+  {
+    id: "atendente_so_ve_os_seus",
+    nome: "Agents only see their own",
+    oQueFaz: "Restricts what each agent sees in conversations and in the pipeline.",
+    nivel: "organizacao",
+    padrao: "desligado",
+    quemDecide: "manager",
+    href: "/app/settings/atendimento",
+    ler: bySettings((s) => isVisibilityRestrictedToAttendant(s.visibility_mode)),
+  },
+  {
+    id: "assinatura_do_emissor",
+    nome: "Show who is speaking in the message",
+    oQueFaz: "Puts the agent's or the AI's name in bold on the line above the message to the client.",
+    nivel: "organizacao",
+    padrao: "desligado",
+    quemDecide: "manager",
+    href: "/app/settings/atendimento",
+    ler: bySettings((s) => {
+      const c = signatureConfig(s);
+      return c.humanos || c.ia;
+    }),
+  },
+  {
+    id: "etapa_move_o_card",
+    nome: "Where the card goes at each step",
+    oQueFaz: "Tells the agent which pipeline stage to move the deal to when it qualifies or schedules.",
+    nivel: "organizacao",
+    padrao: "desligado",
+    quemDecide: "manager",
+    href: "/app/settings/tenant/pipelines",
+    ler: varies,
+  },
+  {
+    id: "etapa_avisa_na_central",
+    nome: "Notify the team when the deal enters the stage",
+    oQueFaz: "Opens a notice in the Center when a card enters that stage.",
+    nivel: "organizacao",
+    padrao: "desligado",
+    quemDecide: "manager",
+    href: "/app/settings/tenant/pipelines",
+    ler: varies,
+  },
+  {
+    id: "conversoes_meta",
+    nome: "Report sales to Meta",
+    oQueFaz: "Reports back to the Meta ad the sales it brought in.",
+    nivel: "organizacao",
+    padrao: "desligado",
+    quemDecide: "admin",
+    href: "/app/settings/conversoes",
+  },
+  {
+    id: "venda_pelo_canal",
+    nome: "Send sales through the conversation channel",
+    oQueFaz: "Without a direct connection to Meta, the sale goes out through the conversation channel's provider.",
+    nivel: "organizacao",
+    padrao: "desligado",
+    quemDecide: "admin",
+    href: "/app/settings/conversoes",
+    ler: bySettings((s) => channelSalesEnabled(s)),
+  },
+  {
+    id: "conversoes_google",
+    nome: "Report sales to Google Ads",
+    oQueFaz: "Reports the sale back to Google Ads, with the phone number protected and only at the chosen stages.",
+    nivel: "organizacao",
+    padrao: "desligado",
+    quemDecide: "admin",
+    href: "/app/settings/conversoes",
+  },
+  {
+    id: "captura_de_origem",
+    nome: "Source capture address",
+    oQueFaz: "A link that records which campaign brought in whoever messages on WhatsApp.",
+    nivel: "organizacao",
+    padrao: "desligado",
+    quemDecide: "admin",
+    href: "/app/settings/conversoes",
+  },
+  {
+    id: "cliente_pela_agenda",
+    nome: "Anyone with a scheduled appointment becomes a client",
+    oQueFaz: "A contact with a scheduled appointment gets the client tag automatically.",
+    nivel: "organizacao",
+    padrao: "desligado",
+    quemDecide: "admin",
+    href: "/app/settings/tenant/agenda",
+    ler: bySettings((s) => object(s.crm)?.cliente_pela_agenda === true),
+  },
+  {
+    id: "cliente_pela_venda",
+    nome: "Returning buyers come back through the customer pipeline",
+    oQueFaz:
+      "A contact with a won deal and none open enters the customer pipeline, not the acquisition one.",
+    nivel: "organizacao",
+    padrao: "desligado",
+    quemDecide: "admin",
+    href: "/app/settings/atendimento",
+    ler: bySettings((s) => object(s.crm)?.cliente_pela_venda === true),
+  },
+  {
+    id: "colegas_mexem_na_agenda",
+    nome: "Agents can modify colleagues' calendars",
+    oQueFaz: "Any agent can book and reschedule on another's calendar.",
+    nivel: "organizacao",
+    padrao: "ligado",
+    quemDecide: "manager",
+    href: "/app/settings/tenant/agenda",
+    ler: bySettings((s) => s.colegas_podem_mexer_na_agenda !== false),
+  },
+  {
+    id: "conta_de_email_da_empresa",
+    nome: "Company email account",
+    oQueFaz:
+      "Automation emails go out through the company's Resend account, with its address. Invitations, password recovery and LGPD stay on system sending.",
+    nivel: "organizacao",
+    padrao: "desligado",
+    quemDecide: "admin",
+    href: "/app/settings/marca",
+  },
+  {
+    id: "aviso_no_whatsapp",
+    nome: "Receive alerts on WhatsApp",
+    oQueFaz: "Notices from the Center arrive on a team WhatsApp number.",
+    nivel: "organizacao",
+    padrao: "desligado",
+    quemDecide: "admin",
+    href: "/app/ai/cases/avisos",
+  },
+  {
+    id: "acesso_da_ia_por_numero",
+    nome: "AI access by number",
+    oQueFaz: "On each number, the AI answers everyone, only test numbers, nobody, or only whoever came from a source.",
+    nivel: "organizacao",
+    padrao: "varia",
+    quemDecide: "admin",
+    href: "/app/connections",
+    ler: varies,
+  },
+  {
+    id: "protecao_de_envio",
+    nome: "Send protection by number",
+    oQueFaz: "Reply and outbound windows, pace, daily cap, Sunday sending and warm-up for each number.",
+    nivel: "organizacao",
+    padrao: "varia",
+    quemDecide: "admin",
+    href: "/app/connections",
+    ler: varies,
+  },
+  {
+    id: "grupos_na_inbox",
+    nome: "Groups in the inbox",
+    oQueFaz: "On each number, choose which WhatsApp groups appear in the conversations.",
+    nivel: "organizacao",
+    padrao: "desligado",
+    quemDecide: "admin",
+    href: "/app/connections",
+    ler: varies,
+  },
+  {
+    id: "mfa_obrigatorio",
+    nome: "Mandatory two-step verification",
+    oQueFaz: "Requires two-step verification from whoever administers the company.",
+    nivel: "organizacao",
+    padrao: "desligado",
+    quemDecide: "admin",
+    href: "/app/settings/security",
+    ler: bySettings((s) => object(s.security)?.mfa_required === true),
+  },
+  {
+    id: "voz_da_empresa",
+    nome: "Company voice calling",
+    oQueFaz: "The company accepts the risk and turns on voice calling over WhatsApp, if the server offers it.",
+    nivel: "organizacao",
+    padrao: "desligado",
+    quemDecide: "admin",
+    href: "/app/settings/security",
+  },
+  {
+    id: "tronco_sip",
+    nome: "SIP trunk",
+    oQueFaz: "The company's telephony provider credentials, if the server has telephony.",
+    nivel: "organizacao",
+    padrao: "desligado",
+    quemDecide: "admin",
+    href: "/app/settings/voip-trunk",
+  },
+  {
+    id: "jev",
+    nome: "Quick decisions by another provider",
+    oQueFaz: "A second intelligence decides the quick parts of the conversation.",
+    nivel: "organizacao",
+    padrao: "desligado",
+    quemDecide: "manager",
+    href: "/app/ai/providers",
+    ler: bySettings((s) => readJevConfig(s).ligado),
+  },
+  {
+    id: "base_com_google",
+    nome: "Knowledge base with Google",
+    oQueFaz: "Prepares the knowledge base with the Google key instead of OpenAI. Switching rebuilds the knowledge base.",
+    nivel: "organizacao",
+    padrao: "desligado",
+    quemDecide: "manager",
+    href: "/app/ai/knowledge/sources",
+    ler: (f) => {
+      if (f.settings === null) return "nao_lido";
+      const family = object(f.settings.base_de_conhecimento)?.familia;
+      return family === "google" ? "ligado" : family === "openai" ? "desligado" : "nao_verificado";
+    },
+  },
+  {
+    id: "mapas",
+    nome: "Approximate address of the pin",
+    oQueFaz: "With a Google key, the client's location pin arrives with an approximate street and city.",
+    nivel: "organizacao",
+    padrao: "desligado",
+    quemDecide: "admin",
+    href: "/app/ai/providers",
+  },
+  {
+    id: "teto_de_gasto",
+    nome: "AI spend cap",
+    oQueFaz: "Monthly cap, warning, and whether the AI stops when it's reached.",
+    nivel: "organizacao",
+    padrao: "varia",
+    quemDecide: "manager",
+    href: "/app/ai/usage",
+  },
+  {
+    id: "interface",
+    nome: "Which menus appear",
+    oQueFaz: "Full interface, simplified, or only the chosen entry points.",
+    nivel: "organizacao",
+    padrao: "varia",
+    quemDecide: "admin",
+    href: "/app/settings/tenant",
+  },
+  {
+    id: "extensoes",
+    nome: "Extensions",
+    oQueFaz: "Packages from outside the core, installed and activated per company.",
+    nivel: "organizacao",
+    padrao: "desligado",
+    quemDecide: "admin",
+    href: "/app/extensions",
+  },
+  {
+    id: "telefonia_da_empresa",
+    nome: "Company telephony",
+    oQueFaz:
+      "With the server prepared for telephony, the company saves the carrier's SIP trunk and starts seeing calls in Calls.",
+    nivel: "organizacao",
+    padrao: "desligado",
+    quemDecide: "admin",
+    href: "/app/settings/voip-trunk",
+    capacidade: "telefonia",
+    ler: (f) => (f.telefonia === null ? "nao_lido" : f.telefonia ? "ligado" : "desligado"),
+  },
+  {
+    id: "apresentacao_do_catalogo",
+    nome: "AI catalog presentation",
+    oQueFaz:
+      "Each product can have a presentation in text or audio, with photos and price, which the AI agent sends in sequence when the customer asks.",
+    nivel: "organizacao",
+    padrao: "desligado",
+    quemDecide: "admin",
+    href: "/app/settings/tenant",
+    capacidade: "apresentacao_do_catalogo",
+    ler: bySettings((s) => enabledCapabilities(s, []).includes("apresentacao_do_catalogo")),
+  },
+  {
+    id: "capacidade_do_produto",
+    nome: "Product capacity",
+    oQueFaz:
+      "An extra catalog field for 128GB, 1TB or 500ml. The AI agent starts finding the product by it, even when the name does not repeat the capacity.",
+    nivel: "organizacao",
+    padrao: "desligado",
+    quemDecide: "admin",
+    href: "/app/settings/tenant",
+    capacidade: "capacidade_do_produto",
+    ler: bySettings((s) => enabledCapabilities(s, []).includes("capacidade_do_produto")),
+  },
+  {
+    id: "propostas_da_empresa",
+    nome: "Company's commercial proposal",
+    oQueFaz: "With the server's module turned on, the company turns proposals on for itself.",
+    nivel: "organizacao",
+    padrao: "desligado",
+    quemDecide: "manager",
+    href: "/app/settings/tenant/proposals",
+    modulo: "propostas",
+    capacidade: "propostas",
+    ler: (f) =>
+      f.settings === null || f.modulos === null
+        ? "nao_lido"
+        : enabledCapabilities(f.settings, f.modulos).includes("propostas")
+          ? "ligado"
+          : "desligado",
+  },
+];
+
+const OF_EACH_AGENT: OptionalFeature[] = [
+  {
+    id: "passagem_por_assunto_juridico",
+    nome: "Handoff on legal matters",
+    oQueFaz:
+      "Per agent and set by the admin: pass the conversation to a person when the customer brings up a legal matter (Procon, lawyer, lawsuit). Turned off, a legal matter becomes this agent's normal work and is not by itself a reason to pass — anyone who asks for a person is still passed on. It is ANOTHER switch: the \"call a person\" one under \"Each agent's settings\" turns the whole tool off; this one only drops the legal-matter pass.",
+    nivel: "agente",
+    padrao: "ligado",
+    quemDecide: "admin",
+    href: "/app/ai/agents",
+    ler: varies,
+  },
+  {
+    id: "ajustes_do_agente",
+    nome: "Each agent's settings",
+    oQueFaz:
+      "Turning on and off, #on/#off from the phone, short messages, calling a person in, trigger filters, tools and voice.",
+    nivel: "agente",
+    padrao: "varia",
+    quemDecide: "manager",
+    href: "/app/ai/agents",
+    ler: varies,
+  },
+  {
+    id: "roteiro_nao_recomeca",
+    nome: "Script that doesn't restart",
+    oQueFaz: "In each script, whoever already answered isn't asked again.",
+    nivel: "agente",
+    padrao: "varia",
+    quemDecide: "manager",
+    href: "/app/ai/atendimento",
+    modulo: "fluxos_atendimento",
+    ler: varies,
+  },
+];
+
+export const OPTIONAL_FEATURES: readonly OptionalFeature[] = [
+  ...MODULES,
+  ...OF_INSTALLATION,
+  ...OF_SERVER,
+  ...OF_COMPANY,
+  ...OF_EACH_AGENT,
+];
+
+export const COMPANY_MODULES: readonly OptionalFeature[] = OPTIONAL_FEATURES.filter(
+  (r) =>
+    r.nivel === "instalacao" &&
+    !!r.modulo &&
+    !INSTALLATION_ONLY_MODULES.includes(r.modulo) &&
+    !MODULES_NOT_YET_ENABLEABLE.includes(r.modulo),
+);
+
+export function featureState(feature: OptionalFeature, sources: StateSources): FeatureState {
+  try {
+    if (feature.modulo && feature.nivel !== "instalacao") {
+      if (sources.modulos === null) return "nao_lido";
+      if (!sources.modulos.includes(feature.modulo)) return "desligado";
+    }
+    return feature.ler ? feature.ler(sources) : "nao_verificado";
+  } catch {
+    return "nao_lido";
+  }
+}
+
+export const STATE_LABEL: Record<FeatureState, string> = {
+  ligado: "On",
+  desligado: "Off",
+  varia: "Varies by item",
+  nao_verificado: "See it on its own screen",
+  nao_lido: "I couldn't read it right now",
+};
+
+export const DECISION_MAKER_LABEL: Record<DecisionMaker, string> = {
+  dono_do_servidor: "Whoever administers the server",
+  admin: "Company administrator",
+  manager: "Manager or administrator",
+};
+
+export const DEFAULT_LABEL: Record<OptionalFeature["padrao"], string> = {
+  ligado: "Default: on",
+  desligado: "Default: off",
+  varia: "Default: varies",
+};

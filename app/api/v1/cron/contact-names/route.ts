@@ -18,7 +18,7 @@ import {
 } from "@/lib/channels";
 import { namePatch, NAME_REVISIT_MS } from "@/lib/contacts/nome-da-agenda";
 import { logger } from "@/lib/logger";
-import { OPERATING_STATUS, isOperating, embeddedOrgStatus } from "@/lib/organizacao/operante";
+import { OPERATING_STATUS, isOperating, embeddedOrgStatus } from "@/lib/organization/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";

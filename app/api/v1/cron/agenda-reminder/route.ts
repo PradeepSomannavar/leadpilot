@@ -37,7 +37,7 @@ import {
   OPERATING_STATUS,
   isOperating,
   embeddedOrgStatus,
-} from "@/lib/organizacao/operante";
+} from "@/lib/organization/operante";
 
 // The rules lived here until the owner's reminder was added; callers importing them
 // from this route still import them (see `lib/calendar/degraus-do-lembrete.ts`).

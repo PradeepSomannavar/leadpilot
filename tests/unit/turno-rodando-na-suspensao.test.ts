@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createFollowupTurnHandler as criarHandler } from "@/lib/agent-engine/agent/followup-turn";
 import type { JobRow } from "@/lib/agent-engine/queue/queue";
-import { InactiveOrgError } from "@/lib/organizacao/operante";
+import { InactiveOrgError } from "@/lib/organization/operante";
 
 const ORG = "org-1";
 const LEAD = "lead-1";

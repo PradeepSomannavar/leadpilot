@@ -8,7 +8,7 @@ import { tagDeIdioma } from "@/lib/i18n/datas";
 import { loadInstallationBehavior } from "@/lib/installation/comportamento-servidor";
 import { companiesForTemplate, readAiTemplate, databaseTemplateSummary } from "@/lib/installation/molde-de-ia-servidor";
 import { MODULES_NOT_YET_ENABLEABLE, OPTIONAL_MODULES_BY_FLAG, enabledModules as loadEnabledModules, type OptionalModule } from "@/lib/installation/modulos";
-import type { SuspensionType } from "@/lib/organizacao/operante";
+import type { SuspensionType } from "@/lib/organization/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { translate } from "@/lib/i18n/dicionario";
 import {
@@ -16,8 +16,8 @@ import {
   STATE_LABEL,
   featureState,
   type FeatureState,
-} from "@/lib/recursos-opcionais/catalogo";
-import { detectServer } from "@/lib/recursos-opcionais/estado";
+} from "@/lib/optional-features/catalogo";
+import { detectServer } from "@/lib/optional-features/estado";
 
 import { BehaviorForm, ModulesForm } from "./_form";
 import { AiTemplateForm } from "./_molde-de-ia";

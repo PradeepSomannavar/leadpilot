@@ -2,7 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
-import type { AdAccount, CampaignRow } from "@/lib/plataformas-de-anuncio/types";
+import type { AdAccount, CampaignRow } from "@/lib/ad-platforms/types";
 
 
 export interface AccountsResponse {

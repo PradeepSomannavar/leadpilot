@@ -6,7 +6,7 @@ import { ApiError } from "@/lib/api/types";
 import { deferUntilWindowOpens } from "@/lib/automation/janela-do-canal";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { InactiveOrgError } from "@/lib/organizacao/operante";
+import { InactiveOrgError } from "@/lib/organization/operante";
 import {
   captureSatisfactionReply,
   closeExpiredRequests,

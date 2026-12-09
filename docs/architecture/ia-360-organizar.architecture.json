@@ -18,7 +18,7 @@
     },
     {
       "id": "regra",
-      "label": "Regra única (lib/operacao)"
+      "label": "Regra única (lib/operations)"
     },
     {
       "id": "dados",
@@ -98,7 +98,7 @@
       "lane": "regra",
       "col": 2,
       "type": "service",
-      "label": "lib/operacao/*",
+      "label": "lib/operations/*",
       "sublabel": "entradas-automaticas · regras-automaticas · modelos · marcadores-e-time"
     },
     {
@@ -114,7 +114,7 @@
       "lane": "regra",
       "col": 3,
       "type": "service",
-      "label": "lib/operacao/autoria.ts",
+      "label": "lib/operations/autoria.ts",
       "sublabel": "espécie do ator; nunca o id do agente — ver o card"
     },
     {

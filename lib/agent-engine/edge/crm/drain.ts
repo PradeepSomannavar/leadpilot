@@ -27,7 +27,7 @@ import { hasSessionCoverage } from '@/lib/ai/agents/quem-atende-a-sessao';
 import { decideConversationEligibility } from '@/lib/ai/elegibilidade/consulta-pg';
 import { shouldYieldTurnToCallback } from '@/lib/followup/ceder-turno-ao-retorno';
 import { groupAllowsAi } from '@/lib/groups/ia-no-grupo';
-import { isOperating } from '@/lib/organizacao/operante';
+import { isOperating } from '@/lib/organization/operante';
 
 const DRAIN_CONSUMER = 'agent-engine';
 

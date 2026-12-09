@@ -9,7 +9,7 @@ import {
   DEFAULT_ADS_GRAPH_HOST,
   adsGraphBase,
   adsGraphHost,
-} from "@/lib/plataformas-de-anuncio/meta/graph-base";
+} from "@/lib/ad-platforms/meta/graph-base";
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
@@ -273,8 +273,8 @@ describe("VACUITY CONTROL — the receiver saw the request, some", () => {
     const { validateMetaCredentials: validateGoalCredentials } = await import("@/lib/channels/meta/validate-credentials");
     const { sendTemplate } = await import("@/lib/channels/meta/send-template");
     const { getAdapter } = await import("@/lib/channels");
-    const { metaTransport: transportGoal } = await import("@/lib/plataformas-de-anuncio/meta/conversions");
-    const { buildUrl: buildUrl } = await import("@/lib/plataformas-de-anuncio/meta/insights");
+    const { metaTransport: transportGoal } = await import("@/lib/ad-platforms/meta/conversions");
+    const { buildUrl: buildUrl } = await import("@/lib/ad-platforms/meta/insights");
 
 
 

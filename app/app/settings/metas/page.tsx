@@ -5,7 +5,7 @@ import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK, canWriteAsPlatformAdmin } from "@/lib/auth/types";
 import { translate } from "@/lib/i18n/dicionario";
-import { localMonth } from "@/lib/metas/periodo";
+import { localMonth } from "@/lib/goals/periodo";
 import { createClient } from "@/lib/supabase/server";
 
 import { MetaForm } from "./_form";

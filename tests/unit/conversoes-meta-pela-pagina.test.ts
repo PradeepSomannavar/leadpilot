@@ -5,8 +5,8 @@ import { saleConversionHandler } from "@/lib/conversions/envio.handler";
 import { readAttribution } from "@/lib/conversions/leitura-da-atribuicao";
 import { readConversationValue } from "@/lib/conversions/valor-da-conversa";
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { INTERNALS, metaTransport } from "@/lib/plataformas-de-anuncio/meta/conversions";
-import type { OfflineConversion } from "@/lib/plataformas-de-anuncio/types";
+import { INTERNALS, metaTransport } from "@/lib/ad-platforms/meta/conversions";
+import type { OfflineConversion } from "@/lib/ad-platforms/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));

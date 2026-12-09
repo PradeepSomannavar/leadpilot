@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { readAdHierarchy } from "@/lib/plataformas-de-anuncio/meta/hierarquia-do-anuncio";
+import { readAdHierarchy } from "@/lib/ad-platforms/meta/hierarquia-do-anuncio";
 
 function answerOf(status: number, body: unknown): Response {
   return {

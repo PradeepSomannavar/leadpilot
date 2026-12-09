@@ -37,7 +37,7 @@
 -- antes de sumir. Suspensão por COBRANÇA é recusada (`PT409`
 -- `organizacao_com_cobranca_pendente`): excluir a empresa deixaria a assinatura
 -- cobrando no provedor. Tipo nulo vale como administrativa (regra de
--- `lib/organizacao/operante.ts`). A rota confere o tipo antes de tocar em
+-- `lib/organization/operante.ts`). A rota confere o tipo antes de tocar em
 -- nada; aqui é conferido de novo porque `fn_suspender_organizacao` pode trocar
 -- o tipo entre a leitura da rota e esta transação.
 --

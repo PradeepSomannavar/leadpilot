@@ -1,7 +1,7 @@
 import type { Role } from "@/lib/auth/types";
 import { INBOX_MINIMUM_ROLE } from "@/lib/ai/inbox-destino";
 import type { OptionalModule } from "@/lib/installation/modulos";
-import type { OrganizationCapability } from "@/lib/organizacao/capacidades";
+import type { OrganizationCapability } from "@/lib/organization/capacidades";
 
 /** Registro de navegação — a ÚNICA lista de destinos do app do tenant. */
 
@@ -41,7 +41,7 @@ export interface NavMetadata {
   modulo?: OptionalModule;
   /**
    * A porta de uma CAPACIDADE que a organização liga para si
-   * (`lib/organizacao/capacidades.ts`).
+   * (`lib/organization/capacidades.ts`).
    */
   capacidade?: OrganizationCapability;
 }

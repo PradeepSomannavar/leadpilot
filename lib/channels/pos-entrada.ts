@@ -10,9 +10,9 @@ import {
   extractPageSource,
 } from "@/lib/leads/origem-do-site";
 import { logger } from "@/lib/logger";
-import { REF_PATTERN } from "@/lib/plataformas-de-anuncio/captura-de-clique";
-import { extractAndStampGoogleAttribution } from "@/lib/plataformas-de-anuncio/google/atribuicao";
-import { matchClickRef } from "@/lib/plataformas-de-anuncio/meta/captura-de-clique";
+import { REF_PATTERN } from "@/lib/ad-platforms/captura-de-clique";
+import { extractAndStampGoogleAttribution } from "@/lib/ad-platforms/google/atribuicao";
+import { matchClickRef } from "@/lib/ad-platforms/meta/captura-de-clique";
 import { matchSourceByTime } from "@/lib/leads/origem-por-horario";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { isOptOutRequest } from "@/lib/opt-out/deteccao";
@@ -32,7 +32,7 @@ import { dealSourceFromChannel } from "@/lib/channels/origem-do-negocio";
 import { authorizeContactForAi } from "@/lib/ai/elegibilidade/autorizacao";
 import { matchCampaign, readCampaigns } from "@/lib/ai/elegibilidade/campanha";
 import { readContactPersonalStatus } from "@/lib/contacts/contato-pessoal";
-import { moduleThatHandlesInbound } from "@/lib/modulos/desvios-da-entrada";
+import { moduleThatHandlesInbound } from "@/lib/modules/desvios-da-entrada";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { applyReactivityEvent, createSupabaseReactivityClient } from "@/lib/followup/reactivity";

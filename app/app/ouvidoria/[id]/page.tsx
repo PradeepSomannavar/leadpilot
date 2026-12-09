@@ -10,9 +10,9 @@ import { Card } from "@/components/ui/card";
 import { localeDeData } from "@/lib/i18n/datas";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import { ombudsmanAccess } from "@/lib/ouvidoria/acesso";
-import type { OmbudsmanChannel, OmbudsmanStatus } from "@/lib/ouvidoria/registro";
-import { nextStatuses } from "@/lib/ouvidoria/transicao";
+import { ombudsmanAccess } from "@/lib/ombudsman/acesso";
+import type { OmbudsmanChannel, OmbudsmanStatus } from "@/lib/ombudsman/registro";
+import { nextStatuses } from "@/lib/ombudsman/transicao";
 
 import { ChangeStatus } from "./_status";
 

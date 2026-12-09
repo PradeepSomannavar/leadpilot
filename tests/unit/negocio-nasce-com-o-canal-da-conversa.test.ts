@@ -76,7 +76,7 @@ vi.mock("@/lib/leads/atribuicao-de-anuncio", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/leads/atribuicao-de-anuncio")>()),
   stampContactAttribution: vi.fn(async () => {}),
 }));
-vi.mock("@/lib/plataformas-de-anuncio/google/atribuicao", () => ({
+vi.mock("@/lib/ad-platforms/google/atribuicao", () => ({
   extractAndStampGoogleAttribution: vi.fn(async () => {}),
 }));
 vi.mock("@/lib/escalation/atendimento-manual", () => ({

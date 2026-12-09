@@ -7,11 +7,11 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { resolveProposalItems } from "@/lib/propostas/itens";
+import { resolveProposalItems } from "@/lib/proposals/itens";
 import { proposalItemSchema } from "@/lib/schemas/propostas";
-import { resolveReviewNoticeIfReadyOrClosed } from "@/lib/propostas/aviso-de-revisao";
+import { resolveReviewNoticeIfReadyOrClosed } from "@/lib/proposals/aviso-de-revisao";
 import { createClient } from "@/lib/supabase/server";
-import { ifProposalsDisabled } from "@/lib/propostas/porta";
+import { ifProposalsDisabled } from "@/lib/proposals/porta";
 
 export const dynamic = "force-dynamic";
 

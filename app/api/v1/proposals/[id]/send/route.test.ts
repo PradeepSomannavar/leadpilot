@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { BASE_TEMPLATES } from "@/lib/propostas/modelos/catalogo-base";
+import { BASE_TEMPLATES } from "@/lib/proposals/modelos/catalogo-base";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const mocks: Record<string, any> = vi.hoisted(() => ({
@@ -28,24 +28,24 @@ const mocks: Record<string, any> = vi.hoisted(() => ({
   traduzir: vi.fn((txt: string) => txt),
 }));
 
-vi.mock("@/lib/propostas/porta", () => ({ ifProposalsDisabled: vi.fn(async () => null) }));
+vi.mock("@/lib/proposals/porta", () => ({ ifProposalsDisabled: vi.fn(async () => null) }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: mocks.requireRole }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: mocks.requireSupportWrite }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.createAdminClient }));
 vi.mock("@/lib/automation/janela-do-canal", () => ({ deferUntilWindowOpens: mocks.deferUntilWindowOpens }));
 vi.mock("@/lib/automation/throttle", () => ({ checkDailyLimit: mocks.checkDailyLimit, spaceOutSend: mocks.spaceOutSend }));
-vi.mock("@/lib/propostas/numeracao", () => ({ allocateNumber: mocks.alocarNumero }));
-vi.mock("@/lib/propostas/versao", () => ({ decideVersion: mocks.decidirVersao }));
-vi.mock("@/lib/propostas/documento/pdf-do-documento", () => ({ renderPdfDocument: mocks.renderDocumentoPdf }));
-vi.mock("@/lib/propostas/storage", () => ({ saveProposalPdf: mocks.salvarPdfDaProposta }));
+vi.mock("@/lib/proposals/numeracao", () => ({ allocateNumber: mocks.alocarNumero }));
+vi.mock("@/lib/proposals/versao", () => ({ decideVersion: mocks.decidirVersao }));
+vi.mock("@/lib/proposals/documento/pdf-do-documento", () => ({ renderPdfDocument: mocks.renderDocumentoPdf }));
+vi.mock("@/lib/proposals/storage", () => ({ saveProposalPdf: mocks.salvarPdfDaProposta }));
 vi.mock("@/lib/branding/saida", () => ({ outputBranding: mocks.marcaDaSaida }));
-vi.mock("@/lib/propostas/marca-da-organizacao-para-pdf", () => ({ organizationBrandForPdf: mocks.marcaDaOrganizacaoParaPdf }));
+vi.mock("@/lib/proposals/marca-da-organizacao-para-pdf", () => ({ organizationBrandForPdf: mocks.marcaDaOrganizacaoParaPdf }));
 vi.mock("@/lib/leads/activity-emitter", () => ({ emitLeadActivity: mocks.emitLeadActivity }));
 vi.mock("@/app/api/v1/messages/_handler", () => ({ sendMessageHandler: mocks.sendMessageHandler }));
 vi.mock("@/lib/followup/retorno-crm", () => ({ agendaRetornoNoCrm: mocks.agendaRetornoNoCrm }));
-vi.mock("@/lib/propostas/padroes-da-organizacao", () => ({ fetchOrganizationDefaults: mocks.buscarPadroesDaOrganizacao }));
-vi.mock("@/lib/propostas/modelos/resolver", () => ({ resolveTemplate: mocks.resolverModelo }));
-vi.mock("@/lib/propostas/aviso-de-revisao", () => ({ resolveReviewNoticeIfReadyOrClosed: mocks.resolverAvisoDeRevisaoSeProntaOuEncerrada }));
+vi.mock("@/lib/proposals/padroes-da-organizacao", () => ({ fetchOrganizationDefaults: mocks.buscarPadroesDaOrganizacao }));
+vi.mock("@/lib/proposals/modelos/resolver", () => ({ resolveTemplate: mocks.resolverModelo }));
+vi.mock("@/lib/proposals/aviso-de-revisao", () => ({ resolveReviewNoticeIfReadyOrClosed: mocks.resolverAvisoDeRevisaoSeProntaOuEncerrada }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/i18n/dicionario", () => ({ translate: mocks.traduzir }));

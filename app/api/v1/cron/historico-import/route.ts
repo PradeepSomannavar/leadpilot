@@ -15,7 +15,7 @@ import {
 import { runRound, DEFAULT_LIMIT } from "@/lib/channels/historico/rodada";
 import { idleResource } from "@/lib/cron/piso-ocioso";
 import { logger } from "@/lib/logger";
-import { OPERATING_STATUS, isOperating, embeddedOrgStatus } from "@/lib/organizacao/operante";
+import { OPERATING_STATUS, isOperating, embeddedOrgStatus } from "@/lib/organization/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";

@@ -38,7 +38,7 @@ import { loadTurnExternalMcpServer } from "@/lib/mcp/servidor-externo/carregar";
 import { loadAgentServersForTurn } from "@/lib/mcp/servidor-externo/do-agente/carregar";
 import { pickToolsFromMcp, type RuntimeHandoffSignal } from "./tools";
 import { enabledModules } from "@/lib/installation/modulos";
-import { organizationCapabilities } from "@/lib/organizacao/capacidades";
+import { organizationCapabilities } from "@/lib/organization/capacidades";
 import { serializeSteps } from "./serialize";
 import {
   CHANNEL_SESSION_REF_COLUMNS,

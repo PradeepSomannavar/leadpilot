@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { deferUntilWindowOpens } from "@/lib/automation/janela-do-canal";
 import { translate } from "@/lib/i18n/dicionario";
 import { textLanguage } from "@/lib/i18n/idiomas";
-import { InactiveOrgError } from "@/lib/organizacao/operante";
+import { InactiveOrgError } from "@/lib/organization/operante";
 
 
 

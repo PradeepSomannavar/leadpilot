@@ -85,7 +85,7 @@ It is the **third axis** of product money:
 **New column `suspended_kind`** (PR 1):
 - `add column if not exists suspended_kind text` com `check (suspended_kind in ('administrativa','cobranca'))`.
 - Backfill before the CHECK: `update organizations set suspended_kind='administrativa' where status='suspended' and suspended_kind is null`.
-- **No coherence CHECK** with `status`: `workers/lgpd-redact-worker.ts:376-379` switches to `redacted` without clearing the motif. Reading rule in `lib/organizacao/operante.ts` header: `suspended_kind` only means something with `status='suspended'`.
+- **No coherence CHECK** with `status`: `workers/lgpd-redact-worker.ts:376-379` switches to `redacted` without clearing the motif. Reading rule in `lib/organization/operante.ts` header: `suspended_kind` only means something with `status='suspended'`.
 
 **New trigger `trg_organizacao_estado_so_pelo_servidor` (PR 1)** — `BEFORE INSERT OR UPDATE ON public.organizations`, function `fn_organizacao_estado_so_pelo_servidor()` (`security invoker`, `set search_path=''`):
 - se `current_user in ('authenticated','anon')`:
@@ -222,7 +222,7 @@ All with `revoke execute ... from public, anon;` + `grant` only for those who ne
 - `emit_event`: ver §16, achado 1.5.
 
 ### 2.7 Vocabulary
-Constants in `lib/billing/vocabulario.ts` (`ESTADOS_DA_ASSINATURA`, `PROVEDORES_DE_COBRANCA`, `MODOS`, `INTERVALOS`, `AVISOS_DA_REGUA`, `ERROS_DE_LEITURA`) and `TIPOS_DE_SUSPENSAO` in `lib/organizacao/operante.ts`. Every new column with CHECK goes into `tests/invariants/vocabulario-banco-x-typescript.test.ts`.
+Constants in `lib/billing/vocabulario.ts` (`ESTADOS_DA_ASSINATURA`, `PROVEDORES_DE_COBRANCA`, `MODOS`, `INTERVALOS`, `AVISOS_DA_REGUA`, `ERROS_DE_LEITURA`) and `TIPOS_DE_SUSPENSAO` in `lib/organization/operante.ts`. Every new column with CHECK goes into `tests/invariants/vocabulario-banco-x-typescript.test.ts`.
 
 ### 2.8 Contagens
 - Seats: `count` in `user_organizations` per org (dozens of lines). No index before measuring.
@@ -330,7 +330,7 @@ cancelada ──nova assinatura com 1º pagamento confirmado──▶ ativa
 **Definition:** `operante ⇔ organizations.status = 'active'` — same ruler as existing SQL gatekeepers (`baseline.sql:19164, 22134, 34925`). `redacted`, `archived` and future status become non-operative (fault closed).
 
 - SQL: `public.fn_org_operante(uuid)`.
-- TS: `lib/organizacao/operante.ts` exports `STATUS_OPERANTE`, `ehOperante(status)`, `idsDeOrgsParadas(admin)` (`select id from organizations where status <> 'active'`), `assertOrgOperante(db, orgId)`, `class OrgNaoOperanteError` (`org_suspended`, terminal).
+- TS: `lib/organization/operante.ts` exports `STATUS_OPERANTE`, `ehOperante(status)`, `idsDeOrgsParadas(admin)` (`select id from organizations where status <> 'active'`), `assertOrgOperante(db, orgId)`, `class OrgNaoOperanteError` (`org_suspended`, terminal).
 - **Fence `tests/unit/org-operante-uma-regua.test.ts`** — by AST, along the lines of `cron-audita-so-quando-ha-efeito`: only target **decisions** (argument of `redirect`, `fail`, `return` of gate, selection filter in `app/api/v1/cron/**`, `lib/**/worker*`, `workers/**`) that compare `status` of org with literal outside of `operante.ts`. View (`app/admin/(protected)/tenants/[id]/_client.tsx:43`, TenantActions) uses `ehOperante`/`suspended_kind` and is not decision. SQL in string (e.g. `lib/agent-engine/agent/org-memory.ts:33`, another table) is excluded. Allowlist that only shrinks: `app/actions/shell/setActiveOrg.ts:21` ("org change only for active; template prior to predicate"). Positive and negative controls in the test itself.
 
 | # | Where (file:line) | Covered path | Behavior with non-operational org |
@@ -351,7 +351,7 @@ cancelada ──nova assinatura com 1º pagamento confirmado──▶ ativa
 | 14 | `lib/campaigns/rodada.ts:99-116, 163-172` | campaigns | Goes to `idsDeOrgsParadas`; **corrects fake comment** from `:99-101` |
 | 15 | `workers/voice-agent/index.ts:243` | real-time voice | `select status from organizations`; non-operative → `socket.end()`, log `voz_org_suspensa` |
 | 16 | `app/api/v1/cron/kb-conversations-batch/route.ts` | conversation embedding | Deletes `idsDeOrgsParadas` |
-| 17 | about `tests/unit/cron-respeita-org-operante.test.ts` about the 38 routes of `app/api/v1/cron/` | crons | The predicate **or** appears in the allowlist with justification ≥ 20 characters that only shrinks (e.g.: `webhook-replay`, `data-retention`, `lgpd-sla-watcher`, `storage-redaction`, `event-log-drain`, `followup-flow-worker`, `agenda-reminder`, `lead-time-triggers`, `lead-date-field-due`). The route `cobranca` (PR 3a) imports `lib/organizacao/operante.ts` for the filter in §3.2 and therefore does not enter the allowlist |
+| 17 | about `tests/unit/cron-respeita-org-operante.test.ts` about the 38 routes of `app/api/v1/cron/` | crons | The predicate **or** appears in the allowlist with justification ≥ 20 characters that only shrinks (e.g.: `webhook-replay`, `data-retention`, `lgpd-sla-watcher`, `storage-redaction`, `event-log-drain`, `followup-flow-worker`, `agenda-reminder`, `lead-time-triggers`, `lead-date-field-due`). The route `cobranca` (PR 3a) imports `lib/organization/operante.ts` for the filter in §3.2 and therefore does not enter the allowlist |
 | 18 | `fn_suspender_organizacao` | jobs `pending` and messages `queued` | §3.1; no filter on `CLAIM_SQL` (`queue.ts:126-148`) |
 | 19 | `app/api/v1/admin/tenants/[id]/suspend/route.ts:30-115` and `reactivate/route.ts:65-120` | status handwriting | `requirePlatformAdminEscrita()`; body follows `{reason}` (10–500), **no** `tipo`: `suspend` calls `fn_suspender_organizacao(id,'administrativa',reason,ator)`; `reactivate` calls `fn_reativar_organizacao(id,'administrativa',ator)`, with `reason` only in audit, and kind `cobranca` → 409 `suspensao_de_cobranca`; both return `ok(<jsonb da função>)`, that is, `{changed, motivo?}` |
 | 20 | `app/account-suspended/page.tsx:22-59` (outside `app/app/`; `lib/auth/public-paths.ts:138`) | suspension screen | Turn the hub (§9). **Does not depend on `x-pathname`** (written after `NextResponse.next`, `proxy.ts:16` vs `:38-39`; `app/onboarding/_components/Stepper.tsx:29-31`) |
@@ -640,7 +640,7 @@ No "pulse" recorded: Cron's health appears derived (§9).
 ### Platform admin
 
 **`/admin/sistema`** — new line "Billing your customers":
-- `MODULOS_OPCIONAIS`, `MODULOS_OPCIONAIS_POR_FLAG`, `CHAVE_DO_MODULO.cobranca = "MODULO_COBRANCA"` (`lib/installation/modulos.ts:50-94`); `MODULOS_NA_TELA` (`app/admin/(protected)/sistema/_form.tsx:190`); `TEXTO_DO_MODULO` (`lib/recursos-opcionais/catalogo.ts:99`, `Record` exhaustive);
+- `MODULOS_OPCIONAIS`, `MODULOS_OPCIONAIS_POR_FLAG`, `CHAVE_DO_MODULO.cobranca = "MODULO_COBRANCA"` (`lib/installation/modulos.ts:50-94`); `MODULOS_NA_TELA` (`app/admin/(protected)/sistema/_form.tsx:190`); `TEXTO_DO_MODULO` (`lib/optional-features/catalogo.ts:99`, `Record` exhaustive);
 - **new** `MODULOS_SO_DA_INSTALACAO: readonly ModuloOpcional[] = ["cobranca"]` in `modulos.ts`, filtered in `app/app/settings/recursos/page.tsx:54`: the company (manager+) **doesn't** see "Billing your customers — Disconnected by whoever administers the server". Test asserts absence;
 - in `MODULOS_AINDA_NAO_LIGAVEIS` (`modulos.ts:204`) during PR 2; exit at PR 3a.
 

@@ -19,7 +19,7 @@ import {
 import { organizationCurrency } from "@/lib/catalog/moeda-da-org";
 import { storePhotosByUrl } from "@/lib/catalog/fotos-por-url";
 import { deleteFromBucket } from "@/lib/catalog/fotos-no-bucket";
-import { organizationCapabilities } from "@/lib/organizacao/capacidades";
+import { organizationCapabilities } from "@/lib/organization/capacidades";
 import { PRODUCT_COLUMNS, productCreateSchema } from "@/lib/schemas/produtos";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";

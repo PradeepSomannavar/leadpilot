@@ -13,7 +13,7 @@ import {
   createAutomaticIntake,
   listAutomaticIntakes,
   type OperationsDeps,
-} from "@/lib/operacao/entradas-automaticas";
+} from "@/lib/operations/entradas-automaticas";
 import { createWebhookSourceSchema } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";

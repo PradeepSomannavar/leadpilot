@@ -1,4 +1,4 @@
-import type { SheetMatrix } from "@/lib/planilha/ler-arquivo";
+import type { SheetMatrix } from "@/lib/spreadsheet/ler-arquivo";
 import type {
   PriceTableReadResult,
   TableRow,

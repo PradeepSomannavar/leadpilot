@@ -11,7 +11,7 @@ import {
   isCsvFilename,
   isXlsxFilename,
   parseImportFile,
-} from "@/lib/planilha/ler-arquivo";
+} from "@/lib/spreadsheet/ler-arquivo";
 import { ProspectingError } from "@/lib/prospecting/provider";
 import { spreadsheetImportFieldsSchema } from "@/lib/prospecting/schema";
 import type { ImportPreview } from "@/lib/prospecting/importacao-previa";

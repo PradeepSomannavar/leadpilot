@@ -8,7 +8,7 @@ import { createMcpServer } from "@/lib/mcp/server";
 import { McpAuthError, validateBearerToken } from "@/lib/mcp/auth";
 import { enabledModules } from "@/lib/installation/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { organizationCapabilities } from "@/lib/organizacao/capacidades";
+import { organizationCapabilities } from "@/lib/organization/capacidades";
 import { requestKey } from "@/lib/api/idempotency";
 import { z } from "zod";
 

@@ -13,7 +13,7 @@ const PAIRS: Array<{
   {
     tabela: "ad_platform_connections",
     coluna: "google_api",
-    arquivo: "lib/plataformas-de-anuncio/types.ts",
+    arquivo: "lib/ad-platforms/types.ts",
     simbolo: "GoogleConversionApi",
   },
   {
@@ -271,7 +271,7 @@ const PAIRS: Array<{
   {
     tabela: "organizations",
     coluna: "suspended_kind",
-    arquivo: "lib/organizacao/operante.ts",
+    arquivo: "lib/organization/operante.ts",
     simbolo: "SUSPENSION_TYPES",
   },
   {
@@ -300,7 +300,7 @@ const PAIRS: Array<{
 
     tabela: "pagamento_recebimentos",
     coluna: "status",
-    arquivo: "lib/pagamentos/vocabulario.ts",
+    arquivo: "lib/payments/vocabulario.ts",
     simbolo: "RECEIPT_STATUSES",
   },
   {

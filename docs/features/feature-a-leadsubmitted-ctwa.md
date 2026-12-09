@@ -59,7 +59,7 @@ contact, first message, `ctwa_clid`, reliable instant, activation epoch and `eve
 3. The database mechanism emits `message.received`. The dispatcher records
    [`conversoes.clique_meta`](../../lib/conversions/clique-meta.handler.ts), which searches for the line in
    organization, validates the activation, makes a claim via RPC and sends it via
-   [transport Meta](../../lib/plataformas-de-anuncio/meta/conversions.ts). The legacy consumer
+   [transport Meta](../../lib/ad-platforms/meta/conversions.ts). The legacy consumer
    `lead.created` remains available for previous events and abstains when there is already a
    click line; there is no second sender for the same click.
 4. The `event_id` is `<id da linha>:LeadSubmitted`. Claim with token and lease, settlement and resend

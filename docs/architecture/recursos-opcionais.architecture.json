@@ -9,7 +9,7 @@
     },
     {
       "id": "nucleo",
-      "label": "lib/recursos-opcionais"
+      "label": "lib/optional-features"
     },
     {
       "id": "telas",

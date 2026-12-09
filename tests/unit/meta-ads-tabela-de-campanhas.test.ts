@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { RawCampaign, RawInsightRow } from "@/lib/plataformas-de-anuncio/meta/insights";
-import type { CampaignRow } from "@/lib/plataformas-de-anuncio/types";
+import type { RawCampaign, RawInsightRow } from "@/lib/ad-platforms/meta/insights";
+import type { CampaignRow } from "@/lib/ad-platforms/types";
 import {
   calculateConnectRate,
   calculateHookRate,
@@ -12,7 +12,7 @@ import {
   sumActions,
   actionValue,
   indicatedValue,
-} from "@/lib/plataformas-de-anuncio/meta/tabela-de-campanhas";
+} from "@/lib/ad-platforms/meta/tabela-de-campanhas";
 
 // ─── Fixtures collected from the live API ──────────────────────────────────
 

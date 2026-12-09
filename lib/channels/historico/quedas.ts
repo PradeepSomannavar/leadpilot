@@ -7,7 +7,7 @@ import { notifyRecoverySummary, type SummaryReason } from "@/lib/channels/histor
 import { observedSessionNumber } from "@/lib/channels/numero-observado";
 import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
 import { logger } from "@/lib/logger";
-import { OPERATING_STATUS } from "@/lib/organizacao/operante";
+import { OPERATING_STATUS } from "@/lib/organization/operante";
 import { getWahaClient } from "@/lib/waha/client";
 
 export interface Disconnection {

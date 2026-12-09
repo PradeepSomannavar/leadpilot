@@ -15,7 +15,7 @@ import { idleResource } from "@/lib/cron/piso-ocioso";
 import { logger } from "@/lib/logger";
 import { truncate } from "@/lib/notifications/push_payload";
 import { sendPushToUser } from "@/lib/notifications/web_push";
-import { inactiveOrgIds, InactiveOrgError } from "@/lib/organizacao/operante";
+import { inactiveOrgIds, InactiveOrgError } from "@/lib/organization/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   TASK_REMINDER_LEAD_TIMES_MIN,

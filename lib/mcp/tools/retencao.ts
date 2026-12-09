@@ -11,7 +11,7 @@ import { readableDuration } from "@/lib/followup/retorno";
 import { ApiError } from "@/lib/api/types";
 import { closeRequest } from "@/lib/leads/encerramento";
 import { loadRiskRadar } from "@/lib/leads/radar-de-risco";
-import { dealContact } from "@/lib/operacao/modelos-de-mensagem";
+import { dealContact } from "@/lib/operations/modelos-de-mensagem";
 import { proposeReactivation } from "@/lib/leads/reactivation";
 import { resolveStageWindow } from "@/lib/leads/risk-radar";
 import type { McpContext, McpToolDefinition } from "../types";

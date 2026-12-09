@@ -2,7 +2,7 @@ import {claimOfJob,type JobClaim} from "../queue/claim";
 import {followUpSendResult} from "../edge/crm/send-ledger";
 import { parseServiceBoundary } from "@/lib/customer-service/fronteira";
 import { requireCurrentServiceBoundary } from "@/lib/customer-service/fronteira-server";
-import { InactiveOrgError } from "@/lib/organizacao/operante";
+import { InactiveOrgError } from "@/lib/organization/operante";
 /**
  * Handler do job `followup_turn` (F3-03; blueprint 1.3) — a peça BUILD da
  * continuidade. A F3-01 (cron persistente) dispara e a F3-02 (tool schedule_followup)

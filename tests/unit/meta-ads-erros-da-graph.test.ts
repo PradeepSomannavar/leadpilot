@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { classifyGraphError } from "@/lib/plataformas-de-anuncio/meta/insights";
+import { classifyGraphError } from "@/lib/ad-platforms/meta/insights";
 
 describe("token — alguém precisa colar um token novo", () => {
   it.each([

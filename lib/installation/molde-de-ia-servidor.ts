@@ -10,7 +10,7 @@ import {
 } from "@/lib/ai/molde-de-ia";
 import { seedInstallationRow } from "@/lib/auth/politica-de-cadastro";
 import { logger } from "@/lib/logger";
-import { isOperating, OPERATING_STATUS } from "@/lib/organizacao/operante";
+import { isOperating, OPERATING_STATUS } from "@/lib/organization/operante";
 
 
 export async function readAiTemplate(db: SupabaseClient): Promise<string | null | undefined> {

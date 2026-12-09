@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseImportFile } from "@/lib/planilha/ler-arquivo";
+import { parseImportFile } from "@/lib/spreadsheet/ler-arquivo";
 import { readProspectingSpreadsheet } from "@/lib/prospecting/planilha";
 import {
   LIST_COLUMNS,

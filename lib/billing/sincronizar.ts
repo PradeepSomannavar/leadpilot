@@ -21,7 +21,7 @@ import { decideDunning, type DunningAction } from "@/lib/billing/regua";
 import type { DunningNotice, ReadError, SubscriptionState, Currency } from "@/lib/billing/vocabulario";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
-import type { SuspensionType } from "@/lib/organizacao/operante";
+import type { SuspensionType } from "@/lib/organization/operante";
 
 export interface BillingDependencies {
   adaptador?: (id: BillingProvider) => BillingAdapter;

@@ -23,7 +23,7 @@ import {
 } from "./recusa-bloqueado";
 import { ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
 import { searchKnowledge, resolveAgentKnowledgeCollection } from "@/lib/ai/knowledge/busca";
-import { isOperating } from "@/lib/organizacao/operante";
+import { isOperating } from "@/lib/organization/operante";
 import { recordAiCall } from "@/lib/ai/usage/registrar-chamada";
 import { logger } from "@/lib/logger";
 import { publishMissedCall } from "@/lib/voip/evento-de-ligacao-perdida";

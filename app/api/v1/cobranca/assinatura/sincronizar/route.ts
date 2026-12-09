@@ -10,7 +10,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { synchronize } from "@/lib/billing/sincronizar";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { isModuleEnabled } from "@/lib/installation/modulos";
-import { isOperating } from "@/lib/organizacao/operante";
+import { isOperating } from "@/lib/organization/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";

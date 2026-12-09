@@ -4,16 +4,16 @@ import { GET } from "@/app/api/v1/anuncios/google/[org]/route";
 import {
   readGoogleIdentifiers,
   uploadIdentifier,
-} from "@/lib/plataformas-de-anuncio/google/identificadores";
-import { buildEvent } from "@/lib/plataformas-de-anuncio/google/data-manager";
-import type { OfflineConversion, ConversionCredential } from "@/lib/plataformas-de-anuncio/types";
+} from "@/lib/ad-platforms/google/identificadores";
+import { buildEvent } from "@/lib/ad-platforms/google/data-manager";
+import type { OfflineConversion, ConversionCredential } from "@/lib/ad-platforms/types";
 
 const mock = vi.hoisted(() => ({ criar: vi.fn(), rate: vi.fn() }));
-vi.mock("@/lib/plataformas-de-anuncio/google/captura-de-clique", () => ({
+vi.mock("@/lib/ad-platforms/google/captura-de-clique", () => ({
   createClickRef: mock.criar,
 }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: mock.rate }));
-vi.mock("@/lib/plataformas-de-anuncio/landing-config", () => ({
+vi.mock("@/lib/ad-platforms/landing-config", () => ({
   readLandingConfig: async () => ({
     whatsappE164: "+5511999999999",
     messageTemplate: "Olá [ref:{token}]",

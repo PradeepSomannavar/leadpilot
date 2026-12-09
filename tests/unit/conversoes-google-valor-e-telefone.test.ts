@@ -2,9 +2,9 @@ import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { buildEvent } from "@/lib/plataformas-de-anuncio/google/data-manager";
-import { hashedPhone, phoneE164 } from "@/lib/plataformas-de-anuncio/google/telefone";
-import type { OfflineConversion, ConversionCredential } from "@/lib/plataformas-de-anuncio/types";
+import { buildEvent } from "@/lib/ad-platforms/google/data-manager";
+import { hashedPhone, phoneE164 } from "@/lib/ad-platforms/google/telefone";
+import type { OfflineConversion, ConversionCredential } from "@/lib/ad-platforms/types";
 
 const mocks = vi.hoisted(() => ({
   enviar: vi.fn(),
@@ -14,8 +14,8 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.admin }));
 vi.mock("@/lib/conversions/leitura-da-atribuicao", () => ({ readAttribution: mocks.atribuicao }));
-vi.mock("@/lib/plataformas-de-anuncio/credenciais", () => ({ readCredential: mocks.credencial }));
-vi.mock("@/lib/plataformas-de-anuncio/registry", () => ({
+vi.mock("@/lib/ad-platforms/credenciais", () => ({ readCredential: mocks.credencial }));
+vi.mock("@/lib/ad-platforms/registry", () => ({
   isKnownPlatform: (p: string) => ["google_ads", "meta_ads"].includes(p),
   transportFor: () => ({ enviar: mocks.enviar }),
 }));

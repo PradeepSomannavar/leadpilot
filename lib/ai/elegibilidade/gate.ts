@@ -6,7 +6,7 @@ import {
 } from "./pre-go-live";
 import { isInternalContact } from "@/lib/contacts/tags-internas";
 import { isTeamContact } from "@/lib/contacts/tags-da-equipe";
-import { isOperating } from "@/lib/organizacao/operante";
+import { isOperating } from "@/lib/organization/operante";
 import { organizationTeamTags, organizationInternalTags } from "@/lib/schemas/settings";
 
 import { doesHumanOwnerBlockAi, readAiWithOwnerMode } from "./ia-com-dono";

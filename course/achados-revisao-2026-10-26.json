@@ -476,7 +476,7 @@
         {
           "origem": "cetico--admin-destinos-internos.json",
           "indice": 0,
-          "texto": "lib/recursos-opcionais/catalogo.ts:212 descreve Destinos internos como algo que 'Libera endereços da rede interna, como um modelo de IA rodando na própria máquina.' Isso é falso. O modelo de IA é escolhido pela EMPRESA em Provedores e é validado com a regra da organização (lib/ai/provider-validators.ts:351, fetchParaDestinoDaOrganizacao em lib/ai/runtime/agent.ts e lib/ai/gateway-binding.ts), na qual a lista nunca vale (destinos-internos-autorizados.ts:297). O comentário de app/admin/(protected)/destinos-internos/page.tsx:18-20 repete essa premissa."
+          "texto": "lib/optional-features/catalogo.ts:212 descreve Destinos internos como algo que 'Libera endereços da rede interna, como um modelo de IA rodando na própria máquina.' Isso é falso. O modelo de IA é escolhido pela EMPRESA em Provedores e é validado com a regra da organização (lib/ai/provider-validators.ts:351, fetchParaDestinoDaOrganizacao em lib/ai/runtime/agent.ts e lib/ai/gateway-binding.ts), na qual a lista nunca vale (destinos-internos-autorizados.ts:297). O comentário de app/admin/(protected)/destinos-internos/page.tsx:18-20 repete essa premissa."
         }
       ],
       "anterior": null,
@@ -488,7 +488,7 @@
         "app/admin/(protected)/destinos-internos/page.tsx:18-20",
         "lib/ai/gateway-binding.ts",
         "lib/ai/runtime/agent.ts",
-        "lib/recursos-opcionais/catalogo.ts:212"
+        "lib/optional-features/catalogo.ts:212"
       ]
     },
     {
@@ -1451,7 +1451,7 @@
         {
           "origem": "cetico--admin-modulos.json",
           "indice": 3,
-          "texto": "A tela usa jargão onde um leigo vai ler. O subtítulo diz 'Módulos opcionais com tabela própria... quem não instala não carrega as tabelas dele' (app/admin/(protected)/modulos/page.tsx:35). A descrição de Honorários diz 'ligado ao caixa do núcleo' (lib/modulos/catalogo.ts:21-22). A de Comandas diz 'Toda instalação anterior a esta versão continua com Comandas ligada' (catalogo.ts:35-36), frase que confunde em instalação nova."
+          "texto": "A tela usa jargão onde um leigo vai ler. O subtítulo diz 'Módulos opcionais com tabela própria... quem não instala não carrega as tabelas dele' (app/admin/(protected)/modulos/page.tsx:35). A descrição de Honorários diz 'ligado ao caixa do núcleo' (lib/modules/catalogo.ts:21-22). A de Comandas diz 'Toda instalação anterior a esta versão continua com Comandas ligada' (catalogo.ts:35-36), frase que confunde em instalação nova."
         },
         {
           "origem": "visual--admin-modulos.json",
@@ -1470,7 +1470,7 @@
       "referencias": [
         "(app/admin/(protected)/modulos/page.tsx:35",
         "(catalogo.ts:35-36",
-        "(lib/modulos/catalogo.ts:21-22"
+        "(lib/modules/catalogo.ts:21-22"
       ]
     },
     {
@@ -1479,14 +1479,14 @@
         {
           "origem": "cetico--admin-modulos.json",
           "indice": 4,
-          "texto": "A mensagem de erro genérica 'Não foi possível confirmar o resultado. Consulte o histórico antes de repetir o pedido.' (lib/modulos/service.ts:56) aparece em /admin/modulos, uma tela que não tem histórico nem link para ele."
+          "texto": "A mensagem de erro genérica 'Não foi possível confirmar o resultado. Consulte o histórico antes de repetir o pedido.' (lib/modules/service.ts:56) aparece em /admin/modulos, uma tela que não tem histórico nem link para ele."
         }
       ],
       "anterior": null,
       "id": "D082",
       "conferencia": "hipotese do revisor; precisa conferir causa e reproduzir",
       "referencias": [
-        "(lib/modulos/service.ts:56"
+        "(lib/modules/service.ts:56"
       ]
     },
     {
@@ -1571,7 +1571,7 @@
         {
           "origem": "cetico--admin-sistema.json",
           "indice": 0,
-          "texto": "A chave \"Divulgação de pagamento no atendimento\" não faz nada e tem nome enganoso. Ela controla o aviso de \"assistente virtual\" (lib/agent-engine/guardrails/disclosure/template.ts:2,15), e não algo de pagamento. Só funciona se a empresa tiver um texto em disclosure_template_versions, mas nenhuma tela, rota ou script grava ali: insertDisclosureTemplateVersion e setDisclosureTemplatePointer não têm quem as chame fora do próprio arquivo. Sem o texto, a verificação deixa tudo passar (before-send.ts:840). Em toda instalação, \"Injetar\" e \"Vetar\" não mudam nada. Rótulos em app/admin/(protected)/sistema/_form.tsx:183,187 e lib/recursos-opcionais/catalogo.ts:184-185."
+          "texto": "A chave \"Divulgação de pagamento no atendimento\" não faz nada e tem nome enganoso. Ela controla o aviso de \"assistente virtual\" (lib/agent-engine/guardrails/disclosure/template.ts:2,15), e não algo de pagamento. Só funciona se a empresa tiver um texto em disclosure_template_versions, mas nenhuma tela, rota ou script grava ali: insertDisclosureTemplateVersion e setDisclosureTemplatePointer não têm quem as chame fora do próprio arquivo. Sem o texto, a verificação deixa tudo passar (before-send.ts:840). Em toda instalação, \"Injetar\" e \"Vetar\" não mudam nada. Rótulos em app/admin/(protected)/sistema/_form.tsx:183,187 e lib/optional-features/catalogo.ts:184-185."
         }
       ],
       "anterior": null,
@@ -1581,7 +1581,7 @@
         "(before-send.ts:840",
         "(lib/agent-engine/guardrails/disclosure/template.ts:2,15",
         "app/admin/(protected)/sistema/_form.tsx:183,187",
-        "lib/recursos-opcionais/catalogo.ts:184-185"
+        "lib/optional-features/catalogo.ts:184-185"
       ]
     },
     {
@@ -2998,14 +2998,14 @@
         {
           "origem": "cetico--financeiro.json",
           "indice": 6,
-          "texto": "Textos da tela presumem Comandas ligado: a descrição de 'Formas de pagamento' ('quando a comanda é fechada', _client.tsx:214) e o aviso 'sem conta definida' aparecem também na instalação nova, onde o módulo vem desligado (lib/modulos/catalogo.ts:29-36) e a forma de pagamento não é usada em lugar nenhum."
+          "texto": "Textos da tela presumem Comandas ligado: a descrição de 'Formas de pagamento' ('quando a comanda é fechada', _client.tsx:214) e o aviso 'sem conta definida' aparecem também na instalação nova, onde o módulo vem desligado (lib/modules/catalogo.ts:29-36) e a forma de pagamento não é usada em lugar nenhum."
         }
       ],
       "anterior": null,
       "id": "D163",
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
-        "(lib/modulos/catalogo.ts:29-36",
+        "(lib/modules/catalogo.ts:29-36",
         "_client.tsx:214"
       ]
     },
@@ -3428,7 +3428,7 @@
         {
           "origem": "cetico--modelos-de-proposta.json",
           "indice": 0,
-          "texto": "O campo 'Para que serve (opcional)' dos modelos (proposal_templates.descricao) não é lido por ninguém. Ele é gravado pelo POST/PATCH (app/api/v1/settings/proposal-templates/route.ts:167; [slug]/route.ts:115) e lido só pelo GET do editor. A listagem (lib/propostas/modelos/catalogo-da-organizacao.ts:36-40), o seletor da proposta (DocumentoCanvas.tsx:190) e a IA (lib/mcp/tools/propostas.ts:265) nunca o veem. Segundo a doutrina Sistema Vivo, é um campo sem saída: ou ele aparece no seletor e no prompt da IA, ou sai da tela."
+          "texto": "O campo 'Para que serve (opcional)' dos modelos (proposal_templates.descricao) não é lido por ninguém. Ele é gravado pelo POST/PATCH (app/api/v1/settings/proposal-templates/route.ts:167; [slug]/route.ts:115) e lido só pelo GET do editor. A listagem (lib/proposals/modelos/catalogo-da-organizacao.ts:36-40), o seletor da proposta (DocumentoCanvas.tsx:190) e a IA (lib/mcp/tools/propostas.ts:265) nunca o veem. Segundo a doutrina Sistema Vivo, é um campo sem saída: ou ele aparece no seletor e no prompt da IA, ou sai da tela."
         }
       ],
       "anterior": null,
@@ -3438,7 +3438,7 @@
         "(DocumentoCanvas.tsx:190",
         "(app/api/v1/settings/proposal-templates/route.ts:167",
         "(lib/mcp/tools/propostas.ts:265",
-        "(lib/propostas/modelos/catalogo-da-organizacao.ts:36-40",
+        "(lib/proposals/modelos/catalogo-da-organizacao.ts:36-40",
         "[slug]/route.ts:115"
       ]
     },
@@ -3448,7 +3448,7 @@
         {
           "origem": "cetico--modelos-de-proposta.json",
           "indice": 1,
-          "texto": "A caixa 'Obrigatória' do editor de modelo não tem efeito no documento. O renderer só consulta required para anular conditional (lib/propostas/documento/renderer.ts:35). Uma parte com as duas caixas desmarcadas sai sempre, igual a uma 'Obrigatória'. O controle promete uma escolha que não existe ([slug]/_client.tsx:180-183)."
+          "texto": "A caixa 'Obrigatória' do editor de modelo não tem efeito no documento. O renderer só consulta required para anular conditional (lib/proposals/documento/renderer.ts:35). Uma parte com as duas caixas desmarcadas sai sempre, igual a uma 'Obrigatória'. O controle promete uma escolha que não existe ([slug]/_client.tsx:180-183)."
         }
       ],
       "anterior": null,
@@ -3456,7 +3456,7 @@
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
         "([slug]/_client.tsx:180-183",
-        "(lib/propostas/documento/renderer.ts:35"
+        "(lib/proposals/documento/renderer.ts:35"
       ]
     },
     {
@@ -3507,7 +3507,7 @@
         {
           "origem": "cetico--modelos-de-proposta.json",
           "indice": 4,
-          "texto": "O editor de modelo não mostra quais campos existem. Quem escreve precisa adivinhar nomes técnicos em inglês, como {{project.objective}}. O quadro 'Campos usados' lista só o que já está no texto ([slug]/_client.tsx:202-209), embora o catálogo de rótulos exista (lib/propostas/documento/rotulos-das-variaveis.ts:8-43). Campo com acento é recusado só na hora de salvar (validar-modelo.ts:41-45)."
+          "texto": "O editor de modelo não mostra quais campos existem. Quem escreve precisa adivinhar nomes técnicos em inglês, como {{project.objective}}. O quadro 'Campos usados' lista só o que já está no texto ([slug]/_client.tsx:202-209), embora o catálogo de rótulos exista (lib/proposals/documento/rotulos-das-variaveis.ts:8-43). Campo com acento é recusado só na hora de salvar (validar-modelo.ts:41-45)."
         }
       ],
       "anterior": null,
@@ -3515,7 +3515,7 @@
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
         "([slug]/_client.tsx:202-209",
-        "(lib/propostas/documento/rotulos-das-variaveis.ts:8-43",
+        "(lib/proposals/documento/rotulos-das-variaveis.ts:8-43",
         "(validar-modelo.ts:41-45"
       ]
     },
@@ -3976,7 +3976,7 @@
         {
           "origem": "cetico--propostas.json",
           "indice": 3,
-          "texto": "A dica da chave 'Avisar no WhatsApp da equipe…' diz só 'Sem ele configurado e ligado, nada é enviado' (_client.tsx:96-98). O envio também falha calado quando o número escolhido está desconectado ou não aceita mensagem livre (lib/propostas/aviso-no-whatsapp.ts:126-133). Essa falha só aparece no registro de auditoria, nunca na tela."
+          "texto": "A dica da chave 'Avisar no WhatsApp da equipe…' diz só 'Sem ele configurado e ligado, nada é enviado' (_client.tsx:96-98). O envio também falha calado quando o número escolhido está desconectado ou não aceita mensagem livre (lib/proposals/aviso-no-whatsapp.ts:126-133). Essa falha só aparece no registro de auditoria, nunca na tela."
         }
       ],
       "anterior": null,
@@ -3984,7 +3984,7 @@
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
         "(_client.tsx:96-98",
-        "(lib/propostas/aviso-no-whatsapp.ts:126-133"
+        "(lib/proposals/aviso-no-whatsapp.ts:126-133"
       ]
     },
     {
@@ -3993,7 +3993,7 @@
         {
           "origem": "cetico--recursos-opcionais.json",
           "indice": 0,
-          "texto": "Os módulos falham fechados na leitura. Se o banco falha, modulosLigados devolve [] (lib/installation/modulos.ts:136-150; lib/recursos-opcionais/estado.ts:71-74), e a tela mostra 'Desligado por quem administra o servidor' para todos os módulos. Isso também vale para os recursos que dependem de módulo, como 'Proposta comercial da empresa' e 'Roteiro que não recomeça' (page.tsx:60-67). Quebra o contrato do próprio catálogo, de que falha de leitura nunca vira 'desligado' (catalogo.ts:47-48), e manda o leigo pedir a quem administra o servidor algo que já está ligado."
+          "texto": "Os módulos falham fechados na leitura. Se o banco falha, modulosLigados devolve [] (lib/installation/modulos.ts:136-150; lib/optional-features/estado.ts:71-74), e a tela mostra 'Desligado por quem administra o servidor' para todos os módulos. Isso também vale para os recursos que dependem de módulo, como 'Proposta comercial da empresa' e 'Roteiro que não recomeça' (page.tsx:60-67). Quebra o contrato do próprio catálogo, de que falha de leitura nunca vira 'desligado' (catalogo.ts:47-48), e manda o leigo pedir a quem administra o servidor algo que já está ligado."
         }
       ],
       "anterior": null,
@@ -4003,7 +4003,7 @@
         "(catalogo.ts:47-48",
         "(lib/installation/modulos.ts:136-150",
         "(page.tsx:60-67",
-        "lib/recursos-opcionais/estado.ts:71-74"
+        "lib/optional-features/estado.ts:71-74"
       ]
     },
     {
@@ -4012,7 +4012,7 @@
         {
           "origem": "cetico--recursos-opcionais.json",
           "indice": 1,
-          "texto": "O subtítulo da parte 'Em cada agente' diz 'Estes se ligam em cada agente, em Agente de IA › Agentes.' (app/app/settings/recursos/page.tsx:145). Mas 'Roteiro que não recomeça' vale para cada roteiro e se ajusta em /app/ai/atendimento, ou seja, Fluxos de atendimento (lib/recursos-opcionais/catalogo.ts:646-655)."
+          "texto": "O subtítulo da parte 'Em cada agente' diz 'Estes se ligam em cada agente, em Agente de IA › Agentes.' (app/app/settings/recursos/page.tsx:145). Mas 'Roteiro que não recomeça' vale para cada roteiro e se ajusta em /app/ai/atendimento, ou seja, Fluxos de atendimento (lib/optional-features/catalogo.ts:646-655)."
         }
       ],
       "anterior": null,
@@ -4020,7 +4020,7 @@
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
         "(app/app/settings/recursos/page.tsx:145",
-        "(lib/recursos-opcionais/catalogo.ts:646-655"
+        "(lib/optional-features/catalogo.ts:646-655"
       ]
     },
     {

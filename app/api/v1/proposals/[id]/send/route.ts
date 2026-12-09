@@ -8,20 +8,20 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { deferUntilWindowOpens } from "@/lib/automation/janela-do-canal";
 import { checkDailyLimit, spaceOutSend } from "@/lib/automation/throttle";
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
-import { allocateNumber } from "@/lib/propostas/numeracao";
-import { decideVersion } from "@/lib/propostas/versao";
-import { saveProposalPdf } from "@/lib/propostas/storage";
-import { buildProposalPdf } from "@/lib/propostas/pdf-da-proposta";
-import { buildProposalDocument } from "@/lib/propostas/documento/documento-da-proposta";
+import { allocateNumber } from "@/lib/proposals/numeracao";
+import { decideVersion } from "@/lib/proposals/versao";
+import { saveProposalPdf } from "@/lib/proposals/storage";
+import { buildProposalPdf } from "@/lib/proposals/pdf-da-proposta";
+import { buildProposalDocument } from "@/lib/proposals/documento/documento-da-proposta";
 import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
 import { agendaRetornoNoCrm } from "@/lib/followup/retorno-crm";
-import { fetchOrganizationDefaults } from "@/lib/propostas/padroes-da-organizacao";
+import { fetchOrganizationDefaults } from "@/lib/proposals/padroes-da-organizacao";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { translate } from "@/lib/i18n/dicionario";
-import { ifProposalsDisabled } from "@/lib/propostas/porta";
-import { resolveReviewNoticeIfReadyOrClosed } from "@/lib/propostas/aviso-de-revisao";
+import { ifProposalsDisabled } from "@/lib/proposals/porta";
+import { resolveReviewNoticeIfReadyOrClosed } from "@/lib/proposals/aviso-de-revisao";
 
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
@@ -204,7 +204,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
   let message: Awaited<ReturnType<typeof sendMessageHandler>>;
   try {
     // PDF generation uses the SAME function called by the UI preview
-    // (`lib/propostas/pdf-da-proposta.ts`):
+    // (`lib/proposals/pdf-da-proposta.ts`):
     const montagem = await buildProposalPdf(admin, authz.org.orgId, targetProposal, {
       numero: numberAndYear.numero,
       ano: numberAndYear.ano,

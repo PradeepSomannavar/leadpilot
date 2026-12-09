@@ -19,7 +19,7 @@ import { idleResource } from "@/lib/cron/piso-ocioso";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authorizeCron } from "@/lib/auth/cron-auth";
-import { inactiveOrgIds } from "@/lib/organizacao/operante";
+import { inactiveOrgIds } from "@/lib/organization/operante";
 
 export const dynamic = "force-dynamic";
 

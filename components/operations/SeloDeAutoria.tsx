@@ -5,7 +5,7 @@ import Link from "next/link";
 import { formatDistanceToNowStrict } from "date-fns";
 
 import { Robot, Gear } from "@/lib/ui/icons";
-import { displayedAuthor, changedByAgent } from "@/lib/operacao/autoria";
+import { displayedAuthor, changedByAgent } from "@/lib/operations/autoria";
 import { cn } from "@/lib/utils";
 import { useT } from "@/hooks/i18n/useT";
 

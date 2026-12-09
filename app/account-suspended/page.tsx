@@ -18,7 +18,7 @@ import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 import { translate } from "@/lib/i18n/dicionario";
 import { isModuleEnabled } from "@/lib/installation/modulos";
 import { logger } from "@/lib/logger";
-import { isOperating, suspensionType } from "@/lib/organizacao/operante";
+import { isOperating, suspensionType } from "@/lib/organization/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";

@@ -1,6 +1,6 @@
 
 import type { OptionalModule } from "@/lib/installation/modulos";
-import type { OrganizationCapability } from "@/lib/organizacao/capacidades";
+import type { OrganizationCapability } from "@/lib/organization/capacidades";
 import { TOOLS_SCHEDULING } from "./agendamento";
 import { TOOLS_CUSTOMER_SERVICE } from "./atendimento";
 import { TOOLS_COMMERCE } from "./comercio";

@@ -18,7 +18,7 @@ import {
   type LinkInput,
   type TrackableLink,
   type LinkMetrics,
-} from "@/lib/plataformas-de-anuncio/rastreio/contrato";
+} from "@/lib/ad-platforms/rastreio/contrato";
 
 const subscribe = () => () => {};
 const initial: LinkInput = {

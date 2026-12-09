@@ -1,6 +1,6 @@
 import type { Pool, QueryResultRow } from "pg";
 import { assertAgentOperationPg, operationAfterPause } from "@/lib/ai/agents/operation";
-import { enabledCapabilities } from "@/lib/organizacao/capacidades";
+import { enabledCapabilities } from "@/lib/organization/capacidades";
 import { requireCurrentAutonomousTurn, setExecutionAgentOperation } from "@/lib/customer-service/fronteira-server";
 
 import type { ChannelAdapter } from "@/lib/agent-engine/channel-adapter";

@@ -5,7 +5,7 @@ import { metaStageConversionHandler } from "@/lib/conversions/etapa-meta.handler
 import { qualificationConversionHandler } from "@/lib/conversions/qualificacao.handler";
 import { recommendedMetaEvent } from "@/lib/conversions/regras-meta";
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { metaTransport } from "@/lib/plataformas-de-anuncio/meta/conversions";
+import { metaTransport } from "@/lib/ad-platforms/meta/conversions";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));

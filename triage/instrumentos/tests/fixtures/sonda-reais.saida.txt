@@ -18,8 +18,8 @@
 #1025  reportados=5/5 concluídos=5/5  VERMELHO · CONFLICTING/DIRTY · head d217af8f1
    obrigatórios vermelhos: verify  [d217af8f1]
    verify                 = FAILURE   → classe=real  [d217af8f1]
-                            o teste está fora do diff, mas a falha cita lib/plataformas-de-anuncio/google/conversions.ts, que ESTÁ no diff
-                            tests/unit/branding.test.ts fora do diff, mas a falha cita lib/plataformas-de-anuncio/google/conversions.ts, que ESTÁ no diff → pode ser do autor
+                            o teste está fora do diff, mas a falha cita lib/ad-platforms/google/conversions.ts, que ESTÁ no diff
+                            tests/unit/branding.test.ts fora do diff, mas a falha cita lib/ad-platforms/google/conversions.ts, que ESTÁ no diff → pode ser do autor
    régua: branch protection · controle: main d86fcea95: checks=14 runs=6
 #1056  reportados=5/5 concluídos=5/5  VERMELHO · MERGEABLE/BLOCKED · head cdc76893f
    obrigatórios vermelhos: e2e  [cdc76893f]

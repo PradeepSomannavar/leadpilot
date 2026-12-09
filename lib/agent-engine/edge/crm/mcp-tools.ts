@@ -15,7 +15,7 @@ import {
 import type { McpAuthResult } from '@/lib/mcp/auth';
 import type { McpContext } from '@/lib/mcp/types';
 import { enabledModules } from '@/lib/installation/modulos';
-import { organizationCapabilities } from '@/lib/organizacao/capacidades';
+import { organizationCapabilities } from '@/lib/organization/capacidades';
 import { filterToolsWithDisabledCallback } from '@/lib/followup/callback-policy';
 
 import type { Logger } from '../../obs/logger';

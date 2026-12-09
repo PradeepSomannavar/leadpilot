@@ -34,7 +34,7 @@ import { stageNoticeHandler } from "@/lib/leads/aviso-de-etapa.handler";
 import { notifyPortfolioOwner } from "@/lib/portfolio/aviso-ao-dono";
 import { wonDealOrderTicketHandler } from "@/lib/finance/comanda-do-ganho.handler";
 import { webPushInboundHandler } from "@/lib/notifications/push.handler";
-import { proposalNoticeOnWhatsAppHandler } from "@/lib/propostas/aviso-no-whatsapp.handler";
+import { proposalNoticeOnWhatsAppHandler } from "@/lib/proposals/aviso-no-whatsapp.handler";
 import { aiHandoffFromSentimentHandler } from "@/workers/ai-handoff-from-sentiment.handler";
 import { aiResponseHandler } from "@/workers/ai-response-worker.handler";
 import { aiSentimentHandler } from "@/workers/ai-sentiment-worker.handler";

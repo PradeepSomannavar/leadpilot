@@ -9,7 +9,7 @@ import { applyOwnerReminders, createSupabaseOwnerReminderDb } from "@/lib/calend
 import { ok, fail } from "@/lib/api/wrappers";
 import { authorizeCron } from "@/lib/auth/cron-auth";
 import { logger } from "@/lib/logger";
-import { inactiveOrgIds } from "@/lib/organizacao/operante";
+import { inactiveOrgIds } from "@/lib/organization/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";

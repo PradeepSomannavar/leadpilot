@@ -9,7 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ApiError } from "@/lib/api/types";
 import type { Actor } from "@/lib/api/handlers/types";
 import type { McpContext } from "@/lib/mcp/types";
-import type { OperationsDeps } from "@/lib/operacao/entradas-automaticas";
+import type { OperationsDeps } from "@/lib/operations/entradas-automaticas";
 import {
   crmListMessageTemplates,
   crmRenderMessageTemplate,
@@ -18,7 +18,7 @@ import {
   MAX_VARIABLE_VALUE,
   listMessageTemplates,
   fillMessageTemplate,
-} from "@/lib/operacao/modelos-de-mensagem";
+} from "@/lib/operations/modelos-de-mensagem";
 import { ORG_ID, OTHER_ORG, USER_ID, makeDb } from "@/tests/helpers/stages-db-double";
 
 const COLLEAGUE = "55555555-5555-4555-8555-555555555555";

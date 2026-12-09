@@ -13,8 +13,8 @@ import {
   featureState,
   companyModuleEntryPoint,
   type OptionalFeature,
-} from "@/lib/recursos-opcionais/catalogo";
-import { companySources } from "@/lib/recursos-opcionais/estado";
+} from "@/lib/optional-features/catalogo";
+import { companySources } from "@/lib/optional-features/estado";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
