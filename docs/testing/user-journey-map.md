@@ -417,7 +417,7 @@ question from the AI itself into the void.
 
 **The order is mandatory:** `performHumanHandoff` writes `force_human`, and gate 1
 of the sending chain the relay with each attempt — warning later is warning no one.
-Proven by sabotage at `evidence/handoff-avisa-antes/sabotagem-ordem-invertida.txt`.
+Proven by sabotage at `evidence/handoff-advance-notice/sabotagem-ordem-invertida.txt`.
 
 Guardas: `tests/invariants/handoff-avisa-o-lead.test.ts` (turno real contra
 Postgres do baseline), `tests/unit/handoff-avisa-o-lead.test.ts` (varredura AST
@@ -1718,7 +1718,7 @@ Spec: `tests/e2e/inbox-anuncio-de-origem.spec.ts`.
 
 | # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J46.1 | Open the conversation of those who came from one ad and returned for another | each click bubble has YOUR ad card, with the uploaded image (`naturalWidth > 0`) and the link; the panel shows the original ad and «Returned by another ad» with the second; cards fit in column (`boundingBox`) | **PASS screen** — Evidence: `evidence/inbox-anuncio-de-origem/01-anuncio-na-bolha-e-no-painel.png` |
+| J46.1 | Open the conversation of those who came from one ad and returned for another | each click bubble has YOUR ad card, with the uploaded image (`naturalWidth > 0`) and the link; the panel shows the original ad and «Returned by another ad» with the second; cards fit in column (`boundingBox`) | **PASS screen** — Evidence: `evidence/inbox-source-ad/01-anuncio-na-bolha-e-no-painel.png` |
 | J46.2 | Message received with one click, in the three transports (intermediate, direct official, QR) | `metadata.anuncio` with title, text, id, link and thumbnail; no `ctwa_clid` nor raw payload; without an ad, the key doesn't even appear; the first touch of contact remains stamped as before | **PASS (unit)** — `tests/unit/mensagem-guarda-o-seu-anuncio.test.ts` |
 | J46.3 | Ad address that is not `https:` (`javascript:`, `data:`, `http:`) | does not reach `href` nor `src` | **PASS (unit)** — `tests/unit/anuncio-visivel-na-inbox.test.tsx` |
 
@@ -1755,9 +1755,9 @@ Spec: `tests/e2e/inbox-selecionada-no-escuro.spec.ts`.
 
 | # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J47.1 | Dark theme, open conversation by list | contact name in selected line has contrast ≥ 4.5 against EFFECTIVE background (computed color, composite translucent layers) | **PASS screen** — Evidence: `evidence/inbox-selecionada-no-escuro/01-selecionada-no-escuro.png` |
+| J47.1 | Dark theme, open conversation by list | contact name in selected line has contrast ≥ 4.5 against EFFECTIVE background (computed color, composite translucent layers) | **PASS screen** — Evidence: `evidence/inbox-selection-in-dark-mode/01-selecionada-no-escuro.png` |
 | J47.2 | The class of the selected | `bg-accent-soft`, no fixed steps `bg-accent-50…950`; the one not selected does not win the fund | **PASS (unit)** — `tests/unit/selecionada-legivel-no-escuro.test.tsx` |
-| J47.3 | Dark theme, open conversation AND marked in batch, with mouse or keyboard focus | the line remains in a single tone (the button does not paint over the background of the line), the focus appears as a ring, and the name and preview continue with contrast ≥ 4.5 against the effective background | **PASS screen** — Evidence: `evidence/inbox-selecionada-no-escuro/02-aberta-e-marcada-com-foco.png` |
+| J47.3 | Dark theme, open conversation AND marked in batch, with mouse or keyboard focus | the line remains in a single tone (the button does not paint over the background of the line), the focus appears as a ring, and the name and preview continue with contrast ≥ 4.5 against the effective background | **PASS screen** — Evidence: `evidence/inbox-selection-in-dark-mode/02-aberta-e-marcada-com-foco.png` |
 
 ## J51 — View contacts on cell phone `[P1]` (2026-10-21)
 
@@ -2651,7 +2651,7 @@ It's from this PR.
 restart is only in the #327 branch and not in `main`, every new real-time spec is born
 broken in the IC for the above reason — and whoever writes it will lose the same hours.
 
-**Visual evidence:** `evidence/inbox-tempo-real/mensagem-sem-reload.png` — a
+**Visual evidence:** `evidence/inbox-realtime/mensagem-sem-reload.png` — a
 open conversation with round messages, each delivered without reloading.
 
 ## The missing CHANGELOG gate — combined design (2026-08-25)
@@ -4455,7 +4455,7 @@ configuration; there is no new subsystem, screen, route or write authorization.
 
 Report from an office via Meta's official API: Photo 1-2-3 and PDF 1-2-3 appeared 3-2-1, and the
 photo was not downloadable anywhere. Spec: `tests/e2e/inbox-baixar-midia-e-ordem.spec.ts`
-(part 6), 1366×900; evidence at `evidence/inbox-baixar-midia-e-ordem/`.
+(part 6), 1366×900; evidence at `evidence/inbox-media-download-and-order/`.
 
 | Case | What proves | How |
 |---|---|---|
@@ -4463,9 +4463,9 @@ photo was not downloadable anywhere. Spec: `tests/e2e/inbox-baixar-midia-e-ordem
 | Download photo | thumbnail, enlarged photo and «Download» menu trigger download with `foto-AAAA-MM-DD-HHhMM-<id>.png` and the same bytes | E2E (Download Event) |
 | Download the PDF through the menu | «Download» in the menu saves with the original name | E2E (Download Event) |
 
-Test captures: `evidence/inbox-baixar-midia-e-ordem/01-ordem-das-fotos.png`,
-`evidence/inbox-baixar-midia-e-ordem/02-ordem-dos-pdfs.png`,
-`evidence/inbox-baixar-midia-e-ordem/03-miniatura-com-baixar.png`,
-`evidence/inbox-baixar-midia-e-ordem/04-foto-ampliada-com-baixar.png`,
-`evidence/inbox-baixar-midia-e-ordem/05-menu-da-foto-com-baixar.png`,
-`evidence/inbox-baixar-midia-e-ordem/06-menu-do-pdf-com-baixar.png`.
+Test captures: `evidence/inbox-media-download-and-order/01-ordem-das-fotos.png`,
+`evidence/inbox-media-download-and-order/02-ordem-dos-pdfs.png`,
+`evidence/inbox-media-download-and-order/03-miniatura-com-baixar.png`,
+`evidence/inbox-media-download-and-order/04-foto-ampliada-com-baixar.png`,
+`evidence/inbox-media-download-and-order/05-menu-da-foto-com-baixar.png`,
+`evidence/inbox-media-download-and-order/06-menu-do-pdf-com-baixar.png`.

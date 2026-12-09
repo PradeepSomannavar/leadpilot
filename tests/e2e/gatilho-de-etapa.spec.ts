@@ -9,7 +9,7 @@ import { generateTotp, msUntilNextTotpWindow } from "./utils/totp";
 import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
-const ARTIFACTS_DIR = path.join(process.cwd(), "evidence", "gatilho-de-etapa");
+const ARTIFACTS_DIR = path.join(process.cwd(), "evidence", "stage-trigger");
 fs.mkdirSync(ARTIFACTS_DIR, { recursive: true });
 
 const WAIT = 60_000;

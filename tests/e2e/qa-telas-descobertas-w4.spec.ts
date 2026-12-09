@@ -7,7 +7,7 @@ import { test, expect, type Page } from "./helpers/test";
 const APP_URL = `http://localhost:${process.env.E2E_PORT ?? "3001"}`;
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 const AGENT_PATH = path.join(process.cwd(), ".e2e-agente-mcp.json");
-const SAIDA = path.join(process.cwd(), "evidence", "ia-360-w4");
+const SAIDA = path.join(process.cwd(), "evidence", "ai-360-w4");
 
 interface Creds {
   password: string;

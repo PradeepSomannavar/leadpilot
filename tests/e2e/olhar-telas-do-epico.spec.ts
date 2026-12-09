@@ -5,7 +5,7 @@ import { assertTenantOnlyAdmin } from "./utils/precondicao";
 import { generateTotp, msUntilNextTotpWindow } from "./utils/totp";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
-const EVIDENCE = path.join(process.cwd(), "evidence", "ia-360-w5");
+const EVIDENCE = path.join(process.cwd(), "evidence", "ai-360-w5");
 
 interface Creds {
   password: string;

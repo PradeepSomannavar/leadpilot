@@ -10,7 +10,7 @@ import { catalogDeliveredToOperator } from "@/lib/agent-engine/agent/entrega-de-
 
 const APP_URL = `http://localhost:${process.env.E2E_PORT ?? "3001"}`;
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
-const SAIDA = path.join(process.cwd(), "evidence", "ia-360-w4");
+const SAIDA = path.join(process.cwd(), "evidence", "ai-360-w4");
 
 interface Creds {
   password: string;
@@ -432,6 +432,6 @@ test.describe("QA — does the agent use the hands that W4 provided?", () => {
         `Modelo real, dry-run, pelo endpoint do botão "Executar teste".\n\n` +
         report.join("\n\n---\n\n"),
     );
-    console.info("[QA] relatório salvo em evidence/ia-360-w4/qa-turnos-do-agente.md");
+    console.info("[QA] relatório salvo em evidence/ai-360-w4/qa-turnos-do-agente.md");
   });
 });

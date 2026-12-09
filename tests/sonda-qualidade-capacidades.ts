@@ -264,10 +264,10 @@ async function main(): Promise<void> {
     backgroundDark ? "OK" : "DEFEITO",
     `tema escuro ${backgroundDark ? "em vigor" : "NÃO aplicado"}: fundo=${themeDark.fundoDaPagina}, aviso crítico=${themeDark.corDoAvisoCritico}`,
   );
-  fs.mkdirSync(path.join(process.cwd(), "evidence", "ia-360-w1"), { recursive: true });
+  fs.mkdirSync(path.join(process.cwd(), "evidence", "ai-360-w1"), { recursive: true });
   await dark
     .getByTestId("tool-picker")
-    .screenshot({ path: "evidence/ia-360-w1/w1-tema-escuro.png" });
+    .screenshot({ path: "evidence/ai-360-w1/w1-tema-escuro.png" });
 
   const ctxError = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const pError = await ctxError.newPage();

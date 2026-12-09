@@ -5,7 +5,7 @@ import { test, expect, type Page } from "./helpers/test";
 
 import { loginAsAdmin, readCredentials, type E2eCredentials } from "./helpers/login-admin";
 
-const EVIDENCE = path.join(process.cwd(), "evidence", "ia-360-w1");
+const EVIDENCE = path.join(process.cwd(), "evidence", "ai-360-w1");
 
 let credentials: E2eCredentials = readCredentials();
 

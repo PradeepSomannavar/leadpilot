@@ -8,7 +8,7 @@ import { createClient } from "@supabase/supabase-js";
 import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
-const EVIDENCE = path.join(process.cwd(), "evidence/inbox-anuncio-de-origem");
+const EVIDENCE = path.join(process.cwd(), "evidence/inbox-source-ad");
 
 interface Creds {
   password: string;

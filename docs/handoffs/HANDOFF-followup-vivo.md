@@ -638,21 +638,21 @@ first version of the spec demanded disappearance and failed — the mechanism wa
 right and the wrong assertion: line that evaporates does not let the operator know what
   houve.
 
-### Step trigger (`evidence/gatilho-de-etapa/`)
+### Step trigger (`evidence/stage-trigger/`)
 
-- **`evidence/gatilho-de-etapa/gatilho-etapa-01-configurado.png`** — the "pipeline Stage" trigger is armed by the
+- **`evidence/stage-trigger/gatilho-etapa-01-configurado.png`** — the "pipeline Stage" trigger is armed by the
 screen, with the selector showing the step **by name**, grouped by pipeline — never
 UUID — and the label promising "a few minutes" instead of "on time" because the
 producer runs on the cron tick.
-- **`evidence/gatilho-de-etapa/gatilho-etapa-02-publicado.png`** — the stream published with `kind='stage_change'`,
+- **`evidence/stage-trigger/gatilho-etapa-02-publicado.png`** — the stream published with `kind='stage_change'`,
 that until this mission the publish **refused** because there was no producer.
-- **`evidence/gatilho-de-etapa/gatilho-etapa-03-antes-do-movimento.png`** — the state of the queue **before** moving
+- **`evidence/stage-trigger/gatilho-etapa-03-antes-do-movimento.png`** — the state of the queue **before** moving
 the lead, which is the control: without it, a pre-existing enrollment would be read as
 trigger effect.
-- **`evidence/gatilho-de-etapa/gatilho-etapa-04-depois-do-movimento.png`** — the frame **after** dragging,
+- **`evidence/stage-trigger/gatilho-etapa-04-depois-do-movimento.png`** — the frame **after** dragging,
 with the card in the step that arms the trigger. The movement is via the keyboard, which is the way
 accessible from the same `onDragEnd` as the mouse — not an API shortcut.
-- **`evidence/gatilho-de-etapa/gatilho-etapa-05-fila-com-o-followup.png`** — the follow-up **in the queue**, born from
+- **`evidence/stage-trigger/gatilho-etapa-05-fila-com-o-followup.png`** — the follow-up **in the queue**, born from
 movement, without anyone pressing anything. This is the screen that closes the journey, and
 no execution had reached it: the spec stopped three steps earlier.
 Provenance verified in the database — the enrollment event is

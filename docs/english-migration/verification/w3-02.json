@@ -80,11 +80,27 @@
         "changedExternalURLsOrAbsoluteRoutes": 0
       },
       "physicalDestinationCheck": "All ten destinations present and old roots absent."
+    },
+    {
+      "id": "006",
+      "entries": [51, 60],
+      "moves": 10,
+      "movedTrackedFiles": 104,
+      "physicalPathEdits": 90,
+      "manualSplitPathRepairs": 12,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 17,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All ten destinations present and old roots absent."
     }
   ],
   "driverRegressionTests": { "passed": 10, "failed": 0 },
   "driverLint": "Repository ESLint ignores these tool files; warnings disclosed, not counted as a lint pass.",
-  "nextChunk": "006",
+  "nextChunk": "007",
+  "upcomingPolicyBlock": "Chunk015 skill-directory renames conflict with stable frontmatter invocation IDs: current loader tests require name === directory. Obtain explicit policy before chunk015; do not weaken assertions or silently rename IDs.",
   "finalGates": "Lint, full unit and build deferred until the ordered move application finishes; no completed broad test suite repeated.",
   "evidence": "Ignored test-results/english-migration/w3-02 contains chunk manifests, per-stage exits and raw logs.",
   "readiness": "Partial migration checkpoint, not a W3-02 acceptance or shipping-readiness claim."

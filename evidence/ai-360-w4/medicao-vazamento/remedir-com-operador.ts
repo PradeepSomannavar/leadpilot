@@ -6,7 +6,7 @@ import { allTools } from '@/lib/mcp/tools';
 import { AGENT_TOOL_DEFS } from '@/lib/agent-engine/agent/inbound-turn';
 import { capabilitiesDeliveredToOperator } from '@/lib/agent-engine/agent/entrega-de-capacidade';
 
-const DIR = path.join(process.cwd(), 'evidence', 'ia-360-w4', 'medicao-vazamento');
+const DIR = path.join(process.cwd(), 'evidence', 'ai-360-w4', 'medicao-vazamento');
 const TEMPLATE = 'gpt-5.6-terra';
 
 const PROMPT_OPERATOR = [

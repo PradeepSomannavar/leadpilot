@@ -13,7 +13,7 @@ const C = JSON.parse(fs.readFileSync(".e2e-creds.json", "utf8")) as {
   users: Record<string, { email: string }>;
   admin_totp: { secret: string };
 };
-const DIR = "evidence/ia-360-w1";
+const DIR = "evidence/ai-360-w1";
 let lastCode: string | null = null;
 
 async function loginAdmin(p: Page): Promise<void> {

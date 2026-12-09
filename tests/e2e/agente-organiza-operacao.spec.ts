@@ -10,7 +10,7 @@ import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
 const APPURL = `http://localhost:${process.env.E2E_PORT ?? "3001"}`;
 const CREDSPATH = path.join(process.cwd(), ".e2e-creds.json");
 const AGENTEPATH = path.join(process.cwd(), ".e2e-agente-mcp.json");
-const EVIDENCE = path.join(process.cwd(), "evidence", "ia-360-w4");
+const EVIDENCE = path.join(process.cwd(), "evidence", "ai-360-w4");
 
 interface credentials {
   password: string;

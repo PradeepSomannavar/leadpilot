@@ -24,4 +24,4 @@ for c in 2- 3- 4- 5- 6- 7- 8- 9- 10-; do rodar "" "$c"; done
 for c in c1 c2 c3 c4 c5 c6 c7 c8; do rodar "atendimento" "$c"; done
 
 echo "=================== FIM ==================="
-ls -1 evidence/ia-360-w4/medicao-vazamento/turnos/ | wc -l
+ls -1 evidence/ai-360-w4/medicao-vazamento/turnos/ | wc -l

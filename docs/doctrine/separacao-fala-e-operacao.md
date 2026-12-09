@@ -9,7 +9,7 @@
 > **Step 1 is closed with number** (2026-08-05, `gpt-5.6-terra`, 18 shifts, gate disarmed):
 > **30.0% leakage with operator prompt · 0.0% with service prompt.** The hypothesis
 > central — the leak is conditional on the prompt — it is confirmed.
-> Report: [`evidence/ia-360-w4/medicao-vazamento/RELATORIO.md`](../../evidence/ia-360-w4/medicao-vazamento/RELATORIO.md).
+> Report: [`evidence/ai-360-w4/medicao-vazamento/RELATORIO.md`](../../evidence/ai-360-w4/medicao-vazamento/RELATORIO.md).
 
 ---
 

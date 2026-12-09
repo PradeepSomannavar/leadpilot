@@ -9,7 +9,7 @@ import { TOOLS_PER_AGENT_CAP } from "@/lib/mcp/tools/selecao-por-pacote";
 import { loginAsAdmin } from "./helpers/login-admin";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
-const EVIDENCE = path.join(process.cwd(), "evidence", "ia-360-w1");
+const EVIDENCE = path.join(process.cwd(), "evidence", "ai-360-w1");
 
 interface Creds {
   password: string;

@@ -356,7 +356,7 @@ never happen, silently.
 
 ### 🔴 The success signal from step 6 was measured — and was NOT fulfilled
 
-Report: [`RELATORIO-passo6.md`](../../evidence/ia-360-w4/medicao-vazamento/RELATORIO-passo6.md).
+Report: [`RELATORIO-passo6.md`](../../evidence/ai-360-w4/medicao-vazamento/RELATORIO-passo6.md).
 Same model as baseline (`gpt-5.6-terra`), 10 scenarios × 3 configurations.
 
 | configuration | rate |

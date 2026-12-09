@@ -1,4 +1,4 @@
-# W3-02 checkpoint — chunks 001–005 verified
+# W3-02 checkpoint — chunks 001–006 verified
 
 - Prerequisite PR #57 reviewed and merged only into the private fork's
   `feat/english-code`: `cb207580735c481bc522f29a549f524424799e65`.
@@ -106,6 +106,33 @@
 - Patches 013/014 are also prepared and reviewed (ordinary unified diff format,
   convert to patch-tool envelope when applying). They target isolated references
   in some files also touched by 011; apply sequentially, not all at once.
+- Chunk 005 committed/pushed as **`4bf166f1cc`**; chunk 006's twelve manual
+  split references are repaired and its pipeline is active. See chunk006 ledger.
+- Reused W3-01 full and targeted reports to build ignored
+  `test-results/english-migration/w3-02/baseline-index.json`: **3,705 files /
+  763 inherited failed assertions** after verified whole-file overrides.
+  No tests were rerun to build this cache. Verified the merged base tree equals
+  W3-01's final tested head. Explicit coverage exception: corrected two-login
+  scanner expanded from one failing positive control to 17 passing assertions;
+  preserved and recorded rather than silently flattening assertion counts.
+- Chunk 006 accepted: entries 51–60 / 104 moved files, twelve split-reference
+  repairs, all stage exits 0. Seventeen changed-code files audited: no syntax or
+  URL/route changes. All ten physical moves verified. Next: chunk 007.
+
+## Policy gate before chunk 015
+
+- Chunks 015/016 move source skill directories, but loader tests enforce
+  frontmatter `name === directory` and use directory names as invocation IDs.
+  Preserving stable IDs while moving folders therefore breaks existing contracts.
+- Do not silently rename invocation IDs, weaken assertions, or hand-edit mirrors.
+  Obtain explicit policy: authorize corresponding skill-ID migration and all
+  activation references, or defer the skill-directory moves.
+- Manual patches 015/016 are prepared in approved temp, unapplied.
+- When authorized: validate no independent work in obsolete generated mirror
+  folders, remove only those obsolete mirrors, run updated `pnpm skills:sync`,
+  then stage generated output. Generator does not remove orphan directories.
+- Keep `manutencao.sh`, container/router keys and runtime/env IDs intact in
+  chunk010; its prepared patch changes only physical maintenance directories.
 - Verification policy: one typecheck + reference/diff review per accepted chunk,
   commit/push meaningful chunks; final W3-02 lint/unit/build once, then affected
   reruns only. Keep stage exits and raw logs so restarts do not repeat completed work.

@@ -17,7 +17,7 @@ interface E2ECreds {
 }
 
 const creds = JSON.parse(fs.readFileSync(path.join(process.cwd(), ".e2e-creds.json"), "utf8")) as E2ECreds;
-const EVIDENCE = path.join(process.cwd(), "evidence", "inbox-baixar-midia-e-ordem");
+const EVIDENCE = path.join(process.cwd(), "evidence", "inbox-media-download-and-order");
 fs.mkdirSync(EVIDENCE, { recursive: true });
 
 const credentials = testSupabaseCredentials();

@@ -791,7 +791,7 @@ reading. Proof stronger than any grep.
 ### What typecheck found — the debt was not theoretical
 
 A reader, and the worst possible:
-`evidence/ia-360-w4/medicao-vazamento/remedir-com-operador.ts`, the script that
+`evidence/ai-360-w4/medicao-vazamento/remedir-com-operador.ts`, the script that
 measures agent vocabulary leakage. His function is called
 `descreverFerramentas` and the comment says **"The tool as the model sees it:
 name + description, which is what can leak"** — and he read
