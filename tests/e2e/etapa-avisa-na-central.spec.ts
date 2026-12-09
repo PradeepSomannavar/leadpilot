@@ -11,7 +11,7 @@ const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, { auth: { persistSession: false } });
 const SECRET_OF_DRENO = process.env.INTERNAL_SECRET ?? "e2e-placeholder-nao-e-segredo";
 
-const EVIDENCE = path.join(process.cwd(), "evidence", "etapa-avisa-na-central");
+const EVIDENCE = path.join(process.cwd(), "evidence", "stage-notifies-notification-center");
 fs.mkdirSync(EVIDENCE, { recursive: true });
 
 const WAIT = 60_000;

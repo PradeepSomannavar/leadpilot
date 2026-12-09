@@ -7,7 +7,7 @@ import { FORBIDDEN_UI_WIRE_VALUES } from "../support/enums-do-grafo";
 
 const DEADLINE_UNDER_LOAD = 60_000;
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
-const EVIDENCE = path.join(process.cwd(), "evidence", "followup-vivo");
+const EVIDENCE = path.join(process.cwd(), "evidence", "followup-live");
 fs.mkdirSync(EVIDENCE, { recursive: true });
 
 interface Creds {

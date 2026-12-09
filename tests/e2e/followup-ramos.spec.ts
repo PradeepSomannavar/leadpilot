@@ -7,7 +7,7 @@ import { expect, test, type Page } from "./helpers/test";
 import { zoomTo } from "./utils/canvas-do-fluxo";
 
 const CREDS_PATH = ".e2e-creds.json";
-const ARTIFACTS_DIR = "evidence/followup-vivo";
+const ARTIFACTS_DIR = "evidence/followup-live";
 
 const DEADLINE = 60_000;
 

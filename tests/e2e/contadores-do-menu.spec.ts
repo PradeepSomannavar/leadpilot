@@ -12,7 +12,7 @@ const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_R
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
-const EVIDENCE = path.join(process.cwd(), "evidence", "contadores-no-menu");
+const EVIDENCE = path.join(process.cwd(), "evidence", "counters-in-menu");
 const WAIT = 60_000;
 
 const CONTACT = "Quirino Contador-do-Menu";

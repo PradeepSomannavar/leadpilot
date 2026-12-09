@@ -7,7 +7,7 @@ import { test, expect, type Page } from "./helpers/test";
 import { zoomTo } from "./utils/canvas-do-fluxo";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
-const ARTIFACTS_DIR = path.join(process.cwd(), "evidence", "followup-vivo");
+const ARTIFACTS_DIR = path.join(process.cwd(), "evidence", "followup-live");
 fs.mkdirSync(ARTIFACTS_DIR, { recursive: true });
 
 const MIN_MINUTES = 10;

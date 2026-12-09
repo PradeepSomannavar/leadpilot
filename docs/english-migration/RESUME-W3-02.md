@@ -1,4 +1,4 @@
-# W3-02 checkpoint — chunks 001–004 verified
+# W3-02 checkpoint — chunks 001–005 verified
 
 - Prerequisite PR #57 reviewed and merged only into the private fork's
   `feat/english-code`: `cb207580735c481bc522f29a549f524424799e65`.
@@ -92,6 +92,20 @@
   code files, no non-literal syntax changes, no URL/route changes. Verified all
   ten destinations exist and their old roots do not; calendar evidence guard
   does not silently bypass its renamed directory. Next: chunk 005 / entries 41–50.
+- Chunk 004 committed/pushed as **`a1e3783829`**.
+- Chunk 005's six split evidence references repaired; its pipeline is active.
+  Use `chunk005-exits.json` to resume without repeating completed stages.
+- Future manual patches 011/012 are prepared in approved temp and reviewed;
+  source-scanner dictionary keys are filesystem inventories, not serialized data.
+  Chunks 013/014 audit remains active. A separate audit now examines generated
+  skill mirrors and local action references for chunks 015/016; do not hand-edit
+  generated `.claude/skills` content.
+- Chunk 005 accepted: entries 41–50, 70 moved files, six manual split-path
+  repairs; all stage exits 0. Preservation: 13 changed code files, no syntax
+  or URL/route changes. All ten physical moves verified. Next: chunk 006.
+- Patches 013/014 are also prepared and reviewed (ordinary unified diff format,
+  convert to patch-tool envelope when applying). They target isolated references
+  in some files also touched by 011; apply sequentially, not all at once.
 - Verification policy: one typecheck + reference/diff review per accepted chunk,
   commit/push meaningful chunks; final W3-02 lint/unit/build once, then affected
   reruns only. Keep stage exits and raw logs so restarts do not repeat completed work.

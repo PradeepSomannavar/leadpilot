@@ -246,9 +246,9 @@ Received:   360.02346666666665
 the user perceives. Versioned visual evidence, one image for each half of the
 contradiction:
 
-- `evidence/followup-vivo/tempo-adaptativo-01-a-promessa-da-tela.png` — the panel
+- `evidence/followup-live/tempo-adaptativo-01-a-promessa-da-tela.png` — the panel
 with the window from 10 to 360 min and the written guidance, which is what the operator sees.
-- `evidence/followup-vivo/tempo-adaptativo-02-o-que-o-motor-agendou.png` — a Fila
+- `evidence/followup-live/tempo-adaptativo-02-o-que-o-motor-agendou.png` — a Fila
 showing the shot at the ceiling, which is what the engine did.
 
 > Quoted here by the path, and not by the folder, because
@@ -275,15 +275,15 @@ derived from schema (`tests/support/enums-do-grafo.ts`), not handwritten.
 One capture per node type, which is the unit of assertion — if a panel returns to
 Speaking of code, it is in one of these that you see:
 
-- `evidence/followup-vivo/linguagem-painel-trigger.png`
-- `evidence/followup-vivo/linguagem-painel-wait.png` — "Como calcular a espera",
+- `evidence/followup-live/linguagem-painel-trigger.png`
+- `evidence/followup-live/linguagem-painel-wait.png` — "Como calcular a espera",
 where it previously read "Mode" and "Adaptive (min–max)".
-- `evidence/followup-vivo/linguagem-painel-condition.png` — the selector that
+- `evidence/followup-live/linguagem-painel-condition.png` — the selector that
 it showed `lead_stage` and `eq`, now with the entire condition sentence below.
-- `evidence/followup-vivo/linguagem-painel-ai_classify.png` — formerly "Grace".
-- `evidence/followup-vivo/linguagem-painel-action.png` — where were they both
+- `evidence/followup-live/linguagem-painel-ai_classify.png` — formerly "Grace".
+- `evidence/followup-live/linguagem-painel-action.png` — where were they both
 template UUID fields.
-- `evidence/followup-vivo/linguagem-painel-end.png`
+- `evidence/followup-live/linguagem-painel-end.png`
 
 Scanning green is only valid if it knows how to turn red: injecting into the list of
 prohibited a word that IS on the screen ("Label"), the spec disapproved once and
@@ -606,33 +606,33 @@ The gate `tests/unit/evidencia-citada.test.ts` disapproves versioned image that 
 none names. The rule exists because orphan evidence is indistinguishable: whoever
 When it arrives later, you don't know if it proves something or if it was forgotten.
 
-### Branch — one output per rule (`evidence/followup-vivo/`)
+### Branch — one output per rule (`evidence/followup-live/`)
 
-- **`evidence/followup-vivo/ramos-01-uma-bolinha-por-regra.png`** — condition node with two rules shows
+- **`evidence/followup-live/ramos-01-uma-bolinha-por-regra.png`** — condition node with two rules shows
   **three separate exits**, each with a legible name: *"It has the VIP label"*,
   *"It has a late label"* and *"None of them"*. It's Rafael's original complaint
   resolved on screen; Before there was **just one little ball** for all the exits.
-- **`evidence/followup-vivo/ramos-02-altura-com-5-regras.png`** — the card with five rules, used to measure
+- **`evidence/followup-live/ramos-02-altura-com-5-regras.png`** — the card with five rules, used to measure
   the height per tool (43.4px with one output → 159.1px with five, cost per branch
   19.3px). Record the decision to **not** hide the branch behind a "+2 plus":
   hidden branch loses the ball, which is the defect that the wave fixes.
-- **`evidence/followup-vivo/ramos-03-publicado.png`** — the stream with named branches **published**, proving
+- **`evidence/followup-live/ramos-03-publicado.png`** — the stream with named branches **published**, proving
   that `validateFlowForPublish` accepts the new form and requires branch coverage.
-- **`evidence/followup-vivo/ramos-04-dois-leads-dois-caminhos.png`** — two leads with different labels
+- **`evidence/followup-live/ramos-04-dois-leads-dois-caminhos.png`** — two leads with different labels
   ending in **different nodes**. It's proof that the ball is not an ornament: the
   routing by `branch_id` decides the actual path.
 
-### Open case trigger (`evidence/gatilho-de-caso/`)
+### Open case trigger (`evidence/case-trigger/`)
 
-- **`evidence/gatilho-de-caso/caso-01-gatilho-armado.png`** — chosen "Agent asked for help" trigger
+- **`evidence/case-trigger/caso-01-gatilho-armado.png`** — chosen "Agent asked for help" trigger
   on the screen, with the warning highlighted to start the flow for a wait. The warning
   It's not a tip: opening a case doesn't silence the agent, and without waiting the client would receive
   two messages at the same time.
-- **`evidence/gatilho-de-caso/caso-02-publicado.png`** — the stream published with `kind='case_opened'`, which
+- **`evidence/case-trigger/caso-02-publicado.png`** — the stream published with `kind='case_opened'`, which
   Until this session, publish refused because there was no producer.
-- **`evidence/gatilho-de-caso/caso-03-fila-com-o-followup.png`** — the follow-up in the queue, born from the case
+- **`evidence/case-trigger/caso-03-fila-com-o-followup.png`** — the follow-up in the queue, born from the case
 that the agent opened, without anyone pressing anything.
-- **`evidence/gatilho-de-caso/caso-04-cancelado-apos-resolver.png`** — the other side of the loop: solving the
+- **`evidence/case-trigger/caso-04-cancelado-apos-resolver.png`** — the other side of the loop: solving the
 If so, leave the follow-up **marked as Cancelled**, and do not disappear from the queue. THE
 first version of the spec demanded disappearance and failed — the mechanism was
 right and the wrong assertion: line that evaporates does not let the operator know what

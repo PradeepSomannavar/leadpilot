@@ -13,7 +13,7 @@ const READING = readStripeTestKey(process.env.STRIPE_TEST_SECRET_KEY);
 const KEY = READING.tipo === "teste" ? READING.chave : "";
 const APP = process.env.NEXT_PUBLIC_APP_URL ?? "";
 const suffix = randomUUID().slice(0, 8);
-const EVIDENCE = "evidence/cobranca-revendedor";
+const EVIDENCE = "evidence/billing-reseller";
 
 test.use({ trace: "off", baseURL: APP });
 

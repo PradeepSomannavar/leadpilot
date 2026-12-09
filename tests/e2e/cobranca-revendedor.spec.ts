@@ -10,7 +10,7 @@ import {
 import { billingDoublePort, startBillingProvider, type FakeBillingProvider } from "./fixtures/provedor-de-cobranca";
 
 const suffix = randomUUID().slice(0, 8);
-const EVIDENCE = "evidence/cobranca-revendedor";
+const EVIDENCE = "evidence/billing-reseller";
 const KEY = `rk_test_${randomBytes(16).toString("hex")}`;
 const ESSENTIAL = `Essencial E2E ${suffix}`;
 const PROFESSIONAL = `Profissional E2E ${suffix}`;

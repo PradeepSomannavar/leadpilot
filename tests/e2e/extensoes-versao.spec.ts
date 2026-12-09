@@ -11,7 +11,7 @@ import {
 
 const expect = expectBase.configure({ timeout: 20_000 });
 
-const EVIDENCE = "evidence/extensoes/versao";
+const EVIDENCE = "evidence/extensions/versao";
 
 test.use({ trace: "on" });
 test.describe.configure({ timeout: 480_000 });

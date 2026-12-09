@@ -7,7 +7,7 @@ import { expect, test, type Page } from "./helpers/test";
 import { zoomTo } from "./utils/canvas-do-fluxo";
 
 const CREDS_PATH = ".e2e-creds.json";
-const ARTIFACTS_DIR = "evidence/followup-cartoes";
+const ARTIFACTS_DIR = "evidence/followup-cards";
 const DEADLINE = 60_000;
 const UUID_RX = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 

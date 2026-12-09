@@ -7,7 +7,7 @@ import { test, expect, type Page } from "./helpers/test";
 import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
-const ARTIFACTS_DIR = path.join(process.cwd(), "evidence", "followup-dossie");
+const ARTIFACTS_DIR = path.join(process.cwd(), "evidence", "followup-dossier");
 fs.mkdirSync(ARTIFACTS_DIR, { recursive: true });
 
 interface Creds {

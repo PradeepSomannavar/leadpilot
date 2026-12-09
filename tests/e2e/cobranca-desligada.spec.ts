@@ -9,7 +9,7 @@ const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, { auth: { persistSession: false } });
 const password = `Local-${randomUUID()}!`;
 const suffix = randomUUID().slice(0, 8);
-const EVIDENCE = "evidence/cobranca-planos-e-limites";
+const EVIDENCE = "evidence/billing-plans-and-limits";
 const KEY = "MODULO_COBRANCA";
 
 async function signIn(page: Page, email: string): Promise<void> {
