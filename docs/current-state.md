@@ -318,7 +318,7 @@ self-host is the `crond` of the `scheduler` service, and the list of routes live
    `grep -oE 'api/v1/cron/[a-z0-9-]+' docker/scheduler/entrypoint.sh | sort -u`). Each line
 discards the output of `curl` (`>/dev/null 2>&1`), so the result of the beat does not reach the
 scheduler log. Those who install without their own scheduler have a second way, which runs
-**part** of these tasks within the app process (`lib/relogio/executar.ts`).
+**part** of these tasks within the app process (`lib/clock/executar.ts`).
 The fence against a route that is created without scheduling is
 `tests/unit/cron-routes-scheduled.test.ts`: it compares the directory `app/api/v1/cron/` with
 this crontab in both directions — deprecate cron route without scheduling and scheduling

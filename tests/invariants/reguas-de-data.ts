@@ -14,7 +14,7 @@ import { serializeValue } from "@/lib/external-db/montagem";
 import { dayOfValue } from "@/lib/followup/condicao-por-data";
 import { changedFields } from "@/lib/leads/campos-alterados";
 import { deadlineDay } from "@/lib/lgpd/sla";
-import { databaseInstant } from "@/lib/tempo/agora";
+import { databaseInstant } from "@/lib/time/agora";
 
 export const ARRIVAL = "2026-11-04T09:10:00.123Z";
 export const ARRIVAL_MS = Date.parse(ARRIVAL);
@@ -67,7 +67,7 @@ export function dateSchedules(pool: pg.Pool): DateSchedule[] {
     },
     {
       nome: "databaseInstant",
-      onde: "lib/tempo/agora.ts:171",
+      onde: "lib/time/agora.ts:171",
 
 
       entrada: "valor",

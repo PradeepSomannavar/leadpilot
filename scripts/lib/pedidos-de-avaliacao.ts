@@ -10,7 +10,7 @@ import { corpusSchema } from "@/lib/agent-engine/agent/abertura/comparar-fechame
 import { AGENT_TOOL_DEFS } from "@/lib/agent-engine/agent/inbound-turn";
 import { schemaForProvider } from "@/lib/agent-engine/edge/llm/stable-prefix";
 import { getToolByName } from "@/lib/mcp/tools";
-import { renderNow } from "@/lib/tempo/agora";
+import { renderNow } from "@/lib/time/agora";
 
 import { NOW, previousCheckpoint, conversationContext, TIME_ZONE, NATIVE_TURN_TOOLS, PERSONAS, type Conversation, type PersonaId } from "./corpus-de-avaliacao";
 

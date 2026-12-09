@@ -4,8 +4,8 @@ import type { Db } from "@/lib/db";
 import { translate } from "@/lib/i18n/dicionario";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { normalizeText } from "@/lib/opt-out/deteccao";
-import { createInternalTask } from "@/lib/tarefas/criar-tarefa";
-import { PROSPECTING_DEFERRAL_SOURCE } from "@/lib/tarefas/vocabulario-de-origem";
+import { createInternalTask } from "@/lib/tasks/criar-tarefa";
+import { PROSPECTING_DEFERRAL_SOURCE } from "@/lib/tasks/vocabulario-de-origem";
 
 export const LAST_OUTREACH_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 

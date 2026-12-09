@@ -3,7 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RecoveryInbound, MessageInbound } from "@/lib/channels/pos-entrada";
 import { contactMayBeProspected } from "@/lib/prospecting/guard";
 import { optedOutOfMarketing } from "@/lib/campaigns/elegibilidade";
-import { PROSPECTING_DEFERRAL_SOURCE } from "@/lib/tarefas/vocabulario-de-origem";
+import { PROSPECTING_DEFERRAL_SOURCE } from "@/lib/tasks/vocabulario-de-origem";
 
 const audit = vi.fn(async (..._a: unknown[]) => {});
 const closesRequest = vi.fn(async (..._a: unknown[]) => ({ lead: {}, jaEstava: false }) as never);
@@ -19,7 +19,7 @@ vi.mock("@/lib/leads/nascimento-do-lead", () => ({
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
 const createTaskInternal = vi.fn(async (..._a: unknown[]) => ({ ok: true, tarefa_id: "tarefa-1", assigned_to: "vendedor-1" }));
-vi.mock("@/lib/tarefas/criar-tarefa", () => ({
+vi.mock("@/lib/tasks/criar-tarefa", () => ({
   createInternalTask: (...a: unknown[]) => createTaskInternal(...a),
 }));
 

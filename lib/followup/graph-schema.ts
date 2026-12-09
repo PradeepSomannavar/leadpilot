@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { templateVariablesSchema } from '@/lib/channels/meta/variaveis-do-fluxo';
 
-import { TASK_PRIORITIES } from '@/lib/tarefas/tipos';
+import { TASK_PRIORITIES } from '@/lib/tasks/tipos';
 import { ehOpDeData, OPS_DE_DATA } from './condicao-por-data';
 
 /**

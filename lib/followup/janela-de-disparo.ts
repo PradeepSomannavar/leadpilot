@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { nextFollowUpOpening } from "@/lib/agent-engine/agent/janela-de-followup";
 import { isSendWindowOpen, nextWindowOpening } from "@/lib/agent-engine/pacing/engine";
 import { channelKnobs } from "@/lib/automation/janela-do-canal";
-import { isUsableTimeZone } from "@/lib/tempo/fusos";
+import { isUsableTimeZone } from "@/lib/time/fusos";
 
 
 export interface WindowDeferral {

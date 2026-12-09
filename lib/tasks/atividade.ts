@@ -5,7 +5,7 @@ import {
   buildLeadActivityRow,
   type EmitLeadActivityInput,
 } from "@/lib/leads/activity-emitter";
-import type { Task } from "@/lib/tarefas/tipos";
+import type { Task } from "@/lib/tasks/tipos";
 
 
 export async function insertLeadActivity(

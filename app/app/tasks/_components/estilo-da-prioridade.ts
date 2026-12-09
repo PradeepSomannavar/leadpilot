@@ -1,5 +1,5 @@
 /** A APARÊNCIA DA PRIORIDADE, num lugar só. */
-import type { TaskPriority, DueDateUrgency } from "@/lib/tarefas/tipos";
+import type { TaskPriority, DueDateUrgency } from "@/lib/tasks/tipos";
 
 export const PRIORITY_COLOR: Record<TaskPriority, string> = {
   low: "bg-muted text-muted-foreground",

@@ -55,7 +55,7 @@ Security objectives: do not disclose another tenant/contact's appointments; do n
 
 Assumptions/limits: native context authentication and appointment writers are existing dependencies inspected at their relevant boundaries. Existing prompt-injection exposure of customer and record text is not comprehensively reassessed. No production data, external WhatsApp send, or full deployment authentication was tested. Read-only source review is supported by the already executed eight PostgreSQL invariants with fictitious records and five isolated real-model scenarios.
 
-Source anchors: `compromissos-do-contato.ts:62-73`, `agenda-no-fechamento.ts:26-47`, `inbound-turn.ts:4625-4715`, `mcp/tools/agendamento.ts:493-533,1018-1163`, and `lib/tempo/agora.ts:139-166`.
+Source anchors: `compromissos-do-contato.ts:62-73`, `agenda-no-fechamento.ts:26-47`, `inbound-turn.ts:4625-4715`, `mcp/tools/agendamento.ts:493-533,1018-1163`, and `lib/time/agora.ts:139-166`.
 
 ## Findings
 

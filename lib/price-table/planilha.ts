@@ -4,11 +4,11 @@ import type {
   TableRow,
   RejectedRow,
   RejectionReason,
-} from "@/lib/tabela-de-valores/tipos";
+} from "@/lib/price-table/tipos";
 import {
   REASON_TEXT,
   TABLE_MAX_ROWS,
-} from "@/lib/tabela-de-valores/tipos";
+} from "@/lib/price-table/tipos";
 
 
 type Field =

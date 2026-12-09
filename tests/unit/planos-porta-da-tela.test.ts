@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 import { hubSections, searchable } from "@/lib/navigation/registry";
-import { PLAN_LIMITS } from "@/lib/tarefas/limites-do-plano";
-import { explainPlanRejection } from "@/lib/tarefas/recusa-do-plano";
+import { PLAN_LIMITS } from "@/lib/tasks/limites-do-plano";
+import { explainPlanRejection } from "@/lib/tasks/recusa-do-plano";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));

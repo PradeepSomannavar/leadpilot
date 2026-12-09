@@ -1,7 +1,7 @@
 "use client";
 
 import { useT } from "@/hooks/i18n/useT";
-import type { TaskSummary } from "@/lib/tarefas/tipos";
+import type { TaskSummary } from "@/lib/tasks/tipos";
 import { ListChecks, Warning } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 

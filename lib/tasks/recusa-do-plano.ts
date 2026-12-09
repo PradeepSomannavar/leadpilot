@@ -1,4 +1,4 @@
-import { PLAN_LIMITS } from "@/lib/tarefas/limites-do-plano";
+import { PLAN_LIMITS } from "@/lib/tasks/limites-do-plano";
 
 export function stepDueDatePhrase(t: (text: string) => string, step: number): string {
   return t("The due date of step {p} must be a whole number of days, from 0 to {n}.")

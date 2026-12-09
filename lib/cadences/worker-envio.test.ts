@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({ modulo: vi.fn(), empresa: vi.fn(), enviar: vi.
 vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: mocks.modulo }));
 vi.mock("./modulo", () => ({ cadencesOn: mocks.empresa }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
-vi.mock("@/lib/tarefas/atividade", () => ({ recordTaskActivity: mocks.atividade }));
+vi.mock("@/lib/tasks/atividade", () => ({ recordTaskActivity: mocks.atividade }));
 vi.mock("@/lib/email/roteador", () => ({ sendEmail: mocks.enviar }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: async () => ({ allowed: true, count: 1 }) }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_APP_URL: "https://cadencias.test", CADENCIA_LIMITE_EMAILS_POR_DIA: 60 } }));

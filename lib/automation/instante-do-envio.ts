@@ -2,7 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { organizationTimeZone } from "@/lib/automation/cron-de-data";
-import type { SendInstant } from "@/lib/variaveis/resolvedor";
+import type { SendInstant } from "@/lib/variables/resolvedor";
 
 
 export function usesGreeting(text: string): boolean {

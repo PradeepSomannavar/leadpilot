@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
-import { MAX_RETENTION_DAYS } from "@/lib/retencao/politica";
+import { MAX_RETENTION_DAYS } from "@/lib/retention/politica";
 
 export const DEFAULT_BATCH = 500;
 

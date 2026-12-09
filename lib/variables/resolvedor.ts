@@ -4,8 +4,8 @@ import { renderOptions } from "@/lib/automation/opcoes-do-render";
 import { hourInTimeZone } from "@/lib/campaigns/relogio";
 import { contactName, type NameableContact } from "@/lib/contacts/rotulo-do-contato";
 import { formatValueWithDateModifier } from "@/lib/i18n/data-na-mensagem";
-import { VARIABLE_MODIFIER } from "@/lib/texto/modificador-da-variavel";
-import { VARIABLE_FALLBACK } from "@/lib/texto/reserva-da-variavel";
+import { VARIABLE_MODIFIER } from "@/lib/text/modificador-da-variavel";
+import { VARIABLE_FALLBACK } from "@/lib/text/reserva-da-variavel";
 
 import { catalogVariable, type Resolver } from "./catalogo";
 

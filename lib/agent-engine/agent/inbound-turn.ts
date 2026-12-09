@@ -328,7 +328,7 @@ import { organizationFacts } from './fatos-da-organizacao';
 import { organizationTimeZone } from './fuso-da-org';
 import { holidayBlock, isNationalHolidayInTimeZone, readTurnHoliday } from './feriado-nacional';
 import { localizedBlocks, languageDirective, localizedTools } from './idioma-do-turno';
-import { renderNow } from '@/lib/tempo/agora';
+import { renderNow } from '@/lib/time/agora';
 import { decideConversationEligibility } from '@/lib/ai/elegibilidade/consulta-pg';
 import {
   noteLastSeenInbound,

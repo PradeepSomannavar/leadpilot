@@ -58,7 +58,7 @@ What was measured before writing the code:
 
 - `lib/ai/runtime/serialize.ts:16-29` (`redactValue`): writes only by the keys `authorization`, `api_key`, `token`, `password`, `cpf` and cuts long string at 500 + `...[truncated]`. **Does not cover** `email`, `telefone`, `endereço`, `hash` — and **does not cover** the `linhas` field of an external bank query. A product line with price, SKU, inventory and title would go in one piece to `ai_agent_runs.tool_calls`.
 - `lib/ai/runtime/serialize.ts:53-76` (`serializeSteps`): records `result: redactValue(result)` of each tool. If the `crm_consultar_receita` tool returned the lines, they would go to the trail.
-- `lib/retencao/politica.ts`: there is no purge for `ai_agent_runs` time (migration 0587 purges seven other tables without touching `ai_agent_runs`, checked in its file). What exists is contact writing (`fn_lgpd_redigir_tool_calls`, baseline:43935-43960), which leaves the skeleton (`{step, tool_name, redacted}`) and removes the content.
+- `lib/retention/politica.ts`: there is no purge for `ai_agent_runs` time (migration 0587 purges seven other tables without touching `ai_agent_runs`, checked in its file). What exists is contact writing (`fn_lgpd_redigir_tool_calls`, baseline:43935-43960), which leaves the skeleton (`{step, tool_name, redacted}`) and removes the content.
 
 A regra, escrita na R1:
 

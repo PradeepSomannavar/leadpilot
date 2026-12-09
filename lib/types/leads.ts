@@ -1,6 +1,6 @@
 import type { CardFieldAttachments } from "@/lib/kanban/anexos-no-card";
 import type { ScoreBand } from "@/lib/kanban/score-band";
-import type { TaskSummary } from "@/lib/tarefas/tipos";
+import type { TaskSummary } from "@/lib/tasks/tipos";
 
 /**
  * Canonical Lead shape returned by the `/api/v1/leads/*` endpoints.

@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/select";
 import { useT } from "@/hooks/i18n/useT";
 import { PHONE_ADDRESS_BOOK_SOURCE } from "@/lib/leads/origem-do-contato";
-import { DEFAULT_TIME_ZONE } from "@/lib/tempo/fusos";
+import { DEFAULT_TIME_ZONE } from "@/lib/time/fusos";
 
 export interface BusinessHoursValue {
   timezone: string;

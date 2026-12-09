@@ -2,7 +2,7 @@
 import { registerAction } from "@/lib/automation/actions";
 import { applicationPort } from "@/lib/db";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
-import { createInternalTask, type TaskAssignment } from "@/lib/tarefas/criar-tarefa";
+import { createInternalTask, type TaskAssignment } from "@/lib/tasks/criar-tarefa";
 
 async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise<ActionResultDetail> {
   const title = typeof config.titulo === "string" ? config.titulo : "";

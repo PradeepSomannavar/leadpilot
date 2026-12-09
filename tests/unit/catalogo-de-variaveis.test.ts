@@ -26,10 +26,10 @@ import {
   normalizeToken,
   catalogVariable,
   variablesFor,
-} from "@/lib/variaveis/catalogo";
+} from "@/lib/variables/catalogo";
 
 const ROOT = join(__dirname, "..", "..");
-const CATALOG = join(ROOT, "lib", "variaveis", "catalogo.ts");
+const CATALOG = join(ROOT, "lib", "variables", "catalogo.ts");
 const INBOX = "lib/inbox/template-vars.ts";
 const CAMPAIGN = "lib/campaigns/renderizador.ts";
 const AUTOMATION = "lib/automation/template.ts";

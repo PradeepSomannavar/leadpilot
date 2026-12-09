@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import {
   DEFAULT_GOLDEN_CANDIDATE_RETENTION_DAYS,
   MIN_GOLDEN_CANDIDATE_RETENTION_DAYS,
-} from "@/lib/retencao/politica";
+} from "@/lib/retention/politica";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {

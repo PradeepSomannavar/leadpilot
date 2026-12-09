@@ -5,7 +5,7 @@ import {
   parseRetention,
   DEFAULT_LEAD_CAPTURE_RETENTION_DAYS,
   MIN_LEAD_CAPTURE_RETENTION_DAYS,
-} from "@/lib/retencao/politica";
+} from "@/lib/retention/politica";
 
 export const DEFAULT_LEAD_CAPTURE_BATCH_SIZE = 500;
 

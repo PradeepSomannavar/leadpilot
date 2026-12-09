@@ -7,7 +7,7 @@ import { TaskList } from "@/app/app/tasks/_components/ListaDeTarefas";
 import { useUser } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 import { useTasks } from "@/hooks/tasks/useTasks";
-import { taskSummary, type NewTask, type Task } from "@/lib/tarefas/tipos";
+import { taskSummary, type NewTask, type Task } from "@/lib/tasks/tipos";
 import { Plus } from "@/lib/ui/icons";
 
 interface Props {

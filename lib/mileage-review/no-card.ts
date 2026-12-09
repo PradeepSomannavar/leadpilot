@@ -1,7 +1,7 @@
 import { localDay, organizationTimeZone } from "@/lib/automation/cron-de-data";
-import { mileageReviewConfiguration } from "@/lib/revisao-por-km/conta";
-import { scheduleNextReview, type SchedulingResult } from "@/lib/revisao-por-km/decisao";
-import { isMileageReviewEnabled } from "@/lib/revisao-por-km/modulo";
+import { mileageReviewConfiguration } from "@/lib/mileage-review/conta";
+import { scheduleNextReview, type SchedulingResult } from "@/lib/mileage-review/decisao";
+import { isMileageReviewEnabled } from "@/lib/mileage-review/modulo";
 
 export interface CardPorts {
   fusoDaOrganizacao: () => Promise<string | null>;

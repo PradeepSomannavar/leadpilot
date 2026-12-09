@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { instantFor, partsInTimeZone } from "@/lib/calendar/fuso";
 import { DEFAULT_VISIBILITY_MODE, VISIBILITY_MODES, type VisibilityMode } from "@/lib/auth/types";
 import { formatDealValue } from "@/lib/money";
-import { isUsableTimeZone } from "@/lib/tempo/fusos";
+import { isUsableTimeZone } from "@/lib/time/fusos";
 
 export type DealValue = { readonly cents: number; readonly moeda: string };
 

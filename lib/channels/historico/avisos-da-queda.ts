@@ -9,7 +9,7 @@ import {
 import { logger } from "@/lib/logger";
 import { tagDeIdioma } from "@/lib/i18n/datas";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import { DEFAULT_TIME_ZONE } from "@/lib/tempo/fusos";
+import { DEFAULT_TIME_ZONE } from "@/lib/time/fusos";
 
 export type SummaryReason = RecoverySummaryReason;
 

@@ -1,7 +1,7 @@
 
 import type { DateOptions } from "@/lib/i18n/data-na-mensagem";
 import { IDIOMA_PADRAO } from "@/lib/i18n/idiomas";
-import { DEFAULT_TIME_ZONE, isUsableTimeZone } from "@/lib/tempo/fusos";
+import { DEFAULT_TIME_ZONE, isUsableTimeZone } from "@/lib/time/fusos";
 
 
 export const CHAVE_DAS_OPCOES_DO_RENDER = "__render";

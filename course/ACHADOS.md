@@ -192,7 +192,7 @@ Group C: 16 items (final paragraph).
 
 **A37. Tasks: the Editar and Apagar buttons are invisible on touchscreens.** Cause: `app/app/tasks/_components/ListaDeTarefas.tsx:162` (`opacity-0` + `group-hover`/`focus-within`). Fix: make them visible by default under `@media (hover: none)`. Verification: confirmed in code.
 
-**A38. Tasks: two rules determine whether a task is overdue.** Observation: a task due today at 8 a.m., viewed at 2 p.m., appears under "Hoje" while counting as "1 atrasada" on the card and detail page. Cause: `lib/tarefas/tipos.ts:179-180` groups by the start of the day, while `:113-120`/`:136-148` use the exact time. The comment at `:131-134` says the rules are the same. Fix: use one function for both. Verification: confirmed in code.
+**A38. Tasks: two rules determine whether a task is overdue.** Observation: a task due today at 8 a.m., viewed at 2 p.m., appears under "Hoje" while counting as "1 atrasada" on the card and detail page. Cause: `lib/tasks/tipos.ts:179-180` groups by the start of the day, while `:113-120`/`:136-148` use the exact time. The comment at `:131-134` says the rules are the same. Fix: use one function for both. Verification: confirmed in code.
 
 **A39. Agents: paused agents show a "Rascunho" badge, and the "Pausado" filter returns nothing.** The filter also lacks a "Rascunho" option. Cause: `app/app/ai/agents/_components/AgentStatusBadge.tsx:44-45` maps "parado" to `draft`; the filter offers `paused` (`AgentsListFilters.tsx:49`). Fix: distinguish `paused` (with `paused_at`) from `draft` (never published) and align the filter. Verification: confirmed in code.
 
@@ -617,9 +617,9 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 
 - **D194 · code review.** Push notifications sent while the site is closed ignore per-type preferences: the server sends 'Lead atribuído', 'Lead ganho', 'Lead perdido', and 'Você foi mencionado' to every subscribed device without checking the per-category Push toggles (lib/notifications/push.handler.ts:286-316; lib/notifications/prefs.ts:133-135 itself acknowledges that '… Source: `(app/app/settings/notifications/_client.tsx:171-178`.
 - **D195 · code review.** The push-status-ready card says 'In-app (toast) e Push (Chrome) já funcionam para as cinco categorias, inclusive com a aba fechada.' (app/app/settings/notifications/_push-neste-endereco.tsx:43-45).
-- **D196 · code review.** A task reminder sent by WhatsApp contains only the task name, without saying it is a reminder or whether it is due soon or overdue (app/api/v1/cron/task-reminder/route.ts:415 uses texto.corpo; lib/tarefas/preferencia-de-lembrete.ts:242-249).
+- **D196 · code review.** A task reminder sent by WhatsApp contains only the task name, without saying it is a reminder or whether it is due soon or overdue (app/api/v1/cron/task-reminder/route.ts:415 uses texto.corpo; lib/tasks/preferencia-de-lembrete.ts:242-249).
 - **D197 · code review.** The WhatsApp field label says 'Número com DDD, só dígitos' (_tarefas.tsx:155) and does not ask for the country code, but without 55 the contact lookup never matches (lib/channels/phone-variants.ts:35-38 only adds '+'), and the reminder silently fails with reason sem_contato.
-- **D198 · hypothesis.** Clearing the WhatsApp number and leaving the field saves an empty string, which validation rejects (regex ^[0-9]{8,15}$ in lib/tarefas/preferencia-de-lembrete.ts:111-115).
+- **D198 · hypothesis.** Clearing the WhatsApp number and leaving the field saves an empty string, which validation rejects (regex ^[0-9]{8,15}$ in lib/tasks/preferencia-de-lembrete.ts:111-115).
 - **D199 · code review.** Minor: the no-keys card shows terminal commands ('bash hostgator-setup-kit/update.sh', 'npx web-push generate-vapid-keys') and .env variable names to every member, including nontechnical users without server access (app/app/settings/notifications/page.tsx:87-105).
 
 ### organizacao
@@ -634,7 +634,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 
 - **D205 · code review.** 'Sair' signs out all devices without warning: the menu only says 'Sair' (components/shell/UserMenu.tsx:90-93), but the action performs a global sign-out and disables push notifications on every device (app/actions/auth/signOut.ts:18-23).
 - **D206 · code review.** The personal time zone is saved but unused: Profile saves user_metadata.timezone (app/actions/settings/updateProfile.ts:41), and the only reader is Calendar, which only places it in a data-fuso attribute (app/app/agenda/page.tsx:66; app/app/agenda/_client.tsx:469).
-- **D207 · code review.** The time zone appears as a technical identifier ('America/Sao_Paulo') in Profile (app/app/settings/profile/_form.tsx:27,119-123) and Organization (app/app/settings/tenant/_form.tsx:119-123), although lib/tempo/fusos.ts:33+ already has a readable name ('São Paulo (Brasil)').
+- **D207 · code review.** The time zone appears as a technical identifier ('America/Sao_Paulo') in Profile (app/app/settings/profile/_form.tsx:27,119-123) and Organization (app/app/settings/tenant/_form.tsx:119-123), although lib/time/fusos.ts:33+ already has a readable name ('São Paulo (Brasil)').
 - **D208 · hypothesis.** Plausible, unproven: saving Profile only calls revalidatePath('/app/settings/profile') (app/actions/settings/updateProfile.ts:82). Source: `(app/actions/settings/trocarIdioma.ts:59`.
 - **D209 · code review.** Incorrect screen copy: the Profile subtitle says 'Informações pessoais. Source: `(app/app/settings/profile/page.tsx:34`.
 

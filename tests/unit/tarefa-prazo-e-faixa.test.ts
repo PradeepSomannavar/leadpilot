@@ -9,7 +9,7 @@ import {
   dueDateBucket,
   nextStatusOnToggle,
   type Task,
-} from "@/lib/tarefas/tipos";
+} from "@/lib/tasks/tipos";
 
 
 const NOW = new Date(2026, 8, 2, 10, 0, 0);

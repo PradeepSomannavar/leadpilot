@@ -1,7 +1,7 @@
 import { localDay, organizationTimeZone } from "@/lib/automation/cron-de-data";
-import { scheduleNextReview, type SchedulingResult } from "@/lib/revisao-por-km/decisao";
-import { mileageReviewConfiguration } from "@/lib/revisao-por-km/conta";
-import { isMileageReviewEnabledWithMemo } from "@/lib/revisao-por-km/modulo";
+import { scheduleNextReview, type SchedulingResult } from "@/lib/mileage-review/decisao";
+import { mileageReviewConfiguration } from "@/lib/mileage-review/conta";
+import { isMileageReviewEnabledWithMemo } from "@/lib/mileage-review/modulo";
 
 export interface ReviewDatabase {
   query: (sql: string, params?: unknown[]) => Promise<{ rows: unknown[] }>;

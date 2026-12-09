@@ -21,7 +21,7 @@ import type { CoverageByPipeline } from "./_components/FunisDoAgente";
 import { readEnvironment } from "@/lib/installation/ambiente";
 import { isModuleEnabled } from "@/lib/installation/modulos";
 import { chooseDisplayVersions } from "@/lib/ai/agents/versoes-da-tela";
-import { isUsableTimeZone } from "@/lib/tempo/fusos";
+import { isUsableTimeZone } from "@/lib/time/fusos";
 import { availableSkills } from "@/lib/ai/skills/skills-do-agente";
 
 export const dynamic = "force-dynamic";

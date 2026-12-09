@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { localDayISO, localDayOfWeek, instantFor } from "../fuso";
-import { validTimeZone } from "@/lib/tempo/fusos";
+import { validTimeZone } from "@/lib/time/fusos";
 
 export const BOOKING_MODES = ["individual", "collective_limited", "collective_unlimited"] as const;
 export const CAPACITY_RULES = ["inherit", "limited", "unlimited"] as const;

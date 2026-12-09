@@ -15,15 +15,15 @@ import {
   isXlsxFilename,
   parseImportFile,
 } from "@/lib/spreadsheet/ler-arquivo";
-import { fileKey } from "@/lib/tabela-de-valores/importacao";
-import { readPriceTableSpreadsheet } from "@/lib/tabela-de-valores/planilha";
+import { fileKey } from "@/lib/price-table/importacao";
+import { readPriceTableSpreadsheet } from "@/lib/price-table/planilha";
 import {
   hasFileBeenImported,
   fetchPriceTable,
   importPriceTable,
   spreadsheetPreview,
-} from "@/lib/tabela-de-valores/store";
-import { TABLE_MAX_ROWS } from "@/lib/tabela-de-valores/tipos";
+} from "@/lib/price-table/store";
+import { TABLE_MAX_ROWS } from "@/lib/price-table/tipos";
 
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "no-store" };

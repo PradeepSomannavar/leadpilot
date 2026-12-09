@@ -1,7 +1,7 @@
 
 import type pg from 'pg';
 
-import { databaseInstant } from '@/lib/tempo/agora';
+import { databaseInstant } from '@/lib/time/agora';
 
 import { insertInboxItem } from '../db/repository';
 import type { Logger } from '../obs/logger';

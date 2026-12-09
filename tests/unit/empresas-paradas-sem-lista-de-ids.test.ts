@@ -8,7 +8,7 @@ const ROOT = join(__dirname, "..", "..");
 const CALLERS = [
   "lib/campaigns/rodada.ts",
   "lib/prospecting/worker.ts",
-  "lib/relogio/executar.ts",
+  "lib/clock/executar.ts",
   "app/api/v1/cron/agenda-reminder/route.ts",
   "app/api/v1/cron/kb-conversations-batch/route.ts",
 ] as const;
@@ -21,7 +21,7 @@ const FILTER_IN_DATABASE = /\.eq\("organizations\.status",\s*OPERATING_STATUS\)/
 const REQUIRED: Record<(typeof CALLERS)[number], RegExp[]> = {
   "lib/campaigns/rodada.ts": [EMBED_INNER, FILTER_IN_DATABASE, /\bisOperating\(/],
   "lib/prospecting/worker.ts": [/fn_org_operante\(/],
-  "lib/relogio/executar.ts": [EMBED_INNER, FILTER_IN_DATABASE, /\bisOperating\(/],
+  "lib/clock/executar.ts": [EMBED_INNER, FILTER_IN_DATABASE, /\bisOperating\(/],
   "app/api/v1/cron/agenda-reminder/route.ts": [EMBED_INNER, FILTER_IN_DATABASE, /\bisOperating\(/],
   "app/api/v1/cron/kb-conversations-batch/route.ts": [EMBED_INNER, FILTER_IN_DATABASE, /\bisOperating\(/],
 };

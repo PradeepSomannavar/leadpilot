@@ -657,7 +657,7 @@ default 30 thousand bytes ≈ 8 thousand tokens, adjustable up to 1 MiB. The lis
    (`ai_agent_runs.tool_calls`). The wording covers keys called `authorization`,
    `api_key`, `token`, `password`, `cpf` and cuts string at 500 characters — DOES NOT cover
    `email`, `telefone`, `endereço`, `hash`. How long you stay: NOT MEASURED as absence
-   (sweep `app/api/v1/cron`, `lib/retencao`, `lib/lgpd` and `delete from
+   (sweep `app/api/v1/cron`, `lib/retention`, `lib/lgpd` and `delete from
    public.ai_agent_runs` in baseline without finding time purge; a grep only proves what
    swept; migration 0587, retention of AI tables, entered `main` following `548d70cd`
    and purges seven other tables without touching `ai_agent_runs`, checked in her file). What exists is contact writing (`fn_lgpd_redigir_tool_calls`, definition

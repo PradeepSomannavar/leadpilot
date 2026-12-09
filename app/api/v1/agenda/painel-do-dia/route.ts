@@ -10,7 +10,7 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
-import { isUsableTimeZone } from "@/lib/tempo/fusos";
+import { isUsableTimeZone } from "@/lib/time/fusos";
 
 export const dynamic = "force-dynamic";
 

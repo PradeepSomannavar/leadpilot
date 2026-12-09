@@ -29,7 +29,7 @@ import type {
   TaskPriority,
   TaskStatus,
   Task,
-} from "@/lib/tarefas/tipos";
+} from "@/lib/tasks/tipos";
 import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 
 interface Props {
@@ -106,7 +106,7 @@ export function TaskForm({
   const usuario = useUser();
   const editando = Boolean(tarefa);
   // As opções vêm da MESMA régua que a rota usa para aceitar o responsável
-  // (`lib/tarefas/responsavel.ts`): o que a lista oferece, o servidor grava.
+  // (`lib/tasks/responsavel.ts`): o que a lista oferece, o servidor grava.
   const membros = useAssignableMembers(aberto);
 
   // ⚠️ O ESTADO NASCE DAS PROPS, e não de um `useEffect` que dá setState no

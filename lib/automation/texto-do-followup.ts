@@ -5,7 +5,7 @@ import { attachPipelineFields } from "./campos-do-render";
 import { attachRenderOptions } from "./opcoes-do-render";
 import { pipelineFields } from "@/lib/leads/campos-do-funil";
 import { organizationTimeZone } from "./cron-de-data";
-import { resolveVariables, timeBasedGreeting, type SendInstant } from "@/lib/variaveis/resolvedor";
+import { resolveVariables, timeBasedGreeting, type SendInstant } from "@/lib/variables/resolvedor";
 
 
 export function renderFollowupText(

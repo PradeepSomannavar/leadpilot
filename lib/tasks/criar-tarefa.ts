@@ -5,8 +5,8 @@ import { logger } from "@/lib/logger";
 import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import { truncate } from "@/lib/notifications/push_payload";
 import { sendPushToUser } from "@/lib/notifications/web_push";
-import { recordTaskActivity } from "@/lib/tarefas/atividade";
-import { MY_TASKS_HREF, TASK_PRIORITIES, type TaskPriority } from "@/lib/tarefas/tipos";
+import { recordTaskActivity } from "@/lib/tasks/atividade";
+import { MY_TASKS_HREF, TASK_PRIORITIES, type TaskPriority } from "@/lib/tasks/tipos";
 
 export type TaskAssignment = "dono_do_lead" | { usuario_id: string };
 

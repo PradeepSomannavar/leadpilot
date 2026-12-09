@@ -14,7 +14,7 @@ import {
   readReminderPreference,
   reminderPreferenceSchema,
   type ReminderPreference,
-} from "@/lib/tarefas/preferencia-de-lembrete";
+} from "@/lib/tasks/preferencia-de-lembrete";
 
 /**
  * Codes, not sentences: the screen translates them (pt-BR/es), as with the other

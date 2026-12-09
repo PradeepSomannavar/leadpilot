@@ -1,6 +1,6 @@
 
 import { instantFor, type WallTime } from "@/lib/calendar/fuso";
-import { validTimeZone } from "@/lib/tempo/fusos";
+import { validTimeZone } from "@/lib/time/fusos";
 
 const ONLY_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 

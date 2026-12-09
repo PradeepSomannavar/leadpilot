@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { scheduleNextReview, mileageChanged } from "@/lib/revisao-por-km/decisao";
+import { scheduleNextReview, mileageChanged } from "@/lib/mileage-review/decisao";
 import { matchesDate } from "@/lib/automation/gatilho-de-data-do-funil";
-import { mileageReviewConfiguration, addDays } from "@/lib/revisao-por-km/conta";
+import { mileageReviewConfiguration, addDays } from "@/lib/mileage-review/conta";
 
 const FIELDS_OF_PIPELINE = [
   { key: "data_retirada", label: "Data da retirada", type: "date" },

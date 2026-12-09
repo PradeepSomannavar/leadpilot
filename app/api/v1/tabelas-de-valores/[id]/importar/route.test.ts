@@ -28,10 +28,10 @@ vi.mock("@/lib/spreadsheet/ler-arquivo", () => ({
   isXlsxFilename: (n: string) => n.endsWith(".xlsx"),
   parseImportFile: async () => ({ ok: true, sheet: {} }),
 }));
-vi.mock("@/lib/tabela-de-valores/planilha", () => ({
+vi.mock("@/lib/price-table/planilha", () => ({
   readPriceTableSpreadsheet: () => ({ colunasIgnoradas: [] }),
 }));
-vi.mock("@/lib/tabela-de-valores/store", () => ({
+vi.mock("@/lib/price-table/store", () => ({
   fetchPriceTable: async () => ({ id: "tabela-1" }),
   // Preview of an already imported spreadsheet: no new rows.
   spreadsheetPreview: async () => ({

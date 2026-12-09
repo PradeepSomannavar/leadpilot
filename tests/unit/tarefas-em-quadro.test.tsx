@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { TaskStatus, Task } from "@/lib/tarefas/tipos";
+import type { TaskStatus, Task } from "@/lib/tasks/tipos";
 
 const dnd = vi.hoisted(() => ({
   onDragEnd: null as ((r: unknown) => void) | null,

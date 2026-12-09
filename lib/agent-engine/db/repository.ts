@@ -112,7 +112,7 @@ export type InboxKind =
   // (`task_due`) e pede quando ela vence sem conclusão (`task_overdue`). Dois
   // kinds, e não um: quem lê a Central decide pelo rótulo se ainda dá tempo de
   // concluir ou se já é reagendamento — e o cron que os emite decide qual dos
-  // dois dispara pela MESMA lista (`lib/tarefas/preferencia-de-lembrete.ts`).
+  // dois dispara pela MESMA lista (`lib/tasks/preferencia-de-lembrete.ts`).
   | 'task_due'
   | 'task_overdue'
   // (migration 9033, Spec 32) Dois avisos da recuperação das conversas da queda.

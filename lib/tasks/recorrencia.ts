@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Db } from "@/lib/db";
 import { instantFor, partsInTimeZone } from "@/lib/calendar/fuso";
 import { organizationTimeZone } from "@/lib/automation/cron-de-data";
-import type { RecurrenceRule } from "@/lib/tarefas/tipos";
+import type { RecurrenceRule } from "@/lib/tasks/tipos";
 
 export const DAYS_OF_WEEK = [0, 1, 2, 3, 4, 5, 6] as const;
 

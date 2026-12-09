@@ -7,7 +7,7 @@ import {
   projectNextReview,
   addDays,
   addMonths,
-} from "@/lib/revisao-por-km/conta";
+} from "@/lib/mileage-review/conta";
 
 const FIELDS_OF_PIPELINE = [
   { key: "data_retirada", label: "Data da retirada", type: "date" },

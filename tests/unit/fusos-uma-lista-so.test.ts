@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { ONBOARDING_TIME_ZONES, OFFERED_TIME_ZONES, offeredTimeZoneOrDefault, validTimeZone } from "@/lib/tempo/fusos";
+import { ONBOARDING_TIME_ZONES, OFFERED_TIME_ZONES, offeredTimeZoneOrDefault, validTimeZone } from "@/lib/time/fusos";
 
 const offered = new Set(OFFERED_TIME_ZONES.map((f) => f.codigo));
 

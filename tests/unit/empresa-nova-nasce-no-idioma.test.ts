@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { newCompanyProfile, signupHintsToStore } from "@/lib/auth/perfil-da-empresa-nova";
 import { googleReturnUrl } from "@/lib/auth/entrada-com-google";
 import { SUPPORTED_CURRENCIES } from "@/lib/money";
-import { OFFERED_TIME_ZONES } from "@/lib/tempo/fusos";
+import { OFFERED_TIME_ZONES } from "@/lib/time/fusos";
 
 const TIMEZONES_BRAZIL = [
   "America/Sao_Paulo",

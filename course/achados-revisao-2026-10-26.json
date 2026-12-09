@@ -3599,7 +3599,7 @@
         {
           "origem": "cetico--notificacoes.json",
           "indice": 2,
-          "texto": "O lembrete de tarefa por WhatsApp manda só o nome da tarefa, sem dizer que é um lembrete nem se está perto de vencer ou já venceu (app/api/v1/cron/task-reminder/route.ts:415 usa texto.corpo; lib/tarefas/preferencia-de-lembrete.ts:242-249)."
+          "texto": "O lembrete de tarefa por WhatsApp manda só o nome da tarefa, sem dizer que é um lembrete nem se está perto de vencer ou já venceu (app/api/v1/cron/task-reminder/route.ts:415 usa texto.corpo; lib/tasks/preferencia-de-lembrete.ts:242-249)."
         }
       ],
       "anterior": null,
@@ -3607,7 +3607,7 @@
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
         "(app/api/v1/cron/task-reminder/route.ts:415",
-        "lib/tarefas/preferencia-de-lembrete.ts:242-249"
+        "lib/tasks/preferencia-de-lembrete.ts:242-249"
       ]
     },
     {
@@ -3633,7 +3633,7 @@
         {
           "origem": "cetico--notificacoes.json",
           "indice": 4,
-          "texto": "Apagar o número de WhatsApp e sair do campo grava string vazia, que a validação recusa (regex ^[0-9]{8,15}$ em lib/tarefas/preferencia-de-lembrete.ts:111-115). Aparece 'Não foi possível salvar' e o número antigo volta (_tarefas.tsx:164-167): o número só some se a pessoa desligar o interruptor."
+          "texto": "Apagar o número de WhatsApp e sair do campo grava string vazia, que a validação recusa (regex ^[0-9]{8,15}$ em lib/tasks/preferencia-de-lembrete.ts:111-115). Aparece 'Não foi possível salvar' e o número antigo volta (_tarefas.tsx:164-167): o número só some se a pessoa desligar o interruptor."
         }
       ],
       "anterior": null,
@@ -3641,7 +3641,7 @@
       "conferencia": "hipotese do revisor; precisa conferir causa e reproduzir",
       "referencias": [
         "(_tarefas.tsx:164-167",
-        "lib/tarefas/preferencia-de-lembrete.ts:111-115"
+        "lib/tasks/preferencia-de-lembrete.ts:111-115"
       ]
     },
     {
@@ -3792,7 +3792,7 @@
         {
           "origem": "cetico--perfil.json",
           "indice": 2,
-          "texto": "O fuso aparece pelo código técnico ('America/Sao_Paulo') no Perfil (app/app/settings/profile/_form.tsx:27,119-123) e na Organização (app/app/settings/tenant/_form.tsx:119-123), embora lib/tempo/fusos.ts:33+ já tenha o nome legível ('São Paulo (Brasil)'). Correção: mostrar f.rotulo no SelectItem."
+          "texto": "O fuso aparece pelo código técnico ('America/Sao_Paulo') no Perfil (app/app/settings/profile/_form.tsx:27,119-123) e na Organização (app/app/settings/tenant/_form.tsx:119-123), embora lib/time/fusos.ts:33+ já tenha o nome legível ('São Paulo (Brasil)'). Correção: mostrar f.rotulo no SelectItem."
         }
       ],
       "anterior": null,
@@ -3801,7 +3801,7 @@
       "referencias": [
         "(app/app/settings/profile/_form.tsx:27,119-123",
         "(app/app/settings/tenant/_form.tsx:119-123",
-        "lib/tempo/fusos.ts:33"
+        "lib/time/fusos.ts:33"
       ]
     },
     {

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { renderNow, localLabel } from "@/lib/tempo/agora";
-import { DEFAULT_TIME_ZONE } from "@/lib/tempo/fusos";
+import { renderNow, localLabel } from "@/lib/time/agora";
+import { DEFAULT_TIME_ZONE } from "@/lib/time/fusos";
 import { organizationTimeZone } from "@/lib/agent-engine/agent/fuso-da-org";
 
 

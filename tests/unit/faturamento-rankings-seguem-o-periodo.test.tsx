@@ -10,7 +10,7 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
 import { Invoicing } from "@/app/app/faturamento/_client";
 import { apiClient } from "@/lib/api/client";
-import type { CommercialReportResponse } from "@/lib/relatorios/comercial";
+import type { CommercialReportResponse } from "@/lib/reports/builder/comercial";
 
 const FINANCIAL = "/api/v1/reports/financeiro";
 const SALES = "/api/v1/reports/comercial";

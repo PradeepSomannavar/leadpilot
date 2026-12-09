@@ -25,7 +25,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { enabledModules } from "@/lib/installation/modulos";
 import { enabledCapabilities } from "@/lib/organization/capacidades";
-import { isTelephonyInUse } from "@/lib/telefonia/em-uso";
+import { isTelephonyInUse } from "@/lib/telephony/em-uso";
 import { isOperating } from "@/lib/organization/operante";
 import {
   ImpersonateBanner,

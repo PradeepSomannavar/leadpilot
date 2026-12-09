@@ -2,7 +2,7 @@ import { writeWithMarker, assistedModeMarker } from "@/lib/automation/parada-no-
 import { guardServiceEffect } from "@/lib/customer-service/fronteira-server";
 import { observeServiceOrigin } from "@/lib/customer-service/origem";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { scheduleNextReviewOnCard } from "@/lib/revisao-por-km/no-card";
+import { scheduleNextReviewOnCard } from "@/lib/mileage-review/no-card";
 import { logger } from "@/lib/logger";
 import { personalContactIds } from "@/app/api/v1/conversations/_handler";
 /**
@@ -1174,8 +1174,8 @@ export async function updateLeadHandler(
     // Runs AFTER mileage is written, and only when the pipeline declared the rule
     // (`pipelines.settings.revisao_por_km`) AND the installation enabled the
     // optional `revisao_por_km` module — the gate lives inside the module
-    // (`lib/revisao-por-km/no-card.ts`), not here. The calculation itself is in
-    // `lib/revisao-por-km/conta.ts`; this is only the entry point, in the organization's timezone.
+    // (`lib/mileage-review/no-card.ts`), not here. The calculation itself is in
+    // `lib/mileage-review/conta.ts`; this is only the entry point, in the organization's timezone.
     // Failure here does NOT fail PATCH: mileage is already stored, and the projection is
     // a consequence — the log records that it didn't happen.
     if (editSettings !== undefined) {

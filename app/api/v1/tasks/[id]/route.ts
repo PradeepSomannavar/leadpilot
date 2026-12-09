@@ -13,11 +13,11 @@ import { requireRole } from "@/lib/auth/require-role";
 import { translate } from "@/lib/i18n/dicionario";
 import { applicationPort } from "@/lib/db";
 import { createClient } from "@/lib/supabase/server";
-import { recordTaskActivity } from "@/lib/tarefas/atividade";
-import { checkRequest } from "@/lib/tarefas/demanda";
-import { normalizeRule, recurrenceRuleSchema, ruleToSave } from "@/lib/tarefas/recorrencia";
-import { checkAssignee } from "@/lib/tarefas/responsavel";
-import { TASK_PRIORITIES, TASK_STATUSES, type Task } from "@/lib/tarefas/tipos";
+import { recordTaskActivity } from "@/lib/tasks/atividade";
+import { checkRequest } from "@/lib/tasks/demanda";
+import { normalizeRule, recurrenceRuleSchema, ruleToSave } from "@/lib/tasks/recorrencia";
+import { checkAssignee } from "@/lib/tasks/responsavel";
+import { TASK_PRIORITIES, TASK_STATUSES, type Task } from "@/lib/tasks/tipos";
 
 export const dynamic = "force-dynamic";
 
@@ -91,7 +91,7 @@ export async function PATCH(req: NextRequest, ctx: Contexto): Promise<Response> 
 
   if (parsed.data.demanda_id) {
     // The foreign key does not go through RLS: without this check, a request from
-    // another organization would save without error. The rule lives in `lib/tarefas/demanda.ts`.
+    // another organization would save without error. The rule lives in `lib/tasks/demanda.ts`.
     const verdict = await checkRequest(
       applicationPort(),
       authz.org.orgId,

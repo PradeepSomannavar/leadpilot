@@ -4,13 +4,13 @@ const gate = vi.hoisted(() => ({
   ligada: vi.fn(async () => false),
   ligadaComMemo: vi.fn(async () => false),
 }));
-vi.mock("@/lib/revisao-por-km/modulo", () => ({
+vi.mock("@/lib/mileage-review/modulo", () => ({
   isMileageReviewEnabled: gate.ligada,
   isMileageReviewEnabledWithMemo: gate.ligadaComMemo,
 }));
 
-import { scheduleNextReviewOnCard } from "@/lib/revisao-por-km/no-card";
-import { scheduleNextReviewFromWorkflow } from "@/lib/revisao-por-km/pelo-fluxo";
+import { scheduleNextReviewOnCard } from "@/lib/mileage-review/no-card";
+import { scheduleNextReviewFromWorkflow } from "@/lib/mileage-review/pelo-fluxo";
 import { saveResponseOnDeal } from "@/lib/followup/atendimento";
 
 const ORG = "00000000-0000-4000-8000-0000000000a1";

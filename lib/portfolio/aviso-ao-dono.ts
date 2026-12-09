@@ -5,7 +5,7 @@ import { normalizeLanguage, type Idioma } from "@/lib/i18n/idiomas";
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import { qualifiedOwner } from "@/lib/portfolio/dono";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createInternalTask } from "@/lib/tarefas/criar-tarefa";
+import { createInternalTask } from "@/lib/tasks/criar-tarefa";
 
 export const PORTFOLIO_NOTICE_KEY = "carteira.aviso-ao-dono";
 

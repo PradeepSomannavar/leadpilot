@@ -8,7 +8,7 @@ The menu and code take precedence over this file; to see subsequent changes, use
 | Feature | Since | What is known | Evidence |
 |---|---|---|---|
 | Platform orders without a connector use a generic source | 1.79.0 | Orders from Tray, Loja Integrada, or WooCommerce use source `external`, ID `<plataforma>:<id>`, and the platform in `payload`. Native connectors are unchanged. For anyone who manually broadened the constraint: existing orders are converted automatically, but update the bridge to write `external` BEFORE upgrading—afterward, writing the platform name is rejected and the new order is lost. | supabase/migrations/20261009175100_0623_pedido_sem_conector_nativo_vira_origem_generica.sql:tabela orders |
-| Maximum retention period of 36,500 days | 1.79.0 | Excessive values for the two webhook-file retention periods in `.env` no longer break cleanup; they are capped, with a log warning. | lib/retencao/politica.ts:RETENCAO_TETO_DIAS |
+| Maximum retention period of 36,500 days | 1.79.0 | Excessive values for the two webhook-file retention periods in `.env` no longer break cleanup; they are capped, with a log warning. | lib/retention/politica.ts:RETENCAO_TETO_DIAS |
 | AI data retention period | 1.77.0 | Seven AI tables are included in daily cleanup, with a configurable period set by an `.env` variable. | lib/env.ts:AI_TELEMETRY_RETENTION_DAYS |
 | External MCP server support | 1.77.0 | The agent can call tools from a registered external MCP server; there is no UI yet. | app/actions/settings/definirServidorMcpExterno.ts |
 | AI decision step via API | 1.74.0 | A step that lets the AI choose among rule options; there is no UI yet. | lib/automation/ai-decide-da-org.ts |

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { OFFERED_TIME_ZONES } from "@/lib/tempo/fusos";
+import { OFFERED_TIME_ZONES } from "@/lib/time/fusos";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";

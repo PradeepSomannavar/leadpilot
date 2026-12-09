@@ -136,14 +136,14 @@ const PAIRS: Array<{
   {
     tabela: "crm_tasks",
     coluna: "priority",
-    arquivo: "lib/tarefas/tipos.ts",
+    arquivo: "lib/tasks/tipos.ts",
     simbolo: "TASK_PRIORITIES",
   },
   {
     tabela: "crm_tasks",
     coluna: "status",
-    // lib/tarefas/tipos.ts → SITUACOES_DA_TAREFA.
-    arquivo: "lib/tarefas/tipos.ts",
+    // lib/tasks/tipos.ts → SITUACOES_DA_TAREFA.
+    arquivo: "lib/tasks/tipos.ts",
     simbolo: "TASK_STATUSES",
   },
 

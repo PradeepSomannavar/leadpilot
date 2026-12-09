@@ -4,7 +4,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { clearModulesMemo } from "@/lib/installation/modulos";
-import { isMileageReviewEnabled, isMileageReviewEnabledWithMemo } from "@/lib/revisao-por-km/modulo";
+import { isMileageReviewEnabled, isMileageReviewEnabledWithMemo } from "@/lib/mileage-review/modulo";
 
 type Response = { data: unknown; error: { code: string; message: string } | null };
 

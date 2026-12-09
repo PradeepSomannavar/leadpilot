@@ -17,7 +17,7 @@ import { loadAuthUser, activeOrganizationWithoutGate } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
 import { GET as getRetention } from "@/app/api/v1/conversations/[id]/retention/route";
 import { retentionCopy } from "@/lib/inbox/retention-copy";
-import { timeZoneCity } from "@/lib/tempo/fusos";
+import { timeZoneCity } from "@/lib/time/fusos";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CHANNEL = "22222222-2222-4222-8222-222222222222";

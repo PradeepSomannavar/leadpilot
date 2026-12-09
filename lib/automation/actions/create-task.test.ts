@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { ActionCtx } from "@/lib/automation/types";
 
-vi.mock("@/lib/tarefas/criar-tarefa", () => ({ createInternalTask: vi.fn() }));
+vi.mock("@/lib/tasks/criar-tarefa", () => ({ createInternalTask: vi.fn() }));
 
-import { createInternalTask } from "@/lib/tarefas/criar-tarefa";
+import { createInternalTask } from "@/lib/tasks/criar-tarefa";
 import { getAction } from "@/lib/automation/actions";
 import "@/lib/automation/actions/create-task";
 

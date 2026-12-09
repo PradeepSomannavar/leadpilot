@@ -14,7 +14,7 @@ import {
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import { useT } from "@/hooks/i18n/useT";
 import { internalTaskConfigSchema } from "@/lib/followup/graph-schema";
-import { TASK_PRIORITIES, type TaskPriority } from "@/lib/tarefas/tipos";
+import { TASK_PRIORITIES, type TaskPriority } from "@/lib/tasks/tipos";
 
 import type { ConfigOf } from "./shared";
 import { memberLabel } from "@/lib/users/rotulo-do-atendente";

@@ -2,7 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
-import type { CommercialReportResponse } from "@/lib/relatorios/comercial";
+import type { CommercialReportResponse } from "@/lib/reports/builder/comercial";
 
 export function useCommercialReport(period: { de: string; ate: string }) {
   return useQuery({

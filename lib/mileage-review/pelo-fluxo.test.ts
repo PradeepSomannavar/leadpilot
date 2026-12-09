@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/revisao-por-km/modulo", () => ({
+vi.mock("@/lib/mileage-review/modulo", () => ({
   isMileageReviewEnabled: vi.fn(async () => true),
   isMileageReviewEnabledWithMemo: vi.fn(async () => true),
 }));
 
-import { scheduleNextReviewFromWorkflow } from "@/lib/revisao-por-km/pelo-fluxo";
+import { scheduleNextReviewFromWorkflow } from "@/lib/mileage-review/pelo-fluxo";
 import { matchesDate } from "@/lib/automation/gatilho-de-data-do-funil";
 
 const FIELDS_OF_PIPELINE = [

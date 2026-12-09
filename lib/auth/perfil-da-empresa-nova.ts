@@ -2,7 +2,7 @@
 import { offeredCountries } from "@/lib/legal/perfil-do-pais";
 import { normalizeLanguage, parseAcceptLanguage, type Idioma } from "@/lib/i18n/idiomas";
 import { SUPPORTED_CURRENCIES, type SupportedCurrency } from "@/lib/money";
-import { OFFERED_TIME_ZONES, validTimeZone } from "@/lib/tempo/fusos";
+import { OFFERED_TIME_ZONES, validTimeZone } from "@/lib/time/fusos";
 
 /** As pistas que o cadastro tem de quem está chegando. Todas não confiáveis. */
 export interface SignupHints {

@@ -3,7 +3,7 @@
 import { useT } from "@/hooks/i18n/useT";
 import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useMemo, useState } from "react";
-import { OFFERED_TIME_ZONES, offeredTimeZoneOrDefault } from "@/lib/tempo/fusos";
+import { OFFERED_TIME_ZONES, offeredTimeZoneOrDefault } from "@/lib/time/fusos";
 
 import {
   useAttendants,

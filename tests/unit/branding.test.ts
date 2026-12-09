@@ -599,7 +599,7 @@ const HOSTS_DECLARED: Record<string, EntryOfHost> = {
   "loja.exemplo": {
     categoria: "AMOSTRA",
     motivo:
-      "exemplo de LINK na prévia de variável (`lib/variaveis/previa.ts`): mostra a quem opera o formato do valor que entra no texto. O produto nunca faz requisição para este host — é amostra, no mesmo sentido do `wa.me` da tela de Conversões.",
+      "exemplo de LINK na prévia de variável (`lib/variables/previa.ts`): mostra a quem opera o formato do valor que entra no texto. O produto nunca faz requisição para este host — é amostra, no mesmo sentido do `wa.me` da tela de Conversões.",
   },
   "chatgpt.com": {
     categoria: "CONSOLE",

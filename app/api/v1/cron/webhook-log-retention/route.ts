@@ -65,7 +65,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   try {
     capture = await pruneLeadCaptureHistory(admin, {
       // The RAW STRING, and not an already-coerced number: whoever interprets it is
-      // `lib/retencao/politica.ts`, which knows how to resolve garbage to the safe side AND …
+      // `lib/retention/politica.ts`, which knows how to resolve garbage to the safe side AND …
       diasBrutos: env.LEAD_CAPTURE_RETENTION_DAYS,
       lote: batch,
     });

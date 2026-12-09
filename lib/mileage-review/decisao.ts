@@ -3,7 +3,7 @@ import {
   type ProjectionResult,
   mileageReviewConfiguration,
   projectNextReview,
-} from "@/lib/revisao-por-km/conta";
+} from "@/lib/mileage-review/conta";
 
 export type SchedulingResult =
   | { status: "armada"; data: string; dia_do_aviso: string; campo: string; projecao: Extract<ProjectionResult, { status: "projetada" }> }

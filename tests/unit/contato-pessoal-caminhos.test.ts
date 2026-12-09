@@ -121,7 +121,7 @@ describe("path 4 — hot follow-up cancels everything and text does not feed", (
 
 describe("path 5 — warm follow-up skips personnel enrollment", () => {
   it("applyRespostasQueArgaram continues before applyingRespostaInbound", () => {
-    const src = withoutComments(source("lib", "relogio", "executar.ts"));
+    const src = withoutComments(source("lib", "clock", "executar.ts"));
     expect(src).toMatch(/is_personal/);
     expect(src).toMatch(/continue;/);
   });

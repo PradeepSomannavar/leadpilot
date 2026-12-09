@@ -15,13 +15,13 @@ import {
   reportWindow,
   defaultPeriod,
   periodExceedsCap,
-} from "@/lib/relatorios/janela";
+} from "@/lib/reports/builder/janela";
 import {
   buildCommercialReport,
   type ReportContact,
   type RawDeal,
   type CommercialReportResponse,
-} from "@/lib/relatorios/comercial";
+} from "@/lib/reports/builder/comercial";
 import { readPaginated } from "@/lib/supabase/pagina";
 import { createClient } from "@/lib/supabase/server";
 

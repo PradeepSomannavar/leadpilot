@@ -7,10 +7,10 @@ import {
   type TaskAssignment,
   type RequestContact,
   type RequestLead,
-} from "@/lib/tarefas/criar-tarefa";
-import { insertLeadActivity } from "@/lib/tarefas/atividade";
-import { PLAN_LIMITS } from "@/lib/tarefas/limites-do-plano";
-import { TASK_PRIORITIES, type TaskPriority } from "@/lib/tarefas/tipos";
+} from "@/lib/tasks/criar-tarefa";
+import { insertLeadActivity } from "@/lib/tasks/atividade";
+import { PLAN_LIMITS } from "@/lib/tasks/limites-do-plano";
+import { TASK_PRIORITIES, type TaskPriority } from "@/lib/tasks/tipos";
 
 export interface PlanStep {
   ordem: number;

@@ -433,7 +433,7 @@ async function createStepTask(
   if (error || !data) throw new Error(error?.message === "cadencia_claim_lost" ? "cadencia_claim_lost" : "cadencia_task_create_failed");
   if (!data.criada_agora || !data.tarefa) return;
   void audit({ action: "crm_task.created", organizationId: enrollment.organization_id, resourceType: "crm_task", resourceId: data.tarefa.id, bypassedRls: true, requestId, metadata: { origem: "cadencias", cadence_id: enrollment.cadence_id, enrollment_id: enrollment.id, passo_id: step.id } });
-  const [{ applicationPort: applicationPort }, { recordTaskActivity: recordActivityOfTask }] = await Promise.all([import("@/lib/db"), import("@/lib/tarefas/atividade")]);
+  const [{ applicationPort: applicationPort }, { recordTaskActivity: recordActivityOfTask }] = await Promise.all([import("@/lib/db"), import("@/lib/tasks/atividade")]);
   await recordActivityOfTask(applicationPort(), { organizationId: enrollment.organization_id, tarefa: data.tarefa, tipo: "task_created", actor: { type: "webhook_source", id: "cadencias" } });
 }
 

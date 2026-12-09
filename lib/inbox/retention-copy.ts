@@ -1,6 +1,6 @@
 
 
-import { timeZoneCity } from "@/lib/tempo/fusos";
+import { timeZoneCity } from "@/lib/time/fusos";
 
 
 export interface RetentionContext {

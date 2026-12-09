@@ -89,7 +89,7 @@ create table if not exists public.agent_case_chat_messages (
   -- A IDEMPOTÊNCIA DO POST, no banco e NÃO em `idempotency_keys`: o helper
   -- `comIdempotencia` grava `response_body` (lib/api/idempotency.ts), que seria
   -- uma cópia da resposta sobre a pessoa numa tabela FORA da cascata de LGPD e
-  -- SEM expurgo nenhum (`grep -rn "idempotency_keys" app/api/v1/cron lib/retencao
+  -- SEM expurgo nenhum (`grep -rn "idempotency_keys" app/api/v1/cron lib/retention
   -- lib/lgpd` → vazio). Esta unique resolve o clique duplo E a corrida que o
   -- próprio helper declara não cobrir.
   constraint agent_case_chat_messages_turno_unico

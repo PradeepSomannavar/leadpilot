@@ -15,16 +15,16 @@ import { organizationTimeZone } from "@/lib/automation/cron-de-data";
 import { translate } from "@/lib/i18n/dicionario";
 import { applicationPort } from "@/lib/db";
 import { createClient } from "@/lib/supabase/server";
-import { recordTaskActivity } from "@/lib/tarefas/atividade";
-import { checkRequest } from "@/lib/tarefas/demanda";
-import { normalizeRule, nextOccurrence, recurrenceRuleSchema, ruleToSave } from "@/lib/tarefas/recorrencia";
-import { checkAssignee } from "@/lib/tarefas/responsavel";
+import { recordTaskActivity } from "@/lib/tasks/atividade";
+import { checkRequest } from "@/lib/tasks/demanda";
+import { normalizeRule, nextOccurrence, recurrenceRuleSchema, ruleToSave } from "@/lib/tasks/recorrencia";
+import { checkAssignee } from "@/lib/tasks/responsavel";
 import {
   TASK_PRIORITIES,
   OPEN_TASK_STATUSES,
   TASK_STATUSES,
   type Task,
-} from "@/lib/tarefas/tipos";
+} from "@/lib/tasks/tipos";
 
 export const dynamic = "force-dynamic";
 
@@ -204,7 +204,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   if (parsed.data.demanda_id) {
     // The foreign key does not go through RLS: without this check, a request from
-    // another organization would save without error. The rule lives in `lib/tarefas/demanda.ts`.
+    // another organization would save without error. The rule lives in `lib/tasks/demanda.ts`.
     const verdict = await checkRequest(
       applicationPort(),
       authz.org.orgId,

@@ -12,7 +12,7 @@ import { authorizeCron } from "@/lib/auth/cron-auth";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isoDateInTimeZone } from "@/lib/proposals/data-no-fuso";
-import { DEFAULT_TIME_ZONE, isUsableTimeZone } from "@/lib/tempo/fusos";
+import { DEFAULT_TIME_ZONE, isUsableTimeZone } from "@/lib/time/fusos";
 
 export const dynamic = "force-dynamic";
 

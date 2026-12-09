@@ -3,8 +3,8 @@
 import * as React from "react";
 
 import { useT } from "@/hooks/i18n/useT";
-import type { Resolver } from "@/lib/variaveis/catalogo";
-import { textPreview } from "@/lib/variaveis/previa";
+import type { Resolver } from "@/lib/variables/catalogo";
+import { textPreview } from "@/lib/variables/previa";
 
 export function PreviewWithValues({
   texto: text,

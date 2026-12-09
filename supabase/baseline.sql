@@ -15708,7 +15708,7 @@ create table if not exists public.calendar_appointments (
   -- O fuso em que a pessoa MARCOU. Guardado porque "quinta às 14h" é o que foi
   -- combinado; o instante UTC sozinho não sabe dizer isso depois de uma virada
   -- de horário de verão. Sem CHECK: a validação de fuso é do Intl, e o repo já
-  -- tem o lugar dela — `fusoValido` em lib/tempo/fusos.ts, aplicado no Zod.
+  -- tem o lugar dela — `fusoValido` em lib/time/fusos.ts, aplicado no Zod.
   time_zone text not null default 'America/Sao_Paulo',
 
   status text not null default 'confirmed',
@@ -29757,7 +29757,7 @@ create table if not exists public.agent_case_chat_messages (
   -- POST IDEMPOTENCY, in the database and NOT in `idempotency_keys`: the helper
   -- `comIdempotencia` stores `response_body` (lib/api/idempotency.ts), which would be
   -- a copy of the answer about the person in a table OUTSIDE the LGPD cascade and
-  -- WITHOUT any purge (`grep -rn "idempotency_keys" app/api/v1/cron lib/retencao
+  -- WITHOUT any purge (`grep -rn "idempotency_keys" app/api/v1/cron lib/retention
   -- lib/lgpd` → empty). This unique handles double-clicks AND the race that the
   -- helper itself declares it does not cover.
   constraint agent_case_chat_messages_turno_unico
@@ -39077,7 +39077,7 @@ notify pgrst, 'reload schema';
 -- Apêndice idempotente: o `update.sh` do clone re-executa este bloco inteiro a
 -- cada atualização. Quem aplica o prazo é ESTA função, chamada em lotes pelo
 -- cron `app/api/v1/cron/data-retention` — a declaração em
--- `lib/retencao/politica.ts` sem ela é decorativa, e o teste de guarda diz
+-- `lib/retention/politica.ts` sem ela é decorativa, e o teste de guarda diz
 -- isso. Padrão 365 / piso 90, decisão do dono (24/09/2026, PR #1577).
 -- O relógio é `coalesce(attempted_at, created_at)`: nunca contatado conta da
 -- criação, contatado conta da última tentativa. `queued`/`sending` nunca
@@ -40689,7 +40689,7 @@ create policy "propostas: leitura por organizacao" on storage.objects
 -- DE ONDE veio, sem exigir que toda `crm_tasks` tenha origem — vocabulário
 -- ABERTO (sem CHECK), mesmo padrão de `crm_lead_activities.type` (CLAUDE.md
 -- doutrina de Migrations, exceção DIRC): o emissor usa a constante
--- compartilhada de `lib/tarefas/vocabulario-de-origem.ts`, nunca string solta.
+-- compartilhada de `lib/tasks/vocabulario-de-origem.ts`, nunca string solta.
 alter table public.crm_tasks
   add column if not exists source_kind text;
 comment on column public.crm_tasks.source_kind is
@@ -55192,7 +55192,7 @@ grant execute on function public.fn_service_inbound(uuid) to service_role;
 --     ficaria invisível até para o autor, porque `own` não abre nada sem dono.
 --   · entregar a tarefa a um colega. A tela oferece a EQUIPE INTEIRA no campo
 --     de responsável (`useAssignableMembers`) e a rota confere que o membro é da
---     organização (`lib/tarefas/responsavel.ts`). Com o criador enxergando o que
+--     organização (`lib/tasks/responsavel.ts`). Com o criador enxergando o que
 --     criou, o agent continua podendo ENTREGAR trabalho a um colega — o que a
 --     #2902 pede é parar de EDITAR e EXCLUIR o que o outro escreveu, e isso é o
 --     que fica barrado (tarefa de B, criada por B: o agent A não lê, não edita,
@@ -82696,7 +82696,7 @@ notify pgrst, 'reload schema';
 --
 -- Sem RLS nova: a policy de `crm_tasks` isola por `organization_id`. A FK só
 -- garante que a demanda apontada existe; que ela é da organização de quem grava
--- é conferido nas rotas de criar e editar, em `lib/tarefas/demanda.ts`. Sem
+-- é conferido nas rotas de criar e editar, em `lib/tasks/demanda.ts`. Sem
 -- trigger. Idempotente (`add column if not exists`, `create index if not
 -- exists`), re-aplicável pelo `update.sh` de um clone.
 

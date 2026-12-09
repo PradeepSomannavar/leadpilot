@@ -4,8 +4,8 @@ import type {
   PriceTableReadResult,
   RejectedRow,
   TablePreview,
-} from "@/lib/tabela-de-valores/tipos";
-import { REASON_TEXT, countReasons } from "@/lib/tabela-de-valores/tipos";
+} from "@/lib/price-table/tipos";
+import { REASON_TEXT, countReasons } from "@/lib/price-table/tipos";
 
 
 export function fileKey(bytes: Uint8Array): string {

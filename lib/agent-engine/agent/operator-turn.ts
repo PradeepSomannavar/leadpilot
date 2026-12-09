@@ -13,7 +13,7 @@ import { isLeadInHandoff } from './human-handoff';
 import { resolveActiveLeadForContact, type LeadCandidate } from '@/lib/leads/active-lead';
 import { organizationFacts } from './fatos-da-organizacao';
 import { engineLine } from './idioma-do-turno';
-import { renderNow } from '@/lib/tempo/agora';
+import { renderNow } from '@/lib/time/agora';
 import { insertInboxItem } from '../db/repository';
 import { buildMcpTurnTools } from '../edge/crm/mcp-tools';
 import { runModelCall } from '../edge/llm/run-model-call';

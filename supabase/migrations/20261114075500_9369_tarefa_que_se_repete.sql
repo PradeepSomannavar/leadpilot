@@ -56,7 +56,7 @@ comment on column public.crm_tasks.recurrence_source_id is
   'A série que gerou esta ocorrência. Nula nas tarefas avulsas e na própria série (que é quem carrega a regra).';
 
 -- Forma do JSON. `jsonb_typeof` e não uma lista de chaves: o leitor tolerante
--- (`lib/tarefas/recorrencia.ts`) descarta dia/hora inválidos um a um, e uma
+-- (`lib/tasks/recorrencia.ts`) descarta dia/hora inválidos um a um, e uma
 -- constraint que exigisse o shape exato recusaria linha escrita à mão que o
 -- produto sabe ler — o mesmo motivo pelo qual `task_plans` não tem schema.
 alter table public.crm_tasks drop constraint if exists crm_tasks_recurrence_forma;

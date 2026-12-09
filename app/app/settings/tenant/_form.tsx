@@ -21,7 +21,7 @@ import { VISIBLE_LANGUAGES } from "@/lib/i18n/registro";
 import { SUPPORTED_CURRENCIES, currencySymbol, type SupportedCurrency } from "@/lib/money";
 import { offeredCountries, countryProfile } from "@/lib/legal/perfil-do-pais";
 import { tenantSchema, type Locale, type TenantInput } from "@/lib/schemas/settings";
-import { OFFERED_TIME_ZONES } from "@/lib/tempo/fusos";
+import { OFFERED_TIME_ZONES } from "@/lib/time/fusos";
 
 interface Props {
   initial: TenantInput;
@@ -35,7 +35,7 @@ interface Props {
   onSaved?: () => void;
 }
 
-// A mesma lista de toda tela de fuso — ver `lib/tempo/fusos.ts`.
+// A mesma lista de toda tela de fuso — ver `lib/time/fusos.ts`.
 const TIMEZONES = OFFERED_TIME_ZONES.map((f) => f.codigo);
 
 export function TenantForm({ initial, onSave, onSaved }: Props) {

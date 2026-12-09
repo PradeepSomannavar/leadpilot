@@ -10,7 +10,7 @@ import {
 } from "@/lib/calendar/consulta";
 import { locationLabel } from "@/lib/calendar/locais";
 import { localDayISO } from "@/lib/calendar/fuso";
-import { localLabel } from "@/lib/tempo/agora";
+import { localLabel } from "@/lib/time/agora";
 import {
   updateAppointmentHandler,
   cancelAppointmentHandler,

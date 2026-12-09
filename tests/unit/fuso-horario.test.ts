@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { availabilityScheduleSchema } from "@/lib/schemas/routing";
-import { OFFERED_TIME_ZONES, DEFAULT_TIME_ZONE, validTimeZone } from "@/lib/tempo/fusos";
+import { OFFERED_TIME_ZONES, DEFAULT_TIME_ZONE, validTimeZone } from "@/lib/time/fusos";
 
 describe("spindle check", () => {
   it("accepts what the runtime knows how to use", () => {
@@ -23,7 +23,7 @@ describe("spindle check", () => {
   });
 
   it("ask RUNTIME, not a list of ours", () => {
-    const source = readFileSync("lib/tempo/fusos.ts", "utf8");
+    const source = readFileSync("lib/time/fusos.ts", "utf8");
     expect(source).toMatch(/new Intl\.DateTimeFormat/);
   });
 });

@@ -209,7 +209,7 @@ create table if not exists public.calendar_appointments (
   -- O fuso em que a pessoa MARCOU. Guardado porque "quinta às 14h" é o que foi
   -- combinado; o instante UTC sozinho não sabe dizer isso depois de uma virada
   -- de horário de verão. Sem CHECK: a validação de fuso é do Intl, e o repo já
-  -- tem o lugar dela — `fusoValido` em lib/tempo/fusos.ts, aplicado no Zod.
+  -- tem o lugar dela — `fusoValido` em lib/time/fusos.ts, aplicado no Zod.
   time_zone text not null default 'America/Sao_Paulo',
 
   status text not null default 'confirmed',

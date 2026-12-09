@@ -4,7 +4,7 @@
 - **Date:** 2026-11-02
 - **Context measured at:** `9a1467d02` (tip of `origin/main` on 2026-11-02); file counts cited below were recalculated at that SHA, not copied from the plan
 - **Detailed plan:** issue #3715 — https://github.com/melgarafael/DeskcommCRM/issues/3715 (step-by-step, phase-by-phase; this ADR records only the decision and rationale)
-- **First slice already implemented:** PR #3867 (F1, `lib/tarefas`)
+- **First slice already implemented:** PR #3867 (F1, `lib/tasks`)
 
 ---
 
@@ -38,7 +38,7 @@ PostgREST in front of the new database.
 | The boundary already exists: three factories centralize the SDK, and the frontend does not talk to the database | `lib/supabase/server.ts:75`, `lib/supabase/admin.ts:26`, `lib/supabase/browser.ts:121`; zero imports in `components/` and `types/` |
 | RLS is **not** the blocker: `lib/` has **16** non-test files using the user client versus **131** using the admin client, which explicitly bypasses RLS — and **400** non-test `app/` files use the admin client | `lib/supabase/admin.ts:2` ("BYPASSA RLS") and manual-filter rule in `lib/supabase/admin.ts:4-17`; command: `git grep -lE 'from "@/lib/supabase/(server\|admin)"' 9a1467d02 -- lib app \| grep -v '\.test\.\|\.spec\.' \| ...` → lib server 16, lib admin 131, app admin 400, app server 349 |
 | A mature `pg` path already runs in production, with `query_timeout`, `keepAlive`, and a per-client listener | `lib/agent-engine/db/pool.ts:25-65` |
-| The hidden cost is testing, not syntax: fakes manually implement the PostgREST **query chain shape**, and each migrated domain breaks its fake | `lib/tarefas/criar-tarefa.test.ts:100-130` (the `Cadeia` class, with `PromiseLike` in the comment at `:117`) |
+| The hidden cost is testing, not syntax: fakes manually implement the PostgREST **query chain shape**, and each migrated domain breaks its fake | `lib/tasks/criar-tarefa.test.ts:100-130` (the `Cadeia` class, with `PromiseLike` in the comment at `:117`) |
 | The database writes on its own: **186** triggers and **416** named functions in versioned SQL | Distinct lowercase names in `supabase/baseline.sql` + `supabase/migrations/`, counted once each: `git grep -hoiE "create (or replace )?trigger +[a-z0-9_]+" 9a1467d02 -- supabase \| awk '{print tolower($NF)}' \| sort -u \| wc -l` → 186; same command with `function` → 416 |
 
 ## Decision
@@ -73,16 +73,16 @@ itself — the second write happens without the code knowing, and divergence is 
 never be **two owners of the same table at once**; a migration window of minutes per domain costs
 less than any reconciliation mechanism.
 
-### D4 — `lib/tarefas` is the pilot, and it is already in PR #3867
+### D4 — `lib/tasks` is the pilot, and it is already in PR #3867
 
-`lib/tarefas` is the smallest end-to-end slice: 11 files excluding tests, **9** `.from` calls in 4
+`lib/tasks` is the smallest end-to-end slice: 11 files excluding tests, **9** `.from` calls in 4
 of them, and **none** of the difficult cases — no `.rpc(`, PostgREST embeds, `.storage`, `.auth`,
 or `.channel(`. It exercises the product's four execution paths (authenticated route, cron without
 a session, Server Action, and library called by third parties) using the repository's most common
 query pattern.
 
 PR #3867 did exactly that in 20 files (+1,301/−627): the `lib/db/` boundary reuses `createPool` from
-`lib/agent-engine/db/pool.ts:25-65` instead of instantiating another pool, and `lib/tarefas` now
+`lib/agent-engine/db/pool.ts:25-65` instead of instantiating another pool, and `lib/tasks` now
 has **zero** `@supabase` imports and **zero** `.from(` calls. This proves the adapter works; if it
 did not, the cost of finding out would be 11 files, not 292.
 
@@ -91,7 +91,7 @@ did not, the cost of finding out would be 11 files, not 292.
 | Phase | What changes | Reversible |
 | --- | --- | --- |
 | **F0** | boundary: `lib/db/` as the single entry point, with lint prohibiting `.from(` outside a list that only shrinks | yes, no runtime risk |
-| **F1** | pilot `lib/tarefas` (done, #3867) | yes, revert the commit |
+| **F1** | pilot `lib/tasks` (done, #3867) | yes, revert the commit |
 | **F2** | flat domains (no embeds or RPC) | yes, per domain |
 | **F3** | domains with embeds and `onConflict` — explicit `JOIN` and nested mapping, with a JSON contract test | yes, per domain |
 | **F4** | RPCs: `.rpc("x")` becomes `SELECT x($1)`, with `emit_event` handled in one place | yes; SQL functions do not change |
@@ -116,7 +116,7 @@ proving that a query without an organization filter returns zero rows — the ha
 - **Installation operators:** no day-to-day change; Postgres remains the same, and migrated domains
   no longer depend on PostgREST to respond. The three runbook incidents can no longer occur in
   migrated domains.
-- **Contributors:** `lib/tarefas` becomes the example to follow — SQL with `$1`, errors as
+- **Contributors:** `lib/tasks` becomes the example to follow — SQL with `$1`, errors as
   exceptions, and an injected boundary. The `from().select().eq()` chain stops being the
   repository's idiom.
 - **Tests:** each migrated domain replaces its chain fake with an ephemeral database. Test effort
@@ -158,4 +158,4 @@ deliverable is F0 (the boundary and lint), followed by F2, one domain at a time,
 `organization_id` isolation test (D6).
 
 To see what has reached `main` and what is in a PR:
-`git log --oneline origin/main -- lib/agent-engine/db/pool.ts` and the `lib/tarefas` diff in #3867.
+`git log --oneline origin/main -- lib/agent-engine/db/pool.ts` and the `lib/tasks` diff in #3867.

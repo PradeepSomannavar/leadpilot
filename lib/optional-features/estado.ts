@@ -11,7 +11,7 @@ import { isVapidReady } from "@/lib/notifications/vapid";
 import { isConfigured as nuvemshopConfigurada } from "@/lib/nuvemshop/config";
 import { isGoogleAdsConfigured } from "@/lib/ad-platforms/google/config";
 import { getWacallsClient } from "@/lib/wacalls/client";
-import { isTelephonyInUse } from "@/lib/telefonia/em-uso";
+import { isTelephonyInUse } from "@/lib/telephony/em-uso";
 import { resolveVideoServer } from "@/lib/video/jitsi";
 
 import type { StateSources } from "./catalogo";

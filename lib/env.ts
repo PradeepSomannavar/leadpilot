@@ -1,7 +1,7 @@
 
 import { z } from "zod";
 
-import { MAX_RETENTION_DAYS } from "@/lib/retencao/politica";
+import { MAX_RETENTION_DAYS } from "@/lib/retention/politica";
 
 const isProd = process.env.NODE_ENV === "production";
 

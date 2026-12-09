@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { APPOINTMENT_LOCATIONS } from "@/lib/calendar/tipos";
 import { locationLabel } from "@/lib/calendar/locais";
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
-import { databaseInstant } from "@/lib/tempo/agora";
+import { databaseInstant } from "@/lib/time/agora";
 
 
 export const SCHEDULING_WRITES: ReadonlySet<string> = new Set([

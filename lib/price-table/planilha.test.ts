@@ -6,7 +6,7 @@ import {
   fieldFromHeader,
   centsFrom,
   readPriceTableSpreadsheet,
-} from "@/lib/tabela-de-valores/planilha";
+} from "@/lib/price-table/planilha";
 
 function spreadsheet(headers: string[], rows: string[][], rowNumbers?: number[]): SheetMatrix {
   return { headers, rows, rowNumbers };

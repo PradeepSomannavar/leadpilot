@@ -15,7 +15,7 @@ import { readExternalBusyTimes } from "@/lib/calendar/ocupacao-externa";
 import { PROVEDOR_GOOGLE } from "@/lib/calendar/tipos";
 import { requireAuth, resolveActiveOrg, sessionMetadata } from "@/lib/auth/server";
 import { todayInTimeZone, seedWeek } from "@/lib/calendar/semana-semente";
-import { isUsableTimeZone } from "@/lib/tempo/fusos";
+import { isUsableTimeZone } from "@/lib/time/fusos";
 import { contactName, type NameableContact } from "@/lib/contacts/rotulo-do-contato";
 import { logger } from "@/lib/logger";
 import { ROLE_RANK } from "@/lib/auth/types";

@@ -1,5 +1,5 @@
 
-import { localLabel } from "@/lib/tempo/agora";
+import { localLabel } from "@/lib/time/agora";
 
 import { engineLine, type Idioma } from "../idioma-do-turno";
 

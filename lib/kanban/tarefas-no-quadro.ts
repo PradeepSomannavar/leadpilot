@@ -1,4 +1,4 @@
-import { taskSummary, type TaskStatus, type Task } from "@/lib/tarefas/tipos";
+import { taskSummary, type TaskStatus, type Task } from "@/lib/tasks/tipos";
 import type { Lead } from "@/lib/types/leads";
 
 

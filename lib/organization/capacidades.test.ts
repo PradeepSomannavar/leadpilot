@@ -67,7 +67,7 @@ function dbThatReturns(
   const select = vi.fn(() => ({ eq, in: inFn }));
   const from = vi.fn((table: string) => {
     if (table === "voip_trunk_settings") {
-      // O sinal lê `.eq(...).limit(1)` e espera uma LISTA (lib/telefonia/em-uso.ts).
+      // O sinal lê `.eq(...).limit(1)` e espera uma LISTA (lib/telephony/em-uso.ts).
       const eqOfRoot = vi.fn(() => ({
         limit: vi.fn(async () => ({ data: root ? [{ organization_id: "org-1" }] : [], error: null })),
       }));

@@ -3,15 +3,15 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import type { SheetMatrix } from "@/lib/spreadsheet/ler-arquivo";
-import { fileKey, buildPreview } from "@/lib/tabela-de-valores/importacao";
-import { readPriceTableSpreadsheet } from "@/lib/tabela-de-valores/planilha";
+import { fileKey, buildPreview } from "@/lib/price-table/importacao";
+import { readPriceTableSpreadsheet } from "@/lib/price-table/planilha";
 import {
   fetchPriceTable,
   createPriceTable,
   importPriceTable,
   readItemByCode,
   spreadsheetPreview,
-} from "@/lib/tabela-de-valores/store";
+} from "@/lib/price-table/store";
 
 import { countAs, GOV_AGENT_A, GOV_ORG, seedGov, sql } from "./gov-helpers";
 

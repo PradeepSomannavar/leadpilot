@@ -1,15 +1,15 @@
 import type pg from "pg";
 import { z } from "zod";
 
-import { buildPreview } from "@/lib/tabela-de-valores/importacao";
+import { buildPreview } from "@/lib/price-table/importacao";
 import type {
   TableItem,
   PriceTableReadResult,
   RejectedRow,
   RejectionReason,
   TablePreview,
-} from "@/lib/tabela-de-valores/tipos";
-import { emptySummary } from "@/lib/tabela-de-valores/tipos";
+} from "@/lib/price-table/tipos";
+import { emptySummary } from "@/lib/price-table/tipos";
 
 export interface PriceTable {
   id: string;

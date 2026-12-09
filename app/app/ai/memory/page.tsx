@@ -7,7 +7,7 @@ import type { OrgMemoryState } from "@/hooks/ai/useOrgMemory";
 import { translate } from "@/lib/i18n/dicionario";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { isoDateInTimeZone } from "@/lib/proposals/data-no-fuso";
-import { isUsableTimeZone } from "@/lib/tempo/fusos";
+import { isUsableTimeZone } from "@/lib/time/fusos";
 import { memoryWeightLimit } from "@/lib/schemas/settings";
 import { OrgMemoryClient, type ReadFailures } from "./_client";
 

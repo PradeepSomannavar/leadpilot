@@ -30,7 +30,7 @@ import {
   MIN_DRAFT_RETENTION_DAYS,
   MAX_RETENTION_DAYS,
   parseRetention,
-} from "@/lib/retencao/politica";
+} from "@/lib/retention/politica";
 
 vi.mock("@/lib/env", () => ({
   env: {

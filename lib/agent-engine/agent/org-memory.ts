@@ -2,7 +2,7 @@
 import type pg from 'pg';
 
 import { isoDateInTimeZone } from '@/lib/proposals/data-no-fuso';
-import { isUsableTimeZone } from '@/lib/tempo/fusos';
+import { isUsableTimeZone } from '@/lib/time/fusos';
 
 export interface OrgMemoryEntry {
   id: string;
