@@ -172,7 +172,7 @@ owner: Rafael Melgaço
 - **Type**: Hard constraint
 - **Rule**: GIVEN message inbound text; WHEN `ehPedidoDeOptOut(body)` — **ISOLATED word** (entire message = the word) **or** cessation verb with **object of communication** ("stop sending me", "unsubscribe from the list", "unsubscribe from messages"); THEN `contacts.is_blocked=true` + emit activity `system.contact_blocked_by_stop`. The NO object way — "unsubscribe", like "unsubscribe" from #2886 — **scales** to a human instead of blocking (#4579): in a course, it's enrollment, and `is_blocked` would leave the student unresponsive.
 - **Why it stopped being a loose word regex** (2026-08-21): hunting for the WORD in any position blocked innocent phrase in INGESTION, before the model — and the blocking removes the person from the conversation without anyone knowing, with `blocked_reason='stop_keyword'` looking legitimate. Measured on a corpus of 79 sentences: the old rule produced **12 niche false positives** ("is there a way to stop the pain?", "can I leave before 3pm?", "I need to leave my appointment early") and missed **21 out of 33 real requests** ("I don't want to receive anything anymore", "take me off the list", "unsubscribe"). The new rule: 0 false positives, 33 of 33 requests.
-- **Where she lives, so she doesn't grow old here**: `lib/opt-out/detection.ts`. The current vocabulary is `sed -n '/PALAVRAS_DE_OPT_OUT/,/^]/p' lib/opt-out/detection.ts | grep -E '^ *"'`; the control phrases, from `tests/unit/opt-out-deteccao.test.ts`.
+- **Where she lives, so she doesn't grow old here**: `lib/opt-out/detection.ts`. The current vocabulary is `sed -n '/PALAVRAS_DE_OPT_OUT/,/^]/p' lib/opt-out/detection.ts | grep -E '^ *"'`; the control phrases, from `tests/unit/opt-out-detection.test.ts`.
 - **Two levels, and the difference matters**: `ehPedidoDeOptOut` (unambiguous) authorizes recording `is_blocked`, which only one person can undo. `ehOptOutProvavel` adds the ambiguous ones ("leave me alone") and is the runtime signal — stop responding and climb to Central, **without** blocking.
 - **Spanish is covered, at both levels** (unambiguous vocabulary in PR #275; ambiguous layer and constructions with stuck pronoun — `escribirme`, `mandarme` — in PR #416, from @JowaniOrantes).
 
@@ -181,7 +181,7 @@ owner: Rafael Melgaço
 The old sentence mixed two things that needed to be separated: the unambiguous vocabulary (already covered since #275) and the ambiguous layer plus pronoun constructions (which only #416 brought). Saying "Spanish is not covered" was false for the first and true for the second.
 
 The number leaves here on purpose — number gets old, command doesn’t:
-`grep -cE 'deja de|dejen de|no quiero|dame de baja' tests/unit/opt-out-deteccao.test.ts` counts the Spanish phrases under test.
+`grep -cE 'deja de|dejen de|no quiero|dame de baja' tests/unit/opt-out-detection.test.ts` counts the Spanish phrases under test.
 - **Enforcement**: Webhook worker (after message persist), via `lib/channels/post-entry.ts`.
 - **Override**: Tenant admin can manually unlock; audited action.
 
@@ -482,7 +482,7 @@ The number leaves here on purpose — number gets old, command doesn’t:
 - **Rule**: GIVEN LLM invocation via Vercel AI Gateway; WHEN the billing event arrives from the Gateway; THEN the cost is assigned to the `tenant_id` of the agent that originated the call.
 - **Enforcement**: AI billing worker.
 - **Exception**: Platform administrative costs (super-admin testing, support) are charged to tenant `internal_deskcomm`.
-- **Status**: fulfilled by another mechanism. There is no billing event coming from the Gateway or billing worker: the runtime itself records the cost of each call in `llm_calls.cost_cents`, with the `organization_id` from where it runs (`lib/agent-engine/edge/llm/run-model-call.ts`, `lib/ai/log-invocation.ts`), in **dollar cents**, and `fn_gasto_de_ia_do_mes` is the only sum (watched by `tests/unit/orcamento-uma-regua-de-gasto.test.ts`). The exception does not exist: there is no tenant `internal_deskcomm` (`grep -rn internal_deskcomm lib app workers supabase/baseline.sql`). It is this sum that the reseller plan's AI cap consumes ([ADR-0004](../adr/0004-cobranca-do-revendedor.md)).
+- **Status**: fulfilled by another mechanism. There is no billing event coming from the Gateway or billing worker: the runtime itself records the cost of each call in `llm_calls.cost_cents`, with the `organization_id` from where it runs (`lib/agent-engine/edge/llm/run-model-call.ts`, `lib/ai/log-invocation.ts`), in **dollar cents**, and `fn_gasto_de_ia_do_mes` is the only sum (watched by `tests/unit/budget-one-gasto-dunning-schedule.test.ts`). The exception does not exist: there is no tenant `internal_deskcomm` (`grep -rn internal_deskcomm lib app workers supabase/baseline.sql`). It is this sum that the reseller plan's AI cap consumes ([ADR-0004](../adr/0004-cobranca-do-revendedor.md)).
 
 ### B-03 — Media storage has configurable retention per tenant
 - **Source**: PRD-Master §7.3

@@ -8,7 +8,7 @@ const publish = readFileSync(join(ROOT, ".github/workflows/publish-image.yml"), 
 const common = readFileSync(join(ROOT, "hostgator-setup-kit/_common.sh"), "utf8");
 const manifestos = readFileSync(join(ROOT, "hostgator-setup-kit/_manifests.sh"), "utf8");
 const tagOnlyIsbornOfMain = readFileSync(join(ROOT, "tests/unit/tag-so-nasce-da-main.test.ts"), "utf8");
-const packaging = readFileSync(join(ROOT, "tests/unit/packaging-artefato-do-cliente.test.ts"), "utf8");
+const packaging = readFileSync(join(ROOT, "tests/unit/packaging-customer-artefato.test.ts"), "utf8");
 
 function job(yml: string, name: string): string {
   const rows = yml.split("\n");

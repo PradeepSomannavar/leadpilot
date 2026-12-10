@@ -559,7 +559,7 @@ installation (a.2).
 **5. Which door do you get to?**
 Ports already declared, no new ones: `lib/navigation/registry.ts:305` →
 `/app/ai/inbox`; `lib/navigation/registry.ts:338` → `/app/ai/usage`. Nada a
-acrescentar em `tests/unit/navegacao-completude.test.ts`.
+acrescentar em `tests/unit/navigation-completeness.test.ts`.
 
 **6. What's my anti-death?**
 Cron itself is the anti-death of the budget: before it, "no one warned" was

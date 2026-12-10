@@ -592,7 +592,7 @@ export const NAV_CATALOG = [
     // Continua sendo DESTINO, e é por isso que a linha some em vez do bloco
     // inteiro: `searchable()` (abaixo) filtra só por papel, então a tela segue
     // no ⌘K; a rota, a página e as Server Actions ficam intactas; e
-    // `tests/unit/navegacao-completude.test.ts` continua vendo uma porta para
+    // `tests/unit/navigation-completeness.test.ts` continua vendo uma porta para
     // `/app/integrations/nuvemshop` — apagar a entrada exigiria justificá-la na
     // allowlist de "rota sem porta", que é coisa de rota morta, e esta não está.
     //

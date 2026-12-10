@@ -240,7 +240,7 @@ export async function GET(_req: NextRequest) {
   // Why not use that measure: `fn_gasto_de_ia_do_mes(uuid)` takes one org per
   // call — N round trips in a route that already makes eight queries. The cheap
   // alternative (an inline `group by organization_id` on `llm_calls`) would be a
-  // SECOND MEASURE, exactly what `tests/unit/orcamento-uma-regua-de-gasto.test.ts`
+  // SECOND MEASURE, exactly what `tests/unit/budget-one-gasto-dunning-schedule.test.ts`
   // exists to prevent. The right fix is a batch version of the same measure
   // (`fn_gasto_de_ia_do_mes_em_lote(uuid[])`), tracked separately.
   //

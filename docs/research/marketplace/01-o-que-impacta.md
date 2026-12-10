@@ -141,7 +141,7 @@ grep -rnE "await |async |supabase|createClient|fetch\(" lib/navigation/ | wc -l 
 
 Zero. **No file from `lib/navigation/` is asynchronous, plays a bank or makes a network.** An extension does not
 can add a port: the only way for a screen to appear in the menu is a commit to core, and
-`tests/unit/navegacao-completude.test.ts` fails the CI if a route is born outside of here (comment in
+`tests/unit/navigation-completeness.test.ts` fails the CI if a route is born outside of here (comment in
 `catalogo.ts:13-14`). The Extensions entry is itself a static line — `catalogo.ts:697`
 (`href: "/app/extensions"`).
 
@@ -398,7 +398,7 @@ column says "does not exist".
 | **2a. Redirect PR-in-core contributor to extension** | `triage/TRIAGE.md:137` (2-bis) already classifies; `deskcomm-contribuir` is "the triage mirror" | `triage/TRIAGE.md` §2-bis **e** `docs/doctrine/extensions.md` (the table is duplicated — changing one without the other causes them to diverge) | DoD 18 |
 | **2b. An SDK / package creation kit** | **Does not exist.** The only authoring artifact is the JSON of the manifest | — | Non-neg. **11** prohibits **announcing** SDK before the test |
 | **3. Excellent install/activate/use journey for laymen** | Implemented and proven: `ExtensionsManager.tsx`, `InstalledExtensionCard.tsx`, `ExtensionOperations.tsx`, `ExtensionGuide.tsx`; E2E `tests/e2e/extensions-declarativas.spec.ts`, `extensoes-recuperacao.spec.ts`, `extensoes-versao.spec.ts` (J25/J26) | These components + `docs/testing/user-journey-map.md` (new journey) + visual evidence | DoD 12 (fresh bench from `baseline.sql`, missing optional envs) |
-| **3a. Navigation door to showcase** | `lib/navigation/catalog.ts:697` already has `/app/extensions` (Organization group) | `NAV_CATALOG` (`catalogo.ts`) + `lib/navigation/registry.ts` (icon) + `tests/unit/navegacao-completude.test.ts` | DoD 14 |
+| **3a. Navigation door to showcase** | `lib/navigation/catalog.ts:697` already has `/app/extensions` (Organization group) | `NAV_CATALOG` (`catalogo.ts`) + `lib/navigation/registry.ts` (icon) + `tests/unit/navigation-completeness.test.ts` | DoD 14 |
 | **3b. Extension that appears outside the CRM hub** | **Does not exist**: `contributions` only accepts `crm_cards` (`manifest.ts:150-189`); navigation is 100% static | `manifest.ts` (`contributions` new), `lib/navigation/` (would no longer be static) and `checkCompatibility` | Non-neg. **1** (turning off cannot take the journey offline) + **2** |
 | **3c. Extension command in the VPS kit** | **None** (`grep -rn -i "extens" hostgator-setup-kit/` → 13 lines, all `create extension` from Postgres) | `hostgator-setup-kit/start.sh` and/or `diagnostico.sh`; `pnpm test:shell` is the only gate that exercises the kit | Packaging doctrine + DoD 15 |
 | **4. Extension with own data** | **Accepted and not built**: ADR-0002 (09/17/2026). `data.mode` only accepts `"none"` | Provisioner function `security definer` without parameter + test template with modules installed + provisioner invariant (none of this exists) | Non-neg. **9**; ADR-0002 D9 ("third party package still does not include SQL") |

@@ -255,7 +255,7 @@ qualified.” Change this to "A business on the campaign list is not yet a quali
 | `app/api/v1/prospecting/importar/route.test.ts` | 401 no session; 403 for `manager`; bearer refused; `requireSupportWrite`; 422 file; even `request_id` returns the same campaign; `audit` called once without file name | remove the `organization_id` filter |
 | isolation invariant (2 tenants) | org A's spreadsheet does not create a candidate in B; phone that is already a candidate in B **enters** in A | — |
 | invariant LGPD (new case) | anonymized phone is refused upon import | remove trigger |
-| `tests/unit/navegacao-completude.test.ts` | no new door (the screen is the same) | — |
+| `tests/unit/navigation-completeness.test.ts` | no new door (the screen is the same) | — |
 | E2E (Playwright, `baseline.sql` fresh bench, **no** Apify key) | admin uploads CSV of 5 lines (1 without phone, 1 repeated) → sees 3 entered + 2 rejected → starts campaign with agent → queue shows 3 | — |
 
 Evidence in CI's Playwright report and line at `docs/testing/user-journey-map.md`.

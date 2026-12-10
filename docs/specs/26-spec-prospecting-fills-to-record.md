@@ -183,7 +183,7 @@ test header; not rotated). The links enter through the same column and are clean
 
 ## 6. Tests and proof
 - **Mapper Unit** (`lib/prospecting/candidate-links.test.ts`): website Instagram → `instagram` and **not** `site`; own website → `site`; aggregator → `outro`; `socials` beats `website`; `javascript:` and address >1000 characters discarded; `data` empty → `{}`; Maps → `google_meu_negocio`.
-- **Link** (`tests/unit/prospeccao-funil-no-envio.test.ts`, block `criarPegadaDoCandidato`): `createContactHandler` receives `custom_fields` with the links. Sabotage **the mapper, the hosts rule AND each calling point** (both callers) one at a time and predict the reds first.
+- **Link** (`tests/unit/prospecting-pipeline-in-send.test.ts`, block `criarPegadaDoCandidato`): `createContactHandler` receives `custom_fields` with the links. Sabotage **the mapper, the hosts rule AND each calling point** (both callers) one at a time and predict the reds first.
 - **Complete, in the database (invariant, `pnpm test:db` in CI):** the atomic SQL from §3.3 with (a) key that the person entered preserved, (b) missing key added, (c) second round without writing anything (`updated_at` does not change), (d) **anonymized** contact untouched, (e) contact from **another organization** untouched, (f) the `custom_fields` with fields that are not `link_*` preserved, (g) contact **merged** untouched. Sabotage the `||` operator (reverse the order) and predict the red of (a).
 - **Action:** route refuses `completar_fichas` by token (403) and accepts by session; returns the counts; audits without addresses; `faltam` > 0 when it exceeds 100.
 - **The screen:** the button calls the action and shows the message; is disabled while busy.

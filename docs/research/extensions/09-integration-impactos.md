@@ -39,7 +39,7 @@ Informed reference: the PR branch #1016, commit `b3a056b85`, incorporating `orig
 
 **PROPOSED:** a single typed point of cards/extension content in the CRM hub, resolved on the server by installing and activating the org. Preserve static catalog and current preferences; if there is a dynamic destination, explicitly compose its identity and eligibility in the resolver, without expanding the allowlist to accept any href. The package references supported internal destinations by ID, never HTML, expression, script, React component, or arbitrary URL.
 
-**CONFIRMED — gate:** `tests/unit/navegacao-completude.test.ts` enumerates static pages and ignores `[id]` segments. **PROPOSED:** register the static management screen in `NAV_CATALOG`, or justify real alternative port; add proof of listing that opens dynamic detail and resolution of non-existent/inactive package. A route `[id]` passing this test does not prove that it has a port.
+**CONFIRMED — gate:** `tests/unit/navigation-completeness.test.ts` enumerates static pages and ignores `[id]` segments. **PROPOSED:** register the static management screen in `NAV_CATALOG`, or justify real alternative port; add proof of listing that opens dynamic detail and resolution of non-existent/inactive package. A route `[id]` passing this test does not prove that it has a port.
 
 **INFERRED:** activation and link preference need to reconcile in exchange for org, reload and old tabs; A's state cannot be in B's cache. The extension point must compose with tag/language resolution at `app/app/layout.tsx`, without overwriting global tokens, installation tag, or essential ports.
 

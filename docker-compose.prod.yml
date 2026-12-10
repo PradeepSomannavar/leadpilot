@@ -362,7 +362,7 @@ services:
   # ═══ SEM `ports:` — E ISSO É VIGIADO ═══
   #
   # A API do WaCalls fica só na rede interna, alcançável pelo app e pelo worker.
-  # `tests/unit/portas-do-compose.test.ts` reprova quem publicar porta aqui.
+  # `tests/unit/compose-entry-points.test.ts` reprova quem publicar porta aqui.
   wacalls:
     profiles: ["voz"]
     mem_limit: 256m

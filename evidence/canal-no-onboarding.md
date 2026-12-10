@@ -2,7 +2,7 @@
 
 **Tipo:** reproduzível — o script está em `tests/e2e/employee-wizard.spec.ts`
 (caso "o passo do telefone pergunta COMO se conecta antes de assumir o código") e em
-`tests/unit/onboarding-escolhe-como-conecta.test.tsx`.
+`tests/unit/onboarding-chooses-how-to-connect.test.tsx`.
 
 **Contra:** `bc079649` (main, release v1.4.0) + a branch `feat/canal-no-onboarding`.
 **Ambiente:** Supabase local pg17 com o `baseline.sql` aplicado, `next build` + `next start`
@@ -38,7 +38,7 @@ oficial e o do parceiro — **não deixa canal pendurado**.
 ## Sabotagem
 
 Teste verde não prova que ele vigia. Devolvendo o `POST` para a montagem da tela (o defeito
-original), `tests/unit/onboarding-escolhe-como-conecta.test.tsx` reprova **4 dos 9 casos** —
+original), `tests/unit/onboarding-chooses-how-to-connect.test.tsx` reprova **4 dos 9 casos** —
 incluindo "escolher conta oficial leva ao canal oficial, e NÃO cria sessão de código".
 
 ## O que este trabalho NÃO fez

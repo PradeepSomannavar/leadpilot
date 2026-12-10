@@ -88,7 +88,7 @@ ran `pnpm install --frozen-lockfile` of 82 packages on the customer's VPS, and n
 `update.sh` never rebuilt it. The product's title feature was the only piece that did not
 received correction. Meanwhile, `CLAUDE.md` stated *"the normal path doesn't build anything
 on VPS"* — true for the app, false for the product.
-- **Verification:** `tests/unit/packaging-artefato-do-cliente.test.ts` fails service
+- **Verification:** `tests/unit/packaging-customer-artefato.test.ts` fails service
 `docker-compose.prod.yml` with `build:` and without `image:`.
 
 ### 2. Publication is an act of the IC, and carries origin
@@ -253,7 +253,7 @@ serves those who have access to the registry; support needs the answer from the 
 is `undefined` — it only exists when the process is born from a `npm`/`pnpm run`. All
 world installation reported `0.1.0`. A field that confidently answers the wrong value is
 worse than a missing field: it turns off the question.
-- **Verification:** `tests/unit/packaging-artefato-do-cliente.test.ts` proves that the version comes
+- **Verification:** `tests/unit/packaging-customer-artefato.test.ts` proves that the version comes
 from `APP_VERSION` (injected into the build via `ARG`) and deprecates the return to `npm_package_version`.
 Measured in the real app: with `APP_VERSION=9.9.9-teste` the endpoint responds `9.9.9-teste`; without her,
 `desconhecido` — never a plausible number.
@@ -464,7 +464,7 @@ from the database. It is the step that most hinders the debut of a new image.
 > `stable`. A conferência do item 8 tinha passado, verde e honesta, cinco minutos
 > antes do ato que a invalidou. **Verificação que roda antes do passo que pode
 > quebrá-la é verificação de nada.** O gatilho foi removido (guarda em
-> `tests/unit/packaging-artefato-do-cliente.test.ts`), e a conferência foi para
+> `tests/unit/packaging-customer-artefato.test.ts`), e a conferência foi para
 > depois — cinto e suspensório, porque o próximo jeito de republicar uma tag ainda
 > não foi inventado.
 
@@ -492,7 +492,7 @@ installed park** covers, and is the only one that the CI suite does not exercise
 | Layer | Artifact | Guarantees |
 |---|---|---|
 | CI (mechanical) | `imagens-ok` in `publish-image.yml` | broken image **fails merge** — check from `main` is required. Measure before trusting: `gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts'` |
-| CI (mechanical) | `tests/unit/packaging-artefato-do-cliente.test.ts` | `build:`-only service, upstream pin loose, `pull_policy` changed and version that lies disapprove |
+| CI (mechanical) | `tests/unit/packaging-customer-artefato.test.ts` | `build:`-only service, upstream pin loose, `pull_policy` changed and version that lies disapprove |
 | CI (mechanical) | `tests/shell/update-guard.test.sh` | update that does not pin the four images fails |
 | CI (mechanical) | `hostgator-setup-kit/test-validators.sh` | installation born in mobile tag fails |
 | Session Gate | item 15 of the Definition of Done (`CLAUDE.md`) | no image/compose/kit task closes without responding |

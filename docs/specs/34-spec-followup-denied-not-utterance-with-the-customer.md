@@ -191,7 +191,7 @@ the test turns red.
 
 - Passing the commercial lock writes the new code; the card shows the new phrase; the dictionaries
 have the key. `tests/invariants/vocabulary-database-x-typescript.test.ts` (bank CHECK equals
-list of TypeScript) and `tests/unit/passagem-motivo-em-portugues.test.ts` (every sentence in
+list of TypeScript) and `tests/unit/handoff-reason-in-portuguese.test.ts` (every sentence in
 Portuguese) cover the new code.
 
 ### On screen (all)

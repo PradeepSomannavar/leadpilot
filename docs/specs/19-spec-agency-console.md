@@ -196,7 +196,7 @@ All observable by a third party. "It is implemented" is not accepted.
 ## 6. Harness requirements
 
 - **Navigation port:** declare the screen in `lib/navigation/registry.ts` (or in the allowlist with
-  written justification) — `tests/unit/navegacao-completude.test.ts` fails screen reachable only by
+  written justification) — `tests/unit/navigation-completeness.test.ts` fails screen reachable only by
   Entered URL.
 - **Architecture map:** represent the new part in `docs/architecture/` with at least two
   edges, as the Living System Checklist requires.

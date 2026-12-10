@@ -1159,13 +1159,13 @@ A label that describes something wrong is more confusing than a technical term. 
 
 ```
 npx vitest run tests/unit/catalog-tools-leigo-friendly.test.ts   → 101 passed
-npx vitest run tests/unit/operacao-do-agente.test.ts              →  19 passed
+npx vitest run tests/unit/operations-agent.test.ts              →  19 passed
 npx vitest run tests/unit/capability-reachable-through-agent.test.ts →  5 passed
 npx tsc --noEmit → exit 0 · npx eslint lib/operations → 0 problemas
 pnpm test:db → install ok · update ok · 412 passed | 1 failed (ver "Medições" abaixo)
 ```
 
-**Sabotage** (`tests/unit/operacao-do-agente.test.ts`, five defects applied one by one):
+**Sabotage** (`tests/unit/operations-agent.test.ts`, five defects applied one by one):
 
 | Sabotage | Failed test |
 |---|---|

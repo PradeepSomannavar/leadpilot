@@ -15,7 +15,7 @@
 # Each entry, and why:
 #   - what `.dockerignore` excludes: it doesn't even enter the build context, so
 #     no Dockerfile sees it. The list below repeats `.dockerignore`,
-#     and tests/unit/pr-mexe-na-imagem.test.ts fails if the two diverge.
+#     and tests/unit/pr-affects-image.test.ts fails if the two diverge.
 #   - `.github/**/*.{yml,yaml,md}`, except publish-image.yml itself: enters the
 #     context (the worker loads it inertly), but no
 #     build step reads YAML or markdown. `.ts` under

@@ -116,14 +116,14 @@ Never write "all in real time" in a spec. Say *who observes* and *what acts*.
 |---|---|
 | What record do I emit? | `event_log` (side effects) · `audit()` from `lib/audit/` → `api_audit_log` · `crm_lead_activities` (lead timeline) |
 | Where do I appear on the screen? | Timeline in the inbox · Radar de Risco (`/app/radar`) · dashboards in `app/app/` |
-| Through which door is it reached? | `lib/navigation/registry.ts` — or an allowlist **with a written justification** in `tests/unit/navegacao-completude.test.ts` |
+| Through which door is it reached? | `lib/navigation/registry.ts` — or an allowlist **with a written justification** in `tests/unit/navigation-completeness.test.ts` |
 | What is my anti-death? | Follow-up engine (`lib/followup/`, `lib/agent-engine/cron/`) + Radar de Risco |
 | What is the AI↔human continuity? | `buildHandoffSummary()` in `lib/agent-engine/agent/human-handoff.ts` |
 | Did I update the map? | `docs/architecture/*.json` (source of truth). **No re-render:** archify 2.11.0 refuses the `architecture` format — see `docs/architecture/README.md` |
 
 **Guidance before implementing:** run `graphify query "<pergunta>"` over `graphify-out/` to discover who the part receives from and whom it should feed — it avoids creating an island out of ignorance of what already exists.
 
-**Mechanical gates wired in:** navigation completeness (`tests/unit/navegacao-completude.test.ts`) · send-chain shape (`tests/unit/before-send-chain-shape.test.ts`) · isolation between organizations (`tests/invariants/`).
+**Mechanical gates wired in:** navigation completeness (`tests/unit/navigation-completeness.test.ts`) · send-chain shape (`tests/unit/before-send-chain-shape.test.ts`) · isolation between organizations (`tests/invariants/`).
 
 **It does not replace other doctrines — run them together:**
 

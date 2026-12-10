@@ -295,7 +295,7 @@ o controlador (`organizations.legal_name`) e o DPO.
 **Anti-patterns proibidos** — string que deveria ser FK (lista `uuid[]` pequena, lida junto com a
 linha e conferida no handler é exceção escrita em `CLAUDE.md`, seção Modelagem); duplicação sem source of truth declarado;
 feature nomeando um provider de canal (gate `pnpm lint:channels`); tela nova sem porta declarada em
-`lib/navigation/registry.ts` (gate `tests/unit/navegacao-completude.test.ts`); `getSession()` no
+`lib/navigation/registry.ts` (gate `tests/unit/navigation-completeness.test.ts`); `getSession()` no
 server; segredo em query string; `throw` cru na borda da API.
 
 ## Important Files

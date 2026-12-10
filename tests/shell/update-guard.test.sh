@@ -43,7 +43,7 @@ export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t.t GIT_COMMITTER_NAME=t GIT_COMMITT
 # failed 4 cases (measured). By deriving, it stops failing — the tests start
 # to agree among themselves on the wrong value, which is the family of the
 # test that measures itself. The protection didn't disappear: it changed place,
-# to `tests/unit/namespace-das-imagens.test.ts`, which asserts the literal ONCE
+# to `tests/unit/images-namespace.test.ts`, which asserts the literal ONCE
 # and checks that the compose, the example `.env` and the publication workflow
 # say the same. If you ended up here looking for namespace custody, this is it.
 NS="$(sed -n 's/^IMG_NS="\(.*\)"$/\1/p' "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../hostgator-setup-kit" && pwd)/_common.sh" | head -1)"

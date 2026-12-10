@@ -608,7 +608,7 @@ Proof: `tests/invariants/take-over-interrupts-turn.test.ts` and
 `tests/unit/dispose-job-after-failure.test.ts` and `lib/followup/send-fixed-text.test.ts`
 for actual layout and inline shipping;
 `tests/unit/take-over-interrupts-turn.test.ts`,
-`tests/unit/pessoa-marca-fora-da-grade.test.ts` and
+`tests/unit/person-branding-grade-outside.test.ts` and
 `tests/unit/send-by-bubble-verifies-once.test.ts` for the boundary and handlers.
 The existing spec `tests/e2e/inbox-who-sends.spec.ts` adds proof of
 revocation on Assume click and persistence after Return. Actual model and shipping

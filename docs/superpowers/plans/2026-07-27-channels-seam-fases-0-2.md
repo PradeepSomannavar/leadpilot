@@ -52,7 +52,7 @@
 | `app/api/v1/messages/_handler.ts` | **Modificar.** Passa a resolver o adapter em vez de `getWahaClient()` direto. |
 | `scripts/lint-channels.ts` | **Create.** Deprecate provider name outside of `lib/channels/`. |
 | `tests/unit/channel-capability-matrix.test.ts` | **Create.** Exhaustive capability × provider matrix. **In `tests/unit/`, not `tests/invariants/`** — see warning below. |
-| `tests/unit/pacing-cortesia-vs-antiban.test.ts` | **Create.** Invariant 3 of the doctrine. |
+| `tests/unit/pacing-courtesy-vs-antiban.test.ts` | **Create.** Invariant 3 of the doctrine. |
 
 ---
 
@@ -157,7 +157,7 @@ git commit -m "test(canais): baseline de regressão da jornada WAHA antes do sea
 
 **Files:**
 - Modify: `lib/agent-engine/pacing/engine.ts` (`decidePacing`, `PacingInput`)
-- Test: `tests/unit/pacing-cortesia-vs-antiban.test.ts`
+- Test: `tests/unit/pacing-courtesy-vs-antiban.test.ts`
 
 **Interfaces:**
 - Consumes: `PacingKnobs` from `lib/agent-engine/pacing/defaults.ts` (unchanged).
@@ -168,7 +168,7 @@ git commit -m "test(canais): baseline de regressão da jornada WAHA antes do sea
 - [ ] **Step 1: Write the test that fails**
 
 ```ts
-// tests/unit/pacing-cortesia-vs-antiban.test.ts
+// tests/unit/pacing-courtesy-vs-antiban.test.ts
 import { describe, expect, it } from 'vitest';
 import { decidePacing } from '@/lib/agent-engine/pacing/engine';
 import { PACING_DEFAULTS } from '@/lib/agent-engine/pacing/defaults';
@@ -263,7 +263,7 @@ Re-run the Task 0 journey (steps 4 and 5). Compare new `gates.csv` with the base
 - [ ] **Step 6: HANDOFF + commit**
 
 ```bash
-git add lib/agent-engine/pacing/engine.ts tests/unit/pacing-cortesia-vs-antiban.test.ts HANDOFF-canais-oficial.md
+git add lib/agent-engine/pacing/engine.ts tests/unit/pacing-courtesy-vs-antiban.test.ts HANDOFF-canais-oficial.md
 git commit -m "fix(canais): horário comercial deixa de ser desarmado junto com o anti-ban"
 ```
 

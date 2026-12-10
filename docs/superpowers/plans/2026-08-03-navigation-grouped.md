@@ -32,8 +32,8 @@
 | `components/shell/NavHub.tsx` | Renders a sectioned hub from the registry. Consumed by `/app/ai` and `/app/settings` |
 | `components/shell/CommandPalette.tsx` | ⌘K palette about `dialog` + `input` |
 | `app/app/ai/page.tsx` | AI Hub (the route does not exist today) |
-| `tests/unit/navegacao-registry.test.ts` | Pure projections |
-| `tests/unit/navegacao-completude.test.ts` | **Enforcement**: route↔registration in both directions |
+| `tests/unit/navigation-registry.test.ts` | Pure projections |
+| `tests/unit/navigation-completeness.test.ts` | **Enforcement**: route↔registration in both directions |
 
 **Modify:**
 
@@ -55,7 +55,7 @@
 ### Task 1: O registro
 
 **Files:**
-- Create: `lib/navigation/registry.ts`, `tests/unit/navegacao-registry.test.ts`
+- Create: `lib/navigation/registry.ts`, `tests/unit/navigation-registry.test.ts`
 - Modify: `lib/ui/icons.ts`
 
 **Produced interfaces** (the rest of the plan depends on these exact names):
@@ -137,8 +137,8 @@ organizacao    /app/settings/api-tokens API Tokens        admin    Lock         
 Sections: AI uses `Montar o agente` / `Ensinar o agente` / `Acompanhar o agente`. Organization uses `Sua conta` / `Sua empresa` / `Dados e acesso`. The Organization hub link (`Configurações`) is injected by the sidebar from `NavGroup.hub`, it is not a duplicate target.
 
 - [ ] **Step 1** — add the 5 icons to `lib/ui/icons.ts`, keeping the file section comments.
-- [ ] **Step 2** — write `tests/unit/navegacao-registry.test.ts` covering: (a) `canSee` denies manager in destination admin and always accepts platform admin; (b) `sidebarGroups` returns only `sidebar:true`, in the order of `NAV_GROUPS`, and **omits group that was left empty** due to permission; (c) `hubSections("ia", …)` returns the 3 sections in the declared order; (d) duplicate href in the registry is an error.
-- [ ] **Step 3** — run: `pnpm vitest run tests/unit/navegacao-registry.test.ts`. Expected: **FAIL** (module does not exist).
+- [ ] **Step 2** — write `tests/unit/navigation-registry.test.ts` covering: (a) `canSee` denies manager in destination admin and always accepts platform admin; (b) `sidebarGroups` returns only `sidebar:true`, in the order of `NAV_GROUPS`, and **omits group that was left empty** due to permission; (c) `hubSections("ia", …)` returns the 3 sections in the declared order; (d) duplicate href in the registry is an error.
+- [ ] **Step 3** — run: `pnpm vitest run tests/unit/navigation-registry.test.ts`. Expected: **FAIL** (module does not exist).
 - [ ] **Step 4** — write `lib/navigation/registry.ts`.
 - [ ] **Step 5** — run the same command. Expected: **PASS**.
 - [ ] **Step 6** — `pnpm typecheck && pnpm lint`; commit `feat(nav): registro único de navegação`.
@@ -147,7 +147,7 @@ Sections: AI uses `Montar o agente` / `Ensinar o agente` / `Acompanhar o agente`
 
 ### Task 2: The test that stops the mess from coming back
 
-**Files:** Create `tests/unit/navegacao-completude.test.ts`
+**Files:** Create `tests/unit/navigation-completeness.test.ts`
 
 **Consumes:** `NAV_DESTINATIONS` (Task 1).
 
@@ -167,7 +167,7 @@ Testing is the core of the "I don't want to rearrange every time" request. Two s
 Routes with `[` in the path are ignored by rule, not by allowlist.
 
 - [ ] **Step 1** — write the test.
-- [ ] **Step 2** — run: `pnpm vitest run tests/unit/navegacao-completude.test.ts`. Expected: **PASS**.
+- [ ] **Step 2** — run: `pnpm vitest run tests/unit/navigation-completeness.test.ts`. Expected: **PASS**.
 - [ ] **Step 3 — prove that it bites.** Comment a registry entry (e.g.: `/app/ai/usage`), run again. Expected: **FAIL** naming route orphaned. Restore. *A test that never turns red proves nothing* — this step is not optional.
 - [ ] **Step 4** — commit `test(nav): CI falha quando nasce tela sem porta`.
 

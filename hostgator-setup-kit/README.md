@@ -205,7 +205,7 @@ A wiki, a landing page, an n8n on the same server where the CRM already runs: **
 - ./caddy-sites:/etc/caddy/sites:ro
 ```
 
-The `import` path and the bind mount target are the same — and the `tests/unit/ponto-de-extensao-do-caddy.test.ts` ruler disapproves any of the two that changes alone, because if they diverge, Caddy continues validating and only warns in the log (then the file exists, the subdomain does not respond and no one explains).
+The `import` path and the bind mount target are the same — and the `tests/unit/point-of-caddy-extension.test.ts` ruler disapproves any of the two that changes alone, because if they diverge, Caddy continues validating and only warns in the log (then the file exists, the subdomain does not respond and no one explains).
 
 How to do it:
 

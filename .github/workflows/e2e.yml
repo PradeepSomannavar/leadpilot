@@ -513,7 +513,7 @@ jobs:
     # repositório** — o que é pior que não dizer nada, porque manda quem lê
     # obedecer a prosa e desobedecer o gate.
     #
-    # `tests/unit/preambulo-do-ci-nao-come-o-relogio.test.ts` guarda os tetos
+    # `tests/unit/preambulo-of-ci-not-come-the-clock.test.ts` guarda os tetos
     # num mapa `TETOS` de `{minutos, razao}`: o teto **pode** subir, desde que a
     # razão seja escrita e versionada ali. Catraca com justificativa, não
     # proibição. E é o único lugar do repo onde essa decisão fica auditável.

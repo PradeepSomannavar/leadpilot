@@ -241,7 +241,7 @@ never shows a link that dies at /403"*.
 
 ### 2.3 The repository ALREADY WROTE that this is a hole
 
-`tests/unit/navegacao-completude.test.ts:43-44`, na `NAV_ALLOWLIST`:
+`tests/unit/navigation-completeness.test.ts:43-44`, na `NAV_ALLOWLIST`:
 
 ```ts
 "/app/settings/atualizacao":
@@ -962,7 +962,7 @@ which of the two it is.
 ## What I DIDN'T measure
 
 1. **I haven't run any tests.** Nothing here is "CI pass/fail" observed — the
-statements about `tests/unit/navegacao-completude.test.ts` (§2.4) are reading the
+statements about `tests/unit/navigation-completeness.test.ts` (§2.4) are reading the
 test code, not execution. An entry `/admin` in the catalog was **not
    added or run** to observe the red result.
 2. **I didn't open any screens.** Zero visual evidence, zero Playwright. Everything is reading

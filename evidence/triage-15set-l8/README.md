@@ -160,4 +160,4 @@ screen does not render for it; the action itself is covered by unity.
 real official.
 - O Google Schedule as an occupation, on any of the days.
 - AI marking only on the grid: there is no AI key in this environment; covered by
-`tests/unit/pessoa-marca-fora-da-grade.test.ts`.
+`tests/unit/person-branding-grade-outside.test.ts`.

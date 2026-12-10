@@ -20,7 +20,7 @@
 -- tentar chamá-la — e este texto é org-wide, servido por keyword, sem saber quais
 -- capacidades o agente tem ligadas.
 --
--- ⚠️ MESMA FORMA da 0191, e pelo mesmo motivo: `tests/unit/playbook-cita-a-ferramenta.test.ts`
+-- ⚠️ MESMA FORMA da 0191, e pelo mesmo motivo: `tests/unit/playbook-cites-to-tool.test.ts`
 -- extrai os corpos semeados pelo padrão exato `values (null, '<nome>', ..., $body$...$body$)`.
 -- Trocar o delimitador ou mover o corpo para uma variável faz a varredura não achar
 -- este playbook — e o gate fica VERDE por vacuidade.

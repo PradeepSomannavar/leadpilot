@@ -225,7 +225,7 @@ Scope v1: **navigation only**. It doesn't search for contacts, conversations or 
 
 ### 9.1 The test
 
-`tests/unit/navegacao-completude.test.ts` — static, without Postgres, runs in CI job `verify`:
+`tests/unit/navigation-completeness.test.ts` — static, without Postgres, runs in CI job `verify`:
 
 1. Scans `app/app/**/page.tsx` and derives the route for each.
 2. Ignores dynamic segments (`[id]`) and whatever is in `NAV_ALLOWLIST` (legacy redirects, detail screens).

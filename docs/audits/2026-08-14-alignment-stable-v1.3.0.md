@@ -10,7 +10,7 @@ two things, so the same commit was built twice (19:53 and 19:58 of 2026-08-13).
 The second run moved `1.3.0` and `1.3` to the new build and **did not** move `stable`, which stayed in the
 previous build. `revision` and `version` were identical across the six manifests; just `created`
 differed. Trigger removed on PR #251, with guard in
-`tests/unit/packaging-artefato-do-cliente.test.ts`.
+`tests/unit/packaging-customer-artefato.test.ts`.
 
 ## How it was done
 

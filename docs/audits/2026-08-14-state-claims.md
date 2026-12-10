@@ -1093,7 +1093,7 @@ grep -oE 'label: "[^"]+"' lib/navigation/registry.ts | sed 's/label: //'
 **Measures with:**
 
 ```bash
-npx vitest run tests/unit/navegacao-completude.test.ts ; sed -n '19,46p' tests/unit/navegacao-completude.test.ts
+npx vitest run tests/unit/navigation-completeness.test.ts ; sed -n '19,46p' tests/unit/navigation-completeness.test.ts
 ```
 
 **Deu:**
@@ -1102,7 +1102,7 @@ npx vitest run tests/unit/navegacao-completude.test.ts ; sed -n '19,46p' tests/u
 Tests 6 passed (6). ESCOPO declarado: "só app/app/** ... O admin de plataforma (app/admin/), o onboarding e as páginas públicas têm navegação própria". NAV_ALLOWLIST com 7 rotas isentas.
 ```
 
-**Suggestion:** (pt-br: declare the scope and the allowlist.) Ready text: "Every `app/app/**` screen has a door in the navigation — or an entry in the allowlist of `tests/unit/navegacao-completude.test.ts` with a written justification. CI fails a new screen that has neither."
+**Suggestion:** (pt-br: declare the scope and the allowlist.) Ready text: "Every `app/app/**` screen has a door in the navigation — or an entry in the allowlist of `tests/unit/navigation-completeness.test.ts` with a written justification. CI fails a new screen that has neither."
 
 ### L308 · FALSE · high severity · active-required
 
@@ -1358,7 +1358,7 @@ grep -oE 'label: "[^"]+"' lib/navigation/registry.ts | sed 's/label: //'
 **Measures with:**
 
 ```bash
-npx vitest run tests/unit/navegacao-completude.test.ts ; sed -n '19,46p' tests/unit/navegacao-completude.test.ts
+npx vitest run tests/unit/navigation-completeness.test.ts ; sed -n '19,46p' tests/unit/navigation-completeness.test.ts
 ```
 
 **Deu:**
@@ -1367,7 +1367,7 @@ npx vitest run tests/unit/navegacao-completude.test.ts ; sed -n '19,46p' tests/u
 Tests 6 passed (6). ESCOPO: "só app/app/**"; NAV_ALLOWLIST com 7 rotas isentas.
 ```
 
-**Suggestion:** (pt-br: declare the scope and the allowlist.) Ready text: "Every screen of `app/app/**` has a door on navigation — or an entry in the allowlist of `tests/unit/navegacao-completude.test.ts` with written justification. The CI reprueba a new screen that doesn't have anything to do with it."
+**Suggestion:** (pt-br: declare the scope and the allowlist.) Ready text: "Every screen of `app/app/**` has a door on navigation — or an entry in the allowlist of `tests/unit/navigation-completeness.test.ts` with written justification. The CI reprueba a new screen that doesn't have anything to do with it."
 
 ### L309 · FALSE · high severity · active-required
 
@@ -1642,7 +1642,7 @@ grep -oE 'label: "[^"]+"' lib/navigation/registry.ts | sed 's/label: //'
 **Measures with:**
 
 ```bash
-npx vitest run tests/unit/navegacao-completude.test.ts ; sed -n '19,46p' tests/unit/navegacao-completude.test.ts
+npx vitest run tests/unit/navigation-completeness.test.ts ; sed -n '19,46p' tests/unit/navigation-completeness.test.ts
 ```
 
 **Deu:**
@@ -1653,7 +1653,7 @@ MAS: "ESCOPO: só `app/app/**` — a navegação do tenant. O admin de plataform
 E `const NAV_ALLOWLIST` tem 7 rotas isentas (/app, /app/ai/agents/new, /app/team/invite, /app/settings/tenant/whatsapp, /app/settings/canal-oficial, /app/settings/templates, /app/settings/atualizacao).
 ```
 
-**Suggestion:** Every `app/app/**` screen has a port in the navigation — or an entry in the `tests/unit/navegacao-completude.test.ts` allowlist with written justification. The IC disapproves new screens that have neither one thing nor the other.
+**Suggestion:** Every `app/app/**` screen has a port in the navigation — or an entry in the `tests/unit/navigation-completeness.test.ts` allowlist with written justification. The IC disapproves new screens that have neither one thing nor the other.
 
 ### L307 · FALSA · gravidade baixa · contagem
 
@@ -2052,12 +2052,12 @@ grep -rn 'IMAGE_NAME' .github/ ; grep -n 'images:' .github/workflows/publish-ima
 
 ### L46 · FALSA · gravidade media · sobre-o-codigo
 
-> the tests that match the string (`tests/shell/update-guard.test.sh`, `hostgator-setup-kit/test-validators.sh`, `tests/unit/packaging-artefato-do-cliente.test.ts`)
+> the tests that match the string (`tests/shell/update-guard.test.sh`, `hostgator-setup-kit/test-validators.sh`, `tests/unit/packaging-customer-artefato.test.ts`)
 
 **Measures with:**
 
 ```bash
-grep -c 'melgarafael' tests/unit/packaging-artefato-do-cliente.test.ts ; grep -rln 'ghcr.io/melgarafael' --exclude-dir=node_modules . | grep -E 'tests/|hostgator-setup-kit/test'
+grep -c 'melgarafael' tests/unit/packaging-customer-artefato.test.ts ; grep -rln 'ghcr.io/melgarafael' --exclude-dir=node_modules . | grep -E 'tests/|hostgator-setup-kit/test'
 ```
 
 **Deu:**
@@ -2068,9 +2068,9 @@ tests/shell/update-guard.test.sh
 hostgator-setup-kit/test-validators.sh
 ```
 
-**Suggestion:** ... the tests that match the string (`tests/shell/update-guard.test.sh`, `hostgator-setup-kit/test-validators.sh`) and the docs — **plus** the `.env` of each live installation, which is the part that no commit reaches. (`tests/unit/packaging-artefato-do-cliente.test.ts` goes into the cost for another reason: it stores the compose shape and workflow triggers, not the namespace string.) Ruler to double-check before quoting this paragraph: `grep -rln "ghcr.io/melgarafael" --exclude-dir=node_modules .`
+**Suggestion:** ... the tests that match the string (`tests/shell/update-guard.test.sh`, `hostgator-setup-kit/test-validators.sh`) and the docs — **plus** the `.env` of each live installation, which is the part that no commit reaches. (`tests/unit/packaging-customer-artefato.test.ts` goes into the cost for another reason: it stores the compose shape and workflow triggers, not the namespace string.) Ruler to double-check before quoting this paragraph: `grep -rln "ghcr.io/melgarafael" --exclude-dir=node_modules .`
 
-**Becomes a test:** tests/unit/packaging-artefato-do-cliente.test.ts: it("the ADR only lists files that contain the string as a namespace guard") — for each path mentioned in §D1 as a test that 'matches the string', require grep('ghcr.io/melgarafael') > 0
+**Becomes a test:** tests/unit/packaging-customer-artefato.test.ts: it("the ADR only lists files that contain the string as a namespace guard") — for each path mentioned in §D1 as a test that 'matches the string', require grep('ghcr.io/melgarafael') > 0
 
 ### L126 · FALSA · gravidade alta · pendencia
 
@@ -2090,7 +2090,7 @@ verify, build-and-size, invariants, e2e, imagens-ok
 
 **Suggestion:** **We also gained the gate:** `imagens-ok` is a mandatory status check for `main` — merges with a broken image do not pass. Ruler, because this line has spent a whole day stating the opposite after the check already blocked: ```console $ gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")' verify, build-and-size, invariants, e2e, imagens-ok ``` In PR the image is built and discarded: the gate is the build, not the publication (`push: ${{ github.event_name != 'pull_request' }}`).
 
-**Turns into a test:** tests/unit/packaging-artefato-do-cliente.test.ts: it("the ADR does not state that imagens-ok is non-blocking") — read docs/adr/0001-packaging-and-distribution.md and fail if married /images-ok[^\n]*(does not block|not yet|enter the protection branch)/i, since the job exists in .github/workflows/publish-image.yml
+**Turns into a test:** tests/unit/packaging-customer-artefato.test.ts: it("the ADR does not state that imagens-ok is non-blocking") — read docs/adr/0001-packaging-and-distribution.md and fail if married /images-ok[^\n]*(does not block|not yet|enter the protection branch)/i, since the job exists in .github/workflows/publish-image.yml
 
 ### L144 · FRAGIL · gravidade baixa · contagem
 
@@ -2181,7 +2181,7 @@ grep -n -A12 'matrix:' .github/workflows/publish-image.yml | grep 'name:'
 
 **Suggestion:** | Examples | `deskcommcrm`, `deskcomm-worker`, `deskcomm-scheduler` |
 
-**Becomes a test:** tests/unit/packaging-artefato-do-cliente.test.ts: the entire `name:` of the publish-image.yml matrix appears cited in docs/doctrine/packaging.md — a fourth image, one day, enters the gate and disappears from the doctrine
+**Becomes a test:** tests/unit/packaging-customer-artefato.test.ts: the entire `name:` of the publish-image.yml matrix appears cited in docs/doctrine/packaging.md — a fourth image, one day, enters the gate and disappears from the doctrine
 
 ### L51 · FRAGIL · gravidade media · sobre-o-codigo
 
@@ -2371,7 +2371,7 @@ verify, build-and-size, invariants, e2e, imagens-ok
 
 **Suggestion:** | CI (mechanical) | `imagens-ok` in `publish-image.yml` | broken image fails the merge — check from `main` is required. Check the source before trusting this line: `gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts'` |
 
-**Test becomes:** tests/unit/packaging-artefato-do-cliente.test.ts: the text of docs/doctrine/packaging.md and CONTRIBUTING.md cannot contain /as soon as the check enters|still does not block merge|not yet mandatory/ — freezes the pending sentence that has already rotted twice in this same file
+**Test becomes:** tests/unit/packaging-customer-artefato.test.ts: the text of docs/doctrine/packaging.md and CONTRIBUTING.md cannot contain /as soon as the check enters|still does not block merge|not yet mandatory/ — freezes the pending sentence that has already rotted twice in this same file
 
 
 ## `docs/index.md` — 10
@@ -3018,7 +3018,7 @@ _common.sh:638  printf '\nNUVEMSHOP_OAUTH_ENCRYPTION_KEY=%s\n' "$key" >> "$envfi
 
 **Hint:** `update.sh` rewrites **six** image keys in `.env` — `APP_IMAGE`, `APP_PULL_POLICY`, `WORKER_IMAGE`, `WORKER_PULL_POLICY`, `SCHEDULER_IMAGE`, `SCHEDULER_PULL_POLICY` (all in `gravar_imagens`, `hostgator-setup-kit/_common.sh`) — and adds `NUVEMSHOP_OAUTH_ENCRYPTION_KEY` if it is missing. Everything else remains intact, including what the operator added by hand. Check it out without depending on this number: `diff /root/.env.antes-remediacao .env`.
 
-**Test becomes:** tests/unit/packaging-artefato-do-cliente.test.ts: extract the keys that `gravar_imagens` writes to `_common.sh` and assert `expect(chaves).toEqual(['APP_IMAGE','APP_PULL_POLICY','WORKER_IMAGE','WORKER_PULL_POLICY','SCHEDULER_IMAGE','SCHEDULER_PULL_POLICY'])` — whoever adds the fourth image fails and will update the runbook.
+**Test becomes:** tests/unit/packaging-customer-artefato.test.ts: extract the keys that `gravar_imagens` writes to `_common.sh` and assert `expect(chaves).toEqual(['APP_IMAGE','APP_PULL_POLICY','WORKER_IMAGE','WORKER_PULL_POLICY','SCHEDULER_IMAGE','SCHEDULER_PULL_POLICY'])` — whoever adds the fourth image fails and will update the runbook.
 
 ### L286 · FALSA · gravidade media · pendencia
 

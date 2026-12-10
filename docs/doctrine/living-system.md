@@ -166,7 +166,7 @@ First pass anchored in the graph (`graphify`) + `docs/architecture/`. The doctri
 | Session Gate | "Living System Checklist" item in DoD (`CLAUDE.md`) | No task closes without completing the checklist |
 | Persistent context | Project memory | Future sessions carry the doctrine |
 | Living map | archify + graphify | New part appears with ≥2 edges |
-| **CI (mechanical)** | `tests/unit/navegacao-completude.test.ts` | **Screen without port fails the build** |
+| **CI (mechanical)** | `tests/unit/navigation-completeness.test.ts` | **Screen without port fails the build** |
 
 **Future rung (optional, not built):** mechanical enforcement via CI/hook — e.g.: test that requires every new tenant-aware table to declare its activity log strategy. *Mindset* gates live better in skill+DoD (habit) than in fragile hook (noise). Add only if the doctrine starts to leak into practice.
 

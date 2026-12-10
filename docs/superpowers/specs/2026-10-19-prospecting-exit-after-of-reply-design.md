@@ -25,7 +25,7 @@ Se não quiser mais receber mensagens, responda PARAR.
 
 The person who assembles this is `comSaida()` (`lib/prospecting/exit-footer.ts`), called in one place,
 `lib/prospecting/worker.ts:291` (`body: comSaida(generated.texto, locale)`), and watched by
-`tests/unit/prospeccao-oferece-saida-e-a-saida-funciona.test.ts`.
+`tests/unit/prospecting-offers-exit-and-to-exit-works.test.ts`.
 
 The right phrase at the right time depends on the **approach strategy** of the prospect, and the
 product today only knows one. Three real strategies:
@@ -312,7 +312,7 @@ From the campaign dashboard:
 
 | test | what proves | sabotage that has to turn red |
 |---|---|---|
-| `tests/unit/prospeccao-oferece-saida-e-a-saida-funciona.test.ts` (updated) | `first_message` keeps sending `comSaida`; old config looks like `first_message` | change Zod's pattern |
+| `tests/unit/prospecting-offers-exit-and-to-exit-works.test.ts` (updated) | `first_message` keeps sending `comSaida`; old config looks like `first_message` | change Zod's pattern |
 | `lib/prospecting/schema` (new cases) **[not implemented in this PR; depends on maintainer's decision]** | `off` no acceptance → rejected; accepted in non-`off` mode → rejected; `exit_offer_risk_accepted_by` in the body → rejected (`.strict()`) | remove the `superRefine` |
 | `tests/unit/prospecting-worker.test.ts` (new cases) | late: body is the raw text **and** the instruction has the phrase "no offer"; `off`: raw text without the phrase; default: `exit_offered_at` recorded | remove the phrase from the instruction; remove `comSaida` from the default branch |
 | `lib/prospecting/exit-configurable.test.ts` | 2nd: the 1st automatic sending after opening takes it, the next one does not; 3rd: only the 2nd after opening (**[removed by decision of the maintainer (doc 170 = B, 20/10): only the 1st and 2nd]**); `>=` covers the target that could not be taken; undo returns count and reservation; `first_message` and `off` do not count | exchange `>=` for `=`; remove `exit_offered_at is null` |

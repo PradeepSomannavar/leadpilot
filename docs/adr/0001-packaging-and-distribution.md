@@ -43,9 +43,9 @@ the classic problem of updating the updater.
 **Measured cost of a future migration:** the namespace is in one constant
 (`IMG_NS` in `hostgator-setup-kit/_common.sh`), each service default in `docker-compose.prod.yml`,
 `.env.hostgator.example`, and the docs — **plus** the `.env` of every running installation,
-which no commit can reach. `tests/unit/namespace-das-imagens.test.ts` checks internal
+which no commit can reach. `tests/unit/images-namespace.test.ts` checks internal
 consistency; in CI, the independent check in
-`tests/unit/namespace-das-imagens-runtime-owner.test.ts` compares the owner in `IMG_NS` with
+`tests/unit/images-runtime-owner-namespace.test.ts` compares the owner in `IMG_NS` with
 `GITHUB_REPOSITORY_OWNER`, a runner value that does not come from the PR checkout. Since
 18/09/2026, the first test defers to the second: it does not enforce the namespace on runs
 **within a fork** (owner decision, option (a) — a fork publishing its own images is not our

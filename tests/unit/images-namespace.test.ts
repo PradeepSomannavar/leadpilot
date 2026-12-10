@@ -171,7 +171,7 @@ describe("ratchet: no one repeats the namespace anymore", () => {
     ".env.hostgator.example",
     "triage/instrumentos/tests/fixtures/promises-reais.json",
     "tests/unit/_identity-of-this-repo.ts",
-    "tests/unit/namespace-das-imagens.test.ts",
+    "tests/unit/images-namespace.test.ts",
     ".env",
     ".env.local",
   ]);

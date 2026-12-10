@@ -172,7 +172,7 @@ nowhere. Meanwhile, `CLAUDE.md` stated that "the normal path does not build anyt
 VPS" — true for the app, false for the product.
 
 Solved by publishing `deskcomm-worker` and `deskcomm-scheduler` as images, with gate in
-`tests/unit/packaging-artefato-do-cliente.test.ts`. Law in
+`tests/unit/packaging-customer-artefato.test.ts`. Law in
 [`doctrine/packaging.md`](doctrine/packaging.md); decisions in
 [`adr/0001-packaging-e-distribuicao.md`](adr/0001-packaging-e-distribuicao.md).
 

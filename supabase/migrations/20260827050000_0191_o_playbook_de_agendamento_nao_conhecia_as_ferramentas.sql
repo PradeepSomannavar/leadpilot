@@ -30,7 +30,7 @@
 -- não se edita, publica-se outra e repointa-se. É o que este bloco faz.
 --
 -- ⚠️ A FORMA `values (null, '<nome>', ..., $body$...$body$, ...)` NÃO É ESTILO. O gate
--- `tests/unit/playbook-cita-a-ferramenta.test.ts` extrai os corpos semeados por esse padrão
+-- `tests/unit/playbook-cites-to-tool.test.ts` extrai os corpos semeados por esse padrão
 -- exato. Trocar o delimitador ou mover o corpo para uma variável faz a varredura não achar
 -- este playbook — e o gate fica VERDE por vacuidade, que é o pior verde que existe.
 

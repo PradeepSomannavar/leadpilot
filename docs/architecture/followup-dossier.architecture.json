@@ -511,7 +511,7 @@
       "title": "Por que o dossiê é rota e não painel",
       "items": [
         "É endereço que se manda para um colega (\"olha o que aconteceu com este lead\") e sobrevive ao F5 no meio de uma intervenção.",
-        "Como o segmento é `[id]`, `tests/unit/navegacao-completude.test.ts` não cobra porta de menu: tela de detalhe se alcança pela lista, e a lista é a aba Fila.",
+        "Como o segmento é `[id]`, `tests/unit/navigation-completeness.test.ts` não cobra porta de menu: tela de detalhe se alcança pela lista, e a lista é a aba Fila.",
         "A promessa (`cron_jobs`) NÃO ganha link: ela é uma linha só — um horário e um motivo — e um link para uma tela vazia ensinaria que o dossiê às vezes não funciona."
       ]
     }

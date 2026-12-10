@@ -12,11 +12,11 @@ const ALLOWED: Record<string, string> = {
     "cria e apaga fragmentos num repositório git TEMPORÁRIO (mkdtemp) para exercitar a guarda da release",
   "tests/unit/guard-of-release-recognizes-the-cutoff.test.ts":
     "cria e apaga fragmentos num repositório git TEMPORÁRIO (mkdtemp) para exercitar o reconhecimento do corte",
-  "tests/unit/pr-alcanca-o-e2e.test.ts":
+  "tests/unit/pr-affects-e2e.test.ts":
     "o nome é só uma string numa lista de caminhos alterados, entrada da função pura que decide o e2e",
-  "tests/unit/pr-mexe-na-imagem.test.ts":
+  "tests/unit/pr-affects-image.test.ts":
     "o nome é só uma string numa lista de caminhos alterados, entrada da função pura que decide o build da imagem",
-  "tests/unit/pr-mexe-no-piso-do-postgres.test.ts":
+  "tests/unit/pr-affects-postgres-floor.test.ts":
     "o nome é só uma string numa lista de caminhos alterados, entrada da função pura que decide a matriz do Postgres",
 };
 

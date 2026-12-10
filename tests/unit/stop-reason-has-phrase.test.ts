@@ -25,7 +25,7 @@ const HOW_CONSERTAR =
   `${SCREEN}, no formato motivo: "frase em português", e a mesma frase em ` +
   'lib/i18n/dicionario.ts como "frase em português": { es: "frase en español" }. ' +
   "Se o motivo não deveria chegar à tela (identificador de wire), tire-o do `detail.reason`. " +
-  "Confira com: pnpm test:unit tests/unit/motivo-de-parada-tem-frase.test.ts";
+  "Confira com: pnpm test:unit tests/unit/stop-reason-has-phrase.test.ts";
 
 const ORIGENS: SourceDeclaration[] = [
   {

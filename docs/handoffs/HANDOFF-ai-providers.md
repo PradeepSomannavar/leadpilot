@@ -105,7 +105,7 @@ Distribution: 15 points pass through the seam (`purpose`), 8 are outside it.
 `runAgentTurn`, which outputs `agent_turn`. It would have become a ghost spot in the
 panel. Therefore, the test scans the code in both directions.
 
-**Test (`tests/unit/pontos-de-ia-completude.test.ts`, 13 tests):**
+**Test (`tests/unit/ai-points-completude.test.ts`, 13 tests):**
 
 | Sabotage | Expected failures | Measurements |
 |---|---|---|
@@ -136,7 +136,7 @@ Zero is indistinguishable from "everything is in order."
   one-point model, with the **origin returned along with the value**. To see
   How many are there today without relying on this line:
   `grep -A8 'export type OrigemDaEscolha' lib/ai/points/resolver.ts`.
-- `tests/unit/pontos-de-ia-resolver.test.ts` (21 tests) and
+- `tests/unit/ai-points-resolver.test.ts` (21 tests) and
   `tests/invariants/ai-purpose-bindings.test.ts` (8 tests).
 
 **The decided precedence** (from strongest to weakest):
@@ -283,7 +283,7 @@ who installed it. Tokens at zero and cost at NULL in the error line.
 ```bash
 cd ~/DeskcommCRM-provedores
 git fetch origin && git merge origin/main     # doutrina de higiene de branches
-npx vitest run tests/unit/pontos-de-ia-completude.test.ts
+npx vitest run tests/unit/ai-points-completude.test.ts
 ```
 
 Next step: **Front 1**, starting with the migration of `ai_purpose_bindings` and

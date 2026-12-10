@@ -528,7 +528,7 @@ jobs:
           # classifique os `cancelled` e só então recalibre.
           #
           # A catraca que impede este número de subir sem razão escrita está em
-          # tests/unit/preambulo-do-ci-nao-come-o-relogio.test.ts (`ORCAMENTOS`).
+          # tests/unit/preambulo-of-ci-not-come-the-clock.test.ts (`ORCAMENTOS`).
           ORCAMENTO_MIN: "12"
         run: |
           set -euo pipefail
@@ -651,7 +651,7 @@ jobs:
     timeout-minutes: 45
     # 30 → 45 em 10/11/2026 (doc de decisão 302): cortada por relógio aos 30 min
     # no pg15 e no pg17, também na `main`. Razão inteira em
-    # tests/unit/preambulo-do-ci-nao-come-o-relogio.test.ts (TETOS).
+    # tests/unit/preambulo-of-ci-not-come-the-clock.test.ts (TETOS).
     # RUNNERS PRÓPRIOS (VPS `deskcomm-vps`, aprovados pelo dono em 12/11/2026).
     # Por quê: a fila do Actions (teto de jobs simultâneos) segura esta matriz,
     # que é a perna mais longa do CI. Dois runners numa VPS dedicada

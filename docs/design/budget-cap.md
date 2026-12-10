@@ -771,7 +771,7 @@ dump. `revoke from public` does not remove the second one; `revoke from anon` do
 **It is the ONLY definition of product expense.** The gate calls it within `SQL_ORCAMENTO`;
 `getBudgetStatus` calls it by RPC; the admin panels call it. There is no inline query
 `sum(cost_cents)` nowhere — watched by
-`tests/unit/orcamento-uma-regua-de-gasto.test.ts`. (This corrects a contradiction in the drawing
+`tests/unit/budget-one-gasto-dunning-schedule.test.ts`. (This corrects a contradiction in the drawing
 winner, which promised "the SAME query" and then proposed an invariant calibrating **two**
 queries against each other: anti-pattern 2 with test at the top, just at the number where the
 protection is supported.)
@@ -837,7 +837,7 @@ Rule of this section: **test that does not fail under sabotage does not enter.**
 sabotage and the count of failures **predicted before** sabotaging (wrong prediction is a sign
 that the test measures something else).
 
-### 4.1 `tests/unit/orcamento-decisao.test.ts` — the first PR artifact
+### 4.1 `tests/unit/budget-decision.test.ts` — the first PR artifact
 
 **Save:** the seven refusals of `decidirOrcamento`, one variable per case.
 
@@ -868,7 +868,7 @@ and the two files that quote `monthly_budget_cents`
 get in the way. A change in semantics today goes through `verify`, `invariants`,
 `build-and-size` and `e2e` green.
 
-### 4.2 `tests/unit/orcamento-chave-de-emergencia.test.ts`
+### 4.2 `tests/unit/budget-emergencia-key.test.ts`
 
 **Guard:** `normalizarChaveDeOrcamento`. `off|false|0|no|nao|não|OFF|" off "` → `'off'`;
 `avisar|warn` → `'avisar'`; `on|""|undefined|"xpto"` → `'on'`. And — the case that exists for
@@ -906,7 +906,7 @@ would remain green, which is precisely why the negative control exists.
 **It is this test that transforms "no one is strangled" from a promise into a conferrable property
 by those who have never read SQL.**
 
-### 4.4 `tests/unit/orcamento-uma-regua-de-gasto.test.ts` — ARTIFACT test
+### 4.4 `tests/unit/budget-one-gasto-dunning-schedule.test.ts` — ARTIFACT test
 
 **Guard:** `lib/agent-engine/edge/llm/budget.ts` and `lib/ai/budget/check.ts` **do not contain**
 `sum(cost_cents)`, and both reference `fn_gasto_de_ia_do_mes`. Emptiness: the files were
@@ -1061,7 +1061,7 @@ from the sister path of `:249-266`, 120 lines down in the same file.
    rotated. There is no cron to rot — and it is precisely because it does not have this property that
    `workers/ai-budget-checker.cron.ts` died without anyone noticing (no route, no line in the
    `docker/scheduler/entrypoint.sh`, measured empty). Second layer:
-   `tests/unit/orcamento-uma-regua-de-gasto.test.ts` fails if someone recreates a second one
+   `tests/unit/budget-one-gasto-dunning-schedule.test.ts` fails if someone recreates a second one
    expense definition.
 
 6. **Configuration with surface.** `enforcement_mode`, `monthly_limit_cents` and

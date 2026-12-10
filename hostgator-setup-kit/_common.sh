@@ -2532,7 +2532,7 @@ ler_rodada_do_banco() {
 #
 # This line is the ONLY namespace source for everything it runs — the kit's tests
 # read it instead of repeating the string. The person who checks it is
-# `tests/unit/namespace-das-imagens.test.ts`, who asserts this value and demands that
+# `tests/unit/images-namespace.test.ts`, who asserts this value and demands that
 # `docker-compose.prod.yml`, `.env.hostgator.example` and the `publish-image.yml`
 # matrix say the same. If you are a fork, that's where the list of what to exchange
 # together is — and, since 18/09/2026, YOUR fork's CI does not charge this amount: the

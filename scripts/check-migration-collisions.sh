@@ -41,7 +41,7 @@
 # exactly in the case of this issue — another PR merged the number first and the branch
 # still points to the fork point. If the fetch fails and there is a local copy, measure
 # against it by **declaring** a `::warning` — fail by network is the red class that trains
-# to ignore red (reason in the tests/unit/preambulo-do-ci-nao-come-o-relogio.test.ts header).
+# to ignore red (reason in the tests/unit/preambulo-of-ci-not-come-the-clock.test.ts header).
 #
 # ## The measured limit: branch behind the base
 #

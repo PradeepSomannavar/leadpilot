@@ -58,7 +58,7 @@
 -- O que o CRM usa de um evento do Google é ocupado/livre (`starts_at`,
 -- `ends_at`, `transparency`, `status`); o `title` não tem consumidor nenhum na
 -- tela. Isso é vigiado do lado da tela por
--- `tests/unit/ocupacao-do-google-nao-expoe-titulo.test.ts` (as leituras da tela
+-- `tests/unit/busy-time-of-google-not-exposes-title.test.ts` (as leituras da tela
 -- da Agenda e da rota de agendamentos, pela tabela ou pela view, não pedem a
 -- coluna) e por `tests/e2e/calendar-busy-time-of-google-in-grade.spec.ts` (o título
 -- não aparece no texto nem no HTML da grade); do lado do banco, pela própria view

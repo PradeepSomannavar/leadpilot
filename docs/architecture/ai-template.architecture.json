@@ -142,7 +142,7 @@
     {
       "id": "cerca",
       "lane": "guarda",
-      "label": "tests/unit/molde-de-ia.test.ts",
+      "label": "tests/unit/ai-template.test.ts",
       "sublabel": "a lista da tela = provedores com chave da instalação = a lista do gatilho (última definição)",
       "type": "teste",
       "dot": "amber"

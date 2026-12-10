@@ -313,7 +313,7 @@ of file names sees, and — as branch protection runs with `strict=false` — **
 per second, it enters without re-running the IC and leaves `main` red**, in either order.
 
 This base has several of these inventories, and they all have the same property:
-`tests/unit/navegacao-completude.test.ts` (telas), `tests/invariants/rls-isolation.test.ts` (a lista
+`tests/unit/navigation-completeness.test.ts` (telas), `tests/invariants/rls-isolation.test.ts` (a lista
 fixed `TABLES`), `tests/unit/e2e-coverage-complete.test.ts` (specs), `GATILHO_ESPERADO` (jobs).
 
 **How to cover the hole, free of charge:** after assembling the matrix per file, make a second one
@@ -860,7 +860,7 @@ When the answer is yes, the existing gate **remains green** — it was not broke
 old scope. And nothing warns, because an absence guard doesn't know how to distinguish "I didn't find anything" from
 "I didn't look there."
 
-Measured in PR screening #474 (2026-09-03). `tests/unit/ocupacao-do-google-nao-expoe-titulo.test.ts`
+Measured in PR screening #474 (2026-09-03). `tests/unit/busy-time-of-google-not-exposes-title.test.ts`
 prevent the name of a personal event from Google from reaching the Agenda screen, and its clipping was
 `app/app/agenda/**`. O PR acrescentou a rota `app/api/v1/agenda/agendamentos` como segunda fonte da
 same occupation — the one that replaces the server seed in the first refetch. The **same** sabotage

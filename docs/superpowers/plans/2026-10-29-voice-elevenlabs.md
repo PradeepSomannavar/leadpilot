@@ -134,7 +134,7 @@ Here are the decisions that separate the good feature from the embarrassing one.
 - New point in `lib/ai/points/record.ts`: `id: "sintese_de_voz"`, `rotulo: "Falar com o
   cliente em áudio"`, `papel: "atender"`, `fixo` with `opcoes`,
 `emissor: "lib/ai/voice/sintetizar.ts"`, `sintomaDeFalha` written as a result of business.
-**Saved by `tests/unit/pontos-de-ia-completude.test.ts`**, which scans the AST looking for
+**Saved by `tests/unit/ai-points-completude.test.ts`**, which scans the AST looking for
 literal `purpose:` properties — so the sender needs to pass `purpose: "sintese_de_voz"`
 for real, and the point enters **in the same commit** as the call.
 - New `lib/ai/voice/sintetizar.ts`: `POST /v1/text-to-speech/{voice_id}` → MP3 Buffer.
@@ -243,7 +243,7 @@ go for a ride on this front.
 tested and callable — but **nothing in the agent runtime calls them yet**, and the point `sintese_de_voz`
 **not registered** to `lib/ai/points/record.ts`. Register the point or record cost in
 `llm_calls` without a production caller would be the defect that
-`tests/unit/pontos-de-ia-completude.test.ts` exists to pick up (point/spend than no route, cron
+`tests/unit/ai-points-completude.test.ts` exists to pick up (point/spend than no route, cron
 or tool triggers). Phase 6 is the real caller's caller — and it's also the riskiest phase left:
 new migration, and the change enters right in the middle of the SEND path (`sendTurnMessage` →
 `sendMessageHandler` → WAHA), who today only knows how to send `type: 'text'`/`'template'` on the
