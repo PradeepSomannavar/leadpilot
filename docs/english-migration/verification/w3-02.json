@@ -1038,9 +1038,19 @@
     "unit": "running, full suite with two workers and saved JSON results",
     "build": "standard Turbopack build failed on existing external node_modules junction",
     "webpack": "pass, exit 0 via next build --webpack; standard Turbopack build remains blocked by the external node_modules junction",
-    "shell": "standard fail-fast run exit 1 on two update-guard permission-600 assertions; isolated baseline cb207580735c481bc522f29a549f524424799e65 reproduced both identical failures, exit 1. Remaining 61 shell commands running independently after test-only python3 launcher",
+    "shell": "standard fail-fast run exit 1 on two update-guard permission-600 assertions, reproduced identically on baseline. Remaining 61 commands completed: 43 passed, 17 failed, one timed out. Baseline comparison of these 18 non-passes is running; do not classify all as pre-existing",
     "e2eAndDatabase": "not run in this file-move phase"
   },
   "evidence": "Ignored test-results/english-migration/w3-02 contains chunk manifests, per-stage exits and raw logs.",
+  "extensionlessReferenceRepairs": {
+    "files": ["loop/hooks/pre-commit", ".agents/skills/deskcomm-contribute/scripts/hooks/pre-commit", "infra/custom-executor/Dockerfile"],
+    "mirrors": "synchronized",
+    "installedExecutorHookPath": "preserved",
+    "regressionProof": "isolated pre-fix snapshot fails 3/3; repaired snapshot passes 3/3",
+    "driverAndReferenceTests": "13 passed, zero failed",
+    "targetedLint": "pass with --no-ignore on new migration test",
+    "hookShellSyntax": "pass for both repaired dispatchers",
+    "affectedShellReruns": "running"
+  },
   "readiness": "All 51 move chunks complete. Final verification pending; not a W3-02 acceptance or shipping-readiness claim."
 }

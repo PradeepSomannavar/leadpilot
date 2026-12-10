@@ -42,7 +42,8 @@ RUN curl -fsSL -o /tmp/runner.tgz \
  && ./bin/installdependencies.sh \
  && chown -R runner:runner /home/runner
 
-COPY so-o-que-e-nosso.sh entrypoint.sh /opt/deskcomm/
+COPY only-the-that-and-our.sh /opt/deskcomm/so-o-que-e-nosso.sh
+COPY entrypoint.sh /opt/deskcomm/
 RUN chmod 0755 /opt/deskcomm/*.sh \
  # A guarda é lida pelo runner a partir do `.env` do diretório dele (método
  # documentado). Arquivo do root: o job só roda DEPOIS da guarda, e o contêiner

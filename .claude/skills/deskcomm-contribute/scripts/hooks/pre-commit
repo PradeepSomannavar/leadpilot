@@ -5,4 +5,4 @@ set -euo pipefail
 aqui="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 "$aqui/check-migration-triple.sh"
-"$aqui/avisar-identidade.sh" || true   # aviso, nunca bloqueio
+"$aqui/notify-identity.sh" || true   # aviso, nunca bloqueio

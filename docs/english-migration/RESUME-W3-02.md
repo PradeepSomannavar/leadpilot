@@ -576,6 +576,23 @@ patches accordingly; do not apply the older path-only versions.
 - W3-02 is NOT accepted yet. Finish verification, fix introduced
   regressions only, record pre-existing/environment failures honestly,
   commit/push the evidence, then prepare the PR into feat/english-code.
+- Remaining-shell batch completed: 43 passed, 17 failed, one timeout
+  (validators). Detailed exits/logs: `final-shell-remaining.json`.
+  A full detached baseline worktree comparison of those 18 cases is
+  running via `compare-shell-baseline.cjs`; wait for notification.
+  It records its worktree path in `final-shell-baseline-comparison.json`.
+  Remove that worktree normally after inspecting results; never force.
+- Extensionless audit found two missed executable references:
+  gov-loop pre-commit -> guard-hooks-updated.sh; contributor pre-commit
+  -> notify-identity.sh. Both repaired; generated mirror synchronized.
+  Custom-executor Docker COPY also referenced a moved source; repaired
+  source while preserving the installed hook pathname.
+  New `tools/english-migration/extensionless-paths.test.mjs` passes 3/3;
+  isolated old snapshots fail exactly 3/3, proving regression coverage.
+  Combined driver/reference tests pass 13/13; targeted ESLint with
+  --no-ignore and both dispatcher bash syntax checks pass.
+  Affected hook shell reruns are running with `final-hooks-repaired-*`
+  logs and `final-hooks-repaired.json`; do not duplicate them.
 - Agent quota was exhausted; do not assume parallel subagent reports
   completed. Static checks can still run in parallel via tools.
 - The batch helper supports `W3_REVIEW_BEFORE_COMMIT=1`:
