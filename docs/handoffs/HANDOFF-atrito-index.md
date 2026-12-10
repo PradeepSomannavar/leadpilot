@@ -83,7 +83,7 @@ screen read the column.
 | Baseline Appendix | `supabase/baseline.sql` (end of file) | ditto — this is what the self-hoster applies |
 | Line in MANIFEST | `supabase/migrations/MANIFEST.md` | — |
 | Pair module | `lib/metrics/atrito.ts` | 26 green unit tests |
-| Unit test (rule 3.3 gate) | `tests/unit/atrito-par-eficiencia-dano.test.ts` | 26/26 · **2 confirmed sabotages** |
+| Unit test (rule 3.3 gate) | `tests/unit/atrito-pair-eficiencia-damage.test.ts` | 26/26 · **2 confirmed sabotages** |
 | Database invariant | `tests/invariants/atrito-metrics.test.ts` | 11/11 against real Postgres · **1 confirmed sabotage** |
 | Route | `app/api/v1/metrics/atrito/route.ts` | **`REDE 200`** at Playwright, with real session |
 | Hook | `hooks/metrics/useAtritoMetrics.ts` | ditto — the panel consumes it |

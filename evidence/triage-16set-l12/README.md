@@ -365,9 +365,9 @@ a lugar nenhum.
 `prompt=consent select_account` and `login_hint`. It requires `GOOGLE_CALENDAR_CLIENT_ID`
 and `GOOGLE_CALENDAR_CLIENT_SECRET` configured, and seed app credentials from
 Google in an installation that doesn't have any measures the configuration, not the repair.
-What CRM SENDS is stuck by `tests/unit/agenda-google-connect-route.test.ts`
-(over the real `Location` header) and `tests/unit/agenda-google-oauth.test.ts`;
-the screen→route link, by `tests/unit/agenda-cartao-conexao-google.test.tsx`.
+What CRM SENDS is stuck by `tests/unit/calendar-google-connect-route.test.ts`
+(over the real `Location` header) and `tests/unit/calendar-google-oauth.test.ts`;
+the screen→route link, by `tests/unit/calendar-card-connection-google.test.tsx`.
 **And that the Google DRAW the selector with two accounts remains a deduction** — it is the
 Debt No. 1 already declared on the journey map for this group, and it still stands.
 
@@ -394,7 +394,7 @@ event content, which is #897's promise and continues to be valid after #915.
 > shows is that an event that crosses midnight **appears** and that the title
 > never leaks; the fragment's promise that "the moment of beginning is never
 > prior to the period" continues to be imprisoned for
-> `tests/unit/agenda-recorte-do-google-atravessa-o-limite.test.ts`, not for this
+> `tests/unit/calendar-slice-of-google-atravessa-the-limit.test.ts`, not for this
 > screen. Exercising it would require opening the **Day** view of the next day, where the window
 > has 24 hours and the edge falls in the middle of the event. **NOT MEASURED.**
 
@@ -484,9 +484,9 @@ sown consumes `0 de 25` from the ceiling — therefore it is not the ceiling tha
 | **#955** | the tags screen: rename, join, delete | **PROVEN** (J24.1 to J24.5, on screen) | `955-01`…`955-09` |
 | **#955** | the panel in Spanish (J24.6) and the ceiling warning with ≥500 tags | **NOT MEASURED** | guard at `tests/unit/tags-vocabulario-painel-em-espanhol.test.tsx` |
 | **#931/#933** | installation without Google does not offer a button without destination | **PROVEN** | `931-01-agenda-sem-google.png` |
-| **#931/#933** | the authorization URL with `prompt=consent select_account` | **NOT MEASURED** — requires Google app credential | `tests/unit/agenda-google-connect-route.test.ts` |
+| **#931/#933** | the authorization URL with `prompt=consent select_account` | **NOT MEASURED** — requires Google app credential | `tests/unit/calendar-google-connect-route.test.ts` |
 | **#915** | the appointment that crosses midnight appears, and the title never comes out | **PROVEN** | `915-04-agenda-com-bloco-ocupado.png` |
-| **#915** | o CUTOUT on the edge, through the screen | **NOT MEASURED** — Week view does not cross the border; see caveat | `tests/unit/agenda-recorte-do-google-atravessa-o-limite.test.ts` |
+| **#915** | o CUTOUT on the edge, through the screen | **NOT MEASURED** — Week view does not cross the border; see caveat | `tests/unit/calendar-slice-of-google-atravessa-the-limit.test.ts` |
 | **#907** | the edited name beats that of WhatsApp on the screen, in the notification and on the radar | **PROVEN** | `907-05`…`907-07`, `941-10-radar-sem-funil-arquivado.png` |
 | **#942** | the ability to check and dial in the same call | **PARTIAL** — the configuration is shown on the screen; BEHAVIOR is **NOT MEASURED** due to lack of AI key | `942-00-pacotes-do-agente.png`, `942-01-capacidade-na-tela-do-agente.png` |
 

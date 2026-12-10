@@ -466,7 +466,7 @@ comment on function public.fn_financeiro_provisionar() is
 -- está instalado — e `language sql`/`%rowtype` são validados na CRIAÇÃO e recusam com
 -- `relation does not exist` (medido em Postgres 15). Estes `create or replace` as passam
 -- a `plpgsql` com `record` e guarda `to_regclass`, e o apêndice do baseline é ESPELHO
--- delas (a régua de `tests/unit/apendice-do-baseline-nao-diverge-da-cadeia.test.ts`).
+-- delas (a régua de `tests/unit/apendice-of-baseline-not-diverge-of-chain.test.ts`).
 
 create or replace function public.fn_proximo_numero_de_comanda(p_org uuid)
 returns bigint language plpgsql stable set search_path = public as $fn$

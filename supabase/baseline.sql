@@ -28942,7 +28942,7 @@ drop policy if exists cae_insert on public.conversation_assignment_events;
 --      grep -nEi 'create (or replace )?function ("public"\.|public\.)?"?emit_event"?' supabase/baseline.sql | tail -1
 --    Copying the wrong one reintroduces revoked behavior — what 0224 did
 --    with `fn_service_event_origin` (see the header of
---    tests/unit/apendice-do-baseline-nao-diverge-da-cadeia.test.ts). The ONLY
+--    tests/unit/apendice-of-baseline-not-diverge-of-chain.test.ts). The ONLY
 --    change from the current body is the reserved type list.
 --
 --    Reservation ALONE closes nothing: it only blocks callers with `auth.uid()`, and
@@ -31950,7 +31950,7 @@ notify pgrst, 'reload schema';
 -- DERIVADO, byte a byte, de
 -- supabase/migrations/20260918130000_0293_a_passagem_se_reconhece_sozinha.sql
 -- (copiado por script, nunca redigitado — ver
--- tests/unit/apendice-do-baseline-nao-diverge-da-cadeia.test.ts).
+-- tests/unit/apendice-of-baseline-not-diverge-of-chain.test.ts).
 --
 -- ⚠️ ENTRA ANTES DO BLOCO DA VARREDURA anon, que é de propósito o último a
 -- criar função: este bloco CRIA duas, e a varredura proíbe `create function`
@@ -38749,7 +38749,7 @@ notify pgrst, 'reload schema';
 -- demais (o índice é parcial em `is_merged_into is null`, então o conflito
 -- possível é só com um terceiro contato vivo, e nesse caso o vencedor não
 -- herda). O corpo é o mesmo da migration 0407 — os dois artefatos têm de
--- divergir juntos (tests/unit/apendice-do-baseline-nao-diverge-da-cadeia.test.ts).
+-- divergir juntos (tests/unit/apendice-of-baseline-not-diverge-of-chain.test.ts).
 CREATE OR REPLACE FUNCTION public.fn_mesclar_contatos(p_organization_id uuid, p_contato_principal uuid, p_contatos_secundarios uuid[])
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -43513,7 +43513,7 @@ create trigger trg_lgpd_secoes_de_modulo
 --
 -- CÓPIA LITERAL do bloco da migration 0619 que cria
 -- `public.fn_financeiro_provisionar()` — e é cópia por geração, não por mão:
--- `tests/unit/apendice-do-baseline-nao-diverge-da-cadeia.test.ts` compara o
+-- `tests/unit/apendice-of-baseline-not-diverge-of-chain.test.ts` compara o
 -- corpo das funções escritas à mão no apêndice com a última definição da cadeia,
 -- e divergência ali é o defeito que o arquivo existe para pegar (a 0224
 -- sobrescreveu um conserto e nenhum gate viu).
@@ -46554,7 +46554,7 @@ grant execute on function public.fn_authorize_ai_form_capture(uuid, uuid, uuid, 
 -- Issue #2063 (PR #2089). Espelho da migration 0648: o kit self-host aplica SÓ
 -- o baseline, e sem esta porta a opção da tela não tem como ser ligada.
 -- Corpo idêntico ao da cadeia de propósito — é o que
--- `tests/unit/apendice-do-baseline-nao-diverge-da-cadeia.test.ts` mede.
+-- `tests/unit/apendice-of-baseline-not-diverge-of-chain.test.ts` mede.
 create or replace function public.fn_definir_google_meet_acesso_aberto(p_org uuid,p_ligado boolean)
 returns jsonb language plpgsql security definer set search_path=public as $$
 declare v_atual boolean; v_linhas int;

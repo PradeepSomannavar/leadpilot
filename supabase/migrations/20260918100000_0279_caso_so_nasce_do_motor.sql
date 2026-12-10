@@ -68,7 +68,7 @@ drop policy if exists cae_insert on public.conversation_assignment_events;
 --      grep -nEi 'create (or replace )?function ("public"\.|public\.)?"?emit_event"?' supabase/baseline.sql | tail -1
 --    Copiar a errada reintroduz comportamento revogado — foi o que a 0224 fez
 --    com `fn_service_event_origin` (ver o cabeçalho de
---    tests/unit/apendice-do-baseline-nao-diverge-da-cadeia.test.ts). A ÚNICA
+--    tests/unit/apendice-of-baseline-not-diverge-of-chain.test.ts). A ÚNICA
 --    mudança em relação ao corpo vigente é a lista de tipos reservados.
 --
 --    A reserva SOZINHA não fecha nada: ela só barra quem tem `auth.uid()`, e

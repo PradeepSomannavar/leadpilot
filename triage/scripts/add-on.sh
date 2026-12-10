@@ -227,7 +227,7 @@ fi
 
 # --- test tracks behavior --- `.tsx` enters: main has >100
 # `.test.tsx` and vitest collects them. Measured in #860: "SEM
-# teste" with `tests/unit/agenda-confirmar-pela-tela.test.tsx` in PR.
+# teste" with `tests/unit/calendar-confirm-through-screen.test.tsx` in PR.
 TS=$(f -cE '\.(test|spec)\.tsx?$')
 SRC=$(f -cE '^(app|lib|components|hooks|workers)/.*\.(ts|tsx)$' )
 p teste "arquivos_de_teste=$TS arquivos_de_fonte=$SRC $([ "$SRC" -gt 0 ] && [ "$TS" -eq 0 ] && echo '— muda fonte SEM teste' || echo)"

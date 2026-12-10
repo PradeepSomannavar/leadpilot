@@ -650,7 +650,7 @@ No "pulse" recorded: Cron's health appears derived (§9).
 - **Plans:** create, edit, mark pattern, archive; refuses price < R$5; warns that price and range lock with subscriber.
 - **Ruler:** tolerance (floor 5, ceiling 30, standard 7) — the screen says that it is due for late payment, and that the free trial that ends without payment does not wait for it (#2753).
 - **Clients:** company, plan (and scheduled), status, due since, next due date, last reading (red > 26h, only in the lines that the reconciliation selects, §8), last error. Actions: give deadline, exempt, change plan, copy link, open in tenant.
-- **Port:** `components/admin/AdminSidebar.tsx:34-110`; `NavItem` wins `modulo?`; the admin layout passes `modulosLigados`; input `{href:'/admin/cobranca', label:'Cobrança', modulo:'cobranca'}`. Watched by `tests/unit/admin-navegacao-completude.test.ts`.
+- **Port:** `components/admin/AdminSidebar.tsx:34-110`; `NavItem` wins `modulo?`; the admin layout passes `modulosLigados`; input `{href:'/admin/cobranca', label:'Cobrança', modulo:'cobranca'}`. Watched by `tests/unit/admin-navigation-completeness.test.ts`.
 
 **`/admin/tenants/[id]`:** with the key off, `TenantOverview.tsx:98-99,118-119` remains the same. Linked: "Billing" card (plan, scheduled, status, assign/exchange, give deadline, exempt and, outside of `ativa`, **Generate payment link**: field "CPF or CNPJ of the person paying" only on Asaas without a customer, pre-filled with the valid CNPJ from the registration; the link appears read-only with "Copy payment link", for the owner to send via WhatsApp) and "Old label: X" if `settings.plan` exists. `TenantActions.tsx` shows the **type** of the suspension; "Reactivate" only for administrative purposes; for collection, "Give deadline" and "Exempt".
 
@@ -834,7 +834,7 @@ Supported path: `install.sh` via SSH on Coolify VPS (detects `coolify-proxy`, wr
 
 1. **Writing business data via PostgREST, Realtime and Storage by member of suspended org** follows RLS (decision D-12). Nothing that costs or costs passes through; The org state and limits are locked in the bank. Future hardening: scanning for restrictive policies `org_operante_write_*`, without touching `fn_support_write_allowed`.
 2. **`support_readonly` still writes via PostgREST where the policy accepts `fn_is_platform_admin()`** outside of locked columns (e.g.: `user_orgs_insert`, `baseline.sql:4308`; `organizations` display fields). The charge is closed (trigger from §2.1 and seats); general tightening (`fn_is_platform_admin_full` in policies) is another PR.
-3. **API routes with a suspended company respond 403 JSON `org_suspended`** — the 20 that called `resolveActiveOrg` (which redirects) became `orgAtivaDaApi` in PR 1, and the fence `tests/unit/api-nao-redireciona-org-suspensa.test.ts` fails anyone who returns to the redirect. To count: `grep -rln "orgAtivaDaApi(" app/api | wc -l`.
+3. **API routes with a suspended company respond 403 JSON `org_suspended`** — the 20 that called `resolveActiveOrg` (which redirects) became `orgAtivaDaApi` in PR 1, and the fence `tests/unit/api-not-redirects-suspended-org.test.ts` fails anyone who returns to the redirect. To count: `grep -rln "orgAtivaDaApi(" app/api | wc -l`.
 4. **Jobs `running` at the time of suspension** end the shift; gate and assert block output; an in-flight LLM call may incur a charge.
 5. **Weak Asaaswebhook** (static token): body is just a pointer, never saved; decision always by re-reading.
 6. **Provider down:** frozen state, no suspension without fresh reread.

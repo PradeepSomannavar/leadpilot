@@ -60,7 +60,7 @@ the order, the shift registers `gate: stop → veto → contato_bloqueado`
 `decideSpinning` vetoes identical/almost candidate (Jaccard ≥ 0.8) to 2+ of the last
 20 messages FROM THAT NUMBER — window that crosses leads. Measured with the real function:
 with 3 variants, **14 out of 20** warnings in a row were vetoed. Variant is not
-guarantee; disarming is. Frozen at `tests/unit/aviso-ao-lead.test.ts`.
+guarantee; disarming is. Frozen at `tests/unit/notice-on-lead.test.ts`.
 
 ## Observed evidence
 
@@ -70,7 +70,7 @@ guarantee; disarming is. Frozen at `tests/unit/aviso-ao-lead.test.ts`.
   skipped` → "lead warned" → **only then** "human handoff applied".
 - Sabotage (reverse order) → **4 of 8 reds**, including
   `expected [] to have a length of 1` — the original defect reproduced.
-- `tests/unit/aviso-ao-lead.test.ts` 14/14; sabotaged (collapse variants) → red.
+- `tests/unit/notice-on-lead.test.ts` 14/14; sabotaged (collapse variants) → red.
 - `tests/unit/handoff-avisa-o-lead.test.ts` 11/11 (AST scan of the 2 engines);
   3 different sabotages → 3 reds.
 - `tests/unit/handoff-por-orcamento.test.ts` 24/24 (3 new cases).

@@ -12,7 +12,7 @@ design phase. Measure the delta:
 ```console
 $ git diff --name-only fe323354..HEAD
 lib/auth/server.ts
-tests/unit/auth-getuser-erro-mudo.test.ts
+tests/unit/auth-getuser-error-muted.test.ts
 
 $ git diff --name-only fe323354..HEAD -- app/api/v1/ai/budget lib/ai/budget \
     components/ai/BudgetCard.tsx lib/agent-engine/edge/llm supabase/baseline.sql \
@@ -916,7 +916,7 @@ read and are non-empty.
 `SQL_ORCAMENTO`. **Forecast: 1 failure.** It's the ratchet against the anti-pattern 2 return by
 "optimization".
 
-### 4.5 `tests/unit/api-orcamento-de-ia.test.ts`
+### 4.5 `tests/unit/api-ai-budget.test.ts`
 
 The route that writes the ceiling **has no test today**: `ls app/api/v1/ai/budget/` returns
 only `route.ts`, and `grep -rln "api/v1/ai/budget" tests/ scripts/` only houses

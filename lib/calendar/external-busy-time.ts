@@ -17,7 +17,7 @@
  * o limite do recorte — 23:30 de ontem até 00:30 de hoje, pedindo o recorte de
  * hoje — sumia da grade enquanto o motor o recusava marcar: a tela mostrava
  * livre o horário que a marcação recusa. Quem mede os dois lados é
- * `tests/unit/agenda-recorte-do-google-atravessa-o-limite.test.ts`.
+ * `tests/unit/calendar-slice-of-google-atravessa-the-limit.test.ts`.
  *
  * ─── O que o bloco devolvido descreve ───────────────────────────────────────
  *

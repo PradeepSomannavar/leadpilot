@@ -106,7 +106,7 @@ appeared; the "before → after" column is the measurement that no longer skips.
 
 - **Event from Google Calendar occupying slot** — no real Google.
 - **Browser in a different zone than the journey zone.** The time entered becomes an instant
-by the spindle that the panel shows (covered by `tests/unit/agenda-encaixe-no-painel.test.tsx`,
+by the spindle that the panel shows (covered by `tests/unit/calendar-waitlist-offer-in-dashboard.test.tsx`,
 with São Paulo and Tokyo close to midnight). But the panel and the grid write the
 times in the **browser** zone — this is prior to this delivery. With both
 different time zones, the confirmation would show a different time than the one entered; here the two

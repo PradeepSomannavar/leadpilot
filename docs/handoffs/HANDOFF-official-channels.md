@@ -819,7 +819,7 @@ message explicitly says that **the session was not downgraded due to an authoriz
 Empty list **no** error remains legitimate status (pending invitation, access revoked)
 and it becomes no exception.
 
-Crashed by `tests/unit/auth-falha-alto.test.ts` (5 cases). **Sabotage:** removed the block
+Crashed by `tests/unit/auth-failure-alto.test.ts` (5 cases). **Sabotage:** removed the block
 error, 3 of the 5 turn red — the two happy paths remain green, which is the
 correct counterweight.
 

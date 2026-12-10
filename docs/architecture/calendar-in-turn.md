@@ -64,7 +64,7 @@ natives; summary does not execute or undo a reservation.
 
 Reproducible Tests:
 
-- `tests/unit/agenda-horarios-locais-no-turno.test.ts`: zones, daylight saving time,
+- `tests/unit/calendar-slots-locais-in-turn.test.ts`: zones, daylight saving time,
 re-reading, lack of reservation and consultation failure.
 - `tests/unit/mcp-escrita-de-agenda-tem-horario-local.test.ts`: local contract
 of the results and conservation of refusals, situation and moments.

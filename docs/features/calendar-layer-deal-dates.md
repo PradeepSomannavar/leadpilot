@@ -93,6 +93,6 @@ Google — the grid receives exactly the same list as before.
 the date is corrected; the return is the Agenda itself.
 10. Mapa: `docs/architecture/calendar-layer-deal-dates.architecture.json`.
 11. Proof: `tests/unit/datas-dos-negocios-na-agenda.test.ts`,
-    `tests/unit/agenda-camada-datas-dos-negocios.test.tsx`,
-    `tests/unit/agenda-camada-datas-desligada-e-igual.test.tsx` e
+    `tests/unit/calendar-layer-deal-dates.test.tsx`,
+    `tests/unit/calendar-layer-dates-off-and-same.test.tsx` e
     `app/api/v1/agenda/datas-dos-negocios/route.test.ts`.

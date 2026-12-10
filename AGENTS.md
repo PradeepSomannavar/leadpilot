@@ -34,7 +34,7 @@ Playwright 1 · Sentry 11 · WAHA 2026.7.2 (engine NOWEB) · Upstash Redis · Ve
 (`@ai-sdk/anthropic|openai|google`).
 
 > As majors acima são verificadas contra o `package.json` por
-> [`tests/unit/agents-md-versoes.test.ts`](tests/unit/agents-md-versoes.test.ts) — declare **só a
+> [`tests/unit/agents-md-versions.test.ts`](tests/unit/agents-md-versions.test.ts) — declare **só a
 > major**; afirmar minor em prosa cria débito que nenhum gate cobre e trava bump do Dependabot.
 > Um teste irmão,
 > [`tests/unit/documentacao-aponta-para-o-que-existe.test.ts`](tests/unit/documentacao-aponta-para-o-que-existe.test.ts),

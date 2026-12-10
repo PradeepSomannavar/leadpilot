@@ -607,7 +607,7 @@ Proof: `tests/invariants/take-over-interrupts-turn.test.ts` and
 `tests/invariants/revocation-canonica-and-discard-worker.test.ts` no baseline PostgreSQL;
 `tests/unit/dispor-job-apos-falha.test.ts` and `lib/followup/send-fixed-text.test.ts`
 for actual layout and inline shipping;
-`tests/unit/assumir-interrompe-turno.test.ts`,
+`tests/unit/take-over-interrupts-turn.test.ts`,
 `tests/unit/pessoa-marca-fora-da-grade.test.ts` and
 `tests/unit/envio-por-bolha-confere-uma-vez.test.ts` for the boundary and handlers.
 The existing spec `tests/e2e/inbox-who-sends.spec.ts` adds proof of
