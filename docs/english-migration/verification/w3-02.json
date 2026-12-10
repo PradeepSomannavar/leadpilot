@@ -1038,7 +1038,7 @@
     "unit": "running, full suite with two workers and saved JSON results",
     "build": "standard Turbopack build failed on existing external node_modules junction",
     "webpack": "pass, exit 0 via next build --webpack; standard Turbopack build remains blocked by the external node_modules junction",
-    "shell": "standard fail-fast run exit 1 on two update-guard permission-600 assertions, reproduced identically on baseline. Remaining 61 commands completed: 43 passed, 17 failed, one timed out. Baseline comparison of these 18 non-passes is running; do not classify all as pre-existing",
+    "shell": "standard fail-fast run exit 1 on two update-guard permission-600 assertions, reproduced identically on baseline. Remaining 61 commands: 43 passed, 17 failed, one timed out. Baseline comparison completed 18/18: contributor and merge tests pass on baseline; other 16 also fail or time out there. Merge regression repaired and rerun passes; hook failures now match the four baseline missing-jq cases. Contributor session identity reference repaired after baseline comparison; full contributor rerun still required",
     "e2eAndDatabase": "not run in this file-move phase"
   },
   "evidence": "Ignored test-results/english-migration/w3-02 contains chunk manifests, per-stage exits and raw logs.",
@@ -1047,13 +1047,13 @@
     "mirrors": "synchronized",
     "installedExecutorHookPath": "preserved",
     "regressionProof": "isolated pre-fix snapshot fails 3/3; repaired snapshot passes 3/3",
-    "driverAndReferenceTests": "13 passed, zero failed",
+    "driverAndReferenceTests": "14 passed, zero failed, including added session-hook identity-script regression",
     "targetedLint": "pass with --no-ignore on new migration test",
     "hookShellSyntax": "pass for both repaired dispatchers",
     "affectedShellReruns": {
       "mergeAutoCommit": "pass, 19/19 cases; previously 8 failed",
-      "hooksDoNotFlagMain": "54/58 passed; previously 38/58. Four remaining failures correspond to missing jq in protected-path/feature validation; baseline comparison pending",
-      "contributor": "111/112 passed; same maintainer-silence assertion remains failing. Missing notify-identity executable errors eliminated; baseline comparison pending"
+      "hooksDoNotFlagMain": "54/58 passed; previously 38/58. Four remaining failures match baseline missing-jq cases",
+      "contributor": "111/112 passed before session-hook fix. Baseline passes 112/112; stale ../quem-sou.sh reference found and repaired to ../who-sou.sh, mirrors synchronized, static regression passes. Full contributor rerun pending"
     }
   },
   "readiness": "All 51 move chunks complete. Final verification pending; not a W3-02 acceptance or shipping-readiness claim."

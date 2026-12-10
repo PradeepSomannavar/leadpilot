@@ -38,3 +38,13 @@ test("custom executor COPY sources exist while the installed hook path stays unc
   assert.match(text, /^COPY only-the-that-and-our\.sh \/opt\/deskcomm\/so-o-que-e-nosso\.sh$/m);
   assert.match(text, /ACTIONS_RUNNER_HOOK_JOB_STARTED=\/opt\/deskcomm\/so-o-que-e-nosso\.sh/);
 });
+
+test("session hook invokes an existing contributor identity script", () => {
+  const directory = path.join(root, ".agents/skills/deskcomm-contribute/scripts/hooks");
+  const text = fs.readFileSync(path.join(directory, "session.sh"), "utf8");
+  const references = [...text.matchAll(/"\$aqui\/([^"]+\.sh)"/g)].map(match => match[1]);
+  assert.ok(references.length > 0);
+  for (const reference of references) {
+    assert.ok(fs.statSync(path.join(directory, reference)).isFile(), reference);
+  }
+});

@@ -598,6 +598,53 @@ patches accordingly; do not apply the older path-only versions.
     validate-features). Baseline comparison remains pending.
   - contributor: 111/112 pass, maintainer-silence still fails; missing
     notify-identity executable errors are eliminated. Baseline pending.
+
+## Sleep checkpoint — resume here first
+
+- User asked to save progress and pause. Do not start more long checks
+  until the user resumes. All 51 chunks remain accepted; NEVER rerun moves.
+- Baseline shell comparison COMPLETED 18/18, saved in
+  `test-results/english-migration/w3-02/final-shell-baseline-comparison.json`.
+  Baseline contributor passes 112/112; merge tests also pass on baseline.
+  Other 16 non-passing scripts also fail or time out on baseline.
+  Normalize temporary paths and mapped skill names when comparing output.
+  Repaired merge suite now passes 19/19; repaired governance suite's four
+  remaining failures exactly match baseline missing-jq cases.
+- The last contributor failure was NOT pre-existing in the full baseline:
+  `scripts/hooks/session.sh` still invoked `../quem-sou.sh`, which moved
+  to `../who-sou.sh`. Fixed that executable reference, synchronized the
+  generated mirror, and added a physical-reference regression test.
+  Combined node driver/reference tests now pass 14/14, targeted ESLint
+  passes. Full contributor shell rerun is NOT yet performed after this fix.
+- NEXT when resumed:
+  1. Inspect the existing unit run/exit ledger before starting anything:
+     `final-unit-exit.json` still says running at checkpoint, and original
+     launcher PID 23108 existed. Shell job ID:
+     `sh_2613b7b76001XXFOViG4Bvw3Yc`. If sleeping/restarting interrupts it,
+     record interrupted, not passed. Do not duplicate a live run.
+  2. If unit JSON completed, run `tools/compare-final-unit.cjs` (under
+     ignored test-results tooling), review unmatched/new failures and
+     coverage against baseline. Do not assume the full suite passed.
+  3. Rerun contributor shell after the session-hook fix; preserve prior
+     `final-hooks-repaired-*` logs rather than overwrite evidence.
+  4. Audit remaining shell relative/sibling references, reconcile full
+     shell results honestly, and rerun only affected checks.
+  5. Remove the baseline worktree normally once no further inspection is
+     needed: `C:/Users/Asus/AppData/Local/Temp/opencode/w3-shell-full-baseline-4oFoW7`.
+     Check status first; no forced removal or broad deletion.
+  6. Record final gates and prepare W3-02 PR into private
+     `PradeepSomannavar/leadpilot:feat/english-code`; do not merge or
+     begin W3-03 before W3-02 acceptance.
+- Active worktree: `C:/Users/Asus/lp-wt/W1-INTEGRATION`,
+  branch `en/W3-02-paths`. Root checkout, main, upstream and unrelated
+  opencode.jsonc remain outside scope. Helpers/raw logs under ignored
+  test-results are local-only: retain them. Tracked evidence is sanitized.
+- Confirmed gates: typecheck pass; project lint pass with local artifacts
+  excluded only for that invocation; webpack production build pass.
+  Standard Turbopack remains environment-blocked. DB/E2E not run.
+- The approximate 40% overall figure and 30–60 hour remaining estimate
+  discussed in chat were rough guesses, NOT measured completion or a
+  delivery commitment. W3-03–07 and W4–W6 remain unverified.
 - Agent quota was exhausted; do not assume parallel subagent reports
   completed. Static checks can still run in parallel via tools.
 - The batch helper supports `W3_REVIEW_BEFORE_COMMIT=1`:

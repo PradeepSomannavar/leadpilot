@@ -9,7 +9,7 @@
 set -uo pipefail
 
 aqui="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-quem="$(bash "$aqui/../quem-sou.sh" --curto 2>/dev/null || echo contribuidor)"
+quem="$(bash "$aqui/../who-sou.sh" --curto 2>/dev/null || echo contribuidor)"
 [ "$quem" = "contribuidor" ] || exit 0
 
 raiz="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
