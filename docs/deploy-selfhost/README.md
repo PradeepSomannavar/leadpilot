@@ -11,7 +11,7 @@
 |---|---|
 | Linux VPS (2 vCPU / 4 GB+) with Docker | any provider |
 | A domain pointing to the VPS (A record) | your DNS |
-| Project **Supabase** (the free plan serves; follow the quota in Settings → Usage — see [cost runbook](../runbooks/custo-e-cota-do-supabase.md)) | supabase.com — is the Postgres+Auth+Storage of CRM |
+| Project **Supabase** (the free plan serves; follow the quota in Settings → Usage — see [cost runbook](../runbooks/cost-and-supabase-quota.md)) | supabase.com — is the Postgres+Auth+Storage of CRM |
 | Key **Anthropic** (or register BYOK later on the screen) | console.anthropic.com |
 | A number of WhatsApp for the agent | any chip/cell phone |
 

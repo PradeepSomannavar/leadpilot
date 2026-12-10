@@ -165,7 +165,7 @@ course, never from unreliable text. It restores the state before each class with
 Related journeys are a capture of their own, as their itineraries seed/evolve the scenario:
 
 The story `e-commerce-consultar-pedido` requires the real fictional source of orders, prepared
-by `course/prepare-source-store.ts` according to [the reproduction of the days](../testing/curso-em-acao.md).
+by `course/prepare-source-store.ts` according to [the reproduction of the days](../testing/course-in-action.md).
 Use the Postgres **from the bench** at `SUPABASE_DB_URL`, a IPv4 LAN reachable by the app at
 `CURSO_FONTE_HOST` and your port at `CURSO_FONTE_PORT`; preserve destination and destination guards
 helper ownership. The connection must exist in the active organization before capture. The sources

@@ -2,7 +2,7 @@
 
 > Amendment to item 12 of the Definition of Done (`CLAUDE.md`), the "proven by the screen as a layman
 > would." **Does not replace this item: it is its amendment**, for the case in which the user path
-> passes as an AI agent. Complements [`sistema-vivo.md`](./sistema-vivo.md) — it is also not
+> passes as an AI agent. Complements [`sistema-vivo.md`](living-system.md) — it is also not
 > aspiration, is acceptance criteria. Source: validation of v1.12.0 in production, 2026-09-02 (#489).
 
 ## The rule

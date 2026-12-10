@@ -1,7 +1,7 @@
 # Spec — Declared data module (class `data`), wave 1
 
 **Status:** wave **1st delivered** (#2334, `40d03e2de`, 10/08/2026); wave **1b to do**. The decision that
-the support is [ADR-0005](../adr/0005-plataforma-de-modulos-de-terceiro.md), accepted on 10/14/2026.
+the support is [ADR-0005](../adr/0005-platform-of-third-modules.md), accepted on 10/14/2026.
 **Written on:** `efed1d574` (02/10) as a proposal. **Rewritten on:** `ccbae41fd` (14/10) as a record of
 what was delivered and what is missing.
 

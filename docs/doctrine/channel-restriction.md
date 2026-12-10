@@ -2,7 +2,7 @@
 
 > Architecture law for everything that sends a message via an external channel (WhatsApp WAHA,
 > WhatsApp Official Cloud API, and any future channels). Complements
-> [`sistema-vivo.md`](./sistema-vivo.md) — it's not an aspiration, it's an acceptance criterion.
+> [`sistema-vivo.md`](living-system.md) — it's not an aspiration, it's an acceptance criterion.
 
 ---
 

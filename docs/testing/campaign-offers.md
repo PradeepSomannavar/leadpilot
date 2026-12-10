@@ -1,7 +1,7 @@
 # Campaign offers — proof
 
 Saving #3503 preserves @paulolimajr77's commits and the proposal
-[Spec 29](../specs/29-spec-agente-sabe-o-que-a-campanha-vende.md). This record
+[Spec 29](../specs/29-spec-agent-sabe-the-that-to-campaign-sells.md). This record
 does not promote the spec to the accepted decision. The first approach and the legacy main angle remain outside the cutout.
 
 ## Screen and controlled threading
@@ -49,7 +49,7 @@ The old isolation invariant is left intact.
 
 ## Real model — NAO_ALCANCAVEL in this delivery
 
-The complete pair of [doctrine](../doctrine/prova-em-par.md) also asks for the answer of
+The complete pair of [doctrine](../doctrine/paired-verification.md) also asks for the answer of
 a real model. No session of this home reads provider key, and the account
 production does not go into testing, so this side **was not measured**. What is proven is the
 what the application sends to the model and what the tool returns in the same conversation,

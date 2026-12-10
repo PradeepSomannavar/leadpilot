@@ -1,6 +1,6 @@
 # Declarative extensions v1 — first integration
 
-Status on 16/Sep/2026: installation, configuration and recovery **implemented and tested on screen** on J25; update, undo the last change and remove **implemented**, with the test on screen in J26 (the result of each round is at the end of PROG-021). Complements PROG-017 and milestone 2 of PROG-018. The architectural authorization and A/A/A responses from DEC-004 remain in effect. Reports [08](../research/extensoes/08-integracao-bases.md), [09](../research/extensoes/09-integracao-impactos.md) and [10](../research/extensoes/10-integracao-riscos.md) are the three investigations in this section.
+Status on 16/Sep/2026: installation, configuration and recovery **implemented and tested on screen** on J25; update, undo the last change and remove **implemented**, with the test on screen in J26 (the result of each round is at the end of PROG-021). Complements PROG-017 and milestone 2 of PROG-018. The architectural authorization and A/A/A responses from DEC-004 remain in effect. Reports [08](../research/extensions/08-integration-bases.md), [09](../research/extensions/09-integration-impactos.md) and [10](../research/extensions/10-integration-risks.md) are the three investigations in this section.
 
 
 > **Updated by ADR-0003 (18/Sep/2026).** The declarative profile gained a **closed list** of

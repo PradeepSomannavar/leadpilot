@@ -19,7 +19,7 @@ instalação.
 
 ## O que a tela mostra agora
 
-![a lista diz quem avisa, sem abrir nada](lembrete-ligado.png)
+![a lista diz quem avisa, sem abrir nada](reminder-enabled.png)
 
 Na linha `Lembrete E2E 037319`: **"avisa o cliente 60 min antes"**, ao lado da
 duração e do local. Mensagem que sai sozinha para o telefone de um cliente não

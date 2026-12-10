@@ -10,7 +10,7 @@
 
 ## Conventions
 
-Joint service (#2542/#2848): repetition with manager, guest, uninvited colleague and viewer is **pending**, with the neighboring organization and removal/re-entry between open sessions. Scope, controls and limits measured in [atendimento-conjunto-2848.md](atendimento-conjunto-2848.md); It is still not green visual proof.
+Joint service (#2542/#2848): repetition with manager, guest, uninvited colleague and viewer is **pending**, with the neighboring organization and removal/re-entry between open sessions. Scope, controls and limits measured in [customer-service-combined-2848.md](customer-service-combined-2848.md); It is still not green visual proof.
 
 - `[P0]` first impression — bug here is public shame; top priority.
 - `[P1]` daily routine of the operator/attendant.
@@ -18,7 +18,7 @@ Joint service (#2542/#2848): repetition with manager, guest, uninvited colleague
 - Resultado: `PASS` / `FAIL(bug#)` / `WARN` (funciona mas UX ruim).
 - Evidence: screenshot/trace at `.superpowers/evidence/vps-qa/`.
 - **Case that passes through AI agent measures the PAR** (law in
-[`../doctrine/prova-em-par.md`](../doctrine/prova-em-par.md), #489): in addition to the `PASS` on the screen, the
+[`../doctrine/paired-verification.md`](../doctrine/paired-verification.md), #489): in addition to the `PASS` on the screen, the
 case records the measurement of the **directly called tool, with the same input text**, and only
 counts as `PASS` when they both agree. He disagreed, what was measured was the model — the defect
 remains where it was.
@@ -751,7 +751,7 @@ in a job that already takes half an hour.
 | J12.8 | The push goes out through the pipeline, and in hidden mode without body or icon | `lib/notifications/web_push.test.ts`, `tests/unit/push-exits-only-through-pipeline.test.ts` | PASS (unit) |
 | J12.9 | Exit, turn off alerts and “Exit from all devices” end the push; «Exit» disconnects ALL devices (the `signOut()` of auth-js is `global`) and therefore erases the registrations of all of them — evidence found by the #3113 screen: only that of the device that left was deleted; with the message push turned off, the other pushes appear turned off and frozen, and the device does not re-subscribe | `lib/notifications/push_client.test.ts`, `app/app/settings/notifications/_client.test.tsx`, `hooks/auth/AuthProvider.signOut.test.tsx`, `app/actions/settings/signOutEverywhere.test.ts`, `app/actions/auth/signOut.test.ts`; without e2e (CI does not have VAPID, there is no registration) | PASS (unit) |
 | J12.10 | Reload Settings › Notifications with browser permission granted leaves push switches usable; with it denied, the blocking warning appears without a hydration error — proof found on the #3113 screen: the server snapshot of the permission was the real value, and the six remained `disabled` forever (and #418 for each load with permission denied) | `app/app/settings/notifications/_client.hidratacao.test.tsx` (server HTML + `hydrateRoot`) | PASS (unit) |
-| J12.11 | The update screen distinguishes recent portrait, old portrait and offline agent; a new version already announced remains available | `tests/e2e/system-update.spec.ts`, case “old portrait informs the last conference without anticipating the manual command”; real login and API, age prepared in fixture only, screenshots attached | PREPARED — actual execution pending in CI; [contract and limits](atualizacao-retrato-host.md) |
+| J12.11 | The update screen distinguishes recent portrait, old portrait and offline agent; a new version already announced remains available | `tests/e2e/system-update.spec.ts`, case “old portrait informs the last conference without anticipating the manual command”; real login and API, age prepared in fixture only, screenshots attached | PREPARED — actual execution pending in CI; [contract and limits](update-snapshot-host.md) |
 
 **Why J12.5 is not `e2e`, measured and not supposed.** It was born as an assertion
 `toBeEnabled()` on spec, and couldn't live there. Measured on Chromium from Playwright,
@@ -1144,7 +1144,7 @@ This journey is captivating.
 
 **Why P0:** for those who **don't have** VPS `scheduler` — hosting without cron
 minute, or installation in which the service did not increase; It's the whole scenario
-runbook [`relogio-http.md`](../runbooks/relogio-http.md) — the
+runbook [`relogio-http.md`](../runbooks/clock-http.md) — the
 External clock is not convenience: it is the **sole** driver of follow-up. And the failure
 is silent: follow-ups don't go through, no one receives an error, and the installation
 looks healthy.
@@ -2179,7 +2179,7 @@ worker)"*. The fact was measured; the question is what was missing.
 | U3 `[P0]` | No production services are `build:`-only | covered — `tests/unit/packaging-customer-artefato.test.ts` |
 | U4 | The scheduler crontab does not lose route when changing files | covered — `tests/shell/scheduler-entrypoint.test.sh` + `tests/unit/cron-routes-scheduled.test.ts` |
 | U5 | `/api/v1/health` responds to the real version of the image | covered — measured in real app: with `APP_VERSION=9.9.9-teste` responds `9.9.9-teste`; without her, `desconhecido` |
-| U6 `[P0]` | **Update test on a real VPS, from a previous version to the new one, and the worker starts running the new code** | **RUN 2026-08-13** (U6-b, U6-c and **applied in production**) — legacy state reproduced from commit `ee520110`, worker migrated to published image, nothing lost. **With caveat:** the 1st execution of `update.sh` does not fix it while the channel `stable` does not exist; the 2nd fixes it. Evidence and limits in [`../runbooks/remediar-worker-congelado.md`](../runbooks/remediar-worker-congelado.md) §6 |
+| U6 `[P0]` | **Update test on a real VPS, from a previous version to the new one, and the worker starts running the new code** | **RUN 2026-08-13** (U6-b, U6-c and **applied in production**) — legacy state reproduced from commit `ee520110`, worker migrated to published image, nothing lost. **With caveat:** the 1st execution of `update.sh` does not fix it while the channel `stable` does not exist; the 2nd fixes it. Evidence and limits in [`../runbooks/remediate-worker-frozen.md`](../runbooks/remediate-worker-frozen.md) §6 |
 
 U6 stopped being a hole on 2026-08-13, and the test paid its own cost: it revealed that the
 first run of `update.sh` does not fix the worker while channel `stable` does not
@@ -2215,7 +2215,7 @@ software he didn't hire. There is no average gravity in this.
 **Where the code lives:** `lib/branding/` (resolver, ramp, contrast, output without DOM),
 `app/admin/(protected)/marca/` and `app/app/settings/marca/` (both screens),
 `hostgator-setup-kit/brand-emails.sh` (access emails) and the map
-[`../architecture/marca-propria.architecture.json`](../architecture/marca-propria.architecture.json).
+[`../architecture/white-label.architecture.json`](../architecture/white-label.architecture.json).
 
 | # | Case | Status |
 |---|---|---|
@@ -2857,10 +2857,10 @@ prune). To regenerate them all: upload both versions and run
 
 | pair | what does it prove |
 |---|---|
-| `tailwind-4/antes/02-onboarding-welcome-claro.png` → `tailwind-4/depois/02-onboarding-welcome-claro.png` | The breather between label and field. This is where the `<label>` inline defect appeared: the entire page 24px shorter, three groups pasted together |
-| `tailwind-4/antes/02-onboarding-welcome-escuro.png` → `tailwind-4/depois/02-onboarding-welcome-escuro.png` | Dark theme survives `@theme inline` switch — same screen, dark tokens resolving |
-| `tailwind-4/antes/05-onboarding-ia-escuro.png` → `tailwind-4/depois/05-onboarding-ia-escuro.png` | The amber warning card, which contains the revived opacity classes and the default palette that became oklch |
-| `tailwind-4/antes/01-login-claro.png` → `tailwind-4/depois/01-login-claro.png` | The simplest screen in the product, with border, focus and ring — the control: if something basic had broken, it would break here |
+| `tailwind-4/before/02-light-onboarding-welcome.png` → `tailwind-4/after/02-light-onboarding-welcome.png` | The breather between label and field. This is where the `<label>` inline defect appeared: the entire page 24px shorter, three groups pasted together |
+| `tailwind-4/before/02-onboarding-dark-welcome.png` → `tailwind-4/after/02-onboarding-dark-welcome.png` | Dark theme survives `@theme inline` switch — same screen, dark tokens resolving |
+| `tailwind-4/before/05-onboarding-dark-ai.png` → `tailwind-4/after/05-onboarding-dark-ai.png` | The amber warning card, which contains the revived opacity classes and the default palette that became oklch |
+| `tailwind-4/before/01-light-login.png` → `tailwind-4/after/01-light-login.png` | The simplest screen in the product, with border, focus and ring — the control: if something basic had broken, it would break here |
 
 **Trap that cost two false measurements.** Probe that injects `<div
 class="p-7">` by JavaScript does not measure anything: the class was never in the source, the
@@ -4049,7 +4049,7 @@ Real Android; resending media via the screen (covered only by rule and route).
 
 ## Integrated Corrections Conference — 10/26/2026
 
-[Batch record #3462](lote-3462-2026-10-26.md): eight contributions proven in a
+[Batch record #3462](batch-3462-2026-10-26.md): eight contributions proven in a
 compiled application, with fresh database, browser, Storage, Realtime, authorization and
 Real signed webhook. The registry delimits each PASS, authorship and external services
 that were not measured; captures and traces contain only synthetic data.
@@ -4130,7 +4130,7 @@ Estado: the first real CI run found four journey failures
 new ones. Fixtures and loader have been fixed; the new execution is still
 pending. Directed testing and collection of Playwright are not proof of UX. Contracts, consumers
 shared, synthetic transport and limits on
-[antigos-core-3402-3405-3458.md](antigos-core-3402-3405-3458.md).
+[old-core-3402-3405-3458.md](old-core-3402-3405-3458.md).
 
 | Origin | Journey prepared | Evidence to collect |
 | --- | --- | --- |
@@ -4197,7 +4197,7 @@ replaces the five mandatory checks: the old verify failed the
 clock, whose central repair enters the composition of the main, without repeating the old round.
 ## Delegated management of organizations by agency `[P1]`
 
-Spec: `tests/e2e/agencies-organizations.spec.ts`. With module `agencias` turned off (the default, doc 321), the company panel does not show the agency card and `/api/v1/agencia/clientes` responds 404; the test turns on the module and only then does the platform enable the agency and define the quota; the direct administrator creates a customer using the selector at the top, enters the customer's CRM and returns. Disabling the platform invalidates the already opened session. The global API remains banned and the audit identifies the real person. Local test carried out and environmental limits registered at [organizations-agencies](../specs/organizacoes-agencias.md); Spec execution in the fresh official environment still pending.
+Spec: `tests/e2e/agencies-organizations.spec.ts`. With module `agencias` turned off (the default, doc 321), the company panel does not show the agency card and `/api/v1/agencia/clientes` responds 404; the test turns on the module and only then does the platform enable the agency and define the quota; the direct administrator creates a customer using the selector at the top, enters the customer's CRM and returns. Disabling the platform invalidates the already opened session. The global API remains banned and the audit identifies the real person. Local test carried out and environmental limits registered at [organizations-agencies](../specs/organizations-agencies.md); Spec execution in the fresh official environment still pending.
 
 ## Transcription by OpenRouter service — adaptation #3408 (2026-10-27)
 
@@ -4248,7 +4248,7 @@ will only be written to `evidence/lgpd-pacote-manual/` after assertions and clea
 The route remains admin+, but its viewer403 is not proof of an admin-only ACL on
 Storage. The policy observed in SQL is broader; auditing this direct access
 is separate. Contract, instruments and limits:
-[pacote-lgpd-manual.md](pacote-lgpd-manual.md).
+[package-lgpd-manual.md](package-lgpd-manual.md).
 
 ## Quick responses with combined content — adaptation #3538
 
@@ -4399,7 +4399,7 @@ Entrada: `prospecting_campaigns.config.ofertas`; consumers: inbound context,
 appears in the agent's tool log; read failure keeps the result
 explicit unavailability. Loop: compare persisted offers, direct tool
 and observed response, blocking acceptance when they disagree. Map: `prospeccao-nativa`.
-[Test record](ofertas-da-campanha.md). CNPJ already gone
+[Test record](campaign-offers.md). CNPJ already gone
 delivered in 1.93.0 and does not integrate this new capability; offer credit: @paulolimajr77.
 
 ## Consultations MCP in Testing and assisted — redemption #3564 (2026-10-27)

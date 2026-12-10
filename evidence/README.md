@@ -10,7 +10,7 @@ the `.md` say what each one proves, against which commit, and what turned red.
 | How to regenerate | run the script again | **can't do it** |
 | Why | the code that produces it is still there | the code that produced that state **no longer exists** |
 | Overwrite | harmless | **destroys the only copy**, leaving no trace of what was there |
-| Example | `wave-2-board-depois.png` | `wave-0-board-antes.png` |
+| Example | `wave-2-board-after.png` | `wave-0-board-before.png` |
 
 The **"before" of a wave becomes history the moment the wave is committed.** From
 From there, that PNG is the only witness to a state that no one can rebuild anymore —

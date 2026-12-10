@@ -28,7 +28,7 @@ detached itself, removed at the end.
 
 ## Screen preparation
 
-- `00-jornada-ate-23h.png` — Team › Service › Edit Owner hours: Monday to
+- `00-working-hours-until-23h.png` — Team › Service › Edit Owner hours: Monday to
   Friday, 08:00–23:00, `America/Sao_Paulo`. **Declared:** the staging script ran
   twice by mistake and the second pass added five "Mon 08:00–18:00" windows
   (this is what the table at the bottom still shows). They were removed by the trash can.
@@ -36,10 +36,10 @@ detached itself, removed at the end.
   five windows from 08:00–23:00 and nothing else.
 - Settings › Agenda › New type: "30 minute session", 30 min, who answers Owner
   (`201`). With 30 minutes, the night has 9:00 pm, 9:30 pm, 10:00 pm and 10:30 pm.
-- `882-01-folga-quinta-17-o-dia-todo.png` — Days without service › 17/09 › "off" ›
+- `882-01-slack-thursday-17-the-day-all.png` — Days without service › 17/09 › "off" ›
   Close this day: `201`, bank `2026-09-17`, `0..1440`, `is_unavailable = true`, on
   owner's schedule.
-- `883-01-convite-atendente-link-na-tela.png` — Team › Invite members, role
+- `883-01-invitation-attendant-link-in-screen.png` — Team › Invite members, role
   `agent`: `201`, and without Resend the screen shows the copyable link. The link was opened in a
   browser without session › "I don't have an account yet" › Create account › confirmation email
   read in Supabase's local box › link › the Attendant goes to Inbox. Bank:
@@ -57,17 +57,17 @@ detached itself, removed at the end.
 
 ## #882 — day off does not offer evening hours
 
-- `882-02-quinta-17-folga-sem-horario.png` — Agenda › New schedule › Session of 30
+- `882-02-thursday-17-slack-without-time.png` — Agenda › New schedule › Session of 30
   minutes › Thursday 17: `data-disponivel="false"`, list of times with **0** buttons,
   "No schedule published for this day." and the "Other time" field already open (the
   of the team continues to exist, by design). In the GET of the month, **0** times fall in the day
   17 location.
-- `882-03-sexta-18-controle-oferece-21h.png` — Friday 18th, on the same panel: 30 times,
+- `882-03-friday-18-control-offers-21h.png` — Friday 18th, on the same panel: 30 times,
   from 08:00 to 22:30, and the 21:00 button exists (GET: `21:00` = `2026-09-19T00:00Z`, already in
   next UTC day).
 - **The day panel does not specify the repair.** The same journey on `main` gives the same
-  screen: `main-882-02-quinta-17-folga-sem-horario.png` (0 times on Thursday) and
-  `main-882-03-sexta-18-controle-oferece-21h.png` (30 on Friday). The cause is measured in the
+  screen: `main-882-02-thursday-17-slack-without-time.png` (0 times on Thursday) and
+  `main-882-03-friday-18-control-offers-21h.png` (30 on Friday). The cause is measured in the
   GET: the panel asks for the month from NOW (`de=2026-09-15T11:04Z`), and the search for
   UTC date of `de` already reaches the exception of the 17th. The defect only appears when the window
   starts **after** 00:00Z the day after the block.
@@ -75,45 +75,45 @@ detached itself, removed at the end.
   off** (browser clock on 17/09 21:05 −03:00; the server's clock follows the real one,
   and the evening times of the 17th are in the future for both of them). GET comes out with
   `de=2026-09-18T00:05Z`.
-  - `main-882-04-quinta-17-folga-aberto-as-2105.png` — in `main`, the fifth 17 appears
+  - `main-882-04-thursday-17-slack-open-the-2105.png` — in `main`, the fifth 17 appears
     as a day with vacancy: **21:30, 22:00 and 22:30** offered, on a full closed day.
     It is the defect of #878.
-  - `882-04-lote-quinta-17-folga-aberto-as-2105.png` — in the lot, the same farm: **0**
+  - `882-04-batch-thursday-17-slack-open-the-2105.png` — in the lot, the same farm: **0**
     schedules, "No schedules published this day.". Friday the 18th continues with 30 and with
     21:00, in both trees.
 
 ## #883 — the Attendant sees the owner's occupation of Google
 
-- `883-02-atendente-segunda-21-sem-10h.png` — logged in as Attendant, New appointment ›
+- `883-02-attendant-second-21-without-10h.png` — logged in as Attendant, New appointment ›
   30-minute session (type where the owner is responsible) › Monday 21: 28 times;
   between 09:00 and 11:30 09:00, 09:30, 11:00 and 11:30 appear — **10:00 and 10:30 do not appear**
   (count 0 of the two `data-testid`). The GET of the month confirms: nothing between 10:00 and 11:00.
-- `883-02-atendente-encaixe-1015-recusado.png` — "Other time" › 10:15 › Use ›
+- `883-02-attendant-waitlist-offer-1015-rejected.png` — "Other time" › 10:15 › Use ›
   Confirmar: `POST` with `starts_at 2026-09-21T13:15:00.000Z` → **`422
   agenda_horario_indisponivel`**. Above Confirm: "This time slot is already occupied at
   attendant's diary — through another appointment or through Google Agenda." Refusal occupies
   777–831 px and Confirm 843–875, inside the panel (876). "Marked." does not appear. A
   phrase **does not** cite the title (search for "cardiolog"/"esfor" in the refusal and on the page
   entire suite: false).
-- `883-03-dona-segunda-21-sem-10h.png` and `883-03-dona-encaixe-1015-recusado.png` —
+- `883-03-owner-second-21-without-10h.png` and `883-03-owner-waitlist-offer-1015-rejected.png` —
   logged in as owner, the same response: 10:00 and 10:30 off the list, fit 10:15 with the
   same `422` and the same sentence.
 - **Control at `main`**, logged in as Attendant:
-  - `main-883-atendente-segunda-21-oferece-10h.png` — Monday 21st offers **10:00 and
+  - `main-883-attendant-second-21-offers-10h.png` — Monday 21st offers **10:00 and
     10:30** (GET: `10:00` = `13:00Z`, `10:30` = `13:30Z`), above the owner's event.
-  - `main-883-atendente-encaixe-1015-marcado.png` — the 10:15 slot is **accepted**:
+  - `main-883-attendant-waitlist-offer-1015-marked.png` — the 10:15 slot is **accepted**:
     `201`, "Marked.", and the bank wins `21/09 10:15–10:45`, created by the Attendant, in the
     owner's schedule, on top of her personal commitment. It is the defect of #879.
 
 ## Privacy (issue #892) — only measured, nothing fixed
 
-- `892-01-atendente-semana-20-26.png` — Schedule as Attendant, week 20–26: **0**
+- `892-01-attendant-week-20-26.png` — Schedule as Attendant, week 20–26: **0**
   occurrences of "Busy", and the event title is neither in the text nor in the HTML of the
   page (including attributes and server payload). The same in Day and Month views. O
   `GET /api/v1/agenda/agendamentos` of the week returns **0** items to her.
-- `892-02-dona-semana-20-26.png` — as owner: **1** "Busy 10:00" block on Monday
+- `892-02-owner-week-20-26.png` — as owner: **1** "Busy 10:00" block on Monday
   21, without title in the text or HTML; GET returns 1 item with `titulo: "Ocupado"`.
-- `892-03-atendente-grade-segunda-21-10h.png` and `892-04-dona-grade-segunda-21-10h.png`
+- `892-03-attendant-grade-second-21-10h.png` and `892-04-owner-grade-second-21-10h.png`
   — the "Times free from" grid on Monday 21st: the 10:00 and 10:30 blocks are locked
   for both, but the reason differs. Owner: "there is already an appointment at this time".
   Atendente: **"outside the times you published"** — wrong sentence twice: a
@@ -129,10 +129,10 @@ detached itself, removed at the end.
 
 ## Quick regression
 
-- `regr-01-dona-encaixe-1115-marcado.png` — as owner, "Another time" › 11:15 on
+- `regr-01-owner-waitlist-offer-1115-marked.png` — as owner, "Another time" › 11:15 on
   Monday 21st (free): `201`, "Marked.", "with Owner"; bank `21/09 11:15–11:45`,
   `confirmed`, `created_by_kind = user`, `source = ui`, in the owner's diary.
-- `regr-02-admin-meta-carrega.png` — `/admin/meta` as platform admin: `200` in
+- `regr-02-admin-meta-loads.png` — `/admin/meta` as platform admin: `200` in
   1649 ms, "Official Meta API for this installation", "Never configured here.",
   no response 5xx. **Open by typing the URL** (the port via the menu was tested on the
   lot 8).
@@ -145,10 +145,10 @@ detached itself, removed at the end.
    `{ nome: "Você" }` (`app/app/agenda/_client.tsx:670-671`). The toast "You don't have
    permission for this action." appears when opening the Calendar. The appointment goes to the calendar
    of the owner (the route resolves the owner by type) — only the screen lies about who with. Equal
-   at `main`. Visible in `883-02-atendente-segunda-21-sem-10h.png` and
-   `main-883-atendente-segunda-21-oferece-10h.png`.
+   at `main`. Visible in `883-02-attendant-second-21-without-10h.png` and
+   `main-883-attendant-second-21-offers-10h.png`.
 2. **The Attendant's grid does not show the occupation of the owner's Google, and explains the block
-   travado com a frase errada** (item acima, `892-03-atendente-grade-segunda-21-10h.png`).
+   travado com a frase errada** (item acima, `892-03-attendant-grade-second-21-10h.png`).
 It is the same cause of #879 in two readers that the batch did not touch: the seed of
    `app/app/agenda/page.tsx` e `GET /api/v1/agenda/agendamentos`
 (`app/api/v1/agenda/agendamentos/route.ts`) still reach events via embed

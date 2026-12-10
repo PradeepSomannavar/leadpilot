@@ -4,7 +4,7 @@
   `DEC-007 — Marketplace — quatro escolhas`)
 - **Date:** 2026-09-17
 - **Context measured at:** `8ad4e2572` (tip of `origin/main`)
-- **Doctrine changed by acceptance:** [`docs/doctrine/extensions.md`](../doctrine/extensoes.md) — the row
+- **Doctrine changed by acceptance:** [`docs/doctrine/extensions.md`](../doctrine/extensions.md) — the row
   "Strict JSON package with guide cards and the `tasks.open` capability" row in the table of what exists
 - **Supporting research:** [`docs/research/marketplace/`](../research/marketplace/)
 

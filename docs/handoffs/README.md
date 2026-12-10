@@ -42,29 +42,29 @@ that came from the root are equally indexed.
 
 | Document | Subject |
 |---|---|
-| [`HANDOFF-canais-oficial.md`](HANDOFF-canais-oficial.md) | HANDOFF — WhatsApp API Oficial (seam de canais) |
-| [`HANDOFF-casos-humanos.md`](HANDOFF-casos-humanos.md) | HANDOFF — Human Cases |
-| [`HANDOFF-conversa-vira-lead.md`](HANDOFF-conversa-vira-lead.md) | HANDOFF — A conversa vira lead (spec 17) |
-| [`HANDOFF-crm-vivo.md`](HANDOFF-crm-vivo.md) | HANDOFF — CRM Vivo |
-| [`HANDOFF-followup-vivo.md`](HANDOFF-followup-vivo.md) | HANDOFF — Follow-up Vivo |
-| [`HANDOFF-fv-w1-fila.md`](HANDOFF-fv-w1-fila.md) | FV-W1-FILA — the follow-up dossier and human intervention |
-| [`HANDOFF-handoff-avisa-o-lead.md`](HANDOFF-handoff-avisa-o-lead.md) | HANDOFF — handoff notifies the lead before silencing |
+| [`HANDOFF-official-channels.md`](HANDOFF-official-channels.md) | HANDOFF — WhatsApp API Oficial (seam de canais) |
+| [`HANDOFF-human-cases.md`](HANDOFF-human-cases.md) | HANDOFF — Human Cases |
+| [`HANDOFF-conversation-becomes-lead.md`](HANDOFF-conversation-becomes-lead.md) | HANDOFF — A conversa vira lead (spec 17) |
+| [`HANDOFF-crm-live.md`](HANDOFF-crm-live.md) | HANDOFF — CRM Vivo |
+| [`HANDOFF-followup-live.md`](HANDOFF-followup-live.md) | HANDOFF — Follow-up Vivo |
+| [`HANDOFF-fv-w1-queue.md`](HANDOFF-fv-w1-queue.md) | FV-W1-FILA — the follow-up dossier and human intervention |
+| [`HANDOFF-HANDOFF-notifies-the-lead.md`](HANDOFF-HANDOFF-notifies-the-lead.md) | HANDOFF — handoff notifies the lead before silencing |
 | [`HANDOFF-harness-evolution.md`](HANDOFF-harness-evolution.md) | HANDOFF — Epic Harness Evolution |
-| [`HANDOFF-ia-360.md`](HANDOFF-ia-360.md) | HANDOFF — IA 360 |
+| [`HANDOFF-ai-360.md`](HANDOFF-ai-360.md) | HANDOFF — IA 360 |
 | [`HANDOFF-inbox-multimodal.md`](HANDOFF-inbox-multimodal.md) | HANDOFF — Epic "Inbox Multimodal + Sales Agent" (6 waves) |
-| [`HANDOFF-indice-de-atrito.md`](HANDOFF-indice-de-atrito.md) | HANDOFF — Friction Index (spec 17) |
+| [`HANDOFF-atrito-index.md`](HANDOFF-atrito-index.md) | HANDOFF — Friction Index (spec 17) |
 | [`HANDOFF-lgpd.md`](HANDOFF-lgpd.md) | HANDOFF — LGPD · achados e estado |
-| [`HANDOFF-marca-propria.md`](HANDOFF-marca-propria.md) | HANDOFF — Private Brand (whitelabel) |
+| [`HANDOFF-white-label.md`](HANDOFF-white-label.md) | HANDOFF — Private Brand (whitelabel) |
 | [`HANDOFF.md`](HANDOFF.md) | HANDOFF — Intelligent Follow-up System |
-| [`HANDOFF-operacao-visivel.md`](HANDOFF-operacao-visivel.md) | HANDOFF — Epic "Operation Visible" (agent transparency screens) |
-| [`HANDOFF-provedores-de-ia.md`](HANDOFF-provedores-de-ia.md) | HANDOFF — AI Providers: Dashboard, Logs and OpenRouter |
-| [`HANDOFF-silencio-retomada-humana-nao-gruda.md`](HANDOFF-silencio-retomada-humana-nao-gruda.md) | HANDOFF — the 3-hour silence of human recovery doesn't stick to the database |
-| [`HANDOFF-sistema-vivo-consertos.md`](HANDOFF-sistema-vivo-consertos.md) | HANDOFF — Repairs under the doctrine of the Living System |
-| [`HANDOFF-tres-papeis.md`](HANDOFF-tres-papeis.md) | HANDOFF — The three roles of the agent (Chatter · Operator · Security) |
+| [`HANDOFF-visible-operations.md`](HANDOFF-visible-operations.md) | HANDOFF — Epic "Operation Visible" (agent transparency screens) |
+| [`HANDOFF-ai-providers.md`](HANDOFF-ai-providers.md) | HANDOFF — AI Providers: Dashboard, Logs and OpenRouter |
+| [`HANDOFF-silence-human-resume-not-gruda.md`](HANDOFF-silence-human-resume-not-gruda.md) | HANDOFF — the 3-hour silence of human recovery doesn't stick to the database |
+| [`HANDOFF-living-system-consertos.md`](HANDOFF-living-system-consertos.md) | HANDOFF — Repairs under the doctrine of the Living System |
+| [`HANDOFF-three-roles.md`](HANDOFF-three-roles.md) | HANDOFF — The three roles of the agent (Chatter · Operator · Security) |
 | [`HANDOFF-wave1-devvivo.md`](HANDOFF-wave1-devvivo.md) | Waves 1 e 2 — DevVivo · 2026-07-24 |
 
-Also here: [`BRIEFING-*.md`](.) and [`CONTRATO-wave5.md`](CONTRATO-wave5.md) (briefing and wave contract), [`waves/`](waves/) (one file per wave) and
-[`2026-08-24-historico-de-captacao-e-abordagem-por-ia.md`](2026-08-24-historico-de-captacao-e-abordagem-por-ia.md).
+Also here: [`BRIEFING-*.md`](.) and [`CONTRACT-wave5.md`](CONTRACT-wave5.md) (briefing and wave contract), [`waves/`](waves/) (one file per wave) and
+[`2026-08-24-history-of-lead-capture-and-outreach-by-ai.md`](2026-08-24-history-of-lead-capture-and-outreach-by-ai.md).
 
 ## New document
 

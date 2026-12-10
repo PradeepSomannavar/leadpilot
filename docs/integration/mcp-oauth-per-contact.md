@@ -1,7 +1,7 @@
 # How to connect a server MCP with OAuth (each client authorizes their own account)
 
 > For those who manage the organization. Feature delivered in migration 9095.
-> Flow map: [`docs/architecture/per-agent-mcp-oauth.architecture.json`](../architecture/mcp-por-agente-oauth.architecture.json).
+> Flow map: [`docs/architecture/per-agent-mcp-oauth.architecture.json`](../architecture/per-agent-mcp-oauth.architecture.json).
 
 ## What is it for?
 

@@ -1,6 +1,6 @@
 # The example package, annotated
 
-The file is [`pacote-de-exemplo.json`](./pacote-de-exemplo.json). It is valid: it passes
+The file is [`pacote-de-exemplo.json`](example-package.json). It is valid: it passes
 `parseManifest()` and the host's `checkCompatibility()`, and the command that proves it is the same one
 you will run on yours:
 

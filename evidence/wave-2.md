@@ -44,7 +44,7 @@ flight work.
 
 ## What the screen shows now — metro test, honest
 
-`wave-2-board-depois.png` · `wave-2-antes-depois.png` (side by side, scenario 8)
+`wave-2-board-after.png` · `wave-2-before-after.png` (side by side, scenario 8)
 
 - **Who owns it: yes.** The human disk has become **solid** — the distinction no longer depends
 from the edge. Human = disk full; agent = hollow circle with ring. The caveat I made in

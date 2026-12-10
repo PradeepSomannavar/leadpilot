@@ -59,13 +59,13 @@ HTTP 502  {"error":{"code":"upstream_error","message":"BrasilAPI respondeu 403."
 
 Opening **New company** and typing CNPJ:
 
-![The "New company" dialog with CNPJ 00.000.000/0001-91 typed, before consulting](1-cnpj-preenchido.png)
+![The "New company" dialog with CNPJ 00.000.000/0001-91 typed, before consulting](1-cnpj-filled.png)
 
 By clicking on "Consult CNPJ", the entire form is filled in — company name,
 trade name, telephone number, address, neighborhood, city, State and CEP — with the warning "Data
 filled audiences. Review before creating.":
 
-![The same dialogue after the consultation, with BANCO DO BRASIL SA, GENERAL MANAGEMENT, address in BRASILIA/DF and CEP 70040912 filled in](2-consulta-respondida.png)
+![The same dialogue after the consultation, with BANCO DO BRASIL SA, GENERAL MANAGEMENT, address in BRASILIA/DF and CEP 70040912 filled in](2-query-answered.png)
 
 ## Why `User-Agent` is neutral
 

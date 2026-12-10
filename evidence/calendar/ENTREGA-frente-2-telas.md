@@ -31,8 +31,8 @@ prova-em-tela: tests/e2e/calendar-kit-visual.spec.ts
 | 16 | o passado registra o desfecho — senão `realizado` e `faltou` ficam sem escritor |
 | 17 | evidência visual: claro, escuro e celular |
 
-Evidência visual: `kit-visual-claro.png`, `kit-visual-escuro.png`,
-`kit-visual-celular.png`, `painel-coluna-aberta.png` (nesta pasta).
+Evidência visual: `light-kit-style.png`, `kit-dark-visual.png`,
+`kit-visual-mobile.png`, `dashboard-open-column.png` (nesta pasta).
 
 ## O que esta frente NÃO prova, e depende da frente 1
 

@@ -232,7 +232,7 @@ second run aligns the three images in the release version.
 3. **Check with `diagnostico.sh` between one another.** He answers the first question
 ("is the worker published?") and, when `.env` does not fix the version, it says so in the output.
 4. **The release must exist before the park can be updated.** It is the difference between the two
-tests above, and is the reason for the order of the [activation runbook](ativar-packaging.md)
+tests above, and is the reason for the order of the [activation runbook](enable-packaging.md)
 be a precondition, not bureaucracy.
 
 ### A1. Diagnose and record the before `[ENSAIADO]`

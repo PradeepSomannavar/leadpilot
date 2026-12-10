@@ -1,6 +1,6 @@
 # Spec 17 — Friction Index
 
-> Measure the stated purpose. Doctrine: [`../doctrine/sistema-vivo/03-medida-do-proposito.md`](../doctrine/sistema-vivo/03-medida-do-proposito.md).
+> Measure the stated purpose. Doctrine: [`../doctrine/living-system/03-purpose-measurement.md`](../doctrine/living-system/03-purpose-measurement.md).
 
 **Status:** mapping completed · deployment not started
 **Measured at:** `96678e21`

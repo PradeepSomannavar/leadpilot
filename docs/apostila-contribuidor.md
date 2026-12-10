@@ -484,7 +484,7 @@ There is no need to memorize the entire `CLAUDE.md` on the first day. These are 
 | **The brand is not changed in the code** | Your installation's name and logo live in the database and on the Settings › Brand |
 
 If your piece is something alive in the system (lead, agent, follow-up, screen, worker), also answer the
-**Living System Checklist** at [`doctrine/sistema-vivo.md`](doctrine/sistema-vivo.md): all
+**Living System Checklist** at [`doctrine/living-system.md`](doctrine/living-system.md): all
 The piece has an entrance, exit, registration, screen, door and a way of not dying in silence.
 
 ### 8.4 The duty cycle

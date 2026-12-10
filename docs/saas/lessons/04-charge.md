@@ -2,7 +2,7 @@
 
 **Delivery:** billing connected, a provider connected in test mode, a plan created and a
 Trial purchase completed.
-**Reference guide:** [`../cobranca.md`](../cobranca.md).
+**Reference guide:** [`../billing.md`](../billing.md).
 
 ## Prepare before recording
 

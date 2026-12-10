@@ -7,8 +7,8 @@ The screen, the route `/api/v1/notifications/push`, the session and the bank are
 
 | Archive | What proves |
 |---|---|
-| `01-antes.png` | The screen before moving: all types with their Push switch turned on, and the two new types ("The AI passed a conversation to the team" and "Business has entered a stage that warns") only with Push — within the app they are the Notice Center. |
-| `02-so-lead-atribuido.png` | After turning off "New message", the AI passage and the step: "Lead assigned to you" remain on and clickable, and the phrase says that each warning turns on and off by itself. The spec confirms that no DELETE of the registration was carried out. |
+| `01-before.png` | The screen before moving: all types with their Push switch turned on, and the two new types ("The AI passed a conversation to the team" and "Business has entered a stage that warns") only with Push — within the app they are the Notice Center. |
+| `02-only-lead-assigned.png` | After turning off "New message", the AI passage and the step: "Lead assigned to you" remain on and clickable, and the phrase says that each warning turns on and off by itself. The spec confirms that no DELETE of the registration was carried out. |
 
 **To play:** `pnpm test:e2e tests/e2e/push-by-notification-type.spec.ts` (same
 `notificacoes-diz-o-que-falta.spec.ts` prerequisites).

@@ -3,7 +3,7 @@
 - **Status:** Accepted (2026-10-14, choices accepted as recommended and delegated by the owner) — see *Owner decisions*. The choice-5 address was accepted on 2026-10-26; infrastructure and publication still require proof
 - **Date:** proposed on 2026-10-02; accepted on 2026-10-14
 - **Context measured at:** `efed1d574` (`main` on 01/10) and across the repository's 1,029 public forks. **Reviewed against `ccbae41fd`** (`main` on 14/10) after work began on wave 1 — see *Implementation status*
-- **Doctrine changed:** [`docs/doctrine/extensions.md`](../doctrine/extensoes.md) (non-negotiables 2 and 9 amended in the same PR that accepts this ADR; 11 remains unchanged), [ADR-0002](0002-tabelas-de-modulo-num-banco-so.md) (milestone 4 left open by D9), and [ADR-0003](0003-perfil-declarativo-v2-portas-nomeadas-e-vitrine.md) (D1 and D5)
+- **Doctrine changed:** [`docs/doctrine/extensions.md`](../doctrine/extensions.md) (non-negotiables 2 and 9 amended in the same PR that accepts this ADR; 11 remains unchanged), [ADR-0002](0002-tables-of-module-in-a-database-only.md) (milestone 4 left open by D9), and [ADR-0003](0003-profile-declarative-v2-entry-points-nomeadas-and-showcase.md) (D1 and D5)
 
 > **Timeline, for readers joining now.** This ADR was written on 02/10 and remained open as a
 > proposal. On 08/10, before it was accepted, PR #2334 (`40d03e2de`) implemented the first part of
@@ -269,7 +269,7 @@ the market for tampered modules. We do not copy that approach.
 There is no inventory of hypothetical hooks (the doctrine's "Both" criterion). Each new extension
 point needs a contract, a consumer, and verification on both sides. The three with documented demand
 are **payments and tax** (a community request detailed in
-[`docs/research/modules/payments-and-fiscal.md`](../research/modulos/pagamentos-e-fiscal.md)),
+[`docs/research/modules/payments-and-fiscal.md`](../research/modules/payments-and-fiscal.md)),
 **prospecting** (#1758), and **calendar** (#1754). In each case, **the extension point is core,
 and the provider is a module**.
 

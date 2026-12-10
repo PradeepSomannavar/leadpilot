@@ -4,7 +4,7 @@
 
 An invariant is not a good practice. It is a property that is **always valid**, whose violation is a defect, and for which there is a check. If you can't write the check, it's still not an invariant — it's an intention, and intentions don't survive six months of deadline pressure.
 
-This chapter is the commented mirror of [`../sistema-vivo.md`](../sistema-vivo.md). The law is there; Here's why each one and the pitfall they each try to avoid.
+This chapter is the commented mirror of [`../living-system.md`](../living-system.md). The law is there; Here's why each one and the pitfall they each try to avoid.
 
 ---
 

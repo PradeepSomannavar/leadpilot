@@ -26,11 +26,11 @@ as proof.
 
 | Archive | What it shows |
 |---|---|
-| `wave-0-board-antes.png` | Entire board (fullPage, 1440×900), 10 leads in 4 columns — **the Wave 2 baseline** |
-| `wave-0-card-antes.png` | Close-up of the card "Clínica Vitalis — implants" |
-| `wave-0-card-titulo-longo-antes.png` | Close-up of the 123-character title card |
-| `wave-0-navegacao.png` | Pipeline list — the board reachable by click |
-| `wave-0-board-antes-full.png` | Previous capture (viewport 1600×1000), kept as reference |
+| `wave-0-board-before.png` | Entire board (fullPage, 1440×900), 10 leads in 4 columns — **the Wave 2 baseline** |
+| `wave-0-card-before.png` | Close-up of the card "Clínica Vitalis — implants" |
+| `wave-0-card-title-long-before.png` | Close-up of the 123-character title card |
+| `wave-0-navigation.png` | Pipeline list — the board reachable by click |
+| `wave-0-board-before-full.png` | Previous capture (viewport 1600×1000), kept as reference |
 
 ## Measurements (by tool, not by eye)
 

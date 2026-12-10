@@ -29,20 +29,20 @@ every 60 s — the same as `docker/scheduler/entrypoint.sh` installs on `crond`.
 
 In batch (SHA `cfdb43575`):
 
-- `877-01-regra-quando-horario-marcado-adicionar-tag.png` — Webhooks › Automations ›
+- `877-01-rule-when-time-marked-add-tag.png` — Webhooks › Automations ›
 New automation: "When an appointment is booked" trigger, "Add tag" action
 `marcou-pela-agenda`. The editor also offers "When a pending time is
 confirmed"; the marking was used.
-- `877-02-regra-ligada.png` — the rule starts paused and is turned on by the switch.
-- `877-03-agenda-marcando-marina-qua-16-10h.png` — contato "Marina Agenda" criado
+- `877-02-rule-enabled.png` — the rule starts paused and is turned on by the switch.
+- `877-03-calendar-marking-marina-wed-16-10h.png` — contato "Marina Agenda" criado
 through the Contacts screen; Agenda › New schedule › Marina › Wednesday 16 › 10:00.
-- `877-04-marcado-pela-agenda.png` — Confirm: `POST /api/v1/agenda/agendamentos`
+- `877-04-marked-through-calendar.png` — Confirm: `POST /api/v1/agenda/agendamentos`
 → `201`, "Marked.". The event `appointment.created` was born in `event_log`
 (read in the database, not written).
-- `877-05-atividade-regra-executou-sucesso.png` — on the next cron tick
+- `877-05-activity-rule-ran-success.png` — on the next cron tick
 (05:28:56, `done: 1`), the Activity tab shows "Tag who booked an appointment ·
   Sucesso · Adicionar tag".
-- `877-06-contato-com-a-tag-da-regra.png` — Contacts: Marina with the tag
+- `877-06-contact-with-to-tag-of-rule.png` — Contacts: Marina with the tag
 `marcou-pela-agenda`.
 - `877-lote-log-do-servidor.txt` — the entire batch `next start` log has **zero**
 "automation trigger was not issued" and **zero** "violates row-level security
@@ -52,18 +52,18 @@ policy", and the cron ticks in which the event was drained.
 `next build` exit 0 (111 s), `next start` on 3042 against **the same database**, with the
 same rule linked:
 
-- `877-controle-main-01-marcando-rui-qua-16-11h.png` — contact "Rui Controle Main"
+- `877-control-main-01-marking-rui-wed-16-11h.png` — contact "Rui Controle Main"
   created by `main` screen; same panel, Wednesday 16 › 11:00.
-- `877-controle-main-02-marcado-na-main.png` — `201`, "Marked.": the appointment is
+- `877-control-main-02-marked-in-main.png` — `201`, "Marked.": the appointment is
   recorded.
 - `877-controle-main-log-do-servidor.txt` — in the same second, the `main` server
   logs `[agenda] gatilho de automação não foi emitido … new row violates
   row-level security policy for table "event_log"`. In the database, none
   `appointment.created` for that appointment; the `main` drain and the batch drain are not
   find nothing (`scanned: 0`).
-- `877-controle-main-03-atividade-so-a-execucao-da-marina.png` — Activity continues
+- `877-control-main-03-activity-only-to-execution-of-marina.png` — Activity continues
   with just one execution, that of Marina.
-- `877-controle-main-04-rui-sem-tag.png` — Rui without a label.
+- `877-control-main-04-rui-without-tag.png` — Rui without a label.
 
 The same probe (`grep` for the log phrase) that returns zero in the batch found the line in the
 `main`: she's not blind.
@@ -89,14 +89,14 @@ What was **SQL** and what was **code**, with the commands and logs, is in
 
 Imagens:
 
-- `871-00-central-antes-da-quinta-tentativa-vazia.png` — with the media event in 3
+- `871-00-notification-center-before-of-thursday-attempt-empty.png` — with the media event in 3
   attempts, the Center (header bell › Warning Center) says "No warnings in
   open".
-- `871-01-central-aviso-generico-evento-morto.png` — 19 s after the 5th failure:
+- `871-01-notification-center-notice-generic-dead-letter-event.png` — 19 s after the 5th failure:
   "critical · A processing has stopped trying (media.persist_requested)", body in
   Portuguese with the reason, and the only action is "Mark resolved". The word
   "reprocess" does not appear on the page (measured by text, `false`).
-- `871-02-central-aviso-da-ia-e-generico-coexistem.png` — **with generic warning
+- `871-02-notification-center-notice-of-ai-and-generic-coexistem.png` — **with generic warning
   open**, the AI dispatch dies and the Central changes to "Open (2)": "The AI has stopped
 reply to a customer message", with "Open Inbox and reply to conversations that
   are waiting", and the generic is still there. Two "Mark resolved" buttons;
@@ -104,10 +104,10 @@ reply to a customer message", with "Open Inbox and reply to conversations that
 - Dedupe, without its own image: **three** more dispatches with the same defect died
   at 06:00:58 (4 `dead` in total) and the Center followed with **a** warning from the AI and a
   generic (count by title in the database, in the text file).
-- `871-03-aviso-da-ia-marcado-resolvido-generico-segue-aberto.png` — "Mark
+- `871-03-notice-of-ai-marked-resolvido-generic-continues-open.png` — "Mark
   resolved" in the AI warning: `200`, "Open (2)" → "Open (1)", the generic
   intact.
-- `871-04-depois-de-resolvido-a-proxima-morte-reabre-o-aviso-da-ia.png` — a new
+- `871-04-after-of-resolvido-to-next-morte-reopens-the-notice-of-ai.png` — a new
   dead dispatch (06:03:37) reopens the AI warning: "Open (2)" again, and the old one
   is in Resolved. This is what the warning text promises ("mark it as resolved
   to be notified again").
@@ -151,25 +151,25 @@ real host has been reached.
 `seed-crm-vivo.ts` → the seed, twice (exit 0 both times; in the database, 3 rules, 3
 executions and 4 inscriptions after the second).
 
-- `875-01-seed-automacoes-tres-regras-ativas.png` — logged in as `e2e-manager`, the tab
+- `875-01-seed-automations-three-rules-active.png` — logged in as `e2e-manager`, the tab
   Automations lists the three rules, all "Active", with trigger and number of actions.
-- `875-02-seed-historico-sucesso-parcial-falha.png` — Activity shows **Success**
+- `875-02-seed-history-success-partial-failure.png` — Activity shows **Success**
   (2 hours ago: Add tag ✓, Assign to an attendant ✓), **Partial** (6 hours ago:
   the assignment ✗ with `user_not_in_org`) and **Failed** (1 day ago, "Who requests a quote
   gets tag": `TypeError: fetch failed`). Each execution lists the rule actions to be
   that belongs, and `user_not_in_org` is the error that `assign-owner.ts` actually returns.
-- `875-03-seed-regra-vip-no-editor.png` — the VIP rule opens in the editor with the condition
+- `875-03-seed-rule-vip-in-editor.png` — the VIP rule opens in the editor with the condition
   in the selector ("Lead tags contain vip"), not as an advanced field, and both actions
   filled.
 
 **(c) Follow-ups:**
 
-- `875-04-seed-followups-fluxo-ativo.png` — Follow-ups › Flows: "Resuming contact
+- `875-04-seed-followups-flow-active.png` — Follow-ups › Flows: "Resuming contact
   (demo)", Active, published version.
-- `875-05-seed-followups-fila-com-as-inscricoes.png` — Queue: the four inscriptions
+- `875-05-seed-followups-queue-with-the-enrollments.png` — Queue: the four inscriptions
   (Active, Awaiting response, Completed, Paused by human assistance), with the
   next shot in the two vivas.
-- `875-06-seed-followup-dossie-com-trilha.png` — **batch defect, reported and not
+- `875-06-seed-followup-dossier-with-trail.png` — **batch defect, reported and not
   fixed**, below.
 
 ### Defect: the track of a demo subscription is not coherent
@@ -218,10 +218,10 @@ Proof on screen, same construction of the app (`next build` as the `5a83d292a` t
 did not change in the repair), Supabase own location (`fx-l9-qa`, ports 5972x, Postgres 17.6,
 only `baseline.sql`), `e2e-manager`, Chromium `pt-BR`/`America/Sao_Paulo`:
 
-- `875-07-dossie-antes-trilha-impossivel.png` — the SHA seed `e0b68b70f`: "Started
+- `875-07-dossier-before-trail-impossivel.png` — the SHA seed `e0b68b70f`: "Started
   15/09/2026 06:26", track "code: enrolled" on 12/09 and "code: node_entered" on 13/09,
   "Waiting for response" in "Resume contact", 2 steps.
-- `875-08-dossie-depois-trilha-do-motor.png` — the old flow lines deleted **from the
+- `875-08-dossier-after-trail-of-engine.png` — the old flow lines deleted **from the
   disposable bench**, and the repair seed: "Started 13/09/2026 22:28", six steps in
   order from the beginning (Moved on → Started waiting → Moved on →
   Asked the agent to write the message → Message sent → Started waiting), the
@@ -245,13 +245,13 @@ in Supabase disposable place, with 3 rules, 3 executions and 4 database entries:
 
 ## Batch 8 regression on combined tree
 
-- `l8-regressao-01-agenda-abre.png` — the Agenda opens, with the two appointments in
+- `l8-regression-01-calendar-opens.png` — the Agenda opens, with the two appointments in
   Next.
-- `l8-regressao-02-outro-horario-1045-confirmando.png` — New schedule › Thursday 17
+- `l8-regression-02-other-time-1045-confirming.png` — New schedule › Thursday 17
 › "Other time" › 10:45 › Use: "Confirm Thursday, September 17th at 10:45".
 The Confirm button at 843–875 px, inside the panel (0–900), `scrollWidth` 1440 =
 `clientWidth` 1440. Not confirmed, so as not to create another appointment.
-- `l8-regressao-03-admin-meta-carrega.png` — `/admin/meta` returns `200` for the owner
+- `l8-regression-03-admin-meta-loads.png` — `/admin/meta` returns `200` for the owner
 and opens "Never configured here.".
 
 ## What these images DO NOT prove

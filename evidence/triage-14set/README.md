@@ -11,35 +11,35 @@ click and understand. It is the Doctrine of Visual QA with Real Resources (DoD 1
 ## What each image proves
 
 ### #716 — the schedule type "Reactivate" button
-- `716-reativado-volta-a-ser-marcavel.png` — the deactivated type becomes active again, and the
+- `716-reactivated-return-to-be-marcavel.png` — the deactivated type becomes active again, and the
   return is read in **new navigation** (`/app/agenda`), not in local state: what
   survives navigation was recorded. On `main` this button **never** worked — the
   Zod silently dismissed `is_active`.
 
 ### #717 — the update screen tells you where you are
-- `717-a-pedido-enviado.png` — "Order sent" and the clock, right after the click.
-- `717-b-atualizando.png` — the intermediate state, which was previously silent.
-- `717-c-acabou-de-instalar.png` — the outcome read on a **recharge without a heartbeat in the
+- `717-to-request-sent.png` — "Order sent" and the clock, right after the click.
+- `717-b-updating.png` — the intermediate state, which was previously silent.
+- `717-c-install-finished.png` — the outcome read on a **recharge without a heartbeat in the
   middle**, which is exactly the defect window: before, the screen was silent there.
-- `717-d-em-dia.png` — "you are on version 1.1.0", the resting state.
+- `717-d-in-day.png` — "you are on version 1.1.0", the resting state.
 
 ### #719 — revoking and returning access paint the line right away
-- `719-revogado-antes-da-resposta.png` — line changes with POST response
+- `719-revoked-reply-before.png` — line changes with POST response
   **pinned** by `page.route`: the painting is truly optimistic, not the refetch coming
   fast.
-- `719-rollback-apos-recusa.png` — the undo, measured with the refetch **also stuck**.
+- `719-rollback-after-rejection.png` — the undo, measured with the refetch **also stuck**.
   What comes back to the screen can only have come from rollback.
 
 ### #727 — each screen says its own name on the tab
-- `727-titulo-equipe.png` — one of seventeen. The others were measured by
+- `727-title-team.png` — one of seventeen. The others were measured by
   tool (`page.title()` on the 17 routes: 17 titles, specific and distinct,
   none with the landing phrase), because the tab title is read by API, not by eye.
 
 ### #740 — the rejected suggestion leaves the screen, and the failure says the reason
-- `740-a-sugestao-na-tela.png` — the suggestion offered.
-- `740-b-rejeitada-saiu-da-tela.png` — reject clears the panel **and confirmation
+- `740-to-suggestion-in-screen.png` — the suggestion offered.
+- `740-b-rejected-exited-of-screen.png` — reject clears the panel **and confirmation
   stay**.
-- `740-c-falha-com-motivo.png` — with the agent unpublished, the screen shows "None
+- `740-c-failure-with-reason.png` — with the agent unpublished, the screen shows "None
   published agent serves this channel…” (422 `reply_no_agent`), not the generic phrase.
 
 ## What these images DO NOT prove

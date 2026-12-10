@@ -553,7 +553,7 @@ await boss.start();
 > `X-Webhook-Delivery` — stable between retries and on Resend —, alongside
 > `X-Webhook-Attempt`, `X-Webhook-Timestamp` e `X-Webhook-Signature`. O
 > contract for the recipient is in
-> [`docs/integration/exit-webhooks.md`](../integracao/webhooks-de-saida.md).
+> [`docs/integration/exit-webhooks.md`](../integration/exit-webhooks.md).
 
 ### 6.8 `rag-indexer-worker`
 
@@ -707,7 +707,7 @@ if (msg.status === 'sent' || msg.waha_message_id) {
   > **Actual state (#1529):** the key is `X-Webhook-Delivery` (uuid v5 of
   > event + rule + action position + rule action list), not the
   > `event_id` — see §6.7 and
-  > [`docs/integration/exit-webhooks.md`](../integracao/webhooks-de-saida.md).
+  > [`docs/integration/exit-webhooks.md`](../integration/exit-webhooks.md).
 - **WAHA send:** WAHA accepts `idempotency_key` in `sendText` (if not, use `clientMessageId`).
 - **Embeddings:** chunk_id = `sha256(content + version)`; upsert idempotente.
 

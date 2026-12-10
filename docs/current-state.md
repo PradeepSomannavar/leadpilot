@@ -23,7 +23,7 @@ audited_against: origin/main @ 789dfa6 (v1.0.0, 2026-07-29)
 > **Before acting on any line, review.** An audit on 2026-08-14 found
 > 40 outdated statements in this file alone — several saying something is missing that already was
 > done. The measurement commands for each are in
-> [`audits/2026-08-14-afirmacoes-de-estado.md`](audits/2026-08-14-afirmacoes-de-estado.md).
+> [`audits/2026-08-14-state-claims.md`](audits/2026-08-14-state-claims.md).
 >
 > Do you need the status now? Measure at the source. For what this document cites most:
 >
@@ -174,7 +174,7 @@ VPS" — true for the app, false for the product.
 Solved by publishing `deskcomm-worker` and `deskcomm-scheduler` as images, with gate in
 `tests/unit/packaging-customer-artefato.test.ts`. Law in
 [`doctrine/packaging.md`](doctrine/packaging.md); decisions in
-[`adr/0001-packaging-e-distribuicao.md`](adr/0001-packaging-e-distribuicao.md).
+[`adr/0001-packaging-and-distribution.md`](adr/0001-packaging-and-distribution.md).
 
 **What remains open:** there is no *automated* upgrade test on a real VPS — the
 case U6 of [`testing/user-journey-map.md`](testing/user-journey-map.md), which was executed at
@@ -387,4 +387,4 @@ Two lessons that are valid for anyone who maintains this document:
 
 ### Ad conversions: confirmation and reprocessing
 
-Sales integration offers Data Manager on new Google authorizations, preserves previous connections and tracks asynchronous protocols. Settings → Conversions shows temporary failures, test Meta and pending with reprocessing action. Contracts, limits and pilot roadmap: [ad conversions](runbooks/conversoes-de-anuncios.md). Web capture offers named links and script by number; Google rules per step, history and diagnostics are in Settings → Conversions. The tests and validation limits of this continuation are on the journey map. Actual delivery to platforms requires a rider with account credentials and receipts.
+Sales integration offers Data Manager on new Google authorizations, preserves previous connections and tracks asynchronous protocols. Settings → Conversions shows temporary failures, test Meta and pending with reprocessing action. Contracts, limits and pilot roadmap: [ad conversions](runbooks/ads-conversions.md). Web capture offers named links and script by number; Google rules per step, history and diagnostics are in Settings → Conversions. The tests and validation limits of this continuation are on the journey map. Actual delivery to platforms requires a rider with account credentials and receipts.

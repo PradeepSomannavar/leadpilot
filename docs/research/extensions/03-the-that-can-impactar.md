@@ -42,7 +42,7 @@ For applications, propose an unprivileged container, without Docker socket, with
 
 ## Compatibility has more than one version
 
-**PROPOSED:** separately register package version, manifest format, public API capabilities, UI representation, executor/ABI and data schema. The commercial version of CRM continues to follow the [versioning doctrine](../../doctrine/versionamento.md); does not replace these contracts.
+**PROPOSED:** separately register package version, manifest format, public API capabilities, UI representation, executor/ABI and data schema. The commercial version of CRM continues to follow the [versioning doctrine](../../doctrine/versioning.md); does not replace these contracts.
 
 Declared ranges are intent; a test matrix records proven combinations. Install/Update resolves the full set of dependencies before changing the installation, writes exact versions and digests, and rejects cycles, incompatible requirements, and unknown required permissions. No silently updating shared dependencies to satisfy the latest package.
 
@@ -90,7 +90,7 @@ The public service will incur costs for transfer, storage, CI, backups, abuse, a
 
 Downloads include updates, caching, reinstallations, and automation. Installation reports include only those who participated. Periodic sign indicates recent report, not actual use. Absence of signal may mean failure, telemetry shutdown or lack of network; should not automatically be counted as abandonment.
 
-**CONFIRMED:** [Vivo System manual, chapter 7](../../doctrine/sistema-vivo/07-o-projeto-como-sistema.md) requires consent, declared fields, shutdown and public aggregate, in addition to prohibiting identifiers that reconstruct identity. Your “telemetry does not exist” table is outdated compared to [README](../../../README.md): there is an opt-in for Sentry errors. This consent does not cover adoption metrics.
+**CONFIRMED:** [Vivo System manual, chapter 7](../../doctrine/living-system/07-project-as-a-system.md) requires consent, declared fields, shutdown and public aggregate, in addition to prohibiting identifiers that reconstruct identity. Your “telemetry does not exist” table is outdated compared to [README](../../../README.md): there is an opt-in for Sentry errors. This consent does not cover adoption metrics.
 
 **PROPOSED:** start with downloads and evaluations; Adoption metrics require independent consent and specific design. Persistent identifier, even random or hashed, can allow correlation; Don't call him anonymous. IPs in infrastructure logs and rare combinations also count. The distinction between anonymization and pseudonymization is in the [ANPD glossary](https://www.gov.br/anpd/pt-br/documentos-e-publicacoes/glossario-anpd); consent does not eliminate this distinction.
 

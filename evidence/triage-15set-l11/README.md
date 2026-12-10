@@ -47,11 +47,11 @@ tested on SHA **`d823662503b993519010b9967748be3febf4e565`**
 
 ## Screen preparation
 
-- `00-02-onboarding-boas-vindas.png` and `00-03-onboarding-concluido.png` — the wizard
+- `00-02-onboarding-good-coming.png` and `00-03-onboarding-completed.png` — the wizard
 from the first access, from the name of the business to Inbox, skipping WhatsApp, AI, testing and
   invitations. The invite step shows *"This installation does not send email yet"* —
   it's `RESEND_API_KEY` absent, on purpose.
-- `01-jornada-seg-a-sex.png` — Team › Service › Edit Owner schedule:
+- `01-monday-to-friday-working-hours.png` — Team › Service › Edit Owner schedule:
   Monday to Friday, 08:00–18:00, `America/Sao_Paulo`. At the database:
   `{"windows":[{"dow":1..5,"start":"08:00","end":"18:00"}],"timezone":"America/Sao_Paulo"}`.
 - `897-preparo-google-do-dono.sql` — the SQL that simulates the owner's Google (there is no
@@ -79,36 +79,36 @@ Measured at Postgres of the stack, without applying any migration:
 
 ### With the rule OFF, scheduling an appointment doesn't change anything
 
-- `867-01-marcado-com-a-regra-desligada.png` — Calendar › New schedule ›
+- `867-01-marked-with-to-rule-off.png` — Calendar › New schedule ›
   "Marina Torres" (created right there, by the button `Criar "Marina Torres"`) › Thursday 17
   › 10:00 › Confirm: **`201`**. Database: `17/09 10:00 confirmed Marina Torres`.
-- `867-02-ficha-sem-etiqueta-regra-desligada.png` — her file soon after:
+- `867-02-record-without-tag-rule-off.png` — her file soon after:
   **there is no line "Customer since"** and TAGS shows "—". Database at the same time:
   `tags= | first_service_at=null | client_tag_by_system=null`.
 - Two more times, on the same screen: **Bruno Salles** (Thursday 17, 11:00) and
   **Clara Vidal** (Thursday 17, 2:00 pm). The three contacts remain unlabeled and without
   `first_service_at` while the rule is turned off.
-- `867-03-cancelando-o-unico-horario-do-bruno.png` — Calendar › Upcoming › Cancel on
+- `867-03-canceling-the-unique-time-of-bruno.png` — Calendar › Upcoming › Cancel on
   Bruno's time, reason "Client canceled". Database: `17/09 11:00 cancelled`. He
   becomes the contact whose **single** time doesn't count.
 
 ### The path to the switch, via navigation
 
-- `867-04-hub-de-configuracoes-tipos-de-agendamento.png` — sidebar ›
+- `867-04-hub-of-settings-types-of-appointment.png` — sidebar ›
   **Settings** (`/app/settings`) › section **YOUR COMPANY** › **"Types of
   scheduling"**, with the description "What can be scheduled, how long it lasts, where it takes place
   and who answers." A link, found by paper, not by URL.
-- `867-05-interruptor-nasce-desligado.png` — the "Clients by calendar" section on the screen
+- `867-05-toggle-off-is-created.png` — the "Clients by calendar" section on the screen
   destination: `aria-checked="false"` and the phrase *"Off: no one gets the tag,
   the form does not show "Customer since" and all new contacts enter through the standard pipeline."*
 
 ### Call as organization admin
 
-- `867-06-confirmacao-antes-de-ligar.png` — click the switch **asks
+- `867-06-confirmation-before-of-enable.png` — click the switch **asks
   confirmation before**, and the dialogue says the three consequences: whoever has already had an appointment
   win now; reconnecting removes the label that the system placed on those who were left without a schedule
   that counts; Turning off later doesn't take away anyone's etiquette.
-- `867-07-ligado-com-o-resultado.png` — "On": `aria-checked="true"`, the status turns
+- `867-07-enabled-with-the-result.png` — "On": `aria-checked="true"`, the status turns
   *"On: whoever makes an appointment gets the "customer" tag right away."* and the result,
   on the screen itself, it is **"2 contacts gained the tag "customer"."**
 - Database at the same moment — `settings.crm.cliente_pela_agenda = true`, and:
@@ -119,11 +119,11 @@ Measured at Postgres of the stack, without applying any migration:
   | Clara Vidal | `cliente` | 09/15/2026 | `added` |
   | **Bruno Salles** (only cancelled) | *(empty)* | `null` | `null` |
 
-- `867-08-ficha-marina-cliente-desde.png` — Marina's file now has
+- `867-08-record-marina-customer-since.png` — Marina's file now has
 **"CUSTOMER SINCE 09/15/2026"** and the tag `cliente`.
-- `867-09-ficha-bruno-so-cancelado-sem-etiqueta.png` — Bruno's file, in the same
+- `867-09-record-bruno-only-canceled-without-tag.png` — Bruno's file, in the same
 state as before: without "Customer since", TAGS "—". **Cancelled does not count.**
-- `867-10-lista-de-contatos-com-a-etiqueta.png` — the list of Contacts: Marina and
+- `867-10-list-of-contacts-with-to-tag.png` — the list of Contacts: Marina and
 Clara with the label `cliente` and the "Cliente" seal; Bruno with "—" and no stamp.
 
 > **The date is as agreed.** "Customer since" left **15/09** for appointments
@@ -132,14 +132,14 @@ Clara with the label `cliente` and the "Cliente" seal; Bruno with "—" and no s
 
 ### Automation sees what the system did
 
-- `867-14-automacao-quando-ganhar-a-etiqueta.png` — Webhooks › Automations › New
+- `867-14-automation-when-win-to-tag.png` — Webhooks › Automations › New
 automation: *"Welcome to those who become customers"*, trigger **"When a contact
 earn a tag"**, condition **Tag added contains `cliente`**, action **Add
 tag `recepcao-de-cliente`**. At the database:
   `contact.tag_added | cond=[{"op":"contains","field":"event.added_tags","value":"cliente"}] | acoes=[{"type":"add_tag","config":{"tags":["recepcao-de-cliente"]}}]`.
-- `867-16-automacao-ligada.png` — the automation **starts paused** and is turned on by the
+- `867-16-automation-enabled.png` — the automation **starts paused** and is turned on by the
 line switch; the screen goes from "Paused" to "Active" (`is_active=true`).
-- `867-17-primeiro-horario-do-diego.png` — **Diego Matos**, new contact, first
+- `867-17-first-time-of-diego.png` — **Diego Matos**, new contact, first
 time (Friday 18, 15:00): `201`. At the time, without any cron, the database already has
 `tags=cliente | client_tag_by_system=added | client_recognized_at` filled in, and
 **a line `contact.tag_added` `pending` in `event_log`** — issued by the trigger,
@@ -154,9 +154,9 @@ not by HTTP within the transaction. The payload is
   {"data":{"scanned":7,"done":7,"retried":0,"failed":0,"dead":0,"pulados":[]}}
   ```
 
-- `867-19-historico-da-automacao.png` — Webhooks › Atividade:
+- `867-19-automation-history.png` — Webhooks › Atividade:
 **"Welcome to those who became customers · Success · 1 minute ago · Add tag"**.
-- `867-18-diego-com-a-etiqueta-da-automacao.png` — Diego's file with
+- `867-18-diego-with-to-tag-of-automation.png` — Diego's file with
 **`cliente` and `recepcao-de-cliente`**, and "CUSTOMER SINCE 09/15/2026". The effect
 arrived on the screen.
 
@@ -167,23 +167,23 @@ arrived on the screen.
 
 ### The tag that the team removes by hand does not return
 
-- `867-20-helena-virou-cliente.png` — **Helena Prado**, new contact with the rule now
+- `867-20-helena-became-customer.png` — **Helena Prado**, new contact with the rule now
 on, first time (Friday 18, 16:00): record with `cliente` and "Customer since".
-- `867-21-tirando-a-etiqueta-a-mao.png` — Editar contato, campo "Tags" esvaziado
+- `867-21-removing-to-tag-to-hand.png` — Editar contato, campo "Tags" esvaziado
 (it contained exactly `cliente`).
-- `867-22-helena-sem-a-etiqueta.png` — the record after saving: TAGS "—". At the database,
+- `867-22-helena-without-to-tag.png` — the record after saving: TAGS "—". At the database,
 `client_tag_by_system` went from `added` to **`null`** — the owner of the label
 Now it's the team.
-- `867-23-a-etiqueta-nao-volta.png` — **new time for her** (Friday 18, 5:00 p.m.,
+- `867-23-to-tag-not-return.png` — **new time for her** (Friday 18, 5:00 p.m.,
 `201`, two times confirmed at the database): the form continues with TAGS "—".
 `tags=` and `client_tag_by_system=null`. **The tag does not come back.**
 
 ### Shutting down doesn't take away anyone's etiquette; reconnecting does not replace what the team took
 
-- `867-27-desligado-ninguem-perde-a-etiqueta.png` — hang up **does not ask for confirmation**
+- `867-27-off-nobody-loses-to-tag.png` — hang up **does not ask for confirmation**
 (measured: no `alertdialog` appears) and the key turns `false`. The table of
 contacts before and after is **identical, line for line** — no one lost etiquette.
-- `867-28-religado-a-etiqueta-tirada-a-mao-nao-volta.png` — religar devolve
+- `867-28-reenabled-to-tag-removed-to-hand-not-return.png` — religar devolve
 **"No new contacts received the tag: 6 contacts were already customers."** and the
 table **does not change**: Clara and Helena, whose tags the team removed, remain without
 tag (`client_tag_by_system=null`) and with `first_service_at` preserved. You
@@ -192,16 +192,16 @@ of work.
 
 ### Whoever is not an admin doesn't care
 
-- `867-24-hub-do-atendente.png` — the Attendant (role `agent`) **sees** "Types of
+- `867-24-attendant-hub.png` — the Attendant (role `agent`) **sees** "Types of
 scheduling" in the hub: the screen is readable for her.
-- `867-25-atendente-nao-liga-o-interruptor.png` — on the screen, the section appears, the
+- `867-25-attendant-not-turns-on-the-toggle.png` — on the screen, the section appears, the
 switch is **disabled** (`isEnabled() === false`) and below it the phrase
 *"Only an administrator can change this rule."*. A **forced** click by
 tool does not change `aria-checked` nor does the key on the bench.
 
 ### 400 px, tema escuro
 
-- `867-26-interruptor-400px-tema-escuro.png` — `data-theme="dark"`,
+- `867-26-toggle-400px-theme-dark.png` — `data-theme="dark"`,
 `documentElement.scrollWidth` **400** = `clientWidth` **400**, **0** elements
 offscreen, background `rgb(22, 21, 16)`, entire section between 48 px and 352 px.
 
@@ -209,16 +209,16 @@ offscreen, background `rgb(22, 21, 16)`, entire section between 48 px and 352 px
 
 ### A Attendant, created by the screen from beginning to end
 
-- `897-01-convite-do-atendente.png` — Team › Invite members,
+- `897-01-attendant-invitation.png` — Team › Invite members,
   `atendente.l11@qa.local`, role `agent`.
-- `897-02-link-do-convite-na-tela.png` — `201` and, **without Resend**, the screen shows the
+- `897-02-link-of-invitation-in-screen.png` — `201` and, **without Resend**, the screen shows the
   copyable link (`email_dispatched: false`).
-- `897-03-aceitando-o-convite.png` — the link opened in a browser **without session**:
+- `897-03-aceitando-the-invitation.png` — the link opened in a browser **without session**:
   "You're invited… Sign in / I don't have an account yet."
-- `897-04-criar-conta-do-atendente.png` — "I don't have an account yet" › `/signup?invite=…`
+- `897-04-create-account-of-attendant.png` — "I don't have an account yet" › `/signup?invite=…`
   with the email **already filled in and locked** for the invitation; name and password entered.
-- `897-05-conta-criada-confirme-o-email.png` — "Confirm your email".
-- `897-06-atendente-dentro-do-sistema.png` — the confirmation link read **in the box
+- `897-05-account-created-confirm-the-email.png` — "Confirm your email".
+- `897-06-attendant-within-system.png` — the confirmation link read **in the box
   local** (Stack mailpit, subject "Confirm your email — DeskcommCRM") leads to
   Inbox. Database: `atendente.l11@qa.local | agent | confirmado=true`. **No steps
   by script or SQL.**
@@ -231,11 +231,11 @@ searching for `terapia`, `sigilos` and `quintas`:
 
 | screen (logged in as Attendant) | leak | "Busy" in text |
 |---|---|---|
-| `897-07-atendente-agenda-semana.png` — Agenda, current week | **none** | 0 |
+| `897-07-attendant-calendar-week.png` — Agenda, current week | **none** | 0 |
 | Agenda, Day view | **none** | 0 |
 | Agenda, Month view | **none** | 0 |
-| `897-08-atendente-semana-do-evento.png` — week 20–26, where the event is | **none** | 0 |
-| `897-09-atendente-segunda-21-sem-as-10h.png` — scoreboard, Monday 21 | **none** | 0 |
+| `897-08-attendant-week-of-event.png` — week 20–26, where the event is | **none** | 0 |
+| `897-09-attendant-second-21-without-the-10h.png` — scoreboard, Monday 21 | **none** | 0 |
 
 ### By REST, with the Attendant's session token (diagnosis, not screen testing)
 
@@ -259,19 +259,19 @@ for the owner too, as migration 0261 states; and the reading that her screen giv
 
 ### To the owner, nothing broke
 
-- `897-11-dona-semana-do-evento.png` — week 20–26 as owner: **1** block
+- `897-11-owner-week-of-event.png` — week 20–26 as owner: **1** block
   "Busy" on Monday 21st, and no leaks of the title in the text or HTML. THE GET
   that her screen uses returns
   `{"titulo":"Ocupado","iniciaEm":"2026-09-21T13:00:00+00:00","situacao":"confirmed","origem":"google_sync"}`.
-- `897-12-dona-segunda-21-sem-as-10h.png` — her panel on Monday 21st offers 18
+- `897-12-owner-second-21-without-the-10h.png` — her panel on Monday 21st offers 18
   schedules, from 08:00 to 17:30, **without 10:00 and without 10:30**, with 11:00 present.
 
 ### Lot 10 regression still stands
 
-- `897-09-atendente-segunda-21-sem-as-10h.png` — the **Attendant** sees the same 18
+- `897-09-attendant-second-21-without-the-10h.png` — the **Attendant** sees the same 18
   times on Monday 21st: `10:00` and `10:30` are **not** offered, `11:00` is. A
   Occupancy of the owner's Google does not depend on who consults.
-- `897-10-atendente-encaixe-1015-recusado.png` — "Other time" › 10:15 › Use ›
+- `897-10-attendant-waitlist-offer-1015-rejected.png` — "Other time" › 10:15 › Use ›
   Confirm, as Attendant: **`422 agenda_horario_indisponivel`**, with the phrase
   *"This time is already occupied in the attendant's schedule - due to another appointment or
   by Google Agenda."*. Does not say "Marcado.", **does not mention the title** (search for
@@ -280,11 +280,11 @@ for the owner too, as migration 0261 states; and the reading that her screen giv
 
 ## Quick regression
 
-- `regr-01-encaixe-1515-marcado.png` — "Other time" in a **free** slot:
+- `regr-01-waitlist-offer-1515-marked.png` — "Other time" in a **free** slot:
   Monday 21, 15:15, to Marina: **`201`**, "Marked.", database
   `21/09 15:15-15:45 confirmed ui user`. The panel measures 468–876 px in a window.
   900 — Confirm remains achievable.
-- `regr-02-admin-meta-carrega.png` — `/admin/meta` as platform admin: **`200`** on
+- `regr-02-admin-meta-loads.png` — `/admin/meta` as platform admin: **`200`** on
   4069 ms, "Official Meta API for this installation", without 5xx.
 
 ## Achados — none in batch code

@@ -12,11 +12,11 @@ Follow in order. Each step points to the guide that covers it.
 | 2 | Hire the VPS, install Coolify, the CRM and the bank | [`coolify.md`](coolify.md) |
 | 3 | First day as owner: brand, registration, email | [below](#3-primeiro-dia-de-dono) |
 | 4 | Create and deliver the first customer | [below](#4-o-primeiro-cliente) |
-| 5 | Charge: plans, Stripe or Asaas, delay ruler | [`cobranca.md`](cobranca.md) |
-| 6 | Contract and LGPD with the end customer | [`contrato-e-lgpd.md`](contrato-e-lgpd.md) |
+| 5 | Charge: plans, Stripe or Asaas, delay ruler | [`billing.md`](billing.md) |
+| 6 | Contract and LGPD with the end customer | [`contract-and-lgpd.md`](contract-and-lgpd.md) |
 | 7 | Day to day: cost per customer, update, backup | [below](#7-dia-a-dia) |
 
-Class outlines for those teaching this path are at [`aulas/`](aulas/README.md).
+Class outlines for those teaching this path are at [`aulas/`](lessons/README.md).
 
 Who uses an AI assistant (Claude Code, Codex, Cursor, OpenCode or Antigravity) within
 a clone of this repository has the `deskcomm-saas` guide, which walks these steps through conversation.
@@ -73,7 +73,7 @@ Anyone with a valid invitation can enter in any mode.
 2. Fill in the name of the company, the **Corporate name** (go to LGPD's documents) and the **email of the
 responsible**, which is the owner on the client side.
 Never use your email: the company becomes yours and no invitation will go out.
-3. With charging turned on ([`cobranca.md`](cobranca.md)), choose the **Billing Plan**:
+3. With charging turned on ([`billing.md`](billing.md)), choose the **Billing Plan**:
 The company starts with a free trial for the days of the plan. Without a plan, she is **exempt**.
 4. The invitation is valid for 24 hours. Without an email configured, use **Copy invitation** and send the link.
 5. While the client does not accept, you are a provisional administrator and can get the company ready.

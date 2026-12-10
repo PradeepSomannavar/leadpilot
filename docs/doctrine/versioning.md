@@ -48,7 +48,7 @@ and only when the owner asked.
 What protects the operator on the bottom line is the **warning**, not the number: the block
 `## Requer atenção` of the fragment becomes `### ⚠️ Requer atenção` in the section, and that's what the
 update shows before `update.sh`. The law of `CLAUDE.md`, of the doctrine of
-packaging and [ADR 0001](../adr/0001-packaging-e-distribuicao.md) — *bump that requires editing
+packaging and [ADR 0001](../adr/0001-packaging-and-distribution.md) — *bump that requires editing
 manual does not fit; becomes an issue with a migration plan* —, and the number of this issue, when it comes out,
 It's the owner's decision.
 

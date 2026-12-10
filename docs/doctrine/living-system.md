@@ -2,15 +2,15 @@
 
 > Architecture law. All development in this repo follows this — it is not an aspiration, it is an acceptance criterion (see the "Living System Checklist" item in the Definition of Done, `CLAUDE.md`).
 
-**This file is the LAW: short, verifiable, enforceable by the DoD and the IC.** The complete rationale — why each invariant exists, what pitfalls it avoids, and how to adopt the doctrine in another system — lives in the manual: [`sistema-vivo/`](sistema-vivo/README.md).
+**This file is the LAW: short, verifiable, enforceable by the DoD and the IC.** The complete rationale — why each invariant exists, what pitfalls it avoids, and how to adopt the doctrine in another system — lives in the manual: [`sistema-vivo/`](living-system/README.md).
 
 | If you want… | Go to |
 |---|---|
 | Know what needs to be answered before the merge | This file (§ invariants + checklist) |
-| Understand *why*, or apply this to another system | [`sistema-vivo/README.md`](sistema-vivo/README.md) |
+| Understand *why*, or apply this to another system | [`living-system/README.md`](living-system/README.md) |
 | The operational gate in a code session | `.claude/skills/living-system/SKILL.md` |
 
-When changing an invariant here, update [`sistema-vivo/02-lei-dos-invariantes.md`](sistema-vivo/02-lei-dos-invariantes.md) in the same session — it is the commented mirror of this list, and two texts that differ will no longer be consulted.
+When changing an invariant here, update [`living-system/02-law-of-invariants.md`](living-system/02-law-of-invariants.md) in the same session — it is the commented mirror of this list, and two texts that differ will no longer be consulted.
 
 ---
 
@@ -61,7 +61,7 @@ Invariants 3 and 5 cover what **happened** and what **is visible**. This one cov
 
 - **Anti-example:** there is template triggering per follow-up without any area to view or configure templates — the mechanism works and is invisible, which is worse than not existing (failure without culprit).
 - **Verification:** for every configurable state there is (a) read route in the UI, (b) write route in the UI, and (c) lack of configuration becomes an inbox or banner item — never a silent `return` in the worker.
-- **Sister doctrine:** [`restricao-de-canal.md`](./restricao-de-canal.md) applies this to the axis of external channels (self-constraint × hetero-constraint, derived parameter contract).
+- **Sister doctrine:** [`restricao-de-canal.md`](channel-restriction.md) applies this to the axis of external channels (self-constraint × hetero-constraint, derived parameter contract).
 
 ### 7. Every loop closes — nothing decides in a vacuum
 **Every automated decision has a measurable return that changes a future decision.** For each decision that the system makes alone — responding, escalating, scheduling, prioritizing, advancing stage — there is an outcome signal that comes back and changes the following behavior: metric that changes priority, case that becomes knowledge, pattern that becomes a proposal.
@@ -72,7 +72,7 @@ The question that poses: **when the system makes a mistake, what changes in it?*
 
 - **Check:** for each automated decision class, name the feedback signal and where it is consumed. "None" is only valid with written justification — and it is a declared debt, not the absence of a defect.
 - **Does not require self-modification:** the loop can end in a proposal that a human approves. The forbidden is the loop that ends nowhere.
-- **Current status:** partial. The flywheel closes the agent loop; the other decision classes do not yet declare a return. Details in [`sistema-vivo/02-lei-dos-invariantes.md`](sistema-vivo/02-lei-dos-invariantes.md).
+- **Current status:** partial. The flywheel closes the agent loop; the other decision classes do not yet declare a return. Details in [`living-system/02-law-of-invariants.md`](living-system/02-law-of-invariants.md).
 
 ---
 
@@ -86,7 +86,7 @@ Real time is the right of the observer — panel, inbox, queue, operation failur
 
 **Corollary — interruptibility:** the system should never be faster than a human can interrupt. If the effect is irreversible before anyone can cancel, human authority exists in the organizational chart and not in the clock.
 
-Complete rational in [`sistema-vivo/06-tempo-do-sistema.md`](sistema-vivo/06-tempo-do-sistema.md).
+Complete rational in [`living-system/06-system-time.md`](living-system/06-system-time.md).
 
 ---
 

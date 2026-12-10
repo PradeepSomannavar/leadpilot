@@ -12,9 +12,9 @@ prova-em-tela: tests/e2e/calendar-product-screen.spec.ts
 
 | imagem | o que ela é lastro de |
 |---|---|
-| `agente-marca-consulta.png` | o agente marcou **pelo caminho real do MCP**, e o nome do CONTATO aparece na Agenda — as três linhas dizem "Paciente Agenda E2E" |
-| `tela-do-produto-claro.png` | a tela que o cliente abre em 1440×1000, **não** a vitrine |
-| `tela-do-produto-celular.png` | a mesma em 390×844, com a medida de estouro horizontal ≤ 0 feita por `scrollWidth − clientWidth`, não a olho |
+| `agent-branding-query.png` | o agente marcou **pelo caminho real do MCP**, e o nome do CONTATO aparece na Agenda — as três linhas dizem "Paciente Agenda E2E" |
+| `light-product-screen.png` | a tela que o cliente abre em 1440×1000, **não** a vitrine |
+| `product-mobile-screen.png` | a mesma em 390×844, com a medida de estouro horizontal ≤ 0 feita por `scrollWidth − clientWidth`, não a olho |
 
 ## O que a execução ACHOU — quatro defeitos que o código parado não mostrava
 

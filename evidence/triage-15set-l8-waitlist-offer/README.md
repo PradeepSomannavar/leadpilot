@@ -31,47 +31,47 @@ cleaned out of this folder, which was not yet versioned).
 
 ## The journey, as the business owner would do (1440×900, clear theme)
 
-- `02-painel-oferece-outro-horario.png` — New schedule › Monday 21: the panel
+- `02-dashboard-offers-other-time.png` — New schedule › Monday 21: the panel
   lists only busy hours (08:00 to 17:00, ten times) and, below them, "Other
   time" (within panel and window: 827–863px versus panel at 468–876). O
   Sunday 20th is clickable. On the grid, measured in the same step, the 10:30 block follows
   disabled and the 10:00 free: the grid has not changed.
-- `03-outro-horario-1030-confirmando.png` — "Another time" › 10:30 › Use: the same
+- `03-other-time-1030-confirming.png` — "Another time" › 10:30 › Use: the same
   confirmation as usual, "Monday, September 21 at 10:30". The Confirm button
   ends at 875px, inside the panel (876).
-- `04-marcado-1030.png` — Confirm: `POST` with `starts_at` `2026-09-21T13:30:00.000Z`
+- `04-marked-1030.png` — Confirm: `POST` with `starts_at` `2026-09-21T13:30:00.000Z`
   → `201`, and "Marked." On the bench: `10:30-11:30`, `confirmed`, `created_by_kind=user`,
   `source=ui` (read at `America/Sao_Paulo`).
-- `05-grade-mostra-o-encaixe-1030.png` — "See in the calendar": the card "1 hour consultation,
+- `05-grade-shows-the-waitlist-offer-1030.png` — "See in the calendar": the card "1 hour consultation,
   10:30 at 11:30" starts at the same height as the 10:30 block (728.5px in both; the one for
   10:00 is at 704.5).
-- `06-recusa-por-cima-do-encaixe.png` — another insertion, 10:45, on top of the one at 10:30:
+- `06-rejection-by-top-of-waitlist-offer.png` — another insertion, 10:45, on top of the one at 10:30:
   `422 agenda_horario_indisponivel`. The panel remains at "confirming", it does not say
   "Marked.", and shows above the Confirm the route phrase: "This timetable is already
 busy in the attendant's diary — due to another appointment or Google Calendar." The
   field continues with 10:45. Decline at 777–831px and Confirm at 843–875, both
   inside the panel. At the database there is only one appointment on the day.
-- `07-domingo-sem-grade-encaixe-0915.png` — with the panel still open, Sunday 20: no
+- `07-sunday-without-grade-waitlist-offer-0915.png` — with the panel still open, Sunday 20: no
   schedule list (0), the warning "No schedules published this day." and the field already
   open at the top of the column, with the 10:45 she had typed. Changed to 09:15 and
   confirmado: `201`, database `09:15-10:15`.
-- `08-remarcar-para-outro-horario-1115.png` — Next › Reschedule your appointment
+- `08-reschedule-for-other-time-1115.png` — Next › Reschedule your appointment
   10:30: the "Reschedule" panel is the same, with "Other time" › 11:15.
-- `09-grade-mostra-remarcado-1115.png` — Confirm: `PATCH` with `starts_at`
+- `09-grade-shows-rescheduled-1115.png` — Confirm: `PATCH` with `starts_at`
   `2026-09-21T14:15:00.000Z` → `200`; the card "11:15 at 12:15" on the grid and the bench with
   `11:15-12:15`.
 
 ## 400px, dark theme
 
-- `10-400px-escuro-outro-horario.png` — the stacked panel, "Other time" field
+- `10-400px-dark-other-time.png` — the stacked panel, "Other time" field
   open at 12:30. `document.scrollWidth` 400 = `clientWidth` 400, dialog 399 = 399,
   no off-screen elements, `data-theme="dark"`.
-- `11-400px-escuro-confirmando-1230.png` — Use: confirmation is carried to the view
+- `11-400px-dark-confirming-1230.png` — Use: confirmation is carried to the view
   (Confirm at 387–431px in an 860 window), 400/400 again.
 
 ## Who can't score
 
-- `12-somente-leitura-sem-outro-horario.png` — a person with role `viewer` ("Only
+- `12-read-only-without-other-time.png` — a person with role `viewer` ("Only
   reading") in the same panel: "Other time" 0, time field 0, Sunday disabled,
   and the schedules are still there. **Preparation, not proof:** this person was created
   via local Supabase admin API and linked by `INSERT` on `user_organizations`; the

@@ -30,7 +30,7 @@ owner: Rafael Melgaço
 1. **Inbox 3 columns is the "home" of the product** — post-login, all BPO operators and attendants fall into `/app/inbox`. Dashboard is secondary.
 2. **Super-admin BPO has a separate UI (`/admin`)** with cross-tenant inbox as default — it operates by serving, not passively monitoring.
 3. **Realtime is visual invariant** — every surface has a reconnection banner; no UI assumes stable channel.
-4. **The cell phone has the app installed (PWA from the same Next)** — the attendant installs the system on the device and receives notifications when it is closed; decision and phases in [ADR-0006](../../adr/0006-app-no-celular-e-a-pwa-do-mesmo-next.md). The screens continue to degrade gracefully in small widths.
+4. **The cell phone has the app installed (PWA from the same Next)** — the attendant installs the system on the device and receives notifications when it is closed; decision and phases in [ADR-0006](../../adr/0006-app-in-mobile-and-to-pwa-of-same-next.md). The screens continue to degrade gracefully in small widths.
 5. **Vocabulary is injected via hook** — no hardcoda screen "Order", "Customer", "Paid"; everything goes through `usePipelineVocabulary()`.
 6. **LGPD is a first-class citizen** — request becomes an actionable screen (`/app/lgpd/requests/[id]`), not hidden flow.
 

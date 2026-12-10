@@ -23,7 +23,7 @@ audited_against: origin/main @ 789dfa6 (v1.0.0, 2026-07-29)
 > **Before acting on any line, review.** An audit on 2026-08-14 found
 > 20 outdated statements in this file alone — several saying something is missing that already was
 > done. The measurement commands for each are in
-> [`audits/2026-08-14-afirmacoes-de-estado.md`](audits/2026-08-14-afirmacoes-de-estado.md).
+> [`audits/2026-08-14-state-claims.md`](audits/2026-08-14-state-claims.md).
 >
 > Do you need the status now? Measure at the source. For what this document cites most:
 >

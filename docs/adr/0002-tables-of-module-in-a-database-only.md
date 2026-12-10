@@ -3,7 +3,7 @@
 - **Status:** accepted by the product owner on 2026-09-17
 - **Date:** 2026-09-17
 - **Context measured at:** `84788aa64` (`main`) and the PR #1016 branch
-- **Doctrine changed by acceptance:** [`docs/doctrine/extensions.md`](../doctrine/extensoes.md), non-negotiable 9 and the "Extension-owned schema" row in the table of what does not yet exist
+- **Doctrine changed by acceptance:** [`docs/doctrine/extensions.md`](../doctrine/extensions.md), non-negotiable 9 and the "Extension-owned schema" row in the table of what does not yet exist
 
 ---
 

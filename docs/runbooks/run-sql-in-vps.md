@@ -1,7 +1,7 @@
 # Run SQL on installation — the folder, connection string and `psql` that the VPS doesn't have
 
-The database runbooks ([`supabase-compute-insuficiente-free.md`](./supabase-compute-insuficiente-free.md),
-[`custo-e-cota-do-supabase.md`](./custo-e-cota-do-supabase.md),
+The database runbooks ([`supabase-compute-insuficiente-free.md`](supabase-compute-insufficient-free.md),
+[`custo-e-cota-do-supabase.md`](cost-and-supabase-quota.md),
 [`postgrest-replay-do-gateway.md`](./postgrest-replay-do-gateway.md)) pedem
 queries to `pg_stat_activity`, `pg_settings` and `pg_stat_statements`. This guide is
 the step before any of them: **from which folder** to run, **with which client**

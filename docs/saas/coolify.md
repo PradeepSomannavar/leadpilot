@@ -159,12 +159,12 @@ your computer without exposing it to the internet.
 click **Create Account**. In 4.4.6 the password needs at least 8 characters, with
 uppercase, lowercase, number and symbol. Store your password in a password manager.
 
-![Coolify registration screen: Create the root account for this instance](coolify-01-registro.png)
+![Coolify registration screen: Create the root account for this instance](coolify-01-record.png)
 
 **3. Start the wizard.** Click **Continue** and, when choosing a server, click **This
 machine** (the server itself where Coolify runs).
 
-![Coolify Assistant: This machine option](coolify-02-boas-vindas-this-machine.png)
+![Coolify Assistant: This machine option](coolify-02-good-coming-this-machine.png)
 
 Leave the browser as it is; return to it in Step 4.
 
@@ -236,18 +236,18 @@ The wizard tries to talk to the VPS itself via the default SSH port, 22. On Host
 port is 22022, so it shows the **"Server is not reachable"** box with **Port** `22`,
 and an error warning with "Connection refused".
 
-![Caixa Server is not reachable with port 22](coolify-03-servidor-nao-alcancavel.png)
+![Caixa Server is not reachable with port 22](coolify-03-server-not-reachable.png)
 
 In the box itself, change **Port** to `22022` and click **Check Again**.
 
-![The same box with port 22022 before Check Again](coolify-04-porta-22022-check-again.png)
+![The same box with port 22022 before Check Again](coolify-04-entry-point-22022-check-again.png)
 
 The wizard marks **Server** and **Connection** as complete and reaches **Complete** at
 "Project Setup" screen. Click on **Skip setup**, below, and **not** on Create "My First
 Project": This guide does not use Coolify projects. Measured in 4.4.6: Skip setup on this screen
 takes you to the panel. In the corner a warning appears "No notifications enabled"; you can close it in X.
 
-![Wizard completed: Server and Connection marked, Project Setup screen with Skip setup button below](coolify-05-servidor-validado.png)
+![Wizard completed: Server and Connection marked, Project Setup screen with Skip setup button below](coolify-05-server-validated.png)
 
 You don't need to click on anything to turn on the proxy: on the measured VPS it **went up on its own**, around
 1 min 30 s after Check Again in 4.4.6 (3 to 4 minutes in 4.3.23). To check, on VPS:
@@ -381,13 +381,13 @@ Step 5. At the first entry, the "Welcome to DeskcommCRM" wizard appears, with si
 steps; You can skip the ones you don't want to do now (measured on 10/14/2026). The address
 without `/login` opens the system's public home page.
 
-![CRM login screen live](coolify-08-login-no-ar.png)
+![CRM login screen live](coolify-08-login-in-air.png)
 
 To connect WhatsApp, use **Connections › Connect new WhatsApp** in CRM: the QR appears
 Code to read with your cell phone. Reading the QR with a real number **was not measured in this
 version**.
 
-![Connect new WhatsApp window with QR Code (blurred in this image)](coolify-09-qr-aguardando.png)
+![Connect new WhatsApp window with QR Code (blurred in this image)](coolify-09-qr-waiting.png)
 
 **Technical conference (optional), on VPS.** Each command shows what you should respond to.
 
@@ -433,7 +433,7 @@ The installer used was that of this version of the kit (commit `44c5df5`, which 
 run behind Coolify). "Conversation" is a test conversation: 5 messages coming in via
 real path of WhatsApp, without a real number and with the AI turned off.
 
-![The test conversation in the CRM inbox (capture of the measurement with swap; the version in the footer is that of the kit at that moment)](coolify-10-inbox-conversa-de-teste.png)
+![The test conversation in the CRM inbox (capture of the measurement with swap; the version in the footer is that of the kit at that moment)](coolify-10-inbox-test-conversation.png)
 
 Memory in MiB (the highest value seen in each phase). CPU: the peak during the conversation, where
 100% is a whole core (VPS has 4). Ceiling: the memory limit that the kit gives to the service.
@@ -695,7 +695,7 @@ volumes, the database (with the same data) and the live website, and only delete
 alone, every day at midnight (field **Cleanup frequency**, `0 0 * * *`), with the options
 that are chosen on this screen: that is why they must remain in Keep.
 
-![Docker Coolify cleanup with Unused volumes and Unused networks in Keep](coolify-07-faxina-sem-volumes.png)
+![Docker Coolify cleanup with Unused volumes and Unused networks in Keep](coolify-07-cleanup-without-volumes.png)
 - **Do not run the installer without the variables** from Step 5.
 - **Do not stop or change the Coolify proxy.** It is the one that publishes the CRM.
 - **Do not connect the network by hand** (`docker network connect`/`disconnect`) to "fix" the

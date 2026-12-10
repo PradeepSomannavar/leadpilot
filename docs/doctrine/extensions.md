@@ -2,7 +2,7 @@
 
 > Rules for what belongs in the DeskcommCRM **core** or an installable **extension**, and
 > about what an extension can or cannot do within an installation. Complements
-> [`sistema-vivo.md`](./sistema-vivo.md) (every component has input, output, logging and a feedback loop)
+> [`sistema-vivo.md`](living-system.md) (every component has input, output, logging and a feedback loop)
 > and [`packaging.md`](./packaging.md) (nothing builds on the customer's VPS). Tied to item 18 of the
 > Definition of Done (`CLAUDE.md`).
 
@@ -12,9 +12,9 @@ This is the **law**. The decisions and what was refused live in the decision doc
 |---|---|
 | the approved core × extension criteria and the design of the entire program | `Decisão Implementações/PROG-017 — Extensões — arquitetura e contratos.md` (internal decision document, outside this repository; what applies to PR is in this doctrine) |
 | publication policies, incidents and metrics (Rafael approved A in all three) | `Decisão Implementações/DEC-004 — Extensões — publicação, incidentes e métricas.md` (internal document; the three policies are in non-negotiable 13) |
-| the contract that exists today (package, catalog, RPCs, HTTP ports, versions) | [`../specs/extensoes-declarativas-v1.md`](../specs/extensoes-declarativas-v1.md) |
+| the contract that exists today (package, catalog, RPCs, HTTP ports, versions) | [`../specs/extensions-declarativas-v1.md`](../specs/extensions-declarativas-v1.md) |
 | determine the destination of a contributor PR | [`../../triage/TRIAGE.md`](../../triage/TRIAGE.md), section 2-bis |
-| the map of parts and edges | [`../architecture/extensoes-declarativas.architecture.json`](../architecture/extensoes-declarativas.architecture.json) |
+| the map of parts and edges | [`../architecture/extensions-declarativas.architecture.json`](../architecture/extensions-declarativas.architecture.json) |
 
 ---
 
@@ -61,7 +61,7 @@ preserve the contributor's work and record the dependency.
    credentials, billing, webhooks and administration are excluded. The package does not receive
    a Supabase client, environment variables, shell, JavaScript, SQL or CRM data. A capability
    only opens an existing core entry point, with its usual authorization.
-   **Amendment of [ADR-0005](../adr/0005-plataforma-de-modulos-de-terceiro.md) (accepted on 10/14/2026),
+   **Amendment of [ADR-0005](../adr/0005-platform-of-third-modules.md) (accepted on 10/14/2026),
    for declared data only:** a package with the `data` profile may **declare** objects and fields from a
    closed vocabulary, and the **host** compiles the tables. Still no SQL, raw table names or
    database access; module data is read and written only through host routes.
@@ -112,14 +112,14 @@ cancellation by any installation administrator. The RPC reports whether
    `baseline.sql` + `-- manifest:` in `.sql`; `revoke execute … from public, anon`; vocabulary with CHECK has a pair
    at `tests/invariants/vocabulary-database-x-typescript.test.ts`. Instance tables are
    inaccessible to `anon`/`authenticated`; organization reads go through RLS.
-   **Official module with data does not put the tables in the baseline for everyone** ([ADR-0002](../adr/0002-tabelas-de-modulo-num-banco-so.md),
+   **Official module with data does not put the tables in the baseline for everyone** ([ADR-0002](../adr/0002-tables-of-module-in-a-database-only.md),
    accepted on 09/17/2026): one database and the `public` schema; tables are created by a fixed
    module-provisioning function — no parameters, executable only by `service_role`, delivered through
    the usual triple — when the module is **installed on the instance**, never when activated by an
    organization. In the same transaction, the function applies every protection required for an
    organization table; reapplication on updates is explicit and fails loudly; anonymization, export and scans
    reach the module tables. Third-party packages still do not include SQL.
-   **Third party profile `data`** ([ADR-0005](../adr/0005-plataforma-de-modulos-de-terceiro.md) D3):
+   **Third party profile `data`** ([ADR-0005](../adr/0005-platform-of-third-modules.md) D3):
    tables are not created by the module provisioner, but by **one** fixed host function,
    `fn_modulo_dados_compilar(p_artifact_id uuid)` (migration 0611), which reads the admitted artifact. It
    was delivered through the usual triple; the tables it creates **do not** enter the baseline. What it does not yet
@@ -166,7 +166,7 @@ a public marketplace or reviews before they are proved.
 | Strict JSON package with guidance cards and closed list navigation ports (ADR-0003) | Executing third-party code in an isolated executor | Proof: the choice of the executor is based on evidence (PROG-017 §7 and §14) |
 | Install, update, swap, undo last swap, remove and reinstall | History of more than one step | Refused in writing in the spec; back through the catalog |
 | One version per installation, activation per organization | Version by organization | Refused without proven need (PROG-017 §5) |
-| Third-party extension domain data only via profile `data` (wave 1a of [ADR-0005](../adr/0005-plataforma-de-modulos-de-terceiro.md), migration 0611): objects declared, tables compiled by the host, read via the host route and panel in the contact file. Writing, own screens, updating and LGPD not yet — `grep -n 'export type ObjetoDeclarado' -A10 lib/extensions/manifest.ts` | Own extension scheme written by the third party (package SQL: rejected in ADR-0005) | Official native module: migration (with `-- manifest:`) + baseline; optional module tables in a single bank, created when installing the module: [ADR-0002](../adr/0002-tabelas-de-modulo-num-banco-so.md), **accepted on 17/09/2026 and built** — installation and reapplication came in migration 0340 and the first module to use them was `honorarios` (migration 0480); current provisioning companies: `grep -n 'create or replace function public.fn_[a-z_]*_provisionar' supabase/baseline.sql`; third-party extension data: milestone 4 (PROG-017 §8) became ADR-0005, accepted on 10/14/2026 |
+| Third-party extension domain data only via profile `data` (wave 1a of [ADR-0005](../adr/0005-platform-of-third-modules.md), migration 0611): objects declared, tables compiled by the host, read via the host route and panel in the contact file. Writing, own screens, updating and LGPD not yet — `grep -n 'export type ObjetoDeclarado' -A10 lib/extensions/manifest.ts` | Own extension scheme written by the third party (package SQL: rejected in ADR-0005) | Official native module: migration (with `-- manifest:`) + baseline; optional module tables in a single bank, created when installing the module: [ADR-0002](../adr/0002-tables-of-module-in-a-database-only.md), **accepted on 17/09/2026 and built** — installation and reapplication came in migration 0340 and the first module to use them was `honorarios` (migration 0480); current provisioning companies: `grep -n 'create or replace function public.fn_[a-z_]*_provisionar' supabase/baseline.sql`; third-party extension data: milestone 4 (PROG-017 §8) became ADR-0005, accepted on 10/14/2026 |
 | Receipts, audit by organization on removal (less when response is lost and repeat does not reapply), Recent activity | Dependencies between extensions; downloads and reviews | Test (PROG-017 §5 and §12; DEC-004 §3) |
 | No extension telemetry | Usage report sent by the VPS | A separate prior decision (DEC-004 §3; PROG-017 §12) |
 

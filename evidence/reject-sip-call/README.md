@@ -20,15 +20,15 @@ Measured on 2026-11-04, the same evidence against both images from the app:
 
 Image from `main` previous:
 
-- `antes-1-tocando.png`: the SIP call banner playing.
-- `antes-2-depois-do-clique.png`: after **Refuse call** (503); the banner disappears from memory.
-- `antes-3-recarregada.png`: the page reloaded; the banner returned.
+- `before-1-ringing.png`: the SIP call banner playing.
+- `before-2-click-after.png`: after **Refuse call** (503); the banner disappears from memory.
+- `before-3-recarregada.png`: the page reloaded; the banner returned.
 
 Image from this branch:
 
-- `depois-1-tocando.png`: the same banner.
-- `depois-2-depois-do-clique.png`: after **Refuse call** (200).
-- `depois-3-recarregada.png`: the page reloaded; the banner does not return.
+- `after-1-ringing.png`: the same banner.
+- `after-2-click-after.png`: after **Refuse call** (200).
+- `after-3-recarregada.png`: the page reloaded; the banner does not return.
 
 Not measured here: half of the voice worker (the AudioSocket that finds the line terminated and
 turns off without opening the AI). The local environment does not have Asterisk; this half is proven in the

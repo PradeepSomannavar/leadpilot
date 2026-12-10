@@ -1,7 +1,7 @@
 # Module installed — wave 2 of ADR-0002 (D3 + D6)
 
 Status on 19/Sep/2026: **implemented** in migration 0340 (number re-derived in push), stacked on top of #1178 (wave 1: D4, D5 and the
-mold). Issue #1114. The law is [ADR-0002](../adr/0002-tabelas-de-modulo-num-banco-so.md); this
+mold). Issue #1114. The law is [ADR-0002](../adr/0002-tables-of-module-in-a-database-only.md); this
 document only transforms it into parts.
 
 ## What this wave delivers, and what it doesn't deliver

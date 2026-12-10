@@ -2,8 +2,8 @@
 
 ## Scenarios 25 and 26 — the agent moves the card, in any vocabulary
 
-![the card before, in First Contact](wave8-agente-move-antes.png)
-![the card later, in Proposal sent](wave8-agente-move-depois.png)
+![the card before, in First Contact](wave8-agent-move-before.png)
+![the card later, in Proposal sent](wave8-agent-move-after.png)
 
 The agent thinks in seven fixed steps; the tenant names his own. The bridge is
 `crm_stages.agent_stage_hint` (migration 0084).

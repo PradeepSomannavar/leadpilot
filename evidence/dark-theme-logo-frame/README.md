@@ -13,20 +13,20 @@ current. Nothing here was measured by eye.
 
 ### With logo sent — the frame only exists in the dark theme
 
-- `fachada-com-logo-dark.png` + `fachada-com-logo.json` — in the dark, the logo container has
+- `facade-with-logo-dark.png` + `fachada-com-logo.json` — in the dark, the logo container has
 background `rgb(255, 255, 255)`, padding `[8, 12, 8, 12]` and shadow: the frame is painted and contains the
   logo.
-- `fachada-com-logo-light.png` — of course, the same container has a transparent background and zero padding:
+- `facade-with-logo-light.png` — of course, the same container has a transparent background and zero padding:
 the frame is only for the dark theme.
-- `ANTES-fachada-com-logo-dark.png`, `ANTES-fachada-com-logo-light.png`, and `ANTES-fachada-com-logo.json` — the state before #659. In the dark,
+- `BEFORE-facade-with-logo-dark.png`, `BEFORE-facade-with-logo-light.png`, and `ANTES-fachada-com-logo.json` — the state before #659. In the dark,
 the navy blue logo is **almost invisible** on the almost black background: it is the defect that the PR
   resolve.
 
 ### No logo sent — nothing moves, on both themes
 
-- `fachada-sem-logo-dark.png`, `fachada-sem-logo-light.png` and `fachada-sem-logo.json` — the product's own brand
+- `facade-without-logo-dark.png`, `facade-without-logo-light.png` and `fachada-sem-logo.json` — the product's own brand
 appears **without** frame: none of the chain's ancestors have a light background.
-- `ANTES-fachada-sem-logo-dark.png`, `ANTES-fachada-sem-logo-light.png` and `ANTES-fachada-sem-logo.json` — the same, before #659.
+- `BEFORE-facade-without-logo-dark.png`, `BEFORE-facade-without-logo-light.png` and `ANTES-fachada-sem-logo.json` — the same, before #659.
 
 The comparison between `fachada-sem-logo.json` and `ANTES-fachada-sem-logo.json` is proof of the condition of the
 dono: the position and size of the tag and access card are **identical down to the pixel fraction**,

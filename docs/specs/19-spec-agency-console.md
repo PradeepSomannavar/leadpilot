@@ -12,7 +12,7 @@ related_rules: (no formal business rules yet — product decisions are in §1.2 
 # Technical Spec 19 — Agency Console (N client operation)
 
 > New capability, outside the original scope of the MVP (`00-prd-master.md` §4). There is no sub-PRD
-> dedicated. The law that this spec serves is [`operacao-de-agentes.md`](../doctrine/operacao-de-agentes.md).
+> dedicated. The law that this spec serves is [`operacao-de-agentes.md`](../doctrine/agents-operations.md).
 >
 > **v0.2 — review after measuring the code.** v0.1 proposed a wallet API and reuse
 > a duplication of agent as package. Both things were wrong: wallet endpoints already
@@ -90,7 +90,7 @@ audited; agent package application; record of acceptance by customer.
 
 **Off (on purpose):** operator billing/plans/quotas (§1.2 decision 1) — console follows
 no billing even with reseller billing
-([ADR-0004](../adr/0004-cobranca-do-revendedor.md)), which is the owner of the installation charging companies
+([ADR-0004](../adr/0004-reseller-billing.md)), which is the owner of the installation charging companies
 that meets and does not invoice retainer; reseller console; SOC 2, ISO
 27001, multi-region and additional language (out of scope per written decision in
 `docs/prd/00-prd-master.md` §7.4); substituir `lib/agent-engine/` (proibido pela §4 da doutrina).
@@ -224,7 +224,7 @@ must hold the real number, and that number doesn't exist yet.
 
 ## 8. Execution plan
 
-**Non-negotiable order, and is not technical:** §5 of [`operacao-de-agentes.md`](../doctrine/operacao-de-agentes.md)
+**Non-negotiable order, and is not technical:** §5 of [`operacao-de-agentes.md`](../doctrine/agents-operations.md)
 says that **nothing advances before a real customer**. Phase A can be built before that (it is
 cheap and proves value in a demonstration); phases B and C do not — they are only known to be true against actual use.
 

@@ -8,7 +8,7 @@ date: 2026-04-28
 
 # 07 — Responsive Strategy
 
-> How each surface responds to each breakpoint. **The attendant on the cell phone is a first class surface**: the app installed is the PWA of the same Next.js, on the same routes `/app` ([ADR-0006](../../adr/0006-app-no-celular-e-a-pwa-do-mesmo-next.md)). Heavy configuration remains designed for the large screen, but never locked on the cell phone.
+> How each surface responds to each breakpoint. **The attendant on the cell phone is a first class surface**: the app installed is the PWA of the same Next.js, on the same routes `/app` ([ADR-0006](../../adr/0006-app-in-mobile-and-to-pwa-of-same-next.md)). Heavy configuration remains designed for the large screen, but never locked on the cell phone.
 >
 > *Until 10/20/2026 this line said that mobile was not the focus and that the cell phone would only be read/quick response on some screens. ADR-0006 changed this premise; The principles below continue to apply.*
 

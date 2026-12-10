@@ -2,7 +2,7 @@
 
 > Status: implemented. Routes `GET /api/v1/ai/followup-flows/:id/export` and
 > `POST /api/v1/ai/followup-flows/import`; rules in `lib/followup/portabilidade.ts`.
-> Ready example: [`exemplos/fluxo-de-exemplo.fluxo.json`](exemplos/fluxo-de-exemplo.fluxo.json)
+> Ready example: [`examples/example-flow.flow.json`](examples/example-flow.flow.json)
 > (a test ensures it matters and publishes: `tests/unit/followup-portabilidade.test.ts`).
 
 Setting up a flow on the canvas is delicate: a loose connection, a dead-end branch and **Publish**

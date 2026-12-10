@@ -3,7 +3,7 @@
 **Delivery:** the student knows how much each client costs, updates the system without fear, has a backup
 outside the VPS and a contract script to take to the lawyer.
 **Reference guides:** [`../README.md`](../README.md), step 7; [`../coolify.md`](../coolify.md),
-Update and Backup; [`../contrato-e-lgpd.md`](../contrato-e-lgpd.md).
+Update and Backup; [`../contract-and-lgpd.md`](../contract-and-lgpd.md).
 
 ## Cenas
 

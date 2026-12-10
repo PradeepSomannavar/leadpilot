@@ -2,7 +2,7 @@
 
 Measurement performed on a test VPS from HostGator (4 vCPU, 8 GB), with a test domain of
 like sslip.io. The IP and domain were changed to `<dominio-de-teste>` in the text files.
-It completes the one on 10/07 ([`../2026-10-07-coolify-consumo/`](../2026-10-07-coolify-consumo/README.md)),
+It completes the one on 10/07 ([`../2026-10-07-coolify-consumo/`](../2026-10-07-coolify-usage/README.md)),
 made with Coolify 4.3.23 and CRM 1.76.0.
 
 ## 1. Command fixed in 4.3.23 broke
@@ -29,7 +29,7 @@ made with Coolify 4.3.23 and CRM 1.76.0.
   22022 and Check Again → Server and Connection checked, "Project Setup" screen with
   Create "My First Project" and Skip setup.
 - Skip setup takes you to the dashboard, with the warning "No notifications enabled"
-  (`06-coolify-446-painel-depois-do-skip.png`).
+  (`06-coolify-446-dashboard-after-of-skip.png`).
 - `coolify-proxy` went up alone about 1 min 30 s after Check Again and stayed
   `(healthy)` 5 s later.
 - The closing block of the guide panel gave `3` and `3`. From the outside, ports 8000, 6001 and
@@ -61,14 +61,14 @@ After that:
 
 | Time (UTC) | What happened |
 |---|---|
-| 19:55:40 | The footer shows "New version · 1.80.0"; the screen shows "Version 1.80.0 available" (`01-versao-disponivel.png`) |
-| 19:56:34 | Click **Update Now**: "Order sent — waiting for server to pick up" (`02-pedido-enviado.png`) |
+| 19:55:40 | The footer shows "New version · 1.80.0"; the screen shows "Version 1.80.0 available" (`01-version-available.png`) |
+| 19:56:34 | Click **Update Now**: "Order sent — waiting for server to pick up" (`02-request-sent.png`) |
 | 20:00:00 | The kit agent (cron every 5 min) runs `update.sh --to v1.80.0` |
-| 20:00:42 | The screen shows "Updating to version 1.80.0", with the steps (`03-atualizando.png`) |
+| 20:00:42 | The screen shows "Updating to version 1.80.0", with the steps (`03-updating.png`) |
 | 20:00:37–20:01:03 | `/api/v1/health` responds `503`: about 30 s off air (`vigia-health.log`, one reading every 5 s) |
 | 20:01:08 | `healthy`, version 1.80.0 |
-| 20:01:13 | "The update to version 1.80.0 has finished", still without confirmation from the server (`04-terminou.png`) |
-| 20:05:14 | "You are on version 1.80.0" (`05-na-versao-nova.png`) |
+| 20:01:13 | "The update to version 1.80.0 has finished", still without confirmation from the server (`04-ended.png`) |
+| 20:05:14 | "You are on version 1.80.0" (`05-in-new-version.png`) |
 
 Checked later:
 

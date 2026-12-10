@@ -5,7 +5,7 @@
 
 ## Where the system uses AI
 
-The single list is [`pontos/registro.ts`](pontos/registro.ts): each template call is a **dot**
+The single list is [`points/record.ts`](points/record.ts): each template call is a **dot**
 (`agent_turn`, `intent_router`, `sentiment_classify`, `transcricao_de_audio`…), grouped by role
 to the screen (attend, understand, protect, remember, perceive, improve). He feeds
 `/app/ai/providers` and `/app/ai/runs`, and `tests/unit/ai-points-completude.test.ts` fails both

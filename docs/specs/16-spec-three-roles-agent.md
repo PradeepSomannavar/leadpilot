@@ -1,8 +1,8 @@
 # Spec 16 — The three roles of the agent
 
-> Executes [`docs/doctrine/separacao-utterance-and-operations.md`](../doctrine/separacao-fala-e-operacao.md),
+> Executes [`docs/doctrine/separacao-utterance-and-operations.md`](../doctrine/separacao-utterance-and-operations.md),
 > now with the number measured and product decisions closed.
-> Sister doctrine: [`sistema-vivo.md`](../doctrine/sistema-vivo.md).
+> Sister doctrine: [`sistema-vivo.md`](../doctrine/living-system.md).
 >
 > Base measurement: `origin/main` = `0a85d251`, clean tree.
 
@@ -129,7 +129,7 @@ exists, plus classifiers where the rule does not reach.
 | layer | nature | cost | status |
 |---|---|---|---|
 | 10 gates of `BEFORE_SEND_GATES` (v6) | deterministic | zero | **ready** |
-| semantic promise | LLM auxiliary | 1 call/send | **ready**, opt-in; considers [evidence consulted in shift](promessas-com-evidencias-consultadas.md) |
+| semantic promise | LLM auxiliary | 1 call/send | **ready**, opt-in; considers [evidence consulted in shift](promises-with-evidence-queried.md) |
 | jailbreak (inbound) | LLM auxiliar | 1 chamada/turno | **pronto**, opt-in |
 | vocabulary leak | deterministic | zero | **ready** (`internal_vocabulary`) |
 

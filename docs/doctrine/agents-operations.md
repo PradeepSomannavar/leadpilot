@@ -2,7 +2,7 @@
 
 > Law on **what is operated, what is sold and what remains free**. The product is no longer
 > "a CRM with AI" and becomes **agent operation for companies**, of which CRM is a
-> function. Complements [`versionamento.md`](./versionamento.md) (what the number promises) and
+> function. Complements [`versionamento.md`](versioning.md) (what the number promises) and
 > [`packaging.md`](./packaging.md) (how the artifact gets to the client's disk).
 >
 > **Why does this document exist.** The thesis has already been architected in this repository and has never been
@@ -32,7 +32,7 @@ operated**. Immediate work becomes the agency console
 would require building meter → invoice before the first real, and the schema does not have a table that invoices the
 agent operator (the ruler is the loophole question "Billing and plans", §3). The charge that
 **owner of a facility** makes the companies he serves is another axis, decided separately in the
-[ADR-0004](../adr/0004-cobranca-do-revendedor.md), and it is not this line.
+[ADR-0004](../adr/0004-reseller-billing.md), and it is not this line.
 
 ---
 
@@ -51,7 +51,7 @@ never requires manual file editing. The law of [`packaging.md`](./packaging.md) 
 **Practical consequence:** the project — maintainer or agent operator — charges per license or
 seat **contradicts** the MIT promise written in `VISION.md` and would require rewriting the identity of the
 project. The owner of a facility who charges its companies is another axis
-([ADR-0004](../adr/0004-cobranca-do-revendedor.md)). Charging for the operation does not require any of this.
+([ADR-0004](../adr/0004-reseller-billing.md)). Charging for the operation does not require any of this.
 
 ---
 
@@ -67,7 +67,7 @@ project. The owner of a facility who charges its companies is another axis
 | Spending brake by organization | `lib/ai/budget/check.ts` and `docs/architecture/budget-cap.architecture.json` |
 | Per-client isolation | RLS and database invariants in CI |
 | Agent who **talks**, not just talks | `lib/wacalls/` and `lib/voice/` |
-| Channel agnostic | `lib/channels/capabilities.ts` and [`restricao-de-canal.md`](./restricao-de-canal.md) |
+| Channel agnostic | `lib/channels/capabilities.ts` and [`restricao-de-canal.md`](channel-restriction.md) |
 | Delivery method already written | the skills `deskcomm-install`, `deskcomm-new-customer`, `deskcomm-prompt` and `deskcomm-metrics` |
 | Own brand (the client resells) | `lib/branding/`, `platform_branding`, and the gate that prohibits the product name in code from reaching the user |
 
@@ -96,7 +96,7 @@ is not accepted; **the proof is the behavior seen**, not the test that proves it
 
 | Breach | Acceptance criteria | How to prove it |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | -------------------------------------------- |
-| **Agent operator billing and plans** (axis 2, the retainer) — there is no table that invoices the operator; the reseller's charge (axis 3, [ADR-0004](../adr/0004-cobranca-do-revendedor.md)) is something else and does not close this loophole | An operator issues charges to N customers without a parallel spreadsheet | the question below, answered table by table |
+| **Agent operator billing and plans** (axis 2, the retainer) — there is no table that invoices the operator; the reseller's charge (axis 3, [ADR-0004](../adr/0004-reseller-billing.md)) is something else and does not close this loophole | An operator issues charges to N customers without a parallel spreadsheet | the question below, answered table by table |
 | **Multi-Client Agency Console** — `app/admin/` is from the installation administrator, with audited support session (`docs/support-sessions.md`), not a wallet | Operate 3 clients (agent model, health, transfer) on a single screen | Playwright against the app running |
 | **Agent packages by niche** — today they are a manual procedure described in skills | Create a new agent for a customer from a package, without editing a file | real session + published agent diff |
 | **Accepted by customer** — there is evaluation (`lib/ai/agents/evaluate-test-reply.ts`, `scripts/flywheel-judge-live.ts`), not a delivery gate per account | An agent is only delivered and billed with the approved assessment suite | round of evaluation with results recorded |
@@ -117,7 +117,7 @@ closes when one answers "yes". Two line classes answer "no" and don't close anyt
 - table from another domain that matches the name — `account_plans` is the cashier's chart of accounts,
 `push_subscriptions` is notification subscription;
 - the tables `cobranca_*`, when they exist: are charged **by the reseller** (axis 3,
-[ADR-0004](../adr/0004-cobranca-do-revendedor.md)) — the owner of the facility charging companies
+[ADR-0004](../adr/0004-reseller-billing.md)) — the owner of the facility charging companies
 that serves, with a fixed plan. They do not measure or invoice agent operations.
 
 The previous ruler returned zero, and today that zero is true — but luckily: it only saw
@@ -135,7 +135,7 @@ paid with no commercial proof. CRM as a function can already be obtained via MCP
 2. **Do not build billing before the first operator who pays.** Without a paying customer, the
 Meter drawing is guesswork. Valid for the billing of the **agent operator** (the
 retainer, §0), not for charging the reseller, which is another axis and has its own decision
-   ([ADR-0004](../adr/0004-cobranca-do-revendedor.md)).
+   ([ADR-0004](../adr/0004-reseller-billing.md)).
 3. **Do not charge for license or seat** (invariants 1 and 2). The prohibition is
 **maintainer and agent operator**. Who installs and charges the installation companies themselves
 choose plans, price and limits — including people — as its configuration, and any limit

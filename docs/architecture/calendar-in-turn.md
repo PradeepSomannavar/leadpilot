@@ -25,7 +25,7 @@ semantic review has commercial evidence and the shift did not try to change the 
 the shift reads `calendar_appointments` the `confirmed` and future reservations of the
 contact (`lerReservasConfirmadasDoContato`), with organization and contact filter
 in SQL, and delivers them to `evidencias_agendamento`, the same field as receipts. See
-  [`docs/specs/promises-with-evidence-queried.md`](../specs/promessas-com-evidencias-consultadas.md).
+  [`docs/specs/promises-with-evidence-queried.md`](../specs/promises-with-evidence-queried.md).
 `pending` doesn't prove it. No reservation authorizes price, gratuity or promise
 of result. The fixed follow-up text does not receive this reading.
 

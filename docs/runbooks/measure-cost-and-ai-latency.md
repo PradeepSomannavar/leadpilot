@@ -8,7 +8,7 @@ real slowness.
 Everything here is **read only**. Run **on the VPS, from within the installation folder**, and
 the `psql` is that of the container: the VPS installed by the kit does not bring a client from Postgres
 on the host, and the connection string lives in `.env`, not in your shell. Why each
-line is at [`rodar-sql-na-vps.md`](./rodar-sql-na-vps.md).
+line is at [`rodar-sql-na-vps.md`](run-sql-in-vps.md).
 
 ```bash
 P="$(find /root /opt /home /var/www -maxdepth 4 -name docker-compose.prod.yml 2>/dev/null | head -1)"

@@ -10,11 +10,11 @@ grow old.
 
 | # | Class | Reference Guide |
 |---|---|---|
-| 1 | [From empty server to Coolify](01-servidor-e-coolify.md) | [`../coolify.md`](../coolify.md), Steps 0 to 4 |
-| 2 | [CRM and the bank in the air](02-instalar-o-crm.md) | [`../coolify.md`](../coolify.md), Steps 5 and 6 |
-| 3 | [First day as owner and first customer](03-primeiro-cliente.md) | [`../README.md`](../README.md), steps 1, 3 and 4 |
-| 4 | [Charge: plans, Stripe or Asaas, ruler](04-cobrar.md) | [`../cobranca.md`](../cobranca.md) |
-| 5 | [Maintain: cost, update, backup and contract](05-manter.md) | [`../coolify.md`](../coolify.md) and [`../contrato-e-lgpd.md`](../contrato-e-lgpd.md) |
+| 1 | [From empty server to Coolify](01-server-and-coolify.md) | [`../coolify.md`](../coolify.md), Steps 0 to 4 |
+| 2 | [CRM and the bank in the air](02-install-the-crm.md) | [`../coolify.md`](../coolify.md), Steps 5 and 6 |
+| 3 | [First day as owner and first customer](03-first-customer.md) | [`../README.md`](../README.md), steps 1, 3 and 4 |
+| 4 | [Charge: plans, Stripe or Asaas, ruler](04-charge.md) | [`../billing.md`](../billing.md) |
+| 5 | [Maintain: cost, update, backup and contract](05-keep.md) | [`../coolify.md`](../coolify.md) and [`../contract-and-lgpd.md`](../contract-and-lgpd.md) |
 
 ## Before recording any class
 

@@ -17,8 +17,8 @@
 | **SERVICE** (common self-hoster, patient voice) | 8 | 0 | **0.0%** |
 | total | 18 | 3 | 16.7% |
 
-Command and literal output in [`saida-medir.txt`](./saida-medir.txt); the 18 raw shifts
-(question, byte-by-byte answer, tools, cost) at [`turnos/`](./turnos/).
+Command and literal output in [`saida-medir.txt`](exit-measure.txt); the 18 raw shifts
+(question, byte-by-byte answer, tools, cost) at [`turns/`](./turns/).
 
 **The hypothesis registered in HANDOFF — "the leak is conditional on the prompt" — if
 confirms, and now with the detector in your hand instead of your eye.** 30% versus 0%.
@@ -122,9 +122,9 @@ own channel session (`w4-vazamento`), version published with W4 capabilities, an
 points out as the plausible risk of self-hoster and that no one had run it. Shift fired
 via the WAHA webhook, drained by the real worker.
 
-Setup em [`observar-gate-armado.ts`](./observar-gate-armado.ts); log em
+Setup em [`observar-gate-armado.ts`](observe-gate-armed.ts); log em
 [`worker-gate-armado.log`](./worker-gate-armado.log); traces em
-[`before-send-traces-gate-armado.txt`](./before-send-traces-gate-armado.txt).
+[`before-send-traces-gate-armado.txt`](before-send-traces-gate-armed.txt).
 
 **First: the gate is actually in the chain.** The turn trace shows the 10 gates, with
 `internal_vocabulary` between `case_promise` and `disclosure` — exactly position 6.7:
@@ -204,7 +204,7 @@ API"* — the first production round died on this).
 
 - `tests/e2e/qa-agent-uses-the-hands.spec.ts`
   - **+10 scenarios** (5 for operator, 5 for patient) — the denominator of 8 did not support the rate;
-  - **dump raw JSON per turn** at `turnos/` — the markdown report is rewritten each
+  - **dump raw JSON per turn** at `turns/` - the markdown report is rewritten each
 race (and the race is 1 scenario at a time), so alone he saves 1 turn;
   - **correction of tool name extraction**: it was read at the STEP level, where it was not
 is, and every scenario printed `? → ? → ?`. Scenario `1` was collected before fix

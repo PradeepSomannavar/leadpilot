@@ -8,8 +8,8 @@ With another provider (Pix direct, separate link), billing is manual: see the
 [manual path](#caminho-manual) at the end.
 
 The design and decisions are in the spec
-[`../superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md`](../superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md)
-and in [ADR-0004](../adr/0004-cobranca-do-revendedor.md).
+[`../superpowers/specs/2026-09-29-billing-of-reseller-design.md`](../superpowers/specs/2026-09-29-billing-of-reseller-design.md)
+and in [ADR-0004](../adr/0004-reseller-billing.md).
 
 ## Stripe or Asaas
 
@@ -247,7 +247,7 @@ For those who use another provider or have not turned on automatic billing:
 1. In the provider, create a subscription or payment link for each customer.
 2. Control in a spreadsheet: company, plan, value, due date, payment method, status,
 last payment, notice sent.
-3. Combine the rule in the contract ([`contrato-e-lgpd.md`](contrato-e-lgpd.md)) and notify us by
+3. Combine the rule in the contract ([`contract-and-lgpd.md`](contract-and-lgpd.md)) and notify us by
 WhatsApp, at the same time every month.
 4. Did not pay on time: panel › Tenants › company › **Suspend tenant**, with the reason (minimum
    de 10 caracteres). Pagou: **Reativar tenant**.

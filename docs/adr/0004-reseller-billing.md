@@ -3,8 +3,8 @@
 - **Status:** accepted by the product owner on 2026-09-29, together with the design and its D-1…D-14 decisions
 - **Date:** 2026-09-29
 - **Context measured at:** `9b63075bf` (tip of `origin/main` on 29/09/2026); table size was measured on a disposable Postgres 17 instance that same day
-- **Doctrine changed by acceptance:** [`docs/doctrine/agents-operations.md`](../doctrine/operacao-de-agentes.md) — §0, §1, the "Billing and plans" gap in §3, and prohibitions 2 and 3 in §4 — and, **only for this case**, condition 2 of [ADR-0002](0002-tabelas-de-modulo-num-banco-so.md)
-- **Detailed design:** [`docs/superpowers/specs/2026-09-29-billing-of-reseller-design.md`](../superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md)
+- **Doctrine changed by acceptance:** [`docs/doctrine/agents-operations.md`](../doctrine/agents-operations.md) — §0, §1, the "Billing and plans" gap in §3, and prohibitions 2 and 3 in §4 — and, **only for this case**, condition 2 of [ADR-0002](0002-tables-of-module-in-a-database-only.md)
+- **Detailed design:** [`docs/superpowers/specs/2026-09-29-billing-of-reseller-design.md`](../superpowers/specs/2026-09-29-billing-of-reseller-design.md)
 
 ---
 
@@ -16,7 +16,7 @@ The product had two written answers to "who bills whom":
    no paid edition; the project is funded by infrastructure revenue from its VPS partnership
    ([`VISION.md`](../../VISION.md), "Modelo do projeto").
 2. **The agent operator charges a retainer per customer served.** Decided on 2026-09-13
-   ([`operacao-de-agentes.md`](../doctrine/operacao-de-agentes.md) §0 and spec 19). This billing
+   ([`operacao-de-agentes.md`](../doctrine/agents-operations.md) §0 and spec 19). This billing
    stream remains prohibited until the first paying operator (§4, prohibition 2).
 
 There was already a third stakeholder with no tooling: **the person who installs the system for
@@ -55,7 +55,7 @@ that is documented convergence, not inherited code.
 | Stream | Who bills | Whom and how | Where it was decided |
 |---|---|---|---|
 | 1 | the maintainer | no one: no subscriptions; infrastructure funds the project | [`VISION.md`](../../VISION.md) |
-| 2 | the agent operator | the companies they serve: a retainer per customer | [`operacao-de-agentes.md`](../doctrine/operacao-de-agentes.md) §0; spec 19 |
+| 2 | the agent operator | the companies they serve: a retainer per customer | [`operacao-de-agentes.md`](../doctrine/agents-operations.md) §0; spec 19 |
 | 3 | the installation owner (platform administrator) | companies on that installation: plans, free trials, hosted checkout (Stripe or Asaas), and a dunning schedule | this ADR and the design |
 
 The three coexist. Stream 3 neither authorizes sales under stream 1 nor implements billing for
@@ -179,7 +179,7 @@ and measured table size.
 |---|---|---|
 | **Fork or prompts that edit the reseller's code** | The VPS pulls a prebuilt image and `update.sh` replaces it: the first update wipes out billing from the fork, or the fork stops receiving updates. Packaging doctrine prohibits requiring this of operators | never; this is why the capability belongs in core |
 | **Sidecar** — a separate billing service alongside the installation | A service that is not a published Compose image never gets updated (packaging doctrine). It also cannot reach the places where billing needs to act: limits are enforced by core triggers, and suspension needs enforcement points inside AI, sending, and sessions. An external sidecar could only call the suspension route, which does not currently enforce suspension | core exposes a per-organization suspension contract that an external service can call, with verification on both sides |
-| **Extension package** | The closed list of extension capabilities excludes billing, and packages cannot carry SQL, credentials, or code ([`extensoes.md`](../doctrine/extensoes.md), non-negotiable 2) | — |
+| **Extension package** | The closed list of extension capabilities excludes billing, and packages cannot carry SQL, credentials, or code ([`extensoes.md`](../doctrine/extensions.md), non-negotiable 2) | — |
 | **Tables created by the ADR-0002 provisioning function, with triggers that handle their absence** | Dynamic SQL in hot-path triggers on `user_organizations` and `channel_sessions` (see "Relationship to ADR-0002") | limits no longer live in core tables |
 | **Paid hosted instance run by the project** (PR #307) | Reverses stream 1: it contradicts "we do not sell subscriptions" in VISION and invariant 1 of the agent-operations doctrine | the owner decides to change the project's model — a new ADR, not this one |
 | **Two providers simultaneously accepting new subscriptions** | Adds a choice for nontechnical resellers and their customers; switching providers already leaves existing subscriptions intact (D-8) | resellers request it with a concrete use case |

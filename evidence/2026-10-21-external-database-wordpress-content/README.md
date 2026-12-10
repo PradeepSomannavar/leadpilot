@@ -6,8 +6,8 @@
 
 | Archive | What proves |
 |---|---|
-| `01-previa-imoveis-acf.png` | "Real Estate" model applied with one click; the preview features 5 ACF properties with neighborhood, city, type and purpose from the WordPress CATEGORIES. |
-| `02-previa-imoveis-jetengine.png` | The same recipe reads JetEngine (standard mode): just the post type and category names changed on the screen. Properties marked as sold are left out. |
-| `03-previa-veiculos-montada-a-mao.png` | Another niche, assembled by hand (Blank): 4 vehicles — exactly those published and available at the bank; the draft and the sold do not appear. |
+| `01-preview-properties-acf.png` | "Real Estate" model applied with one click; the preview features 5 ACF properties with neighborhood, city, type and purpose from the WordPress CATEGORIES. |
+| `02-preview-properties-jetengine.png` | The same recipe reads JetEngine (standard mode): just the post type and category names changed on the screen. Properties marked as sold are left out. |
+| `03-preview-vehicles-assembled-to-hand.png` | Another niche, assembled by hand (Blank): 4 vehicles — exactly those published and available at the bank; the draft and the sold do not appear. |
 
 **Not measured by the screen:** the agent consulting the recipe in a conversation (the tool uses the same assembly as the preview, covered by the test against MySQL 8 by `tests/mysql/recipe-wordpress-content.test.ts`).

@@ -128,7 +128,7 @@ interpret an HTTP 200 from the synthetic receiver as acceptance by Meta.
 6. Configuration: independent switch per organization, off by default, and Meta direct connection.
 7. Continuity: service and card follow their flows even if the conversion is not sent.
 8. Return: status and reason of the ledger guide a new attempt or correction of the connection.
-9. Live map: [ad conversions](../architecture/conversoes-de-anuncios.architecture.json).
+9. Live map: [ad conversions](../architecture/ads-conversions.architecture.json).
 
 ## Synthetic evidence and work still pending
 

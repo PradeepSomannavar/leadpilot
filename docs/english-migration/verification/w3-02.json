@@ -1,6 +1,6 @@
 {
   "ticket": "W3-02",
-  "status": "in-progress",
+  "status": "moves-complete-final-verification-in-progress",
   "baseCommit": "cb207580735c481bc522f29a549f524424799e65",
   "branch": "en/W3-02-paths",
   "mapMoves": 7183,
@@ -1022,7 +1022,25 @@
   "driverLint": "Repository ESLint ignores these tool files; warnings disclosed, not counted as a lint pass.",
   "nextChunk": 52,
   "skillIdAuthorization": "User explicitly selected 'Rename IDs too (Recommended)' on 2026-12-09: migrate corresponding skill invocation IDs and all activation references with folders, regenerate mirrors, and keep loader checks strict.",
-  "finalGates": "Lint, full unit, build and packaging shell gate deferred until ordered moves finish; no completed broad test suite repeated. Docker Linux engine currently unavailable; four changed shell files passed syntax parsing only.",
+  "cleanup": {
+    "relativeReferenceReplacements": 398,
+    "evidenceCitationReplacements": 306,
+    "directoryLinkRepairs": 2,
+    "changedExternalURLFiles": 0,
+    "baselineBrokenLinks": 88,
+    "currentBrokenLinks": 88,
+    "introducedBrokenLinks": 0,
+    "skillMirrors": "synchronized"
+  },
+  "finalGates": {
+    "typecheck": "pass, exit 0",
+    "lint": "running",
+    "unit": "running, full suite with two workers and saved JSON results",
+    "build": "standard Turbopack build failed on existing external node_modules junction",
+    "webpack": "running fallback; not a successful standard-build claim",
+    "shell": "running after test-only python3 launcher; initial invocation stopped before tests",
+    "e2eAndDatabase": "not run in this file-move phase"
+  },
   "evidence": "Ignored test-results/english-migration/w3-02 contains chunk manifests, per-stage exits and raw logs.",
-  "readiness": "Partial migration checkpoint, not a W3-02 acceptance or shipping-readiness claim."
+  "readiness": "All 51 move chunks complete. Final verification pending; not a W3-02 acceptance or shipping-readiness claim."
 }

@@ -78,8 +78,8 @@ different.**
 
 | proof | image |
 |---|---|
-| card with score 72 and track `morno` persisted | ![card with score](wave-5-tela-com-score-CASO-CONSTRUIDO.png) |
-| the pair: a card with a score next to one without | ![the pair](wave-5-tela-par-com-e-sem-score-CASO-CONSTRUIDO.png) |
+| card with score 72 and track `morno` persisted | ![card with score](wave-5-screen-with-score-case-CONSTRUIDO.png) |
+| the pair: a card with a score next to one without | ![the pair](wave-5-screen-pair-with-and-without-score-case-CONSTRUIDO.png) |
 
 Both were born from **constructed case**, and the file name says this: the data
 real does not have the zero/missing pair, and manufactured proof without the label suggests a flow

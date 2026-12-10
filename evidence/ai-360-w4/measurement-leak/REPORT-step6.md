@@ -3,7 +3,7 @@
 > Measured on 2026-08-06, worktree `DeskcommCRM-tres-papeis`, SHA `d0ef5ec2` (clean tree).
 > Model `gpt-5.6-terra`, key OpenAI real, **tools RUN** against local Supabase.
 > Collector: `tests/e2e/qa-agent-uses-the-hands.spec.ts` (same as baseline) · count:
-> [`medir.ts`](./medir.ts) · raw shifts in [`turnos/`](./turnos/).
+> [`medir.ts`](measure.ts) · raw shifts in [`turns/`](./turns/).
 
 ---
 

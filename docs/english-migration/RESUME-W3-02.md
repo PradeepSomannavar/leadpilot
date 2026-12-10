@@ -541,22 +541,29 @@ patches accordingly; do not apply the older path-only versions.
   Typecheck/preservation exit 0: two changed code files, zero
   non-literal or URL/route changes. No test suites run.
 - ALL 51 MOVE CHUNKS ARE ACCEPTED. Do not rerun any dry/apply stage.
-- W3-02 is NOT complete yet: next perform final relative docs/evidence
-  link cleanup (including backtick evidence citations), then the
-  consolidated typecheck/lint/unit/build/shell gate and baseline
-  reconciliation. Preserve external URLs, API/runtime strings and
-  link anchor/query suffixes. The relative-link generator was fixed
-  to preserve suffixes and to read chunk arrays without double JSON
-  parsing. Preview generated at
-  `test-results/english-migration/w3-02/final-relative-links.json`:
-  393 mapped references across 119 files; dry application predicts
-  394 replacements and 111 already-final references. Nothing applied.
-  Ten unresolved cases need handling first: six generated `.claude`
-  mirror paths (repair `.agents` sources then sync, never hand-edit
-  mirrors), plus four partially rewritten `../../docs/...` links in
-  handoff docs that need their current mapped spelling resolved.
-  Inspect generated edits before applying, sync skill mirrors if
-  sources change, and commit/push the cleanup separately.
+- Final link cleanup APPLIED: 398 relative-reference replacements,
+  306 evidence backtick citations, and two directory-link repairs.
+  Generated `.claude` mirrors were not hand-edited; skill sync updated
+  the changed source mirror. External URL comparison finds zero
+  changed URL files. Static link reconciliation finds the same
+  88 pre-existing broken references as the mapped baseline, zero new
+  ones; do not call every repository link valid.
+- Final typecheck exit 0. Consolidated gates are running with logs and
+  exit ledgers under `test-results/english-migration/w3-02/final-*`.
+  - Initial background launches accidentally used a one-second timeout
+    and were terminated; no results from those count. Corrected
+    launches use two-hour limits; do not duplicate running checks.
+  - Standard Turbopack build failed on the known external node_modules
+    junction; webpack fallback is running, independently recorded.
+  - Initial shell command stopped before tests because python3 pointed
+    at a Windows alias. A test-only ignored launcher now invokes the
+    installed Python312 interpreter; shell suite was relaunched.
+  - Full unit uses two workers and JSON output for baseline comparison.
+    Lint also runs independently. Await completion notifications; do
+    not poll or infer success from partial logs.
+- W3-02 is NOT accepted yet. Finish verification, fix introduced
+  regressions only, record pre-existing/environment failures honestly,
+  commit/push the evidence, then prepare the PR into feat/english-code.
 - Agent quota was exhausted; do not assume parallel subagent reports
   completed. Static checks can still run in parallel via tools.
 - The batch helper supports `W3_REVIEW_BEFORE_COMMIT=1`:

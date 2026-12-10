@@ -1,6 +1,6 @@
 # Spec 21 — Personal contact: hide and unusable
 
-> Doctrine: [`sistema-vivo.md`](../doctrine/sistema-vivo.md) (invariants 3, 4 and 7: visible log, nothing off the radar, every loop closes).
+> Doctrine: [`sistema-vivo.md`](../doctrine/living-system.md) (invariants 3, 4 and 7: visible log, nothing off the radar, every loop closes).
 >
 > Base measurement: direct reading of the aforementioned files, on 10/03/2026.
 > Blind review of v2: 14 points confirmed, 5 addresses corrected (see footer). Owner's rule: personal contact is never responded to within the CRM.

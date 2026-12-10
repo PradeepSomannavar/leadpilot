@@ -237,4 +237,4 @@ confirmation. Absence, divergence or personalization maintain the explanation an
 conference, without promising an execution that the host will refuse.
 
 The flow and limits of proof are in
-[`forca-atualizacao-host.md`](../testing/forca-atualizacao-host.md).
+[`forca-atualizacao-host.md`](../testing/force-update-host.md).

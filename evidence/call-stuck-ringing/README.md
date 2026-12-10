@@ -21,5 +21,5 @@ DEPOIS (recarregada): banner visível = false
 `scanned: 4`: the three extra lines were left by the previous attempts of the
 same script (before onboarding was skipped).
 
-- `1-antes-banner-fantasma.png`: The "Voice Call Received" banner without anyone calling.
-- `2-depois-cron-sem-banner.png`: same screen after cron, reloaded.
+- `1-before-banner-fantasma.png`: The "Voice Call Received" banner without anyone calling.
+- `2-after-cron-without-banner.png`: same screen after cron, reloaded.

@@ -27,7 +27,7 @@ click **Save CSS**.
 No screen access. Run **on the VPS, from within the installation folder**, with
 `psql` of the container, using the same path as the kit (the VPS installed by it does not have
 Postgres client on host). Why each line is in
-[`rodar-sql-na-vps.md`](./rodar-sql-na-vps.md):
+[`rodar-sql-na-vps.md`](run-sql-in-vps.md):
 
 ```bash
 P="$(find /root /opt /home /var/www -maxdepth 4 -name docker-compose.prod.yml 2>/dev/null | head -1)"

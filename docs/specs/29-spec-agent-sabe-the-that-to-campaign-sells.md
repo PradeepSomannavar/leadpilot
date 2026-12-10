@@ -4,7 +4,7 @@ Status: **PROPOSAL**. Measured on a 1.89.0 installation in production, on 10/26/
 between 11:30 am and 11:50 am (Brasília), read only and filtered by `organization_id`.
 References checked in main `40db34708` (10/24/2026).
 
-QA status of the adaptation: [proof prepared and acceptance limits](../testing/ofertas-da-campanha.md).
+QA status of the adaptation: [proof prepared and acceptance limits](../testing/campaign-offers.md).
 Registration does not change the PROPOSAL status. The side of the pair with real model is marked
 NAO_ALCANCAVEL: No session reads provider key, and this has not been measured.
 

@@ -9,30 +9,30 @@ slice 1 first: @webtecnica, in the same issue.
 
 ## 1. Module off: nothing changes
 
-- `1-contato-modulo-desligado.png`: the contact file without the "Person" card and
+- `1-contact-off-module.png`: the contact file without the "Person" card and
 without any requests to B2B routes.
 
 ## 2. By the person's record
 
-- `2-contato-sem-pessoa.png`: module connected, the lead of WhatsApp still has no person.
-- `3-pessoa-adicionar-empresa.png`: "Add to a company" with role and decision maker.
-- `4-pessoa-ligada.png`: the person with the company and phone number connected.
-- `5-contato-com-pessoa.png`: the contact file shows the person and company.
-- `6-empresa-com-pessoa.png`: the company profile shows the person.
-- `7-empresa-desvinculada.png`: "Remove" undoes the link; person and company remain.
+- `2-contact-without-person.png`: module connected, the lead of WhatsApp still has no person.
+- `3-person-add-company.png`: "Add to a company" with role and decision maker.
+- `4-person-enabled.png`: the person with the company and phone number connected.
+- `5-contact-with-person.png`: the contact file shows the person and company.
+- `6-company-with-person.png`: the company profile shows the person.
+- `7-company-desvinculada.png`: "Remove" undoes the link; person and company remain.
 
 ## 3. Manual registration (company → person → contact)
 
-- `8-empresa-criar-pessoa-pelo-rodape.png`: name that does not exist; the footer button
+- `8-company-create-person-through-footer.png`: name that does not exist; the footer button
 becomes "Create new person: <nome>".
-- `9-empresa-decisor-editado.png`: "Edit" corrects the forgotten decision maker.
-- `10-pessoa-novo-contato-telefone-e-email.png`: new phone opens "New contact"
+- `9-company-decision-maker-edited.png`: "Edit" corrects the forgotten decision maker.
+- `10-person-new-contact-phone-and-email.png`: new phone opens "New contact"
 with the email in the same registration.
-- `10b-pessoa-telefone-e-email.png`: the contact created, already linked to the person.
-- `10c-empresa-agrupada-por-pessoa.png`: at the company, telephones and emails
+- `10b-person-phone-and-email.png`: the contact created, already linked to the person.
+- `10c-company-grouped-by-person.png`: at the company, telephones and emails
 grouped by person.
 
 ## 4. WhatsApp Lead
 
-- `11-contato-criar-pessoa.png`: "Call a person" opens with the contact name.
-- `12-contato-com-pessoa-criada.png`: the person created and the number linked to them.
+- `11-contact-create-person.png`: "Call a person" opens with the contact name.
+- `12-contact-with-created-person.png`: the person created and the number linked to them.

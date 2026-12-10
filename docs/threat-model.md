@@ -297,7 +297,7 @@ built.
 
 ## 4.6 Servers MCP per agent and OAuth per contact (migration 9095)
 
-New surface. Guide: [`integracao/mcp-oauth-por-contato.md`](integracao/mcp-oauth-por-contato.md).
+New surface. Guide: [`integration/mcp-oauth-per-contact.md`](integration/mcp-oauth-per-contact.md).
 
 | Surface | Control | Test |
 |---|---|---|

@@ -13,10 +13,10 @@ que é o estado de quem acabou de instalar numa VPS.
 
 | Arquivo | O que prova |
 |---|---|
-| `canal-no-onboarding-1-a-pergunta.png` | O passo abre **perguntando**, com as três formas que o produto suporta. Antes abria já assumindo o código no celular. As duas saídas ("Pular por enquanto", "Conectei em outro lugar") existem já neste estado. |
-| `canal-no-onboarding-2-conta-oficial.png` | O ramo da conta oficial monta o formulário real de Conexões (não uma cópia), **precedido do aviso** de que este servidor ainda não recebe por esse caminho — e o aviso aponta a saída que funciona hoje. |
-| `canal-no-onboarding-3-provedor-parceiro.png` | O ramo do parceiro monta o cliente dele. A marca do parceiro **não é digitada em lugar nenhum** da tela do wizard: vem do servidor. |
-| `canal-no-onboarding-4-codigo-no-celular.png` | O ramo do código, num ambiente **sem WhatsApp de pé** — o estado real de uma instalação fresca. A tela diz o que houve, mostra o detalhe técnico, e oferece "Tentar de novo" mais as duas saídas. Nenhum beco. |
+| `channel-in-onboarding-1-to-question.png` | O passo abre **perguntando**, com as três formas que o produto suporta. Antes abria já assumindo o código no celular. As duas saídas ("Pular por enquanto", "Conectei em outro lugar") existem já neste estado. |
+| `channel-in-onboarding-2-account-official.png` | O ramo da conta oficial monta o formulário real de Conexões (não uma cópia), **precedido do aviso** de que este servidor ainda não recebe por esse caminho — e o aviso aponta a saída que funciona hoje. |
+| `channel-in-onboarding-3-provider-partner.png` | O ramo do parceiro monta o cliente dele. A marca do parceiro **não é digitada em lugar nenhum** da tela do wizard: vem do servidor. |
+| `channel-in-onboarding-4-code-in-mobile.png` | O ramo do código, num ambiente **sem WhatsApp de pé** — o estado real de uma instalação fresca. A tela diz o que houve, mostra o detalhe técnico, e oferece "Tentar de novo" mais as duas saídas. Nenhum beco. |
 
 ## A prova que não é visual — e é a que tem dente
 

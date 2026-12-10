@@ -1,9 +1,9 @@
 # The separation between TALKING and OPERATING
 
 > Architecture proposal. It was born from a measured defect, not from a design preference.
-> Sister doctrine: [`sistema-vivo.md`](./sistema-vivo.md).
+> Sister doctrine: [`sistema-vivo.md`](living-system.md).
 >
-> **Execution:** [`docs/specs/16-spec-three-roles-agent.md`](../specs/16-spec-tres-papeis-do-agente.md)
+> **Execution:** [`docs/specs/16-spec-three-roles-agent.md`](../specs/16-spec-three-roles-agent.md)
 > — closed product decisions, contract, UI and build order.
 >
 > **Step 1 is closed with number** (2026-08-05, `gpt-5.6-terra`, 18 shifts, gate disarmed):

@@ -367,7 +367,7 @@ No plan table — we have no plans. Just one, honest block.
 > ⚠️ **Whose promise is this.** "There is no charge per user" and "we have no plans" are
 > Promises **from the project** about the software: neither the maintainer nor a paid version charge for
 > person. Those who install and resell can charge their own customers with plans that limit people —
-> is his installation, not ours ([ADR-0004](../adr/0004-cobranca-do-revendedor.md)). This section
+> is his installation, not ours ([ADR-0004](../adr/0004-reseller-billing.md)). This section
 > talk to someone who installs it for you; do not extend the promise to a reseller's end customer.
 
 ---

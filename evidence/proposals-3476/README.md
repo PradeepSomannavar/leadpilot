@@ -12,9 +12,9 @@ Production Next and real Chromium. The data are synthetic fixtures.
 
 | Capture | What allows you to check |
 | --- | --- |
-| [Review before deciding](01-revisao-sintetica.png) | Actual value, proposal, stretch and decision controls together. |
-| [Review closed](02-decidida-sintetica.png) | The review has disappeared and the business form remains open. |
-| [Viewer reading](03-leitura-sintetica.png) | Proposals visible without decision controls. |
+| [Review before deciding](01-review-sintetica.png) | Actual value, proposal, stretch and decision controls together. |
+| [Review closed](02-decided-sintetica.png) | The review has disappeared and the business form remains open. |
+| [Viewer reading](03-read-sintetica.png) | Proposals visible without decision controls. |
 
 The spec actually calls `/api/mcp` with the controlled text `1,234`: the tool
 returns `1.234`, without changing the card. The manager confirms on the screen, and the assertion of the
@@ -55,7 +55,7 @@ upload/attachment nor external delivery. The free reason for refusal does not fe
 automatic learning; this consumer does not exist in this delivery.
 
 The origin of @webtecnica `f1e104bdc92edb403739291dc7d771861cf52498` remains
-ancestral. The [diff authorized in decision 209](invariantes-autorizados.diff), without context lines,
+ancestral. The [diff authorized in decision 209](invariants-authorized.diff), without context lines,
 adds only 6 and 20 lines, without deletions. These files have not changed between
 the authorized source `c987ddaa` and the revision `f1e104bd`. The original 0772 migration
 has been preserved; the corrections below are 0797 and 0807. Database tests, types and

@@ -36,7 +36,7 @@ page" nor "the trigger produced nothing".
 
 | live control | dead delivery |
 |---|---|
-| ![board with live delivery](raio-board-controle.png) | ![board with dead delivery](raio-board-MORTO.png) |
+| ![board with live delivery](radius-board-control.png) | ![board with dead delivery](radius-board-MORTO.png) |
 
 Controle: changes in ~2-4s. Dead: **3/3 never within 30s**, and does not return even to the
 return to the tab.
@@ -45,7 +45,7 @@ return to the tab.
 
 | live control | dead delivery |
 |---|---|
-| ![dossier with live delivery](raio-dossie-controle.png) | ![dossier with dead delivery](raio-dossie-MORTO.png) |
+| ![dossier with live delivery](radius-dossier-control.png) | ![dossier with dead delivery](radius-dossier-MORTO.png) |
 
 Controle: changes in ~2s. Dead: **3/3 never in 30s**, same when returning to the flap.
 
@@ -53,7 +53,7 @@ Controle: changes in ~2s. Dead: **3/3 never in 30s**, same when returning to the
 
 | live control | dead delivery |
 |---|---|
-| ![inbox with live delivery](raio-inbox-controle.png) | ![inbox with dead delivery](raio-inbox-MORTO.png) |
+| ![inbox with live delivery](radius-inbox-control.png) | ![inbox with dead delivery](radius-inbox-MORTO.png) |
 
 Controle: changes in ~2s. Dead: **four identical rounds gave three results
 different** — 2/4 never, 1/4 only when returning to the flap, 1/4 alone in ~4s.

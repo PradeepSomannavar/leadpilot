@@ -5,7 +5,7 @@ Measured on 2026-09-14, on the `experiments/extensions/runtime/` isolated bench.
 Python 3.14.6 and Node 22.22.3. In the first round, the comparison with containers was
 **blocked**: daemon did not respond to `/_ping` within two seconds on both sockets
 tested locations. After the authorized recovery, the separate profile was run;
-results and limits are in [report 07](07-perfil-comparacao-executor.md).
+results and limits are in [report 07](07-profile-comparison-executor.md).
 This does not prove CRM integration or conclude the choice of VPS deployment.
 
 ## Question and tested boundary

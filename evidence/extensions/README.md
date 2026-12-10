@@ -18,6 +18,6 @@ Inspection found no horizontal cropping, hidden buttons, or overlapping text in 
 
 ## Start accepted, response lost
 
-![Uncertain confirmation warning after loss of start response](inicio-incerto.png)
+![Uncertain confirmation warning after loss of start response](start-uncertain.png)
 
 The capture shows the interval in which the backend has already accepted the request and the screen is still searching for the receipt. Previous results are still identified by the time of the round; the buttons are unavailable while the new request is reconciled. The test released the consultation and confirmed the arrival of the real result, the removal of the warning and the idempotent resend.

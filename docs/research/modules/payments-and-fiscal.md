@@ -3,7 +3,7 @@
 **02/Oct/2026.** Measured at `efed1d574`; **revised on 14/Oct/2026 against `ccbae41fd`**, because the
 dealer charging (ADR-0004) and the extraction of the command for the module (0619) changed what exists.
 It continues to be **research**: nothing in the design below has been decided or built. This document responds to a request from the community and serves as a
-**proof case** of [ADR-0005](../../adr/0005-plataforma-de-modulos-de-terceiro.md): if the platform
+**proof case** of [ADR-0005](../../adr/0005-platform-of-third-modules.md): if the platform
 of modules does not solve this case, it is not useful.
 
 > *"I would also implement the central bank API that automatically confirms payments pix and

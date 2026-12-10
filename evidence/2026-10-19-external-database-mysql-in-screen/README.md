@@ -7,6 +7,6 @@
 | Archive | What proves |
 |---|---|
 | `grade-le-o-mysql.png` | After saving the MySQL connection and releasing only `produtos`, the grid reads the MySQL lines (correct accent on "Cap"). |
-| `aviso-de-usuario-que-escreve.png` | "Test" with a user who has INSERT/UPDATE: "Connected" and "MySQL" badges and the warning that the user can write. |
+| `notice-of-user-that-writes.png` | "Test" with a user who has INSERT/UPDATE: "Connected" and "MySQL" badges and the warning that the user can write. |
 
 **Not measured by screen:** the agent querying MySQL in a conversation. This is covered by #2640's test against real MySQL 8.

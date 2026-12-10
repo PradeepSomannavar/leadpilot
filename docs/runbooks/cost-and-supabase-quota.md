@@ -149,7 +149,7 @@ Everything below runs **on the VPS, via SSH**, from within the installation fold
 `psql` is the one in the container: the VPS installed by the kit does not bring a client from Postgres
 on the host. Run this block once in the session and the following commands work
 copying and pasting. Why each line is in
-[`rodar-sql-na-vps.md`](./rodar-sql-na-vps.md).
+[`rodar-sql-na-vps.md`](run-sql-in-vps.md).
 
 ```bash
 P="$(find /root /opt /home /var/www -maxdepth 4 -name docker-compose.prod.yml 2>/dev/null | head -1)"
@@ -314,7 +314,7 @@ same cron and with the floor also inside the bank:
 | `OUTBOUND_COPIES_RETENTION_DAYS` | `30` | `outbound_copies`. Floor of **7**; the last ones that anti-repetition compares never come out. |
 | `LEAD_CHECKPOINT_RETENTION_DAYS` | `180` | `lead_checkpoints` already overcome. **30** floor; The current member of each service never leaves. |
 
-The shift trace has a [technical reader via API](../specs/leitor-tecnico-do-traco-do-turno.md), restricted to organization managers. It makes the queryable limit explicit and designs error-free message-free receipts. It is a partial delivery: the screen remains at issue #3201; an empty list does not prove that there was a purge.
+The shift trace has a [technical reader via API](../specs/technical-reader-of-turn-trace.md), restricted to organization managers. It makes the queryable limit explicit and designs error-free message-free receipts. It is a partial delivery: the screen remains at issue #3201; an empty list does not prove that there was a purge.
 
 `event_log` there is no pruning, on purpose: it is the ledger that prevents triggers
 time to resend WhatsApp.

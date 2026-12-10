@@ -6,7 +6,7 @@ of document. Source: #3316 and contribution by @webtecnica on #3471.
 
 ## Contract implemented
 
-**CONFIRMED by code; measurements and limits in [QA report](../testing/propostas-de-campos-3476.md).**
+**CONFIRMED by code; measurements and limits in [QA report](../testing/fields-3476-proposals.md).**
 
 - `crm_propose_lead_fields_from_document` receives `lead_id`, a `attachment_id`
   optional and up to 25 fields with textual value and excerpt. Requires `agent` and `mcp:write`.

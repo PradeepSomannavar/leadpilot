@@ -9,8 +9,8 @@ the device's personal home screen and the address bar.
 
 | Archive | What proves |
 | --- | --- |
-| `01-icone-na-tela-de-inicio-iphone.png` | The app is on the iPhone home screen, with the name and icon **of the installation** (decision (d), D5), not those of an organization |
-| `02-configuracoes-sua-conta-app-no-celular.png` | The Settings › Your Account › **App on Phone** entry appears in the updated installation. Before 1.87.0 it was missing from photos of the same device |
+| `01-icon-in-screen-of-start-iphone.png` | The app is on the iPhone home screen, with the name and icon **of the installation** (decision (d), D5), not those of an organization |
+| `02-settings-its-account-app-in-mobile.png` | The Settings › Your Account › **App on Phone** entry appears in the updated installation. Before 1.87.0 it was missing from photos of the same device |
 
 ## What these photos DO NOT show
 

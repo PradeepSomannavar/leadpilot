@@ -76,37 +76,37 @@ of this document comes from looking at the image — the image is the ballast, t
 Own pipeline with `settings.lost_reasons = ["Sem orçamento","Fora do perfil"]` —
 none of them canonical, which is what distinguishes them from the product standard.
 
-- `938-01-menu-motivos-do-funil.png` — the "Mark as lost" window opens
+- `938-01-menu-reasons-of-pipeline.png` — the "Mark as lost" window opens
 through the card menu. The `value` of the radios, read by tool:
 `["Sem orçamento","Fora do perfil","other"]`. The product pattern does not remain:
 "Payment Failed" has count **0** on the screen.
-- `938-02-menu-card-perdido.png` — after choosing "No quote" and
+- `938-02-menu-card-lost.png` — after choosing "No quote" and
   confirmar: `POST /leads/{id}/lose` = **200**, and the bank immediately says
 `{"status":"lost","lost_reason":"Sem orçamento"}`.
 
 ### #938 — "Other" with and without detail
 
-- `938-03-outro-texto-recusado.png` — "Another reason" with free text
+- `938-03-other-text-rejected.png` — "Another reason" with free text
 *"Change your mind"*: the screen refuses **before the click**, with
 *"This loss reason is not in the list for this pipeline — choose one of the reasons
   configurados."* e `Confirmar` **desabilitado** (`isEnabled() === false`). A
 window still says where to register: *"To use a reason that is not here,
 register in Settings › Funnels."* — without this phrase "Other" would be a dead end
 exit.
-- `938-04-outro-vazio-gravado.png` — "Other" **no** detail: `Confirmar`
+- `938-04-empty-other-recorded.png` — "Other" **no** detail: `Confirmar`
   enabled (`isEnabled() === true`), `POST` = **200**, database
 `{"status":"lost","lost_reason":"other"}`. It is the escape that the trigger accepts in
 any pipeline, and it is deliberate: registering a new reason is admin-only.
 
 ### #935 — the other two paths REFUSE, and do not move anything
 
-- `935-05-arrasto-recusado-com-aviso.png` — drag (via the keyboard
+- `935-05-drag-rejected-with-notice.png` — drag (via the keyboard
   `@hello-pangea/dnd`, the **same `onDragEnd` as the mouse**) from the "Input" column
   for "Lost": `POST /leads/{id}/move` = **422**
   `{"error":{"code":"lost_reason_required","message":"Informe o motivo da perda."}}`.
   The card **returns** to "Input" on the screen and the bank remains intact
   (`status=open`, `stage_id` = the origin, `lost_reason=null`).
-- `935-06-lote-dois-selecionados.png` and `935-07-lote-recusado.png` — two cards
+- `935-06-batch-two-selected.png` and `935-07-batch-rejected.png` — two cards
   selected (`data-lote-selecionados="2"`), "Move to… › Lost":
   `POST /leads/bulk` = **422** and refusal **names the two offending cards** in
   `details.lead_ids`. Both follow `open` in the originating step — the transaction does not
@@ -125,35 +125,35 @@ any pipeline, and it is deliberate: registering a new reason is admin-only.
 
 ### #948 — batch tag offers the tags that already exist
 
-- `948-08-tags-existentes-no-menu.png` — with two cards selected, the menu
+- `948-08-tags-existing-in-menu.png` — with two cards selected, the menu
   "Tag…" lists the tags for the leads on the board. **This is the case that J4.39 requested and
   missing**: the board has **13 distinct tags** and the menu offers **10** — the ceiling
   of `.slice(0, 10)`, measured against the actual bank account, not against a number
   handwritten.
-- `948-09-typeahead-nao-rouba-o-foco.png` — **proof of repair**: with `vip` in
+- `948-09-typeahead-not-rouba-the-focus.png` — **proof of repair**: with `vip` in
   list, typing `verão` leaves the field with the entire **`"verão"`**
   (`inputValue() === "verão"`), and the list filters to `["verão"]`. Without repair
   the typeahead of the Radix menu took the focus to `vip` on the first key.
-- `948-10-tag-aplicada.png` — `Enter` sends
+- `948-10-tag-applied.png` — `Enter` sends
   `{"action":"tag","lead_ids":[…2…],"params":{"add":["verão"]}}` → **200**, and the
   bank becomes `["vip","google ads","verão"]` and `["orçamento","verão"]`. **The tag
   MENU was not applied to anyone** — which was the other side of the defect.
 
 ### #911 — delete via the card menu itself, including on tap
 
-- `911-11-excluir-aviso-destrutivo.png` — the card menu (manager) brings
+- `911-11-delete-notice-destructive.png` — the card menu (manager) brings
   `["Editar","Responsável","Marcar como ganho","Marcar como perdido","Excluir"]`,
   and "Delete" opens the `AlertDialog` of the destructive doctrine, which names the card and the
   that goes along with it: *"The card leaves the pipeline with the activity history. The contact and
   the conversations continue. This action cannot be undone."*
-- `911-12-card-excluido.png` — confirm send
+- `911-12-card-deleted.png` — confirm send
   `{"action":"delete","lead_ids":[…],"params":{}}` → **200**; the card disappears from the screen
 and the bank returns `[]` for that id.
-- `911-13-toque-botao-visivel.png` and `911-14-toque-menu-com-excluir.png` — in
+- `911-13-touch-visible-button.png` and `911-14-touch-menu-with-delete.png` — in
 390×844 with `hasTouch`, **without any hover**, the **COMPUTED opacity** of the
 "Lead Actions" button is **`1`** (not the `className` string), and the menu brings
   "Excluir".
-- `911-15-quadro-400px-escuro.png` — o quadro em 400 px no tema escuro:
+- `911-15-board-400px-dark.png` — o quadro em 400 px no tema escuro:
 `scrollWidth=400`, `clientWidth=400` — **does not scroll horizontally**. At 390 px, the
   mesmo: `390` against `390`.
 
@@ -174,13 +174,13 @@ reversed. Evidence versioned by the spec itself in
 
 ### #909 — the button has the SAME name as the dialog it opens
 
-`909-01-painel-com-botao-novo-lead.png` and `909-02-dialogo-mesmo-nome.png` — the
+`909-01-dashboard-with-button-new-lead.png` and `909-02-dialog-same-name.png` — the
 row button reads **"New Lead"**; the title of the dialogue it opens reads
 **"New Lead"**. Measured by the text of the two elements, not by eye.
 
 ### #944 — "Recent leads" says Funil · Stage, and the outcome is Win/Lost
 
-`944-03-leads-recentes-funil-e-etapa.png`. The contact has **two of the same leads
+`944-03-leads-recentes-pipeline-and-stage.png`. The contact has **two of the same leads
 title** in different stages of the same pipeline (this was the case where it was `"open · —"`
 twice) and **a third in an ARCHIVED pipeline**. The section, read by tool:
 
@@ -219,7 +219,7 @@ L12.G2.1 · GET /api/v1/contact-tags = 200 · corpo = {"data":["obra","obra…-r
 
 ### #946 — suggestion collapses mixed case and duplicates
 
-`946-04-sugestao-de-tags.png` and `946-05-tag-gravada-normalizada.png`. Three
+`946-04-tags-suggestion.png` and `946-05-tag-recorded-normalizada.png`. Three
 neighboring contacts carry `"VIP"`, `"vip "` and `"vip"`; the conversation contact now
 has `"VIP"` in upper case.
 
@@ -237,7 +237,7 @@ bank now has `obra` in lower case.
 | L12.G2.2 · Inbox panel at **400 px, dark theme** | `documentElement.scrollWidth` × `clientWidth` | **400 × 400** — does not scroll horizontally |
 | L12.G2.3 · the "pipeline · Step" line with long pipeline name, 1440 px | `scrollWidth` × `clientWidth` do `div.line-clamp-2` | **245 × 245** — does not overflow |
 
-`g2-06-inbox-400px-escuro.png` is the photo of the first one.
+`g2-06-inbox-400px-dark.png` is the photo of the first one.
 
 ---
 
@@ -248,23 +248,23 @@ Tags came in "without anyone clicking the buttons once." The three buttons were
 clicked here, in an organization with three labeled contacts and **a
 automation that writes the label**.
 
-- `955-01-porta-em-configuracoes.png` — **the door exists and is reachable by
+- `955-01-entry-point-in-settings.png` — **the door exists and is reachable by
   navigation**, not by URL: the card at `/app/settings` points to
   `/app/settings/tags` with the text "Tags · The company's tag vocabulary:
   where each is used and how to rename, merge or delete."
-- `955-02-lista-com-contagens.png` — the list with counts. The line of
+- `955-02-list-with-counts.png` — the list with counts. The line of
   tag `obra…` brings **2** contacts and **1** agent rule, and the line offers
   the three buttons: "Rename", "Join", "Delete".
-- `955-03-renomear-formulario.png` and `955-04-renomeada-na-tela.png` —
+- `955-03-rename-form.png` and `955-04-renomeada-in-screen.png` —
   **J24.1 on screen**: renaming returns **200** and, at the same time, the bank
   shows the contacts with the new name **and the automation rule too**
   (`actions:[{"type":"add_tag","config":{"tags":["obra…-renomeada"]}}]`), with
   **all** your actions preserved.
-- `955-05-juntar-formulario.png` and `955-06-juntadas.png` — **J24.2 on screen**:
+- `955-05-merge-form.png` and `955-06-juntadas.png` — **J24.2 on screen**:
   o `<select>` "Destination tag" lists existing tags; join
   returns `{"acao":"juntar","contatos":1,"alterou":true,…}` and the contact you had
   BOTH gets the destination **once** — no `{VIP, VIP}`.
-- `955-07-excluir-aviso-de-regras.png` — **J24.4, which no one had seen**: the
+- `955-07-delete-notice-of-rules.png` — **J24.4, which no one had seen**: the
   warning read by tool is
 
   > Delete work…-renamed from 2 contact(s), 0 lead(s) and 0 conversation(s).
@@ -272,9 +272,9 @@ automation that writes the label**.
   > here does not delete the rule — the agent will recreate the label in the next
   > service.
 
-- `955-08-excluida.png` — confirm returns **200** and the rule **continues in
+- `955-08-deleted.png` — confirm returns **200** and the rule **continues in
   bench**, intact. The warning tells the truth.
-- `955-09-viewer-recusado.png` and `955-09-agent-recusado.png` — **J24.5**:
+- `955-09-viewer-rejected.png` and `955-09-agent-rejected.png` — **J24.5**:
   `viewer` and `agent` that open `/app/settings/tags` stop at
   `http://localhost:3052/403`, and the port at `/app/settings` has count **0**
   for both. There is no button that returns 403 after clicking.
@@ -289,7 +289,7 @@ automation that writes the label**.
 
 ## Radar — #941, and the chosen name (#907) on it
 
-`941-10-radar-sem-funil-arquivado.png`. Two funnels, one **active** and one
+`941-10-radar-without-pipeline-archived.png`. Two funnels, one **active** and one
 **archived**, each with a cold open lead (`last_activity_at` of 30 days
 ago), both connected to the SAME contact — which has `display_name` of WhatsApp
 *"Ze do Pix …"* and `name` chosen *"Maria Escolhida …"*.
@@ -311,19 +311,19 @@ ago), both connected to the SAME contact — which has `display_name` of WhatsAp
 screen responds, then, it's the EFFECTS — and the call leaves the **logged in browser**,
 with the session cookie, which is the same path that the button will use.
 
-- `936-01-origem-antes.png` — the card in the source pipeline, with
+- `936-01-source-before.png` — the card in the source pipeline, with
   `custom_fields = {orcamento: "R$ 42.000", bairro: "Savassi"}`.
 - `POST /api/v1/leads/{id}/clone` → **201**, e o clone nasce com
   **entire** `custom_fields`: `{"bairro":"Savassi","orcamento":"R$ 42.000"}`.
-- `936-02-destino-com-o-card.png` — the card in the **destination** pipeline, in the first
+- `936-02-destination-with-the-card.png` — the card in the **destination** pipeline, in the first
 open stage.
-- `936-03-linha-do-tempo-do-clone.png` — the clone dossier, read by tool:
+- `936-03-row-of-time-of-clone.png` — the clone dossier, read by tool:
 
   > TIMELINE · **Came from another pipeline** · *Came from the Swap Origin pipeline …*
 
 and the **custom fields** with the copied values, read by the `value` of the
 `<input>` (`innerText` doesn't see them — label is not value).
-- `936-04-linha-do-tempo-da-origem.png` — the origin is `status = "lost"`, with
+- `936-04-row-of-time-of-source.png` — the origin is `status = "lost"`, with
 the activity that names the target pipeline, and `source_metadata` holding the
 pointer to where the business went. **Not a common loss.**
 
@@ -354,7 +354,7 @@ next slice arrives, this sentence starts to be read by people.
 
 ### #931/#933 — the trip to Google
 
-`931-01-agenda-sem-google.png` — **in an installation without Google**, which is the state
+`931-01-calendar-without-google.png` — **in an installation without Google**, which is the state
 of this environment and that of a first deployment, the screen **does not offer** the button
 "Connect Google" (count **0** of `[data-testid="conectar-google"]`) and shows
 the return address to log to the Google console:
@@ -373,7 +373,7 @@ Debt No. 1 already declared on the journey map for this group, and it still stan
 
 ### #915 — the appointment that crosses the edge of the window
 
-`915-04-agenda-com-bloco-ocupado.png`. Google event seeded from **yesterday
+`915-04-calendar-with-block-busy.png`. Google event seeded from **yesterday
 23:30 until today 00:30** (`02:30Z → 03:30Z`), with the sensitive title
 `"SEGREDO <n>"`, on a connection `healthy` with synchronization coverage.
 
@@ -402,8 +402,8 @@ event content, which is #897's promise and continues to be valid after #915.
 
 ## Contacts — #907, the edited name wins over WhatsApp's profile name
 
-`907-05-ficha-com-nome-do-whatsapp.png` and `907-06-ficha-com-nome-escolhido.png`
-and `907-07-inbox-com-nome-escolhido.png`.
+`907-05-record-with-name-of-whatsapp.png` and `907-06-record-with-name-selected.png`
+and `907-07-inbox-with-name-selected.png`.
 
 Contact born **only** with `display_name = "Ze do Pix <n>"` (the profile name of the
 WhatsApp), with an open conversation. After editing **from the screen** (Edit
@@ -428,7 +428,7 @@ the precedence that decides what is read:
 
 ## AI Agent — #942, the tool that checks and schedules in the same call
 
-`942-00-pacotes-do-agente.png` and `942-01-capacidade-na-tela-do-agente.png`.
+`942-00-packages-agent.png` and `942-01-capability-in-screen-agent.png`.
 
 **BEHAVIOR is UNMEASURED, and what was missing has a name:** the AI key. This
 installation does not have `AI_GATEWAY_API_KEY`, `ANTHROPIC_API_KEY` or
@@ -451,7 +451,7 @@ is free, already booked in the same conversation..."*, marked as
 sown consumes `0 de 25` from the ceiling — therefore it is not the ceiling that holds it.
 - **Power on works**, measured as `admin`: `data-marcada=nao`,
 `caixa desabilitada = false`, and after clicking
-`a capacidade está ligada = true`. Photo at `942-02-capacidade-ligada.png`.
+`a capacidade está ligada = true`. Photo at `942-02-capability-enabled.png`.
 
 > **The paper matters, and that's why the first measurement was wrong.** How `manager`
 > same box appears and comes `disabled` — the "Agents" port is
@@ -465,30 +465,30 @@ sown consumes `0 de 25` from the ceiling — therefore it is not the ceiling tha
 
 | PR | o que o lote promete | estado | prova |
 |---|---|---|---|
-| **#938** | marking as lost offers the reasons FOR THE FUNIL | **PROVEN** | `938-01-menu-motivos-do-funil.png`, `938-02-menu-card-perdido.png` |
-| **#938** | "Other" with details outside the list is rejected BEFORE clicking; no detail passes | **PROVEN** | `938-03-outro-texto-recusado.png`, `938-04-outro-vazio-gravado.png` |
-| **#935** | drag to loss step refuses 422 and doesn't move anything | **PROVEN** | `935-05-arrasto-recusado-com-aviso.png` |
-| **#935** | lot for loss stage refuses 422 naming the cards | **PROVEN** | `935-06-lote-dois-selecionados.png`, `935-07-lote-recusado.png` |
+| **#938** | marking as lost offers the reasons FOR THE FUNIL | **PROVEN** | `938-01-menu-reasons-of-pipeline.png`, `938-02-menu-card-lost.png` |
+| **#938** | "Other" with details outside the list is rejected BEFORE clicking; no detail passes | **PROVEN** | `938-03-other-text-rejected.png`, `938-04-empty-other-recorded.png` |
+| **#935** | drag to loss step refuses 422 and doesn't move anything | **PROVEN** | `935-05-drag-rejected-with-notice.png` |
+| **#935** | lot for loss stage refuses 422 naming the cards | **PROVEN** | `935-06-batch-two-selected.png`, `935-07-batch-rejected.png` |
 | **#935** | refusal tells you **what to do** | **FAILED** (note, not fix) | the screen just says "Enter the reason for the loss."; see caveat above |
 | **#919** | drag the same card twice in a row | **PROVEN** | `evidence/drag-two-times/` (spec of the batch itself, with the refetch insured) |
-| **#911** | delete via card menu, with destructive warning | **PROVEN** | `911-11-excluir-aviso-destrutivo.png`, `911-12-card-excluido.png` |
-| **#911** | the card menu accessible on TOUCH | **PROVEN** | `911-13-toque-botao-visivel.png`, `911-14-toque-menu-com-excluir.png` |
-| **#948** | batch tag offers existing tags (13 in frame, 10 in menu) and typeahead doesn't steal focus | **PROVEN** | `948-08-tags-existentes-no-menu.png`, `948-09-typeahead-nao-rouba-o-foco.png`, `948-10-tag-aplicada.png` |
-| **#936** | the deal reaches the other pipeline with the fields, and the two timelines count | **PROVEN** (via API, on-screen effects — there is no button) | `936-01-origem-antes.png`, `936-02-destino-com-o-card.png`, `936-03-linha-do-tempo-do-clone.png`, `936-04-linha-do-tempo-da-origem.png` |
-| **#941** | pipeline lead-free radar archived | **PROVEN** | `941-10-radar-sem-funil-arquivado.png` |
-| **#909** | the button that creates the lead has the name of the dialog | **PROVEN** | `909-01-painel-com-botao-novo-lead.png`, `909-02-dialogo-mesmo-nome.png` |
-| **#944** | "Recent leads" says pipeline · Stage, and Gain/Lost | **PROVEN** | `944-03-leads-recentes-funil-e-etapa.png` |
+| **#911** | delete via card menu, with destructive warning | **PROVEN** | `911-11-delete-notice-destructive.png`, `911-12-card-deleted.png` |
+| **#911** | the card menu accessible on TOUCH | **PROVEN** | `911-13-touch-visible-button.png`, `911-14-touch-menu-with-delete.png` |
+| **#948** | batch tag offers existing tags (13 in frame, 10 in menu) and typeahead doesn't steal focus | **PROVEN** | `948-08-tags-existing-in-menu.png`, `948-09-typeahead-not-rouba-the-focus.png`, `948-10-tag-applied.png` |
+| **#936** | the deal reaches the other pipeline with the fields, and the two timelines count | **PROVEN** (via API, on-screen effects — there is no button) | `936-01-source-before.png`, `936-02-destination-with-the-card.png`, `936-03-row-of-time-of-clone.png`, `936-04-row-of-time-of-source.png` |
+| **#941** | pipeline lead-free radar archived | **PROVEN** | `941-10-radar-without-pipeline-archived.png` |
+| **#909** | the button that creates the lead has the name of the dialog | **PROVEN** | `909-01-dashboard-with-button-new-lead.png`, `909-02-dialog-same-name.png` |
+| **#944** | "Recent leads" says pipeline · Stage, and Gain/Lost | **PROVEN** | `944-03-leads-recentes-pipeline-and-stage.png` |
 | **L12.G2.1** | `GET /api/v1/contact-tags` responds 200 | **PROVEN** (was NOT MEASURED) | body in `medicoes.txt` |
-| **L12.G2.2/G2.3** | the panel fits at 400 px and the line pipeline · Step does not overflow | **PROVEN** | `g2-06-inbox-400px-escuro.png` + the two rulers |
-| **#946** | tag suggestion with mixed case and duplicates | **PROVEN** | `946-04-sugestao-de-tags.png`, `946-05-tag-gravada-normalizada.png` |
+| **L12.G2.2/G2.3** | the panel fits at 400 px and the line pipeline · Step does not overflow | **PROVEN** | `g2-06-inbox-400px-dark.png` + the two rulers |
+| **#946** | tag suggestion with mixed case and duplicates | **PROVEN** | `946-04-tags-suggestion.png`, `946-05-tag-recorded-normalizada.png` |
 | **#955** | the tags screen: rename, join, delete | **PROVEN** (J24.1 to J24.5, on screen) | `955-01`…`955-09` |
 | **#955** | the panel in Spanish (J24.6) and the ceiling warning with ≥500 tags | **NOT MEASURED** | guard at `tests/unit/tags-vocabulario-painel-em-espanhol.test.tsx` |
-| **#931/#933** | installation without Google does not offer a button without destination | **PROVEN** | `931-01-agenda-sem-google.png` |
+| **#931/#933** | installation without Google does not offer a button without destination | **PROVEN** | `931-01-calendar-without-google.png` |
 | **#931/#933** | the authorization URL with `prompt=consent select_account` | **NOT MEASURED** — requires Google app credential | `tests/unit/calendar-google-connect-route.test.ts` |
-| **#915** | the appointment that crosses midnight appears, and the title never comes out | **PROVEN** | `915-04-agenda-com-bloco-ocupado.png` |
+| **#915** | the appointment that crosses midnight appears, and the title never comes out | **PROVEN** | `915-04-calendar-with-block-busy.png` |
 | **#915** | o CUTOUT on the edge, through the screen | **NOT MEASURED** — Week view does not cross the border; see caveat | `tests/unit/calendar-slice-of-google-atravessa-the-limit.test.ts` |
-| **#907** | the edited name beats that of WhatsApp on the screen, in the notification and on the radar | **PROVEN** | `907-05`…`907-07`, `941-10-radar-sem-funil-arquivado.png` |
-| **#942** | the ability to check and dial in the same call | **PARTIAL** — the configuration is shown on the screen; BEHAVIOR is **NOT MEASURED** due to lack of AI key | `942-00-pacotes-do-agente.png`, `942-01-capacidade-na-tela-do-agente.png` |
+| **#907** | the edited name beats that of WhatsApp on the screen, in the notification and on the radar | **PROVEN** | `907-05`…`907-07`, `941-10-radar-without-pipeline-archived.png` |
+| **#942** | the ability to check and dial in the same call | **PARTIAL** — the configuration is shown on the screen; BEHAVIOR is **NOT MEASURED** due to lack of AI key | `942-00-packages-agent.png`, `942-01-capability-in-screen-agent.png` |
 
 ---
 
@@ -504,7 +504,7 @@ answer is *"the refusal to do business, **with what to do**"*, and the text of t
 completa: *"use 'Mark as lost' in the menu on the card itself, which already asks for the
 reason"*. **This add-on does not exist on the screen.** Those who dragged it know that it is missing
 a reason and don't know where to give it.
-**Proof.** `935-05-arrasto-recusado-com-aviso.png` and the line `#935 arrasto` of
+**Proof.** `935-05-drag-rejected-with-notice.png` and the line `#935 arrasto` of
 `medicoes.txt`.
 **Why didn't I fix it.** The text is from the SERVER
 (`MOTIVO_DA_PERDA_OBRIGATORIO`, in `lib/leads/loss-reason.ts`) and serves the
@@ -527,7 +527,7 @@ to be read by people.
 **Step by step.** Contacts › open a contact › the data block.
 **What you see.** Two labels side by side: **"NAME"** and **"DISPLAY NAME"** — a
 second in English, raw, without going by `t()`, in a product that serves pt-BR and es.
-**Proof.** `907-06-ficha-com-nome-escolhido.png`; the line is in
+**Proof.** `907-06-record-with-name-selected.png`; the line is in
 `app/app/contacts/[id]/_client.tsx:148`.
 **Because I didn't fix it.** It's the same as `main`
 (`git show origin/main:app/app/contacts/[id]/_client.tsx | grep "Display name"`),

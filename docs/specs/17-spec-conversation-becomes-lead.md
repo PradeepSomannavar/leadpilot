@@ -1,8 +1,8 @@
 # Spec 17 — The conversation becomes a lead
 
-> Doctrine: [`sistema-vivo.md`](../doctrine/sistema-vivo.md) (invariants 1, 3, 4 and 7) and
-> [`separacao-fala-e-operacao.md`](../doctrine/separacao-fala-e-operacao.md) (the operator is the operator).
-> Depends on [spec 16](16-spec-tres-papeis-do-agente.md): the Operator role is the one who moves the pipeline.
+> Doctrine: [`sistema-vivo.md`](../doctrine/living-system.md) (invariants 1, 3, 4 and 7) and
+> [`separacao-fala-e-operacao.md`](../doctrine/separacao-utterance-and-operations.md) (the operator is the operator).
+> Depends on [spec 16](16-spec-three-roles-agent.md): the Operator role is the one who moves the pipeline.
 >
 > Base measurement: `a9ac78e9`, project production on 2026-08-06.
 
@@ -116,7 +116,7 @@ requires selection by capacity `crm_propose_contact_field`, actual inbound messa
 contact, context and runtime review, text matching and CAS that preserves editing
 human. The options are turned off; different existing name, email and birth continue
 awaiting review. The route and its limits are in
-[`Aviso de transferência humana e nome informado`](../features/atendimento-alerta-humano-nome-informado.md).
+[`Aviso de transferência humana e nome informado`](../features/customer-service-human-alert-provided-name.md).
 The automatic application of the name registers the audit, changes the record and leaves a line on the timeline
 of the contact (such as the applied telephone number); does not record consent. The section below describes human confirmation, does not transform the
 self-application in confirmation or consent of the holder.
