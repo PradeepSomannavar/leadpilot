@@ -17,14 +17,14 @@ const CALLS = [
 ];
 
 const DISPENSADAS: Record<string, string> = {
-  "agenda-primeira-pintura-no-fuso.spec.ts":
+  "calendar-first-pintura-in-time-zone.spec.ts":
     "não escolhe dia nem bloco — mede QUAL SEMANA o servidor pinta antes da hidratação, e " +
     "por isso não pode navegar: `irParaASemanaSeguinte` precisa da página viva, que esta " +
     "spec desliga de propósito (bloqueia os pacotes da aplicação). O que ela lê das colunas " +
     "é a CHAVE do dia — comparada com a semana daquele fuso no mesmo instante —, nunca " +
     "disponibilidade: nenhuma asserção depende de haver vaga, de que dia é hoje ou da hora. " +
     "⚠️ A dispensa VENCE se ela passar a afirmar algo sobre horário livre ou bloco clicável.",
-  "agenda-portao-de-hidratacao.spec.ts":
+  "calendar-hidratacao-portao.spec.ts":
     "não escolhe dia nem bloco — ela mede o PORTÃO de hidratação do próprio módulo do " +
     "período (`aguardarGradeHidratada`), e por isso não pode passar por " +
     "`irParaASemanaSeguinte`: navegar exige justamente o que ela sabota. O que ela lê da " +
@@ -33,12 +33,12 @@ const DISPENSADAS: Record<string, string> = {
     "dela depende de haver vaga, de que dia é hoje ou de que horas são. " +
     "⚠️ A dispensa VENCE no instante em que ela afirmar qualquer coisa sobre horário livre, " +
     "bloco clicável ou dia escolhido: aí ela volta a medir o calendário, e precisa do módulo.",
-  "agenda-kit-visual.spec.ts":
+  "calendar-kit-visual.spec.ts":
     "roda contra /vitrine-agenda, que PASSA o instante como fixture — é o padrão certo, " +
     "não a exceção: por isso ela clica num `dia-2026-08-28` fixo e segue verde com essa " +
     "data no passado do relógio real — e posterior ao agora da vitrine (26/08 14h37), " +
     "porque horário anterior ao agora não é agendável (#3774).",
-  "agenda-papel-de-leitura.spec.ts":
+  "calendar-read-role.spec.ts":
     "não escolhe dia nem bloco — conta a EXISTÊNCIA da camada de marcação, que é o gesto " +
     "de escrita que o `viewer` não pode ter: `toHaveCount(0)` para quem só lê e `> 0` para " +
     "o atendente, na mesma tela e no mesmo banco. `CamadaDeMarcacao` desenha um `bloco-` " +

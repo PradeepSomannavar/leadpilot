@@ -245,7 +245,7 @@ The second is precisely who measures the sidebar, folding and menu scrolling).
 #### Discovered screens + proof with REAL AI (Maestro's request)
 
 Two screens of the epic had no spec at all: `ai/agents/new` and `ai/usage`. Now they have
-(`tests/e2e/agente-novo-e-uso.spec.ts`, **5 passed**), and the agent is created **by
+(`tests/e2e/new-agent-and-usage.spec.ts`, **5 passed**), and the agent is created **by
 form**, not seed — the difference between proving that the screen works with data
 planted and prove that someone gets there alone.
 
@@ -488,7 +488,7 @@ pnpm typecheck  → limpo
 pnpm lint       → 0 errors, 170 warnings (mesmo baseline da Wave 0)
 pnpm test:unit  → Test Files 227 passed · Tests 2001 passed
 pnpm test:db    → Test Files  63 passed · Tests 430 passed | 1 skipped
-E2E             → 1 passed (tests/e2e/escalacao-ciclo.spec.ts)
+E2E             → 1 passed (tests/e2e/escalation-cycle.spec.ts)
 ```
 
 New tests (110 assertions in the 4 wave files):
@@ -496,7 +496,7 @@ New tests (110 assertions in the 4 wave files):
 `tests/unit/mcp-escalacao-tools.test.ts` (20),
 `tests/unit/attendants-availability-route.test.ts` (4),
 `tests/invariants/escalacao-ciclo-humano.test.ts` (16),
-`tests/e2e/escalacao-ciclo.spec.ts` (1 complete journey).
+`tests/e2e/escalation-cycle.spec.ts` (1 complete journey).
 Pillar 3 (`catalogo-tools-leigo-friendly`) gate went from **53 to 73**.
 
 **Sabotage — 8 defects applied on purpose, each failed the right test:**
@@ -517,7 +517,7 @@ idempotent appendage on `baseline.sql` + line on `MANIFEST.md` — all three tog
 Plus the pair `agent_case_events.kind` ↔ `CaseEventKind` in the vocabulary invariant.
 
 **The criterion that proves the wave — E2E on screen, green.**
-`tests/e2e/escalacao-ciclo.spec.ts`, one run, the entire cycle:
+`tests/e2e/escalation-cycle.spec.ts`, one run, the entire cycle:
 called in line → the person decides by writing what they agreed → the conversation shows
 "Automatic paused" and the return button → return releases the **three** locks
 → the turn appears on the timeline → **the opening of the agent's next turn mentions
@@ -652,7 +652,7 @@ paused" and the "Return to automatic" button at `ConversationHeader`, and the ho
 `useResumeAiAttendance`. Together: `STATUS_LABEL` won `pending` — it's the state in
 that the passage leaves the conversation, and the label was missing, so ALL conversation
 escalation showed `pending` raw on the attendant's face.
-- **Proof of the fix:** `tests/e2e/escalacao-ciclo.spec.ts` steps (3) and (4), with
+- **Proof of the fix:** `tests/e2e/escalation-cycle.spec.ts` steps (3) and (4), with
 screenshot.
 
 ### BUG-05 — half of the passages did not appear in the timeline
@@ -1183,13 +1183,13 @@ positive control; orphaned name in the exception list → fail. Restored: `5 pas
 
 #### March 3 — tested on screen, with real HTTP receiver (`277f676` + spec adjustments)
 
-`tests/e2e/agente-organiza-operacao.spec.ts` runs the **frontend**, logged in as a real manager, and
+`tests/e2e/agent-organizes-operations.spec.ts` runs the **frontend**, logged in as a real manager, and
 Call capabilities via **HTTP from MCP** (`POST /api/mcp` with Bearer loading
 `actor:ai_agent`) — not by the handler in process, because it is the transport that carries the actor that
 decides the authorship that the screen will show.
 
 ```
-E2E_PORT=3031 npx playwright test tests/e2e/agente-organiza-operacao.spec.ts
+E2E_PORT=3031 npx playwright test tests/e2e/agent-organizes-operations.spec.ts
   1 passed (18.0s)   ·   exit 0
 ```
 

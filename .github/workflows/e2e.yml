@@ -339,7 +339,7 @@ jobs:
     # é lido uma vez, no boot (`lib/env.ts`, `safeParse(process.env)`), então não
     # há como valer só para uma spec: trocá-lo troca para a suíte inteira.
     #
-    # O que roda no CI é `aviso-de-caso-no-whatsapp.spec.ts`, e ela não pula o
+    # O que roda no CI é `notice-of-case-in-whatsapp.spec.ts`, e ela não pula o
     # assunto: prova a tela E a RECUSA honesta ponta a ponta (a entrega nasce
     # `falhou/sem_endereco_publico` e a tela diz isso em português), que é
     # exatamente o comportamento de uma instalação recém-feita.
@@ -800,41 +800,41 @@ jobs:
       # MEDIDA no run 37483721555 (SHA bdc8f2ae9, 06/10/2026): 1,2 min de caso;
       # SUITE_SEGUNDOS da parte 1 = 853.
       SPECS_PARTE_1: >-
-        banco-externo-receitas.spec.ts
-        conversoes-reprocessamento.spec.ts
+        external-database-recipes.spec.ts
+        conversions-reprocessing.spec.ts
         pre-go-live-whatsapp.spec.ts
         smoke.spec.ts auth.spec.ts error-pages.spec.ts
-        icone-da-marca.spec.ts
+        branding-icon.spec.ts
         password-recovery.spec.ts signup-journey.spec.ts
         primeiro-acesso-sem-organizacao.spec.ts
         rbac-roles.spec.ts inbox-scope.spec.ts reset-password-mfa.spec.ts
-        degradacao-silenciosa.spec.ts vps-webhook-outbound-ssrf.spec.ts
+        degradation-silent.spec.ts vps-webhook-outbound-ssrf.spec.ts
         kanban-owner-filter.spec.ts queue-assign.spec.ts
-        conversa-vira-lead.spec.ts contato-salva-email.spec.ts
-        contato-pessoal-sai-da-operacao.spec.ts
-        confirmar-dado-do-contato.spec.ts
-        credenciais-de-ia.spec.ts
+        conversation-becomes-lead.spec.ts contact-saves-email.spec.ts
+        personal-contact-operations-exits.spec.ts
+        confirm-contact-data.spec.ts
+        ai-credentials.spec.ts
         risk-radar.spec.ts invite-lifecycle.spec.ts
-        agente-papeis-operador.spec.ts
-        followup-linguagem.spec.ts followup-ramos.spec.ts
-        wizard-do-funcionario.spec.ts mfa-opcional.spec.ts inbox-responder-citando.spec.ts
+        agent-roles-operator.spec.ts
+        followup-language.spec.ts followup-branches.spec.ts
+        wizard-do-funcionario.spec.ts mfa-opcional.spec.ts inbox-responder-quoting.spec.ts
         mfa-dispositivo-confiavel.spec.ts
-        agenda-tela-do-produto.spec.ts
+        calendar-product-screen.spec.ts
         notificacoes-diz-o-que-falta.spec.ts
         notificacoes-cada-tipo-no-push.spec.ts
         notificacoes-tela-bloqueada.spec.ts
-        cobranca-asaas.spec.ts
+        billing-asaas.spec.ts
         relogio-http-cron-externo.spec.ts
         j20-elegibilidade-respondi.spec.ts j20-elegibilidade-followup.spec.ts
         j20-elegibilidade-atendimento-manual.spec.ts
         juntar-contatos-duplicados.spec.ts
-        ficha-com-varios-telefones.spec.ts
+        record-with-multiple-phones.spec.ts
         lote-no-quadro-do-funil.spec.ts
         quadro-do-funil-colunas.spec.ts
         motivos-de-perda-do-funil.spec.ts
-        importar-leads-planilha.spec.ts
+        import-leads-spreadsheet.spec.ts
         relatorio-de-atividades.spec.ts
-        canal-mudo-avisa-na-central.spec.ts
+        muted-channel-notifies-in-notification-center.spec.ts
         qa-l12-troca-de-funil.spec.ts
         qa-l12-agente-ia.spec.ts
         prospeccao-auditoria-do-site.spec.ts
@@ -927,47 +927,47 @@ jobs:
       # Parte 2 nos 4 últimos verdes da main (07/11): 982, 1092, 984 e 1090 s.
       # Pior caso 1092 s + 53 s da jornada (medida em 27/10) contra orçamento de 1440 s.
       SPECS_PARTE_2: >-
-        conta-resend-da-organizacao.spec.ts
-        agente-marca-consulta.spec.ts
-        agenda-marcar-pela-tela.spec.ts
-        agenda-remarcar-e-cancelar.spec.ts
-        agenda-tipos-de-agendamento.spec.ts
-        cliente-pela-agenda.spec.ts
-        agenda-dia-desenhado-na-virada-do-mes.spec.ts
-        agenda-grade-interativa.spec.ts
-        agenda-papel-de-leitura.spec.ts
-        agenda-busca-cliente-pelo-nome-do-perfil.spec.ts
-        agente-organiza-operacao.spec.ts
-        central-de-avisos-capacidades.spec.ts
-        escalacao-ciclo.spec.ts
-        distribuicao-atendimento.spec.ts
-        cobranca-revendedor.spec.ts
-        escopo-de-funil-do-agente.spec.ts
+        account-organization-resend.spec.ts
+        agent-branding-query.spec.ts
+        calendar-mark-through-screen.spec.ts
+        calendar-reschedule-and-cancel.spec.ts
+        calendar-appointment-types.spec.ts
+        customer-from-appointment.spec.ts
+        calendar-day-desenhado-in-rollover-of-month.spec.ts
+        calendar-grade-interativa.spec.ts
+        calendar-read-role.spec.ts
+        calendar-search-customer-through-name-of-profile.spec.ts
+        agent-organizes-operations.spec.ts
+        notices-capabilities-notification-center.spec.ts
+        escalation-cycle.spec.ts
+        distribution-customer-service.spec.ts
+        billing-reseller.spec.ts
+        pipeline-agent-scope.spec.ts
         publico-por-origem-do-agente.spec.ts
-        followup-tempo-adaptativo.spec.ts
-        gatilho-de-etapa.spec.ts
-        etapa-avisa-na-central.spec.ts
-        gatilho-de-caso.spec.ts
-        conversa-do-caso.spec.ts
-        aviso-de-caso-no-whatsapp.spec.ts
-        agenda-ocupacao-do-google-na-grade.spec.ts
-        agenda-ocupacao-do-google-no-historico.spec.ts
-        followup-publicado-abre-no-construtor.spec.ts
-        automacao-diz-a-verdade.spec.ts
-        acervo-de-conhecimento.spec.ts
-        agenda-kit-visual.spec.ts
-        agenda-conectar-google.spec.ts
-        agenda-painel-cabe-na-tela.spec.ts
-        celular-cabe-na-tela.spec.ts
+        followup-time-adaptive.spec.ts
+        stage-trigger.spec.ts
+        stage-notifies-notification-center.spec.ts
+        case-trigger.spec.ts
+        case-conversation.spec.ts
+        notice-of-case-in-whatsapp.spec.ts
+        calendar-busy-time-of-google-in-grade.spec.ts
+        calendar-busy-time-of-google-in-history.spec.ts
+        followup-published-opens-in-builder.spec.ts
+        automation-says-to-truth.spec.ts
+        knowledge-collection.spec.ts
+        calendar-kit-visual.spec.ts
+        calendar-connect-google.spec.ts
+        calendar-dashboard-fits-in-screen.spec.ts
+        mobile-fits-in-screen.spec.ts
         modelos-cabem-em-375.spec.ts
-        agenda-ver-na-agenda.spec.ts
-        agenda-escopo-da-organizacao.spec.ts
-        aba-e-cookie-divergentes.spec.ts
-        agenda-caminho-ate-os-horarios.spec.ts
-        agenda-google-volta-do-consentimento.spec.ts
-        agenda-google-volta-nao-desloga.spec.ts
+        calendar-see-in-calendar.spec.ts
+        calendar-organization-scope.spec.ts
+        tab-and-cookie-divergentes.spec.ts
+        calendar-path-until-the-slots.spec.ts
+        calendar-google-consent-return.spec.ts
+        calendar-google-return-not-desloga.spec.ts
         menu-por-empresa-e-a-porta-de-volta.spec.ts
-        icone-da-aba.spec.ts
+        tab-icon.spec.ts
       # `moeda-da-organizacao` entrou na PARTE_2 em 2026-09-04, ao lado de
       # `navegacao` — mesmo domínio (Configurações) e a mesma ausência de
       # dependência: sem WAHA, Resend, Nuvemshop ou Redis. Toca a organização
@@ -1174,9 +1174,9 @@ jobs:
       SPECS_PARTE_3: >-
         roteamento-por-canal.spec.ts
         whatsapp-pareamento-por-codigo.spec.ts
-        central-avisos-destino.spec.ts
-        agenda-google-sync.spec.ts
-        agenda-servicos.spec.ts
+        notification-center-notices-destination.spec.ts
+        calendar-google-sync.spec.ts
+        calendar-services.spec.ts
         passagem-com-contexto.spec.ts
         pipelines-gestao.spec.ts
         qa-agente-usa-as-maos.spec.ts
@@ -1184,19 +1184,19 @@ jobs:
         qa-telas-descobertas-w4.spec.ts
         retorno-anti-morte.spec.ts
         traco-do-turno-leitor.spec.ts
-        designer-de-automacoes.spec.ts
-        historico-de-captacao.spec.ts
-        inbox-quem-manda.spec.ts
+        automations-designer.spec.ts
+        lead-capture-history.spec.ts
+        inbox-who-sends.spec.ts
         inbox-tempo-real.spec.ts
-        inbox-rotulo-de-origem.spec.ts
+        inbox-source-label.spec.ts
         troca-de-organizacao-tem-volta.spec.ts
         organizacoes-criacao-convite-e-cache.spec.ts
-        inbox-abas-espelham-o-comando.spec.ts
-        busca-na-conversa.spec.ts
+        inbox-tabs-espelham-the-command.spec.ts
+        search-in-conversation.spec.ts
         zona-de-perigo-apaga-dados-de-teste.spec.ts
-        email-da-instalacao-pela-tela.spec.ts
-        central-avisos-resolver-em-lote.spec.ts
-        central-por-gravidade.spec.ts
+        email-of-installation-through-screen.spec.ts
+        notification-center-notices-resolver-bulk.spec.ts
+        notification-center-by-gravidade.spec.ts
         voz-desligada-por-padrao.spec.ts
         voz-primeiro-pareamento.spec.ts
         qa-titulos-das-telas.spec.ts
@@ -1204,15 +1204,15 @@ jobs:
         qa-sugestao-rejeitada-e-motivo.spec.ts
         qa-l12-agenda-contatos.spec.ts
         qa-l12-tags-radar.spec.ts
-        extensoes-recuperacao.spec.ts
-        extensoes-portas-novas.spec.ts
+        extensions-recovery.spec.ts
+        extensions-new-entry-points.spec.ts
         motivo-do-publicar-na-tela.spec.ts
-        followup-cartoes.spec.ts
-        followup-modelos-de-clinica.spec.ts
+        followup-cards.spec.ts
+        followup-clinic-templates.spec.ts
         presenca-do-atendente.spec.ts
         trunk-sip-config.spec.ts
-        fotos-no-catalogo.spec.ts
-        catalogo-busca-no-catalogo-inteiro.spec.ts
+        photos-in-catalog.spec.ts
+        catalog-search-in-catalog-entire.spec.ts
         relatorio-por-etiqueta.spec.ts
         minhas-tarefas-no-celular.spec.ts
 
@@ -1352,26 +1352,26 @@ jobs:
       # cron `recover-stuck-messages` abre para a conversa dele. Não depende de
       # WAHA nem de vizinha. PREVISÃO, não medida: ~1 min de caso.
       SPECS_PARTE_5: >-
-        agencias-organizacoes.spec.ts
-        extensoes-da-instalacao.spec.ts
-        admin-credencial-google.spec.ts
-        admin-gestao-de-tenants.spec.ts
-        agenda-primeira-pintura-no-fuso.spec.ts
-        agenda-portao-de-hidratacao.spec.ts
-        etapa-pela-conversa.spec.ts
+        agencies-organizations.spec.ts
+        installation-extensions.spec.ts
+        admin-google-credential.spec.ts
+        admin-tenant-management.spec.ts
+        calendar-first-pintura-in-time-zone.spec.ts
+        calendar-hidratacao-portao.spec.ts
+        stage-through-conversation.spec.ts
         pausa-de-reentrada.spec.ts
-        funil-arquivado-volta-pela-tela.spec.ts
+        archived-pipeline-return-through-screen.spec.ts
         numero-oficial-um-clique.spec.ts
         inbox-selecionada-no-escuro.spec.ts
-        inbox-anuncio-de-origem.spec.ts
-        campanha-com-modelo-aprovado.spec.ts
+        inbox-source-ad.spec.ts
+        campaign-with-approved-template.spec.ts
         followup-builder.spec.ts
         followup-journey.spec.ts
-        followup-dossie.spec.ts
+        followup-dossier.spec.ts
         followup-queue.spec.ts
-        fluxo-de-atendimento.spec.ts
+        customer-service-flow.spec.ts
         qa-l12-funil.spec.ts
-        extensoes-declarativas.spec.ts
+        extensions-declarativas.spec.ts
         marca-logo.spec.ts
         suporte-temporario.spec.ts
         olhar-telas-do-epico.spec.ts
@@ -1379,9 +1379,9 @@ jobs:
         jev-roteador.spec.ts
         jev-pedidos.spec.ts
         jev-followup.spec.ts
-        buffer-ssr-caixa-orfa.spec.ts
-        contadores-do-menu.spec.ts
-        honorarios-instalar-e-pagar.spec.ts
+        buffer-ssr-inbox-orphan.spec.ts
+        menu-counters.spec.ts
+        honorarios-install-and-pay.spec.ts
         reenvio-pelo-celular.spec.ts
 
       # ─── PARTE 6 — nasceu em 2026-09-28, e o orçamento de 24 min a pediu ───
@@ -1462,16 +1462,16 @@ jobs:
       # dois contatos pelo service role e os apaga no fim; não depende de WAHA
       # nem de vizinha. PREVISÃO, não medida: ~1 min de caso.
       SPECS_PARTE_6: >-
-        agenda-google-meet.spec.ts
-        agenda-presenca-recuperacao.spec.ts
-        app-no-celular.spec.ts
-        cobranca-desligada.spec.ts
-        cobranca-link-pelo-dono.spec.ts
-        cobranca-suspensao-e-limites.spec.ts
-        contatos-em-cartao-no-celular.spec.ts
-        filtro-por-marcador-pela-tela.spec.ts
-        fonte-de-captacao-assina-os-envios.spec.ts
-        inbox-busca-e-filtros-dizem-a-verdade.spec.ts
+        calendar-google-meet.spec.ts
+        calendar-presence-recovery.spec.ts
+        app-in-mobile.spec.ts
+        off-billing.spec.ts
+        billing-link-through-owner.spec.ts
+        billing-suspension-and-limits.spec.ts
+        contacts-in-card-in-mobile.spec.ts
+        filter-by-marker-through-screen.spec.ts
+        source-of-lead-capture-signs-the-sends.spec.ts
+        inbox-search-and-filters-say-to-truth.spec.ts
         mapas-em-provedores.spec.ts
         modulo-de-dados-na-ficha-do-contato.spec.ts
         painel-de-configuracao-da-instalacao.spec.ts
@@ -1483,8 +1483,8 @@ jobs:
         sons-dos-avisos.spec.ts
         suspensao-administrativa.spec.ts
         integracao-dados-fontes-liberadas.spec.ts
-        atender-pelo-celular.spec.ts
-        inbox-baixar-midia-e-ordem.spec.ts
+        serve-through-mobile.spec.ts
+        inbox-media-download-and-order.spec.ts
 
       # ─── PARTE 7 — nasceu em 2026-10-22, uma parte COMUM ───
       #
@@ -1523,21 +1523,21 @@ jobs:
       # Configurações › Funis. Só usa o seed de credenciais e arquiva pela API o
       # funil que criou. PREVISÃO, não medida no CI: ~30 s de caso.
       SPECS_PARTE_7: >-
-        celular-toque-nos-controles.spec.ts
-        agente-novo-e-uso.spec.ts
-        fotos-skills-e-peso-da-memoria-pela-tela.spec.ts
-        capacidades-do-agente.spec.ts
-        equipe-no-celular.spec.ts
-        extensoes-versao.spec.ts
-        ia-no-celular.spec.ts
-        inbox-mensagem-por-modelo.spec.ts
+        mobile-touch-in-controles.spec.ts
+        new-agent-and-usage.spec.ts
+        photos-skills-and-weight-of-memory-through-screen.spec.ts
+        capabilities-agent.spec.ts
+        team-in-mobile.spec.ts
+        extensions-version.spec.ts
+        ai-in-mobile.spec.ts
+        inbox-message-by-template.spec.ts
         navegacao.spec.ts
         prova-painel-provedores.spec.ts
-        comercial-no-celular.spec.ts
+        commercial-in-mobile.spec.ts
         propostas-de-campos-do-card.spec.ts
-        aviso-pelo-numero-oficial.spec.ts
+        notice-through-official-number.spec.ts
         molde-de-ia-empresas-novas.spec.ts
-        blueprint-de-funis.spec.ts
+        pipelines-blueprint.spec.ts
       # Ambiente isolado: esta spec exige HMAC WAHA e Graph sintético no
       # processo next start. As demais partes preservam a configuração WAHA.
       #
@@ -1564,9 +1564,9 @@ jobs:
       # Toda admissão exige medir a composição; teto de caso não é duração medida.
       SPECS_PARTE_8: >-
         meta-lead-submitted-causal.spec.ts
-        atendimento-conjunto.spec.ts
-        autonomia-assistida.spec.ts
-        encerramento-atendimento.spec.ts
+        customer-service-combined.spec.ts
+        autonomy-assisted.spec.ts
+        closing-customer-service.spec.ts
         integracao-dados-mysql-na-tela.spec.ts
         interface-por-vinculo.spec.ts
         logo-moldura-no-tema-escuro.spec.ts
@@ -1574,7 +1574,7 @@ jobs:
         webhooks.spec.ts
         system-update.spec.ts
         respostas-rapidas-conteudos.spec.ts
-        b2b-vinculos-pela-tela.spec.ts
+        b2b-links-through-screen.spec.ts
 
       # ─── FORA_DO_CI — as que ficaram fora, e o motivo de cada uma ───
       #
@@ -1610,11 +1610,11 @@ jobs:
       # verdade. Só esta prova que a Stripe real ainda responde o contrato da
       # versão fixada. Sem a chave, ela pula; o cabeçalho tem a receita.
       FORA_DO_CI: >-
-        cadastro-sem-confirmacao-de-email.spec.ts
-        aviso-de-caso-chega-no-whatsapp.spec.ts
+        registration-without-email-confirmation.spec.ts
+        notice-of-case-arrives-in-whatsapp.spec.ts
         jev-chave-real.spec.ts
         modelos-do-parceiro-editar-apagar.spec.ts
-        cobranca-stripe-teste.spec.ts
+        billing-stripe-test.spec.ts
     steps:
       # ── O RELÓGIO DESTA PARTE: ONDE O TETO DE 30 MIN COMEÇA A CONTAR ──────
       #
@@ -1964,7 +1964,7 @@ jobs:
       # (`ensure_encryption_key`, em hostgator-setup-kit/_common.sh). Sem ela,
       # `fn_encrypt_oauth` levanta "NUVEMSHOP_OAUTH_ENCRYPTION_KEY ausente" e
       # qualquer tela que guarda segredo cifrado recusa o salvamento — medido na
-      # `email-da-instalacao-pela-tela.spec.ts`, a primeira a exercitar isso
+      # `email-of-installation-through-screen.spec.ts`, a primeira a exercitar isso
       # pela tela: o log do servidor dizia exatamente essa frase, e a senha do
       # SMTP nunca chegava ao banco. O ambiente do e2e imita a VPS recém-
       # instalada; uma VPS recém-instalada TEM essa chave.
@@ -2650,7 +2650,7 @@ jobs:
           # resumo do job dizia só "a parte cresceu" — e o time saiu
           # rebalancear a partição. A parte estava saudável (797–933 s de
           # suíte em quatro rodadas do mesmo dia): o que estourou o relógio foi
-          # UM caso vermelho de `followup-ramos.spec.ts`, que declara
+          # UM caso vermelho de `followup-branches.spec.ts`, que declara
           # `test.setTimeout(420_000)` e, ao travar, queima 7 min sozinho —
           # 29% do orçamento. Há specs com 480 e 600 s declarados; qualquer uma
           # delas, travando, cabe nesta mesma armadilha.
@@ -2666,7 +2666,7 @@ jobs:
             # FALHA ESPERADA NÃO É VERMELHO. Spec que declara `test.fail(...)`
             # (catraca de lacuna conhecida) é impressa com o MESMO `✘`, e a rodada
             # termina verde — medido no run 35388254053, parte 1:
-            # `degradacao-silenciosa.spec.ts` sai com ✘ e o job fecha "150 passed".
+            # `degradation-silent.spec.ts` sai com ✘ e o job fecha "150 passed".
             # Contá-la aqui inverteria o erro: em vez de calar o vermelho, eu
             # inventaria um.
             ESPERADAS=$(grep -rlE "^[[:space:]]*test\.fail\(" tests/e2e --include="*.spec.ts" 2>/dev/null | sed "s|.*/||" | paste -sd"|" - || true)

@@ -1,6 +1,6 @@
 # ENTREGA — Frente 2 · Telas da Agenda (@VPS)
 
-prova-em-tela: tests/e2e/agenda-kit-visual.spec.ts
+prova-em-tela: tests/e2e/calendar-kit-visual.spec.ts
 
 > Esta frente TEM pixel, então a linha acima não é uma promessa: a spec existe,
 > roda no CI (`SPECS_PARTE_2` do `e2e.yml`) e fechou **17/17** no momento deste

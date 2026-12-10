@@ -179,7 +179,7 @@ implicitly.
 precondition, race between activating and removing, coordination with the core), by `pnpm test:db`.
 - Service and screen: the tests co-located at `lib/extensions/` and `components/extensions/`, for
   `pnpm test:unit` without a path.
-- Screen: `tests/e2e/extensoes-declarativas.spec.ts`, `tests/e2e/extensoes-recuperacao.spec.ts` and
-`tests/e2e/extensoes-versao.spec.ts` (J25 and J26 in `docs/testing/user-journey-map.md`).
+- Screen: `tests/e2e/extensions-declarativas.spec.ts`, `tests/e2e/extensions-recovery.spec.ts` and
+`tests/e2e/extensions-version.spec.ts` (J25 and J26 in `docs/testing/user-journey-map.md`).
 - Database codes: `lib/extensions/database-errors.test.ts` requires a message and status for every code
 that migration raises.

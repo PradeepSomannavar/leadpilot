@@ -168,7 +168,7 @@ Slice R1 (recipe `woocommerce` + instance + tool) delivers:
 - `.changes/banco-externo-receitas-woocommerce.md` — `impacto: capacidade_nova`, `secao: adicionado`
 - Tests: `validador.test.ts`, `woocommerce.test.ts`, `serialize.test.ts`, `receitas-externas.test.ts`, `dialeto.test.ts` (executarReceita not released), `apendice-0706-banco-externo-receitas.test.ts`
 - Spec 25: section D8 written and this list
-- e2e: `tests/e2e/banco-externo-receitas.spec.ts` registered in `SPECS_PARTE_1` of `.github/workflows/e2e.yml` (not run here — CI verdict)
+- e2e: `tests/e2e/external-database-recipes.spec.ts` registered in `SPECS_PARTE_1` of `.github/workflows/e2e.yml` (not run here — CI verdict)
 
 Destino: core, inside the external bank module, which is born offline (revision 1 of Spec 25, accepted by the maintainer).
 

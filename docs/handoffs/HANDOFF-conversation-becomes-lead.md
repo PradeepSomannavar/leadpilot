@@ -85,7 +85,7 @@ they have the same face. It only appeared because the exit code was checked sepa
 
 ## Screen proof
 
-`tests/e2e/conversa-vira-lead.spec.ts` — **3/3 green**. The message comes through
+`tests/e2e/conversation-becomes-lead.spec.ts` — **3/3 green**. The message comes through
 `POST /api/v1/webhooks/waha/[token]`, the same route that WAHA calls, **no signature header**
 (which is how the real WAHA Core arrives). No direct `insert` in `crm_leads`: insert by hand lies
 about the origin and would only prove that the screen draws a line that someone put on the bench.
@@ -439,7 +439,7 @@ returns" — which says that the assistant qualifies too early, and the owner kn
 
 ### The screenshot of steps 3 and 4 (DoD 12) — taken on 2026-08-08
 
-`tests/e2e/escopo-de-funil-do-agente.spec.ts`, 2/2 green, and **in workflow list** (`e2e.yml`
+`tests/e2e/pipeline-agent-scope.spec.ts`, 2/2 green, and **in workflow list** (`e2e.yml`
 line 243) — new proof outside the gate would be to repeat the defect that the Operator spec records.
 
 The marking appears closed and the screen **explains** instead of leaving it blank:

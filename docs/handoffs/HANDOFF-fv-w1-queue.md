@@ -139,7 +139,7 @@ obrigatoriedade.
 ### The red I INHERITED (and worth a repo alert)
 
 When merging the integration, `pnpm typecheck` came RED for a file that did not
-is mine: `tests/e2e/followup-tempo-adaptativo.spec.ts` declares the response type
+is mine: `tests/e2e/followup-time-adaptive.spec.ts` declares the response type
 of the queue as `{ id, next_fire_at }` and the structural assertion reads `node_or_reason`.
 One line; corrected, with notice to the owner.
 
@@ -220,7 +220,7 @@ would send the operator down the wrong path when choosing where to jump.
 | `pnpm test:unit` | **326 files / 3470 tests, green** |
 | `pnpm build` (production, e2e environment) | **green** |
 | `pnpm test:db` | **90 files / 641 tests · 637 passed, 3 failed** — see caveat below |
-| `tests/e2e/followup-dossie.spec.ts` | **2 passed**, entire journey per click |
+| `tests/e2e/followup-dossier.spec.ts` | **2 passed**, entire journey per click |
 
 **Sabotages (each with a predicted count BEFORE running):**
 

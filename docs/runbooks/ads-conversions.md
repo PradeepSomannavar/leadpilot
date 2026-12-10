@@ -72,7 +72,7 @@ Migration 0401 adds connection API and sending protocol, preserves existing RLS/
 
 - Units: `conversoes-entrega-confiavel`, `conversoes-de-anuncio`, `conversao-reprocessar-rota`, `google-ads-conversoes` and `google-ads-cartao-sem-credenciais`.
 - Database: `tests/invariants/conversoes-reprocessamento-isolado.test.ts` and database/TypeScript vocabulary.
-- Browser: `tests/e2e/conversoes-reprocessamento.spec.ts`, registered with CI. Requires Supabase location and app built. Does not actually call ad accounts.
+- Browser: `tests/e2e/conversions-reprocessing.spec.ts`, registered with CI. Requires Supabase location and app built. Does not actually call ad accounts.
 - External pilot required before activating on an installation: actual click → message received → deal won → receipt/processing → diagnostics and attribution on the platform. Synthetic test events and credentials do not prove this external journey.
 
 ### Living System Checklist

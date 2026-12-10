@@ -262,7 +262,7 @@ alone wasn't enough: he already missed a `env is not defined` in this same serie
 
 ### The proof through the SCREEN · `1b9649c6`
 
-`tests/e2e/agente-papeis-operador.spec.ts` — **7/7 passed in 1.8 min** against Supabase local.
+`tests/e2e/agent-roles-operator.spec.ts` — **7/7 passed in 1.8 min** against Supabase local.
 
 The central case is `salvar → RECARREGAR → conferir`. Component testing measures the component; between the
 user choice and database there are the form, the server action, the Zod, the `VERSION_COLUMNS` of

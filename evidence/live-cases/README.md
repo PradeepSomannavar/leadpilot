@@ -18,9 +18,9 @@ a newly installed VPS that this machine allows.
 
 | functionality | spec | where it runs |
 |---|---|---|
-| chat with the case AI | [`tests/e2e/conversa-do-caso.spec.ts`](../../tests/e2e/conversa-do-caso.spec.ts) | `SPECS_PARTE_2` |
-| warning at WhatsApp — the screen for a new installation | [`tests/e2e/aviso-de-caso-no-whatsapp.spec.ts`](../../tests/e2e/aviso-de-caso-no-whatsapp.spec.ts) | `SPECS_PARTE_2` |
-| notice on WhatsApp — the actual sending | [`tests/e2e/aviso-de-caso-chega-no-whatsapp.spec.ts`](../../tests/e2e/aviso-de-caso-chega-no-whatsapp.spec.ts) | `FORA_DO_CI`, with the reason written in the workflow |
+| chat with the case AI | [`tests/e2e/case-conversation.spec.ts`](../../tests/e2e/case-conversation.spec.ts) | `SPECS_PARTE_2` |
+| warning at WhatsApp — the screen for a new installation | [`tests/e2e/notice-of-case-in-whatsapp.spec.ts`](../../tests/e2e/notice-of-case-in-whatsapp.spec.ts) | `SPECS_PARTE_2` |
+| notice on WhatsApp — the actual sending | [`tests/e2e/notice-of-case-arrives-in-whatsapp.spec.ts`](../../tests/e2e/notice-of-case-arrives-in-whatsapp.spec.ts) | `FORA_DO_CI`, with the reason written in the workflow |
 | the transition to human arrives with context | [`tests/e2e/passagem-com-contexto.spec.ts`](../../tests/e2e/passagem-com-contexto.spec.ts) | `SPECS_PARTE_3` |
 
 ---

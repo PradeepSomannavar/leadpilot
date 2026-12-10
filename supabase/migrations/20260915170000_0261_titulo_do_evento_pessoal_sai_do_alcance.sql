@@ -60,7 +60,7 @@
 -- tela. Isso é vigiado do lado da tela por
 -- `tests/unit/ocupacao-do-google-nao-expoe-titulo.test.ts` (as leituras da tela
 -- da Agenda e da rota de agendamentos, pela tabela ou pela view, não pedem a
--- coluna) e por `tests/e2e/agenda-ocupacao-do-google-na-grade.spec.ts` (o título
+-- coluna) e por `tests/e2e/calendar-busy-time-of-google-in-grade.spec.ts` (o título
 -- não aparece no texto nem no HTML da grade); do lado do banco, pela própria view
 -- sem `title`.
 --

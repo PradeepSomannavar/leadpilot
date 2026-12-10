@@ -58,7 +58,7 @@ export function BottomBar() {
     <nav
       ref={anchor}
       aria-label={t("Quick navigation")}
-      // Âncora de medição para `tests/e2e/celular-cabe-na-tela.spec.ts`, no
+      // Âncora de medição para `tests/e2e/mobile-fits-in-screen.spec.ts`, no
       // padrão `data-*` que o quadro do funil já usa (`data-quadro-do-funil` …
       data-barra-inferior
       style={{ bottom: BOTTOM_BAR.distancia }}

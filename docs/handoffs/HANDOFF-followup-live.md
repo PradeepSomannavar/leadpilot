@@ -232,7 +232,7 @@ in the file itself, so as not to mislead anyone who reads it later.
 
 #### The B1 screen test — done, and red on purpose
 
-`tests/e2e/followup-tempo-adaptativo.spec.ts` (commit `e1cc21b6`). Ride the flow
+`tests/e2e/followup-time-adaptive.spec.ts` (commit `e1cc21b6`). Ride the flow
 through the canvas, choose **"Adaptive (min–max)"** with a window of **10 to 360 min** and the
 guidance *"The lead asked for feedback today, in about half an hour"*, publishes
 using the buttons, registers a contact, runs the worker and reads the next shot in the Queue.
@@ -267,7 +267,7 @@ responds, he disapproves. Falling into the ceiling without saying is the defect,
 
 #### The on-screen test of W2-LANGUAGE — the panel stopped speaking in code
 
-`tests/e2e/followup-linguagem.spec.ts`, port 3105, green at 29.2s. Scroll through the
+`tests/e2e/followup-language.spec.ts`, port 3105, green at 29.2s. Scroll through the
 panel of the six node types and states that **no wire values appear in the text
 rendered** and **no text fields contain UUID**. The prohibited list is
 derived from schema (`tests/support/graph-enums.ts`), not handwritten.

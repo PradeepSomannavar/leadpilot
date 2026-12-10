@@ -10,7 +10,7 @@ Running 58 tests using 1 worker
   ✓   2 [chromium] › tests/e2e/auth.spec.ts:12:7 › auth flow › invalid login shows error (1.9s)
   ✓   3 [chromium] › tests/e2e/auth.spec.ts:22:7 › auth flow › login form is keyboard navigable in tab order (313ms)
   ✓   4 [chromium] › tests/e2e/auth.spec.ts:34:7 › auth flow › login page has no serious or critical a11y violations (576ms)
-  ✘   5 [chromium] › tests/e2e/degradacao-silenciosa.spec.ts:86:7 › degradação silenciosa do tempo real › com a entrega morta, a tela avisa que pode estar desatualizada (17.7s)
+  ✘   5 [chromium] › tests/e2e/degradation-silent.spec.ts:86:7 › degradação silenciosa do tempo real › com a entrega morta, a tela avisa que pode estar desatualizada (17.7s)
   ✓   6 [chromium] › tests/e2e/error-pages.spec.ts:4:7 › error pages › /404 renders PT-BR copy (359ms)
   ✓   7 [chromium] › tests/e2e/error-pages.spec.ts:11:7 › error pages › /403 renders sem permissão (331ms)
   ✘   8 [chromium] › tests/e2e/error-pages.spec.ts:16:7 › error pages › /500 renders erro interno (5.2s)

@@ -3417,17 +3417,17 @@ grep -n 'export function' lib/auth/mfa-policy.ts
 **Measures with:**
 
 ```bash
-ls tests/e2e/gatilho-de-etapa.spec.ts tests/e2e/gatilho-de-caso.spec.ts
+ls tests/e2e/stage-trigger.spec.ts tests/e2e/case-trigger.spec.ts
 ```
 
 **Deu:**
 
 ```
-tests/e2e/gatilho-de-etapa.spec.ts
-tests/e2e/gatilho-de-caso.spec.ts — ambas nas listas de execução do e2e.yml (linha 128)
+tests/e2e/stage-trigger.spec.ts
+tests/e2e/case-trigger.spec.ts — ambas nas listas de execução do e2e.yml (linha 128)
 ```
 
-**Suggestion:** The stage change trigger is no longer a pending issue: `tests/e2e/gatilho-de-etapa.spec.ts` exists and runs on `e2e.yml`. Rewrite the line listing only what is still missing (flywheel and the closing of the 8.3 checklist), or — better — replace the "what's missing" column with a pointer to HANDOFF, because the progress table in a separate doc from the epic rots by construction.
+**Suggestion:** The stage change trigger is no longer a pending issue: `tests/e2e/stage-trigger.spec.ts` exists and runs on `e2e.yml`. Rewrite the line listing only what is still missing (flywheel and the closing of the 8.3 checklist), or — better — replace the "what's missing" column with a pointer to HANDOFF, because the progress table in a separate doc from the epic rots by construction.
 
 ### L100 · NAO_VERIFICAVEL · gravidade media · pendencia
 

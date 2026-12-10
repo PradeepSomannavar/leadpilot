@@ -10,7 +10,7 @@ import {
   requiredPackageSlots,
 } from "@/lib/mcp/tools/selection-by-package";
 
-const SPEC_OF_AND_2_AND = join(process.cwd(), "tests/e2e/capacidades-do-agente.spec.ts");
+const SPEC_OF_AND_2_AND = join(process.cwd(), "tests/e2e/capabilities-agent.spec.ts");
 
 function toolsDoSeedOfSpec(): string[] {
   const text = readFileSync(SPEC_OF_AND_2_AND, "utf8");

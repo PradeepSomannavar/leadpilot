@@ -493,7 +493,7 @@ the router choosing route, and taking `fluxos_atendimento` from `MODULOS_AINDA_N
 
 1. `test:db` on the green IC with the PR 1 invariant and a new one covering PR 2 (cancellation
    by handoff, expiration).
-2. Spec Playwright `tests/e2e/fluxo-de-atendimento.spec.ts` (fresh install, key on
+2. Spec Playwright `tests/e2e/customer-service-flow.spec.ts` (fresh install, key on
    via the screen, script created via the screen, client responds via webhook, data appears on the form,
    anonymize by screen blanks) — enter `SPECS_PARTE_*` of `e2e.yml`.
 3. Update `docs/testing/user-journey-map.md` and the map `docs/architecture/`.

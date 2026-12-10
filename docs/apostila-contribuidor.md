@@ -594,8 +594,8 @@ pnpm exec tsx scripts/seed-e2e-followup-agent.ts
 ### 10.2 Rotate
 
 ```bash
-pnpm exec playwright test tests/e2e/credenciais-de-ia.spec.ts --reporter=list   # uma spec
-pnpm exec playwright test tests/e2e/credenciais-de-ia.spec.ts --headed          # vendo o navegador
+pnpm exec playwright test tests/e2e/ai-credentials.spec.ts --reporter=list   # uma spec
+pnpm exec playwright test tests/e2e/ai-credentials.spec.ts --headed          # vendo o navegador
 pnpm exec playwright test --ui                                                  # painel interativo
 pnpm exec playwright test tests/e2e/<spec>.spec.ts --trace on                   # grava o passo a passo
 pnpm exec playwright show-trace test-results/<pasta>/trace.zip                  # assiste à gravação
@@ -612,7 +612,7 @@ answer is the final line: `N passed`, `N failed`.
 ### 10.3 Write a spec
 
 Use a short spec that already exists as a template, for example
-[`tests/e2e/credenciais-de-ia.spec.ts`](../tests/e2e/credenciais-de-ia.spec.ts). The skeleton:
+[`tests/e2e/ai-credentials.spec.ts`](../tests/e2e/ai-credentials.spec.ts). The skeleton:
 
 ```ts
 /**
@@ -761,7 +761,7 @@ Assistants also read the [`CLAUDE.md`](../CLAUDE.md) (Claude Code) or the
 **Write the test on the screen:**
 
 > Write a spec Playwright in `tests/e2e/` for the journey <descreva>, following chapter 10.3
-> from the booklet and the `tests/e2e/credenciais-de-ia.spec.ts` template. Assert values, not presence.
+> from the booklet and the `tests/e2e/ai-credentials.spec.ts` template. Assert values, not presence.
 > Register the spec in `SPECS_PARTE_N` of `e2e.yml` and the journey in `user-journey-map.md`. Rotate the
 > spec and show me the footer.
 

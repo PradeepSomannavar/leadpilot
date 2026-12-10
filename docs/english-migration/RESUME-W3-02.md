@@ -475,7 +475,18 @@ patches accordingly; do not apply the older path-only versions.
   repaired the branding exemption key for `external.test.ts`.
   Nonblocking stale comment citations remain for the final cleanup.
   No unit/build/shell suites run.
-- Next: chunk 040. No per-chunk test suites.
+- Chunk 040 accepted: all 250 destinations verified. Final typecheck
+  and preservation exit 0 (nine changed code files, zero non-literal
+  or URL/route changes). Static review repaired all 120 moved E2E
+  filenames in the workflow, four calendar-spec exemption keys, and
+  the `identity-validated.test.ts` branding exemption.
+  - Static comparison proves the complete sequence of workflow spec
+    tokens is the same after applying the basename map; no stale
+    chunk-040 spec tokens remain. List membership/order unchanged.
+    Skill mirrors synchronized and faithful.
+  - No unit/build/shell suites run, per user cadence.
+- Next: chunk 041. Eleven path-move chunks remain (041–051), followed
+  by final link cleanup and the W3-02 full verification gate.
 - The batch helper supports `W3_REVIEW_BEFORE_COMMIT=1`:
   it pauses after typecheck/audit/destination verification so reference
   review happens BEFORE committing. A paused chunk must not rerun

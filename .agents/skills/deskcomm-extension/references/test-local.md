@@ -41,8 +41,8 @@ if you want to fix it.
 
 It is what the repository's Visual QA doctrine requires of any visible change: a fresh database
 applied from `supabase/baseline.sql`, the application in production mode, Playwright driving the front end. The extension
-journeys already have specs (`tests/e2e/extensoes-declarativas.spec.ts`,
-`tests/e2e/extensoes-recuperacao.spec.ts`, `tests/e2e/extensoes-versao.spec.ts`), and the environment recipe is in
+journeys already have specs (`tests/e2e/extensions-declarativas.spec.ts`,
+`tests/e2e/extensions-recovery.spec.ts`, `tests/e2e/extensions-version.spec.ts`), and the environment recipe is in
 the `deskcomm-contribute` skill.
 
 For a **package**, this rung proves what no schema proves: the text fits on the screen, the button's

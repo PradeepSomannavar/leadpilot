@@ -132,7 +132,7 @@ The screen test purchase was proven against the real Stripe, in test mode. With 
 Asaas, it was proven against Asaas's test account by program and, by screen, against a
 Asaas simulator; the purchase **through the screen** against the real test account has not yet been
 done. (For those auditing: Stripe screen test passed on 10/08/2026, commit `f2a65a7ae`;
-of Asaas is `scripts/smoke-asaas.ts` and `tests/e2e/cobranca-asaas.spec.ts`.)
+of Asaas is `scripts/smoke-asaas.ts` and `tests/e2e/billing-asaas.spec.ts`.)
 
 ## The ruler
 

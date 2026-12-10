@@ -141,7 +141,7 @@ Both runs use the **same functional SHA `4d76349977ed5196a90c00722c240ae4764af74
 synthetic homologation is the combination of its effectively executed gates. THE
 [causal spec](../../tests/e2e/meta-lead-submitted-causal.spec.ts), the
 [click invariants](../../tests/invariants/meta-lead-por-clique.test.ts) and the
-[regression tests](../../tests/e2e/conversoes-reprocessamento.spec.ts) are the starting point
+[regression tests](../../tests/e2e/conversions-reprocessing.spec.ts) are the starting point
 for new validation after integration.
 
 **Not yet proven:** true CTWA campaign click → provider payload →

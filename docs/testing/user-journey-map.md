@@ -111,7 +111,7 @@ source only (`lib/onboarding/steps.ts`) — there were three lists that disagree
 | J3.7 | AI Gateway key missing | visible feedback (today: silent skip — UX bug candidate) |
 | J3.8 | Agent notice center (bell) | events appear with lay copy |
 | J3.9 | Flywheel proposals: apply bullet | new version published, badge updates |
-| J3.10 | Choose what the agent can do, per working day | 6 packages in Portuguese, with explanation and counting — not a list of monospaced `crm_*` · **PASS** (`tests/e2e/capacidades-do-agente.spec.ts`) |
+| J3.10 | Choose what the agent can do, per working day | 6 packages in Portuguese, with explanation and counting — not a list of monospaced `crm_*` · **PASS** (`tests/e2e/capabilities-agent.spec.ts`) |
 | J3.11 | Calling "Answer and reply" DOES NOT give you the right to send WhatsApp | the critical risk capacity is highlighted, requiring individual marking; turning off the journey takes her along · **PASS** |
 | J3.12 | Advanced mode: capacity sheet + technical name | the technical `name` only appears here; Outside of it, the layman reads the label, what he touches and scratches · **PASS** |
 | J3.13 | Choice survives save and reload | the server accepts the list (the same screen ceiling, `TETO_TOOLS_POR_AGENTE`, single source) and the state returns the same · **PASS** |
@@ -122,7 +122,7 @@ source only (`lib/onboarding/steps.ts`) — there were three lists that disagree
 
 - E2E budget: 60 s for MFA login, validation and cleanup; validation polling remains limited to 15 s. In the CI `36079389278` run of PR #1566, the trace recorded 24.6 s waiting for the next TOTP window, consuming almost all of the old 30 s global limit. Rerunning E2E should confirm the fit.
 
-- `[P0]` Paste invalid key and understand why — `tests/e2e/credenciais-de-ia.spec.ts`. Findings corrected on 2026-09-02: list of models pasted by comma on the card; "Validating…" eternal after restart; error in code (`auth_failed_401`, in card and toast); dialogue without saying when to use each provider or where to get the key; "in use" count deviating from DELETE. **PASS** — actually executed against real browser (Supabase local pg17 + baseline + Chromium) on 2026-09-02, after the machine's Docker (previously unavailable) returned. The execution itself found a SIXTH defect that code reading had not found: `descreverErroDeValidacao` did not classify `TypeError` (the name that Node's `fetch()` uses for network/DNS failure) as a network error, and the card showed "Validation failed (TypeError)." raw instead of the friendly phrase — fixed in `lib/ai/credentials/validation-error.ts`, with test case. Evidence in `.superpowers/evidence/credenciais-de-ia.png`.
+- `[P0]` Paste invalid key and understand why — `tests/e2e/ai-credentials.spec.ts`. Findings corrected on 2026-09-02: list of models pasted by comma on the card; "Validating…" eternal after restart; error in code (`auth_failed_401`, in card and toast); dialogue without saying when to use each provider or where to get the key; "in use" count deviating from DELETE. **PASS** — actually executed against real browser (Supabase local pg17 + baseline + Chromium) on 2026-09-02, after the machine's Docker (previously unavailable) returned. The execution itself found a SIXTH defect that code reading had not found: `descreverErroDeValidacao` did not classify `TypeError` (the name that Node's `fetch()` uses for network/DNS failure) as a network error, and the card showed "Validation failed (TypeError)." raw instead of the friendly phrase — fixed in `lib/ai/credentials/validation-error.ts`, with test case. Evidence in `.superpowers/evidence/credenciais-de-ia.png`.
 
 ## J32 — Call Jev to notice the angry customer `[P1]` (2026-09-23)
 
@@ -263,7 +263,7 @@ fixes are in this branch's own commits — search for the words below in
 | J4.40 | ✅ **"Extra loss reasons" for the ORGANIZATION has left the screen** | The field recorded `organizations.settings.lost_reasons_extra`, which no one read: `fn_validate_lost_reason_required` accepts canonical ∪ `crm_pipelines.settings.lost_reasons`, and the lose window reads the pipeline by `useMotivosDePerdaDoFunil`. Of the two outputs that this item recorded — the trigger unite organization ∪ pipeline, or the leave field —, the second was taken: maintaining two almost homonymous fields, one that is valid and one that is not, costs more than the reach per organization delivered, and the reason for loss is pipeline vocabulary (this is what the loss report groups). The data already recorded remains on the line, untouched, and becomes reachable again if the other output is chosen one day |
 | J4.39 | **Batch tag offers tags that already exist** (#852, item 3) | The "Tag…" menu lists up to 10 tags for the board's leads and typing filters. ⚠️ Defect found IN SCREENING and measured in jsdom: the Radix menu typeahead stole focus from the field on the first key (typing "goo" left "g" in the field) and Enter applied the MENU tag to all selected · `tests/unit/tag-em-lote-mostra-existentes.test.tsx` (4 cases, one of them at the point of use). **Screen test missing**: open the board with ≥12 different tags, select 2 cards, type a new tag that starts like an existing one and check the entire text in the field |
 | J4.38 | **Delete a card from the card menu itself, including on touch** (#910) | the actions button is visible without hover on a touch device (COMPUTED opacity, not the `className` string) and the menu has "Delete", which opens the `AlertDialog` of the destructive doctrine · `tests/e2e/lote-no-quadro-do-funil.spec.ts` (touch block) + `tests/unit/kanban-card-excluir.test.tsx` (5 cases). Evidence: `evidence/excluir-card-no-toque/` |
-| J4.42 | **The archived pipeline has a back door** (#979) | The "Archived Funnels (N)" drawer appears CLOSED on the Funnels screen, opens with a click, and from there the pipeline returns to the live list (surviving the reload) or is deleted once and for all with the confirmation panel. The two assertions that prevent regression: the archived **does not** appear in the work list **nor in the import destination selector** (the leak that the PRs #941/#944 took from other screens), and whoever is `agent` does not see the drawer or the name of the archived pipeline. `tests/e2e/funil-arquivado-volta-pela-tela.spec.ts` (SPECS_PARTE_4) + `tests/unit/funil-arquivado-caminho-de-volta.test.ts` (4 cases, the route rule). The spec records measurements (`getBoundingClientRect`) and captures at `.superpowers/evidence/funil-arquivado-volta/`. ⚠️ **WRITTEN IN THIS DELIVERY AND NOT YET EXECUTED** — no job has invoked it so far, and local greenery doesn’t exist either; The first round of `e2e` decides. If she fails due to the environment, her place is `FORA_DO_CI` WITH the reason measured, never a preventive exclusion |
+| J4.42 | **The archived pipeline has a back door** (#979) | The "Archived Funnels (N)" drawer appears CLOSED on the Funnels screen, opens with a click, and from there the pipeline returns to the live list (surviving the reload) or is deleted once and for all with the confirmation panel. The two assertions that prevent regression: the archived **does not** appear in the work list **nor in the import destination selector** (the leak that the PRs #941/#944 took from other screens), and whoever is `agent` does not see the drawer or the name of the archived pipeline. `tests/e2e/archived-pipeline-return-through-screen.spec.ts` (SPECS_PARTE_4) + `tests/unit/funil-arquivado-caminho-de-volta.test.ts` (4 cases, the route rule). The spec records measurements (`getBoundingClientRect`) and captures at `.superpowers/evidence/funil-arquivado-volta/`. ⚠️ **WRITTEN IN THIS DELIVERY AND NOT YET EXECUTED** — no job has invoked it so far, and local greenery doesn’t exist either; The first round of `e2e` decides. If she fails due to the environment, her place is `FORA_DO_CI` WITH the reason measured, never a preventive exclusion |
 | J4.41 | **Drag the same card twice in a row** (#916, PR #919) | the second drag, done right after the first and with the frame refetch held (the slow network of a distant VPS), responds `200` and the card reaches the third stage, without the warning "modified by another user" and without reloading the page; the bank holds the final stage. `tests/e2e/kanban-owner-filter.spec.ts`, own hopper, dragging by `@hello-pangea/dnd` keyboard (executed 2026-09-16, `baseline.sql` cool environment). Evidence: `evidence/drag-two-times/01-first-after.png` (the card in the second stage, after the first drag) and `evidence/drag-two-times/02-second-after.png` (in the third, after the second) |
 | J4.43 | **Move steps through the card menu, on your cell phone** ("Move to…") | the spec snakes, at 390px: the "⋯" button hits 21px from the center (44px area, for `elementFromPoint`), each menu step is ≥44px, the card enters at the END of the entire step and the loss step opens the reason window before any `POST /move`; dragging to loss also opens the window, and the reopened business does not reuse the reason for the previous loss. Spec: `tests/e2e/qa-l12-funil.spec.ts` (touch block and #935 path 2), unit `tests/unit/mover-etapa-pelo-menu.test.tsx` |
 
@@ -326,7 +326,7 @@ The Outlook/Hotmail link checker opens the email link before the person does and
 | J6.2 | "Send test lead" | success toast + lead visible in Kanban + feed updates |
 | J6.3 | real external POST ("Zapier" curl) | lead enters; feed shows receipt; idempotence by external_id |
 | J6.4 | HMAC: source with secret + wrong signature | 401; Invalid tag feed |
-| J6.17 | **`[P0]` Turn on the font's signature on the screen, and it's really valid** | whoever administers generates the secret in Automations › Receive data, sees the value ONCE and copies it. With the value read from the screen itself: without secret → 200 (control), with secret and unsigned → 401, signature of another secret → 401, signed → 200. Reopening shows the state and no value; remove returns 200 · `tests/e2e/fonte-de-captacao-assina-os-envios.spec.ts` (SPECS_PARTE_6) + `tests/unit/fonte-de-webhook-assinatura-hmac.test.tsx` (12 cases). Evidence: `evidence/lead-capture-source-signature/1-off-subscription.png`, `evidence/lead-capture-source-signature/2-secret-once.png`, `evidence/lead-capture-source-signature/3-reopened-without-value.png`, `evidence/lead-capture-source-signature/4-subscription-removed.png`. **Finding from the execution itself:** the e2e rig did not write `nuvemshop_oauth_key` to `private.app_secrets` — the key that `install.sh` creates on every VPS —, so "Generate secret" responded 422 `encryption_unavailable` here and would work on the client. The rig measures a product that does not exist; fixed in `scripts/generate-e2e-env.sh` |
+| J6.17 | **`[P0]` Turn on the font's signature on the screen, and it's really valid** | whoever administers generates the secret in Automations › Receive data, sees the value ONCE and copies it. With the value read from the screen itself: without secret → 200 (control), with secret and unsigned → 401, signature of another secret → 401, signed → 200. Reopening shows the state and no value; remove returns 200 · `tests/e2e/source-of-lead-capture-signs-the-sends.spec.ts` (SPECS_PARTE_6) + `tests/unit/fonte-de-webhook-assinatura-hmac.test.tsx` (12 cases). Evidence: `evidence/lead-capture-source-signature/1-off-subscription.png`, `evidence/lead-capture-source-signature/2-secret-once.png`, `evidence/lead-capture-source-signature/3-reopened-without-value.png`, `evidence/lead-capture-source-signature/4-subscription-removed.png`. **Finding from the execution itself:** the e2e rig did not write `nuvemshop_oauth_key` to `private.app_secrets` — the key that `install.sh` creates on every VPS —, so "Generate secret" responded 422 `encryption_unavailable` here and would work on the client. The rig measures a product that does not exist; fixed in `scripts/generate-e2e-env.sh` |
 | J6.5 | Create rule: lead with utm instagram → tag | rule is born slowly; activate by switch |
 | J6.6 | Drain wheel → rule executes | applied tag; Activity tab shows run Success |
 | J6.7 | Action call_webhook → local receiver REAL | payload arrives at the receiver; envelope without org_id/cpf |
@@ -375,7 +375,7 @@ locks — `contacts.force_human`, `conversations.bot_silenced_until` and
 `assignee_kind='user'`. The return is `POST /conversations/[id]/reactivate-bot`, today
 behind the "Return to automatic" button in the conversation header.
 
-Spec: `tests/e2e/escalacao-ciclo.spec.ts`. Seed: `scripts/seed-e2e-escalation.ts`
+Spec: `tests/e2e/escalation-cycle.spec.ts`. Seed: `scripts/seed-e2e-escalation.ts`
 (calls the REAL functions `openCase` and `performHumanHandoff` — a seed that would call
 locks with `UPDATE` itself would prove the test against a copy of the rule).
 Evidence: `.superpowers/evidence/ia-360-w3/`.
@@ -445,7 +445,7 @@ reads `assignee_kind` nor `assigned_to_user_id` (`grep -rn` → rc=1) and
 It was only silent for 5 sliding minutes when the person SENT (`extendBotSilence`).
 No "you're in charge" stamp could be true as long as that was true.
 
-Spec: `tests/e2e/inbox-quem-manda.spec.ts` (own seed, new conversation every
+Spec: `tests/e2e/inbox-who-sends.spec.ts` (own seed, new conversation every
 execution). Evidence: `.superpowers/evidence/inbox-quem-manda/`.
 Rule on screen: `lib/inbox/command-of-the-conversation.ts` (+ 17 unit cases).
 Rule on the bench: `tests/invariants/comando-cala-o-automatico.test.ts` (6 cases).
@@ -493,7 +493,7 @@ someone remember to send a message" and doesn't deliver anything. `lib/followup/
 brings the four clinical days (consultation, examination, surgery, absence) and the
 gallery installs one of them as a DRAFT, with the trigger already armed.
 
-Spec: `tests/e2e/followup-modelos-de-clinica.spec.ts` — directs the screen; the graph
+Spec: `tests/e2e/followup-clinic-templates.spec.ts` — directs the screen; the graph
 that appears in the constructor is that of the catalogue, recorded by the actual route
 (`POST /api/v1/ai/followup-flows/from-model`), without `INSERT` at hand.
 
@@ -566,7 +566,7 @@ official, the form offers the approved models of THAT number
 (`lib/campaigns/template.ts`) and the preview (`components/channels/TemplatePreview.tsx`,
 the same as in inbox). Migration 0710.
 
-Spec: `tests/e2e/campanha-com-modelo-aprovado.spec.ts`, at `SPECS_PARTE_5`. The
+Spec: `tests/e2e/campaign-with-approved-template.spec.ts`, at `SPECS_PARTE_5`. The
 cases 1, 2 and choosing fast shipping run on CI; test shipping and
 quick round they need the provider's stunt double (`next start` environment) and skip
 without it — the command is in the spec header.
@@ -596,7 +596,7 @@ platform returns the person to the queue instead of skipping it.
 Code context: the enrollment dossier (`/app/ai/followups/enrollments/[id]`,
 wave FV-W1-FILA). `followup_enrollment_events` recorded every step of the engine from the start
 0054 and **no screen read the table**; the only possible intervention was to cancel.
-Spec: `tests/e2e/followup-dossie.spec.ts` — timeline events are REAL (the
+Spec: `tests/e2e/followup-dossier.spec.ts` — timeline events are REAL (the
 setup publishes a flow, creates the enrollment via the API and calls cron
 `followup-flow-worker`, the same production path; no `INSERT` on hand).
 
@@ -1435,7 +1435,7 @@ same search that AI uses; the question becomes a line at `knowledge_searches` wi
 
 | Case | Spec | Status |
 |---|---|---|
-| Attendant opens the conversation, asks in the "Collection" box and receives the diagnosis (empty collection, or 409 missing key), never the generic error | `tests/e2e/busca-na-conversa.spec.ts` | CI (PARTE_3) |
+| Attendant opens the conversation, asks in the "Collection" box and receives the diagnosis (empty collection, or 409 missing key), never the generic error | `tests/e2e/search-in-conversation.spec.ts` | CI (PARTE_3) |
 | 429 per person/organization, question > 1000 characters, agentId non-uuid, 409 no key | `app/api/v1/ai/knowledge/busca/route.test.ts` | unit |
 | Search for the team outside the agent's gaps and in a series of its own | `lib/ai/evolution/aggregate.test.ts` | unit |
 
@@ -1490,12 +1490,12 @@ they record `platform_config.MODULO_COBRANCA='ligado'` directly into the bank vi
 
 | Case | Spec | Status |
 |---|---|---|
-| The owner finds the Billing door, creates a plan (1 person, 1 number, 5 days) and assigns it to company B using the tenant's card | `tests/e2e/cobranca-suspensao-e-limites.spec.ts` | CI (PARTE_6) |
+| The owner finds the Billing door, creates a plan (1 person, 1 number, 5 days) and assigns it to company B using the tenant's card | `tests/e2e/billing-suspension-and-limits.spec.ts` | CI (PARTE_6) |
 | B's admin sees the free trial track; the invitation with a full plan is declined before the email, with the plan message | ditto | CI (PARTE_6) |
 | Reactivate member above ceiling via session API: `PT402` goes through real PostgREST and becomes 409 `plan_limit_reached` | ditto | CI (PARTE_6) |
 | Billing Shows Free Trial and Usage 1 of 1 | ditto | CI (PARTE_6) |
 | B suspended due to charges: the owner sets a deadline for the card and B returns; suspended again, turning off the switch in /admin/sistema releases it and the port disappears | ditto | CI (PARTE_6) |
-| Without the key: new tenant form, tenant panel, /admin/system, Billing and menu as before; no track; Optional features at no charge | `tests/e2e/cobranca-desligada.spec.ts` | CI (PARTE_6) |
+| Without the key: new tenant form, tenant panel, /admin/system, Billing and menu as before; no track; Optional features at no charge | `tests/e2e/off-billing.spec.ts` | CI (PARTE_6) |
 | The two tables: form, vocabulary, grants, dead columns outside | `tests/invariants/cobranca-tabelas.test.ts` | test:db |
 | Isolation: admin of A reads only A; `agent` does not read; the session does not write; `cobranca_planos` invisible | `tests/invariants/cobranca-isolamento.test.ts` | test:db |
 | The plan limit: null with the key off, exempt or without a ceiling; resource out of vocabulary = 22023 | `tests/invariants/cobranca-limite-do-plano.test.ts` | test:db |
@@ -1534,7 +1534,7 @@ It is P0 because it is the first impression of those who install it to sell: if 
 
 | Case | Spec | Status |
 |---|---|---|
-| The owner turns on "Billing for your customers" in /admin/sistema and finds the Billing | `tests/e2e/cobranca-revendedor.spec.ts` | CI |
+| The owner turns on "Billing for your customers" in /admin/sistema and finds the Billing | `tests/e2e/billing-reseller.spec.ts` | CI |
 | Connects to Stripe under test: TEST MODE seal, only the last 4 of the key on the screen, encrypted key and outside the audit; webhook without `invoice.created`; portal without changing plans | ditto | CI |
 | Adjust the tolerance in the Ruler tab; create two plans and choose the one from registration | ditto | CI |
 | The customer registers and receives a free trial; the track leads to the plane; Subscribe opens hosted checkout; the return shows "1st scheduled charge" | ditto | CI |
@@ -1576,7 +1576,7 @@ also with mouse). They are also valid on a wide computer: the “Clear” button
 came out with the right tip under the X, and the confirmation window, which becomes
 roll inside. The `Switch` wins `pointer-coarse:my-3`, for the `::before` of
 one does not invade his neighbor's in a dense pile. Spec:
-`tests/e2e/celular-toque-nos-controles.spec.ts` (part 7), 390×844 with touch
+`tests/e2e/mobile-touch-in-controles.spec.ts` (part 7), 390×844 with touch
 emulated, login `admin`, nothing seeded. Class turnstile in
 `tests/unit/toque-nos-primitivos.test.tsx`. Evidence:
 `evidence/celular-f4-casca/` (recorded by CI).
@@ -1599,7 +1599,7 @@ It is P0 because it is the first charge from those who sell to Brazilian custome
 
 | Case | Spec | Status |
 |---|---|---|
-| The owner chooses Asaas in Connection (the screen says what each provider is for) and connects the sandbox key. The screen shows the TEST MODE seal and only the last 4 characters. Key and token are encrypted, and the webhook is created by the API, with the token never on the screen | `tests/e2e/cobranca-asaas.spec.ts` | CI |
+| The owner chooses Asaas in Connection (the screen says what each provider is for) and connects the sandbox key. The screen shows the TEST MODE seal and only the last 4 characters. Key and token are encrypted, and the webhook is created by the API, with the token never on the screen | `tests/e2e/billing-asaas.spec.ts` | CI |
 | The screen asks for the CPF/CNPJ of the person paying, filled in with the CNPJ from the registration. With the wrong digit, Sign is turned off and nothing reaches Asaas. The document is unmasked and does not remain in the signature or in the audit | ditto | CI |
 | The Asaas invoice opens in a new tab and the system remains in the original, with the message to return. "Already paid" without paying shows "1st scheduled charge", the subscription remains on a free trial, and the Asaas subscription reference is already saved | ditto | CI |
 | A notice with the RIGHT token and a body that swears "paid" (leaked token) triggers a reread, and the signature remains under test | ditto | CI |
@@ -1633,7 +1633,7 @@ ADR-0006, phase F4. The manager opens Performance (`/app/metrics`) and Activitie
 channel" and the "By tag" tab become one card per line, only with classes
 `max-md:`, and each number takes the name of the column in `data-rotulo`. The frame
 Prediction rolls within itself.
-Spec: `tests/e2e/celular-cabe-na-tela.spec.ts` (part 6), 360 and 390px with touch
+Spec: `tests/e2e/mobile-fits-in-screen.spec.ts` (part 6), 360 and 390px with touch
 emulated, admin login. The spec seeds by service role:
 - an open deal with value and date in the following month, at a stage with a chance of
   closure created for this;
@@ -1666,7 +1666,7 @@ It's P0 because it's the first payment made by someone who sells to a customer w
 
 | Case | Spec | Status |
 |---|---|---|
-| The owner connects Asaas, assigns the plan to the tenant's Billing card and sees the field "CPF or CNPJ of the person paying" empty (without CNPJ in the register). Empty or with the wrong digit, "Generate payment link" is turned off and nothing reaches Asaas | `tests/e2e/cobranca-link-pelo-dono.spec.ts` | **PASS no CI** (run 38745261432, `d2007b561`) |
+| The owner connects Asaas, assigns the plan to the tenant's Billing card and sees the field "CPF or CNPJ of the person paying" empty (without CNPJ in the register). Empty or with the wrong digit, "Generate payment link" is turned off and nothing reaches Asaas | `tests/e2e/billing-link-through-owner.spec.ts` | **PASS no CI** (run 38745261432, `d2007b561`) |
 | With the CPF masked, the link appears read-only, with "Copy payment link", and the screen fits in width. Asaas receives the CPF without a mask and the email address of the **company admin**, never that of the owner (D-15), with two admins older than him seeded in the company: the owner, active and not provisional (the creator prior to 0237), and a provisional link that is not the owner. Each one only falls through one of the two filters. The CPF is not in the signature or in the audit, and the audit says it was the owner (`acting_as_platform_admin`, `bypassed_rls`) | ditto | **PASS on CI only with adminB** (run 38745261432, `d2007b561`); with the two oldest admins, to be measured in the next head |
 | Generating again returns the SAME link: before the provider's warning, via the live link; then, with the checkout cleared, via the open invoice (the 409 `pagamento_em_andamento` from the nucleus becomes 200 for the owner). One client, one signature, one audit | ditto | **PASS no CI** (run 38745261432, `d2007b561`) |
 | The company enters and sees the same link under "Pay now", without "Subscribe"; her "Subscribe", called direct, returns 409 with the same link and no 2nd subscription. The owner's org does not gain customers or subscriptions | ditto | **PASS no CI** (run 38745261432, `d2007b561`) |
@@ -1687,7 +1687,7 @@ ADR-0006, phase F4. The manager takes care of the team via cell phone: Team (mem
 invitations), the Service tab (duty and schedules), requests from LGPD and
 Tags. Below `md` the tables become cards with only classes `max-md:`; in
 Tags, `Card` with `overflow-hidden` cut Rename, Merge and Delete.
-Spec: `tests/e2e/equipe-no-celular.spec.ts` (part 7), 390×844 with touch
+Spec: `tests/e2e/team-in-mobile.spec.ts` (part 7), 390×844 with touch
 emulated, login `admin`. The Availability switch touch area is
 fora: depends on the `Switch` of another F4 PR.
 
@@ -1714,7 +1714,7 @@ person returned for another (`components/inbox/AdCard.tsx`,
 `components/inbox/ContactAd.tsx`,
 `app/api/v1/contacts/[id]/crm-summary/route.ts`).
 
-Spec: `tests/e2e/inbox-anuncio-de-origem.spec.ts`.
+Spec: `tests/e2e/inbox-source-ad.spec.ts`.
 
 | # | Case | Expectation | Result |
 |---|------|-------------|-----------|
@@ -1726,7 +1726,7 @@ Spec: `tests/e2e/inbox-anuncio-de-origem.spec.ts`.
 
 ADR-0006, phase F4. The manager pauses an agent, opens the Notice Center notice, and
 tracks executions, “What the agent knows”, the queue and the workflow editor
-Follow-ups with cell phone in hand. Spec: `tests/e2e/ia-no-celular.spec.ts` (part 7),
+Follow-ups with cell phone in hand. Spec: `tests/e2e/ai-in-mobile.spec.ts` (part 7),
 390×844 with emulated touch, login `admin` from your own organization seeded by
 service role (executions go in `llm_calls`, which is what the tab reads). The handles of
 editor's call were left out (see the comment at `app/globals.css`).
@@ -1763,7 +1763,7 @@ Spec: `tests/e2e/inbox-selecionada-no-escuro.spec.ts`.
 
 ADR-0006, phase F3. Below `md` the Contacts table becomes one card per line,
 only with classes `max-md:` (the DOM is the same as the computer). Spec:
-`tests/e2e/contatos-em-cartao-no-celular.spec.ts` (part 6), 390×844 with touch
+`tests/e2e/contacts-in-card-in-mobile.spec.ts` (part 6), 390×844 with touch
 emulated, login `agent`.
 
 | # | Case | Expectation | Result |
@@ -1781,7 +1781,7 @@ per device. Why P0: is the first thing the attendant does on the cell phone, and
 owner's decision (c) tells the screen to tell the truth at `http://IP` instead of
 offer button that doesn't work.
 
-Spec: `tests/e2e/app-no-celular.spec.ts` (part 6). Device, order
+Spec: `tests/e2e/app-in-mobile.spec.ts` (part 6). Device, order
 Android installation, insecure context and "open by icon" are EMULATED, and the
 spec declares this in the header. The screen per device rule is in
 `lib/pwa/installation-state.test.ts`; the SW, at `tests/unit/notify-sw.test.ts`.
@@ -1821,7 +1821,7 @@ Rewinding the screen undoes the step (`navegarNoInbox`) instead of stacking. Why
 P0: is the cell phone attendant's working path, and the first impression of
 who installed the F1 PWA.
 
-Spec: `tests/e2e/atender-pelo-celular.spec.ts` (part 6), 390×844 with
+Spec: `tests/e2e/serve-through-mobile.spec.ts` (part 6), 390×844 with
 `isMobile` + `hasTouch`, login `agent`, conversation seeded by the file itself.
 The file fails if the browser does not match `(pointer: coarse)`. Evidence:
 `evidence/serve-through-mobile-20261021/` (recorded by CI).
@@ -2011,7 +2011,7 @@ internal (own route, without `?formato`) continues without conversion.
 
 ## Collection of knowledge — the collection belongs to the organization (2026-08-26)
 
-> **What CI DOES NOT prove here.** `tests/e2e/acervo-de-conhecimento.spec.ts` has 6
+> **What CI DOES NOT prove here.** `tests/e2e/knowledge-collection.spec.ts` has 6
 > cases, and **4 of them jump to CI** due to lack of `OPENAI_API_KEY_E2E` — paid key,
 > which does not go to public repository secret. Measured, not supposed: part 2
 > do `e2e` was `73 passed / 0 skipped` in main without the spec and became `75 passed /
@@ -2041,7 +2041,7 @@ default agent, in an organization with the key at `.env`. Other than that, measu
 | 11 | 🔴 **Security**: the 4 tables in the collection accepted writing from `viewer` by PostgREST | any member deleted the organization's knowledge base |
 | 12 | 🟠 **The registration dialog did not fit on the screen** — the "Add to collection" button was outside the viewport at 720px | the form existed and was not sent (found by screen test) |
 
-**Proof**: `tests/e2e/acervo-de-conhecimento.spec.ts` (6 cases, entire day
+**Proof**: `tests/e2e/knowledge-collection.spec.ts` (6 cases, entire day
 across the screen) + `tests/invariants/rag-acervo-da-organizacao.test.ts` (cropping of the
 search, legacy versions, scope immutability, RBAC of the 4 tables) +
 `tests/unit/dreno-nao-perde-evento.test.ts`.
@@ -2219,7 +2219,7 @@ software he didn't hire. There is no average gravity in this.
 
 | # | Case | Status |
 |---|---|---|
-| `M1` `[P0]` | Installation with the dealer's brand: the **tab** shows the dealer's name and the **icon** loads **logged out** | **PASS by behavior** (2026-08-13, production build): with `app_name='Vendas Turbo'` and `accent_hex='#f2c94c'` engraved, the icon became **V over `#6e5c28`** — the DERIVED accent, not the raw seed — and the title changed. Spec `tests/e2e/icone-da-marca.spec.ts` on disk **and subscribed** to `SPECS_PARTE_1` (`.github/workflows/e2e.yml:106`). **NOT measured: her first run at CI** |
+| `M1` `[P0]` | Installation with the dealer's brand: the **tab** shows the dealer's name and the **icon** loads **logged out** | **PASS by behavior** (2026-08-13, production build): with `app_name='Vendas Turbo'` and `accent_hex='#f2c94c'` engraved, the icon became **V over `#6e5c28`** — the DERIVED accent, not the raw seed — and the title changed. Spec `tests/e2e/branding-icon.spec.ts` on disk **and subscribed** to `SPECS_PARTE_1` (`.github/workflows/e2e.yml:106`). **NOT measured: her first run at CI** |
 | `M2` `[P0]` | The **account confirmation email** arrives with the reseller's brand — or, without `SUPABASE_ACCESS_TOKEN`, the manual step is printed and the installation continues | **PARTIAL.** The mechanism was measured against the real API in a throwaway project: `PATCH /v1/projects/{ref}/config/auth` with `mailer_templates_*` **is accepted and PERSISTS without custom SMTP** (reread by `GET`, state restored). Rig finding: **paused project responds 400 "Project is paused."** — failure mode that a script relying on 2xx would report as success, and therefore `marca-emails.sh` rereads what it recorded. **NOT measured: an email actually delivered to an inbox** |
 | `M3` `[P0]` | **Team invitation**: subject and body with the brand; without `RESEND_*`, the screen shows `accept_url` instead of failing silently | **COVERED BY TESTING, NOT PROVEN ON SCREEN.** `tests/unit/email-marca-e-remetente.test.ts` and `tests/unit/branding-saida.test.ts` store the resolution and sender; Empty `RESEND_FROM_EMAIL` now means `not_configured`, which falls into the path that already existed (`accept_url` on the screen, `pending_review` on LGPD's worker). It remains to run the browser in a cool environment **sem** `RESEND_API_KEY` |
 | `M4` `[P1]` | **MFA registration**: the authenticator app registers the installation brand | **DELIVERED, PROOF AGAINST REAL GoTrue NOT LOCATED.** `app/actions/auth/enrollMfa.ts:59` passes `issuer: marca.nome` — the field that actually writes to the cell phone (`friendlyName` **does not** go into URI `otpauth://`, measured against GoTrue v2.188.1). The plan required repeating the actual enroll rig before closing; I found no record of this execution. **Only valid for those who do it later: changing the `issuer` does not rewrite the already registered factor** |
@@ -2267,7 +2267,7 @@ unit and in the engine test with a stunt seat).
 ADR-0006, phase F4. Manager screens that, at 390px, left action off-screen or
 small finger target: Connections, Webhooks, Radar, Proposals, Billing and
 Meta Ads. Fix only for classes `max-md:`/`sm:` (the DOM is the same as the
-computer). Spec: `tests/e2e/comercial-no-celular.spec.ts` (part 7), 390×844
+computer). Spec: `tests/e2e/commercial-in-mobile.spec.ts` (part 7), 390×844
 with emulated touch, login `admin` (Connections are admin only). Without WAHA: Connections measures
 only what appears without a truly connected channel.
 
@@ -2456,7 +2456,7 @@ fitting in 1280×900 — the gap measured above is 19px, less than one line —,
 
 | case | priority | status |
 |---|---|---|
-| The number of Cases is that of the Cases list (items “Waiting for you”), it goes up with a new case and goes down when it closes | `[P1]` | **PASS** (2026-09-27), `tests/e2e/contadores-do-menu.spec.ts` — sows the case itself. Measured: 1 → 2 with the case, back to 1 when closing. Evidence: `evidence/counters-in-menu/01-cases-with-counter.png`, `evidence/counters-in-menu/02-cases-close-after.png` and `evidence/counters-in-menu/measurements-cases.json` |
+| The number of Cases is that of the Cases list (items “Waiting for you”), it goes up with a new case and goes down when it closes | `[P1]` | **PASS** (2026-09-27), `tests/e2e/menu-counters.spec.ts` — sows the case itself. Measured: 1 → 2 with the case, back to 1 when closing. Evidence: `evidence/counters-in-menu/01-cases-with-counter.png`, `evidence/counters-in-menu/02-cases-close-after.png` and `evidence/counters-in-menu/measurements-cases.json` |
 | The Inbox number is that of the Queue tab and goes down when the conversation leaves it | `[P1]` | **PASS** (2026-09-27), same spec: 3 in the tab and menu, 2 later. Evidence: `evidence/counters-in-menu/03-inbox-with-counter-of-queue.png`, `evidence/counters-in-menu/04-inbox-after-of-sair-of-queue.png` and `evidence/counters-in-menu/measurements-queue.json` |
 | Zero doesn't draw anything | `[P1]` | `tests/unit/contador-de-casos.test.tsx` and `tests/unit/contador-da-fila.test.tsx`; in spec, when the organization has no pending issues |
 | The seal lives inside the item and does not break the thread | `[P1]` | **PASS**, measured by `getBoundingClientRect` in the spec: stamp contained in the item, item height **28px** = that of the neighbor without a stamp |
@@ -2622,7 +2622,7 @@ expect(engolidos).toBeGreaterThan(0) ← a pré-condição, antes da asserção 
 ⚠️ **No line number, on purpose.** The first version of this block cited `:105`, `:149`
 and `:159` — and it was right in the branch where it was written and wrong in `main`, because the branch itself
 header documenting this pushed the file 31 lines. The registry changed the object it
-describes. Find it by `grep -n "function ehEntrega" tests/e2e/degradacao-silenciosa.spec.ts`.
+describes. Find it by `grep -n "function ehEntrega" tests/e2e/degradation-silent.spec.ts`.
 
 With publication without tables, the server **never emits** frame `postgres_changes` — emits
 `join`, `phx_reply` and `heartbeat`, which are precisely the ones that the proxy lets through on purpose.
@@ -2969,7 +2969,7 @@ found.
 
 ## Comunidade 360 — closure and memory (Task4)
 
-Spec: `tests/e2e/encerramento-atendimento.spec.ts`. Bank Supabase applied by baseline, production frontend and local HTTP receiver. Final run FIX3-r1: **2 cases passed in 20.7s**, with traces persisted at `.superpowers/evidence/comunidade-360/task4-browser-fix3-r1/` and uploaded screenshots inspected.
+Spec: `tests/e2e/closing-customer-service.spec.ts`. Bank Supabase applied by baseline, production frontend and local HTTP receiver. Final run FIX3-r1: **2 cases passed in 20.7s**, with traces persisted at `.superpowers/evidence/comunidade-360/task4-browser-fix3-r1/` and uploaded screenshots inspected.
 
 | Case | Priority | Proof |
 |---|---|---|
@@ -2989,13 +2989,13 @@ Selected captures: `evidence/comunidade-360/task4-closed-conversation-open-reque
 
 ### Comunidade 360 — Notice center with context (Task 5)
 
-[P1] `tests/e2e/central-avisos-destino.spec.ts`: conversation warning → real context → F5 → Back still open → resolve → Resolved → reopen; contact and reference removed; links under RLS at `own`/`own_and_unassigned`, another person responsible and another tenant; manager/admin/viewer and bearer without session; authorized destination even hidden in the menu; desktop/mobile with measurements and screenshot uploaded. Run on 2026-09-06: four scenarios passed the isolated QA production build, including click that opens the deal dossier in the right pipeline and mobile in Spanish. Selected tests: `evidence/comunidade-360/task5-desktop.png` and `evidence/comunidade-360/task5-mobile.png`, with JSON measurements alongside. Commands, logs and limits in `.superpowers/sdd/comunidade-360/task-5-report.md`.
+[P1] `tests/e2e/notification-center-notices-destination.spec.ts`: conversation warning → real context → F5 → Back still open → resolve → Resolved → reopen; contact and reference removed; links under RLS at `own`/`own_and_unassigned`, another person responsible and another tenant; manager/admin/viewer and bearer without session; authorized destination even hidden in the menu; desktop/mobile with measurements and screenshot uploaded. Run on 2026-09-06: four scenarios passed the isolated QA production build, including click that opens the deal dossier in the right pipeline and mobile in Spanish. Selected tests: `evidence/comunidade-360/task5-desktop.png` and `evidence/comunidade-360/task5-mobile.png`, with JSON measurements alongside. Commands, logs and limits in `.superpowers/sdd/comunidade-360/task-5-report.md`.
 
 The link comes from the authenticated projection `lib/ai/inbox-destination.ts`; does not change the status of the warning. Channel templates open the Connections/Partner template area, and screenless technical references receive guidance. Radar's human cutout starts using the lead/conversation RLS in Task6, as per the contract in `docs/architecture/bridge-appointment-followup.md`.
 
 ## Comunidade 360 — Agenda, presence and recovery (Task6)
 
-Executed on 2026-09-06 in isolated QA, production build of product `bfa2ab2f`, fresh baseline preserved and migrations until0224: **7 cases passed in 1.2min**, one worker and no retry, in spec `tests/e2e/agenda-presenca-recuperacao.spec.ts` (basename registered in CI). Originals and seven traces remain at `.superpowers/evidence/comunidade-360/task6-browser-r3/`; the previous two rounds were not overwritten.
+Executed on 2026-09-06 in isolated QA, production build of product `bfa2ab2f`, fresh baseline preserved and migrations until0224: **7 cases passed in 1.2min**, one worker and no retry, in spec `tests/e2e/calendar-presence-recovery.spec.ts` (basename registered in CI). Originals and seven traces remain at `.superpowers/evidence/comunidade-360/task6-browser-r3/`; the previous two rounds were not overwritten.
 
 | Journey | Priority | Test performed |
 |---|---|---|
@@ -3020,7 +3020,7 @@ Full DB proof preserved: 166 files/1310 cases passed, plus 1expected fail/1skip,
 
 ## Comunidade 360 — Agenda selection and reconciliation Google (Task7)
 
-**Journey executed: 2 PASS cases in 25.0s, exit0**, local output `task7-browser-r2`, production build6726941e and Supabase55431/55432. `tests/e2e/agenda-google-sync.spec.ts` is registered with the CI. Uses real product session and controlled HTTP receiver, without external Google account. The controller opened the final nine captures and measured them, with no new visual findings; Validation completed, awaiting re-review FIX4/Task7 approval.
+**Journey executed: 2 PASS cases in 25.0s, exit0**, local output `task7-browser-r2`, production build6726941e and Supabase55431/55432. `tests/e2e/calendar-google-sync.spec.ts` is registered with the CI. Uses real product session and controlled HTTP receiver, without external Google account. The controller opened the final nine captures and measured them, with no new visual findings; Validation completed, awaiting re-review FIX4/Task7 approval.
 
 | Journey | Priority | Observed result |
 |---|---|---|
@@ -3069,7 +3069,7 @@ Browser r3 spent **2 journeys/30.0s**, appproduction3013, real session and Postg
 
 `evidence/comunidade-360/task8-measurements.json` contains origin, hashes and real measurements. Meet section with 335px on desktop1440 and 243.5px on mobile390; no horizontal overflow, controls in the viewport. The acquisition of the job in the browser is manual SQL restricted to the fixture: proof consumer/ledger/HTTP, not the complete scheduler. Uncertainty, opt-out, revocation, old claim, cancellation and redaction during HTTP remain in the DB/receiver tests; are not assigned to the two UI journeys.
 
-Testes: `tests/e2e/agenda-google-meet.spec.ts`, `tests/invariants/agenda-meet.test.ts`, `tests/invariants/agenda-meet-export.test.ts`, `tests/unit/agenda-meet*.test.ts*` and `tests/unit/lgpd-pdf-meet.test.ts`. Unit integral710files/7671PASS+1expectedfail; Full DB171files/1386PASS+1expectedfail+1skip, INSTALL/UPDATE PG15. After runtime repair, 75cases focused/type/lint and new build/browser passed; no DB repeat without delta SQL.0226 applied/immutable in QA, along with0224/0225. Cleaned up 0organizations/0users meet-ui, app/receivers/pools closed and demo namespace preserved. Full history and limits at `.superpowers/sdd/comunidade-360/task-8-report.md`.
+Testes: `tests/e2e/calendar-google-meet.spec.ts`, `tests/invariants/agenda-meet.test.ts`, `tests/invariants/agenda-meet-export.test.ts`, `tests/unit/agenda-meet*.test.ts*` and `tests/unit/lgpd-pdf-meet.test.ts`. Unit integral710files/7671PASS+1expectedfail; Full DB171files/1386PASS+1expectedfail+1skip, INSTALL/UPDATE PG15. After runtime repair, 75cases focused/type/lint and new build/browser passed; no DB repeat without delta SQL.0226 applied/immutable in QA, along with0224/0225. Cleaned up 0organizations/0users meet-ui, app/receivers/pools closed and demo namespace preserved. Full history and limits at `.superpowers/sdd/comunidade-360/task-8-report.md`.
 
 ### Autonomy and review of responses (Task9)
 
@@ -3081,7 +3081,7 @@ Testes: `tests/e2e/agenda-google-meet.spec.ts`, `tests/invariants/agenda-meet.te
 
 ## J25 — Install and use a declarative extension published after build `[P0]`
 
-Specs: `tests/e2e/extensoes-declarativas.spec.ts` and `tests/e2e/extensoes-recuperacao.spec.ts`.
+Specs: `tests/e2e/extensions-declarativas.spec.ts` and `tests/e2e/extensions-recovery.spec.ts`.
 Estado: **both passed in full on 09/16/2026**, on the build `mpuyz81eEv5s9QLf96iqr` generated from
 commit `2bce4b7ec` — the branch already integrated with `main` —, the main one in 39.1 s and the recovery one in
 16.6 s, running alone after two dead attempts per environment (the fixture received
@@ -3125,7 +3125,7 @@ bank invariants of this integration.
 
 ## J26 — Update, undo the last switch, remove and reinstall an extension `[P0]`
 
-Spec: `tests/e2e/extensoes-versao.spec.ts`. Fixture: `criarCatalogoDeVersoes` in
+Spec: `tests/e2e/extensions-version.spec.ts`. Fixture: `criarCatalogoDeVersoes` in
 `tests/e2e/fixtures/catalog-extensions.ts`, which publishes the SAME identity in 1.0.0 and 1.1.0 after
 to find `.next/BUILD_ID`, it serves the real HTTP process at `127.0.0.1:56331` and knows to disconnect and
 reconnect the catalog in the middle of the journey. Evidence: `evidence/extensions/version/` (eight captures and the
@@ -3185,7 +3185,7 @@ Contribution by @423313 (PR #867), with the owner's decision: the rule is born
 Settings › Schedule types (migration 0262). The secondary port is the
 footer of the Funis screen, which tells you where to call while it is offline.
 
-Spec: `tests/e2e/cliente-pela-agenda.spec.ts` (own organization and admin,
+Spec: `tests/e2e/customer-from-appointment.spec.ts` (own organization and admin,
 created and deleted by the spec — turn on the rule in the shared CI organization
 would label the contacts of the other specs). Bank: `tests/invariants/cliente-nasce-do-agendamento.test.ts`.
 
@@ -3367,7 +3367,7 @@ structurally incapable of achieving.
 | Case | Priority | Status |
 |---|---|---|
 | L12.G2.1 `GET /api/v1/contact-tags` responds **200** (not a 400 from PostgREST parse) in an organization with at least one contact WITHOUT tag and one WITH tag. Open the Inbox panel › "Tag" and check the response via DevTools; attach to `evidence/` | `[P1]` | **NOT MEASURED** |
-| L12.G2.2 The "New Lead" label fits in the row of panel buttons (`flex flex-wrap gap-2`, `components/inbox/CRMSidePanel.tsx`) without breaking the row or disappearing, at 400 px and in the dark theme | `[P2]` | **PARTIAL** — the PRESENCE of the button is registered in `tests/e2e/encerramento-atendimento.spec.ts` (`SPECS_PARTE_3`), which the CI runs at each PR; the FITTING at 400 px remains unmeasured |
+| L12.G2.2 The "New Lead" label fits in the row of panel buttons (`flex flex-wrap gap-2`, `components/inbox/CRMSidePanel.tsx`) without breaking the row or disappearing, at 400 px and in the dark theme | `[P2]` | **PARTIAL** — the PRESENCE of the button is registered in `tests/e2e/closing-customer-service.spec.ts` (`SPECS_PARTE_3`), which the CI runs at each PR; the FITTING at 400 px remains unmeasured |
 | L12.G2.3 The "pipeline · Step" line with a long pipeline name: measure `getBoundingClientRect().width` against `scrollWidth` of `div.line-clamp-2`, and the same on mobile, where there is no hover for `title` | `[P2]` | **NOT MEASURED** |
 
 **Why L12.G2.1 has no unitary substitute.** `app/api/v1/contact-tags/route.ts`
@@ -3460,7 +3460,7 @@ of the condition, canvas), `lib/followup/vocabulary.ts` (the rule phrase),
 compared by `stage_id`; the card shows the name, resolved in ONE font
 (`EtapasDoFluxo`) that the entire canvas reads.
 
-Spec: `tests/e2e/followup-cartoes.spec.ts` (part 3 of `e2e`). This environment
+Spec: `tests/e2e/followup-cards.spec.ts` (part 3 of `e2e`). This environment
 session: Supabase location pg15 with `baseline.sql` reapplied, `next build` +
 `next start` on port 3111, no AI key, no Resend, no WAHA — the state of
 a first deployment. Cron drained by the endpoint, as in production.
@@ -3651,7 +3651,7 @@ of each case.
 
 ### J28 — Talk to the AI that opened the case `[P0]`
 
-Spec: `tests/e2e/conversa-do-caso.spec.ts` → `SPECS_PARTE_2`.
+Spec: `tests/e2e/case-conversation.spec.ts` → `SPECS_PARTE_2`.
 
 | case | what is measured | status |
 |---|---|---|
@@ -3671,8 +3671,8 @@ Spec: `tests/e2e/conversa-do-caso.spec.ts` → `SPECS_PARTE_2`.
 ### J29 — The case notice on WhatsApp from the `[P0]` team
 
 Two specs, and the split is a measured constraint, not laziness:
-`tests/e2e/aviso-de-caso-no-whatsapp.spec.ts` (`SPECS_PARTE_2`) and
-`tests/e2e/aviso-de-caso-chega-no-whatsapp.spec.ts` (`FORA_DO_CI`, with the reason written on the
+`tests/e2e/notice-of-case-in-whatsapp.spec.ts` (`SPECS_PARTE_2`) and
+`tests/e2e/notice-of-case-arrives-in-whatsapp.spec.ts` (`FORA_DO_CI`, with the reason written on the
 workflow).
 
 | case | what is measured | status |
@@ -3748,24 +3748,24 @@ yes. Fixed by order: publish first, decide port later.
 
 ## Ad conversions — reprocessing
 
-[P1] `tests/e2e/conversoes-reprocessamento.spec.ts`: administrator opens Conversions without optional credentials, sees what's missing, identifies the source of a pending sale and schedules reprocessing via the screen. The spec checks the exclusive event and captures a screenshot; integrates the IC. Testing does not prove acceptance/attribution by actual ad accounts.
+[P1] `tests/e2e/conversions-reprocessing.spec.ts`: administrator opens Conversions without optional credentials, sees what's missing, identifies the source of a pending sale and schedules reprocessing via the screen. The spec checks the exclusive event and captures a screenshot; integrates the IC. Testing does not prove acceptance/attribution by actual ad accounts.
 
 ### Step rules for Meta without direct connection (06/10/2026)
 
-- [P1] `tests/e2e/conversoes-reprocessamento.spec.ts`: organization WITHOUT direct connection to Meta. With the "Send sales via conversation channel" switch turned off, the section "What each stage of the pipeline tells Meta" does not appear; On, it appears with the pipeline steps to edit. Evidence: `evidence/meta-rules-through-channel/01-rules-visible-without-connection-direct.png`. It does not prove sending to the provider (covered by `tests/unit/conversao-pelo-canal.test.ts`).
+- [P1] `tests/e2e/conversions-reprocessing.spec.ts`: organization WITHOUT direct connection to Meta. With the "Send sales via conversation channel" switch turned off, the section "What each stage of the pipeline tells Meta" does not appear; On, it appears with the pipeline steps to edit. Evidence: `evidence/meta-rules-through-channel/01-rules-visible-without-connection-direct.png`. It does not prove sending to the provider (covered by `tests/unit/conversao-pelo-canal.test.ts`).
 
 ### Conversions Google: capture and qualification
 
-- [P1] `tests/e2e/conversoes-reprocessamento.spec.ts`: save capture Google on the screen, reload configuration, open address with wbraid and check the created reference. Destination WhatsApp intercepted; does not send a message or prove external attribution.
+- [P1] `tests/e2e/conversions-reprocessing.spec.ts`: save capture Google on the screen, reload configuration, open address with wbraid and check the created reference. Destination WhatsApp intercepted; does not send a message or prove external attribution.
 - Components: `tests/unit/conversoes-formularios.test.tsx` covers step/action choice, blocking of the same purchase action and capture form.
 - Database: `tests/invariants/conversoes-qualificacao-isolada.test.ts` covers identifiers, step isolation, snapshot, and event-based reprocessing.
 - Real pilot still required: announcement → message → step → platform receipt and diagnostics.
 
-- Website script: `tests/unit/script-do-site.test.ts` runs distributed JS, covers navigation, filters, locked storage, dynamic links, and deletion. `tests/e2e/conversoes-reprocessamento.spec.ts` installs the snippet copied from the screen on a test page, navigates without query and continues to the real capture, with WhatsApp intercepted.
+- Website script: `tests/unit/script-do-site.test.ts` runs distributed JS, covers navigation, filters, locked storage, dynamic links, and deletion. `tests/e2e/conversions-reprocessing.spec.ts` installs the snippet copied from the screen on a test page, navigates without query and continues to the real capture, with WhatsApp intercepted.
 
 ## J33 — A service script collects data and the form shows `[P1]` (2026-09-24)
 
-Port from #1130 (@vgamkt), PR 3 of 4. Spec: `tests/e2e/fluxo-de-atendimento.spec.ts` (job e2e, part 5).
+Port from #1130 (@vgamkt), PR 3 of 4. Spec: `tests/e2e/customer-service-flow.spec.ts` (job e2e, part 5).
 
 | Case | Expected |
 |---|---|
@@ -3778,7 +3778,7 @@ Port from #1130 (@vgamkt), PR 3 of 4. Spec: `tests/e2e/fluxo-de-atendimento.spec
 
 ## Notices that ask for people — the stage that notifies the Central `[P1]` (2026-09-27)
 
-Migration 0440. Spec: `tests/e2e/etapa-avisa-na-central.spec.ts` (job e2e, part 2). Organization, administrator, pipeline and business created by the service role in Supabase location; the movement of the card along the frame route with the user session; the `event_log` drain called by the cron route.
+Migration 0440. Spec: `tests/e2e/stage-notifies-notification-center.spec.ts` (job e2e, part 2). Organization, administrator, pipeline and business created by the service role in Supabase location; the movement of the card along the frame route with the user session; the `event_log` drain called by the cron route.
 
 | Case | Expected |
 |---|---|
@@ -3825,7 +3825,7 @@ Migration 0442. **No screen spec, and it is stated:** what changes is what arriv
 ## J34 — Find a message within the open conversation `[P1]` (2026-09-27)
 
 Search through already loaded messages (#1795, extracted from #1793 by @gustavorodcruz96).
-Spec: `tests/e2e/busca-na-conversa.spec.ts` (e2e job, part 3; own seed: one
+Spec: `tests/e2e/search-in-conversation.spec.ts` (e2e job, part 3; own seed: one
 channel and two conversations, B also contains the term for the "does not leak" not to go through
 lack of anything to mark). Evidence: `evidence/busca-na-conversa/` (generated in the job;
 CI only publishes artifact on failure). Measured in run 36309605444, part 3, head
@@ -3956,7 +3956,7 @@ Spec: `tests/e2e/mapas-em-provedores.spec.ts`.
 Correct a member's login email, edit registration and delete a tenant via
 `/admin/tenants/<id>` screen — PR #1967 (@Draven9), cropped: the suspension is that of
 `main` (J37/`suspensao-administrativa.spec.ts`) and left this journey. Spec:
-`tests/e2e/admin-gestao-de-tenants.spec.ts` (e2e job, part 5; creates your own tenant
+`tests/e2e/admin-tenant-management.spec.ts` (e2e job, part 5; creates your own tenant
 and the login itself and gets rid of them), in installation without configured email sending.
 
 **Measurement status: the cases below have NOT yet run in cropped form.** The spec has been
@@ -4003,7 +4003,7 @@ mirror of the definition, at `messages.metadata.template_buttons`
 (`app/api/v1/messages/_handler.ts`, `lib/messaging/template-buttons.ts`), and the
 message route now returns `template_name`/`template_language`.
 
-Spec: `tests/e2e/inbox-mensagem-por-modelo.spec.ts`.
+Spec: `tests/e2e/inbox-message-by-template.spec.ts`.
 
 | # | Case | Expectation | Result |
 |---|------|-------------|-----------|
@@ -4197,7 +4197,7 @@ replaces the five mandatory checks: the old verify failed the
 clock, whose central repair enters the composition of the main, without repeating the old round.
 ## Delegated management of organizations by agency `[P1]`
 
-Spec: `tests/e2e/agencias-organizacoes.spec.ts`. With module `agencias` turned off (the default, doc 321), the company panel does not show the agency card and `/api/v1/agencia/clientes` responds 404; the test turns on the module and only then does the platform enable the agency and define the quota; the direct administrator creates a customer using the selector at the top, enters the customer's CRM and returns. Disabling the platform invalidates the already opened session. The global API remains banned and the audit identifies the real person. Local test carried out and environmental limits registered at [organizations-agencies](../specs/organizacoes-agencias.md); Spec execution in the fresh official environment still pending.
+Spec: `tests/e2e/agencies-organizations.spec.ts`. With module `agencias` turned off (the default, doc 321), the company panel does not show the agency card and `/api/v1/agencia/clientes` responds 404; the test turns on the module and only then does the platform enable the agency and define the quota; the direct administrator creates a customer using the selector at the top, enters the customer's CRM and returns. Disabling the platform invalidates the already opened session. The global API remains banned and the audit identifies the real person. Local test carried out and environmental limits registered at [organizations-agencies](../specs/organizacoes-agencias.md); Spec execution in the fresh official environment still pending.
 
 ## Transcription by OpenRouter service — adaptation #3408 (2026-10-27)
 
@@ -4296,7 +4296,7 @@ the case notice was condemned (`canal_nao_aceita_aviso_livre`) and the action "M
 jumped at every shot. Since 9094 the configuration saves the approved model
 (`config_aviso_de_caso.modelo_id`), with ONE variable in the body, and the warning text enters it in a
 line only. Single rule in `lib/escalation/notice-template.ts`. Spec:
-`tests/e2e/aviso-pelo-numero-oficial.spec.ts` (no network: test is refused before provider).
+`tests/e2e/notice-through-official-number.spec.ts` (no network: test is refused before provider).
 
 | # | Case | Expectation | Result |
 |---|------|-------------|-----------|
@@ -4454,7 +4454,7 @@ configuration; there is no new subsystem, screen, route or write authorization.
 ## J-midia — Photos and PDFs received: order and Download (2026-11-09)
 
 Report from an office via Meta's official API: Photo 1-2-3 and PDF 1-2-3 appeared 3-2-1, and the
-photo was not downloadable anywhere. Spec: `tests/e2e/inbox-baixar-midia-e-ordem.spec.ts`
+photo was not downloadable anywhere. Spec: `tests/e2e/inbox-media-download-and-order.spec.ts`
 (part 6), 1366×900; evidence at `evidence/inbox-media-download-and-order/`.
 
 | Case | What proves | How |

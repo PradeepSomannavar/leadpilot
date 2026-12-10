@@ -92,9 +92,9 @@ warranty is no longer valid.
 
 ```bash
 grep -cE "^\s+it\(" tests/invariants/extensoes-declarativas.test.ts   # 38
-grep -cE 'step\("' tests/e2e/extensoes-declarativas.spec.ts           # 12
-grep -cE 'step\("' tests/e2e/extensoes-recuperacao.spec.ts            #  3
-grep -cE 'step\("' tests/e2e/extensoes-versao.spec.ts                 #  7
+grep -cE 'step\("' tests/e2e/extensions-declarativas.spec.ts           # 12
+grep -cE 'step\("' tests/e2e/extensions-recovery.spec.ts            #  3
+grep -cE 'step\("' tests/e2e/extensions-version.spec.ts                 #  7
 for f in lib/extensions/*.test.ts components/extensions/*.test.*; do \
   echo "$f: $(grep -cE '^\s+(it|test)\(' $f)"; done
 ```
@@ -189,7 +189,7 @@ extensions to `update.sh`**:
 
 ### 2.3 The 22 steps of E2E, one by one (CONFIRMED)
 
-`tests/e2e/extensoes-declarativas.spec.ts` (12 steps, `test.setTimeout(300_000)` on line 296):
+`tests/e2e/extensions-declarativas.spec.ts` (12 steps, `test.setTimeout(300_000)` on line 296):
 
 | Line | Step |
 |---|---|
@@ -206,7 +206,7 @@ extensions to `update.sh`**:
 | 950 | tenant switcher switches A/B and local use continues with catalog turned off |
 | 979 | audit identifies actor, organization and actions **in the database and in the viewer** |
 
-`tests/e2e/extensoes-recuperacao.spec.ts` (3 steps):
+`tests/e2e/extensions-recovery.spec.ts` (3 steps):
 
 | Line | Step |
 |---|---|
@@ -214,7 +214,7 @@ extensions to `update.sh`**:
 | 182 | cancel in another tab while the download remains open |
 | 252 | socket stopped **visibly fails** and offers retry |
 
-`tests/e2e/extensoes-versao.spec.ts` (7 steps, `timeout: 480_000`):
+`tests/e2e/extensions-version.spec.ts` (7 steps, `timeout: 480_000`):
 
 | Line | Step |
 |---|---|

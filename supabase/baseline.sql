@@ -25769,7 +25769,7 @@ notify pgrst, 'reload schema';
 -- O que o CRM usa de um evento do Google é ocupado/livre (`starts_at`, `ends_at`,
 -- `transparency`, `status`); o título não tem consumidor nenhum na tela, vigiado
 -- por `tests/unit/ocupacao-do-google-nao-expoe-titulo.test.ts` (leituras pela
--- tabela ou pela view) e por `tests/e2e/agenda-ocupacao-do-google-na-grade.spec.ts`.
+-- tabela ou pela view) e por `tests/e2e/calendar-busy-time-of-google-in-grade.spec.ts`.
 --
 -- Então o SELECT de `authenticated` sai da TABELA e volta COLUNA A COLUNA, sem
 -- `title`. Revogar coluna sem revogar a tabela não faz nada: o privilégio de TABELA

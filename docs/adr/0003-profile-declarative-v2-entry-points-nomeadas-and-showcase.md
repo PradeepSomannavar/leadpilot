@@ -37,7 +37,7 @@ to a constant destination in code, which the screen independently verifies:
 - `components/extensions/ExtensionGuide.tsx:149` — rejects anything other than that exact value
 
 Three tests cover this behavior (`components/extensions/ExtensionGuide.test.tsx:79,96`,
-`lib/extensions/context-routes.test.ts:168`, `tests/e2e/extensoes-declarativas.spec.ts:840`). They
+`lib/extensions/context-routes.test.ts:168`, `tests/e2e/extensions-declarativas.spec.ts:840`). They
 assert **today's value**, not the rule. Someone expanding capabilities would update all three in
 good faith, and the property would disappear without a failing test — while the lazy alternative
 (`href.startsWith("/app/")`) would reach `/app/settings/api-tokens` and `/app/ai/credentials`.

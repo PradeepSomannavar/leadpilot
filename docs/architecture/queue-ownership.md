@@ -69,5 +69,5 @@ after failure during presentation.
 `tests/invariants/catalogo-operacao-persistida-real.test.ts` mede o produtor real,
 LGPD competitor and new process with handler/BeforeSend and local HTTP receiver.
 Reuses the harness SQL bridge; does not measure HTTP PostgREST. The save test,
-reload and obsolete revision is at `tests/e2e/fotos-no-catalogo.spec.ts`.
+reload and obsolete revision is at `tests/e2e/photos-in-catalog.spec.ts`.
 The PR report distinguishes executed evidence and visual evidence still pending.

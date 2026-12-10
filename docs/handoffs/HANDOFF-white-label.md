@@ -952,7 +952,7 @@ e2e, imagens-ok`.
 
 The epic is closed in code and documentation. What is missing is what only the owner does: **PR and merges into
 `main`** — explicitly authorized by Rafael on 2026-08-13. When opening the PR, `e2e` runs through
-first time `tests/e2e/icone-da-marca.spec.ts`; If she fails due to the environment, her place is
+first time `tests/e2e/branding-icon.spec.ts`; If she fails due to the environment, her place is
 `FORA_DO_CI` **with the reason measured**, never a preventive exclusion.
 ---
 

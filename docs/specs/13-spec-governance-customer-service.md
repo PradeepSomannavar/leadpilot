@@ -610,6 +610,6 @@ for actual layout and inline shipping;
 `tests/unit/assumir-interrompe-turno.test.ts`,
 `tests/unit/pessoa-marca-fora-da-grade.test.ts` and
 `tests/unit/envio-por-bolha-confere-uma-vez.test.ts` for the boundary and handlers.
-The existing spec `tests/e2e/inbox-quem-manda.spec.ts` adds proof of
+The existing spec `tests/e2e/inbox-who-sends.spec.ts` adds proof of
 revocation on Assume click and persistence after Return. Actual model and shipping
 external are separate measurements.

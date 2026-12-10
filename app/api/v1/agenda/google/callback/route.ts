@@ -78,7 +78,7 @@ export const dynamic = "force-dynamic";
  * cookie is `SameSite=Strict` and doesn't travel with a cross-site initiator, so
  * `proxy.ts` saw no user and sent them to `/login`.
  *
- * MEASURED IN A BROWSER (`tests/e2e/agenda-google-volta-nao-desloga.spec.ts`), with
+ * MEASURED IN A BROWSER (`tests/e2e/calendar-google-return-not-desloga.spec.ts`), with
  * the user provably logged in one step earlier: they stopped at
  * `/login?next=%2Fapp%2Fagenda%3Ferro%3D...`. It was a deduction in the briefing; now it's
  * observation, in Chromium.

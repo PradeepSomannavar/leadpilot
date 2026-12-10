@@ -1,6 +1,6 @@
 # B2B links through the screen — issue #3198, slice 1
 
-The images below come from `tests/e2e/b2b-vinculos-pela-tela.spec.ts`: Playwright
+The images below come from `tests/e2e/b2b-links-through-screen.spec.ts`: Playwright
 in a local bank of `baseline.sql`, with test data (`Família E2E …`,
 `…@exemplo.test`). Each run rewrites them.
 

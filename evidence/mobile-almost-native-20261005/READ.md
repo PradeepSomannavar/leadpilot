@@ -8,7 +8,7 @@ and the movement language of
 Browser-directed captures (Chromium, `hasTouch`, `isMobile`), with user login
 real account **and 2-step verification completed**, in production build
 (`next build` + `next start`). The fence that prevents regression is
-[`tests/e2e/celular-cabe-na-tela.spec.ts`](../../tests/e2e/celular-cabe-na-tela.spec.ts).
+[`tests/e2e/mobile-fits-in-screen.spec.ts`](../../tests/e2e/mobile-fits-in-screen.spec.ts).
 
 ## ⚠️ Two method corrections, before numbers
 
@@ -46,7 +46,7 @@ product an overflow does not produce a scroll bar: the content disappears to the
 > the combinations in this paragraph do not prove that nothing exploded inside the
 > content. The fence ruler became
 > `Math.max(body.scrollWidth - clientWidth, main.scrollWidth - main.clientWidth)`
-> (`tests/e2e/celular-cabe-na-tela.spec.ts`, ADR-0006 F4). The finding that the
+> (`tests/e2e/mobile-fits-in-screen.spec.ts`, ADR-0006 F4). The finding that the
 > reading the code predicts, and which the IC confirms or denies, is the Prediction of
 > `/app/metrics`: A raw five-column table that spans the 390px screen.
 > The number that counts is the one from the IC run with the new ruler, not the one in this paragraph.

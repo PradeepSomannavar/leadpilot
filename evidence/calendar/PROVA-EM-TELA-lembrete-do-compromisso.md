@@ -29,7 +29,7 @@ porque é estado, não porque é enfeite.
 
 ## O que o caso de Playwright exerce, medido por ferramenta
 
-`tests/e2e/agenda-tipos-de-agendamento.spec.ts` — "ligo o aviso do compromisso
+`tests/e2e/calendar-appointment-types.spec.ts` — "ligo o aviso do compromisso
 pela tela, e ele fica ligado" (registrado em `SPECS_PARTE_2` do
 `.github/workflows/e2e.yml`, junto com os outros quatro casos do arquivo):
 

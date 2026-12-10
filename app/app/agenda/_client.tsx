@@ -652,7 +652,7 @@ export function CalendarClient({
           visible` as `auto` when `overflow-y` is not `visible`, which would add
           a horizontal scrollbar right at the three-column breakpoint. With
           12px per side, 984px remain. `overflow-x-hidden` handles scrollbars
-          wider than 15px; `tests/e2e/agenda-painel-cabe-na-tela.spec.ts` still
+          wider than 15px; `tests/e2e/calendar-dashboard-fits-in-screen.spec.ts` still
           measures the panel against the Sheet, so real overflow still fails.
         */}
         <SheetContent
