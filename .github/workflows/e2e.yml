@@ -365,7 +365,7 @@ jobs:
     #    self-host, não só do CI. `browserSessionIntegration` é default do SDK e
     #    `integrations: [x]` SOMA aos defaults, então a política "no Sentry da comunidade,
     #    só erro" estava declarada e não estava em vigor. Detalhe em `lib/sentry/dsn.ts`;
-    #    o gate é `tests/unit/sentry-comunidade-so-erro.test.ts`.
+    #    o gate é `tests/unit/sentry-comunidade-only-error.test.ts`.
     #
     # O ingest respondia `429` com `x-sentry-rate-limits: 60::organization:suspended` —
     # lista de categorias vazia, isto é, TODAS: a organização estava suspensa por cota, e

@@ -69,7 +69,7 @@ async function enrollmentsThatSilenced(
 
 /**
  * O FUNIL: todo push do produto sai daqui, e só daqui (vigiado por
- * `tests/unit/push-sai-so-pelo-funil.test.ts`).
+ * `tests/unit/push-exits-only-through-pipeline.test.ts`).
  */
 async function sendAtEnrollments(
   admin: Admin,

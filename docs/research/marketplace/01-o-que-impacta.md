@@ -218,7 +218,7 @@ at the no agent prompt.
 | Source | `.agents/skills/<nome>/SKILL.md` — 7 skills, 42 files (`find .agents/skills -type f \| wc -l` → 42) | open standard Agent Skills; frontmatter `name` + `description` (+ `metadata` free) |
 | Espelho | `.claude/skills/<nome>/` — as mesmas 7 | gerado por `pnpm skills:sync` (`scripts/sync-skills.ts`, `package.json:33`) |
 | Portable shape | `.agents/skills/<nome>/agents/openai.yaml` — 1 per skill | (`diff -rq` shows that the mirror `.claude/` **doesn't** take the folder `agents/`) |
-| Gate | `tests/unit/skills-embutidas.test.ts` (229 lines) | fails divergent mirror, skill hidden by `.gitignore`, non-standard frontmatter, budget of 8,000 Codex characters and skill inside the image Docker |
+| Gate | `tests/unit/bundled-skills.test.ts` (229 lines) | fails divergent mirror, skill hidden by `.gitignore`, non-standard frontmatter, budget of 8,000 Codex characters and skill inside the image Docker |
 | Registration | `.agents/rules/deskcomm-guides.md` (`trigger: always_on`) | the "when to use each tab" table |
 | **Distribution** | **`scripts/install-guides.sh`** (280 lines) + `tests/shell/install-guides.test.sh` (21 cases) | `curl -fsSL …/scripts/instalar-guias.sh \| bash` maintains a **sparse clone of `main` in `~/.deskcomm/guias`** and links each `deskcomm-*` by symbolic link in `~/.claude/skills`, `~/.agents/skills` and `~/.gemini/config/skills` |
 
@@ -254,7 +254,7 @@ static.** A public showcase is not born here without new work — or it is born 
 `/es/changelog` (page per version in `/changelog/X.Y.Z`) and **`/guias`**. She reads `CHANGELOG.md`
 da `main` of this repo and revalidate every 10 minutes; no one writes a release on the website.
 
-The coupling is audited on both sides: `tests/unit/release-chega-na-lp.test.ts` keeps the SHAPE of the
+The coupling is audited on both sides: `tests/unit/release-arrives-in-lp.test.ts` keeps the SHAPE of the
 header `## [X.Y.Z] — AAAA-MM-DD` that `deskcomm-site/lib/changelog.ts` reads, and the job `cortar-tag`
 **fails the release** if the release does not appear on all three pages in ~35 attempts.
 
@@ -394,7 +394,7 @@ column says "does not exist".
 | **1b. Download count on the storefront** | **Does not exist** — `grep -rnwiE "rating\|avaliacao\|review\|download_count\|downloads\|install_count"` over the entire feature returns **1 line, and is a comment** (`components/extensions/ExtensionsManager.test.tsx:1334`) | Catalog server (separate process, SQLite — spec :98), **never** to VPS | DEC-004 §3: metric with published method; "downloads are not active users" printed on the panel |
 | **1c. Reviews / stars** | **Does not exist** (same command as above) | Catalog server + moderation | Non-neg. **11** (do not promise evaluations before the test) + DEC-004 §1 |
 | **1d. Rich page/description of each extension** | **Impossible with the current contract**: `ExtensionManifest` has no homepage, repository, author, screenshot, tags, changelog or README (`lib/extensions/manifest.ts:29-57`) | `lib/extensions/manifest.ts` (schema `.strict()`), `CatalogEntry`, the migration (persisted manifest is revalidated) and **all existing installation** | Non-neg. **6** (pointer exchange with precondition) + migrations doctrine (triple) |
-| **2. Doctrine + built-in skill that teaches how to create extension** | 7 skills in `.agents/skills/`; `deskcomm-contribuir` is the template (`references/` + `scripts/` + `agents/openai.yaml`); doctrine already written in `docs/doctrine/extensions.md` | `.agents/skills/<nova>/SKILL.md`; `pnpm skills:sync`; `.agents/rules/deskcomm-guides.md`; `tests/unit/skills-embutidas.test.ts` (budget of 8,000 characters); `scripts/install-guides.sh` (the `--help` nominates the guides) | DoD 16 (the rules' "five situations" becomes an unsuccessful statement) |
+| **2. Doctrine + built-in skill that teaches how to create extension** | 7 skills in `.agents/skills/`; `deskcomm-contribuir` is the template (`references/` + `scripts/` + `agents/openai.yaml`); doctrine already written in `docs/doctrine/extensions.md` | `.agents/skills/<nova>/SKILL.md`; `pnpm skills:sync`; `.agents/rules/deskcomm-guides.md`; `tests/unit/bundled-skills.test.ts` (budget of 8,000 characters); `scripts/install-guides.sh` (the `--help` nominates the guides) | DoD 16 (the rules' "five situations" becomes an unsuccessful statement) |
 | **2a. Redirect PR-in-core contributor to extension** | `triage/TRIAGE.md:137` (2-bis) already classifies; `deskcomm-contribuir` is "the triage mirror" | `triage/TRIAGE.md` §2-bis **e** `docs/doctrine/extensions.md` (the table is duplicated — changing one without the other causes them to diverge) | DoD 18 |
 | **2b. An SDK / package creation kit** | **Does not exist.** The only authoring artifact is the JSON of the manifest | — | Non-neg. **11** prohibits **announcing** SDK before the test |
 | **3. Excellent install/activate/use journey for laymen** | Implemented and proven: `ExtensionsManager.tsx`, `InstalledExtensionCard.tsx`, `ExtensionOperations.tsx`, `ExtensionGuide.tsx`; E2E `tests/e2e/extensions-declarativas.spec.ts`, `extensoes-recuperacao.spec.ts`, `extensoes-versao.spec.ts` (J25/J26) | These components + `docs/testing/user-journey-map.md` (new journey) + visual evidence | DoD 12 (fresh bench from `baseline.sql`, missing optional envs) |
@@ -454,7 +454,7 @@ bank error **they were not audited by me**.
 `01-o-que-impacta.md` from that folder answers a question similar to mine, in a SHA
 previous (`25edc35b0`), and I **did not reconcile** my findings with his.
 7. **I didn't open `deskcomm-site`.** Everything I say about the LP comes from `docs/doctrine/versioning.md`,
-from `tests/unit/release-chega-na-lp.test.ts` and the evidence at `evidence/lp-guides-changelog/`.
+from `tests/unit/release-arrives-in-lp.test.ts` and the evidence at `evidence/lp-guides-changelog/`.
 I didn't rotate the `curl` of the four pages; **I don't know if they answer 200 today**.
 8. **I have not read the internal decision documents** (PROG-016 to PROG-021, DEC-004). They are **out
 of this repository** and the doctrine says that what is valid for PR is the law in `docs/doctrine/extensions.md`.

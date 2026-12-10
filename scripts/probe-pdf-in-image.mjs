@@ -44,7 +44,7 @@
  * onde um `pdf.worker.mjs` foi encontrado (a lista costuma vir vazia quando o defeito
  * está presente — é o dado que a issue #1075 pede para não se perder). Os nomes das
  * chaves e as duas palavras de veredito fazem parte do contrato:
- * `tests/unit/sonda-de-pdf-na-imagem.test.ts` os verifica.
+ * `tests/unit/probe-of-pdf-in-image.test.ts` os verifica.
  *
  * Variáveis de ambiente (todas com default, para rodar à mão num container):
  *

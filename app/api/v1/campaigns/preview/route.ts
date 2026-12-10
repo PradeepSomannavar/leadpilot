@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest): Promise<Response> {
   // Support guard on a handler that does NOT write: the gate
-  // `tests/unit/suporte-cobertura-de-efeitos.test.ts` measures by METHOD, not by …
+  // `tests/unit/support-effects-coverage.test.ts` measures by METHOD, not by …
   const denied = await requireSupportWrite();
   if (denied) return denied;
 

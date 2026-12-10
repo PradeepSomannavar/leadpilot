@@ -864,7 +864,7 @@ needs to be understood before proceeding.
 Today `grep -rn assertBudget tests/` returns **zero**: live enforcement never had a test,
 and the two files that quote `monthly_budget_cents`
 (`tests/unit/llm-calls-records-failure.test.ts:37`,
-`tests/unit/seam-respeita-o-binding.test.ts:51`) they only fix him at `null` for him **no**
+`tests/unit/seam-respects-the-binding.test.ts:51`) they only fix him at `null` for him **no**
 get in the way. A change in semantics today goes through `verify`, `invariants`,
 `build-and-size` and `e2e` green.
 

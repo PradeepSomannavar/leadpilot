@@ -23,7 +23,7 @@ function customer() {
   });
 }
 
-/** SYNTHETIC identifiers. Fixtures never copy database IDs — see `tests/unit/sem-identificador-de-producao.test.ts`. */
+/** SYNTHETIC identifiers. Fixtures never copy database IDs — see `tests/unit/without-production-identifier.test.ts`. */
 const FLOW = "66666666-6666-4666-8666-666666666666";
 
 /** The trigger from the five audited flows: raw silence, with only the threshold. */

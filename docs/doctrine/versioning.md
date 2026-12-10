@@ -262,7 +262,7 @@ section that arrived at `main` another way also appears: the LP reads the file, 
 from GitHub. This is what saved v1.20.0, whose tag was created by hand and never received a Release.
 2. **Section header is contract.** `## [X.Y.Z] — AAAA-MM-DD`, subsections at `###`. The reader
 from LP (`deskcomm-site/lib/changelog.ts`, another repository) uses the same expression as
-`tests/unit/release-chega-na-lp.test.ts` snake here. Changing the format is changing both
+`tests/unit/release-arrives-in-lp.test.ts` snake here. Changing the format is changing both
 repositories in the same movement.
 3. **O corte confere a consequência.** O último passo do job `cortar-tag` —
    *"A versão aparece na página de changelog da LP?"* — procura o link da versão nas três

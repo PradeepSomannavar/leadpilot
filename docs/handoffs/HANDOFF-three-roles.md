@@ -248,7 +248,7 @@ Two already had the right precedence and only won the ad (`capacidades` read the
 fallback, `invite` already used `process.env` pure) — but `capacidades` broke with `ENOENT` in a
 worktree without `.env.local`, right where absence is protection.
 
-**Gate:** `tests/unit/seed-nao-le-env-local-do-disco.test.ts`. Without it, the 17th seed is born copying the
+**Gate:** `tests/unit/seed-not-le-env-local-of-disk.test.ts`. Without it, the 17th seed is born copying the
 closest. Writing in production is not repairable by code review after the fact.
 
 > **The first regex of the gate did not measure anything.** It was

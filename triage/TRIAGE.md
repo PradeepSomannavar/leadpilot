@@ -511,7 +511,7 @@ quotation marks indicate six "lost" keys, which are precisely the duplicates).
 file A and rejects B, `git merge --abort` takes A along. When re-merging by hand to
 treat B, it's easy to give `git add` to A **still raw** — and commit conflict marker. That's what
    aconteceu: 16 lines of `<<<<<<<` in `AGENTS.md`, taken by
-`tests/unit/sem-marcador-de-conflito.test.ts` and not by my rereading. After any
+`tests/unit/without-conflict-marker.test.ts` and not by my rereading. After any
 merge redone by hand, the control is one line:
 
    ```bash

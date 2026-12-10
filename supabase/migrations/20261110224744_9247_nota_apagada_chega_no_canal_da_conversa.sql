@@ -9,7 +9,7 @@
 -- guarded por `pg_publication_tables`) e o espelho dela vive no apêndice do
 -- baseline, no bloco "notas internas: realtime + visibilidade herdada da
 -- conversa". Aquela metade NÃO se repete aqui: repetir o `add table` seria DDL
--- redundante com guarda, e o gate `tests/unit/realtime-assinatura-tem-publicacao.test.ts`
+-- redundante com guarda, e o gate `tests/unit/realtime-subscription-has-publication.test.ts`
 -- já cobra que toda tabela assinada esteja publicada.
 --
 -- O que sobrou é o outro lado do MESMO silêncio, e é o que esta migration fecha.

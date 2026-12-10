@@ -332,7 +332,7 @@ sampling); `init` passes the function; `.env.e2e` generator writes
 `SENTRY_DSN=off`, because the suite cannot send data to the project's production Sentry
 nor depend on the billing status of a third party. **Accepted and declared consequence:**
 with `off` the suite stops exercising politics, so whoever guards it is
-`tests/unit/sentry-comunidade-so-erro.test.ts` (9 cases; predicted sabotage 2/2/1/1 and
+`tests/unit/sentry-comunidade-only-error.test.ts` (9 cases; predicted sabotage 2/2/1/1 and
 measure 2/2/1/1).
 
 Behavior test, same route and with the community DSN still active: **0

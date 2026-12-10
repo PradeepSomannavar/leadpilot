@@ -175,7 +175,7 @@ Routes with `[` in the path are ignored by rule, not by allowlist.
 
 ### Task 3: Sidebar agrupado
 
-**Files:** Modify `components/shell/Sidebar.tsx`; Create `tests/unit/sidebar-grupos.test.tsx`
+**Files:** Modify `components/shell/Sidebar.tsx`; Create `tests/unit/sidebar-groups.test.tsx`
 
 **Consumes:** `sidebarGroups` (Task 1).
 

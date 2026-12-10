@@ -147,7 +147,7 @@ HTTP `scripts/duble-jev-e2e.mjs`, which writes each call to a file that the spec
 | J32.7 | Second message from the same customer via the WhatsApp webhook | the stuntman receives the weather question with the key pasted, the version `jev-1.13.0` and ONLY the last message (without the one from J32.4, which is in the same conversation), with telephone and email exchanged for `[PHONE]`/`[EMAIL]` | **PASS** — `jev-decisoes-rapidas.spec.ts` green on 2026-09-24 (fresh bench: pg15 + `baseline.sql` + `bootstrap-owner.ts`, production build, stunt); with the real key, TypeSafe measured angry=0.0025 and happy=0.745 (323/751 ms) |
 | J32.8 | IA › Executions, "See Jev's decisions" | the measurement appears with "Jev (TypeSafe AI)", the model returned and without "failed"; the filter "Only Jev" is marked | **PASS** — `jev-decisoes-rapidas.spec.ts` green on 2026-09-24 (fresh bench: pg15 + `baseline.sql` + `bootstrap-owner.ts`, production build, stunt) and in the manual test in the field with the REAL key (Chromium driven as a layman, newly installed clinic): "Showing only the Jev" and "The Jev decided." |
 | J32.9 | The card after measurement | "Measured messages" goes up by at least 1 (ours; another that returned to the queue after the drain also counts — the proof that it was OURS is that of the stuntman, in J32.7) | **PASS** — `jev-decisoes-rapidas.spec.ts` green on 2026-09-24 (fresh bench: pg15 + `baseline.sql` + `bootstrap-owner.ts`, production build, stunt) and in manual testing in the field with REAL key (Chromium driven as a layman, newly installed clinic): measured messages, **perceived angry customers**, cost and time |
-| J32.10 | The Jev as an AI that talks | missing from "Default Template", "Measure Conversation Mood" point selector, and new agent AI selector | **PASS** — `jev-decisoes-rapidas.spec.ts` green on 2026-09-24 (fresh bench: pg15 + `baseline.sql` + `bootstrap-owner.ts`, production build, stunt); derivation **PASS** (`tests/unit/provedores-de-decisao-catraca.test.ts`) |
+| J32.10 | The Jev as an AI that talks | missing from "Default Template", "Measure Conversation Mood" point selector, and new agent AI selector | **PASS** — `jev-decisoes-rapidas.spec.ts` green on 2026-09-24 (fresh bench: pg15 + `baseline.sql` + `bootstrap-owner.ts`, production build, stunt); derivation **PASS** (`tests/unit/decision-catraca-providers.test.ts`) |
 | J32.11 | The Jev in the onboarding "Which one did you hire" | absent | **PASS** on screen — field test in a fresh installation WITHOUT key: "Which one did you hire" lists Anthropic, OpenAI, Google, OpenRouter and DeepSeek, without the Jev |
 | J32.12 | Disconnect | returns ready to connect, and reconnecting does not ask for acceptance again | **PASS** — `jev-decisoes-rapidas.spec.ts` green on 2026-09-24 (fresh bench: pg15 + `baseline.sql` + `bootstrap-owner.ts`, production build, stunt) and in the manual test in the field with the REAL key (Chromium driven as a layman, newly installed clinic): "Submission accepted by the company on …", reconnect without new acceptance |
 | J32.13 | The same journey against the real API | the paid key passes the test, the pinned version responds, and the measurement appears in Executions | **PASS** local at 2026-09-24 (`jev-chave-real.spec.ts`, 7.5s, owner key) — follows **OUT OF CI** (requires `JEV_API_KEY`) |
@@ -261,7 +261,7 @@ fixes are in this branch's own commits — search for the words below in
 | J4.36 | **Edit pipeline fields via the conversation bar** | only customized ones (`settings.fields`) appear as inputs; title/value remain in the dossier. Save writes `custom_fields` to the same PATCH as the board and the relay section · `tests/unit/inbox-fields-lead.test.tsx` |
 | J4.37 | **Marking as lost offers the reasons for the FUNIL** (#918) | the window lists `settings.lost_reasons` of the card's pipeline, rejects in "Other" the text that the trigger would deny (22023) and says where to register a new reason; confirm writes the reason with the operator text · `tests/e2e/pipeline-loss-reasons.spec.ts` (SPECS_PARTE_1) + `tests/unit/kanban-reasons-of-pipeline-loss.test.tsx` (9 cases). Evidence: `evidence/motivos-de-perda-do-funil/` |
 | J4.40 | ✅ **"Extra loss reasons" for the ORGANIZATION has left the screen** | The field recorded `organizations.settings.lost_reasons_extra`, which no one read: `fn_validate_lost_reason_required` accepts canonical ∪ `crm_pipelines.settings.lost_reasons`, and the lose window reads the pipeline by `useMotivosDePerdaDoFunil`. Of the two outputs that this item recorded — the trigger unite organization ∪ pipeline, or the leave field —, the second was taken: maintaining two almost homonymous fields, one that is valid and one that is not, costs more than the reach per organization delivered, and the reason for loss is pipeline vocabulary (this is what the loss report groups). The data already recorded remains on the line, untouched, and becomes reachable again if the other output is chosen one day |
-| J4.39 | **Batch tag offers tags that already exist** (#852, item 3) | The "Tag…" menu lists up to 10 tags for the board's leads and typing filters. ⚠️ Defect found IN SCREENING and measured in jsdom: the Radix menu typeahead stole focus from the field on the first key (typing "goo" left "g" in the field) and Enter applied the MENU tag to all selected · `tests/unit/tag-em-lote-mostra-existentes.test.tsx` (4 cases, one of them at the point of use). **Screen test missing**: open the board with ≥12 different tags, select 2 cards, type a new tag that starts like an existing one and check the entire text in the field |
+| J4.39 | **Batch tag offers tags that already exist** (#852, item 3) | The "Tag…" menu lists up to 10 tags for the board's leads and typing filters. ⚠️ Defect found IN SCREENING and measured in jsdom: the Radix menu typeahead stole focus from the field on the first key (typing "goo" left "g" in the field) and Enter applied the MENU tag to all selected · `tests/unit/tag-bulk-shows-existing.test.tsx` (4 cases, one of them at the point of use). **Screen test missing**: open the board with ≥12 different tags, select 2 cards, type a new tag that starts like an existing one and check the entire text in the field |
 | J4.38 | **Delete a card from the card menu itself, including on touch** (#910) | the actions button is visible without hover on a touch device (COMPUTED opacity, not the `className` string) and the menu has "Delete", which opens the `AlertDialog` of the destructive doctrine · `tests/e2e/batch-in-pipeline-board.spec.ts` (touch block) + `tests/unit/kanban-card-delete.test.tsx` (5 cases). Evidence: `evidence/excluir-card-no-toque/` |
 | J4.42 | **The archived pipeline has a back door** (#979) | The "Archived Funnels (N)" drawer appears CLOSED on the Funnels screen, opens with a click, and from there the pipeline returns to the live list (surviving the reload) or is deleted once and for all with the confirmation panel. The two assertions that prevent regression: the archived **does not** appear in the work list **nor in the import destination selector** (the leak that the PRs #941/#944 took from other screens), and whoever is `agent` does not see the drawer or the name of the archived pipeline. `tests/e2e/archived-pipeline-return-through-screen.spec.ts` (SPECS_PARTE_4) + `tests/unit/archived-pipeline-return-path.test.ts` (4 cases, the route rule). The spec records measurements (`getBoundingClientRect`) and captures at `.superpowers/evidence/funil-arquivado-volta/`. ⚠️ **WRITTEN IN THIS DELIVERY AND NOT YET EXECUTED** — no job has invoked it so far, and local greenery doesn’t exist either; The first round of `e2e` decides. If she fails due to the environment, her place is `FORA_DO_CI` WITH the reason measured, never a preventive exclusion |
 | J4.41 | **Drag the same card twice in a row** (#916, PR #919) | the second drag, done right after the first and with the frame refetch held (the slow network of a distant VPS), responds `200` and the card reaches the third stage, without the warning "modified by another user" and without reloading the page; the bank holds the final stage. `tests/e2e/kanban-owner-filter.spec.ts`, own hopper, dragging by `@hello-pangea/dnd` keyboard (executed 2026-09-16, `baseline.sql` cool environment). Evidence: `evidence/drag-two-times/01-first-after.png` (the card in the second stage, after the first drag) and `evidence/drag-two-times/02-second-after.png` (in the third, after the second) |
@@ -297,7 +297,7 @@ does not deliver to inbox.
 Correction: `lib/email/smtp.ts` identifies sending and verification with the hostname of
 `env.NEXT_PUBLIC_APP_URL`, already configured by the installer. The option is read from
 runtime validated environment; does not require a new field or compose adjustment.
-`tests/unit/smtp-identifica-a-instalacao.test.ts` uses real Nodemailer and receiver
+`tests/unit/smtp-identifies-to-installation.test.ts` uses real Nodemailer and receiver
 Local TCP: measures EHLO, message sending, check without sending, URL with port/path,
 literals IPv4/IPv6, local fallback, cache and no configuration.
 
@@ -748,7 +748,7 @@ in a job that already takes half an hour.
 | J12.4 | With VAPID, announces the closed tab | and stop generating the pair that already exists | PASS (unit) |
 | J12.6 | The admin chooses what the warnings show outside the app (locked cell phone and computer), and the default is just the name | `tela-bloqueada-nome` marked; switch to «Hide all» records and survives reload (e2e `notificacoes-tela-bloqueada`) | waiting for IC |
 | J12.7 | Anyone who is not an admin sees the choice and does not change | the three options disabled + «An administrator is the one who decides.» (e2e `notificacoes-tela-bloqueada`) | waiting for IC |
-| J12.8 | The push goes out through the pipeline, and in hidden mode without body or icon | `lib/notifications/web_push.test.ts`, `tests/unit/push-sai-so-pelo-funil.test.ts` | PASS (unit) |
+| J12.8 | The push goes out through the pipeline, and in hidden mode without body or icon | `lib/notifications/web_push.test.ts`, `tests/unit/push-exits-only-through-pipeline.test.ts` | PASS (unit) |
 | J12.9 | Exit, turn off alerts and “Exit from all devices” end the push; «Exit» disconnects ALL devices (the `signOut()` of auth-js is `global`) and therefore erases the registrations of all of them — evidence found by the #3113 screen: only that of the device that left was deleted; with the message push turned off, the other pushes appear turned off and frozen, and the device does not re-subscribe | `lib/notifications/push_client.test.ts`, `app/app/settings/notifications/_client.test.tsx`, `hooks/auth/AuthProvider.signOut.test.tsx`, `app/actions/settings/signOutEverywhere.test.ts`, `app/actions/auth/signOut.test.ts`; without e2e (CI does not have VAPID, there is no registration) | PASS (unit) |
 | J12.10 | Reload Settings › Notifications with browser permission granted leaves push switches usable; with it denied, the blocking warning appears without a hydration error — proof found on the #3113 screen: the server snapshot of the permission was the real value, and the six remained `disabled` forever (and #418 for each load with permission denied) | `app/app/settings/notifications/_client.hidratacao.test.tsx` (server HTML + `hydrateRoot`) | PASS (unit) |
 | J12.11 | The update screen distinguishes recent portrait, old portrait and offline agent; a new version already announced remains available | `tests/e2e/system-update.spec.ts`, case “old portrait informs the last conference without anticipating the manual command”; real login and API, age prepared in fixture only, screenshots attached | PREPARED — actual execution pending in CI; [contract and limits](atualizacao-retrato-host.md) |
@@ -1129,7 +1129,7 @@ This journey is captivating.
 | J17.3 | The wizard offers the way back, and going back brings you to the BEFORE organization (checked by name, not by "left there") | **PASS** — same spec. Evidence: `evidence/onboarding/org-has-return-switch.png` |
 | J17.4 | Without another organization, control does not exist — promising empty action is decorative control | **PASS** — `tests/unit/onboarding-has-exit.test.tsx` |
 | J17.5 | Swap **navigation**: `setActiveOrg` revalidates `/app`, not `/onboarding`, and without `replace` the click would appear to do nothing | **PASS** — same unit |
-| J17.6 | Two seeds do not create the same organization (the class, not the instance) | **PASS** — `tests/unit/seeds-nao-disputam-organizacao.test.ts`, with positive control against blind regex |
+| J17.6 | Two seeds do not create the same organization (the class, not the instance) | **PASS** — `tests/unit/seeds-not-disputam-organization.test.ts`, with positive control against blind regex |
 
 **Assertions have been proven red before:**
 
@@ -1149,7 +1149,7 @@ External clock is not convenience: it is the **sole** driver of follow-up. And t
 is silent: follow-ups don't go through, no one receives an error, and the installation
 looks healthy.
 
-**What existed measured TEXT.** `tests/unit/relogio-hobby-workflow.test.ts`
+**What existed measured TEXT.** `tests/unit/clock-hobby-workflow.test.ts`
 checks that `.yml` cites the tick path, the variable and `exit 1` — anchors the
 file contract, does not prove that a hit does anything. No testing, in
 nowhere, it ended up hitting the route. It was item 2 of issue #366.
@@ -1374,7 +1374,7 @@ server-dependent resources on no screen.
 |---|---|---|
 | Company Admin goes to Settings › Optional features via the hub, sees the list and the **Adjustment** of "The conversation stays with the person who answered" takes you to Service distribution | `tests/e2e/optional-features.spec.ts` | IC (e2e) |
 | Server owner finds **Optional features** in the Admin menu; the screen has Modules, Behavior and Depends on server (read only, "configured"/"not configured") | ditto | IC (e2e) |
-| New module/port not on the fail list | `tests/unit/recursos-opcionais-catalogo.test.ts` | unit |
+| New module/port not on the fail list | `tests/unit/optional-features-catalog.test.ts` | unit |
 | **Turn on the module via the screen, the screen tells you the way, the door appears in the CRM HUB ("See everything in CRM"), turns it off and it leaves** | `tests/e2e/optional-features.spec.ts` | IC (e2e) |
 | Every module line answers "where it appears": either it has a port in the menu, or it declares where it is | `tests/unit/module-enabled-entry-point.test.tsx` | unit |
 | Module connected lights up the door even in the "simplified" preset; choose item-by-item from the company continues to send | ditto | unit |
@@ -1465,7 +1465,7 @@ panel suspended and reactivated companies.
 | The reactivation notice only goes to the Inbox for those who respond, and never by reference | `lib/ai/inbox-destination.test.ts` | unit |
 | The scheduler skips the follow-up of the stopped company, in the real Postgres | `tests/invariants/cron-org-stop.test.ts` | test:db |
 | The calendar reminder does not go out or open a conversation for the stopped company | `tests/unit/reminder-skips-org-stop.test.ts` | unit |
-| Suspension in the middle of sending does not pause prospecting or remove the recipient from the campaign | `tests/unit/prospecting-worker.test.ts`, `tests/unit/suspensao-nao-dispara-campanha.test.ts` | unit |
+| Suspension in the middle of sending does not pause prospecting or remove the recipient from the campaign | `tests/unit/prospecting-worker.test.ts`, `tests/unit/suspension-not-triggers-campaign.test.ts` | unit |
 | Anyone who has read-only access to the panel and is a regular member of a company does not delete its data | `tests/unit/zona-de-perigo-apaga-so-a-propria-org.test.ts` | unit |
 
 **Not covered by the screen:** suspension for non-payment and the
@@ -1756,7 +1756,7 @@ Spec: `tests/e2e/inbox-selection-in-dark-mode.spec.ts`.
 | # | Case | Expectation | Result |
 |---|------|-------------|-----------|
 | J47.1 | Dark theme, open conversation by list | contact name in selected line has contrast ≥ 4.5 against EFFECTIVE background (computed color, composite translucent layers) | **PASS screen** — Evidence: `evidence/inbox-selection-in-dark-mode/01-selected-in-dark.png` |
-| J47.2 | The class of the selected | `bg-accent-soft`, no fixed steps `bg-accent-50…950`; the one not selected does not win the fund | **PASS (unit)** — `tests/unit/selecionada-legivel-no-escuro.test.tsx` |
+| J47.2 | The class of the selected | `bg-accent-soft`, no fixed steps `bg-accent-50…950`; the one not selected does not win the fund | **PASS (unit)** — `tests/unit/selected-readable-in-dark.test.tsx` |
 | J47.3 | Dark theme, open conversation AND marked in batch, with mouse or keyboard focus | the line remains in a single tone (the button does not paint over the background of the line), the focus appears as a ring, and the name and preview continue with contrast ≥ 4.5 against the effective background | **PASS screen** — Evidence: `evidence/inbox-selection-in-dark-mode/02-open-and-marked-with-focus.png` |
 
 ## J51 — View contacts on cell phone `[P1]` (2026-10-21)
@@ -2535,7 +2535,7 @@ behavior does not redden when behavior dies.**
 | JR.3 | The callback is the source of the token, never the anon key | `tests/unit/realtime-token-do-socket.test.ts` |
 | JR.4 | Hook does not authenticate on its own (single source) | ditto |
 | JR.5 | Token close to expiry is renewed; valid token comes from cache | ditto |
-| JR.6 | Both ends of the inbox have a safety net | `tests/unit/realtime-reconecta.test.ts` |
+| JR.6 | Both ends of the inbox have a safety net | `tests/unit/realtime-reconnects.test.ts` |
 
 **Sabotages that confirm that the tests are monitoring** (runs on 2026-08-24, with the
 fix already committed):
@@ -3373,7 +3373,7 @@ structurally incapable of achieving.
 **Why L12.G2.1 has no unitary substitute.** `app/api/v1/contact-tags/route.ts`
 filters with `.neq("tags", "{}")` on a column `text[]`, and who decides whether this
 syntax is accepted is PostgREST — not Postgres, much less the double of
-`tests/unit/tags-do-contato-rota.test.ts`, which treats `"{}"` as a special case
+`tests/unit/contact-route-tags.test.ts`, which treats `"{}"` as a special case
 handwritten. A stuntman cannot disapprove a syntax that he defines himself. It's the
 SINGLE `.neq()` over array column in repository; to check instead of
 believe this line (the number ages, the command doesn't):
@@ -3811,7 +3811,7 @@ Evidence: `evidence/notice-sounds/01-custom-sound.png` (the manager with the sou
 
 ### The push of notices on your cell phone `[P1]` (2026-09-27)
 
-Migration 0442. **No screen spec, and it is stated:** what changes is what arrives on a cell phone with the CRM closed, and the CI does not have a device or browser push service. The rule (which warnings, text in the organization's language, without customer data, Central destination) is at `tests/unit/push-dos-avisos.test.ts`; the announcement of the warning on the bus, against Postgres, at `tests/invariants/notice-of-notification-center-in-barramento.test.ts`.
+Migration 0442. **No screen spec, and it is stated:** what changes is what arrives on a cell phone with the CRM closed, and the CI does not have a device or browser push service. The rule (which warnings, text in the organization's language, without customer data, Central destination) is at `tests/unit/notices-push.test.ts`; the announcement of the warning on the bus, against Postgres, at `tests/invariants/notice-of-notification-center-in-barramento.test.ts`.
 
 **NOT COVERED:** the notification appearing on a real cell phone (Android/iPhone), with the VAPID pair configured.
 

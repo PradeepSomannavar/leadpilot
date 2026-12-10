@@ -51456,7 +51456,7 @@ $$;
 --
 -- Evidência: `tests/invariants/label-of-section-not-invents-the-null.test.ts` (efeito
 -- no banco: nula continua nula, preenchida vira o rótulo) e
--- `tests/unit/rotulo-da-secao-de-lgpd-preserva-o-nulo.test.ts` (a última definição
+-- `tests/unit/label-of-section-of-lgpd-preserves-the-null.test.ts` (a última definição
 -- da cadeia e do baseline montam o `set` preservando o nulo; a 0619 segue intacta).
 
 create or replace function public.fn_lgpd_redigir_secoes_de_modulo()
@@ -52674,7 +52674,7 @@ end $f$;
 -- tabela, coluna ou dado novo. Idempotente: `create or replace`. Os chamadores
 -- do app leem `PT409` e continuam lendo `40001`, porque o banco e a imagem não
 -- se atualizam no mesmo instante. Vigiado por
--- `tests/unit/recusa-permanente-nao-pede-repeticao.test.ts`.
+-- `tests/unit/rejection-permanent-not-requests-repetition.test.ts`.
 
 create or replace function public.fn_service_begin(p_org uuid,p_contact uuid,p_session uuid default null,p_observed jsonb default null)
 returns jsonb language plpgsql security definer set search_path=public as $$
@@ -62684,7 +62684,7 @@ declare
   -- PISO). Os números são repetidos aqui de propósito, como nas irmãs da 0587:
   -- a função vale para chamador que não passou pelo TypeScript (o `psql` da
   -- madrugada). O par SQL × TypeScript é medido em
-  -- `tests/unit/retencao-do-traco-do-turno.test.ts`.
+  -- `tests/unit/retention-of-turn-trace.test.ts`.
   v_dias int := greatest(coalesce(p_retencao_dias, 400), 100);
   v_limite int := least(greatest(coalesce(p_limite, 1000), 1), 10000);
   v_corte timestamptz := now() - make_interval(days => v_dias);

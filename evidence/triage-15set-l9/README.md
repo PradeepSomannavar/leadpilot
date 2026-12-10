@@ -238,7 +238,7 @@ called "Automations".
 **Fixed** (branch `triagem/lote-9-qa-consertos`, item 2 commit): the summary rereads the
 database what exists after the round and says, next to it, how many the round created; and tell me to look
 "Webhooks › Automations and Activity tabs" and "Follow-ups › Flows and Queue tabs" —
-`tests/unit/resumo-do-seed-diz-o-que-existe.test.ts` reads these names from the menu
+`tests/unit/summary-of-seed-says-the-that-exists.test.ts` reads these names from the menu
 (`lib/navigation/catalog.ts`) and the `TabsTrigger` of the screens. Actual two-round output
 in Supabase disposable place, with 3 rules, 3 executions and 4 database entries:
 `875-09-seed-resumo-duas-rodadas.txt`.

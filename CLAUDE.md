@@ -85,7 +85,7 @@ DeskcommCRM é um sistema operacional de vendas open source com agentes de IA na
 - Permissão por pipeline (`user_pipeline_access`) **NÃO** entra no MVP
 - Suporte temporário: todo handler mutante de `app/api/v1` declara `requireSupportWrite(`
   de `lib/impersonate/support.ts` **antes do efeito**. É guarda de efeito, não de papel — não substitui
-  `requireRole`/RBAC/MFA — e é cobrada pelo gate `tests/unit/suporte-cobertura-de-efeitos.test.ts`
+  `requireRole`/RBAC/MFA — e é cobrada pelo gate `tests/unit/support-effects-coverage.test.ts`
 
 ### Audit log
 - Toda mutação POST/PATCH/DELETE bem-sucedida → 1 entrada em `api_audit_log` (fire-and-forget). Cron que não fez nada **não** audita; o que fez, audita (`tests/unit/cron-audita-only-when-ha-effect.test.ts`)

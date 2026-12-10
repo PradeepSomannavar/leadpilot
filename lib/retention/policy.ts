@@ -228,7 +228,7 @@ export const MIN_JEV_OBSERVATION_RETENTION_DAYS = 30;
  * aplicado NO TYPESCRIPT: a poda é um DELETE do admin client
  * (`app/api/v1/cron/data-retention/route.ts`), não uma `security definer` — não
  * há função onde enfiar o piso, e é a MESMA exceção declarada para a captação
- * acima. Por isso a cerca `tests/unit/retencao-todo-piso-tem-dono.test.ts` a
+ * acima. Por isso a cerca `tests/unit/retention-all-floor-has-owner.test.ts` a
  * lista em `SEM_FUNCAO_NO_SQL`, com esta razão escrita aqui.
  */
 export const DEFAULT_DRAFT_RETENTION_DAYS = 30;

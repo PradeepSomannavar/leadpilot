@@ -207,7 +207,7 @@ Two new `kinds` at Central. Each enters:
   about `tests/unit/kind-check-migration-x-baseline.test.ts`);
 - in the union `InboxKind` (`lib/agent-engine/db/repository.ts`), in `POLITICAS_DE_AVISO`
   (`lib/ai/inbox-destination.ts`, completeness charged in compilation), in the text
-  (`lib/ai/agent-inbox-copy.ts`) and in sound by kind (about `tests/unit/sons-dos-avisos.test.ts`);
+  (`lib/ai/agent-inbox-copy.ts`) and in sound by kind (about `tests/unit/notice-sounds.test.ts`);
 - with **its own partial unique index** `(organization_id, ref_id) where kind = '<kind>' and status =
   'open'`, como `agent_inbox_canal_pausado_aberto_unico`. O `not exists` de `insertInboxItem` no
   is enough: it is running and does not update.

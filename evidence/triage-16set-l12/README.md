@@ -206,7 +206,7 @@ column on purpose**, and this is what prevents a newly established clinic from r
 This was the case that the "Lot 12 · G2" section of the journey map marked
 **NOT MEASURE**, and the reason was written: `.neq("tags", "{}")` on column
 `text[]` is syntax that only PostgREST decides, and the double of
-`tests/unit/tags-do-contato-rota.test.ts` defines it himself.
+`tests/unit/contact-route-tags.test.ts` defines it himself.
 
 Measured in an organization with contacts **WITHOUT** tag and contacts **WITH** tag, by
 screen (the route is only requested when the tag editor mounts it, when clicking on "Tag"):

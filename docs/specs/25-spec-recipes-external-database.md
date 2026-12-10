@@ -491,7 +491,7 @@ There is no decision by the owner about them; what this text attributed to him h
 - Tests: `lib/agent-engine/agent/download-image-holds.test.ts`,
   `lib/agent-engine/agent/image-by-url.test.ts`,
 `lib/agent-engine/agent/preview-image-by-url.test.ts`,
-  `tests/unit/send-message-manda-imagem-por-url.test.ts`.
+  `tests/unit/send-message-sends-image-by-url.test.ts`.
 
 ### What is NOT included in this slice
 - The ready-made recipes for WordPress and WooCommerce still do not return photo URLs.

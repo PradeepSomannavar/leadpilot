@@ -12,7 +12,7 @@ function filesVersionados(): string[] {
 
 const MARCADOR = /^(<{7,8}|={7,8}|>{7,8})(\s|$)/m;
 
-const ALLOWED = new Set(["tests/unit/sem-marcador-de-conflito.test.ts"]);
+const ALLOWED = new Set(["tests/unit/without-conflict-marker.test.ts"]);
 
 describe("no versioned conflict markers", () => {
   it("no tracked files load <<<<<<< / ======= / >>>>>>>", () => {

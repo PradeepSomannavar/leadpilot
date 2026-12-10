@@ -4468,7 +4468,7 @@ lib/auth/mfa-policy.ts (existe no HEAD, 3896 bytes): "A regra era uma linha sem 
 **Measures with:**
 
 ```bash
-node -e "...conta nome: em CONFERENCIAS_DE_SAIDA..." ; npx vitest run tests/unit/seguranca-lista-casa-com-a-cadeia.test.ts ; git show v1.0.0:lib/agent-engine/guardrails/before-send.ts | head -20
+node -e "...conta nome: em CONFERENCIAS_DE_SAIDA..." ; npx vitest run tests/unit/security-list-matches-chain.test.ts ; git show v1.0.0:lib/agent-engine/guardrails/before-send.ts | head -20
 ```
 
 **Deu:**
@@ -4479,7 +4479,7 @@ HEAD: 10 conferências, nesta ordem — stop, lgpd, pacing, messaging_window, sp
 
 **Suggestion:** - Chain of deterministic checks before each submission, in a fixed and versioned order — the first one that vetoes interrupts the others. The live list (and number) is at `lib/ai/guardrails/check-list.ts` and is what the agent screen shows; a test fails when the list and the actual string diverge. Each evaluation becomes a durable and auditable record — including those that prevent submission.
 
-**It becomes a test:** A new test is not worth it: `tests/unit/seguranca-lista-casa-com-a-cadeia.test.ts` already keeps the chain. The fix is for the prose to stop repeating the number that the code already publishes.
+**It becomes a test:** A new test is not worth it: `tests/unit/security-list-matches-chain.test.ts` already keeps the chain. The fix is for the prose to stop repeating the number that the code already publishes.
 
 ### L336 · FALSA · gravidade baixa · contagem
 

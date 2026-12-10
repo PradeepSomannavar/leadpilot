@@ -29,7 +29,7 @@ by organization, and `workers/media-derive-worker.ts` already knows how to read 
 
 **The problem.** `app/api/v1/ai/credentials/route.ts:36` validates with `z.enum(IDS_DE_PROVEDOR)`,
 derived from `lib/ai/points/providers.ts`. That list is matched to the execution registry by
-`tests/unit/provedores-x-registry.test.ts`, which reproves in both senses — and the sense that
+`tests/unit/providers-x-registry.test.ts`, which reproves in both senses — and the sense that
 catch is the first: *"the screen would offer a provider that every call would refuse with
 `llm_provider_unknown`"*. ElevenLabs does not perform conversation shifts. He **cannot** enter
 on that list.

@@ -2610,7 +2610,7 @@ knocking on a door that doesn't open — that would be the BUG-02 turning into a
 Zero internal vocabulary, no false statements about the reader's profile, and the next step
 offered. The barrier continues to hold: `crm_stages` with the target name → **0**.
 
-Guard at `tests/unit/recusa-para-o-modelo.test.ts` (5 tests). **Sabotage:** I returned the jargon to the
+Guard at `tests/unit/rejection-for-the-template.test.ts` (5 tests). **Sabotage:** I returned the jargon to the
 text → `expected [ 'crm_create_stage: "agent"', …(23) ] to deeply equal []`, accusing each term
 in each capacity. Restored: `5 passed`.
 

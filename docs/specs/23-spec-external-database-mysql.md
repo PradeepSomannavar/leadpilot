@@ -579,7 +579,7 @@ Three new routes under `/api/v1/external-db/connections/:id/` (API section defau
   naturally idempotent (repeating the same body records the same state — without `Idempotency-Key`).
   The `PUT` declares `requireSupportWrite()` BEFORE the effect (effect guard before clients
   service role — `lib/impersonate/support.ts:27-31`, CONFIRMED; the coverage test
-  effects (`tests/unit/suporte-cobertura-de-efeitos.test.ts`) scans the POST/PUT/PATCH/DELETE handlers,
+  effects (`tests/unit/support-effects-coverage.test.ts`) scans the POST/PUT/PATCH/DELETE handlers,
   CONFIRMED), uses the same `checkRateLimit` as the other writings, `ok()`/`fail()`,
   `X-Request-Id`, `organization_id` filter coming from the context (never from the body) and `audit()`
   with action `external_db_sources.updated` and COUNTS metadata (mode, number of sources), without

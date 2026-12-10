@@ -199,7 +199,7 @@ git show origin/main:.github/workflows/e2e.yml | grep -A4 'FORA_DO_CI:'
 
 O repositório embute guias em `.agents/skills/` (lidos por Codex, Cursor, OpenCode, Antigravity;
 o Claude Code lê o espelho em `.claude/skills/`). Carregue o guia quando o pedido casar, mesmo que
-a pessoa não saiba que ele existe — `tests/unit/skills-embutidas.test.ts` exige que este arquivo
+a pessoa não saiba que ele existe — `tests/unit/bundled-skills.test.ts` exige que este arquivo
 cite cada um:
 
 **Os cinco são checks obrigatórios** na branch protection da `main` — medido em 2026-08-14 @ `741c4ec8` (o comando exige permissão de **admin** no repositório: com token de contribuidor ele devolve `404`, medido em 2026-09-13):
@@ -548,7 +548,7 @@ regra de packaging acima se mudou o artefato que o self-hoster instala.
 
 O repositório embute guias em `.agents/skills/` — lidos por Codex, Cursor, OpenCode e
 Antigravity; o Claude Code lê o espelho em `.claude/skills/` (`pnpm skills:sync` regrava, e
-`tests/unit/skills-embutidas.test.ts` reprova divergência). Carregue o guia quando o pedido
+`tests/unit/bundled-skills.test.ts` reprova divergência). Carregue o guia quando o pedido
 casar, mesmo que a pessoa não saiba que ele existe. Fora de um clone (ou num clone antigo),
 `bash scripts/install-guides.sh` liga os guias nas pastas globais dos cinco CLIs:
 

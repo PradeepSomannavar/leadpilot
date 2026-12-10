@@ -159,7 +159,7 @@ The case of the NEGATIVE value came together — without the guard, `-30` would 
     `entrypoint.sh` of the scheduler for someone to forget to schedule — the defect that
     It has already cost `risk-watcher` and `routing-worker` months.
 
-Saved by `tests/unit/retencao-do-historico-de-captacao.test.ts` (10 cases).
+Saved by `tests/unit/retention-of-lead-capture-history.test.ts` (10 cases).
 Sabotado: removing `Math.max` from the floor, 2 cases fail.
 
 ## What the adversarial review thought (and what I got wrong)

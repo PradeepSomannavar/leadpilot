@@ -216,7 +216,7 @@ ESCOLHIDO viajando junto.
 after the change. This was no relief — the tests use a fake `pg.Pool` that
 does not respond to the binding query, so the read fails, the seam falls into default,
 and the observed behavior is as before. Green due to lack of coverage.
-`tests/unit/seam-respeita-o-binding.test.ts` closes the gap by measuring the argument
+`tests/unit/seam-respects-the-binding.test.ts` closes the gap by measuring the argument
 that arrives at the **model factory** — the only place that doesn't lie.
 
 ### Front 3 — OpenRouter (`2910c19f`)
@@ -442,7 +442,7 @@ In the same execution, what no gate saw appeared in the server log:
 `api_audit_log.resource_id` is uuid and the route sent `purpose` — the insert
 it failed with 22P02 and the audit, being fire-and-forget, swallowed it. No exchange of
 model was audited. Corrected on the same day (`resourceId` becomes the ID of the
-line), with guard at `tests/unit/provedores-x-registry.test.ts`.
+line), with guard at `tests/unit/providers-x-registry.test.ts`.
 
 And confirmation in the database, where the runtime reads:
 

@@ -85,7 +85,7 @@ lib/agent-engine/golden-candidates/stage-divergence_*.json
 # arrastaria skills locais de outros apps (Lina etc.) para o versionamento.
 # `.claude/skills/` é ESPELHO gerado de `.agents/skills/` (fonte única, lida
 # por Codex/Cursor/OpenCode/Antigravity); `pnpm skills:sync` regrava e
-# `tests/unit/skills-embutidas.test.ts` reprova divergência — inclusive uma
+# `tests/unit/bundled-skills.test.ts` reprova divergência — inclusive uma
 # skill nova que este arquivo esconda do `git add`.
 !.claude/skills/
 .claude/skills/*

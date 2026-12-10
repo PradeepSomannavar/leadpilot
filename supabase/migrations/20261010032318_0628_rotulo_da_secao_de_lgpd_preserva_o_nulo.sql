@@ -53,7 +53,7 @@
 --
 -- Evidência: `tests/invariants/label-of-section-not-invents-the-null.test.ts` (efeito
 -- no banco: nula continua nula, preenchida vira o rótulo) e
--- `tests/unit/rotulo-da-secao-de-lgpd-preserva-o-nulo.test.ts` (a última definição
+-- `tests/unit/label-of-section-of-lgpd-preserves-the-null.test.ts` (a última definição
 -- da cadeia e do baseline montam o `set` preservando o nulo; a 0619 segue intacta).
 
 create or replace function public.fn_lgpd_redigir_secoes_de_modulo()
