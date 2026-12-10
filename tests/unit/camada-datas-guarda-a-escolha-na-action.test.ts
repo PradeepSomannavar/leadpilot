@@ -11,7 +11,7 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 import { setDealDatesLayer } from "@/app/actions/settings/setLayerDealDates";
-import { CHAVE_DA_CAMADA } from "@/lib/calendar/preferencia-da-camada";
+import { CHAVE_DA_CAMADA } from "@/lib/calendar/layer-preference";
 import { invalidateUser } from "@/lib/auth/cache-curto";
 import { loadAuthUser } from "@/lib/auth/server";
 import { supportWriteError } from "@/lib/impersonate/support";

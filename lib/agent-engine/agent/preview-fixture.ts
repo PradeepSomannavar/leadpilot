@@ -4,7 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { createFakeRegistry } from '../edge/llm/providers';
-import { INTERNAL_CONSULTATION_MARKER } from './case-conversation/contexto';
+import { INTERNAL_CONSULTATION_MARKER } from './case-conversation/context';
 import { HUMAN_REQUEST_INSTRUCTION } from './proposta-sob-pedido';
 
 

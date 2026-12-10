@@ -85,7 +85,7 @@ curl -fsSL https://raw.githubusercontent.com/melgarafael/DeskcommCRM/main/hostga
 Or, if the operator already has the project on disk:
 
 ```bash
-cd /caminho/do/projeto && bash hostgator-setup-kit/diagnostico.sh
+cd /caminho/do/projeto && bash hostgator-setup-kit/diagnose.sh
 ```
 
 Exit codes: `0` not affected · `1` affected · `2` inconclusive (Docker stopped, stack
@@ -239,7 +239,7 @@ be a precondition, not bureaucracy.
 
 ```bash
 cd /caminho/do/projeto
-bash hostgator-setup-kit/diagnostico.sh | tee /root/antes-remediacao.txt
+bash hostgator-setup-kit/diagnose.sh | tee /root/antes-remediacao.txt
 docker compose -f docker-compose.prod.yml ps --format '{{.Service}}|{{.Image}}' >> /root/antes-remediacao.txt
 cp .env /root/.env.antes-remediacao        # o .env tem segredos: chmod 600
 chmod 600 /root/.env.antes-remediacao
@@ -287,7 +287,7 @@ it only restores to an empty database and, to a database with system tables, wit
 ### A4. Verify that the worker actually changed `[ENSAIADO]`
 
 ```bash
-bash hostgator-setup-kit/diagnostico.sh          # esperado: exit 0, "NÃO está afetada"
+bash hostgator-setup-kit/diagnose.sh          # esperado: exit 0, "NÃO está afetada"
 curl -s localhost:3000/api/v1/health | grep -o '"version":"[^"]*"'
 grep -E '^(APP|WORKER|SCHEDULER)_IMAGE=' .env    # as três na MESMA versão
 ```

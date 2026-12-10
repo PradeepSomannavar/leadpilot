@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createElement } from "react";
-import { ownerIdentity, ownerLabel } from "./identidade-do-responsavel";
+import { ownerIdentity, ownerLabel } from "./assignee-identity";
 
 describe("name or email, only in calendar presentation", () => {
   it("a valid name has priority and is normalized without exposing email", () => {

@@ -28,7 +28,7 @@ vi.mock("@/hooks/inbox/useConversationTags", () => ({
   useConversationTagVocabulary: () => ({ data: ["google", "vip"] }),
 }));
 const setColor = vi.fn();
-vi.mock("@/hooks/tags/useDefinirCorDaEtiqueta", () => ({
+vi.mock("@/hooks/tags/useSetTagColor", () => ({
   useSetTagColor: () => ({ definirCor: setColor }),
 }));
 

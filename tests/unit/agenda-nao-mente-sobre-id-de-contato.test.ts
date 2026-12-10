@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { listAppointments } from "@/lib/calendar/consulta";
+import { listAppointments } from "@/lib/calendar/query";
 import { crmListAppointments } from "@/lib/mcp/tools/agendamento";
 
 const ORG = "22222222-2222-4222-8222-222222222222";

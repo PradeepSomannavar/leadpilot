@@ -14,7 +14,7 @@ vi.mock("@/lib/leads/abre-card-adicional", () => ({
 import { openAdditionalPipelineCard } from "@/lib/leads/abre-card-adicional";
 import { transferToPipeline } from "@/lib/leads/transfere-para-o-funil";
 
-import { applyIntentDestination, routerProductPipelines } from "./destino-da-intencao";
+import { applyIntentDestination, routerProductPipelines } from "./intent-destination";
 
 const transfer = vi.mocked(transferToPipeline);
 const openAdditional = vi.mocked(openAdditionalPipelineCard);

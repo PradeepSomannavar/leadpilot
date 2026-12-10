@@ -100,7 +100,7 @@ describe("the conversation engine translates the SAME outcome", () => {
       customerServiceExpectation: vi.fn(async () => ({ quem: null, frase: "" })),
     }));
     const { notifyLeadOfEscalation: warnLeadEscalation } = await import(
-      "@/lib/agent-engine/agent/aviso-de-escalacao"
+      "@/lib/agent-engine/agent/escalation-notice"
     );
     return warnLeadEscalation({} as never, {
       tenantId: ORG,

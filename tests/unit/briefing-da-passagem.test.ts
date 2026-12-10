@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { buildHandoffSummary } from "@/lib/agent-engine/agent/human-handoff";
-import type { TurnDeclaration } from "@/lib/agent-engine/agent/declaracao";
+import type { TurnDeclaration } from "@/lib/agent-engine/agent/declaration";
 import {
   MIN_BRIEFING_LENGTH,
   buildHandoffBriefing,

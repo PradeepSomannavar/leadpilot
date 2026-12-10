@@ -40,7 +40,7 @@ does not connect from an IPv4 VPS — the installer recognizes it and refuses. T
 4. After installing, **one manual step remains that matters**: *Authentication › URL Configuration*
    → `Site URL = https://SEU_DOMÍNIO`, `Redirect URLs = https://SEU_DOMÍNIO/auth/confirm`. Without it
    the access e-mails go out with a link to `localhost:3000` (issues #431/#426). The installer
-   prints this pending item at the end; `hostgator-setup-kit/marca-emails.sh` fixes it later, with the token.
+   prints this pending item at the end; `hostgator-setup-kit/brand-emails.sh` fixes it later, with the token.
 
 ## What the free plan limits (and how to explain it)
 

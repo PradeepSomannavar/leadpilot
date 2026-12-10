@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   type AppointmentForGoogle,
   toGoogleEvent,
-} from "@/lib/calendar/google/evento";
+} from "@/lib/calendar/google/event";
 import {
   checkpoint,
   compare,

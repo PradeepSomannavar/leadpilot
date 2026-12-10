@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import type { NoticeChannel, DecisaoDePacing } from "@/lib/escalation/aviso-ao-suporte";
 
-import type { AppointmentNoticeDb, AppointmentNoticeDeps, AppointmentNoticeConfig, AppointmentDelivery } from "./aviso-de-agendamento";
-import { applyOwnerReminders, type ReminderAppointment, type OwnerReminderDb } from "./lembrete-ao-dono";
+import type { AppointmentNoticeDb, AppointmentNoticeDeps, AppointmentNoticeConfig, AppointmentDelivery } from "./appointment-notice";
+import { applyOwnerReminders, type ReminderAppointment, type OwnerReminderDb } from "./owner-reminder";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CHANNEL = "22222222-2222-4222-8222-222222222222";

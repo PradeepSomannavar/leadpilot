@@ -6,7 +6,7 @@ import { z } from "zod";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { PROVEDOR_GOOGLE } from "@/lib/calendar/tipos";
+import { PROVEDOR_GOOGLE } from "@/lib/calendar/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { translate as translateText } from "@/lib/i18n/dicionario";
 

@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 const VIEW = "calendar_selected_external_events";
 
 
-const OWNER = "lib/calendar/ocupacao-externa.ts";
+const OWNER = "lib/calendar/external-busy-time.ts";
 
 
 const CONSUMIDORES = ["app/app/agenda/page.tsx", "app/api/v1/agenda/agendamentos/route.ts"];
@@ -24,7 +24,7 @@ function filesDoRange(): string[] {
   return output.split("\n").filter(Boolean);
 }
 
-describe("Google occupation has ONE reading, and it is lib/calendar/ocupacao-externa.ts", () => {
+describe("Google occupation has ONE reading, and it is lib/calendar/external-busy-time.ts", () => {
   it("no app/ or lib/calendar/ file other than the owner names the view", () => {
     const range = filesDoRange();
 

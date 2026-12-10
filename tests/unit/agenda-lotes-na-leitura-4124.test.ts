@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { calendarProtectionSupabase, calendarProtection } from "@/lib/calendar/protecao-followup";
+import { calendarProtectionSupabase, calendarProtection } from "@/lib/calendar/protection-followup";
 import { IDS_PER_BATCH } from "@/lib/supabase/em-lotes";
 import { logger } from "@/lib/logger";
 

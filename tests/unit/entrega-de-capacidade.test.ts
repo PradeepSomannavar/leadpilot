@@ -5,7 +5,7 @@ import {
   OPERATOR_EQUIVALENT,
   capabilitiesDeliveredToOperator,
   catalogDeliveredToOperator,
-} from "@/lib/agent-engine/agent/entrega-de-capacidade";
+} from "@/lib/agent-engine/agent/capability-delivery";
 import { AGENT_TOOL_DEFS, buildOpeningMessage } from "@/lib/agent-engine/agent/inbound-turn";
 import type { LeadContext } from "@/lib/agent-engine/edge/crm/get-lead-context";
 import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";

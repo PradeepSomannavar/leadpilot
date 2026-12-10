@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { turnClassifiers } from "@/lib/agent-engine/agent/classificadores-do-turno";
+import { turnClassifiers } from "@/lib/agent-engine/agent/turn-classificadores";
 import {
   buildClassifierMessage,
   MESSAGES_FOR_STAGE,

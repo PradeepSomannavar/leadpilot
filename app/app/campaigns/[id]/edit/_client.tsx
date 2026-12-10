@@ -14,10 +14,10 @@ import {
   useEditCampaign,
   useCampaignTemplates,
   useAudiencePreview,
-} from "@/hooks/campaigns/useCampanhas";
+} from "@/hooks/campaigns/useCampaigns";
 import { channelLabel, useChannelSessions } from "@/hooks/channels/useChannelSessions";
 import { useT } from "@/hooks/i18n/useT";
-import { usePublishedAgents, useStages, usePipelines } from "@/hooks/campaigns/useDestinoDaCampanha";
+import { usePublishedAgents, useStages, usePipelines } from "@/hooks/campaigns/useCampaignDestination";
 import { PreviewWithValues } from "@/components/variables/PreviewWithValues";
 import { VariablePicker } from "@/components/variables/VariablePicker";
 

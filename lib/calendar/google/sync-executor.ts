@@ -7,9 +7,9 @@ import {
   appointmentAttendees,
   PREFIXO_PROPRIEDADE,
   type GoogleEvent,
-} from "./evento";
-import { removedAttendeeEmails, teamGuestEmails } from "./convidados-da-equipe";
-import { eventDealBlock } from "./contexto-do-negocio";
+} from "./event";
+import { removedAttendeeEmails, teamGuestEmails } from "./team-guests";
+import { eventDealBlock } from "./deal-context";
 import {
   compare,
   withContactRecordInvitation,
@@ -32,11 +32,11 @@ import {
   type CalendarFence,
 } from "./sync-store";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
-import { classifyGoogleError, type GoogleOperation } from "./erros";
+import { classifyGoogleError, type GoogleOperation } from "./errors";
 import { shouldCreateOpenSpace } from "./oauth";
 import { isOpenMeetEnabled } from "@/lib/schemas/settings";
 import { logger } from "@/lib/logger";
-import { emitChangeFromGoogle } from "./mudanca-vinda-do-google";
+import { emitChangeFromGoogle } from "./change-google-from";
 
 const OPERATION_BY_METHOD: Record<PendingWrite["method"], GoogleOperation> = {
   POST: "criar",

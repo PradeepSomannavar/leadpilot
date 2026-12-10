@@ -19,10 +19,10 @@ vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
 vi.mock("@/hooks/inbox/useTransferConversation", () => ({
   useTransferConversation: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-vi.mock("@/hooks/inbox/useContinuarPorOutroNumero", () => ({
+vi.mock("@/hooks/inbox/useContinueByOtherNumber", () => ({
   useContinueFromAnotherNumber: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-vi.mock("@/hooks/inbox/usePreviaDaTransferencia", () => ({
+vi.mock("@/hooks/inbox/useTransferPreview", () => ({
   useTransferPreview: () => preview.valor,
 }));
 vi.mock("@/hooks/channels/useChannelSessions", () => ({

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 
-import { callByPhone } from "@/hooks/leads/useParticipantesDoNegocio";
+import { callByPhone } from "@/hooks/leads/useDealParticipants";
 import { ApiError } from "@/lib/api/types";
 import type { apiClient } from "@/lib/api/client";
 

@@ -17,7 +17,7 @@ import { isProductBranding } from "@/lib/branding";
 import { useInstallationBranding } from "@/lib/branding/contexto";
 import { FOOTER_GROUP, sidebarGroups } from "@/lib/navigation/registry";
 import { groupClass, itemClass } from "@/lib/navigation/classes-estaveis";
-import { usePrefetchOnIntent } from "@/hooks/navigation/prefetchPorIntencao";
+import { usePrefetchOnIntent } from "@/hooks/navigation/prefetchByIntent";
 
 const KEY_GROUPS_CLOSED = "sidebar-grupos-fechados";
 

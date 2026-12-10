@@ -12,7 +12,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { createScheduledMessageSchema, isTimeInFuture } from "@/lib/scheduled-messages/schema";
-import { listVisibleScheduledMessages, queryPage, hasMorePages } from "@/lib/scheduled-messages/lista";
+import { listVisibleScheduledMessages, queryPage, hasMorePages } from "@/lib/scheduled-messages/list";
 
 export const dynamic = "force-dynamic";
 

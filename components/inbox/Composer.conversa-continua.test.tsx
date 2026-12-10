@@ -29,7 +29,7 @@ vi.mock("@/hooks/inbox/useCreateNote", () => ({
 vi.mock("@/hooks/inbox/useUploadMedia", () => ({
   useUploadMedia: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
-vi.mock("@/hooks/inbox/useRascunhoAssistido", () => ({
+vi.mock("@/hooks/inbox/useDraftAssisted", () => ({
   useAssistedDraft: () => ({ sugestao: null, invalidar: () => {} }),
 }));
 vi.mock("@/components/inbox/composer/DraftReplyButton", () => ({ DraftReplyButton: () => null }));

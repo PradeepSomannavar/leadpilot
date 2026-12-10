@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/hooks/i18n/useT";
-import { useExamplePhone } from "@/hooks/contacts/useTelefoneExemplo";
+import { useExamplePhone } from "@/hooks/contacts/usePhoneExample";
 import { loadTaskReminderPrefs, updateTaskReminderPrefs } from "@/app/actions/settings/updateTaskReminderPrefs";
 import {
   isValidLeadTime,

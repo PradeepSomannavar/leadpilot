@@ -9,12 +9,12 @@ import {
   PEOPLE_LIST_FIELDS,
   MIN_PEOPLE_LIST_ROLE,
   peopleListFailureReason,
-} from "@/lib/calendar/lista-de-pessoas";
-import { resolveDashboardOwner } from "@/lib/calendar/responsavel-do-painel";
+} from "@/lib/calendar/people-list";
+import { resolveDashboardOwner } from "@/lib/calendar/dashboard-assignee";
 import {
   OLD_GENERIC_NO_SLOTS_MESSAGE,
   dayWithoutWindowMessage,
-} from "@/lib/calendar/o-que-falta-no-dia";
+} from "@/lib/calendar/remaining-day-items";
 
 afterEach(cleanup);
 
@@ -183,7 +183,7 @@ describe("(c) the Attendant reads the list of people on the agenda", () => {
   });
 
   it("the agenda asks for the minimum list, not the team route", () => {
-    const hook = source("hooks/calendar/usePessoasDaAgenda.ts");
+    const hook = source("hooks/calendar/useCalendarUsers.ts");
 
     expect(hook).toContain("ROTA_DA_LISTA_DE_PESSOAS");
     expect(hook).not.toContain('apiClient.get<{ data: MembroDto[] }>("/api/v1/team")');
@@ -198,7 +198,7 @@ describe("(c) the Attendant reads the list of people on the agenda", () => {
     expect(notice).not.toBe("You don't have permission for this action.");
     expect(notice).not.toContain("You don't have permission for this action");
 
-    const hook = source("hooks/calendar/usePessoasDaAgenda.ts");
+    const hook = source("hooks/calendar/useCalendarUsers.ts");
     expect(hook).toContain("peopleListFailureReason");
   });
 });

@@ -20,7 +20,7 @@ vi.mock("@/hooks/inbox/useCreateNote", () => ({
 vi.mock("@/hooks/inbox/useUploadMedia", () => ({
   useUploadMedia: () => ({ mutateAsync: deps.uploadMutateAsync, isPending: false }),
 }));
-vi.mock("@/hooks/inbox/useRascunhoAssistido", () => ({
+vi.mock("@/hooks/inbox/useDraftAssisted", () => ({
   useAssistedDraft: () => ({ sugestao: undefined, invalidar: () => {} }),
 }));
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({

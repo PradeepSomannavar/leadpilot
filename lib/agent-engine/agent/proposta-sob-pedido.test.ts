@@ -1,7 +1,7 @@
 import type { FinishReason } from "ai";
 import { describe, expect, it } from "vitest";
 
-import { previewNeedsSilentTurnCorrection } from "./desfecho-da-previa";
+import { previewNeedsSilentTurnCorrection } from "./preview-outcome";
 import {
   HUMAN_REQUEST_INSTRUCTION,
   previewContinuesUntilProposal,

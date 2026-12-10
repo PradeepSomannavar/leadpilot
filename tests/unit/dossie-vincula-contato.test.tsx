@@ -20,11 +20,11 @@ vi.mock("@/hooks/contacts/useContactList", () => ({ useContactList }));
 type ModuleOfRelacionados = {
   relatedContactsKey: (leadId: string | null) => readonly string[];
 };
-vi.mock("@/hooks/leads/useContatosRelacionados", async () => {
-  const real = await vi.importActual<ModuleOfRelacionados>("@/hooks/leads/useContatosRelacionados");
+vi.mock("@/hooks/leads/useRelatedContacts", async () => {
+  const real = await vi.importActual<ModuleOfRelacionados>("@/hooks/leads/useRelatedContacts");
   return { ...real, useRelatedContacts: useContactsRelacionados };
 });
-vi.mock("@/hooks/leads/useParticipantesDoNegocio", () => ({
+vi.mock("@/hooks/leads/useDealParticipants", () => ({
   useAddParticipant: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useRemoveParticipant: () => ({ mutate: vi.fn(), isPending: false }),
   useAddByPhone: () => ({ mutateAsync: vi.fn(), isPending: false }),

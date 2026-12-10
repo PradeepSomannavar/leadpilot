@@ -3,7 +3,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
-import { useLeadProposals } from "./usePropostasDoLead";
+import { useLeadProposals } from "./useLeadProposals";
 
 vi.mock("@/lib/api/client");
 

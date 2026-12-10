@@ -11,7 +11,7 @@ import { useOperatorMetrics } from "@/hooks/ai/useOperatorMetrics";
 
 import { ModelPicker } from "./ModelPicker";
 import { ToolPicker } from "./ToolPicker";
-import { EXCLUDED_FROM_OPERATOR } from "@/lib/agent-engine/agent/entrega-de-capacidade";
+import { EXCLUDED_FROM_OPERATOR } from "@/lib/agent-engine/agent/capability-delivery";
 import type { Provider } from "@/hooks/ai/useCredentials";
 
 interface Props {

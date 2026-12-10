@@ -15,7 +15,7 @@ import { apiClient } from "@/lib/api/client";
 import { PencilSimple, Trash } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
 import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
-import { scheduledMessageOutcome, type Outcome } from "@/lib/scheduled-messages/desfecho";
+import { scheduledMessageOutcome, type Outcome } from "@/lib/scheduled-messages/outcome";
 
 interface Appointment {
   id: string;

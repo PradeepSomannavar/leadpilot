@@ -4,10 +4,10 @@ import { render, screen } from "@testing-library/react";
 import { DataExplorer } from "./DataExplorer";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
-vi.mock("@/hooks/external-db/useCatalogoExterno", () => ({
+vi.mock("@/hooks/external-db/useExternalCatalog", () => ({
   useExternalCatalog: () => ({ data: [], isLoading: false, isError: false, isSuccess: true }),
 }));
-vi.mock("@/hooks/external-db/useDadosExternos", () => ({
+vi.mock("@/hooks/external-db/useExternalData", () => ({
   useExternalData: () => ({ data: undefined, isLoading: false, isError: false }),
 }));
 

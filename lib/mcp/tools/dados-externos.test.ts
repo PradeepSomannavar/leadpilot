@@ -8,7 +8,7 @@ import { SourceNotAllowedError } from "@/lib/external-db/dialeto";
 import { InvalidReadError, buildQuery } from "@/lib/external-db/leitura";
 import type { ExternalConnection, ExternalTable } from "@/lib/external-db/types";
 import type { McpContext } from "@/lib/mcp/types";
-import { createImageProvenance } from "@/lib/agent-engine/agent/imagem-por-url";
+import { createImageProvenance } from "@/lib/agent-engine/agent/image-by-url";
 
 import { crmDescribeExternalData, crmQueryExternalData, externalEmptyReason } from "./dados-externos";
 

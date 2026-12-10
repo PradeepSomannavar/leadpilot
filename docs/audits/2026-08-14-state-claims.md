@@ -4953,8 +4953,8 @@ grep -rniE 'turing|cartesius|nvme 4|nvme 2' --include='*.md' --include='*.sh' . 
 ```
 
 ```
-hostgator-setup-kit/comecar.sh:125:    - Plano VPS Turing (ou superior) - 2 vCPU e 4 GB de RAM
-hostgator-setup-kit/comecar.sh:126:      O plano Cartesius (1 vCPU / 2 GB) NAO da conta
+hostgator-setup-kit/start.sh:125:    - Plano VPS Turing (ou superior) - 2 vCPU e 4 GB de RAM
+hostgator-setup-kit/start.sh:126:      O plano Cartesius (1 vCPU / 2 GB) NAO da conta
 hostgator-setup-kit/README.md:7 -> Turing
 docs/runbooks/waha-hostgator.md:18 -> Turing
 docs/specs/03-spec-whatsapp-waha.md:61 e :1940 -> Turing

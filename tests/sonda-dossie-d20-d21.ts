@@ -70,7 +70,7 @@ async function main(): Promise<void> {
     !!edit?.includes("a descrição") &&
     !["o título", "o valor", "a data prevista", "as tags"].some((n) => edit.includes(n));
   console.info(`D20.6 nomeia SÓ o campo alterado ... ${onlyDescription}`);
-  await page.screenshot({ path: "evidence/wave6-d20-editar-sem-fechar.png" });
+  await page.screenshot({ path: "evidence/wave6-d20-edit-without-close.png" });
 
   const beforeEmpty = await rowsOfTimeline(page);
   const stampBefore = sql(`select updated_at from crm_leads where id = '${lead}'`);
@@ -111,7 +111,7 @@ async function main(): Promise<void> {
   console.info(`D21.2 entrou sem recarregar ........ ${arrived} (${beforeD21.length} → ${afterD21.length})`);
   console.info(`D21.3 linhas marcadas "agora" ...... ${toAlive}`);
   console.info(`D21.4 canal ........................ ${await sheet.getAttribute("data-realtime-status")}`);
-  await page.screenshot({ path: "evidence/wave6-d21-outra-aba-ao-vivo.png" });
+  await page.screenshot({ path: "evidence/wave6-d21-other-tab-on-live.png" });
 
   await browser.close();
 }

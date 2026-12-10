@@ -7,7 +7,7 @@ import {
   noCandidateOutcome,
   previewNeedsSilentTurnCorrection,
   stepCapReached,
-} from "./desfecho-da-previa";
+} from "./preview-outcome";
 import { vetoReason, hasSuggestionForAttendant } from "./sugestao-de-resposta";
 
 const withoutCandidate = (over: Partial<Parameters<typeof noCandidateOutcome>[0]> = {}) =>

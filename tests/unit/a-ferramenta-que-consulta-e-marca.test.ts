@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import type * as AgendaConsulta from "@/lib/calendar/consulta";
-import type { AvailabilityQueryResult } from "@/lib/calendar/consulta";
+import type * as AgendaConsulta from "@/lib/calendar/query";
+import type { AvailabilityQueryResult } from "@/lib/calendar/query";
 import type { McpContext } from "@/lib/mcp/types";
 
 vi.mock("@/app/api/v1/agenda/agendamentos/_handler", () => ({
@@ -12,12 +12,12 @@ vi.mock("@/app/api/v1/agenda/agendamentos/_handler", () => ({
   cancelAppointmentHandler: vi.fn(),
 }));
 
-vi.mock("@/lib/calendar/consulta", async (original) => {
+vi.mock("@/lib/calendar/query", async (original) => {
   const real = await original<typeof AgendaConsulta>();
   return { ...real, organizationAvailableSlots: vi.fn(), listAppointments: vi.fn(), typeIdBySlug: vi.fn() };
 });
 
-const { organizationAvailableSlots: timesFreeOfOrg, typeIdBySlug: idOfTypeBySlug } = await import("@/lib/calendar/consulta");
+const { organizationAvailableSlots: timesFreeOfOrg, typeIdBySlug: idOfTypeBySlug } = await import("@/lib/calendar/query");
 const { crmFindAndBookAppointment } = await import("@/lib/mcp/tools/agendamento");
 const handlers = await import("@/app/api/v1/agenda/agendamentos/_handler");
 const { hasBookingTool: hasToolOfMarking } = await import("@/lib/agent-engine/agent/inbound-turn");

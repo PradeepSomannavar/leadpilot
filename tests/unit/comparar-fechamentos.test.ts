@@ -20,7 +20,7 @@ import {
   tokens,
   type CorpusConversation,
   type ClosingMessage,
-} from "@/lib/agent-engine/agent/opening/comparar-fechamentos";
+} from "@/lib/agent-engine/agent/opening/compare-fechamentos";
 import { CHECKPOINT_INSTRUCTION, type CheckpointContent } from "@/lib/agent-engine/agent/opening/checkpoint";
 import { DEFAULT_OUTPUT_CAP } from "@/lib/agent-engine/edge/llm/run-model-call";
 

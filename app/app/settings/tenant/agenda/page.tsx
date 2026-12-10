@@ -1,5 +1,5 @@
 import { SubpageHeader } from "@/components/settings/SubScreenHeader";
-import { calendarTitle } from "@/lib/calendar/apresentacao";
+import { calendarTitle } from "@/lib/calendar/presentation";
 import { redirect } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
@@ -9,10 +9,10 @@ import { createClient } from "@/lib/supabase/server";
 import { isCustomerByCalendarEnabled, isCalendarEditingByTeammatesEnabled, isOpenMeetEnabled } from "@/lib/schemas/settings";
 import { listSelectableChannels } from "@/lib/channels/selectable";
 import { channelStateLabel } from "@/lib/channels/estado";
-import { calendarOwnerLabels } from "@/lib/calendar/rotulos-dos-responsaveis";
-import { ownerLabel } from "@/lib/calendar/identidade-do-responsavel";
-import { reminderSendTemplates } from "@/lib/calendar/lembrete-por-modelo";
-import { APPOINTMENT_TYPE_COLUMNS } from "@/lib/calendar/consulta";
+import { calendarOwnerLabels } from "@/lib/calendar/assignee-labels";
+import { ownerLabel } from "@/lib/calendar/assignee-identity";
+import { reminderSendTemplates } from "@/lib/calendar/reminder-by-template";
+import { APPOINTMENT_TYPE_COLUMNS } from "@/lib/calendar/query";
 
 import { AppointmentTypesClient, type AppointmentTypeRow } from "./_client";
 

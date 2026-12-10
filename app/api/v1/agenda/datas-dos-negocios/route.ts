@@ -4,7 +4,7 @@ import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { layerItems, type DealWithDates } from "@/lib/calendar/datas-dos-negocios";
+import { layerItems, type DealWithDates } from "@/lib/calendar/deal-dates";
 import { translate } from "@/lib/i18n/dicionario";
 import { dealDateFields } from "@/lib/leads/campos-do-funil";
 import { RANGE_LIMIT } from "@/lib/kanban/calendario-do-funil";

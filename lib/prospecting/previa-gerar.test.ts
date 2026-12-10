@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ generate: vi.fn() }));
-vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({
+vi.mock("@/lib/agent-engine/agent/form-outreach", () => ({
   generateFormOutreach: mocks.generate,
 }));
 vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({ llmEdgeConfigFromEnv: () => ({}) }));

@@ -23,8 +23,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useT } from "@/hooks/i18n/useT";
-import { useTriggerStages } from "@/hooks/followup/useEtapasDeGatilho";
-import { useInstallTemplate } from "@/hooks/followup/useInstalarModelo";
+import { useTriggerStages } from "@/hooks/followup/useTriggerStages";
+import { useInstallTemplate } from "@/hooks/followup/useInstallTemplate";
 import {
   FOLLOWUP_TEMPLATES,
   templateHorizonMs,

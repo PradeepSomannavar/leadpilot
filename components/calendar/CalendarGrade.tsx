@@ -28,9 +28,9 @@ import {
 import {
   WEEKS_IN_MONTH_VIEW,
   firstDayOfMonthView,
-} from "@/lib/calendar/recorte-da-grade";
+} from "@/lib/calendar/grade-slice";
 import type { ScheduleClosure } from "@/lib/calendar/fechamentos-na-grade";
-import { localDayISO, instantFor, partsInTimeZone } from "@/lib/calendar/fuso";
+import { localDayISO, instantFor, partsInTimeZone } from "@/lib/calendar/time-zone";
 import { cn } from "@/lib/utils";
 import { useT } from "@/hooks/i18n/useT";
 
@@ -688,7 +688,7 @@ function VisaoDeMes({
 }) {
   const t = useT();
   const localeDaData = useDateLocale();
-  // O mesmo período que `_client.tsx` BUSCA — ver `lib/calendar/recorte-da-grade.ts`.
+  // O mesmo período que `_client.tsx` BUSCA — ver `lib/calendar/grade-slice.ts`.
   const primeiro = firstDayOfMonthView(ancora);
   // SEIS semanas sempre, mesmo quando o mês cabe em cinco.
   const semanas: Date[][] = Array.from({ length: WEEKS_IN_MONTH_VIEW }, (_, s) =>

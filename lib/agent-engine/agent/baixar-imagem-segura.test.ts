@@ -32,7 +32,7 @@ import {
   IMAGE_BYTE_CAP,
   type DownloadDeps,
   type NetworkResponse,
-} from "./baixar-imagem-segura";
+} from "./download-image-holds";
 
 
 

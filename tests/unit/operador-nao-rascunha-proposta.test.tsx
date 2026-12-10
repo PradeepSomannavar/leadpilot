@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { pickToolsFromMcp } from "@/lib/ai/runtime/tools";
-import { EXCLUDED_FROM_OPERATOR, operatorToolset } from "@/lib/agent-engine/agent/entrega-de-capacidade";
+import { EXCLUDED_FROM_OPERATOR, operatorToolset } from "@/lib/agent-engine/agent/capability-delivery";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 import { ToolPicker } from "@/app/app/ai/agents/[id]/_components/ToolPicker";
 import type { McpAuthResult } from "@/lib/mcp/auth";

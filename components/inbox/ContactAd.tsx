@@ -3,7 +3,7 @@
 import { format } from "date-fns";
 
 import { AdCard, type DisplayAd } from "@/components/inbox/AdCard";
-import { useAdHierarchy } from "@/hooks/contacts/useHierarquiaDoAnuncio";
+import { useAdHierarchy } from "@/hooks/contacts/useAdHierarchy";
 import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 

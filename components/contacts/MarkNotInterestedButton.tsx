@@ -12,7 +12,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { useMarkNotInterested } from "@/hooks/contacts/useSemInteresse";
+import { useMarkNotInterested } from "@/hooks/contacts/useNotInterested";
 import { useT } from "@/hooks/i18n/useT";
 import { cn } from "@/lib/utils";
 

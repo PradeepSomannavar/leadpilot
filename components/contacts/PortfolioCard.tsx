@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
-import { useContactPortfolio, useSetPortfolio } from "@/hooks/contacts/useCarteiraDoContato";
+import { useContactPortfolio, useSetPortfolio } from "@/hooks/contacts/useContactPortfolio";
 import { useT } from "@/hooks/i18n/useT";
 import { UsersThree } from "@/lib/ui/icons";
 import { memberLabel } from "@/lib/users/rotulo-do-atendente";

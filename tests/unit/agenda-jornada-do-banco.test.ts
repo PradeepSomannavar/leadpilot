@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readWorkingHoursFromDb, CUSTOMER_REJECTION_MESSAGE } from "@/lib/calendar/jornada";
+import { readWorkingHoursFromDb, CUSTOMER_REJECTION_MESSAGE } from "@/lib/calendar/working-hours";
 
 describe("what the bank actually returns", () => {
   it("`{}` — the DEFAULT of the column — becomes a valid journey without a published time", () => {

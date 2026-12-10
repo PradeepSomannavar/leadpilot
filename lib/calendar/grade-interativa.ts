@@ -1,5 +1,5 @@
 
-import { partsInTimeZone } from "@/lib/calendar/fuso";
+import { partsInTimeZone } from "@/lib/calendar/time-zone";
 
 export const CELL_STEP_MIN = 30;
 

@@ -9,7 +9,7 @@ import {
   buildSystemPrompt,
   NEUTRAL_PERSONA,
   type CaseData,
-} from "./contexto";
+} from "./context";
 
 const OPENING = "2026-03-10T12:00:00Z";
 const AFTER = "2026-03-10T18:30:00Z";

@@ -33,17 +33,17 @@ vi.mock("@/hooks/inbox/usePauseAiAttendance", () => ({
   usePauseAiAttendance: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
-vi.mock("@/hooks/inbox/useIaComDono", () => ({
+vi.mock("@/hooks/inbox/useAIWithOwner", () => ({
   useAiWithOwner: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-vi.mock("@/hooks/ai/useAutomaticoAtivo", () => ({
+vi.mock("@/hooks/ai/useAutomaticActive", () => ({
   useAutomationEnabled: () => ({ data: false }),
 }));
 vi.mock("@/hooks/contacts/usePersonalContact", () => ({
   useMarkPersonalContact: () => ({ mutate: markMutate, isPending: false }),
   useUnmarkPersonalContact: () => ({ mutate: uncheckMutate, isPending: false }),
 }));
-vi.mock("@/hooks/contacts/useCarteiraDoContato", () => ({
+vi.mock("@/hooks/contacts/useContactPortfolio", () => ({
   useContactPortfolio: () => ({ data: { dono_user_id: null }, isLoading: false }),
   useSetPortfolio: () => ({ mutate: vi.fn(), isPending: false }),
 }));
@@ -55,7 +55,7 @@ vi.mock("@/components/inbox/ReassignDialog", () => ({ ReassignDialog: () => null
 vi.mock("@/components/inbox/SnoozeButton", () => ({ SnoozeButton: () => null }));
 vi.mock("@/components/inbox/WindowBadge", () => ({ WindowBadge: () => null }));
 
-vi.mock("@/hooks/inbox/useEnderecoDaResposta", () => ({
+vi.mock("@/hooks/inbox/useReplyAddress", () => ({
   useReplyAddress: () => ({ data: undefined }),
 }));
 vi.mock("@/components/inbox/ConversationParticipants", () => ({

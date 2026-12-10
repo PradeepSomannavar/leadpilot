@@ -9,13 +9,13 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/hooks/channels/useChannelSessions", () => ({
   useChannelSessions: () => ({ data: [] }),
 }));
-vi.mock("@/hooks/ai/useAutomaticoAtivo", () => ({
+vi.mock("@/hooks/ai/useAutomaticActive", () => ({
   useAutomationEnabled: () => ({ data: false }),
 }));
 vi.mock("@/components/inbox/ConversationListItem", () => ({
   ConversationListItem: () => null,
 }));
-vi.mock("@/hooks/inbox/useMarcarComoExemplo", () => ({
+vi.mock("@/hooks/inbox/useMarkAsExample", () => ({
   useMarkAsExample: () => ({ alternar: () => undefined, salvando: false }),
 }));
 

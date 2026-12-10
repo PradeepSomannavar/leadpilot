@@ -11,7 +11,7 @@ import { contrastInTheme, classToken } from "@/tests/setup/contraste-do-utilitar
 vi.mock("@/hooks/channels/useChannelSessions", () => ({
   useChannelSessions: () => ({ data: [] }),
 }));
-vi.mock("@/hooks/ai/useAutomaticoAtivo", () => ({ useAutomationEnabled: () => ({ data: false }) }));
+vi.mock("@/hooks/ai/useAutomaticActive", () => ({ useAutomationEnabled: () => ({ data: false }) }));
 
 const { ConversationList } = await import("@/components/inbox/ConversationList");
 const { ConversationListItem } = await import("@/components/inbox/ConversationListItem");

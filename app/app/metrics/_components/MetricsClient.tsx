@@ -14,7 +14,7 @@ import { MonthlyGoalPanel, type GoalState } from "./MonthlyGoalPanel";
 import { LossesPanel } from "./LossesPanel";
 import { ForecastPanel } from "./ForecastPanel";
 import { TimeSeriesPanel } from "./SeriesPanel";
-import { useMonthlyGoals } from "@/hooks/metrics/useMetasDoMes";
+import { useMonthlyGoals } from "@/hooks/metrics/useMonthlyGoals";
 import { monthWindow, localMonth } from "@/lib/goals/periodo";
 import { useTeamMembers } from "@/hooks/team/useTeamMembers";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";

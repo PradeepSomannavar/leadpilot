@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { exceptionsTimeZone, exceptionInstants } from "./fechamentos-na-grade";
-import { availableSlots, type DateException } from "./horarios-livres";
+import { availableSlots, type DateException } from "./available-slots";
 
 const SP = "America/Sao_Paulo";
 const TOKYO = "Asia/Tokyo";

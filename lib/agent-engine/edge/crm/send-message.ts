@@ -2,10 +2,10 @@ import { assertAgentOperationPg, type AgentOperationContext } from '@/lib/ai/age
 import { assertApprovedReplyPg, type ApprovedReplyContext } from '@/lib/ai/replies/delivery';
 import { assertMeetingDeliveryPg, type MeetingDeliveryContext } from '@/lib/calendar/meet-delivery';
 import type { JobClaim } from '../../queue/claim';
-import { assertCalendarEffectPg } from '@/lib/calendar/efeito';
-import { CalendarSkipError } from '@/lib/calendar/escolha-no-envio';
-import { flowChoicePg } from '@/lib/calendar/escolha-no-envio-leitura';
-import { CalendarDeferredError } from '@/lib/calendar/protecao-followup';
+import { assertCalendarEffectPg } from '@/lib/calendar/effect';
+import { CalendarSkipError } from '@/lib/calendar/choice-in-send';
+import { flowChoicePg } from '@/lib/calendar/choice-in-send-read';
+import { CalendarDeferredError } from '@/lib/calendar/protection-followup';
 import { StaleServiceBoundaryError } from '@/lib/customer-service/fronteira';
 import { requireCurrentAutonomousTurn, requireCurrentServiceBoundary } from '@/lib/customer-service/fronteira-server';
 import { parseServiceBoundary } from '@/lib/customer-service/fronteira';

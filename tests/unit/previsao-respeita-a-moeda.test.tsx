@@ -2,12 +2,12 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import type { PipelineForecast } from "@/hooks/metrics/usePrevisaoFunil";
+import type { PipelineForecast } from "@/hooks/metrics/useForecastPipeline";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
 let data: PipelineForecast;
-vi.mock("@/hooks/metrics/usePrevisaoFunil", () => ({
+vi.mock("@/hooks/metrics/useForecastPipeline", () => ({
   usePipelineForecast: () => ({ data: data, isLoading: false, isError: false }),
 }));
 

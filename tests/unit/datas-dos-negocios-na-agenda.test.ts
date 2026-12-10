@@ -8,7 +8,7 @@ import {
   IN_PROGRESS_LABEL,
   MAX_IN_PROGRESS_DAYS_PER_DEAL,
   type DealWithDates,
-} from "@/lib/calendar/datas-dos-negocios";
+} from "@/lib/calendar/deal-dates";
 
 const PIPELINE = "funil-viagens";
 const STAGE = "Embarque confirmado";

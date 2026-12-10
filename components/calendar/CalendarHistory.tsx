@@ -14,10 +14,10 @@ import { cn } from "@/lib/utils";
 
 import { PersonAvatar } from "./PersonAvatar";
 import { trackColor } from "./palette";
-import { STATUS_LABEL } from "@/lib/calendar/tipos";
+import { STATUS_LABEL } from "@/lib/calendar/types";
 
 import type { Appointment, Person, AppointmentState } from "./types";
-import { wallDate } from "@/lib/calendar/fuso";
+import { wallDate } from "@/lib/calendar/time-zone";
 
 /** As quatro divisões do histórico. */
 const ABAS = [

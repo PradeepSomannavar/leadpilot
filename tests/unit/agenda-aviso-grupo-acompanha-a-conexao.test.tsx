@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AppointmentNoticeScreenState } from "@/lib/calendar/tela-do-aviso-de-agendamento";
+import type { AppointmentNoticeScreenState } from "@/lib/calendar/appointment-notice-screen";
 
 const { consulta: query, salvar: save, grupos: groups } = vi.hoisted(() => ({
   consulta: vi.fn(),
@@ -11,7 +11,7 @@ const { consulta: query, salvar: save, grupos: groups } = vi.hoisted(() => ({
 }));
 
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
-vi.mock("@/hooks/calendar/useAvisoDeAgendamento", () => ({
+vi.mock("@/hooks/calendar/useAppointmentNotice", () => ({
   APPOINTMENT_NOTICE_KEY: ["agenda-aviso-de-agendamento"],
   useAppointmentNotice: () => query(),
   useConnectionGroups: (id: string | null) => groups(id),

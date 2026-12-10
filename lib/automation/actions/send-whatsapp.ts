@@ -1,12 +1,12 @@
-import { assertCalendarEffectSupabase } from "@/lib/calendar/efeito";
-import { calendarProtectionSupabase } from "@/lib/calendar/protecao-followup";
+import { assertCalendarEffectSupabase } from "@/lib/calendar/effect";
+import { calendarProtectionSupabase } from "@/lib/calendar/protection-followup";
 import {
   CalendarSkipError,
   MOTIVO_DO_PULO,
   decideAtSend,
   readSendChoice,
   type SendChoice,
-} from "@/lib/calendar/escolha-no-envio";
+} from "@/lib/calendar/choice-in-send";
 import { registerAction } from "@/lib/automation/actions";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
 import { sendInstant } from "@/lib/automation/instante-do-envio";

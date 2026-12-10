@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { tagsForMatcher } from "@/lib/agent-engine/agent/etiquetas-do-matcher";
+import { tagsForMatcher } from "@/lib/agent-engine/agent/matcher-tags";
 import { matchSkills, type LoadedSkill } from "@/lib/agent-engine/agent/skills";
 
 const pool = new pg.Pool({

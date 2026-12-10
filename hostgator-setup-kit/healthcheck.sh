@@ -103,7 +103,7 @@ step "E-mails de acesso (confirmar conta e redefinir senha)"
 case "${NEXT_PUBLIC_SUPABASE_URL:-}" in
   https://*.supabase.co*)
     c_grn "✓ Supabase in the cloud — the emails are set up through the Management API."
-    c_dim "  The one that handles this is: bash hostgator-setup-kit/marca-emails.sh"
+    c_dim "  The one that handles this is: bash hostgator-setup-kit/brand-emails.sh"
     ;;
   "")
     c_ylw "⚠ NEXT_PUBLIC_SUPABASE_URL empty in .env — the topology can't be determined."

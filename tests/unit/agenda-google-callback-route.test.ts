@@ -4,8 +4,8 @@ import { NextRequest } from "next/server";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
-import { issueState } from "@/lib/calendar/google/estado";
-import { signBinding, NOME_DO_VINCULO } from "@/lib/calendar/google/vinculo";
+import { issueState } from "@/lib/calendar/google/state";
+import { signBinding, NOME_DO_VINCULO } from "@/lib/calendar/google/link";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined), isServiceRoleConfigured: vi.fn(() => true) }));
 

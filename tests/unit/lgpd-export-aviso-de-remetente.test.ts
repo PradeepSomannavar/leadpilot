@@ -6,7 +6,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mock.admin }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn() } }));
 import { collectExportData } from "@/lib/lgpd/export-collector";
 import { dataSubjectFileParts } from "@/lib/lgpd/copia-do-titular";
-import { REF_REMETENTE_LEMBRETE } from "@/lib/calendar/aviso-de-remetente";
+import { REF_REMETENTE_LEMBRETE } from "@/lib/calendar/sender-notice";
 
 type Tables = Database["public"]["Tables"];
 type Rows = { [T in keyof Tables]?: Partial<Tables[T]["Row"]>[] };

@@ -18,7 +18,7 @@ vi.mock("@/hooks/realtime/useRealtimeChannel", () => ({
     return { status: "subscribed" };
   },
 }));
-vi.mock("./eventos-do-negocio", () => ({
+vi.mock("./deal-events", () => ({
   fetchDealEvents: (leadId: string) => fakeDatabaseEvents(leadId),
 }));
 
@@ -30,7 +30,7 @@ import {
   nextState,
   type SeenState,
   type DealEvent,
-} from "./aviso-de-negocio";
+} from "./deal-notice";
 import { useCrmAlerts } from "./useCrmAlerts";
 
 const SALESPERSON = "vendedor-1";

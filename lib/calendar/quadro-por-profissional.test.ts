@@ -6,7 +6,7 @@ import {
   minuteOfDay,
   positionOnTimeline,
   isBoardAvailable,
-} from "./quadro-por-profissional";
+} from "./board-by-professional";
 
 const TIMEZONE = "America/Sao_Paulo";
 const DAY = "2026-09-16";

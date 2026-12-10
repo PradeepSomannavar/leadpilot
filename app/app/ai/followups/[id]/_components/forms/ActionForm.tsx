@@ -25,7 +25,7 @@ import { Plus, Trash } from "@/lib/ui/icons";
 import { isWildcard, catalogVariable, variablesFor } from "@/lib/variables/catalogo";
 import { usePipelines } from "@/hooks/webhooks/useWebhookSources";
 import { useMessageTemplates } from "@/hooks/inbox/useMessageTemplates";
-import { useApprovedFlowTemplates } from "@/hooks/followup/useModelosAprovadosDoFluxo";
+import { useApprovedFlowTemplates } from "@/hooks/followup/useFlowApprovedTemplates";
 import { useT } from "@/hooks/i18n/useT";
 
 import type { ConfigOf } from "./shared";

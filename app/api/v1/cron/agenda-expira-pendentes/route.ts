@@ -8,7 +8,7 @@ import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
 import { calendarSettingsSchema } from "@/lib/schemas/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { afterSlotReleased, sweepExpiredOffers } from "@/lib/calendar/encaixe-supabase";
+import { afterSlotReleased, sweepExpiredOffers } from "@/lib/calendar/waitlist-offer-supabase";
 import { authorizeCron } from "@/lib/auth/cron-auth";
 
 export const dynamic = "force-dynamic";

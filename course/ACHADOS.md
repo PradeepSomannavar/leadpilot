@@ -186,7 +186,7 @@ Group C: 16 items (final paragraph).
 
 **A34. Contacts: bulk "Preencher campo personalizado" takes a free-text internal field name, and the server saves any key.** Observation: a typo creates a field that no screen displays, and the action appears to succeed. Cause: `components/contacts/BulkContactsBar.tsx:290-297` and `app/api/v1/contacts/bulk/route.ts:187-198`. Fix: offer a selector of fields defined in the pipeline and reject unknown keys on the server. Verification: confirmed in code.
 
-**A35. Contacts: the "selecionar todos" checkbox selects items but does not deselect them.** Cause: `ContactsTable.tsx:222-236` calls `selecionarTodos`, which only adds to the selection (`hooks/contacts/useSelecaoEmLote.ts:32-38`). Fix: toggle the selection, clearing visible items if they are all selected. Verification: confirmed in code.
+**A35. Contacts: the "selecionar todos" checkbox selects items but does not deselect them.** Cause: `ContactsTable.tsx:222-236` calls `selecionarTodos`, which only adds to the selection (`hooks/contacts/useBulkSelection.ts:32-38`). Fix: toggle the selection, clearing visible items if they are all selected. Verification: confirmed in code.
 
 **A36. Contacts: the delete dialog says only "remove X e a conversa associada".** It does not warn that the customer's deals will be left without a customer (`crm_leads ON DELETE SET NULL`) or that messages disappear with the conversation. Cause: `ContactsTable.tsx:419`. Fix: list what will be deleted and what will be orphaned, as with appointments. Verification: the text was confirmed in code. The effect on `crm_leads` was not checked against the schema.
 
@@ -238,7 +238,7 @@ Group C: 16 items (final paragraph).
 
 **A60. Inbox: a newly added contact tag does not appear on the detail panel when the open conversation is not in the current list tab.** Reproduced twice: in Fila, with `?id=` for a conversation in Minhas, PATCH returns 200 and the tag is in the database, but the panel does not show it. It appears with `?filter=all`. Cause: not identified in this review; the panel probably reads from the tab's list cache. Fix: read the contact from the conversation's own query, not the list. Verification: reproduced; cause unconfirmed.
 
-**A61. Inbox: after "Assumir e responder" on a handoff card, "Assumida por <nome>" appears late or only after a reload.** Cause: `hooks/inbox/useClaimConversation.ts:22-23` and `:27-28` invalidate `["conversations"]` and `["conversation", id]`, but not `["passagens", id]` (`hooks/inbox/usePassagensDaConversa.ts:37`). Fix: invalidate `["passagens", conversation_id]` on success. Verification: confirmed in code and reproduced.
+**A61. Inbox: after "Assumir e responder" on a handoff card, "Assumida por <nome>" appears late or only after a reload.** Cause: `hooks/inbox/useClaimConversation.ts:22-23` and `:27-28` invalidate `["conversations"]` and `["conversation", id]`, but not `["passagens", id]` (`hooks/inbox/useConversationHandoffs.ts:37`). Fix: invalidate `["passagens", conversation_id]` on success. Verification: confirmed in code and reproduced.
 
 **A62. Inbox: list rows show only the contact's tags, never the conversation's tags.** Observation: people arriving through the Por etiqueta link see conversations with no visible tags, making the filter look broken. Cause: `components/inbox/ConversationListItem.tsx:172` (`c.tags`). Fix: combine conversation and contact tags in the row. Verification: confirmed in code.
 
@@ -289,7 +289,7 @@ Group C: 16 items (final paragraph).
 ## B · Minor cosmetic issues
 
 - **Radar:** "venceu em 2026-10-22" with an unformatted date (`RiskRadarList.tsx:157`); outdated comment about fixed windows (`lib/leads/risk-radar.ts:14`).
-- **Calendar:** the same statuses have different names: Confirmado/Realizado/Não compareceu in the list (`lib/calendar/tipos.ts:95-101`), and Agendado/Compareceu/Faltou on the detail screen (`DetalheDoCompromisso.tsx:194-199`).
+- **Calendar:** the same statuses have different names: Confirmado/Realizado/Não compareceu in the list (`lib/calendar/types.ts:95-101`), and Agendado/Compareceu/Faltou on the detail screen (`DetalheDoCompromisso.tsx:194-199`).
 - **Quick replies:** literal backticks and "fila de anexos" in the audio help (`TemplateFormDialog.tsx:396`, `:323`; also in Spanish, `lib/i18n/dicionario.ts:10960`); "Scripts salvos" (`app/app/templates/page.tsx:31`, `catalogo.ts:214`); `aria-label` "Templates de script" (`TemplateMenu.tsx:32`).
 - **Pipelines:** the technical slug stays next to the name after renaming ("Pacientes /pedidos", `app/app/kanban/_client.tsx:314`, `:590`); "neste pipeline" and an e-commerce placeholder in Novo Lead (`NewLeadDialog.tsx:353`); "custom fields" (`settings/tenant/pipelines/page.tsx:72`); the cooling-off card footer shows "em <etapa>" without elapsed time (`KanbanCard.tsx:314-316`).
 - **Contacts:** raw source labels such as "manual" and "import_csv" on the detail page (`[id]/_client.tsx:440`); "Customer 360" in the subtitle (`_client.tsx:193`); jargon in bulk and merge dialogs ("com auditoria por contato", "dono validado um a um", "vira registro de fusão", `BarraDeContatosEmLote.tsx:198-199`, `:238`); "Mudou de estágio" instead of "etapa" (`lib/leads/activity-vocabulary.ts:107`, `:223`, also visible in Activities); repeated sentence on the Carteira panel.
@@ -509,10 +509,10 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 ### aviso-de-agendamento
 
 - **D123 · code review.** Incorrect error text on the calendar screen: FRASE_DO_ERRO_DO_AVISO.canal_nao_aceita_aviso_livre says "...ela não serve para o aviso de caso." (lib/escalation/vocabulario-do-aviso.ts:79-80). Source: `(app/app/agenda/avisos/_components/AppointmentNotice.tsx:163-164,`.
-- **D124 · code review.** The key help lists only the origins 'IA, equipe ou Google Agenda' (AvisoDeAgendamento.tsx:259-261). Source: `(lib/calendar/google/mudanca-vinda-do-google.ts:1-12`.
+- **D124 · code review.** The key help lists only the origins 'IA, equipe ou Google Agenda' (AvisoDeAgendamento.tsx:259-261). Source: `(lib/calendar/google/change-google-from.ts:1-12`.
 - **D125 · code review.** The 'Conexão que envia os avisos' selector shows disconnected numbers without any indication (the only filter is aceitaMensagemLivre, AvisoDeAgendamento.tsx:124 and :209-213).
-- **D126 · code review.** In the 'Últimos avisos' list, 'Cancelado' is both the event type (TITULO_DO_EVENTO, AvisoDeAgendamento.tsx:55) and the delivery status (FRASE_DO_STATUS_DE_AGENDAMENTO.cancelado, lib/calendar/vocabulario-do-aviso-de-agendamento.ts:48).
-- **D127 · code review.** Deliveries held for the summary (para_o_resumo) have no date limit: represadasParaOResumo (lib/calendar/aviso-de-agendamento.ts:787-795) retrieves all of them, with no age filter.
+- **D126 · code review.** In the 'Últimos avisos' list, 'Cancelado' is both the event type (TITULO_DO_EVENTO, AvisoDeAgendamento.tsx:55) and the delivery status (FRASE_DO_STATUS_DE_AGENDAMENTO.cancelado, lib/calendar/appointment-notice-vocabulary.ts:48).
+- **D127 · code review.** Deliveries held for the summary (para_o_resumo) have no date limit: represadasParaOResumo (lib/calendar/appointment-notice.ts:787-795) retrieves all of them, with no age filter.
 
 ### conversoes
 
@@ -547,7 +547,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 - **D147 · code review.** "Copiar link" on an expired invitation copies a link that has already expired. Source: `(app/api/v1/team/invites/route.ts:50`.
 - **D148 · code review.** A revoked member still has an active role selector (TeamMembersClient.tsx:102 checks only canManage and whether the member is the current user). Source: `(app/api/v1/team/[user_id]/_shared.ts:58-59`.
 - **D149 · code review.** "Devolver acesso" does not fully undo the effects of revocation. Source: `(app/api/v1/team/[user_id]/reactivate/route.ts:81-84`.
-- **D150 · code review.** The "Disponível" toggle has different effects in two places. Source: `(lib/calendar/consulta.ts:259-263`.
+- **D150 · code review.** The "Disponível" toggle has different effects in two places. Source: `(lib/calendar/query.ts:259-263`.
 - **D151 · hypothesis.** The UI dialog promises "aparece para o membro sem sair da conta" (components/team/MemberInterfaceDialog.tsx:52), but there are no live updates.
 - **D152 · code review.** The on-duty badge uses a clock frozen when the screen opened (AttendantsClient.tsx:559, useMemo with no dependencies).
 - **D153 · code review.** The "Última atividade" column shows the last login date (last_sign_in_at), not the last activity (TeamMembersClient.tsx:85, 172-174).
@@ -597,7 +597,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 
 - **D180 · code review.** For an attendant, the "Empresa" row in the "Meta do mês" card shows an incorrect sales count. /api/v1/metrics/metas counts won deals using the requester's access (app/api/v1/metrics/metas/route.ts:162-168), and crm_leads_select lets an agent see only their own and unassigned deals…
 - **D181 · code review; complements A55.** A viewer (read-only) cannot open Performance: the page has no minRole (lib/navigation/catalogo.ts:846-853), but the APIs require agent (app/api/v1/metrics/attendants/route.ts:60).
-- **D182 · code review.** The Performance card can remain stale for up to 30 seconds after a goal is corrected: useMetasDoMes has staleTime 30_000 (hooks/metrics/useMetasDoMes.ts:42-47), the cache is global (app/providers.tsx), and definirMetaMensal does not clear ['metrics','metas'] (it only calls revalidatePath,…
+- **D182 · code review.** The Performance card can remain stale for up to 30 seconds after a goal is corrected: useMetasDoMes has staleTime 30_000 (hooks/metrics/useMonthlyGoals.ts:42-47), the cache is global (app/providers.tsx), and definirMetaMensal does not clear ['metrics','metas'] (it only calls revalidatePath,…
 - **D183 · code review.** On the Sales Goal screen, the "Mês" selector does not reload anything. Source: `(app/app/settings/metas/_form.tsx:44-45,`.
 - **D184 · code review.** The mfa_required error that the action can return (definirMetaMensal.ts:87) is missing from ERRO_EM_PORTUGUES (_form.tsx:25-31).
 - **D185 · code review.** On the setup screen, the month comes from the SERVER clock (page.tsx:39, mesLocal() with new Date() on the server). Source: `(MetricsClient.tsx:67`.

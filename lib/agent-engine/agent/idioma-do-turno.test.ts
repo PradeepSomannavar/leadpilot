@@ -6,22 +6,22 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_TIME_ZONE } from "@/lib/time/fusos";
 import type { Queryable } from "../queue/queue";
 import { CHECKPOINT_INSTRUCTION, closingInstruction } from "./opening/checkpoint";
-import { DECLARATION_INSTRUCTION, declarationInstruction } from "./declaracao";
+import { DECLARATION_INSTRUCTION, declarationInstruction } from "./declaration";
 import {
   INTERNAL_CONSULTATION_INSTRUCTION,
   NEUTRAL_PERSONA,
   internalConsultationInstruction,
   buildSystemPrompt,
   neutralPersona,
-} from "./case-conversation/contexto";
-import { organizationFacts } from "./fatos-da-organizacao";
+} from "./case-conversation/context";
+import { organizationFacts } from "./organization-facts";
 import {
   ITEM_1_PT_PHRASES,
   localizedBlocks,
   languageDirective,
   localizedTools,
   engineLanguage,
-} from "./idioma-do-turno";
+} from "./turn-language";
 import {
   AGENT_TOOL_DEFS,
   AUTHORSHIP_SYSTEM_BLOCK,

@@ -7,7 +7,7 @@ import {
   GRID_WINDOW,
 } from "@/components/calendar/CalendarGrade";
 import type { Appointment, Person } from "@/components/calendar/types";
-import { partsInTimeZone } from "@/lib/calendar/fuso";
+import { partsInTimeZone } from "@/lib/calendar/time-zone";
 
 afterEach(cleanup);
 

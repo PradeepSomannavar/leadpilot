@@ -2,7 +2,7 @@ import type { ProspectingDelivery } from "@/lib/prospecting/guard";
 import type { AgentOperationContext } from "@/lib/ai/agents/operation";
 import type { ApprovedReplyContext } from "@/lib/ai/replies/delivery";
 import type { MeetingDeliveryContext, MeetingBookingContext } from "@/lib/calendar/meet-delivery";
-import type { ProactiveContext } from "@/lib/calendar/efeito";
+import type { ProactiveContext } from "@/lib/calendar/effect";
 import type { ServiceOrigin } from "@/lib/customer-service/origem";
 import type { ServiceBoundary } from "@/lib/customer-service/fronteira";
 /** Shared types for `app/api/v1/<resource>/_handler.ts` core functions. */

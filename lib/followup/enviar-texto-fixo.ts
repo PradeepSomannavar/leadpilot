@@ -1,9 +1,9 @@
 import {sendWithLedger,supabaseSendLedger} from "@/lib/agent-engine/edge/crm/send-ledger";
 import { randomUUID } from "node:crypto";
-import { assertCalendarEffectSupabase } from "@/lib/calendar/efeito";
-import { CalendarDeferredError } from "@/lib/calendar/protecao-followup";
-import { CalendarSkipError, MOTIVO_DO_PULO } from "@/lib/calendar/escolha-no-envio";
-import { flowChoice } from "@/lib/calendar/escolha-no-envio-leitura";
+import { assertCalendarEffectSupabase } from "@/lib/calendar/effect";
+import { CalendarDeferredError } from "@/lib/calendar/protection-followup";
+import { CalendarSkipError, MOTIVO_DO_PULO } from "@/lib/calendar/choice-in-send";
+import { flowChoice } from "@/lib/calendar/choice-in-send-read";
 import { parseServiceBoundary, StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
 import { assertServiceBoundarySupabase } from "@/lib/customer-service/origem";
 import type { SupabaseClient } from "@supabase/supabase-js";

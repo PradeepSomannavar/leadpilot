@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import type { ScheduleClosure } from "@/lib/calendar/fechamentos-na-grade";
-import { localDayISO } from "@/lib/calendar/fuso";
+import { localDayISO } from "@/lib/calendar/time-zone";
 import { apiClient } from "@/lib/api/client";
 
 const DAY_MS = 86_400_000;

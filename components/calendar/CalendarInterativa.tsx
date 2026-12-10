@@ -8,9 +8,9 @@ import { differenceInMinutes, format } from "date-fns";
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";
-import { useAvailableSlots } from "@/hooks/calendar/useHorariosLivres";
-import { useAvailableSlotsByPerson } from "@/hooks/calendar/useHorariosLivresPorPessoa";
-import { useRescheduleAppointment } from "@/hooks/calendar/useRemarcarAgendamento";
+import { useAvailableSlots } from "@/hooks/calendar/useAvailableSlots";
+import { useAvailableSlotsByPerson } from "@/hooks/calendar/useAvailableSlotsByPerson";
+import { useRescheduleAppointment } from "@/hooks/calendar/useRescheduleAppointment";
 import type { ScheduleClosure } from "@/lib/calendar/fechamentos-na-grade";
 import type { ScheduleLockReason } from "@/lib/calendar/grade-interativa";
 import { cn } from "@/lib/utils";
@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 import { CalendarGrid, GRID_WINDOW } from "./CalendarGrade";
 import { BoardByProfessional } from "./BoardByProfessional";
 import type { Appointment, Person, CalendarView } from "./types";
-import { wallDate, localDayISO } from "@/lib/calendar/fuso";
+import { wallDate, localDayISO } from "@/lib/calendar/time-zone";
 
 /**
  * A AGENDA QUE RESPONDE — o que liga a grade à disponibilidade real e ao

@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { DENSITY_KEY, useBoardDensity } from "./useDensidadeDoQuadro";
+import { DENSITY_KEY, useBoardDensity } from "./useBoardDensity";
 
 describe("board density hook", () => {
   beforeEach(() => {

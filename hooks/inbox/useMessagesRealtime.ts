@@ -2,8 +2,8 @@
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { useRealtimeChannel } from "@/hooks/realtime/useRealtimeChannel";
-import { useSafetyRefetch } from "@/hooks/realtime/useRefetchDeSeguranca";
-import { scheduleConversationReload } from "@/hooks/inbox/recargaDasConversas";
+import { useSafetyRefetch } from "@/hooks/realtime/useSecurityRefetch";
+import { scheduleConversationReload } from "@/hooks/inbox/conversationReload";
 import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import type { Message } from "@/lib/types/messaging";

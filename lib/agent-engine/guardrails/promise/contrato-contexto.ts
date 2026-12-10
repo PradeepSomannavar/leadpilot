@@ -1,6 +1,6 @@
 
 import { scrubMessage } from '@/lib/sentry/scrub';
-import type { CustomerServiceContext } from '../../agent/contexto-do-atendimento';
+import type { CustomerServiceContext } from '../../agent/customer-service-context';
 import { projectCustomerServiceContext } from './projecao-atendimento';
 
 export interface FactualBundle {

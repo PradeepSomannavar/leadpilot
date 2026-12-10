@@ -19,7 +19,7 @@ import {
   LEAD_TRIGGER_EVENTS,
 } from "@/lib/schemas/webhooks";
 import { logger } from "@/lib/logger";
-import { readSendChoice } from "@/lib/calendar/escolha-no-envio";
+import { readSendChoice } from "@/lib/calendar/choice-in-send";
 import { hideMetaProofInResponse } from "@/lib/leads/prova-meta-lead-submitted";
 
 export const AUTOMATION_CONSUMER_KEY = "automation-rules";

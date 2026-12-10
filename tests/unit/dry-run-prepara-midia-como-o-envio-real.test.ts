@@ -12,7 +12,7 @@ import { SPINNING_DEFAULTS } from "@/lib/agent-engine/spinning/defaults";
 import {
   MEDIA_TEST_FOLDER,
   prepareProductPhotos,
-} from "@/lib/agent-engine/agent/fotos-do-produto";
+} from "@/lib/agent-engine/agent/product-photos";
 import {
   applyPreviewPolicy,
   newPreviewResult,

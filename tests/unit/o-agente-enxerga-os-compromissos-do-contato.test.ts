@@ -4,7 +4,7 @@ import {
   MAX_APPOINTMENTS_IN_BLOCK,
   contactAppointments,
   renderAppointments,
-} from "@/lib/agent-engine/agent/compromissos-do-contato";
+} from "@/lib/agent-engine/agent/contact-appointments";
 import { ritualBlocks } from "@/lib/agent-engine/agent/inbound-turn";
 
 const ORG = "org-1";

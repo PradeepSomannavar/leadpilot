@@ -24,7 +24,7 @@ vi.mock("@/hooks/inbox/useMessagesRealtime", () => ({
   }),
 }));
 vi.mock("@/hooks/inbox/useConversationNotes", () => ({ useConversationNotes: () => [] }));
-vi.mock("@/hooks/inbox/usePassagensDaConversa", () => ({
+vi.mock("@/hooks/inbox/useConversationHandoffs", () => ({
   useConversationHandoffs: () => state.passagens,
 }));
 vi.mock("@/hooks/inbox/useClaimConversation", () => ({

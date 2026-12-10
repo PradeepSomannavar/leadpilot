@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useContactList } from "@/hooks/contacts/useContactList";
 import { useBulkContacts, type BulkContactAction } from "@/hooks/contacts/useBulkContacts";
-import { useBulkSelection } from "@/hooks/contacts/useSelecaoEmLote";
+import { useBulkSelection } from "@/hooks/contacts/useBulkSelection";
 import { ContactsTable } from "@/components/contacts/ContactsTable";
 import { BulkContactsBar } from "@/components/contacts/BulkContactsBar";
 import { TagDot } from "@/components/tags/TagPoint";

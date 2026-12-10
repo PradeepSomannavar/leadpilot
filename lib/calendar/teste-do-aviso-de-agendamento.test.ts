@@ -4,7 +4,7 @@ import type { NoticeChannel } from "@/lib/escalation/aviso-ao-suporte";
 import type { TestNoticeDeps } from "@/lib/escalation/aviso-de-teste";
 import { decideSpacing } from "@/lib/agent-engine/pacing/ledger-supabase";
 
-import { MAX_GROUP_WAIT_MS, sendAppointmentNoticeTest } from "./teste-do-aviso-de-agendamento";
+import { MAX_GROUP_WAIT_MS, sendAppointmentNoticeTest } from "./appointment-notice-test";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CHANNEL = "22222222-2222-4222-8222-222222222222";

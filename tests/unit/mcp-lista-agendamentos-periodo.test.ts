@@ -2,15 +2,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import type * as AgendaConsulta from "@/lib/calendar/consulta";
+import type * as AgendaConsulta from "@/lib/calendar/query";
 import type { McpContext } from "@/lib/mcp/types";
 
-vi.mock("@/lib/calendar/consulta", async (original) => {
+vi.mock("@/lib/calendar/query", async (original) => {
   const real = await original<typeof AgendaConsulta>();
   return { ...real, listAppointments: vi.fn() };
 });
 
-const { listAppointments: listAppointments } = await import("@/lib/calendar/consulta");
+const { listAppointments: listAppointments } = await import("@/lib/calendar/query");
 const { crmListAppointments } = await import("@/lib/mcp/tools/agendamento");
 
 const OWNER = "11111111-1111-4111-8111-111111111111";

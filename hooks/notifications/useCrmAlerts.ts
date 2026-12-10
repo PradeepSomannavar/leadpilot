@@ -11,7 +11,7 @@ import {
   nextState,
   type DealNotice,
   type SeenState,
-} from "./aviso-de-negocio";
+} from "./deal-notice";
 import { useRealtimeChannel } from "@/hooks/realtime/useRealtimeChannel";
 import { deliverNotice } from "@/lib/notifications/deliver";
 import { mentionTargetsUser, readableMentionText } from "@/lib/notifications/mentions";
@@ -19,7 +19,7 @@ import {
   clearMentionsFromList,
   markMentionedConversation,
 } from "@/lib/notifications/mencao-na-lista";
-import { fetchDealEvents } from "./eventos-do-negocio";
+import { fetchDealEvents } from "./deal-events";
 
 function str(v: unknown): string | null {
   return typeof v === "string" && v.length > 0 ? v : null;

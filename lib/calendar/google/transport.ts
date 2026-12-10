@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { conferenceSchema, meetVideoUrl } from "./meet";
-import type { GoogleEvent } from "./evento";
+import type { GoogleEvent } from "./event";
 import type { SyncCursor } from "./sync-model";
 
 const endpoint = "https://www.googleapis.com/calendar/v3";

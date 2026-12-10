@@ -7,7 +7,7 @@ import {
   MS_PER_CHARACTER,
   effectiveHumanDelay,
   calculateHumanDelay,
-} from "@/lib/agent-engine/agent/atraso-humano";
+} from "@/lib/agent-engine/agent/human-delay";
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
 import { effectiveKnobs } from "@/lib/ai/pacing-knobs";
 

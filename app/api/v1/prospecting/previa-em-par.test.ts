@@ -25,7 +25,7 @@ vi.mock("@/lib/prospecting/store", () => ({
   withProspectingLock: vi.fn(),
 }));
 vi.mock("@/lib/prospecting/site-enrich", () => ({ enrichPendingSites: deps.enriquecer }));
-vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({
+vi.mock("@/lib/agent-engine/agent/form-outreach", () => ({
   generateFormOutreach: deps.generate,
 }));
 

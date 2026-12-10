@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isOurEvent, googleEventId } from "@/lib/calendar/google/escrita";
+import { isOurEvent, googleEventId } from "@/lib/calendar/google/write";
 
 import {
   type AppointmentForGoogle,
@@ -10,7 +10,7 @@ import {
   fromGoogleEvent,
   toGoogleEvent,
   appointmentAttendees,
-} from "@/lib/calendar/google/evento";
+} from "@/lib/calendar/google/event";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const APPOINTMENT = "22222222-2222-4222-8222-222222222222";

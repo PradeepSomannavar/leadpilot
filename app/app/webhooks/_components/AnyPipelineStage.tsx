@@ -9,7 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { stagesByPipeline, stageName, useTriggerStages } from "@/hooks/followup/useEtapasDeGatilho";
+import { stagesByPipeline, stageName, useTriggerStages } from "@/hooks/followup/useTriggerStages";
 import { useT } from "@/hooks/i18n/useT";
 
 /**

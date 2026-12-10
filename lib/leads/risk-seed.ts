@@ -1,4 +1,4 @@
-import { calendarProtectionSupabase } from "@/lib/calendar/protecao-followup";
+import { calendarProtectionSupabase } from "@/lib/calendar/protection-followup";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { fetchInBatches } from "@/lib/supabase/em-lotes";

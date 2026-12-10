@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { ModelMessage } from "ai";
 
-import { renderAppointments } from "@/lib/agent-engine/agent/compromissos-do-contato";
-import { calendarAtClose } from "@/lib/agent-engine/agent/opening/agenda-no-fechamento";
+import { renderAppointments } from "@/lib/agent-engine/agent/contact-appointments";
+import { calendarAtClose } from "@/lib/agent-engine/agent/opening/calendar-in-closing";
 
 const reserve = {
   id: "reserva-1",

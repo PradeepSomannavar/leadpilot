@@ -2,7 +2,7 @@ import { assertAgentOperationPg, type AgentOperationContext } from "@/lib/ai/age
 import { assertApprovedReplyPg } from "@/lib/ai/replies/delivery";
 import { assertMeetingDeliveryPg } from "@/lib/calendar/meet-delivery";
 import { claimOfJob } from "@/lib/agent-engine/queue/claim";
-import { withCalendarEffect, guardCalendarEffect } from "@/lib/calendar/efeito";
+import { withCalendarEffect, guardCalendarEffect } from "@/lib/calendar/effect";
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { Queryable, JobRow } from "@/lib/agent-engine/queue/queue";
 import type { ToolSet } from "@/lib/agent-engine/edge/llm/run-model-call";

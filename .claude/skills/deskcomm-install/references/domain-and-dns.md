@@ -64,5 +64,5 @@ On those VPSs, every `docker compose ... up -d` takes **both** compose files (se
 
 Run `bash hostgator-setup-kit/install.sh` again, fix `DOMAIN` using the number on the
 review screen, and point the new domain's A record. The access e-mail links must
-follow: with the Supabase token, `bash hostgator-setup-kit/marca-emails.sh` rewrites Site URL and
+follow: with the Supabase token, `bash hostgator-setup-kit/brand-emails.sh` rewrites Site URL and
 Redirect URLs.

@@ -1,7 +1,7 @@
 "use client";
 
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
-import { useContactPortfolio } from "@/hooks/contacts/useCarteiraDoContato";
+import { useContactPortfolio } from "@/hooks/contacts/useContactPortfolio";
 import { useT } from "@/hooks/i18n/useT";
 import { portfolioState, isPortfolioBannerVisible } from "@/lib/portfolio/tela";
 import { UsersThree } from "@/lib/ui/icons";

@@ -14,8 +14,8 @@ vi.mock("@/hooks/contacts/useContact", () => ({
 vi.mock("@/hooks/contacts/useContactList", () => ({
   useContactList: () => ({ data: { pages: [{ data: [] }] }, isLoading: false }),
 }));
-vi.mock("@/hooks/leads/useContatosRelacionados", () => ({ useRelatedContacts: useContactsRelacionados }));
-vi.mock("@/hooks/leads/useParticipantesDoNegocio", () => ({
+vi.mock("@/hooks/leads/useRelatedContacts", () => ({ useRelatedContacts: useContactsRelacionados }));
+vi.mock("@/hooks/leads/useDealParticipants", () => ({
   useAddParticipant: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useRemoveParticipant: () => ({ mutate: vi.fn(), isPending: false }),
   useAddByPhone: () => ({ mutateAsync: callByPhone, isPending: false }),

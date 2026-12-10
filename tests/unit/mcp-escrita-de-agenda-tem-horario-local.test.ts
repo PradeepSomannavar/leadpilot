@@ -6,12 +6,12 @@ vi.mock("@/app/api/v1/agenda/agendamentos/_handler", () => ({
   cancelAppointmentHandler: vi.fn(),
   bookAppointmentHandler: vi.fn(),
 }));
-vi.mock("@/lib/calendar/consulta", async (original) => ({
-  ...(await original<typeof import("@/lib/calendar/consulta")>()),
+vi.mock("@/lib/calendar/query", async (original) => ({
+  ...(await original<typeof import("@/lib/calendar/query")>()),
   typeIdBySlug: vi.fn(),
 }));
 const h = await import("@/app/api/v1/agenda/agendamentos/_handler");
-const query = await import("@/lib/calendar/consulta");
+const query = await import("@/lib/calendar/query");
 const tools = await import("@/lib/mcp/tools/agendamento");
 const id = "99999999-0000-4000-8000-000000000001";
 const r = {

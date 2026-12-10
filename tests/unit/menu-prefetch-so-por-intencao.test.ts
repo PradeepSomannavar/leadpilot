@@ -46,7 +46,7 @@ describe("#3170 — menu does not prefetch the entire tree", () => {
   }
 
   it("the hook that turns off automatic prefetch exists and is from the navigation module", () => {
-    const text = source("hooks/navigation/prefetchPorIntencao.ts");
+    const text = source("hooks/navigation/prefetchByIntent.ts");
     expect(text).toContain("export function usePrefetchOnIntent");
     expect(text).toContain("prefetch: false as const");
     expect(text).toContain("router.prefetch(href)");

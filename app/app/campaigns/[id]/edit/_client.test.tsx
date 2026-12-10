@@ -34,7 +34,7 @@ const CAMPAIGN = {
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (key: string) => key }));
-vi.mock("@/hooks/campaigns/useCampanhas", () => ({
+vi.mock("@/hooks/campaigns/useCampaigns", () => ({
   useCampaign: () => ({ data: CAMPAIGN, isLoading: false }),
   useEditCampaign: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useAudiencePreview: () => preview,
@@ -45,7 +45,7 @@ vi.mock("@/hooks/channels/useChannelSessions", () => ({
   useChannelSessions: () => ({ data: [], isLoading: false }),
   channelLabel: (c: { display_name?: string | null }) => c.display_name ?? "Unnamed number",
 }));
-vi.mock("@/hooks/campaigns/useDestinoDaCampanha", () => ({
+vi.mock("@/hooks/campaigns/useCampaignDestination", () => ({
   usePipelines: () => ({ data: [], isLoading: false }),
   useStages: () => ({ data: [], isLoading: false }),
   usePublishedAgents: () => ({ data: [], isLoading: false }),

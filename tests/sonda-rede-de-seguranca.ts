@@ -76,7 +76,7 @@ async function main(): Promise<void> {
   };
   console.info(`2. a rede CUROU? ${after.apareceu ? "SIM — o card apareceu sem reload" : "NÃO ← a tela segue congelada"}`);
   console.info(`3. a rede DENUNCIOU? divergências ${before.divergencias} → ${after.divergencias}`);
-  await page.screenshot({ path: "evidence/wave7-rede-de-seguranca.png" });
+  await page.screenshot({ path: "evidence/wave7-security-network.png" });
 
   await browser.close();
 }

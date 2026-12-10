@@ -1,4 +1,4 @@
-import { hasNoVisibleContent } from "./conteudo-visivel";
+import { hasNoVisibleContent } from "./visible-content";
 
 
 export function splitIntoBubbles(text: string, maxChars: number): string[] {

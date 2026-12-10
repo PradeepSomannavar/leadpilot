@@ -13,7 +13,7 @@ const deps = vi.hoisted(() => ({
   previewReceita: vi.fn(),
 }));
 
-vi.mock("@/hooks/external-db/useReceitasDaConexao", () => ({
+vi.mock("@/hooks/external-db/useConnectionRecipes", () => ({
   useConnectionRecipes: deps.useReceitasDaConexao,
   saveRecipes: deps.salvarReceitas,
   previewRecipe: deps.previewReceita,

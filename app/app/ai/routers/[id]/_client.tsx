@@ -3,7 +3,7 @@ import { senderRoutesSchema, type SenderRoute } from "@/lib/ai/agents/sender-rou
 import * as React from "react";
 import Link from "next/link";
 import { useRouter as useNextRouter } from "next/navigation";
-import { useExamplePhone } from "@/hooks/contacts/useTelefoneExemplo";
+import { useExamplePhone } from "@/hooks/contacts/usePhoneExample";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";

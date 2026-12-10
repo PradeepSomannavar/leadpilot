@@ -5,7 +5,7 @@ import {
   mergeAddresses,
   normalizeAddress,
   canSaveAddress,
-} from "./enderecos";
+} from "./addresses";
 
 describe("endereços reutilizáveis na marcação", () => {
   it("normaliza espaço e recorta ponta", () => {

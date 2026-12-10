@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useAgentInbox, type AgentInboxItem } from "@/hooks/ai/useAgentInbox";
-import { usePrefetchOnIntent } from "@/hooks/navigation/prefetchPorIntencao";
+import { usePrefetchOnIntent } from "@/hooks/navigation/prefetchByIntent";
 import { useT } from "@/hooks/i18n/useT";
 import { interfaceDestinations } from "@/lib/navigation/interface";
 

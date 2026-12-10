@@ -6,7 +6,7 @@ import {
   waitForLink,
   meetingLink,
   type AlreadyClaimedReminder,
-} from "./degraus-do-lembrete";
+} from "./reminder-steps";
 
 const H = 60 * 60_000;
 const STARTS = new Date("2026-11-10T17:00:00.000Z");

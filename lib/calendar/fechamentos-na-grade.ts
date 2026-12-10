@@ -1,6 +1,6 @@
-import { instantFor } from "./fuso";
-import { minutesToWallTime } from "./horarios-livres";
-import { readWorkingHoursFromDb } from "./jornada";
+import { instantFor } from "./time-zone";
+import { minutesToWallTime } from "./available-slots";
+import { readWorkingHoursFromDb } from "./working-hours";
 
 export type ScheduleClosure = {
   id: string;

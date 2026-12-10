@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { instantFor, partsInTimeZone } from "@/lib/calendar/fuso";
+import { instantFor, partsInTimeZone } from "@/lib/calendar/time-zone";
 import { DEFAULT_VISIBILITY_MODE, VISIBILITY_MODES, type VisibilityMode } from "@/lib/auth/types";
 import { formatDealValue } from "@/lib/money";
 import { isUsableTimeZone } from "@/lib/time/fusos";

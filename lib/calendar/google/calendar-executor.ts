@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { fromGoogleEvent, type GoogleEvent } from "./evento";
-import { isOurEvent } from "./escrita";
-import { classifyGoogleError } from "./erros";
+import { fromGoogleEvent, type GoogleEvent } from "./event";
+import { isOurEvent } from "./write";
+import { classifyGoogleError } from "./errors";
 import { googleTransport, GoogleHttpError, type GoogleFetch } from "./transport";
 import { calendarSnapshotSchema, googleRpc, type CalendarFence } from "./sync-store";
 import { reconcileAppointment, tokenForConnection } from "./sync-executor";

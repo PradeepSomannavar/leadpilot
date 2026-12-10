@@ -16,8 +16,8 @@ const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("@/hooks/contacts/useContact", () => ({ useContact }));
 vi.mock("@/hooks/contacts/useContactList", () => ({ useContactList }));
-vi.mock("@/hooks/leads/useContatosRelacionados", () => ({ useRelatedContacts: useContactsRelacionados }));
-vi.mock("@/hooks/leads/useParticipantesDoNegocio", () => ({
+vi.mock("@/hooks/leads/useRelatedContacts", () => ({ useRelatedContacts: useContactsRelacionados }));
+vi.mock("@/hooks/leads/useDealParticipants", () => ({
   useAddParticipant: () => ({ mutateAsync: addParticipant, isPending: false }),
   useRemoveParticipant: () => ({ mutate: removeParticipant, isPending: false }),
 }));

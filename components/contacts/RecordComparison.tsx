@@ -8,7 +8,7 @@ import { phoneForDisplay } from "@/lib/channels/phone-variants";
 import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import { normalizeLink, TIPOS_DE_LINK } from "@/lib/leads/links-de-contato";
 import { PHONE_ADDRESS_BOOK_SOURCE } from "@/lib/leads/origem-do-contato";
-import { useCompareRecords, type RecordForComparison } from "@/hooks/contacts/useCompararFichas";
+import { useCompareRecords, type RecordForComparison } from "@/hooks/contacts/useCompareRecords";
 
 interface Props {
   ids: [string, string];

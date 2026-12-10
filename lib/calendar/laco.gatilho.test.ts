@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { transitionActivity, transitionTrigger } from "./laco";
+import { transitionActivity, transitionTrigger } from "./loop";
 
 describe("transition trigger", () => {
   it("being created pending or confirmed is the same trigger: booked", () => {

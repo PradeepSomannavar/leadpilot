@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { webhookFormFieldsSchema } from "@/lib/webhooks/formulario";
 
-import { SEND_CHOICES } from "@/lib/calendar/escolha-no-envio";
+import { SEND_CHOICES } from "@/lib/calendar/choice-in-send";
 import { fieldConditions, conditionsSchema } from "@/lib/automation/conditions";
 import type { Conditions, RuleCondition } from "@/lib/automation/conditions";
 import { GOOGLE_ADS_LABEL_FIELDS } from "@/lib/automation/etiquetas-google-ads";

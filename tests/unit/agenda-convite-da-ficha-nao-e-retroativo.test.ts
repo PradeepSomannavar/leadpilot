@@ -10,7 +10,7 @@ import {
   localProjection,
   remoteProjection,
 } from "@/lib/calendar/google/sync-model";
-import type { AppointmentForGoogle } from "@/lib/calendar/google/evento";
+import type { AppointmentForGoogle } from "@/lib/calendar/google/event";
 
 const old: AppointmentForGoogle & { guest_email: string | null } = {
   id: "a",

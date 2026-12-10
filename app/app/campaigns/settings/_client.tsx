@@ -18,9 +18,9 @@ import {
   useSaveText,
   useSavedTexts,
   useRemoveFromExclusions,
-} from "@/hooks/campaigns/useConfiguracao";
+} from "@/hooks/campaigns/useSettings";
 import { useT } from "@/hooks/i18n/useT";
-import { useExamplePhone } from "@/hooks/contacts/useTelefoneExemplo";
+import { useExamplePhone } from "@/hooks/contacts/usePhoneExample";
 import { ArrowBendUpLeft } from "@/lib/ui/icons";
 
 export function CampaignConfig() {

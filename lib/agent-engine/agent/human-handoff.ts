@@ -31,12 +31,12 @@ import { CONVERSATION_TERMINAL_STATUSES } from '@/lib/schemas';
 import { isLikelyOptOut } from '@/lib/opt-out/deteccao';
 import { emitAgentActivityForContact } from '@/lib/leads/agent-activity';
 
-import type { NoticeOutcome } from './aviso-de-escalacao';
+import type { NoticeOutcome } from './escalation-notice';
 
 import type { Logger } from '../obs/logger';
 import { cancelPendingCronsForLead } from '../cron/scheduler';
 import { findForbiddenKey, zodIssuesSummary } from './lead-state';
-import type { TurnDeclaration } from './declaracao';
+import type { TurnDeclaration } from './declaration';
 
 
 const SILENCE_INFINITY = 'infinity';

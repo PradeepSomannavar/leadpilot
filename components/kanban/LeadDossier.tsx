@@ -9,7 +9,7 @@ import { useActiveOrg, usePermission, useUser } from "@/hooks/auth/AuthProvider"
 import { ROLE_RANK } from "@/lib/auth/types";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useLeadTimeline } from "@/hooks/leads/useLeadTimeline";
-import { useRelatedContacts } from "@/hooks/leads/useContatosRelacionados";
+import { useRelatedContacts } from "@/hooks/leads/useRelatedContacts";
 import type { Lead } from "@/lib/types/leads";
 import type { Stage } from "@/lib/kanban/types";
 import { ArrowLeft, ArrowsOutSimple } from "@/lib/ui/icons";

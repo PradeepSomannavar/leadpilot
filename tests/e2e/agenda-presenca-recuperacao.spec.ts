@@ -3,7 +3,7 @@ import { sendTurnMessage } from "../../lib/agent-engine/edge/crm/send-message";
 import { completeTurnForEnrollment, createPgAdminClient } from "../../lib/followup/turn-bridge";
 import { claimOfJob } from "../../lib/agent-engine/queue/claim";
 import { completeJob } from "../../lib/agent-engine/queue/queue";
-import { calendarProtectionPg, calendarProtectionSupabase } from "../../lib/calendar/protecao-followup";
+import { calendarProtectionPg, calendarProtectionSupabase } from "../../lib/calendar/protection-followup";
 import { randomInt, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { mkdirSync, writeFileSync } from "node:fs";

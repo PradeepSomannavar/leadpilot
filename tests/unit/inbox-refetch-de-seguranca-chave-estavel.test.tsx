@@ -6,7 +6,7 @@ import { useConversationsRealtime } from "@/hooks/inbox/useConversationsRealtime
 import { useMessagesRealtime } from "@/hooks/inbox/useMessagesRealtime";
 
 const keys: (readonly unknown[])[] = [];
-vi.mock("@/hooks/realtime/useRefetchDeSeguranca", () => ({
+vi.mock("@/hooks/realtime/useSecurityRefetch", () => ({
   useSafetyRefetch: ({ queryKey }: { queryKey: readonly unknown[] }) => {
     keys.push(queryKey);
     return { divergencias: 0, ultimaDivergencia: null, ultimaVerificacao: null };

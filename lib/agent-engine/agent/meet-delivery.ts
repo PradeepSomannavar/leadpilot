@@ -15,7 +15,7 @@ import {
   MeetingDeliveryBlockedError,
 } from "@/lib/calendar/meet-delivery";
 import { meetVideoUrl } from "@/lib/calendar/google/meet";
-import { appointmentText, type DeliveryReason } from "@/lib/calendar/texto-do-compromisso";
+import { appointmentText, type DeliveryReason } from "@/lib/calendar/appointment-text";
 import { normalizeLanguage, type Idioma } from "@/lib/i18n/idiomas";
 
 export function createMeetDeliveryHandler(deps: {

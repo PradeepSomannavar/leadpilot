@@ -19,7 +19,7 @@ import { qualificationConversionHandler } from "@/lib/conversions/qualificacao.h
 import { metaStageConversionHandler } from "@/lib/conversions/etapa-meta.handler";
 import { metaLeadCreationConversionHandler } from "@/lib/conversions/nascimento-meta.handler";
 import { metaClickConversionHandler } from "@/lib/conversions/clique-meta.handler";
-import { appointmentNoticeOnWhatsAppHandler } from "@/lib/calendar/aviso-de-agendamento.handler";
+import { appointmentNoticeOnWhatsAppHandler } from "@/lib/calendar/appointment-notice.handler";
 import { supportCaseNoticeHandler } from "@/lib/escalation/aviso-ao-suporte.handler";
 import { handoffNoticeHandler } from "@/lib/escalation/aviso-de-handoff.handler";
 import { caseInCentralHandler } from "@/lib/escalation/caso-na-central.handler";

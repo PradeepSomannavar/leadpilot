@@ -3,8 +3,8 @@ import { join } from "node:path";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { generateFormOutreach } from "@/lib/agent-engine/agent/abordagem-de-formulario";
-import { formatForWhatsApp } from "@/lib/agent-engine/agent/formato-whatsapp";
+import { generateFormOutreach } from "@/lib/agent-engine/agent/form-outreach";
+import { formatForWhatsApp } from "@/lib/agent-engine/agent/format-whatsapp";
 
 vi.mock("@/lib/agent-engine/agent/agent-config", () => ({
   loadPublishedAgentConfigById: async () => ({

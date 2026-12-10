@@ -17,10 +17,10 @@ vi.mock("@/hooks/realtime/useRealtimeChannel", () => ({
     return { status: "subscribed" };
   },
 }));
-vi.mock("./eventos-do-negocio", () => ({ fetchDealEvents: search }));
+vi.mock("./deal-events", () => ({ fetchDealEvents: search }));
 vi.mock("@/lib/notifications/deliver", () => ({ deliverNotice: deliver }));
 
-import type { DealEvent } from "./aviso-de-negocio";
+import type { DealEvent } from "./deal-notice";
 import { useCrmAlerts } from "./useCrmAlerts";
 
 const TIMESTAMP = "2026-10-25T15:00:01.123456Z";

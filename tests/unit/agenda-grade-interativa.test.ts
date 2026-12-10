@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { instantFor } from "@/lib/calendar/fuso";
+import { instantFor } from "@/lib/calendar/time-zone";
 
 import {
   CELL_STEP_MIN,

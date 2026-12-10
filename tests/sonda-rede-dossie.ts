@@ -90,7 +90,7 @@ async function main(): Promise<void> {
   };
   console.info(`2. a rede CUROU? ${after.linhas > before.linhas ? "SIM — a linha entrou sem reload" : "NÃO ← timeline congelada"}`);
   console.info(`3. a rede DENUNCIOU? divergências ${before.div} → ${after.div}`);
-  await page.screenshot({ path: "evidence/wave7-rede-dossie.png" });
+  await page.screenshot({ path: "evidence/wave7-network-dossier.png" });
 
   await browser.close();
 }

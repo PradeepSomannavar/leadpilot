@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { syncCalendar } from "@/lib/calendar/google/calendar-executor";
 import { reconcileAppointment, tokenForConnection } from "@/lib/calendar/google/sync-executor";
-import { googleEventId } from "@/lib/calendar/google/escrita";
+import { googleEventId } from "@/lib/calendar/google/write";
 vi.mock("@/lib/calendar/google/sync-executor", () => ({
   reconcileAppointment: vi.fn(),
   tokenForConnection: vi.fn(),

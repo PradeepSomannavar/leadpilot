@@ -1,6 +1,6 @@
 
 import { isMediaPathOwnedBy } from "@/lib/messaging/media/upload-validation";
-import { MOTIVO_DO_PULO } from "@/lib/calendar/escolha-no-envio";
+import { MOTIVO_DO_PULO } from "@/lib/calendar/choice-in-send";
 
 export type RetryType = "seguro" | "confirmar" | "nenhum";
 

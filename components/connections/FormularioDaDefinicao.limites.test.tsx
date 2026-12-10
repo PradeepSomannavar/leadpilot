@@ -4,7 +4,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({ useActiveOrgLocale: () => "pt-BR" }));
-vi.mock("@/hooks/contacts/useTelefoneExemplo", () => ({
+vi.mock("@/hooks/contacts/usePhoneExample", () => ({
   useExamplePhone: () => "+595 981 000 000",
 }));
 

@@ -90,7 +90,7 @@ describe("GET /api/v1/agenda/google/connect", () => {
     const res = await GET(order());
     const state = new URL(res.headers.get("location") ?? "").searchParams.get("state") ?? "";
 
-    const { verifyState: verifyState } = await import("@/lib/calendar/google/estado");
+    const { verifyState: verifyState } = await import("@/lib/calendar/google/state");
     expect(verifyState(state, { segredo: CONFIGURED.INTERNAL_SECRET, agora: new Date() })).toMatchObject({
       organizationId: ORG,
       userId: ANA,

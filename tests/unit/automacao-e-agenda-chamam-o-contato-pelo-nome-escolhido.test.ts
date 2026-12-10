@@ -8,7 +8,7 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 
-import { listAppointments } from "@/lib/calendar/consulta";
+import { listAppointments } from "@/lib/calendar/query";
 import { getAction } from "@/lib/automation/actions";
 import "@/lib/automation/actions/create-or-move-lead";
 import type { ActionCtx } from "@/lib/automation/types";

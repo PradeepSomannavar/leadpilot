@@ -663,11 +663,11 @@ jobs:
     # ausente — fica no `ubuntu-latest`. A TRAVA não mora aqui: num PR de fork o
     # GitHub roda o ci.yml do fork, que pode reescrever este `runs-on`. Quem
     # recusa fork e bot é o gancho de entrada no host
-    # (infra/custom-executor/so-o-que-e-nosso.sh; ver o README de lá).
+    # (infra/custom-executor/only-the-that-and-our.sh; ver o README de lá).
     # Dois jobs no MESMO host dividem o daemon Docker e o usuário: porta e nome
     # de contêiner já são únicos nos scripts (porta do daemon, `$$`), o HOME é
     # do job (passo abaixo) e a limpeza no fim é `always()` aqui e no gancho de
-    # saída do host (infra/custom-executor/limpa-depois.sh).
+    # saída do host (infra/custom-executor/clears-after.sh).
     # RISCO: se os dois runners caírem, estas pernas ESPERAM na fila (até o
     # GitHub desistir, ~24h) em vez de falhar — e o check `invariants` espera junto.
     # COMO DESLIGAR, sem PR: `gh variable set RUNNER_PROPRIO --body desligado`

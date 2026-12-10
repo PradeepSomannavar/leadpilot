@@ -3,7 +3,7 @@ import { getAction, registerAction } from "@/lib/automation/actions";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
 import type { DecisionOption } from "@/lib/automation/decider";
 import { isAiDecideEnabled } from "@/lib/automation/ai-decide-da-org";
-import { decideAction } from "@/lib/agent-engine/agent/decisao-de-acao";
+import { decideAction } from "@/lib/agent-engine/agent/action-decision";
 import { logger } from "@/lib/logger";
 import { errorMessage } from "@/lib/automation/actions/erro-legivel";
 

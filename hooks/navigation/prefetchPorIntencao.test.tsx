@@ -5,7 +5,7 @@ const { prefetch } = vi.hoisted(() => ({ prefetch: vi.fn() }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ prefetch }) }));
 
-import { usePrefetchOnIntent } from "./prefetchPorIntencao";
+import { usePrefetchOnIntent } from "./prefetchByIntent";
 
 beforeEach(() => {
   prefetch.mockClear();

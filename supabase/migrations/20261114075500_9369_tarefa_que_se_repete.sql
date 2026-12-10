@@ -17,7 +17,7 @@
 -- produto já usa para configuração em lista (`task_plans`, `lost_reasons`).
 --
 -- `dias` é o dia da semana LOCAL da organização, domingo = 0 — a mesma régua
--- de `diaDaSemanaLocal` (`lib/calendar/fuso.ts`) e do `dow` da jornada de
+-- de `diaDaSemanaLocal` (`lib/calendar/time-zone.ts`) e do `dow` da jornada de
 -- trabalho. `hora` é 0–23 na hora de PAREDE da organização; o instante nasce
 -- de `instanteDe(parede, fuso)`, nunca de UTC cru.
 --

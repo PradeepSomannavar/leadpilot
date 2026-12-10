@@ -1,6 +1,6 @@
 
 import { HOLIDAYS_BR_ISO } from "../lgpd/holidays-br";
-import { instantFor, partsInTimeZone } from "@/lib/calendar/fuso";
+import { instantFor, partsInTimeZone } from "@/lib/calendar/time-zone";
 
 const HOLIDAYS = new Set(HOLIDAYS_BR_ISO);
 

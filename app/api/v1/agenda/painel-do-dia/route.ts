@@ -4,8 +4,8 @@ import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
-import { todayInTimeZone } from "@/lib/calendar/semana-semente";
-import { readDailyDashboard } from "@/lib/calendar/painel-do-dia";
+import { todayInTimeZone } from "@/lib/calendar/week-seed";
+import { readDailyDashboard } from "@/lib/calendar/daily-dashboard";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { translate } from "@/lib/i18n/dicionario";

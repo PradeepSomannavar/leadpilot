@@ -5,7 +5,7 @@ import type pg from 'pg';
 import type { z } from 'zod';
 
 import { loadPublishedAgentConfigById, type PublishedAgentConfig } from './agent-config';
-import { conversationCampaignAgent } from './agente-da-campanha';
+import { conversationCampaignAgent } from './campaign-agent';
 import { classifyIntent } from './intent-classifier';
 import { loadActiveRouter, type LoadedRouter } from './router-config';
 import {
@@ -20,7 +20,7 @@ vi.mock('./intent-classifier', () => ({ classifyIntent: vi.fn() }));
 
 
 vi.mock('./router-config', () => ({ loadActiveRouter: vi.fn() }));
-vi.mock('./agente-da-campanha', () => ({ conversationCampaignAgent: vi.fn() }));
+vi.mock('./campaign-agent', () => ({ conversationCampaignAgent: vi.fn() }));
 vi.mock('./agent-config', () => ({ loadPublishedAgentConfigById: vi.fn() }));
 
 const ORG = 'aaaaaaaa-0000-4000-8000-000000000001';

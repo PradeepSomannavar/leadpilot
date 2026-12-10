@@ -13,11 +13,11 @@ beforeAll(() => {
   proto.scrollIntoView ??= () => undefined;
 });
 
-import type { NoticeState } from "@/hooks/ai/useAvisoDeCaso";
+import type { NoticeState } from "@/hooks/ai/useCaseNotice";
 
 const query = vi.fn();
 const saveRegistered = vi.fn(async (body: Record<string, unknown>) => undefined);
-vi.mock("@/hooks/ai/useAvisoDeCaso", () => ({
+vi.mock("@/hooks/ai/useCaseNotice", () => ({
   NOTICE_KEY: ["ai-aviso-de-caso"],
   useCaseNotice: () => query(),
   useSaveCaseNotice: () => ({ mutateAsync: saveRegistered, isPending: false }),

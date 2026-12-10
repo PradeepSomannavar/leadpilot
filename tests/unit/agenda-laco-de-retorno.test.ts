@@ -4,7 +4,7 @@ import {
   transitionActivity,
   actorForTimeline,
   needsGooglePush,
-} from "@/lib/calendar/laco";
+} from "@/lib/calendar/loop";
 
 describe("which activity each transition emits", () => {
   it("confirmed birth is 'marked'", () => {

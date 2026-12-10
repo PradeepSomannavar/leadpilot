@@ -28,7 +28,7 @@ vi.mock("@/components/kanban/DealContact", () => ({ DealContact: () => null }));
 vi.mock("@/components/kanban/DealTasks", () => ({ DealTasks: () => null }));
 vi.mock("@/components/kanban/DealProposals", () => ({ DealProposals: () => null }));
 vi.mock("@/components/kanban/ConversationInDossier", () => ({ DossierConversation: () => null }));
-vi.mock("@/hooks/leads/useContatosRelacionados", () => ({
+vi.mock("@/hooks/leads/useRelatedContacts", () => ({
   relatedContactsKey: (leadId: string | null) => ["contatos-relacionados", leadId],
   useRelatedContacts: () => ({ data: { data: [] }, isLoading: false, isError: false }),
 }));

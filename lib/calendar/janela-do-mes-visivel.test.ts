@@ -1,7 +1,7 @@
 import { addDays, endOfMonth, startOfMonth } from "date-fns";
 import { describe, expect, it } from "vitest";
 
-import { visibleMonthWindow } from "./janela-do-mes-visivel";
+import { visibleMonthWindow } from "./visible-month-window";
 
 const NOW = new Date("2026-09-17T15:00:00.000Z");
 

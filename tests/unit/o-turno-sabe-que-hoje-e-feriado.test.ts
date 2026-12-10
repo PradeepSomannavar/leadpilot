@@ -4,7 +4,7 @@ import {
   holidayBlock,
   nationalHolidayInTurn,
   readTurnHoliday,
-} from "@/lib/agent-engine/agent/feriado-nacional";
+} from "@/lib/agent-engine/agent/holiday-domestic";
 
 /** All Souls' Day 2026. */
 const FINADOS = "2026-11-02";

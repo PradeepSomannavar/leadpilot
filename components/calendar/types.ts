@@ -14,9 +14,9 @@ export type Person = {
 };
 
 /** O VOCABULÁRIO DE BANCO NÃO MORA AQUI — é importado. */
-export type { AppointmentOrigin, AppointmentState } from "@/lib/calendar/tipos";
+export type { AppointmentOrigin, AppointmentState } from "@/lib/calendar/types";
 
-import type { AppointmentOrigin, AppointmentState, CalendarTrack } from "@/lib/calendar/tipos";
+import type { AppointmentOrigin, AppointmentState, CalendarTrack } from "@/lib/calendar/types";
 
 export type Appointment = {
   revision?:number;

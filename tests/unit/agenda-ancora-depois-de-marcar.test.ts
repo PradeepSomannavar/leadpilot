@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { anchorOnDashboardClose } from "@/lib/calendar/ancora-depois-de-marcar";
+import { anchorOnDashboardClose } from "@/lib/calendar/post-booking-anchor";
 
 
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());

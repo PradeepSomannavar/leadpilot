@@ -2,7 +2,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
-import { mergeAddresses, normalizeAddress, MAX_ADDRESS_LENGTH } from "@/lib/calendar/enderecos";
+import { mergeAddresses, normalizeAddress, MAX_ADDRESS_LENGTH } from "@/lib/calendar/addresses";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";

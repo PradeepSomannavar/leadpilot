@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { ADMIN_DESTINATIONS } from "@/lib/admin/navegacao";
+import { ADMIN_DESTINATIONS } from "@/lib/admin/navigation";
 
 const ROOT = join(process.cwd(), "app", "admin", "(protected)");
 
@@ -27,7 +27,7 @@ describe("installation administrator menu", () => {
     const withoutPort = screensOfFirstLevel().filter((href) => !HREFS.includes(href));
     expect(
       withoutPort,
-      "tela do administrador sem porta no menu: acrescente-a a ADMIN_DESTINATIONS em lib/admin/navegacao.ts",
+      "tela do administrador sem porta no menu: acrescente-a a ADMIN_DESTINATIONS em lib/admin/navigation.ts",
     ).toEqual([]);
   });
 
@@ -36,7 +36,7 @@ describe("installation administrator menu", () => {
       join(process.cwd(), "components", "admin", "AdminCommandPalette.tsx"),
       "utf8",
     );
-    expect(palette).toContain('from "@/lib/admin/navegacao"');
+    expect(palette).toContain('from "@/lib/admin/navigation"');
     expect(palette).toContain("destinosDoAdmin");
     expect(palette, "lista de destinos copiada dentro da paleta").not.toContain('href: "/admin');
   });

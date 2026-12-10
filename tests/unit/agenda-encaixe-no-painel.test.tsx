@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BookingPanel } from "@/components/calendar/BookingDashboard";
 import type { AvailableSlot, Person } from "@/components/calendar/types";
 import { ApiError } from "@/lib/api/types";
-import { dayWithoutWindowMessage } from "@/lib/calendar/o-que-falta-no-dia";
+import { dayWithoutWindowMessage } from "@/lib/calendar/remaining-day-items";
 
 afterEach(cleanup);
 

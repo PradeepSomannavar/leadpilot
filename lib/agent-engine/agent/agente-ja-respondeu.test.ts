@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { agentHasRepliedInCustomerService } from "./agente-ja-respondeu";
+import { agentHasRepliedInCustomerService } from "./agent-ja-replied";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CONVERSATION = "33333333-3333-4333-8333-333333333333";

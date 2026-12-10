@@ -40,7 +40,7 @@ beforeAll(() => {
   proto.releasePointerCapture ??= () => undefined;
   proto.scrollIntoView ??= () => undefined;
 });
-vi.mock("@/hooks/followup/useModelosAprovadosDoFluxo", () => ({
+vi.mock("@/hooks/followup/useFlowApprovedTemplates", () => ({
   useApprovedFlowTemplates: () => ({
     isLoading: false,
     isError: false,

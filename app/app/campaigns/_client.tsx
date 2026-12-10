@@ -8,7 +8,7 @@ import { EmptyState } from "@/components/empty";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useCampaigns } from "@/hooks/campaigns/useCampanhas";
+import { useCampaigns } from "@/hooks/campaigns/useCampaigns";
 import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import { Megaphone, Plus } from "@/lib/ui/icons";

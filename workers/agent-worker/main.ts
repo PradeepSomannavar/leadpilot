@@ -3,7 +3,7 @@ import { createApprovedReplyHandler } from "@/lib/agent-engine/agent/approved-re
 import { turnKnobsFromEnv } from "@/lib/agent-engine/agent/turn-knobs";
 import { createMeetDeliveryHandler } from "@/lib/agent-engine/agent/meet-delivery";
 import { claimOfJob } from "@/lib/agent-engine/queue/claim";
-import { CalendarDeferredError } from "@/lib/calendar/protecao-followup";
+import { CalendarDeferredError } from "@/lib/calendar/protection-followup";
 import { withServiceJob } from "@/lib/customer-service/fronteira-server";
 import { StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
 

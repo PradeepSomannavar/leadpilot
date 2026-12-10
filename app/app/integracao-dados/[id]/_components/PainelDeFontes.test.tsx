@@ -24,15 +24,15 @@ vi.mock("@tanstack/react-query", () => ({
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
-vi.mock("@/hooks/external-db/useConexoesExternas", () => ({ externalConnectionsQueryKey: ["lista"] }));
-vi.mock("@/hooks/external-db/useCatalogoExterno", () => ({ externalCatalogQueryKey: (id: string) => ["schemas", id] }));
-vi.mock("@/hooks/external-db/useFontesDaConexao", () => ({
+vi.mock("@/hooks/external-db/useExternalConnections", () => ({ externalConnectionsQueryKey: ["lista"] }));
+vi.mock("@/hooks/external-db/useExternalCatalog", () => ({ externalCatalogQueryKey: (id: string) => ["schemas", id] }));
+vi.mock("@/hooks/external-db/useConnectionSources", () => ({
   sourcesQueryKey: (id: string) => ["sources", id],
   saveSources: salvarMock,
   useConnectionSources: () => estado.salvas,
 }));
 const useCatalogoCompletoMock = vi.hoisted(() => vi.fn());
-vi.mock("@/hooks/external-db/useCatalogoCompleto", () => ({
+vi.mock("@/hooks/external-db/useCatalogComplete", () => ({
   useFullCatalog: useCatalogoCompletoMock,
 }));
 

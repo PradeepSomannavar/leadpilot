@@ -48,7 +48,7 @@ vi.mock("@/hooks/i18n/useLocaleDeData", async () => {
   return { useDateLocale: () => ptBR, useLanguageTag: () => "pt-BR" };
 });
 
-vi.mock("@/hooks/calendar/useHorariosLivres", () => ({
+vi.mock("@/hooks/calendar/useAvailableSlots", () => ({
   useAvailableSlots: () => ({
     data: { slots: [], fuso_da_regra: "America/Sao_Paulo", publicou_horarios: true },
     isError: false,
@@ -56,26 +56,26 @@ vi.mock("@/hooks/calendar/useHorariosLivres", () => ({
   }),
 }));
 
-vi.mock("@/hooks/calendar/useAgendamentos", () => ({
+vi.mock("@/hooks/calendar/useAppointments", () => ({
   useAppointments: () => ({ data: [], isError: false, isLoading: false }),
 }));
 
-vi.mock("@/hooks/calendar/useMarcarAgendamento", () => ({
+vi.mock("@/hooks/calendar/useMarkAppointment", () => ({
   useBookAppointment: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
-vi.mock("@/hooks/calendar/useRemarcarAgendamento", () => ({
+vi.mock("@/hooks/calendar/useRescheduleAppointment", () => ({
   useRescheduleAppointment: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useCancelAppointment: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useRecordOutcome: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
-vi.mock("@/hooks/calendar/usePessoasDaAgenda", () => ({
+vi.mock("@/hooks/calendar/useCalendarUsers", () => ({
   useCalendarPeople: () => ({ data: [], isError: false, isLoading: false }),
 }));
 
 const recordBondOfRoute = vi.fn(() => false);
-vi.mock("@/lib/calendar/vinculo-da-marcacao", () => ({
+vi.mock("@/lib/calendar/booking-link", () => ({
   useBookingLink: () => ({
     vinculo: { contact: null, conversation: null },
     registrarRota: recordBondOfRoute,

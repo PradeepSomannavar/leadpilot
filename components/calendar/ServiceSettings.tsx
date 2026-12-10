@@ -7,10 +7,10 @@ import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { useT } from "@/hooks/i18n/useT";
 import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { apiClient } from "@/lib/api/client";
-import { serviceConfigSchema, type ServiceConfig as Config, type ServiceHours } from "@/lib/calendar/services/regras";
-import type { ServiceData, ServiceAvailability } from "@/lib/calendar/services/consulta";
-import { SERVICE_REASONS } from "@/lib/calendar/services/motivos";
-import { instantFor, localDayISO } from "@/lib/calendar/fuso";
+import { serviceConfigSchema, type ServiceConfig as Config, type ServiceHours } from "@/lib/calendar/services/rules";
+import type { ServiceData, ServiceAvailability } from "@/lib/calendar/services/query";
+import { SERVICE_REASONS } from "@/lib/calendar/services/reasons";
+import { instantFor, localDayISO } from "@/lib/calendar/time-zone";
 
 type Resource = { id: string; name: string; capacity: number; is_active: boolean; revision: number };
 type Calendar = { id: string; name: string; account_email: string; user_id: string; available: boolean; can_read: boolean; can_write: boolean };

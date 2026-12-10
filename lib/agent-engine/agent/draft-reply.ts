@@ -4,7 +4,7 @@ import type { ModelMessage } from 'ai';
 
 import { loadPublishedAgentConfig } from './agent-config';
 import { getLeadContext } from '../edge/crm/get-lead-context';
-import { organizationTimeZone } from './fuso-da-org';
+import { organizationTimeZone } from './org-time-zone';
 import type { CrmEdgeConfig } from '../edge/crm/mcp-client';
 import { runModelCall, type LlmEdgeConfig } from '../edge/llm/run-model-call';
 

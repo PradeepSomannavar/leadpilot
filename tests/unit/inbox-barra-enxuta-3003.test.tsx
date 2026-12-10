@@ -43,7 +43,7 @@ vi.mock("@/hooks/inbox/useSnoozeConversation", () => ({
     cancel: { mutate: vi.fn(), isPending: false },
   }),
 }));
-vi.mock("@/hooks/ai/useAutomaticoAtivo", () => ({
+vi.mock("@/hooks/ai/useAutomaticActive", () => ({
   useAutomationEnabled: () => ({ data: state.automaticoDaOrg }),
 }));
 vi.mock("@/hooks/voice/useVoiceSessionStatus", () => ({
@@ -58,7 +58,7 @@ vi.mock("@/lib/video/jitsi", () => ({
   roomUrl: (server: string | null, room: string) => (server ? `${server}/${room}` : null),
 }));
 
-vi.mock("@/hooks/inbox/useParticipantesDaConversa", () => ({
+vi.mock("@/hooks/inbox/useConversationParticipants", () => ({
   useConversationParticipants: () => ({ data: [] }),
   useInviteParticipant: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
   useRemoveParticipant: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),

@@ -6,7 +6,7 @@ import {
   buildDailySummary,
   buildAppointmentNoticeTest,
   authorOrigin,
-} from "./texto-do-aviso-de-agendamento";
+} from "./appointment-notice-text";
 
 const BASE = {
   marca: "Clínica Sol",

@@ -3061,7 +3061,7 @@ handoff describes; the handoff point was missing.
 
 | proof | what it shows |
 |---|---|
-| `evidence/wave-3-c11-veto-na-tela.png` | *"Sending blocked · E2E Standard Bot — Did not send: sending rate limit reached"* |
+| `evidence/wave-3-c11-veto-in-screen.png` | *"Sending blocked · E2E Standard Bot — Did not send: sending rate limit reached"* |
 | `evidence/wave-3-2.8-dashboard-ok.png` | the inbox panel showing lead and activity, with a human motif |
 | `evidence/wave-3-2.8-dashboard-failure.png` | the three sections saying *"I was unable to read this data"* with "Try again" |
 | `evidence/probe-pulse-during.png` · `evidence/probe-pulse-after.png` | the pair that tasted the pulse **at the pixel**, and the byte-by-byte return to rest |
@@ -3168,12 +3168,12 @@ not a second router that would diverge from the first.
 | 13f — expired authorization refused: **HTTP 409 and no new activity** (3 → 3) | ✅ |
 | 14 — card without proposal is in NORMAL state, with no empty slot or "—" | ✅ |
 
-**Images:** `evidence/wave4-13-antes.png` shows the two cards in the "First Contact" column
+**Images:** `evidence/wave4-13-before.png` shows the two cards in the "First Contact" column
 with the agent line and the buttons, while the others remain in the normal state (this is scenario 14 in
-same screen). `evidence/wave4-13-depois-de-aprovar.png` shows the decided card back to state
+same screen). `evidence/wave4-13-approve-after.png` shows the decided card back to state
 normal — **without changing height**, which is the fixed budget of §5 holding.
-`evidence/wave4-13-depois-de-ignorar.png` is the same for refusal. AND
-`evidence/wave4-13-autorizacao-vencida.png` shows the lock from the inside: the notice explains what
+`evidence/wave4-13-ignore-after.png` is the same for refusal. AND
+`evidence/wave4-13-expired-authorization.png` shows the lock from the inside: the notice explains what
 there was and the card **already displays the new proposal** — whoever clicked sees what changed, instead of a dry error.
 
 ### Two findings that are worth more than the feature
@@ -3286,7 +3286,7 @@ not to cover forgetfulness — this now breaks the compilation.
 Creates a **real tie** (second open deal, same pipeline, same instant of activity — the
 only condition in which `resolveActiveLeadForContact` refuses to guess), leaves the board's **GET**
 detect by production code, reads the box and **undoes everything** at the end. Print:
-`evidence/wave-4-ambiguo-na-caixa.png` — the line says *"Next action without defined deal — needs
+`evidence/wave-4-ambiguo-in-inbox.png` — the line says *"Next action without defined deal — needs
 of your choice"*.
 
 **My error, corrected along the way.** The first assertion asked if *"Wizard's warning"*
@@ -3419,11 +3419,11 @@ in which the sum does not match the displayed number (`30 − 24 − 20 = −14`
 
 ### The score on the card (15) and the honest void (17)
 
-`evidence/wave5-15-card-com-score.png` shows Carlos' card with the meter and `42%` in track ③,
+`evidence/wave5-15-card-with-score.png` shows Carlos' card with the meter and `42%` in track ③,
 while the other cards on the same screen remain unscored — the pair that scenario 17 requires in
 **same capture**, because without it "didn't appear" is compatible with "doesn't work".
 
-`evidence/wave5-15-evidencias-abertas.png` shows the open why: `Morno · 42%`, the reason
+`evidence/wave5-15-open-evidence.png` shows the open why: `Morno · 42%`, the reason
 complete (`+36 3 compromissos do cliente, −24 3 objeções em aberto, +10 2 itens de qualificação,
 −10 1 outro fator`) and the three weighted pieces of evidence. Notice the label: **"(supporting record)"**,
 not "conversation moment" — no message anchor was created to fulfill the scenario's phrase.
@@ -3545,7 +3545,7 @@ card by reusing the component, not by copying.
 
 ### The dossier
 
-`evidence/wave6-18-dossie.png`: header → timeline → fields, with the Sheet opened by clicking on the
+`evidence/wave6-18-dossier.png`: header → timeline → fields, with the Sheet opened by clicking on the
 card. Human decisions appear as separate items even though they are made by the same actor at the same minute.
 
 Decisions that live in the code, not in the contract: **save does not close** (whoever edits needs to see the

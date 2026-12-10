@@ -13,7 +13,7 @@ import {
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
-import { useSetConversationQueue } from "@/hooks/inbox/useDefinirFilaDaConversa";
+import { useSetConversationQueue } from "@/hooks/inbox/useSetQueueOfTheConversation";
 import { useSectors, type Sector } from "@/hooks/team/useSectors";
 import { ApiError } from "@/lib/api/types";
 import { ROLE_RANK, type Role } from "@/lib/auth/types";

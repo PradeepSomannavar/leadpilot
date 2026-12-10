@@ -3,7 +3,7 @@ const mocks = vi.hoisted(() => ({ configured: vi.fn(), admin: vi.fn(), get: vi.f
 vi.mock("@/lib/audit", () => ({ isServiceRoleConfigured: mocks.configured }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.admin }));
 vi.mock("@/lib/logger", () => ({ logger: { info: mocks.info, warn: mocks.warn } }));
-import { calendarOwnerLabels } from "./rotulos-dos-responsaveis";
+import { calendarOwnerLabels } from "./assignee-labels";
 import { memberSuffix } from "@/lib/users/rotulo-do-atendente";
 beforeEach(() => {
   vi.resetAllMocks(); mocks.configured.mockReturnValue(true);

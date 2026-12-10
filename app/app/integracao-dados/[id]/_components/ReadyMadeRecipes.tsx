@@ -12,7 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
 
-import { previewRecipe, saveRecipes, useConnectionRecipes } from "@/hooks/external-db/useReceitasDaConexao";
+import { previewRecipe, saveRecipes, useConnectionRecipes } from "@/hooks/external-db/useConnectionRecipes";
 import { randomId } from "@/lib/random-id";
 import { ApiError } from "@/lib/api/types";
 import { useT } from "@/hooks/i18n/useT";

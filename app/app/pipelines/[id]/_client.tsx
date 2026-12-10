@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useT } from "@/hooks/i18n/useT";
 import { useBoard } from "@/hooks/kanban/useBoard";
-import { useBoardDensity } from "@/hooks/kanban/useDensidadeDoQuadro";
+import { useBoardDensity } from "@/hooks/kanban/useBoardDensity";
 
 function formatError(err: unknown, t: (texto: string) => string): string {
   if (err instanceof Error) return err.message;

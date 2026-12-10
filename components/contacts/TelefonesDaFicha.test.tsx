@@ -13,19 +13,19 @@ const deps = vi.hoisted(() => ({
   tornar: vi.fn(),
 }));
 
-vi.mock("@/hooks/contacts/useAdicionarTelefone", () => ({
+vi.mock("@/hooks/contacts/useAddPhone", () => ({
   useAddPhone: () => deps.adicionar(),
 }));
-vi.mock("@/hooks/contacts/useEditarTelefone", () => ({
+vi.mock("@/hooks/contacts/useEditPhone", () => ({
   useEditPhone: () => deps.editarExtra(),
 }));
-vi.mock("@/hooks/contacts/useEditarTelefonePrincipal", () => ({
+vi.mock("@/hooks/contacts/useEditPrimaryPhone", () => ({
   useEditPrimaryPhone: () => deps.editarPrincipal(),
 }));
-vi.mock("@/hooks/contacts/useRemoverTelefone", () => ({
+vi.mock("@/hooks/contacts/useRemovePhone", () => ({
   useRemovePhone: () => deps.remover(),
 }));
-vi.mock("@/hooks/contacts/useTornarTelefonePrincipal", () => ({
+vi.mock("@/hooks/contacts/useMakePrimaryPhone", () => ({
   useMakePhonePrimary: () => deps.tornar(),
 }));
 

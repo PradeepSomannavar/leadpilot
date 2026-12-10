@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ConversationHeader } from "./ConversationHeader";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
-import type { ReplyAddress } from "@/hooks/inbox/useEnderecoDaResposta";
+import type { ReplyAddress } from "@/hooks/inbox/useReplyAddress";
 
 const closeMutate = vi.hoisted(() => vi.fn());
 const archiveMutate = vi.hoisted(() => vi.fn());
@@ -33,18 +33,18 @@ vi.mock("@/hooks/inbox/useResumeAiAttendance", () => ({
 vi.mock("@/hooks/inbox/usePauseAiAttendance", () => ({
   usePauseAiAttendance: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-vi.mock("@/hooks/inbox/useIaComDono", () => ({
+vi.mock("@/hooks/inbox/useAIWithOwner", () => ({
   useAiWithOwner: () => ({ mutate: aiWithOwnerMutate, isPending: false }),
 }));
 vi.mock("@/hooks/contacts/usePersonalContact", () => ({
   useMarkPersonalContact: () => ({ mutate: vi.fn(), isPending: false }),
   useUnmarkPersonalContact: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-vi.mock("@/hooks/ai/useAutomaticoAtivo", () => ({
+vi.mock("@/hooks/ai/useAutomaticActive", () => ({
   useAutomationEnabled: () => ({ data: false }),
 }));
 vi.mock("@/components/kanban/OwnerBadge", () => ({ OwnerBadge: () => null }));
-vi.mock("@/hooks/inbox/useEnderecoDaResposta", () => ({
+vi.mock("@/hooks/inbox/useReplyAddress", () => ({
   useReplyAddress: () => ({
     data: response.endereco ? { data: response.endereco } : undefined,
   }),

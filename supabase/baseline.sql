@@ -25797,7 +25797,7 @@ notify pgrst, 'reload schema';
 -- RLS de `calendar_connections` esconde essa conta de um colega que não é gestor;
 -- esta tabela e a view a entregam a todo membro. `external_event_id` também segue
 -- concedido, e `ical_uid` — que não é id do Google: é o UID RFC 5545 gerado pelo
--- sistema de quem criou o evento (`lib/calendar/google/evento.ts`) — é resíduo do
+-- sistema de quem criou o evento (`lib/calendar/google/event.ts`) — é resíduo do
 -- mesmo período do `title` (só o cron anterior à v1.17.0 o gravava) e, ao
 -- contrário dele, a ressincronização NÃO o limpa: o `on conflict` de
 -- `fn_google_calendar` não o põe no `set` (medido no invariante). Fica aberto, por
@@ -26022,7 +26022,7 @@ as $$ select p_status not in ('cancelled', 'no_show') $$;
 
 comment on function public.fn_situacao_conta_como_atendimento(text) is
   'A agenda conta este status como atendimento? Espelho SQL de LIBERAM_O_HORARIO '
-  '(lib/calendar/ocupados.ts): o que libera o horário não faz cliente. Vigiado por '
+  '(lib/calendar/busy.ts): o que libera o horário não faz cliente. Vigiado por '
   'tests/invariants/cliente-nasce-do-agendamento.test.ts, que compara com '
   'SITUACOES_QUE_OCUPAM para todo status do vocabulário.';
 
@@ -60251,7 +60251,7 @@ comment on column public.ai_agent_versions.channel_session_id is
 -- a IA e a equipe marcaram por dentro, e o resultado é marcação em dobro. O
 -- aviso leva cada `appointment.created`, `.rescheduled` e `.cancelled` ao
 -- WhatsApp do dono, e às 7h o resumo do dia. O motor mora em
--- `lib/calendar/aviso-de-agendamento.ts`, no MESMO commit que este arquivo.
+-- `lib/calendar/appointment-notice.ts`, no MESMO commit que este arquivo.
 --
 -- ─── DOUTRINA DIRC, respondida ────────────────────────────────────────────
 --
@@ -61691,7 +61691,7 @@ grant execute on function public.fn_casos_parados_para_lembrar(integer) to servi
 -- destino tem a SUA linha de entrega — por isso a chave da idempotência ganha
 -- `alvo`. Uma unique só por evento faria o grupo e o número disputarem a mesma
 -- linha, e um deles nunca sairia. O motor mora em
--- `lib/calendar/aviso-de-agendamento.ts`, no MESMO commit.
+-- `lib/calendar/appointment-notice.ts`, no MESMO commit.
 --
 -- Reaplicação: tudo idempotente (`add column if not exists`, `drop … if
 -- exists` + `add`, índices novos com nome novo). Linhas existentes nascem
@@ -77189,7 +77189,7 @@ create trigger trg_guard_vinculo_de_clone_do_lead before insert or update of sou
 --
 -- `status` and `ends_at` go at the END and are repeated by `lib/calendar/google/candidates.ts`
 -- so the filter also applies before `limit 50`. `completed`/`no_show` do not
--- push (lib/calendar/laco.ts), and anything outside the sync window
+-- push (lib/calendar/loop.ts), and anything outside the sync window
 -- (`now()-interval '1 day'`, the `window_start` in `fn_google_calendar`) has nothing to
 -- change in Google.
 create or replace view public.calendar_service_google_push_queue with (security_invoker=true) as

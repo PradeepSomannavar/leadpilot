@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 
-import { stageName, useTriggerStages, type TriggerStage } from "@/hooks/followup/useEtapasDeGatilho";
+import { stageName, useTriggerStages, type TriggerStage } from "@/hooks/followup/useTriggerStages";
 import type { ValueNames } from "@/lib/followup/vocabulario";
 
 /**

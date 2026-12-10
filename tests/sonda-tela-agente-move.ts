@@ -49,7 +49,7 @@ async function main(): Promise<void> {
 
   console.info(`ANTES · o card está em: ${await columnCard(page, leadId)}`);
   console.info(`   (o tenant chama de "${first.name}"; o agente vai pedir "negotiating", que aqui é "${destination.name}")`);
-  await page.screenshot({ path: "evidence/wave8-agente-move-antes.png" });
+  await page.screenshot({ path: "evidence/wave8-agent-move-before.png" });
 
 
   const r = await syncAgentStage(admin, {
@@ -67,7 +67,7 @@ async function main(): Promise<void> {
   }
   console.info(`\nDEPOIS · o card está em: ${where}`);
   console.info(`   o card ANDOU sem reload? ${where.includes(destination.name) ? "SIM" : "NÃO ← ficou parado"}`);
-  await page.screenshot({ path: "evidence/wave8-agente-move-depois.png" });
+  await page.screenshot({ path: "evidence/wave8-agent-move-after.png" });
 
   await admin.from("crm_leads").delete().eq("id", leadId);
   await admin.from("contacts").delete().eq("id", contactId);

@@ -208,12 +208,12 @@ describe("motivesDoFunil (the reading ruler)", () => {
   it("the frame key cannot be literal again anywhere", () => {
     const root = process.cwd();
     for (const file of [
-      "hooks/kanban/useMotivosDePerdaDoFunil.ts",
+      "hooks/kanban/usePipelineLossReasons.ts",
       "tests/unit/kanban-motivos-de-perda-do-funil.test.tsx",
     ]) {
       expect(readFileSync(join(root, file), "utf8"), file).toContain("boardKey(");
     }
-    const hook = readFileSync(join(root, "hooks/kanban/useMotivosDePerdaDoFunil.ts"), "utf8");
+    const hook = readFileSync(join(root, "hooks/kanban/usePipelineLossReasons.ts"), "utf8");
     expect(hook.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "")).not.toContain('"board"');
   });
 

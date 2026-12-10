@@ -1,6 +1,6 @@
 import type pg from "pg";
 
-import { generateFormOutreach } from "@/lib/agent-engine/agent/abordagem-de-formulario";
+import { generateFormOutreach } from "@/lib/agent-engine/agent/form-outreach";
 import { llmEdgeConfigFromEnv } from "@/lib/agent-engine/edge/llm/credentials";
 import { env } from "@/lib/env";
 import {

@@ -23,7 +23,7 @@ vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
-import { notifyLeadOfEscalation } from "@/lib/agent-engine/agent/aviso-de-escalacao";
+import { notifyLeadOfEscalation } from "@/lib/agent-engine/agent/escalation-notice";
 import { notifyCrmLead } from "@/lib/ai/handoff/aviso-ao-lead";
 import { noticeReason, noticeText } from "@/lib/escalation/aviso-ao-lead";
 

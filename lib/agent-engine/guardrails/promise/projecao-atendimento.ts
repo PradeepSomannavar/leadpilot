@@ -1,4 +1,4 @@
-import type { CustomerServiceContext, CustomerServiceSource } from '../../agent/contexto-do-atendimento';
+import type { CustomerServiceContext, CustomerServiceSource } from '../../agent/customer-service-context';
 import { scrubMessage } from '@/lib/sentry/scrub';
 
 /** Allowlist externa: aliases locais, sem IDs correlacionáveis ou referências internas. */

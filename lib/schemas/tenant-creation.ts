@@ -1,4 +1,4 @@
-import { agencySettingsSchema } from "@/lib/agencies/configuracao";
+import { agencySettingsSchema } from "@/lib/agencies/settings";
 import { z } from "zod";
 import { interfaceSettingsSchema, interfaceHasDestination } from "@/lib/navigation/interface";
 

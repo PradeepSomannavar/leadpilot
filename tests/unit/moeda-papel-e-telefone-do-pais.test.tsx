@@ -29,7 +29,7 @@ import { RegisterField } from "@/app/app/webhooks/_components/RegisterField";
 import { PairingOptions } from "@/components/connections/PairingOptions";
 import { CustomFieldsEditor } from "@/components/contacts/CustomFieldsEditor";
 import { RequiredFieldsDialog } from "@/components/kanban/RequiredFieldsDialog";
-import { useExamplePhone } from "@/hooks/contacts/useTelefoneExemplo";
+import { useExamplePhone } from "@/hooks/contacts/usePhoneExample";
 import { buildInviteEmail } from "@/lib/email/templates/invite";
 import { currencyFieldExample, readCurrencyField, withoutCurrency, currencyFieldValue } from "@/lib/leads/campo-de-moeda";
 import type { ActiveOrg } from "@/lib/auth/types";

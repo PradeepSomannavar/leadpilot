@@ -5,8 +5,8 @@ import { type NextRequest } from "next/server";
 import { z } from "zod";
 
 import { updateAppointmentHandler } from "@/app/api/v1/agenda/agendamentos/_handler";
-import { acceptWaitlistOffer, declineWaitlistOffer } from "@/lib/calendar/encaixe";
-import { supabasePort } from "@/lib/calendar/encaixe-supabase";
+import { acceptWaitlistOffer, declineWaitlistOffer } from "@/lib/calendar/waitlist-offer";
+import { supabasePort } from "@/lib/calendar/waitlist-offer-supabase";
 import { ApiError } from "@/lib/api/types";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";

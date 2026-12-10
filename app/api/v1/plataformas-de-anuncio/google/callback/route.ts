@@ -7,7 +7,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { audit } from "@/lib/audit";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
-import { NOME_DO_VINCULO, isBindingValid } from "@/lib/calendar/google/vinculo";
+import { NOME_DO_VINCULO, isBindingValid } from "@/lib/calendar/google/link";
 import { supportCallbackWriteAllowed } from "@/lib/impersonate/support";
 import { CALLBACK_PATH, googleAdsConfig } from "@/lib/ad-platforms/google/config";
 import { verifyState } from "@/lib/ad-platforms/google/estado";

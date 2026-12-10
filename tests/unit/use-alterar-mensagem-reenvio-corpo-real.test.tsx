@@ -8,7 +8,7 @@ vi.mock("sonner", () => ({ toast: { error: (...a: unknown[]) => toastError(...a)
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
-import { useEditMessage } from "@/hooks/inbox/useAlterarMensagem";
+import { useEditMessage } from "@/hooks/inbox/useChangeMessage";
 
 function answerOfRoute(status: string, errorCode: string | null): Response {
   return new Response(JSON.stringify({ data: { id: "m1", status, error_code: errorCode } }), {

@@ -7,11 +7,11 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Check } from "@/lib/ui/icons";
 import { useChannelSessions } from "@/hooks/channels/useChannelSessions";
-import { useConversationsWithMentions } from "@/hooks/inbox/useConversasComMencao";
+import { useConversationsWithMentions } from "@/hooks/inbox/useConversationsWithMencao";
 import { unmarkMentionedConversation } from "@/lib/notifications/mencao-na-lista";
 
-import { useAutomationEnabled } from "@/hooks/ai/useAutomaticoAtivo";
-import { useMarkAsExample } from "@/hooks/inbox/useMarcarComoExemplo";
+import { useAutomationEnabled } from "@/hooks/ai/useAutomaticActive";
+import { useMarkAsExample } from "@/hooks/inbox/useMarkAsExample";
 
 import { ConversationListItem } from "./ConversationListItem";
 import { EmptyInbox } from "@/components/empty";

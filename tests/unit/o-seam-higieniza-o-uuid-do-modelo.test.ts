@@ -3,14 +3,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const NIL = "00000000-0000-0000-0000-000000000000";
 const GOOD = "fb8061a5-27c0-4b13-9728-833b8f06828a";
 
-vi.mock("@/lib/calendar/consulta", async (original) => {
-  const real = await original<typeof import("@/lib/calendar/consulta")>();
+vi.mock("@/lib/calendar/query", async (original) => {
+  const real = await original<typeof import("@/lib/calendar/query")>();
   return { ...real, organizationAvailableSlots: vi.fn() };
 });
 
 vi.mock("@/lib/mcp/audit", () => ({ auditMcpToolCall: vi.fn().mockResolvedValue(undefined) }));
 
-const { organizationAvailableSlots: timesFreeOfOrg } = await import("@/lib/calendar/consulta");
+const { organizationAvailableSlots: timesFreeOfOrg } = await import("@/lib/calendar/query");
 const { pickToolsFromMcp } = await import("@/lib/ai/runtime/tools");
 
 function buildShift() {

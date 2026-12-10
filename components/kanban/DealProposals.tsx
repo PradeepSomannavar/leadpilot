@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 import { useT } from "@/hooks/i18n/useT";
-import { useLeadProposals } from "@/hooks/kanban/usePropostasDoLead";
+import { useLeadProposals } from "@/hooks/kanban/useLeadProposals";
 import { formatCents } from "@/lib/money";
 
 const LABEL_OF_STATUS: Record<string, string> = {

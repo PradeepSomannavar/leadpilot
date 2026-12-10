@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { reconcileAppointment } from "@/lib/calendar/google/sync-executor";
-vi.mock("@/lib/calendar/google/membros", () => ({
+vi.mock("@/lib/calendar/google/members", () => ({
   onlyFromActiveMembers: vi.fn(async (db, rows) => rows),
 }));
 vi.mock("@/lib/audit", () => ({
@@ -13,7 +13,7 @@ vi.mock("@/lib/audit", () => ({
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/calendar/google/sync-executor", () => ({ reconcileAppointment: vi.fn() }));
 vi.mock("@/lib/env", () => ({ env: { INTERNAL_CRON_SECRET: "cron", INTERNAL_SECRET: null } }));
-import { onlyFromActiveMembers } from "@/lib/calendar/google/membros";
+import { onlyFromActiveMembers } from "@/lib/calendar/google/members";
 import { GET } from "@/app/api/v1/cron/agenda-google-push/route";
 const org = "aaaaaaaa-0000-4000-8000-00000000000a";
 let rows: Array<{ id: string; organization_id: string }>;

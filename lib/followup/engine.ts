@@ -1,9 +1,9 @@
 import type { TemplateVariables } from "@/lib/channels/meta/variaveis-do-fluxo";
 import type { JobClaim } from "@/lib/agent-engine/queue/claim";
-import { assertCalendarEffectSupabase } from "@/lib/calendar/efeito";
-import { CalendarSkipError } from "@/lib/calendar/escolha-no-envio";
-import { flowChoice } from "@/lib/calendar/escolha-no-envio-leitura";
-import { CalendarDeferredError } from "@/lib/calendar/protecao-followup";
+import { assertCalendarEffectSupabase } from "@/lib/calendar/effect";
+import { CalendarSkipError } from "@/lib/calendar/choice-in-send";
+import { flowChoice } from "@/lib/calendar/choice-in-send-read";
+import { CalendarDeferredError } from "@/lib/calendar/protection-followup";
 import type { ServiceBoundary } from "@/lib/customer-service/fronteira";
 import { isFollowupCasRejected, StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
 import { assertServiceBoundarySupabase } from "@/lib/customer-service/origem";

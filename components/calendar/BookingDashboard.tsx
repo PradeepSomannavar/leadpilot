@@ -10,8 +10,8 @@ import * as React from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { MAX_DURATION_MIN, MIN_DURATION_MIN, isSelectedDurationValid } from "@/lib/calendar/duracao-escolhida";
-import { wallDate, instantFor } from "@/lib/calendar/fuso";
+import { MAX_DURATION_MIN, MIN_DURATION_MIN, isSelectedDurationValid } from "@/lib/calendar/duration-selected";
+import { wallDate, instantFor } from "@/lib/calendar/time-zone";
 import { ApiError } from "@/lib/api/types";
 import { CaretLeft, CaretRight, CheckCircle, Clock, MapPin, Warning } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
@@ -356,7 +356,7 @@ export function BookingPanel({
 
   /**
    * "10:30" do dia escolhido, no fuso que o painel EXIBE ("Horários no fuso …"),
-   * vira instante pela mesma conversão do motor (`lib/calendar/fuso.ts`).
+   * vira instante pela mesma conversão do motor (`lib/calendar/time-zone.ts`).
    */
   const usarHoraDoEncaixe = () => {
     if (!dia || !fuso || !partesDaHora) return;

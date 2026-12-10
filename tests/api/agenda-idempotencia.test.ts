@@ -15,7 +15,7 @@ const query = vi.hoisted(() => ({
   })),
   ocupacao: vi.fn(async () => ({ ok: true, ocupados: [] })),
 }));
-vi.mock("@/lib/calendar/consulta", async (importOriginal) => ({
+vi.mock("@/lib/calendar/query", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   organizationAvailableSlots: query.horarios,
   collectBusyTimes: query.ocupacao,

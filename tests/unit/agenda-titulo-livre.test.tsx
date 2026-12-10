@@ -58,7 +58,7 @@ vi.mock("@/hooks/i18n/useLocaleDeData", async () => {
 const corposOfPost = vi.hoisted(() => [] as Array<Record<string, unknown>>);
 const corposOfPatch = vi.hoisted(() => [] as Array<Record<string, unknown>>);
 
-vi.mock("@/hooks/calendar/useMarcarAgendamento", () => ({
+vi.mock("@/hooks/calendar/useMarkAppointment", () => ({
   useBookAppointment: () => ({
     mutateAsync: async (newValue: Record<string, unknown>) => {
       corposOfPost.push(newValue);
@@ -68,7 +68,7 @@ vi.mock("@/hooks/calendar/useMarcarAgendamento", () => ({
   }),
 }));
 
-vi.mock("@/hooks/calendar/useRemarcarAgendamento", () => ({
+vi.mock("@/hooks/calendar/useRescheduleAppointment", () => ({
   useRescheduleAppointment: () => ({
     mutateAsync: async (entry: Record<string, unknown>) => {
       corposOfPatch.push(entry);
@@ -81,7 +81,7 @@ vi.mock("@/hooks/calendar/useRemarcarAgendamento", () => ({
 }));
 
 
-vi.mock("@/hooks/calendar/useHorariosLivres", () => ({
+vi.mock("@/hooks/calendar/useAvailableSlots", () => ({
   useAvailableSlots: () => ({
     data: {
       slots: [{ inicio: "2026-09-16T13:00:00.000Z" }, { inicio: "2026-09-16T14:00:00.000Z" }],
@@ -93,15 +93,15 @@ vi.mock("@/hooks/calendar/useHorariosLivres", () => ({
   }),
 }));
 
-vi.mock("@/hooks/calendar/useAgendamentos", () => ({
+vi.mock("@/hooks/calendar/useAppointments", () => ({
   useAppointments: () => ({ data: undefined, isError: false, isLoading: false }),
 }));
 
-vi.mock("@/hooks/calendar/usePessoasDaAgenda", () => ({
+vi.mock("@/hooks/calendar/useCalendarUsers", () => ({
   useCalendarPeople: () => ({ data: [], isError: false, isLoading: false }),
 }));
 
-vi.mock("@/lib/calendar/vinculo-da-marcacao", () => ({
+vi.mock("@/lib/calendar/booking-link", () => ({
   useBookingLink: () => ({
     vinculo: { contact: null, conversation: null },
     registrarRota: vi.fn(() => false),

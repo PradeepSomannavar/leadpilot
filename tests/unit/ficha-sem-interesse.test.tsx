@@ -25,7 +25,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: 
 vi.mock("@/hooks/contacts/useContact", () => ({
   useContact: () => ({ isLoading: false, isError: false, data: { data: contact }, refetch: vi.fn() }),
 }));
-vi.mock("@/hooks/contacts/useSemInteresse", () => ({
+vi.mock("@/hooks/contacts/useNotInterested", () => ({
   useMarkNotInterested: () => ({ mutate: markMutate, isPending: false }),
   useUndoNotInterested: () => ({ mutate: undoMutate, isPending: false }),
 }));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { modeBlock, formatData } from "@/lib/agent-engine/agent/abordagem-de-formulario";
+import { modeBlock, formatData } from "@/lib/agent-engine/agent/form-outreach";
 import { buildOutreachData } from "@/lib/prospecting/estrategia-site";
 import type { SavedPreview } from "@/lib/prospecting/previa";
 

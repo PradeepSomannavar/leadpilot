@@ -13,7 +13,7 @@ import {
   useCampaignTemplates,
   type TemplateForCampaign,
   type TemplateVariable,
-} from "@/hooks/campaigns/useCampanhas";
+} from "@/hooks/campaigns/useCampaigns";
 import { useT } from "@/hooks/i18n/useT";
 import type { CampaignSource } from "@/lib/campaigns/modelo";
 import { renderTemplatePreview, type MessagePreview } from "@/lib/channels/meta/render-template";

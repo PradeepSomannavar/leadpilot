@@ -5,12 +5,12 @@ import type pg from 'pg';
 
 import { verdictDestination, pendingExplicitHandoff, resolveConversationTurn } from './resolve-turn-agent';
 import { loadPublishedAgentConfigById, type PublishedAgentConfig } from './agent-config';
-import { conversationCampaignAgent } from './agente-da-campanha';
+import { conversationCampaignAgent } from './campaign-agent';
 import { loadActiveRouter, type LoadedRouter } from './router-config';
 import { transferConversationAgent } from './transferir-agente';
 
 vi.mock('./router-config', () => ({ loadActiveRouter: vi.fn() }));
-vi.mock('./agente-da-campanha', () => ({ conversationCampaignAgent: vi.fn() }));
+vi.mock('./campaign-agent', () => ({ conversationCampaignAgent: vi.fn() }));
 vi.mock('./agent-config', () => ({
   loadPublishedAgentConfigById: vi.fn(),
   loadPublishedAgentConfig: vi.fn(),

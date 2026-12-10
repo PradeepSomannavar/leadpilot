@@ -10,7 +10,7 @@ import {
   isProspectingWindowOpen,
   nextProspectingOpening,
 } from "@/lib/agent-engine/pacing/engine";
-import { generateFormOutreach } from "@/lib/agent-engine/agent/abordagem-de-formulario";
+import { generateFormOutreach } from "@/lib/agent-engine/agent/form-outreach";
 import { llmEdgeConfigFromEnv } from "@/lib/agent-engine/edge/llm/credentials";
 import { assertServiceBoundarySupabase } from "@/lib/customer-service/origem";
 import { withOptOut } from "./rodape-de-saida";

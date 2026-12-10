@@ -10,7 +10,7 @@ import {
   BUDGET_HANDOFF_SUMMARY,
   BUDGET_HANDOFF_TITLE,
 } from "@/lib/agent-engine/agent/inbound-turn";
-import type { NoticeOutcome } from "@/lib/agent-engine/agent/aviso-de-escalacao";
+import type { NoticeOutcome } from "@/lib/agent-engine/agent/escalation-notice";
 import { blockBody } from "@/lib/agent-engine/edge/llm/orcamento";
 import { LlmBudgetExceededError } from "@/lib/agent-engine/edge/llm/run-model-call";
 import { buildHandoffBriefing } from "@/lib/escalation/briefing-da-passagem";

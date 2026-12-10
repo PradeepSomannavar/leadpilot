@@ -14,7 +14,7 @@ import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import { agentRunsKey } from "@/hooks/ai/useAgentRuns";
 import { useT } from "@/hooks/i18n/useT";
-import { useExamplePhone } from "@/hooks/contacts/useTelefoneExemplo";
+import { useExamplePhone } from "@/hooks/contacts/usePhoneExample";
 import type { AgentRow } from "@/hooks/ai/useAgent";
 import type { AgentVersionRow } from "@/hooks/ai/useAgentVersions";
 
@@ -23,7 +23,7 @@ import {
   isChannelInTestMode,
   decideTestModeNotice,
 } from "@/lib/ai/eligibility/aviso-do-modo-de-teste";
-import { useChannelAiAccess } from "@/hooks/channels/useAcessoDaAiDoCanal";
+import { useChannelAiAccess } from "@/hooks/channels/useAccessOfChannelAi";
 
 import { TestModeNotice } from "./TestModeNotice";
 import { RunTrace } from "./RunTrace";

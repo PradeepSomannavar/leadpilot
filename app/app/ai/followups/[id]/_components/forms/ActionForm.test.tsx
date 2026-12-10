@@ -16,7 +16,7 @@ vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
   // Without a group (#3245): the toolbar and slash menu are the pre-group versions.
   useReplyGroups: () => ({ data: [] }),
   useMessageTemplates: () => approvedTexts }));
-vi.mock("@/hooks/followup/useModelosAprovadosDoFluxo", () => ({ useApprovedFlowTemplates: () => approved }));
+vi.mock("@/hooks/followup/useFlowApprovedTemplates", () => ({ useApprovedFlowTemplates: () => approved }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
 const renderizar = (templateId: string) =>

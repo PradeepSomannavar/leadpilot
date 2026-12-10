@@ -49,7 +49,7 @@ exists ready on the Agents screen — I didn't do (nor do I need to do) any raw 
 - This text goes in the `system_prompt` field of the published agent (`lib/agent-engine/agent/agent-config.ts`).
 - When a Respondi lead arrives, `send_ai_message` (`lib/automation/actions/send-ai-message.ts`)
 create the first message by calling `gerarAbordagemDeFormulario`
-(`lib/agent-engine/agent/abordagem-de-formulario.ts`), which concatenates **this prompt** with a block
+(`lib/agent-engine/agent/form-outreach.ts`), which concatenates **this prompt** with a block
 mode (“you are writing the first message, no one has responded yet”) and with the data that
 the person filled in the form — including the class A/B/C/D that the screening has already calculated
 (`custom_fields.classificacao_inicial_classe`), which can inform the **"instruction"** field of the

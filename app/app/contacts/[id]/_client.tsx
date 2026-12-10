@@ -34,11 +34,11 @@ import {
   useMarkAlwaysHumanContact,
   useUnmarkAlwaysHumanContact,
 } from "@/hooks/contacts/useAlwaysHumanContact";
-import { useUndoNotInterested } from "@/hooks/contacts/useSemInteresse";
+import { useUndoNotInterested } from "@/hooks/contacts/useNotInterested";
 import { MarkNotInterestedButton } from "@/components/contacts/MarkNotInterestedButton";
 import { recordedRejection } from "@/lib/lgpd/recusa-registrada";
 import { readNotInterestedRejection } from "@/lib/lgpd/sem-interesse";
-import { useAdHierarchy } from "@/hooks/contacts/useHierarquiaDoAnuncio";
+import { useAdHierarchy } from "@/hooks/contacts/useAdHierarchy";
 import { useContactTagVocabulary } from "@/hooks/contacts/useContactTagVocabulary";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useDefaultPipeline } from "@/hooks/pipelines/useDefaultPipeline";

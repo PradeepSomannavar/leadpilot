@@ -35,7 +35,7 @@ import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useContactTagVocabulary } from "@/hooks/contacts/useContactTagVocabulary";
 import { useConversationTagVocabulary } from "@/hooks/inbox/useConversationTags";
 import { useConversationCounts } from "@/hooks/inbox/useConversationCounts";
-import { useAfterMount } from "@/hooks/ui/useDepoisDeMontar";
+import { useAfterMount } from "@/hooks/ui/useAfterMount";
 import { roleAtLeast, type Role, type VisibilityMode } from "@/lib/auth/types";
 import { AttendantPicker } from "@/components/inbox/AttendantPicker";
 import type { Sector } from "@/hooks/team/useSectors";

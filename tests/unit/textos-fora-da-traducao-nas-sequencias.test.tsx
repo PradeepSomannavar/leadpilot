@@ -20,8 +20,8 @@ vi.mock("@/hooks/followup/useFollowupFlows", () => ({
   useExportFollowupFlow: h.mutacao,
 }));
 vi.mock("@/hooks/followup/useFollowupFlow", () => ({ useDeleteFollowupFlow: h.mutacao, useRenameFollowupFlow: h.mutacao }));
-vi.mock("@/hooks/followup/useInstalarModelo", () => ({ useInstallTemplate: h.mutacao }));
-vi.mock("@/hooks/followup/useEtapasDeGatilho", () => ({ useTriggerStages: () => ({ etapas: [], carregando: false }) }));
+vi.mock("@/hooks/followup/useInstallTemplate", () => ({ useInstallTemplate: h.mutacao }));
+vi.mock("@/hooks/followup/useTriggerStages", () => ({ useTriggerStages: () => ({ etapas: [], carregando: false }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }) }));
 
 import { DeleteFollowupFlowButton } from "@/app/app/ai/followups/_components/DeleteFollowupFlowButton";

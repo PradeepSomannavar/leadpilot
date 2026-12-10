@@ -28,33 +28,33 @@ import {
   MAX_TEAM_GUESTS,
   teamToSave,
   isOnCalendarOf,
-} from "@/lib/calendar/convidados-da-equipe";
-import { isSelectedDurationValid } from "@/lib/calendar/duracao-escolhida";
-import { anchorOnDashboardClose } from "@/lib/calendar/ancora-depois-de-marcar";
-import { localDayAnchor } from "@/lib/calendar/semana-semente";
-import { wallDate, localDayISO, partsInTimeZone } from "@/lib/calendar/fuso";
-import { visibleMonthWindow } from "@/lib/calendar/janela-do-mes-visivel";
-import type { LayerChoice } from "@/lib/calendar/preferencia-da-camada";
+} from "@/lib/calendar/team-guests";
+import { isSelectedDurationValid } from "@/lib/calendar/duration-selected";
+import { anchorOnDashboardClose } from "@/lib/calendar/post-booking-anchor";
+import { localDayAnchor } from "@/lib/calendar/week-seed";
+import { wallDate, localDayISO, partsInTimeZone } from "@/lib/calendar/time-zone";
+import { visibleMonthWindow } from "@/lib/calendar/visible-month-window";
+import type { LayerChoice } from "@/lib/calendar/layer-preference";
 import { setDealDatesLayer } from "@/app/actions/settings/setLayerDealDates";
-import { isBoardAvailable } from "@/lib/calendar/quadro-por-profissional";
-import { daysInSlice, gridSlice as recorteDaGradeDe } from "@/lib/calendar/recorte-da-grade";
-import { resolveDashboardOwner } from "@/lib/calendar/responsavel-do-painel";
-import { useBookingLink } from "@/lib/calendar/vinculo-da-marcacao";
+import { isBoardAvailable } from "@/lib/calendar/board-by-professional";
+import { daysInSlice, gridSlice as recorteDaGradeDe } from "@/lib/calendar/grade-slice";
+import { resolveDashboardOwner } from "@/lib/calendar/dashboard-assignee";
+import { useBookingLink } from "@/lib/calendar/booking-link";
 import { Button } from "@/components/ui/button";
 import { BookingPanel } from "@/components/calendar/BookingDashboard";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { useAppointments } from "@/hooks/calendar/useAgendamentos";
+import { useAppointments } from "@/hooks/calendar/useAppointments";
 import { useCalendarGridClosures } from "@/hooks/calendar/useFechamentosDaGrade";
-import { useAvailableSlots } from "@/hooks/calendar/useHorariosLivres";
-import { useBookAppointment } from "@/hooks/calendar/useMarcarAgendamento";
+import { useAvailableSlots } from "@/hooks/calendar/useAvailableSlots";
+import { useBookAppointment } from "@/hooks/calendar/useMarkAppointment";
 import {
   useCancelAppointment,
   useRecordOutcome,
   useRescheduleAppointment,
-} from "@/hooks/calendar/useRemarcarAgendamento";
-import { useCalendarPeople } from "@/hooks/calendar/usePessoasDaAgenda";
+} from "@/hooks/calendar/useRescheduleAppointment";
+import { useCalendarPeople } from "@/hooks/calendar/useCalendarUsers";
 import { CalendarPlus, CaretLeft, CaretRight } from "@/lib/ui/icons";
-import type { PipelineWithDates } from "@/lib/calendar/datas-dos-negocios";
+import type { PipelineWithDates } from "@/lib/calendar/deal-dates";
 import { cn } from "@/lib/utils";
 
 const VIEWS: Array<{ id: CalendarView; rotulo: string }> = [
@@ -138,7 +138,7 @@ export function CalendarClient({
   // The appointment created during this opening of the panel. Use it to move the
   // grid into view however the panel closes; see `ancoraAoFecharPainel`.
   const [bookedAt, setBookedAt] = React.useState<string | null>(null);
-  // Who the appointment is for. See `lib/calendar/vinculo-da-marcacao.ts` for
+  // Who the appointment is for. See `lib/calendar/booking-link.ts` for
   // the full rule and why it is not simply "clear on close".
   const {
     vinculo: link,
@@ -261,7 +261,7 @@ export function CalendarClient({
   const [anchorDate, setAnchorDate] = React.useState(() => localDayAnchor(todayInOrganization));
 
   // Fetch real staff from the calendar's minimal list at `/api/v1/agenda/pessoas`
-  // (`ROTA_DA_LISTA_DE_PESSOAS`, `lib/calendar/lista-de-pessoas.ts`).
+  // (`ROTA_DA_LISTA_DE_PESSOAS`, `lib/calendar/people-list.ts`).
   const { data: staff = [] } = useCalendarPeople();
 
   // Show the board only with at least two staff members who have calendars (doc 307).

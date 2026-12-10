@@ -51,7 +51,7 @@ vi.mock("@/hooks/i18n/useLocaleDeData", async () => {
 const orders = vi.hoisted(
   () => [] as Array<{ event_type_id: string } | null>,
 );
-vi.mock("@/hooks/calendar/useHorariosLivres", () => ({
+vi.mock("@/hooks/calendar/useAvailableSlots", () => ({
   useAvailableSlots: (argument: { event_type_id: string } | null) => {
     orders.push(argument);
     return {
@@ -64,21 +64,21 @@ vi.mock("@/hooks/calendar/useHorariosLivres", () => ({
 
 
 const appointmentsOfGrid = vi.hoisted(() => [] as Array<Record<string, unknown>>);
-vi.mock("@/hooks/calendar/useAgendamentos", () => ({
+vi.mock("@/hooks/calendar/useAppointments", () => ({
   useAppointments: () => ({ data: appointmentsOfGrid, isError: false, isLoading: false }),
 }));
-vi.mock("@/hooks/calendar/useMarcarAgendamento", () => ({
+vi.mock("@/hooks/calendar/useMarkAppointment", () => ({
   useBookAppointment: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
-vi.mock("@/hooks/calendar/useRemarcarAgendamento", () => ({
+vi.mock("@/hooks/calendar/useRescheduleAppointment", () => ({
   useRescheduleAppointment: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useCancelAppointment: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useRecordOutcome: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
-vi.mock("@/hooks/calendar/usePessoasDaAgenda", () => ({
+vi.mock("@/hooks/calendar/useCalendarUsers", () => ({
   useCalendarPeople: () => ({ data: [], isError: false, isLoading: false }),
 }));
-vi.mock("@/lib/calendar/vinculo-da-marcacao", () => ({
+vi.mock("@/lib/calendar/booking-link", () => ({
   useBookingLink: () => ({
     vinculo: { contact: null, conversation: null },
     registrarRota: vi.fn(() => false),

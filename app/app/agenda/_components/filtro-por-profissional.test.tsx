@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PeopleFilter } from "@/components/calendar/PeopleFilter";
 import type { Person } from "@/components/calendar/types";
-import { MIN_PEOPLE_LIST_ROLE } from "@/lib/calendar/lista-de-pessoas";
+import { MIN_PEOPLE_LIST_ROLE } from "@/lib/calendar/people-list";
 import { ROLE_RANK } from "@/lib/auth/types";
 
 vi.mock("@/hooks/i18n/useT", () => {

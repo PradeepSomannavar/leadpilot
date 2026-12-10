@@ -6,7 +6,7 @@ import { useAuth, usePermission } from "@/hooks/auth/AuthProvider";
 import { useSectors } from "@/hooks/team/useSectors";
 import { roleAtLeast } from "@/lib/auth/types";
 import { useBulkConversations, type BulkAction } from "@/hooks/inbox/useBulkConversations";
-import { useBulkSelection } from "@/hooks/inbox/useSelecaoEmLote";
+import { useBulkSelection } from "@/hooks/inbox/useBulkSelection";
 import { windowState } from "@/lib/channels/janela";
 import { rejectsVoiceNote } from "@/lib/channels/capabilities";
 import { closedWindowReason, contactReason } from "@/lib/inbox/motivo-do-envio-bloqueado";
@@ -23,7 +23,7 @@ import {
   type ConversationWithContact,
 } from "@/hooks/inbox/useConversationsRealtime";
 import { useConversation, isNotFound } from "@/hooks/inbox/useConversation";
-import { useConversationParticipants } from "@/hooks/inbox/useParticipantesDaConversa";
+import { useConversationParticipants } from "@/hooks/inbox/useConversationParticipants";
 import { useConversationParticipantsRealtime } from "@/hooks/inbox/useParticipacoesRealtime";
 import { ConversationList } from "./ConversationList";
 import { BulkActionsBar } from "./BulkActionsBar";
@@ -40,7 +40,7 @@ import { InboxKeyboardShortcuts } from "./InboxKeyboardShortcuts";
 
 import { ShortcutsHelpDialog } from "./ShortcutsHelpDialog";
 import { ForwardDialog } from "./ForwardDialog";
-import { useForwardMessage } from "@/hooks/inbox/useEncaminharMensagem";
+import { useForwardMessage } from "@/hooks/inbox/useForwardMessage";
 import { OpenConversationProvider } from "@/hooks/notifications/OpenConversationContext";
 import { CaretLeft, ChatCircle, IdentificationCard, MagnifyingGlass, X } from "@/lib/ui/icons";
 import { Button } from "@/components/ui/button";
@@ -50,7 +50,7 @@ import { queueControls } from "@/lib/inbox/comando-da-conversa";
 import { toggleContactPanel } from "@/app/actions/inbox/toggleContactDashboard";
 import type { DraftNotice } from "@/lib/inbox/rascunho-sugerido";
 import { isSearchWorthQuerying } from "@/lib/inbox/termo-de-busca";
-import { useAutomationEnabled } from "@/hooks/ai/useAutomaticoAtivo";
+import { useAutomationEnabled } from "@/hooks/ai/useAutomaticActive";
 import { useVisibleHeight } from "@/lib/ui/altura-visivel";
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import {

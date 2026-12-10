@@ -47,17 +47,17 @@ import { supportCallbackWriteAllowed } from "@/lib/impersonate/support";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { audit } from "@/lib/audit";
-import { PROVEDOR_GOOGLE } from "@/lib/calendar/tipos";
+import { PROVEDOR_GOOGLE } from "@/lib/calendar/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
 import { CAMINHO_DO_CALLBACK, googleConfig, localOriginFromHeaders } from "@/lib/calendar/google/config";
-import { verifyState } from "@/lib/calendar/google/estado";
-import { NOME_DO_VINCULO, isBindingValid } from "@/lib/calendar/google/vinculo";
+import { verifyState } from "@/lib/calendar/google/state";
+import { NOME_DO_VINCULO, isBindingValid } from "@/lib/calendar/google/link";
 import { cookieSecure } from "@/lib/supabase/cookie-secure";
 import { missingScopes } from "@/lib/calendar/google/oauth";
 import { exchangeCodeForToken } from "@/lib/calendar/google/token";
-import { primaryCalendarAccount } from "@/lib/calendar/google/calendarios";
-import { classifyGoogleError } from "@/lib/calendar/google/erros";
+import { primaryCalendarAccount } from "@/lib/calendar/google/calendars";
+import { classifyGoogleError } from "@/lib/calendar/google/errors";
 import { env } from "@/lib/env";
 
 import { withRequestId } from "@/lib/api/wrappers";

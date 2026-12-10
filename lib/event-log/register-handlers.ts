@@ -31,7 +31,7 @@ import { wonDealOrderTicketHandler } from "@/lib/finance/comanda-do-ganho.handle
 import { supportCaseNoticeHandler } from "@/lib/escalation/aviso-ao-suporte.handler";
 import { handoffNoticeHandler } from "@/lib/escalation/aviso-de-handoff.handler";
 import { proposalNoticeOnWhatsAppHandler } from "@/lib/proposals/aviso-no-whatsapp.handler";
-import { appointmentNoticeOnWhatsAppHandler } from "@/lib/calendar/aviso-de-agendamento.handler";
+import { appointmentNoticeOnWhatsAppHandler } from "@/lib/calendar/appointment-notice.handler";
 import { billingSignalHandler } from "@/lib/billing/sinal.handler";
 import { throttledRetryHandler } from "@/lib/messaging/reenvio-desacelerado.handler";
 import { registerHandler } from "@/lib/event-log/dispatcher";

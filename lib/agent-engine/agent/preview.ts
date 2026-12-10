@@ -31,9 +31,9 @@ import { getToolByName } from '@/lib/mcp/tools';
 import { isRemoteRead } from '@/lib/mcp/external-server/leitura-remota';
 import type { Logger } from '../obs/logger';
 import type { Citation } from '@/lib/ai/citations/types';
-import type { PreparedPhotos, PreparedMedia } from './fotos-do-produto';
+import type { PreparedPhotos, PreparedMedia } from './product-photos';
 import type { MaterialAttachment, PreparedMaterial } from './materiais-da-empresa';
-import { urlImageFormat } from './imagem-por-url';
+import { urlImageFormat } from './image-by-url';
 import { countPayloadTokens } from '@/lib/ai/estimativa-de-tokens';
 import { renderNotesIndexBlock } from './lead-notes';
 

@@ -7,7 +7,7 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/hooks/pipelines/useDefaultPipeline", () => ({ useDefaultPipeline: (enabled: boolean) => { state.enabled(enabled); return { data: { pipeline: { settings: { fields: state.fields } } } }; } }));
 vi.mock("@/hooks/contacts/useCreateContact", () => ({ useCreateContact: (leadId?: string) => { state.leadId(leadId); return { mutateAsync: state.save, isPending: false }; } }));
 vi.mock("@/hooks/contacts/useContactTagVocabulary", () => ({ useContactTagVocabulary: () => ({ data: [], isError: false }) }));
-vi.mock("@/hooks/tags/useDefinirCorDaEtiqueta", () => ({ useSetTagColor: () => ({ definirCor: vi.fn() }) }));
+vi.mock("@/hooks/tags/useSetTagColor", () => ({ useSetTagColor: () => ({ definirCor: vi.fn() }) }));
 vi.mock("@/components/contacts/ContactTags", () => ({ ContactTags: () => null }));
 vi.mock("@/components/channels/OpenConversationAfterSave", () => ({ OpenConversationAfterSave: () => null }));
 import { NewContactDialog } from "@/components/contacts/NewContactDialog";

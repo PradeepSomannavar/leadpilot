@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 
-import { useAutomationEnabled } from "@/hooks/ai/useAutomaticoAtivo";
+import { useAutomationEnabled } from "@/hooks/ai/useAutomaticActive";
 import { useT } from "@/hooks/i18n/useT";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { channelLabel, useChannelSessions } from "@/hooks/channels/useChannelSessions";

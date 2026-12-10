@@ -33,7 +33,7 @@ vi.mock("@/hooks/realtime/useRealtimeChannel", () => ({
   },
 }));
 
-vi.mock("@/hooks/realtime/useRefetchDeSeguranca", () => ({
+vi.mock("@/hooks/realtime/useSecurityRefetch", () => ({
   useSafetyRefetch: (opcoes: unknown) => {
     seguranca(opcoes);
     return { divergencias: 0, ultimaVerificacao: null };

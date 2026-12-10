@@ -294,7 +294,7 @@ const AUTHENTICATED_ALLOWED: readonly Exception[] = [
     fn: "fn_agencia_abrir_cliente(uuid,uuid)",
     razao:
       "POST app/api/v1/agencia/clientes/[id]/abrir/route.ts → auth.db de " +
-      "requireAgencia (lib/agencies/require-agencia.ts), que é createClient da " +
+      "requireAgencia (lib/agencies/require-agency.ts), que é createClient da " +
       "sessão. Precisa da sessão: grava em agencia_sessoes o auth.uid() e o " +
       "session_id do JWT, que um client de serviço não tem. Definer porque " +
       "authenticated não tem insert em agencia_sessoes. A guarda está no corpo: " +

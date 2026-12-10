@@ -8,7 +8,7 @@ import { isProductBranding } from "@/lib/branding";
 import { useInstallationBranding } from "@/lib/branding/contexto";
 import { useT } from "@/hooks/i18n/useT";
 import type { OptionalModule } from "@/lib/installation/modulos";
-import { destinosDoAdmin } from "@/lib/admin/navegacao";
+import { destinosDoAdmin } from "@/lib/admin/navigation";
 
 /** Menu do administrador da instalação. */
 

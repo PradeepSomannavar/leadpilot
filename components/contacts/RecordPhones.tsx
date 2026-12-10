@@ -13,11 +13,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useT } from "@/hooks/i18n/useT";
-import { useAddPhone } from "@/hooks/contacts/useAdicionarTelefone";
-import { useEditPhone } from "@/hooks/contacts/useEditarTelefone";
-import { useEditPrimaryPhone } from "@/hooks/contacts/useEditarTelefonePrincipal";
-import { useRemovePhone } from "@/hooks/contacts/useRemoverTelefone";
-import { useMakePhonePrimary } from "@/hooks/contacts/useTornarTelefonePrincipal";
+import { useAddPhone } from "@/hooks/contacts/useAddPhone";
+import { useEditPhone } from "@/hooks/contacts/useEditPhone";
+import { useEditPrimaryPhone } from "@/hooks/contacts/useEditPrimaryPhone";
+import { useRemovePhone } from "@/hooks/contacts/useRemovePhone";
+import { useMakePhonePrimary } from "@/hooks/contacts/useMakePrimaryPhone";
 import { ApiError } from "@/lib/api/types";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 import type {

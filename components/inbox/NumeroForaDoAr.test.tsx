@@ -11,16 +11,16 @@ vi.mock("@/hooks/channels/useChannelSessions", () => ({
   channelLabel: (c: { display_name: string | null; phone_number: string | null }) =>
     c.display_name || c.phone_number || "?",
 }));
-vi.mock("@/hooks/inbox/useContinuarPorOutroNumero", () => ({
+vi.mock("@/hooks/inbox/useContinueByOtherNumber", () => ({
   useContinueFromAnotherNumber: () => ({ mutate, isPending: false }),
 }));
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
   useAssignableMembers: () => ({ data: [], isLoading: false }),
 }));
-vi.mock("@/hooks/inbox/usePreviaDaTransferencia", () => ({
+vi.mock("@/hooks/inbox/useTransferPreview", () => ({
   useTransferPreview: () => ({ data: undefined, isSuccess: false }),
 }));
-vi.mock("@/hooks/inbox/useConversasDoContato", () => ({
+vi.mock("@/hooks/inbox/useContactConversations", () => ({
   useContactConversations: () => ({ data: undefined, isSuccess: false }),
 }));
 vi.mock("@/hooks/inbox/useTransferConversation", () => ({

@@ -5,10 +5,10 @@ import type { NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { isServiceRoleConfigured } from "@/lib/audit";
-import { MIN_PEOPLE_LIST_ROLE } from "@/lib/calendar/lista-de-pessoas";
+import { MIN_PEOPLE_LIST_ROLE } from "@/lib/calendar/people-list";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { calendarOwnerLabels } from "@/lib/calendar/rotulos-dos-responsaveis";
+import { calendarOwnerLabels } from "@/lib/calendar/assignee-labels";
 import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";

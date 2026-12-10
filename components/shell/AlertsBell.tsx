@@ -4,8 +4,8 @@ import { useAuth } from "@/hooks/auth/AuthProvider";
 import { interfaceDestinations } from "@/lib/navigation/interface";
 
 import { useAgentInbox } from "@/hooks/ai/useAgentInbox";
-import { usePrefetchOnIntent } from "@/hooks/navigation/prefetchPorIntencao";
-import { useCentralSounds } from "@/hooks/notifications/useSonsDaCentral";
+import { usePrefetchOnIntent } from "@/hooks/navigation/prefetchByIntent";
+import { useCentralSounds } from "@/hooks/notifications/useNotificationCenterSounds";
 import { useT } from "@/hooks/i18n/useT";
 import { Bell } from "@/lib/ui/icons";
 

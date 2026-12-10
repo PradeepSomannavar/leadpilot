@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 const ROOT = process.cwd();
 const publish = readFileSync(join(ROOT, ".github/workflows/publish-image.yml"), "utf8");
 const common = readFileSync(join(ROOT, "hostgator-setup-kit/_common.sh"), "utf8");
-const manifestos = readFileSync(join(ROOT, "hostgator-setup-kit/_manifestos.sh"), "utf8");
+const manifestos = readFileSync(join(ROOT, "hostgator-setup-kit/_manifests.sh"), "utf8");
 const tagOnlyIsbornOfMain = readFileSync(join(ROOT, "tests/unit/tag-so-nasce-da-main.test.ts"), "utf8");
 const packaging = readFileSync(join(ROOT, "tests/unit/packaging-artefato-do-cliente.test.ts"), "utf8");
 

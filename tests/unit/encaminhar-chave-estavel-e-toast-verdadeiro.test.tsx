@@ -3,7 +3,7 @@ import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useForwardMessage } from "@/hooks/inbox/useEncaminharMensagem";
+import { useForwardMessage } from "@/hooks/inbox/useForwardMessage";
 
 const post = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api/client", () => ({ apiClient: { post } }));

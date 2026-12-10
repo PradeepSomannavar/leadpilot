@@ -11,7 +11,7 @@ vi.mock('@/lib/agent-engine/agent/human-handoff', async (importOriginal) => ({
   isLeadInHandoff: mocks.emHandoff,
   performHumanHandoff: mocks.passagem,
 }));
-vi.mock('@/lib/agent-engine/agent/aviso-de-escalacao', async (importOriginal) => ({
+vi.mock('@/lib/agent-engine/agent/escalation-notice', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   notifyLeadAfterLoadingContact: mocks.aviso,
 }));

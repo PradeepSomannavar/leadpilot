@@ -4,7 +4,7 @@ import { createElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Appointment } from "@/components/calendar/types";
-import type { ListedAppointment } from "@/lib/calendar/consulta";
+import type { ListedAppointment } from "@/lib/calendar/query";
 import { ok } from "@/lib/api/wrappers";
 
 const getSpy = vi.fn(async (urlLocal: string): Promise<unknown> => ({ data: [] }));
@@ -12,7 +12,7 @@ vi.mock("@/lib/api/client", () => ({ apiClient: { get: (url: string) => getSpy(u
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 
 import { showApiError } from "@/components/feedback/ApiErrorToast";
-import { useAppointments } from "@/hooks/calendar/useAgendamentos";
+import { useAppointments } from "@/hooks/calendar/useAppointments";
 
 const CROP = { de: "2026-09-01T03:00:00.000Z", ate: "2026-09-08T03:00:00.000Z" };
 

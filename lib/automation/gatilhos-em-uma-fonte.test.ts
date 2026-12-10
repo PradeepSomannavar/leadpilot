@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { automationRulesHandler } from "./engine.handler";
-import { transitionTrigger } from "@/lib/calendar/laco";
+import { transitionTrigger } from "@/lib/calendar/loop";
 import { EXPECTED_ENTITY_BY_TRIGGER, TRIGGER_EVENTS } from "@/lib/schemas/webhooks";
 
 describe("automation triggers", () => {

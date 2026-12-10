@@ -27,7 +27,7 @@ vi.mock("@/hooks/leads/useLeadTimeline", () => ({
   }),
 }));
 
-vi.mock("@/hooks/leads/useContatosRelacionados", () => ({
+vi.mock("@/hooks/leads/useRelatedContacts", () => ({
   relatedContactsKey: (leadId: string | null) => ["contatos-relacionados", leadId],
   useRelatedContacts: () => ({ data: { data: [] }, isLoading: false, isError: false }),
 }));

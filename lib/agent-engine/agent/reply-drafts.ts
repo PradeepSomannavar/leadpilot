@@ -3,7 +3,7 @@ import type pg from "pg";
 import { z } from "zod";
 import { loadConversationAgentConfig, type PublishedAgentConfig } from "./agent-config";
 import { getLeadContext } from "../edge/crm/get-lead-context";
-import { organizationTimeZone } from "./fuso-da-org";
+import { organizationTimeZone } from "./org-time-zone";
 import { latestCheckpoint, runAgentPreview, type InboundTurnDeps } from "./inbound-turn";
 import { newPreviewResult } from "./preview";
 import { hasSuggestionForAttendant } from "./sugestao-de-resposta";

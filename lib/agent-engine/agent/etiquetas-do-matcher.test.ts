@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Logger } from '../obs/logger';
 import type { TurnPreview } from './preview';
 import type { LoadedSkill } from './skills';
-import { tagsForMatcher } from './etiquetas-do-matcher';
+import { tagsForMatcher } from './matcher-tags';
 
 const skill = (name: string, matcher: LoadedSkill['matcher']): LoadedSkill => ({
   versionId: `v-${name}`,

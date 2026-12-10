@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
-import { calendarProtectionPg, calendarProtectionSupabase } from "@/lib/calendar/protecao-followup";
-import { assertCalendarEffectSupabase } from "@/lib/calendar/efeito";
+import { calendarProtectionPg, calendarProtectionSupabase } from "@/lib/calendar/protection-followup";
+import { assertCalendarEffectSupabase } from "@/lib/calendar/effect";
 import { logger } from "@/lib/logger";
 const now = new Date("2026-09-06T12:00:00Z");
 it("páginas truncadas abaixo do limit são lidas até vazio; protetor após 1000 coincide com PG e barra efeito", async () => {

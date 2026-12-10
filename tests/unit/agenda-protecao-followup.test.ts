@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calendarProtection, type ProtectedAppointment } from "@/lib/calendar/protecao-followup";
+import { calendarProtection, type ProtectedAppointment } from "@/lib/calendar/protection-followup";
 import { classifyRisk, resolveStageWindow } from "@/lib/leads/risk-radar";
 const start = Date.parse("2026-09-06T12:00:00Z");
 const a: ProtectedAppointment = {

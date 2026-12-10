@@ -41,7 +41,7 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
 vi.mock("@/hooks/inbox/useTransferConversation", () => ({
   useTransferConversation: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-vi.mock("@/hooks/inbox/useContinuarPorOutroNumero", () => ({
+vi.mock("@/hooks/inbox/useContinueByOtherNumber", () => ({
   useContinueFromAnotherNumber: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/channels/useChannelSessions", () => ({

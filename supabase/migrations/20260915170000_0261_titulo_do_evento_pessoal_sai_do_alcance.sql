@@ -83,7 +83,7 @@
 --   Google do colega, antes e depois desta migration (issue #879);
 -- * quem entrega essa ocupação a todo membro é
 --   `fn_agenda_ocupacao_google_do_dono` (0260), `security definer`, que o encaixe
---   de horários chama (`lib/calendar/consulta.ts`) — e que policy nenhuma alcança.
+--   de horários chama (`lib/calendar/query.ts`) — e que policy nenhuma alcança.
 --
 -- Numa transação desfeita, com a policy trocada por "dono da conexão OU manager
 -- ou acima" (a régua de `calendar_connection_calendars_select`): Somente leitura
@@ -104,7 +104,7 @@
 --
 -- E `ical_uid` também — mas ele não é um identificador do Google. É o UID do RFC
 -- 5545 que o sistema de QUEM CRIOU o evento gerou (`evento.iCalUID`,
--- `lib/calendar/google/evento.ts`): num convite de fora, o formato e o domínio de
+-- `lib/calendar/google/event.ts`): num convite de fora, o formato e o domínio de
 -- quem convidou. E é resíduo do MESMO período do `title`: só o cron anterior à
 -- v1.17.0 o gravava (v1.16.1, `app/api/v1/cron/agenda-google-sync/route.ts`,
 -- `ical_uid: lido.evento.ical_uid`). Desde a 0225 nenhuma função o grava — o

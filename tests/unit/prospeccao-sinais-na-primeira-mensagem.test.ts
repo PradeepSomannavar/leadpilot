@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { modeBlock, formatData, type OutreachSource } from "@/lib/agent-engine/agent/abordagem-de-formulario";
+import { modeBlock, formatData, type OutreachSource } from "@/lib/agent-engine/agent/form-outreach";
 import {
   candidateStrategy,
   coldOutreachInstruction,

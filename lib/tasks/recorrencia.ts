@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import type { Db } from "@/lib/db";
-import { instantFor, partsInTimeZone } from "@/lib/calendar/fuso";
+import { instantFor, partsInTimeZone } from "@/lib/calendar/time-zone";
 import { organizationTimeZone } from "@/lib/automation/cron-de-data";
 import type { RecurrenceRule } from "@/lib/tasks/tipos";
 

@@ -36,7 +36,7 @@ vi.mock("@/components/inbox/ConversationListItem", () => ({
 vi.mock("@/hooks/realtime/useRealtimeChannel", () => ({
   useRealtimeChannel: () => ({ status: "subscribed", ultimaEntrega: { current: null } }),
 }));
-vi.mock("@/hooks/realtime/useRefetchDeSeguranca", () => ({ useSafetyRefetch: () => ({}) }));
+vi.mock("@/hooks/realtime/useSecurityRefetch", () => ({ useSafetyRefetch: () => ({}) }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 vi.mock("@/lib/supabase/browser", () => ({
   prepareRealtimeAuthentication: vi.fn().mockResolvedValue(undefined),

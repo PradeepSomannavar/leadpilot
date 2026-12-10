@@ -7,7 +7,7 @@ import { countTokens } from "gpt-tokenizer/encoding/o200k_base";
 import type pg from "pg";
 import { z } from "zod";
 
-import type { ConversationEvaluation } from "@/lib/agent-engine/agent/opening/comparar-fechamentos";
+import type { ConversationEvaluation } from "@/lib/agent-engine/agent/opening/compare-fechamentos";
 
 import {
   ARMS,

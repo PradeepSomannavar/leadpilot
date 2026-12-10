@@ -15,21 +15,21 @@ import { IDIOMA_PADRAO, normalizeLanguage, type Idioma } from "@/lib/i18n/idioma
 import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { resolveReminderSender, type ReminderChannel } from "@/lib/calendar/remetente-do-lembrete";
+import { resolveReminderSender, type ReminderChannel } from "@/lib/calendar/reminder-sender";
 import {
   readReminderTemplate,
   reminderTemplateValues,
   type ReminderTemplate,
-} from "@/lib/calendar/lembrete-por-modelo";
-import { updateSenderNotice } from "@/lib/calendar/aviso-de-remetente";
-import { reminderStepTemplate } from "@/lib/calendar/lembretes";
+} from "@/lib/calendar/reminder-by-template";
+import { updateSenderNotice } from "@/lib/calendar/sender-notice";
+import { reminderStepTemplate } from "@/lib/calendar/reminders";
 import {
   waitForLink,
   isDue,
   meetingLink,
   overdueAtBooking,
   type MeetingLink,
-} from "@/lib/calendar/degraus-do-lembrete";
+} from "@/lib/calendar/reminder-steps";
 import { authorizeCron } from "@/lib/auth/cron-auth";
 import { idleResource } from "@/lib/cron/piso-ocioso";
 import {
@@ -40,7 +40,7 @@ import {
 } from "@/lib/organization/operante";
 
 // The rules lived here until the owner's reminder was added; callers importing them
-// from this route still import them (see `lib/calendar/degraus-do-lembrete.ts`).
+// from this route still import them (see `lib/calendar/reminder-steps.ts`).
 export { isDue, overdueAtBooking };
 
 export const dynamic = "force-dynamic";
@@ -53,7 +53,7 @@ const MAXIMUM_LEAD_TIME_MS = 43_200 * 60_000;
 
 interface AppointmentType {
   reminder_channel_session_id?: string | null;
-    /** Approved template for when the customer's 24-hour window has closed (`lib/calendar/lembrete-por-modelo.ts`). */
+    /** Approved template for when the customer's 24-hour window has closed (`lib/calendar/reminder-by-template.ts`). */
   reminder_meta_template_id?: string | null;
   name: string;
   reminder_enabled: boolean;
@@ -80,7 +80,7 @@ interface AppointmentDue {
    */
   starts_at_marked_at: string | null;
   location_details: string | null;
-    /** Where it happens — `google_meet` is the kind that has a link to wait for (`lib/calendar/degraus-do-lembrete.ts`). */
+    /** Where it happens — `google_meet` is the kind that has a link to wait for (`lib/calendar/reminder-steps.ts`). */
   location_kind?: string | null;
   meeting_state?: string | null;
   meeting_url?: string | null;
@@ -109,7 +109,7 @@ export function applyReminderTemplate(messageTemplate: string, parts: Record<str
 
 /**
   * Reminder placeholders — shared by free text and the approved template
-  * (`lib/calendar/lembrete-por-modelo.ts`), so both outputs give the same day …
+  * (`lib/calendar/reminder-by-template.ts`), so both outputs give the same day …
  */
 export function reminderParts(input: {
   nomeDoContato: string | null;
@@ -452,7 +452,7 @@ async function handle(req: NextRequest): Promise<Response> {
       contact.phone_number,
     );
         // Outside the 24-hour window, with ONE correct number and its approved template on the
-        // type, send the reminder using that template (`lib/calendar/lembrete-por-modelo.ts`). …
+        // type, send the reminder using that template (`lib/calendar/reminder-by-template.ts`). …
     const numberOutsideWindow = escolha.canal ? undefined : escolha.foraDaJanela;
     const templateDefinition: ReminderTemplate | null =
       numberOutsideWindow && appointmentType.reminder_meta_template_id

@@ -35,12 +35,12 @@ vi.mock("@/lib/prospecting/store", () => ({
   validateConfig: vi.fn(),
   withProspectingLock: vi.fn(),
 }));
-vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({
+vi.mock("@/lib/agent-engine/agent/form-outreach", () => ({
   generateFormOutreach: deps.generate,
 }));
 
 import { GET, POST } from "./route";
-import { generateFormOutreach } from "@/lib/agent-engine/agent/abordagem-de-formulario";
+import { generateFormOutreach } from "@/lib/agent-engine/agent/form-outreach";
 import { requireRole } from "@/lib/auth/require-role";
 import { audit } from "@/lib/audit";
 import { ProspectingError } from "@/lib/prospecting/provider";

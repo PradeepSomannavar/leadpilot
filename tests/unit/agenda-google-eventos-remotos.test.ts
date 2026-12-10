@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { listEvents, INITIAL_WINDOW_DAYS } from "@/lib/calendar/google/eventos-remotos";
-import { classifyGoogleError } from "@/lib/calendar/google/erros";
+import { listEvents, INITIAL_WINDOW_DAYS } from "@/lib/calendar/google/events-remotos";
+import { classifyGoogleError } from "@/lib/calendar/google/errors";
 
 const NOW = new Date("2026-08-26T12:00:00.000Z");
 

@@ -31,7 +31,7 @@ import {
 } from "@/components/ui/table";
 import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
-import { useTimeSeries } from "@/hooks/metrics/useSerieTemporal";
+import { useTimeSeries } from "@/hooks/metrics/useSeriesTime";
 import { validGranularity, type Granularity } from "@/lib/metrics/serie-temporal";
 
 /** O rótulo do balde na data: `AAAA-MM` vira mês/ano, `AAAA-MM-DD` vira dia/mês. */

@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const STORES = "infra/custom-executor/so-o-que-e-nosso.sh";
+const STORES = "infra/custom-executor/only-the-that-and-our.sh";
 const REPO = "melgarafael/DeskcommCRM";
 
 function stores(event: string, payload: unknown, repo = REPO, actor = "melgarafael"): number {
@@ -139,7 +139,7 @@ describe("workflow routing", () => {
   });
 
   it("the output hook cleans by the SAME label that the scripts write", () => {
-    const gancho = readFileSync("infra/custom-executor/limpa-depois.sh", "utf-8");
+    const gancho = readFileSync("infra/custom-executor/clears-after.sh", "utf-8");
     expect(gancho).toContain('--filter "label=deskcomm.worktree=${GITHUB_WORKSPACE}"');
 
 

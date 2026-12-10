@@ -4,7 +4,7 @@ import { useRef } from "react";
 import { useT } from "@/hooks/i18n/useT";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useCepAutofill } from "@/hooks/contacts/usePreenchimentoPorCep";
+import { useCepAutofill } from "@/hooks/contacts/useAutofillByCep";
 import {
   addressFromCep,
   type AddressField,

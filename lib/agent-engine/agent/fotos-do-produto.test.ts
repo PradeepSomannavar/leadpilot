@@ -6,7 +6,7 @@ import {
   CAPTION_LIMIT,
   prepareProductPhotos,
   type PhotoToSend,
-} from "./fotos-do-produto";
+} from "./product-photos";
 
 const ORG = "aaaaaaaa-0000-4000-8000-000000000001";
 const OTHER_ORG = "aaaaaaaa-0000-4000-8000-000000000002";

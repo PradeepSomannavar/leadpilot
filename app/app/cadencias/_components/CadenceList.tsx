@@ -29,7 +29,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useCadences } from "@/hooks/cadences/useCadencias";
+import { useCadences } from "@/hooks/cadences/useCadences";
 import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import type { Cadence, CadenceStatus } from "@/lib/cadences/tipos";

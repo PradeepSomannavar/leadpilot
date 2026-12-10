@@ -9,10 +9,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { useFullCatalog } from "@/hooks/external-db/useCatalogoCompleto";
-import { externalCatalogQueryKey } from "@/hooks/external-db/useCatalogoExterno";
-import { externalConnectionsQueryKey } from "@/hooks/external-db/useConexoesExternas";
-import { sourcesQueryKey, saveSources, useConnectionSources } from "@/hooks/external-db/useFontesDaConexao";
+import { useFullCatalog } from "@/hooks/external-db/useCatalogComplete";
+import { externalCatalogQueryKey } from "@/hooks/external-db/useExternalCatalog";
+import { externalConnectionsQueryKey } from "@/hooks/external-db/useExternalConnections";
+import { sourcesQueryKey, saveSources, useConnectionSources } from "@/hooks/external-db/useConnectionSources";
 import { useT } from "@/hooks/i18n/useT";
 import { MAX_DESCRICAO, type Source } from "@/lib/external-db/fontes";
 import {

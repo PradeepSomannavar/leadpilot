@@ -18,8 +18,8 @@ import {
   useConnectionGroups,
   useSaveAppointmentNotice,
   useTestAppointmentNotice,
-} from "@/hooks/calendar/useAvisoDeAgendamento";
-import { useExamplePhone } from "@/hooks/contacts/useTelefoneExemplo";
+} from "@/hooks/calendar/useAppointmentNotice";
+import { useExamplePhone } from "@/hooks/contacts/usePhoneExample";
 import { useT } from "@/hooks/i18n/useT";
 import {
   SEM_GRUPO,
@@ -28,12 +28,12 @@ import {
   appearsToBeNonBrazilianNumber,
   missingNoticeActivationRequirements,
   type AppointmentNoticeDraft,
-} from "@/lib/calendar/rascunho-do-aviso-de-agendamento";
-import type { AppointmentNoticeScreenState } from "@/lib/calendar/tela-do-aviso-de-agendamento";
+} from "@/lib/calendar/appointment-notice-draft";
+import type { AppointmentNoticeScreenState } from "@/lib/calendar/appointment-notice-screen";
 import {
   APPOINTMENT_STATUS_PHRASE,
   type AppointmentDeliveryStatus,
-} from "@/lib/calendar/vocabulario-do-aviso-de-agendamento";
+} from "@/lib/calendar/appointment-notice-vocabulary";
 import { ApiError } from "@/lib/api/types";
 import { normalizeNoticePhone, validNoticePhone } from "@/lib/escalation/estado-do-aviso";
 import { NOTICE_ERROR_PHRASE } from "@/lib/escalation/vocabulario-do-aviso";

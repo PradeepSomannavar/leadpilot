@@ -47,14 +47,14 @@ const ORIGENS: SourceDeclaration[] = [
     expressao: "MOTIVO_DO_PULO",
     porque:
       "#3813 — a escolha `nao_enviar` (\"quando o contato tiver horário marcado\") devolve o pulo pelo `reason` do resultado; o código possível é um só e está escrito em `MOTIVO_DO_PULO`, no produtor declarado ao lado",
-    produtor: { arquivo: "lib/calendar/escolha-no-envio.ts" },
+    produtor: { arquivo: "lib/calendar/choice-in-send.ts" },
   },
   {
     arquivo: "lib/automation/actions/send-ai-message.ts",
     expressao: "MOTIVO_DO_PULO",
     porque:
       "a irmã de IA devolve o MESMO código de pulo por compromisso na agenda (#3813), pelo `reason` do resultado; a constante é uma e mora no produtor declarado ao lado",
-    produtor: { arquivo: "lib/calendar/escolha-no-envio.ts" },
+    produtor: { arquivo: "lib/calendar/choice-in-send.ts" },
   },
   {
     arquivo: "lib/automation/actions/send-whatsapp.ts",
@@ -75,7 +75,7 @@ const ORIGENS: SourceDeclaration[] = [
     expressao: "gerado.reason",
     porque:
       "o texto gerado pelo agente devolve `reason` quando não há versão publicada ou o modelo não devolveu texto; o resultado o usa nos dois canais (detalhe e erro)",
-    produtor: { arquivo: "lib/agent-engine/agent/abordagem-de-formulario.ts" },
+    produtor: { arquivo: "lib/agent-engine/agent/form-outreach.ts" },
   },
   {
     arquivo: "lib/automation/actions/assign-owner.ts",

@@ -6,7 +6,7 @@ import { logger } from '@/lib/logger';
 
 import { tool } from '../edge/llm/run-model-call';
 import { loadPublishedAgentConfigById } from './agent-config';
-import { conversationCampaignAgent } from './agente-da-campanha';
+import { conversationCampaignAgent } from './campaign-agent';
 import { loadActiveRouter, type LoadedRouter, type RouterMember } from './router-config';
 
 

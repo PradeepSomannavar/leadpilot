@@ -35,7 +35,7 @@ Four questions, one at a time, before any command:
 | question | why it matters |
 |---|---|
 | **Where are we running?** — inside the VPS (over SSH), on the person's computer, or on the computer of an agency that will install it on a client's VPS | The installer runs **inside the VPS**. Outside it, you only prepare things (domain, Supabase, keys) and assemble the command they will paste on the server |
-| **Do they already have a server?** | No server: `comecar.sh`, on the person's computer, names the plan (2 vCPU / 4 GB, 80 GB, Ubuntu 22.04/24.04, São Paulo datacenter — the 1 vCPU / 2 GB one **cannot** handle WhatsApp) and opens the partner link. It runs from any folder, with no clone — and this guide may have been opened outside one: `curl -fsSL https://raw.githubusercontent.com/melgarafael/DeskcommCRM/main/hostgator-setup-kit/comecar.sh \| bash` (inside a clone, `bash hostgator-setup-kit/comecar.sh`) |
+| **Do they already have a server?** | No server: `comecar.sh`, on the person's computer, names the plan (2 vCPU / 4 GB, 80 GB, Ubuntu 22.04/24.04, São Paulo datacenter — the 1 vCPU / 2 GB one **cannot** handle WhatsApp) and opens the partner link. It runs from any folder, with no clone — and this guide may have been opened outside one: `curl -fsSL https://raw.githubusercontent.com/melgarafael/DeskcommCRM/main/hostgator-setup-kit/comecar.sh \| bash` (inside a clone, `bash hostgator-setup-kit/start.sh`) |
 | **Where will the database live: in the Supabase cloud or on the server itself?** | Decides the installer and the server size. Rule of thumb in step 3; the on-server mode (single-server) is in `references/supabase-local.md` |
 | **Is this for you or for a client?** | For a client, read `references/agency.md` before asking for any key: the Supabase token is a master key for the **account**, and the free plan allows **2 projects per user** |
 
@@ -168,7 +168,7 @@ with the diagnosis and command for each one. The most frequent:
 | site without a padlock / does not open | DNS does not point here yet, or ports 80/443 are closed | `getent ahosts <domínio>` vs `curl -s https://api.ipify.org` |
 | app restarting in a loop | a key is missing from `.env` | `docker compose -f docker-compose.prod.yml logs app \| grep '\[env\]'` |
 | "Network unreachable" on the database | Direct connection string (IPv6) | switch to the **Session pooler** |
-| "forgot my password" with a link to `localhost:3000` | Supabase Site URL not configured | `export SUPABASE_ACCESS_TOKEN=sbp_... && bash hostgator-setup-kit/marca-emails.sh` |
+| "forgot my password" with a link to `localhost:3000` | Supabase Site URL not configured | `export SUPABASE_ACCESS_TOKEN=sbp_... && bash hostgator-setup-kit/brand-emails.sh` |
 | "Conectar novo WhatsApp" never completes (v1.17.0) | session name longer than WAHA accepts (issue #667; fixed on `main` on Sep 10, PR #658) | connect through onboarding, which uses a short name — or update |
 | forgot my password / lost my authenticator | — | `bash hostgator-setup-kit/reset-password.sh <email>` / `reset-mfa.sh <email>` |
 | "is everything up?" | — | `bash hostgator-setup-kit/healthcheck.sh` |

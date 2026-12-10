@@ -8,7 +8,7 @@ vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
   useReplyGroups: () => ({ data: [] }),
   useMessageTemplates: () => ({ data: [], isLoading: false, isError: false, isSuccess: true }),
 }));
-vi.mock("@/hooks/followup/useModelosAprovadosDoFluxo", () => ({
+vi.mock("@/hooks/followup/useFlowApprovedTemplates", () => ({
   useApprovedFlowTemplates: () => ({ data: [], isLoading: false, isError: false, isSuccess: true }),
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));

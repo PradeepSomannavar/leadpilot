@@ -128,7 +128,7 @@ state that the pipeline already maintains, and whose movement is already audited
 | Registro | `lib/event-log/register-handlers.ts` | +1 linha |
 | Publish | `app/api/v1/ai/followup-flows/[id]/publish/route.ts` | libera `stage_change`; recusa etapa ausente, apagada ou arquivada |
 | Screen | `.../TriggerConfigControl.tsx` | third trigger type, step selector **by name** |
-| Reading | `hooks/followup/useEtapasDeGatilho.ts` | id → stage name, grouped by pipeline |
+| Reading | `hooks/followup/useTriggerStages.ts` | id → stage name, grouped by pipeline |
 
 **Event-driven, not time-driven**, because "the lead entered stage X" is an event
 with time and author — unlike silence, which is the absence of an event and therefore

@@ -8,7 +8,7 @@ import {
 
 import { channelAcceptsFreeTextNow } from "@/lib/channels/janela";
 
-import { decideReminderSender, type ReminderChannel } from "./remetente-do-lembrete";
+import { decideReminderSender, type ReminderChannel } from "./reminder-sender";
 
 const now = new Date("2026-10-29T12:00:00Z");
 const tenMinutesAgo = new Date("2026-10-29T11:50:00Z").toISOString();

@@ -17,7 +17,7 @@ vi.mock("@/lib/agent-engine/agent/human-handoff", async (importOriginal) => ({
   isLeadInHandoff: mocks.emHandoff,
   performHumanHandoff: mocks.passagem,
 }));
-vi.mock("@/lib/agent-engine/agent/aviso-de-escalacao", async (importOriginal) => ({
+vi.mock("@/lib/agent-engine/agent/escalation-notice", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   notifyLeadOfEscalation: mocks.aviso,
 }));
@@ -575,7 +575,7 @@ describe("wiring — the gate comes AFTER the two detections", () => {
 
   it("the anchor is the agent's outbound anchor (sent_via='ai' + metadata.ai_actor_id), not the sticky", () => {
     const ANCORA = readFileSync(
-      join(process.cwd(), "lib/agent-engine/agent/agente-ja-respondeu.ts"),
+      join(process.cwd(), "lib/agent-engine/agent/agent-ja-replied.ts"),
       "utf8",
     );
     expect(ANCORA).toMatch(/m\.sent_via = 'ai'/);

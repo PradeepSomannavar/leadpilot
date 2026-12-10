@@ -1,7 +1,7 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/hooks/followup/useModelosAprovadosDoFluxo", () => ({
+vi.mock("@/hooks/followup/useFlowApprovedTemplates", () => ({
   useApprovedFlowTemplates: () => ({ isLoading: false, isError: false, data: [] }),
 }));
 

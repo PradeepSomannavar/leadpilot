@@ -3,12 +3,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { InteractiveCalendar } from "@/components/calendar/CalendarInterativa";
 import type { Appointment, Person } from "@/components/calendar/types";
-import { partsInTimeZone } from "@/lib/calendar/fuso";
+import { partsInTimeZone } from "@/lib/calendar/time-zone";
 import { ptBR } from "date-fns/locale";
 
 const SLOT = "2026-09-16T13:00:00.000Z";
 
-vi.mock("@/hooks/calendar/useHorariosLivres", () => ({
+vi.mock("@/hooks/calendar/useAvailableSlots", () => ({
   useAvailableSlots: () => ({
     data: {
       slots: [{ inicio: SLOT, fim: "2026-09-16T13:30:00.000Z" }],
@@ -20,7 +20,7 @@ vi.mock("@/hooks/calendar/useHorariosLivres", () => ({
   }),
 }));
 
-vi.mock("@/hooks/calendar/useHorariosLivresPorPessoa", () => ({
+vi.mock("@/hooks/calendar/useAvailableSlotsByPerson", () => ({
   useAvailableSlotsByPerson: () => ({}),
 }));
 
@@ -34,7 +34,7 @@ vi.mock("@/hooks/i18n/useLocaleDeData", () => ({
   useDateLocale: () => ptBR,
 }));
 
-vi.mock("@/hooks/calendar/useRemarcarAgendamento", () => ({
+vi.mock("@/hooks/calendar/useRescheduleAppointment", () => ({
   useRescheduleAppointment: () => ({ remarcar: vi.fn() }),
 }));
 

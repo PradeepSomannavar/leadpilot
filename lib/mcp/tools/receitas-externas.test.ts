@@ -12,7 +12,7 @@ vi.mock("@/lib/external-db/recipes/registro", async (importOriginal) => ({
 }));
 
 import { crmQueryRevenue } from "./receitas-externas";
-import { createImageProvenance } from "@/lib/agent-engine/agent/imagem-por-url";
+import { createImageProvenance } from "@/lib/agent-engine/agent/image-by-url";
 import type { McpContext } from "@/lib/mcp/types";
 
 const SENTINEL_ORG = "org-sentinela-isolamento";

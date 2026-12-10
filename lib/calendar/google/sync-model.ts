@@ -8,7 +8,7 @@ import {
   privateProperties,
   type AppointmentForGoogle,
   type GoogleEvent,
-} from "./evento";
+} from "./event";
 
 export const sharedSchema = z
   .object({

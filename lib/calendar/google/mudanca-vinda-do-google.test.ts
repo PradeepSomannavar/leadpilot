@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { emitChangeFromGoogle, transitionFromGoogle, type AppointmentState } from "./mudanca-vinda-do-google";
+import { emitChangeFromGoogle, transitionFromGoogle, type AppointmentState } from "./change-google-from";
 
 const BEFORE: AppointmentState = {
   id: "a1",

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { ifAgenciesDisabled } from "@/lib/agencies/modulo";
+import { ifAgenciesDisabled } from "@/lib/agencies/module";
 import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { cookieSecure } from "@/lib/supabase/cookie-secure";

@@ -616,7 +616,7 @@ If you run DeskcommCRM on a VPS, **read the notes for the version you're upgradi
 
 - **O sino de avisos e o cartão de proposta deixam de pedir a tela antes do clique** O `<Link>` do Next.js prefetcha sozinho todo destino que entra na viewport, e cada prefetch é um render RSC inteiro (`proxy.ts` + `loadAuthUser` + as consultas do layout de `/app`) para devolver a casca de uma rota `force-dynamic`. O sino do header fica em toda tela de `/app`, e o cartão de proposta nova nasce já na tela: os dois pediam `/app/ai/inbox` (ou o destino da proposta) ao montar, sem ninguém ter pedido a tela.
 
-  Agora os dois pedem por INTENÇÃO — ponteiro e foco, os dois sinais que antecedem o clique —, pelo mesmo gancho do menu (`hooks/navigation/prefetchPorIntencao.ts`). Quem só passa o olho pela tela não gera render nenhum; quem vai clicar continua entrando pelo caminho rápido. O contador do sino e o cartão que aparece quando chega proposta nova continuam exatamente como eram: o que saiu foi o pedido antecipado da tela, não o dado que a pessoa vê.
+  Agora os dois pedem por INTENÇÃO — ponteiro e foco, os dois sinais que antecedem o clique —, pelo mesmo gancho do menu (`hooks/navigation/prefetchByIntent.ts`). Quem só passa o olho pela tela não gera render nenhum; quem vai clicar continua entrando pelo caminho rápido. O contador do sino e o cartão que aparece quando chega proposta nova continuam exatamente como eram: o que saiu foi o pedido antecipado da tela, não o dado que a pessoa vê.
 
   Contribuição de @webtecnica (#4510).
 
@@ -7084,7 +7084,7 @@ Esta versão junta 106 mudanças. Cada item é curto para caber na tela de atual
 
   A âncora da semana já vinha do relógio da organização; faltava a grade. Os
   blocos, os rótulos de hora, a linha do "agora" e a chave de dia agora saem de
-  `partesNoFuso` e `diaLocalISO` (`lib/calendar/fuso.ts`) sobre o fuso resolvido em
+  `partesNoFuso` e `diaLocalISO` (`lib/calendar/time-zone.ts`) sobre o fuso resolvido em
   `page.tsx` — a mesma fonte que o servidor usa para a primeira pintura.
 
   Para quem tem navegador e organização no mesmo fuso — a maioria das

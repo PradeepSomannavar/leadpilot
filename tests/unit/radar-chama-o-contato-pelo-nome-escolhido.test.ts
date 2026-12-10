@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { loadRiskRadar } from "@/lib/leads/radar-de-risco";
 
-vi.mock("@/lib/calendar/protecao-followup", () => ({
+vi.mock("@/lib/calendar/protection-followup", () => ({
   calendarProtectionSupabase: async () => new Map(),
 }));
 

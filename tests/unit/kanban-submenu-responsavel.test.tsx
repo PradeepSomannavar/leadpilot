@@ -26,7 +26,7 @@ vi.mock("@/hooks/kanban/useUpdateLead", () => ({
   useWinLead: () => ({ mutate: vi.fn(), isPending: false }),
   useEditLead: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-vi.mock("@/hooks/kanban/usePropostaEnviadaDoLead", () => ({
+vi.mock("@/hooks/kanban/useProposalLeadSent", () => ({
   useSentLeadProposal: () => ({ data: undefined }),
 }));
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({

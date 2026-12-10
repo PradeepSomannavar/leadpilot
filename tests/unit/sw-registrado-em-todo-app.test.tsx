@@ -7,7 +7,7 @@ vi.mock("@/components/shell/Sidebar", () => ({ Sidebar: () => null }));
 vi.mock("@/components/shell/TopBar", () => ({ TopBar: () => null }));
 vi.mock("@/components/shell/ProgressNavigationBar", () => ({ NavigationProgressBar: () => null }));
 vi.mock("@/components/shell/BottomBar", () => ({ BottomBar: () => null }));
-vi.mock("@/hooks/customer-service/useSinalDePresenca", () => ({ usePresenceSignal: () => {} }));
+vi.mock("@/hooks/customer-service/usePresenceSignal", () => ({ usePresenceSignal: () => {} }));
 vi.mock("@/hooks/notifications/useInboundMessageAlerts", () => ({ useInboundMessageAlerts: () => {} }));
 vi.mock("@/hooks/notifications/useCrmAlerts", () => ({ useCrmAlerts: () => {} }));
 vi.mock("@/hooks/calls/useInboundCallAlerts", () => ({ useInboundCallAlerts: () => {} }));

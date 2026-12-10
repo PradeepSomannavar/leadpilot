@@ -8,7 +8,7 @@ import { audit } from "@/lib/audit";
 
 vi.mock("@/lib/env", () => ({ env: { INTERNAL_CRON_SECRET: "cron" } }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
-vi.mock("@/lib/calendar/google/membros", () => ({
+vi.mock("@/lib/calendar/google/members", () => ({
   onlyFromActiveMembers: vi.fn(async (dbLocal, rows) => rows),
 }));
 vi.mock("@/lib/calendar/google/sync-executor", () => ({

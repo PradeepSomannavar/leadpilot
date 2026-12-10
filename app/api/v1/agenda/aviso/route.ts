@@ -6,8 +6,8 @@ import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
-import { verifyConnectionGroup } from "@/lib/calendar/grupo-do-aviso-de-agendamento";
-import { readAppointmentNoticeScreenState } from "@/lib/calendar/tela-do-aviso-de-agendamento";
+import { verifyConnectionGroup } from "@/lib/calendar/appointment-notice-group";
+import { readAppointmentNoticeScreenState } from "@/lib/calendar/appointment-notice-screen";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
@@ -148,7 +148,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
 
   // The RPC checks only the group's format. Only the channel can verify that
   // it belongs to this connection — using the same list shown by the screen
-  // (`lib/calendar/grupo-do-aviso-de-agendamento.ts`).
+  // (`lib/calendar/appointment-notice-group.ts`).
   if (requestData.grupo) {
     const before = await readAppointmentNoticeScreenState(db, authz.org.orgId);
     const connection = requestData.usa_numero_do_aviso_de_caso

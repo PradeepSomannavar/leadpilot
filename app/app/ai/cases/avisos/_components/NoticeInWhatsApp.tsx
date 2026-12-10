@@ -20,7 +20,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/hooks/i18n/useT";
-import { useExamplePhone } from "@/hooks/contacts/useTelefoneExemplo";
+import { useExamplePhone } from "@/hooks/contacts/usePhoneExample";
 import { useActiveOrgCountry } from "@/hooks/auth/AuthProvider";
 import { countryProfile } from "@/lib/legal/perfil-do-pais";
 import {
@@ -29,7 +29,7 @@ import {
   useSaveCaseNotice,
   useTestCaseNotice,
   type NoticeState,
-} from "@/hooks/ai/useAvisoDeCaso";
+} from "@/hooks/ai/useCaseNotice";
 import { ApiError } from "@/lib/api/types";
 import {
   isConnectionSuitableForNotice,

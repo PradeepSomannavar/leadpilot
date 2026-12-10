@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { daysInSlice, gridSlice } from "./recorte-da-grade";
+import { daysInSlice, gridSlice } from "./grade-slice";
 
 const day = (a: number, m: number, d: number, h = 0) => new Date(a, m - 1, d, h);
 

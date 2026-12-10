@@ -13,7 +13,7 @@ import {
   type WaitlistEntry,
   type WaitlistService,
   type OpenSlot,
-} from "@/lib/calendar/lista-de-espera";
+} from "@/lib/calendar/waitlist";
 
 const TIMEZONE = "America/Sao_Paulo";
 

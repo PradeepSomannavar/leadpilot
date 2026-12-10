@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 
-import { assertCalendarEffectSupabase } from "@/lib/calendar/efeito";
+import { assertCalendarEffectSupabase } from "@/lib/calendar/effect";
 import {
   CalendarSkipError,
   CHAVE_DA_ESCOLHA,
@@ -9,9 +9,9 @@ import {
   MOTIVO_DO_PULO,
   decideAtSend,
   readSendChoice,
-} from "@/lib/calendar/escolha-no-envio";
-import { flowChoice } from "@/lib/calendar/escolha-no-envio-leitura";
-import { CalendarDeferredError, type CalendarProtection } from "@/lib/calendar/protecao-followup";
+} from "@/lib/calendar/choice-in-send";
+import { flowChoice } from "@/lib/calendar/choice-in-send-read";
+import { CalendarDeferredError, type CalendarProtection } from "@/lib/calendar/protection-followup";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CONTACT = "44444444-4444-4444-8444-444444444444";

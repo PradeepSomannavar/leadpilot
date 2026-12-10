@@ -11,7 +11,7 @@ import {
 import {
   readHolidayAfterHoursNoticeText,
   readAfterHoursNoticeText,
-} from './aviso-fora-do-horario';
+} from './notice-time-outside';
 import { readKeywordFilter } from './palavra-chave-do-gatilho';
 import { readKnowledgeMode } from './modo-de-conhecimento';
 import {

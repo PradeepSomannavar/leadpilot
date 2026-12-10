@@ -4,7 +4,7 @@ import { Sidebar } from "@/components/shell/Sidebar";
 import { TopBar } from "@/components/shell/TopBar";
 import { BottomBar } from "@/components/shell/BottomBar";
 import { NavigationProgressBar } from "@/components/shell/ProgressNavigationBar";
-import { usePresenceSignal } from "@/hooks/customer-service/useSinalDePresenca";
+import { usePresenceSignal } from "@/hooks/customer-service/usePresenceSignal";
 import { useInboundMessageAlerts } from "@/hooks/notifications/useInboundMessageAlerts";
 import { useInboundCallAlerts } from "@/hooks/calls/useInboundCallAlerts";
 import { useCrmAlerts } from "@/hooks/notifications/useCrmAlerts";

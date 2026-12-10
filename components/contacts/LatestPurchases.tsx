@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
-import { useRecentPurchases } from "@/hooks/contacts/useUltimasCompras";
+import { useRecentPurchases } from "@/hooks/contacts/useLatestPurchases";
 import type { ContactPurchase } from "@/lib/leads/compras-do-contato";
 import { recurrenceLabel } from "@/lib/leads/valor-recorrente";
 import { ArrowRight } from "@/lib/ui/icons";

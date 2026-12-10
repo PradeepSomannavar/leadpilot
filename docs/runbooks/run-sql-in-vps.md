@@ -23,7 +23,7 @@ installation, and the SSH shell does not read this file itself.
 ## Step 1 — enter the installation folder
 
 The criteria below is the same as the `achar_projeto` of
-`hostgator-setup-kit/diagnostico.sh` uses when the installation is not in one of the
+`hostgator-setup-kit/diagnose.sh` uses when the installation is not in one of the
 default paths:
 
 ```bash
@@ -32,7 +32,7 @@ if [ -n "$P" ]; then cd "$(dirname "$P")" && pwd; else echo "instalação não e
 ```
 
 The line prints the folder you stayed in. If it prints `instalação não
-encontrada`, it is not in those locations: run `bash hostgator-setup-kit/diagnostico.sh`
+encontrada`, it is not in those locations: run `bash hostgator-setup-kit/diagnose.sh`
 from within the clone, which also searches the standard paths and says what it found.
 
 **All runbook commands run from this folder:** it is the one with `.env` and

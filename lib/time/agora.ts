@@ -1,5 +1,5 @@
 
-import { partsInTimeZone, localDayOfWeek, offsetInMinutes } from "@/lib/calendar/fuso";
+import { partsInTimeZone, localDayOfWeek, offsetInMinutes } from "@/lib/calendar/time-zone";
 import { DEFAULT_TIME_ZONE, validTimeZone } from "@/lib/time/fusos";
 
 const DAYS_OF_WEEK = [

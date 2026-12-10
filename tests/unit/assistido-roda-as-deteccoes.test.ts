@@ -42,7 +42,7 @@ vi.mock('@/lib/agent-engine/agent/human-handoff', async (importOriginal) => ({
   isLeadInHandoff: mocks.emHandoff,
   performHumanHandoff: mocks.passagem,
 }));
-vi.mock('@/lib/agent-engine/agent/aviso-de-escalacao', async (importOriginal) => ({
+vi.mock('@/lib/agent-engine/agent/escalation-notice', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   notifyLeadOfEscalation: mocks.aviso,
   notifyLeadAfterLoadingContact: mocks.avisoLendo,
@@ -63,7 +63,7 @@ vi.mock('@/lib/agent-engine/guardrails/camadas-da-org', () => ({
   readOrganizationLayers: vi.fn(async () => ({})),
   isLayerEnabled: vi.fn(() => false),
 }));
-vi.mock('@/lib/agent-engine/agent/fuso-da-org', () => ({
+vi.mock('@/lib/agent-engine/agent/org-time-zone', () => ({
   organizationTimeZone: vi.fn(async () => 'UTC'),
 }));
 vi.mock('@/lib/ai/eligibility/consulta-pg', () => ({

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { renderNow, localLabel } from "@/lib/time/agora";
 import { DEFAULT_TIME_ZONE } from "@/lib/time/fusos";
-import { organizationTimeZone } from "@/lib/agent-engine/agent/fuso-da-org";
+import { organizationTimeZone } from "@/lib/agent-engine/agent/org-time-zone";
 
 
 const INSTANT = new Date("2026-09-04T03:30:00Z");

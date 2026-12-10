@@ -1,4 +1,4 @@
-import { calendarProtectionSupabase } from "@/lib/calendar/protecao-followup";
+import { calendarProtectionSupabase } from "@/lib/calendar/protection-followup";
 import { assertServiceBoundarySupabase } from "@/lib/customer-service/origem";
 import { StaleServiceBoundaryError, parseServiceBoundary, assertCurrentServiceBoundary, type ServiceBoundary } from "@/lib/customer-service/fronteira";
 

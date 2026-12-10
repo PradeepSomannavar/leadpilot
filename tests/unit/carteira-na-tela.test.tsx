@@ -9,7 +9,7 @@ const deps = vi.hoisted(() => ({
   mutate: vi.fn(),
 }));
 
-vi.mock("@/hooks/contacts/useCarteiraDoContato", () => ({
+vi.mock("@/hooks/contacts/useContactPortfolio", () => ({
   useContactPortfolio: deps.carteira,
   useSetPortfolio: deps.definir,
 }));

@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useUpdateTriggerConfig } from "@/hooks/followup/useFollowupFlow";
-import { stagesByPipeline, stageName, useTriggerStages } from "@/hooks/followup/useEtapasDeGatilho";
+import { stagesByPipeline, stageName, useTriggerStages } from "@/hooks/followup/useTriggerStages";
 import {
   DEFAULT_THRESHOLD_MINUTES as DEFAULT_RETORNO_MINUTES,
   THRESHOLD_UNITS,

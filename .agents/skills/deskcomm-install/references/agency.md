@@ -24,7 +24,7 @@ is reserved for those who administer the entire platform — see `docs/white-lab
   **Configurações › Marca**. Those settings survive CRM updates.
 - Never edit branding constants or page titles in the code. The branding disappears on the next
   update, and if the change lands in a PR it can silently reach every installation (as in PR #465).
-- For branded access emails with the correct link: `export SUPABASE_ACCESS_TOKEN=sbp_... && bash hostgator-setup-kit/marca-emails.sh`
+- For branded access emails with the correct link: `export SUPABASE_ACCESS_TOKEN=sbp_... && bash hostgator-setup-kit/brand-emails.sh`
   (use the client's token).
 - `SUPPORT_EMAIL` is the address the **client's users** see. Use the agency's address if it provides support.
 - The LGPD PDF is **not** branded: it names the controller (the client's company) and the DPO.

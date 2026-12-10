@@ -205,7 +205,7 @@ vi.mock("@/lib/escalation/aviso-ao-lead", () => ({
   ),
 }));
 
-import { notifyLeadOfEscalation } from "@/lib/agent-engine/agent/aviso-de-escalacao";
+import { notifyLeadOfEscalation } from "@/lib/agent-engine/agent/escalation-notice";
 
 const poolSimple = {
   query: async () => ({ rows: [] }),

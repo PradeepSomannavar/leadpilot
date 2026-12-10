@@ -493,7 +493,7 @@ describe("the service side panel", () => {
       activeOrg: { orgId: "org-1", role: "agent", cliente_pela_agenda: false },
     }),
   }));
-  vi.mock("@/hooks/contacts/useHierarquiaDoAnuncio", () => ({ useAdHierarchy: () => ({ data: null }) }));
+  vi.mock("@/hooks/contacts/useAdHierarchy", () => ({ useAdHierarchy: () => ({ data: null }) }));
   vi.mock("@/hooks/contacts/useUnblockContact", () => ({ useUnblockContact: () => ({ mutate: vi.fn(), isPending: false }) }));
   vi.mock("@/hooks/contacts/usePersonalContact", () => ({
     useMarkPersonalContact: () => ({ mutate: vi.fn(), isPending: false }),

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
-import { CalendarSkipError, MOTIVO_DO_PULO } from "@/lib/calendar/escolha-no-envio";
+import { CalendarSkipError, MOTIVO_DO_PULO } from "@/lib/calendar/choice-in-send";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import type { SendMessageInput } from "@/lib/schemas";
 import { JUMP_KEY } from "@/lib/inbox/pulo-da-agenda";
@@ -15,7 +15,7 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
 
 
 let checks = 0;
-vi.mock("@/lib/calendar/efeito", async (original) => ({
+vi.mock("@/lib/calendar/effect", async (original) => ({
   ...(await original<object>()),
   assertCalendarEffectSupabase: vi.fn(async () => {
     checks += 1;

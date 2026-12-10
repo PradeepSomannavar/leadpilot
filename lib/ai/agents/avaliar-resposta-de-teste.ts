@@ -1,6 +1,6 @@
 
 import { detectInternalLeak } from "@/lib/agent-engine/guardrails/vazamento-interno";
-import type { PreparedMedia } from "@/lib/agent-engine/agent/fotos-do-produto";
+import type { PreparedMedia } from "@/lib/agent-engine/agent/product-photos";
 
 
 export interface TestReplyEvaluation {

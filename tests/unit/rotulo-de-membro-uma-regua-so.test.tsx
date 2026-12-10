@@ -12,7 +12,7 @@ const deps = vi.hoisted(() => ({
 }));
 
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({ useAssignableMembers: deps.membros }));
-vi.mock("@/hooks/contacts/useCarteiraDoContato", () => ({
+vi.mock("@/hooks/contacts/useContactPortfolio", () => ({
   useContactPortfolio: deps.carteira,
   useSetPortfolio: deps.definir,
 }));

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 
-import { modeBlock, type OutreachSource } from "@/lib/agent-engine/agent/abordagem-de-formulario";
+import { modeBlock, type OutreachSource } from "@/lib/agent-engine/agent/form-outreach";
 
 const ROOT = path.resolve(__dirname, "../..");
 

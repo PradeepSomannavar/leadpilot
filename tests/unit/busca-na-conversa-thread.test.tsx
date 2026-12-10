@@ -20,7 +20,7 @@ vi.mock("@/hooks/inbox/useMessagesRealtime", () => ({
   }),
 }));
 vi.mock("@/hooks/inbox/useConversationNotes", () => ({ useConversationNotes: () => [] }));
-vi.mock("@/hooks/inbox/usePassagensDaConversa", () => ({ useConversationHandoffs: () => [] }));
+vi.mock("@/hooks/inbox/useConversationHandoffs", () => ({ useConversationHandoffs: () => [] }));
 vi.mock("@/hooks/inbox/useClaimConversation", () => ({
   useClaimConversation: () => ({ mutate: vi.fn(), isPending: false }),
 }));

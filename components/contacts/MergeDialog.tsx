@@ -21,7 +21,7 @@ import {
   type DuplicateGroup,
 } from "@/hooks/contacts/useContactDuplicates";
 import { useMergeContacts } from "@/hooks/contacts/useMergeContacts";
-import { useDismissSimilarContact } from "@/hooks/contacts/useDispensarParecido";
+import { useDismissSimilarContact } from "@/hooks/contacts/useDismissSimilar";
 import { ApiError } from "@/lib/api/types";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import type { DuplicateReason } from "@/lib/contacts/duplicados";

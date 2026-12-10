@@ -13,7 +13,7 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 const toastError = vi.fn();
 vi.mock("sonner", () => ({ toast: { error: (...a: unknown[]) => toastError(...a), success: vi.fn() } }));
 
-import { useEditMessage } from "@/hooks/inbox/useAlterarMensagem";
+import { useEditMessage } from "@/hooks/inbox/useChangeMessage";
 
 const conversation = "44444444-4444-4444-8444-444444444444";
 

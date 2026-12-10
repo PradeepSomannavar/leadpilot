@@ -1,4 +1,4 @@
-import type { OutreachSource } from "@/lib/agent-engine/agent/abordagem-de-formulario";
+import type { OutreachSource } from "@/lib/agent-engine/agent/form-outreach";
 
 import type { ActionCtx } from "@/lib/automation/types";
 import { pipelineFields } from "@/lib/leads/campos-do-funil";

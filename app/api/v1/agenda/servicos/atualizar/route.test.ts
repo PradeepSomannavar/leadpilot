@@ -2,7 +2,7 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { updateServiceSources } from "@/lib/calendar/services/consulta";
+import { updateServiceSources } from "@/lib/calendar/services/query";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
@@ -48,9 +48,9 @@ vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async (
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 // Only this function performs network calls (Google sync). The route's RPCs are NOT replaced.
-vi.mock("@/lib/calendar/services/consulta", async () => {
-  const actual = await vi.importActual<typeof import("@/lib/calendar/services/consulta")>(
-    "@/lib/calendar/services/consulta",
+vi.mock("@/lib/calendar/services/query", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/calendar/services/query")>(
+    "@/lib/calendar/services/query",
   );
   return { ...actual, updateServiceSources: vi.fn() };
 });

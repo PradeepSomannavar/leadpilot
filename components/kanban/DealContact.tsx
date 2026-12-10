@@ -21,13 +21,13 @@ import { useEditLead } from "@/hooks/kanban/useUpdateLead";
 import {
   relatedContactsKey,
   useRelatedContacts,
-} from "@/hooks/leads/useContatosRelacionados";
+} from "@/hooks/leads/useRelatedContacts";
 import { ApiError } from "@/lib/api/types";
 import {
   useAddParticipant,
   useAddByPhone,
   useRemoveParticipant,
-} from "@/hooks/leads/useParticipantesDoNegocio";
+} from "@/hooks/leads/useDealParticipants";
 import type { RelatedContact } from "@/app/api/v1/leads/[id]/contatos-relacionados/route";
 import {
   applyLinks,

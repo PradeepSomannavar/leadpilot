@@ -82,7 +82,7 @@ import {
   ExistingAppointmentChoice,
   readSendChoice,
 } from "@/components/calendar/AppointmentConflictChoice";
-import type { SendChoice } from "@/lib/calendar/escolha-no-envio";
+import type { SendChoice } from "@/lib/calendar/choice-in-send";
 
 /**
  * The channel offered in the selector is exactly what `listSelectableChannels`

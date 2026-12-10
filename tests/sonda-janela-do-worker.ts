@@ -62,7 +62,7 @@ async function main(): Promise<void> {
   console.info(`DEPOIS · o card oferece retomada? ${after.includes("Resume contact?") ? "SIM — sem reload e sem ninguém tocar" : "NÃO ← o ciclo não chegou à tela"}`);
   console.info(`   faixa: ${after.match(/Retomar contato\?[^E]*/)?.[0]?.trim() ?? "(sem proposta)"}`);
   console.info(`   canal=${await board.getAttribute("data-realtime-status")} · divergências=${await board.getAttribute("data-refetch-divergencias")}`);
-  await page.screenshot({ path: "evidence/wave7-janela-do-worker.png" });
+  await page.screenshot({ path: "evidence/wave7-worker-window.png" });
 
   await admin.from("crm_leads").delete().eq("id", leadId);
   await browser.close();

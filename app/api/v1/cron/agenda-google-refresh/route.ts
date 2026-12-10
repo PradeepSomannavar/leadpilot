@@ -1,13 +1,13 @@
 /** GET/POST /api/v1/cron/agenda-google-refresh — keeps the connected calendar alive. */
 
 import { NextResponse, type NextRequest } from "next/server";
-import { onlyFromActiveMembers } from "@/lib/calendar/google/membros";
+import { onlyFromActiveMembers } from "@/lib/calendar/google/members";
 
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { decryptWebhookSecret, encryptWebhookSecret } from "@/lib/webhooks/secrets";
 import { googleConfig } from "@/lib/calendar/google/config";
-import { classifyGoogleError, resultingConnectionState } from "@/lib/calendar/google/erros";
+import { classifyGoogleError, resultingConnectionState } from "@/lib/calendar/google/errors";
 import { mergeTokens, needsRefresh, type GoogleToken } from "@/lib/calendar/google/oauth";
 import { refreshToken } from "@/lib/calendar/google/token";
 import { authorizeCron } from "@/lib/auth/cron-auth";

@@ -5,8 +5,8 @@ vi.mock("@/lib/audit", () => ({
   isServiceRoleConfigured: () => false,
 }));
 vi.mock("@/lib/mcp/audit", () => ({ auditMcpToolCall: vi.fn().mockResolvedValue(undefined) }));
-vi.mock("@/lib/calendar/consulta", async (original) => ({
-  ...(await original<typeof import("@/lib/calendar/consulta")>()),
+vi.mock("@/lib/calendar/query", async (original) => ({
+  ...(await original<typeof import("@/lib/calendar/query")>()),
   listAppointments: vi.fn(),
 }));
 vi.mock("@/lib/followup/retorno-crm", async (original) => ({
@@ -22,7 +22,7 @@ vi.mock("@/lib/escalation/continuidade", () => ({
   }),
 }));
 
-const { listAppointments: listAppointments } = await import("@/lib/calendar/consulta");
+const { listAppointments: listAppointments } = await import("@/lib/calendar/query");
 const { listCallbacksInCrm: listReturnsInCrm } = await import("@/lib/followup/retorno-crm");
 const { pickToolsFromMcp } = await import("@/lib/ai/runtime/tools");
 

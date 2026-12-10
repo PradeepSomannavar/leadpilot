@@ -16,8 +16,8 @@ vi.mock("@/lib/audit", () => ({ audit: dubles.auditar }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => dubles.adminAtual.valor }));
 
 
-vi.mock("@/lib/calendar/protecao-followup", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/calendar/protecao-followup")>()),
+vi.mock("@/lib/calendar/protection-followup", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/calendar/protection-followup")>()),
   calendarProtectionSupabase: dubles.protecao,
 }));
 

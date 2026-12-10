@@ -14,8 +14,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { useExternalCatalog, type ExternalTable } from "@/hooks/external-db/useCatalogoExterno";
-import { useExternalData } from "@/hooks/external-db/useDadosExternos";
+import { useExternalCatalog, type ExternalTable } from "@/hooks/external-db/useExternalCatalog";
+import { useExternalData } from "@/hooks/external-db/useExternalData";
 import { useT } from "@/hooks/i18n/useT";
 import { cn } from "@/lib/utils";
 import { CaretDown, CaretLeft, CaretRight, CaretUp, CircleNotch } from "@/lib/ui/icons";

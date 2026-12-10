@@ -29,7 +29,7 @@ vi.mock('@/lib/escalation/assunto-comercial', async importOriginal => ({
 vi.mock('@/lib/agent-engine/guardrails/camadas-da-org', () => ({
   readOrganizationLayers: vi.fn(async () => ({})), isLayerEnabled: vi.fn(() => false),
 }));
-vi.mock('@/lib/agent-engine/agent/fuso-da-org', () => ({ organizationTimeZone: vi.fn(async () => 'UTC') }));
+vi.mock('@/lib/agent-engine/agent/org-time-zone', () => ({ organizationTimeZone: vi.fn(async () => 'UTC') }));
 vi.mock('@/lib/ai/eligibility/consulta-pg', () => ({ decideConversationEligibility: mocks.elegibilidade }));
 vi.mock('@/lib/agent-engine/pacing/store', () => ({ loadChannelKnobs: vi.fn(async () => ({ knobs: {} })) }));
 vi.mock('@/lib/agent-engine/pacing/engine', () => ({ isSendWindowOpen: () => true, nextWindowOpening: vi.fn() }));

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { ifAgenciesDisabled } from "@/lib/agencies/modulo";
+import { ifAgenciesDisabled } from "@/lib/agencies/module";
 import { z } from "zod";
 import { type NextRequest } from "next/server";
 import { agencySettingsSchema } from "@/lib/agencies/schema";

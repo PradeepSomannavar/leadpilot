@@ -103,7 +103,7 @@ vi.mock("@/lib/automation/throttle", () => ({
 }));
 vi.mock("@/app/api/v1/messages/_handler", () => ({ sendMessageHandler: vi.fn() }));
 vi.mock("@/lib/automation/start-conversation", () => ({ ensureConversation: vi.fn() }));
-vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({
+vi.mock("@/lib/agent-engine/agent/form-outreach", () => ({
   generateFormOutreach: vi.fn(),
 }));
 vi.mock("@/lib/automation/dados-do-formulario", () => ({
@@ -113,7 +113,7 @@ vi.mock("@/lib/customer-service/origem-automacao", () => ({
   serviceForAutomation: (...args: unknown[]) => serviceForAutomation(...args),
   originFromAutomationEvent: vi.fn(async () => null),
 }));
-vi.mock("@/lib/agent-engine/agent/decisao-de-acao", () => ({
+vi.mock("@/lib/agent-engine/agent/action-decision", () => ({
   decideAction: (...args: unknown[]) => decideAction(...args),
 }));
 vi.mock("@/lib/automation/ai-decide-da-org", () => ({ isAiDecideEnabled: vi.fn(async () => true) }));

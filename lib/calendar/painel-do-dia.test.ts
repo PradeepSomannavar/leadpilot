@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { summarizeDailyDashboard, type DashboardBooking } from "./painel-do-dia";
+import { summarizeDailyDashboard, type DashboardBooking } from "./daily-dashboard";
 
 const BRASILIA = "America/Sao_Paulo";
 

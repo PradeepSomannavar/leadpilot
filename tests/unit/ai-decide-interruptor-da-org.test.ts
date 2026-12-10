@@ -2,11 +2,11 @@ import { join } from "node:path";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/agent-engine/agent/decisao-de-acao", () => ({ decideAction: vi.fn() }));
+vi.mock("@/lib/agent-engine/agent/action-decision", () => ({ decideAction: vi.fn() }));
 
 import { getAction, registerAction } from "@/lib/automation/actions";
 import type { ActionCtx } from "@/lib/automation/types";
-import { decideAction } from "@/lib/agent-engine/agent/decisao-de-acao";
+import { decideAction } from "@/lib/agent-engine/agent/action-decision";
 
 import "@/lib/automation/actions/ai-decide";
 

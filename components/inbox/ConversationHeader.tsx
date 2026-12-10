@@ -40,8 +40,8 @@ import {
 } from "@/hooks/inbox/useCloseConversation";
 import { useResumeAiAttendance } from "@/hooks/inbox/useResumeAiAttendance";
 import { usePauseAiAttendance } from "@/hooks/inbox/usePauseAiAttendance";
-import { useAiWithOwner } from "@/hooks/inbox/useIaComDono";
-import { useAutomationEnabled } from "@/hooks/ai/useAutomaticoAtivo";
+import { useAiWithOwner } from "@/hooks/inbox/useAIWithOwner";
+import { useAutomationEnabled } from "@/hooks/ai/useAutomaticActive";
 import { OwnerBadge } from "@/components/kanban/OwnerBadge";
 import { PortfolioBanner } from "@/components/inbox/PortfolioBanner";
 import { conversationControl, REASON_LABEL } from "@/lib/inbox/comando-da-conversa";
@@ -56,7 +56,7 @@ import { contactReason } from "@/lib/inbox/motivo-do-envio-bloqueado";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 import { labelForTeam } from "@/lib/contacts/rotulo-do-contato";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
-import { useReplyAddress } from "@/hooks/inbox/useEnderecoDaResposta";
+import { useReplyAddress } from "@/hooks/inbox/useReplyAddress";
 import { conversationChannelLabel } from "@/lib/channels/estado";
 
 interface Props {

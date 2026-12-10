@@ -4,15 +4,15 @@ import {
   MAX_DURATION_MIN,
   MIN_DURATION_MIN,
   isSelectedDurationValid,
-} from "@/lib/calendar/duracao-escolhida";
-import { partsInTimeZone } from "@/lib/calendar/fuso";
+} from "@/lib/calendar/duration-selected";
+import { partsInTimeZone } from "@/lib/calendar/time-zone";
 import {
   availableSlots,
   type CalendarWorkingHours,
   type BusyTime,
   type Slot,
   type AppointmentType,
-} from "@/lib/calendar/horarios-livres";
+} from "@/lib/calendar/available-slots";
 
 const SP = "America/Sao_Paulo";
 

@@ -31,7 +31,7 @@ vi.mock("@/hooks/kanban/useUpdateLead", () => ({
 vi.mock("@/hooks/contacts/useUpdateContact", () => ({
   useUpdateContact: () => ({ mutateAsync: state.editarContato, isPending: false }),
 }));
-vi.mock("@/hooks/tags/useDefinirCorDaEtiqueta", () => ({
+vi.mock("@/hooks/tags/useSetTagColor", () => ({
   useSetTagColor: () => ({ definirCor: vi.fn() }),
 }));
 vi.mock("@/hooks/contacts/useContactTagVocabulary", () => ({

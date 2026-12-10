@@ -5,7 +5,7 @@ import {
   CHANNEL_PROVIDER_SOCIAL,
   CHANNEL_PROVIDER_WACALLS,
 } from "@/lib/channels/capabilities";
-import { decideReminderSender, type ReminderChannel } from "./remetente-do-lembrete";
+import { decideReminderSender, type ReminderChannel } from "./reminder-sender";
 
 const now = new Date("2026-10-09T15:00:00Z");
 const channel = (id: string, patch: Partial<ReminderChannel> = {}): ReminderChannel => ({

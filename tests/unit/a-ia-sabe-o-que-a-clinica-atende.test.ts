@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import type { AvailabilityQueryResult, AppointmentTypesResult, ServiceType } from "@/lib/calendar/consulta";
+import type { AvailabilityQueryResult, AppointmentTypesResult, ServiceType } from "@/lib/calendar/query";
 import type { McpContext } from "@/lib/mcp/types";
 
 vi.mock("@/app/api/v1/agenda/agendamentos/_handler", () => ({
@@ -11,8 +11,8 @@ vi.mock("@/app/api/v1/agenda/agendamentos/_handler", () => ({
   cancelAppointmentHandler: vi.fn(),
 }));
 
-vi.mock("@/lib/calendar/consulta", async (original) => {
-  const real = await original<typeof import("@/lib/calendar/consulta")>();
+vi.mock("@/lib/calendar/query", async (original) => {
+  const real = await original<typeof import("@/lib/calendar/query")>();
   return {
     ...real,
     listServiceTypes: vi.fn(),
@@ -22,7 +22,7 @@ vi.mock("@/lib/calendar/consulta", async (original) => {
   };
 });
 
-const { listServiceTypes: listTypesOfService, organizationAvailableSlots: timesFreeOfOrg } = await import("@/lib/calendar/consulta");
+const { listServiceTypes: listTypesOfService, organizationAvailableSlots: timesFreeOfOrg } = await import("@/lib/calendar/query");
 const { crmListEventTypes, crmConfirmAppointment, crmSetAppointmentOutcome, crmFindFreeSlots } =
   await import("@/lib/mcp/tools/agendamento");
 const handlers = await import("@/app/api/v1/agenda/agendamentos/_handler");
@@ -189,7 +189,7 @@ function rowOfDatabase(price: number | null): Record<string, unknown> {
 
 async function typesReadOfDatabase(price: number | null): Promise<void> {
   const real =
-    await vi.importActual<typeof import("@/lib/calendar/consulta")>("@/lib/calendar/consulta");
+    await vi.importActual<typeof import("@/lib/calendar/query")>("@/lib/calendar/query");
   typesRespond(await real.listServiceTypes(databaseWithOneRow(rowOfDatabase(price)), "org-1"));
 }
 

@@ -6,7 +6,7 @@ import {
   SOURCE_VALIDITY_DAYS,
   type MostRecentAd,
   type AdSource,
-} from "@/lib/agent-engine/agent/opening/origem-do-contato";
+} from "@/lib/agent-engine/agent/opening/contact-source";
 import { logger } from "@/lib/logger";
 
 const ORG = "22222222-2222-4222-8222-222222222222";

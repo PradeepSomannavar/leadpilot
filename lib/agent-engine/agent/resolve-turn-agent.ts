@@ -9,7 +9,7 @@ import type { PointDependencies } from '@/lib/ai/decision/ponto';
 import type { Logger } from '../obs/logger';
 import type { LlmEdgeConfig } from '../edge/llm/run-model-call';
 import { hasUsualAi } from '../edge/llm/credentials';
-import { conversationCampaignAgent } from './agente-da-campanha';
+import { conversationCampaignAgent } from './campaign-agent';
 import { agentBySender } from './sender-routing';
 import { recordRouterDecision } from './router-decision-log';
 import { loadActiveRouter, type LoadedRouter, type RouterMember } from './router-config';
@@ -35,7 +35,7 @@ import {
   loadContactCrmFacts,
   hasCrmFacts,
   type CrmFactsRead,
-} from './fatos-do-crm-do-contato';
+} from './facts-of-contact-crm';
 import { messageBody, type MessageBodyRow } from '../edge/crm/get-lead-context';
 
 

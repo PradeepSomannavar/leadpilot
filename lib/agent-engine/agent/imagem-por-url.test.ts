@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createImageProvenance, describeWithoutQuery, urlImageFormat } from "./imagem-por-url";
+import { createImageProvenance, describeWithoutQuery, urlImageFormat } from "./image-by-url";
 
 describe("formatoDeImagemPorUrl — format only, without network", () => {
   it.each([

@@ -18,7 +18,7 @@ vi.mock("@/lib/automation/throttle", () => ({
 vi.mock("@/lib/customer-service/origem-automacao", () => ({
   serviceForAutomation: (...args: unknown[]) => serviceForAutomation(...args),
 }));
-vi.mock("@/lib/calendar/efeito", () => ({
+vi.mock("@/lib/calendar/effect", () => ({
   assertCalendarEffectSupabase: (...args: unknown[]) => assertCalendarEffectSupabase(...args),
 }));
 vi.mock("@/lib/automation/desfecho-do-envio", () => ({

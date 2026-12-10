@@ -5,7 +5,7 @@ import {
   reminderTemplateValues,
   reminderFilledVariables,
   type ReminderTemplate,
-} from "./lembrete-por-modelo";
+} from "./reminder-by-template";
 
 const template = (body: string, extra: Partial<ReminderTemplate> = {}): ReminderTemplate => ({
   id: "m1",

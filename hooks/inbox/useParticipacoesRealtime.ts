@@ -2,7 +2,7 @@
 import { useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
-import { scheduleConversationReload } from "@/hooks/inbox/recargaDasConversas";
+import { scheduleConversationReload } from "@/hooks/inbox/conversationReload";
 import { useRealtimeChannel } from "@/hooks/realtime/useRealtimeChannel";
 
 export function useConversationParticipantsRealtime(userId: string | null, orgId: string | null) {

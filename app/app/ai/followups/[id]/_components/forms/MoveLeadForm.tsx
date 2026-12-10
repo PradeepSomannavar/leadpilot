@@ -10,7 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { stagesByPipeline, stageName } from "@/hooks/followup/useEtapasDeGatilho";
+import { stagesByPipeline, stageName } from "@/hooks/followup/useTriggerStages";
 import { useT } from "@/hooks/i18n/useT";
 import { moveLeadConfigSchema } from "@/lib/followup/graph-schema";
 import { pipelineReasons, lossReasonOptions } from "@/lib/leads/motivos-de-perda-do-funil";

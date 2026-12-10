@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/agent-engine/agent/destino-da-intencao", () => ({
+vi.mock("@/lib/agent-engine/agent/intent-destination", () => ({
   applyIntentDestination: vi.fn().mockResolvedValue({ status: "movido" }),
   routerProductPipelines: vi.fn().mockResolvedValue([]),
 }));

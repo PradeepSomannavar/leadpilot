@@ -11,7 +11,7 @@ import {
   buildCrmFacts,
   normalizeName,
   hasCrmFacts,
-} from './fatos-do-crm-do-contato';
+} from './facts-of-contact-crm';
 
 describe('montarFatosDoCrm', () => {
   it('groups stages by pipeline without repeating pipelines for multiple open cards', () => {

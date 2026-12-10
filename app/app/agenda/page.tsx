@@ -1,4 +1,4 @@
-import { calendarTitle } from "@/lib/calendar/apresentacao";
+import { calendarTitle } from "@/lib/calendar/presentation";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 
@@ -8,13 +8,13 @@ import {
   isGoogleConfigured,
   localOriginFromHeaders,
 } from "@/lib/calendar/google/config";
-import { pipelinesWithDateFields } from "@/lib/calendar/datas-dos-negocios";
-import { readLayerChoice } from "@/lib/calendar/preferencia-da-camada";
-import { calendarOwners } from "@/lib/calendar/donos-da-agenda";
-import { readExternalBusyTimes } from "@/lib/calendar/ocupacao-externa";
-import { PROVEDOR_GOOGLE } from "@/lib/calendar/tipos";
+import { pipelinesWithDateFields } from "@/lib/calendar/deal-dates";
+import { readLayerChoice } from "@/lib/calendar/layer-preference";
+import { calendarOwners } from "@/lib/calendar/calendar-owners";
+import { readExternalBusyTimes } from "@/lib/calendar/external-busy-time";
+import { PROVEDOR_GOOGLE } from "@/lib/calendar/types";
 import { requireAuth, resolveActiveOrg, sessionMetadata } from "@/lib/auth/server";
-import { todayInTimeZone, seedWeek } from "@/lib/calendar/semana-semente";
+import { todayInTimeZone, seedWeek } from "@/lib/calendar/week-seed";
 import { isUsableTimeZone } from "@/lib/time/fusos";
 import { contactName, type NameableContact } from "@/lib/contacts/rotulo-do-contato";
 import { logger } from "@/lib/logger";
@@ -93,7 +93,7 @@ export default async function CalendarPage() {
   ]);
 
   /** Busy time from events the owner creates in Google rather than in this app. */
-  // The screen reads external busy time once via `lib/calendar/ocupacao-externa`,
+  // The screen reads external busy time once via `lib/calendar/external-busy-time`,
   // the same read the route uses.
   const { donos: owners, erro: ownersError } = await calendarOwners(activeOrg.orgId);
   if (ownersError) {

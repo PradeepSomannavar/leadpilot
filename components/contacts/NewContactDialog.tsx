@@ -22,7 +22,7 @@ import { contactCreateSchemaForCountry, type ContactCreate } from "@/lib/schemas
 import type { Contact } from "@/lib/types/contacts";
 import { useCreateContact } from "@/hooks/contacts/useCreateContact";
 import { useContactTagVocabulary } from "@/hooks/contacts/useContactTagVocabulary";
-import { useSetTagColor } from "@/hooks/tags/useDefinirCorDaEtiqueta";
+import { useSetTagColor } from "@/hooks/tags/useSetTagColor";
 import { OpenConversationAfterSave } from "@/components/channels/OpenConversationAfterSave";
 import type { ConversationTarget } from "@/components/channels/ChannelPickerForConversation";
 import { useDefaultPipeline } from "@/hooks/pipelines/useDefaultPipeline";

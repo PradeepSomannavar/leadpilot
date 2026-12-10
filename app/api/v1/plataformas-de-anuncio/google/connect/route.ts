@@ -8,7 +8,7 @@ import { z } from "zod";
 import { authenticatedSessionId, requireSupportWrite } from "@/lib/impersonate/support";
 import { NextResponse, type NextRequest } from "next/server";
 
-import { signBinding, NOME_DO_VINCULO, BINDING_TTL_S } from "@/lib/calendar/google/vinculo";
+import { signBinding, NOME_DO_VINCULO, BINDING_TTL_S } from "@/lib/calendar/google/link";
 
 import { requireRole } from "@/lib/auth/require-role";
 import { env } from "@/lib/env";

@@ -9,7 +9,7 @@ import {
   calculateHumanDelay,
   waitLikeHuman,
   keepTyping,
-} from "@/lib/agent-engine/agent/atraso-humano";
+} from "@/lib/agent-engine/agent/human-delay";
 import type { Logger } from "@/lib/agent-engine/obs/logger";
 
 

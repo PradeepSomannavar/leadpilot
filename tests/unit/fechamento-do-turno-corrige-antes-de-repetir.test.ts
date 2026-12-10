@@ -12,7 +12,7 @@ import {
   parseCheckpointText,
   removeMeetingLink,
 } from "@/lib/agent-engine/agent/opening/checkpoint";
-import { turnDeclarationSchema } from "@/lib/agent-engine/agent/declaracao";
+import { turnDeclarationSchema } from "@/lib/agent-engine/agent/declaration";
 
 const VALIDO = JSON.stringify({
   commitments: [],

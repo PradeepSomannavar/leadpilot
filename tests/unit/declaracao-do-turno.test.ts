@@ -6,7 +6,7 @@ import {
   openPromises,
   renderDeclarationForHuman,
   type TurnDeclaration,
-} from "@/lib/agent-engine/agent/declaracao";
+} from "@/lib/agent-engine/agent/declaration";
 import {
   CHECKPOINT_INSTRUCTION,
   parseCheckpointText,

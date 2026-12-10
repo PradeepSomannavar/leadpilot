@@ -7,7 +7,7 @@
 -- destino tem a SUA linha de entrega — por isso a chave da idempotência ganha
 -- `alvo`. Uma unique só por evento faria o grupo e o número disputarem a mesma
 -- linha, e um deles nunca sairia. O motor mora em
--- `lib/calendar/aviso-de-agendamento.ts`, no MESMO commit.
+-- `lib/calendar/appointment-notice.ts`, no MESMO commit.
 --
 -- Reaplicação: tudo idempotente (`add column if not exists`, `drop … if
 -- exists` + `add`, índices novos com nome novo). Linhas existentes nascem

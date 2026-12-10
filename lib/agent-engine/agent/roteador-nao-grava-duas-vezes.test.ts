@@ -5,7 +5,7 @@ const spies = vi.hoisted(() => ({
   funis: vi.fn(),
 }));
 
-vi.mock("@/lib/agent-engine/agent/destino-da-intencao", () => ({
+vi.mock("@/lib/agent-engine/agent/intent-destination", () => ({
   applyIntentDestination: spies.destino,
   routerProductPipelines: spies.funis,
 }));

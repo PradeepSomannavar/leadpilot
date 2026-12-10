@@ -19,7 +19,7 @@ vi.mock("@/lib/customer-service/fronteira-server", () => ({
 
 const { buildMcpTurnTools } = await import("@/lib/agent-engine/edge/crm/mcp-tools");
 const { COVERED_BY_NATIVE_TOOL: COBERTA_BY_NATIVE } = await import("@/lib/mcp/tools/ferramentas-do-harness");
-const { OPERATOR_EQUIVALENT: EQUIVALENT_IN_OPERATOR } = await import("@/lib/agent-engine/agent/entrega-de-capacidade");
+const { OPERATOR_EQUIVALENT: EQUIVALENT_IN_OPERATOR } = await import("@/lib/agent-engine/agent/capability-delivery");
 const { shouldProjectTurn: shiftProjeta } = await import("@/lib/agent-engine/agent/projecao");
 const { catalogIdsForProjection: idsCatalogThatCountToProjection } = await import("@/lib/agent-engine/edge/crm/mcp-tools");
 

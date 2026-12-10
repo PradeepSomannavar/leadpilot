@@ -11,7 +11,7 @@ import {
   pipelineSettings,
   validateRequiredFields,
 } from "@/lib/leads/campos-exigidos";
-import type { Transition } from "@/lib/calendar/laco";
+import type { Transition } from "@/lib/calendar/loop";
 
 
 export const STAGE_SLUG_BY_TRANSITION: Partial<Record<Transition, string>> = {

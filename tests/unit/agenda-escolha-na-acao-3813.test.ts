@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as OrigemDeAtendimento from "@/lib/customer-service/origem";
-import type * as ProtecaoFollowup from "@/lib/calendar/protecao-followup";
+import type * as ProtecaoFollowup from "@/lib/calendar/protection-followup";
 
 const sendMessageHandler = vi.fn();
 const spaceSend = vi.fn();
@@ -25,7 +25,7 @@ vi.mock("@/lib/customer-service/origem", async (importOriginal) => ({
 }));
 
 
-vi.mock("@/lib/calendar/protecao-followup", async (importOriginal) => ({
+vi.mock("@/lib/calendar/protection-followup", async (importOriginal) => ({
   ...(await importOriginal<typeof ProtecaoFollowup>()),
   calendarProtectionSupabase: (...a: unknown[]) => protectionCalendarSupabase(...a),
 }));
@@ -37,7 +37,7 @@ vi.mock("@/lib/automation/janela-do-canal", () => ({
   channelKnobs: vi.fn(async () => null),
 }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => ({}) }));
-vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({
+vi.mock("@/lib/agent-engine/agent/form-outreach", () => ({
   generateFormOutreach: vi.fn(async () => ({ ok: true, texto: "Oi, vi seu formulário." })),
 }));
 vi.mock("@/lib/automation/dados-do-formulario", () => ({

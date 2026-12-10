@@ -3,7 +3,7 @@ import type { MouseEvent } from "react";
 
 import { useT } from "@/hooks/i18n/useT";
 import { cn } from "@/lib/utils";
-import { useDecideReactivation } from "@/hooks/kanban/useReativacao";
+import { useDecideReactivation } from "@/hooks/kanban/useReactivation";
 
 interface ReactivationSlotProps {
   leadId: string;

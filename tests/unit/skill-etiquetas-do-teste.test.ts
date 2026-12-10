@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { testRunSchema } from "@/lib/ai/agents/validation";
-import { tagsForMatcher } from "@/lib/agent-engine/agent/etiquetas-do-matcher";
+import { tagsForMatcher } from "@/lib/agent-engine/agent/matcher-tags";
 import type { TurnPreview } from "@/lib/agent-engine/agent/preview";
 import type { LoadedSkill } from "@/lib/agent-engine/agent/skills";
 import type { Logger } from "@/lib/agent-engine/obs/logger";

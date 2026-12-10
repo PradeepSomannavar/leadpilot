@@ -27,7 +27,7 @@ vi.mock("@/hooks/leads/useLeadTimeline", () => ({
 }));
 // The numbers section (#3669) reads related people through react-query; here
 // the deal has none, which is the case where the section is not even mounted.
-vi.mock("@/hooks/leads/useContatosRelacionados", () => ({
+vi.mock("@/hooks/leads/useRelatedContacts", () => ({
   relatedContactsKey: (leadId: string | null) => ["contatos-relacionados", leadId],
   useRelatedContacts: () => ({ data: { data: [] }, isLoading: false, isError: false }),
 }));

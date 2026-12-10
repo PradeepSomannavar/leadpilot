@@ -4,7 +4,7 @@ import pg from "pg";
 import {
   buildAppointmentsBlock,
   contactAppointments,
-} from "@/lib/agent-engine/agent/compromissos-do-contato";
+} from "@/lib/agent-engine/agent/contact-appointments";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {

@@ -32,17 +32,17 @@ vi.mock("@/hooks/inbox/useResumeAiAttendance", () => ({
 vi.mock("@/hooks/inbox/usePauseAiAttendance", () => ({
   usePauseAiAttendance: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-vi.mock("@/hooks/inbox/useIaComDono", () => ({
+vi.mock("@/hooks/inbox/useAIWithOwner", () => ({
   useAiWithOwner: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/contacts/usePersonalContact", () => ({
   useMarkPersonalContact: () => ({ mutate: vi.fn(), isPending: false }),
   useUnmarkPersonalContact: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-vi.mock("@/hooks/ai/useAutomaticoAtivo", () => ({
+vi.mock("@/hooks/ai/useAutomaticActive", () => ({
   useAutomationEnabled: () => ({ data: state.automaticoDaOrg }),
 }));
-vi.mock("@/hooks/inbox/useEnderecoDaResposta", () => ({
+vi.mock("@/hooks/inbox/useReplyAddress", () => ({
   useReplyAddress: () => ({ data: undefined }),
 }));
 vi.mock("@/components/kanban/OwnerBadge", () => ({ OwnerBadge: () => null }));

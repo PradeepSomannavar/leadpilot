@@ -229,21 +229,21 @@ const PAIRS: Array<{
     coluna: "status",
 
 
-    arquivo: "lib/calendar/vocabulario-do-aviso-de-agendamento.ts",
+    arquivo: "lib/calendar/appointment-notice-vocabulary.ts",
     simbolo: "STATUS_DA_ENTREGA_DE_AGENDAMENTO",
   },
   {
     tabela: "entregas_de_aviso_de_agendamento",
     coluna: "tipo",
 
-    arquivo: "lib/calendar/vocabulario-do-aviso-de-agendamento.ts",
+    arquivo: "lib/calendar/appointment-notice-vocabulary.ts",
     simbolo: "TIPOS_DA_ENTREGA_DE_AGENDAMENTO",
   },
   {
     tabela: "entregas_de_aviso_de_agendamento",
     coluna: "alvo",
 
-    arquivo: "lib/calendar/vocabulario-do-aviso-de-agendamento.ts",
+    arquivo: "lib/calendar/appointment-notice-vocabulary.ts",
     simbolo: "ALVOS_DA_ENTREGA_DE_AGENDAMENTO",
   },
   {
@@ -251,7 +251,7 @@ const PAIRS: Array<{
     coluna: "evento",
 
 
-    arquivo: "lib/calendar/vocabulario-do-aviso-de-agendamento.ts",
+    arquivo: "lib/calendar/appointment-notice-vocabulary.ts",
     simbolo: "EVENTOS_DO_AVISO_DE_AGENDAMENTO",
   },
   {

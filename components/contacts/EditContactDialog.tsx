@@ -42,7 +42,7 @@ import { CustomFieldsEditor, type CustomFieldDef } from "@/components/contacts/C
 import { AddressFields } from "@/components/contacts/AddressFields";
 
 import { ContactTags } from "@/components/contacts/ContactTags";
-import { useSetTagColor } from "@/hooks/tags/useDefinirCorDaEtiqueta";
+import { useSetTagColor } from "@/hooks/tags/useSetTagColor";
 import type { Contact } from "@/lib/types/contacts";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 

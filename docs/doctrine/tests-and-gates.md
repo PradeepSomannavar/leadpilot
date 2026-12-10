@@ -178,7 +178,7 @@ when the repository variable `EXECUTOR_PROPRIO` is worth `ligado`; Fork PR alway
 and the publication of `main` too. Two rules that cannot be negotiated:
 
 - **Fork guard lives on the machine, not in YAML.** In fork PR, GitHub runs the workflow
-fork, which can rewrite `runs-on:`. The one who refuses is `infra/custom-executor/so-o-que-e-nosso.sh`,
+fork, which can rewrite `runs-on:`. The one who refuses is `infra/custom-executor/only-the-that-and-our.sh`,
 recorded in the image as a runner input hook. Changing the expression of `runs-on` is not changing the
 security — and relaxing your guard is.
 - **Image that the park installs is never built on our machine.** `build-and-push` and

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { hasNoVisibleContent } from "@/lib/agent-engine/agent/conteudo-visivel";
+import { hasNoVisibleContent } from "@/lib/agent-engine/agent/visible-content";
 import { splitIntoBubbles } from "@/lib/agent-engine/agent/split-message";
 
 describe("hasNoVisibleContent", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { effectiveCapacity, serviceCandidates, serviceConfigSchema, serviceHoursSchema, effectiveServiceHours, type ServiceRule } from "./regras";
+import { effectiveCapacity, serviceCandidates, serviceConfigSchema, serviceHoursSchema, effectiveServiceHours, type ServiceRule } from "./rules";
 
 const service: ServiceRule = { booking_mode: "collective_unlimited", service_capacity: null, service_timezone: "America/Sao_Paulo", duration_minutes: 40 };
 const weekly = serviceHoursSchema.parse({ weekday: 2, timing_kind: "fixed", start_minute: 840 });

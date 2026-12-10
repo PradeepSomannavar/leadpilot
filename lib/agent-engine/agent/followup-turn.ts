@@ -66,12 +66,12 @@ import {
   type LeadCheckpointRow,
 } from './inbound-turn';
 import { isLeadInHandoff } from './human-handoff';
-import { CalendarSkipError, MOTIVO_DO_PULO, decideAtSend } from '@/lib/calendar/escolha-no-envio';
-import { flowChoicePg } from '@/lib/calendar/escolha-no-envio-leitura';
-import { calendarProtectionPg } from '@/lib/calendar/protecao-followup';
+import { CalendarSkipError, MOTIVO_DO_PULO, decideAtSend } from '@/lib/calendar/choice-in-send';
+import { flowChoicePg } from '@/lib/calendar/choice-in-send-read';
+import { calendarProtectionPg } from '@/lib/calendar/protection-followup';
 import { applyPersonInControlToTurn } from '@/lib/followup/pessoa-no-comando-no-turno';
 import { allowSendWithOwner } from '@/lib/followup/envio-com-o-dono';
-import { organizationTimeZone } from './fuso-da-org';
+import { organizationTimeZone } from './org-time-zone';
 import {
   enrollmentPublishedFollowUp,
   nextFollowUpOpening,

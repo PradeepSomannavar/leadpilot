@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { decideWhetherToRun } from "@/lib/agent-engine/agent/operator-turn";
-import type { TurnDeclaration } from "@/lib/agent-engine/agent/declaracao";
+import type { TurnDeclaration } from "@/lib/agent-engine/agent/declaration";
 
 const WITH_PROMISE: TurnDeclaration = {
   intencoes: [],

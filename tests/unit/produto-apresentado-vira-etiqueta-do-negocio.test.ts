@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { tagProductAfterSend } from "@/lib/agent-engine/agent/etiqueta-apos-envio";
+import { tagProductAfterSend } from "@/lib/agent-engine/agent/tag-after-send";
 import type { ChannelSendResult } from "@/lib/agent-engine/channel-adapter";
 import {
   labelFromCode,

@@ -34,7 +34,7 @@ import { X } from "lucide-react";
 import { toast } from "sonner";
 import { useSendMessage } from "@/hooks/inbox/useSendMessage";
 import { useUploadMedia, type UploadDestination } from "@/hooks/inbox/useUploadMedia";
-import { useAssistedDraft } from "@/hooks/inbox/useRascunhoAssistido";
+import { useAssistedDraft } from "@/hooks/inbox/useDraftAssisted";
 import { clipboardImage } from "@/lib/inbox/clipboard-image";
 import {
   interpolateTemplate,

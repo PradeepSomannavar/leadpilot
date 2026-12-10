@@ -7,9 +7,9 @@ import {
   listAppointments,
   listServiceTypes,
   MAX_DAYS,
-} from "@/lib/calendar/consulta";
+} from "@/lib/calendar/query";
 import { locationLabel } from "@/lib/calendar/locais";
-import { localDayISO } from "@/lib/calendar/fuso";
+import { localDayISO } from "@/lib/calendar/time-zone";
 import { localLabel } from "@/lib/time/agora";
 import {
   updateAppointmentHandler,
@@ -17,7 +17,7 @@ import {
   bookAppointmentHandler,
 } from "@/app/api/v1/agenda/agendamentos/_handler";
 import { ApiError } from "@/lib/api/types";
-import { APPOINTMENT_STATES } from "@/lib/calendar/tipos";
+import { APPOINTMENT_STATES } from "@/lib/calendar/types";
 import { dealContact } from "@/lib/operations/modelos-de-mensagem";
 import type { McpContext, McpToolDefinition } from "@/lib/mcp/types";
 import { agentNamesWith } from "@/lib/users/nome-do-atendente";
@@ -325,7 +325,7 @@ const listShape = {
   owner_user_id: z.string().uuid().optional(),
   /**
    * ⚠️ A constante, NUNCA os literais. `SITUACOES_DO_AGENDAMENTO` é a fonte
-   * (`lib/calendar/tipos.ts`), e o invariante `vocabulario-banco-x-typescript` existe …
+   * (`lib/calendar/types.ts`), e o invariante `vocabulario-banco-x-typescript` existe …
    */
   situacao: z.enum(APPOINTMENT_STATES).optional(),
   limite: z.number().int().min(1).max(50).optional(),

@@ -7,9 +7,9 @@ import {
   prepareApprovedReplySupabase,
 } from "@/lib/ai/replies/delivery";
 import { assertMeetingDeliverySupabase } from "@/lib/calendar/meet-delivery";
-import { CalendarDeferredError } from "@/lib/calendar/protecao-followup";
-import { CalendarSkipError, MOTIVO_DO_PULO } from "@/lib/calendar/escolha-no-envio";
-import { assertCalendarEffectSupabase, guardCalendarEffect } from "@/lib/calendar/efeito";
+import { CalendarDeferredError } from "@/lib/calendar/protection-followup";
+import { CalendarSkipError, MOTIVO_DO_PULO } from "@/lib/calendar/choice-in-send";
+import { assertCalendarEffectSupabase, guardCalendarEffect } from "@/lib/calendar/effect";
 import { JUMP_KEY, jumpSnapshot } from "@/lib/inbox/pulo-da-agenda";
 import { hasSameBoundary, StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
 import { assertServiceBoundarySupabase } from "@/lib/customer-service/origem";

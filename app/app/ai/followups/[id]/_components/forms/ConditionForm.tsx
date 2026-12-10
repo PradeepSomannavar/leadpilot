@@ -29,7 +29,7 @@ import {
   type ConditionOperator,
 } from "@/lib/followup/vocabulario";
 import { Plus, Trash } from "@/lib/ui/icons";
-import { stagesByPipeline, stageName } from "@/hooks/followup/useEtapasDeGatilho";
+import { stagesByPipeline, stageName } from "@/hooks/followup/useTriggerStages";
 import { useT } from "@/hooks/i18n/useT";
 
 import { useFlowStages } from "../FlowStages";

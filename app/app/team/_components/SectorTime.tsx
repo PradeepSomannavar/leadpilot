@@ -10,7 +10,7 @@ import {
   canCopyToWeekdays,
   workingHoursSummary,
   DAY_LABELS,
-} from "@/lib/calendar/editor-de-jornada";
+} from "@/lib/calendar/working-hours-editor";
 import { OFFERED_TIME_ZONES, offeredTimeZoneOrDefault } from "@/lib/time/fusos";
 import type { AvailabilitySchedule, ScheduleWindow } from "@/lib/schemas/routing";
 import { Button } from "@/components/ui/button";

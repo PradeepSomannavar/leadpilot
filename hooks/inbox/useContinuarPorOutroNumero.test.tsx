@@ -19,7 +19,7 @@ vi.mock("sonner", () => ({ toast }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: (e: unknown) => showApiError(e) }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({ useAuth: () => ({ user: { id: "eu" } }) }));
 
-import { useContinueFromAnotherNumber } from "./useContinuarPorOutroNumero";
+import { useContinueFromAnotherNumber } from "./useContinueByOtherNumber";
 
 const conflict = () => new ApiError(409, "conflict", undefined, "req-1");
 

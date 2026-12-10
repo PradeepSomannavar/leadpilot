@@ -161,7 +161,7 @@ describe("the veto code becomes the cause in the language of those who operate",
       "utf8",
     );
     const outcome = fs.readFileSync(
-      path.join(__dirname, "../../lib/agent-engine/agent/desfecho-da-previa.ts"),
+      path.join(__dirname, "../../lib/agent-engine/agent/preview-outcome.ts"),
       "utf8",
     );
     expect(engine).toMatch(/noCandidateOutcome\(\{/);

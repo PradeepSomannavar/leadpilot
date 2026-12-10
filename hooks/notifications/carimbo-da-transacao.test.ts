@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { databaseNotices, transactionStamp, type DealEvent } from "./aviso-de-negocio";
+import { databaseNotices, transactionStamp, type DealEvent } from "./deal-notice";
 
 const CURRENT = "2026-10-25T15:00:01.123456Z";
 const event = (created_at: string): DealEvent => ({

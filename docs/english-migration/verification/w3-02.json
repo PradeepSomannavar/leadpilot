@@ -574,6 +574,25 @@
       },
       "physicalDestinationCheck": "All destinations present and old roots absent.",
       "commit": "9e5fc18f02c6458bb39dfd800078a2e57a8258e6"
+    },
+    {
+      "id": "030",
+      "entries": [
+        1731,
+        1980
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 0,
+      "physicalPathEdits": 174,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 6,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "c074a6d1065753ca7eeab4e5a729892989815426"
     }
   ],
   "driverRegressionTests": {
@@ -581,7 +600,7 @@
     "failed": 0
   },
   "driverLint": "Repository ESLint ignores these tool files; warnings disclosed, not counted as a lint pass.",
-  "nextChunk": 30,
+  "nextChunk": 31,
   "skillIdAuthorization": "User explicitly selected 'Rename IDs too (Recommended)' on 2026-12-09: migrate corresponding skill invocation IDs and all activation references with folders, regenerate mirrors, and keep loader checks strict.",
   "finalGates": "Lint, full unit, build and packaging shell gate deferred until ordered moves finish; no completed broad test suite repeated. Docker Linux engine currently unavailable; four changed shell files passed syntax parsing only.",
   "evidence": "Ignored test-results/english-migration/w3-02 contains chunk manifests, per-stage exits and raw logs.",

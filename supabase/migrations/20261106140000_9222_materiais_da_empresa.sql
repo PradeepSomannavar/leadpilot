@@ -3,7 +3,7 @@
 -- 9222 — o material da empresa (#4129, fatia "envio sob demanda").
 --
 -- O agente já manda FOTO DE PRODUTO pelo caminho de mídia do handler
--- (`lib/agent-engine/agent/fotos-do-produto.ts`, 0390). O material é a mesma
+-- (`lib/agent-engine/agent/product-photos.ts`, 0390). O material é a mesma
 -- ideia um degrau acima: em vez de uma foto do catálogo, um DOCUMENTO pronto da
 -- empresa (catálogo em PDF, tabela de preços, ficha técnica) que o agente envia
 -- quando a conversa pede. O freio não é o arquivo: é QUEM pode enviar o quê, e

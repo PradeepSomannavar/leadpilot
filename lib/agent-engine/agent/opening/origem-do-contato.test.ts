@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildContactSourceBlock, buildSourceBlock, SOURCE_VALIDITY_DAYS } from "./origem-do-contato";
+import { buildContactSourceBlock, buildSourceBlock, SOURCE_VALIDITY_DAYS } from "./contact-source";
 
 const NOW = new Date("2026-10-12T15:00:00Z");
 const hoursAgo = (h: number) => new Date(NOW.getTime() - h * 3_600_000).toISOString();

@@ -8,7 +8,7 @@ vi.mock("../edge/llm/run-model-call", () => ({
   runModelCall: (...args: unknown[]) => runModelCall(...args),
 }));
 
-const { buildMessages: buildMessages, replyAboutCase: replyAboutCase } = await import("./conversa-do-caso");
+const { buildMessages: buildMessages, replyAboutCase: replyAboutCase } = await import("./case-conversation");
 
 const AGENT = {
   agentId: "a-1",

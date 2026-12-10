@@ -68,7 +68,7 @@ describe("OAuth return is worth once", () => {
   it("Google Ads: the same state in the second round is rejected without changing code", async () => {
     const { issueState: issueStateLocal } = await import("@/lib/ad-platforms/google/estado");
     const { GET } = await import("@/app/api/v1/plataformas-de-anuncio/google/callback/route");
-    const { signBinding: signBond, NOME_DO_VINCULO: NAME_DO_BOND } = await import("@/lib/calendar/google/vinculo");
+    const { signBinding: signBond, NOME_DO_VINCULO: NAME_DO_BOND } = await import("@/lib/calendar/google/link");
     const nonce = randomUUID().replace(/-/g, "");
     const state = issueStateLocal(
       { organizationId: randomUUID(), userId: randomUUID() },

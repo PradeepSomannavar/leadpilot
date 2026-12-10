@@ -22,7 +22,7 @@ const { TABELA, TABELA_PK_CRUA, DESCRICAO, LINHAS } = vi.hoisted(() => {
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
 
-vi.mock("@/hooks/external-db/useCatalogoExterno", () => ({
+vi.mock("@/hooks/external-db/useExternalCatalog", () => ({
   useExternalCatalog: () => ({
     data: [TABELA, TABELA_PK_CRUA],
     isLoading: false,
@@ -31,7 +31,7 @@ vi.mock("@/hooks/external-db/useCatalogoExterno", () => ({
   }),
 }));
 
-vi.mock("@/hooks/external-db/useDadosExternos", () => ({
+vi.mock("@/hooks/external-db/useExternalData", () => ({
   useExternalData: () => ({
     data: { colunas: ["id", "descricao"], linhas: LINHAS },
     isLoading: false,

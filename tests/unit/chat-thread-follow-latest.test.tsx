@@ -9,10 +9,10 @@ vi.mock("@/hooks/inbox/useMessagesRealtime", () => ({ useMessagesRealtime: () =>
   fetchNextPage: state.fetch, refetch: vi.fn(),
 }) }));
 vi.mock("@/hooks/inbox/useConversationNotes", () => ({ useConversationNotes: () => [] }));
-vi.mock("@/hooks/inbox/usePassagensDaConversa", () => ({ useConversationHandoffs: () => [] }));
+vi.mock("@/hooks/inbox/useConversationHandoffs", () => ({ useConversationHandoffs: () => [] }));
 vi.mock("@/hooks/inbox/useClaimConversation", () => ({ useClaimConversation: () => ({ mutate: vi.fn() }) }));
 vi.mock("@/hooks/inbox/useDeleteNote", () => ({ useDeleteNote: () => ({ mutate: vi.fn() }) }));
-vi.mock("@/hooks/inbox/useAlterarMensagem", () => ({ useEditMessage: () => ({ editar: {}, apagar: {}, ocultar: {}, restaurar: {} }) }));
+vi.mock("@/hooks/inbox/useChangeMessage", () => ({ useEditMessage: () => ({ editar: {}, apagar: {}, ocultar: {}, restaurar: {} }) }));
 vi.mock("@/hooks/ai/useDebugToggle", () => ({ useDebugToggle: () => ({ enabled: false }) }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({ useActiveOrg: () => ({ role: "agent" }), useUser: () => ({ id: "u-1" }) }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));

@@ -4,7 +4,7 @@
  * each variable's source and the preview. Read-only — changes belong in draft editing.
  */
 import { TemplatePreview } from "@/components/channels/TemplatePreview";
-import { useCampaignTemplates, type CampaignDetails } from "@/hooks/campaigns/useCampanhas";
+import { useCampaignTemplates, type CampaignDetails } from "@/hooks/campaigns/useCampaigns";
 import { useT } from "@/hooks/i18n/useT";
 
 import { CATEGORY_LABEL, SOURCE_LABEL, choicePreview } from "./CampaignTemplate";

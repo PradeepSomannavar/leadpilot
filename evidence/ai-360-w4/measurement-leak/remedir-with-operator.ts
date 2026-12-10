@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import { detectInternalLeak } from '@/lib/agent-engine/guardrails/vazamento-interno';
 import { allTools } from '@/lib/mcp/tools';
 import { AGENT_TOOL_DEFS } from '@/lib/agent-engine/agent/inbound-turn';
-import { capabilitiesDeliveredToOperator } from '@/lib/agent-engine/agent/entrega-de-capacidade';
+import { capabilitiesDeliveredToOperator } from '@/lib/agent-engine/agent/capability-delivery';
 
 const DIR = path.join(process.cwd(), 'evidence', 'ai-360-w4', 'measurement-leak');
 const TEMPLATE = 'gpt-5.6-terra';

@@ -12,7 +12,7 @@ import {
   availableMinutes,
   reminderStepTemplate,
   toMinutes,
-} from "./lembretes";
+} from "./reminders";
 
 describe("pack reminders", () => {
   it("the earliest reminder becomes primary; the rest become extras with their own text", () => {

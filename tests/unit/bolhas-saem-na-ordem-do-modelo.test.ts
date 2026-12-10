@@ -5,7 +5,7 @@ import type pg from 'pg';
 import type { ToolSet } from 'ai';
 import { describe, expect, it, vi } from 'vitest';
 
-import { inWriteOrder } from '@/lib/agent-engine/agent/fila-de-envio';
+import { inWriteOrder } from '@/lib/agent-engine/agent/send-queue';
 import {
   runBeforeSend,
   type RunBeforeSendArgs,

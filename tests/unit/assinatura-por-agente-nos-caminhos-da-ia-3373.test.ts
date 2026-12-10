@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
-import type * as EfeitoDeAgenda from "@/lib/calendar/efeito";
+import type * as EfeitoDeAgenda from "@/lib/calendar/effect";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import type * as OrigemDeAtendimento from "@/lib/customer-service/origem";
 import type { SendMessageInput } from "@/lib/schemas";
@@ -16,7 +16,7 @@ import { aiAgentName } from "@/lib/messaging/nome-do-agente-de-ia";
 const mockedNameOfAgent = vi.mocked(aiAgentName);
 
 
-vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({
+vi.mock("@/lib/agent-engine/agent/form-outreach", () => ({
   generateFormOutreach: vi.fn(async () => ({ ok: true, texto: "Oi Thiago, vi seu formulário." })),
 }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => ({}) }));
@@ -34,7 +34,7 @@ vi.mock("@/lib/customer-service/origem", async (importOriginal) => ({
   ...(await importOriginal<typeof OrigemDeAtendimento>()),
   assertServiceBoundarySupabase: vi.fn(async () => {}),
 }));
-vi.mock("@/lib/calendar/efeito", async (importOriginal) => ({
+vi.mock("@/lib/calendar/effect", async (importOriginal) => ({
   ...(await importOriginal<typeof EfeitoDeAgenda>()),
   assertCalendarEffectSupabase: vi.fn(async () => {}),
 }));

@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ApiError } from "@/lib/api/types";
 
-vi.mock("@/hooks/external-db/useReceitasDaConexao", () => ({
+vi.mock("@/hooks/external-db/useConnectionRecipes", () => ({
   useConnectionRecipes: vi.fn(),
   saveRecipes: vi.fn(),
   previewRecipe: vi.fn(),
@@ -21,7 +21,7 @@ vi.mock("sonner", () => ({
 }));
 
 import ReadyMadeRecipes from "./ReadyMadeRecipes";
-import { saveRecipes, useConnectionRecipes } from "@/hooks/external-db/useReceitasDaConexao";
+import { saveRecipes, useConnectionRecipes } from "@/hooks/external-db/useConnectionRecipes";
 import type { InstanciaDeReceita } from "@/lib/external-db/recipes/tipos";
 
 const mockUseReceitas = useConnectionRecipes as ReturnType<typeof vi.fn>;

@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-const { organizationAvailableSlots: timesFreeOfOrg } = await import("@/lib/calendar/consulta");
-const { readExternalBusyTimes: readOccupancyExternal } = await import("@/lib/calendar/ocupacao-externa");
+const { organizationAvailableSlots: timesFreeOfOrg } = await import("@/lib/calendar/query");
+const { readExternalBusyTimes: readOccupancyExternal } = await import("@/lib/calendar/external-busy-time");
 
 const TZ = "America/Sao_Paulo";
 const ORG = "org-1";

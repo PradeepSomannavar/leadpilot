@@ -8,7 +8,7 @@ vi.mock("@/lib/calendar/google/calendar-executor", () => ({
   syncCalendar: vi.fn(),
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
-vi.mock("@/lib/calendar/google/membros", () => ({
+vi.mock("@/lib/calendar/google/members", () => ({
   onlyFromActiveMembers: vi.fn(async (db, rows) => rows),
 }));
 
@@ -18,7 +18,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import {
   roundWindow,
   CONNECTION_BATCH_SIZE,
-} from "@/lib/calendar/google/rodizio-de-conexoes";
+} from "@/lib/calendar/google/connections-round-robin";
 
 type Connection = { id: string; organization_id: string; user_id: string };
 

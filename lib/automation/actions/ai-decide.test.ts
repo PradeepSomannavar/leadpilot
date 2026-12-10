@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/agent-engine/agent/decisao-de-acao", () => ({ decideAction: vi.fn() }));
+vi.mock("@/lib/agent-engine/agent/action-decision", () => ({ decideAction: vi.fn() }));
 
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
@@ -15,7 +15,7 @@ vi.mock("@/lib/customer-service/origem-automacao", () => ({ originFromAutomation
 import { runAutomationForEvent } from "@/lib/automation/engine";
 import { getAction } from "@/lib/automation/actions";
 import type { ActionCtx } from "@/lib/automation/types";
-import { decideAction } from "@/lib/agent-engine/agent/decisao-de-acao";
+import { decideAction } from "@/lib/agent-engine/agent/action-decision";
 import { createAutomationRuleSchema } from "@/lib/schemas/webhooks";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 

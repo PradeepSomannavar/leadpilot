@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
-import { withCalendarEffect, guardCalendarEffect } from "@/lib/calendar/efeito";
-import { CalendarDeferredError } from "@/lib/calendar/protecao-followup";
+import { withCalendarEffect, guardCalendarEffect } from "@/lib/calendar/effect";
+import { CalendarDeferredError } from "@/lib/calendar/protection-followup";
 import { StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
 import { logger } from "@/lib/logger";
 import { followUpSendResult } from "@/lib/agent-engine/edge/crm/send-ledger";

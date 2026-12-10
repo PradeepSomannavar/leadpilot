@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { noticePayload } from "./aviso-do-compromisso";
+import { noticePayload } from "./appointment-notice-payload";
 
 const BASE = {
   appointmentId: "fff00000-0000-4000-8000-00000000000f",

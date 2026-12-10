@@ -7,7 +7,7 @@ import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
 import { reconcileAppointment } from "../../lib/calendar/google/sync-executor";
 import { googlePushCandidates } from "../../lib/calendar/google/candidates";
 import { goToNextWeek, goToAppointmentWeek } from "./helpers/agenda-semana-integra";
-import type { GoogleEvent } from "../../lib/calendar/google/evento";
+import type { GoogleEvent } from "../../lib/calendar/google/event";
 const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, {
   auth: { persistSession: false },

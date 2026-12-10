@@ -877,7 +877,7 @@ const HOSTS_DECLARED: Record<string, EntryOfHost> = {
   "deskcomm.app": {
     categoria: "PROTOCOLO",
     motivo:
-      "sufixo do iCalUID gravado no Google Calendar do cliente (lib/calendar/google/evento.ts). Identificador de fio que reconhecemos meses depois — já congelado como PROTOCOLO pela catraca de marca.",
+      "sufixo do iCalUID gravado no Google Calendar do cliente (lib/calendar/google/event.ts). Identificador de fio que reconhecemos meses depois — já congelado como PROTOCOLO pela catraca de marca.",
   },
   "api.whatsapp.com": {
     categoria: "RECONHECIMENTO",

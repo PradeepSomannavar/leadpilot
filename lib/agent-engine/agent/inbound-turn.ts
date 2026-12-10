@@ -11,7 +11,7 @@ import {
   previewGateContext,
   type TurnPreview,
 } from './preview';
-import { tagProductAfterSend } from './etiqueta-apos-envio';
+import { tagProductAfterSend } from './tag-after-send';
 import { customerTextsInHistory } from './pedido-de-audio';
 import { claimOfJob } from '../queue/claim';
 import { currentExecutionBoundary, guardServiceEffect } from '@/lib/customer-service/fronteira-server';
@@ -22,8 +22,8 @@ import { auxModelArgs, type AuxModelArgs } from './aux-model-args';
 import type { ChannelAdapter, ChannelSendResult } from '../channel-adapter';
 
 import { withFields, type Logger } from '../obs/logger';
-import { tagsForMatcher } from './etiquetas-do-matcher';
-import { inWriteOrder } from './fila-de-envio';
+import { tagsForMatcher } from './matcher-tags';
+import { inWriteOrder } from './send-queue';
 import {
   createToolTraceCollector,
   wrapToolsWithTracing,
@@ -42,7 +42,7 @@ import {
   type LeadContextMessage,
   type LeadContextResult,
 } from '../edge/crm/get-lead-context';
-import { waitForDerivableMedia } from './espera-da-midia';
+import { waitForDerivableMedia } from './media-wait';
 import { DERIVATION_WAIT_CAP_MS } from '@/lib/messaging/media/derivable';
 import { citationsFromHits, searchKnowledge } from './search-knowledge';
 import type { CrmEdgeConfig } from '../edge/crm/mcp-client';
@@ -76,7 +76,7 @@ import {
   prepareProductPhotos,
   MEDIA_TEST_FOLDER,
   type PhotoToSend,
-} from './fotos-do-produto';
+} from './product-photos';
 import {
   conversationChannel,
   describeMaterials,
@@ -89,8 +89,8 @@ import {
   createImageProvenance,
   describeWithoutQuery,
   IMAGE_FETCHING_TOOLS,
-} from './imagem-por-url';
-import { downloadImageSafely, storeImageInConversation } from './baixar-imagem-segura';
+} from './image-by-url';
+import { downloadImageSafely, storeImageInConversation } from './download-image-holds';
 import { enqueueJob, rescheduleJob, type JobRow, type Queryable } from '../queue/queue';
 import { presentationOfferedInTurn } from '@/lib/catalog/apresentacao-ligada';
 import {
@@ -127,10 +127,10 @@ import {
   type LeadCheckpointRow,
 } from "./opening/checkpoint";
 import { buildOpeningMessage, ritualBlocks, type HistoryFormat } from "./opening/ritual";
-import { caseSnapshot } from "./case-conversation/contexto";
+import { caseSnapshot } from "./case-conversation/context";
 import { readGroupSender, type GroupSender } from "@/lib/messaging/remetente-de-grupo";
 import { applySaveLeadNote, buildNotesIndexBlock, getLeadNoteBody } from './lead-notes';
-import { buildAppointmentsBlock } from './compromissos-do-contato';
+import { buildAppointmentsBlock } from './contact-appointments';
 import { buildKnowledgeIndexBlock, DEFAULT_INDEX_BUDGET } from './indice-de-conhecimento';
 import { readMaterialDocument } from './ler-documento';
 import {
@@ -138,8 +138,8 @@ import {
   applyKnowledgeToolsGate,
   planTurnKnowledge,
 } from './modo-de-conhecimento';
-import { buildContactSourceBlock } from './opening/origem-do-contato';
-import { calendarAtClose } from './opening/agenda-no-fechamento';
+import { buildContactSourceBlock } from './opening/contact-source';
+import { calendarAtClose } from './opening/calendar-in-closing';
 import { applyScheduleFollowup, type FollowupWindowKnobs } from './schedule-followup';
 import { canExposeScheduleFollowup } from '@/lib/followup/callback-policy';
 import {
@@ -148,7 +148,7 @@ import {
   type EscalationNoticeIds,
   type EscalationNoticeOptions,
   type NoticeOutcome,
-} from './aviso-de-escalacao';
+} from './escalation-notice';
 import {
   applyRequestHumanHandoff,
   buildHandoffSummary,
@@ -171,7 +171,7 @@ import {
   renderStageHint,
   type StageClassifierKnobs,
 } from './stage-classifier';
-import { turnClassifiers } from './classificadores-do-turno';
+import { turnClassifiers } from './turn-classificadores';
 import { loadPlaybook, organizationText } from './playbook';
 import {
   unsupportedConcessions,
@@ -180,7 +180,7 @@ import {
   type CommercialEvidence,
   type HistoryRow,
 } from '../guardrails/lastro-comercial';
-import { openPromises } from './declaracao';
+import { openPromises } from './declaration';
 import {
   projectContext,
   projectToolResult,
@@ -190,7 +190,7 @@ import {
 import {
   capabilitiesDeliveredToOperator,
   catalogDeliveredToOperator,
-} from './entrega-de-capacidade';
+} from './capability-delivery';
 import { composeSystemPrompt, loadOrgMemory, humanWrittenMemory, renderOrgMemory } from './org-memory';
 import {
   loadConversationAgentConfig,
@@ -204,8 +204,8 @@ import { validateFlowReply } from './flow-validate';
 import { isModuleEnabledWithMemo } from '@/lib/installation/modulos';
 import { msUntilWindowOpens, msUntilWindowOpensSkippingHolidays } from './janela-de-atendimento';
 import { turnTriggersOnMessages } from './palavra-chave-do-gatilho';
-import { agentHasRepliedInCustomerService } from './agente-ja-respondeu';
-import { sendAfterHoursNotice, productionPorts } from './aviso-fora-do-horario';
+import { agentHasRepliedInCustomerService } from './agent-ja-replied';
+import { sendAfterHoursNotice, productionPorts } from './notice-time-outside';
 import { sendWithConfigurableOptOut } from "@/lib/prospecting/saida-configuravel";
 import { isSendWindowOpen, nextWindowOpening } from '../pacing/engine';
 import { deferredByWindow } from '../pacing/adiados-da-janela';
@@ -263,10 +263,10 @@ import { collectToolEvidence } from '../guardrails/horario-da-agenda';
 import { isStatusSendable } from '../../channels/meta/template-binding';
 import { capabilitiesOf } from '@/lib/channels/capabilities';
 import { renderTemplateBody } from '@/lib/channels/meta/render-template';
-import { waitLikeHuman, keepTyping } from './atraso-humano';
+import { waitLikeHuman, keepTyping } from './human-delay';
 import { messageBubbleInstruction, OK_KINDS, sendInBubbles, splitForSend } from './split-message';
-import { hasNoVisibleContent } from './conteudo-visivel';
-import { formatForWhatsApp } from './formato-whatsapp';
+import { hasNoVisibleContent } from './visible-content';
+import { formatForWhatsApp } from './format-whatsapp';
 import type { DisclosureMode } from '../guardrails/disclosure/template';
 import { decidePromise } from '../guardrails/promise/engine';
 import { loadPromiseTable } from '../guardrails/promise/table';
@@ -297,7 +297,7 @@ import {
   noCandidateOutcome,
   previewNeedsSilentTurnCorrection,
   stepCapReached,
-} from './desfecho-da-previa';
+} from './preview-outcome';
 
 
 import { HUMAN_REQUEST_INSTRUCTION, previewContinuesUntilProposal } from './proposta-sob-pedido';
@@ -306,7 +306,7 @@ import { vetoReason } from '@/lib/leads/veto-activity';
 import { bodiesSentSinceLastInbound } from './memoria-envio';
 import { emitAgentActivityForContact } from '@/lib/leads/agent-activity';
 import { resolveActiveLeadForContact, type LeadCandidate } from '@/lib/leads/active-lead';
-import { applyIntentDestination, routerProductPipelines } from './destino-da-intencao';
+import { applyIntentDestination, routerProductPipelines } from './intent-destination';
 import { recalculateLeadScore } from '@/lib/leads/score-writer';
 import {
   JAILBREAK_ESCALATION_LEVEL,
@@ -324,10 +324,10 @@ import {
 } from '@/lib/ai/decision/manipulacao';
 import type { PointDependencies } from '@/lib/ai/decision/ponto';
 import { askJevAboutUrgency, recordJevUrgency } from '@/lib/ai/decision/urgencia';
-import { organizationFacts } from './fatos-da-organizacao';
-import { organizationTimeZone } from './fuso-da-org';
-import { holidayBlock, isNationalHolidayInTimeZone, readTurnHoliday } from './feriado-nacional';
-import { localizedBlocks, languageDirective, localizedTools } from './idioma-do-turno';
+import { organizationFacts } from './organization-facts';
+import { organizationTimeZone } from './org-time-zone';
+import { holidayBlock, isNationalHolidayInTimeZone, readTurnHoliday } from './holiday-domestic';
+import { localizedBlocks, languageDirective, localizedTools } from './turn-language';
 import { renderNow } from '@/lib/time/agora';
 import { decideConversationEligibility } from '@/lib/ai/eligibility/consulta-pg';
 import {

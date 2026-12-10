@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/api/v1/messages/_handler", () => ({ sendMessageHandler: vi.fn() }));
 
-import { decideWaitlistOffer } from "@/lib/calendar/lista-de-espera";
-import { joinWaitlist, readWindows } from "@/lib/calendar/encaixe-supabase";
+import { decideWaitlistOffer } from "@/lib/calendar/waitlist";
+import { joinWaitlist, readWindows } from "@/lib/calendar/waitlist-offer-supabase";
 
 describe("registration windows fail closed", () => {
   it("empty list is any time", () => {

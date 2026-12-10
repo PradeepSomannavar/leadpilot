@@ -6,8 +6,8 @@ import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { updateServiceSources } from "@/lib/calendar/services/consulta";
-import { serviceRpc } from "@/lib/calendar/services/escrita";
+import { updateServiceSources } from "@/lib/calendar/services/query";
+import { serviceRpc } from "@/lib/calendar/services/write";
 import { ApiError } from "@/lib/api/types";
 import { translate } from "@/lib/i18n/dicionario";
 

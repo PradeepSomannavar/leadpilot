@@ -20,7 +20,7 @@ const BOUNDARY = {
 };
 
 
-vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({
+vi.mock("@/lib/agent-engine/agent/form-outreach", () => ({
   generateFormOutreach: vi.fn(async () => ({ ok: true, texto: "Oi Thiago, vi seu formulário." })),
 }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => ({}) }));
@@ -40,8 +40,8 @@ vi.mock("@/lib/customer-service/origem", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/customer-service/origem")>()),
   assertServiceBoundarySupabase: vi.fn(async () => {}),
 }));
-vi.mock("@/lib/calendar/efeito", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/calendar/efeito")>()),
+vi.mock("@/lib/calendar/effect", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/calendar/effect")>()),
   assertCalendarEffectSupabase: vi.fn(async () => {}),
 }));
 vi.mock("@/lib/automation/throttle", () => ({

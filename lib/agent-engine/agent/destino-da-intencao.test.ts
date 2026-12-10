@@ -14,8 +14,8 @@ vi.mock("@/lib/leads/abre-card-adicional", () => ({
 
 import { transferToPipeline } from "@/lib/leads/transfere-para-o-funil";
 
-import { DESTINATION_REJECTED_NOTICE_TITLE, destinationRejectedNoticeTitle } from "./aviso-de-destino-recusado";
-import { applyIntentDestination } from "./destino-da-intencao";
+import { DESTINATION_REJECTED_NOTICE_TITLE, destinationRejectedNoticeTitle } from "./destination-rejected-notice";
+import { applyIntentDestination } from "./intent-destination";
 
 const transfer = vi.mocked(transferToPipeline);
 

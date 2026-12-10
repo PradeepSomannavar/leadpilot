@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { googlePushCandidates } from "@/lib/calendar/google/candidates";
-import { onlyFromActiveMembers } from "@/lib/calendar/google/membros";
+import { onlyFromActiveMembers } from "@/lib/calendar/google/members";
 import { reconcileAppointment } from "@/lib/calendar/google/sync-executor";
 import { withRequestId, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";

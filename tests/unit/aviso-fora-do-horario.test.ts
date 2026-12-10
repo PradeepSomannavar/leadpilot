@@ -8,7 +8,7 @@ import {
   type NoticeContact,
   type NoticeInput,
   type NoticePorts,
-} from '@/lib/agent-engine/agent/aviso-fora-do-horario';
+} from '@/lib/agent-engine/agent/notice-time-outside';
 import {
   closedPeriodStart,
   type CustomerServiceWindow,

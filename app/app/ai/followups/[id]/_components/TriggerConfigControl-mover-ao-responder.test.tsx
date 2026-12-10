@@ -3,8 +3,8 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type * as ModuloDeEtapas from "@/hooks/followup/useEtapasDeGatilho";
-import type { TriggerStage } from "@/hooks/followup/useEtapasDeGatilho";
+import type * as ModuloDeEtapas from "@/hooks/followup/useTriggerStages";
+import type { TriggerStage } from "@/hooks/followup/useTriggerStages";
 
 const getMock = vi.fn();
 const patchMock = vi.fn();
@@ -19,7 +19,7 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
 /** Stages come from the hook, not the network: this measures the UI, not the fetch. */
 let triggerStages: TriggerStage[] = [];
-vi.mock("@/hooks/followup/useEtapasDeGatilho", async (importOriginal) => {
+vi.mock("@/hooks/followup/useTriggerStages", async (importOriginal) => {
   const real = await importOriginal<typeof ModuloDeEtapas>();
   return { ...real, useTriggerStages: () => ({ etapas: triggerStages, carregando: false, falhou: false }) };
 });

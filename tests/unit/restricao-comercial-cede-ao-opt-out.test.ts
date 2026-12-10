@@ -32,7 +32,7 @@ vi.mock('@/lib/agent-engine/agent/human-handoff', async (importOriginal) => ({
   isLeadInHandoff: mocks.emHandoff,
   performHumanHandoff: mocks.passagem,
 }));
-vi.mock('@/lib/agent-engine/agent/aviso-de-escalacao', async (importOriginal) => ({
+vi.mock('@/lib/agent-engine/agent/escalation-notice', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   notifyLeadOfEscalation: mocks.aviso,
   notifyLeadAfterLoadingContact: mocks.avisoLendo,
@@ -50,7 +50,7 @@ vi.mock('@/lib/agent-engine/agent/playbook', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   loadPlaybook: vi.fn(async () => ({ prompt: '## Identidade\nTeste.', versionIds: {} })),
 }));
-vi.mock('@/lib/agent-engine/agent/fuso-da-org', () => ({ organizationTimeZone: vi.fn(async () => 'UTC') }));
+vi.mock('@/lib/agent-engine/agent/org-time-zone', () => ({ organizationTimeZone: vi.fn(async () => 'UTC') }));
 vi.mock('@/lib/ai/eligibility/consulta-pg', () => ({ decideConversationEligibility: vi.fn(async () => null) }));
 
 import { createInboundTurnHandler, type InboundTurnDeps } from '@/lib/agent-engine/agent/inbound-turn';

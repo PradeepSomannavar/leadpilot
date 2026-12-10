@@ -2,17 +2,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const spyOfNotice = vi.hoisted(() => vi.fn());
 
-vi.mock("@/lib/agent-engine/agent/destino-da-intencao", () => ({
+vi.mock("@/lib/agent-engine/agent/intent-destination", () => ({
   applyIntentDestination: vi.fn().mockResolvedValue({ status: "movido" }),
   routerProductPipelines: vi.fn().mockResolvedValue([]),
 }));
 
-vi.mock("@/lib/agent-engine/agent/aviso-fora-do-horario", async (importOriginal) => {
-  const real = await importOriginal<typeof import("@/lib/agent-engine/agent/aviso-fora-do-horario")>();
+vi.mock("@/lib/agent-engine/agent/notice-time-outside", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/agent-engine/agent/notice-time-outside")>();
   return { ...real, sendAfterHoursNotice: spyOfNotice };
 });
 
-import { isNationalHolidayInTimeZone } from "@/lib/agent-engine/agent/feriado-nacional";
+import { isNationalHolidayInTimeZone } from "@/lib/agent-engine/agent/holiday-domestic";
 import { runAgentTurn } from "@/lib/agent-engine/agent/inbound-turn";
 import {
   readClosedOnNationalHoliday,

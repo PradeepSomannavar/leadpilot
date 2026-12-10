@@ -97,7 +97,7 @@ below wins `db_type`, `last_test_aviso`, `source_mode` and `sources_count`):
 | `app/api/v1/external-db/connections/[id]/route.ts:34-35` | `COLUNAS_SEGURAS` (the 20 columns; GET + PATCH return) |
 | `app/app/integracao-dados/page.tsx:25-26` | `COLUNAS_SEGURAS` of the list (the 20 columns) |
 | `app/app/integracao-dados/[id]/page.tsx:31` | `.select("id, label, host, port, database_name, username, ssl_mode, enabled")` (only 8 — the detail does not carry the rest) |
-| `hooks/external-db/useConexoesExternas.ts:10-31,59-73` | `ConexaoExternaRow` and `EntradaDeConexao` (types that mirror the columns, already with `customer_key_*`) |
+| `hooks/external-db/useExternalConnections.ts:10-31,59-73` | `ConexaoExternaRow` and `EntradaDeConexao` (types that mirror the columns, already with `customer_key_*`) |
 | `lib/mcp/tools/dados-externos.ts:101-106` | **Need (field `motor`)**: `.select("id, label")` now includes `db_type`, so that `motor` can accompany the object `conexao` of the two tools and each item in the list of `conexao_ambigua` |
 
 The `audit()` of `external_db_connection.created` (`connections/route.ts:143-151`,

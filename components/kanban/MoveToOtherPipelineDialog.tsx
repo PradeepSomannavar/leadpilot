@@ -21,7 +21,7 @@ import { useMoveLeadToPipeline } from "@/hooks/kanban/useUpdateLead";
 import {
   openDestinationStages,
   usePipelineDestinations,
-} from "@/hooks/kanban/useDestinosDeFunil";
+} from "@/hooks/kanban/usePipelineDestinations";
 
 interface MoveToOtherPipelineDialogProps {
   open: boolean;

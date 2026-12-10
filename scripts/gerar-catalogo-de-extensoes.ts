@@ -49,7 +49,7 @@ async function main() {
     }
     const key = `${manifest.publisher}/${manifest.name}`;
     const extra = STORE[key];
-    if (!extra) throw new Error(`${key}: sem metadado de loja em extensions/loja.json`);
+    if (!extra) throw new Error(`${key}: sem metadado de loja em extensions/store.json`);
 
     entries.push({
       publisher: manifest.publisher,
@@ -87,7 +87,7 @@ async function main() {
     const current = readFileSync(DESTINATION, "utf8");
     if (current !== catalog) {
       throw new Error(
-        "extensions/catalogo.json está fora de dia com os pacotes. " +
+        "extensions/catalog.json está fora de dia com os pacotes. " +
           "Rode: pnpm tsx scripts/gerar-catalogo-de-extensoes.ts",
       );
     }

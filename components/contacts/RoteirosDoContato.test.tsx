@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const deps = vi.hoisted(() => ({ auth: vi.fn(), hook: vi.fn(), escolher: vi.fn() }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({ useAuth: deps.auth }));
-vi.mock("@/hooks/contacts/useRoteirosDoContato", () => ({ useContactScripts: deps.hook }));
-vi.mock("@/hooks/contacts/useEscolherNegocioDoRoteiro", () => ({
+vi.mock("@/hooks/contacts/useContactScripts", () => ({ useContactScripts: deps.hook }));
+vi.mock("@/hooks/contacts/useChooseScriptDeal", () => ({
   useChooseScriptDeal: () => deps.escolher(),
 }));
 

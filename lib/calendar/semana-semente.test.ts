@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { localDayAnchor, todayInTimeZone, seedWeek } from "./semana-semente";
-import { localDayISO } from "./fuso";
+import { localDayAnchor, todayInTimeZone, seedWeek } from "./week-seed";
+import { localDayISO } from "./time-zone";
 
 const SP = "America/Sao_Paulo";
 

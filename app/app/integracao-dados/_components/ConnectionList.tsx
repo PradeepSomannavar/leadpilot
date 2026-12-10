@@ -26,7 +26,7 @@ import {
   testConnection,
   useExternalConnections,
   type ExternalConnectionRow,
-} from "@/hooks/external-db/useConexoesExternas";
+} from "@/hooks/external-db/useExternalConnections";
 import { useT } from "@/hooks/i18n/useT";
 import { PencilSimple, Plus, PlugsConnected, Trash } from "@/lib/ui/icons";
 

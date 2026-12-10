@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import type { TimeSeries } from "@/hooks/metrics/useSerieTemporal";
+import type { TimeSeries } from "@/hooks/metrics/useSeriesTime";
 
 
 
@@ -19,7 +19,7 @@ vi.mock("next/link", () => ({
 vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLanguageTag: () => "pt-BR" }));
 
 let series: TimeSeries;
-vi.mock("@/hooks/metrics/useSerieTemporal", () => ({
+vi.mock("@/hooks/metrics/useSeriesTime", () => ({
   useTimeSeries: () => ({ data: { data: series }, isLoading: false, isError: false }),
 }));
 

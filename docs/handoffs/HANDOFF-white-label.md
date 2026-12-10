@@ -874,7 +874,7 @@ real defect was **duplication** of the two hexes in three files. Proven by behav
 with `accent_hex='#f2c94c'`, the icon became **V over `#6e5c28`** (the derived accent) and the
 `theme-color` **hasn't** changed.
 
-**Access emails.** `hostgator-setup-kit/marca-emails.sh` upload subject and body via
+**Access emails.** `hostgator-setup-kit/brand-emails.sh` upload subject and body via
 Management API. The measurement that unlocked the decision: the `PATCH /config/auth` with
 `mailer_templates_*` **is accepted and persists without custom SMTP**. Rig find: **project
 paused responds 400 "Project is paused."** — failure mode a script relying on 2xx
@@ -911,7 +911,7 @@ Ruler: `docs/doctrine/living-system.md`. An answer that does not name a concrete
 | # | Question | Answer, with the artifact |
 |---|---|---|
 | 1 | **Who feeds me?** | `hostgator-setup-kit/install.sh:1365-1379` writes the mark to `.env` → `sementeDoAmbiente()` (`lib/branding/instalacao.ts`) sows `public.platform_branding` on the first reading. And the human hand, through two screens: `app/admin/(protected)/marca/_form.tsx` (installation) and `app/app/settings/marca/_form.tsx` (organization) |
-| 2 | **Who do I feed?** | `app/layout.tsx` (`<EstiloDaMarca/>` + `generateMetadata`), `app/app/layout.tsx` (`<EstiloDaMarcaDaOrganizacao/>`), `app/icon.tsx`, and via `marcaDaSaida()`: `lib/email/templates/invite.ts`, `lib/lgpd/email-delivery.ts`, `lib/lgpd/sla-alarm.ts`, `app/actions/auth/enrollMfa.ts` (`issuer`), `lib/email/resend.ts` (sender name). Out of process: `hostgator-setup-kit/marca-emails.sh` → GoTrue |
+| 2 | **Who do I feed?** | `app/layout.tsx` (`<EstiloDaMarca/>` + `generateMetadata`), `app/app/layout.tsx` (`<EstiloDaMarcaDaOrganizacao/>`), `app/icon.tsx`, and via `marcaDaSaida()`: `lib/email/templates/invite.ts`, `lib/lgpd/email-delivery.ts`, `lib/lgpd/sla-alarm.ts`, `app/actions/auth/enrollMfa.ts` (`issuer`), `lib/email/resend.ts` (sender name). Out of process: `hostgator-setup-kit/brand-emails.sh` → GoTrue |
 | 3 | **What activity/log do I output?** | `audit("platform_branding.updated")` in `app/actions/settings/updateBranding.ts:123` and `audit("org.branding_updated")` in `app/actions/settings/updateOrganizationBranding.ts:155` — both in `api_audit_log`, and **both present in both code lists** (`lib/audit/actions.ts` and `components/admin/audit/action-codes.ts`). Plus `registrarEstadoDaMarca()`, which writes `fallback_at`/`fallback_reason` to the table itself, and `logger.warn` structured when the color is declined. **There is no `event_log` on purpose:** no handler would consume the type (anti-pattern #3 — event without consumer) |
 | 4 | **Where do I appear on screen?** | `/admin/marca` (recorded value + `TiraDeTons` with the derived tones + the gradient state in Portuguese), `/app/settings/marca`, `/admin/audit` (the two actions), the browser tab (title + icon), the sidebar and the body of each email |
 | 5 | **Which door do you arrive at?** | `lib/navigation/registry.ts:453` — `/app/settings/marca`, Settings group, `sidebar:false` (switching the brand is a one-time task; the hub and ⌘K ensure discovery). Watched by `tests/unit/navegacao-completude.test.ts`. `/admin/marca` is from platform admin and is excluded from this scan by construction |
@@ -974,7 +974,7 @@ busy is **0157**. Recount before use.
 Disproportionate price — file + appendix + MANIFEST + `test:db` required (~6 min
 Docker) + consume a disputed number, in exchange for a string in `pg_description` that
 no one reads the field. **The database comment is deliberately out of sync.** The same
-false sentence is in a file that humans read — `hostgator-setup-kit/marca-emails.sh:105-109`,
+false sentence is in a file that humans read — `hostgator-setup-kit/brand-emails.sh:105-109`,
 that the next kit maintainer reads before touching `ACCENT` —, and fixing *this* costs
 a row. To align the database comment, include the change in a migration
 that exists for another reason.

@@ -7,7 +7,7 @@ import {
   appearsToBeNonBrazilianNumber,
   missingNoticeActivationRequirements,
   type AppointmentNoticeDraft,
-} from "./rascunho-do-aviso-de-agendamento";
+} from "./appointment-notice-draft";
 
 const CASE = { channel_session_id: "conexao-do-caso" };
 

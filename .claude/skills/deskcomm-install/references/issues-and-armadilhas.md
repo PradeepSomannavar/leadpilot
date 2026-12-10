@@ -90,7 +90,7 @@ it deletes right afterwards. No data is wrong — do not delete anything. It goe
 
 **"Forgot my password" with a link to `localhost:3000`** (issues #431/#426): the Supabase project's Site URL
 was never configured (installation without the token). With the token:
-`export SUPABASE_ACCESS_TOKEN=sbp_... && bash hostgator-setup-kit/marca-emails.sh`. Without a token: in the
+`export SUPABASE_ACCESS_TOKEN=sbp_... && bash hostgator-setup-kit/brand-emails.sh`. Without a token: in the
 Supabase panel, Authentication › URL Configuration → `Site URL = https://DOMÍNIO`,
 `Redirect URLs = https://DOMÍNIO/auth/confirm`.
 

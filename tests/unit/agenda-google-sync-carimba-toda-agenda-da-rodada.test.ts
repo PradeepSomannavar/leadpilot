@@ -16,7 +16,7 @@ vi.mock("@/lib/calendar/google/sync-executor", () => ({
   reconcileAppointment: vi.fn(),
   tokenForConnection: vi.fn(),
 }));
-vi.mock("@/lib/calendar/google/membros", () => ({
+vi.mock("@/lib/calendar/google/members", () => ({
   onlyFromActiveMembers: vi.fn(async (dbLocal, rows) => rows),
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));

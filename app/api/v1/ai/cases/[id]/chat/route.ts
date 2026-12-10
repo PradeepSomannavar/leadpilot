@@ -6,12 +6,12 @@ import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
-import { replyAboutCase } from "@/lib/agent-engine/agent/conversa-do-caso";
+import { replyAboutCase } from "@/lib/agent-engine/agent/case-conversation";
 import {
   buildDataBlock,
   buildSystemPrompt,
   neutralPersona,
-} from "@/lib/agent-engine/agent/case-conversation/contexto";
+} from "@/lib/agent-engine/agent/case-conversation/context";
 import {
   snapshotUtterances,
   readCase,
@@ -19,13 +19,13 @@ import {
   readTeamDecisions,
   readCaseEvents,
   readCustomerServiceMemory,
-} from "@/lib/agent-engine/agent/case-conversation/leitura";
+} from "@/lib/agent-engine/agent/case-conversation/read";
 import {
   poolReader,
   resolvePersona,
   type ConversationPersona,
 } from "@/lib/agent-engine/agent/case-conversation/persona";
-import { organizationFacts } from "@/lib/agent-engine/agent/fatos-da-organizacao";
+import { organizationFacts } from "@/lib/agent-engine/agent/organization-facts";
 import { loadOrgMemory, renderOrgMemory } from "@/lib/agent-engine/agent/org-memory";
 import { requestTurnDeps } from "@/lib/agent-engine/agent/request-deps";
 import {

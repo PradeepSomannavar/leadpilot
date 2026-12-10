@@ -1,7 +1,7 @@
 -- ═══ Atraso humano configurável por conexão (0499) ═══
 --
 -- Os quatro números que governam o atraso humano ANTES da primeira bolha
--- (`lib/agent-engine/agent/atraso-humano.ts`) eram fixos em código: NOTAR
+-- (`lib/agent-engine/agent/human-delay.ts`) eram fixos em código: NOTAR
 -- (~900ms), POR_CARACTERE (~22ms), MINIMO (~1200ms) e MAXIMO (~7500ms), sem
 -- superfície. Uma clínica e um e-commerce querem ritmos diferentes, e os dois
 -- recebiam o mesmo valor cravado (issue #653, do achado no PR #644).

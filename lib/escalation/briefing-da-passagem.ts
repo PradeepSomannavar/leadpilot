@@ -1,5 +1,5 @@
 
-import { renderDeclarationForHuman, type TurnDeclaration } from "@/lib/agent-engine/agent/declaracao";
+import { renderDeclarationForHuman, type TurnDeclaration } from "@/lib/agent-engine/agent/declaration";
 import { unframedCustomerUtterance } from "@/lib/agent-engine/edge/crm/moldura-de-midia";
 
 import {

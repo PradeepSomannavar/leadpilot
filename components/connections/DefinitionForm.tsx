@@ -27,7 +27,7 @@ import {
 } from "@/lib/channels/limites-do-modelo";
 import { useT } from "@/hooks/i18n/useT";
 import { useActiveOrgLocale } from "@/hooks/auth/AuthProvider";
-import { useExamplePhone } from "@/hooks/contacts/useTelefoneExemplo";
+import { useExamplePhone } from "@/hooks/contacts/usePhoneExample";
 
 export interface TemplateBeingEdited {
   name: string;

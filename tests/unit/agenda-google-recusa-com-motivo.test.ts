@@ -2,7 +2,7 @@
 import { createServer, type Server, type ServerResponse } from "node:http";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { googleTransport, GoogleHttpError } from "@/lib/calendar/google/transport";
-import { classifyGoogleError } from "@/lib/calendar/google/erros";
+import { classifyGoogleError } from "@/lib/calendar/google/errors";
 import { publicationRejectionMessage } from "@/lib/calendar/google/sync-executor";
 
 let server: Server;

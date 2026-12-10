@@ -8,7 +8,7 @@ import {
 import { AGENT_TOOL_DEFS } from "@/lib/agent-engine/agent/inbound-turn";
 import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";
 import { BLOCKED_TOOL_IDS } from "@/lib/agent-engine/edge/crm/mcp-tools";
-import type { TurnDeclaration } from "@/lib/agent-engine/agent/declaracao";
+import type { TurnDeclaration } from "@/lib/agent-engine/agent/declaration";
 
 describe("the Operator has no channel", () => {
   it("send_message is a NATIVE engine tool — there is no catalog id that links it", () => {

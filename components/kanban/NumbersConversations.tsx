@@ -4,7 +4,7 @@ import Link from "next/link";
 
 import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
-import { useNumberConversations } from "@/hooks/leads/useConversasDosNumeros";
+import { useNumberConversations } from "@/hooks/leads/useNumbersConversations";
 import type {
   NumberConversation,
   NumberCall,

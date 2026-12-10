@@ -28,7 +28,7 @@ import {
   useInviteParticipant,
   useConversationParticipants,
   useRemoveParticipant,
-} from "@/hooks/inbox/useParticipantesDaConversa";
+} from "@/hooks/inbox/useConversationParticipants";
 import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 
 interface Props {

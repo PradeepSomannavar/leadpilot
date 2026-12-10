@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_CHANNEL_PROVIDER } from "@/lib/channels/capabilities";
 import type { GroupDeps } from "@/lib/groups/servico";
 
-import { verifyConnectionGroup } from "./grupo-do-aviso-de-agendamento";
+import { verifyConnectionGroup } from "./appointment-notice-group";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CONNECTION = "22222222-2222-4222-8222-222222222222";

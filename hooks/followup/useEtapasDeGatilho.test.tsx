@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { apiClient } from "@/lib/api/client";
 import { pipelineKey } from "@/hooks/pipelines/useAgentMapping";
 
-import { useTriggerStages } from "./useEtapasDeGatilho";
+import { useTriggerStages } from "./useTriggerStages";
 
 vi.mock("@/lib/api/client", () => ({
   apiClient: { get: vi.fn() },

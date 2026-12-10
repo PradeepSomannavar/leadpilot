@@ -43,7 +43,7 @@ vi.mock("@/lib/calendar/google/calendar-executor", () => ({
   refreshCatalog: vi.fn(async () => undefined),
   syncCalendar: vi.fn(async () => undefined),
 }));
-vi.mock("@/lib/calendar/google/membros", () => ({ onlyFromActiveMembers: async () => [] }));
+vi.mock("@/lib/calendar/google/members", () => ({ onlyFromActiveMembers: async () => [] }));
 vi.mock("@/lib/calendar/google/candidates", () => ({ googlePushCandidates: h.candidatos }));
 vi.mock("@/lib/calendar/google/sync-executor", () => ({ reconcileAppointment: vi.fn() }));
 

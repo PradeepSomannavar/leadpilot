@@ -16,8 +16,8 @@ import {
   intentSchema,
   promiseSchema,
   type TurnDeclaration,
-} from "../declaracao";
-import { engineLine, type Idioma } from "../idioma-do-turno";
+} from "../declaration";
+import { engineLine, type Idioma } from "../turn-language";
 
 
 export const checkpointContentSchema = z.object({

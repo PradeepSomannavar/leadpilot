@@ -55,7 +55,7 @@ vi.mock("@/lib/navigation/interface", () => ({
   interfaceDestinations: () => [{ href: "/app/ai/inbox" }],
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
-vi.mock("@/hooks/notifications/useSonsDaCentral", () => ({ useCentralSounds: () => undefined }));
+vi.mock("@/hooks/notifications/useNotificationCenterSounds", () => ({ useCentralSounds: () => undefined }));
 
 import Link from "next/link";
 

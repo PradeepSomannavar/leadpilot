@@ -8,7 +8,7 @@ import {
   todayNoticeText,
   type NoticeContact,
   type NoticePorts,
-} from "@/lib/agent-engine/agent/aviso-fora-do-horario";
+} from "@/lib/agent-engine/agent/notice-time-outside";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CONVERSATION = "33333333-3333-4333-8333-333333333333";

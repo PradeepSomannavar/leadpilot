@@ -8,8 +8,8 @@ import {
   organizationAvailableSlots,
   MAX_DAYS,
   type AvailabilityRejectionCode,
-} from "@/lib/calendar/consulta";
-import { MAX_DURATION_MIN, MIN_DURATION_MIN } from "@/lib/calendar/duracao-escolhida";
+} from "@/lib/calendar/query";
+import { MAX_DURATION_MIN, MIN_DURATION_MIN } from "@/lib/calendar/duration-selected";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
@@ -67,7 +67,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const supabase = await createClient();
 
-  // The core logic lives in `lib/calendar/consulta.ts` because MCP tools need the
+  // The core logic lives in `lib/calendar/query.ts` because MCP tools need the
   // SAME calculation without a request or cookie.
   const availabilityResult = await organizationAvailableSlots(supabase, activeOrg.orgId, {
     eventTypeId: parsed.data.event_type_id,

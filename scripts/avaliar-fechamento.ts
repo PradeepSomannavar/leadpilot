@@ -11,7 +11,7 @@ import {
   EVALUATION_OUTPUT_CAP,
   type ConversationEvaluation,
   type Call,
-} from "@/lib/agent-engine/agent/opening/comparar-fechamentos";
+} from "@/lib/agent-engine/agent/opening/compare-fechamentos";
 
 import { tokenCost, openRouterId, openRouterPrice, usageTokens, type Price } from "./lib/avaliacao-de-tokens";
 import { directModel } from "./lib/fabricas-diretas";

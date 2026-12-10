@@ -7,13 +7,13 @@ import {
   expireOffers,
   type OfferRequest,
   type WaitlistOfferPort,
-} from "@/lib/calendar/encaixe";
+} from "@/lib/calendar/waitlist-offer";
 import type {
   WaitlistConfig,
   WaitlistEntry,
   WaitlistService,
   OpenSlot,
-} from "@/lib/calendar/lista-de-espera";
+} from "@/lib/calendar/waitlist";
 
 const ORG = "org-1";
 const TIMEZONE = "America/Sao_Paulo";

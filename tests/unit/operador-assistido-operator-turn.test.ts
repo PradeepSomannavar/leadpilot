@@ -12,7 +12,7 @@ vi.mock('@/lib/agent-engine/agent/agent-config', async importOriginal => ({
 }));
 vi.mock('@/lib/agent-engine/edge/crm/mcp-tools', () => ({ buildMcpTurnTools: mocks.mcp }));
 vi.mock('@/lib/agent-engine/edge/llm/run-model-call', () => ({ runModelCall: mocks.model }));
-vi.mock('@/lib/agent-engine/agent/fuso-da-org', () => ({ organizationTimeZone: vi.fn(async () => 'UTC') }));
+vi.mock('@/lib/agent-engine/agent/org-time-zone', () => ({ organizationTimeZone: vi.fn(async () => 'UTC') }));
 vi.mock('@/lib/customer-service/fronteira-server', () => ({
   currentExecutionBoundary: () => undefined, setExecutionAgentOperation: mocks.operation, guardServiceEffect: vi.fn(),
 }));

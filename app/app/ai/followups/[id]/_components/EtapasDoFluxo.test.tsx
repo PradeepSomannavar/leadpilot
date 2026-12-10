@@ -2,11 +2,11 @@ import { renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import * as hook from "@/hooks/followup/useEtapasDeGatilho";
+import * as hook from "@/hooks/followup/useTriggerStages";
 
 import { FlowStagesProvider, useFlowStages } from "./FlowStages";
 
-vi.mock("@/hooks/followup/useEtapasDeGatilho", async (original) => {
+vi.mock("@/hooks/followup/useTriggerStages", async (original) => {
   const real = await original<typeof hook>();
   return { ...real, useTriggerStages: vi.fn() };
 });

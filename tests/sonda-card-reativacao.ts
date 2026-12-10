@@ -50,7 +50,7 @@ async function main(): Promise<void> {
   console.info(`2. mostra o PRAZO? ${/· \d+[hdm]/.test(text) ? "SIM — " + (text.match(/· \d+[hdm]/)?.[0] ?? "") : "NÃO ← proposta com prazo que esconde o prazo"}`);
   console.info(`3. os dois botões existem? Retomar=${await card.getByRole("button", { name: /Retomar contato com/ }).count()} Encerrar=${await card.getByRole("button", { name: /Encerrar/ }).count()}`);
   console.info(`4. o card cresceu? com=${heightWithProposal}px sem=${heightWithoutProposal}px → ${Math.abs(heightWithProposal - heightWithoutProposal) <= 2 ? "NÃO (mesma altura)" : "SIM ← quebra o orçamento do card"}`);
-  await page.screenshot({ path: "evidence/wave7-card-reativacao.png" });
+  await page.screenshot({ path: "evidence/wave7-card-reactivation.png" });
 
 
   await card.getByRole("button", { name: /Retomar contato com/ }).click();
@@ -59,7 +59,7 @@ async function main(): Promise<void> {
     .from("crm_lead_reactivations").select("status").eq("id", p.id).maybeSingle();
   const textAfter = (await card.textContent())?.replace(/\s+/g, " ").trim() ?? "";
   console.info(`5. clicar em Retomar → status=${(after as { status: string }).status} · a faixa ainda oferece? ${textAfter.includes("Resume contact?") ? "SIM ← defeito" : "NÃO"}`);
-  await page.screenshot({ path: "evidence/wave7-card-reativacao-decidido.png" });
+  await page.screenshot({ path: "evidence/wave7-card-reactivation-decided.png" });
 
   await admin.from("crm_leads").delete().eq("id", leadId);
   await browser.close();

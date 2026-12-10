@@ -3,9 +3,9 @@ import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
 
-import { applyDailySummary } from "@/lib/calendar/aviso-de-agendamento";
-import { createAppointmentNoticeDeps } from "@/lib/calendar/aviso-de-agendamento.handler";
-import { applyOwnerReminders, createSupabaseOwnerReminderDb } from "@/lib/calendar/lembrete-ao-dono";
+import { applyDailySummary } from "@/lib/calendar/appointment-notice";
+import { createAppointmentNoticeDeps } from "@/lib/calendar/appointment-notice.handler";
+import { applyOwnerReminders, createSupabaseOwnerReminderDb } from "@/lib/calendar/owner-reminder";
 import { ok, fail } from "@/lib/api/wrappers";
 import { authorizeCron } from "@/lib/auth/cron-auth";
 import { logger } from "@/lib/logger";
