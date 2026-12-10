@@ -8,7 +8,7 @@ import {
   removeOrphanedRemoteTools,
 } from "./escolha-do-editor";
 import { serverChoices, remoteChoices, readRemoteToolId, selectedServers, isToolIdAccepted, remoteToolId } from "./ids";
-import { accessToolName, modelFacingName, nameSlug } from "./do-agente/registro";
+import { accessToolName, modelFacingName, nameSlug } from "./agent/registro";
 
 const S1 = "11111111-0000-4000-8000-000000000001";
 const S2 = "22222222-0000-4000-8000-000000000002";

@@ -59,9 +59,9 @@ for one of the two.
 
 ### Capacidades a entregar
 
-Declare in `lib/mcp/tools/catalogo/retencao.ts` (your **new** file; no one else writes to it)
+Declare in `lib/mcp/tools/catalog/retencao.ts` (your **new** file; no one else writes to it)
 and the handlers at `lib/mcp/tools/retencao.ts`. Register at `lib/mcp/tools/index.ts` and the aggregator
-`lib/mcp/tools/catalogo/index.ts` — **one import line and one spread line**, don't touch the rest.
+`lib/mcp/tools/catalog/index.ts` — **one import line and one spread line**, don't touch the rest.
 
 Expected coverage (reading, writing, updating, closing):
 
@@ -121,7 +121,7 @@ reprove, undo.
 
 ## LIMITES
 
-- Don't touch `lib/mcp/tools/catalogo/` other than **your** file + the 2 lines in the aggregator.
+- Don't touch `lib/mcp/tools/catalog/` other than **your** file + the 2 lines in the aggregator.
 - Do not rename any existing tool `name`.
 - Don't touch the sending / anti-ban engine (`runBeforeSend`) — if necessary, let the Maestro know.
 - Bug found is to fix at the root cause, not to return.

@@ -12,7 +12,7 @@ import {
 } from "@/lib/customer-service/setor-da-conversa";
 import { isModuleEnabled } from "@/lib/installation/modulos";
 import { allTools } from "@/lib/mcp/tools";
-import { TOOL_CATALOG } from "@/lib/mcp/tools/catalogo";
+import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";
 import { crmSetConversationSector } from "@/lib/mcp/tools/governance";
 import type { McpContext } from "@/lib/mcp/types";
 import { EXPECTED_ENTITY_BY_TRIGGER, actionSchema } from "@/lib/schemas/webhooks";

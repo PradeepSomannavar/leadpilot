@@ -4,7 +4,7 @@ import { claimOfJob } from '@/lib/agent-engine/queue/claim';
 import type { Tool } from 'ai';
 
 import { loadTurnExternalMcpServer } from '@/lib/mcp/external-server/carregar';
-import { loadAgentServersForTurn } from '@/lib/mcp/external-server/do-agente/carregar';
+import { loadAgentServersForTurn } from '@/lib/mcp/external-server/agent/carregar';
 import { pickToolsFromMcp, type RuntimeHandoffSignal } from '@/lib/ai/runtime/tools';
 import { mintEphemeralToken, revokeEphemeralToken } from '@/lib/ai/runtime/mcp_token';
 import {

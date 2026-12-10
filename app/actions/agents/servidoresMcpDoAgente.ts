@@ -16,14 +16,14 @@ import { supportWriteError } from "@/lib/impersonate/support";
 import { isModuleEnabled } from "@/lib/installation/modulos";
 import { listServerTools } from "@/lib/mcp/external-server/chamada";
 import { clearedSecretColumns, encrypt, last4 } from "@/lib/mcp/external-server/cifra";
-import { mcpCallbackUrl } from "@/lib/mcp/external-server/do-agente/enderecos";
+import { mcpCallbackUrl } from "@/lib/mcp/external-server/agent/enderecos";
 import {
   OauthError,
   discover,
   serverHosts,
   registerClient,
   type OauthErrorCode,
-} from "@/lib/mcp/external-server/do-agente/oauth";
+} from "@/lib/mcp/external-server/agent/oauth";
 import {
   ServerInputSchema,
   MAX_SERVERS_PER_AGENT,
@@ -34,8 +34,8 @@ import {
   nameSlug,
   type OauthMetadata,
   type AgentServer,
-} from "@/lib/mcp/external-server/do-agente/registro";
-import { revokeServerAccess } from "@/lib/mcp/external-server/do-agente/revogacao";
+} from "@/lib/mcp/external-server/agent/registro";
+import { revokeServerAccess } from "@/lib/mcp/external-server/agent/revogacao";
 import { endpointHost } from "@/lib/mcp/external-server/registro";
 import { createAdminClient } from "@/lib/supabase/admin";
 

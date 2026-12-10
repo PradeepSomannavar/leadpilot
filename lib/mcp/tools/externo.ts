@@ -12,13 +12,13 @@ import { endpointHost, type ExternalMcpServer } from "@/lib/mcp/external-server/
 import type {
   AgentServerForTurn,
   ReadyAgentServerForTurn,
-} from "@/lib/mcp/external-server/do-agente/carregar";
-import { challengeParameter } from "@/lib/mcp/external-server/do-agente/oauth";
+} from "@/lib/mcp/external-server/agent/carregar";
+import { challengeParameter } from "@/lib/mcp/external-server/agent/oauth";
 import { TURN_CALL_TIMEOUT_MS } from "@/lib/mcp/external-server/tempos-do-turno";
 import {
   accessToolName,
   modelFacingName,
-} from "@/lib/mcp/external-server/do-agente/registro";
+} from "@/lib/mcp/external-server/agent/registro";
 import type { McpToolDefinition } from "@/lib/mcp/types";
 import { logger } from "@/lib/logger";
 

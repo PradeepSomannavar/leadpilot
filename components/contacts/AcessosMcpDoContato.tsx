@@ -7,7 +7,7 @@ import { listContactMcpGrants, revokeContactMcpAccess } from "@/app/actions/agen
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
-import type { ContactAccess } from "@/lib/mcp/external-server/do-agente/credencial";
+import type { ContactAccess } from "@/lib/mcp/external-server/agent/credencial";
 
 export function ContactMcpGrants({ contactId }: { contactId: string }) {
   const t = useT();

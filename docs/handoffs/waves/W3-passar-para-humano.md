@@ -60,7 +60,7 @@ the route starts calling. The existing test of the route is the safety net.
 
 ### Capabilities to be delivered
 
-Declare in `lib/mcp/tools/catalogo/escalacao.ts` (your **new** file) and the handlers in
+Declare in `lib/mcp/tools/catalog/escalacao.ts` (your **new** file) and the handlers in
 `lib/mcp/tools/escalacao.ts`. Register in the aggregator with **an import line and a spread line**.
 
 Expected coverage:
@@ -114,7 +114,7 @@ line at `MANIFEST.md`. The three of them, always together.
 
 ## LIMITES
 
-- Don't touch `lib/mcp/tools/catalogo/` other than **your** file + the 2 lines in the aggregator.
+- Don't touch `lib/mcp/tools/catalog/` other than **your** file + the 2 lines in the aggregator.
 - Do not rename `name` from existing tool (wire contract).
 - Do not touch RBAC or the sending engine.
 - Bug found to be fixed at the root cause.

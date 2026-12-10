@@ -11,7 +11,7 @@ import {
   ClosingRejected,
   parseCheckpointText,
   removeMeetingLink,
-} from "@/lib/agent-engine/agent/abertura/checkpoint";
+} from "@/lib/agent-engine/agent/opening/checkpoint";
 import { turnDeclarationSchema } from "@/lib/agent-engine/agent/declaracao";
 
 const VALIDO = JSON.stringify({

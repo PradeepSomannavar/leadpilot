@@ -5,7 +5,7 @@
 import { createHash } from "node:crypto";
 
 import type { LeadContext, LeadContextMessage, LeadContextResult } from "@/lib/agent-engine/edge/crm/get-lead-context";
-import type { LeadCheckpointRow } from "@/lib/agent-engine/agent/abertura/checkpoint";
+import type { LeadCheckpointRow } from "@/lib/agent-engine/agent/opening/checkpoint";
 
 import type { Probe } from "./avaliacao-de-tokens";
 

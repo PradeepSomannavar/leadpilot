@@ -9,7 +9,7 @@ import {
   provideCaseUpdate,
 } from "@/lib/agent-engine/agent/human-cases";
 import { loadCustomerServiceContext } from "@/lib/agent-engine/agent/contexto-do-atendimento";
-import { readCaseEvents } from "@/lib/agent-engine/agent/conversa-do-caso/leitura";
+import { readCaseEvents } from "@/lib/agent-engine/agent/case-conversation/leitura";
 
 if (!process.env.TEST_DB_CONTAINER) throw new Error("rode via pnpm test:db");
 const pool = new pg.Pool({

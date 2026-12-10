@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildOpeningMessage } from "@/lib/agent-engine/agent/abertura/ritual";
+import { buildOpeningMessage } from "@/lib/agent-engine/agent/opening/ritual";
 import type { LeadContext } from "@/lib/agent-engine/edge/crm/get-lead-context";
 
 const OWNER = { name: "Dona", phone: "+5511999990000" };

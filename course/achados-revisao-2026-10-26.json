@@ -2489,14 +2489,14 @@
         {
           "origem": "cetico--dados-externos.json",
           "indice": 1,
-          "texto": "A tela de Dados externos não avisa que o agente só usa o banco se tiver as capacidades 'Ver as tabelas do banco conectado' e 'Buscar dados no banco conectado' ligadas. Essas capacidades ficam só no pacote 'Organizar a operação' (lib/mcp/tools/catalogo/dados-externos.ts:33,44), cuja explicação fala em 'marcadores, etapas do funil, avisos automáticos e distribuição de trabalho' e não menciona o banco conectado (lib/mcp/tools/pacotes.ts:71-75). O usuário conecta, libera as tabelas e o agente continua sem consultar nada, sem nenhuma pista do motivo."
+          "texto": "A tela de Dados externos não avisa que o agente só usa o banco se tiver as capacidades 'Ver as tabelas do banco conectado' e 'Buscar dados no banco conectado' ligadas. Essas capacidades ficam só no pacote 'Organizar a operação' (lib/mcp/tools/catalog/dados-externos.ts:33,44), cuja explicação fala em 'marcadores, etapas do funil, avisos automáticos e distribuição de trabalho' e não menciona o banco conectado (lib/mcp/tools/pacotes.ts:71-75). O usuário conecta, libera as tabelas e o agente continua sem consultar nada, sem nenhuma pista do motivo."
         }
       ],
       "anterior": null,
       "id": "D137",
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
-        "(lib/mcp/tools/catalogo/dados-externos.ts:33,44",
+        "(lib/mcp/tools/catalog/dados-externos.ts:33,44",
         "(lib/mcp/tools/pacotes.ts:71-75"
       ]
     },

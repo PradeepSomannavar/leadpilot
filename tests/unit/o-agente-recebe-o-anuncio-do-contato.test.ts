@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { buildContactSourceBlock, buildSourceBlock } from "@/lib/agent-engine/agent/abertura/origem-do-contato";
-import { buildOpeningMessage, ritualBlocks } from "@/lib/agent-engine/agent/abertura/ritual";
+import { buildContactSourceBlock, buildSourceBlock } from "@/lib/agent-engine/agent/opening/origem-do-contato";
+import { buildOpeningMessage, ritualBlocks } from "@/lib/agent-engine/agent/opening/ritual";
 import { runAgentTurn } from "@/lib/agent-engine/agent/inbound-turn";
 import { logger } from "@/lib/logger";
 

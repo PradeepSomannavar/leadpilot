@@ -3,13 +3,13 @@
 Immutable range: 17a67d3da6193f716562ee3adab5c8326a9037ce..1adb4ee9288c35ab4e5bbe9b2ad5a4b2e383e4c1.
 Policy: repository root SECURITY.md; no nested policy files found. All six changed production files inspected by the parent reviewer; no delegation.
 
-## lib/agent-engine/agent/abertura/agenda-no-fechamento.ts
+## lib/agent-engine/agent/opening/agenda-no-fechamento.ts
 New helper calls the bounded parameterized read with trusted organizationId/contactId; no tools, writers or external requests. Agenda tool detection inspects current turn tape. Failure is not converted into empty agenda.
 
-## lib/agent-engine/agent/abertura/checkpoint.ts
+## lib/agent-engine/agent/opening/checkpoint.ts
 Instruction only changes preservation of stale summary facts. No new permissions or tool capability. Existing contact/tenant scoped checkpoint writer remains unchanged.
 
-## lib/agent-engine/agent/abertura/ritual.ts
+## lib/agent-engine/agent/opening/ritual.ts
 Existing same-contact appointment block receives precedence text. No new record source or output channel; appointment titles are still data.
 
 ## lib/agent-engine/agent/compromissos-do-contato.ts

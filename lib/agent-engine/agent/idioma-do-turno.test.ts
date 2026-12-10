@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { DEFAULT_TIME_ZONE } from "@/lib/time/fusos";
 import type { Queryable } from "../queue/queue";
-import { CHECKPOINT_INSTRUCTION, closingInstruction } from "./abertura/checkpoint";
+import { CHECKPOINT_INSTRUCTION, closingInstruction } from "./opening/checkpoint";
 import { DECLARATION_INSTRUCTION, declarationInstruction } from "./declaracao";
 import {
   INTERNAL_CONSULTATION_INSTRUCTION,
@@ -13,7 +13,7 @@ import {
   internalConsultationInstruction,
   buildSystemPrompt,
   neutralPersona,
-} from "./conversa-do-caso/contexto";
+} from "./case-conversation/contexto";
 import { organizationFacts } from "./fatos-da-organizacao";
 import {
   ITEM_1_PT_PHRASES,

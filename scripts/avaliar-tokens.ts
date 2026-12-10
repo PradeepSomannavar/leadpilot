@@ -7,7 +7,7 @@ import { countTokens } from "gpt-tokenizer/encoding/o200k_base";
 import type pg from "pg";
 import { z } from "zod";
 
-import type { ConversationEvaluation } from "@/lib/agent-engine/agent/abertura/comparar-fechamentos";
+import type { ConversationEvaluation } from "@/lib/agent-engine/agent/opening/comparar-fechamentos";
 
 import {
   ARMS,
@@ -116,7 +116,7 @@ interface PlanRow {
 }
 
 async function callsOfTurn(conversations: readonly Conversation[], k: number, branch: string, evaluation: TurnEvaluation): Promise<PlannedCall[]> {
-  const { CHECKPOINT_INSTRUCTION } = await import("@/lib/agent-engine/agent/abertura/checkpoint");
+  const { CHECKPOINT_INSTRUCTION } = await import("@/lib/agent-engine/agent/opening/checkpoint");
   const { opening: open, toolWeight: weightOfTools } = await import("./lib/pedidos-de-avaliacao");
   const knobs = armKnobs(evaluation, branch);
   const format = knobs.LEAD_CONTEXT_HISTORY_FORMAT === "linhas" ? "linhas" : "json";
@@ -157,7 +157,7 @@ async function plan(): Promise<void> {
     if (evaluationLocal === "G") {
       const { closingRequests: requestsOfClosure } = await import("./lib/pedidos-de-avaliacao");
       const requests = requestsOfClosure(conversationsLocal);
-      const { CHECKPOINT_INSTRUCTION } = await import("@/lib/agent-engine/agent/abertura/checkpoint");
+      const { CHECKPOINT_INSTRUCTION } = await import("@/lib/agent-engine/agent/opening/checkpoint");
       const closure = (p: (typeof requests)[number]): PlannedCall => ({
 
 

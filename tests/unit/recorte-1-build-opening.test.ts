@@ -3,8 +3,8 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import * as aberturaCheckpoint from "@/lib/agent-engine/agent/abertura/checkpoint";
-import * as aberturaRitual from "@/lib/agent-engine/agent/abertura/ritual";
+import * as aberturaCheckpoint from "@/lib/agent-engine/agent/opening/checkpoint";
+import * as aberturaRitual from "@/lib/agent-engine/agent/opening/ritual";
 import * as turno from "@/lib/agent-engine/agent/inbound-turn";
 
 const DIR = join(process.cwd(), "lib", "agent-engine", "agent");
@@ -47,8 +47,8 @@ describe("the tests grep continues to find cut 1 in inbound-turn", () => {
 
 
     const returnsToShift = /from ["'][^"']*inbound-turn["']/;
-    expect(read(join("abertura", "checkpoint.ts"))).not.toMatch(returnsToShift);
-    expect(read(join("abertura", "ritual.ts"))).not.toMatch(returnsToShift);
+    expect(read(join("opening", "checkpoint.ts"))).not.toMatch(returnsToShift);
+    expect(read(join("opening", "ritual.ts"))).not.toMatch(returnsToShift);
   });
 });
 

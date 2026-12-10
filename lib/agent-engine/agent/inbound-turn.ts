@@ -125,9 +125,9 @@ import {
   removeMeetingLink,
   type CheckpointContent,
   type LeadCheckpointRow,
-} from "./abertura/checkpoint";
-import { buildOpeningMessage, ritualBlocks, type HistoryFormat } from "./abertura/ritual";
-import { caseSnapshot } from "./conversa-do-caso/contexto";
+} from "./opening/checkpoint";
+import { buildOpeningMessage, ritualBlocks, type HistoryFormat } from "./opening/ritual";
+import { caseSnapshot } from "./case-conversation/contexto";
 import { readGroupSender, type GroupSender } from "@/lib/messaging/remetente-de-grupo";
 import { applySaveLeadNote, buildNotesIndexBlock, getLeadNoteBody } from './lead-notes';
 import { buildAppointmentsBlock } from './compromissos-do-contato';
@@ -138,8 +138,8 @@ import {
   applyKnowledgeToolsGate,
   planTurnKnowledge,
 } from './modo-de-conhecimento';
-import { buildContactSourceBlock } from './abertura/origem-do-contato';
-import { calendarAtClose } from './abertura/agenda-no-fechamento';
+import { buildContactSourceBlock } from './opening/origem-do-contato';
+import { calendarAtClose } from './opening/agenda-no-fechamento';
 import { applyScheduleFollowup, type FollowupWindowKnobs } from './schedule-followup';
 import { canExposeScheduleFollowup } from '@/lib/followup/callback-policy';
 import {

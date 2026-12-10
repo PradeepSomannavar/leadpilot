@@ -384,7 +384,7 @@ contactless, such as catalog and knowledge);
 `lib/agent-engine/agent/tool-breaker.ts:60-70` (`READ_ONLY_TOOLS` list — pure reads);
 `lib/customer-service/fronteira-server.ts:143-153` (`guardServiceTools` reading set —
 no border because `SELECT` already runs in a read-only transaction);
-`lib/mcp/tools/catalogo/dados-externos.ts:28,38` (pacotes `["organizar"]` nas duas entradas —
+`lib/mcp/tools/catalog/dados-externos.ts:28,38` (pacotes `["organizar"]` nas duas entradas —
 "are DATA SOURCE capabilities", 22-27). HOW does the "organize" packet arrive at a mailing agent?
 on-screen attendance is UNMETERED.
 
@@ -413,10 +413,10 @@ tied to a database, but a WordPress with many plugins has thousands of columns �
 **DELIVERED in Slice 1 (#2537, merged on 10/08/2026; commit `812b3da2d`).** The text below is the diagnosis that originated that PR; "CONFIRMED BY READING" are valid for `main` of `17a67d3da`, prior to the repair.
 
 **The tool leaks the existence of the disconnected module (CONFIRMED BY READING, not executed).**
-The two `lib/mcp/tools/catalogo/dados-externos.ts:13-40` entries do NOT declare
-`modulo: "banco_externo"`, unlike `lib/mcp/tools/catalogo/honorarios.ts:25,36`
+The two `lib/mcp/tools/catalog/dados-externos.ts:13-40` entries do NOT declare
+`modulo: "banco_externo"`, unlike `lib/mcp/tools/catalog/honorarios.ts:25,36`
 which declare `modulo: "honorarios"` (CONFIRMED). The declaration is what does `deModuloDesligado`
-(`lib/mcp/tools/catalogo/index.ts:79-81`, CONFIRMED; effect on `lib/mcp/tools/catalogo/tipos.ts:46-52`)
+(`lib/mcp/tools/catalog/index.ts:79-81`, CONFIRMED; effect on `lib/mcp/tools/catalog/tipos.ts:46-52`)
 capacity disappears when the module is turned off. Without it, with the module turned off the tool
 remains offered to the agent and the external MCP, and the response falls to `mensagemDeAcesso`
 (`dados-externos.ts:182-197`, CONFIRMED — no case `modulo_desligado`, falls into `default`):

@@ -261,7 +261,7 @@ export const AI_POINTS: readonly AiPoint[] = [
 
 
     exige: {},
-    emissor: "lib/agent-engine/agent/conversa-do-caso.ts",
+    emissor: "lib/agent-engine/agent/case-conversation.ts",
     sintomaDeFalha:
       "Whoever will decide the case asks and gets no answer — they decide without context, or leave the case in the queue.",
     registraEm: "llm_calls",

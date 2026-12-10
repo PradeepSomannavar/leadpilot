@@ -16,7 +16,7 @@ import * as politica from "@/lib/agent-engine/agent/preview";
 import { isRemoteRead } from "@/lib/mcp/external-server/leitura-remota";
 import { encryptExternalMcpKey } from "@/lib/mcp/external-server/segredo";
 import { encrypt } from "@/lib/mcp/external-server/cifra";
-import * as cargaDoAgente from "@/lib/mcp/external-server/do-agente/carregar";
+import * as cargaDoAgente from "@/lib/mcp/external-server/agent/carregar";
 import { remoteToolId } from "@/lib/mcp/external-server/ids";
 import { loadAgentVersionConfig } from "@/lib/agent-engine/agent/agent-config";
 import { runAgentPreview, type InboundTurnDeps } from "@/lib/agent-engine/agent/inbound-turn";

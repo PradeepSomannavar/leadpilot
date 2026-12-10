@@ -52,7 +52,7 @@ Single receipt avoids duplicating the same local delivery, but does not promise 
 
 ## 4. Capabilities and interface offer ports, but still compiled
 
-**CONFIRMED.** The MCP catalog separates handlers and presentation; declares stable name, risk, explanation, package and human constraint (`lib/mcp/tools/catalogo/tipos.ts:11`). The aggregator is static (`lib/mcp/tools/catalogo/index.ts:16`). The join rejects handler without presentation (`lib/mcp/tools/catalogo-servido.ts:42`), and agent publication validates IDs against the compiled list (`lib/ai/agents/validation.ts:91`).
+**CONFIRMED.** The MCP catalog separates handlers and presentation; declares stable name, risk, explanation, package and human constraint (`lib/mcp/tools/catalog/tipos.ts:11`). The aggregator is static (`lib/mcp/tools/catalog/index.ts:16`). The join rejects handler without presentation (`lib/mcp/tools/catalogo-servido.ts:42`), and agent publication validates IDs against the compiled list (`lib/ai/agents/validation.ts:91`).
 
 The runtime selects authorized capabilities, applies role, scope, and funnels, and does not assemble human-only capabilities (`lib/ai/runtime/tools.ts:98`, `:233`). The bridge excludes alternative sending and handoff to preserve engine mechanisms (`lib/agent-engine/edge/crm/mcp-tools.ts:11`). Installing a module may not automatically insert it into all agent tools.
 

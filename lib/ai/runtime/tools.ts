@@ -15,7 +15,7 @@ import {
   accessRequestTool,
 } from "@/lib/mcp/tools/externo";
 import type { BuiltExternalMcpServer } from "@/lib/mcp/external-server/carregar";
-import type { AgentServerForTurn } from "@/lib/mcp/external-server/do-agente/carregar";
+import type { AgentServerForTurn } from "@/lib/mcp/external-server/agent/carregar";
 import { serverChoices, remoteChoices } from "@/lib/mcp/external-server/ids";
 import { markRemoteRead } from "@/lib/mcp/external-server/leitura-remota";
 import { summarizeWriteArguments } from "@/lib/mcp/external-server/auditoria-da-escrita";

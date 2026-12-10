@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { TOOL_CATALOG } from "@/lib/mcp/tools/catalogo";
+import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";
 
 const ROOT = process.cwd();
 const DIR = path.join(ROOT, "lib/mcp/tools");

@@ -11,7 +11,7 @@ import { pickToolsFromMcp, type RuntimeHandoffSignal } from "@/lib/ai/runtime/to
 import type { McpAuthResult } from "@/lib/mcp/auth";
 import type { McpContext } from "@/lib/mcp/types";
 import { declaredReadOnly, type RemoteTool } from "@/lib/mcp/external-server/chamada";
-import type { AgentServerForTurn } from "@/lib/mcp/external-server/do-agente/carregar";
+import type { AgentServerForTurn } from "@/lib/mcp/external-server/agent/carregar";
 import { remoteToolId } from "@/lib/mcp/external-server/ids";
 
 const ORG = "bcc12320-f555-4fef-8d90-38a0ac5950e0";

@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   caseSnapshot,
   type ConversationUtterance,
-} from "@/lib/agent-engine/agent/conversa-do-caso/contexto";
-import { snapshotUtterances } from "@/lib/agent-engine/agent/conversa-do-caso/leitura";
+} from "@/lib/agent-engine/agent/case-conversation/contexto";
+import { snapshotUtterances } from "@/lib/agent-engine/agent/case-conversation/leitura";
 
 const OPEN_IN = "2026-11-04T12:00:00.000Z";
 

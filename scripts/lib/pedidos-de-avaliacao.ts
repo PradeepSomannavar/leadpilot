@@ -5,8 +5,8 @@
 import { countTokens } from "gpt-tokenizer/encoding/o200k_base";
 import { z } from "zod";
 
-import { buildOpeningMessage, type HistoryFormat } from "@/lib/agent-engine/agent/abertura/ritual";
-import { corpusSchema } from "@/lib/agent-engine/agent/abertura/comparar-fechamentos";
+import { buildOpeningMessage, type HistoryFormat } from "@/lib/agent-engine/agent/opening/ritual";
+import { corpusSchema } from "@/lib/agent-engine/agent/opening/comparar-fechamentos";
 import { AGENT_TOOL_DEFS } from "@/lib/agent-engine/agent/inbound-turn";
 import { schemaForProvider } from "@/lib/agent-engine/edge/llm/stable-prefix";
 import { getToolByName } from "@/lib/mcp/tools";

@@ -13,8 +13,8 @@ import {
   listContactAccess,
   revokeCredentialById,
   type ContactAccess,
-} from "@/lib/mcp/external-server/do-agente/credencial";
-import { readServer } from "@/lib/mcp/external-server/do-agente/registro";
+} from "@/lib/mcp/external-server/agent/credencial";
+import { readServer } from "@/lib/mcp/external-server/agent/registro";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

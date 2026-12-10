@@ -1,5 +1,5 @@
 
-import { catalogEntry } from '@/lib/mcp/tools/catalogo';
+import { catalogEntry } from '@/lib/mcp/tools/catalog';
 import { EXTERNAL_MCP_TOOL_ID_PREFIX, readRemoteToolId } from '@/lib/mcp/external-server/ids';
 
 

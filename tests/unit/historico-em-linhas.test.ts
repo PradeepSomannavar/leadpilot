@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { contextBlock, buildOpeningMessage, ritualBlocks } from "@/lib/agent-engine/agent/abertura/ritual";
+import { contextBlock, buildOpeningMessage, ritualBlocks } from "@/lib/agent-engine/agent/opening/ritual";
 import { projectContext } from "@/lib/agent-engine/agent/projecao";
 import { turnKnobsFromEnv } from "@/lib/agent-engine/agent/turn-knobs";
 import { loadEnv } from "@/lib/agent-engine/env";

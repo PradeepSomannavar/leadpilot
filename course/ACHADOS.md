@@ -528,7 +528,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 ### dados-externos
 
 - **D136 · code review.** The 'Testar' button appears for every team member (app/app/integracao-dados/_components/ListaDeConexoes.tsx:211-218, without the canWrite guard), but the POST /api/v1/external-db/connections/[id]/test route requires an administrator (route.ts:42).
-- **D137 · code review.** The External Data screen does not explain that an agent can use the database only when the 'Ver as tabelas do banco conectado' and 'Buscar dados no banco conectado' capabilities are enabled. Source: `(lib/mcp/tools/catalogo/dados-externos.ts:33,44`.
+- **D137 · code review.** The External Data screen does not explain that an agent can use the database only when the 'Ver as tabelas do banco conectado' and 'Buscar dados no banco conectado' capabilities are enabled. Source: `(lib/mcp/tools/catalog/dados-externos.ts:33,44`.
 - **D138 · code review.** The latest test error appears raw and in English on the card (ListaDeConexoes.tsx:193-195). Source: `(lib/external-db/conexao.ts:156-162`.
 - **D139 · code review.** The page for a disabled connection says 'Ative-a na lista para consultar os dados.' (app/app/integracao-dados/[id]/page.tsx:86), but the list has no activation toggle.
 

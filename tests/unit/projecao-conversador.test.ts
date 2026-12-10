@@ -14,7 +14,7 @@ import type { LeadContext } from "@/lib/agent-engine/edge/crm/get-lead-context";
 
 const DIR_SHIFTS = path.join(
   process.cwd(),
-  "evidence/ai-360-w4/measurement-leak/turnos",
+  "evidence/ai-360-w4/measurement-leak/turns",
 );
 
 interface ShiftMeasured {

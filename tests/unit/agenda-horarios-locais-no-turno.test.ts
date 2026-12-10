@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ModelMessage } from "ai";
 
 import { renderAppointments } from "@/lib/agent-engine/agent/compromissos-do-contato";
-import { calendarAtClose } from "@/lib/agent-engine/agent/abertura/agenda-no-fechamento";
+import { calendarAtClose } from "@/lib/agent-engine/agent/opening/agenda-no-fechamento";
 
 const reserve = {
   id: "reserva-1",

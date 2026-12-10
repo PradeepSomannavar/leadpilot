@@ -57,7 +57,7 @@ the route starts calling. The route test is the safety net.
 
 ### Capacidades a entregar
 
-Declare in `lib/mcp/tools/catalogo/operacao.ts` (your **new** file) and the handlers in
+Declare in `lib/mcp/tools/catalog/operacao.ts` (your **new** file) and the handlers in
 `lib/mcp/tools/operacao.ts`. Register in the aggregator with **an import line and a spread line**.
 
 Expected coverage:
@@ -124,7 +124,7 @@ line at `MANIFEST.md`. The three of them, always together.
 
 ## LIMITES
 
-- Don't touch `lib/mcp/tools/catalogo/` other than **your** file + the 2 lines in the aggregator.
+- Don't touch `lib/mcp/tools/catalog/` other than **your** file + the 2 lines in the aggregator.
 - Do not rename `name` from existing tool (wire contract).
 - **Don't touch RBAC** — listing the team is reading; changing someone's role is out of scope.
 - Don't touch the sending/anti-ban engine.

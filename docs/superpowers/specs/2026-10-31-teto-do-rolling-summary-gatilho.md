@@ -31,7 +31,7 @@ select percentile_cont(0.95) within group (order by l) from u;
 ## Design (when the trigger fires)
 
 - An extra order for the cheap model, **only** when the summary goes beyond the ceiling, at the close of the
-  turno (`fecharOTurno`, `lib/agent-engine/agent/abertura/checkpoint.ts`).
+  turno (`fecharOTurno`, `lib/agent-engine/agent/opening/checkpoint.ts`).
 - The condensed version is only accepted if parsed, made smaller and **preserves all tokens with digits**
 (date, value, telephone, order number). Either one fails, the original remains.
 - `commitments`, `objections`, `next_action` and `declaracao` are never exchanged: only the

@@ -5,7 +5,7 @@ import ts from "typescript";
 import type pg from "pg";
 
 import { needsRefresh } from "@/lib/calendar/google/oauth";
-import { snapshotUtterances } from "@/lib/agent-engine/agent/conversa-do-caso/leitura";
+import { snapshotUtterances } from "@/lib/agent-engine/agent/case-conversation/leitura";
 import { pendingDerivableMedia } from "@/lib/agent-engine/edge/crm/midia-derivavel";
 import { normalizeTimestamp } from "@/lib/ai/eligibility/gate";
 import { isPresent } from "@/lib/customer-service/presenca";
@@ -75,7 +75,7 @@ export function dateSchedules(pool: pg.Pool): DateSchedule[] {
     },
     {
       nome: "falasDoSnapshot",
-      onde: "lib/agent-engine/agent/conversa-do-caso/leitura.ts:199",
+      onde: "lib/agent-engine/agent/case-conversation/leitura.ts:199",
       entrada: "valor",
       exercitar: (valueRaw) => {
         const speeches = snapshotUtterances(

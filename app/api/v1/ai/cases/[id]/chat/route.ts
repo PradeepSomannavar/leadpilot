@@ -11,7 +11,7 @@ import {
   buildDataBlock,
   buildSystemPrompt,
   neutralPersona,
-} from "@/lib/agent-engine/agent/conversa-do-caso/contexto";
+} from "@/lib/agent-engine/agent/case-conversation/contexto";
 import {
   snapshotUtterances,
   readCase,
@@ -19,12 +19,12 @@ import {
   readTeamDecisions,
   readCaseEvents,
   readCustomerServiceMemory,
-} from "@/lib/agent-engine/agent/conversa-do-caso/leitura";
+} from "@/lib/agent-engine/agent/case-conversation/leitura";
 import {
   poolReader,
   resolvePersona,
   type ConversationPersona,
-} from "@/lib/agent-engine/agent/conversa-do-caso/persona";
+} from "@/lib/agent-engine/agent/case-conversation/persona";
 import { organizationFacts } from "@/lib/agent-engine/agent/fatos-da-organizacao";
 import { loadOrgMemory, renderOrgMemory } from "@/lib/agent-engine/agent/org-memory";
 import { requestTurnDeps } from "@/lib/agent-engine/agent/request-deps";

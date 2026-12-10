@@ -7,7 +7,7 @@ vi.mock("@/lib/audit", () => ({
 vi.mock("@/lib/mcp/audit", () => ({ auditMcpToolCall: vi.fn().mockResolvedValue(undefined) }));
 
 const { pickToolsFromMcp } = await import("@/lib/ai/runtime/tools");
-const { TOOL_CATALOG, fromDisabledModule: ofModuleDisabled } = await import("@/lib/mcp/tools/catalogo");
+const { TOOL_CATALOG, fromDisabledModule: ofModuleDisabled } = await import("@/lib/mcp/tools/catalog");
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const NAMES = ["crm_describe_external_data", "crm_query_external_data"] as const;

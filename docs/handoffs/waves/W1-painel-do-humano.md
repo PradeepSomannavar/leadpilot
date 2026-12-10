@@ -19,7 +19,7 @@ the configuration screen shows `crm_search_contacts` in monospace font, grouped 
 "Reading/Writing/Specials", without saying what the ability touches, what it can spoil, nor
 how many times it was used.
 
-Wave 0 has already delivered the **data contract**: `lib/mcp/tools/catalogo/` with `rotulo`, `explicacao`,
+Wave 0 has already delivered the **data contract**: `lib/mcp/tools/catalog/` with `rotulo`, `explicacao`,
 `oQueToca`, `risco` and `pacotes` filled in the 16 existing tools, plus the mechanical gate in
 `tests/unit/catalogo-tools-leigo-friendly.test.ts` (54 tests, green).
 
@@ -91,7 +91,7 @@ reprove, undo. Test that never turned red doesn't prove anything.
 
 ## LIMITES
 
-- Don't touch `lib/mcp/tools/catalogo/*` other than **read** — the other waves are writing there.
+- Don't touch `lib/mcp/tools/catalog/*` other than **read** — the other waves are writing there.
 - Do not rename any tool `name` (wire contract — breaks agent published on VPS).
 - Do not touch RBAC or the sending engine.
 - Changed? Report to the Maestro what you tried and what you observed. Don't stand still.

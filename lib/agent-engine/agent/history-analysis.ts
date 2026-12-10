@@ -17,7 +17,7 @@ import { recalculateLeadScore } from "@/lib/leads/score-writer";
 import { runModelCall } from "../edge/llm/run-model-call";
 import { withFields } from "../obs/logger";
 import type { JobRow, Queryable } from "../queue/queue";
-import { insertCheckpoint } from "./abertura/checkpoint";
+import { insertCheckpoint } from "./opening/checkpoint";
 import type { InboundTurnDeps } from "./inbound-turn";
 import { applyLeadStateUpdate } from "./lead-state";
 

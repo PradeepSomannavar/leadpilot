@@ -49,11 +49,11 @@ interface Scenario {
 
 function baselineScenarios(): Scenario[] {
   return fs
-    .readdirSync(path.join(DIR, 'turnos'))
+    .readdirSync(path.join(DIR, 'turns'))
     .filter((f) => f.startsWith('operador__') && f.endsWith('.json'))
     .sort()
     .map((f) => {
-      const d = JSON.parse(fs.readFileSync(path.join(DIR, 'turnos', f), 'utf8')) as {
+      const d = JSON.parse(fs.readFileSync(path.join(DIR, 'turns', f), 'utf8')) as {
         cenario: string;
         mensagem: string;
       };

@@ -41,7 +41,7 @@ if (process.env.NODE_ENV !== "production") {
   for (const t of TOOL_CATALOG) {
     if (seen.has(t.name)) {
       throw new Error(
-        `mcp/catalogo: tool "${t.name}" declared in more than one domain of lib/mcp/tools/catalogo/`,
+        `mcp/catalogo: tool "${t.name}" declared in more than one domain of lib/mcp/tools/catalog/`,
       );
     }
     seen.add(t.name);

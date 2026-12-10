@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { inMemoryDatabase, type InMemoryDatabase } from "@/lib/mcp/external-server/do-agente/banco-em-memoria.test-helper";
+import { inMemoryDatabase, type InMemoryDatabase } from "@/lib/mcp/external-server/agent/banco-em-memoria.test-helper";
 import type { Tables } from "@/lib/database.types";
-import type * as Oauth from "@/lib/mcp/external-server/do-agente/oauth";
+import type * as Oauth from "@/lib/mcp/external-server/agent/oauth";
 
 const ORG = "bcc12320-f555-4fef-8d90-38a0ac5950e0";
 const AGENT = "a9e1c111-0000-4000-8000-000000000001";
@@ -31,13 +31,13 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => database.clien
 vi.mock("@/lib/branding/saida", () => ({ outputBranding: async () => ({ nome: "Branding" }) }));
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
-vi.mock("@/lib/mcp/external-server/do-agente/revogacao", () => ({
+vi.mock("@/lib/mcp/external-server/agent/revogacao", () => ({
   revokeServerAccess: async (db: unknown, server: { endpoint: string }) => {
     revocations.push({ servidorEndpoint: server.endpoint, noBanco: database.tabelas.ai_agent_mcp_servers![0]!.endpoint });
     return 1;
   },
 }));
-vi.mock("@/lib/mcp/external-server/do-agente/oauth", async (original) => ({
+vi.mock("@/lib/mcp/external-server/agent/oauth", async (original) => ({
   ...(await original<typeof Oauth>()),
   discover: async (endpoint: string) => {
     const o = new URL(endpoint).origin;

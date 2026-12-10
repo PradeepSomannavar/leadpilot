@@ -35,7 +35,7 @@ import { finalizeHandoff } from "./handoff";
 import { loadHistoryWithBudget } from "./history";
 import { mintEphemeralToken, revokeEphemeralToken } from "./mcp_token";
 import { loadTurnExternalMcpServer } from "@/lib/mcp/external-server/carregar";
-import { loadAgentServersForTurn } from "@/lib/mcp/external-server/do-agente/carregar";
+import { loadAgentServersForTurn } from "@/lib/mcp/external-server/agent/carregar";
 import { pickToolsFromMcp, type RuntimeHandoffSignal } from "./tools";
 import { enabledModules } from "@/lib/installation/modulos";
 import { organizationCapabilities } from "@/lib/organization/capacidades";

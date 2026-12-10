@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { DEFAULT_ONBOARDING_PACKAGE } from "@/lib/ai/agents/capacidades-padrao";
-import { TOOL_CATALOG } from "@/lib/mcp/tools/catalogo";
+import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";
 import {
   TOOLS_PER_AGENT_CAP,
   automaticPackageCapabilities,

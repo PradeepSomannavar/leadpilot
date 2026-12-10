@@ -1,5 +1,5 @@
 
-export type { McpToolCatalogEntry } from "./catalogo";
+export type { McpToolCatalogEntry } from "./catalog/index";
 export {
   TOOL_CATALOG,
   VALID_TOOL_IDS,
@@ -7,4 +7,4 @@ export {
   declareTools,
   fromDisabledModule,
   fromDisabledCapability,
-} from "./catalogo";
+} from "./catalog/index";

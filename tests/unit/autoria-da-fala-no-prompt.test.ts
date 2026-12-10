@@ -3,8 +3,8 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { buildOpeningMessage } from "@/lib/agent-engine/agent/abertura/ritual";
-import { CHECKPOINT_INSTRUCTION } from "@/lib/agent-engine/agent/abertura/checkpoint";
+import { buildOpeningMessage } from "@/lib/agent-engine/agent/opening/ritual";
+import { CHECKPOINT_INSTRUCTION } from "@/lib/agent-engine/agent/opening/checkpoint";
 import {
   CUSTOMER_CLAIM,
   COMPACTION_INSTRUCTION,

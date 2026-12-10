@@ -5,7 +5,7 @@ import type { ModelMessage } from "ai";
 import type { CaseChatAuthorKind } from "@/lib/ai/case-conversation/vocabulario";
 
 import { runModelCall, type LlmEdgeConfig, type RunModelCallDeps } from "../edge/llm/run-model-call";
-import type { ConversationPersona } from "./conversa-do-caso/persona";
+import type { ConversationPersona } from "./case-conversation/persona";
 
 export interface PreviousTurn {
   author_kind: CaseChatAuthorKind;

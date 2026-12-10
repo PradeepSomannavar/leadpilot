@@ -3,7 +3,7 @@ import * as path from 'node:path';
 
 import { detectInternalLeak } from '@/lib/agent-engine/guardrails/vazamento-interno';
 
-const SHIFTS = path.join(process.cwd(), 'evidence', 'ai-360-w4', 'measurement-leak', 'turnos');
+const SHIFTS = path.join(process.cwd(), 'evidence', 'ai-360-w4', 'measurement-leak', 'turns');
 
 interface Shift {
   prompt_kind: string;

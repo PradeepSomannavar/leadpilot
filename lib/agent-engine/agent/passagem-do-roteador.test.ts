@@ -6,7 +6,7 @@ import {
   HANDOFF_BLOCK_TITLE,
   buildRouterHandoffBlock,
 } from '@/lib/agent-engine/agent/passagem-do-roteador';
-import { buildOpeningMessage, ritualBlocks } from '@/lib/agent-engine/agent/abertura/ritual';
+import { buildOpeningMessage, ritualBlocks } from '@/lib/agent-engine/agent/opening/ritual';
 
 const context = { contact: { name: 'Client', email: null }, messages: [] } as never;
 

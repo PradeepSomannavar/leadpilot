@@ -467,7 +467,7 @@ Refeito: prediction 7, result **7**, control 8/8 with exit 0.
 
 ### 🐛 Finding: `description` in the catalog is dead code
 
-`lib/mcp/tools/catalogo/*.ts` declara `description` em **51 capacidades** e o
+`lib/mcp/tools/catalog/*.ts` declara `description` em **51 capacidades** e o
 file header says verbatim *"`description` talks to the model"*.
 Measured: **no one reads this field.**
 
@@ -772,7 +772,7 @@ handoff) is measured **after** the stage, not before.
 
 ## `description` dead from catalog — resolved by removal (2026-08-07)
 
-The debt declared two sections above became work. `lib/mcp/tools/catalogo/*.ts`
+The debt declared two sections above became work. `lib/mcp/tools/catalog/*.ts`
 declared `description` in **51 capabilities**, the guy documented it as
 *"Technical text delivered to MODELO"*, the headers of 7 files repeated
 *"`description` talks to the model"* — and **no one read this field**.

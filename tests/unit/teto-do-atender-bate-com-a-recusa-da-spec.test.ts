@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { TOOL_CATALOG, fromDisabledModule } from "@/lib/mcp/tools/catalogo";
+import { TOOL_CATALOG, fromDisabledModule } from "@/lib/mcp/tools/catalog";
 import { HARNESS_IDS } from "@/lib/mcp/tools/ferramentas-do-harness";
 import {
   TOOLS_PER_AGENT_CAP,

@@ -16,7 +16,7 @@ const revokeHitsSpy = vi.fn(async (dbLocal: unknown, orgLocal: string, contact: 
   order.push("revogar_acessos_mcp");
   return 0;
 });
-vi.mock("@/lib/mcp/external-server/do-agente/revogacao", () => ({
+vi.mock("@/lib/mcp/external-server/agent/revogacao", () => ({
   revokeContactAccess: (db: unknown, org: string, contactLocal: string) => revokeHitsSpy(db, org, contactLocal),
 }));
 const ADMIN = { cliente: "admin" };

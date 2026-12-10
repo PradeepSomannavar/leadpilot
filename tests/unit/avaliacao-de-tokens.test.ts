@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { describe, expect, it } from "vitest";
 
-import type { ConversationEvaluation, PairMeasurement } from "@/lib/agent-engine/agent/abertura/comparar-fechamentos";
+import type { ConversationEvaluation, PairMeasurement } from "@/lib/agent-engine/agent/opening/comparar-fechamentos";
 import { schemaForProvider } from "@/lib/agent-engine/edge/llm/stable-prefix";
 import {
   countPadding,

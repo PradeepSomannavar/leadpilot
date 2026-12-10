@@ -403,7 +403,7 @@ type today, but whoever regenerates types must include it.
 | Situations distinguishable from a return | 2 (`agendado`, `enabled=false` ambiguous) | 3 (`agendado`, `disparado`, `cancelado`) |
 | Closing business emits activity on the timeline | **no** | yes (`demand_closed`) |
 
-**The six capabilities** (`lib/mcp/tools/catalogo/retencao.ts` + `lib/mcp/tools/retencao.ts`):
+**The six capabilities** (`lib/mcp/tools/catalog/retencao.ts` + `lib/mcp/tools/retencao.ts`):
 `crm_schedule_followup`, `crm_cancel_followup`, `crm_list_followups`,
 `crm_list_at_risk_leads`, `crm_close_demand` (**critical** — never included per package) and
 `crm_propose_reactivation`. All with `requiresRole: "agent"`, because it is with `role:agent` that the
@@ -471,7 +471,7 @@ call the SAME function; no duplicate SQL):
 | `lib/escalation/chamados.ts` | listar/ler chamados | rotas `/ai/cases` e `/ai/cases/[id]` + 2 capacidades |
 | `lib/escalation/atendentes.ts` | roster + "can take over now" | route `/attendants/availability` + `crm_list_available_attendants` |
 
-**As 6 capacidades novas** (`lib/mcp/tools/catalogo/escalacao.ts` + handlers em
+**As 6 capacidades novas** (`lib/mcp/tools/catalog/escalacao.ts` + handlers em
 `lib/mcp/tools/escalacao.ts`; 1 import line and 1 spread line in the aggregator):
 `crm_list_available_attendants`, `crm_list_human_cases`, `crm_get_human_case`,
 `crm_add_case_note`, `crm_close_human_case`, `crm_resume_ai_attendance`.
@@ -1112,7 +1112,7 @@ Restaurado: `3 passed`.
 
 #### Milestone 2 — the 15 capabilities of `organizar` (`9ccec11`, clean tree)
 
-`lib/mcp/tools/catalogo/operacao.ts` (new, mine) + two lines in aggregator, handlers in
+`lib/mcp/tools/catalog/operacao.ts` (new, mine) + two lines in aggregator, handlers in
 `lib/mcp/tools/operacao.ts`, rule at `lib/operations/*`.
 
 | # | capacity | category · risk |
@@ -1432,7 +1432,7 @@ never before. That's what I did in the final round — `2017 testes`, with the t
 
 Each wave has its own worktree (two implementers in the same worktree is the rule that breaks the most
 work in parallel) and writes to a unique catalog file — the aggregator
-`lib/mcp/tools/catalogo/index.ts` costs **one import line and one spread** per domain.
+`lib/mcp/tools/catalog/index.ts` costs **one import line and one spread** per domain.
 
 | Wave | Pacote | Dono | Worktree / branch | Despacho |
 |---|---|---|---|---|

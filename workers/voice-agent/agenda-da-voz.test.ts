@@ -336,7 +336,7 @@ describe("(h) writing leaves a trace of the voice agent and the call", () => {
 
 describe("(i) the text ruler", () => {
   it("the tools that voice uses do not depend on the module or the organization's capabilities", async () => {
-    const { catalogEntry } = await import("@/lib/mcp/tools/catalogo");
+    const { catalogEntry } = await import("@/lib/mcp/tools/catalog");
     for (const name of [
       "crm_list_event_types",
       "crm_find_free_slots",

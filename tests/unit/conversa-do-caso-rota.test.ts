@@ -12,7 +12,7 @@ import { fail } from "@/lib/api/wrappers";
 import { ROLE_RANK, type AuthUser, type Role } from "@/lib/auth/types";
 import { LlmNotConfiguredError } from "@/lib/agent-engine/edge/llm/run-model-call";
 import { resolveOrgLlmConfig } from "@/lib/agent-engine/edge/llm/credentials";
-import { resolvePersona } from "@/lib/agent-engine/agent/conversa-do-caso/persona";
+import { resolvePersona } from "@/lib/agent-engine/agent/case-conversation/persona";
 import { UNSEEN_IMAGE_MARKER } from "@/lib/agent-engine/edge/crm/get-lead-context";
 import type { SearchResult } from "@/lib/ai/knowledge/busca";
 import type { Citation } from "@/lib/ai/citations/types";
@@ -35,7 +35,7 @@ vi.mock("@/lib/agent-engine/edge/llm/credentials", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   resolveOrgLlmConfig: vi.fn(async () => ({})),
 }));
-vi.mock("@/lib/agent-engine/agent/conversa-do-caso/persona", async (original) => ({
+vi.mock("@/lib/agent-engine/agent/case-conversation/persona", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   poolReader: vi.fn(() => ({})),
   resolvePersona: vi.fn(async () => ({ fonte: "padrao_da_organizacao", motivo: "sem_agente" })),

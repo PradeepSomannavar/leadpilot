@@ -4,7 +4,7 @@
 
 import { createHash } from "node:crypto";
 
-import { summarize, type ConversationEvaluation } from "@/lib/agent-engine/agent/abertura/comparar-fechamentos";
+import { summarize, type ConversationEvaluation } from "@/lib/agent-engine/agent/opening/comparar-fechamentos";
 
 
 

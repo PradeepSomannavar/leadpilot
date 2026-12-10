@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
 import type { PublishedAgentConfig } from "./agent-config";
-import type { ConversationPersona } from "./conversa-do-caso/persona";
+import type { ConversationPersona } from "./case-conversation/persona";
 
 const runModelCall = vi.fn();
 vi.mock("../edge/llm/run-model-call", () => ({

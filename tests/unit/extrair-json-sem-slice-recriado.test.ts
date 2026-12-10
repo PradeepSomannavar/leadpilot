@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 const MIGRADOS: ReadonlyArray<{ caminho: string; helper: string }> = [
   { caminho: "lib/agent-engine/agent/compaction.ts", helper: "@/lib/agent-engine/text/extrair-json-do-texto" },
-  { caminho: "lib/agent-engine/agent/abertura/checkpoint.ts", helper: "@/lib/agent-engine/text/extrair-json-do-texto" },
+  { caminho: "lib/agent-engine/agent/opening/checkpoint.ts", helper: "@/lib/agent-engine/text/extrair-json-do-texto" },
   { caminho: "lib/agent-engine/flywheel/live.ts", helper: "@/lib/agent-engine/text/extrair-json-do-texto" },
   { caminho: "lib/agent-engine/agent/intent-classifier.ts", helper: "@/lib/agent-engine/text/extrair-json-do-texto" },
 

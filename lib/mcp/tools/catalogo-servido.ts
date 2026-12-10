@@ -1,5 +1,5 @@
 
-import type { McpToolCatalogEntry } from "./catalogo";
+import type { McpToolCatalogEntry } from "./catalog";
 import type { ToolBundle, ToolRisk } from "./pacotes";
 import { HARNESS_IDS, harnessReason } from "./ferramentas-do-harness";
 
@@ -40,7 +40,7 @@ export function joinCatalogWithHandlers(
     const entry = byName.get(handler.name);
     if (!entry) {
       throw new Error(
-        `mcp/tools: handler "${handler.name}" has no entry in lib/mcp/tools/catalogo/ — the screen would show the capability without a label or explanation`,
+        `mcp/tools: handler "${handler.name}" has no entry in lib/mcp/tools/catalog/ — the screen would show the capability without a label or explanation`,
       );
     }
     return {

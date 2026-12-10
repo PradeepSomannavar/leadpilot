@@ -242,7 +242,7 @@ of both paths, new invariant of RLS/LGPD. No new screens. Fragment `.changes/`
 
 **Files:** Modify `lib/installation/modulos.ts`, `lib/installation/modulos.test.ts`, and what the
 `tsc` apontar como `Record<ModuloOpcional, …>` exaustivo (ex.: `lib/navigation/*`,
-`lib/mcp/tools/catalogo/*`).
+`lib/mcp/tools/catalog/*`).
 
 **Produces:** `moduloLigado(db, "fluxos_atendimento"): Promise<boolean>`.
 

@@ -156,7 +156,7 @@ Slice R1 (recipe `woocommerce` + instance + tool) delivers:
 - `lib/external-db/recipes/instancias.ts` + routes `PUT /recipes` and `POST /recipes/preview` (admin, audit counts only)
 - `lib/audit/actions.ts` — `external_db_recipes.updated` and `external_db_recipes.previewed`
 - `lib/mcp/tools/receitas-externas.ts` — tool `crm_consultar_receita` (list/execute, `ctx` organization)
-- `lib/mcp/tools/catalogo/receitas-externas.ts` + `index.ts` — catalog entry with `modulo: "banco_externo"`
+- `lib/mcp/tools/catalog/receitas-externas.ts` + `index.ts` — catalog entry with `modulo: "banco_externo"`
 - `lib/mcp/tools/index.ts` — `crmConsultarReceita` in `allTools`
 - `lib/ai/runtime/serialize.ts` — `RESULTADO_RESUMIDO` with `linhas` (rule D8)
 - `app/app/integracao-dados/[id]/_components/ReceitasProntas.tsx` — "Ready recipes" section (MySQL only)
