@@ -813,6 +813,26 @@
       "physicalDestinationCheck": "All destinations present and old roots absent.",
       "commit": "11732a501717f7bb697410b2c1a54b42c37c451b",
       "note": "250 destinations verified. Repaired78 workflow spec names preserving full mapped token order/membership and optional-features split spec read. Full/base/bare static review completed directly after agent usage limit. Final typecheck and preservation exit0:9 changed code files, zero non-literal or URL/route changes. No per-chunk tests/build/shell suites."
+    },
+    {
+      "id": "042",
+      "entries": [
+        4731,
+        4980
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 0,
+      "physicalPathEdits": 282,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 8,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "4ef5a82c90c5fbff872d699fba4db3578cbf2f71",
+      "note": "250 invariant-file moves verified. Parallel full/base/bare scans plus moved-file self-reference scan found no executable stale paths; remaining prose citations deferred. Typecheck/preservation exit0:8 changed code files, zero non-literal or URL/route changes. No test suites run per user cadence."
     }
   ],
   "driverRegressionTests": {
@@ -820,7 +840,7 @@
     "failed": 0
   },
   "driverLint": "Repository ESLint ignores these tool files; warnings disclosed, not counted as a lint pass.",
-  "nextChunk": 42,
+  "nextChunk": 43,
   "skillIdAuthorization": "User explicitly selected 'Rename IDs too (Recommended)' on 2026-12-09: migrate corresponding skill invocation IDs and all activation references with folders, regenerate mirrors, and keep loader checks strict.",
   "finalGates": "Lint, full unit, build and packaging shell gate deferred until ordered moves finish; no completed broad test suite repeated. Docker Linux engine currently unavailable; four changed shell files passed syntax parsing only.",
   "evidence": "Ignored test-results/english-migration/w3-02 contains chunk manifests, per-stage exits and raw logs.",
