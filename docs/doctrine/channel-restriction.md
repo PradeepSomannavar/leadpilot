@@ -192,7 +192,7 @@ view, screen to change, and visible failure path.**
 | Invariant | capability × provider matrix in `tests/unit/` | capability without coverage fails |
 | Invariant | frozen channel suite running with legacy provider | silent regression fails |
 | Trace | `before_send_traces` with explicit `skipped` | non-enforcement is auditable, not invisible |
-| Invariant | scan from `lib/channels/` to `tests/unit/canal-consulta-por-organizacao.test.ts` | query `channel_sessions` by provider identifier without `organization_id` fails |
+| Invariant | scan from `lib/channels/` to `tests/unit/channel-query-per-organization.test.ts` | query `channel_sessions` by provider identifier without `organization_id` fails |
 | Database constraint | partial unique indexes in migration 0165 | two active channels with the same provider identifier are rejected by Postgres |
 | Session Gate | item in the Living System Checklist (`sistema-vivo.md`) | no channel task closes without responding |
 

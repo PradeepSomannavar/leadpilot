@@ -254,7 +254,7 @@
    uma subárvore (`initial`/`revert` a deixam sem valor, não com o valor de
    cima), então redeclarar é obrigação da linguagem, não escolha. O conjunto
    redeclarado é EXATAMENTE o que `[data-theme="dark"]` sobrescreve — 59
-   props — e um teste (`tests/unit/branding-tema-claro-escopavel.test.ts`)
+   props — e um teste (`tests/unit/branding-scoped-light-theme.test.ts`)
    reprova quando os dois divergem; sem ele a cópia envelhece calada.
 
    Por que a seletor NÃO é `:root, [data-theme="light"]`, que seria a forma
@@ -348,7 +348,7 @@
   --ring: var(--color-accent-500);
   /* ---- Agenda · cor de pessoa (espelho do :root) -----------------------
    * Espelhado aqui porque o tema escuro sobrescreve estas oito chaves, e
-   * `tests/unit/branding-tema-claro-escopavel.test.ts` exige que este bloco
+   * `tests/unit/branding-scoped-light-theme.test.ts` exige que este bloco
    * cubra EXATAMENTE o que o escuro cobre: uma subárvore `data-theme="light"`
    * dentro de página escura herdaria os valores escuros, e a amostra de cor
    * mentiria sobre a cor que a pessoa tem.
@@ -489,7 +489,7 @@
    `[data-theme="dark"]`) ficam onde estão, sem layer e sem renomear. Não é
    preferência: `extrairRegua` (lib/branding/contrast.ts) acha o bloco claro
    por igualdade EXATA de seletor (`r.seletor === ":root"`), e
-   `tests/unit/branding-tema-claro-escopavel.test.ts` compara prop a prop os
+   `tests/unit/branding-scoped-light-theme.test.ts` compara prop a prop os
    blocos claro e escuro. Mover qualquer um deles para dentro de `@theme`
    quebraria os dois.
 
@@ -902,7 +902,7 @@
      troca com `[data-theme]`, o par claro/escuro sai de um `var()` só — não há
      mais bloco `[data-theme="dark"]` exclusivo da barra (era o segundo caminho
      pelo qual uma cor fixa voltava). O guarda é
-     `tests/unit/barra-de-rolagem-do-tema.test.ts`. */
+     `tests/unit/bar-of-theme-rolagem.test.ts`. */
   * {
     scrollbar-width: thin;
     scrollbar-color: var(--color-border) transparent;

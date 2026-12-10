@@ -261,7 +261,7 @@ jobs:
     # chave esses 72 deixariam de ser cancelados pelo push novo e iriam até o
     # fim — 6 partes cada —, e o passo do `e2e-alcance` não alcança esses runs,
     # porque o alcance deles já tinha decidido. O grupo existe justamente para
-    # cancelar a rodada superada (tests/unit/concorrencia-so-nos-jobs-pesados.test.ts).
+    # cancelar a rodada superada (tests/unit/concurrency-only-in-jobs-pesados.test.ts).
     #
     # Quem cancela a rodada superada é o GRUPO, e ele só faz isso com a chave
     # por número do PR — igual ao `ci.yml` e ao `perf.yml`. A outra metade da
@@ -318,7 +318,7 @@ jobs:
     #
     # O gate de todo dia é o par de testes de unidade, que roda no `verify`:
     # `app/actions/auth/signUp.test.ts` (a action DIZ que a sessão veio aberta) e
-    # `tests/unit/cadastro-sem-confirmacao-nao-manda-esperar-email.test.tsx` (a
+    # `tests/unit/registration-without-confirmation-not-sends-wait-email.test.tsx` (a
     # tela AGE sobre isso). A spec é a prova pela tela de que os dois, juntos,
     # resolvem a jornada — e ela CONFERE a própria precondição em `beforeAll`,
     # falhando alto em vez de se auto-pular.

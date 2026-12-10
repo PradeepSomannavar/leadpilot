@@ -1026,7 +1026,7 @@ Regra: response that does not **name the concrete artifact** does not count.
 >  time that the server does not require; and `budget_exceeded`'s body ordered the use of a button
 >  called "Auto Resume" — which **doesn't exist**: the actual label, measured in
 >  `components/inbox/ConversationHeader.tsx`, it is **"Return to automatic"**. Guards:
->  `tests/unit/budget-card-promessas.test.tsx` and the label contract block in
+>  `tests/unit/budget-card-promises.test.tsx` and the label contract block in
 >  `tests/unit/handoff-por-orcamento.test.ts` (which READS the component label, never a
 >  copy).
 >

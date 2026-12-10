@@ -56,7 +56,7 @@
 -- Evidência: `tests/invariants/lgpd-label-opaco-and-external-id.test.ts` (efeito
 -- no banco: rótulo não deriva do id, mesmo valor em todas as tabelas,
 -- `external_id` zerado e a linha de pé) e
--- `tests/unit/cascata-lgpd-rotulo-opaco-e-external-id.test.ts` (a última
+-- `tests/unit/cascata-lgpd-label-opaco-and-external-id.test.ts` (a última
 -- definição do baseline e da cadeia são as que mudam).
 
 create or replace function public.fn_lgpd_rotulo_anonimizado(p_contact_id uuid)

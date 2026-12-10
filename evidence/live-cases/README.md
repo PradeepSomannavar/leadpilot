@@ -151,5 +151,5 @@ of the button against the window is the ratchet that prevents it from turning.
 
 **What this spec does NOT prove:** the path the model itself decides to go through (the tool
 `request_human_handoff`) and the passage through `suspected_optout` — the only one that cannot offer
-"Own and respond". Both are saved by `tests/unit/cartao-da-passagem.test.ts`
+"Own and respond". Both are saved by `tests/unit/handoff-card.test.ts`
 about the pure function that JSX consumes.

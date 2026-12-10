@@ -6,7 +6,7 @@ import { DealDatesLayer } from "@/app/app/agenda/_components/LayerDealDates";
 import type { PipelineWithDates } from "@/lib/calendar/deal-dates";
 
 // Polyfills that Radix Select requires and jsdom lacks (same pattern as
-// tests/unit/calendario-do-funil-por-campo-de-data.test.tsx).
+// tests/unit/calendar-of-pipeline-by-field-of-date.test.tsx).
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
 window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
 window.HTMLElement.prototype.setPointerCapture = vi.fn();

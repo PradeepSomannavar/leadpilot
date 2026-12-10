@@ -5141,7 +5141,7 @@ alter table public.conversation_assignment_events enable row level security;
 -- `fn_conversation_assign`, which is `security definer`. The policy is dropped — on clones
 -- that already have it — by the 0279 block below, next to the revoke. Creating it here to
 -- drop it there would activate the old rule midway through every installation
--- (tests/unit/baseline-nao-constroi-o-que-derruba.test.ts); dropping it here would leave
+-- (tests/unit/baseline-not-constroi-the-that-takes-down.test.ts); dropping it here would leave
 -- the table without any policy for 20 thousand lines of DDL, which during `update.sh` on
 -- a live database is a window of empty reads on screen.
 
@@ -5432,7 +5432,7 @@ grant execute on function public.fn_can_view_conversation(uuid, uuid)
 -- version (without `or exists`) applied until the final one arrived, and the guest could not
 -- see the conversation during that interval. The 0661 block's `drop policy if exists`
 -- remains, and cleans up clones that received the old version. Guarded by
--- `tests/unit/baseline-nao-constroi-o-que-derruba.test.ts`.
+-- `tests/unit/baseline-not-constroi-the-that-takes-down.test.ts`.
 
 drop policy if exists "conversations_agent_write" on public.conversations;
 drop policy if exists "conversations_agent_insert" on public.conversations;
@@ -52001,7 +52001,7 @@ comment on column public.lgpd_requests.export_claimed_at is
 -- Evidência: `tests/invariants/lgpd-label-opaco-and-external-id.test.ts` (efeito
 -- no banco: rótulo não deriva do id, mesmo valor em todas as tabelas,
 -- `external_id` zerado e a linha de pé) e
--- `tests/unit/cascata-lgpd-rotulo-opaco-e-external-id.test.ts` (a última
+-- `tests/unit/cascata-lgpd-label-opaco-and-external-id.test.ts` (a última
 -- definição do baseline e da cadeia são as que mudam).
 
 create or replace function public.fn_lgpd_rotulo_anonimizado(p_contact_id uuid)
@@ -61412,7 +61412,7 @@ notify pgrst, 'reload schema';
 -- A policy desta forward-fix foi para o FIM do arquivo (bloco da migration 9214):
 -- a versão final referencia `conversations.sector_id`, que só nasce no apêndice
 -- da 9062. Reinstalá-la aqui também seria definição intermediária a cada update
--- (tests/unit/baseline-nao-constroi-o-que-derruba.test.ts).
+-- (tests/unit/baseline-not-constroi-the-that-takes-down.test.ts).
 
 -- O convite não amplia UPDATE/DELETE. Mantém o escopo anterior de quem já
 -- escrevia: owner, gestor e o modo de visibilidade configurado no banco.

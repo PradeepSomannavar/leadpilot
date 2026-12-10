@@ -187,7 +187,7 @@ copied inline in all, in 3 syntactic variants. The env vars are
   **against the generated crontab** (`pnpm test:shell`, gate `ci.yml:49-50`).
   Precedente: each feature with cron also gets a "is scheduled" case in its
   test itself (`tests/unit/cron-contact-phones.test.ts:217-222`,
-  `tests/unit/channel-health-aviso.test.ts:229-240`).
+  `tests/unit/channel-health-notice.test.ts:229-240`).
 
 ### a.7 — `agent_inbox_items`: the precedent that exists
 

@@ -657,7 +657,7 @@ The section that fragments of `.changes/` would produce has a ceiling in bytes �
 half, or worse: the screen changes the history to *"this history may not reach your version"*.
 
 **The person measuring this is `pnpm release:acervo-cabe`, and it does NOT run at `pull_request`.** Until 09/20/2026
-measurement lived within `tests/unit/changelog-cabe-na-tela-da-vps.test.ts`, therefore in `verify` —
+measurement lived within `tests/unit/changelog-fits-in-screen-of-vps.test.ts`, therefore in `verify` —
 mandatory status check — and failed the PR of those who couldn't fix it: with 43 fragments
 accumulated, the PRs #1377 and #1363 turned red without touching `.changes/`, and the message sent the
 contributor mop up third party fragment. Today `ci.yml` collects the collection outside of `pull_request`,
@@ -1983,8 +1983,8 @@ The mechanism exists, it is cheap, and it applies to every probe:
 Measured on 2026-09-03, and is the complete proof of the case of this pass:
 
     ```bash
-    tsc --noEmit -p tsconfig.typecheck.json --listFilesOnly | grep -c 'tests/unit/branding-saida.test.ts'   # → 1
-    tsc --noEmit -p tsconfig.json           --listFilesOnly | grep -c 'tests/unit/branding-saida.test.ts'   # → 0
+    tsc --noEmit -p tsconfig.typecheck.json --listFilesOnly | grep -c 'tests/unit/branding-exit.test.ts'   # → 1
+    tsc --noEmit -p tsconfig.json           --listFilesOnly | grep -c 'tests/unit/branding-exit.test.ts'   # → 0
     ```
 
 **1** versus **0**, and that's the way that matters. Count the total on both sides as well.

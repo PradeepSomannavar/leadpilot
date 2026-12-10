@@ -208,7 +208,7 @@ does not prove UX. Visual evidence saved.
 
 ### The invariant tests this epic adds
 
-- `tests/unit/catalogo-tools-leigo-friendly.test.ts` **(already exists — Wave 0, green)** — fails if any input from
+- `tests/unit/catalog-tools-leigo-friendly.test.ts` **(already exists — Wave 0, green)** — fails if any input from
 catalog has `rotulo` empty, `explicacao` < 40 chars, banned list jargon, `risco`
 missing or `pacotes` empty. **This is the gate to pillar 3** — without it the rule rots in the first instance
   pressa.

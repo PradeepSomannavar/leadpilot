@@ -422,7 +422,7 @@ jobs:
       # por um número digitado. O teto já é lido do `agent.sh` pelo mesmo motivo.
       #
       # As duas metades da candidata que ficou no PR continuam em
-      # `tests/unit/changelog-cabe-na-tela-da-vps.test.ts`; que esta não sumiu de
+      # `tests/unit/changelog-fits-in-screen-of-vps.test.ts`; que esta não sumiu de
       # todo lugar é cobrado por `tests/unit/archive-of-changelog-charges-the-house.test.ts`.
       #
       # DEPOIS dos unit tests, e não antes como as outras cercas: este passo é o

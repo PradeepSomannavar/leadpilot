@@ -13,6 +13,6 @@ AMBIENTE (idênticas na main, medido):
      prova: rodado no worktree da main COM o mesmo .env.local -> mesmas 5 falhas, mesmos tempos
 
 MINHA, mas de AMBIENTE (já revertida):
-  tests/unit/canal-zernio-vocabulario.test.ts     — 1 falha: eu apaguei supabase/migrations nos experimentos
+  tests/unit/channel-zernio-vocabulary.test.ts     — 1 falha: eu apaguei supabase/migrations nos experimentos
                                                      com o supabase CLI. git checkout restaurou os 162 arquivos.
                                                      Foi o próprio gate que pegou.

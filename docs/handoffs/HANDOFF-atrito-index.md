@@ -805,7 +805,7 @@ archived measurement from another branch.
 
 ### The hole that the removal exposed
 
-`tests/unit/catalogo-servido.test.ts` tested the join with **fixtures**
+`tests/unit/catalog-servido.test.ts` tested the join with **fixtures**
 (`description: "faz algo"`), never with the real catalogue. In other words: **no gate
 guarantee that a served capacity has description.** Empty the `description` of
 a handler would pass silently — the screen would show the capacity without explanation and the

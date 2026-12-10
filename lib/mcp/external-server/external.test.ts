@@ -4,7 +4,7 @@ import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Mesmo mock de `tests/unit/busca-vazia-nao-e-sucesso.test.ts`: a auditoria é
+// Mesmo mock de `tests/unit/empty-search-is-not-success.test.ts`: a auditoria é
 // a trilha que o painel de capacidades lê, então ela é observada, não sussurrada.
 const auditSpy = vi.fn();
 vi.mock("@/lib/audit", () => ({ audit: (e: unknown) => auditSpy(e) }));

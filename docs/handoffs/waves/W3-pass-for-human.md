@@ -77,7 +77,7 @@ Expected coverage:
   capability and ensure that the agent **receives the context of what the human did**, not just the control.
 
 Labels in Portuguese for people. Attention: **"handoff" is on the gate's list of prohibited jargon**
-(`tests/unit/catalogo-tools-leigo-friendly.test.ts`). For the clinic owner, this is called
+(`tests/unit/catalog-tools-leigo-friendly.test.ts`). For the clinic owner, this is called
 **pass to a person**, **called**, **attendant**.
 
 ### The live system gate (by capacity)

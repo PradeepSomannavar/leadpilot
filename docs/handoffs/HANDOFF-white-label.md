@@ -571,7 +571,7 @@ written in the commit. Phase 1b wraps this up.
 | `app/actions/settings/updateBranding.ts` | **nova** server action (gate `is_platform_admin`) |
 | `lib/schemas/settings.ts` | `platformBrandingSchema` |
 | `lib/audit/actions.ts` + `components/admin/audit/action-codes.ts` | `platform_branding.updated` in **both** lists |
-| `tests/unit/branding-instalacao.test.ts` | **new** — 26 cases (decisions, no I/O) |
+| `tests/unit/branding-installation.test.ts` | **new** — 26 cases (decisions, no I/O) |
 | `tests/invariants/installation-branding.test.ts` | **new** — 14 cases (privilege, behavior, CHECK, trigger) |
 
 ### Proof on disposable Postgres (`pgvector/pgvector:pg17`, the repo harness)
@@ -736,7 +736,7 @@ for **any other session** on the same database. Cleared (`null`/`null`). Tempora
   achievable**, and this is the path that exists: `lib/env.ts:201` is
   `z.string().optional().default("")`, no format — `APP_ACCENT_HEX=verde` goes down
   `camadaDoAmbiente` and activates the alarm with `semente_invalida`. Covered by
-  `tests/unit/branding-fallback-alcancavel.test.ts`.
+  `tests/unit/branding-fallback-reachable.test.ts`.
 - **Spec e2e of the brand is debt:** the proof was by temporary spec, removed because dirty
   the shared database. A real spec needs restoration in `afterAll`, and must be
   declared in `.github/workflows/e2e.yml` (otherwise fail the job **`verify`**, not `e2e`).
@@ -945,7 +945,7 @@ e2e, imagens-ok`.
 | ~~D4~~ | ~~The 120 disagreements between `lib/audit/actions.ts` and the panel~~ | **SOLVED** in `33ce8612`: the panel list now **derives** from the union and `action-codes.ts` was deleted. Diverging was no longer possible, so the ratchet that froze the 120 was turned off together — the gate that guards non-existent class is noise. The panel filter went from 89 to 209 codes |
 | ~~D5~~ | ~~`docs/design-system/screen-flow/03-screen-inventory.md` — section M says "15 screens" and has **17** lines~~ | **RESOLVED** on 2026-08-14, `214f47f0`. Going through the entire inventory found more than the debt said: **9 of the doc's 10 totals were wrong**, not one (C said 3/had 2; G said 10/had 11; M said 15/had 17; opening "~70", Summary "~74", P0 "~32", P1 "~30", P2 "~12", realtime "~22" — versus 94 lines, 41, 46, 6 and 27). `/admin/marca` became the line #90 and the total was 95. The doc gained the "Reconciliation with the disk" section (42 planned and unbuilt routes, 42 pages built outside the plan, 3 that exist without `page.tsx`), the instrument `scripts/screen-inventory.ts` and the gate `tests/unit/inventario-de-telas.test.ts` |
 | D6 | `marca-emails.sh` does not reach those who installed it by pasting the 4 credentials **without** `SUPABASE_ACCESS_TOKEN` | A way for the operator to authorize the Management API after installation, without saving the master key in the client's `.env` |
-| ~~D7~~ | ~~`fallback_at` is **unreachable by the UI** — the bank CHECK blocks the corrupted hex before~~ ~~Only appears for those who edit the bank by hand or come from a clone with a legacy value~~ | **IT WAS NOT DEBT, AND THE WRITTEN REASON WAS WRONG** (measured 2026-08-14, `214f47f0`). The two outputs that the sentence listed do not exist: *editing the bank by hand* is blocked by the CHECK itself that it mentions (the constraint entered `create table` of 0155, not later), and *clone with legacy value* is impossible for the same reason — the column never existed without it. The path that **works** was left out: `.env`. `lib/env.ts:201` is `z.string().optional().default("")`, no format; `APP_ACCENT_HEX=verde` lights up `semente_invalida`. Now it's test case (`tests/unit/branding-fallback-alcancavel.test.ts`, 5 cases), not debt |
+| ~~D7~~ | ~~`fallback_at` is **unreachable by the UI** — the bank CHECK blocks the corrupted hex before~~ ~~Only appears for those who edit the bank by hand or come from a clone with a legacy value~~ | **IT WAS NOT DEBT, AND THE WRITTEN REASON WAS WRONG** (measured 2026-08-14, `214f47f0`). The two outputs that the sentence listed do not exist: *editing the bank by hand* is blocked by the CHECK itself that it mentions (the constraint entered `create table` of 0155, not later), and *clone with legacy value* is impossible for the same reason — the column never existed without it. The path that **works** was left out: `.env`. `lib/env.ts:201` is `z.string().optional().default("")`, no format; `APP_ACCENT_HEX=verde` lights up `semente_invalida`. Now it's test case (`tests/unit/branding-fallback-reachable.test.ts`, 5 cases), not debt |
 | D8 | Proof of **dealer branded end-to-end fresh install** | Same gap as `vps-fresh-onboarding`: no job proves the buyer's journey. That's where I'd bet the next brand defect |
 
 ## Exact next step

@@ -7,7 +7,7 @@
    obrigatórios vermelhos: verify  [2909a7640]
    verify                 = FAILURE   → classe=erro_de_suite  [2909a7640]
                             "Errors 1 error" com Tests 0 failed
-                            originou em tests/unit/composer-colar-imagem.test.tsx
+                            originou em tests/unit/composer-paste-image.test.tsx
                             NÃO está no diff deste PR (3 arquivos), nem a falha cita arquivo do diff → não é do autor
    régua: branch protection · controle: main d86fcea95: checks=14 runs=6
 #1130  reportados=0/5 concluídos=0/5  NÃO MEDIDO · CONFLICTING/DIRTY · head fff7b072a

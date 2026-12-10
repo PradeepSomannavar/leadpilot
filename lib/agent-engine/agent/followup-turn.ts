@@ -1271,7 +1271,7 @@ async function windowClosed(pool: pg.Pool, target: ReentrySendTarget, agora: Dat
  *
  * Ao unificar os dois chamadores numa função só, a razão do primeiro passou a
  * valer para o segundo em silêncio — e a escolha que a organização faz na tela
- * virava dado gravado e ignorado pelo motor. `tests/unit/camada-lida-no-motor.test.ts`
+ * virava dado gravado e ignorado pelo motor. `tests/unit/layer-read-in-engine.test.ts`
  * existe exatamente para isso, e o cabeçalho dele conta que uma sabotagem desta
  * linha deixou 13 testes verdes.
  *

@@ -122,7 +122,7 @@ failed` e, no da IA, a frase inglesa do Postgres `insert or update on table
 body of the two dead event warnings and the `midia_nao_lida` of the permanent fault start
 for what happened and what the person can do; the name of the event, the attempts and the
 raw reason — without translation — are at the end, after "Technical detail, for those who may
-suporte:". Proven by test (`tests/unit/aviso-de-evento-morto-le-para-leigo.test.ts`,
+suporte:". Proven by test (`tests/unit/notice-of-dead-letter-event-le-for-leigo.test.ts`,
 and the permanent failure by the real worker at `tests/unit/media-derive-worker.test.ts`), **no
 on screen**. The generic title continues with `(media.persist_requested)`: the invariant
 `aviso-da-ia-nao-some-atras-de-outro-evento-morto` counts warnings by that literal title, and

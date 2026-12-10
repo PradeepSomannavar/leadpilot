@@ -52,12 +52,12 @@ linked by packet, requires explicit human marking.
 - `lib/mcp/tools/catalog.ts` — `McpToolCatalogEntry` gained `rotulo`, `explicacao`, `oQueToca`,
   `risco`, `pacotes`. All 16 existing tools filled in in pt-BR. No `name` renamed
 (Decision 3 — wire contract preserved).
-- `tests/unit/catalogo-tools-leigo-friendly.test.ts` (new) — the pillar 3 mechanical gate.
+- `tests/unit/catalog-tools-leigo-friendly.test.ts` (new) — the pillar 3 mechanical gate.
 
 **Observed evidence:**
 
 ```
-pnpm vitest run tests/unit/catalogo-tools-leigo-friendly.test.ts
+pnpm vitest run tests/unit/catalog-tools-leigo-friendly.test.ts
  Test Files  1 passed (1)
       Tests  53 passed (53)
 
@@ -104,7 +104,7 @@ serve handler without catalog entry** — serve with empty label pushes the defe
 owner of the clinic, where he appears as a monospaced id inside a card. New fields in the wire:
 `rotulo`, `explicacao`, `o_que_toca`, `risco`, `pacotes`.
 
-**For the other waves:** the `tests/unit/catalogo-servido.test.ts` test holds the bijection in BOTH
+**For the other waves:** the `tests/unit/catalog-servido.test.ts` test holds the bijection in BOTH
 senses. Catalog entry without handler causes `tool_ids` to accept the id, the agent to be published and the
 runtime discard ability silently (`pickToolsFromMcp` does `if (!def) continue`) — the human
 sees something on the screen that never reaches the model. If you add input, add the handler.
@@ -1101,7 +1101,7 @@ With the column, the state and the authorship of the state come out in the same 
 different things in each execution path. An FK for `ai_agents(id)` fed from there
 it would be true in one way and would refuse to be written in the other.
 
-**New gate sabotage** (`tests/unit/capacidade-alcancavel-pelo-agente.test.ts`):
+**New gate sabotage** (`tests/unit/capability-reachable-through-agent.test.ts`):
 
 | Sabotagem | Resultado |
 |---|---|
@@ -1158,9 +1158,9 @@ A label that describes something wrong is more confusing than a technical term. 
 **Observed evidence:**
 
 ```
-npx vitest run tests/unit/catalogo-tools-leigo-friendly.test.ts   → 101 passed
+npx vitest run tests/unit/catalog-tools-leigo-friendly.test.ts   → 101 passed
 npx vitest run tests/unit/operacao-do-agente.test.ts              →  19 passed
-npx vitest run tests/unit/capacidade-alcancavel-pelo-agente.test.ts →  5 passed
+npx vitest run tests/unit/capability-reachable-through-agent.test.ts →  5 passed
 npx tsc --noEmit → exit 0 · npx eslint lib/operations → 0 problemas
 pnpm test:db → install ok · update ok · 412 passed | 1 failed (ver "Medições" abaixo)
 ```
@@ -2129,7 +2129,7 @@ Practice, don't loosen anything. And the silence, which was the worst part: refu
 execution, it is a configuration defect**; `lib/ai/runtime/tools.ts` starts emitting `logger.error`
 to `McpAuthError` before returning to the model.
 
-**Proof.** `tests/unit/capacidade-alcancavel-pelo-agente.test.ts` (written on W4, brought to the
+**Proof.** `tests/unit/capability-reachable-through-agent.test.ts` (written on W4, brought to the
 base, debt list emptied). Sabotaged with `crm_create_lead` back in `manager`:
 `1 failed | 2 passed`. Reversed: `3 passed`.
 

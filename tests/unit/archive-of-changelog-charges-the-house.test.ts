@@ -168,7 +168,7 @@ describe("the measurement of the .changes/ collection left PR and is still alive
     it("the test that runs in pull_request does not matter the candidate in the collection", () => {
 
 
-      const ofPr = fs.readFileSync(path.join(ROOT, "tests/unit/changelog-cabe-na-tela-da-vps.test.ts"), "utf8");
+      const ofPr = fs.readFileSync(path.join(ROOT, "tests/unit/changelog-fits-in-screen-of-vps.test.ts"), "utf8");
       expect(
         ofPr,
         "o teste do PR voltou a medir o acervo — é o vermelho que o autor não pode consertar",

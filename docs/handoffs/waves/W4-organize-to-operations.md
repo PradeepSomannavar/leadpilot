@@ -81,7 +81,7 @@ This wave is the one that plays the most capacity **`critico`** (briefing §4). 
 - Archive pipeline stage is `critico` — moves where business is stuck.
 - List anything is `seguro`.
 
-The `tests/unit/catalogo-tools-leigo-friendly.test.ts` gate checks coherence between categories
+The `tests/unit/catalog-tools-leigo-friendly.test.ts` gate checks coherence between categories
 technique and announced risk, but **doesn't know how to distinguish `atencao` from `critico`** — that's your
 judgment responsibility. To err downwards here is to give the agent power that the human does not know
 which he granted.

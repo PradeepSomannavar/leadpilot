@@ -74,7 +74,7 @@ have *next step* **or** *recorded resolution*. Without this, anti-death is half 
 - **Propose reactivation** of a client that has gone cold.
 
 Technical names: follow the catalog pattern `crm_*`. Portuguese labels for people — the gate
-`tests/unit/catalogo-tools-leigo-friendly.test.ts` disapproves of jargon, and the word "follow-up" is in the
+`tests/unit/catalog-tools-leigo-friendly.test.ts` disapproves of jargon, and the word "follow-up" is in the
 list of prohibited jargon: for the clinic owner this is called **return** or **follow-up**.
 
 ### The live system gate (by capacity)
@@ -94,7 +94,7 @@ you "complete" the schema and break the `update.sh` of the clones.
 
 ### When you get `reter` out of debt
 
-`tests/unit/catalogo-tools-leigo-friendly.test.ts` declara `PACOTES_VAZIOS_CONHECIDOS = ["reter",
+`tests/unit/catalog-tools-leigo-friendly.test.ts` declara `PACOTES_VAZIOS_CONHECIDOS = ["reter",
 "evoluir"]`. Ao entregar, **remova `"reter"` from this list.** There is a second guard who disapproves if
 you fill out the packet and forget to take out the debt — it exists to prevent the list
 get old and lie to the next person.
