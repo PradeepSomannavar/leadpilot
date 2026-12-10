@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { sourceFiles, relativePath } from "./helpers/varrer-codigo";
+import { sourceFiles, relativePath } from "./helpers/scan-code";
 
 const ALLOWED: Record<string, string> = {
   "lib/database.types.ts": "tipos gerados do schema; a tabela ainda existe como histórico",

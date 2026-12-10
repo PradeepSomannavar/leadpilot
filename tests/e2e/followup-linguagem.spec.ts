@@ -3,7 +3,7 @@ import * as path from "node:path";
 
 import { test, expect, type Locator, type Page } from "./helpers/test";
 
-import { FORBIDDEN_UI_WIRE_VALUES } from "../support/enums-do-grafo";
+import { FORBIDDEN_UI_WIRE_VALUES } from "../support/graph-enums";
 
 const DEADLINE_UNDER_LOAD = 60_000;
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");

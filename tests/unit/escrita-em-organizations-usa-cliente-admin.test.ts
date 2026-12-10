@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { sourceFiles, relativePath } from "./helpers/varrer-codigo";
+import { sourceFiles, relativePath } from "./helpers/scan-code";
 import {
   chainPath,
   adminClientPaths,
@@ -10,7 +10,7 @@ import {
   typeScope,
   adminClientNames,
   chainRoot,
-} from "./helpers/cliente-admin";
+} from "./helpers/customer-admin";
 
 const RAIZES = ["app", "lib", "workers"] as const;
 const MUTATIONS = new Set(["update", "insert", "upsert", "delete"]);

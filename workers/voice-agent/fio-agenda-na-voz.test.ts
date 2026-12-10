@@ -70,7 +70,7 @@ vi.mock("ws", async () => {
   return { default: FakeWs };
 });
 
-import type { VoiceCalendar, VoicePreparation } from "./agenda-da-voz";
+import type { VoiceCalendar, VoicePreparation } from "./voice-calendar";
 import { AudioSocketCallBridge } from "./audioSocketBridge";
 import { handleAudioSocketConnection } from "./index";
 

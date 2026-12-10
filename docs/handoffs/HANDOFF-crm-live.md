@@ -2044,7 +2044,7 @@ case of the empty array of `evidence`).
 ("No activity logged yet"), nor error. A **fourth state** that the component does not have.
 
 **First conclusion, wrong:** "the timeline is broken". The database had 5 activities for that
-contact. Before accusing, use your own probe (`tests/sonda-timeline-contato.ts`), capturing **response
+contact. Before accusing, use your own probe (`tests/probe-timeline-contact.ts`), capturing **response
 of the route + console + visible text**, not just the pixel.
 
 **Verdict:** the route returns `HTTP 200` with the data and the screen renders **6 items**. The print was

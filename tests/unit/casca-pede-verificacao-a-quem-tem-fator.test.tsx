@@ -40,7 +40,7 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => undefined }),
   headers: async () => {
     if (h.semProxy) return new Headers(h.semProxy);
-    const { headersDeliveredByProxy: headersThatProxyDelivery } = await import("./helpers/cabecalhos-do-proxy");
+    const { headersDeliveredByProxy: headersThatProxyDelivery } = await import("./helpers/proxy-headers");
     return headersThatProxyDelivery(`https://crm.exemplo${h.caminho}`);
   },
 }));

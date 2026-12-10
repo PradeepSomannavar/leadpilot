@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { channelRowIds, inboundAudioSocketUuid } from "./canal-de-entrada";
+import { channelRowIds, inboundAudioSocketUuid } from "./entry-channel";
 
 const FORMATO_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 

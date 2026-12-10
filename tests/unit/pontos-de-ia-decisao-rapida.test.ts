@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { AI_POINTS } from "@/lib/ai/points/record";
 
-import { sourceFiles, relativePath } from "./helpers/varrer-codigo";
+import { sourceFiles, relativePath } from "./helpers/scan-code";
 
 const CALL = /ponto:\s*["']([a-z_]+)["']/g;
 

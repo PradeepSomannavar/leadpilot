@@ -359,7 +359,7 @@ printf -- '-- apêndice 0201\n' >> "$clone/supabase/baseline.sql"
 printf '| `a` |\n| `b` |\n' >> "$clone/supabase/migrations/MANIFEST.md"
 git -C "$clone" add -A; git -C "$clone" commit -q -m "PR com duas 0201"
 mkdir -p "$clone/triage/scripts"
-cp "$RAIZ/triage/scripts/complemento.sh" "$clone/triage/scripts/"
+cp "$RAIZ/triage/scripts/add-on.sh" "$clone/triage/scripts/"
 # `gh` is dubbed by exported FUNCTION, not by a directory in the PATH: so the
 # test double does not depend on how the PATH gets to the child `bash` (in a "$TMP" with ':' — the
 # Windows — a directory in the PATH breaks in two and the double is not found).
@@ -378,7 +378,7 @@ gh() {
   esac
 }
 export -f gh
-saida="$(cd "$clone" && bash triage/scripts/complemento.sh 1780 2>&1)"; code=$?
+saida="$(cd "$clone" && bash triage/scripts/add-on.sh 1780 2>&1)"; code=$?
 unset -f gh
 assert_exit "$code" 0 "o complemento roda"
 cabeca="$(git -C "$clone" rev-parse HEAD)"
@@ -412,7 +412,7 @@ git -C "$clone" fetch -q produto
 pr_sem_checkout 1781 20260928000000_0201_a.sql 20260928010000_0201_b.sql
 pr_sem_checkout 1782 20260928000000_0201_so.sql
 mkdir -p "$clone/triage/scripts"
-cp "$RAIZ/triage/scripts/complemento.sh" "$clone/triage/scripts/"
+cp "$RAIZ/triage/scripts/add-on.sh" "$clone/triage/scripts/"
 gh() {
   # the PR head is refs/remotes/pr/N; the HEAD is in the main of the trier.
   local n cab base; n="$3"; cab="$(git rev-parse "refs/remotes/pr/$n")"; base="$(git merge-base origin/main "$cab")"
@@ -428,8 +428,8 @@ gh() {
   esac
 }
 export -f gh
-saida="$(cd "$clone" && bash triage/scripts/complemento.sh 1781 2>&1)"; code=$?
-controle="$(cd "$clone" && bash triage/scripts/complemento.sh 1782 2>&1)"
+saida="$(cd "$clone" && bash triage/scripts/add-on.sh 1781 2>&1)"; code=$?
+controle="$(cd "$clone" && bash triage/scripts/add-on.sh 1782 2>&1)"
 unset -f gh
 cabeca="$(git -C "$clone" rev-parse refs/remotes/pr/1781)"
 assert_exit "$code" 0 "o complemento roda com o HEAD na main"
@@ -452,7 +452,7 @@ assert_contains "$controle" "20260928000000_0201_so.sql colide_em=0" "controle: 
 echo "5-quinquies. o definer_revoke agrega public e anon POR FUNÇÃO"
 clone="$TMP/c5-quinquies"; clonar "$clone" "alguem@fork.dev"
 mkdir -p "$clone/triage/scripts"
-cp "$RAIZ/triage/scripts/complemento.sh" "$clone/triage/scripts/"
+cp "$RAIZ/triage/scripts/add-on.sh" "$clone/triage/scripts/"
 gh() {  # the PR head IS the HEAD of this clone (PR checkout)
   local base; base="$(git merge-base origin/main HEAD)"
   case "$1 $2" in
@@ -487,7 +487,7 @@ definer() { # $1 = label; $2 = revoke statements, one per line (empty = none); $
   # CODE and the script's `revoke … from …(public|anon)` proved itself.
   git -C "$clone" add "db/definer_$NDEF.sql" >/dev/null; git -C "$clone" commit -q --no-verify -m "caso: $rot"
   cab="$(git -C "$clone" rev-parse HEAD)"
-  saida="$(cd "$clone" && bash triage/scripts/complemento.sh 1790 2>&1)"; code=$?
+  saida="$(cd "$clone" && bash triage/scripts/add-on.sh 1790 2>&1)"; code=$?
   git -C "$clone" switch -q main
   git -C "$clone" branch -q -D "tmp/definer-$NDEF" >/dev/null
   assert_exit "$code" 0 "($rot) o complemento roda"

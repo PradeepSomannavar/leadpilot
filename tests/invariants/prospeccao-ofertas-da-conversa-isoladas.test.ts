@@ -9,7 +9,7 @@ import { pgAsSupabase } from "../pg-as-supabase";
 import {
   NO_WEBSITE_DETAILS, THREE_OFFER_DETAILS, createOfferFixture, clearOfferFixture, changeOffers,
   type OfferFixture,
-} from "../support/prospeccao-ofertas-fixture";
+} from "../support/prospecting-offers-fixture";
 
 if (!process.env.TEST_DB_CONTAINER) throw new Error("Esta prova exige o Postgres efêmero de test:db.");
 const pool = new pg.Pool({

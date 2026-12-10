@@ -767,7 +767,7 @@ ls supabase/migrations/*.sql | sed 's#.*/##' | sed -nE 's#^[0-9]{14}_([0-9]{4})_
 **The mechanical part of this is a script**, and running it is the first act of the pass:
 
 ```bash
-bash triage/scripts/complemento.sh <n>   # uma linha CHAVE<TAB>VALOR por checagem
+bash triage/scripts/add-on.sh <n>   # uma linha CHAVE<TAB>VALOR por checagem
 ```
 
 It measures merge preview, migration triple and `NNNN` collision, new table RLS,
@@ -1609,7 +1609,7 @@ Each of these was actually committed in this house, and that is why they are wri
 was committed on 09/08/2026: the working tree was in a branch whose `TRIAGEM.md` had
 **319 lines** while `origin/main` had **1800**. Twenty sections were never read —
 including the 0-bis, which the screening team reinvented from scratch thinking it was a new pass. The first line
-session is `git show origin/main:triage/TRIAGEM.md`, and control is `wc -l` on both.
+session is `git show origin/main:triage/TRIAGE.md`, and control is `wc -l` on both.
 **Recurred on 09/14/2026**, in this same house and with the worst number: disk 319, `main` **2106**
 — 6.6× — and again the screening began to rewrite as "new learning" passes that had already
 were there. The same error twice means that the written rule is not enough: run `wc -l`
@@ -2791,7 +2791,7 @@ sisters. **Each red job has its log.** Two reds are not a defect until the secon
 log say they are.
 
 61. **The measuring instrument lied in three directions in the same batch.** On 15/09 the
-`triage/scripts/complemento.sh` gave the lot 8 dossier three numbers that were his, no
+`triage/scripts/add-on.sh` gave the lot 8 dossier three numbers that were his, no
 of the PRs — and the analyst only didn't inherit them because he checked each one:
     - **SIGPIPE with `pipefail`.** `echo "$DIFF" | grep -q` returns 141 in large diff (the `grep -q`
 closes the pipe on the first hit and `echo` dies). The probe read FALSE precisely when it thought:

@@ -18,9 +18,9 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(AQUI, ".."))
 sys.path.insert(0, os.path.join(AQUI, "..", "lib"))
 
-import promessas  # noqa: E402
+import promises as promessas  # noqa: E402
 
-FIXTURE = os.path.join(AQUI, "fixtures", "promessas-reais.json")
+FIXTURE = os.path.join(AQUI, "fixtures", "promises-reais.json")
 with open(FIXTURE, encoding="utf-8") as f:
     DADOS = json.load(f)
 PRS = [1017, 1058, 1067, 1134, 714, 928, 1025, 1168]

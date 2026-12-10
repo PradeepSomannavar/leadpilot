@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { sourceFiles, relativePath } from "./helpers/varrer-codigo";
+import { sourceFiles, relativePath } from "./helpers/scan-code";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 

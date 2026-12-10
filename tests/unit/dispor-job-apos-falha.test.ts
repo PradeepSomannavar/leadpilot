@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({ cancel: vi.fn(), fail: vi.fn(), discard: vi.fn
 vi.mock("@/lib/agent-engine/queue/queue", () => ({ cancelJob: mocks.cancel, failJob: mocks.fail }));
 vi.mock("@/lib/customer-service/discard-followup-obsoleto", () => ({ discardStaleFollowup: mocks.discard }));
 vi.mock("@/lib/customer-service/notice-case-obsoleto", () => ({ notifyStaleCaseReply: mocks.notify }));
-import { handleJobAfterFailure } from "@/workers/agent-worker/dispor-job-apos-falha";
+import { handleJobAfterFailure } from "@/workers/agent-worker/dispose-job-after-failure";
 
 const pool = {} as Pool;
 const log = { warn: vi.fn() };

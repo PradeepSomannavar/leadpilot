@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   shouldRejectPersonalCall,
   END_REASON_CONTACT_PERSONAL,
-} from "@/workers/voice-agent/recusa-bloqueado";
+} from "@/workers/voice-agent/blocked-rejection";
 
 const ROOT = process.cwd();
 const source = (...parts: string[]) => fs.readFileSync(path.join(ROOT, ...parts), "utf8");

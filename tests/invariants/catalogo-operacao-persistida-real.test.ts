@@ -10,7 +10,7 @@ import { resumePersistedCatalogPresentation } from "@/lib/catalog/presentation-r
 import { StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
 import { OPERATION_COLUMNS_WITHOUT_PAUSE } from "@/lib/ai/agents/operation";
 import { createFollowUpOrigin as createOrigemDeFollowup } from "./followup-service-origin";
-import { isBlueReadReceipt } from "../support/waha-visto-azul";
+import { isBlueReadReceipt } from "../support/waha-blue-read-receipt";
 import { withServiceJob } from "@/lib/customer-service/fronteira-server";
 
 const pool=new pg.Pool({connectionString:`postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT??54329}/postgres`,max:4});
@@ -80,7 +80,7 @@ async function replayInNewProcess(f:Fixture,mode="normal"){
   const address=server.address();if(!address||typeof address==="string")throw Error("receiver_address");
   try{
     const child=await new Promise<{code:number;stdout:string;stderr:string}>(resolves=>{
-      execFile(process.execPath,["node_modules/tsx/dist/cli.mjs","--tsconfig","tests/support/catalogo-replay-child.tsconfig.json","tests/support/catalogo-replay-child.ts",f.org,stored.id,mode],{
+      execFile(process.execPath,["node_modules/tsx/dist/cli.mjs","--tsconfig","tests/support/catalog-replay-child.tsconfig.json","tests/support/catalog-replay-child.ts",f.org,stored.id,mode],{
         cwd:process.cwd(),timeout:20_000,
         env:{PATH:process.env.PATH,NODE_ENV:"test",NODE_OPTIONS:"--max-old-space-size=1024",TEST_DB_PORT:process.env.TEST_DB_PORT??"54329",
           WAHA_API_BASE_URL:`http://127.0.0.1:${address.port}`,WAHA_API_KEY:"synthetic-receiver",

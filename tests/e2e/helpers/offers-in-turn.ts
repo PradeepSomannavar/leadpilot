@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import type { InboundTurnDeps } from "../../../lib/agent-engine/agent/inbound-turn";
 import type { McpContext } from "../../../lib/mcp/types";
-import { PAIR_TEXT } from "../../support/prospeccao-ofertas-fixture";
+import { PAIR_TEXT } from "../../support/prospecting-offers-fixture";
 
 const entradaSchema = z.object({
   org: z.uuid(), conversation: z.uuid(), contact: z.uuid(), agent: z.uuid(), channel: z.uuid(),

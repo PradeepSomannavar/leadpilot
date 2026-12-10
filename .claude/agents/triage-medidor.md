@@ -13,7 +13,7 @@ not opinions, recommendations, or verdicts. If you return "looks good," you deli
 - PR number and its head SHA;
 - the `origin/main` SHA at triage time (**anchor everything to it**);
 - the path to your worktree, which belongs to **you and no one else**;
-- which lines in `triage/references/complemento-do-ci.md` are connected by the change's impact radius.
+- which lines in `triage/references/ci-add-on.md` are connected by the change's impact radius.
 
 ## How you work
 

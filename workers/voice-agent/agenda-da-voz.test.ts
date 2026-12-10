@@ -47,7 +47,7 @@ import {
   buildVoiceCalendar,
   normalizeTime,
   type VoiceCalendar,
-} from "./agenda-da-voz";
+} from "./voice-calendar";
 
 const START = "2030-01-07T17:00:00.000Z";
 

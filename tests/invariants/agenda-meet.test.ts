@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { meetPgSupabase } from "../support/meet-pg-supabase";
-import { isBlueReadReceipt } from "../support/waha-visto-azul";
+import { isBlueReadReceipt } from "../support/waha-blue-read-receipt";
 import { createAdminClient } from "@/lib/supabase/admin";
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 import { randomUUID } from "node:crypto";

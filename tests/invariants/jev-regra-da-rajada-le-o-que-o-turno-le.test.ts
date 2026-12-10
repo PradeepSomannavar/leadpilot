@@ -3,7 +3,7 @@ import pg from "pg";
 
 import { unansweredInboundMessages } from "@/lib/agent-engine/agent/inbound-turn";
 import { getLeadContext } from "@/lib/agent-engine/edge/crm/get-lead-context";
-import { loadUnansweredCustomerMessages } from "@/workers/ai-sentiment-worker.pedidos";
+import { loadUnansweredCustomerMessages } from "@/workers/ai-sentiment-worker.requests";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {

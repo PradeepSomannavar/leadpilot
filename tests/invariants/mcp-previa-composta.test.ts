@@ -8,8 +8,8 @@ vi.hoisted(() => { process.env.AI_CRED_AES_KEY = "iBc1Z2gYaAH4rEHs1dHQ2dvNQ6t4Of
 import { createAdminClient } from "@/lib/supabase/admin";
 import { pgAsSupabase } from "../pg-as-supabase";
 import { GOV_AGENT_A, seedGov } from "./gov-helpers";
-import { replyFixture } from "../support/autonomia-fixture";
-import { startPreviewMcp } from "../support/mcp-previa-http";
+import { replyFixture } from "../support/autonomy-fixture";
+import { startPreviewMcp } from "../support/mcp-preview-http";
 import * as carga from "@/lib/mcp/external-server/load";
 import * as ponte from "@/lib/ai/runtime/tools";
 import * as politica from "@/lib/agent-engine/agent/preview";

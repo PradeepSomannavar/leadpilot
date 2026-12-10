@@ -437,7 +437,7 @@ repo doctrine, introduced by me and I won't catch it for anything.
 | Layer | Where | What only she catches |
 |---|---|---|
 | Unitary | `tests/unit/mcp-retencao-tools.test.ts` | that the filter is **issued**, in the 7 readings |
-| Code Probe | `tests/sonda-radar-isolamento-orgs.ts` | that the filter **really separates**, with 2 real tenants |
+| Code Probe | `tests/probe-radar-isolamento-orgs.ts` | that the filter **really separates**, with 2 real tenants |
 
 The probe did not become `test:db` invariant for a measured reason:
 `scripts/test-db.sh` goes up **only Postgres**, without PostgREST — `carregaRadarDeRisco`

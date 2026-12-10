@@ -5,7 +5,7 @@ import { stamp } from "./qa-helpers";
 import { loadEnvLocal } from "../scripts/lib/test-env";
 
 stamp([
-  "tests/sonda-rascunho-respeita-recusa.ts",
+  "tests/probe-draft-respects-rejection.ts",
   "lib/agent-engine/agent/draft-reply.ts",
   "lib/agent-engine/edge/crm/get-lead-context.ts",
 ]);

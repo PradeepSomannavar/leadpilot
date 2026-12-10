@@ -69,7 +69,7 @@ export const DESCRIPTION_READERS: Record<string, string> = {
   "lib/agent-engine/edge/crm/get-lead-context.ts": "agent that sees images | enrollment without an agent",
   "lib/agent-engine/edge/crm/send-message.ts": "agent that sees images (only cites the column)",
   "lib/ai/voice/text-falavel.ts": "agent that sees images (only cites the column)",
-  "workers/ai-sentiment-worker.pedidos.ts": "agent that sees images",
+  "workers/ai-sentiment-worker.requests.ts": "agent that sees images",
   "lib/followup/customer-service.ts": "agent that sees images | enrollment without an agent",
   "lib/mcp/fields-check.ts": "agent that sees images | live token",
   "lib/mcp/media-derived-read.ts": "live token (only with the messages:derived:read scope)",

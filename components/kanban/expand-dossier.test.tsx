@@ -1,4 +1,4 @@
-// components/kanban/dossie-expandir.test.tsx
+// components/kanban/expand-dossier.test.tsx
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";

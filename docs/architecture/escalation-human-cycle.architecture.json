@@ -623,7 +623,7 @@
       "lane": "motor",
       "col": 7,
       "type": "service",
-      "label": "worker de clima: os pedidos do cliente (lib/ai/decision/requests.ts + workers/ai-sentiment-worker.pedidos.ts)",
+      "label": "worker de clima: os pedidos do cliente (lib/ai/decision/requests.ts + workers/ai-sentiment-worker.requests.ts)",
       "sublabel": "chamada própria, em paralelo à do clima — só onde a regra de hoje (pedido explícito de pessoa, palavras de passagem de quem pode atender, descadastro pedido ou provável) disse não e o turno do agente rodaria (o portão do dreno, hasSessionCoverage); corte 0,9; em 'Avisar a equipe' abre UM aviso por conversa e pedido (índice único), depois de saber o que o clima fez; nunca passa a conversa, bloqueia ou cala"
     },
     {

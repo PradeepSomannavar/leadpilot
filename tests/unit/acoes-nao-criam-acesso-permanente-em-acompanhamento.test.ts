@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { sourceFiles, relativePath } from "./helpers/varrer-codigo";
+import { sourceFiles, relativePath } from "./helpers/scan-code";
 import {
   PERMANENT_ACCESS_MESSAGE,
   permanentAccessError,

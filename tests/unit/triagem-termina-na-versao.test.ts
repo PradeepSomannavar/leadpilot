@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const ROOT = process.cwd();
-const SCREENING = fs.readFileSync(path.join(ROOT, "triage/TRIAGEM.md"), "utf8");
+const SCREENING = fs.readFileSync(path.join(ROOT, "triage/TRIAGE.md"), "utf8");
 const COMMAND = fs.readFileSync(path.join(ROOT, ".claude/commands/pr-triage.md"), "utf8");
 
 describe("PR triage carries release discipline", () => {

@@ -36,7 +36,7 @@ from datetime import datetime
 from typing import Any, Optional
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
-from medicao import (NaoMedido, caminhos_citados, erros_do_actions, exigir, executar, falhas_do_playwright,  # noqa: E402
+from measurement import (NaoMedido, caminhos_citados, erros_do_actions, exigir, executar, falhas_do_playwright,  # noqa: E402
                      ler_rodape, nome_base_do_job, sem_ansi, sha_completo, tetos_do_workflow,
                      trecho_da_falha)
 
@@ -173,7 +173,7 @@ class FonteGravada:
 
 
 def _corpo_da_linha(linha: str) -> str:
-    from medicao import _corpo
+    from measurement import _corpo
     return _corpo(linha)
 
 

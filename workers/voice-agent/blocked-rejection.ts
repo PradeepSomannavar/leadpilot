@@ -1,4 +1,4 @@
-/** workers/voice-agent/recusa-bloqueado.ts */
+/** workers/voice-agent/blocked-rejection.ts */
 
 
 export const END_REASON_CONTACT_BLOCKED = "contact_blocked";

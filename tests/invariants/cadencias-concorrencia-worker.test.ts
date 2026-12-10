@@ -7,7 +7,7 @@ import { POST } from "@/app/api/v1/cadencias/[id]/inscricoes/route";
 import { PATCH } from "@/app/api/v1/cadencias/[id]/route";
 import { defaultConfig } from "@/lib/cadences/examples";
 import { GOV_ORG, GOV_CONTACT_1, GOV_LEAD, GOV_MANAGER, seedGov, sql } from "./gov-helpers";
-import { adminOnConnection, untilCondition, barrier, waitForBarrier, newCadenceConnection, sessionOnConnection, enrollmentRecipientSql } from "../support/cadencias-pg";
+import { adminOnConnection, untilCondition, barrier, waitForBarrier, newCadenceConnection, sessionOnConnection, enrollmentRecipientSql } from "../support/cadences-pg";
 
 const state = vi.hoisted(() => ({ admin: null as unknown, sessao: null as unknown, receiver: "" }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => state.admin }));

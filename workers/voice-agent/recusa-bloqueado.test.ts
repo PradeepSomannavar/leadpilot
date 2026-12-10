@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { shouldRejectCall, END_REASON_CONTACT_BLOCKED } from "./recusa-bloqueado";
+import { shouldRejectCall, END_REASON_CONTACT_BLOCKED } from "./blocked-rejection";
 
 describe("deveRecusarChamada", () => {
   it("caso 1 — bloqueado (true) recusa", () => {

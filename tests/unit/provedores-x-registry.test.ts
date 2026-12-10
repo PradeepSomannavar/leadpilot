@@ -108,7 +108,7 @@ describe("list of providers × WRITE points", () => {
   it("no copies of the list of three are left in the provider code", async () => {
     const { readFileSync } = await import("node:fs");
     const { relative } = await import("node:path");
-    const { REPO_ROOT: ROOT_REPO, sourceFiles: filesOfCode } = await import("./helpers/varrer-codigo");
+    const { REPO_ROOT: ROOT_REPO, sourceFiles: filesOfCode } = await import("./helpers/scan-code");
 
     const ALLOWED = new Set([
 

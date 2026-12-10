@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { VOICE_PURPOSE, callRow, addResponseUsage, emptyUsage } from "./uso-da-sessao";
+import { VOICE_PURPOSE, callRow, addResponseUsage, emptyUsage } from "./session-usage";
 
 /** `response.done.response.usage` format from OpenAI Realtime. */
 const USE_OF_ONE_ANSWER = {

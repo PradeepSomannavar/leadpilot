@@ -1,4 +1,4 @@
-import { handleJobAfterFailure } from "./dispor-job-apos-falha";
+import { handleJobAfterFailure } from "./dispose-job-after-failure";
 import { createApprovedReplyHandler } from "@/lib/agent-engine/agent/approved-reply";
 import { turnKnobsFromEnv } from "@/lib/agent-engine/agent/turn-knobs";
 import { createMeetDeliveryHandler } from "@/lib/agent-engine/agent/meet-delivery";
@@ -84,7 +84,7 @@ import {
 import { runQueueLoop } from "@/lib/agent-engine/queue/loop";
 import { createQueueSleep } from "@/lib/agent-engine/queue/soneca";
 import { createHealthzServer } from "./healthz";
-import { shutdownWithinDeadline } from "./desligamento-no-prazo";
+import { shutdownWithinDeadline } from "./bounded-shutdown";
 import {
   deferUntilTopUp,
   notifyOutOfCredit,

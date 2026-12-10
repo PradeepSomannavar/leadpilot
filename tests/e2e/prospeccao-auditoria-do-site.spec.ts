@@ -14,7 +14,7 @@ import {
   NO_WEBSITE_DETAILS, THREE_OFFER_DETAILS, PAIR_TEXT,
   createOfferFixture, clearOfferFixture, changeOffers,
   type OfferFixture,
-} from "../support/prospeccao-ofertas-fixture";
+} from "../support/prospecting-offers-fixture";
 
 const env = loadEnvLocal();
 const URL_SUPABASE = env.NEXT_PUBLIC_SUPABASE_URL ?? "";

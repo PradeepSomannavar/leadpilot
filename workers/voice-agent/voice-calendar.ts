@@ -1,4 +1,4 @@
-/** workers/voice-agent/agenda-da-voz.ts */
+/** workers/voice-agent/voice-calendar.ts */
 
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";

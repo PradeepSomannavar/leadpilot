@@ -33,7 +33,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
-from medicao import NaoMedido, executar, exigir  # noqa: E402
+from measurement import NaoMedido, executar, exigir  # noqa: E402
 
 DIR = "supabase/migrations"
 RE_MIGRATION = re.compile(r"^(\d{14})_(\d{4})_(.+)\.sql$")

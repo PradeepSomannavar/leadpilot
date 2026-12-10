@@ -7,7 +7,7 @@ import { BASE, stamp, login } from "./qa-helpers";
 import { loadEnvLocal } from "../scripts/lib/test-env";
 
 stamp([
-  "tests/sonda-timeline-ao-vivo.ts",
+  "tests/probe-timeline-on-live.ts",
   "hooks/leads/useLeadTimeline.ts",
   "app/api/v1/leads/_handler.ts",
 ]);

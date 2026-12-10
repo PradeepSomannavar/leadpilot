@@ -7,7 +7,7 @@ import {
   internalForkRun,
   trustedRunnerOwner,
   ownerOf,
-} from "./_identidade-deste-repo";
+} from "./_identity-of-this-repo";
 
 const ROOT = process.cwd();
 const COMMON = fs.readFileSync(path.join(ROOT, "hostgator-setup-kit/_common.sh"), "utf8");

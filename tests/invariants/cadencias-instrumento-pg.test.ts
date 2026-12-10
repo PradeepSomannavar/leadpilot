@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { adminOnConnection, newCadenceConnection } from "../support/cadencias-pg";
+import { adminOnConnection, newCadenceConnection } from "../support/cadences-pg";
 const pg = newCadenceConnection();
 const admin = adminOnConnection(pg);
 const now = "2026-10-26T12:00:00Z";

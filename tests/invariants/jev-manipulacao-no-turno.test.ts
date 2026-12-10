@@ -12,7 +12,7 @@ import type { Logger } from "@/lib/agent-engine/obs/logger";
 import { claimJobs, completeJob, enqueueJob, failJob } from "@/lib/agent-engine/queue/queue";
 import { recordJevManipulation } from "@/lib/ai/decision/manipulation";
 
-import { replyFixture } from "../support/autonomia-fixture";
+import { replyFixture } from "../support/autonomy-fixture";
 import { seedGov } from "./gov-helpers";
 
 const PORT = Number(process.env.TEST_DB_PORT ?? 54329);

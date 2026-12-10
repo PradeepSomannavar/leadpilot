@@ -45,13 +45,13 @@ const DUE: readonly Devida[] = [
       "`context.messages` vem de `get-lead-context.ts`, que entrega `sent_at` já em ISO com offset (`isoLocalComOffset`); o `Date.parse` consome o contrato de string dessa borda, não a coluna",
   },
   {
-    arquivo: "workers/ai-sentiment-worker.pedidos.ts",
+    arquivo: "workers/ai-sentiment-worker.requests.ts",
     nome: "bot_silenced_until",
     motivo:
       "leitura por PostgREST (`.from(\"conversations\").select(...)`), que serializa `timestamptz` em string; `'infinity'` é tratado à parte porque o PostgREST o devolve como literal",
   },
   {
-    arquivo: "workers/ai-sentiment-worker.pedidos.ts",
+    arquivo: "workers/ai-sentiment-worker.requests.ts",
     nome: "last_handoff_at",
     motivo: "mesma leitura PostgREST do irmão acima",
   },

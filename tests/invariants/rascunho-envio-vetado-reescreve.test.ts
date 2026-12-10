@@ -2,7 +2,7 @@ import pg from "pg";
 import { createClient } from "@supabase/supabase-js";
 import { beforeAll, afterAll, it, expect } from "vitest";
 import { seedGov } from "./gov-helpers";
-import { replyFixture } from "../support/autonomia-fixture";
+import { replyFixture } from "../support/autonomy-fixture";
 import { generateReplyDraft } from "@/lib/agent-engine/agent/reply-drafts";
 import { createFakeRegistry } from "@/lib/agent-engine/edge/llm/providers";
 import { createLogger } from "@/lib/agent-engine/obs/logger";

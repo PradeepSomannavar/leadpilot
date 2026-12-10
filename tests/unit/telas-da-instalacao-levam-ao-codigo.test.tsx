@@ -38,7 +38,7 @@ vi.mock("@/lib/auth/server", async (importOriginal) => {
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => undefined }),
   headers: async () => {
-    const { headersDeliveredByProxy: headersThatProxyDelivery } = await import("./helpers/cabecalhos-do-proxy");
+    const { headersDeliveredByProxy: headersThatProxyDelivery } = await import("./helpers/proxy-headers");
     return headersThatProxyDelivery(`https://crm.exemplo${h.caminho}`);
   },
 }));

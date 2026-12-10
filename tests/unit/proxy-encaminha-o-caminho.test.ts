@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 
-import { headersDeliveredByProxy } from "./helpers/cabecalhos-do-proxy";
+import { headersDeliveredByProxy } from "./helpers/proxy-headers";
 
 vi.mock("@supabase/ssr", () => ({
   createServerClient: () => ({

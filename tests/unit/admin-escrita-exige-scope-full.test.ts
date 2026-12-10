@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { sourceFiles, relativePath } from "./helpers/varrer-codigo";
+import { sourceFiles, relativePath } from "./helpers/scan-code";
 
 const METODOS_OF_WRITE = new Set(["POST", "PATCH", "PUT", "DELETE"]);
 const SHORTCUTS_WITH_SCOPE = new Set(["canWriteAsPlatformAdmin", "canManageCompany"]);

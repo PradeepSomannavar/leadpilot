@@ -32,7 +32,7 @@ work, where 0336 could already be reserved by an open PR (#1273).
 
 `checar` measures the file that you **already** added: without new migration, it responds
 `OK — nenhuma migration acrescentada` and it doesn't give a number. Create the file with a provisional number
-and turn; or, to allocate earlier, use the enumeration of what is in flight at `triage/TRIAGEM.md`
+and turn; or, to allocate earlier, use the enumeration of what is in flight at `triage/TRIAGE.md`
 (failure mode 37). The ceiling is the main **more** everything in flight, in NNNN **and** in timestamp.
 
 The file name starts with **timestamp**, and timestamp and `NNNN` may disagree: in

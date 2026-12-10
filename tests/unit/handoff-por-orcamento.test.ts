@@ -18,7 +18,7 @@ import { buildHandoffBriefing } from "@/lib/escalation/handoff-briefing";
 const ROOT = process.cwd();
 const INBOUND = join(ROOT, "lib/agent-engine/agent/inbound-turn.ts");
 const WORKER = join(ROOT, "workers/agent-worker/main.ts");
-const LAYOUT = join(ROOT, "workers/agent-worker/dispor-job-apos-falha.ts");
+const LAYOUT = join(ROOT, "workers/agent-worker/dispose-job-after-failure.ts");
 const HEADER = join(ROOT, "components/inbox/ConversationHeader.tsx");
 
 const ORG = "11111111-1111-4111-8111-111111111111";

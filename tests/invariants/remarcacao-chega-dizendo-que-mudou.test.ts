@@ -4,7 +4,7 @@ import pg from "pg";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
 import { meetPgSupabase } from "../support/meet-pg-supabase";
-import { isBlueReadReceipt } from "../support/waha-visto-azul";
+import { isBlueReadReceipt } from "../support/waha-blue-read-receipt";
 import { createAdminClient } from "@/lib/supabase/admin";
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 import { createFollowUpOrigin } from "./followup-service-origin";

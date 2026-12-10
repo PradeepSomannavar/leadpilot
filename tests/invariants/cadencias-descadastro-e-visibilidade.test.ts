@@ -5,7 +5,7 @@ import { DELETE } from "@/app/api/v1/cadencias/[id]/inscricoes/[inscricaoId]/rou
 import { POST as DESCADASTRAR } from "@/app/api/v1/webhooks/cadencia-descadastro/[token]/route";
 import { signCadenceLink } from "@/lib/cadences/token";
 import { countAs, GOV_AGENT_A, GOV_AGENT_B, GOV_CONTACT_2, GOV_CONTACT_3, GOV_MANAGER, GOV_ORG, GOV_PIPELINE, GOV_STAGE, lastLine, seedGov, sql } from "./gov-helpers";
-import { adminOnConnection, newCadenceConnection, sessionOnConnection } from "../support/cadencias-pg";
+import { adminOnConnection, newCadenceConnection, sessionOnConnection } from "../support/cadences-pg";
 
 const state = vi.hoisted(() => ({ admin: null as unknown, sessao: null as unknown, usuario: "" }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => state.admin }));

@@ -1,7 +1,7 @@
 import pg from "pg";
 import { randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
-import { isBlueReadReceipt } from "../support/waha-visto-azul";
+import { isBlueReadReceipt } from "../support/waha-blue-read-receipt";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { test, expect, type Page, type TestInfo } from "./helpers/test";

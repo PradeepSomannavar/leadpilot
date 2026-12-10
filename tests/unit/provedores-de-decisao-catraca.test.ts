@@ -17,7 +17,7 @@ import {
 import { buildModel } from "@/lib/ai/runtime/agent";
 import { POST as reconciliarAgente } from "@/app/api/v1/ai/agents/[id]/reconcile/route";
 
-import { sourceFiles, relativePath } from "./helpers/varrer-codigo";
+import { sourceFiles, relativePath } from "./helpers/scan-code";
 
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
 vi.mock("@/lib/auth/require-role", () => ({

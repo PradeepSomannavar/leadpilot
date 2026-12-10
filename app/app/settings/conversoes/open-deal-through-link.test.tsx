@@ -1,4 +1,4 @@
-// app/app/settings/conversoes/abrir-negocio-pelo-link.test.tsx
+// app/app/settings/conversoes/open-deal-through-link.test.tsx
 import { readFileSync } from "node:fs";
 
 import { afterEach, describe, expect, it } from "vitest";
@@ -72,7 +72,7 @@ describe("#3062 — deal name in the pending-items table (Configuração tab)", 
 
   it("the Conversões page mounts the column with that link, not `/app/kanban`", () => {
     const pagina = fonte("./page.tsx");
-    const historico = fonte("./_historico.tsx");
+    const historico = fonte("./_history.tsx");
 
     // A coluna "Negócio" das pendências usa o componente, com o id do negócio.
     expect(pagina).toMatch(/<DealLink[^>]*leadId=\{p\.leadId\}/);

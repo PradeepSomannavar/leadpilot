@@ -3,8 +3,8 @@ import { join, relative } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { scanI18nKeys } from "./helpers/chave-dinamica";
-import { REPO_ROOT } from "./helpers/varrer-codigo";
+import { scanI18nKeys } from "./helpers/key-dinamica";
+import { REPO_ROOT } from "./helpers/scan-code";
 
 describe("i18n key scanner call names", () => {
   it.each(["t", "traduzir", "translate", "translateText"])(

@@ -21,7 +21,7 @@ import {
   type RuleMatch,
 } from "@/lib/ai/decision/requests";
 import { isOptOutRequest } from "@/lib/opt-out/detection";
-import { applyCurrentRule as regraDoWorker } from "@/workers/ai-sentiment-worker.pedidos";
+import { applyCurrentRule as regraDoWorker } from "@/workers/ai-sentiment-worker.requests";
 
 const ADMIN = "22222222-2222-4222-8222-222222222222";
 const CONSENT = { em: "2026-09-23T12:00:00.000Z", por: ADMIN };

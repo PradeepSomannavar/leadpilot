@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 
-import { REPO_ROOT } from "./varrer-codigo";
+import { REPO_ROOT } from "./scan-code";
 
 export function chainRoot(inValue: ts.Expression): string | null {
   let current: ts.Node = inValue;

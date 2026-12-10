@@ -15,7 +15,7 @@ import { logger } from "@/lib/logger";
 import { isLikelyOptOut, isOptOutRequest } from "@/lib/opt-out/detection";
 import { aiDispatchModeSchema } from "@/lib/schemas/settings";
 import type { createAdminClient } from "@/lib/supabase/admin";
-import { loadCurrentConversation, extractCustomerRequests } from "@/workers/ai-sentiment-worker.pedidos";
+import { loadCurrentConversation, extractCustomerRequests } from "@/workers/ai-sentiment-worker.requests";
 
 type Admin = ReturnType<typeof createAdminClient>;
 

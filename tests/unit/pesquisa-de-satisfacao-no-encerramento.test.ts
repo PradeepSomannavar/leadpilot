@@ -16,7 +16,7 @@ import {
   satisfactionSummary,
 } from "@/lib/customer-service/satisfaction";
 
-import { fakeDbDouble } from "./_duplo-de-banco-692";
+import { fakeDbDouble } from "./_database-692-duplo";
 
 import { GET as metricsDaSatisfacao } from "@/app/api/v1/metrics/satisfacao/route";
 

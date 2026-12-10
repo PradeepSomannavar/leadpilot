@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it } from "vitest";
 
 import { seedGov } from "./gov-helpers";
-import { replyFixture } from "../support/autonomia-fixture";
+import { replyFixture } from "../support/autonomy-fixture";
 import { loadAgentVersionConfig } from "@/lib/agent-engine/agent/agent-config";
 
 const pool = new pg.Pool({

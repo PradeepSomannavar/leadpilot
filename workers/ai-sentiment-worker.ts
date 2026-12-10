@@ -32,7 +32,7 @@ import { REDACTED_MESSAGE } from "@/lib/lgpd/cascata";
 import { logger } from "@/lib/logger";
 import { aiDispatchModeSchema } from "@/lib/schemas/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { loadCurrentConversation, extractCustomerRequests } from "@/workers/ai-sentiment-worker.pedidos";
+import { loadCurrentConversation, extractCustomerRequests } from "@/workers/ai-sentiment-worker.requests";
 
 const SENTIMENT_MODEL = DEFAULT_CLASSIFIER_MODEL; // "anthropic/claude-haiku-4-5"
 const CLASSIFY_TIMEOUT_MS = 5_000;

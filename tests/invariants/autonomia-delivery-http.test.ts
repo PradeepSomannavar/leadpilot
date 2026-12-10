@@ -1,6 +1,6 @@
 import {claimJobs,reapExpiredJobs} from '@/lib/agent-engine/queue/queue';
 import { meetPgSupabase } from "../support/meet-pg-supabase";
-import { isBlueReadReceipt } from "../support/waha-visto-azul";
+import { isBlueReadReceipt } from "../support/waha-blue-read-receipt";
 import { createAdminClient } from "@/lib/supabase/admin";
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 import { createApprovedReplyHandler } from "@/lib/agent-engine/agent/approved-reply";

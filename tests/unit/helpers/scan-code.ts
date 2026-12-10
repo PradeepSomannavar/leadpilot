@@ -1,7 +1,7 @@
 import { readdirSync } from "node:fs";
 import path from "node:path";
 
-import { relativeWithForwardSlashes } from "./caminho";
+import { relativeWithForwardSlashes } from "./path";
 
 
 export const REPO_ROOT = process.cwd();

@@ -1,4 +1,4 @@
-// app/app/leads/[id]/rota-estavel-do-negocio.test.tsx
+// app/app/leads/[id]/route-deal-stable.test.tsx
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const { requireAuthMock, resolveActiveOrgMock, notFoundMock, redirectMock, eqMock, maybeSingleMock } =

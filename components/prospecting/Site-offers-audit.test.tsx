@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { SiteAudit } from "./SiteAudit";
 import type { CampaignOffer } from "@/lib/prospecting/schema";
-import { NO_WEBSITE_DETAILS, THREE_OFFER_DETAILS } from "../../tests/support/prospeccao-ofertas-fixture";
+import { NO_WEBSITE_DETAILS, THREE_OFFER_DETAILS } from "../../tests/support/prospecting-offers-fixture";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 

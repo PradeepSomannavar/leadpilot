@@ -10,7 +10,7 @@ import {
   trustedRunnerOwner,
   ownerOf,
   THIS_REPO_NAMESPACE,
-} from "./_identidade-deste-repo";
+} from "./_identity-of-this-repo";
 
 const ROOT = process.cwd();
 
@@ -169,8 +169,8 @@ describe("ratchet: no one repeats the namespace anymore", () => {
     "hostgator-setup-kit/_common.sh",
     "docker-compose.prod.yml",
     ".env.hostgator.example",
-    "triage/instrumentos/tests/fixtures/promessas-reais.json",
-    "tests/unit/_identidade-deste-repo.ts",
+    "triage/instrumentos/tests/fixtures/promises-reais.json",
+    "tests/unit/_identity-of-this-repo.ts",
     "tests/unit/namespace-das-imagens.test.ts",
     ".env",
     ".env.local",
@@ -215,7 +215,7 @@ describe("ratchet: no one repeats the namespace anymore", () => {
   }
 
   it("the scan sees the literal where it is — otherwise silence is worthless", () => {
-    const target = "tests/unit/_identidade-deste-repo.ts";
+    const target = "tests/unit/_identity-of-this-repo.ts";
     const output = execFileSync("grep", ["-rlF", THIS_REPO_NAMESPACE, target], {
       cwd: ROOT,
       encoding: "utf8",

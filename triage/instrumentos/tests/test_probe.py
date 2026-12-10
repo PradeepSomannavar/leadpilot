@@ -18,8 +18,8 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(AQUI, ".."))
 sys.path.insert(0, os.path.join(AQUI, "..", "lib"))
 
-import sonda  # noqa: E402
-from medicao import (NaoMedido, falhas_do_playwright, ler_rodape,  # noqa: E402
+import probe as sonda  # noqa: E402
+from measurement import (NaoMedido, falhas_do_playwright, ler_rodape,  # noqa: E402
                      tetos_do_workflow)
 
 
@@ -28,10 +28,10 @@ def carregar(nome):
         return json.load(f)
 
 
-REAIS = carregar("sonda-reais.json")
-PARADO = carregar("sonda-1122-action-required.json")
+REAIS = carregar("probe-reais.json")
+PARADO = carregar("probe-1122-action-required.json")
 # #1170: o verify, job que TODO PR atravessa, morto no teto de 15 min (1/3 das rodadas do dia).
-VERIFY_TETO = carregar("sonda-1170-verify-teto.json")
+VERIFY_TETO = carregar("probe-1170-verify-cap.json")
 SHA_1122_ANTIGO = "ee8a486b65933b1dd031fc0cd590a9b3a9fa6244"
 
 
@@ -193,7 +193,7 @@ class RegrasDeConstrucao(unittest.TestCase):
         buf = io.StringIO()
         with redirect_stdout(buf):
             rc = sonda.main(["1163", "1122", "--json", "--fixture",
-                             os.path.join(AQUI, "fixtures", "sonda-reais.json")])
+                             os.path.join(AQUI, "fixtures", "probe-reais.json")])
         saida = json.loads(buf.getvalue())
         self.assertEqual([x["pr"] for x in saida], [1163, 1122])
         self.assertEqual(rc, 1)
@@ -223,7 +223,7 @@ class Medicao(unittest.TestCase):
         self.assertEqual(tetos_do_workflow(yaml), {"a": 15, "b": 30})
 
     def test_sha_completo_recusa_abreviado(self):
-        from medicao import sha_completo
+        from measurement import sha_completo
         with self.assertRaises(NaoMedido):
             sha_completo("ee8a486b6")
 

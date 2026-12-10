@@ -4,8 +4,8 @@ import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { isServiceClient, adminClientNames } from "./helpers/cliente-admin";
-import { REPO_ROOT } from "./helpers/varrer-codigo";
+import { isServiceClient, adminClientNames } from "./helpers/customer-admin";
+import { REPO_ROOT } from "./helpers/scan-code";
 
 
 const ROW_EXPECTED = ".abortSignal(new AbortController().signal)";

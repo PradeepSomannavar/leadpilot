@@ -8,7 +8,7 @@ record and human destiny.
 |---|---|
 | Parts | 1 table · 2 silent clock · 4 collection · 5 crossing observer |
 | Insured | 3 (board signing the table) — depends on real-time delivery |
-| Apparatus | `tests/sonda-worker-travessia.ts`, `scripts/seed-risk-states.ts` |
+| Apparatus | `tests/probe-worker-travessia.ts`, `scripts/seed-risk-states.ts` |
 
 ## The cycle, end to end
 

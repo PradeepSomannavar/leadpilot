@@ -8,7 +8,7 @@ import type { Pipeline, Stage } from "@/lib/kanban/types";
 import type { Lead } from "@/lib/types/leads";
 
 // Polyfills that Radix Select requires and jsdom lacks (same pattern as
-// app/app/pipelines/[id]/trocar-funil.test.tsx).
+// app/app/pipelines/[id]/switch-pipeline.test.tsx).
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
 window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
 window.HTMLElement.prototype.setPointerCapture = vi.fn();

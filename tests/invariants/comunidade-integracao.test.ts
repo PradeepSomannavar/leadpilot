@@ -2,7 +2,7 @@ import pg from "pg";
 import { randomUUID } from "node:crypto";
 import { beforeAll, afterAll, it, expect } from "vitest";
 import { seedGov, GOV_AGENT_A } from "./gov-helpers";
-import { replyFixture } from "../support/autonomia-fixture";
+import { replyFixture } from "../support/autonomy-fixture";
 
 const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT}/postgres`,

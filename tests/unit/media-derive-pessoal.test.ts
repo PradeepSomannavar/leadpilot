@@ -105,7 +105,7 @@ vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({
 vi.mock("@/lib/escalation/technical-handoff", () => ({
   reactToReferralCompletion: vi.fn(async () => {}),
 }));
-vi.mock("@/workers/media-derive-worker.pedidos", () => ({
+vi.mock("@/workers/media-derive-worker.requests", () => ({
   evaluateSpokenRequests: vi.fn(async () => {}),
 }));
 vi.mock("@/lib/logger", () => ({

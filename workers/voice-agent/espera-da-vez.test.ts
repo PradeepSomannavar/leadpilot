@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { turnWait } from "./espera-da-vez";
+import { turnWait } from "./turn-wait";
 
 describe("esperaDaVez", () => {
   it("sem variável, mantém o padrão paciente", () => {

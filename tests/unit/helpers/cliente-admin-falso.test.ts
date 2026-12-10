@@ -9,7 +9,7 @@ import {
   rpcsOutsideOrganization,
   type RecordedFile,
   type FakeOptions,
-} from "@/tests/unit/helpers/cliente-admin-falso";
+} from "@/tests/unit/helpers/customer-admin-false";
 
 const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const ORG_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";

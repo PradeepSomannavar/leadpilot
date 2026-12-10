@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { REPO_ROOT } from "./helpers/varrer-codigo";
+import { REPO_ROOT } from "./helpers/scan-code";
 
 const TARGET = "lib/channels/zernio/ingest.ts";
 

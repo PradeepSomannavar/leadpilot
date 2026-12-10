@@ -38,7 +38,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
-from medicao import NaoMedido, executar, exigir, md5_de_bloco  # noqa: E402
+from measurement import NaoMedido, executar, exigir, md5_de_bloco  # noqa: E402
 
 # Cabeçalhos de bloco que o apêndice usa de fato (medidos no baseline):
 #   -- ---- a transferência entre funis não é perda comercial (migration 0266) ----

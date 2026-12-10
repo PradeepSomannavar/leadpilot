@@ -162,7 +162,7 @@ class Recusa(unittest.TestCase):
     def test_md5_do_vazio_e_nao_medido(self):
         # A sabotagem A3 mostrou que nenhum caso de `verificar` alcança esta guarda
         # (bloco sempre tem ao menos o cabeçalho); ela é vigiada aqui, direto.
-        from medicao import NaoMedido, md5_de_bloco
+        from measurement import NaoMedido, md5_de_bloco
         with self.assertRaises(NaoMedido):
             md5_de_bloco("", "vazio")
         self.assertEqual(len(md5_de_bloco("x", "x")), 32)

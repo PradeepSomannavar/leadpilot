@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 
-import { REPO_ROOT, sourceFiles, relativePath } from "./helpers/varrer-codigo";
+import { REPO_ROOT, sourceFiles, relativePath } from "./helpers/scan-code";
 
 const COMPONENT = path.join(REPO_ROOT, "components", "settings", "CabecalhoDaSubTela.tsx");
 

@@ -7,7 +7,7 @@ import { BASE, CARD_ATTR, stamp, login } from "./qa-helpers";
 import { loadEnvLocal } from "../scripts/lib/test-env";
 
 const suffix = stamp([
-  "tests/sonda-score-no-card.ts",
+  "tests/probe-score-in-card.ts",
   "components/kanban/ScoreSlot.tsx",
   "lib/kanban/card-state.ts",
   "lib/leads/score-writer.ts",

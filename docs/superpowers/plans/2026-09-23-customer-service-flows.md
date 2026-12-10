@@ -517,7 +517,7 @@ graph). The e2e spec reproduces the shift with engine functions, without worker 
 
 | Found | Repair | Proof |
 |---|---|---|
-| B1 port visible with module turned off | `NavHub.modulosLigados` became mandatory (the compiler charges from every hub; AI, CRM and Analysis started to send); route selector on the router disappears with the module turned off | `app/app/ai/page-modulo.test.tsx` (NavHub real), `routers/[id]/_client.test.tsx` |
+| B1 port visible with module turned off | `NavHub.modulosLigados` became mandatory (the compiler charges from every hub; AI, CRM and Analysis started to send); route selector on the router disappears with the module turned off | `app/app/ai/page-module.test.tsx` (NavHub real), `routers/[id]/_client.test.tsx` |
 | B2 link router → discarded script | schema accepts `flow_pointer_id`; the two recorders insert the column and refuse script from another company or outside `atendimento` (422, nothing deleted) | `tests/unit/roteador-grava-o-roteiro.test.ts` |
 | Spanish for "at the end" | 4 labels in the dictionary + test that charges each one | `EndForm.test.tsx` |
 | anonymity form | the route returns an empty list (valid for form and conversation) | `contacts/[id]/roteiros/route.test.ts` |

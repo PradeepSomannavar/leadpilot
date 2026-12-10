@@ -270,7 +270,7 @@ responds, he disapproves. Falling into the ceiling without saying is the defect,
 `tests/e2e/followup-linguagem.spec.ts`, port 3105, green at 29.2s. Scroll through the
 panel of the six node types and states that **no wire values appear in the text
 rendered** and **no text fields contain UUID**. The prohibited list is
-derived from schema (`tests/support/enums-do-grafo.ts`), not handwritten.
+derived from schema (`tests/support/graph-enums.ts`), not handwritten.
 
 One capture per node type, which is the unit of assertion — if a panel returns to
 Speaking of code, it is in one of these that you see:

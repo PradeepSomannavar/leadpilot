@@ -4,7 +4,7 @@ import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { sourceFiles, relativePath, REPO_ROOT } from "./helpers/varrer-codigo";
+import { sourceFiles, relativePath, REPO_ROOT } from "./helpers/scan-code";
 
 const ROUTES_THAT_DEMAND_CONSENT = [
   "app/api/v1/voice/sessions/pair/route.ts",

@@ -4,7 +4,7 @@ import pg from "pg";
 import type * as InboundTurn from "@/lib/agent-engine/agent/inbound-turn";
 import type * as AgentConfig from "@/lib/agent-engine/agent/agent-config";
 import type * as Preview from "@/lib/agent-engine/agent/preview";
-import { replyFixture } from "../support/autonomia-fixture";
+import { replyFixture } from "../support/autonomy-fixture";
 import { seedGov } from "./gov-helpers";
 import type * as Providers from "@/lib/agent-engine/edge/llm/providers";
 import type * as Queue from "@/lib/agent-engine/queue/queue";

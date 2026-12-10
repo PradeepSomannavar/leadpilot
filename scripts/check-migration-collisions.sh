@@ -9,7 +9,7 @@
 # already occupied from lot 2, and no guard saw (TRIAGEM.md:913-924). `0161` was
 # contested by five PRs. The measurement criterion by number only existed in the local
 # hook — `core.hooksPath` is a local configuration, NOT versioned: a fork never
-# executes it, and no `ci.yml` job invoked it (`triage/references/complemento-do-ci.md`, §1).
+# executes it, and no `ci.yml` job invoked it (`triage/references/ci-add-on.md`, §1).
 #
 # ## The rule is the one that repo already practices — the same, against REMOTO
 #

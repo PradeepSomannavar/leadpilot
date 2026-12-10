@@ -4,7 +4,7 @@ import { join } from "node:path";
 import * as ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { followUpEnums } from "@/tests/support/enums-do-grafo";
+import { followUpEnums } from "@/tests/support/graph-enums";
 import { translate } from "@/lib/i18n/dicionario";
 
 import { triggerConfigSchema } from "./api-schemas";

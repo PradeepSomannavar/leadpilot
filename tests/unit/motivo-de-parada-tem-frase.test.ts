@@ -11,7 +11,7 @@ import {
   producerLiterals,
   scanStopReasons,
   type SourceDeclaration,
-} from "./helpers/motivos-de-parada";
+} from "./helpers/stop-reasons";
 
 const ROOT = join(__dirname, "..", "..");
 const SCREEN = "app/app/webhooks/_components/ActivityTab.tsx";

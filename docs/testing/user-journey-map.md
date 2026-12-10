@@ -2763,12 +2763,12 @@ fed with 7 classes, issued **4** — none of the 3 with bar.
 
 | case | priority | status |
 |---|---|---|
-| Tokens resolve in light and dark after `@theme inline` | `[P0]` | **PASS**, measured by `getComputedStyle` in `tests/sonda-tailwind-4.ts`: `--color-bg` = `#faf9f6` light / `#161510` dark, and `body` accompanies |
+| Tokens resolve in light and dark after `@theme inline` | `[P0]` | **PASS**, measured by `getComputedStyle` in `tests/probe-tailwind-4.ts`: `--color-bg` = `#faf9f6` light / `#161510` dark, and `body` accompanies |
 | The `@theme inline` (`--color-bg: var(--color-bg)`) self-reference does not beat the authorial `:root` | `[P0]` | **PASS.** The theory is cascade (no layer beats layer); the measurement is the line above. Frozen in `tests/unit/tailwind-tokens.test.ts`, which disapproves if someone wraps `:root` in a `@layer` |
 | `class="border"` no color remains in the product border color, not `currentColor` | `[P0]` | **PASS**: `rgb(231,227,218)` (light) and `rgb(51,49,42)` (dark) — both are the `--color-border` of the theme |
 | Revived opacity classes really paint | `[P1]` | **Partial PASS**: `bg-muted/40` measured in real onboarding element, with alpha `0.4` in both themes. The before/after confirms 25 edges and 8 backgrounds that went from solid/transparent color to alpha color. The rest are in the constructed CSS, but **they were not measured one by one on the screen** |
 | Complete onboarding (6 steps) in light and dark, fresh installation | `[P0]` | **PASS**, 0 console error. Captures at `evidence/tailwind-4/` |
-| **BEFORE/AFTER**: the two versions against the SAME bank, compared element by element | `[P0]` | **PASS**. `tests/sonda-tailwind-4-antes-depois.ts` goes up v3 in `:3002` and v4 in `:3001`, matches each element by the **structural path in the DOM** (not by `className`, which the migration renamed) and reports all computed style that diverged, plus the pixel diff. Pairs in `evidence/tailwind-4/{antes,depois}/`, numbers in `antes-depois.json` |
+| **BEFORE/AFTER**: the two versions against the SAME bank, compared element by element | `[P0]` | **PASS**. `tests/probe-tailwind-4-before-after.ts` goes up v3 in `:3002` and v4 in `:3001`, matches each element by the **structural path in the DOM** (not by `className`, which the migration renamed) and reports all computed style that diverged, plus the pixel diff. Pairs in `evidence/tailwind-4/{antes,depois}/`, numbers in `antes-depois.json` |
 | Internal screens (`/app`, kanban, inbox, contacts) | — | **NOT COVERED.** On a fresh installation they all redirect to `/onboarding/welcome`; Reaching them requires completing onboarding, which requires WAHA and an AI key. Probe records redirection instead of faking coverage |
 | The visual effect of the 252 revives was *reviewed by a designer* | — | **NOT MEASURED.** The migration proved that they started painting; he didn't prove that each one paints what the canvas needs. Where the original intent was wrong, the error is now visible |
 
@@ -2853,7 +2853,7 @@ Only the four pairs that support a claim — the rest of the captures are artifa
 execution and does not enter the repository (the rule is
 `tests/unit/evidencia-citada.test.ts`, and she failed this delivery before I
 prune). To regenerate them all: upload both versions and run
-`tests/sonda-tailwind-4-antes-depois.ts`.
+`tests/probe-tailwind-4-before-after.ts`.
 
 | pair | what does it prove |
 |---|---|

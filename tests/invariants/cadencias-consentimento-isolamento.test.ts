@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { countAs, GOV_ORG, GOV_CONTACT_1, GOV_CONTACT_2, GOV_LEAD, GOV_AGENT_A, lastLine, seedGov, sql } from "./gov-helpers";
-import { enrollmentRecipientSql } from "../support/cadencias-pg";
+import { enrollmentRecipientSql } from "../support/cadences-pg";
 const CAD = "ca173800-0000-4000-8000-000000000001";
 const INS = "ca173800-0000-4000-8000-000000000002";
 const USER_B = "ca173800-0000-4000-8000-000000000004";

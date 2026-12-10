@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isGuard, selectGuards } from "../../vitest.cercas";
+import { isGuard, selectGuards } from "../../vitest.fences";
 
 const REPROVARAM_IN_END_OF_SUITE = [
   "tests/unit/apendice-do-baseline-nao-diverge-da-cadeia.test.ts",

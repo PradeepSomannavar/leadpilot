@@ -4,10 +4,10 @@ description: Triage a contributor PR end to end — welcome, measure, reproduce,
 
 **Before stating any status, run the probe. Prose goes stale; the probe measures the current state.**
 
-Read `triage/TRIAGEM.md` **from `origin/main`** and follow it exactly:
+Read `triage/TRIAGE.md` **from `origin/main`** and follow it exactly:
 
 ```bash
-git fetch origin && git show origin/main:triage/TRIAGEM.md
+git fetch origin && git show origin/main:triage/TRIAGE.md
 ```
 
 **Verify that you read the entire file, because an old copy looks complete.** On 2026-09-08, a
@@ -16,7 +16,7 @@ that anything was missing — `origin/main` had **1,800**. Twenty sections were 
 was reinvented from scratch. There was no warning; stale documents do not announce that they are stale.
 
 ```bash
-echo "disco: $(wc -l < triage/TRIAGEM.md) | main: $(git show origin/main:triage/TRIAGEM.md | wc -l)"
+echo "disco: $(wc -l < triage/TRIAGE.md) | main: $(git show origin/main:triage/TRIAGE.md | wc -l)"
 ```
 
 If the two counts differ, **the on-disk copy does not exist for this session** — not for a quick
@@ -75,10 +75,10 @@ output; tests in `triage/instrumentos/tests/`). Run in this order:
 
 ```bash
 bash    triage/instrumentos/preflight.sh              # 0. o ambiente mente hoje?
-python3 triage/instrumentos/sonda.py <pr> [<pr>...]   # 1. estado, e de quem é cada vermelho
+python3 triage/instrumentos/probe.py <pr> [<pr>...]   # 1. estado, e de quem é cada vermelho
 python3 triage/instrumentos/apendice.py --arquivo supabase/baseline.sql --verificar   # 2. se houve conflito de apêndice
 python3 triage/instrumentos/renumerar.py --proximo-livre                              # 3. se houve colisão de migration
-python3 triage/instrumentos/promessas.py --abertos    # o que prometemos e não entregamos
+python3 triage/instrumentos/promises.py --abertos    # o que prometemos e não entregamos
 ```
 
 4. **Before any push, `loop/hooks/pre-push` decides, not you** — for a contributor fork it rejects

@@ -507,7 +507,7 @@
       "items": [
         "`libradar` usa **service role**, que bypassa RLS: as 7 leituras dependem do `.eq('organization_id', …)` no TypeScript",
         "medido: sem o filtro na leitura de `demandas`, a org A recebia a demanda da org B — e a suíte seguia verde, porque o teste exercitava UMA das sete",
-        "guardado em duas camadas: unit (o filtro é emitido nas 7) e `tests/sonda-radar-isolamento-orgs.ts` (ele separa, com 2 inquilinos reais)"
+        "guardado em duas camadas: unit (o filtro é emitido nas 7) e `tests/probe-radar-isolamento-orgs.ts` (ele separa, com 2 inquilinos reais)"
       ]
     },
     {

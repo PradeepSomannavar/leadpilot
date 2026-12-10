@@ -166,7 +166,7 @@ services:
     # prazo armado depois de esperar os laços, o `stop_grace_period` que faltava
     # cobriria uma janela que começava tarde — os 19,6 s do laço preso ficavam
     # por fora de qualquer prazo, interno ou externo. O par só funciona junto:
-    # o worker conta o prazo DO SINAL (`workers/agent-worker/desligamento-no-prazo.ts`)
+    # o worker conta o prazo DO SINAL (`workers/agent-worker/bounded-shutdown.ts`)
     # e este número é o teto de fora.
     #
     # ═══ A REGRA DO PAR ═══

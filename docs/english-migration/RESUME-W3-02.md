@@ -433,7 +433,38 @@ patches accordingly; do not apply the older path-only versions.
     shell fixtures, split file reads, PDF/LGPD fixture filenames,
     source import regexes, maps and the watcher basename entrypoint.
     `pnpm skills:sync` reports all mirrors faithful.
-- Next: chunk 037. The batch helper supports `W3_REVIEW_BEFORE_COMMIT=1`:
+- Chunk 037 accepted: final typecheck and preservation exit 0;
+  130 changed code files, zero non-literal or URL/route changes;
+  all 250 destinations verified.
+  - Repaired Python imports (`measurement`, with `promises as promessas`
+    and `probe as sonda` aliases preserving local/runtime names) and
+    moved fixture filenames, shell add-on references, the media reader
+    map and the shutdown test's split filename.
+  - Python discovery: 85 tests, 13 failures + 22 errors. The same
+    35 failing/error test IDs occur at clean parent `62a2dd7799`
+    after normalizing renamed test-module filenames; no introduced IDs.
+    Contributor shell suite: same one failing case at parent
+    (`mantenedor: silêncio total`), 111/112 passing. Temporary baseline
+    worktree removed normally. Mover regression tests 10/10.
+  - User requested parallel work. Read-only review of unit batches
+    01–03 (120 files) found 64 baseline failures and one missed path:
+    `open-deal-through-link.test.tsx` needed `_history.tsx`.
+    Repaired and reran: 5/5. Scoped repair ESLint exit 0.
+  - Six renamed course-test files: 76 passed, 100 baseline failures;
+    exact assertion comparison found no new failures and no missing
+    baseline assertions. Update 24/24 and working-hours 10/10 pass.
+    Evidence: `course-037-{results,comparison,exit}.json`.
+  - Unit batch 04 completed: 40 files, 272/272 passing. Batch 05 was
+    interrupted at the user's request, NOT completed; 06–07 not started.
+    Outputs/explicit exits remain in `unit-037-remaining-*.json`.
+- USER CADENCE UPDATE: no per-chunk unit or other large test suites.
+  Defer unit/build/shell suites to the end of W3-02. Between chunks,
+  keep typecheck alone, physical destination checks, reference review,
+  preservation audit, commit and push. Never describe interrupted
+  checks as passing. Parallelize static/reference review where useful,
+  but keep the ordered move chunks serial.
+- Next: chunk 038.
+- The batch helper supports `W3_REVIEW_BEFORE_COMMIT=1`:
   it pauses after typecheck/audit/destination verification so reference
   review happens BEFORE committing. A paused chunk must not rerun
   dry/apply; finish its checks and commit manually, retaining `chunk NNN`

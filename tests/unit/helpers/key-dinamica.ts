@@ -3,7 +3,7 @@ import path from "node:path";
 
 import ts from "typescript";
 
-import { sourceFiles, REPO_ROOT, relativePath } from "./varrer-codigo";
+import { sourceFiles, REPO_ROOT, relativePath } from "./scan-code";
 
 
 export interface DynamicKeySite {

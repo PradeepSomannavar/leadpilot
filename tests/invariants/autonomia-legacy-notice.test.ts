@@ -1,7 +1,7 @@
 import pg from 'pg';
 import {beforeAll,afterAll,it,expect} from 'vitest';
 import {seedGov} from './gov-helpers';
-import {replyFixture} from '../support/autonomia-fixture';
+import {replyFixture} from '../support/autonomy-fixture';
 const pool=new pg.Pool({connectionString:`postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT??54329}/postgres`,max:5});
 beforeAll(()=>seedGov());afterAll(()=>pool.end());
 it('Central deduplica cada transição, mantém causa acionável e encerra após recuperação',async()=>{

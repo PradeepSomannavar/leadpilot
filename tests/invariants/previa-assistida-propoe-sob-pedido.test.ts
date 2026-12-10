@@ -16,7 +16,7 @@ import { loadEnv } from "@/lib/agent-engine/env";
 import { turnKnobsFromEnv } from "@/lib/agent-engine/agent/turn-knobs";
 import * as queue from "@/lib/agent-engine/queue/queue";
 import { seedGov } from "./gov-helpers";
-import { replyFixture } from "../support/autonomia-fixture";
+import { replyFixture } from "../support/autonomy-fixture";
 
 
 type TerminoOfProvider = Exclude<FinishReason, "interrupted">;

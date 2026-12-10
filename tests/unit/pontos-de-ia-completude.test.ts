@@ -16,7 +16,7 @@ import {
   type AiPoint,
 } from "@/lib/ai/points/record";
 
-import { sourceFiles, REPO_ROOT } from "./helpers/varrer-codigo";
+import { sourceFiles, REPO_ROOT } from "./helpers/scan-code";
 
 /** Literal values emitted by object properties, including both branches of a conditional.
  * Type declarations, comments and string contents cannot manufacture a call site. */

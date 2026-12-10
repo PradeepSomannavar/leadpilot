@@ -9,8 +9,8 @@ import {
   adminClientNames,
   chainSteps,
   chainRoot,
-} from "./helpers/cliente-admin";
-import { REPO_ROOT, sourceFiles, relativePath } from "./helpers/varrer-codigo";
+} from "./helpers/customer-admin";
+import { REPO_ROOT, sourceFiles, relativePath } from "./helpers/scan-code";
 
 const RAIZES = ["app", "lib", "workers"] as const;
 

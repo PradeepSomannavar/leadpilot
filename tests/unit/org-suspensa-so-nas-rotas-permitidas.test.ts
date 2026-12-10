@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { sourceFiles, relativePath } from "./helpers/varrer-codigo";
+import { sourceFiles, relativePath } from "./helpers/scan-code";
 
 const MCP_ROUTE = "app/api/mcp/route.ts";
 const MCP_PRIVACY = "lib/mcp/tools/privacidade.ts";

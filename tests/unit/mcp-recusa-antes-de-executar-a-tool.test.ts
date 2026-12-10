@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { sourceFiles, relativePath } from "./helpers/varrer-codigo";
+import { sourceFiles, relativePath } from "./helpers/scan-code";
 import { readFileSync } from "node:fs";
 
 const SERVER = "lib/mcp/server.ts";

@@ -13,7 +13,7 @@ import type { GateContext } from "@/lib/agent-engine/guardrails/before-send";
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
 import { SPINNING_DEFAULTS } from "@/lib/agent-engine/spinning/defaults";
 import { DEFAULT_CHANNEL_PROVIDER } from "@/lib/channels";
-import { startPreviewMcp } from "../support/mcp-previa-http";
+import { startPreviewMcp } from "../support/mcp-preview-http";
 
 const ORG = "a3564000-0000-4000-8000-000000000001";
 const CONTACT = "a3564000-0000-4000-8000-000000000002";

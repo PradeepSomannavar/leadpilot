@@ -47,7 +47,7 @@ import { destinationRejectionReason } from "@/lib/automation/internal-destinatio
 import { TECHNICAL_DETAIL } from "@/lib/event-log/dead-letter-event-notice";
 import { REDACTED_MESSAGE } from "@/lib/lgpd/cascata";
 import { readConversationPersonalStatus } from "@/lib/contacts/personal-contact";
-import { evaluateSpokenRequests } from "@/workers/media-derive-worker.pedidos";
+import { evaluateSpokenRequests } from "@/workers/media-derive-worker.requests";
 
 export const MEDIA_DERIVE_CONSUMER_KEY = "media_derive_v1";
 const DRAIN_MAX_ATTEMPTS = 5;

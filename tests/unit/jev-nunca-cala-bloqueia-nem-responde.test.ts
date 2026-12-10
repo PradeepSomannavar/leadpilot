@@ -4,7 +4,7 @@ import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { sourceFiles, relativePath } from "./helpers/varrer-codigo";
+import { sourceFiles, relativePath } from "./helpers/scan-code";
 
 const COLUMNS_THAT_CALAM = /^(is_blocked|force_human|bot_silenced_until)$/;
 
@@ -228,7 +228,7 @@ const modulesJev: Module[] = sourceFiles(["lib/ai/decision"]).map((abs) => ({
 }));
 const rangeJev = achieved(modulesJev);
 
-const PASTE_OF_ORDERS = "workers/ai-sentiment-worker.pedidos.ts";
+const PASTE_OF_ORDERS = "workers/ai-sentiment-worker.requests.ts";
 const LEITORES_OF_RULE_OF_TODAY = new Set([
 
 

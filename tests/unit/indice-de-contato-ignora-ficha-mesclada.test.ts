@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { relativeWithForwardSlashes } from "./helpers/caminho";
+import { relativeWithForwardSlashes } from "./helpers/path";
 
 const ROOT = join(process.cwd(), "supabase");
 const CHAIN = join(ROOT, "migrations");

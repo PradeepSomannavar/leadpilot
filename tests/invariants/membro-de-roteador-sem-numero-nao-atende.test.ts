@@ -2,7 +2,7 @@ import pg from "pg";
 import { randomUUID } from "node:crypto";
 import { beforeAll, afterAll, it, expect } from "vitest";
 import { seedGov } from "./gov-helpers";
-import { replyFixture } from "../support/autonomia-fixture";
+import { replyFixture } from "../support/autonomy-fixture";
 import { loadPublishedAgentConfig } from "@/lib/agent-engine/agent/agent-config";
 import { loadActiveRouter } from "@/lib/agent-engine/agent/router-config";
 

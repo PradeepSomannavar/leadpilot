@@ -738,7 +738,7 @@ default 30 thousand bytes ≈ 8 thousand tokens, adjustable up to 1 MiB. The lis
   at `e2e` mandatory.
 - The CI job with MySQL (Slice 4a) changes `.github/workflows`, and changes in
   `.github/workflows` coming from fork requires all screening passes PLUS reading line a
-  line (damage radius table at `triage/TRIAGEM.md:133-140`, line 140, CONFIRMED).
+  line (damage radius table at `triage/TRIAGE.md:133-140`, line 140, CONFIRMED).
 
 ### Through the screen and in pairs
 

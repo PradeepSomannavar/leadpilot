@@ -1,4 +1,4 @@
-// app/app/leads/[id]/pagina/rota-da-pagina-do-negocio.test.tsx
+// app/app/leads/[id]/pagina/route-of-deal-page.test.tsx
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const {

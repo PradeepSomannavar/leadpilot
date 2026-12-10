@@ -74,7 +74,7 @@ async function cycle(good: string, doente: string): Promise<{ canario: boolean; 
 }
 
 async function main(): Promise<void> {
-  stamp(["tests/vigia-entrega-realtime.ts"]);
+  stamp(["tests/vigia-delivery-realtime.ts"]);
   const CICLOS = Number(process.env.CICLOS ?? "12");
   const INTERVAL = Number(process.env.INTERVALO_MIN ?? "5") * 60_000;
   const { data: b } = await admin.from("crm_leads").select("id").eq("pipeline_id", SAUDAVEL).order("id").limit(1);

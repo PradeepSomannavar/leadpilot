@@ -41,7 +41,7 @@ from datetime import datetime
 from typing import Any, Optional
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
-from medicao import NaoMedido, exigir, executar  # noqa: E402
+from measurement import NaoMedido, exigir, executar  # noqa: E402
 
 
 def normalizar(texto: str) -> str:

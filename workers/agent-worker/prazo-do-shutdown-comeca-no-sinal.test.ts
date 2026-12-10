@@ -6,10 +6,10 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { shutdownWithinDeadline } from "./desligamento-no-prazo";
+import { shutdownWithinDeadline } from "./bounded-shutdown";
 
 const ROOT = path.resolve(__dirname, "../..");
-const MODULE = path.join(__dirname, "desligamento-no-prazo.ts");
+const MODULE = path.join(__dirname, "bounded-shutdown.ts");
 const COMPOSE = path.join(ROOT, "docker-compose.prod.yml");
 const EXEMPLO_HOSTGATOR = path.join(ROOT, ".env.hostgator.example");
 const INSTALL_KIT = path.join(ROOT, "hostgator-setup-kit/install.sh");

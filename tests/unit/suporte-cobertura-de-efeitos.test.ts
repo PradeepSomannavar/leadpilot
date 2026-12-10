@@ -3,7 +3,7 @@ import { join } from "node:path";
 import ts from "typescript";
 import { expect, it } from "vitest";
 
-import { withForwardSlashes } from "./helpers/caminho";
+import { withForwardSlashes } from "./helpers/path";
 function files(dir:string):string[]{return readdirSync(dir,{withFileTypes:true}).flatMap(item=>item.isDirectory()?files(join(dir,item.name)):[join(dir,item.name)]).map(withForwardSlashes);}
 
 function messageOfStoresOfSupport(uncovered: string[]): string {
