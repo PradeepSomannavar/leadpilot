@@ -545,8 +545,16 @@ patches accordingly; do not apply the older path-only versions.
   link cleanup (including backtick evidence citations), then the
   consolidated typecheck/lint/unit/build/shell gate and baseline
   reconciliation. Preserve external URLs, API/runtime strings and
-  link anchor/query suffixes. The existing relative-link generator's
-  `suggested` field currently drops suffixes: fix that before use.
+  link anchor/query suffixes. The relative-link generator was fixed
+  to preserve suffixes and to read chunk arrays without double JSON
+  parsing. Preview generated at
+  `test-results/english-migration/w3-02/final-relative-links.json`:
+  393 mapped references across 119 files; dry application predicts
+  394 replacements and 111 already-final references. Nothing applied.
+  Ten unresolved cases need handling first: six generated `.claude`
+  mirror paths (repair `.agents` sources then sync, never hand-edit
+  mirrors), plus four partially rewritten `../../docs/...` links in
+  handoff docs that need their current mapped spelling resolved.
   Inspect generated edits before applying, sync skill mirrors if
   sources change, and commit/push the cleanup separately.
 - Agent quota was exhausted; do not assume parallel subagent reports
