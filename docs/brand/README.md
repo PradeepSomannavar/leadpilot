@@ -16,7 +16,7 @@ Logo text is already converted to paths: no file is font dependent.
 when no one has configured their own brand (`marcaEhADoProduto`, at `lib/branding.ts`).
 A `.svg` in `public/` would be served at every dealer's installation, which is the leak
 that `tests/unit/branding.test.ts` exists to prevent. As you review artwork, update the
-three files here **and** `desenho.ts`; `tests/unit/marca-do-produto.test.tsx` snake
+three files here **and** `desenho.ts`; `tests/unit/product-branding.test.tsx` snake
 Make sure the colors on both sides match.
 
 The READMEs (pt, en, es) use the files directly, in an `<picture>` that switches to the

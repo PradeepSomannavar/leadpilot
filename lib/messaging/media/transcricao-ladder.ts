@@ -70,7 +70,7 @@
  * pelo `process.env` cru (#855/#964): a guarda de destino do worker
  * (`workers/media-derive-worker.ts`) lê `env.TRANSCRIPTION_BASE_URL`, e duas
  * réguas para o mesmo knob divergem caladas. Teste que precisa variar esses
- * knobs mocka `@/lib/env` (ver `tests/unit/midia-base-url-do-binding.test.ts`).
+ * knobs mocka `@/lib/env` (ver `tests/unit/media-base-binding-url.test.ts`).
  */
 import { generateText } from "ai";
 

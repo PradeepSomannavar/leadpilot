@@ -70,7 +70,7 @@ list before 0111 and missed **`promise_unfulfilled`** (the Operator role warning
   | after 0129 | 15 | **no** — `violates check constraint` |
   | after 0131 | 18 | yes — `INSERT 0 1` |
 
-- **Class gate:** `tests/unit/migrations-nao-encolhem-vocabulario.test.ts`, two assertions that
+- **Class gate:** `tests/unit/migrations-not-encolhem-vocabulary.test.ts`, two assertions that
 measure different things — monotonicity (the event, with justified allowlist) and
 string-equals-baseline (the consequence, without allowlist). Sabotage: take out 0131 → **1**; migration
 nova that shrinks → **2**. Predictions 1 and 2.

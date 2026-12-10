@@ -259,10 +259,10 @@ fixes are in this branch's own commits — search for the words below in
 | J4.27 | Anonymize a contact (LGPD) | same cause as J4.26 on route `/api/v1/lgpd/anonymize` — **anonymization did not happen**. Fixed; saved by the invariant of generated columns, still **no screen proof** |
 | J4.25 | ⚠️ The entry pipeline of a new org is **e-commerce** | `fn_seed_default_pipeline_for_org` sows "Requests" with *Abandoned cart · Paid · In separation…*. In a clinic or real estate agency, the lead is born in **"Abandoned cart"**. Found on 2026-08-06 when proving J4.22; repair is a product decision (spec 17 step 4) |
 | J4.36 | **Edit pipeline fields via the conversation bar** | only customized ones (`settings.fields`) appear as inputs; title/value remain in the dossier. Save writes `custom_fields` to the same PATCH as the board and the relay section · `tests/unit/inbox-fields-lead.test.tsx` |
-| J4.37 | **Marking as lost offers the reasons for the FUNIL** (#918) | the window lists `settings.lost_reasons` of the card's pipeline, rejects in "Other" the text that the trigger would deny (22023) and says where to register a new reason; confirm writes the reason with the operator text · `tests/e2e/pipeline-loss-reasons.spec.ts` (SPECS_PARTE_1) + `tests/unit/kanban-motivos-de-perda-do-funil.test.tsx` (9 cases). Evidence: `evidence/motivos-de-perda-do-funil/` |
+| J4.37 | **Marking as lost offers the reasons for the FUNIL** (#918) | the window lists `settings.lost_reasons` of the card's pipeline, rejects in "Other" the text that the trigger would deny (22023) and says where to register a new reason; confirm writes the reason with the operator text · `tests/e2e/pipeline-loss-reasons.spec.ts` (SPECS_PARTE_1) + `tests/unit/kanban-reasons-of-pipeline-loss.test.tsx` (9 cases). Evidence: `evidence/motivos-de-perda-do-funil/` |
 | J4.40 | ✅ **"Extra loss reasons" for the ORGANIZATION has left the screen** | The field recorded `organizations.settings.lost_reasons_extra`, which no one read: `fn_validate_lost_reason_required` accepts canonical ∪ `crm_pipelines.settings.lost_reasons`, and the lose window reads the pipeline by `useMotivosDePerdaDoFunil`. Of the two outputs that this item recorded — the trigger unite organization ∪ pipeline, or the leave field —, the second was taken: maintaining two almost homonymous fields, one that is valid and one that is not, costs more than the reach per organization delivered, and the reason for loss is pipeline vocabulary (this is what the loss report groups). The data already recorded remains on the line, untouched, and becomes reachable again if the other output is chosen one day |
 | J4.39 | **Batch tag offers tags that already exist** (#852, item 3) | The "Tag…" menu lists up to 10 tags for the board's leads and typing filters. ⚠️ Defect found IN SCREENING and measured in jsdom: the Radix menu typeahead stole focus from the field on the first key (typing "goo" left "g" in the field) and Enter applied the MENU tag to all selected · `tests/unit/tag-em-lote-mostra-existentes.test.tsx` (4 cases, one of them at the point of use). **Screen test missing**: open the board with ≥12 different tags, select 2 cards, type a new tag that starts like an existing one and check the entire text in the field |
-| J4.38 | **Delete a card from the card menu itself, including on touch** (#910) | the actions button is visible without hover on a touch device (COMPUTED opacity, not the `className` string) and the menu has "Delete", which opens the `AlertDialog` of the destructive doctrine · `tests/e2e/batch-in-pipeline-board.spec.ts` (touch block) + `tests/unit/kanban-card-excluir.test.tsx` (5 cases). Evidence: `evidence/excluir-card-no-toque/` |
+| J4.38 | **Delete a card from the card menu itself, including on touch** (#910) | the actions button is visible without hover on a touch device (COMPUTED opacity, not the `className` string) and the menu has "Delete", which opens the `AlertDialog` of the destructive doctrine · `tests/e2e/batch-in-pipeline-board.spec.ts` (touch block) + `tests/unit/kanban-card-delete.test.tsx` (5 cases). Evidence: `evidence/excluir-card-no-toque/` |
 | J4.42 | **The archived pipeline has a back door** (#979) | The "Archived Funnels (N)" drawer appears CLOSED on the Funnels screen, opens with a click, and from there the pipeline returns to the live list (surviving the reload) or is deleted once and for all with the confirmation panel. The two assertions that prevent regression: the archived **does not** appear in the work list **nor in the import destination selector** (the leak that the PRs #941/#944 took from other screens), and whoever is `agent` does not see the drawer or the name of the archived pipeline. `tests/e2e/archived-pipeline-return-through-screen.spec.ts` (SPECS_PARTE_4) + `tests/unit/archived-pipeline-return-path.test.ts` (4 cases, the route rule). The spec records measurements (`getBoundingClientRect`) and captures at `.superpowers/evidence/funil-arquivado-volta/`. ⚠️ **WRITTEN IN THIS DELIVERY AND NOT YET EXECUTED** — no job has invoked it so far, and local greenery doesn’t exist either; The first round of `e2e` decides. If she fails due to the environment, her place is `FORA_DO_CI` WITH the reason measured, never a preventive exclusion |
 | J4.41 | **Drag the same card twice in a row** (#916, PR #919) | the second drag, done right after the first and with the frame refetch held (the slow network of a distant VPS), responds `200` and the card reaches the third stage, without the warning "modified by another user" and without reloading the page; the bank holds the final stage. `tests/e2e/kanban-owner-filter.spec.ts`, own hopper, dragging by `@hello-pangea/dnd` keyboard (executed 2026-09-16, `baseline.sql` cool environment). Evidence: `evidence/drag-two-times/01-first-after.png` (the card in the second stage, after the first drag) and `evidence/drag-two-times/02-second-after.png` (in the third, after the second) |
 | J4.43 | **Move steps through the card menu, on your cell phone** ("Move to…") | the spec snakes, at 390px: the "⋯" button hits 21px from the center (44px area, for `elementFromPoint`), each menu step is ≥44px, the card enters at the END of the entire step and the loss step opens the reason window before any `POST /move`; dragging to loss also opens the window, and the reopened business does not reuse the reason for the previous loss. Spec: `tests/e2e/qa-l12-pipeline.spec.ts` (touch block and #935 path 2), unit `tests/unit/mover-etapa-pelo-menu.test.tsx` |
@@ -273,7 +273,7 @@ fixes are in this branch's own commits — search for the words below in
 |---|------|-------------|
 | J5.1 | Admin invites attendant via UI (without Resend) | UI tells the truth + accept_url copiable |
 | J5.2 | Guest opens link, creates session, accepts | become an agent member, go to inbox |
-| J5.3 | Attendant sees ONLY the queue + your conversations | RLS scope in practice; media reading is also exercised via the real route at `tests/e2e/inbox-scope.spec.ts`, with synthetic resources. **Execution confirmed:** [CI 2026-10-26, part 1](https://github.com/melgarafael/DeskcommCRM/actions/runs/40415056701/job/121895249691), media case in 5.5s, no repeat. The route test with Storage stunt is at `tests/unit/midia-da-mensagem-isolamento.test.ts` |
+| J5.3 | Attendant sees ONLY the queue + your conversations | RLS scope in practice; media reading is also exercised via the real route at `tests/e2e/inbox-scope.spec.ts`, with synthetic resources. **Execution confirmed:** [CI 2026-10-26, part 1](https://github.com/melgarafael/DeskcommCRM/actions/runs/40415056701/job/121895249691), media case in 5.5s, no repeat. The route test with Storage stunt is at `tests/unit/message-isolamento-media.test.ts` |
 | J5.4 | Attendant makes a claim during a conversation in the queue | claim ok; 2nd attendant taking friendly 409 |
 | J5.5 | Transfer conversation to colleague | immediate, unread counter resets for new owner |
 | J5.6 | Attendant tries to see billing/api-tokens | 403 friendly page |
@@ -1269,7 +1269,7 @@ list substitutes. Contract in [pre-go-live-whatsapp](../specs/pre-go-live-whatsa
 |---|---|---|---|
 | J20.20 | Register testers before first contact | Only the listed phone is eligible, even if another contact is authorized by origin | `tests/invariants/pre-go-live-channel.test.ts`, `gate.test.ts`, `consulta-supabase.test.ts`, `drain.test.ts` |
 | J20.21 | Administrator saves, reloads, removes, opens and returns to the test | Persistent list by channel, empty list blocks all, opening requires confirmation | `tests/e2e/pre-go-live-whatsapp.spec.ts`, real auth and banking, desktop and mobile |
-| J20.22 | Close the channel during response generation | Sink does not send automatically; human response remains permitted | `tests/unit/messages-handler-desfechos.test.ts` |
+| J20.22 | Close the channel during response generation | Sink does not send automatically; human response remains permitted | `tests/unit/messages-handler-outcomes.test.ts` |
 | J20.23 | Remove tester pending response | Watchdog rereads the list and fails the message without reaching the transport; reading error also does not send | `tests/invariants/agent-watchdog.test.ts` with real HTTP database and receiver; `session-reconciler.test.ts` |
 
 **Remaining debt:** `campanhas_whatsapp` editor and allowlist activation
@@ -1464,7 +1464,7 @@ panel suspended and reactivated companies.
 | Hub: operating company returns to `/app`, invalid request drops on the list, failed reading launches | `app/account-suspended/page.test.tsx` | unit |
 | The reactivation notice only goes to the Inbox for those who respond, and never by reference | `lib/ai/inbox-destination.test.ts` | unit |
 | The scheduler skips the follow-up of the stopped company, in the real Postgres | `tests/invariants/cron-org-stop.test.ts` | test:db |
-| The calendar reminder does not go out or open a conversation for the stopped company | `tests/unit/lembrete-pula-org-parada.test.ts` | unit |
+| The calendar reminder does not go out or open a conversation for the stopped company | `tests/unit/reminder-skips-org-stop.test.ts` | unit |
 | Suspension in the middle of sending does not pause prospecting or remove the recipient from the campaign | `tests/unit/prospecting-worker.test.ts`, `tests/unit/suspensao-nao-dispara-campanha.test.ts` | unit |
 | Anyone who has read-only access to the panel and is a regular member of a company does not delete its data | `tests/unit/zona-de-perigo-apaga-so-a-propria-org.test.ts` | unit |
 
@@ -1506,7 +1506,7 @@ they record `platform_config.MODULO_COBRANCA='ligado'` directly into the bank vi
 | AI ceiling of the plan at Postgres real; org budget does not reflect plan warning | `tests/invariants/plan-cap.test.ts` | test:db |
 | Notice of the plan and notice of the budget coexist without retracting each other | `tests/invariants/billing-notice-of-plan-and-of-budget.test.ts` | test:db |
 | AI ceiling of the plan: own key never blocks; exempt purpose follows; `AI_BUDGET_ENFORCEMENT=off` hang up | `lib/agent-engine/edge/llm/budget.test.ts` | unit |
-| The living map mirrors neighboring maps and no piece is an island | `tests/unit/mapas-de-arquitetura.test.ts` | unit |
+| The living map mirrors neighboring maps and no piece is an island | `tests/unit/architecture-maps.test.ts` | unit |
 
 **Evidence** (generated by PARTE_6 e2e in CI and versioned from the artifact
 `evidencia-parte-6`): `evidence/billing-plans-and-limits/admin-billing-plans.png`,
@@ -1545,7 +1545,7 @@ It is P0 because it is the first impression of those who install it to sell: if 
 | In the hub, "I've already paid" without paying does not reactivate; pay the reactive invoice alone, without a burst, with a review item | ditto | CI |
 | The double and the adapter speak the same language (headers, idempotence, basil forms, warning signature) | `tests/unit/billing-duble-utterance-to-language-of-adaptador.test.ts` | unit |
 | The test base is only valid in loopback and with the app in loopback | `lib/billing/providers/test-base.test.ts` | unit |
-| The living map has the money path from end to end | `tests/unit/mapas-de-arquitetura.test.ts` | unit |
+| The living map has the money path from end to end | `tests/unit/architecture-maps.test.ts` | unit |
 
 **Not covered by the screen:** publication (exchange of test key for production key, D-7); "Become exempt" with a live signature at the provider; the warning of 80% of the AI cap; the email for notifications (fresco does not have sending configured, and the checklist shows this); the cancellation of redacted org. Where they are proven: in the unit tests of the routes and the ruler (`lib/billing/dunning.test.ts`, `lib/billing/state.test.ts`) and in the invariants of PR 3a. The suspension uses indented dates in the bank, not fake clock: cron and ruler run with the real `now()`.
 
@@ -1607,7 +1607,7 @@ It is P0 because it is the first charge from those who sell to Brazilian custome
 | Cancel shows "You maintain access until DD/MM", the end of the paid period, read with `includeDeleted` | ditto | CI |
 | The /v3 dialect of the double and the adapter speak the same language: civil dates at the end of the day in SP, `existe` only with confirmed payment, future pendings generated after a payment in the double (the sandbox generates 1 at creation, measured; the background cadence was not measured), `nextDueDate` ≠ end of payment, storage of `trocarPlano` and the future pending with the new value, `includeDeleted`, automatic and manual webhook, key only in header, own User-Agent, production key that never leaves for the double | `tests/unit/billing-duble-utterance-to-language-of-asaas.test.ts` | unit |
 | The traps in §6.2, one per case: leaked token, charge generated 40 days before, removed without `includeDeleted`, exchange with future pending, change of day in SP | `lib/billing/providers/asaas.test.ts` | unit |
-| The live map has Asaas in the same slot | `tests/unit/mapas-de-arquitetura.test.ts` | unit |
+| The live map has Asaas in the same slot | `tests/unit/architecture-maps.test.ts` | unit |
 | The real sandbox: the two bases, the User-Agent, the API webhook (or the manual) and the reconnection with the same URL, `includeDeleted`, the dates, the `nextDueDate` in addition to all the charges generated, how many are born straight away, the notifications from Asaas and the alphanumeric CNPJ | `scripts/smoke-asaas.ts` | outside the CI (owner's key); blocks the merge |
 
 **Not covered by screen:**
@@ -1719,7 +1719,7 @@ Spec: `tests/e2e/inbox-source-ad.spec.ts`.
 | # | Case | Expectation | Result |
 |---|------|-------------|-----------|
 | J46.1 | Open the conversation of those who came from one ad and returned for another | each click bubble has YOUR ad card, with the uploaded image (`naturalWidth > 0`) and the link; the panel shows the original ad and «Returned by another ad» with the second; cards fit in column (`boundingBox`) | **PASS screen** — Evidence: `evidence/inbox-source-ad/01-ad-in-bubble-and-in-dashboard.png` |
-| J46.2 | Message received with one click, in the three transports (intermediate, direct official, QR) | `metadata.anuncio` with title, text, id, link and thumbnail; no `ctwa_clid` nor raw payload; without an ad, the key doesn't even appear; the first touch of contact remains stamped as before | **PASS (unit)** — `tests/unit/mensagem-guarda-o-seu-anuncio.test.ts` |
+| J46.2 | Message received with one click, in the three transports (intermediate, direct official, QR) | `metadata.anuncio` with title, text, id, link and thumbnail; no `ctwa_clid` nor raw payload; without an ad, the key doesn't even appear; the first touch of contact remains stamped as before | **PASS (unit)** — `tests/unit/message-guard-the-its-ad.test.ts` |
 | J46.3 | Ad address that is not `https:` (`javascript:`, `data:`, `http:`) | does not reach `href` nor `src` | **PASS (unit)** — `tests/unit/visible-ad-in-inbox.test.tsx` |
 
 ## J56 — Follow AI on your cell phone `[P1]` (2026-10-23)
@@ -2280,7 +2280,7 @@ only what appears without a truly connected channel.
 | J57.5 | Proposal sent to 390px | «Mark as accepted», «Mark as rejected» and «Review this proposal» between 15 and 375px | to measure (CI) |
 | J57.6 | Meta Ads without account at 390px | the `<main>` does not roll to the side (the `-m-6` follows the `p-4` of the `<main>`) | to measure (CI) |
 | J57.7 | Billing at 390px and 1280px | the launch line becomes a card; «Pay» and «×» with ≥ 44×44px, within the screen, without one covering the other; at 1280px the line returns to `table-row` and «Pay» returns to text | class checked (unit) `tests/unit/pagar-e-remover-sao-alvos-separados.test.tsx`; geometry to measure (CI) |
-| J57.8 | Campaign name in Meta Ads | the 1st column and the name within it stop at 9rem below `md` and return to 22rem above | class checked (unit) `tests/unit/meta-ads-connect-rate-na-tela.test.tsx`; geometry to be measured (CI) — today's spec doesn't make it to the table: without account Meta in the CI it doesn't appear |
+| J57.8 | Campaign name in Meta Ads | the 1st column and the name within it stop at 9rem below `md` and return to 22rem above | class checked (unit) `tests/unit/meta-ads-connect-rate-in-screen.test.tsx`; geometry to be measured (CI) — today's spec doesn't make it to the table: without account Meta in the CI it doesn't appear |
 
 ## J62 — Choose the model who writes the follow-up `[P2]` (2026-11-03)
 
@@ -3598,7 +3598,7 @@ passage SHUTS the AI, it is almost always the last event when the person arrives
 **Found from this wave, and not from the product:** `docs/architecture/escalation-human-cycle.architecture.json`
 was on `main` of the branch **with committed merge conflict markers** (`<<<<<<< HEAD`
 on lines 422 and 910, from merge `f7523adc5`). The file was not valid JSON and
-`tests/unit/mapas-de-arquitetura.test.ts` was **red in 5 cases** since then.
+`tests/unit/architecture-maps.test.ts` was **red in 5 cases** since then.
 Resolved by the UNION on both sides, with the edges on the `feat/casos-vivos` side renumbered
 (`e75`–`e83` → `e81`–`e89`) because the ids collided. 121/121 later.
 
@@ -3818,7 +3818,7 @@ Migration 0442. **No screen spec, and it is stated:** what changes is what arriv
 ### Continued Conversions: Named Links (09/27/2026)
 
 - [P1] Settings → Conversions → Trackable links: create, reload, edit/deactivate, copy link/script and verify installation.
-- Unit: `tests/unit/links-rastreaveis.test.ts`, `tests/unit/links-rastreaveis-action.test.ts`, `tests/unit/script-do-site.test.ts` cover capture, fallback, tenant, MFA and compatibility.
+- Unit: `tests/unit/links-trackable.test.ts`, `tests/unit/links-trackable-action.test.ts`, `tests/unit/script-do-site.test.ts` cover capture, fallback, tenant, MFA and compatibility.
 - Bank: `tests/invariants/links-trackable-isolados.test.ts` covers ACL and composite FK; local execution pending due to absence of Docker.
 - Visual proof in cool environment and actual shipping to Google/Meta still pending; Units do not replace these acceptances.
 
@@ -3934,12 +3934,12 @@ Spec: `tests/e2e/maps-in-providers.spec.ts`.
 | J40.1 | Admin pastes the key and saves | the bank keeps the ENCRYPTED key and the last 4; the screen shows «Saved key ···XXXX», clears the field, and the key does not appear in the HTML | **PASS screen** — Evidence: `evidence/triage-16set-l12/maps-01-key-pasted.png` |
 | J40.2 | «Test» with key refused by Google | the screen explains the refusal (API not enabled × key refused are different messages), it never «Worked» | **PASS screen** — Evidence: `evidence/triage-16set-l12/maps-02-test-explains-to-rejection.png` |
 | J40.3 | Remove the key | the line leaves the bank and the card returns to «No key» | **PASS through the screen** |
-| J40.4 | Pin received with key / without key / Google out | body with «… (approx.)» / body identical to the one before and no call to Google / body from before | **PASS (unit)** — `tests/unit/mapas-pino-com-endereco.test.ts` |
+| J40.4 | Pin received with key / without key / Google out | body with «… (approx.)» / body identical to the one before and no call to Google / body from before | **PASS (unit)** — `tests/unit/maps-pin-with-address.test.ts` |
 | J40.5 | The table is not served by PostgREST | `anon`/`authenticated` no privilege, `permission denied`, RLS on no policy | **PASS (invariant)** — `tests/invariants/credential-of-maps-and-server-side.test.ts` |
-| J40.6 | What Google says × the address noted on 8 confirmed orders (28/09/2026, in a real installation) | municipality 8/8, region 8/8, locality 7/8 (in the rural area it became a village), street 3/5, neighborhood 1/8, interpolated number → the city is the MUNICIPALITY; neighborhood and number do not come out | **MEASURED in production** (outside this repository); rule in `tests/unit/mapas-pino-com-endereco.test.ts` |
+| J40.6 | What Google says × the address noted on 8 confirmed orders (28/09/2026, in a real installation) | municipality 8/8, region 8/8, locality 7/8 (in the rural area it became a village), street 3/5, neighborhood 1/8, interpolated number → the city is the MUNICIPALITY; neighborhood and number do not come out | **MEASURED in production** (outside this repository); rule in `tests/unit/maps-pin-with-address.test.ts` |
 | J40.7 | The pin with the approximate address, opened in the conversation by the team | the pin card shows «Street, City, State (approx.)», with the entire text in `title` (the card cuts with …) and tapping opens the COORDINATES on the map | **PASS screen** — Evidence: `evidence/triage-16set-l12/maps-03-pin-in-conversation.png` |
 | J40.8 | The intermediated channel event arrives WITHOUT `metadata.location` (the case of 09/24/2026; measured 09/29/2026: the API search gave a timeout within the request) | the message enters with the marker, without any call to the provider within the webhook request, and requests a new search (`message.location_retry_requested`); 5 s later — before the agent's shift —, and every 2 min up to 15, search the API and write type `location` + link (+ approximate address with key); never demotes a pin that already has coordinates; gives up without becoming an incident | **PASS (unit)** — `tests/unit/pino-reintento.test.ts`, `tests/unit/channel-ingest-zernio.test.ts` |
-| J40.9 | The brokered channel event brings `metadata.location` (measured 10/27/2026: 50 of 50 pins in 30 days; 29 of 129 pin deliveries had exceeded the provider's 5s while the fetch was being done on the request) | records type `location`, link and name/address directly from the webhook, without asking the provider; only the approximate address of Google (with key) runs in the request | **PASS (unit)** — `tests/unit/channel-webhook-zernio.test.ts`, `tests/unit/channel-ingest-zernio.test.ts`, `tests/unit/mapas-pino-com-endereco.test.ts` |
+| J40.9 | The brokered channel event brings `metadata.location` (measured 10/27/2026: 50 of 50 pins in 30 days; 29 of 129 pin deliveries had exceeded the provider's 5s while the fetch was being done on the request) | records type `location`, link and name/address directly from the webhook, without asking the provider; only the approximate address of Google (with key) runs in the request | **PASS (unit)** — `tests/unit/channel-webhook-zernio.test.ts`, `tests/unit/channel-ingest-zernio.test.ts`, `tests/unit/maps-pin-with-address.test.ts` |
 
 ### External data — what the assistant can see
 
@@ -4008,7 +4008,7 @@ Spec: `tests/e2e/inbox-message-by-template.spec.ts`.
 | # | Case | Expectation | Result |
 |---|------|-------------|-----------|
 | J60.1 | Open a conversation with a template message and a text message | the model bubble has the stamp «Model of WhatsApp · <nome>» and the list «Options sent to customer» with the buttons in order; the text one, neither; the options fit in the balloon (`boundingBox`) | **Spec written, not run locally** — proof on the screen remains with the CI (`SPECS_PARTE_7`); the capture comes out in `evidence/inbox-mensagem-por-modelo/` |
-| J60.2 | Send model with buttons / mirrorless / plain text with forged buttons at `metadata` | records the definition buttons, in the order / does not record anything and sends / does not record anything (the input `metadata` does not speak for the buttons) | **PASS (unit)** — `tests/unit/messages-handler-canal-intermediado.test.ts` |
+| J60.2 | Send model with buttons / mirrorless / plain text with forged buttons at `metadata` | records the definition buttons, in the order / does not record anything and sends / does not record anything (the input `metadata` does not speak for the buttons) | **PASS (unit)** — `tests/unit/messages-handler-channel-brokered.test.ts` |
 | J60.3 | Template message sent before this version (no engraved buttons) | just the seal, no list | **PASS (unit)** — `components/inbox/MessageBubble.test.tsx` |
 
 ## J50 — Resend a failed message `[P0]` (2026-10-21)

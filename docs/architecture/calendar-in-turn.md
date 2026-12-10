@@ -66,7 +66,7 @@ Reproducible Tests:
 
 - `tests/unit/calendar-slots-locais-in-turn.test.ts`: zones, daylight saving time,
 re-reading, lack of reservation and consultation failure.
-- `tests/unit/mcp-escrita-de-agenda-tem-horario-local.test.ts`: local contract
+- `tests/unit/mcp-write-of-calendar-has-time-local.test.ts`: local contract
 of the results and conservation of refusals, situation and moments.
 - `tests/invariants/calendar-current-in-closing.test.ts`: complete engine with
 PostgreSQL disposable, change during shift and persisted checkpoint.

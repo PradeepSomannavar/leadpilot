@@ -515,7 +515,7 @@
       "title": "A aresta que o gate dos mapas obrigou a existir",
       "items": [
         "o node do inbox tinha UMA aresta, só de entrada: a tela DENUNCIAVA o vazamento e não deixava resolver",
-        "`tests/unit/mapas-de-arquitetura.test.ts` reprovou com 'inbox com menos de 2 arestas — é ilha pelo invariante 1'",
+        "`tests/unit/architecture-maps.test.ts` reprovou com 'inbox com menos de 2 arestas — é ilha pelo invariante 1'",
         "o remédio não era afrouxar o gate: era `PATCH /v1/demandas/:id` e o botão no painel, fechando o invariante 4 no lugar onde a pessoa já está"
       ]
     }

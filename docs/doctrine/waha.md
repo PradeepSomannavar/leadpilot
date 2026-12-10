@@ -28,7 +28,7 @@ in effect without relying on this line:
   `tests/unit/opt-out-deteccao.test.ts`.
 The Jev (`lib/ai/decision/requests.ts`) is only asked where this rule said no, and never blocks
 nobody — at most opens a notice in the Central ("Warn the team"): the rule remains the only one that blocks
-  (cerca: `tests/unit/jev-nunca-cala-bloqueia-nem-responde.test.ts`).
+  (cerca: `tests/unit/jev-never-silences-blocks-nor-replies.test.ts`).
 - Media: upload to Supabase Storage first, pass URL to WAHA (not inline base64)
 - Multi-device: sign `message.any` (not just `message`); treat `fromMe=true` without duplication
 - Groups: **only those connected** enter Connections › Groups (`channel_session_groups`). The linked group becomes a conversation `is_group` with a contact `kind = 'whatsapp_group'` that never enters the pipeline, list, campaign or AI; the sender is `p.author` (never `p.from`), recorded at `messages.metadata.group_sender` (`lib/messaging/group-sender.ts`). For group conversations, the bank issues `message.group_received`, not `message.received`, and automatic routing skips the group. The filter `ignore.groups` of WAHA is a property of this functionality (`definirRecebimentoDeGrupos`); compatibility and convergence do not touch it. Spec: `docs/superpowers/specs/2026-09-23-groups-in-inbox-design.md`

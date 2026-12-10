@@ -158,7 +158,7 @@ export function InboxFilters({ value, onChange, filas: queuesOfOrganization }: P
    * adotar atropelaria quem continuou digitando.
    *
    * ⚠️ O QUE O TESTE ALCANÇA, E O QUE NÃO. Tirar este efeito reprova o primeiro
-   * caso de `tests/unit/limpar-filtros-limpa-o-campo.test.tsx` — medido. Já a
+   * caso de `tests/unit/clear-filters-clears-the-field.test.tsx` — medido. Já a
    * marca lá embaixo, no timer, NÃO é alcançada por teste determinístico: ela
    * defende a corrida entre o timer disparar e este efeito rodar, e nessa fresta
    * o teste nunca consegue digitar. Medido também: sabotá-la deixa os dois casos

@@ -206,7 +206,7 @@ integration ("Vendaval") whose status is **TO BE CONFIRMED** — the README **no
 - `docs/architecture/` brings together JSON maps and their available renders. Consult the
 [map catalog](architecture/README.md) and the directory files; the count
 changes with deliveries. The doctrine requires representing new parts and their relationships,
-and `tests/unit/mapas-de-arquitetura.test.ts` checks the form and types of the runtime.
+and `tests/unit/architecture-maps.test.ts` checks the form and types of the runtime.
 This gate alone does not prove that every functionality has a map.
 - `docs/growth/` (3 docs) and `docs/brand/` (1) were not read in detail — sorted by
 folder name, therefore **INFERRED**.

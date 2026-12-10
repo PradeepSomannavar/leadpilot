@@ -436,7 +436,7 @@ repo doctrine, introduced by me and I won't catch it for anything.
 
 | Layer | Where | What only she catches |
 |---|---|---|
-| Unitary | `tests/unit/mcp-retencao-tools.test.ts` | that the filter is **issued**, in the 7 readings |
+| Unitary | `tests/unit/mcp-retention-tools.test.ts` | that the filter is **issued**, in the 7 readings |
 | Code Probe | `tests/probe-radar-isolamento-orgs.ts` | that the filter **really separates**, with 2 real tenants |
 
 The probe did not become `test:db` invariant for a measured reason:
@@ -739,7 +739,7 @@ happy. That's why:
 
 - `tests/probe-inbox-fits-in-screen.ts` — real measurement, in a browser, in the 5
 widths. **Does not run on CI.**
-- `tests/unit/inbox-header-nao-trava.test.tsx` — ratchet that rotates on the IC. Look
+- `tests/unit/inbox-header-not-lock.test.tsx` — ratchet that rotates on the IC. Look
 CLASS, not pixel, and this is written in its header: gets the regression
 specific (someone return `shrink-0` "so the buttons don't break") and nothing
 furthermore.
@@ -864,7 +864,7 @@ thing.
 tracks, with the **three deliberate non-bindings** and the declared loopback.
 
 But the maps **didn't go through any gate**, and DoD item 13 calls for "new part
-with ≥2 edges". Without verification this is honor. `tests/unit/mapas-de-arquitetura.test.ts`
+with ≥2 edges". Without verification this is honor. `tests/unit/architecture-maps.test.ts`
 covers silent failure modes: edge to nonexistent id, node in lane
 non-existent, `mainPath` citing dead id, and orphan part. It is **structural** — no
 judges whether the map describes the reality of the code, and this is written in the header

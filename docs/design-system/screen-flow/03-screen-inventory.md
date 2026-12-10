@@ -204,7 +204,7 @@ date: 2026-04-28
 ## Resumo
 
 Contados, não estimados. Os `~` saíram: os números abaixo são derivados das tabelas acima
-por `scripts/screen-inventory.ts` e vigiados por `tests/unit/inventario-de-telas.test.ts`
+por `scripts/screen-inventory.ts` e vigiados por `tests/unit/screen-inventory.test.ts`
 — mexer numa tabela sem mexer aqui reprova o `verify`.
 
 - **Total de telas únicas**: 95 (algumas têm sub-states relevantes mas mesma rota)
@@ -229,7 +229,7 @@ meses de construção. É defeito quando ninguém escreve, e era esse o estado a
 ### Planejado e ainda não construído (42 rotas)
 
 Catraca: esta lista **só encolhe**. Rota daqui que passar a existir no disco reprova
-`tests/unit/inventario-de-telas.test.ts` até ser apagada — é assim que a lista não vira
+`tests/unit/screen-inventory.test.ts` até ser apagada — é assim que a lista não vira
 ficção. Acrescentar linha nova é legítimo (o plano pode crescer); deixar linha curada é que
 não.
 

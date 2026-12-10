@@ -209,7 +209,7 @@ describe("motivesDoFunil (the reading ruler)", () => {
     const root = process.cwd();
     for (const file of [
       "hooks/kanban/usePipelineLossReasons.ts",
-      "tests/unit/kanban-motivos-de-perda-do-funil.test.tsx",
+      "tests/unit/kanban-reasons-of-pipeline-loss.test.tsx",
     ]) {
       expect(readFileSync(join(root, file), "utf8"), file).toContain("boardKey(");
     }

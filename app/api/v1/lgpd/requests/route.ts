@@ -25,7 +25,7 @@ const querySchema = z.object({
 
 /**
  * The row's SLA BUCKET comes from `computeSlaBucket` in `lib/lgpd/sla-bucket.ts` —
- * a pure function tested in `tests/unit/lgpd-prazo-e-dia-civil.test.ts`.
+ * a pure function tested in `tests/unit/lgpd-deadline-and-day-civil.test.ts`.
  */
 
 export async function GET(req: NextRequest): Promise<Response> {

@@ -128,7 +128,7 @@ A feature that answers "none" to *who I feed* or *where I appear on screen* is a
 
 Doctrine is only navigable and monitorable if materialized visually. Two artifacts keep the system readable:
 
-- **archify** (`docs/architecture/`) — curated system, agent shift, and flywheel diagrams. **Source of truth = the `.json`, and it is only them that moves.** A new piece enters the map **with ≥2 edges** before the merge, and `tests/unit/mapas-de-arquitetura.test.ts` checks the internal coherence of all of them.
+- **archify** (`docs/architecture/`) — curated system, agent shift, and flywheel diagrams. **Source of truth = the `.json`, and it is only them that moves.** A new piece enters the map **with ≥2 edges** before the merge, and `tests/unit/architecture-maps.test.ts` checks the internal coherence of all of them.
 
   > ⚠️ **DO NOT "re-render with archify".** This line told you to do this and the instruction was false: measured with archify 2.11.0, **only `agent-turn.workflow.json` is valid**. The `*.architecture.json` are rejected in both ways — the `node.type` we use are outside the enum, several `col` exceed 5, and the `dot` on the cards too. Anyone who followed the instruction would receive a schema error and conclude that they messed up something. Detail measured in [`../architecture/README.md`](../architecture/README.md).
 - **graphify** (`graphify-out/`) — deterministic graph of the entire repo (nodes, communities, edges). Use `graphify query "<pergunta>"` to find islands and orient yourself before reading sources.

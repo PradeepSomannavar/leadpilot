@@ -598,7 +598,7 @@ result is `waha_not_configured`, **not** `missing_phone_number`.
 
 - [ ] **Task 4a — the safety net (no production lines change)**
 
-Create `tests/unit/messages-handler-desfechos.test.ts` with **one case per outcome above**, written against the **current** code, with its own and lean fake `SupabaseClient`.
+Create `tests/unit/messages-handler-outcomes.test.ts` with **one case per outcome above**, written against the **current** code, with its own and lean fake `SupabaseClient`.
 
 Don't reuse the fake `automation-send-whatsapp.test.ts`: it drags `gov-helpers` and Postgres real. Duplicating test scaffolding is the right price for a test that runs on the CI in 2 seconds.
 

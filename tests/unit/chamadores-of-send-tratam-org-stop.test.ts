@@ -7,7 +7,7 @@ import { sourceFiles, relativePath } from "./helpers/scan-code";
 const HANDLES = "trata";
 
 const CALLERS: Record<string, string> = {
-  "app/api/v1/cron/agenda-reminder/route.ts": HANDLES, // tests/unit/lembrete-pula-org-parada.test.ts
+  "app/api/v1/cron/agenda-reminder/route.ts": HANDLES, // tests/unit/reminder-skips-org-stop.test.ts
   "app/api/v1/cron/task-reminder/route.ts": HANDLES, // app/api/v1/cron/task-reminder/route.test.ts (OrgNaoOperanteError in the WhatsApp catch)
   "lib/calendar/waitlist-offer-supabase.ts":
     "configDaEspera já nega a org parada antes de oferecer; se a suspensão chegar no meio, o aviso devolve false e a vaga é solta, sem nada gravado como enviado",

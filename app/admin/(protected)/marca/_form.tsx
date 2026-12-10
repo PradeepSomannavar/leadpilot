@@ -248,7 +248,7 @@ export function BrandingForm({
 
           Measured NOW, across the call sites of `branding()`: none is a client
           component (there is a ratchet in
-          `tests/unit/marca-sem-divergencia-de-hidratacao.test.tsx`). Login
+          `tests/unit/branding-without-hidratacao-divergence.test.tsx`). Login
           now uses `marcaDaSaida(null)` to follow the installation brand;
           signup, initial setup, and legal text still use the environment
           value.

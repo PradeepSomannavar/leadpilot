@@ -362,7 +362,7 @@ alter table public.agent_inbox_items
     -- entre duas chamadas calaria a IA sem nenhum sinal anterior.
     --
     -- Entra NESTA lista, e AQUI no fim, por duas razões distintas: bloco único
-    -- por constraint (#159), e porque `tests/unit/midia-nao-lida.test.ts` procura
+    -- por constraint (#159), e porque `tests/unit/media-not-read.test.ts` procura
     -- `'midia_nao_lida'` nos primeiros 2000 caracteres a partir do `add
     -- constraint` — um valor comentado inserido ACIMA dele empurra-o para fora da
     -- janela e reprova um teste que não tem nada a ver com o kind novo (medido:
@@ -392,7 +392,7 @@ alter table public.agent_inbox_items
     -- saem por `pointers_armados = 0` em silêncio — `active` na tela, morto no
     -- motor. Entra NESTA lista e no FIM dela, pelas duas razões de sempre
     -- (bloco único por constraint, #159; e a janela de 2000 caracteres que
-    -- `tests/unit/midia-nao-lida.test.ts` varre a partir do `add constraint`).
+    -- `tests/unit/media-not-read.test.ts` varre a partir do `add constraint`).
     'followup_sem_agente',
     -- (migration 0339, doc 11 decisão B) O canal de WhatsApp em modo de teste
     -- SEM número autorizado não responde a ninguém — e o esquecimento é o

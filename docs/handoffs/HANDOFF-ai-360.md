@@ -493,7 +493,7 @@ E2E             → 1 passed (tests/e2e/escalation-cycle.spec.ts)
 
 New tests (110 assertions in the 4 wave files):
 `tests/unit/escalation-resume.test.ts` (14),
-`tests/unit/mcp-escalacao-tools.test.ts` (20),
+`tests/unit/mcp-escalation-tools.test.ts` (20),
 `tests/unit/attendants-availability-route.test.ts` (4),
 `tests/invariants/escalation-human-cycle.test.ts` (16),
 `tests/e2e/escalation-cycle.spec.ts` (1 complete journey).
@@ -2245,7 +2245,7 @@ BUG-01 and BUG-02 above are already corrected with testing in this wave. BUG-03 
 - **Correction:** `motivoLegivel()` in `retorno-crm.ts` (the reason becomes just the WHY, with
   capital letter) and `encerramento.ts` becomes `Ganho` / `Perdido — <motivo>`. It's the standard
   that `stageChangeReason` already followed: the label names what, the reason tells why.
-- **Proof of the fix:** new block in `tests/unit/mcp-retencao-tools.test.ts` ("the text that appears in the
+- **Proof of the fix:** new block in `tests/unit/mcp-retention-tools.test.ts` ("the text that appears in the
   timeline") comparing reason against `ACTIVITY_LABELS`, and a new E2E case that reads the
   RENDERED dossier. Sabotaged (reason repeating the label): 2 members disapprove.
 

@@ -76,7 +76,7 @@ The proof that no one tried to render is in the directory itself: there is **one
 that of the only file that validates.
 
 This does not invalidate the other maps — they remain the source of truth in JSON, read by
-people and `tests/unit/mapas-de-arquitetura.test.ts`. But the README said "re-render" like
+people and `tests/unit/architecture-maps.test.ts`. But the README said "re-render" like
 if it were possible for everyone, and it is not: whoever followed the instruction in any of the others
 you would get a schema error and conclude that you messed up something.
 

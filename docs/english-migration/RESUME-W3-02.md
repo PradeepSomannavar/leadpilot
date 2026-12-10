@@ -527,8 +527,11 @@ patches accordingly; do not apply the older path-only versions.
   static scan is clean afterward. Typecheck/preservation exit 0:
   seven changed code files, zero non-literal or URL/route changes.
   No test suites run.
-- Next: chunk 048.
-- Four path-move chunks remain to accept (048–051), followed by
+- Chunk 048 accepted: 250 unit-test filename moves verified; static
+  reference scan clean. Typecheck/preservation exit 0: six changed
+  code files, zero non-literal or URL/route changes. No test suites run.
+- Next: chunk 049.
+- Three path-move chunks remain to accept (049–051), followed by
   final link cleanup and the W3-02 full verification gate.
 - The batch helper supports `W3_REVIEW_BEFORE_COMMIT=1`:
   it pauses after typecheck/audit/destination verification so reference

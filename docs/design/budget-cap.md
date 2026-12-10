@@ -60,7 +60,7 @@ migration weapons `'bloquear'` for orgs that **are already blocked today** by
 behavior, never creation. The exact and verifiable statement is: **no organization wins
 a blocking capacity that it did not already have**, and the only block that writes
 `'bloquear'` is labeled, scoped, and surveilled by a negative-controlled artifact test
-(`tests/unit/migracao-nao-arma-ninguem.test.ts`).
+(`tests/unit/migracao-not-arms-nobody.test.ts`).
 
 ### The six conjunctive conditions of blocking
 
@@ -645,7 +645,7 @@ in a column `NOT NULL`.
 --   * NENHUMA linha desta migration escreve `monthly_limit_cents`, EXCETO o bloco
 --     RESGATE abaixo — e ele é direção B->A, preservação, nunca criação.
 --
--- Vigiado por tests/unit/migracao-nao-arma-ninguem.test.ts (com controle negativo).
+-- Vigiado por tests/unit/migracao-not-arms-nobody.test.ts (com controle negativo).
 
 -- (1) DDL. Idempotente; re-aplicar é no-op. Linha existente recebe 'off' pelo
 --     próprio ALTER, sem UPDATE.
@@ -863,7 +863,7 @@ needs to be understood before proceeding.
 
 Today `grep -rn assertBudget tests/` returns **zero**: live enforcement never had a test,
 and the two files that quote `monthly_budget_cents`
-(`tests/unit/llm-calls-registra-falha.test.ts:37`,
+(`tests/unit/llm-calls-records-failure.test.ts:37`,
 `tests/unit/seam-respeita-o-binding.test.ts:51`) they only fix him at `null` for him **no**
 get in the way. A change in semantics today goes through `verify`, `invariants`,
 `build-and-size` and `e2e` green.
@@ -879,7 +879,7 @@ does not make `lib/env.ts` launch.
 (the case of schema). It's exactly the hole that the judge found in the winning design: the control lever.
 emergency bringing down the entire app.
 
-### 4.3 `tests/unit/migracao-nao-arma-ninguem.test.ts` — ARTIFACT test
+### 4.3 `tests/unit/migracao-not-arms-nobody.test.ts` — ARTIFACT test
 
 `tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts` template: measures the property **where it
 lives, in the text**.

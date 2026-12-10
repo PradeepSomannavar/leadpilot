@@ -26,7 +26,7 @@
 --     bloqueado pelo jsonb. Preservação, nunca criação. A afirmação conferível é
 --     "nenhuma organização ganha uma capacidade de bloqueio que já não tivesse".
 --
--- Vigiado por `tests/unit/migracao-nao-arma-ninguem.test.ts`, que mede a
+-- Vigiado por `tests/unit/migracao-not-arms-nobody.test.ts`, que mede a
 -- propriedade onde ela mora (no texto deste arquivo e do apêndice do baseline) e
 -- carrega controle negativo — sem ele, um detector quebrado deixaria este arquivo
 -- verde por não medir nada.
@@ -133,7 +133,7 @@ grant  execute on function public.fn_gasto_de_ia_do_mes(uuid)
 -- sintoma é o pior: o INSERT bate 23514, o `catch` fire-and-forget engole, e o
 -- operador simplesmente nunca vê o aviso). Cobrado por
 -- `tests/unit/kind-check-migration-x-baseline.test.ts` (igualdade valor a valor
--- com o baseline) e por `tests/unit/migrations-nao-encolhem-vocabulario.test.ts`.
+-- com o baseline) e por `tests/unit/migrations-not-encolhem-vocabulary.test.ts`.
 --
 -- No `baseline.sql` o valor novo entra DENTRO do bloco único desta constraint
 -- (regra da issue #159), nunca num bloco novo no fim do arquivo.
@@ -162,7 +162,7 @@ alter table public.agent_inbox_items
     'promise_unfulfilled',
     'contact_proposal_expired',
     -- O valor novo desta migration entra no FIM da lista, e não ao lado de
-    -- `budget_exceeded`: `tests/unit/midia-nao-lida.test.ts` procura
+    -- `budget_exceeded`: `tests/unit/media-not-read.test.ts` procura
     -- `'midia_nao_lida'` nos primeiros 2000 caracteres a partir do
     -- `add constraint` do baseline, e um valor comentado inserido acima dele o
     -- empurra para fora da janela (medido: offset 1532 -> 2275), reprovando um
@@ -178,7 +178,7 @@ alter table public.agent_inbox_items
 -- `supabase/migrations/20260814210000_0159_o_teto_que_vincula.sql` (o que o
 -- Supabase CLI aplica) e o FIM de `supabase/baseline.sql` (o que o kit self-host
 -- aplica, no `install.sh` e no `update.sh`).
--- `tests/unit/migracao-nao-arma-ninguem.test.ts` compara os dois textos: divergir
+-- `tests/unit/migracao-not-arms-nobody.test.ts` compara os dois textos: divergir
 -- significa que o self-hoster recebe um SQL diferente do que a migration afirma,
 -- e é justamente o par que ninguém confere lendo só um dos dois.
 

@@ -2579,7 +2579,7 @@ agent-turn.html  agent-turn.workflow.json  atualizacao-self-service.architecture
 
 **Suggestion:** - `docs/architecture/` **no longer a gap**: in addition to the agent-turn diagram, it brings together the living maps `*.architecture.json` required by item 13 of the DoD, with its own `README.md`. Check the coverage before stating that the doctrine is or is not being fulfilled: `ls docs/architecture/*.architecture.json | wc -l`.
 
-**Becomes test:** tests/unit/mapas-de-arquitetura.test.ts (already exists): add it("the index does not declare docs/architecture/ empty") — fail if docs/index.md matches /architecture\/` only contains/ while there is >1 file *.architecture.json
+**Becomes test:** tests/unit/architecture-maps.test.ts (already exists): add it("the index does not declare docs/architecture/ empty") — fail if docs/index.md matches /architecture\/` only contains/ while there is >1 file *.architecture.json
 
 
 ## `docs/runbooks/enable-packaging.md` — 9

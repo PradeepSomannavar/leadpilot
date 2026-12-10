@@ -679,7 +679,7 @@
  "arquivos:1163": [
   "lib/legal/country-profile.ts",
   "supabase/migrations/MANIFEST.md",
-  "tests/unit/manifest-cita-caminho-que-existe.test.ts"
+  "tests/unit/manifest-cites-path-that-exists.test.ts"
  ],
  "pr:1130": {
   "author": {
