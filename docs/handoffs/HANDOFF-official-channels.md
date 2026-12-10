@@ -5,7 +5,7 @@
 
 **Branch:** `feat/canais-oficial` · **Worktree:** `~/DeskcommCRM-canais`
 **Base:** `origin/main` @ `0ea9f4b` (clean tree, `0 0` against main at creation)
-**Plan:** `docs/superpowers/plans/2026-07-27-canais-seam-fases-0-2.md`
+**Plan:** `docs/superpowers/plans/2026-07-27-channels-seam-fases-0-2.md`
 **Doctrine:** `docs/doctrine/channel-restriction.md` + invariant 6 of `sistema-vivo.md`
 
 ---

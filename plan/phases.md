@@ -71,6 +71,6 @@ Axis 6 — the surface that Vendaval consumes. Leaves when:
 aware of queue/time.
 - `ai_dispatch_mode` in `organizations.settings` respected by the dispatcher.
 - Reading tools expose assignee/tags/stage/queue.
-- `docs/specs/14-contrato-governanca-agentes-externos.md` published with refs
+- `docs/specs/14-contract-governance-external-agents.md` published with refs
 `arquivo:linha` checked. **The `.approved` of this phase is the trigger for the FG phase
 of Vendaval.**

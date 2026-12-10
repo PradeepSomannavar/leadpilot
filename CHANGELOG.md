@@ -380,7 +380,7 @@ If you run DeskcommCRM on a VPS, **read the notes for the version you're upgradi
 
   Contribuição de @webtecnica, a partir da issue aberta por @hebervalverde (#4579).
 
-- **A cláusula de transferência internacional separa a sede do provedor do país que ele declara** O modelo da cláusula 9 do documento do operador (`docs/saas/contrato-e-lgpd.md`) dizia que o
+- **A cláusula de transferência internacional separa a sede do provedor do país que ele declara** O modelo da cláusula 9 do documento do operador (`docs/saas/contract-and-lgpd.md`) dizia que o
   conteúdo das conversas era processado "conforme a declaração de cada provedor, consultada em"
   uma data, para todos os provedores, quando só a DeepSeek tem país de processamento declarado com
   fonte. Agora cada linha diz o que é: a DeepSeek aparece com o país declarado e a data da consulta
@@ -2470,7 +2470,7 @@ If you run DeskcommCRM on a VPS, **read the notes for the version you're upgradi
     node --import tsx scripts/ops-count-prefix.ts --org <id-da-organização> --agent <id-do-agente> --dias 7
   ```
 
-- **O agente encerra o atendimento logo após a última mensagem, sem a chamada extra ao modelo** Depois de responder, o agente chamava o modelo mais uma vez só para encerrar o turno, uma chamada que não produz nada e, no turno medido, pesou perto de 38% dos tokens do turno. Com `AGENT_STOP_AFTER_FINAL_SEND`, ele pula essa chamada quando o modelo declara que a mensagem enviada é a última, nunca se ela anuncia algo ainda não feito (passar para a equipe, agendar retorno, verificar a agenda). O padrão é `on`, avaliado nos modelos medidos sem perda nas situações de risco (`docs/runbooks/parada-apos-envio.md`); `off` volta ao laço de sempre; `observe` só registra no traço do turno se o modelo marcaria a mensagem como final, para avaliar outro modelo antes de ligar. Vale só para resposta a mensagem do cliente: follow-up, resposta de caso, rascunho assistido e "Testar" não mudam. Para mudar o valor, edite o `.env` e reinicie o worker.
+- **O agente encerra o atendimento logo após a última mensagem, sem a chamada extra ao modelo** Depois de responder, o agente chamava o modelo mais uma vez só para encerrar o turno, uma chamada que não produz nada e, no turno medido, pesou perto de 38% dos tokens do turno. Com `AGENT_STOP_AFTER_FINAL_SEND`, ele pula essa chamada quando o modelo declara que a mensagem enviada é a última, nunca se ela anuncia algo ainda não feito (passar para a equipe, agendar retorno, verificar a agenda). O padrão é `on`, avaliado nos modelos medidos sem perda nas situações de risco (`docs/runbooks/stop-after-send.md`); `off` volta ao laço de sempre; `observe` só registra no traço do turno se o modelo marcaria a mensagem como final, para avaliar outro modelo antes de ligar. Vale só para resposta a mensagem do cliente: follow-up, resposta de caso, rascunho assistido e "Testar" não mudam. Para mudar o valor, edite o `.env` e reinicie o worker.
 
 - **A prospecção pode buscar empresas do Google Maps pela API da Scavio** Quem tem conta na Scavio pode apontar a busca da prospecção para ela, sem depender da Apify: a organização escolhe `scavio` em `organizations.settings.prospecting.provider` (ainda por SQL, sem tela) e salva a chave no mesmo campo de chave da tela de prospecção. A chave é conferida sem gastar crédito e fica cifrada como a da Apify. A busca traz até 20 empresas por página, que entram na campanha pelo caminho de sempre, com avaliação de site e prévia. Passo a passo em `docs/features/native-prospecting.md`. Nada muda para quem não escolheu: a Apify segue como padrão, sem variável nova na VPS. Crédito: @scavio-ai (#3960).
 
@@ -2893,7 +2893,7 @@ If you run DeskcommCRM on a VPS, **read the notes for the version you're upgradi
   lendo, a memória do contêiner do WAHA, o tamanho do diretório do store, o
   número de sessões e de mensagens guardadas, e o crescimento por 1000
   mensagens. Consulta que falha não vira contagem zero: o programa sai com
-  erro e diz o que não mediu. O doc `docs/medir-acervo-waha.md` traz a receita
+  erro e diz o que não mediu. O doc `docs/measure-archive-waha.md` traz a receita
   que roda numa VPS do kit e o que a medida significa para os `mem_limit` do
   compose (1280m do `waha`; 768m do `app`, onde roda o importe do histórico).
   Nenhuma medição real foi inventada: a tabela do doc segue vazia até alguém
@@ -5738,7 +5738,7 @@ If you run DeskcommCRM on a VPS, **read the notes for the version you're upgradi
 
 - **O gasto de IA com fotos, áudios e vídeos passa a aparecer em Uso de IA e em Execuções** Descrever foto, ler quadros de vídeo e transcrever áudio pelo modelo de conversa eram gastos que não apareciam; agora aparecem e somam no gasto do mês. O áudio do serviço de transcrição (`whisper-1` ou o da instalação) aparece sem valor e não conta para o limite.
 
-  **Confira o limite em Uso de IA depois de atualizar:** se "Parar a IA ao chegar no limite" está ligado, a IA pode parar mais cedo no mês do que parava, sobretudo onde chega muita foto. Com o limite atingido, a foto não é enviada ao provedor e a Central explica o motivo. Consultas prontas de custo e tempo de atendimento em `docs/runbooks/medir-custo-e-latencia-da-ia.md`.
+  **Confira o limite em Uso de IA depois de atualizar:** se "Parar a IA ao chegar no limite" está ligado, a IA pode parar mais cedo no mês do que parava, sobretudo onde chega muita foto. Com o limite atingido, a foto não é enviada ao provedor e a Central explica o motivo. Consultas prontas de custo e tempo de atendimento em `docs/runbooks/measure-cost-and-ai-latency.md`.
 
 - **Gemini 3.5 Flash-Lite disponível no seletor de modelos Google** Aparece no seletor dos agentes quando a instalação usa credencial Google, com ferramentas e visão, e o custo entra no teto pelo preço Standard do Google. Modelos já configurados não mudam e nenhum agente é publicado sozinho.
 
@@ -16374,7 +16374,7 @@ curl -fsSL https://raw.githubusercontent.com/melgarafael/DeskcommCRM/main/hostga
 ```
 
 Ele só lê e explica — não escreve, não reinicia, não atualiza. Se disser que está afetada,
-o passo a passo (com como voltar atrás) está em `docs/runbooks/remediar-worker-congelado.md`.
+o passo a passo (com como voltar atrás) está em `docs/runbooks/remediate-worker-frozen.md`.
 
 Fora isso, nada exige ação sua. Um `.env` antigo continua funcionando: as configurações
 novas têm valor padrão e o próprio `update.sh` as acrescenta.

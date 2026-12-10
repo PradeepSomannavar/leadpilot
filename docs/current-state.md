@@ -102,7 +102,7 @@ matches located in the repo):
   agent sends; RFC 9728/8414/7591/7636/8707/7009), optional delegate writing, revocation in
   closing and by LGPD. **Incomplete:** the callback does not reopen the turn (the next message of the
   customer already finds access); the organization's server is next door, as shared.
-  Guia: `docs/integration/mcp-oauth-por-contato.md`.
+  Guia: `docs/integration/mcp-oauth-per-contact.md`.
 - **Status of WhatsApp by integration** — optional module `status_whatsapp`, switched off at the factory
   (call `/admin/sistema`). The MCP `crm_publish_whatsapp_status` tool publishes image by
   `publishStatus` of the channel. Measured on 10/11/2026 on a real test number (WAHA NOWEB): the list of
@@ -339,7 +339,7 @@ status of the last commit from `main` — while the project was connected, a mes
    the real WhatsApp proof that the harness epic left open, or stabilize security
    (rate limit) first of all?
 2. Did Phase FG (Vendaval) go out of scope? `G6.approved` exists and the README no longer lists it
-   "Next." Are `docs/vendaval-fusion-plan.md` and `docs/vendaval-vps-deploy-comandos.md` still valid?
+   "Next." Are `docs/vendaval-fusion-plan.md` and `docs/vendaval-vps-deploy-commands.md` still valid?
 3. Human Cases Wave 7 and Inbox Multimodal waves 4–6 closed? The HANDOFFs have been archived
    at `docs/handoffs/`, which suggests yes, but the internal text still says PARTIAL.
 4. Have the Anthropic credential and Google AI Studio direct key been provided?

@@ -4,7 +4,7 @@
 -- trazido como MÓDULO OPCIONAL da instalação (`MODULO_FLUXOS_DE_ATENDIMENTO` em
 -- `platform_config`, 0341). Desligado, nada aqui é lido: o turno do agente não
 -- consulta roteiro nenhum. Plano e decisões em
--- `docs/superpowers/plans/2026-09-23-fluxos-de-atendimento.md`.
+-- `docs/superpowers/plans/2026-09-23-customer-service-flows.md`.
 --
 -- O PR do autor criava oito migrations e duas tabelas (`contact_flow_data`,
 -- `contact_flow_events`). Aqui não nasce tabela nenhuma, pela DIRC:

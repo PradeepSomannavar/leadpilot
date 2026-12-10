@@ -211,7 +211,7 @@ veto the rule Activity and write the message a second time; the second bar ends 
 1). With this, the phrase of the Activity changes, which today says that "the conversation moved on to the service
   humano" (`app/app/webhooks/_components/ActivityTab.tsx:203`), o sentido de
 `commercial_requires_human_sem_passagem` (today is the orchestrator's refusal) and the description in
-  `docs/specs/atendimento-comercial.md:15`.
+  `docs/specs/commercial-customer-service.md:15`.
 - **D2 (where to store the slashed text):** in the line `send_vetoed` that already exists (section 2).
 - **D3 (the agent passes on his own after the veto):** the system prevents, in the turn without
 pending customer message, that the barred subject becomes a case or passage (C16). The rule does not

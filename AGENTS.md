@@ -520,7 +520,7 @@ Lei completa em [`docs/doctrine/packaging.md`](docs/doctrine/packaging.md). O n�
 ## Extensões — se sua mudança muda comportamento
 
 Lei completa em [`docs/doctrine/extensions.md`](docs/doctrine/extensions.md); contrato vigente em
-[`docs/specs/extensoes-declarativas-v1.md`](docs/specs/extensoes-declarativas-v1.md). Declare o
+[`docs/specs/extensions-declarativas-v1.md`](docs/specs/extensions-declarativas-v1.md). Declare o
 destino (núcleo, extensão, ambos ou infraestrutura) respondendo: **se nenhuma organização ativar
 isto, a operação comum continua inteira?** O não-negociável:
 

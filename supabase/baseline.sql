@@ -42156,7 +42156,7 @@ create trigger trg_redigir_b2b_ao_anonimizar
 
 -- ---- grupos de WhatsApp na inbox (migration 0482) ----
 -- Grupos de WhatsApp na inbox: histórico e resposta manual, IA nunca responde.
--- Spec: docs/superpowers/specs/2026-09-23-grupos-na-inbox-design.md
+-- Spec: docs/superpowers/specs/2026-09-23-groups-in-inbox-design.md
 
 -- 1. O contato que representa um grupo. Todo contato existente vira 'person' pelo default.
 alter table public.contacts add column if not exists kind text not null default 'person';

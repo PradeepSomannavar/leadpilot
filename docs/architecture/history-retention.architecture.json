@@ -18,7 +18,7 @@
   "mainPath": ["scheduler", "rota", "podar", "fnpoda", "fila", "trilha"],
   "nodes": [
     { "id": "envs", "lane": "humano", "col": 1, "type": "frontend", "label": "JOB_QUEUE_RETENTION_DAYS / AUDIT_LOG_RETENTION_DAYS / AI_TELEMETRY_RETENTION_DAYS", "sublabel": "opcionais; os defaults valem sem editar .env (doutrina de packaging)" },
-    { "id": "runbook", "lane": "humano", "col": 2, "type": "frontend", "label": "docs/runbooks/custo-e-cota-do-supabase.md §4", "sublabel": "comandos: medir tamanho, ver a última poda, separar 'nada vencido' de 'cron parado'" },
+    { "id": "runbook", "lane": "humano", "col": 2, "type": "frontend", "label": "docs/runbooks/cost-and-supabase-quota.md §4", "sublabel": "comandos: medir tamanho, ver a última poda, separar 'nada vencido' de 'cron parado'" },
     { "id": "painel", "lane": "humano", "col": 3, "type": "frontend", "label": "Painel de auditoria (/admin/audit)", "sublabel": "retention.sweep_run entra no filtro por vir de AUDIT_ACTIONS" },
 
     { "id": "scheduler", "lane": "relogio", "col": 1, "type": "service", "label": "scheduler (crond) — 40 4 * * *", "sublabel": "docker/scheduler/entrypoint.sh; timeout 120s" },

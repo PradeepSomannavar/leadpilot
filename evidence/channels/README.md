@@ -1,7 +1,7 @@
 # evidence/channels/ — channel seam evidence (WhatsApp Official API)
 
 Index of artifacts from branch `feat/canais-oficial`. Plan:
-`docs/superpowers/plans/2026-07-27-canais-seam-fases-0-2.md` · Registration:
+`docs/superpowers/plans/2026-07-27-channels-seam-fases-0-2.md` · Registration:
 `HANDOFF-canais-oficial.md`.
 
 **This folder is versioned on purpose.** Task 0 saved everything to

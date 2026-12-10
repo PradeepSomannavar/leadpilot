@@ -116,7 +116,7 @@ a person's decision.
 
 ### PR C — Spec 26 (prospect fills in the form)
 
-Already written in `docs/specs/26-spec-prospeccao-preenche-a-ficha.md`. Enter between A and B: with website,
+Already written in `docs/specs/26-spec-prospecting-fills-to-record.md`. Enter between A and B: with website,
 networks and email in the form, the comparison is more complete, and PR B preserves these fields in the
 merger (item B5).
 

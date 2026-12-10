@@ -447,7 +447,7 @@ cached copy are left out (see "Out of scope").
 
 ### Spec 20 D6 Review
 
-**PROPOSAL — maintainer's decision.** D6 of Spec 20 says today: "Any connection table, without allowlist" (`docs/specs/20-spec-banco-de-dados-externo.md:26`, CONFIRMED), and the map repeats the argument on card `card-nao-ligacao`: "an allowlist would be a second list to keep in sync with a schema that changes every day" (`docs/architecture/external-data-database.architecture.json:336-339`, CONFIRMED). This spec REVISES that decision, without erasing it:
+**PROPOSAL — maintainer's decision.** D6 of Spec 20 says today: "Any connection table, without allowlist" (`docs/specs/20-spec-external-data-database.md:26`, CONFIRMED), and the map repeats the argument on card `card-nao-ligacao`: "an allowlist would be a second list to keep in sync with a schema that changes every day" (`docs/architecture/external-data-database.architecture.json:336-339`, CONFIRMED). This spec REVISES that decision, without erasing it:
 
 (a) the `all` mode (today's D6) continues to exist and is for connections that already exist (they remain `all`, nothing changes for those who already use it); what changes is that connections CREATED later are born in `list`, and that the list exists;
 
@@ -798,9 +798,9 @@ Measured against `main` `17a67d3da`, which already contains #2280; slices 1 and 
   But the extension contract that exists today **does not reach** a bank driver, a screen
   nor an AI tool: the package does not receive client Supabase, environment, shell, JavaScript,
   SQL nor CRM data (`extensoes.md:58-62`); does not execute code and does not bring domain data
-  (`docs/specs/extensoes-declarativas-v1.md:13,15`); the package is JSON without `script` nor `SQL`
-  (`docs/specs/extensoes-declarativas-v1.md:19`); and each concession only opens a door that the nucleus already has
-  (`extensoes.md:62`, `docs/specs/extensoes-declarativas-v1.md:118`). "Extension" remains as a future destination,
+  (`docs/specs/extensions-declarativas-v1.md:13,15`); the package is JSON without `script` nor `SQL`
+  (`docs/specs/extensions-declarativas-v1.md:19`); and each concession only opens a door that the nucleus already has
+  (`extensoes.md:62`, `docs/specs/extensions-declarativas-v1.md:118`). "Extension" remains as a future destination,
   no promise. The expression "official module" follows ADR-0002 (accepted on 09/17/2026).
 - **New dependency (Slice 4a)**: `mysql2` enters `dependencies` of `package.json` with
   `pnpm-lock.yaml` updated (`mysql2` was not installed when this spec was written — CONFIRMED by searching `package.json`, which only had `pg`; today it says `mysql2` 3.24.5, MIT license).
@@ -832,7 +832,7 @@ Measured against `main` `17a67d3da`, which already contains #2280; slices 1 and 
   contract"): Spec 20 gets two notes, one per slice — in Slice 2a, the review of D6 (it is
   she creates the list); only in Slice 4a, the note "since Spec 23 the connector also says
   MySQL" — it states today only-PostgreSQL connector in the Purpose section
-  (`docs/specs/20-spec-banco-de-dados-externo.md:12-13`, CONFIRMED). The notes are
+  (`docs/specs/20-spec-external-data-database.md:12-13`, CONFIRMED). The notes are
   slices PRs deliverables (**DO NOT** edit Spec 20 now).
 
 ## Out of scope

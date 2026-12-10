@@ -57,7 +57,7 @@ changed by the maintainer ended up with zero errors and two existing warnings.
 ## Limites
 
 - Invariants use deterministic model; the five tests with a real model
-registered at `docs/testing/agenda-horarios-e-fechamento.md` belong to
+registered at `docs/testing/calendar-slots-and-closing.md` belong to
 previous contribution to the two maintainer adjustments.
 - No transport test WhatsApp, installation authentication complete
 or deployment into production.

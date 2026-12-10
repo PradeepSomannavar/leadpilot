@@ -8,7 +8,7 @@
 
 **Tech Stack:** Next.js 16 App Router · React 19 · TypeScript strict · Supabase (Postgres + RLS) · TanStack Query · Vitest · Playwright · Bash (kit HostGator) · Docker Compose.
 
-**Spec:** `docs/superpowers/specs/2026-07-28-atualizar-versao-na-ui-design.md` — read before starting.
+**Spec:** `docs/superpowers/specs/2026-07-28-update-version-in-ui-design.md` — read before starting.
 
 ## Global Constraints
 

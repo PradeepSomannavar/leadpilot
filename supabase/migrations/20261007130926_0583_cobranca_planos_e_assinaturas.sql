@@ -1,5 +1,5 @@
 -- 0583 — COBRANÇA DO REVENDEDOR, PR 2: planos e limites
---        (spec docs/superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md §1.2, §2.1-§2.7, §3.1, §5)
+--        (spec docs/superpowers/specs/2026-09-29-billing-of-reseller-design.md §1.2, §2.1-§2.7, §3.1, §5)
 --
 -- ── A causa ───────────────────────────────────────────────────────────────────
 -- O dono de uma instalação passa a poder cobrar as empresas dela. É capacidade

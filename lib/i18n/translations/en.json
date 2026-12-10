@@ -3351,7 +3351,7 @@
   "uma senha só sua": "a password of your own",
   "Já existe um segredo guardado com segurança. Digitar aqui substitui; limpar remove.": "There's already a secret stored securely. Typing here replaces it; clearing removes it.",
   "Se preencher, enviaremos uma assinatura para o outro sistema conferir que fomos nós.": "If you fill this in, we'll send a signature so the other system can confirm it was us.",
-  "Como o outro sistema confere a assinatura e reconhece reenvios: guia de integração em docs/integration/webhooks-de-saida.md, na documentação do projeto.": "How the other system checks the signature and recognizes resends: integration guide at docs/integration/webhooks-de-saida.md, in the project's documentation.",
+  "Como o outro sistema confere a assinatura e reconhece reenvios: guia de integração em docs/integration/exit-webhooks.md, na documentação do projeto.": "How the other system checks the signature and recognizes resends: integration guide at docs/integration/exit-webhooks.md, in the project's documentation.",
   "Incluir o responsável no corpo": "Include the assignee in the body",
   "Padrão: o aviso não diz quem atende. Ligue só se o outro sistema precisar do nome da equipe.": "Default: the notice doesn't say who's attending. Turn this on only if the other system needs the team member's name.",
   "Quando alguém comparecer ao compromisso": "When someone attends the appointment",

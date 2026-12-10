@@ -82,7 +82,7 @@ unique that the sales doc declares impossible today.
 | **6** | Documentation, living map, journey, checklist and old CI numbers | ✅ *(this session)* |
 
 **Outside of the epic, which he exposed and another front resolved:** give `image:` to the worker (the update
-did not reach the agent runtime). Registered at `docs/runbooks/remediar-worker-congelado.md`.
+did not reach the agent runtime). Registered at `docs/runbooks/remediate-worker-frozen.md`.
 
 ---
 

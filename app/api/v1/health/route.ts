@@ -109,7 +109,7 @@ async function checkSupabase(): Promise<Check> {
       return {
         status: "down",
         latency_ms: Date.now() - t0,
-        error: "projeto_indisponivel (PGRST002/522/schema cache): reinicie o projeto no Supabase (Restart project) — ver docs/runbooks/supabase-compute-insuficiente-free.md",
+        error: "projeto_indisponivel (PGRST002/522/schema cache): reinicie o projeto no Supabase (Restart project) — ver docs/runbooks/supabase-compute-insufficient-free.md",
         reason: "projeto_indisponivel",
         target: targetOf(url),
       };

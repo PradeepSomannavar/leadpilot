@@ -4,7 +4,7 @@
 - **Date:** 2026-09-29
 - **Context measured at:** `9b63075bf` (tip of `origin/main` on 29/09/2026); table size was measured on a disposable Postgres 17 instance that same day
 - **Doctrine changed by acceptance:** [`docs/doctrine/agents-operations.md`](../doctrine/operacao-de-agentes.md) — §0, §1, the "Billing and plans" gap in §3, and prohibitions 2 and 3 in §4 — and, **only for this case**, condition 2 of [ADR-0002](0002-tabelas-de-modulo-num-banco-so.md)
-- **Detailed design:** [`docs/superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md`](../superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md)
+- **Detailed design:** [`docs/superpowers/specs/2026-09-29-billing-of-reseller-design.md`](../superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md)
 
 ---
 

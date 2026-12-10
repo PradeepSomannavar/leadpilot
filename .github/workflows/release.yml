@@ -422,7 +422,7 @@ jobs:
           VERSAO: ${{ steps.pendente.outputs.versao }}
         run: |
           set -euo pipefail
-          # A mesma sonda do runbook (docs/runbooks/ativar-packaging.md): token
+          # A mesma sonda do runbook (docs/runbooks/enable-packaging.md): token
           # anônimo de pull do próprio registro. Não usa o GITHUB_TOKEN de
           # propósito — o que interessa provar é que a imagem está alcançável
           # para QUEM INSTALA, e quem instala não tem credencial nossa.

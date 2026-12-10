@@ -877,7 +877,7 @@ API, 2 screens, 5 components, 13 `lib` modules, migration applied.
 | Artefato | Caminho | Commit |
 |---|---|---|
 | Migration | `supabase/migrations/20260917120000_0271_extensoes_declarativas.sql` | `1e6d4f381`, **2026-09-17** |
-| Spec | `docs/specs/extensoes-declarativas-v1.md` | na `main` |
+| Spec | `docs/specs/extensions-declarativas-v1.md` | na `main` |
 | Architecture | `docs/architecture/extensions-declarativas.architecture.json` | at `main` |
 | Pesquisa (11 arquivos, ~174 KB) | `docs/research/extensoes/01-…` a `10-…` + `README.md` | `f65d04667`, `e24a2b94e`, `cb72a9f2c`, `213dee0d4`, `0e97e2d79` |
 
@@ -979,7 +979,7 @@ line; her description comes from `politica-mfa.ts`'s docstring.
 statement "`install.sh` promotes the owner to platform admin" is a **quote** from
 `app/admin/(protected)/layout.tsx:11-13` and `politica-mfa.ts:7-9`, not measurement
 in the script.
-6. **I haven't read the extension spec** (`docs/specs/extensoes-declarativas-v1.md`) nor
+6. **I haven't read the extension spec** (`docs/specs/extensions-declarativas-v1.md`) nor
 `docs/research/extensions/`'s 11 files — I only confirmed that they exist, with
 path and commit. What I say about the drawing comes from the header of migration 0271 and the
    `lib/extensions/http.ts`.

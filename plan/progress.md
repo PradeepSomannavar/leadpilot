@@ -669,7 +669,7 @@ G6 = FG TRIGGER. Only 1 left.
 
 ## 2026-07-18 — loop session 23 (core) — G6-04 (COMPLETE EPIC)
 
-- G6-04 (spec 14): docs/specs/14-contrato-governanca-agentes-externos.md — o
+- G6-04 (spec 14): docs/specs/14-contract-governance-external-agents.md — o
 contract that the FG phase of Vendaval consumes. Edge-contract style, header
 "Verified on 2026-07-18 against gov/G6 @ddcc511". §3 the 8 governance tools
 with exact I/O from real Zod schemas; §3.7 assignee_kind; §3.4 handoff v2; §4

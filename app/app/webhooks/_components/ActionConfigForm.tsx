@@ -1341,7 +1341,7 @@ function CallWebhookForm({
             origem apareceria para o cliente do revendedor — mesmo precedente
             do UpdatePanel, que aponta o CHANGELOG pelo nome do arquivo. */}
         <p className="text-xs text-muted-foreground">
-          {t("How the other system checks the signature and recognizes resends: integration guide at docs/integration/webhooks-de-saida.md, in the project's documentation.")}
+          {t("How the other system checks the signature and recognizes resends: integration guide at docs/integration/exit-webhooks.md, in the project's documentation.")}
         </p>
       </div>
       {/* Opt-in do responsável (#1612) — DESLIGADO é o padrão, e a frase diz o

@@ -2,7 +2,7 @@
 
 > Branch `feat/conversa-vira-lead`, stacked on top of `feat/tres-papeis-do-agente` (spec 16, PR #181).
 > Worktree `/Users/rafaelmelgaco/DeskcommCRM-tres-papeis`. Spec:
-> [`docs/specs/17-spec-conversa-vira-lead.md`](../../docs/specs/17-spec-conversa-vira-lead.md).
+> [`docs/specs/17-spec-conversation-becomes-lead.md`](../../docs/specs/17-spec-conversation-becomes-lead.md).
 > Predecessor: [`HANDOFF-tres-papeis.md`](HANDOFF-tres-papeis.md) — the working rules at the end
 > from that file are still valid here.
 

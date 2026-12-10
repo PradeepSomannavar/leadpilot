@@ -3,8 +3,8 @@
 > **READ at the beginning of each advance. FEED at the end of each wave** with: progress, tests run+results, bugs found/fixed, what was left behind, what was added, current status. Zero invisible progress.
 > Cadence (spec §11.4): back = test run; front = **real Playwright clicks + UX/clarity assessment**; front+back = integrated. If it breaks → fix it before moving on. Agent/messaging proof ONLY in a REAL account/conversation.
 
-- **Spec:** `docs/specs/15-spec-casos-humanos.md`
-- **Plan:** `docs/superpowers/plans/2026-07-23-casos-humanos.md`
+- **Spec:** `docs/specs/15-spec-human-cases.md`
+- **Plan:** `docs/superpowers/plans/2026-07-23-human-cases.md`
 - **Ledger SDD:** `.superpowers/sdd/progress.md` (section "HUMAN CASES")
 - **Execution:** subagent-driven (implementer fresco/task + task review + final review)
 

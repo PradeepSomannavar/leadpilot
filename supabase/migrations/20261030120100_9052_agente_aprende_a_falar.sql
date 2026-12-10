@@ -2,7 +2,7 @@
 -- ============================================================================
 -- 9052 — O AGENTE APRENDE A FALAR: `voz_enabled` + `voz_quando` por versão.
 --
--- Fase 6b do plano de voz (docs/superpowers/plans/2026-10-29-voz-elevenlabs.md).
+-- Fase 6b do plano de voz (docs/superpowers/plans/2026-10-29-voice-elevenlabs.md).
 -- Precedente: `video_frames_enabled` (migration 0058) — feature que custa
 -- dinheiro nasce DESLIGADA e por versão publicada, nunca por organização
 -- inteira (um agente de teste e um de produção na mesma org podem discordar).

@@ -65,7 +65,7 @@ export interface SendMessageInput {
   template?: { name: string; language: string; values: Record<string, string> };
   /**
    * Presente = esta mensagem sai como NOTA DE VOZ (Fase 6a do plano de voz,
-   * `docs/superpowers/plans/2026-10-29-voz-elevenlabs.md`), não texto.
+   * `docs/superpowers/plans/2026-10-29-voice-elevenlabs.md`), não texto.
    *
    * `body` SEGUE sendo o texto FALADO (não o original escrito pelo agente) —
    * é ele que entra no hash de idempotência do ledger, pela mesma razão do

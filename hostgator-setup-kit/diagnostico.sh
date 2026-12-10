@@ -238,7 +238,7 @@ cat <<TEXTO
       bash hostgator-setup-kit/update.sh
 
   The updater backs up the database first. See
-  docs/runbooks/remediar-worker-congelado.md for the steps, including rollback.
+  docs/runbooks/remediate-worker-frozen.md for the steps, including rollback.
 
   ${D}This check did not change your installation.${Z}
 TEXTO

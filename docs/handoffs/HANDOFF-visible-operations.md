@@ -12,7 +12,7 @@
   Ordem: F2(i) anti-ban transparency → F2(ii) knobs → F1 notice center → F3 flywheel proposals.
 - **Screen owner:** Terminal C (FRONTEND). **Backend:** Terminal B (knobs read/write, apply-proposal).
 - **Where:** branch `feat/operacao-visivel` (base main post-merge b1003cf).
-- **Proof VPS:** http://<ip-vps-producao-removido>:18080 (compose `deskcomm-fusion`, deploy by git bundle — see docs/vendaval-vps-deploy-comandos.md).
+- **Proof VPS:** http://<ip-vps-producao-removido>:18080 (compose `deskcomm-fusion`, deploy by git bundle — see docs/vendaval-vps-deploy-commands.md).
 - **Engine data:** `before_send_traces` (attempt vetoes), `channel_knobs` (+ `channel_sessions.daily_message_limit`), `agent_inbox_items`, `flywheel_distiller_proposals`.
 
 ## Current status

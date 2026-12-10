@@ -3,7 +3,7 @@
 > Document **live**. Fueled by every advance, every bug found, every thing left behind.
 > Every assertion states the **short SHA** from which it was measured. Number without SHA does not compare.
 >
-> Contract: [`docs/specs/16-spec-tres-papeis-do-agente.md`](../../docs/specs/16-spec-tres-papeis-do-agente.md)
+> Contract: [`docs/specs/16-spec-three-roles-agent.md`](../../docs/specs/16-spec-three-roles-agent.md)
 > Doctrine: [`docs/doctrine/separacao-utterance-and-operations.md`](../../docs/doctrine/separacao-utterance-and-operations.md)
 > Branch: `feat/tres-papeis-do-agente` · Base: `origin/main` = `0a85d251`
 > **Dedicated Worktree:** `/Users/rafaelmelgaco/DeskcommCRM-tres-papeis` — main tree has been

@@ -273,7 +273,7 @@ migração e vai para uma major.
 
 Lei completa em [`docs/doctrine/extensions.md`](docs/doctrine/extensions.md); o
 contrato que existe hoje em
-[`docs/specs/extensoes-declarativas-v1.md`](docs/specs/extensoes-declarativas-v1.md).
+[`docs/specs/extensions-declarativas-v1.md`](docs/specs/extensions-declarativas-v1.md).
 A pergunta que decide o destino de uma mudança não é "isto serve a muita gente?",
 e sim **"se nenhuma organização ativar isto, a operação comum continua inteira?"**.
 O não-negociável:

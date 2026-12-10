@@ -314,9 +314,9 @@ to replay the local test.
 
 The Outlook/Hotmail link checker opens the email link before the person does and uses up the single-use token: anyone who clicks later receives an "expired link". The link now leads to the **Confirm access** (`/login/continuar`) screen, and only the **Continue** (POST) button spends the token. Prove it on screen, in a production build with `baseline.sql` (contributed by @fabianmartinelli-fm):
 
-- `evidence/2026-10-03-link-survives-verification-bot/01-confirmar-acesso.png` — the screen that the link opens, after the verifier has already followed the link;
-- `evidence/2026-10-03-link-survives-verification-bot/02-definir-nova-senha.png` — Continue leads to password definition with the token still valid;
-- `evidence/2026-10-03-link-survives-verification-bot/03-confirmar-acesso-celular.png` — the same screen on the cell phone.
+- `evidence/2026-10-03-link-survives-verification-bot/01-confirm-access.png` — the screen that the link opens, after the verifier has already followed the link;
+- `evidence/2026-10-03-link-survives-verification-bot/02-set-new-password.png` — Continue leads to password definition with the token still valid;
+- `evidence/2026-10-03-link-survives-verification-bot/03-confirm-access-mobile.png` — the same screen on the cell phone.
 
 ## J6 — Webhooks: receive, automate, prove `[P0]`
 
@@ -1445,7 +1445,7 @@ e2e of the CI has a key); the graphic "Team queries to the collection" on screen
 ## J37 — Suspending a company shuts down the AI and its submissions `[P0]` (2026-09-29)
 
 **Origin:** PR 1 of reseller charge
-(`docs/superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md`, §1.3, §4 and §9).
+(`docs/superpowers/specs/2026-09-29-billing-of-reseller-design.md`, §1.3, §4 and §9).
 Before, snoozing only took the person off the screen: the AI, the follow-up, the automations,
 the API token and MCP continued to work, and anyone who had read-only access to the
 panel suspended and reactivated companies.
@@ -1483,7 +1483,7 @@ APPROVE a request from LGPD via the hub (the spec opens the request, does not ap
 ## J41 — The owner creates plans and the limits of people, numbers and AI are truly valid `[P1]` (2026-09-30)
 
 **Origin:** PR 2 from dealer charge
-(`docs/superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md`, §2.2, §2.3, §5, §7(g)(h), §9).
+(`docs/superpowers/specs/2026-09-29-billing-of-reseller-design.md`, §2.2, §2.3, §5, §7(g)(h), §9).
 The `MODULO_COBRANCA` key cannot yet be turned on via the screen (it remains in
 `MODULOS_AINDA_NAO_LIGAVEIS` until PR 3a), then the cases with the key on
 they record `platform_config.MODULO_COBRANCA='ligado'` directly into the bank via the fixture.
@@ -1529,7 +1529,7 @@ real, not on the screen).
 ## J43 — The first charge: the owner connects to Stripe, the customer signs, delays, is suspended and returns alone when paying `[P0]` (2026-09-30)
 
 **Origin:** PR 3a of reseller charge
-(`docs/superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md`, §3.2, §6.1, §7(a)–(f), §8, §9, §12).
+(`docs/superpowers/specs/2026-09-29-billing-of-reseller-design.md`, §3.2, §6.1, §7(a)–(f), §8, §9, §12).
 It is P0 because it is the first impression of those who install it to sell: if the first charge does not close the cycle, there is no product to resell. It covers what J41 (PR 2) left for this PR: calling via the screen, payment, ruler and automatic suspension.
 
 | Case | Spec | Status |
@@ -1593,7 +1593,7 @@ emulated, login `admin`, nothing seeded. Class turnstile in
 
 ## J44 — Reseller charges for Asaas: Pix and recurring bill, with CPF/CNPJ at checkout `[P0]` (2026-10-06)
 
-**Source:** Dealer Charge PR 3b (`docs/superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md`, §6.2, §7(a), §7(b), §7(f), §13, §15 risks 5 and 11).
+**Source:** Dealer Charge PR 3b (`docs/superpowers/specs/2026-09-29-billing-of-reseller-design.md`, §6.2, §7(a), §7(b), §7(f), §13, §15 risks 5 and 11).
 
 It is P0 because it is the first charge from those who sell to Brazilian customers: without recurring Pix, which Stripe in Brazil does not do, the reseller does not close the first sale. It only covers what changes with Asaas. Ruler, suspension, hub and checklist are those of the J43.
 
@@ -1660,7 +1660,7 @@ breakdown of the reason for loss in Performance (`PerdasPanel`, without unit); r
 
 ## J45 — The owner generates the payment link for the company and sends it via WhatsApp `[P0]` (2026-10-14)
 
-**Source:** payment link by owner (`docs/superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md`, D-15, §7(b), §7(g), §9).
+**Source:** payment link by owner (`docs/superpowers/specs/2026-09-29-billing-of-reseller-design.md`, D-15, §7(b), §7(g), §9).
 
 It's P0 because it's the first payment made by someone who sells to a customer who doesn't enter the system: the reseller closes the sale on WhatsApp and needs the link right away. Without this, the owner had to log in as the company or go to the provider panel. Only cover what belongs to the owner. The company signature, ruler and suspension are those of J43 and J44.
 

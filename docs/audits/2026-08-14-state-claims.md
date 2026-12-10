@@ -2446,7 +2446,7 @@ git ls-files 'docs/**/*.md' | wc -l ; git ls-files -- docs/ | grep -c '\.md$' ; 
 **Measures with:**
 
 ```bash
-sed -n '1,12p' docs/runbooks/remediar-worker-congelado.md; grep -c '\[ENSAIADO\]' docs/runbooks/remediar-worker-congelado.md
+sed -n '1,12p' docs/runbooks/remediate-worker-frozen.md; grep -c '\[ENSAIADO\]' docs/runbooks/remediate-worker-frozen.md
 ```
 
 **Deu:**
@@ -2487,7 +2487,7 @@ docs/testing/user-journey-map.md:585  | U6 `[P0]` | … | **EXECUTADO 2026-08-13
 **Measures with:**
 
 ```bash
-sed -n '1,13p' docs/runbooks/ativar-packaging.md
+sed -n '1,13p' docs/runbooks/enable-packaging.md
 ```
 
 **Deu:**
@@ -2582,7 +2582,7 @@ agent-turn.html  agent-turn.workflow.json  atualizacao-self-service.architecture
 **Becomes test:** tests/unit/mapas-de-arquitetura.test.ts (already exists): add it("the index does not declare docs/architecture/ empty") — fail if docs/index.md matches /architecture\/` only contains/ while there is >1 file *.architecture.json
 
 
-## `docs/runbooks/ativar-packaging.md` — 9
+## `docs/runbooks/enable-packaging.md` — 9
 
 ### L3 · FRAGIL · gravidade alta · pendencia
 
@@ -2632,7 +2632,7 @@ deskcomm-scheduler:1.3.0 sha256:4396263ba807… / deskcomm-scheduler:stable sha2
 **Measures with:**
 
 ```bash
-grep -n '^#\+ ' docs/runbooks/ativar-packaging.md
+grep -n '^#\+ ' docs/runbooks/enable-packaging.md
 ```
 
 **Deu:**
@@ -2786,7 +2786,7 @@ grep -n "REPO_DIR=\|git clone\|PROJECT_DIR=" hostgator-setup-kit/install.sh ; gr
 install.sh:22: REPO_DIR="${REPO_DIR:-deskcommcrm}"
 install.sh:728: git clone --depth 1 "$REPO_URL" "$REPO_DIR"  → cd "$REPO_DIR" ; PROJECT_DIR="$(pwd)"
 /var/www no kit: só diagnostico.sh:46, como ÚLTIMO palpite de uma lista de 6 candidatos.
-Runbook irmão: docs/runbooks/remediar-worker-congelado.md:81,101,110,218 usam `cd /caminho/do/projeto`.
+Runbook irmão: docs/runbooks/remediate-worker-frozen.md:81,101,110,218 usam `cd /caminho/do/projeto`.
 ```
 
 **Suggestion:** ```bash cd /caminho/do/projeto      # o install.sh clona em ./deskcommcrm — normalmente /root/deskcommcrm.                             # Não sabe onde está? find /root /opt /home -maxdepth 4 -name docker-compose.prod.yml docker compose -f docker-compose.prod.yml -f docker-compose.traefik.yml --env-file .env up -d app ```
@@ -2917,7 +2917,7 @@ docs/adr/0001-packaging-and-distribution.md:148: "4–34 min" não existe no rep
 **Suggestion:** Requirements: >= 4 GB of RAM **or** swap. How long it takes, measure it immediately (`time docker compose ... build app`) — the two numbers that the repo carries do not measure the same thing: `docker-compose.build.yml` speaks of ~15-25min for the **entire image**, and the ~4min of `docs/superpowers/specs/2026-07-02-hostgator-deploy-design.md` is just the `pnpm build` with turbopack, inside it. And this is the requirement of **this exception path**, not the normal operation.
 
 
-## `docs/runbooks/remediar-worker-congelado.md` — 11
+## `docs/runbooks/remediate-worker-frozen.md` — 11
 
 ### L17 · FRAGILE · medium severity · active-obligatory
 
@@ -3027,7 +3027,7 @@ _common.sh:638  printf '\nNUVEMSHOP_OAUTH_ENCRYPTION_KEY=%s\n' "$key" >> "$envfi
 **Measures with:**
 
 ```bash
-sed -n '290,312p' docs/runbooks/remediar-worker-congelado.md; sed -n '372,376p' docs/runbooks/remediar-worker-congelado.md
+sed -n '290,312p' docs/runbooks/remediate-worker-frozen.md; sed -n '372,376p' docs/runbooks/remediate-worker-frozen.md
 ```
 
 **Deu:**
@@ -4358,7 +4358,7 @@ Tags: v1.2.0, v1.2.1, v1.3.0. install.sh:1025 resolve a última versão publicad
 **Measures with:**
 
 ```bash
-grep -n 'WAHA_IMAGE' hostgator-setup-kit/*.sh ; grep -nE 'image:|pull_policy' docker-compose.prod.yml ; sed -n '405,440p' docs/runbooks/remediar-worker-congelado.md
+grep -n 'WAHA_IMAGE' hostgator-setup-kit/*.sh ; grep -nE 'image:|pull_policy' docker-compose.prod.yml ; sed -n '405,440p' docs/runbooks/remediate-worker-frozen.md
 ```
 
 **Deu:**
@@ -4367,7 +4367,7 @@ grep -n 'WAHA_IMAGE' hostgator-setup-kit/*.sh ; grep -nE 'image:|pull_policy' do
 `WAHA_IMAGE` só aparece em install.sh:1427 (`envq WAHA_IMAGE "${WAHA_IMAGE:-devlikeapro/waha:latest-2026.7.2}"`) e em test-validators.sh. NENHUMA ocorrência em update.sh, agent.sh ou _common.sh — nada reescreve um `.env` legado. O compose pina (`waha:latest-2026.7.2`, srh por digest sha256:5b0bb923…), mas o runbook, medido em 2026-08-14, diz: "o install gravava `WAHA_IMAGE=devlikeapro/waha` (sem tag, isto é `:latest`) por cima: o pin existia e não alcançava ninguém" e "**Ainda não consertado** … no dia em que o devlikeapro publicar, o próximo `update.sh` de qualquer instalação legada troca a versão do WhatsApp sem ninguém pedir".
 ```
 
-**Suggestion:** - WhatsApp (WAHA) and the limits service are now launched in a fixed version **in a new installation**. In an installation that already existed, the `WAHA_IMAGE` line of your `.env` remains as it was and no script rewrites it — WhatsApp continues following what the supplier publishes. To see where yours stands: `grep WAHA_IMAGE .env`. Without `:` in the line, it is `:latest`, and the procedure to fix (with the measured cost: recreates the WhatsApp container) is at `docs/runbooks/remediar-worker-congelado.md`.
+**Suggestion:** - WhatsApp (WAHA) and the limits service are now launched in a fixed version **in a new installation**. In an installation that already existed, the `WAHA_IMAGE` line of your `.env` remains as it was and no script rewrites it — WhatsApp continues following what the supplier publishes. To see where yours stands: `grep WAHA_IMAGE .env`. Without `:` in the line, it is `:latest`, and the procedure to fix (with the measured cost: recreates the WhatsApp container) is at `docs/runbooks/remediate-worker-frozen.md`.
 
 **Test becomes:** tests/shell — the packaging gate today only measures the `.env` of FRESH installation (test-validators.sh:1380). A sister case that starts from a legacy `.env` with `WAHA_IMAGE=devlikeapro/waha`, runs `update.sh` and asserts the state of the line then turns this sentence into a verifiable fact instead of a promise.
 
@@ -4398,7 +4398,7 @@ Em v1.3.0 o agent.sh NÃO tem `completar_pin_ausente` nem `pin_incompleto` (grep
 **Measures with:**
 
 ```bash
-grep -n 'WAHA_IMAGE' hostgator-setup-kit/update.sh hostgator-setup-kit/agent.sh hostgator-setup-kit/_common.sh ; grep -n 'Ainda não consertado' docs/runbooks/remediar-worker-congelado.md
+grep -n 'WAHA_IMAGE' hostgator-setup-kit/update.sh hostgator-setup-kit/agent.sh hostgator-setup-kit/_common.sh ; grep -n 'Ainda não consertado' docs/runbooks/remediate-worker-frozen.md
 ```
 
 **Deu:**
@@ -4587,7 +4587,7 @@ Definições presentes: Não lançado (v1.2.1...HEAD), 1.2.1, 1.2.0, 1.1.0, 1.0.
 Of 69 reexamined, 4 fell. Two were sentences written in the same scanning session.
 
 
-## `docs/runbooks/remediar-worker-congelado.md`:196 → FALSA
+## `docs/runbooks/remediate-worker-frozen.md`:196 → FALSA
 
 > **Since 1.3.0, the agent completes part of this on its own — in up to 5 minutes.** The `agent.sh` (host cron) … fills in the missing key using **the version the container is already running**
 
@@ -4618,14 +4618,14 @@ $ git log -1 --format='%ad' --date=iso v1.3.0
 ```
 
 
-## `docs/runbooks/remediar-worker-congelado.md`:22 → FRAGIL
+## `docs/runbooks/remediate-worker-frozen.md`:22 → FRAGIL
 
 > **Not covered yet:** the app didn't upload against a real Supabase (the trial used a containerized Postgres as `SUPABASE_DB_URL`) … and the WhatsApp session was represented by a marker file on the volume, not an actual paired number.
 
 **Why it crashed:** The scanner command (`grep -rln 'U6-b|U6-c|remediar-worker-congelado'` in the repo) is blind probe for the category that matters: it looked for a LATER TRIAL in other files and concluded "no records". The rebuttal is 340 lines below, WITHIN THE SAME FILE: §P4 ("the actual execution, in production of the project", 2026-08-13) documents the app running against the production Supabase (`/api/v1/health` → `1.3.0, healthy`, with `supabase: ok`) and a real paired WhatsApp session (volume with 48,607 files, session `noweb` present, `waha: ok`). The top disclaimer — which is the first thing any reader sees — declares not covered exactly what the document itself later measures. §441 ("What these essays did NOT cover") repeats the correctly scoped list ("essays"), which makes the one above the only one lying due to lack of scope.
 
 ```bash
-sed -n '361,385p' docs/runbooks/remediar-worker-congelado.md
+sed -n '361,385p' docs/runbooks/remediate-worker-frozen.md
 ```
 
 ```

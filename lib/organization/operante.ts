@@ -1,6 +1,6 @@
 /**
  * "ORG OPERANTE" — a régua ÚNICA de "esta empresa pode operar?"
- * (docs/superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md §4).
+ * (docs/superpowers/specs/2026-09-29-billing-of-reseller-design.md §4).
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 

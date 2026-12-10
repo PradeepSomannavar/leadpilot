@@ -8,7 +8,7 @@
 
 **Tech Stack:** Next.js 16 App Router · React 19 · TypeScript strict · Tailwind · Phosphor (via `lib/ui/icons`) · Vitest.
 
-**Spec:** `docs/superpowers/specs/2026-08-03-navegacao-agrupada-design.md`
+**Spec:** `docs/superpowers/specs/2026-08-03-navigation-grouped-design.md`
 
 ## Global Constraints
 

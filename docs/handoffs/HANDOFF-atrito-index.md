@@ -8,7 +8,7 @@
 | | |
 |---|---|
 | **Branch** | `feat/indice-de-atrito` (stacked on top of `docs/doutrina-sistema-vivo-manual`) |
-| **Spec** | [`docs/specs/17-spec-indice-de-atrito.md`](../specs/17-spec-indice-de-atrito.md) |
+| **Spec** | [`docs/specs/17-spec-atrito-index.md`](../specs/17-spec-indice-de-atrito.md) |
 | **Doctrine** | [`docs/doctrine/living-system/03-purpose-measurement.md`](../doctrine/sistema-vivo/03-medida-do-proposito.md) |
 | **Phase** | 4 of 4 — ALL tested, including on screen |
 | **Database gate** | `pnpm test:db` **green**: 73 files · 503 passed · 1 skipped · `install ok` + `update ok` |

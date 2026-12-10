@@ -21,9 +21,9 @@ not a database replacement, but the **desire to leave the managed provider**.
 The three incidents motivating the issue confirm that there is only one component to replace, and it
 is not the database:
 
-- 5 GB/month egress quota on the free plan (`docs/runbooks/custo-e-cota-do-supabase.md:1-4`);
+- 5 GB/month egress quota on the free plan (`docs/runbooks/cost-and-supabase-quota.md:1-4`);
 - project failing with `PGRST002`/`522` due to insufficient compute
-  (`docs/runbooks/supabase-compute-insuficiente-free.md:17-24`);
+  (`docs/runbooks/supabase-compute-insufficient-free.md:17-24`);
 - Supabase gateway replaying old requests (`docs/runbooks/postgrest-replay-do-gateway.md`).
 
 All three are symptoms of **PostgREST + managed infrastructure**. Replacing Postgres would leave

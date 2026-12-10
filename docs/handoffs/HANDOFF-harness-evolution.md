@@ -3,12 +3,12 @@
 > READ at the beginning of every session. FEED at the end of each task: progress, tests run, bugs found/fixed, what was left behind, current status.
 
 **Spec:** docs/superpowers/specs/2026-07-23-harness-evolution-design.md
-**Current phase plan:** docs/superpowers/plans/2026-07-23-harness-fase0-convergencia.md
+**Current phase plan:** docs/superpowers/plans/2026-07-23-harness-phase0-convergence.md
 
 ## Current status
 - **COMPLETE EPIC.** The spec has five phases, numbered **0 to 4**, and they all closed — the last one (Evolution Panel) on 2026-07-27, on branch `feat/operacao-visivel`. *(Correction: an earlier version of this line said "Phase 5 is missing". There is no Phase 5 — the "5 phases" count became a phase number that the spec never had. Check `docs/superpowers/specs/2026-07-23-harness-evolution-design.md`: the headers go from "Phase 0" to "Phase 4".)*
-- **Continuation of the epic: DELIVERED on 2026-07-27** (`docs/superpowers/plans/2026-07-27-mapeamento-funil-agente.md`) — the screen where the tenant says which stage of the pipeline the agent places the customer in. It was the only gap that the Evolution Panel reported without offering a fix; `crm_stages.agent_stage_hint` is no longer a column that only the test probe writes to. Detail at the end of this file.
-- **Continued from continuation: DELIVERED on 2026-07-28** (`docs/superpowers/plans/2026-07-27-gerenciar-etapas-do-funil.md`) — the section where the tenant renames, creates, reorders, marks win/loss and archives the STEPS of the pipeline itself. Closes finding B of the previous feature (`is_won`/`is_lost` without product path) and proved, in a newly created organization, the factory e-commerce pipeline becoming that of a clinic and the agent moving the card to the stage that the owner named. Detail at the end of this file — **including two product finds that are not hers** (overflow at 390px on any screen; there is no pipeline creation).
+- **Continuation of the epic: DELIVERED on 2026-07-27** (`docs/superpowers/plans/2026-07-27-mapping-pipeline-agent.md`) — the screen where the tenant says which stage of the pipeline the agent places the customer in. It was the only gap that the Evolution Panel reported without offering a fix; `crm_stages.agent_stage_hint` is no longer a column that only the test probe writes to. Detail at the end of this file.
+- **Continued from continuation: DELIVERED on 2026-07-28** (`docs/superpowers/plans/2026-07-27-manage-stages-of-pipeline.md`) — the section where the tenant renames, creates, reorders, marks win/loss and archives the STEPS of the pipeline itself. Closes finding B of the previous feature (`is_won`/`is_lost` without product path) and proved, in a newly created organization, the factory e-commerce pipeline becoming that of a clinic and the agent moving the card to the stage that the owner named. Detail at the end of this file — **including two product finds that are not hers** (overflow at 390px on any screen; there is no pipeline creation).
 - **One test remains open, and it's from Rafael:** no one sent a real message from WhatsApp completing the complete cycle. The 1-minute recipe is at the end of this file.
 
 ## Log
@@ -106,13 +106,13 @@ The `top_score` of 0.165 is the point of the epic: it says **"the base doesn't h
 
 **ENVIRONMENTAL FINDING (it's not a bug, but it costs time for anyone repeating it):** Rafael's login account (`pessoa@exemplo-ficcao.invalid`) is admin of the org **Deskcomm Admin**, while the number of WhatsApp, agent Lia and all telemetry live in the org **E2E Test Org**. Opening the dashboard with his account shows zeros — correctly, because intercompany isolation is working. Anyone who is going to repeat the test needs to sign in with an account from the organization that has the number, or the panel will appear broken when it is correct.
 
-**The pipeline gap appeared with real data**, confirming the `docs/superpowers/plans/2026-07-27-mapeamento-funil-agente.md` plan: the "Orders" (4 steps without step) and "Vivo CRM — Clinic" (2 steps) funnels are listed on the screen, and today **there is no interface to fix them**.
+**The pipeline gap appeared with real data**, confirming the `docs/superpowers/plans/2026-07-27-mapping-pipeline-agent.md` plan: the "Orders" (4 steps without step) and "Vivo CRM — Clinic" (2 steps) funnels are listed on the screen, and today **there is no interface to fix them**.
 
 ---
 
 # Agent pipeline mapping — DELIVERED 2026-07-27 (branch `feat/operacao-visivel`)
 
-**Plan:** `docs/superpowers/plans/2026-07-27-mapeamento-funil-agente.md` · **Ledger of 4 tasks:** `.superpowers/sdd/2026-07-27-mapeamento-funil-agente/progress.md`
+**Plan:** `docs/superpowers/plans/2026-07-27-mapping-pipeline-agent.md` · **Ledger of 4 tasks:** `.superpowers/sdd/2026-07-27-mapeamento-funil-agente/progress.md`
 
 ## What now exists
 
@@ -175,7 +175,7 @@ Only through the seed trigger. Grep in the HEAD: everything else is reading (`.e
 
 # Manage pipeline stages — DELIVERED 2026-07-28 (branch `feat/operacao-visivel`)
 
-**Plan:** `docs/superpowers/plans/2026-07-27-gerenciar-etapas-do-funil.md` · **Ledger of 4 tasks:** `.superpowers/sdd/2026-07-27-gerenciar-etapas-do-funil/progress.md`
+**Plan:** `docs/superpowers/plans/2026-07-27-manage-stages-of-pipeline.md` · **Ledger of 4 tasks:** `.superpowers/sdd/2026-07-27-gerenciar-etapas-do-funil/progress.md`
 
 Closes the finding **B** of the previous feature (`is_won`/`is_lost` without product path) and half of the finding **A** (the tenant already creates, renames, reorders and archives STEPS; creating a second pipeline continues without a path — see finding 2 below).
 

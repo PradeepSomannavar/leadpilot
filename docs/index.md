@@ -198,7 +198,7 @@ prior to v1.0.0; regenerate (`/graphify .`) before relying on fine detail.
 
 ## Known gaps for this index
 
-- `docs/vendaval-fusion-plan.md` and `docs/vendaval-vps-deploy-comandos.md` refer to a
+- `docs/vendaval-fusion-plan.md` and `docs/vendaval-vps-deploy-commands.md` refer to a
 integration ("Vendaval") whose status is **TO BE CONFIRMED** — the README **no longer lists it** in
 "Next", even though the trigger (`loop/checkpoints/G6.approved`) exists.
 - `docs/diagrams/` does not have `.md` and has not been inventoried. `docs/evidence/` is visual evidence

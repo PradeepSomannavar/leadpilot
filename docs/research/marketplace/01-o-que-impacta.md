@@ -189,7 +189,7 @@ grep -rn --include='*.ts' -i "extension" lib/ai lib/agent-engine
 # 6 linhas, TODAS em lib/ai/skills/package.ts sobre extensão de ARQUIVO (png/jpg/pdf) — falso positivo
 ```
 
-The spec confirms on the other side (`docs/specs/extensoes-declarativas-v1.md:159`): *"Does not create
+The spec confirms on the other side (`docs/specs/extensions-declarativas-v1.md:159`): *"Does not create
 AI, handoff, dispatch or new authority tools; These integrations belong to the milestones
 seguintes."*
 
@@ -421,7 +421,7 @@ column says "does not exist".
 And there is a **fourth**, which is policy and not schema: changing the permission set between versions
 *"today it is impossible, because admission forces `["navigation.tasks"]`"* — and the spec already reserves the
 code `extension_permissions_changed` for when it stops being
-(`docs/specs/extensoes-declarativas-v1.md:86`).
+(`docs/specs/extensions-declarativas-v1.md:86`).
 
 ---
 

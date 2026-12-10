@@ -1,5 +1,5 @@
 -- 0501 — A SUSPENSÃO QUE SUSPENDE: org operante, suspensão tipada e estado só pelo servidor
---        (spec docs/superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md §2.1, §2.5, §2.6, §3.1)
+--        (spec docs/superpowers/specs/2026-09-29-billing-of-reseller-design.md §2.1, §2.5, §2.6, §3.1)
 --
 -- ── A causa ───────────────────────────────────────────────────────────────────
 -- Suspender uma organização só tirava a pessoa da tela. A rota fazia leitura,

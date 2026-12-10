@@ -214,7 +214,7 @@ is isolated to `lib/groups/ingest.ts` to reduce conflict.
 - Fragment in `.changes/` with impact `capacidade_nova`.
 - Destination: **core**. By the extension doctrine question, this could be extension:
 If no organization connects the group, the common operation continues in its entirety. But extension
-today there can be no code, table or screen (`docs/specs/extensoes-declarativas-v1.md`),
+today there can be no code, table or screen (`docs/specs/extensions-declarativas-v1.md`),
 and this change needs all three and touches message input, which is the core. That's why
 it is **off by default**, group by group.
 - Screen with port (the button is inside Connections, which is already in the navigation).

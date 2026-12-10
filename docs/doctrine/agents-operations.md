@@ -7,7 +7,7 @@
 >
 > **Why does this document exist.** The thesis has already been architected in this repository and has never been
 > decided in writing: the contract for an **external** agent runtime ("external agent runtime")
-> IA 1:N, outside this repo") is at `docs/specs/14-contrato-governanca-agentes-externos.md`, and the
+> IA 1:N, outside this repo") is at `docs/specs/14-contract-governance-external-agents.md`, and the
 > CRM is already exposed as functions in `app/api/mcp/route.ts`. After that, on 2026-07-17, the decision
 > take was the **reverse** — merging the brain inside the CRM (`docs/vendaval-fusion-plan.md`).
 > As long as the border is not written, each session chooses one of the two on its own.
@@ -28,7 +28,7 @@ of them** — the doctrine prohibits filling a gap with a plausible assumption. 
 
 The first line was closed on 2026-09-13 and is the one that unlocks the rest: **retainer per customer
 operated**. Immediate work becomes the agency console
-(`docs/specs/19-spec-console-de-agencia.md`), not a consumption meter — charge per consumption
+(`docs/specs/19-spec-agency-console.md`), not a consumption meter — charge per consumption
 would require building meter → invoice before the first real, and the schema does not have a table that invoices the
 agent operator (the ruler is the loophole question "Billing and plans", §3). The charge that
 **owner of a facility** makes the companies he serves is another axis, decided separately in the
@@ -62,7 +62,7 @@ project. The owner of a facility who charges its companies is another axis
 | CRM exposed as functions | `app/api/mcp/route.ts` and `lib/mcp/`, with catalog by domain (commerce, scheduling, service, escalation, evolution, pipeline, governance, operation, retention) |
 | Runtime de agentes dentro do repo                                                         | `lib/agent-engine/` (turnos, `guardrails/`, `pacing/`, `flywheel/`, `edge/llm/`)                                                                               |
 | Agente como entidade gerenciada (publicar, versionar, duplicar, escolher modelo, validar) | `lib/ai/agents/`                                                                                                                                               |
-| Agent governance: optimistic locking, idempotence, audited attribution | `docs/specs/14-contrato-governanca-agentes-externos.md` and `lib/audit/index.ts` |
+| Agent governance: optimistic locking, idempotence, audited attribution | `docs/specs/14-contract-governance-external-agents.md` and `lib/audit/index.ts` |
 | Cost measured by organization | `supabase/baseline.sql` — `llm_calls.cost_cents` and `ai_invocations`, aggregated by `organization_id` |
 | Spending brake by organization | `lib/ai/budget/check.ts` and `docs/architecture/budget-cap.architecture.json` |
 | Per-client isolation | RLS and database invariants in CI |
@@ -157,7 +157,7 @@ The rule that applies to all, written by the merger plan that preceded this one:
 
 1. ✅ **Border and billing unit written** (2026-09-13). The unit is retainer per customer
 operated; the law is in this doctrine and the following work is in
-   `docs/specs/19-spec-console-de-agencia.md`.
+   `docs/specs/19-spec-agency-console.md`.
 2. ⏳ **A real customer**: WhatsApp real, agent responding, real money. It's not a demo. **Nothing
 after this line, proceed without it.**
 3. **Agency console**, with an operator actually using it (spec 19).

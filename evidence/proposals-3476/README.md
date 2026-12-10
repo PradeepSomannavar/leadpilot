@@ -59,4 +59,4 @@ ancestral. The [diff authorized in decision 209](invariantes-autorizados.diff), 
 adds only 6 and 20 lines, without deletions. These files have not changed between
 the authorized source `c987ddaa` and the revision `f1e104bd`. The original 0772 migration
 has been preserved; the corrections below are 0797 and 0807. Database tests, types and
-reproduction are in [QA report](../../docs/testing/propostas-de-campos-3476.md).
+reproduction are in [QA report](../../docs/testing/fields-3476-proposals.md).

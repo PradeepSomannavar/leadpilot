@@ -41,7 +41,7 @@
 > LEIA no início de toda sessão. ALIMENTE ao fim de cada task: progresso, testes rodados, bugs achados/corrigidos, o que ficou pra trás, estado atual.
 
 **Spec:** docs/superpowers/specs/2026-07-23-harness-evolution-design.md
-**Plano da fase atual:** docs/superpowers/plans/2026-07-23-harness-fase0-convergencia.md
+**Plano da fase atual:** docs/superpowers/plans/2026-07-23-harness-phase0-convergence.md
 
 ## Estado atual
 - Fase 0 iniciada. Nenhuma task concluída ainda.
@@ -485,7 +485,7 @@ Atualizar `HANDOFF-harness-evolution.md`.
 - Test: `lib/agent-engine/edge/crm/drain.test.ts` (new)
 
 **Interfaces:**
-- Consumes: `organizations.settings->>'ai_dispatch_mode'` (`'external'` = external agent via MCP is the owner of the conversation — spec `docs/specs/14-contrato-governanca-agentes-externos.md`).
+- Consumes: `organizations.settings->>'ai_dispatch_mode'` (`'external'` = external agent via MCP is the owner of the conversation — spec `docs/specs/14-contract-governance-external-agents.md`).
 - Produces: org event in `external` mode becomes `done` without a job (the engine does not respond over the external agent).
 
 - [ ] **Step 1: Test that fails**

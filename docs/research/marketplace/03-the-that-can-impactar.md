@@ -78,7 +78,7 @@ exists in `auth.users` and has `platform_admins.scope='full'` with `revoked_at i
    admitted. The whole apparatus proves **"the package is what the catalog said"**, never *"the catalog is what
    the publisher said"*. Catalog tampered with upstream → package tampered with **all endpapers
    green**. The spec says this in writing: "Copying the hash from the server itself does not prove authorship"
-   (`docs/specs/extensoes-declarativas-v1.md:90`).
+   (`docs/specs/extensions-declarativas-v1.md:90`).
 2. **No TLS policy other than the Node default.** There are no `ca:`, `checkServerIdentity` or
    pinning at `download.ts` (entire file is above; count: `grep -c "checkServerIdentity\|ca:" lib/extensions/download.ts`
    → 0). Any CA in the image applies to the origin.
@@ -206,7 +206,7 @@ publication", "green test is not a seal". The question is what is left for human
 
 ## 3. Trust without TUF
 
-The spec is explicit (`docs/specs/extensoes-declarativas-v1.md:92`): manual admission "is a
+The spec is explicit (`docs/specs/extensions-declarativas-v1.md:92`): manual admission "is a
 strict implementation of point of entry, **not TUF**. Does not offer authenticated discovery
 automatic, expiration, delegated key rotation, or offline revocation awareness."
 

@@ -4,7 +4,7 @@
 -- O perfil declarativo v1 aceitava só cards; um pacote não tinha como oferecer
 -- um TEMA. Esta migration abre o contrato do banco para a contribuição
 -- `contributions.theme`, em três movimentos conservadores (a spec de evolução
--- está em docs/specs/extensoes-declarativas-v1.md:86):
+-- está em docs/specs/extensions-declarativas-v1.md:86):
 --
 -- 1. A permissão `theme.apply` entra no conjunto fechado de permissões
 --    (`fn_extensions_permissoes_validas`), espelhando o `lib/extensions/

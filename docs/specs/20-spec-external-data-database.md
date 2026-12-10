@@ -27,7 +27,7 @@ hard-coded, no schema mirroring.
 | D5 | Cipher | Reuse `AI_CRED_AES_KEY` (AES-256-GCM). No new env var. |
 | D6 | Scope of AI | **Any connection table, without allowlist.** Locks: read-only, timeout, row ceiling, audit without values. |
 
-> **Revised by Spec 23 (Slice 2a).** D6 above describes Spec 20 and continues to apply to every connection that already existed (`source_mode = 'all'`: the assistant reads any table that the database user sees). New connections are created with `source_mode = 'list'`: the assistant only reads what the administrator marked in "What the assistant can see", and without anything marked it sees nothing. Context and decision: `docs/specs/23-spec-banco-externo-mysql.md`.
+> **Revised by Spec 23 (Slice 2a).** D6 above describes Spec 20 and continues to apply to every connection that already existed (`source_mode = 'all'`: the assistant reads any table that the database user sees). New connections are created with `source_mode = 'list'`: the assistant only reads what the administrator marked in "What the assistant can see", and without anything marked it sees nothing. Context and decision: `docs/specs/23-spec-external-database-mysql.md`.
 
 ## Surface
 

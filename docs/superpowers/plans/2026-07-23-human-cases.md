@@ -4,7 +4,7 @@
 
 **Goal:** A case/ticket system where the AI delegates a _task_ to a back-office human and continues to own the conversation with the lead, in an AI↔human bidirectional asynchronous loop, with a hard guarantee against the AI "promising human and not opening a case".
 
-**Architecture:** Reuses the `agent-engine` machinery — the human↔AI loop is the inverted follow-up loop: instead of time reinjecting one turn (`followup_turn`), the human reinjects (`case_reply_turn`) in the same `job_queue`. Status at `agent_cases`/`agent_case_events`; activation by `ai_agent_versions.cases_enabled`; anti-hallucination by a new gate in the `before-send` chain. Source Spec: `docs/specs/15-spec-casos-humanos.md`.
+**Architecture:** Reuses the `agent-engine` machinery — the human↔AI loop is the inverted follow-up loop: instead of time reinjecting one turn (`followup_turn`), the human reinjects (`case_reply_turn`) in the same `job_queue`. Status at `agent_cases`/`agent_case_events`; activation by `ai_agent_versions.cases_enabled`; anti-hallucination by a new gate in the `before-send` chain. Source Spec: `docs/specs/15-spec-human-cases.md`.
 
 **Tech Stack:** TypeScript estrito, Next.js 16 App Router, Postgres (Supabase, migration 0064 + baseline), `pg.Pool` (engine), AI SDK v7 (`ai` ^7), Zod ^3, Vitest, Playwright, react-query, shadcn/ui.
 
@@ -61,7 +61,7 @@ Expected: confirm that the agent-engine is the active consumer. If NOT, **stop a
 # HANDOFF — Casos Humanos
 > LEIA no início de cada avanço. ALIMENTE ao fim de cada wave: progresso, testes rodados+resultado, bugs achados/corrigidos, o que ficou pra trás, estado atual.
 
-Spec: docs/specs/15-spec-casos-humanos.md · Plano: docs/superpowers/plans/2026-07-23-casos-humanos.md
+Spec: docs/specs/15-spec-human-cases.md · Plano: docs/superpowers/plans/2026-07-23-human-cases.md
 
 ## Estado atual
 Wave 0: runtime confirmado = <agent-engine|OUTRO>. Próximo: Wave 1 (schema).

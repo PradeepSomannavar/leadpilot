@@ -2,7 +2,7 @@
 
 Exercised production: 1935a076f455127cd216b474d7124946b2f83494. Date: 10/26/2026;
 Fresh bank, browser and real local services. All images were opened and
-inspected. The [test record](../../docs/testing/lote-3462-2026-10-26.md)
+inspected. The [test record](../../docs/testing/batch-3462-2026-10-26.md)
 describes commands, controls, authorship, result and limits.
 
 | Case | Capture |

@@ -1440,7 +1440,7 @@ for p in /changelog /en/changelog /es/changelog; do
 done
 
 # e as três imagens no digest da versão, contra `stable` — receita em
-# docs/runbooks/ativar-packaging.md
+# docs/runbooks/enable-packaging.md
 ```
 
 **Give it 0? Look at `http=` BEFORE repeating.** `http=404` is not a cache window: it is the page

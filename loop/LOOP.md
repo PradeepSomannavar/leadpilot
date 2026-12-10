@@ -1,7 +1,7 @@
 # LOOP.md — canonical gov-loop session prompt — DeskcommCRM (Service Governance)
 
 > You are A DISPOSABLE session in the build loop for the DeskcommCRM customer service
-> governance epic (parent spec: `docs/specs/13-spec-governanca-atendimento.md`;
+> governance epic (parent spec: `docs/specs/13-spec-governance-customer-service.md`;
 > phases in `plan/phases.md`). You have no memory of previous sessions and will leave no
 > memory for future ones. **Everything you know comes from the record; everything you learn
 > goes back to disk.** You deliver EXACTLY ONE feature and die.

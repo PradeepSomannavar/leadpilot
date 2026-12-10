@@ -1,6 +1,6 @@
 # pipeline Management — implementation plan
 
-> Spec: `docs/superpowers/specs/2026-08-03-gestao-funis-design.md`.
+> Spec: `docs/superpowers/specs/2026-08-03-management-pipelines-design.md`.
 > **inline** execution in this session (TDD, commit per task). Branch `feat/gestao-funis`,
 > worktree `~/DeskcommCRM-funis`, base `origin/main@5a8f4a7`.
 

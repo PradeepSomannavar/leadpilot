@@ -25,7 +25,7 @@ semantic review has commercial evidence and the shift did not try to change the 
 the shift reads `calendar_appointments` the `confirmed` and future reservations of the
 contact (`lerReservasConfirmadasDoContato`), with organization and contact filter
 in SQL, and delivers them to `evidencias_agendamento`, the same field as receipts. See
-  [`docs/specs/promessas-com-evidencias-consultadas.md`](../specs/promessas-com-evidencias-consultadas.md).
+  [`docs/specs/promises-with-evidence-queried.md`](../specs/promessas-com-evidencias-consultadas.md).
 `pending` doesn't prove it. No reservation authorizes price, gratuity or promise
 of result. The fixed follow-up text does not receive this reading.
 
@@ -74,4 +74,4 @@ Uses a model double; does not measure the semantics of a real provider.
 
 ## Scheduled services
 
-The opt-in expansion is described in `docs/testing/agendas-de-servicos.md`. It adds programming/occurrence/capacity and destiny Google to the writer while maintaining closure as the reader. The common factual context reads the current states after the tool, including participant, saved rule, service review, and verifiable publication. Consultation does not prove reservation; Reservation does not prove communication, publication or presence. The class list of other contacts is not included in the context of this service.
+The opt-in expansion is described in `docs/testing/service-calendars.md`. It adds programming/occurrence/capacity and destiny Google to the writer while maintaining closure as the reader. The common factual context reads the current states after the tool, including participant, saved rule, service review, and verifiable publication. Consultation does not prove reservation; Reservation does not prove communication, publication or presence. The class list of other contacts is not included in the context of this service.

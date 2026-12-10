@@ -151,5 +151,5 @@ changes with the plan — this runbook does not repeat them from memory.
 
 - [`docs/runbooks/postgrest-replay-do-gateway.md`](./postgrest-replay-do-gateway.md) —
   the other case, with a different mechanism.
-- [`docs/runbooks/custo-e-cota-do-supabase.md`](./custo-e-cota-do-supabase.md) —
+- [`docs/runbooks/cost-and-supabase-quota.md`](./custo-e-cota-do-supabase.md) —
 egress/space quotas in free.

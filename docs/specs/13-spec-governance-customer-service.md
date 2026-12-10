@@ -485,7 +485,7 @@ seq scan at `crm_leads`/`conversations`/`messages` — documented in verificatio
 ## 7. Contract for external agents (G6 → spec 14)
 
 The surface that Gale (and any external agent) consumes is born in phase G6
-and is documented at `docs/specs/14-contrato-governanca-agentes-externos.md`
+and is documented at `docs/specs/14-contract-governance-external-agents.md`
 (edge-contract style: self-contained, refs `arquivo:linha`, explicit prohibitions).
 Approval of the G6 checkpoint is the trigger for the FG phase of Vendaval.
 

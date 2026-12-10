@@ -12,7 +12,7 @@ Focused six-file production diff security review, immutable 17a67d3da..1adb4ee92
 - Inventory strategy: diff
 - Included paths: .
 - Excluded paths: none
-- Artifacts reviewed: lib/agent-engine/agent/opening/agenda-no-fechamento.ts, lib/agent-engine/agent/opening/checkpoint.ts, lib/agent-engine/agent/opening/ritual.ts, lib/agent-engine/agent/compromissos-do-contato.ts, lib/agent-engine/agent/inbound-turn.ts, lib/mcp/tools/agendamento.ts, SECURITY.md, artifacts/agenda-diff-review.md, docs/testing/agenda-horarios-e-fechamento.md
+- Artifacts reviewed: lib/agent-engine/agent/opening/agenda-no-fechamento.ts, lib/agent-engine/agent/opening/checkpoint.ts, lib/agent-engine/agent/opening/ritual.ts, lib/agent-engine/agent/compromissos-do-contato.ts, lib/agent-engine/agent/inbound-turn.ts, lib/mcp/tools/agendamento.ts, SECURITY.md, artifacts/agenda-diff-review.md, docs/testing/calendar-slots-and-closing.md
 
 Limitations and exclusions:
 - Only the immutable six-file production diff and relevant dependencies were reviewed.

@@ -772,6 +772,6 @@ is at risk; The decision is up to whoever reads it.
 
 ---
 
-_Document saved in `docs/research/marketplace/02-o-que-sera-impactado.md`, worktree
+_Document saved in `docs/research/marketplace/02-the-that-will-be-impactado.md`, worktree
 `/Users/rafaelmelgaco/wt/marketplace-ext`, branch `feat/marketplace-de-extensoes`, SHA base
 `8ad4e257257f1f30a2d26de59229b93fa8915b6b`, 2026-09-17. No existing files were changed._
