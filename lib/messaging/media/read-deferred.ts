@@ -73,7 +73,7 @@ export const DESCRIPTION_READERS: Record<string, string> = {
   "lib/followup/customer-service.ts": "agent that sees images | enrollment without an agent",
   "lib/mcp/fields-check.ts": "agent that sees images | live token",
   "lib/mcp/media-derived-read.ts": "live token (only with the messages:derived:read scope)",
-  "lib/mcp/tools/propostas.ts": "agent that sees images | live token",
+  "lib/mcp/tools/proposals.ts": "agent that sees images | live token",
   "app/api/v1/messages/_handler.ts": "live token | human: audio only",
   "lib/conversions/conversation-value.ts": "ad connection | sale through the channel",
   "components/inbox/media/MediaRenderer.tsx": "human: audio only",
@@ -83,13 +83,13 @@ export const DESCRIPTION_READERS: Record<string, string> = {
   "lib/lgpd/cascata.ts": "only zeroes",
   "lib/conversations/exporta-pdf.ts": "out: owner's decision",
   "workers/media-derive-worker.ts": "escritor",
-  "lib/messaging/media/escada-de-transcricao.ts": "writer (audio)",
+  "lib/messaging/media/transcricao-ladder.ts": "writer (audio)",
   "lib/api/handlers/types.ts": "tipo",
   "lib/types/messaging.ts": "tipo",
-  "lib/messaging/media/leitura-adiada.ts": "this map",
+  "lib/messaging/media/read-deferred.ts": "this map",
   // A máscara do texto retido (#4500): lê a coluna só para saber se HÁ texto a
   // esconder e devolve `null` no lugar.
-  "lib/messaging/texto-retido.ts": "only masks",
+  "lib/messaging/withheld-text.ts": "only masks",
 };
 
 /** A empresa tem quem QUEIRA a descrição de uma foto? */

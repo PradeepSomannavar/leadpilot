@@ -11,7 +11,7 @@ const ROOT = path.join(__dirname, "..", "..");
 
 const FLOOR_OF_WINDOW_LIVE = 22;
 
-const MODULE_UNIQUE = path.join("lib", "ad-platforms", "google", "versao-da-api.ts");
+const MODULE_UNIQUE = path.join("lib", "ad-platforms", "google", "api-version.ts");
 const FOLDER_DO_GOOGLE_ADS = path.join("lib", "ad-platforms", "google");
 const WHERE_SEARCH = ["app", "lib", "components", "hooks", "workers", "scripts"];
 const FOLDERS_IGNORED = new Set(["node_modules", ".git", ".next"]);

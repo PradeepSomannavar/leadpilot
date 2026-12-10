@@ -10,8 +10,8 @@ const DIR = path.join(ROOT, "lib/mcp/tools");
 
 
 const NOT_ARE_DOMINIO = new Set([
-  "index.ts", "catalog.ts", "catalogo-servido.ts", "pacotes.ts",
-  "selecao-por-pacote.ts", "types.ts", "audit.ts", "recusa-para-o-modelo.ts", "tipos.ts",
+  "index.ts", "catalog.ts", "catalog-servido.ts", "packages.ts",
+  "selection-by-package.ts", "types.ts", "audit.ts", "recusa-para-o-modelo.ts", "tipos.ts",
 ]);
 
 const MUTATES = /\.(insert|update|delete|upsert)\s*\(/;

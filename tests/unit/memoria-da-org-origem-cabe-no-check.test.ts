@@ -59,8 +59,8 @@ function origensGravadas(): Array<{ arquivo: string; valor: string }> {
 describe("org_memory_entries.source — what the code writes fits in CHECK", () => {
   it("PLATFORM CONTROL: Path clipping is the same on Windows and Linux", () => {
     const rootWindows = "C:\\deskcomm";
-    const pathWindows = win32.join(rootWindows, "lib", "mcp", "tools", "evolucao.ts");
-    const pathLinux = join("/srv/deskcomm", "lib", "mcp", "tools", "evolucao.ts");
+    const pathWindows = win32.join(rootWindows, "lib", "mcp", "tools", "evolution.ts");
+    const pathLinux = join("/srv/deskcomm", "lib", "mcp", "tools", "evolution.ts");
 
     expect(separatorPosix(pathWindows.slice(rootWindows.length + 1))).toBe(
       "lib/mcp/tools/evolution.ts",

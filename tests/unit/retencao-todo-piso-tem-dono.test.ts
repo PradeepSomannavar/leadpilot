@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const ROOT = join(__dirname, "..", "..");
-const POLICY = readFileSync(join(ROOT, "lib", "retention", "politica.ts"), "utf8");
+const POLICY = readFileSync(join(ROOT, "lib", "retention", "policy.ts"), "utf8");
 const BASELINE = readFileSync(join(ROOT, "supabase", "baseline.sql"), "utf8");
 
 
