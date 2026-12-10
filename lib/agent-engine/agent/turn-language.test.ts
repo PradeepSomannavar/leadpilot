@@ -157,8 +157,8 @@ describe("language decisions do not spread through the engine", () => {
 
   it("no file compares locale with a language literal outside the language module", () => {
     const suspicious = files(root)
-      .filter((pathLocal) => !pathLocal.endsWith("idioma-do-turno.ts"))
-      .filter((pathLocal2) => !pathLocal2.endsWith("idioma-do-turno.test.ts"))
+      .filter((pathLocal) => !pathLocal.endsWith("turn-language.ts"))
+      .filter((pathLocal2) => !pathLocal2.endsWith("turn-language.test.ts"))
       .filter((pathLocal3) => /locale\s*===\s*["']es["']|idioma\s*===\s*["']es["']/.test(readFileSync(pathLocal3, "utf8")));
     expect(suspicious).toEqual([]);
   });

@@ -173,7 +173,7 @@ veto does not produce notice to the customer or passage of this matter.
 - The case of `inbound_turn` that exists today (C12) remains green.
 - **Sabotage:** invert the ruler (always warn) → (a), (b) and (d) turn red, (c) green.
 Flip to the other side (never warn) → (c) red and `inbound_turn` red.
-- `send_ai_message`, em `lib/automation/actions/send-ai-message-restricao-comercial.test.ts`:
+- `send_ai_message`, em `lib/automation/actions/send-ai-message-commercial-restriction.test.ts`:
   - 1st barred, 2nd clear → the 2nd comes out, without warning or passage, and the veto remains in the Rule Activity;
   - the two bars → nothing comes out, I pass `skipped`, without warning or passage, without a 3rd attempt;
   - sabotage: restore the handoff → red; remove the rewrite → the 1st case turns red.
