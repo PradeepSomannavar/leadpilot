@@ -463,7 +463,13 @@ patches accordingly; do not apply the older path-only versions.
   preservation audit, commit and push. Never describe interrupted
   checks as passing. Parallelize static/reference review where useful,
   but keep the ordered move chunks serial.
-- Next: chunk 038.
+- Chunk 038 pushed at `4f2561b1c2`: 250 test-file moves verified.
+  Static parallel reference review found a stale turn-language scanner
+  self-exclusion; updated both the source and test filename suffixes.
+  Final typecheck and preservation exit 0 (one literal-only code file,
+  zero URL/route changes). SQL/manifest edits only update test citations.
+  No unit/build/shell suites run, as requested.
+- Next: chunk 039.
 - The batch helper supports `W3_REVIEW_BEFORE_COMMIT=1`:
   it pauses after typecheck/audit/destination verification so reference
   review happens BEFORE committing. A paused chunk must not rerun

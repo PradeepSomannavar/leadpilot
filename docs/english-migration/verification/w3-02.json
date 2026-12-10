@@ -733,6 +733,26 @@
       "physicalDestinationCheck": "All destinations present and old roots absent.",
       "commit": "3cda24d9f2333557449285e5f1126561ce5a3e2f",
       "note": "Final typecheck and preservation exit 0; 130 changed code files, zero non-literal or URL/route changes; all destinations verified. Repaired Python module imports using aliases that preserve local/runtime names, fixture filenames, shell add-on refs, media-reader map and shutdown source filename. Python85 tests: same13 failures+22 errors as clean parent62a2dd7799; shell111/112, same parent failure. Unit first120files:64 baseline failures and one missed _history.tsx read repaired (5/5 recheck). Batch04:272/272 pass. Batch05 interrupted by user cadence change;06-07 not started. Course76pass/100 baseline failures. User now requires NO per-chunk unit/build/shell suites; defer those to W3-02 end. Keep typecheck/reference/preservation/destination checks per chunk."
+    },
+    {
+      "id": "038",
+      "entries": [
+        3731,
+        3980
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 0,
+      "physicalPathEdits": 5,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 1,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "4f2561b1c290370cfd5bbc9b613da2ab7fbf0602",
+      "note": "250 test-file moves verified. Static parallel full/base/bare/escaped reference review found stale turn-language scanner self-exclusion; updated source and test filenames to turn-language.ts and turn-language.test.ts. Final typecheck and preservation exit0 (one literal-only code file, no URL/route changes). SQL/manifest edits only mapped test-path citations. Per user cadence, no unit/build/shell suites run; deferred to end of W3-02."
     }
   ],
   "driverRegressionTests": {
@@ -740,7 +760,7 @@
     "failed": 0
   },
   "driverLint": "Repository ESLint ignores these tool files; warnings disclosed, not counted as a lint pass.",
-  "nextChunk": 38,
+  "nextChunk": 39,
   "skillIdAuthorization": "User explicitly selected 'Rename IDs too (Recommended)' on 2026-12-09: migrate corresponding skill invocation IDs and all activation references with folders, regenerate mirrors, and keep loader checks strict.",
   "finalGates": "Lint, full unit, build and packaging shell gate deferred until ordered moves finish; no completed broad test suite repeated. Docker Linux engine currently unavailable; four changed shell files passed syntax parsing only.",
   "evidence": "Ignored test-results/english-migration/w3-02 contains chunk manifests, per-stage exits and raw logs.",
