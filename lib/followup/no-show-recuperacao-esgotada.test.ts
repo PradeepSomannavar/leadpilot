@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { EnrollmentRow, NodeResult } from "./node-handlers";
-import { recoveryExhaustedNotice } from "./no-show-recuperacao-esgotada";
+import { recoveryExhaustedNotice } from "./no-show-recovery-esgotada";
 
 const enrollmentBase: EnrollmentRow = {
   id: "enr-1",

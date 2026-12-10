@@ -1,5 +1,5 @@
 import { fail } from "@/lib/api/wrappers";
-import { isModuleEnabled } from "@/lib/installation/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function ifColdCallDisabled(requestId: string): Promise<Response | null> {

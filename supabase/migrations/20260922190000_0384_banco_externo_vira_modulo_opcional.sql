@@ -9,7 +9,7 @@
 --
 -- ─── Onde a chave mora ──────────────────────────────────────────────────────
 -- Uma linha em `platform_config` (0341): chave `MODULO_BANCO_EXTERNO`, valor
--- `ligado` ou `desligado`. Linha ausente = DESLIGADO (lib/installation/modulos.ts).
+-- `ligado` ou `desligado`. Linha ausente = DESLIGADO (lib/installation/modules.ts).
 -- Não é coluna de `platform_settings` de propósito: criar a linha daquele
 -- singleton faria `signup_mode` nascer `'aberto'` pelo default e vencer o
 -- `SIGNUP_MODE` do `.env` — ligar o módulo reabriria o cadastro.

@@ -4,7 +4,7 @@ const out = vi.hoisted(() => ({ n: 0 as number | undefined }));
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 vi.mock("@/lib/followup/agent-followup-gate", () => ({ createSupabaseFollowupGateDb: () => ({}) }));
-vi.mock("@/lib/followup/gatilho-lead", () => ({
+vi.mock("@/lib/followup/lead-trigger", () => ({
   LEAD_CREATED_EVENT: "lead.created",
   applyLeadTrigger: async () => ({
     matched: true,
@@ -19,7 +19,7 @@ vi.mock("@/lib/followup/gatilho-lead", () => ({
   createSupabaseLeadTriggerDb: () => ({}),
 }));
 
-import { followupLeadTriggerHandler } from "@/lib/followup/gatilho-lead.handler";
+import { followupLeadTriggerHandler } from "@/lib/followup/lead-trigger.handler";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 
 const row: EventRow = {

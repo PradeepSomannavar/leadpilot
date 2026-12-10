@@ -4,7 +4,7 @@
 --
 -- Hoje o DeskcommCRM sabe agendar um RETORNO — o sistema volta a falar com o
 -- lead daqui a X — e isso mora em `cron_jobs` (kind='at', job_kind=
--- 'followup_turn'), escrito por `lib/followup/retorno-crm.ts`. É uma decisão
+-- 'followup_turn'), escrito por `lib/followup/return-crm.ts`. É uma decisão
 -- interna: o cliente não sabe, ninguém combinou nada com ele, e não ocupa a
 -- hora de ninguém.
 --

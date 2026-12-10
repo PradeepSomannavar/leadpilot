@@ -6,7 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 import pg from "pg";
 
 import { testSupabaseCredentials, isLocalTarget } from "../../scripts/lib/env-de-teste";
-import { expireFieldProposals } from "../../lib/leads/proposta-de-campos-por-documento";
+import { expireFieldProposals } from "../../lib/leads/proposal-of-fields-by-document";
 import { pgAsSupabase } from "../pg-como-supabase";
 import { test, expect, type Locator, type Page } from "./helpers/test";
 

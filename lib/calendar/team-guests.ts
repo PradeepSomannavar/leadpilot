@@ -1,4 +1,4 @@
-import { ehUuid } from "@/lib/inbox/rascunho-sugerido";
+import { ehUuid } from "@/lib/inbox/draft-suggested";
 
 export const MAX_TEAM_GUESTS = 20;
 

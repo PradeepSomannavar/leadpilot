@@ -3,11 +3,11 @@ import { readFileSync } from "node:fs";
 import { NextRequest } from "next/server";
 
 import { requireRole } from "@/lib/auth/require-role";
-import { isModuleEnabled } from "@/lib/installation/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { createClient } from "@/lib/supabase/server";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
-vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: vi.fn(async () => false) }));
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: vi.fn(async () => false) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({})) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));

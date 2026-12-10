@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   consumeWithResult,
   consumeSupportReplyOnWhatsApp,
-} from "@/lib/escalation/resposta-whatsapp-ao-caso";
-import { clearInternalNumberCache } from "@/lib/escalation/numero-interno-de-aviso";
+} from "@/lib/escalation/reply-whatsapp-on-case";
+import { clearInternalNumberCache } from "@/lib/escalation/internal-notice-number";
 import { senderIdentity, parseChatId, type WahaPayload } from "@/lib/waha/ingest";
 
 const ORG = "11111111-1111-4111-8111-111111111111";

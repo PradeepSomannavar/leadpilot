@@ -121,7 +121,7 @@ alter table public.organizations
 
 -- ── B. a chave e o limite ────────────────────────────────────────────────────
 -- A régua SQL de "a cobrança está ligada": só `ligado` liga, como em
--- lib/installation/modulos.ts (linha ausente ou outro valor = desligada).
+-- lib/installation/modules.ts (linha ausente ou outro valor = desligada).
 create or replace function public.fn_cobranca_ligada()
 returns boolean
 language sql

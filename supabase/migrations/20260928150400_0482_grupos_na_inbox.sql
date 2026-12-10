@@ -46,7 +46,7 @@ create table if not exists public.channel_session_groups (
 alter table public.channel_session_groups enable row level security;
 
 -- Só o service role ESCREVE (decidido na revisão final): o único escritor
--- legítimo é a API (`lib/groups/servico.ts`), que confirma o filtro do WhatsApp
+-- legítimo é a API (`lib/groups/service.ts`), que confirma o filtro do WhatsApp
 -- antes de gravar e audita. Uma policy de escrita para gerente deixava o
 -- PostgREST ligar grupo sem filtro e sem auditoria, ou apontar
 -- `conversation_id` para uma conversa 1:1 (e a mensagem do grupo emitiria
@@ -547,7 +547,7 @@ grant execute on function public.fn_lgpd_cascade_redact_contact(uuid,uuid,uuid) 
 -- ambígua). Funções `language sql` não registram dependência, então o drop não
 -- arrasta `comando_da_conversa(c)`, que é recriada logo abaixo passando
 -- `c.is_group`. Espelho TS: `comandoDaConversa()` em
--- lib/inbox/comando-da-conversa.ts, casados por
+-- lib/inbox/command-of-the-conversation.ts, casados por
 -- tests/invariants/comando-da-conversa-espelha-o-ts.test.ts.
 drop function if exists public.fn_comando_da_conversa(text, uuid, timestamptz, boolean, boolean, timestamptz);
 create or replace function public.fn_comando_da_conversa(
@@ -578,7 +578,7 @@ as $fn_comando$
 $fn_comando$;
 
 comment on function public.fn_comando_da_conversa(text, uuid, timestamptz, boolean, boolean, timestamptz, boolean)
-  is 'Quem manda na conversa. Espelho SQL de comandoDaConversa() (lib/inbox/comando-da-conversa.ts); as duas são casadas por tests/invariants/comando-da-conversa-espelha-o-ts.test.ts. Grupo sem dono é aguardando (migration 0482).';
+  is 'Quem manda na conversa. Espelho SQL de comandoDaConversa() (lib/inbox/command-of-the-conversation.ts); as duas são casadas por tests/invariants/comando-da-conversa-espelha-o-ts.test.ts. Grupo sem dono é aguardando (migration 0482).';
 
 -- `comando_da_conversa` segue a forma da 0404 (issue #1571, upstream):
 -- SECURITY DEFINER para a contagem das abas não reavaliar a RLS de `contacts`

@@ -79,7 +79,7 @@ values($1,$2,$3,$4,$5) on conflict do nothing
 `lib/crm-b2b/spreadsheet.ts` → `parseImportFile(bytes, filename)`: CSV through `parseCsv`/`decodificarCsv`
 from `lib/contacts/csv.ts` (RFC 4180, `;` from Excel, Latin-1) **and** XLSX from `fflate` (already in
 `package.json`, `^0.8.3`), with unzipped XML ceiling against zip-bomb. There is no `xlsx`/SheetJS
-in the purpose project (CVE-2023-30533 and CVE-2024-22363, see header by `lib/leads/planilha.ts`).
+in the purpose project (CVE-2023-30533 and CVE-2024-22363, see header by `lib/leads/spreadsheet.ts`).
 
 Problema: the file lives in the **B2B module**, which may be turned off (`seModuloB2bDesligado`).
 Prospecting is core; core should not import from within a module.
@@ -128,7 +128,7 @@ export function lerPlanilhaDeProspeccao(sheet: SheetMatrix):
 > carries the reason **code** (`lib/prospecting/importacao-previa.ts`). Without both, the preview will not
 > can tell *which* Excel line is already a CRM contact or group refusals by reason.
 
-Recognized columns (comparison without accent and without box, same pattern as `lib/leads/planilha.ts`;
+Recognized columns (comparison without accent and without box, same pattern as `lib/leads/spreadsheet.ts`;
 includes Spanish forms):
 
 | field `Prospect` | nicknames | mandatory |

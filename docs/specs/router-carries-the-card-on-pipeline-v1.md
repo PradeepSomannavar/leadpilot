@@ -5,7 +5,7 @@
 > `router-config.ts` already read them. The transfer of the entry card also already exists
 > (`aplicaDestinoDaIntencao`). It's missing, and it's in its own branch
 > (`feat/roteador-card-adicional-entre-produtos`), the "two cards" case of §3.4 item 3:
-> `abreCardAdicionalNoFunil` (`lib/leads/abre-card-adicional.ts`) and the status `card_adicional`.
+> `abreCardAdicionalNoFunil` (`lib/leads/opens-card-additional.ts`) and the status `card_adicional`.
 > **Input pipeline was solved by the derived alternative**: the pipeline that is not input is input
 > no router intent destination (`funisDeProdutoDoRoteador`), no new column
 > (question 1 of §8). Customer with deal **won** on another product also wins the new card;

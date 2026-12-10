@@ -5,8 +5,8 @@ import {
   installationCustomCss,
   invalidateInstallationCustomCss,
 } from "@/lib/branding/custom-css";
-import { loadInstallationBehavior } from "@/lib/installation/comportamento-servidor";
-import { forgetBehavior, invalidateBehavior } from "@/lib/installation/comportamento";
+import { loadInstallationBehavior } from "@/lib/installation/behavior-server";
+import { forgetBehavior, invalidateBehavior } from "@/lib/installation/behavior";
 import {
   forgetSignupMode,
   invalidateSignupMode,
@@ -111,7 +111,7 @@ const MEMOS: Memo[] = [
     esperado: "/* depois */",
   },
   {
-    nome: "comportamento da instalação (lib/installation/comportamento-servidor.ts)",
+    nome: "comportamento da instalação (lib/installation/behavior-server.ts)",
     tabela: "platform_settings",
     antes: { promessa_semantica: false },
     depois: { promessa_semantica: true },

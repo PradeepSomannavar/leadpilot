@@ -20,8 +20,8 @@ import {
 } from "@/lib/lgpd/email-delivery";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { outputBranding } from "@/lib/branding/exit";
-import { organizationProfile } from "@/lib/legal/perfil-do-pais";
-import { dataSubjectFileParts } from "@/lib/lgpd/copia-do-titular";
+import { organizationProfile } from "@/lib/legal/country-profile";
+import { dataSubjectFileParts } from "@/lib/lgpd/titular-copies";
 
 const MAX_ATTEMPTS = 3;
 const BUCKET = "lgpd-exports";

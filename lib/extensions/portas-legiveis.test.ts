@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { EXTENSION_PERMISSIONS } from "./capacidades";
-import { portName, readablePorts } from "./portas-legiveis";
+import { EXTENSION_PERMISSIONS } from "./capabilities";
+import { portName, readablePorts } from "./entry-points-readable";
 
 describe("screen-displayed capabilities", () => {
   it("every permission has a readable name, never a raw code", () => {

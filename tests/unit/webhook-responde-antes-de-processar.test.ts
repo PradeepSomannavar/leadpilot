@@ -185,7 +185,7 @@ import { MAX_ATTEMPTS } from "@/lib/channels/reprocess-webhook-file";
 import {
   OFFICIAL_NUMBER_MESSAGE_NOT_RECEIVED,
   OFFICIAL_NUMBER_MESSAGE_UNHANDLED,
-} from "@/lib/event-log/aviso-de-evento-morto";
+} from "@/lib/event-log/dead-letter-event-notice";
 import { notifyDeadEvent } from "@/lib/event-log/drain";
 import { forgetSnapshot, CRON_RESOURCES, seedSnapshot, type CronResource } from "@/lib/cron/floor-idle";
 

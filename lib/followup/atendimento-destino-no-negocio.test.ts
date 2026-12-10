@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type pg from "pg";
 
-import { validateRequiredFields } from "@/lib/leads/campos-exigidos";
+import { validateRequiredFields } from "@/lib/leads/fields-exigidos";
 
 import {
   loadCustomerServiceState,
@@ -11,9 +11,9 @@ import {
   checklistValues,
   type CustomerServiceChecklist,
   type CustomerServiceState,
-} from "./atendimento";
+} from "./customer-service";
 import { collectConfigSchema, type FlowEdge, type FlowGraph, type FlowNode } from "./graph-schema";
-import type { DealLink } from "./negocio-do-roteiro";
+import type { DealLink } from "./script-deal";
 
 const ORG = "org-A";
 const CONTACT = "ct";

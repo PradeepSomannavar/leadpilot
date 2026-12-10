@@ -12,7 +12,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { sendStagePushToDealViewers, sendOrgPush } from "@/lib/notifications/web_push";
 import { webPushInboundHandler } from "@/lib/notifications/push.handler";
 import { dispatchEvent, registerHandler, type EventRow } from "@/lib/event-log/dispatcher";
-import { stageNoticeBody, stageNoticeTitle } from "@/lib/leads/aviso-de-etapa";
+import { stageNoticeBody, stageNoticeTitle } from "@/lib/leads/stage-notice";
 import { INBOX_MINIMUM_ROLE } from "@/lib/ai/inbox-destination";
 
 const ORG = "11111111-1111-4111-8111-111111111111";

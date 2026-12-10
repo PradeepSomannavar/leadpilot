@@ -6,8 +6,8 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { hashCpf } from "@/lib/contacts/cpf";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import type { CountryProfile } from "@/lib/legal/perfil-do-pais";
-import { COUNTRY_PROFILES } from "@/lib/legal/perfil-do-pais";
+import type { CountryProfile } from "@/lib/legal/country-profile";
+import { COUNTRY_PROFILES } from "@/lib/legal/country-profile";
 import { createClient } from "@/lib/supabase/server";
 import { POST } from "./route";
 

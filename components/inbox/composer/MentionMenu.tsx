@@ -1,6 +1,6 @@
 "use client";
 import { useT } from "@/hooks/i18n/useT";
-import { termWithoutAccents } from "@/lib/inbox/termo-de-busca";
+import { termWithoutAccents } from "@/lib/inbox/search-term";
 import { memberLabel, type Translator } from "@/lib/users/rotulo-do-atendente";
 import { cn } from "@/lib/utils";
 

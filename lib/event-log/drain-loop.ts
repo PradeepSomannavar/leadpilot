@@ -2,11 +2,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import type { Logger } from '@/lib/agent-engine/obs/logger';
-import { syncEventLogLoopNotice } from '@/lib/event-log/aviso-do-laco';
+import { syncEventLogLoopNotice } from '@/lib/event-log/loop-notice';
 import {
   eventLogLoopWorkSignal,
   type EventLogWorkSignal,
-} from '@/lib/event-log/sinal-de-trabalho';
+} from '@/lib/event-log/work-signal';
 
 
 import type { DrainSummary } from '@/lib/event-log/drain';

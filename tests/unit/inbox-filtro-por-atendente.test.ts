@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { auxiliaryCountFilters } from "@/app/api/v1/conversations/counts/route";
 import { tabToFilter } from "@/components/inbox/InboxLayout";
 import type { ConversationsFilters } from "@/hooks/inbox/useConversationsRealtime";
-import { activeAuxiliaryFilters } from "@/lib/inbox/filtros-ativos";
+import { activeAuxiliaryFilters } from "@/lib/inbox/active-filters";
 
 const ATTENDANT = "bf49a9c8-9fbd-448c-8a94-4db4b14b7219";
 

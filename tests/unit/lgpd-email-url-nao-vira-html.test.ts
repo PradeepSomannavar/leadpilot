@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { countryProfile } from "@/lib/legal/perfil-do-pais";
+import { countryProfile } from "@/lib/legal/country-profile";
 import type { OutputBranding } from "@/lib/branding/exit";
 
 const sent = vi.hoisted(() => [] as Array<{ html: string; text: string }>);

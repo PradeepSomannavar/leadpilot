@@ -11,7 +11,7 @@ import { audit } from "@/lib/audit";
 import { loadCustomerServiceRoster, canTakeOverNow } from "@/lib/escalation/attendants";
 import { readTicket, listTickets, type VisibleConversations } from "@/lib/escalation/tickets";
 import { readHumanContinuity } from "@/lib/escalation/continuity";
-import { returnCustomerServiceToAgent } from "@/lib/escalation/retomada";
+import { returnCustomerServiceToAgent } from "@/lib/escalation/resume";
 import type { McpContext, McpToolDefinition } from "../types";
 import { agentNamesWith } from "@/lib/users/nome-do-atendente";
 

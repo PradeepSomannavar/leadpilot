@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { appointmentHref, calendarJumpFromMessage } from "./pulo-da-agenda";
+import { appointmentHref, calendarJumpFromMessage } from "./calendar-skip";
 
 const row = (over: Record<string, unknown> = {}) =>
   ({

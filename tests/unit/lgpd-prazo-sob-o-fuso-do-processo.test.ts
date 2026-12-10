@@ -1,8 +1,8 @@
 
 import { describe, expect, it } from "vitest";
 
-import { computeRiskLevel, computeSlaBucket } from "@/lib/lgpd/balde-de-sla";
-import { deadlineCount, distanceToDeadline } from "@/lib/lgpd/contagem-do-prazo";
+import { computeRiskLevel, computeSlaBucket } from "@/lib/lgpd/sla-bucket";
+import { deadlineCount, distanceToDeadline } from "@/lib/lgpd/deadline-count";
 import {
   computeDueAt,
   deadlineDay,

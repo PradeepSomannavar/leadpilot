@@ -37,7 +37,7 @@ import {
   MAX_LINK_LENGTH,
   type ContactLinks,
   type LinkType,
-} from "@/lib/leads/links-de-contato";
+} from "@/lib/leads/contact-links";
 import type { Contact } from "@/lib/types/contacts";
 
 interface Props {

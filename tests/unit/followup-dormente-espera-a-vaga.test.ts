@@ -11,7 +11,7 @@ import {
   runFollowupTick,
   type AdminClient,
 } from "@/lib/followup/engine";
-import { describeEvent } from "@/lib/followup/eventos-legiveis";
+import { describeEvent } from "@/lib/followup/events-readable";
 import type { FlowGraph } from "@/lib/followup/graph-schema";
 import type { EnrollmentRow } from "@/lib/followup/node-handlers";
 

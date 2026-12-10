@@ -14,17 +14,17 @@ import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import { useAtRiskLeads } from "@/hooks/leads/useAtRiskLeads";
 import { useReactivations } from "@/hooks/leads/useReactivations";
 import { midpoint } from "@/lib/kanban/fractional-indexing";
-import { sortPipelineStages } from "@/lib/kanban/ordem-das-etapas";
-import { stageEndPosition, nextInEntireStage } from "@/lib/kanban/vizinho-na-etapa";
-import { compareInStage, stageTopPosition } from "@/lib/kanban/entrada-na-etapa";
-import { decideLossReason } from "@/lib/leads/motivo-da-perda";
+import { sortPipelineStages } from "@/lib/kanban/stages-order";
+import { stageEndPosition, nextInEntireStage } from "@/lib/kanban/neighbor-in-stage";
+import { compareInStage, stageTopPosition } from "@/lib/kanban/entry-in-stage";
+import { decideLossReason } from "@/lib/leads/loss-reason";
 import type { Lead } from "@/lib/types/leads";
 import type { BoardData, Pipeline, Stage } from "@/lib/kanban/types";
 import { StageColumn } from "./StageColumn";
 import { LeadDossier } from "./LeadDossier";
 import { ResumeAsNewDealDialog } from "./ResumeAsNewDealDialog";
-import { pipelineShortcuts } from "@/lib/leads/atalhos-do-card";
-import { fieldsByScope, pipelineFields } from "@/lib/leads/campos-do-funil";
+import { pipelineShortcuts } from "@/lib/leads/card-shortcuts";
+import { fieldsByScope, pipelineFields } from "@/lib/leads/pipeline-fields";
 
 interface KanbanBoardProps {
   pipelineId: string;

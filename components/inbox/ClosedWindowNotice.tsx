@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useT } from "@/hooks/i18n/useT";
-import { messageFailureReason } from "@/lib/inbox/motivo-da-falha";
+import { messageFailureReason } from "@/lib/inbox/failure-reason";
 
 import { Button } from "@/components/ui/button";
 import { useQuery, useQueryClient } from "@tanstack/react-query";

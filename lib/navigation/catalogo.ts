@@ -1,6 +1,6 @@
 import type { Role } from "@/lib/auth/types";
 import { INBOX_MINIMUM_ROLE } from "@/lib/ai/inbox-destination";
-import type { OptionalModule } from "@/lib/installation/modulos";
+import type { OptionalModule } from "@/lib/installation/modules";
 import type { OrganizationCapability } from "@/lib/organization/capacidades";
 
 /** Registro de navegação — a ÚNICA lista de destinos do app do tenant. */
@@ -37,7 +37,7 @@ export interface NavMetadata {
    * uma pessoa (`awaiting_human`) — quem desenha é `ContadorDeCasos`.
    */
   contador?: "casos" | "fila" | "tarefas";
-  /** A porta de um MÓDULO OPCIONAL da instalação (`lib/installation/modulos.ts`). */
+  /** A porta de um MÓDULO OPCIONAL da instalação (`lib/installation/modules.ts`). */
   modulo?: OptionalModule;
   /**
    * A porta de uma CAPACIDADE que a organização liga para si

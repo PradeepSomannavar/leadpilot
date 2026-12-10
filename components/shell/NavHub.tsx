@@ -1,12 +1,12 @@
-import type { OptionalModule } from "@/lib/installation/modulos";
+import type { OptionalModule } from "@/lib/installation/modules";
 import type { OrganizationCapability } from "@/lib/organization/capacidades";
 import type { InterfaceSettings } from "@/lib/navigation/interface";
 import Link from "next/link";
 
 import { Card } from "@/components/ui/card";
 import type { Role } from "@/lib/auth/types";
-import { capabilityPermission } from "@/lib/extensions/capacidades";
-import { readablePorts } from "@/lib/extensions/portas-legiveis";
+import { capabilityPermission } from "@/lib/extensions/capabilities";
+import { readablePorts } from "@/lib/extensions/entry-points-readable";
 import { localize, type ExtensionManifest } from "@/lib/extensions/manifest";
 import type { ExtensionGuideView } from "@/lib/extensions/view";
 import { translate } from "@/lib/i18n/dicionario";

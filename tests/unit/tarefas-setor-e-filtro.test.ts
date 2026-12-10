@@ -5,14 +5,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { isModuleEnabled } from "@/lib/installation/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { ROLE_RANK, type AuthUser, type Role } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({})) }));
-vi.mock("@/lib/installation/modulos", async (importOriginal) => ({
+vi.mock("@/lib/installation/modules", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   isModuleEnabled: vi.fn(),
 }));

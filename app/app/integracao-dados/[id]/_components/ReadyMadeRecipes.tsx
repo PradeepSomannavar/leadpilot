@@ -16,7 +16,7 @@ import { previewRecipe, saveRecipes, useConnectionRecipes } from "@/hooks/extern
 import { randomId } from "@/lib/random-id";
 import { ApiError } from "@/lib/api/types";
 import { useT } from "@/hooks/i18n/useT";
-import { RECIPES, receitaDe } from "@/lib/external-db/recipes/registro";
+import { RECIPES, receitaDe } from "@/lib/external-db/recipes/record";
 import {
   labelKey,
   uniqueKey,
@@ -27,29 +27,29 @@ import {
   type FieldFilter,
   type CategoryFilter,
   type FieldType,
-} from "@/lib/external-db/recipes/wordpress-conteudo";
+} from "@/lib/external-db/recipes/wordpress-content";
 // O NÍVEL do termo (qualquer/filho/raiz) mora no módulo da taxonomia: é a
 // hierarquia do WordPress, e não sai pela receita.
-import type { TaxonomyLevel } from "@/lib/external-db/recipes/taxonomia";
+import type { TaxonomyLevel } from "@/lib/external-db/recipes/taxonomy";
 import {
   WORDPRESS_TEMPLATES,
   templateCategories,
   templateFields,
   templateFor,
-} from "@/lib/external-db/recipes/modelos-wordpress";
+} from "@/lib/external-db/recipes/templates-wordpress";
 import {
   MAX_DIRECT_TABLE_FIELDS,
   type DirectTableMappedField,
   type DirectTableHideWhen,
   type DirectTableShowOnlyWhen,
-} from "@/lib/external-db/recipes/tabela-direta";
+} from "@/lib/external-db/recipes/table-direct";
 import {
   DIRECT_TABLE_TEMPLATES,
   templateFields as camposDoModeloTabelaDireta,
   directTableTemplateFor,
-} from "@/lib/external-db/recipes/modelos-tabela-direta";
-import type { InstanciaDeReceita } from "@/lib/external-db/recipes/tipos";
-import type { RecipeDefinition } from "@/lib/external-db/recipes/tipos";
+} from "@/lib/external-db/recipes/templates-table-direct";
+import type { InstanciaDeReceita } from "@/lib/external-db/recipes/types";
+import type { RecipeDefinition } from "@/lib/external-db/recipes/types";
 
 interface Props {
   connectionId: string;

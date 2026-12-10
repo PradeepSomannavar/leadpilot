@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { composerLockedUntilTakeover } from "@/lib/inbox/bloqueio-ate-assumir";
+import { composerLockedUntilTakeover } from "@/lib/inbox/block-until-take-over";
 
 describe("o convite libera a resposta sem tomar o atendimento (#2542)", () => {
   const entrada = { ligada: true, donoDaConversa: "dona", atendenteId: "colega" };

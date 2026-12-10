@@ -12,7 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { localeDeData } from "@/lib/i18n/datas";
+import { localeDeData } from "@/lib/i18n/dates";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import type { OmbudsmanChannel, OmbudsmanStatus } from "@/lib/ombudsman/registro";

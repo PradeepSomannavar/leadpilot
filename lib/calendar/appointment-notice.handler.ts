@@ -3,7 +3,7 @@ import { createChannelPacing } from "@/lib/agent-engine/pacing/ledger-supabase";
 import { createSupabaseNoticeDb } from "@/lib/escalation/notice-on-support";
 import { createNoticeTransport } from "@/lib/escalation/notice-on-support.handler";
 import type { EventHandler, HandlerResult } from "@/lib/event-log/dispatcher";
-import { origemDoDreno } from "@/lib/event-log/origem-do-dreno";
+import { origemDoDreno } from "@/lib/event-log/dreno-source";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import {

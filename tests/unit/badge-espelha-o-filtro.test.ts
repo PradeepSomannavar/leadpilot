@@ -6,13 +6,13 @@ import {
   unreadOnlyCount,
   auxiliaryCountFilters,
 } from "@/app/api/v1/conversations/counts/route";
-import { applyMarker, markerPredicate } from "@/lib/inbox/marcador-da-conversa";
+import { applyMarker, markerPredicate } from "@/lib/inbox/marker-of-the-conversation";
 
 const sp = (s: string) => new URLSearchParams(s);
 
 const COUNT = "app/api/v1/conversations/counts/route.ts";
 const LIST = "app/api/v1/conversations/_handler.ts";
-const RULE = "lib/inbox/marcador-da-conversa.ts";
+const RULE = "lib/inbox/marker-of-the-conversation.ts";
 
 
 const PREDICATE_HAND = /tags\.cs\.|tags_do_contato\.cs\./;

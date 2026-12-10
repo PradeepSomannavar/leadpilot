@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { WAIT_ORDER } from "@/lib/inbox/comando-da-conversa";
+import { WAIT_ORDER } from "@/lib/inbox/command-of-the-conversation";
 
 import { GOV_ORG, GOV_SESSION, columnExists, seedGov, sql } from "./gov-helpers";
 

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { applyTextToFollowups, isInboundForQuestion, inboundPayloadText } from "./aplicar-inbound";
+import { applyTextToFollowups, isInboundForQuestion, inboundPayloadText } from "./apply-inbound";
 
 describe("textoDoPayloadInbound", () => {
   it("reads body_preview from database events", () => {
@@ -32,7 +32,7 @@ describe("inboundEhDestaPergunta", () => {
 });
 
 describe("aplicarTextoNosFollowups — one message, one question", () => {
-  const source = () => readFileSync(join(process.cwd(), "lib/followup/aplicar-inbound.ts"), "utf8");
+  const source = () => readFileSync(join(process.cwd(), "lib/followup/apply-inbound.ts"), "utf8");
 
   it("filters waiting_reply through inboundEhDestaPergunta to exclude old text", () => {
     const src = source();

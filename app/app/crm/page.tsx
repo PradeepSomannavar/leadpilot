@@ -5,7 +5,7 @@ import { loadCrmExtensions } from "@/lib/extensions/service";
 import { logger } from "@/lib/logger";
 import type { ExtensionGuideView } from "@/lib/extensions/view";
 import { translate } from "@/lib/i18n/dicionario";
-import { enabledModules } from "@/lib/installation/modulos";
+import { enabledModules } from "@/lib/installation/modules";
 import { organizationCapabilities } from "@/lib/organization/capacidades";
 import { createAdminClient } from "@/lib/supabase/admin";
 

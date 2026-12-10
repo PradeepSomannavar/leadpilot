@@ -12,9 +12,9 @@ import { installationProvider } from "@/lib/billing/settings";
 import { requiresDocument, signupSuggestion } from "@/lib/billing/document";
 import type { BillingProvider } from "@/lib/billing/vocabulary";
 import { loadAuthUser } from "@/lib/auth/server";
-import { tagDeIdioma } from "@/lib/i18n/datas";
+import { tagDeIdioma } from "@/lib/i18n/dates";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
-import { isModuleEnabled } from "@/lib/installation/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { TenantOverviewClient } from "./_client";

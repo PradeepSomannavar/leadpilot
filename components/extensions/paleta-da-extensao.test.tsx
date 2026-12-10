@@ -2,7 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
+import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
 import type {
   ExtensionListView,
   ExtensionOperationView,

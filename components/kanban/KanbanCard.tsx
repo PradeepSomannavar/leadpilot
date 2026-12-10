@@ -4,7 +4,7 @@ import type { MouseEvent } from "react";
 import { useT } from "@/hooks/i18n/useT";
 import { cn } from "@/lib/utils";
 import { formatDealValue, DEFAULT_CURRENCY } from "@/lib/money";
-import { recurrenceLabel } from "@/lib/leads/valor-recorrente";
+import { recurrenceLabel } from "@/lib/leads/value-recorrente";
 import type { Lead } from "@/lib/types/leads";
 import type { Stage } from "@/lib/kanban/types";
 import { resolveCardState, stageAgeLabel, type CardInput } from "@/lib/kanban/card-state";

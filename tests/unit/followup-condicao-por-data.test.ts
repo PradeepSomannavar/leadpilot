@@ -5,9 +5,9 @@ import {
   dayOfValue,
   dayInTimeZone,
   ehOpDeData,
-} from "../../lib/followup/condicao-por-data";
+} from "../../lib/followup/condition-by-date";
 import { conditionCheckSchema } from "../../lib/followup/graph-schema";
-import { comparador } from "../../lib/followup/vocabulario";
+import { comparador } from "../../lib/followup/vocabulary";
 
 
 const NIGHT_OF_BRASILIA = new Date("2026-10-16T02:00:00Z");

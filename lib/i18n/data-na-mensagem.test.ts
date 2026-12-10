@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatValueWithDateModifier } from "@/lib/i18n/data-na-mensagem";
+import { formatValueWithDateModifier } from "@/lib/i18n/date-in-message";
 
 const PT = { idioma: "pt-BR", fuso: "America/Sao_Paulo" };
 const ES = { idioma: "es", fuso: "America/Sao_Paulo" };

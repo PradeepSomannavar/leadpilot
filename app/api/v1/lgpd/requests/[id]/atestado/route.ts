@@ -4,7 +4,7 @@ import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { CERTIFICATE_BUCKET } from "@/lib/lgpd/emitir-atestado";
+import { CERTIFICATE_BUCKET } from "@/lib/lgpd/issue-certificate";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /** Signed URL lifetime: long enough to download, not to archive. */

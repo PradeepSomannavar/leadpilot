@@ -5,7 +5,7 @@ import {
   INSTALLATION_CATALOG,
   type InstallationKey,
   type InstallationGroup,
-} from "@/lib/installation/catalogo";
+} from "@/lib/installation/catalog";
 import { screenState, type ScreenState } from "@/lib/installation/config";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { translate } from "@/lib/i18n/dicionario";

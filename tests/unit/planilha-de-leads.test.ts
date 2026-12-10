@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readLeadSpreadsheet } from "@/lib/leads/planilha";
+import { readLeadSpreadsheet } from "@/lib/leads/spreadsheet";
 
 function ok(content: string) {
   const r = readLeadSpreadsheet(content);

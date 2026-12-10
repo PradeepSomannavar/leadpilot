@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { shouldYieldTurnToCallback } from "@/lib/followup/ceder-turno-ao-retorno";
+import { shouldYieldTurnToCallback } from "@/lib/followup/ceder-turn-on-return";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {

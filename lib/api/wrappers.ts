@@ -3,7 +3,7 @@
 import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 
-import { requestIdAlreadyLogged } from "@/lib/log/request-id-logado";
+import { requestIdAlreadyLogged } from "@/lib/log/request-id-logged";
 import { logger } from "@/lib/logger";
 import type { ApiErrorCode } from "@/lib/api/errors";
 

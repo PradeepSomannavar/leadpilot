@@ -9,8 +9,8 @@ import {
   canonicalRow,
   declarationText,
   type CertificateData,
-} from "@/lib/lgpd/atestado-de-anonimizacao";
-import { AnonymizationCertificatePdf } from "@/lib/lgpd/atestado-renderer";
+} from "@/lib/lgpd/anonymization-certificate";
+import { AnonymizationCertificatePdf } from "@/lib/lgpd/certificate-renderer";
 
 function texts(inValue: ReactNode): string[] {
   if (inValue === null || inValue === undefined || typeof inValue === "boolean") return [];

@@ -122,7 +122,7 @@
       "lane": "regra",
       "col": 2,
       "type": "service",
-      "label": "lib/followup/eventos-legiveis.ts",
+      "label": "lib/followup/events-readable.ts",
       "sublabel": "evento do motor → frase pt-br · PONTO DE TROCA do vocabulário"
     },
     {
@@ -130,7 +130,7 @@
       "lane": "regra",
       "col": 4,
       "type": "service",
-      "label": "lib/followup/plano-de-tempo.ts",
+      "label": "lib/followup/timing-plan-display.ts",
       "sublabel": "leitura desconfiada do timing_plan"
     },
     {

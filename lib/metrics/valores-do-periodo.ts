@@ -1,5 +1,5 @@
 
-import { DEFAULT_FREQUENCY } from "@/lib/leads/valor-recorrente";
+import { DEFAULT_FREQUENCY } from "@/lib/leads/value-recorrente";
 
 
 export interface DealWithValue {

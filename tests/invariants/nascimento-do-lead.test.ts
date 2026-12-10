@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-import { entryPipeline, ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
+import { entryPipeline, ensureConversationLead } from "@/lib/leads/lead-creation";
 
 import { pgAsSupabase } from "../pg-como-supabase";
 

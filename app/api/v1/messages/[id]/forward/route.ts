@@ -12,7 +12,7 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { forwardMessage as forwardInboxMessage } from "@/lib/inbox/encaminhar-mensagem";
+import { forwardMessage as forwardInboxMessage } from "@/lib/inbox/forward-message";
 import { createClient } from "@/lib/supabase/server";
 import type { Message } from "@/lib/types/messaging";
 

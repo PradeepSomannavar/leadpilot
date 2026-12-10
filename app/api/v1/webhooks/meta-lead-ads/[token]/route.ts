@@ -16,15 +16,15 @@ import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { recordLeadCapture, type RejectionReason } from "@/lib/webhooks/captacao";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
-import { META_SIGNATURE_HEADER, isMetaSignatureValid, signalAge } from "@/lib/leads/lead-ads/assinatura";
-import { entradaDoLeadDoFormulario, type LeadAdsSource } from "@/lib/leads/lead-ads/entrada";
+import { META_SIGNATURE_HEADER, isMetaSignatureValid, signalAge } from "@/lib/leads/lead-ads/subscription";
+import { entradaDoLeadDoFormulario, type LeadAdsSource } from "@/lib/leads/lead-ads/entry";
 import {
   leadWithAnswers,
   readMetaFormLeads,
   type LeadDoFormulario,
   type DiscardReason,
 } from "@/lib/leads/lead-ads/payload";
-import { fetchLeadAnswers, type SearchResult } from "@/lib/leads/lead-ads/respostas-na-meta";
+import { fetchLeadAnswers, type SearchResult } from "@/lib/leads/lead-ads/replies-in-meta";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

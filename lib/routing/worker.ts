@@ -3,7 +3,7 @@ import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { filterOutExcludedCandidates } from "@/lib/escalation/return-on-round-robin";
 import { logger } from "@/lib/logger";
-import { isModuleEnabled } from "@/lib/installation/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import {
   decideRouting,
   resolveRoutingByNumber,

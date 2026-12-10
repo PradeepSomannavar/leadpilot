@@ -27,7 +27,7 @@
 --
 -- `storage_path` é `<organization_id>/<uuid>.<ext>`. Quem LÊ o caminho (a cópia
 -- por service role no turno, a assinatura na tela) confere de novo em TypeScript
--- (`lib/materials/materiais.ts`) — a coluna é gravável pelo PostgREST por um
+-- (`lib/materials/materials.ts`) — a coluna é gravável pelo PostgREST por um
 -- `manager`, e a leitura do arquivo é por service role, que não tem RLS para
 -- barrar. O CHECK é a segunda camada, não a única: barra a linha nascida torta
 -- antes de ela existir.
@@ -80,7 +80,7 @@ create table if not exists public.crm_materiais (
 comment on table public.crm_materiais is
   'Material pronto da empresa (catálogo em PDF, tabela de preços, ficha) que o agente envia na conversa pelo caminho de mídia do handler (#4129). NÃO entra no RAG: é enviado, não lido. A tela de cadastro fica para a fatia seguinte.';
 comment on column public.crm_materiais.storage_path is
-  'Caminho em storage/crm-materiais, sempre <organization_id>/<uuid>.<ext>. Quem lê confere o prefixo (lib/materials/materiais.ts) e o CHECK repete a regra no banco: a cópia por service role não tem RLS.';
+  'Caminho em storage/crm-materiais, sempre <organization_id>/<uuid>.<ext>. Quem lê confere o prefixo (lib/materials/materials.ts) e o CHECK repete a regra no banco: a cópia por service role não tem RLS.';
 comment on column public.crm_materiais.quando_enviar is
   'A frase que o modelo lê na descrição de send_message ao lado do id: em que situação este material deve ser enviado (#4129).';
 

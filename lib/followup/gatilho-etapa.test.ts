@@ -7,7 +7,7 @@ import {
   applyStageTrigger,
   type StageTriggerDb,
   type StagePointer,
-} from "./gatilho-etapa";
+} from "./stage-trigger";
 
 const ORG = "11111111-1111-1111-1111-111111111111";
 const POINTER = "22222222-2222-2222-2222-222222222222";

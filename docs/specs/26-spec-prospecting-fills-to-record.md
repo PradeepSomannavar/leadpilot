@@ -26,7 +26,7 @@ stores everything in `prospecting_candidates.data` and **only shows this in the 
 Inbox** (`components/inbox/LeadEnrichment.tsx`, reading the candidate live at
 `app/api/v1/contacts/[id]/crm-summary/route.ts`). **Nothing is copied to the contact.** The "Links" tab
 of the dossier (Instagram, Website, Google My Business, Facebook, LinkedIn, TikTok, YouTube, Other) reads and writes
-in `contacts.custom_fields`, braces `link_<tipo>` (`lib/leads/links-de-contato.ts`), and is empty.
+in `contacts.custom_fields`, braces `link_<tipo>` (`lib/leads/contact-links.ts`), and is empty.
 
 | Measured in the official (PLJR), candidates who have already become contact | Value |
 |---|---|
@@ -83,7 +83,7 @@ Entrada: the candidate's `data`. Output: `LinksDoContato` (the type that already
 | `website` | `site` | only if the host exists and **is not** a network or aggregator |
 | `maps_url` | `google_meu_negocio` | direct |
 
-Every value goes through `normalizarLink` (`lib/leads/links-de-contato.ts`): only http(s), with a dot on the host,
+Every value goes through `normalizarLink` (`lib/leads/contact-links.ts`): only http(s), with a dot on the host,
 up to 1000 characters. What the function refuses simply does not enter. Host list: reuse
 `DOMINIOS_AGREGADORES` and adds LinkedIn **in the same file**. *Point of attention:* the JSDoc of
 `normalizarLink` (`links-de-contato.ts`) says the code "does not name a third-party host"; `site-classify.ts` already nominates
@@ -93,7 +93,7 @@ up to 1000 characters. What the function refuses simply does not enter. Host lis
 `criarPegadaDoCandidato` (`lib/prospecting/store.ts`) has two paths, and they both write:
 - **New contact** (`if (!contactId)`): `createContactHandler` receives
   `custom_fields: aplicarLinks({}, linksDoCandidato(p.data))` (`aplicarLinks`, em
-`lib/leads/links-de-contato.ts`, is what mounts the keys `link_<tipo>`). `createContactHandler` only
+`lib/leads/contact-links.ts`, is what mounts the keys `link_<tipo>`). `createContactHandler` only
 checks the standards that the pipeline defines for the "contact" scope and skips the undefined key
 (`recusasDePadrao`), then `link_*` is not rejected.
 - **Reused contact** (`contatoDaCampanha ?? p.contact_id`): NOT touched during the approach; nothing is
@@ -152,7 +152,7 @@ that duplicates the hosts rule in SQL.
 ### 3.4 The sheet shows the links
 `app/app/contacts/[id]/_client.tsx`, "Overview" tab, inside `<dl>`, right after the block
 "Phone": a "Links" line that reads `linksParaExibir(contact.custom_fields)`
-(`lib/leads/links-de-contato.ts`). The buttons on the card (`components/kanban/ContactInCard.tsx`) are from
+(`lib/leads/contact-links.ts`). The buttons on the card (`components/kanban/ContactInCard.tsx`) are from
 card (they receive the lead, do `stopPropagation`): extract from them a presentation-only component of the
 list of links and use in both places, without changing what the card shows. No links → no line
 appears. `GET /api/v1/contacts/{id}` already returns `custom_fields` (`SELECT_COLS`): **without change of
@@ -199,6 +199,6 @@ test header; not rotated). The links enter through the same column and are clean
 - **#3198** (issue from owner, unanswered): see §7.3.
 - **#3259** (@webtecnica, open): play `_client.tsx`; small conflict in PR B.
 - **Hostname in code**: see §3.1; Leave the question to the maintainer in the PR body.
-- **Export LGPD** (`lib/lgpd/campos-personalizados.ts`, `camposLegiveis`): the field without script question comes out with the label derived from the key ("Link instagram"), not the raw key. Acceptable; is registered in PR.
+- **Export LGPD** (`lib/lgpd/fields-custom.ts`, `camposLegiveis`): the field without script question comes out with the label derived from the key ("Link instagram"), not the raw key. Acceptable; is registered in PR.
 - **Destination (DoD 18):** core. Prospecting is not an optional module; if no organization uses it, nothing changes.
 - **Release fragment:** `.changes/prospeccao-preenche-os-links-da-ficha.md`, `impacto: capacidade_nova`, `secao: adicionado` (nothing to do on VPS).

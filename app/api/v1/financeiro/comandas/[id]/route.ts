@@ -6,9 +6,9 @@ import type { NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { updateOrderTicketSchema } from "@/lib/finance/comanda";
+import { updateOrderTicketSchema } from "@/lib/finance/service-order";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { isModuleEnabled } from "@/lib/installation/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 

@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { stageNoticeHandler } from "@/lib/leads/aviso-de-etapa.handler";
+import { stageNoticeHandler } from "@/lib/leads/stage-notice.handler";
 import { updateStage, body } from "@/lib/leads/stage-operations";
-import { stageNoticeTitle } from "@/lib/leads/aviso-de-etapa";
+import { stageNoticeTitle } from "@/lib/leads/stage-notice";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { IDIOMAS } from "@/lib/i18n/idiomas";
 import { createAdminClient } from "@/lib/supabase/admin";

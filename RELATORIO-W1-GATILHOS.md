@@ -123,8 +123,8 @@ state that the pipeline already maintains, and whose movement is already audited
 
 | Ask | Archive | Paper |
 |---|---|---|
-| Producer | `lib/followup/gatilho-etapa.ts` | consumes `lead.stage_changed`, applies the gate, creates the enrollment, records the provenance |
-| Adapter | `lib/followup/gatilho-etapa.handler.ts` | plugs into the `event_log` generic dispatcher |
+| Producer | `lib/followup/stage-trigger.ts` | consumes `lead.stage_changed`, applies the gate, creates the enrollment, records the provenance |
+| Adapter | `lib/followup/stage-trigger.handler.ts` | plugs into the `event_log` generic dispatcher |
 | Registro | `lib/event-log/register-handlers.ts` | +1 linha |
 | Publish | `app/api/v1/ai/followup-flows/[id]/publish/route.ts` | libera `stage_change`; recusa etapa ausente, apagada ou arquivada |
 | Screen | `.../TriggerConfigControl.tsx` | third trigger type, step selector **by name** |

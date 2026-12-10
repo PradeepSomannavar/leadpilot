@@ -10,15 +10,15 @@ const ESCRITORES: Record<string, { agenda: "agora" | "futuro" | "nenhum"; nota: 
     agenda: "agora",
     nota: "o enrollment nasce vencido — o insert omite next_eval_at e o default now() do banco decide (0147).",
   },
-  "gatilho-etapa.ts": {
+  "stage-trigger.ts": {
     agenda: "agora",
     nota: "o enrollment nasce vencido — o insert omite a coluna e o default now() do banco decide (0147).",
   },
-  "gatilho-lead.ts": {
+  "lead-trigger.ts": {
     agenda: "agora",
     nota: "o enrollment nasce vencido — o insert omite a coluna e o default now() do banco decide (0147). A menção no tipo é o campo opcional, igual ao gatilho de etapa.",
   },
-  "gatilho-retorno.ts": {
+  "return-trigger.ts": {
     agenda: "agora",
     nota: "o enrollment nasce vencido — o insert omite a coluna e o default now() do banco decide (0147).",
   },
@@ -26,41 +26,41 @@ const ESCRITORES: Record<string, { agenda: "agora" | "futuro" | "nenhum"; nota: 
     agenda: "agora",
     nota: "mesmo caso do gatilho de etapa: nasce vencido, insert omite a coluna.",
   },
-  "gatilho-caso.ts": {
+  "case-trigger.ts": {
     agenda: "nenhum",
     nota:
       "O INSERT omite a coluna (default now() do banco, igual ao gatilho de etapa). A única " +
       "menção é `next_eval_at: null` no cancelamento por caso fechado — desagendar não é agendar, " +
       "e `null` não tem relógio para escolher errado.",
   },
-  "atendimento.ts": {
+  "customer-service.ts": {
     agenda: "nenhum",
     nota:
       "O roteiro de atendimento (0394) nasce 'coletando' com `next_eval_at` NULO de propósito: " +
       "ele é conduzido pelo turno do agente e não tem relógio (o CHECK `relogio_coerente` o põe " +
       "no grupo sem relógio). Omitir a coluna daria o default now() — nulo é não agendar.",
   },
-  "encerrar-pela-recusa.ts": {
+  "close-on-decline.ts": {
     agenda: "nenhum",
     nota:
       "Só DESAGENDA: o \"não tenho interesse\" na prospecção cancela a inscrição da prospecção " +
       "gravando `next_eval_at = null`. Mesmo caso de `saida-da-etapa.ts` — `null` não tem relógio.",
   },
-  "saida-da-etapa.ts": {
+  "stage-exit.ts": {
     agenda: "nenhum",
     nota:
       "Só DESAGENDA: cancelar a inscrição quando o negócio SAI da etapa que a armou grava " +
       "`next_eval_at = null`. Mesmo caso de `gatilho-caso.ts` e `pessoa-no-comando-no-turno.ts` — " +
       "`null` não tem relógio para escolher errado.",
   },
-  "pessoa-no-comando-no-turno.ts": {
+  "person-in-command-in-turn.ts": {
     agenda: "nenhum",
     nota:
       "Só DESAGENDA: cancelar a inscrição quando uma pessoa está no comando grava `next_eval_at = null`. " +
       "O adiamento da política `pause` não escreve aqui: volta como `deferred` e quem agenda é " +
       "`turn-bridge.ts`, já declarado. `null` não tem relógio para escolher errado.",
   },
-  "aplicar-inbound.ts": {
+  "apply-inbound.ts": {
     agenda: "nenhum",
     nota:
       "NÃO escreve: a única menção é `.lte('next_eval_at', agora)`, um FILTRO para pegar os " +
@@ -95,7 +95,7 @@ const ESCRITORES: Record<string, { agenda: "agora" | "futuro" | "nenhum"; nota: 
     agenda: "futuro",
     nota: "retomada de pausa manual: agenda o restante do adiamento, sempre no futuro.",
   },
-  "eventos-legiveis.ts": {
+  "events-readable.ts": {
     agenda: "nenhum",
     nota: "traduz o campo para a timeline do dossiê; não escreve.",
   },

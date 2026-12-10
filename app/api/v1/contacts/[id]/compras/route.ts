@@ -4,7 +4,7 @@ import { type NextRequest } from "next/server";
 
 import { createClient } from "@/lib/supabase/server";
 import { ok, fail } from "@/lib/api/wrappers";
-import { buildPurchases, type WonLeadRow } from "@/lib/leads/compras-do-contato";
+import { buildPurchases, type WonLeadRow } from "@/lib/leads/contact-purchases";
 import { interfacePurchaseFields } from "@/lib/navigation/interface";
 
 export const dynamic = "force-dynamic";

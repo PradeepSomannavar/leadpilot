@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { senderFirstName } from "./nome-no-balao";
+import { senderFirstName } from "./name-in-bubble";
 
 describe("#4031 — primeiro nome de quem enviou", () => {
   it("nome composto vira o primeiro nome", () => {

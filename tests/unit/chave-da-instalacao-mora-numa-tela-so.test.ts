@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { findKey, INSTALLATION_CATALOG } from "@/lib/installation/catalogo";
+import { findKey, INSTALLATION_CATALOG } from "@/lib/installation/catalog";
 
 const CREDENTIALS = "app/admin/(protected)/configuracao/page.tsx";
 const EMAIL = "app/admin/(protected)/email/page.tsx";

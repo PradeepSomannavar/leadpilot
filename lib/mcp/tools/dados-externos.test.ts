@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/external-db/acesso", () => ({ openAccess: vi.fn() }));
+vi.mock("@/lib/external-db/access", () => ({ openAccess: vi.fn() }));
 
-import { openAccess } from "@/lib/external-db/acesso";
-import type { Dialect } from "@/lib/external-db/dialeto";
-import { SourceNotAllowedError } from "@/lib/external-db/dialeto";
-import { InvalidReadError, buildQuery } from "@/lib/external-db/leitura";
+import { openAccess } from "@/lib/external-db/access";
+import type { Dialect } from "@/lib/external-db/dialect";
+import { SourceNotAllowedError } from "@/lib/external-db/dialect";
+import { InvalidReadError, buildQuery } from "@/lib/external-db/read";
 import type { ExternalConnection, ExternalTable } from "@/lib/external-db/types";
 import type { McpContext } from "@/lib/mcp/types";
 import { createImageProvenance } from "@/lib/agent-engine/agent/image-by-url";

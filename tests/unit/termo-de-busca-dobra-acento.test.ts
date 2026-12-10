@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { termWithoutAccents } from "@/lib/inbox/termo-de-busca";
+import { termWithoutAccents } from "@/lib/inbox/search-term";
 
 describe("termSemAcento: the accent fold used by the in-memory comparison", () => {
   it("remove the accent and the box: 'Budget sent' becomes 'budget sent'", () => {

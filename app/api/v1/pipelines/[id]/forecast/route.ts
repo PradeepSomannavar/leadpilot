@@ -5,7 +5,7 @@ import { type NextRequest } from "next/server";
 import { ApiError } from "@/lib/api/types";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { loadForecast } from "@/lib/leads/previsao";
+import { loadForecast } from "@/lib/leads/forecast";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
 

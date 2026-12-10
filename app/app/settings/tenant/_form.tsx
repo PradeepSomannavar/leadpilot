@@ -17,9 +17,9 @@ import {
 import { updateTenant } from "@/app/actions/settings/updateTenant";
 import { useT } from "@/hooks/i18n/useT";
 import { goToMfaChallenge } from "@/lib/auth/go-to-mfa-challenge";
-import { VISIBLE_LANGUAGES } from "@/lib/i18n/registro";
+import { VISIBLE_LANGUAGES } from "@/lib/i18n/record";
 import { SUPPORTED_CURRENCIES, currencySymbol, type SupportedCurrency } from "@/lib/money";
-import { offeredCountries, countryProfile } from "@/lib/legal/perfil-do-pais";
+import { offeredCountries, countryProfile } from "@/lib/legal/country-profile";
 import { tenantSchema, type Locale, type TenantInput } from "@/lib/schemas/settings";
 import { OFFERED_TIME_ZONES } from "@/lib/time/fusos";
 

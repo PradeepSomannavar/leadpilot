@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { numericPrice } from "./preco";
+import { numericPrice } from "./price";
 
 const COL = "mpreco.meta_value";
 const CLEAN = `REGEXP_REPLACE(${COL}, '[^0-9.,]', '')`;

@@ -99,7 +99,7 @@ vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({
 
 import { deriveMessageMedia, UNREAD_MARKER as MARCADOR_NAO_LIDA } from "@/workers/media-derive-worker";
 import { deriveMediaText } from "@/lib/messaging/media/derive";
-import { TECHNICAL_DETAIL } from "@/lib/event-log/aviso-de-evento-morto";
+import { TECHNICAL_DETAIL } from "@/lib/event-log/dead-letter-event-notice";
 import { resolveOrgLlmConfig, type OrgLlmConfig } from "@/lib/agent-engine/edge/llm/credentials";
 import { logger } from "@/lib/logger";
 

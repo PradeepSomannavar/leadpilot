@@ -15,8 +15,8 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
-vi.mock("@/lib/installation/modulos", async (original) => ({
-  ...(await original<typeof import("@/lib/installation/modulos")>()),
+vi.mock("@/lib/installation/modules", async (original) => ({
+  ...(await original<typeof import("@/lib/installation/modules")>()),
   isModuleEnabled: vi.fn(async () => true),
 }));
 

@@ -3,7 +3,7 @@ import type pg from 'pg';
 
 import { resolveOrgLlmConfig, type LlmEdgeConfig } from '../edge/llm/credentials';
 import { applyBudget, LlmBudgetExceededError, type CallTrace } from '../edge/llm/run-model-call';
-import { installationBudgetKey } from '@/lib/installation/comportamento';
+import { installationBudgetKey } from '@/lib/installation/behavior';
 import { logger } from '@/lib/logger';
 import type { ChannelCapabilities } from '@/lib/channels/types';
 import { voiceFormatForChannel, type VoiceFormat } from '@/lib/ai/voice/format';

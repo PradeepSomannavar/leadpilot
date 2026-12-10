@@ -44,7 +44,7 @@ inbound and creates an opportunity to send the card independently, preserving th
    [`lib/channels/official-ad-attribution.ts`](../../lib/channels/official-ad-attribution.ts)
    distinguish `ctwa_clid` from the ad ID. Ingestion writes anchor `meta_ctwa_message_v1`
    in the message metadata, as
-   [`lib/leads/prova-meta-lead-submitted.ts`](../../lib/leads/prova-meta-lead-submitted.ts).
+   [`lib/leads/evidence-meta-lead-submitted.ts`](../../lib/leads/evidence-meta-lead-submitted.ts).
 2. The trigger `trg_record_meta_ctwa_click`, created by
    [migration 0805](../../supabase/migrations/20261026191002_0805_meta_lead_por_clique.sql),
    inserts `meta_ctwa_click_dispatches` **in the message transaction**. The line preserves organization,

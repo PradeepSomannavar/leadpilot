@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { SPREADSHEET_SOURCE } from "@/lib/leads/planilha";
+import { SPREADSHEET_SOURCE } from "@/lib/leads/spreadsheet";
 import type { EnabledFollowupAgent, FollowupGateDb } from "./agent-followup-gate";
 import { triggerConfigSchema } from "./api-schemas";
 import {
@@ -9,7 +9,7 @@ import {
   applyLeadTrigger,
   type LeadTriggerDb,
   type PointerDeLead,
-} from "./gatilho-lead";
+} from "./lead-trigger";
 
 const ORG = "11111111-1111-1111-1111-111111111111";
 const POINTER = "22222222-2222-2222-2222-222222222222";

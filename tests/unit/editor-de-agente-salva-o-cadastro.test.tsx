@@ -43,7 +43,7 @@ vi.mock("@/lib/ai/agents/scope", () => ({
 }));
 
 import { AgentForm } from "@/app/app/ai/agents/[id]/_components/AgentForm";
-import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
+import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
 import { revalidatePath } from "next/cache";

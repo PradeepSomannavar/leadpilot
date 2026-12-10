@@ -6,7 +6,7 @@ import { classifierContext, type ClassifierContextMessage } from '@/lib/ai/class
 
 import type { Logger } from '../obs/logger';
 import { runModelCall, type LlmEdgeConfig } from '../edge/llm/run-model-call';
-import { PROMPT_FACTS_HEADER, formatCrmFacts, type CrmFacts } from '@/lib/leads/fatos-do-crm-no-prompt';
+import { PROMPT_FACTS_HEADER, formatCrmFacts, type CrmFacts } from '@/lib/leads/facts-of-crm-in-prompt';
 import type { LoadedRouter, RouterMember } from './router-config';
 
 export interface IntentVerdict {

@@ -331,7 +331,7 @@ export const OPEN_VOCABULARIES: readonly OpenVocabulary[] = [
       "The vocabulary is the proposal template, which the organization writes. No other screen resolves these names: `{{cliente.nome}}` becomes \"[to be defined]\" outside the proposal.",
   },
   {
-    arquivo: "lib/leads/campos-do-funil.ts",
+    arquivo: "lib/leads/pipeline-fields.ts",
     dialeto:
       "Fields created by the organization: shortcut `{{<field>}}` (automation), `{{lead.<field>}}` and `{{contato.<field>}}` (campaign), `{{contact.custom_fields.<field>}}` (automation).",
     motivo:

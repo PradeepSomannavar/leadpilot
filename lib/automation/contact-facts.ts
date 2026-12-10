@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
-import { readContactsWithLiveEnrollment } from "@/lib/followup/inscricao-viva";
+import { readContactsWithLiveEnrollment } from "@/lib/followup/enrollment-live";
 
 
 

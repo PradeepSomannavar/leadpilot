@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
 
-import { SQL_MYSQL_CREATE_AND_GRANT_VIEW, SQL_MYSQL_CREATE_USER } from "@/lib/external-db/guia-de-acesso";
+import { SQL_MYSQL_CREATE_AND_GRANT_VIEW, SQL_MYSQL_CREATE_USER } from "@/lib/external-db/access-guide";
 
 import { HowToCreateAccess } from "./HowToCreateAccess";
 

@@ -11,8 +11,8 @@ import { normalizeTimestamp } from "@/lib/ai/eligibility/gate";
 import { isPresent } from "@/lib/customer-service/presence";
 import { scheduleAction } from "@/lib/channels/pause-schedule";
 import { serializeValue } from "@/lib/external-db/montagem";
-import { dayOfValue } from "@/lib/followup/condicao-por-data";
-import { changedFields } from "@/lib/leads/campos-alterados";
+import { dayOfValue } from "@/lib/followup/condition-by-date";
+import { changedFields } from "@/lib/leads/fields-changed";
 import { deadlineDay } from "@/lib/lgpd/sla";
 import { databaseInstant } from "@/lib/time/agora";
 
@@ -98,7 +98,7 @@ export function dateSchedules(pool: pg.Pool): DateSchedule[] {
     },
     {
       nome: "dayOfValue",
-      onde: "lib/followup/condicao-por-data.ts:62",
+      onde: "lib/followup/condition-by-date.ts:62",
       entrada: "valor",
       exercitar: (valueRaw) => {
         const day = dayOfValue(valueRaw);
@@ -144,7 +144,7 @@ export function dateSchedules(pool: pg.Pool): DateSchedule[] {
     },
     {
       nome: "changedFields",
-      onde: "lib/leads/campos-alterados.ts:56",
+      onde: "lib/leads/fields-changed.ts:56",
       entrada: "valor",
       exercitar: (valueRaw) =>
         changedFields({ due_date: valueRaw }, { due_date: new Date(ARRIVAL_MS) }).length === 0,
@@ -185,7 +185,7 @@ export const NOT_LISTED: readonly { arquivo: string; motivo: string }[] = [
       "consome `normalizeTimestamp` (lib/ai/eligibility/gate.ts, na lista) e só desembrulha o `Date` que ele devolve; não lê data crua",
   },
   {
-    arquivo: "lib/followup/retorno-pg.ts",
+    arquivo: "lib/followup/postgres-return.ts",
     motivo:
       "helper privado `iso` do adaptador `pg` do retorno: normaliza na leitura da linha para o contrato string de `RetornoAgendado`, exercitado pelos testes do motor de follow-up",
   },

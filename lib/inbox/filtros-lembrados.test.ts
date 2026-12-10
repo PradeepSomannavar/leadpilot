@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FILTERS_KEY, saveRememberedFilters, readRememberedFilters } from "./filtros-lembrados";
+import { FILTERS_KEY, saveRememberedFilters, readRememberedFilters } from "./filters-lembrados";
 
 function storage(initial: Record<string, string> = {}) {
   const data = { ...initial };

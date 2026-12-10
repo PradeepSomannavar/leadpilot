@@ -15,7 +15,7 @@ Expected scope:
 
 1. Auth: env from WAHA receives **hash SHA512 hex**; client sends plaintext at `X-Api-Key`
 2. Engine NOWEB default; subscribe `message.any` (not just `message`); treat `fromMe=true` without duplication
-3. Groups (`chatId.endsWith("@g.us")`): never seen contact/lead nor go through 1:1. Group **connected** at `channel_session_groups` enters the inbox by `lib/groups/ingest.ts` (sender is `p.author`, the AI never responds); group off is discarded. The session filter `ignore.groups` is decided by `definirRecebimentoDeGrupos` (reads first, only writes when it differs) and resynchronized on connection/reconnection (`lib/groups/sincronizar-filtro.ts`)
+3. Groups (`chatId.endsWith("@g.us")`): never seen contact/lead nor go through 1:1. Group **connected** at `channel_session_groups` enters the inbox by `lib/groups/ingest.ts` (sender is `p.author`, the AI never responds); group off is discarded. The session filter `ignore.groups` is decided by `definirRecebimentoDeGrupos` (reads first, only writes when it differs) and resynchronized on connection/reconnection (`lib/groups/sync-filter.ts`)
 4. Idempotence: `unique (organization_id, external_id)` + capture `code === "23505"`
 5. Cron `recover-stuck-messages`: `status='sending'` >5min ago → `failed`
 

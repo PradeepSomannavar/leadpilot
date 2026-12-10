@@ -8,7 +8,7 @@ import {
 } from "@/lib/agent-engine/guardrails/human-promise";
 import { detectAssistantCallbackPromise } from "@/lib/agent-engine/guardrails/assistant-return";
 import { agentConfigPatchSchema } from "@/lib/ai/guardrails-schema";
-import { buildCaseSummary } from "@/lib/escalation/resumo-do-caso";
+import { buildCaseSummary } from "@/lib/escalation/case-summary";
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
 import { SPINNING_DEFAULTS } from "@/lib/agent-engine/spinning/defaults";
 

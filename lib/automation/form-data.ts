@@ -1,7 +1,7 @@
 import type { OutreachSource } from "@/lib/agent-engine/agent/form-outreach";
 
 import type { ActionCtx } from "@/lib/automation/types";
-import { pipelineFields } from "@/lib/leads/campos-do-funil";
+import { pipelineFields } from "@/lib/leads/pipeline-fields";
 
 export interface OutreachData {
   dados: Record<string, string>;

@@ -16,9 +16,9 @@ import {
 import { catalogPresentationEnabled } from "@/lib/catalog/presentation-enabled";
 import { PHOTO_BUCKET, photoBelongsToProduct } from "@/lib/catalog/photos";
 import { feedSourceView } from "@/lib/catalog/feed-source";
-import { tagDeIdioma } from "@/lib/i18n/datas";
+import { tagDeIdioma } from "@/lib/i18n/dates";
 import { translate } from "@/lib/i18n/dicionario";
-import { isModuleEnabled } from "@/lib/installation/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { organizationCapabilities } from "@/lib/organization/capacidades";
 import { PRODUCT_COLUMNS, type Product } from "@/lib/schemas/produtos";
 import { createAdminClient } from "@/lib/supabase/admin";

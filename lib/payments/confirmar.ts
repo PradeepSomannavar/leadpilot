@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ApiError } from "@/lib/api/types";
 import { logger } from "@/lib/logger";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import { closeRequest } from "@/lib/leads/encerramento";
+import { closeRequest } from "@/lib/leads/closing";
 import { formatCents } from "@/lib/money";
 
 import { RECEIPT_COLUMNS, type Receipt } from "./registrar";

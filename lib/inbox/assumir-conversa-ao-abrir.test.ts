@@ -20,7 +20,7 @@ vi.mock("@/components/feedback/ApiErrorToast", () => ({
   showApiError: (...args: unknown[]) => showApiError(...args),
 }));
 
-import { takeOverConversationOnOpen } from "./assumir-conversa-ao-abrir";
+import { takeOverConversationOnOpen } from "./take-over-conversation-on-open";
 
 const ME = "usuario-eu";
 

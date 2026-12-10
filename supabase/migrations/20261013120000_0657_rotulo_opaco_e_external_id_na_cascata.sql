@@ -29,7 +29,7 @@
 -- ponto já é o rótulo novo.
 --
 -- O FORMATO (`Cliente Anonimizado #` + 8 dígitos hexadecimais) não muda: o
--- prefixo é o que `lib/escalation/texto-do-aviso.ts` usa para não cortar o rótulo
+-- prefixo é o que `lib/escalation/notice-text.ts` usa para não cortar o rótulo
 -- no primeiro token, e o regex de 8 hex casava com o sufixo novo também.
 --
 -- ─── `messages.external_id` ─────────────────────────────────────────────────────────────────

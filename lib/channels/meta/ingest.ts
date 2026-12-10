@@ -6,13 +6,13 @@ import {
   type PauseFailure,
   type UnsavedPauseReason,
 } from "@/lib/escalation/customer-service-manual";
-import { stampContactAttribution, adMetadata } from "@/lib/leads/atribuicao-de-anuncio";
-import { messageCtwaAnchor } from "@/lib/leads/prova-meta-lead-submitted";
+import { stampContactAttribution, adMetadata } from "@/lib/leads/ad-attribution";
+import { messageCtwaAnchor } from "@/lib/leads/evidence-meta-lead-submitted";
 import {
   isInternalNoticeNumber,
   recordIgnoredMessage,
-} from "@/lib/escalation/numero-interno-de-aviso";
-import { consumeSupportReplyOnWhatsApp } from "@/lib/escalation/resposta-whatsapp-ao-caso";
+} from "@/lib/escalation/internal-notice-number";
+import { consumeSupportReplyOnWhatsApp } from "@/lib/escalation/reply-whatsapp-on-case";
 import { logger } from "@/lib/logger";
 
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "../archived";

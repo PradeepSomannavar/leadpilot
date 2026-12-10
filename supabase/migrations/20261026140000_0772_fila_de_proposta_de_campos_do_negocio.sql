@@ -41,7 +41,7 @@
 -- `pipeline.settings.fields`, com chave livre (`customFieldSchema.key`): um
 -- CHECK fechado recusaria o primeiro funil que renomeasse um campo. O CHECK que
 -- existe confere a FORMA da chave (a mesma do schema) — o filtro de "só campos
--- do funil" é do SERVIDOR (`lib/leads/proposta-de-campos-por-documento.ts`),
+-- do funil" é do SERVIDOR (`lib/leads/proposal-of-fields-by-document.ts`),
 -- que lê o funil do próprio negócio em cada nascimento.
 --
 -- ═══ VALOR EM `jsonb`, NÃO EM `text` ═══

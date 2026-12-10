@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { ExtensionTheme } from "@/lib/extensions/tema";
+import type { ExtensionTheme } from "@/lib/extensions/theme";
 
 const mocks = vi.hoisted(() => ({
   admin: vi.fn(),
@@ -17,7 +17,7 @@ vi.mock("@/lib/installation/config", () => ({
 }));
 
 import { PlatformThemeStyle } from "@/app/platform-theme";
-import { invalidatePlatformTheme } from "@/lib/extensions/tema-da-plataforma";
+import { invalidatePlatformTheme } from "@/lib/extensions/platform-theme";
 
 const INSTALLATION = {
   id: "11111111-1111-4111-8111-111111111111",

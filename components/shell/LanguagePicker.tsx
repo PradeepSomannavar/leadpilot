@@ -11,9 +11,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useT } from "@/hooks/i18n/useT";
-import { useApplyLanguage, useIdioma } from "@/lib/i18n/IdiomaProvider";
+import { useApplyLanguage, useIdioma } from "@/lib/i18n/LanguageProvider";
 import { type Idioma } from "@/lib/i18n/idiomas";
-import { VISIBLE_LANGUAGES, visibleLanguageByCode } from "@/lib/i18n/registro";
+import { VISIBLE_LANGUAGES, visibleLanguageByCode } from "@/lib/i18n/record";
 import { Check } from "@/lib/ui/icons";
 
 

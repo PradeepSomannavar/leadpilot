@@ -5,7 +5,7 @@ import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import type { BulkLeadActionInput } from "@/lib/schemas/leads";
 import { releaseLocalEcho, markLocalEcho } from "@/lib/kanban/local-echo";
-import { idBatches } from "@/lib/kanban/selecao";
+import { idBatches } from "@/lib/kanban/selection";
 
 export function useBulkAction(pipelineId: string) {
   const qc = useQueryClient();

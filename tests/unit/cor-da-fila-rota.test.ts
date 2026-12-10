@@ -56,7 +56,7 @@ const h = vi.hoisted(() => {
 vi.mock("@/lib/impersonate/support", () => ({
   requireSupportWrite: vi.fn(async () => null),
 }));
-vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: vi.fn(async () => true) }));
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: vi.fn(async () => true) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({ from: h.from })) }));
 vi.mock("@/lib/audit", () => ({ audit: h.estado.audit }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: h.estado.requireRole }));

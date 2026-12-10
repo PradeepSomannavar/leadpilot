@@ -1,5 +1,5 @@
 "use client";
-import { isQueue as matchesQueue } from "@/lib/inbox/comando-da-conversa";
+import { isQueue as matchesQueue } from "@/lib/inbox/command-of-the-conversation";
 import { useEffect, useMemo, useCallback } from "react";
 import { useT } from "@/hooks/i18n/useT";
 import type { InfiniteData, UseInfiniteQueryResult } from "@tanstack/react-query";
@@ -16,8 +16,8 @@ import { useMarkAsExample } from "@/hooks/inbox/useMarkAsExample";
 import { ConversationListItem } from "./ConversationListItem";
 import { EmptyInbox } from "@/components/empty";
 import { EmptyByFilter } from "./EmptyByFilter";
-import { activeAuxiliaryFilters } from "@/lib/inbox/filtros-ativos";
-import { listFailureText } from "@/lib/inbox/falha-da-lista";
+import { activeAuxiliaryFilters } from "@/lib/inbox/active-filters";
+import { listFailureText } from "@/lib/inbox/list-failure";
 import type {
   ConversationsFilters,
   ConversationWithContact,

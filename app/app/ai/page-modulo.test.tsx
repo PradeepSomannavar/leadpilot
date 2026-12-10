@@ -7,7 +7,7 @@ vi.mock("@/lib/auth/server", () => ({
   requireAuth: vi.fn().mockResolvedValue({ idioma: "pt-BR", is_platform_admin: false, support: false }),
   resolveActiveOrg: vi.fn().mockResolvedValue({ role: "admin", interface_settings: undefined }),
 }));
-vi.mock("@/lib/installation/modulos", () => ({ enabledModules: enabledModulesMock }));
+vi.mock("@/lib/installation/modules", () => ({ enabledModules: enabledModulesMock }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 
 import AiHubPage from "./page";

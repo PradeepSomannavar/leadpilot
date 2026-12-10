@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { RUN_STALE_AFTER_MS } from "@/lib/system/update-run";
 
-import { SQL_ERRORS } from "./erros-do-banco";
+import { SQL_ERRORS } from "./database-errors";
 
 const ROOT = path.resolve(__dirname, "../..");
 const folder = path.join(ROOT, "supabase/migrations");

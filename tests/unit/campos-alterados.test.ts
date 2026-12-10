@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { changedFields } from "@/lib/leads/campos-alterados";
+import { changedFields } from "@/lib/leads/fields-changed";
 
 const BEFORE = {
   id: "abc",

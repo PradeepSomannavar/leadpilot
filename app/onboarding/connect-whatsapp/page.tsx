@@ -6,7 +6,7 @@ import { shortSessionName } from "@/lib/channels/session-name";
 import { getWahaClient } from "@/lib/waha/client";
 import { ConnectWhatsappClient } from "./_client";
 import { translate } from "@/lib/i18n/dicionario";
-import { countryProfile } from "@/lib/legal/perfil-do-pais";
+import { countryProfile } from "@/lib/legal/country-profile";
 
 export const dynamic = "force-dynamic";
 

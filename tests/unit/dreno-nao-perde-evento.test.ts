@@ -9,7 +9,7 @@ vi.mock("@/lib/event-log/dispatcher", () => ({
   dispatchEvent: (row: unknown) => dispatch(row),
 }));
 
-import { TECHNICAL_DETAIL, AI_DID_NOT_RESPOND } from "@/lib/event-log/aviso-de-evento-morto";
+import { TECHNICAL_DETAIL, AI_DID_NOT_RESPOND } from "@/lib/event-log/dead-letter-event-notice";
 import { drainEventLog } from "@/lib/event-log/drain";
 
 interface Call {

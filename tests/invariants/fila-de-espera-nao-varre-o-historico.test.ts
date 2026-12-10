@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { withControlPrefilter, queueControls, controlPrefilter } from "@/lib/inbox/comando-da-conversa";
+import { withControlPrefilter, queueControls, controlPrefilter } from "@/lib/inbox/command-of-the-conversation";
 
 import { sql } from "./psql-transporte";
 

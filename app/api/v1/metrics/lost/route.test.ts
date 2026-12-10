@@ -4,7 +4,7 @@ import { NextRequest } from "next/server";
 import { fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import type { AuthUser } from "@/lib/auth/types";
-import { TRANSFER_REASON } from "@/lib/leads/motivo-da-perda";
+import { TRANSFER_REASON } from "@/lib/leads/loss-reason";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));

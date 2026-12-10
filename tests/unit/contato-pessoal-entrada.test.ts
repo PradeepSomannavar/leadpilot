@@ -13,10 +13,10 @@ const acelerarFollowUpInbound = vi.fn(async () => {});
 const drenarEventsInbound = vi.fn(async () => {});
 
 vi.mock("@/lib/audit", () => ({ audit: (...a: unknown[]) => audit(...(a as [])) }));
-vi.mock("@/lib/leads/encerramento", () => ({
+vi.mock("@/lib/leads/closing", () => ({
   closeRequest: (...a: unknown[]) => closesRequest(...(a as [])),
 }));
-vi.mock("@/lib/leads/nascimento-do-lead", () => ({
+vi.mock("@/lib/leads/lead-creation", () => ({
   ensureConversationLead: (...a: unknown[]) => ensureLeadOfConversation(...(a as [])),
 }));
 vi.mock("@/lib/logger", () => ({
@@ -26,7 +26,7 @@ vi.mock("@/lib/dev/kick-local-pipeline", () => ({
   acelerarFollowupDoInbound: (...a: unknown[]) => acelerarFollowUpInbound(...(a as [])),
   drainInboundEvents: (...a: unknown[]) => drenarEventsInbound(...(a as [])),
 }));
-vi.mock("@/lib/escalation/numero-interno-de-aviso", () => ({
+vi.mock("@/lib/escalation/internal-notice-number", () => ({
   isInternalNumberContact: vi.fn(async () => false),
 }));
 
@@ -201,8 +201,8 @@ describe("birth of lead personal refusal (second defense)", () => {
   }
 
   it("personal returns personal_contact (never blocked_contact)", async () => {
-    const real = await vi.importActual<typeof import("@/lib/leads/nascimento-do-lead")>(
-      "@/lib/leads/nascimento-do-lead",
+    const real = await vi.importActual<typeof import("@/lib/leads/lead-creation")>(
+      "@/lib/leads/lead-creation",
     );
     const r = await real.ensureConversationLead(databaseBirth(true), {
       organizationId: "org-1",
@@ -214,8 +214,8 @@ describe("birth of lead personal refusal (second defense)", () => {
   });
 
   it("blocked keeps returning contact_blocked", async () => {
-    const real = await vi.importActual<typeof import("@/lib/leads/nascimento-do-lead")>(
-      "@/lib/leads/nascimento-do-lead",
+    const real = await vi.importActual<typeof import("@/lib/leads/lead-creation")>(
+      "@/lib/leads/lead-creation",
     );
     const r = await real.ensureConversationLead(databaseBirth(false, true), {
       organizationId: "org-1",

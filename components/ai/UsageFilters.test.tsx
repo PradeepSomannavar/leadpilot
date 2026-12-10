@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
+import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
 import type { UsagePayload } from "@/lib/ai/usage/aggregate";
 
 import { UsageFilters } from "./UsageFilters";

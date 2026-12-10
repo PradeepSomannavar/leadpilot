@@ -14,7 +14,7 @@ import { externalCatalogQueryKey } from "@/hooks/external-db/useExternalCatalog"
 import { externalConnectionsQueryKey } from "@/hooks/external-db/useExternalConnections";
 import { sourcesQueryKey, saveSources, useConnectionSources } from "@/hooks/external-db/useConnectionSources";
 import { useT } from "@/hooks/i18n/useT";
-import { MAX_DESCRICAO, type Source } from "@/lib/external-db/fontes";
+import { MAX_DESCRICAO, type Source } from "@/lib/external-db/sources";
 import {
   toggleColumn,
   toggleTable,
@@ -31,7 +31,7 @@ import {
   useCheckedColumns as selectCheckedColumns,
   useAllColumns as selectAllColumns,
   type CatalogTable,
-} from "@/lib/external-db/painel-de-fontes";
+} from "@/lib/external-db/sources-dashboard";
 import type { SourceMode } from "@/lib/external-db/types";
 import { CaretDown, CaretRight, CircleNotch } from "@/lib/ui/icons";
 

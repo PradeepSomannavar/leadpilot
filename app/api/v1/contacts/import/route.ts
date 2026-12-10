@@ -19,7 +19,7 @@ import {
   parseCsv,
 } from "@/lib/contacts/csv";
 import { contactCreateSchemaForCountry } from "@/lib/schemas";
-import { organizationProfile } from "@/lib/legal/perfil-do-pais";
+import { organizationProfile } from "@/lib/legal/country-profile";
 import { contactsOwningExtras } from "@/lib/channels/contact-by-phone";
 import { phoneLookupVariants } from "@/lib/channels/phone-variants";
 import { createClient } from "@/lib/supabase/server";

@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { audit } from "@/lib/audit";
 import { requireAdminWriteOrReject } from "@/lib/auth/adminOuRejectionWrite";
 import { WRITE_REJECTION_MESSAGE } from "@/lib/auth/admin-write-rejection";
-import { findKey } from "@/lib/installation/catalogo";
+import { findKey } from "@/lib/installation/catalog";
 import { screenState, saveFromScreen, revertToEnvironment, type ScreenState } from "@/lib/installation/config";
 
 /** `ok: true` carries the NEW STATE of the key, read back after the write. */

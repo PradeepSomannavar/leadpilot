@@ -16,7 +16,7 @@
 --
 -- O QUE MUDA
 --
--- 1. Permissões viram conjunto fechado, o mesmo de `lib/extensions/capacidades.ts`: lista não
+-- 1. Permissões viram conjunto fechado, o mesmo de `lib/extensions/capabilities.ts`: lista não
 --    vazia, sem repetição, sem valor desconhecido. A mesma regra dos dois lados.
 -- 2. As cinco chaves de loja passam a ser aceitas NO CATÁLOGO. No manifesto continuam
 --    recusadas: o pacote descreve o que faz, o catálogo revisado descreve de quem é.

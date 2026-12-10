@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import type { ActiveOrg, AuthUser } from "@/lib/auth/types";
 import { HelpContent } from "@/app/app/ajuda/_client";
-import { IdiomaProvider, useApplyLanguage } from "@/lib/i18n/IdiomaProvider";
+import { IdiomaProvider, useApplyLanguage } from "@/lib/i18n/LanguageProvider";
 import * as navegacao from "@/lib/navigation/interface";
 
 const authRef: {

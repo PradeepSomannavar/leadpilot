@@ -7,7 +7,7 @@ import {
   type RecoverySummaryReason,
 } from "@/lib/ai/agent-inbox-copy";
 import { logger } from "@/lib/logger";
-import { tagDeIdioma } from "@/lib/i18n/datas";
+import { tagDeIdioma } from "@/lib/i18n/dates";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { DEFAULT_TIME_ZONE } from "@/lib/time/fusos";
 

@@ -246,7 +246,7 @@ describe("crons × stopped organization", () => {
   it("followup-flow-worker reaches the ruler BY silence-sweep → gate, and without the gate filter it turns red", () => {
     const route = join(DIR_CRON, "followup-flow-worker", "route.ts");
     const gate = join(ROOT, "lib", "ai", "eligibility", "gate.ts");
-    const send = join(ROOT, "lib", "followup", "enviar-texto-fixo.ts");
+    const send = join(ROOT, "lib", "followup", "send-fixed-text.ts");
 
     const withoutSend: Read = (c) => (c === send ? "" : readDisk(c));
     expect(pathUntilFilter(route, withoutSend, resolveInDisk)).toEqual([

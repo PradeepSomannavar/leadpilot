@@ -19,7 +19,7 @@ import { buildMcpTurnTools } from '../edge/crm/mcp-tools';
 import { runModelCall } from '../edge/llm/run-model-call';
 import { notifyMissingCapabilities } from './inbound-turn';
 import { operatorToolset } from './capability-delivery';
-import { criaRetornoDbPg } from '../../followup/retorno-pg';
+import { criaRetornoDbPg } from '../../followup/postgres-return';
 import { emitAgentActivityForContact } from '../../leads/agent-activity';
 import { unownedPromiseCopy } from '../../ai/agent-inbox-copy';
 import { type Idioma } from '@/lib/i18n/idiomas';

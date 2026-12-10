@@ -6,7 +6,7 @@ import {
   ORGANIZATION_THEME_SCOPE,
   withoutActionColorKeys,
   type ExtensionTheme,
-} from "@/lib/extensions/tema";
+} from "@/lib/extensions/theme";
 
 const themeWithAccent: ExtensionTheme = {
   palette: "mist",

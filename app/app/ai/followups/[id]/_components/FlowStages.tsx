@@ -3,7 +3,7 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 
 import { stageName, useTriggerStages, type TriggerStage } from "@/hooks/followup/useTriggerStages";
-import type { ValueNames } from "@/lib/followup/vocabulario";
+import type { ValueNames } from "@/lib/followup/vocabulary";
 
 /**
  * The pipeline stages visible to the entire builder — ONE read for the rule

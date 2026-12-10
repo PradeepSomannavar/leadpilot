@@ -65,7 +65,7 @@ stream 2.
 
 - Billing ships in every installation and arrives through `update.sh` like any fix. It stays
   off until the installation owner enables it in `/admin/sistema`. The flag lives in
-  `platform_config` alongside the installation flags `lib/installation/modulos.ts` already
+  `platform_config` alongside the installation flags `lib/installation/modules.ts` already
   reads. Only the value `ligado` enables it (fail closed).
 - With the flag off, **existing behavior does not change**: billing routes return 404, the
   owner's screen is absent from the menu, no limits apply, and the cron job exits without writing

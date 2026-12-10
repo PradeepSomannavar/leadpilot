@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { ReassignDialog } from "@/components/inbox/ReassignDialog";
 import { useChannelSessions } from "@/hooks/channels/useChannelSessions";
 import { useT } from "@/hooks/i18n/useT";
-import { offlineNumberWithAlternative } from "@/lib/inbox/outros-numeros";
+import { offlineNumberWithAlternative } from "@/lib/inbox/other-numbers";
 
 interface Props {
   conversationId: string;

@@ -4,7 +4,7 @@
 import { type CSSProperties, type ReactNode, createElement } from "react";
 
 import { channelBranding, accessibleChannelLabel } from "@/lib/channels/channel-branding";
-import { currentLanguage } from "@/lib/i18n/IdiomaProvider";
+import { currentLanguage } from "@/lib/i18n/LanguageProvider";
 
 
 export function ChannelMark({ canal: channel }: { canal?: string | null }) {

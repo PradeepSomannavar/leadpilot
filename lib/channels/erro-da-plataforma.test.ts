@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { messageFailureReason } from "@/lib/inbox/motivo-da-falha";
+import { messageFailureReason } from "@/lib/inbox/failure-reason";
 import {
   platformCode,
   isRateLimit,

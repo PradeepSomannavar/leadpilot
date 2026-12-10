@@ -5,7 +5,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mock.admin }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn() } }));
 
 import { collectExportData } from "@/lib/lgpd/export-collector";
-import { dataSubjectCopy } from "@/lib/lgpd/copia-do-titular";
+import { dataSubjectCopy } from "@/lib/lgpd/titular-copies";
 
 type Row = Record<string, unknown>;
 const ORG = "org-a", CONTACT = "contato-a";

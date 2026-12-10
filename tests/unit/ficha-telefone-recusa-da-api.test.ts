@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { errorMessage } from "@/components/contacts/RecordPhones";
 import { ApiError } from "@/lib/api/types";
 import { translate } from "@/lib/i18n/dicionario";
-import { countryProfile } from "@/lib/legal/perfil-do-pais";
+import { countryProfile } from "@/lib/legal/country-profile";
 import { phoneMessage } from "@/lib/schemas/contacts";
 
 const t = (text: string) => text;

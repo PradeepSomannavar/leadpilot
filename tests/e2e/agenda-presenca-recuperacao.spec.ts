@@ -11,7 +11,7 @@ import { createClient } from "@supabase/supabase-js";
 import { waitForRevealOnLoads, test, expect, type Page, type TestInfo } from "./helpers/test";
 import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
 import { chooseRenderedDay, goToNextWeek } from "./helpers/agenda-semana-integra";
-import { sendPendingFixedText } from "../../lib/followup/enviar-texto-fixo";
+import { sendPendingFixedText } from "../../lib/followup/send-fixed-text";
 const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, {
   auth: { persistSession: false },

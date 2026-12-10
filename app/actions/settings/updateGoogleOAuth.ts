@@ -8,7 +8,7 @@ import { CLIENT_SECRET_FORMAT } from "@/lib/calendar/google/oauth";
 import { audit } from "@/lib/audit";
 import { requireAdminWriteOrReject } from "@/lib/auth/adminOuRejectionWrite";
 import { operatorResponse } from "@/lib/errors/for-operator";
-import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
 

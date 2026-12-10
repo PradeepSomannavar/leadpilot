@@ -12,8 +12,8 @@ import {
 import { entryPointPath, modulePlacement } from "@/lib/navigation/onde-o-modulo-aparece";
 import { DISPLAY_MODULES } from "@/app/admin/(protected)/sistema/_form";
 import { combineInterfaces, interfaceDestinations, getAllowedNavigationItems } from "@/lib/navigation/interface";
-import { OPTIONAL_MODULES, type OptionalModule } from "@/lib/installation/modulos";
-import { entradaDoCatalogo } from "@/lib/i18n/catalogos";
+import { OPTIONAL_MODULES, type OptionalModule } from "@/lib/installation/modules";
+import { entradaDoCatalogo } from "@/lib/i18n/catalogs";
 
 const CATALOG = NAV_CATALOG as readonly NavMetadata[];
 

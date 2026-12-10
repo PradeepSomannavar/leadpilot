@@ -218,7 +218,7 @@ export const MIN_JEV_OBSERVATION_RETENTION_DAYS = 30;
  * O relógio é `expires_at`, NUNCA `created_at` — a mesma decisão do espelho da
  * agenda, e pela mesma razão: a linha só responde enquanto a janela dela está
  * aberta. Depois do vencimento o link `?rascunho=` não abre, `consumirRascunho`
- * recusa (`lib/inbox/rascunho-sugerido.ts`) e o texto é proposta que NINGUÉM
+ * recusa (`lib/inbox/draft-suggested.ts`) e o texto é proposta que NINGUÉM
  * enviou. Trinta dias é o prazo de apurar "o link chegou, por que não abriu?";
  * depois disso o que houve de operação está na trilha
  * (`conversation.draft_created` / `conversation.draft_used`), que responde sem

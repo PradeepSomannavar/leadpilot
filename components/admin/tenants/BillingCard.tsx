@@ -17,7 +17,7 @@ import { ApiError } from "@/lib/api/types";
 import { payerDocument } from "@/lib/billing/document";
 import { STATE_LABEL } from "@/lib/billing/labels";
 import type { SubscriptionState } from "@/lib/billing/vocabulary";
-import { useIdioma } from "@/lib/i18n/IdiomaProvider";
+import { useIdioma } from "@/lib/i18n/LanguageProvider";
 
 export interface CardPlan {
   id: string;

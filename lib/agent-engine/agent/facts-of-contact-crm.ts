@@ -1,11 +1,11 @@
 
 import type pg from 'pg';
 
-import { EMPTY_FACTS, buildCrmFacts, type CrmFactsRead } from '@/lib/leads/fatos-do-crm-no-prompt';
+import { EMPTY_FACTS, buildCrmFacts, type CrmFactsRead } from '@/lib/leads/facts-of-crm-in-prompt';
 
 
 
-export * from '@/lib/leads/fatos-do-crm-no-prompt';
+export * from '@/lib/leads/facts-of-crm-in-prompt';
 
 
 export async function loadContactCrmFacts(

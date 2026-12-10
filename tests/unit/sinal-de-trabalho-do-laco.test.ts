@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createWorkSignal } from '@/lib/event-log/sinal-de-trabalho';
+import { createWorkSignal } from '@/lib/event-log/work-signal';
 
 const SONECA_LONG_MS = 60_000;
 

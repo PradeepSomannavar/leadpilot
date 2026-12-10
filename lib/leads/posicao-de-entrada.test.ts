@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn() } }));
 
-import { readEntryPosition } from "./posicao-de-entrada";
+import { readEntryPosition } from "./entry-posicao";
 
 function admin(response: { data: unknown; error: { message: string } | null }) {
   const b = {

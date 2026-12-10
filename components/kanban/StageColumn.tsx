@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import type { Lead } from "@/lib/types/leads";
 import type { Stage } from "@/lib/kanban/types";
 import { buildCardInput } from "@/lib/kanban/card-state";
-import { columnRange } from "@/lib/kanban/selecao";
+import { columnRange } from "@/lib/kanban/selection";
 import { formatSumByCurrency, formatDealValue, DEFAULT_CURRENCY, sumByCurrency } from "@/lib/money";
 import { KanbanCard, type SelectionGesture } from "./KanbanCard";
 

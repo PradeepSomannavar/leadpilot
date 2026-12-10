@@ -8,7 +8,7 @@ import { assertWahaConnectionIdle, ChannelConnectionError, renameSessionForLimit
 import { readKeepHistory } from "@/lib/channels/history-archive";
 import { sessionNameFitsWaha, canRenameWahaSession } from "@/lib/channels/session-name";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { syncGroupReception } from "@/lib/groups/sincronizar-filtro";
+import { syncGroupReception } from "@/lib/groups/sync-filter";
 import { isMfaOutstanding } from "@/lib/auth/server";
 import { audit } from "@/lib/audit";
 import { ok, fail } from "@/lib/api/wrappers";

@@ -11,8 +11,8 @@ import { markConversationWithMessage } from "@/lib/channels/mark-conversation";
 import { emitPhoneAcquired } from "@/lib/contacts/phone-win";
 
 import { extractMetaAttribution } from "@/lib/channels/official-ad-attribution";
-import { stampContactAttribution, adMetadata } from "@/lib/leads/atribuicao-de-anuncio";
-import { messageCtwaAnchor } from "@/lib/leads/prova-meta-lead-submitted";
+import { stampContactAttribution, adMetadata } from "@/lib/leads/ad-attribution";
+import { messageCtwaAnchor } from "@/lib/leads/evidence-meta-lead-submitted";
 import {
   pauseAiForManualCustomerService,
   type PauseFailure,
@@ -24,7 +24,7 @@ import {
   echoMetadata,
   type BroadcastEcho,
 } from "@/lib/campaigns/broadcast";
-import { consumeSupportReplyOnWhatsApp } from "@/lib/escalation/resposta-whatsapp-ao-caso";
+import { consumeSupportReplyOnWhatsApp } from "@/lib/escalation/reply-whatsapp-on-case";
 
 import { applyPostInboundEffects } from "../post-entry";
 

@@ -507,7 +507,7 @@ a reason and don't know where to give it.
 **Proof.** `935-05-arrasto-recusado-com-aviso.png` and the line `#935 arrasto` of
 `medicoes.txt`.
 **Why didn't I fix it.** The text is from the SERVER
-(`MOTIVO_DA_PERDA_OBRIGATORIO`, in `lib/leads/motivo-da-perda.ts`) and serves the
+(`MOTIVO_DA_PERDA_OBRIGATORIO`, in `lib/leads/loss-reason.ts`) and serves the
 THREE paths — drag, batch and agent — and the output path is different in
 each one. The toast description slot is already occupied by the request id.
 What information stays and where is **product decision**, not mechanical repair.

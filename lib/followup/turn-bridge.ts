@@ -6,11 +6,11 @@ import { requireCurrentServiceBoundary } from "@/lib/customer-service/fronteira-
 import type pg from "pg";
 
 import type { AdminClient, EnrollmentPatch } from "./engine";
-import { leadLabels } from "./etiquetas-do-lead";
+import { leadLabels } from "./lead-tags";
 import { flowGraphSchema } from "./graph-schema";
 import { ACTION_DEFERRED_EVENT, CLASSIFICATION_WAITING_EVENT, classEdgeMatch, selectEdge, type EnrollmentRow } from "./node-handlers";
 import { collectAdaptiveWaits, buildTimingPlan, type WaitProposal } from "./timing-plan";
-import { persistFollowupResponsePg } from "./persistir-resposta";
+import { persistFollowupResponsePg } from "./persist-reply";
 import { contactContext } from "@/lib/automation/followup-text";
 
 

@@ -3,8 +3,8 @@ import { notFound } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
-import { backHref } from "@/lib/leads/pagina-do-negocio";
-import { hideMetaProofInResponse } from "@/lib/leads/prova-meta-lead-submitted";
+import { backHref } from "@/lib/leads/deal-page";
+import { hideMetaProofInResponse } from "@/lib/leads/evidence-meta-lead-submitted";
 import type { Lead } from "@/lib/types/leads";
 import type { Pipeline, Stage } from "@/lib/kanban/types";
 import { DealPage } from "./_page";

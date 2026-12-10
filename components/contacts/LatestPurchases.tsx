@@ -7,8 +7,8 @@ import { Button } from "@/components/ui/button";
 import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import { useRecentPurchases } from "@/hooks/contacts/useLatestPurchases";
-import type { ContactPurchase } from "@/lib/leads/compras-do-contato";
-import { recurrenceLabel } from "@/lib/leads/valor-recorrente";
+import type { ContactPurchase } from "@/lib/leads/contact-purchases";
+import { recurrenceLabel } from "@/lib/leads/value-recorrente";
 import { ArrowRight } from "@/lib/ui/icons";
 
 export function RecentPurchases({

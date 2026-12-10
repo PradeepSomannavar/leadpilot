@@ -6,11 +6,11 @@ import type { EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
 import { installationValue } from "@/lib/installation/config";
-import { organizationProfile } from "@/lib/legal/perfil-do-pais";
+import { organizationProfile } from "@/lib/legal/country-profile";
 import { findContactByExternalId, findLgpdRequest } from "@/lib/lgpd/repository";
-import { requestEvidence, deletionOutsideBrazil, type CertificateData } from "@/lib/lgpd/atestado-de-anonimizacao";
-import { notifyDataSubjectAfterErasure } from "@/lib/lgpd/aviso-apos-apagar";
-import { issueAnonymizationCertificate, type IssuedCertificate } from "@/lib/lgpd/emitir-atestado";
+import { requestEvidence, deletionOutsideBrazil, type CertificateData } from "@/lib/lgpd/anonymization-certificate";
+import { notifyDataSubjectAfterErasure } from "@/lib/lgpd/notice-after-delete";
+import { issueAnonymizationCertificate, type IssuedCertificate } from "@/lib/lgpd/issue-certificate";
 import { cascadeRedactContact } from "@/lib/lgpd/redact-cascade";
 import { createAdminClient } from "@/lib/supabase/admin";
 

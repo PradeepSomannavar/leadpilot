@@ -26,7 +26,7 @@ vi.mock("@/lib/agent-engine/edge/crm/send-ledger", () => ({
 let state = "active";
 type Outcome = { kind: "adiada"; ate: Date } | { kind: "cancelada" } | null;
 const applyPersonInCommandToShift = vi.fn(async (pool: unknown, target: unknown, now: unknown): Promise<Outcome> => null);
-vi.mock("@/lib/followup/pessoa-no-comando-no-turno", () => ({ applyPersonInControlToTurn: applyPersonInCommandToShift }));
+vi.mock("@/lib/followup/person-in-command-in-turn", () => ({ applyPersonInControlToTurn: applyPersonInCommandToShift }));
 
 const ORG = "org-1";
 const LEAD = "lead-1";

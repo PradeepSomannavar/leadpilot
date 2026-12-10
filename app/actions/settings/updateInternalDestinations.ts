@@ -12,7 +12,7 @@ import {
   internalDestinationsState,
   saveInternalDestinations,
 } from "@/lib/automation/internal-destinations-authorized";
-import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
 
 export type UpdateInternalDestinationsResult =
   | { ok: true }

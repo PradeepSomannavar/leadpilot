@@ -47,7 +47,7 @@ groups and respond there, manually. **AI never responds in groups.**
 - Consumers of `message.received` registered today: `workers/ai-response-worker`,
   `workers/ai-sentiment-worker`, `lib/followup/reactivity.handler`,
   `lib/campaigns/reply.handler`, `lib/notifications/push.handler` and the trigger
-  follow-up return (`lib/followup/gatilho-retorno.ts`), plus automation rules
+  follow-up return (`lib/followup/return-trigger.ts`), plus automation rules
 and the output webhooks (`message.received` in the rules editor). **The complete list is out
   of a sweep on the plane, not of this sentence.**
 

@@ -29,7 +29,7 @@ import {
 import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import type { ReplyGroup, MessageTemplate } from "@/hooks/inbox/useMessageTemplates";
-import { readQuickReply } from "@/lib/inbox/resposta-rapida";
+import { readQuickReply } from "@/lib/inbox/quick-reply";
 import { useUploadTemplateMedia } from "@/hooks/templates/useUploadTemplateMedia";
 import {
   MAX_MEDIA,

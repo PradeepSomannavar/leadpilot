@@ -4,7 +4,7 @@ import {
   readEnvironment,
   isNameStillPlaceholder,
   INSTALLATION_NAME_PLACEHOLDER,
-} from "@/lib/installation/ambiente";
+} from "@/lib/installation/environment";
 
 describe("lerAmbiente", () => {
   it("finds each provider key that HAS a platform key", () => {

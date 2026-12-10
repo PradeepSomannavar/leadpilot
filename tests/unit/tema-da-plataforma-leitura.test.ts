@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { ExtensionTheme } from "@/lib/extensions/tema";
+import type { ExtensionTheme } from "@/lib/extensions/theme";
 
 const mocks = vi.hoisted(() => ({
   admin: vi.fn(),
@@ -21,7 +21,7 @@ import {
   platformThemeId,
   invalidatePlatformTheme,
   installedPlatformThemes,
-} from "@/lib/extensions/tema-da-plataforma";
+} from "@/lib/extensions/platform-theme";
 
 const THEME: ExtensionTheme = {
   palette: "mist",

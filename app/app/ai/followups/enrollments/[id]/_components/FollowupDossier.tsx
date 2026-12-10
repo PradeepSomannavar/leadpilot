@@ -38,8 +38,8 @@ import {
   statusTone,
   type EnrollmentEvent,
   type DossierNode,
-} from "@/lib/followup/eventos-legiveis";
-import { OUTCOMES, statusCancelavel } from "@/lib/followup/vocabulario";
+} from "@/lib/followup/events-readable";
+import { OUTCOMES, statusCancelavel } from "@/lib/followup/vocabulary";
 import { useFollowupEnrollment, useInterveneInFollowup } from "@/hooks/followup/useFollowupEnrollment";
 import { useCancelFollowupEnrollment } from "@/hooks/followup/useFollowupQueue";
 import { useT } from "@/hooks/i18n/useT";

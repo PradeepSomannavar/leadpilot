@@ -1,7 +1,7 @@
 "use client";
 import { useT } from "@/hooks/i18n/useT";
 import type { ReplyGroup, MessageTemplate } from "@/hooks/inbox/useMessageTemplates";
-import { termWithoutAccents } from "@/lib/inbox/termo-de-busca";
+import { termWithoutAccents } from "@/lib/inbox/search-term";
 import { replyGroup } from "@/lib/templates/grupos";
 
 export function resolveSlash(text: string): { open: boolean; query: string } {

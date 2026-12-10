@@ -13,7 +13,7 @@ const CALLERS: Record<string, string> = {
     "configDaEspera já nega a org parada antes de oferecer; se a suspensão chegar no meio, o aviso devolve false e a vaga é solta, sem nada gravado como enviado",
   "lib/campaigns/round.ts": HANDLES,
   "lib/prospecting/worker.ts": HANDLES, // tests/unit/prospecting-worker.test.ts
-  "lib/followup/enviar-texto-fixo.ts": HANDLES, // lib/followup/enviar-texto-fixo.test.ts
+  "lib/followup/send-fixed-text.ts": HANDLES, // lib/followup/send-fixed-text.test.ts
   "lib/scheduled-messages/send.ts": HANDLES,
   "lib/agent-engine/edge/crm/send-message.ts":
     "propaga o 403 como ApiError; sendWithLedger relança a suspensão e o agent-worker encerra o job terminal",
@@ -32,7 +32,7 @@ const CALLERS: Record<string, string> = {
   "lib/mcp/tools/messages.ts": "ferramenta MCP: o erro sobe ao cliente; o token da org parada já é recusado antes",
   "lib/mcp/tools/start-conversation.ts": "ferramenta MCP: o erro sobe ao cliente; o token da org parada já é recusado antes",
   "lib/customer-service/satisfaction.ts": HANDLES, // tests/unit/pesquisa-de-satisfacao-no-encerramento.test.ts (OrgNaoOperanteError => pedida:false, request closed without a score, closing intact)
-  "lib/inbox/encaminhar-mensagem.ts":
+  "lib/inbox/forward-message.ts":
     "propaga o 403 org_suspended ao chamador da rota `forward`; nada é gravado — a linha do destino só nasce se o envio aceitar",
   "lib/ombudsman/whatsapp.ts":
     "envio best-effort do fluxo: o 403 org_suspended (e qualquer falha de envio) vira log e o fluxo segue — sem fila, sem retentativa e sem desfecho gravado; a manifestação só nasce na confirmação",

@@ -36,7 +36,7 @@ import {
   DUPLICATE_KEY_MESSAGE,
   type CustomFieldDef,
 } from "@/lib/schemas/settings";
-import { pipelineFields } from "@/lib/leads/campos-do-funil";
+import { pipelineFields } from "@/lib/leads/pipeline-fields";
 import { moveField, PipelinesClient, type PipelineRow } from "./_client";
 
 /** O caso da issue, reduzido: três campos criados fora de ordem. */

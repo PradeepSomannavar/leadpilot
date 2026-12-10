@@ -44,7 +44,7 @@ import { useAiWithOwner } from "@/hooks/inbox/useAIWithOwner";
 import { useAutomationEnabled } from "@/hooks/ai/useAutomaticActive";
 import { OwnerBadge } from "@/components/kanban/OwnerBadge";
 import { PortfolioBanner } from "@/components/inbox/PortfolioBanner";
-import { conversationControl, REASON_LABEL } from "@/lib/inbox/comando-da-conversa";
+import { conversationControl, REASON_LABEL } from "@/lib/inbox/command-of-the-conversation";
 import { ReassignDialog } from "@/components/inbox/ReassignDialog";
 import { SnoozeButton } from "@/components/inbox/SnoozeButton";
 import { InvitationDialog, ConversationParticipants } from "@/components/inbox/ConversationParticipants";
@@ -52,7 +52,7 @@ import { MoveToQueueDialog, MoveToQueueItem } from "@/components/inbox/MoveForQu
 import { DialButton } from "@/components/voice/DialButton";
 import { VideoCallButton } from "@/components/inbox/VideoCallButton";
 import { BookServiceItem, BookServiceInConversation } from "@/components/calendar/BookServiceInConversation";
-import { contactReason } from "@/lib/inbox/motivo-do-envio-bloqueado";
+import { contactReason } from "@/lib/inbox/send-block-reason";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 import { labelForTeam } from "@/lib/contacts/contact-label";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";

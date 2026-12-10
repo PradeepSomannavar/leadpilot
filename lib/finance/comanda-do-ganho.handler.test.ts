@@ -14,8 +14,8 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
 
-vi.mock("@/lib/installation/modulos", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/installation/modulos")>()),
+vi.mock("@/lib/installation/modules", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/installation/modules")>()),
   isModuleEnabled: vi.fn(async (_db: unknown, module: string) =>
     module === "financeiro" ? state.financeiroInstalado : false,
   ),
@@ -36,7 +36,7 @@ vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
 import { requireRole } from "@/lib/auth/require-role";
 import { audit } from "@/lib/audit";
 
-import { WON_DEAL_ORDER_TICKET_KEY, wonDealOrderTicketHandler } from "./comanda-do-ganho.handler";
+import { WON_DEAL_ORDER_TICKET_KEY, wonDealOrderTicketHandler } from "./deal-won-service-order.handler";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const USER = "11111111-1111-4111-8111-111111111111";
@@ -295,7 +295,7 @@ async function closeByDrag(databaseLocal2: FakeDatabase): Promise<void> {
 
 async function closeByButtonWin(databaseLocal3: FakeDatabase): Promise<void> {
   state.banco = databaseLocal3.banco;
-  const { closeRequest: closesRequest } = await import("../leads/encerramento");
+  const { closeRequest: closesRequest } = await import("../leads/closing");
   await closesRequest(databaseLocal3.banco as unknown as SupabaseClient, ctx, {
     leadId: LEAD,
     desfecho: "won",

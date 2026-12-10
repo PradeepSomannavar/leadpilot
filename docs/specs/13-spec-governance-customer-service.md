@@ -605,7 +605,7 @@ that ongoing operation.
 
 Proof: `tests/invariants/assumir-interrompe-turno.test.ts` and
 `tests/invariants/revogacao-canonica-e-descarte-worker.test.ts` no baseline PostgreSQL;
-`tests/unit/dispor-job-apos-falha.test.ts` and `lib/followup/enviar-texto-fixo.test.ts`
+`tests/unit/dispor-job-apos-falha.test.ts` and `lib/followup/send-fixed-text.test.ts`
 for actual layout and inline shipping;
 `tests/unit/assumir-interrompe-turno.test.ts`,
 `tests/unit/pessoa-marca-fora-da-grade.test.ts` and

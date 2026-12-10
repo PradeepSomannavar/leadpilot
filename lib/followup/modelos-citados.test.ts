@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 
 import type { FlowEdge, FlowGraph, FlowNode } from "./graph-schema";
-import { loadReferencedTemplates, referencedTemplateIds } from "./modelos-citados";
+import { loadReferencedTemplates, referencedTemplateIds } from "./templates-referenced";
 import { MISSING_TEMPLATE_MESSAGE, validateFlowForPublish } from "./validate-publish";
 
 const pos = { x: 0, y: 0 };

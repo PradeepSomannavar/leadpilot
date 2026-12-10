@@ -28,7 +28,7 @@ vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => ({
   ...(await importOriginal<typeof RequirePlatformAdmin>()),
   requirePlatformAdminWrite: h.escrita,
 }));
-vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: async () => h.ligada }));
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: async () => h.ligada }));
 vi.mock("@/lib/billing/url", () => ({ billingWebhookUrl: () => h.url }));
 vi.mock("@/lib/billing/providers/test-base", () => ({ billingTestBase: () => null }));
 vi.mock("@/lib/billing/settings", () => ({

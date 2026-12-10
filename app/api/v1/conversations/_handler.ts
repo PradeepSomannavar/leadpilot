@@ -13,12 +13,12 @@ import type {
   PatchConversationInput,
 } from "@/lib/schemas";
 import type { Conversation } from "@/lib/types/messaging";
-import { normalizeSearchTerm, termWithoutAccents, termSafeForOr } from "@/lib/inbox/termo-de-busca";
-import { WAIT_ORDER, isQueue as matchesQueue, withControlPrefilter } from "@/lib/inbox/comando-da-conversa";
-import { applyMarkers } from "@/lib/inbox/marcador-da-conversa";
-import { requireConversationControl } from "@/lib/inbox/controle-da-conversa";
+import { normalizeSearchTerm, termWithoutAccents, termSafeForOr } from "@/lib/inbox/search-term";
+import { WAIT_ORDER, isQueue as matchesQueue, withControlPrefilter } from "@/lib/inbox/command-of-the-conversation";
+import { applyMarkers } from "@/lib/inbox/marker-of-the-conversation";
+import { requireConversationControl } from "@/lib/inbox/control-of-the-conversation";
 
-// The `or=` grammar escape lives in the single rule (`lib/inbox/termo-de-busca`);
+// The `or=` grammar escape lives in the single rule (`lib/inbox/search-term`);
 // it stays exported from here because that is where the tests read it since #3918.
 export { termSafeForOr };
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { STATUS_VIVOS } from "@/lib/followup/inscricao-viva";
+import { STATUS_VIVOS } from "@/lib/followup/enrollment-live";
 import { createSupabaseSilenceSweepDb } from "@/lib/followup/silence-sweep";
 
 import {

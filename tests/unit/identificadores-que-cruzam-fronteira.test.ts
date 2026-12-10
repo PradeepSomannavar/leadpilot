@@ -133,7 +133,7 @@ function pathsWith(pattern: RegExp, root = ROOT): string[] {
 const WEBSITES: { arquivo: string; fronteira: string; papel?: "gerador" | "validador" }[] = [
 
   { arquivo: "workers/lgpd-export-worker.ts", fronteira: "storage.chave-de-objeto" },
-  { arquivo: "lib/lgpd/emitir-atestado.ts", fronteira: "storage.chave-de-objeto" },
+  { arquivo: "lib/lgpd/issue-certificate.ts", fronteira: "storage.chave-de-objeto" },
   { arquivo: "workers/media-persist-worker.ts", fronteira: "storage.chave-de-objeto" },
   { arquivo: "lib/agent-engine/agent/download-image-holds.ts", fronteira: "storage.chave-de-objeto" },
   { arquivo: "lib/ai/skills/install.ts", fronteira: "storage.chave-de-objeto" },

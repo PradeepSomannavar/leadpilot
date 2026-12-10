@@ -1,4 +1,4 @@
-import type { InstallationSnapshot } from "@/lib/installation/retrato";
+import type { InstallationSnapshot } from "@/lib/installation/snapshot";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { translate } from "@/lib/i18n/dicionario";
 

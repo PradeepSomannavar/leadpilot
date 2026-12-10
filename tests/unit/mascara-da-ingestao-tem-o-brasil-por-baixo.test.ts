@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { anonymize, ingestionPatterns, piiPatterns } from "@/lib/ai/anonymize";
-import { countryProfile } from "@/lib/legal/perfil-do-pais";
+import { countryProfile } from "@/lib/legal/country-profile";
 
 describe("intake mask for RAG", () => {
   it("Brazil: exactly the mask from before", () => {

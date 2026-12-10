@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardDataForContact } from "./dados-do-card-para-contato";
+import { cardDataForContact } from "./data-of-card-for-contact";
 
 describe("dados do card para contato", () => {
   it("não transforma endereço e identificador antigo em telefone", () => {

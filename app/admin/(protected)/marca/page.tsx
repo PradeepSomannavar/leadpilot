@@ -16,8 +16,8 @@ import { env } from "@/lib/env";
 import {
   platformThemeId,
   installedPlatformThemes,
-} from "@/lib/extensions/tema-da-plataforma";
-import { tagDeIdioma } from "@/lib/i18n/datas";
+} from "@/lib/extensions/platform-theme";
+import { tagDeIdioma } from "@/lib/i18n/dates";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { translate } from "@/lib/i18n/dicionario";
 

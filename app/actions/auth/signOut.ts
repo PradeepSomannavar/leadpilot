@@ -1,7 +1,7 @@
 "use server";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
 import { createClient } from "@/lib/supabase/server";
 import {
   invalidateSession,

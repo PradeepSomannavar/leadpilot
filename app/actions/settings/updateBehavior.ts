@@ -9,8 +9,8 @@ import { requireAdminWriteOrReject } from "@/lib/auth/adminOuRejectionWrite";
 import {
   loadInstallationBehavior,
   saveInstallationBehavior,
-} from "@/lib/installation/comportamento-servidor";
-import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
+} from "@/lib/installation/behavior-server";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
 
 export type UpdateBehaviorResult = { ok: true } | { ok: false; error: string };
 

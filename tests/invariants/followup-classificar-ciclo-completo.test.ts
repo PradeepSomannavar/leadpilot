@@ -10,7 +10,7 @@ import { claimOfJob } from "@/lib/agent-engine/queue/claim";
 import { claimJobs, completeJob, failJob } from "@/lib/agent-engine/queue/queue";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { runFollowupTick, type FollowupJobRequest, type TickDeps } from "@/lib/followup/engine";
-import { describeEvent } from "@/lib/followup/eventos-legiveis";
+import { describeEvent } from "@/lib/followup/events-readable";
 import { flowGraphSchema, type FlowGraph } from "@/lib/followup/graph-schema";
 import { applyReactivityEvent, LIVE_STATUSES, type ReactivityAdminClient } from "@/lib/followup/reactivity";
 import { completeTurnForEnrollment, createPgAdminClient } from "@/lib/followup/turn-bridge";

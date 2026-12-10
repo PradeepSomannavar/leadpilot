@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type { LeadStage } from "@/lib/agent-engine/agent/lead-state";
 import { apiClient } from "@/lib/api/client";
-import type { StageFlow } from "@/lib/followup/fluxos-da-etapa";
+import type { StageFlow } from "@/lib/followup/stage-flows";
 
 
 export interface PipelineStage {

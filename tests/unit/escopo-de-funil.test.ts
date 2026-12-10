@@ -7,7 +7,7 @@ import {
   canCallTool,
   canOperateInPipeline,
   rejectionForModel,
-} from "@/lib/leads/escopo-de-funil";
+} from "@/lib/leads/pipeline-scope";
 
 const PIPELINE = "aaaaaaaa-0000-4000-8000-000000000001";
 const PIPELINE_B = "bbbbbbbb-0000-4000-8000-000000000002";

@@ -1,6 +1,6 @@
 
 import type { ActionCtx } from "@/lib/automation/types";
-import { recordedRejection } from "@/lib/lgpd/recusa-registrada";
+import { recordedRejection } from "@/lib/lgpd/rejection-recorded";
 
 export type BlockReason = "no_contact" | "contact_blocked" | "no_phone" | "consent_declined";
 

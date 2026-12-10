@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({})) }));
-vi.mock("@/lib/groups/servico", async (orig) => ({
-  ...(await orig<typeof import("@/lib/groups/servico")>()),
+vi.mock("@/lib/groups/service", async (orig) => ({
+  ...(await orig<typeof import("@/lib/groups/service")>()),
   createGroupDeps: vi.fn(() => ({})),
   listGroupsForNumber: vi.fn(),
   toggleGroup: vi.fn(),
@@ -13,7 +13,7 @@ vi.mock("@/lib/groups/servico", async (orig) => ({
 }));
 
 import { requireRole } from "@/lib/auth/require-role";
-import { toggleGroup, setGroupAi, GroupError, listGroupsForNumber } from "@/lib/groups/servico";
+import { toggleGroup, setGroupAi, GroupError, listGroupsForNumber } from "@/lib/groups/service";
 import { GET, PUT } from "./route";
 
 const ORG = "11111111-1111-4111-8111-111111111111";

@@ -2,15 +2,15 @@
 import type { NextResponse } from "next/server";
 
 import { fail, type ApiError } from "@/lib/api/wrappers";
-import type { AccessReason } from "@/lib/external-db/acesso";
+import type { AccessReason } from "@/lib/external-db/access";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import { isModuleEnabled } from "@/lib/installation/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
  * The external database is an OPTIONAL MODULE of the installation, off by default (doc 37,
- * `lib/installation/modulos.ts`). When off, none of its routes exist:
+ * `lib/installation/modules.ts`). When off, none of its routes exist:
  */
 export async function ifModuleDisabled(requestId: string): Promise<NextResponse<ApiError> | null> {
   if (await isModuleEnabled(createAdminClient(), "banco_externo")) return null;

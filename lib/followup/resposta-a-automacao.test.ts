@@ -4,7 +4,7 @@ import {
   contactsWhoOnlyRepliedToAutomation,
   AUTOMATION_REPLY_WINDOW_MS,
   type SilenceCandidate,
-} from "./resposta-a-automacao";
+} from "./automation-reply";
 
 function fakeAdmin(replies: Array<Array<Record<string, unknown>>>) {
   const queries: Array<Array<{ metodo: string; args: unknown[] }>> = [];

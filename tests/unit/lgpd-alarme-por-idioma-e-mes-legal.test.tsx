@@ -19,7 +19,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-import { COUNTRY_PROFILES, countryProfile, type CountryProfile } from "@/lib/legal/perfil-do-pais";
+import { COUNTRY_PROFILES, countryProfile, type CountryProfile } from "@/lib/legal/country-profile";
 import { triggerSlaAlarm, type AlarmThreshold } from "@/lib/lgpd/sla-alarm";
 import type { LgpdRequest } from "@/lib/lgpd/types";
 

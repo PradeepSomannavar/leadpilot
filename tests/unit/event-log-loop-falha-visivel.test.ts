@@ -7,7 +7,7 @@ const control = vi.hoisted(() => ({
   sincronizar: vi.fn(async (...argsLocal: unknown[]) => {}),
 }));
 
-vi.mock("@/lib/event-log/aviso-do-laco", () => ({
+vi.mock("@/lib/event-log/loop-notice", () => ({
   syncEventLogLoopNotice: (...args: unknown[]) => control.sincronizar(...args),
 }));
 

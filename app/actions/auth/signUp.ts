@@ -2,10 +2,10 @@
 
 import { headers } from "next/headers";
 
-import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { isModuleEnabled } from "@/lib/installation/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { signupRequiresPlanSelection, readSignupPlans } from "@/lib/billing/registration";
 import { createSubscriptionSignupIntent } from "@/lib/billing/signed-intent";
 import {

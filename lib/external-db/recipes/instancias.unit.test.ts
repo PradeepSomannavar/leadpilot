@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { InvalidFixedParamsError, validateRecipeFixedParams } from "./instancias";
+import { InvalidFixedParamsError, validateRecipeFixedParams } from "./instances";
 
 
 const FIXED_OK = {

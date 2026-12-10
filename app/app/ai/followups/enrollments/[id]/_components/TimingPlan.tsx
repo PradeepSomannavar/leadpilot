@@ -1,8 +1,8 @@
 "use client";
 
 import { Badge } from "@/components/ui/badge";
-import { describeWait, type TimingPlan } from "@/lib/followup/plano-de-tempo";
-import type { DossierNode } from "@/lib/followup/eventos-legiveis";
+import { describeWait, type TimingPlan } from "@/lib/followup/timing-plan-display";
+import type { DossierNode } from "@/lib/followup/events-readable";
 import { useT } from "@/hooks/i18n/useT";
 
 interface Props {

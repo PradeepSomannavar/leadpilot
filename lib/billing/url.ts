@@ -1,6 +1,6 @@
 import type { BillingProvider } from "@/lib/billing/vocabulary";
 import { env } from "@/lib/env";
-import { usablePublicUrl } from "@/lib/escalation/url-publica";
+import { usablePublicUrl } from "@/lib/escalation/public-url";
 
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 

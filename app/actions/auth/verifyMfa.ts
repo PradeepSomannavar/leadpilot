@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 
 import { safeNext } from "@/lib/auth/safe-next";
 
-import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
 import { createClient } from "@/lib/supabase/server";
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";

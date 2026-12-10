@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { boardKey } from "@/hooks/kanban/useBoard";
 import type { BoardData } from "@/lib/kanban/types";
-import { pipelineReasons } from "@/lib/leads/motivos-de-perda-do-funil";
+import { pipelineReasons } from "@/lib/leads/pipeline-loss-reasons";
 
 export function usePipelineLossReasons(pipelineId: string): string[] {
   const qc = useQueryClient();

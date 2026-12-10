@@ -121,7 +121,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 import { DELETE, POST } from "@/app/api/v1/leads/[id]/attachments/route";
 import { GET as GET_MIDIA } from "@/app/api/v1/leads/[id]/attachments/[attachmentId]/media/route";
 import { cascadeRedactContact } from "@/lib/lgpd/redact-cascade";
-import { fieldsWithAttachment, validateRequiredFields } from "@/lib/leads/campos-exigidos";
+import { fieldsWithAttachment, validateRequiredFields } from "@/lib/leads/fields-exigidos";
 
 const ORG = h.org;
 const OTHER = "33333333-3333-4333-8333-333333333333";

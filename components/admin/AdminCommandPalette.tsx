@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { DestinationPalette } from "@/components/shell/DestinationPalette";
 import { useT } from "@/hooks/i18n/useT";
 import { ADMIN_GROUPS, destinosDoAdmin } from "@/lib/admin/navigation";
-import type { OptionalModule } from "@/lib/installation/modulos";
+import type { OptionalModule } from "@/lib/installation/modules";
 
 /** Paleta de navegação (⌘K) do PAINEL DO ADMINISTRADOR. */
 export function AdminCommandPalette({

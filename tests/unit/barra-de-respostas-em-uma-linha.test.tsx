@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { ToolsBar } from "@/components/inbox/composer/FeaturesBar";
-import type { Feature } from "@/lib/inbox/recursos";
+import type { Feature } from "@/lib/inbox/features";
 import type { ReplyGroup } from "@/lib/templates/grupos";
 
 const GROUPS: ReplyGroup[] = [

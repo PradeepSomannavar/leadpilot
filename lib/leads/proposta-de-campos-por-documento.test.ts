@@ -7,7 +7,7 @@ import {
   expiredProposal,
   isValueTypeAcceptable,
   expireFieldProposals,
-} from "./proposta-de-campos-por-documento";
+} from "./proposal-of-fields-by-document";
 import type { CustomFieldDef } from "@/lib/schemas/settings";
 
 type Row = Record<string, unknown>;

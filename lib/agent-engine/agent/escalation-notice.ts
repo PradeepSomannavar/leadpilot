@@ -10,7 +10,7 @@ import { noticeText, type NoticeReason } from '@/lib/escalation/notice-on-lead';
 import type {
   CustomerNoticeOutcome,
   NoticeReason as CodigoDeAvisoNaoEntregue,
-} from '@/lib/escalation/passagem';
+} from '@/lib/escalation/handoff';
 
 import type { ChannelAdapter } from '../channel-adapter';
 import { runBeforeSend, type SendType } from '../guardrails/before-send';

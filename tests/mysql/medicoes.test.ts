@@ -10,7 +10,7 @@ import {
   queryMysql,
   closeAllMysqlPools,
   getMysqlPool,
-} from "@/lib/external-db/dialects/mysql/conexao";
+} from "@/lib/external-db/dialects/mysql/connection";
 import { listMysqlTables } from "@/lib/external-db/dialects/mysql/introspeccao";
 import type { ModoTls } from "@/lib/external-db/types";
 

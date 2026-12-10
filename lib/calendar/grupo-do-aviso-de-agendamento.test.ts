@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { DEFAULT_CHANNEL_PROVIDER } from "@/lib/channels/capabilities";
-import type { GroupDeps } from "@/lib/groups/servico";
+import type { GroupDeps } from "@/lib/groups/service";
 
 import { verifyConnectionGroup } from "./appointment-notice-group";
 

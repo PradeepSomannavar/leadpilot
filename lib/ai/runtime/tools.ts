@@ -6,7 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { auditMcpToolCall } from "@/lib/mcp/audit";
 import { McpAuthError, ensureRole, ensureScope } from "@/lib/mcp/auth";
 import type { McpAuthResult } from "@/lib/mcp/auth";
-import { callRejection, rejectionLabel } from "@/lib/mcp/desfecho-da-chamada";
+import { callRejection, rejectionLabel } from "@/lib/mcp/call-outcome";
 import { logger } from "@/lib/logger";
 import { allTools, getToolByName } from "@/lib/mcp/tools";
 import {
@@ -22,13 +22,13 @@ import { summarizeWriteArguments } from "@/lib/mcp/external-server/auditoria-da-
 import { writeNotAllowedRejection } from "@/lib/mcp/external-server/escrita-liberada";
 import { catalogEntry, fromDisabledCapability, fromDisabledModule } from "@/lib/mcp/tools/catalog";
 import type { OrganizationCapability } from "@/lib/organization/capacidades";
-import type { OptionalModule } from "@/lib/installation/modulos";
+import type { OptionalModule } from "@/lib/installation/modules";
 import { sanitizePlaceholderUuids } from "@/lib/mcp/uuid-de-aterro";
 import { capabilityRejectionForModel } from "@/lib/mcp/recusa-para-o-modelo";
 import { resultSizeBytes } from "@/lib/mcp/resultado-bytes";
 import type { McpContext, McpToolDefinition } from "@/lib/mcp/types";
 import { resolveActiveLeadForContact, type LeadCandidate } from "@/lib/leads/active-lead";
-import { canCallTool, rejectionForModel } from "@/lib/leads/escopo-de-funil";
+import { canCallTool, rejectionForModel } from "@/lib/leads/pipeline-scope";
 import { isWriteAllowedInTurn } from "./writes-scope";
 import type { WriteOutcome, WriteEffect } from "./writes-effect";
 import { SCHEDULING_WRITES } from "./appointment-receipts";

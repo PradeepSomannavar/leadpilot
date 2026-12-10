@@ -8,7 +8,7 @@ import { z } from "zod";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { toggleGroup, createGroupDeps, setGroupAi, GroupError, listGroupsForNumber } from "@/lib/groups/servico";
+import { toggleGroup, createGroupDeps, setGroupAi, GroupError, listGroupsForNumber } from "@/lib/groups/service";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";

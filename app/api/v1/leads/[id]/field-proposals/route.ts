@@ -4,8 +4,8 @@ import { type NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { pipelineFields, fieldsByScope } from "@/lib/leads/campos-do-funil";
-import { pipelineSettings } from "@/lib/leads/campos-exigidos";
+import { pipelineFields, fieldsByScope } from "@/lib/leads/pipeline-fields";
+import { pipelineSettings } from "@/lib/leads/fields-exigidos";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
 

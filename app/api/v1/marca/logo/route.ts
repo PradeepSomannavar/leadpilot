@@ -1,4 +1,4 @@
-import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /** Brand logo — upload from the computer instead of pasting a URL. */
 import type { NextRequest } from "next/server";

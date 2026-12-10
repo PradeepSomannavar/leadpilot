@@ -6,7 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 import { phoneLookupVariants } from "@/lib/channels/phone-variants";
 import type { Database } from "@/lib/database.types";
 import { DEFAULT_GRAPH_VERSION } from "@/lib/graph-version";
-import { dataSubjectCopy } from "@/lib/lgpd/copia-do-titular";
+import { dataSubjectCopy } from "@/lib/lgpd/titular-copies";
 import { collectExportData } from "@/lib/lgpd/export-collector";
 
 import { testSupabaseCredentials, isLocalTarget } from "../../scripts/lib/env-de-teste";

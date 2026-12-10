@@ -7,12 +7,12 @@ import {
   type HandoffReason,
   type TriggerHandoffResult,
 } from "@/lib/ai/handoff/orchestrator";
-import { reasonCodeFromText } from "@/lib/escalation/passagem";
+import { reasonCodeFromText } from "@/lib/escalation/handoff";
 import { loadEligibleAttendants, InvalidRoutingSector } from "@/lib/routing/eligibles";
 import { selectRoundRobin } from "@/lib/routing/decide";
 import { getQueuePosition } from "@/lib/routing/queue";
 import { logger } from "@/lib/logger";
-import { isModuleEnabled } from "@/lib/installation/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import type { McpToolDefinition } from "../types";
 
 const inputShape = {

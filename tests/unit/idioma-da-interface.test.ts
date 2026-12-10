@@ -85,7 +85,7 @@ describe("the links that disappear without noise", () => {
       );
     }
     expect(
-      readFileSync("lib/i18n/IdiomaProvider.tsx", "utf8"),
+      readFileSync("lib/i18n/LanguageProvider.tsx", "utf8"),
       "o provider de idioma voltou a depender da autenticação",
     ).not.toMatch(/^import .*auth/m);
   });

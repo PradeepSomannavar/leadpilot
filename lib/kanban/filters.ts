@@ -1,13 +1,13 @@
 import type { Lead } from "@/lib/types/leads";
 import { localDateToday } from "@/lib/ai/pacing-knobs";
-import { UNCATEGORIZED } from "@/lib/leads/motivos-de-perda-do-funil";
-import { termWithoutAccents } from "@/lib/inbox/termo-de-busca";
-import { cardHasMarker, cardHasAllInSameBox } from "@/lib/kanban/marcadores-do-card";
+import { UNCATEGORIZED } from "@/lib/leads/pipeline-loss-reasons";
+import { termWithoutAccents } from "@/lib/inbox/search-term";
+import { cardHasMarker, cardHasAllInSameBox } from "@/lib/kanban/card-markers";
 import {
   type LabelMode,
   selectedMarkers,
   labelMode,
-} from "@/lib/inbox/marcador-da-conversa";
+} from "@/lib/inbox/marker-of-the-conversation";
 
 
 export const AGENT_OWNER_PREFIX = "agent:";

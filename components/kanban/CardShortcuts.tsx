@@ -10,7 +10,7 @@ import {
   shortcutsToDisplay,
   type ShortcutData,
   type ShortcutIcon,
-} from "@/lib/leads/atalhos-do-card";
+} from "@/lib/leads/card-shortcuts";
 import {
   EnvelopeSimple,
   FileText,

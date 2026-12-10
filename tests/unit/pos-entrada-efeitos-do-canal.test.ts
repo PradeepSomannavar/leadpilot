@@ -12,10 +12,10 @@ const ensureLeadOfConversation = vi.fn(async () => ({ criado: true, leadId: "lea
 const closesRequest = vi.fn(async () => ({ lead: {}, jaEstava: false }) as never);
 
 vi.mock("@/lib/audit", () => ({ audit: (...a: unknown[]) => audit(...(a as [])) }));
-vi.mock("@/lib/leads/encerramento", () => ({
+vi.mock("@/lib/leads/closing", () => ({
   closeRequest: (...a: unknown[]) => closesRequest(...(a as [])),
 }));
-vi.mock("@/lib/leads/nascimento-do-lead", () => ({
+vi.mock("@/lib/leads/lead-creation", () => ({
   ensureConversationLead: (...a: unknown[]) => ensureLeadOfConversation(...(a as [])),
 }));
 vi.mock("@/lib/logger", () => ({
@@ -26,7 +26,7 @@ vi.mock("@/lib/logger", () => ({
 const matchOriginBySchedule = vi.fn(async (..._a: unknown[]) => {
   sequence.push("origem:horario");
 });
-vi.mock("@/lib/leads/origem-por-horario", () => ({
+vi.mock("@/lib/leads/source-by-time", () => ({
   matchSourceByTime: (...a: unknown[]) => matchOriginBySchedule(...a),
 }));
 vi.mock("@/lib/dev/kick-local-pipeline", () => ({

@@ -13,7 +13,7 @@ vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: deps.suporte 
 vi.mock("@/lib/audit", () => ({ audit: deps.audit }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: deps.client }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
-vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: deps.modulo }));
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: deps.modulo }));
 
 import { POST } from "./route";
 

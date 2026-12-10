@@ -61,18 +61,18 @@ source only (`lib/onboarding/passos.ts`) — there were three lists that disagre
 | J1.23 | Invitation expired or sent to another email, at signup | failure CLOSED: does not provision any organization and explains it at login. Falling into provisioning here would return the J1.22 defect for anyone who took the time between creating the account and confirming the email · **PASS** (`lib/auth/invitation-in-signup.test.ts`) |
 
 | J1.24 | See the employee answer before finishing | new step between training and calling the team: rehearsal with the real runtime (`is_dry_run`), nothing sent by WhatsApp. It handles the three states — no agent, agent in draft, and the normal case — and the error appears here, not with the first real client · **PASS** (`tests/e2e/vps-fresh-onboarding.spec.ts`, `lib/onboarding/passos.test.ts`) |
-| J1.25 | Step 1 shows what the installation has already brought | provider hired, WhatsApp ready, pipeline created — each line MEASURED. And the name field is empty when the organization still has the installer's "My Company", instead of forcing the person to delete it · **PASS** (`lib/installation/ambiente.test.ts`) |
+| J1.25 | Step 1 shows what the installation has already brought | provider hired, WhatsApp ready, pipeline created — each line MEASURED. And the name field is empty when the organization still has the installer's "My Company", instead of forcing the person to delete it · **PASS** (`lib/installation/environment.test.ts`) |
 | J1.26 | The number of customers is no longer born from e-commerce | new step between training and seeing him respond. `trg_seed_default_pipeline_for_org` sows "Abandoned cart / Separated / Sent" throughout EVERY organization, and the clinic would open her board and read this. The suggestion comes from the SAME model that will serve — if it fails, the owner finds out now and not with the first customer · **PASS** (`tests/e2e/wizard-do-funcionario.spec.ts`, `lib/onboarding/proposta-de-funil.test.ts`; without AI key, on fresh VPS: `tests/e2e/vps-fresh-onboarding.spec.ts` — the warning "not yet live" + model ready, and what the screen shows is what is recorded) |
 | J1.27 | The table **teaches the employee how to follow it** | MEASURED on 2026-08-13: **312 steps in 43 funnels, 4 with `agent_stage_hint`** — and the 4 from test organizations. Every real installation was born with `coberturaDoFunil()` returning `mudo: true`: the wizard had the pipeline in scope (J1.20) and didn't know what any column meant. Here a column is NAME + DESTINATION inseparable · **PASS** (`tests/invariants/quadro-do-onboarding.test.ts`, 7 cases against Postgres from the baseline) |
 | J1.28 | Without an AI key, the step still delivers a picture | failure OPEN in the information, CLOSED in the action: six frames ready per branch, chosen based on what the owner wrote in step 1, and the screen SAYS that the suggestion did not come. Returning an error would leave the person with the e-commerce pipeline, which is the defect that the step exists to fix · **PASS** (`lib/onboarding/sugerir-funil.test.ts`, `tests/e2e/wizard-do-funcionario.spec.ts`) |
 | J1.29 | Step 1 asks **what the business does** | it was the data that was missing from the entire product: without it, the three prompt models said "online store" and the picture was born from e-commerce — the two defects came from the same source, an installation that never asks which branch it entered · **PASS** (`tests/e2e/wizard-do-funcionario.spec.ts`) |
 | J1.30 | Without the AI key, the training step ASKS for the key | step 1 measured and wrote "The artificial intelligence key is missing" — correct diagnosis, no way out: the person would have to discover on their own that there is a credentials screen, and where. Now she pastes the key in the step where the key starts to import, one click before the employee is born with it · **PASS** (`tests/e2e/wizard-do-funcionario.spec.ts`) |
-| J1.31 | The key is tested with a GENERATION, not a listing | "Validated" never meant "works": the validator hits `GET /v1/models`, which responds 200 with a zero account. `provarSaldo` existed and **no screen called it** (event without consumer, anti-pattern nº 3 of CLAUDE.md). Now the training step checks and says the result — and distinguishes "no credit" from "I couldn't check", which ask for opposite advice · **PASS** (`lib/installation/prova-de-credito.test.ts`, `tests/e2e/wizard-do-funcionario.spec.ts`) |
-| J1.32 | The window between registering the key and it being confirmed | MEASURED by going through the wizard: whoever pasted the key read "I couldn't test the credit" and "The artificial intelligence key is missing" in the same second — both sentences tell you to re-register what is already there. Validation runs in the BACKGROUND, so the window always exists; the portrait now distinguishes confirmed from in-verification, and the screen waits instead of acknowledging · **PASS** (`lib/installation/retrato.test.ts` — the file had no test before) |
+| J1.31 | The key is tested with a GENERATION, not a listing | "Validated" never meant "works": the validator hits `GET /v1/models`, which responds 200 with a zero account. `provarSaldo` existed and **no screen called it** (event without consumer, anti-pattern nº 3 of CLAUDE.md). Now the training step checks and says the result — and distinguishes "no credit" from "I couldn't check", which ask for opposite advice · **PASS** (`lib/installation/credit-proof.test.ts`, `tests/e2e/wizard-do-funcionario.spec.ts`) |
+| J1.32 | The window between registering the key and it being confirmed | MEASURED by going through the wizard: whoever pasted the key read "I couldn't test the credit" and "The artificial intelligence key is missing" in the same second — both sentences tell you to re-register what is already there. Validation runs in the BACKGROUND, so the window always exists; the portrait now distinguishes confirmed from in-verification, and the screen waits instead of acknowledging · **PASS** (`lib/installation/snapshot.test.ts` — the file had no test before) |
 | J1.33 | Two-step verification is no longer enforced | MEASURED by going through the wizard: "Start using" delivered the owner to a full-screen blocker asking for an authenticator application — a seventh step that the progress bar never announced, and that EVERY self-host installation received, because `install.sh` creates the owner as a platform admin. Now it's a choice: `platform_admins.mfa_required` (which existed and **was never read** — decorative control) and `organizations.settings.security.mfa_required`, both with a non-requiring pattern · **PASS** (`tests/e2e/mfa-opcional.spec.ts`, `lib/auth/mfa-policy.test.ts`) |
 | J1.34 | Turn verification on and off, via the screen | the only point of registration for the product was the blocker itself — without a button in Settings › Security, making registration optional would make protection UNACHIEVABLE. And turning off didn't exist anywhere: `enrollMfa` only deletes unchecked factor. Turning off the factor itself requires session `aal2`, otherwise a stolen session turns off protection with one click · **PASS** (`tests/e2e/mfa-opcional.spec.ts`) |
 | J1.35 | Registering and PROVING are different questions | `mfaEmDivida()` started by consulting the policy, so whoever activated the check voluntarily would have the factor ignored in the session — the same as not having it. With optional registration, this would become the central hole in the change. Now whoever HAS a factor always proves it, whatever the role · **PASS** (`tests/unit/require-role-mfa.test.ts` — the manager's case REVERSED, and the inversion tightens) |
-| J1.36 | The credit test does not fail a good key because of the reasoning model | MEASURED on a fresh installation (2026-09-26, `baseline.sql` + `bootstrap-owner.ts`) with a valid key OpenAI and **with credit**: the default curated model spends the only token thinking and the API responds 400 "max_tokens or model output limit was reached" — which is the test WORKING, because the rejected key is 401 and the non-existent model is 404. Read as failed, the screen said that the test failed passed, with the **raw body of the provider** and the false suggestion of lack of credit (the attendant's publication does not depend on this proof: it requires WhatsApp connected, `first-publication.ts:114`). Now this 400 counts as success, and the screen tells you in Portuguese what to do, per error bucket · **PASS** (`lib/installation/prova-de-credito.test.ts`); the TELA proof was not made — it would require a real key to a reasoning model, and that is what is needed to close the case. Evidence from #1697 (same classifier, surpassed by this one): `provarSaldo("openai", <chave real>, "gpt-5.6-terra")` → `{ ok: true }`, and the screen on a fresh install showed "Tested now: key responded and has credit." — the path to SUCCESS; new failure phrases continue without proof on screen |
+| J1.36 | The credit test does not fail a good key because of the reasoning model | MEASURED on a fresh installation (2026-09-26, `baseline.sql` + `bootstrap-owner.ts`) with a valid key OpenAI and **with credit**: the default curated model spends the only token thinking and the API responds 400 "max_tokens or model output limit was reached" — which is the test WORKING, because the rejected key is 401 and the non-existent model is 404. Read as failed, the screen said that the test failed passed, with the **raw body of the provider** and the false suggestion of lack of credit (the attendant's publication does not depend on this proof: it requires WhatsApp connected, `first-publication.ts:114`). Now this 400 counts as success, and the screen tells you in Portuguese what to do, per error bucket · **PASS** (`lib/installation/credit-proof.test.ts`); the TELA proof was not made — it would require a real key to a reasoning model, and that is what is needed to close the case. Evidence from #1697 (same classifier, surpassed by this one): `provarSaldo("openai", <chave real>, "gpt-5.6-terra")` → `{ ok: true }`, and the screen on a fresh install showed "Tested now: key responded and has credit." — the path to SUCCESS; new failure phrases continue without proof on screen |
 
 > **Layered coverage (J1.22/J1.23):** the decision to *not provision* is unit proven, because it is a pure function and runs on the mandatory gate. The screen case covers the visible path (CTA → signup with token → right fields). What is **not** covered end to end is the return of the email confirmation link: it would require an email box in e2e, and the spec that would do this is the fresh installation one, which is outside the CI.
 
@@ -447,7 +447,7 @@ No "you're in charge" stamp could be true as long as that was true.
 
 Spec: `tests/e2e/inbox-quem-manda.spec.ts` (own seed, new conversation every
 execution). Evidence: `.superpowers/evidence/inbox-quem-manda/`.
-Rule on screen: `lib/inbox/comando-da-conversa.ts` (+ 17 unit cases).
+Rule on screen: `lib/inbox/command-of-the-conversation.ts` (+ 17 unit cases).
 Rule on the bench: `tests/invariants/comando-cala-o-automatico.test.ts` (6 cases).
 
 | # | Case | Expectation | Result |
@@ -1210,7 +1210,7 @@ enqueue) and in turn (`lib/agent-engine/agent/inbound-turn.ts`, decide
 rotate). Sources that authorize: Respondi webhook
 (`app/api/v1/webhooks/in/[token]`), campaign match on ingestion
 (`lib/channels/post-entry.ts` × `organizations.settings.campanhas_whatsapp`),
-action `send_ai_message`, manual resume (`lib/escalation/retomada.ts`).
+action `send_ai_message`, manual resume (`lib/escalation/resume.ts`).
 
 | # | Case | Expectation | Coverage |
 |---|---|---|---|
@@ -2243,7 +2243,7 @@ Measured in a real installation: the “welcome → 24 h → reminder → 48 h �
 sent the reminder at the same time as the form (2 am for those who registered at 2 am). A
 number window would also hold the welcome, which needs to leave on time, and the agent banner
 valid for the entire registration. The Wait box (fixed time) won "Only end the wait in
-business hours" (`wait.ate_o_horario`, rule at `lib/followup/espera-no-horario.ts`, about the
+business hours" (`wait.ate_o_horario`, rule at `lib/followup/wait-in-time.ts`, about the
 same calendar functions as agent opening hours). Spec:
 `tests/e2e/followup-builder.spec.ts` ("wait only ends during business hours" block).
 
@@ -2252,7 +2252,7 @@ same calendar functions as agent opening hours). Spec:
 | J63.1 | Turn on the time on the waiting panel | start, end and days appear (default Mon–Fri 09–18); the card says "only during business hours" | spec above — to be measured (CI) |
 | J63.2 | Save and Reload | the panel returns with the recorded time, not the default | spec above — to be measured (CI) |
 | J63.3 | Change duration with time on | the draft saves the new duration AND the entire time (proof via API) | spec above — to be measured (CI); the form fix also in `WaitForm.test.tsx` |
-| J63.4 | The wait ends at night or on the weekend | the engine records the next opening, in the organization spindle; when leaving after hours, wait again | **PASS (unit)** — `lib/followup/espera-no-horario.test.ts` |
+| J63.4 | The wait ends at night or on the weekend | the engine records the next opening, in the organization spindle; when leaving after hours, wait again | **PASS (unit)** — `lib/followup/wait-in-time.test.ts` |
 | J63.5 | Customer responds in the middle of the night | the answer cuts the wait on time (the time holds the proactive touch, not the answer) | **PASS (unit)** |
 | J63.6 | Crooked time (end before start, no day) | the draft accepts; publish refuses with `horario_da_espera_invalido` | **PASS (unit)** |
 
@@ -2729,7 +2729,7 @@ Evidence: `evidence/i18n-es/01-inbox-in-spanish.png` and
 the static ruler does not distinguish.
 
 **The date, which the first version of this journey declared as not covered,
-is now measured here.** There is `lib/i18n/datas.ts`, and the spec fails if
+is now measured here.** There is `lib/i18n/dates.ts`, and the spec fails if
 find the month or day of the week in Portuguese with the interface in Spanish.
 
 ⚠️ This assertion was born VACUUM, and the record of why is worth more than it: the
@@ -3454,7 +3454,7 @@ please." What the card showed and what the engine did were things
 different — and nothing on the screen showed the difference.
 
 Code context: `app/app/ai/followups/[id]/_components/` (card, form
-of the condition, canvas), `lib/followup/vocabulario.ts` (the rule phrase),
+of the condition, canvas), `lib/followup/vocabulary.ts` (the rule phrase),
 `lib/followup/node-handlers.ts` (the evaluation) and
 `lib/followup/validate-publish.ts` (the publish gate). The pipeline stage is
 compared by `stage_id`; the card shows the name, resolved in ONE font
@@ -3877,7 +3877,7 @@ found three sister defects, fixed in the same branch:
 | J38.4 | The response arrives between submission and the 1st entry in the classify | the 1st job already ranks | PASS no `test:db` (case E) |
 | J38.5 | No one responds until the deadline passes | the engine exits with "No response" without calling the model and records the outcome `no_reply` | PASS in `test:db` (case B; control 2 of sibling file) |
 | J38.6 | "Outcome of previous step" condition after "No response" | `last_outcome = no_reply`; with the "don't want" class, the same condition goes to the other branch | PASS in `test:db` (complete cycle, `describe` of #527) and in unit (`followup-desfecho-do-passo-anterior.test.ts`) |
-| J38.7 | The enrollment dossier by TELA | the two new lines appear in Portuguese | **PASS** on screen — the two green specs against `pnpm e2e:build` on a fresh bench with the CI seeds (26/09, `5 passed`; captures `evidence/followup-dossier/08-classify-without-reply.png` and `e2e-artifacts/followup-8.3-035-dossie-esperando-resposta.png`): "Waiting for customer response" in journey (`followup-journey.spec.ts`, step 6 — `awaiting_reply` injected by seam `complete-turn`, dossier opened by queue) and the two sentences in `followup-dossie.spec.ts` (classify no response → grace period expired by cron). Until it runs, the test is the same `descreveEvento` that the screen calls, on the REAL bank line (case D/B), and `lib/followup/eventos-legiveis.test.ts` |
+| J38.7 | The enrollment dossier by TELA | the two new lines appear in Portuguese | **PASS** on screen — the two green specs against `pnpm e2e:build` on a fresh bench with the CI seeds (26/09, `5 passed`; captures `evidence/followup-dossier/08-classify-without-reply.png` and `e2e-artifacts/followup-8.3-035-dossie-esperando-resposta.png`): "Waiting for customer response" in journey (`followup-journey.spec.ts`, step 6 — `awaiting_reply` injected by seam `complete-turn`, dossier opened by queue) and the two sentences in `followup-dossie.spec.ts` (classify no response → grace period expired by cron). Until it runs, the test is the same `descreveEvento` that the screen calls, on the REAL bank line (case D/B), and `lib/followup/events-readable.test.ts` |
 | J38.8 | Two submissions and two classification: no response to the 2nd offer | the 2nd sort waits — the response to the 1st offer is NOT sorted again; with an answer to the 2nd, it is read | PASS on `test:db` (`followup-classificar-le-o-envio-mais-recente.test.ts`); sabotaged `max` → `min` in `envioDoFluxoFechadoEm`, unanswered case fails (`e_nao`) |
 
 Measured sabotages (each repair undone, the test turns red, restored with
@@ -3903,7 +3903,7 @@ every "thank you"; two contacts in loop of ~95 reinscriptions). The cooldown of
 scan does not handle this case: it counts the threshold from the end of the attempt, and the
 The answer that ends the registration is the same one that begins the silence. The break
 (`trigger_config.params.reentry_pause_minutes`, rule in
-`lib/followup/pausa-de-reentrada.ts`) is only valid if the SCREEN records and preserves it — the
+`lib/followup/reentrada-pause.ts`) is only valid if the SCREEN records and preserves it — the
 trigger form reassembles the `params` from the fields.
 
 Spec: `tests/e2e/pausa-de-reentrada.spec.ts`.

@@ -1,32 +1,32 @@
 import { audit } from "@/lib/audit";
 import { disabledChannelIds } from "@/lib/channels/desativado";
-import { closeRequest } from "@/lib/leads/encerramento";
-import { ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
-import type { AdAttribution } from "@/lib/leads/atribuicao-de-anuncio";
+import { closeRequest } from "@/lib/leads/closing";
+import { ensureConversationLead } from "@/lib/leads/lead-creation";
+import type { AdAttribution } from "@/lib/leads/ad-attribution";
 import type { CanonicalLostReason } from "@/lib/schemas/leads";
 import {
   isFirstContactMessage,
   stampPageSource,
   extractPageSource,
-} from "@/lib/leads/origem-do-site";
+} from "@/lib/leads/site-source";
 import { logger } from "@/lib/logger";
 import { REF_PATTERN } from "@/lib/ad-platforms/captura-de-clique";
 import { extractAndStampGoogleAttribution } from "@/lib/ad-platforms/google/atribuicao";
 import { matchClickRef } from "@/lib/ad-platforms/meta/captura-de-clique";
-import { matchSourceByTime } from "@/lib/leads/origem-por-horario";
+import { matchSourceByTime } from "@/lib/leads/source-by-time";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { isOptOutRequest } from "@/lib/opt-out/deteccao";
 import { classifyDisinterest } from "@/lib/opt-out/sem-interesse";
-import { recordNotInterested } from "@/lib/lgpd/registrar-sem-interesse";
-import { conversationProspectingCampaign } from "@/lib/lgpd/sem-interesse";
+import { recordNotInterested } from "@/lib/lgpd/record-not-interested";
+import { conversationProspectingCampaign } from "@/lib/lgpd/not-interested";
 import {
   createResumptionTask,
   withinProspectingWindow,
   readProspectingWindow,
 } from "@/lib/prospecting/resposta-da-prospeccao";
 import { applicationPort } from "@/lib/db";
-import { closeProspectingFollowups } from "@/lib/followup/encerrar-pela-recusa";
-import { isInternalNumberContact } from "@/lib/escalation/numero-interno-de-aviso";
+import { closeProspectingFollowups } from "@/lib/followup/close-on-decline";
+import { isInternalNumberContact } from "@/lib/escalation/internal-notice-number";
 import { acelerarFollowupDoInbound, drainInboundEvents } from "@/lib/dev/kick-local-pipeline";
 import { dealSourceFromChannel } from "@/lib/channels/deal-source";
 import { authorizeContactForAi } from "@/lib/ai/eligibility/authorization";

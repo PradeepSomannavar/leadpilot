@@ -14,7 +14,7 @@ import {
   saveMapsKey,
   MAPS_PROVIDER,
   removeMapsKey,
-} from "@/lib/maps/credencial";
+} from "@/lib/maps/credential";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const putSchema = z.object({ api_key: mapsKeySchema }).strict();

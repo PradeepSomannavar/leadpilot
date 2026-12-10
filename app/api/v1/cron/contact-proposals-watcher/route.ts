@@ -4,7 +4,7 @@ import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { expireDataProposals } from "@/lib/contacts/data-proposal";
-import { expireFieldProposals } from "@/lib/leads/proposta-de-campos-por-documento";
+import { expireFieldProposals } from "@/lib/leads/proposal-of-fields-by-document";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authorizeCron } from "@/lib/auth/cron-auth";

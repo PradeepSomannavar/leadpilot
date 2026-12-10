@@ -178,7 +178,7 @@ create table if not exists public.entregas_de_aviso_de_caso (
   channel_session_id  uuid references public.channel_sessions(id) on delete set null,
   status              text not null default 'pendente',
   tentativas          smallint not null default 0,
-  -- Vocabulário FECHADO (lib/escalation/vocabulario-do-aviso.ts), nunca a
+  -- Vocabulário FECHADO (lib/escalation/notice-vocabulary.ts), nunca a
   -- mensagem do provedor: é o que a tela lê e o que a Central traduz.
   erro_codigo         text,
   -- O texto cru do transporte, truncado. ÚNICA coluna desta tabela capaz de

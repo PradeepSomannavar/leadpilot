@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
-import { useIdioma } from "@/lib/i18n/IdiomaProvider";
+import { useIdioma } from "@/lib/i18n/LanguageProvider";
 
 
 type Type = "texto" | "texto_longo" | "inteiro" | "booleano" | "data" | "data_hora" | "dinheiro";

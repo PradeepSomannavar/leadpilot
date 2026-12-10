@@ -56,7 +56,7 @@ preserve the contributor's work and record the dependency.
 2. **An extension requests capabilities; it neither imports internal code nor reads the database.** The contract is a
    named, stable action from a **closed list** published by the host, revalidated on the server on every
    use. The current entry points are not listed in prose, which goes stale:
-   `grep -n 'EXTENSION_CAPABILITIES' -A10 lib/extensions/capacidades.ts`. The criteria for a
+   `grep -n 'EXTENSION_CAPABILITIES' -A10 lib/extensions/capabilities.ts`. The criteria for a
    new entry point are written there: an OPERATIONAL screen, subject to the user's usual authorization — configuration,
    credentials, billing, webhooks and administration are excluded. The package does not receive
    a Supabase client, environment variables, shell, JavaScript, SQL or CRM data. A capability
@@ -181,5 +181,5 @@ precondition, race between activating and removing, coordination with the core),
   `pnpm test:unit` without a path.
 - Screen: `tests/e2e/extensoes-declarativas.spec.ts`, `tests/e2e/extensoes-recuperacao.spec.ts` and
 `tests/e2e/extensoes-versao.spec.ts` (J25 and J26 in `docs/testing/user-journey-map.md`).
-- Database codes: `lib/extensions/erros-do-banco.test.ts` requires a message and status for every code
+- Database codes: `lib/extensions/database-errors.test.ts` requires a message and status for every code
 that migration raises.

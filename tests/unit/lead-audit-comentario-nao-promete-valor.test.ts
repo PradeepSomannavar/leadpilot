@@ -46,7 +46,7 @@ describe("the timeline comment does not promise the previous value", () => {
 
     expect(blockAudit).toMatch(/metadata[^\n]*{?[^}]*fields/);
 
-    // lib/leads/valores-audit.ts fills (issue #1755).
+    // lib/leads/values-audit.ts fills (issue #1755).
     expect(blockAudit).toContain("valores");
 
 

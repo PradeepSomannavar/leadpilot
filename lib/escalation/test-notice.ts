@@ -2,9 +2,9 @@
 import type { NoticeDb, NoticeChannel, NoticePacing, NoticeTransport } from "./notice-on-support";
 import { mask } from "./notice-on-support";
 import type { NoticeTemplate } from "./notice-template";
-import { buildTestNotice } from "./texto-do-aviso";
-import { usablePublicUrl } from "./url-publica";
-import type { NoticeDeliveryError } from "./vocabulario-do-aviso";
+import { buildTestNotice } from "./notice-text";
+import { usablePublicUrl } from "./public-url";
+import type { NoticeDeliveryError } from "./notice-vocabulary";
 
 
 export interface TestNoticeDeps {

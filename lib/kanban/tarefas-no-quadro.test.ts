@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Lead } from "@/lib/types/leads";
 
-import { attachTasksToDeals, type BoardTaskRow } from "./tarefas-no-quadro";
+import { attachTasksToDeals, type BoardTaskRow } from "./tasks-in-board";
 
 const NOW = new Date("2026-10-11T12:00:00-03:00");
 const YESTERDAY = "2026-10-10T09:00:00-03:00";

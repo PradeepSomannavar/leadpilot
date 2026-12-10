@@ -9,7 +9,7 @@ import {
   SERVER_ADDRESS_MESSAGE,
   saveSmtpConfig,
 } from "@/lib/email/config";
-import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
 
 const schema = z.object({
   host: z

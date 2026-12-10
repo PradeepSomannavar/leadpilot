@@ -7,7 +7,7 @@ import { readOmbudsmanReport } from "@/app/actions/ombudsman/read-report";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { localeDeData } from "@/lib/i18n/datas";
+import { localeDeData } from "@/lib/i18n/dates";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { ombudsmanAccess } from "@/lib/ombudsman/acesso";

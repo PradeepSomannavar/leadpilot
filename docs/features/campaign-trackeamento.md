@@ -34,7 +34,7 @@ Eleven characters in the message, and **no script on the page**. It's the same m
 
 The page mounts the marker with UTMs inside it, in base64url. It doesn't need a server in the middle, and that's why it remains the solution for those who can't change the destination of the button — at the cost of around 200 visible characters in the lead message and a script on the page, because the marker has to be generated **per visitor**: two visitors coming from different campaigns cannot leave with the same marker, and a static link generates nothing.
 
-The contract is at `lib/leads/origem-do-site.ts`.
+The contract is at `lib/leads/site-source.ts`.
 
 ## Why does the ref need to go through the server
 
@@ -100,12 +100,12 @@ The code travels in the text, and the customer can delete it when editing the me
 
 | Ask | Archive |
 |------|---------|
-| Contract `[dk1:]` and the list of keys | `lib/leads/origem-do-site.ts` |
+| Contract `[dk1:]` and the list of keys | `lib/leads/site-source.ts` |
 | Short code mechanism (generator, pattern) | `lib/ad-platforms/captura-de-clique.ts` |
 | Par ref↔UTM (consumo) | `lib/ad-platforms/meta/captura-de-clique.ts` |
 | Par token↔gclid (Google Ads) | `lib/ad-platforms/google/captura-de-clique.ts` |
 | UTM capture address | `app/api/v1/anuncios/meta/[org]/route.ts` |
 | gclid capture address | `app/api/v1/anuncios/google/[org]/route.ts` |
 | Consumption at intake | `lib/channels/post-entry.ts` (`guardarOrigemDaPagina`) |
-| Deduction for click time | `lib/leads/origem-por-horario.ts` |
+| Deduction for click time | `lib/leads/source-by-time.ts` |
 | Screen | `app/app/settings/conversoes/` |

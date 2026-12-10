@@ -6,7 +6,7 @@ import "@testing-library/jest-dom/vitest";
 import { ScheduleDialog, summaryTimeZone } from "@/app/app/team/_components/AttendantsClient";
 import type { AttendantAvailability } from "@/hooks/team/useAttendants";
 import type { ScheduleWindow } from "@/lib/schemas/routing";
-import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
+import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
 
 const IN_SCREEN = "America/Sao_Paulo";
 

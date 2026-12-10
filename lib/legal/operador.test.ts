@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { safePolicyUrl } from "@/lib/legal/operador";
+import { safePolicyUrl } from "@/lib/legal/operator";
 
 describe("urlDePoliticaSegura", () => {
   it("accepts both schemes browsers recognize as pages", () => {

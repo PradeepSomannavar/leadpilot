@@ -11,7 +11,7 @@ vi.mock("@/lib/mileage-review/modulo", () => ({
 
 import { scheduleNextReviewOnCard } from "@/lib/mileage-review/no-card";
 import { scheduleNextReviewFromWorkflow } from "@/lib/mileage-review/pelo-fluxo";
-import { saveResponseOnDeal } from "@/lib/followup/atendimento";
+import { saveResponseOnDeal } from "@/lib/followup/customer-service";
 
 const ORG = "00000000-0000-4000-8000-0000000000a1";
 const LEAD = "00000000-0000-4000-8000-0000000000b2";

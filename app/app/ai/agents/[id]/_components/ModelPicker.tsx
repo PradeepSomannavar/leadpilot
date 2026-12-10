@@ -15,7 +15,7 @@ import { isBatchVariant } from "@/lib/ai/catalog/variante-bulk";
 import { formatDollarsPerMillion } from "@/lib/ai/catalog/template-price";
 import { cn } from "@/lib/utils";
 import { useT } from "@/hooks/i18n/useT";
-import { useIdioma } from "@/lib/i18n/IdiomaProvider";
+import { useIdioma } from "@/lib/i18n/LanguageProvider";
 
 /**
  * Derived from `lib/ai/points/providers.ts` — the same single list used by the

@@ -8,7 +8,7 @@ import {
   COUNTRY_PROFILES,
   offeredCountries,
   countryProfile,
-} from "@/lib/legal/perfil-do-pais";
+} from "@/lib/legal/country-profile";
 import {
   HOLIDAYS_PT_ISO,
   FIRST_COVERED_YEAR,

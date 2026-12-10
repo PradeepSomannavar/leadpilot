@@ -3,7 +3,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { logger } from "@/lib/logger";
 import { DERIVATION_FINISHED } from "@/lib/messaging/media/derivable";
-import { returnCustomerServiceToAgent } from "@/lib/escalation/retomada";
+import { returnCustomerServiceToAgent } from "@/lib/escalation/resume";
 
 
 export const TECHNICAL_HANDOFF_KEY = "handoff_tecnico";

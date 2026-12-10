@@ -15,7 +15,7 @@ import {
 } from "@/lib/mcp/tools/conversations";
 import { crmListLeads, crmGetLead } from "@/lib/mcp/tools/leads";
 import type { McpContext } from "@/lib/mcp/types";
-import { conversationControl } from "@/lib/inbox/comando-da-conversa";
+import { conversationControl } from "@/lib/inbox/command-of-the-conversation";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const USER = "11111111-1111-4111-8111-111111111111";

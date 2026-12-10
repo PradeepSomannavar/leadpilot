@@ -12,7 +12,7 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { LEAD_STAGES, type LeadStage } from "@/lib/agent-engine/agent/lead-state";
 import { diffToUpdates, validateMapping, type MappingStage } from "@/lib/leads/agent-mapping";
-import { anexaFluxos, loadFlowsByStage, type FlowsByStage } from "@/lib/followup/fluxos-da-etapa";
+import { anexaFluxos, loadFlowsByStage, type FlowsByStage } from "@/lib/followup/stage-flows";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
 

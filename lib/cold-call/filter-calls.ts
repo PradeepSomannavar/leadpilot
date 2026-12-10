@@ -1,4 +1,4 @@
-import { termWithoutAccents } from "@/lib/inbox/termo-de-busca";
+import { termWithoutAccents } from "@/lib/inbox/search-term";
 
 export interface SearchableCall {
   titulo: string;

@@ -1,5 +1,5 @@
-import type { LabelMode } from "@/lib/inbox/marcador-da-conversa";
-import { selectedMarkers } from "@/lib/inbox/marcador-da-conversa";
+import type { LabelMode } from "@/lib/inbox/marker-of-the-conversation";
+import { selectedMarkers } from "@/lib/inbox/marker-of-the-conversation";
 
 export const CSV_COLUMNS = [
   "name",

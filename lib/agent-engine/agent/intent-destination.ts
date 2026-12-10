@@ -2,13 +2,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { ApiError } from "@/lib/api/types";
-import { openAdditionalPipelineCard } from "@/lib/leads/abre-card-adicional";
+import { openAdditionalPipelineCard } from "@/lib/leads/opens-card-additional";
 import { resolveActiveLeadForContact, type LeadCandidate } from "@/lib/leads/active-lead";
 import {
   SOURCE_COLUMNS,
   transferToPipeline,
   type TransferSource,
-} from "@/lib/leads/transfere-para-o-funil";
+} from "@/lib/leads/transfers-for-the-pipeline";
 import { openDestinationRejectedNotice } from "./destination-rejected-notice";
 
 export type DestinationStatus =

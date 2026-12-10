@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ConnectionDownBanner } from "@/components/app/DownConnectionBanner";
 import { AuthProvider } from "@/hooks/auth/AuthProvider";
-import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
+import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
 import type { AuthUser, Role } from "@/lib/auth/types";
 import type { DisconnectedConnection } from "@/lib/channels/health";
 

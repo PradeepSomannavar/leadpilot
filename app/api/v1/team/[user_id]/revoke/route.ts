@@ -11,7 +11,7 @@ import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
-import { recordControlChange } from "@/lib/inbox/atividade-de-comando";
+import { recordControlChange } from "@/lib/inbox/command-activity";
 
 export const dynamic = "force-dynamic";
 

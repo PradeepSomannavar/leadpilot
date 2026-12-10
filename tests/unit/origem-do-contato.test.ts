@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { contactSource } from "@/lib/leads/origem-do-contato";
+import { contactSource } from "@/lib/leads/contact-source";
 
 describe("the four levels of origin", () => {
   it("reads the site path, which writes raw UTM", () => {

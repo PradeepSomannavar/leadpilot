@@ -8,7 +8,7 @@ import {
   applyStageTrigger,
   type StageTriggerDb,
   type StagePointer,
-} from "@/lib/followup/gatilho-etapa";
+} from "@/lib/followup/stage-trigger";
 import {
   EXIT_EVENT,
   MOTIVO_DA_SAIDA,
@@ -16,7 +16,7 @@ import {
   type ReachableEnrollment,
   type PointerDaSaida,
   type StageExitDb,
-} from "@/lib/followup/saida-da-etapa";
+} from "@/lib/followup/stage-exit";
 
 const ORG = "11111111-1111-1111-1111-111111111111";
 const POINTER = "22222222-2222-2222-2222-222222222222";

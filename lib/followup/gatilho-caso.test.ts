@@ -9,7 +9,7 @@ import {
   applyCaseTrigger,
   type CaseTriggerDb,
   type CasePointer,
-} from "./gatilho-caso";
+} from "./case-trigger";
 
 const ORG = "11111111-1111-1111-1111-111111111111";
 const POINTER = "22222222-2222-2222-2222-222222222222";

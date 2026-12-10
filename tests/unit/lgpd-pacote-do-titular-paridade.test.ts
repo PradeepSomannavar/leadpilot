@@ -5,7 +5,7 @@ import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import type * as PerfilDoPais from "@/lib/legal/perfil-do-pais";
+import type * as PerfilDoPais from "@/lib/legal/country-profile";
 import type * as Saida from "@/lib/branding/exit";
 import type { ExportPayload } from "@/lib/lgpd/export-collector";
 
@@ -40,7 +40,7 @@ vi.mock("@/lib/branding/exit", async (importOriginal) => {
   const real = await importOriginal<typeof Saida>();
   return { ...real, outputBranding: d.marca };
 });
-vi.mock("@/lib/legal/perfil-do-pais", async (importOriginal) => {
+vi.mock("@/lib/legal/country-profile", async (importOriginal) => {
   const real = await importOriginal<typeof PerfilDoPais>();
   return { ...real, organizationProfile: d.perfil };
 });
@@ -54,7 +54,7 @@ vi.mock("@/lib/email/router", () => ({
   },
 }));
 
-import { countryProfile } from "@/lib/legal/perfil-do-pais";
+import { countryProfile } from "@/lib/legal/country-profile";
 import { processLgpdExport } from "@/workers/lgpd-export-worker";
 
 type Order = Record<string, unknown>;

@@ -8,9 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useT } from "@/hooks/i18n/useT";
-import { useIdioma } from "@/lib/i18n/IdiomaProvider";
+import { useIdioma } from "@/lib/i18n/LanguageProvider";
 import { randomId } from "@/lib/random-id";
-import { isDowngrade } from "@/lib/extensions/versao";
+import { isDowngrade } from "@/lib/extensions/version";
 import type { CatalogEntry, ExtensionConfiguration } from "@/lib/extensions/manifest";
 import type {
   ExtensionListView,

@@ -19,7 +19,7 @@ import {
 import "@xyflow/react/dist/style.css";
 
 import { estimateNodeSize, layoutFlowGraph, LAYOUT_NODE_WIDTH } from "@/lib/followup/auto-layout";
-import { withoutEdge, withoutNodeEdges, withoutNode } from "@/lib/followup/excluir-do-grafo";
+import { withoutEdge, withoutNodeEdges, withoutNode } from "@/lib/followup/delete-of-graph";
 import {
   toReactFlow,
   fromReactFlow,
@@ -39,7 +39,7 @@ import {
   type FlowGraph,
   type NodeType,
 } from "@/lib/followup/graph-schema";
-import { branchLabel } from "@/lib/followup/rotulo-do-ramo";
+import { branchLabel } from "@/lib/followup/branch-label";
 import { useFollowupFlow, type FollowupFlowDetailRow } from "@/hooks/followup/useFollowupFlow";
 import { useT } from "@/hooks/i18n/useT";
 import { Button } from "@/components/ui/button";

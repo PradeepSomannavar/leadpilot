@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { WOOCOMMERCE_PRODUCTS_RECIPE, WOOCOMMERCE_ITEM_CAP } from "./woocommerce";
-import { validateRecipeQuery } from "./validador";
+import { validateRecipeQuery } from "./validator";
 
 describe("woocommerce-produtos recipe", () => {
   it("builds SQL with ? placeholders, never concatenated values", () => {

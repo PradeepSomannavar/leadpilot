@@ -111,7 +111,7 @@
       "lane": "regra",
       "col": 2,
       "type": "service",
-      "label": "lib/escalation/retomada.ts",
+      "label": "lib/escalation/resume.ts",
       "sublabel": "returnCustomerServiceToAgent — solta as TRÊS travas"
     },
     {
@@ -287,7 +287,7 @@
       "lane": "regra",
       "col": 1,
       "type": "service",
-      "label": "lib/inbox/comando-da-conversa.ts",
+      "label": "lib/inbox/command-of-the-conversation.ts",
       "sublabel": "função pura: quem manda + o automático está ativo? (espelha os gates do motor)"
     },
     {
@@ -311,7 +311,7 @@
       "lane": "regra",
       "col": 3,
       "type": "service",
-      "label": "lib/inbox/atividade-de-comando.ts",
+      "label": "lib/inbox/command-activity.ts",
       "sublabel": "a troca de dono vira linha na timeline que JÁ existe"
     },
     {
@@ -407,7 +407,7 @@
       "lane": "regra",
       "col": 4,
       "type": "lib",
-      "label": "lib/escalation/texto-do-aviso.ts",
+      "label": "lib/escalation/notice-text.ts",
       "sublabel": "O QUE A EQUIPE LÊ — puro, sem telefone e sem CPF do cliente"
     },
     {
@@ -423,7 +423,7 @@
       "lane": "borda",
       "col": 5,
       "type": "lib",
-      "label": "lib/escalation/numero-interno-de-aviso.ts",
+      "label": "lib/escalation/internal-notice-number.ts",
       "sublabel": "o número do plantão não vira contato, conversa nem despacho"
     },
     {

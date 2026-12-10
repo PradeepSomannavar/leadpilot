@@ -60,8 +60,8 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
 import { Composer } from "@/components/inbox/Composer";
 import { ToolsBar } from "@/components/inbox/composer/FeaturesBar";
 import { TemplateFormDialog } from "@/app/app/templates/_components/TemplateFormDialog";
-import type { Feature } from "@/lib/inbox/recursos";
-import { QUICK_REPLY_NO_CONTENT_REASON } from "@/lib/inbox/resposta-rapida";
+import type { Feature } from "@/lib/inbox/features";
+import { QUICK_REPLY_NO_CONTENT_REASON } from "@/lib/inbox/quick-reply";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const TPL = "22222222-2222-4222-8222-222222222222";

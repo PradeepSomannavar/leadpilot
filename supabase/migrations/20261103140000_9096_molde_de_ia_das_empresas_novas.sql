@@ -29,7 +29,7 @@
 -- `credential_id` NULO (= a chave da instalação). O QUE NÃO SE COPIA: linha com
 -- `base_url` (o endereço é do molde), provedor sem chave da instalação — a
 -- lista é de ENTRADA: anthropic, openai, openrouter, a mesma de
--- `VARIAVEL_DA_CHAVE` em `lib/installation/ambiente.ts` e de
+-- `VARIAVEL_DA_CHAVE` em `lib/installation/environment.ts` e de
 -- `PROVEDORES_DO_MOLDE` em `lib/ai/ai-template.ts` —, credenciais, Jev,
 -- agentes e base de conhecimento.
 --

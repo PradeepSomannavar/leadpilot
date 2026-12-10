@@ -12,7 +12,7 @@ import { payerDocument, requiresDocument } from "@/lib/billing/document";
 import { safePaymentLink } from "@/lib/billing/link";
 import { openInBrowser } from "@/lib/billing/navigate";
 import type { BillingProvider } from "@/lib/billing/vocabulary";
-import { useT } from "@/lib/i18n/IdiomaProvider";
+import { useT } from "@/lib/i18n/LanguageProvider";
 
 const BASE = "/api/v1/cobranca/assinatura";
 type Props = {

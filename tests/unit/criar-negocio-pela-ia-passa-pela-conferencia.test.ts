@@ -12,12 +12,12 @@ vi.mock("@/app/api/v1/leads/_handler", async (original) => ({
   }),
 }));
 
-vi.mock("@/lib/mcp/conferencia-de-campos", async (original) => ({
+vi.mock("@/lib/mcp/fields-check", async (original) => ({
   ...(await original<object>()),
   checkCustomFields: vi.fn(),
 }));
 
-import { checkCustomFields } from "@/lib/mcp/conferencia-de-campos";
+import { checkCustomFields } from "@/lib/mcp/fields-check";
 import { allTools } from "@/lib/mcp/tools";
 import { crmCreateLead } from "@/lib/mcp/tools/leads";
 

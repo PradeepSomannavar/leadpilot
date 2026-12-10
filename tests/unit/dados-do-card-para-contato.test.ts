@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { cardDataForContact } from "@/lib/leads/dados-do-card-para-contato";
+import { cardDataForContact } from "@/lib/leads/data-of-card-for-contact";
 it("aproveita somente identificadores rotulados, sem inferir endereço ou documento", () => {
   const result = cardDataForContact({
     custom_fields: {},

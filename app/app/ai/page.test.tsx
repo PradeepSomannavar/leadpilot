@@ -11,7 +11,7 @@ vi.mock("@/lib/auth/server", () => ({
   resolveActiveOrg: resolveActiveOrgMock,
 }));
 
-vi.mock("@/lib/installation/modulos", () => ({ enabledModules: vi.fn().mockResolvedValue([]) }));
+vi.mock("@/lib/installation/modules", () => ({ enabledModules: vi.fn().mockResolvedValue([]) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 
 vi.mock("@/components/shell/NavHub", () => ({

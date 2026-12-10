@@ -18,8 +18,8 @@ import { applicationPort } from "@/lib/db";
 import { logger } from "@/lib/logger";
 
 import { flowGraphSchema, type FlowGraph, type FlowNode, type ReplySaveTo } from "./graph-schema";
-import { ENGINE_STEP_CAP } from "./custo-no-motor";
-import { previousSends, stepWordings, wordingsInRotationOrder } from "./variacoes-do-passo";
+import { ENGINE_STEP_CAP } from "./cost-in-engine";
+import { previousSends, stepWordings, wordingsInRotationOrder } from "./step-variations";
 import {
   ACTION_RECHECK_MS,
   BACKOFF_MS,
@@ -47,11 +47,11 @@ import { collectAdaptiveWaits, type AdaptiveWait, type TimingPlan } from "./timi
 import {
   recoveryExhaustedNotice,
   type RecoveryExhaustedNotice,
-} from "./no-show-recuperacao-esgotada";
-import { interpolarDestino, persistFollowupResponseSupabase } from "./persistir-resposta";
-import { singlePipelineForStages, referencedStageIds } from "./etapas-citadas";
-import { preSendDeviation } from "./condicao-antes-do-envio";
-import { leadLabels } from "./etiquetas-do-lead";
+} from "./no-show-recovery-esgotada";
+import { interpolarDestino, persistFollowupResponseSupabase } from "./persist-reply";
+import { singlePipelineForStages, referencedStageIds } from "./stages-referenced";
+import { preSendDeviation } from "./condition-send-before";
+import { leadLabels } from "./lead-tags";
 import { createInternalTask as criarTarefaNoCrm } from "@/lib/tasks/criar-tarefa";
 import { moveLeadHandler } from "@/app/api/v1/leads/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
@@ -62,7 +62,7 @@ import { getAction } from "@/lib/automation/actions";
 import "@/lib/automation/actions/add-tag";
 import { renderFollowupText } from "@/lib/automation/followup-text";
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { liveCallbackTime, reassessAfterCallback } from "./retorno-segura-o-fluxo";
+import { liveCallbackTime, reassessAfterCallback } from "./return-holds-the-flow";
 import { triggerConfigSchema } from "./api-schemas";
 
 

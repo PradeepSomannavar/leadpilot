@@ -2,7 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
-import type { ApprovedFlowTemplate } from "@/lib/followup/modelos-aprovados";
+import type { ApprovedFlowTemplate } from "@/lib/followup/approved-templates";
 
 export function useApprovedFlowTemplates() {
   return useQuery({

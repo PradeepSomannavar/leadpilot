@@ -1,6 +1,6 @@
 
 import { phoneLookupVariants } from "@/lib/channels/phone-variants";
-import { recordedRejection } from "@/lib/lgpd/recusa-registrada";
+import { recordedRejection } from "@/lib/lgpd/rejection-recorded";
 
 export type ListContact = {
   id: string;

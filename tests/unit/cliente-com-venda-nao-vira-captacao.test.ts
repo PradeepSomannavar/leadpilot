@@ -19,8 +19,8 @@ import {
   daysSince,
   motivoDaVolta,
   type PreviousSale,
-} from "@/lib/leads/cliente-pela-venda";
-import { ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
+} from "@/lib/leads/customer-from-sale";
+import { ensureConversationLead } from "@/lib/leads/lead-creation";
 import { formatDealValue } from "@/lib/money";
 import { customerRules } from "@/lib/schemas/settings";
 

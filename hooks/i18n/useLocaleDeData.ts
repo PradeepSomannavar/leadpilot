@@ -1,8 +1,8 @@
 "use client";
 import { useMemo } from "react";
 
-import { localeDeData, tagDeIdioma } from "@/lib/i18n/datas";
-import { useIdioma } from "@/lib/i18n/IdiomaProvider";
+import { localeDeData, tagDeIdioma } from "@/lib/i18n/dates";
+import { useIdioma } from "@/lib/i18n/LanguageProvider";
 import type { Locale } from "date-fns";
 
 export function useDateLocale(): Locale {

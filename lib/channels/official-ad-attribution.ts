@@ -1,5 +1,5 @@
-import type { AdAttribution, Bruto } from "@/lib/leads/atribuicao-de-anuncio";
-import { obj, str } from "@/lib/leads/atribuicao-de-anuncio";
+import type { AdAttribution, Bruto } from "@/lib/leads/ad-attribution";
+import { obj, str } from "@/lib/leads/ad-attribution";
 
 export function extractMetaAttribution(referral: unknown): AdAttribution | null {
   const r = obj(referral);

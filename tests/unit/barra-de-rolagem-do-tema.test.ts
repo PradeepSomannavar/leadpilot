@@ -10,7 +10,7 @@ import {
   extensionThemeCss,
   ORGANIZATION_THEME_SCOPE,
   THEME_PALETTES,
-} from "@/lib/extensions/tema";
+} from "@/lib/extensions/theme";
 
 const CSS = readFileSync(join(__dirname, "..", "..", "app", "globals.css"), "utf8");
 

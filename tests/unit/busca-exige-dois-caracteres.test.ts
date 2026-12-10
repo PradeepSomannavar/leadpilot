@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { listConversationsQuerySchema } from "@/lib/schemas";
-import { MIN_SEARCH_LENGTH } from "@/lib/inbox/termo-de-busca";
+import { MIN_SEARCH_LENGTH } from "@/lib/inbox/search-term";
 
 describe("the search does not go to the bank with 1 character", () => {
   it("CONTROL: 2-character term is accepted", () => {

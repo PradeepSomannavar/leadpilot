@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
-import { approximatePinAddress } from "@/lib/maps/credencial";
+import { approximatePinAddress } from "@/lib/maps/credential";
 import { readLocation, type Location } from "@/lib/messaging/localizacao";
 
 import type { ZernioCredentials } from "./credentials";

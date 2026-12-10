@@ -2,10 +2,10 @@
 import { z } from "zod";
 
 import { redactRecipeArgs } from "@/lib/ai/runtime/serialize";
-import { openAccess } from "@/lib/external-db/acesso";
-import { readRecipesFromDatabase } from "@/lib/external-db/recipes/instancias";
-import { recipeLimit } from "@/lib/external-db/recipes/limite";
-import { receitaDe } from "@/lib/external-db/recipes/registro";
+import { openAccess } from "@/lib/external-db/access";
+import { readRecipesFromDatabase } from "@/lib/external-db/recipes/instances";
+import { recipeLimit } from "@/lib/external-db/recipes/limit";
+import { receitaDe } from "@/lib/external-db/recipes/record";
 import type { McpContext, McpToolDefinition } from "@/lib/mcp/types";
 
 const NOTICE_DATA_NOT_TRUSTED =

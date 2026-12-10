@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { canonicalizePipelineFields, canonicalizeFieldValue } from "@/lib/leads/campos-pesquisaveis";
+import { canonicalizePipelineFields, canonicalizeFieldValue } from "@/lib/leads/fields-pesquisaveis";
 
 const STATES = [
   { value: "sp", label: "São Paulo", aliases: ["SP", "Sampa"] },

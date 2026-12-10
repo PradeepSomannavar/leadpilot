@@ -11,8 +11,8 @@ import {
   OPTIONAL_MODULES_BY_FLAG,
   saveModule,
   isModuleEnabled,
-} from "@/lib/installation/modulos";
-import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
+} from "@/lib/installation/modules";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 

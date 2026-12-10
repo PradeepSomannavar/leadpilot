@@ -81,7 +81,7 @@ foreign file? Ask the owner for the channel, don't edit.
 | **B · Motor (neural time + starvation)** | DevVivo | `lib/followup/engine.ts`, `turn-bridge.ts`, `node-handlers.ts` *(only the case `wait`)*, `lib/agent-engine/agent/followup-flow-classify.ts`, `followup-turn.ts`, claim SQL function |
 | **C · System triggers** | DevGatilhos | `lib/followup/api-schemas.ts` *(trigger block)*, `silence-sweep.ts`, `reactivity.ts`, new `gatilho-*.ts`, `TriggerConfigControl.tsx`, `app/api/v1/ai/followup-flows/[id]/publish/route.ts`, `app/api/v1/cron/followup-flow-worker/route.ts` |
 | **D · Live queue + dossier** | Conductor | `app/app/ai/followups/_components/QueueTab.tsx`, new dossier components, `app/api/v1/ai/followups/enrollments/**`, `hooks/followup/useFollowupQueue.ts`, `lib/followup/outcome-stats.ts` |
-| **E · Human language** | QAVivo | `lib/followup/vocabulario.ts` *(new, exclusive owner)*, `NodeConfigPanel.tsx` *(other forms)*, template selector, `nodes/nodeVisuals.ts` |
+| **E · Human language** | QAVivo | `lib/followup/vocabulary.ts` *(new, exclusive owner)*, `NodeConfigPanel.tsx` *(other forms)*, template selector, `nodes/nodeVisuals.ts` |
 
 **Known friction point:** `NodeConfigPanel.tsx` is touched by A and E. Mitigation —
 And it breaks the file into one file per form **at Wave 0**, before A touches it.
@@ -118,7 +118,7 @@ Last migration at `main`: `0141`. Every migration leaves with the triple — fil
 | Item | Owner | Status |
 |---|---|---|
 | `W0-CONTRATO` · `graph-schema.ts` v2: named branches in conditional and classify, `branch_id` on edge, backwards compatible, with legacy graph round-trip test | Architect | dispatched |
-| `W0-VOCAB` · `lib/followup/vocabulario.ts`: complete pt-br dictionary + invariant that rejects wire value without translation; and breaking `NodeConfigPanel` into a file per form | QAVivo | dispatched |
+| `W0-VOCAB` · `lib/followup/vocabulary.ts`: complete pt-br dictionary + invariant that rejects wire value without translation; and breaking `NodeConfigPanel` into a file per form | QAVivo | dispatched |
 
 ### Wave 1 — starts together with Wave 0 (disjoint files)
 
@@ -921,7 +921,7 @@ I reported "29 pipelines" and "24 identically named stages." Correct numbers for
 In the correct scope, the counts were 10 and 6. I counted the database and presented it as describing the
 screen. **Wrong ruler, not wrong number** — and the "24" was just the org count.
 
-And the comment at `lib/followup/gatilho-etapa.ts:21-28` stated that the assistant
+And the comment at `lib/followup/stage-trigger.ts:21-28` stated that the assistant
 **doesn't output `lead.stage_changed`. It has been emitting since the transmitter was repaired, in this
 same mission: **the false statement survived its own repair**, with typecheck,
 lint and 3639 green tests on top of it.

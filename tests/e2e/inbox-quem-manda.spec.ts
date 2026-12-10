@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { expect, test, type Page } from "./helpers/test";
 import { createClient } from "@supabase/supabase-js";
 
-import { entryPipeline } from "../../lib/leads/nascimento-do-lead";
+import { entryPipeline } from "../../lib/leads/lead-creation";
 import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");

@@ -3,7 +3,7 @@ import pg from "pg";
 
 import { drainTick } from "@/lib/agent-engine/edge/crm/drain";
 import { createLogger } from "@/lib/agent-engine/obs/logger";
-import { deadEventNotice, AI_DID_NOT_RESPOND, GENERIC_TITLE } from "@/lib/event-log/aviso-de-evento-morto";
+import { deadEventNotice, AI_DID_NOT_RESPOND, GENERIC_TITLE } from "@/lib/event-log/dead-letter-event-notice";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {

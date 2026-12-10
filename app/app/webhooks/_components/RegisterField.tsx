@@ -17,7 +17,7 @@ import {
 import { useT } from "@/hooks/i18n/useT";
 import { goToMfaChallenge } from "@/lib/auth/go-to-mfa-challenge";
 import { usePipelines, useWebhookSources } from "@/hooks/webhooks/useWebhookSources";
-import { pipelineFields } from "@/lib/leads/campos-do-funil";
+import { pipelineFields } from "@/lib/leads/pipeline-fields";
 import { typeLabel } from "@/lib/schemas/rotulos-do-campo";
 import { useActiveOrgCurrency } from "@/hooks/auth/AuthProvider";
 import { DEFAULT_CURRENCY } from "@/lib/money";

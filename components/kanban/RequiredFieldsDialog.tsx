@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useT } from "@/hooks/i18n/useT";
 import { useActiveOrgCurrency } from "@/hooks/auth/AuthProvider";
-import { currencyFieldExample, readCurrencyField } from "@/lib/leads/campo-de-moeda";
+import { currencyFieldExample, readCurrencyField } from "@/lib/leads/currency-field";
 import { DEFAULT_CURRENCY } from "@/lib/money";
 import {
   Dialog,

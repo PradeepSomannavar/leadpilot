@@ -24,7 +24,7 @@
 --
 -- ─── Por que coluna, e não chave em `trigger_config` ────────────────────────
 --
--- O leitor é o motor de follow-up (`lib/followup/envio-com-o-dono.ts`), no
+-- O leitor é o motor de follow-up (`lib/followup/send-with-the-owner.ts`), no
 -- caminho quente do worker, e a tela já lê a linha do pointer (`DETAIL_COLUMNS`).
 -- Uma chave nova dentro do jsonb de gatilho seria lida por outro objeto —
 -- `trigger_config` é o QUANDO dispara, e esta opção é o QUE fazer quando uma

@@ -10,7 +10,7 @@ import { z } from "zod";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { translate } from "@/lib/i18n/dicionario";
-import { mapsKeySchema, readMapsKey, testMapsKey } from "@/lib/maps/credencial";
+import { mapsKeySchema, readMapsKey, testMapsKey } from "@/lib/maps/credential";
 import { TEST_POINT, approximateAddressText } from "@/lib/maps/geocodificacao";
 import { createAdminClient } from "@/lib/supabase/admin";
 

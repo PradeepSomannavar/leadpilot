@@ -11,7 +11,7 @@ const DIRETORIOS = ["tests/e2e", "scripts"];
 
 
 const SPEC = "tests/e2e/inbox-quem-manda.spec.ts";
-const MODULE_OF_RULE = "lib/leads/nascimento-do-lead";
+const MODULE_OF_RULE = "lib/leads/lead-creation";
 
 function filesTypeScript(relativo: string): string[] {
   const absoluto = path.join(ROOT, relativo);

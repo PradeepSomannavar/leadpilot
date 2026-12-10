@@ -1,5 +1,5 @@
 import type { BillingProvider } from "@/lib/billing/vocabulary";
-import { isValidCpf } from "@/lib/legal/perfil-do-pais";
+import { isValidCpf } from "@/lib/legal/country-profile";
 
 const WEIGHTS_OF_CNPJ = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
 const SEPARATORS = /[.\-/\s]/g;

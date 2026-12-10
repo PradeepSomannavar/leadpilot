@@ -1,7 +1,7 @@
 import type { EventHandler } from '@/lib/event-log/dispatcher';
 import { env } from '@/lib/env';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { origemDoDreno } from '@/lib/event-log/origem-do-dreno';
+import { origemDoDreno } from '@/lib/event-log/dreno-source';
 import { createChannelPacing } from '@/lib/agent-engine/pacing/ledger-supabase';
 import { createSupabaseNoticeDb } from './notice-on-support';
 import { createNoticeTransport } from './notice-on-support.handler';

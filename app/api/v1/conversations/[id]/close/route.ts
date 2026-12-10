@@ -8,7 +8,7 @@ import { audit } from "@/lib/audit";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { roleAtLeast } from "@/lib/auth/types";
-import { returnCustomerServiceToAgent, type ResumeResult } from "@/lib/escalation/retomada";
+import { returnCustomerServiceToAgent, type ResumeResult } from "@/lib/escalation/resume";
 import { logger } from "@/lib/logger";
 import type { Actor } from "@/lib/api/handlers/types";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -16,7 +16,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { Conversation } from "@/lib/types/messaging";
 import { translate } from "@/lib/i18n/dicionario";
 import { ApiError } from "@/lib/api/types";
-import { requireConversationControl } from "@/lib/inbox/controle-da-conversa";
+import { requireConversationControl } from "@/lib/inbox/control-of-the-conversation";
 import { requestSatisfactionOnClose } from "@/lib/customer-service/satisfaction";
 
 export const dynamic = "force-dynamic";

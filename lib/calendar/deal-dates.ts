@@ -1,5 +1,5 @@
-import { dealDateFields } from "@/lib/leads/campos-do-funil";
-import { chaveDoDia, dayOf, RANGE_LIMIT } from "@/lib/kanban/calendario-do-funil";
+import { dealDateFields } from "@/lib/leads/pipeline-fields";
+import { chaveDoDia, dayOf, RANGE_LIMIT } from "@/lib/kanban/pipeline-calendar";
 
 
 export interface DealWithDates {

@@ -4,7 +4,7 @@ import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import { CalendarSkipError, MOTIVO_DO_PULO } from "@/lib/calendar/choice-in-send";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import type { SendMessageInput } from "@/lib/schemas";
-import { JUMP_KEY } from "@/lib/inbox/pulo-da-agenda";
+import { JUMP_KEY } from "@/lib/inbox/calendar-skip";
 import { createHandlerDouble } from "@/tests/helpers/duble-do-handler";
 
 vi.mock("@/lib/supabase/admin", () => ({

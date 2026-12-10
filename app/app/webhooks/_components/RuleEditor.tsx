@@ -57,7 +57,7 @@ import {
   type ConditionOp,
   type Conditions,
 } from "@/lib/automation/conditions";
-import { dealDateFields } from "@/lib/leads/campos-do-funil";
+import { dealDateFields } from "@/lib/leads/pipeline-fields";
 import {
   useCreateAutomationRule,
   useUpdateAutomationRule,

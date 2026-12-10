@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Lead } from "@/lib/types/leads";
 
-import { attachContactData, type BoardContactRow } from "./dados-do-contato";
+import { attachContactData, type BoardContactRow } from "./contact-data";
 
 const lead = (id: string, contact_id: string | null): Lead => ({ id, contact_id }) as Lead;
 

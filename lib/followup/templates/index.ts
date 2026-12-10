@@ -1,9 +1,9 @@
 
-import { CLINIC_TEMPLATES } from "./clinica";
-import type { FollowupTemplate, TemplateNiche } from "./tipos";
+import { CLINIC_TEMPLATES } from "./clinic";
+import type { FollowupTemplate, TemplateNiche } from "./types";
 
-export type { FollowupTemplate, TemplateNiche, TemplateInput } from "./tipos";
-export { templateTouches, templateHorizonMs, TEMPLATE_NICHES } from "./tipos";
+export type { FollowupTemplate, TemplateNiche, TemplateInput } from "./types";
+export { templateTouches, templateHorizonMs, TEMPLATE_NICHES } from "./types";
 
 export const FOLLOWUP_TEMPLATES: readonly FollowupTemplate[] = [...CLINIC_TEMPLATES];
 

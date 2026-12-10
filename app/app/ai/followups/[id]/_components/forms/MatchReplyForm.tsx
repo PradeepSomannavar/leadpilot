@@ -15,8 +15,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { matchReplyConfigSchema, type IfExists, type MatchReplyBranch, type ReplySaveTo } from "@/lib/followup/graph-schema";
-import { WAIT_FOR_RESPONSE, IF_INFORMATION_ALREADY_EXISTS } from "@/lib/followup/vocabulario";
-import { pipelineFields } from "@/lib/leads/campos-do-funil";
+import { WAIT_FOR_RESPONSE, IF_INFORMATION_ALREADY_EXISTS } from "@/lib/followup/vocabulary";
+import { pipelineFields } from "@/lib/leads/pipeline-fields";
 import { Plus, Trash } from "@/lib/ui/icons";
 import { usePipelines } from "@/hooks/webhooks/useWebhookSources";
 

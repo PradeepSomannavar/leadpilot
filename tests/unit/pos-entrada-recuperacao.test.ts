@@ -27,13 +27,13 @@ vi.mock("@/lib/dev/kick-local-pipeline", () => ({
   accelerateEventPipeline: vi.fn(async () => {}),
   kickLocalPipeline: vi.fn(async () => {}),
 }));
-vi.mock("@/lib/leads/nascimento-do-lead", () => ({ ensureConversationLead: sp.garantirLead }));
-vi.mock("@/lib/leads/encerramento", () => ({ closeRequest: sp.encerraDemanda }));
+vi.mock("@/lib/leads/lead-creation", () => ({ ensureConversationLead: sp.garantirLead }));
+vi.mock("@/lib/leads/closing", () => ({ closeRequest: sp.encerraDemanda }));
 vi.mock("@/lib/followup/reactivity", () => ({
   applyReactivityEvent: sp.reatividade,
   createSupabaseReactivityClient: () => ({}),
 }));
-vi.mock("@/lib/followup/aplicar-inbound", () => ({
+vi.mock("@/lib/followup/apply-inbound", () => ({
   applyTextToFollowups: sp.textoNosFollowups,
   inboundPayloadText: (p: Record<string, unknown> | null | undefined) =>
     typeof p?.body_preview === "string" ? p.body_preview : "",
@@ -42,7 +42,7 @@ vi.mock("@/lib/campaigns/reply", () => ({ applyReplyToCampaign: sp.respostaCampa
 vi.mock("@/lib/channels/mark-conversation", () => ({ markConversationWithMessage: sp.marcarConversa }));
 vi.mock("@/lib/channels/desativado", () => ({ disabledChannelIds: sp.desativados }));
 vi.mock("@/lib/contacts/personal-contact", () => ({ readContactPersonalStatus: sp.pessoal }));
-vi.mock("@/lib/escalation/numero-interno-de-aviso", () => ({ isInternalNumberContact: sp.numeroInterno }));
+vi.mock("@/lib/escalation/internal-notice-number", () => ({ isInternalNumberContact: sp.numeroInterno }));
 
 import { applyRecoveryEffects, type RecoveryInbound } from "@/lib/channels/post-entry";
 

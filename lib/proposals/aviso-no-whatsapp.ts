@@ -14,8 +14,8 @@ import {
   type NoticeTransport,
 } from "@/lib/escalation/notice-on-support";
 import { resolveSendDestination, type NoticeContextData } from "@/lib/escalation/notice-members";
-import { firstName } from "@/lib/escalation/texto-do-aviso";
-import { usablePublicUrl } from "@/lib/escalation/url-publica";
+import { firstName } from "@/lib/escalation/notice-text";
+import { usablePublicUrl } from "@/lib/escalation/public-url";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 

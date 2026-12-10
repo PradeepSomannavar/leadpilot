@@ -21,7 +21,7 @@ import {
   END_REASON_CONTACT_BLOCKED,
   END_REASON_CONTACT_PERSONAL,
 } from "./recusa-bloqueado";
-import { ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
+import { ensureConversationLead } from "@/lib/leads/lead-creation";
 import { searchKnowledge, resolveAgentKnowledgeCollection } from "@/lib/ai/knowledge/search";
 import { isOperating } from "@/lib/organization/operante";
 import { recordAiCall } from "@/lib/ai/usage/record-call";

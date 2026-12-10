@@ -202,7 +202,7 @@ presented as "No one has filled out their forms yet."
 
 - `net.isIP`, which I took as "the exact tool", accepts `fe80::1%eth0` — and the
   Postgres refuses. My comment stated otherwise. The two outputs are
-now side by side at `lib/http/ip-do-cliente.ts`, and the guard refuses `%` and `/`.
+now side by side at `lib/http/customer-ip.ts`, and the guard refuses `%` and `/`.
 - The **disclosure has been disproved**, and I was about to implement it:
 `insertDisclosureTemplateVersion` and `setDisclosureTemplatePointer` have ZERO
 callers in the repo, then `loadDisclosureTemplate` returns `null` throughout

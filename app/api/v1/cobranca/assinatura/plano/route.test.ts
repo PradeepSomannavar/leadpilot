@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({ papel: vi.fn(), trocar: vi.fn(), audit: vi.fn(), taxaOk: true }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: h.papel }));
-vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: async () => true }));
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: async () => true }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: async () => ({ allowed: h.taxaOk }) }));
 vi.mock("@/lib/billing/switch", () => ({ switchOrganizationPlan: h.trocar }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));

@@ -8,7 +8,7 @@ import {
   isValidCpf,
   lgpdAnonymizeSchema,
 } from "./contacts";
-import { countryProfile } from "@/lib/legal/perfil-do-pais";
+import { countryProfile } from "@/lib/legal/country-profile";
 import { isFieldVisible, visibleFields, showWhenSchema } from "./mostrar-quando";
 import { customFieldSchema } from "./settings";
 

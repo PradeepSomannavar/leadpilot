@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { createReadDialect, SourceNotAllowedError } from "@/lib/external-db/dialeto";
-import { getMysqlPool } from "@/lib/external-db/dialects/mysql/conexao";
-import { readMysqlTable } from "@/lib/external-db/dialects/mysql/leitura";
+import { createReadDialect, SourceNotAllowedError } from "@/lib/external-db/dialect";
+import { getMysqlPool } from "@/lib/external-db/dialects/mysql/connection";
+import { readMysqlTable } from "@/lib/external-db/dialects/mysql/read";
 import { WOOCOMMERCE_PRODUCTS_RECIPE } from "@/lib/external-db/recipes/woocommerce";
-import { validateRecipeQuery } from "@/lib/external-db/recipes/validador";
+import { validateRecipeQuery } from "@/lib/external-db/recipes/validator";
 
 import {
   dropDatabase,

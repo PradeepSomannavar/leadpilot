@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
+import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
 import { AppointmentMeet, type MeetingDetail } from "@/components/calendar/AppointmentMeet";
 import { copyToClipboard } from "@/lib/clipboard";
 import { meetingErrors, meetingDeliveryErrors } from "@/lib/calendar/google/meet";

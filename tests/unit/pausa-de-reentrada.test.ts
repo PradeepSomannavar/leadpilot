@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { triggerConfigSchema } from "@/lib/followup/api-schemas";
-import { inReentryPause, reentryPauseUntil, type ReentryFacts } from "@/lib/followup/pausa-de-reentrada";
+import { inReentryPause, reentryPauseUntil, type ReentryFacts } from "@/lib/followup/reentrada-pause";
 import {
   createSupabaseSilenceSweepDb,
   runSilenceSweep,

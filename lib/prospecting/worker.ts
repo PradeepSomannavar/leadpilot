@@ -41,7 +41,7 @@ import { salespersonVoiceBlock, organizationPersonalization } from "./personaliz
 import { campaignConfigSchema, type CampaignOffer } from "./schema";
 import { prepareCandidates } from "./preparo";
 import { providersThatVerifyNumber } from "@/lib/channels";
-import { isModuleEnabled } from "@/lib/installation/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { ChannelReconnectingError, ProspectingError } from "./provider";
 import { channelRejectionMessage } from "./motivo-da-pausa";
 import { campaignChannel } from "./canal-da-campanha";

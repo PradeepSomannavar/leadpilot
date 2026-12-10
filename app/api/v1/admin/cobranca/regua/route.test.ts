@@ -6,7 +6,7 @@ vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/auth/requirePlatformAdmin")>()),
   requirePlatformAdminWrite: h.escrita,
 }));
-vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: async () => h.ligada }));
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: async () => h.ligada }));
 vi.mock("@/lib/installation/config", () => ({ saveFromScreen: h.gravar }));
 vi.mock("@/lib/billing/settings", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/billing/settings")>()),

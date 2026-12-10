@@ -3,16 +3,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { ApiError } from "@/lib/api/types";
 
-vi.mock("@/lib/leads/transfere-para-o-funil", () => ({
+vi.mock("@/lib/leads/transfers-for-the-pipeline", () => ({
   SOURCE_COLUMNS: "id, pipeline_id, status, contact_id",
   transferToPipeline: vi.fn(async () => ({ ok: true, clone: { id: "clone-1" } })),
 }));
-vi.mock("@/lib/leads/abre-card-adicional", () => ({
+vi.mock("@/lib/leads/opens-card-additional", () => ({
   openAdditionalPipelineCard: vi.fn(async () => ({ ok: true, card: { id: "card-novo" } })),
 }));
 
-import { openAdditionalPipelineCard } from "@/lib/leads/abre-card-adicional";
-import { transferToPipeline } from "@/lib/leads/transfere-para-o-funil";
+import { openAdditionalPipelineCard } from "@/lib/leads/opens-card-additional";
+import { transferToPipeline } from "@/lib/leads/transfers-for-the-pipeline";
 
 import { applyIntentDestination, routerProductPipelines } from "./intent-destination";
 

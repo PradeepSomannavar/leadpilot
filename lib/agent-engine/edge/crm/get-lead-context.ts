@@ -8,7 +8,7 @@ import { contactName } from '@/lib/contacts/contact-label';
 import { readGroupSender } from '@/lib/messaging/remetente-de-grupo';
 
 
-import { senderFirstName } from '@/lib/inbox/nome-no-balao';
+import { senderFirstName } from '@/lib/inbox/name-in-bubble';
 import { frameMediaBody, MEDIA_FRAME_START, UNSEEN_IMAGE_MARKER } from './media-frame';
 
 

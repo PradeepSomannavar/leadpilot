@@ -1,5 +1,5 @@
-import { followupPresenceTriggerHandler } from "@/lib/followup/gatilho-presenca.handler";
-import { followupReturnTriggerHandler } from "@/lib/followup/gatilho-retorno.handler";
+import { followupPresenceTriggerHandler } from "@/lib/followup/presence-trigger.handler";
+import { followupReturnTriggerHandler } from "@/lib/followup/return-trigger.handler";
 /** Centralised handler registration for the event_log dispatcher. */
 
 import { aiResponseHandler } from "@/workers/ai-response-worker.handler";
@@ -11,10 +11,10 @@ import { lgpdRedactHandler } from "@/workers/lgpd-redact-worker.handler";
 import { automationRulesHandler } from "@/lib/automation/engine.handler";
 import { followupReactivityHandler } from "@/lib/followup/reactivity.handler";
 import { campaignReplyHandler } from "@/lib/campaigns/reply.handler";
-import { followupStageTriggerHandler } from "@/lib/followup/gatilho-etapa.handler";
-import { followupStageExitHandler } from "@/lib/followup/saida-da-etapa.handler";
-import { followupLeadTriggerHandler } from "@/lib/followup/gatilho-lead.handler";
-import { followupCaseTriggerHandler } from "@/lib/followup/gatilho-caso.handler";
+import { followupStageTriggerHandler } from "@/lib/followup/stage-trigger.handler";
+import { followupStageExitHandler } from "@/lib/followup/stage-exit.handler";
+import { followupLeadTriggerHandler } from "@/lib/followup/lead-trigger.handler";
+import { followupCaseTriggerHandler } from "@/lib/followup/case-trigger.handler";
 import { caseInCentralHandler } from "@/lib/escalation/case-in-notification-center.handler";
 import { mediaPersistHandler } from "@/workers/media-persist-worker.handler";
 import { mediaDeriveHandler } from "@/workers/media-derive-worker.handler";
@@ -25,9 +25,9 @@ import { metaStageConversionHandler } from "@/lib/conversions/stage-meta.handler
 import { metaLeadCreationConversionHandler } from "@/lib/conversions/creation-meta.handler";
 import { metaClickConversionHandler } from "@/lib/conversions/click-meta.handler";
 import { saleConversionHandler } from "@/lib/conversions/send.handler";
-import { stageNoticeHandler } from "@/lib/leads/aviso-de-etapa.handler";
+import { stageNoticeHandler } from "@/lib/leads/stage-notice.handler";
 import { notifyPortfolioOwner } from "@/lib/portfolio/notice-on-owner";
-import { wonDealOrderTicketHandler } from "@/lib/finance/comanda-do-ganho.handler";
+import { wonDealOrderTicketHandler } from "@/lib/finance/deal-won-service-order.handler";
 import { supportCaseNoticeHandler } from "@/lib/escalation/notice-on-support.handler";
 import { handoffNoticeHandler } from "@/lib/escalation/handoff-notice.handler";
 import { proposalNoticeOnWhatsAppHandler } from "@/lib/proposals/aviso-no-whatsapp.handler";

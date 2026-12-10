@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { buildCrmFacts } from '@/lib/leads/fatos-do-crm-no-prompt';
+import { buildCrmFacts } from '@/lib/leads/facts-of-crm-in-prompt';
 
 import { buildClassifierPrompt, parseIntentVerdict, classifyIntent } from './intent-classifier';
 

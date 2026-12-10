@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { INSTALLATION_CATALOG, editableKeys } from "@/lib/installation/catalogo";
+import { INSTALLATION_CATALOG, editableKeys } from "@/lib/installation/catalog";
 
 const ROOT = path.resolve(__dirname, "..", "..");
 

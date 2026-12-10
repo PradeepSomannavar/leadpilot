@@ -4,9 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn(async () => ({})) }));
-vi.mock("@/lib/legal/perfil-do-pais", async () => {
-  const actual = await vi.importActual<typeof import("@/lib/legal/perfil-do-pais")>(
-    "@/lib/legal/perfil-do-pais",
+vi.mock("@/lib/legal/country-profile", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/legal/country-profile")>(
+    "@/lib/legal/country-profile",
   );
 
 

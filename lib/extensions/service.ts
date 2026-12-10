@@ -11,20 +11,20 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 import { assertCatalogOrigin, downloadArtifact } from "./download";
-import { SQL_ERRORS } from "./erros-do-banco";
+import { SQL_ERRORS } from "./database-errors";
 import { safeCause, ExtensionError } from "./errors";
 import {
   readAcceptedManifest,
   buildPrevious,
   buildInstalled,
   UNREADABLE_PACKAGE_REASON,
-} from "./instalada";
+} from "./installed";
 import {
   EXTENSION_OPERATION_KINDS,
   EXTENSION_OPERATION_STATUSES,
   isOperationStatus,
   isOperationType,
-} from "./vocabulario";
+} from "./vocabulary";
 import { ExtensionServiceError, requireExtensionPlatformFor } from "./http";
 import {
   checkCompatibility,

@@ -28,7 +28,7 @@ import { type ContactConversation, useContactConversations } from "@/hooks/inbox
 import { useTransferPreview } from "@/hooks/inbox/useTransferPreview";
 import { useTransferConversation } from "@/hooks/inbox/useTransferConversation";
 import { channelName } from "@/lib/channels/state";
-import { contactOtherNumbers } from "@/lib/inbox/outros-numeros";
+import { contactOtherNumbers } from "@/lib/inbox/other-numbers";
 import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 
 export type TransferTab = "atendente" | "numero";

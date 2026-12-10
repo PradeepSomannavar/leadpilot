@@ -2,7 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { env } from "@/lib/env";
-import { dealLink, usablePublicUrl } from "@/lib/escalation/url-publica";
+import { dealLink, usablePublicUrl } from "@/lib/escalation/public-url";
 import { IDIOMAS, type Idioma } from "@/lib/i18n/idiomas";
 
 import {

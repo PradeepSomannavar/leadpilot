@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { readExtensionBody } from "./http";
-import { EXTENSION_CAPABILITIES } from "./capacidades";
+import { EXTENSION_CAPABILITIES } from "./capabilities";
 import { configurationSchema } from "./manifest";
 import { parseStrictJson } from "./strict-json";
 

@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 
-import { partsWithLinks } from "@/lib/inbox/links-no-texto";
+import { partsWithLinks } from "@/lib/inbox/links-in-text";
 
 export function TextWithLinks({ texto: text }: { texto: string }) {
   return (

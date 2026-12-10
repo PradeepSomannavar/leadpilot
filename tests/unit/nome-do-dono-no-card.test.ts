@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { buildCardInput } from "@/lib/kanban/card-state";
-import { readableName } from "@/lib/kanban/nome-do-dono";
+import { readableName } from "@/lib/kanban/owner-name";
 import { mergeResponseIntoCard, resolveLeadOwner } from "@/lib/kanban/owner";
 import type { Lead } from "@/lib/types/leads";
 

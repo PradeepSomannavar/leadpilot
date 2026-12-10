@@ -9,7 +9,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createHash, randomUUID } from "node:crypto";
 import { readPlan } from "@/lib/billing/owner";
-import { isModuleEnabled } from "@/lib/installation/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { querySchema, listTenants } from "./_list";
 
 // GET /api/v1/admin/tenants

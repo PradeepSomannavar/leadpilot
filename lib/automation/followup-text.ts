@@ -3,7 +3,7 @@ import type pg from "pg";
 
 import { attachPipelineFields } from "./render-fields";
 import { attachRenderOptions } from "./render-options";
-import { pipelineFields } from "@/lib/leads/campos-do-funil";
+import { pipelineFields } from "@/lib/leads/pipeline-fields";
 import { organizationTimeZone } from "./cron-de-data";
 import { resolveVariables, timeBasedGreeting, type SendInstant } from "@/lib/variables/resolvedor";
 

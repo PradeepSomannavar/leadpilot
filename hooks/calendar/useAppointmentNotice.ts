@@ -5,7 +5,7 @@ import type { AppointmentNoticeScreenState } from "@/lib/calendar/appointment-no
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import type { MotivoDoTeste } from "@/lib/escalation/test-notice";
-import type { NumberGroup } from "@/lib/groups/servico";
+import type { NumberGroup } from "@/lib/groups/service";
 
 export const APPOINTMENT_NOTICE_KEY = ["agenda-aviso-de-agendamento"] as const;
 

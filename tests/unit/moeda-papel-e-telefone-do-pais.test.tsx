@@ -31,7 +31,7 @@ import { CustomFieldsEditor } from "@/components/contacts/CustomFieldsEditor";
 import { RequiredFieldsDialog } from "@/components/kanban/RequiredFieldsDialog";
 import { useExamplePhone } from "@/hooks/contacts/usePhoneExample";
 import { buildInviteEmail } from "@/lib/email/templates/invite";
-import { currencyFieldExample, readCurrencyField, withoutCurrency, currencyFieldValue } from "@/lib/leads/campo-de-moeda";
+import { currencyFieldExample, readCurrencyField, withoutCurrency, currencyFieldValue } from "@/lib/leads/currency-field";
 import type { ActiveOrg } from "@/lib/auth/types";
 
 beforeAll(() => {

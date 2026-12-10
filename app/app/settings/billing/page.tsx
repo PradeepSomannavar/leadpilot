@@ -9,7 +9,7 @@ import { SubscriptionActions } from "@/components/billing/SubscriptionActions";
 import { SubscriptionPanel } from "@/components/billing/SubscriptionDashboard";
 import { readSubscriptionDashboard } from "@/lib/billing/dashboard";
 import { translate } from "@/lib/i18n/dicionario";
-import { isModuleEnabled } from "@/lib/installation/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";

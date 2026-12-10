@@ -50,9 +50,9 @@ const SITIOS: Sitio[] = [
   },
   {
     chave: "comportamento da instalação",
-    arquivoDaLeitura: "lib/installation/comportamento-servidor.ts",
+    arquivoDaLeitura: "lib/installation/behavior-server.ts",
     tabela: "platform_settings",
-    arquivoDoMemo: "lib/installation/comportamento.ts",
+    arquivoDoMemo: "lib/installation/behavior.ts",
     marcadorDoMemo: "expiraEm: Date.now() + TTL_MS",
   },
   {

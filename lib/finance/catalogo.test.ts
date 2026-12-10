@@ -9,7 +9,7 @@ import {
   SCHEMA_BY_ENTITY,
   COLUMNS_BY_ENTITY,
   ENTIDADES_DO_CATALOGO,
-} from "./catalogo";
+} from "./catalog";
 
 describe("account", () => {
   it("defaults to cash with no balance or currency", () => {

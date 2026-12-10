@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { checkCustomFields } from "@/lib/mcp/conferencia-de-campos";
+import { checkCustomFields } from "@/lib/mcp/fields-check";
 import type { McpContext } from "@/lib/mcp/types";
 
 vi.mock("@/lib/logger", () => ({

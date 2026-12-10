@@ -36,7 +36,7 @@ monitored by testing.
 | 6 | Cancellation | Access lasts until the end of the period already paid, without proportional refund |
 | 7 | Roles at LGPD | The customer is controlling; you are an operator and only process data according to his instructions |
 | 8 | Suboperators | The VPS company (where the CRM and bank are located), the email server, the AI providers and the payment provider (Stripe or Asaas) |
-| 9 | International transfer | With AI turned on, conversations go to active providers, with each one's country (rules in `lib/legal/operador.ts`) |
+| 9 | International transfer | With AI turned on, conversations go to active providers, with each one's country (rules in `lib/legal/operator.ts`) |
 | 10 | AI Cost | Customer's own key (BYOK) or AI included with monthly ceiling |
 | 11 | Security and backup | Backup frequency and where the copy is stored |
 | 12 | Invoice | Who issues and when (the system does not issue) |
@@ -48,7 +48,7 @@ in AI Agent › Credentials for each company and those of the AI keys in the `.e
 Generic list copied from another contract does not describe your treatment.
 
 The list rules are encoded in `clausulaDeTransferenciaInternacional`, in
-`lib/legal/operador.ts`, which makes up the clause from the provider catalog (fields `sede` and
+`lib/legal/operator.ts`, which makes up the clause from the provider catalog (fields `sede` and
 `paisDeclarado` in `lib/ai/points/providers.ts` and `lib/ai/points/service-providers.ts`) and the
 which is active on this installation (`provedoresAtivosDaInstalacao` reads `ai_provider_credentials` —
 active and validated — and `.env` platform keys). While no screen prints the clause,

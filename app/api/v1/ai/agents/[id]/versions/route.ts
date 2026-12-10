@@ -12,7 +12,7 @@ import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { scopeCode, scopeMessage, validateVersionScope } from "@/lib/ai/agents/scope";
 import { versionCreateSchema } from "@/lib/ai/agents/validation";
-import { readEnvironment } from "@/lib/installation/ambiente";
+import { readEnvironment } from "@/lib/installation/environment";
 import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";

@@ -7,7 +7,7 @@ import {
   extractPageSource,
   buildSiteSourceCode,
   MAX_CODE_LENGTH,
-} from "@/lib/leads/origem-do-site";
+} from "@/lib/leads/site-source";
 
 describe("the code that the page embeds", () => {
   it("assemble and extract back, field by field", () => {

@@ -7,7 +7,7 @@ import {
   fieldsByScope,
   fieldScope,
   settingsDoEmbed,
-} from "./campos-do-funil";
+} from "./pipeline-fields";
 import { customFieldSchema } from "@/lib/schemas/settings";
 
 describe("camposDoFunil", () => {

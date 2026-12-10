@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { consultarMock: queryMock } = vi.hoisted(() => ({ consultarMock: vi.fn() }));
-vi.mock("./conexao", () => ({ queryMysql: queryMock }));
+vi.mock("./connection", () => ({ queryMysql: queryMock }));
 
 import { InvalidReadError } from "../../montagem";
-import { readMysqlTable } from "./leitura";
-import type { PoolMysql } from "./conexao";
+import { readMysqlTable } from "./read";
+import type { PoolMysql } from "./connection";
 import type { ReadRequest } from "../../types";
 
 const POOL = {} as PoolMysql;

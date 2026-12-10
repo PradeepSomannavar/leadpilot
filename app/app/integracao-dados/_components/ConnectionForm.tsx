@@ -33,7 +33,7 @@ import {
   type ExternalConnectionRow,
 } from "@/hooks/external-db/useExternalConnections";
 import { useT } from "@/hooks/i18n/useT";
-import { FILTER_LIMIT, ROW_LIMIT, RESPONSE_BYTE_LIMIT } from "@/lib/external-db/limites";
+import { FILTER_LIMIT, ROW_LIMIT, RESPONSE_BYTE_LIMIT } from "@/lib/external-db/limits";
 
 import { HowToCreateAccess } from "./HowToCreateAccess";
 

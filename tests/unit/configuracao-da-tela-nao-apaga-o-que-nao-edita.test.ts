@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { settingsOnSave } from "@/lib/extensions/configuracao-da-tela";
+import { settingsOnSave } from "@/lib/extensions/screen-settings";
 import type { ExtensionConfiguration } from "@/lib/extensions/manifest";
 
 describe("configuracaoAoSalvar", () => {

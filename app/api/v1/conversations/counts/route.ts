@@ -10,8 +10,8 @@ import { apiActiveOrganization } from "@/lib/auth/require-role";
 import { translate } from "@/lib/i18n/dicionario";
 import { CONVERSATION_TERMINAL_STATUSES } from "@/lib/schemas";
 import { orgHasAutomation } from "@/lib/ai/agents/org-automatic-has";
-import { queueControls, withControlPrefilter } from "@/lib/inbox/comando-da-conversa";
-import { applyMarkers, labelMode } from "@/lib/inbox/marcador-da-conversa";
+import { queueControls, withControlPrefilter } from "@/lib/inbox/command-of-the-conversation";
+import { applyMarkers, labelMode } from "@/lib/inbox/marker-of-the-conversation";
 import { createClient } from "@/lib/supabase/server";
 import { personalContactIds } from "../_handler";
 

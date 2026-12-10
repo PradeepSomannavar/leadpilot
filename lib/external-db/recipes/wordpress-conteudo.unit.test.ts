@@ -6,9 +6,9 @@ import {
   uniqueKey,
   describeInstanceFilters,
   validateSearchFilters,
-} from "./wordpress-conteudo";
-import { BLANK_TEMPLATE, REAL_ESTATE_TEMPLATE, templateCategories, templateFields } from "./modelos-wordpress";
-import { validateRecipeQuery } from "./validador";
+} from "./wordpress-content";
+import { BLANK_TEMPLATE, REAL_ESTATE_TEMPLATE, templateCategories, templateFields } from "./templates-wordpress";
+import { validateRecipeQuery } from "./validator";
 
 
 const FIXED_REAL_ESTATE = {

@@ -6,7 +6,7 @@ import {
   DEFAULT_REOPEN_DAYS,
   daysToReopenLostDeal,
   lostWithinWindow,
-} from "@/lib/leads/janela-do-perdido";
+} from "@/lib/leads/lost-window";
 
 const NOW = new Date("2026-11-05T12:00:00.000Z");
 

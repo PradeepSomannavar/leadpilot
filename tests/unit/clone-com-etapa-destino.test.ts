@@ -5,7 +5,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createLeadHandler } from "@/app/api/v1/leads/_handler";
-import { closeRequest } from "@/lib/leads/encerramento";
+import { closeRequest } from "@/lib/leads/closing";
 
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
@@ -26,7 +26,7 @@ vi.mock("@/lib/leads/activity-write-failure", () => ({
 
 
 vi.mock("@/app/api/v1/leads/_handler", () => ({ createLeadHandler: vi.fn() }));
-vi.mock("@/lib/leads/encerramento", () => ({ closeRequest: vi.fn() }));
+vi.mock("@/lib/leads/closing", () => ({ closeRequest: vi.fn() }));
 
 import { POST } from "@/app/api/v1/leads/[id]/clone/route";
 

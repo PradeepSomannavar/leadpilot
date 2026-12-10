@@ -22,7 +22,7 @@ vi.mock("sonner", () => ({
 
 import ReadyMadeRecipes from "./ReadyMadeRecipes";
 import { saveRecipes, useConnectionRecipes } from "@/hooks/external-db/useConnectionRecipes";
-import type { InstanciaDeReceita } from "@/lib/external-db/recipes/tipos";
+import type { InstanciaDeReceita } from "@/lib/external-db/recipes/types";
 
 const mockUseReceitas = useConnectionRecipes as ReturnType<typeof vi.fn>;
 const mockSalvar = saveRecipes as ReturnType<typeof vi.fn>;

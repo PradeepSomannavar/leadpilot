@@ -11,7 +11,7 @@ import { audit } from "@/lib/audit";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { roleAtLeast } from "@/lib/auth/types";
-import { isNotInterestedRejection } from "@/lib/lgpd/sem-interesse";
+import { isNotInterestedRejection } from "@/lib/lgpd/not-interested";
 import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-variants";
 import { findContactByPhone } from "@/lib/channels/contact-by-phone";
 import {
@@ -35,20 +35,20 @@ import type {
   ContactListQueryParams,
 } from "@/lib/schemas";
 import { contactListQuerySchema } from "@/lib/schemas";
-import { singleValueArrayForOr } from "@/lib/inbox/marcador-da-conversa";
+import { singleValueArrayForOr } from "@/lib/inbox/marker-of-the-conversation";
 import {
   isSearchWorthQuerying,
   normalizeSearchTerm,
   termSafeForOr,
   termWithoutAccents,
-} from "@/lib/inbox/termo-de-busca";
+} from "@/lib/inbox/search-term";
 import {
   fieldsThatChanged,
   defsDoPadraoDaOrg,
   patternError,
   patternRejections,
-} from "@/lib/leads/padrao-do-campo";
-import { testWithTimeout } from "@/lib/leads/padrao-do-campo-no-servidor";
+} from "@/lib/leads/field-padrao";
+import { testWithTimeout } from "@/lib/leads/padrao-of-field-in-server";
 
 type SB = SupabaseClient;
 
@@ -243,7 +243,7 @@ export async function listContactsHandler(
     query = query.or(orParts.join(","));
   }
   // ⚠️ AND/OR (#1274). AND and OR are TWO strings distinguished by the
-  // operator, following the Inbox rules (`lib/inbox/marcador-da-conversa.ts`), with …
+  // operator, following the Inbox rules (`lib/inbox/marker-of-the-conversation.ts`), with …
   if (q.tag && q.tag.length > 1 && q.modo === "ou") {
     query = query.or(
       q.tag.map((marcador) => `tags.ov.${singleValueArrayForOr(marcador)}`).join(","),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { entradaDoInboxDeclarada } from "./entrada-do-inbox";
+import { entradaDoInboxDeclarada } from "./inbox-entry";
 
 const STAGE = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 

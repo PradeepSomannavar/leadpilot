@@ -557,7 +557,7 @@ cd "$(git rev-parse --show-toplevel)" && sed -n '24,34p' lib/ai/gateway.ts
 **Deu:**
 
 ```
-lib/ai/gateway.ts:24-33 — `export type ModelId = "anthropic/claude-sonnet-5" | "anthropic/claude-opus-5" | "anthropic/claude-haiku-4-5" | "openai/text-embedding-3-small" | (string & {})`; `DEFAULT_BOT_MODEL = "anthropic/claude-sonnet-5"`. O ID citado no doc (`claude-sonnet-4-6`) não está mais na união canônica — sobrevive só em fixtures de teste (lib/followup/plano-de-tempo.test.ts) e no comentário do próprio gateway.ts:5.
+lib/ai/gateway.ts:24-33 — `export type ModelId = "anthropic/claude-sonnet-5" | "anthropic/claude-opus-5" | "anthropic/claude-haiku-4-5" | "openai/text-embedding-3-small" | (string & {})`; `DEFAULT_BOT_MODEL = "anthropic/claude-sonnet-5"`. O ID citado no doc (`claude-sonnet-4-6`) não está mais na união canônica — sobrevive só em fixtures de teste (lib/followup/timing-plan-display.test.ts) e no comentário do próprio gateway.ts:5.
 ```
 
 **Suggestion:** - **AI:** Vercel AI Gateway (Anthropic primary; OpenAI backup for embeddings). The canonical IDs live in the union `ModelId` of `lib/ai/gateway.ts` — read there instead of copying an example from here; Today the chat default is `DEFAULT_BOT_MODEL`.

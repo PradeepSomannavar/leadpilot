@@ -17,7 +17,7 @@ import {
 import { MAX_GRACE_PERIOD_DAYS, MIN_GRACE_PERIOD_DAYS, gracePeriodDays } from "@/lib/billing/settings";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { saveFromScreen } from "@/lib/installation/config";
-import { isModuleEnabled } from "@/lib/installation/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";

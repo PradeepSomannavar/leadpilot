@@ -9,8 +9,8 @@ vi.mock("@/lib/calendar/query", async (original) => ({
   ...(await original<typeof import("@/lib/calendar/query")>()),
   listAppointments: vi.fn(),
 }));
-vi.mock("@/lib/followup/retorno-crm", async (original) => ({
-  ...(await original<typeof import("@/lib/followup/retorno-crm")>()),
+vi.mock("@/lib/followup/return-crm", async (original) => ({
+  ...(await original<typeof import("@/lib/followup/return-crm")>()),
   listCallbacksInCrm: vi.fn(),
 }));
 vi.mock("@/lib/escalation/continuity", () => ({
@@ -23,7 +23,7 @@ vi.mock("@/lib/escalation/continuity", () => ({
 }));
 
 const { listAppointments: listAppointments } = await import("@/lib/calendar/query");
-const { listCallbacksInCrm: listReturnsInCrm } = await import("@/lib/followup/retorno-crm");
+const { listCallbacksInCrm: listReturnsInCrm } = await import("@/lib/followup/return-crm");
 const { pickToolsFromMcp } = await import("@/lib/ai/runtime/tools");
 
 const ORG = "11111111-1111-4111-8111-111111111111";

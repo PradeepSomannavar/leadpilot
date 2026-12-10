@@ -9,7 +9,7 @@ import {
   normalizeLink,
   MAX_LINK_LENGTH,
   invalidTypes,
-} from "./links-de-contato";
+} from "./contact-links";
 
 describe("normalizarLink — what becomes href", () => {
   it("adds https to address without scheme", () => {

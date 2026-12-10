@@ -13,7 +13,7 @@ import {
   selectOverdue,
   type ConversationInHandoff,
 } from "@/lib/escalation/automatic-return";
-import { returnCustomerServiceToAgent } from "@/lib/escalation/retomada";
+import { returnCustomerServiceToAgent } from "@/lib/escalation/resume";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authorizeCron } from "@/lib/auth/cron-auth";

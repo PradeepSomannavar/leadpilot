@@ -10,10 +10,10 @@ const closesRequest = vi.fn(async (..._a: unknown[]) => ({ lead: {}, jaEstava: f
 const ensureLeadOfConversation = vi.fn(async () => ({ criado: false, motivo: "ja_existe" }) as never);
 
 vi.mock("@/lib/audit", () => ({ audit: (...a: unknown[]) => audit(...a) }));
-vi.mock("@/lib/leads/encerramento", () => ({
+vi.mock("@/lib/leads/closing", () => ({
   closeRequest: (...a: unknown[]) => closesRequest(...a),
 }));
-vi.mock("@/lib/leads/nascimento-do-lead", () => ({
+vi.mock("@/lib/leads/lead-creation", () => ({
   ensureConversationLead: () => ensureLeadOfConversation(),
 }));
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));

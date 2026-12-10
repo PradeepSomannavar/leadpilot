@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { EngineOperations } from "@/lib/external-db/dialeto";
+import type { EngineOperations } from "@/lib/external-db/dialect";
 import type { ExternalConnection } from "@/lib/external-db/types";
 import type { McpContext } from "@/lib/mcp/types";
 
@@ -10,7 +10,7 @@ const m = vi.hoisted(() => ({
   auditados: [] as Array<Record<string, unknown>>,
 }));
 
-vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: m.modulo }));
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: m.modulo }));
 vi.mock("@/lib/external-db/guardas", () => ({
   validateDatabaseHost: async () => ({ ok: true, enderecos: ["203.0.113.10"] }),
 }));
@@ -20,7 +20,7 @@ vi.mock("@/lib/crypto/aes_gcm", async (orig) => ({
   byteaToBuffer: () => Buffer.alloc(0),
 }));
 vi.mock("@/lib/external-db/drivers", async () => {
-  const { createReadDialect: createDialectOfReading } = await import("@/lib/external-db/dialeto");
+  const { createReadDialect: createDialectOfReading } = await import("@/lib/external-db/dialect");
   const columns = (names: string[]) => names.map((name, i) => ({ nome: name, tipo: "text", nulavel: true, posicao: i }));
   const ops: EngineOperations = {
     listarTabelas: async () => [],

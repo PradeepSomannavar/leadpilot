@@ -14,7 +14,7 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: deps.role }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: deps.support }));
 vi.mock("@/lib/audit", () => ({ audit: deps.audit }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: deps.admin }));
-vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: deps.modulo }));
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: deps.modulo }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: deps.rate }));
 
 import { GET, PUT } from "./route";

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { pipelineFields } from "@/lib/leads/campos-do-funil";
-import { validateRequiredFields } from "@/lib/leads/campos-exigidos";
+import { pipelineFields } from "@/lib/leads/pipeline-fields";
+import { validateRequiredFields } from "@/lib/leads/fields-exigidos";
 import {
   isFieldVisible,
   visibleFields,

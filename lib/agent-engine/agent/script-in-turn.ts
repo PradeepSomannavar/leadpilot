@@ -14,8 +14,8 @@ import {
   type ScriptDb,
   type CustomerServiceState,
   type BatchMessage,
-} from '@/lib/followup/atendimento';
-import { wasQuestionSentInTexts, questionText } from '@/lib/followup/captura-do-fluxo';
+} from '@/lib/followup/customer-service';
+import { wasQuestionSentInTexts, questionText } from '@/lib/followup/flow-capture';
 
 export interface TurnScript {
   estado: CustomerServiceState;

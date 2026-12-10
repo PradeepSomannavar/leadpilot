@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { LANGUAGE_REGISTRY } from "@/lib/i18n/registro";
+import { LANGUAGE_REGISTRY } from "@/lib/i18n/record";
 
 const PATH = join(__dirname, "..", "..", "lib", "i18n", "translations", "en.json");
 const CATALOG = JSON.parse(readFileSync(PATH, "utf8")) as Record<string, string>;

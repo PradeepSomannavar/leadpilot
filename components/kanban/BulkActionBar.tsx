@@ -27,7 +27,7 @@ import { apiClient } from "@/lib/api/client";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { useBulkAction } from "@/hooks/kanban/useBulkAction";
 import { resolveVocabulary } from "@/lib/kanban/vocabulary";
-import { filterLabels } from "@/lib/kanban/filtrar-etiquetas";
+import { filterLabels } from "@/lib/kanban/filter-tags";
 import type { PipelineVocabulary, Stage } from "@/lib/kanban/types";
 import { LoseLeadDialog } from "./LoseLeadDialog";
 import { memberLabel } from "@/lib/users/rotulo-do-atendente";

@@ -1,5 +1,5 @@
 
-import { readMessageAd, sameAd, type MessageAd } from "@/lib/leads/atribuicao-de-anuncio";
+import { readMessageAd, sameAd, type MessageAd } from "@/lib/leads/ad-attribution";
 import { logger } from "@/lib/logger";
 
 import type { Queryable } from "../../queue/queue";

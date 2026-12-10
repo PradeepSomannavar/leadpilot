@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 
 import { ProfileForm } from "@/app/app/settings/profile/_form";
 import { TenantForm } from "@/app/app/settings/tenant/_form";
-import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
+import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
 import { IDIOMAS, IDIOMA_PADRAO, normalizeLanguage, parseAcceptLanguage } from "@/lib/i18n/idiomas";
-import { LANGUAGE_REGISTRY, type RegisteredLanguage, type LanguageLevel } from "@/lib/i18n/registro";
+import { LANGUAGE_REGISTRY, type RegisteredLanguage, type LanguageLevel } from "@/lib/i18n/record";
 
 vi.mock("@/app/actions/settings/updateProfile", () => ({
   updateProfile: vi.fn(async () => ({ ok: true })),

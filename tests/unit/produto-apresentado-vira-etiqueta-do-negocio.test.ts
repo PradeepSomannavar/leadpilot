@@ -8,7 +8,7 @@ import type { ChannelSendResult } from "@/lib/agent-engine/channel-adapter";
 import {
   labelFromCode,
   labelDealWithPresentedProduct,
-} from "@/lib/leads/etiqueta-do-produto-apresentado";
+} from "@/lib/leads/product-apresentado-tag";
 
 const ORG = "org-1";
 const CONTACT = "contato-1";

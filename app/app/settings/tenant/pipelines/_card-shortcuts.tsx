@@ -20,7 +20,7 @@ import {
   type ShortcutIcon,
   type DialingMode,
   type TemplateRejection,
-} from "@/lib/leads/atalhos-do-card";
+} from "@/lib/leads/card-shortcuts";
 import { Plus, Trash } from "@/lib/ui/icons";
 
 /** O CADASTRO DOS ATALHOS DO CARD (issue #3487) — Configurações › Funis. */

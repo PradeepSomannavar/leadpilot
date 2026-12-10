@@ -9,7 +9,7 @@ import {
   readDraft,
   MAX_TEXT_LENGTH,
   draftUrl,
-} from "@/lib/inbox/rascunho-sugerido";
+} from "@/lib/inbox/draft-suggested";
 
 const ORG = "aaaaaaaa-0000-4000-8000-000000000001";
 const ORG_B = "bbbbbbbb-0000-4000-8000-000000000002";

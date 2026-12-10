@@ -30,7 +30,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { apiClient } from "@/lib/api/client";
 import { normalizePhoneBR, phoneForDisplay, samePhone } from "@/lib/channels/phone-variants";
 import { labelForTeam } from "@/lib/contacts/contact-label";
-import { takeOverConversationOnOpen } from "@/lib/inbox/assumir-conversa-ao-abrir";
+import { takeOverConversationOnOpen } from "@/lib/inbox/take-over-conversation-on-open";
 import { ChatCircle, UserCircle, Users } from "@/lib/ui/icons";
 import { useAuth, usePermission } from "@/hooks/auth/AuthProvider";
 import { useContactList } from "@/hooks/contacts/useContactList";

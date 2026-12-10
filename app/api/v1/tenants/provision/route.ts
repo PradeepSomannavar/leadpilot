@@ -14,7 +14,7 @@ import {
   provisionExternalTenant,
 } from "@/lib/auth/provision";
 import { env } from "@/lib/env";
-import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
 import { logger } from "@/lib/logger";
 import { extractBearer } from "@/lib/mcp/auth";
 import { provisionTenantSchema, type ProvisionTenantInput } from "@/lib/schemas/tenant-provisioning";

@@ -12,7 +12,7 @@ import {
   invalidateInstallationCustomCss,
   validateCustomCss,
 } from "@/lib/branding/custom-css";
-import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
 import { saveFromScreen } from "@/lib/installation/config";
 
 export type UpdateCustomBrandingCssResult = { ok: true } | { ok: false; error: string };

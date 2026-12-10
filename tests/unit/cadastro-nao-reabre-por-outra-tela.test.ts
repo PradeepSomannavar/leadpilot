@@ -38,9 +38,9 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 
 import { forgetSignupMode, signupMode } from "@/lib/auth/registration-policy";
-import { saveInstallationBehavior } from "@/lib/installation/comportamento-servidor";
+import { saveInstallationBehavior } from "@/lib/installation/behavior-server";
 import { saveInternalDestinations } from "@/lib/automation/internal-destinations-authorized";
-import { saveAiTemplate } from "@/lib/installation/molde-de-ia-servidor";
+import { saveAiTemplate } from "@/lib/installation/ai-template-server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const BEHAVIOR = {

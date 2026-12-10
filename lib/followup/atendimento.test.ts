@@ -19,7 +19,7 @@ import {
   checklistValues,
   type CustomerServiceChecklist,
   type CustomerServiceState,
-} from "./atendimento";
+} from "./customer-service";
 
 function inValue(node: Partial<FlowNode> & Pick<FlowNode, "id" | "type" | "config">): FlowNode {
   return { label: node.id, position: { x: 0, y: 0 }, ...node } as FlowNode;

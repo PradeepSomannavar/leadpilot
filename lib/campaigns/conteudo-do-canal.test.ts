@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 
-import { isModuleEnabled } from "@/lib/installation/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 
 import {
   writeFields,
@@ -14,7 +14,7 @@ import { EMAIL_SUBJECT_LIMIT, EMAIL_BODY_LIMIT } from "./email-content";
 
 
 
-vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: vi.fn(async () => true) }));
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: vi.fn(async () => true) }));
 
 const WITHOUT_DATABASE = new Proxy({} as SupabaseClient, {
   get() {

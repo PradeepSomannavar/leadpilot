@@ -966,7 +966,7 @@ function ProbabilidadeDaEtapa({
   const [rascunho, setRascunho] = useState(
     etapa.win_probability == null ? "" : String(etapa.win_probability),
   );
-  // Ganho e perda valem 100 e 0 na regra (`lib/leads/previsao.ts`): o número
+  // Ganho e perda valem 100 e 0 na regra (`lib/leads/forecast.ts`): o número
   // gravado ali seria lido por ninguém e entenderia mal quem lê a tela.
   const fixa = etapa.is_won || etapa.is_lost;
   // Escape chama `blur()`, e o blur confirma — com o rascunho DESTA renderização,

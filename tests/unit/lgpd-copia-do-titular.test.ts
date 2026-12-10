@@ -6,7 +6,7 @@ const mock = vi.hoisted(() => ({ admin: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mock.admin }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }));
 
-import { dataSubjectCopy, WHAT_STAYS, TEAM_SECTIONS } from "@/lib/lgpd/copia-do-titular";
+import { dataSubjectCopy, WHAT_STAYS, TEAM_SECTIONS } from "@/lib/lgpd/titular-copies";
 import { collectExportData, type ExportPayload } from "@/lib/lgpd/export-collector";
 
 

@@ -2,7 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
-import type { ContactPurchase } from "@/lib/leads/compras-do-contato";
+import type { ContactPurchase } from "@/lib/leads/contact-purchases";
 
 export function useRecentPurchases(contactId: string | null) {
   return useQuery({

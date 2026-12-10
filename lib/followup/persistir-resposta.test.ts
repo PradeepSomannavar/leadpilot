@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { interpolarDestino, responseExcerpt } from "./persistir-resposta";
+import { interpolarDestino, responseExcerpt } from "./persist-reply";
 
 describe("recorteDaResposta", () => {
   it("trims and keeps short text", () => {

@@ -8,10 +8,10 @@ import {
   MIN_BRIEFING_LENGTH,
   type RecordedHandoffReason,
   type HandoffAttempt,
-} from "./passagem";
+} from "./handoff";
 
 
-export { MIN_BRIEFING_LENGTH } from "./passagem";
+export { MIN_BRIEFING_LENGTH } from "./handoff";
 
 
 export interface BriefingCheckpoint {

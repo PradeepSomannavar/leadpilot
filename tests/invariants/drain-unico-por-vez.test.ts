@@ -3,7 +3,7 @@ import pg from "pg";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { registerHandler, type EventRow, type HandlerResult } from "@/lib/event-log/dispatcher";
-import { drainExclusively } from "@/lib/event-log/trava-do-dreno";
+import { drainExclusively } from "@/lib/event-log/dreno-lock";
 import { GOV_ORG, seedGov, sql, lastLine } from "./gov-helpers";
 
 function sqlString(v: string): string {

@@ -12,10 +12,10 @@ import {
 } from "@/lib/billing/contratacao";
 import { installationProvider } from "@/lib/billing/settings";
 import { signupSuggestion } from "@/lib/billing/document";
-import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
+import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import { isModuleEnabled } from "@/lib/installation/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { logger } from "@/lib/logger";
 import { formatCents } from "@/lib/money";
 import { isOperating } from "@/lib/organization/operante";

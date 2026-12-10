@@ -5,7 +5,7 @@ import type { HandlerCtx } from "@/lib/api/handlers/types";
 import {
   conversationControl,
   type ControlFacts,
-} from "@/lib/inbox/comando-da-conversa";
+} from "@/lib/inbox/command-of-the-conversation";
 import { deriveActor } from "@/lib/mcp/auth";
 import type { SendMessageInput } from "@/lib/schemas";
 import {

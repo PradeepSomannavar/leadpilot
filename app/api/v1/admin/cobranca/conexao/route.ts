@@ -27,7 +27,7 @@ import { encryptKey } from "@/lib/crypto/aes_gcm";
 import { env } from "@/lib/env";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { screenState, saveFromScreen, revertToEnvironment } from "@/lib/installation/config";
-import { isModuleEnabled } from "@/lib/installation/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 

@@ -13,7 +13,7 @@ import { apiActiveOrganization, requireRole } from "@/lib/auth/require-role";
 import { loadAuthUser } from "@/lib/auth/server";
 import { translate } from "@/lib/i18n/dicionario";
 import { contactPatchSchemaForCountry, validateRequest } from "@/lib/schemas";
-import { organizationProfile } from "@/lib/legal/perfil-do-pais";
+import { organizationProfile } from "@/lib/legal/country-profile";
 import { createClient } from "@/lib/supabase/server";
 
 import { deleteContactHandler, getContactHandler, patchContactHandler } from "../_handler";

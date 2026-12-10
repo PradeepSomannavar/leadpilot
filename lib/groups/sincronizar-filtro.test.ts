@@ -1,8 +1,8 @@
-// lib/groups/sincronizar-filtro.test.ts — I1: a (re)conexão do número ressincroniza o filtro de grupos.
+// lib/groups/sync-filter.test.ts — I1: a (re)conexão do número ressincroniza o filtro de grupos.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 
-import { syncGroupReception } from "./sincronizar-filtro";
+import { syncGroupReception } from "./sync-filter";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const SESS = "22222222-2222-4222-8222-222222222222";

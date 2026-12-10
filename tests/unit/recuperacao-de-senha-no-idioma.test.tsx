@@ -5,7 +5,7 @@ vi.mock("@/app/actions/auth/requestPasswordReset", () => ({ requestPasswordReset
 
 import { ForgotPasswordForm } from "@/components/auth/ForgotPasswordForm";
 import { translate } from "@/lib/i18n/dicionario";
-import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
+import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
 
 afterEach(cleanup);
 

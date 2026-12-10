@@ -53,9 +53,9 @@ These measurements respond to items that the previous version of the spec called
 | # | Theme | Decision |
 |---|---|---|
 | D1 | Phase 1 Scope | Only `mysql` via `mysql2/promise` (pure JS, no native binding — INFERRED, documentation, not measured — does not break the packaging law). MariaDB is **NOT** a costless alias: it uses `max_statement_time` (**in seconds**) and does not know `MAX_EXECUTION_TIME` — INFERRED (documentation, not measured). MariaDB remains out of phase 1; her entry requires this adaptation. |
-| D2 | What continues and what changes | Registration by organization, AES-GCM password (`AI_CRED_AES_KEY`), host guard, ceilings per connection (`lib/external-db/limites.ts`), audit without PII/filter values, RLS (select = member; write = `admin`). Addendum and compatible contract; the only change in behavior is that of connections CREATED later (they are born with an empty list — see "Released sources"). What **changes**: the view `_safe` (gains `db_type`, `last_test_aviso`, `source_mode`, `sources_count`), the `Acesso` (returns dialect instead of `pg.Pool`, since Slice 2a), the internal calls of routes and tools, and the `audit()` metadata of creation (gains `db_type` + `source_mode`). |
+| D2 | What continues and what changes | Registration by organization, AES-GCM password (`AI_CRED_AES_KEY`), host guard, ceilings per connection (`lib/external-db/limits.ts`), audit without PII/filter values, RLS (select = member; write = `admin`). Addendum and compatible contract; the only change in behavior is that of connections CREATED later (they are born with an empty list — see "Released sources"). What **changes**: the view `_safe` (gains `db_type`, `last_test_aviso`, `source_mode`, `sources_count`), the `Acesso` (returns dialect instead of `pg.Pool`, since Slice 2a), the internal calls of routes and tools, and the `audit()` metadata of creation (gains `db_type` + `source_mode`). |
 | D3 | New columns | Four columns in `external_db_connections`, in **two migrations**: Slice 2a (`source_mode text not null default 'all'` with `CHECK (source_mode in ('all','list'))`, `sources jsonb not null default '[]'` with `CHECK (jsonb_typeof(sources) = 'array')` + size ceiling) and Slice 4a (`db_type text not null default 'postgres'` with `CHECK (db_type in ('postgres','mysql'))`, `last_test_aviso text` nullable, the D5 privilege notice). Existing Postgres doesn't feel anything (defaults cover). `sources_count` is NOT a table column: it is the expression `jsonb_array_length(sources)` in the view `_safe`; the four columns of the table are as listed. |
-| D4 | Core | Interface **`Dialeto`** behind the same contract: `consultar`, `listarTabelas`, `descreverTabela`, `colunasDaTabela`, `lerTabela`, `testar`, `fechar`. The interface is born in Slice 2a with the reading methods (`listarTabelas`, `colunasDaTabela`, `lerTabela`) and `catalogoCompleto` (only for the marking screen, administrator), linked to the connection (pool + font rule), and grows in Slice 3 (`consultar`, `testar`, `fechar` and the choice of `db_type`). The `Acesso` of `lib/external-db/acesso.ts` starts to return the **dialect** in place of `pool: pg.Pool` (`acesso.ts:26-28`, CONFIRMED that today returns the pool) — this already applies in Slice 2a. The HTTP contract and the MCP tools contract are **additive and compatible: nothing that exists changes its form** (what adds up is in "API"); **internal calls change** (list under "Core" below). |
+| D4 | Core | Interface **`Dialeto`** behind the same contract: `consultar`, `listarTabelas`, `descreverTabela`, `colunasDaTabela`, `lerTabela`, `testar`, `fechar`. The interface is born in Slice 2a with the reading methods (`listarTabelas`, `colunasDaTabela`, `lerTabela`) and `catalogoCompleto` (only for the marking screen, administrator), linked to the connection (pool + font rule), and grows in Slice 3 (`consultar`, `testar`, `fechar` and the choice of `db_type`). The `Acesso` of `lib/external-db/access.ts` starts to return the **dialect** in place of `pool: pg.Pool` (`acesso.ts:26-28`, CONFIRMED that today returns the pool) — this already applies in Slice 2a. The HTTP contract and the MCP tools contract are **additive and compatible: nothing that exists changes its form** (what adds up is in "API"); **internal calls change** (list under "Core" below). |
 | D5 | Read-only in MySQL | Four layers: (1) `START TRANSACTION READ ONLY`; (2) only generate `SELECT` in `montarConsulta()`; (3) operate with MySQL user `GRANT SELECT` only; (4) **PROPOSAL — maintainer's decision**: when testing the connection, run `SHOW GRANTS` and, if the user has more than `SELECT`, write a readable warning in the new column `last_test_aviso` (exposed in the view and shown on the screen as a yellow warning, separate from the error) — for example "this user can write; create a read-only user". Reason: whoever pastes the `wp-config` password from a WordPress is pasting a user with all powers. The final guarantee for MyISAM is **UNMEASURED (C1a)**. `SHOW GRANTS` reading rules (NOT MEASURED, to be measured during integration): the user is considered a writer if ANY line contains `ALL PRIVILEGES` or one of these privileges outside of `SELECT`/`USAGE`: INSERT, UPDATE, DELETE, CREATE, DROP, ALTER, INDEX, TRUNCATE, GRANT OPTION, FILE, SUPER, PROCESS, EXECUTE, CREATE ROUTINE, ALTER ROUTINE, TRIGGER, EVENT, LOCK TABLES; `GRANT USAGE` alone is not a warning; role line (`GRANT role TO user`) is UNMEASURED — if there is role, the test records "I was unable to check the roles; confirm that the user only reads". Anyone who fails to run `SHOW GRANTS` (without permission) does not drop the connection test: it records "I was unable to check the privileges". Reading too wide (see "What the agent can see") is also a warning: `SELECT` in `*.*` or in `banco.*` writes "this user reads the entire database; only release the views that the agent should see". This is a help, not the guarantee (the guarantee continues layers 1 to 3). |
 | D6 | WordPress | No WP code in core. Recipe in the guide inside the connection window (Slice 4b): expose `view_imoveis_disponiveis` flattened; the agent reads the view. |
 | D7 | Sources released | **DECIDED in this proposal**: MySQL only comes out with the list — the administrator selects, per connection, which tables/views (and which columns) the assistant and the grid can read. Enter slices 2a/2b first, only with PostgreSQL; MySQL (4a/4b) comes later and is already born with it. Solves cost (the entire list stopped returning to the model) and exposure (`wp_users` out of sight). Saved query and cached copy are left out (see "Out of scope"). Detail in "Released sources". |
@@ -108,10 +108,10 @@ CONFIRMED metadata `{label, host, port, ssl_mode}`) starts recording `db_type` a
 | Archive | Change |
 |---|---|
 | `types.ts` | `TipoBanco = "postgres" \| "mysql"` (new symbol); field `dbType` in `ConexaoExterna`. `ModoTls` unchanged. |
-| `lib/external-db/dialects/mysql/conexao.ts` (new) | Pool `mysql2/promise` per connection; `testarConexao` with disposable `SELECT 1`; `SHOW GRANTS` of the privilege warning (D5). Own folder not to be confused with `conexao.ts`. |
+| `lib/external-db/dialects/mysql/connection.ts` (new) | Pool `mysql2/promise` per connection; `testarConexao` with disposable `SELECT 1`; `SHOW GRANTS` of the privilege warning (D5). Own folder not to be confused with `conexao.ts`. |
 | `lib/external-db/dialects/mysql/introspeccao.ts` (new) | Same contract `TabelaExterna`; see introspection section. |
-| `lib/external-db/dialects/mysql/leitura.ts` (new) | `montarConsulta()` from dialect: crasis, `?`, `ESCAPE '!'`; full expression in "`contem` / `comeca_com` in MySQL". |
-| `conexao.ts` | Turn **facade**: choose the dialect using `dbType`. Pool key: today `chaveDaConexao` = id, version (`updated_at`), host, port, bank, user and TLS mode (`conexao.ts:35-37`, CONFIRMED) — phase 1 only **ADD** `dbType`. `fecharPool(id)` and `fecharTodosOsPools()` proceed to drop the connection's dialect pool (and all dialects, plural). `fecharTodosOsPools` callers today: `lib/external-db/conexao.test.ts:3,27` only (CONFIRMED by `grep` in lib/app/workers/tests/hooks at `main` `17a67d3da`) — no product callers change. |
+| `lib/external-db/dialects/mysql/read.ts` (new) | `montarConsulta()` from dialect: crasis, `?`, `ESCAPE '!'`; full expression in "`contem` / `comeca_com` in MySQL". |
+| `conexao.ts` | Turn **facade**: choose the dialect using `dbType`. Pool key: today `chaveDaConexao` = id, version (`updated_at`), host, port, bank, user and TLS mode (`conexao.ts:35-37`, CONFIRMED) — phase 1 only **ADD** `dbType`. `fecharPool(id)` and `fecharTodosOsPools()` proceed to drop the connection's dialect pool (and all dialects, plural). `fecharTodosOsPools` callers today: `lib/external-db/connection.test.ts:3,27` only (CONFIRMED by `grep` in lib/app/workers/tests/hooks at `main` `17a67d3da`) — no product callers change. |
 | `introspeccao.ts` / `leitura.ts` | They saw a facade by `dbType`. Current PostgreSQL tests (`leitura.test.ts`, `introspeccao.test.ts`, `conexao.test.ts`, `credenciais.test.ts`, `guardas.test.ts`, `schemas.test.ts`) remain as is. |
 | `acesso.ts` | Returns `{ ok: true; conexao; dialeto }` instead of `{ ...; pool: pg.Pool }` (already in Slice 2a). Revalidation of unchanged host and module gate. |
 | `schemas.ts` | `db_type` enters **ONLY at creation** (`criarConexaoSchema`); default port depends on the engine (`3306`/`5432`) and this requires transformation **after `parse`**, because `.default(5432)` today is fixed (`schemas.ts:70`) and the schemas are `.strict()` (`schemas.ts:82,105`, CONFIRMED). `customer_key_column` + `customer_key_kind` (column + `phone`|`email`, both together or neither — `schemas.ts:46-47,51-63,79-80`, CONFIRMED) enter both schemas without changing this rule. **PROPOSAL — maintainer's decision**: `db_type` is immutable once created (`atualizarConexaoSchema` does not accept it; changing engine = delete and create), and on the screen the engine selector is disabled when editing. |
@@ -128,7 +128,7 @@ Files that call today with `pg.Pool` and change their internal call (CONFIRMED b
 | `lib/mcp/tools/dados-externos.ts` | `abrirAcesso()` + `listarTabelas` / `colunasDaTabela` / `lerTabela` with `acesso.pool` (describe: `abrirAcesso` ~line 231, `listarTabelas` ~line 236; query: `abrirAcesso` ~line 342, `listarTabelas` ~line 428, `colunasDaTabela` ~lines 419/441, `lerTabela` ~line 483) |
 | `lib/mcp/tools/dados-externos.test.ts:3-11,71` | Simulates `acesso`, `introspeccao` and `leitura` (`pool: {} as never`) |
 | `tests/unit/valor-de-filtro-nao-vai-ao-audit.test.ts:26-39` | Simulates the same three modules |
-| `lib/installation/modulos.test.ts:13,116-127` | Simulates the module gate via `abrirAcesso()` with the module turned off |
+| `lib/installation/modules.test.ts:13,116-127` | Simulates the module gate via `abrirAcesso()` with the module turned off |
 
 MySQL TLS Mapping (measured in C1c:F3): `disable→opção `ssl` omitida`,
 `prefer/require→{rejectUnauthorized:false}`, `verify-ca/verify-full→{rejectUnauthorized:true}`.
@@ -218,7 +218,7 @@ works without adaptation.
 
 ### `contem` / `comeca_com` in MySQL
 
-The PG does (CONFIRMED in `lib/external-db/leitura.ts:81-86`):
+The PG does (CONFIRMED in `lib/external-db/read.ts:81-86`):
 
 ```sql
 replace(lower(cast("col" as text)), ' ', '') like $1 escape '\'
@@ -282,7 +282,7 @@ organization at `external_db_connections_safe` (`.select("id, label")`,
 never from the model). With only one active, use it and ignore `connection_id` invented (120);
 with several, requires a valid id or returns `conexao_ambigua` with the list (125-132); without
 none, `sem_conexao` (109-119).
-3. `abrirAcesso` (`lib/external-db/acesso.ts:30-56`, CONFIRMED) checks the connected module
+3. `abrirAcesso` (`lib/external-db/access.ts:30-56`, CONFIRMED) checks the connected module
 (39), loads the connection with organization filter and decrypts the password (via
 `carregarConexao`), revalidates the host (44-53) and returns the pool — in phase 1, the dialect (D4, already in Slice 2a).
 4. Customer filter (#2280 — only on `query`, only in the conversation, CONFIRMED on
@@ -341,8 +341,8 @@ the corresponding row in the hand-copied column table has been corrected.
 
 READS: `external_db_connections_safe` (`resolverConexao`, `dados-externos.ts:101-106`);
 `external_db_connections` with service client and organization filter (`carregarConexao`,
-`lib/external-db/credenciais.ts:75-87`, CONFIRMED); `platform_config` (key
-`MODULO_BANCO_EXTERNO` via `moduloLigado`, `lib/installation/modulos.ts:82,170`, CONFIRMED).
+`lib/external-db/credentials.ts:75-87`, CONFIRMED); `platform_config` (key
+`MODULO_BANCO_EXTERNO` via `moduloLigado`, `lib/installation/modules.ts:82,170`, CONFIRMED).
 WRITES: `api_audit_log` (action `mcp.tool_called`, resource `mcp_tool`) — and
 `external_db_connections.last_test_*` only when the admin presses Test (route `/test`).
 
@@ -500,13 +500,13 @@ There is NO new table. The two columns in the list (`source_mode`, `sources`) en
 Why column and not table (CONFIRMED by opening `docs/adr/0002-tables-of-module-in-a-database-only.md`:
 decision D9 rejects "Baseline tables for all" for module with own data; and
 `banco_externo` is a module per FLAG — `MODULOS_OPCIONAIS_POR_FLAG` in
-`lib/installation/modulos.ts:71-77`, key `MODULO_BANCO_EXTERNO` in `modulos.ts:82` — whose
+`lib/installation/modules.ts:71-77`, key `MODULO_BANCO_EXTERNO` in `modulos.ts:82` — whose
 table has already been in the baseline since 0372): a new table would enter the baseline for ALL
 installation and would ask for RLS, FK and entry into insulation test; the column inherits the RLS that already
 exists (select = member, write = `admin`), is deleted along with the connection and is exchanged
 only once (an atomic `UPDATE`, stateless in half). The risk of `jsonb` is anti-pattern 6 of
 `CLAUDE.md` ("`jsonb` lock-in (UI reads direct path without central schema)", Anti-patterns section
-prohibited): that's why the format has ONE central scheme in `lib/external-db/fontes.ts` (Zod),
+prohibited): that's why the format has ONE central scheme in `lib/external-db/sources.ts` (Zod),
 versioned, and the UI never reads loose path.
 
 Format of each source (PROPOSED): `{ schema: string, tabela: string, colunas: string[] |
@@ -521,7 +521,7 @@ notice on the side; `descricao` up to 300 characters; up to 200 sources per conn
 The view `_safe` gets `source_mode` and `sources_count` (= `jsonb_array_length(sources)`), and
 **NOT** the array (the connection list and screen should not load the entire array). The lists
 copied by hand (`COLUNAS_SEGURAS` etc.) get `source_mode` and `sources_count`. The array is only
-read by `carregarConexao` (`lib/external-db/credenciais.ts`, service customer, with
+read by `carregarConexao` (`lib/external-db/credentials.ts`, service customer, with
 `organization_id` in the filter) and via the fonts endpoint (see "Fonts API"). `ConexaoExterna` (`types.ts`)
 wins `sourceMode` and `fontes`.
 
@@ -537,14 +537,14 @@ by token sees NOTHING until you mark the sources — that's why the version frag
 ### Where the rule is applied (one place only)
 
 PURE functions `tabelaLiberada`, `colunasLiberadas` and `aplicarAoCatalogo` (in
-`lib/external-db/fontes.ts`), applied within the dialect (`criarDialetoPostgres`,
-`lib/external-db/dialeto.ts`) — never on every tool or route. Rules:
+`lib/external-db/sources.ts`), applied within the dialect (`criarDialetoPostgres`,
+`lib/external-db/dialect.ts`) — never on every tool or route. Rules:
 
 1. `listarTabelas` returns only the released sources, with `descricao`, and only the released columns in them;
 2. `colunasDaTabela` returns only the freed columns — and it is this list that validates projection,
    **filters and sorting**: filtering or sorting by hidden column would let the agent discover
    the contents of it by trial;
-3. empty projection (which today becomes `*` in `lib/external-db/leitura.ts:150`, CONFIRMED) becomes
+3. empty projection (which today becomes `*` in `lib/external-db/read.ts:150`, CONFIRMED) becomes
    EXPLICIT list of columns freed when the source restricts columns — never `*`;
 4. table not listed → new error `fonte_nao_liberada` ("this table was not released by
    administrator of this connection");
@@ -680,7 +680,7 @@ default 30 thousand bytes ≈ 8 thousand tokens, adjustable up to 1 MiB. The lis
   (warning); `GRANT USAGE ON *.* ...` (no warning); `GRANT 'leitura' TO 'u'@'%'` (scroll → "I couldn't
   check the papers..."); presence of `GRANT OPTION` (warning); `SELECT` in `*.*` or in
   `banco.*` (wide reading warning, see "What the agent can see").
-- Unit of `lib/external-db/fontes.ts` functions: source outside the list (`fonte_nao_liberada`); column hidden in
+- Unit of `lib/external-db/sources.ts` functions: source outside the list (`fonte_nao_liberada`); column hidden in
   projection, filter and ordering; empty projection with restricted columns becomes explicit list
   (never `*`); mode `all` = current behavior; empty list (`sem_fontes_liberadas`).
 - Tool with simulated MySQL dialect: `conexao.motor` present (if field `motor` is adopted),
@@ -827,7 +827,7 @@ Measured against `main` `17a67d3da`, which already contains #2280; slices 1 and 
   page uses `traduzir()`/`dicionario` (default CONFIRMED in
   `app/app/integracao-dados/_components/ConnectionForm.tsx` and `page.tsx:50-53`) —
   no engine strings are used in Portuguese in JSX.
-- Guide "How to create read-only access" within the connection window, deliverable from Slice 4b (decision of 10/09/2026: the instruction is located where the function is used, in the `ComoUsar` pattern, and not in a file in `docs/runbooks/`, which almost no operator opens). It's a guide that opens and closes, just for MySQL: the commands were measured in MySQL 8; for PostgreSQL there is no measured command and the guide does not appear. It teaches three steps: create the read-only user, create the view and grant `SELECT` only to it, and mark the view in "What the assistant can see". A test ensures that the guide never teaches `GRANT` the entire bank, `ALL PRIVILEGES`, or writing (`lib/external-db/guia-de-acesso.test.ts`).
+- Guide "How to create read-only access" within the connection window, deliverable from Slice 4b (decision of 10/09/2026: the instruction is located where the function is used, in the `ComoUsar` pattern, and not in a file in `docs/runbooks/`, which almost no operator opens). It's a guide that opens and closes, just for MySQL: the commands were measured in MySQL 8; for PostgreSQL there is no measured command and the guide does not appear. It teaches three steps: create the read-only user, create the view and grant `SELECT` only to it, and mark the view in "What the assistant can see". A test ensures that the guide never teaches `GRANT` the entire bank, `ALL PRIVILEGES`, or writing (`lib/external-db/access-guide.test.ts`).
 - Documentation (Definition of Done from `CLAUDE.md`, item 10 — "Doc updated if changed
   contract"): Spec 20 gets two notes, one per slice — in Slice 2a, the review of D6 (it is
   she creates the list); only in Slice 4a, the note "since Spec 23 the connector also says
@@ -867,7 +867,7 @@ Measured against `main` `17a67d3da`, which already contains #2280; slices 1 and 
 
 ## Living System Checklist — MySQL dialect
 
-1. Who feeds me? Connections `mysql` to `external_db_connections` (registration at `/app/integracao-dados`). The marked fonts feed the dialect (`lib/external-db/fontes.ts`, applied by `criarDialetoPostgres`).
+1. Who feeds me? Connections `mysql` to `external_db_connections` (registration at `/app/integracao-dados`). The marked fonts feed the dialect (`lib/external-db/sources.ts`, applied by `criarDialetoPostgres`).
 2. Who do I feed? Explorer grid + tools `crm_describe/query_external_data` (same consumers as PG) — now filtered by released sources.
 3. What record do I issue? `api_audit_log` via `audit()` (reading and mutation, without PII, now with `db_type` and `source_mode` in the creation metadata) + `last_test_*` in the connection line + **excessive privilege warning** (`last_test_aviso`, visible on the screen as a yellow warning) + trail `ai_agent_runs.tool_calls` (with content — see Security item 4).
 4. Where do I appear on the screen? Explorer `/app/integracao-dados/[id]` + engine selector on form (disabled when editing) + yellow privilege warning (`last_test_aviso`) + "What the assistant can see" panel.

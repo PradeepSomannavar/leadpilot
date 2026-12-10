@@ -15,7 +15,7 @@ import {
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { installationProvider } from "@/lib/billing/settings";
 import { ASAAS_CURRENCIES } from "@/lib/billing/vocabulary";
-import { isModuleEnabled } from "@/lib/installation/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { PLAN_COLUMNS, newPlanSchema } from "@/lib/schemas/cobranca-plano";
 import { createAdminClient } from "@/lib/supabase/admin";
 

@@ -13,7 +13,7 @@ import {
   jsonbSize,
   type Source,
   type SourceRule,
-} from "./fontes";
+} from "./sources";
 import type { ExternalTable } from "./types";
 
 const T = (schema: string, name: string, cols: string[], pk: string[] = ["id"]): ExternalTable => ({

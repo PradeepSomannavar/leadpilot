@@ -7,7 +7,7 @@ import { contactName } from "@/lib/contacts/contact-label";
 import { env } from "@/lib/env";
 import { createSupabaseNoticeDb } from "@/lib/escalation/notice-on-support";
 import { createNoticeTransport } from "@/lib/escalation/notice-on-support.handler";
-import { origemDoDreno } from "@/lib/event-log/origem-do-dreno";
+import { origemDoDreno } from "@/lib/event-log/dreno-source";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { PROPOSAL_READY_EVENT, proposalNoticeApplies } from "./aviso-no-whatsapp";
 import { resolveProposalDefaults } from "./padroes-da-organizacao";

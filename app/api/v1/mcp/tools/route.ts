@@ -9,7 +9,7 @@ import { apiActiveOrganization } from "@/lib/auth/require-role";
 import { allTools } from "@/lib/mcp/tools";
 import { TOOL_CATALOG, fromDisabledCapability, fromDisabledModule } from "@/lib/mcp/tools/catalog";
 import { organizationCapabilities } from "@/lib/organization/capacidades";
-import { enabledModules as loadEnabledModules } from "@/lib/installation/modulos";
+import { enabledModules as loadEnabledModules } from "@/lib/installation/modules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { joinCatalogWithHandlers } from "@/lib/mcp/tools/catalogo-servido";
 

@@ -9,7 +9,7 @@ import { audit } from "@/lib/audit";
 import { ensureConversation } from "@/lib/automation/start-conversation";
 import { deferUntilWindowOpens } from "@/lib/automation/channel-window";
 import { spaceOutSend } from "@/lib/automation/throttle";
-import { tagDeIdioma } from "@/lib/i18n/datas";
+import { tagDeIdioma } from "@/lib/i18n/dates";
 import { translate } from "@/lib/i18n/dicionario";
 import { IDIOMA_PADRAO, normalizeLanguage, type Idioma } from "@/lib/i18n/idiomas";
 import { contactName } from "@/lib/contacts/contact-label";
@@ -544,7 +544,7 @@ async function handle(req: NextRequest): Promise<Response> {
       await spaceOutSend(channel.id);
       const conversationId = await ensureConversation(admin, org, contact.id, channel.id);
             // `webhook_source` is the actor this codebase assigns to worker-originated sends —
-            // same as `lib/followup/enviar-texto-fixo.ts`.
+            // same as `lib/followup/send-fixed-text.ts`.
       await sendMessageHandler(
         admin,
         {

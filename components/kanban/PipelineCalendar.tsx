@@ -12,14 +12,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { pipelineShortcuts } from "@/lib/leads/atalhos-do-card";
-import { dealDateFields, pipelineFields, fieldsByScope } from "@/lib/leads/campos-do-funil";
+import { pipelineShortcuts } from "@/lib/leads/card-shortcuts";
+import { dealDateFields, pipelineFields, fieldsByScope } from "@/lib/leads/pipeline-fields";
 import {
   chaveDoDia,
   weekdays,
   monthGrid,
   dealsByDay,
-} from "@/lib/kanban/calendario-do-funil";
+} from "@/lib/kanban/pipeline-calendar";
 import type { Pipeline, Stage } from "@/lib/kanban/types";
 import type { Lead } from "@/lib/types/leads";
 import { CaretLeft, CaretRight } from "@/lib/ui/icons";

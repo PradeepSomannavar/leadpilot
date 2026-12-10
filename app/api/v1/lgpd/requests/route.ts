@@ -7,7 +7,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
-import { computeSlaBucket } from "@/lib/lgpd/balde-de-sla";
+import { computeSlaBucket } from "@/lib/lgpd/sla-bucket";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +24,7 @@ const querySchema = z.object({
 });
 
 /**
- * The row's SLA BUCKET comes from `computeSlaBucket` in `lib/lgpd/balde-de-sla.ts` —
+ * The row's SLA BUCKET comes from `computeSlaBucket` in `lib/lgpd/sla-bucket.ts` —
  * a pure function tested in `tests/unit/lgpd-prazo-e-dia-civil.test.ts`.
  */
 
@@ -89,7 +89,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     return fail("internal_error", dbErr.message, 500, { requestId });
   }
 
-  // Compute a bucket per row. The rule lives in `lib/lgpd/balde-de-sla.ts` because
+  // Compute a bucket per row. The rule lives in `lib/lgpd/sla-bucket.ts` because
   // it uses CALENDAR-DAY arithmetic (`due_at` stores a day, not an instant) and …
   const enriched = (rows ?? []).map((r) => ({
     ...r,

@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { currentSilence } from "@/lib/inbox/comando-da-conversa";
+import { currentSilence } from "@/lib/inbox/command-of-the-conversation";
 
 const SOURCE_BRUTA_DO_WORKER = readFileSync(
   join(process.cwd(), "workers/ai-response-worker.ts"),

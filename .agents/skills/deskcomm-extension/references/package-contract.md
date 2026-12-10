@@ -7,7 +7,7 @@ when the two disagree, the code is right:
 ```bash
 grep -n "EXTENSION_LIMITS" -A 16 lib/extensions/manifest.ts   # os limites numéricos
 sed -n '/^const manifestSchema/,/^  .strict();/p' lib/extensions/manifest.ts   # o schema
-cat lib/extensions/capacidades.ts                             # portas e permissões
+cat lib/extensions/capabilities.ts                             # portas e permissões
 ```
 
 ## The JSON before the fields
@@ -71,7 +71,7 @@ An active guide that becomes incompatible **does not silently disappear**: the s
 
 ### `permissions` and `capability` — the pair that must add up
 
-The vocabulary is in `lib/extensions/capacidades.ts`, and it is closed on both sides:
+The vocabulary is in `lib/extensions/capabilities.ts`, and it is closed on both sides:
 
 | `permissions` (what you declare) | `capability` (what the card's button requests) | Opens |
 |---|---|---|

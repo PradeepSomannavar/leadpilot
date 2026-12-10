@@ -11,8 +11,8 @@ vi.mock("@/app/api/v1/leads/_handler", () => ({
 
 import { createLeadHandler } from "@/app/api/v1/leads/_handler";
 
-import { openAdditionalPipelineCard } from "./abre-card-adicional";
-import type { CloneSource } from "./clonar-para-funil";
+import { openAdditionalPipelineCard } from "./opens-card-additional";
+import type { CloneSource } from "./clonar-for-pipeline";
 
 const create = vi.mocked(createLeadHandler);
 

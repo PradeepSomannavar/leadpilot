@@ -11,7 +11,7 @@ import {
   datesFromText,
   hasResponseEvidence,
   textMentionsOption,
-} from "./captura-do-fluxo";
+} from "./flow-capture";
 
 const field = (
   type: PendingCaptureField["type"],

@@ -24,7 +24,7 @@
 -- · `p_responsaveis` nulo = o corpo nem trouxe a equipe → não toca (como antes).
 -- · lista VAZIA = nenhum membro mencionado → não toca. De propósito NÃO é
 --   "apaga todos": a leitura da equipe é falha ABERTA em
---   `lib/escalation/tela-do-aviso.ts` (quando a leitura falha, a tela recebe a
+--   `lib/escalation/notice-screen.ts` (quando a leitura falha, a tela recebe a
 --   equipe vazia e `equipe_indisponivel`), e uma lista vazia que apagasse
 --   transformaria um erro de leitura em perda de dado de toda a equipe.
 --
@@ -173,7 +173,7 @@ begin
   -- pessoa pode ser cliente da própria empresa (agência em que a equipe viaja
   -- pela agência). O número dela não vira INTERNO: o aviso sai e o que chega
   -- dele continua virando contato, conversa e atendimento — é a regra de
-  -- `lib/escalation/numero-interno-de-aviso.ts`, que lê `whatsapp_e164` para
+  -- `lib/escalation/internal-notice-number.ts`, que lê `whatsapp_e164` para
   -- saber disto. Perguntar "as mensagens dele vão parar de chegar?" seria
   -- perguntar sobre uma consequência que NÃO acontece neste modo, então a
   -- pergunta não é feita — e a resposta volta para a rota, que a registra.

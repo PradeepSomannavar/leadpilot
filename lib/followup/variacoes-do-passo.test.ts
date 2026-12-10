@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { previousSends, currentWording, stepWordings } from "./variacoes-do-passo";
+import { previousSends, currentWording, stepWordings } from "./step-variations";
 
 describe("#4429 — message-step variations", () => {
   describe("redacoesDoPasso", () => {

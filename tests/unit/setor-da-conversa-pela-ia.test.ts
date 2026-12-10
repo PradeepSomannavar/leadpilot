@@ -10,7 +10,7 @@ import {
   recordedOrigin,
   canOverrideManualDepartment,
 } from "@/lib/customer-service/sector-of-the-conversation";
-import { isModuleEnabled } from "@/lib/installation/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { allTools } from "@/lib/mcp/tools";
 import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";
 import { crmSetConversationSector } from "@/lib/mcp/tools/governance";
@@ -18,7 +18,7 @@ import type { McpContext } from "@/lib/mcp/types";
 import { EXPECTED_ENTITY_BY_TRIGGER, actionSchema } from "@/lib/schemas/webhooks";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: vi.fn(async () => true) }));
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: vi.fn(async () => true) }));
 
 const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const OTHER_ORG = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";

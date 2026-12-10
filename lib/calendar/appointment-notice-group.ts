@@ -1,4 +1,4 @@
-import { listGroupsForNumber, type GroupDeps } from "@/lib/groups/servico";
+import { listGroupsForNumber, type GroupDeps } from "@/lib/groups/service";
 
 export type GroupVerification = "ok" | "fora_da_conexao" | "sem_resposta";
 

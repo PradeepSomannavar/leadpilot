@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { ROLE_RANK, type Role } from "@/lib/auth/types";
 import { formatCnpj, normalizeCnpj } from "@/lib/crm-b2b/normalize";
-import { applyChangedLinks, type ContactLinks } from "@/lib/leads/links-de-contato";
+import { applyChangedLinks, type ContactLinks } from "@/lib/leads/contact-links";
 
 export const DIAGNOSTIC_KEYS = {
   segmento: "segmento",

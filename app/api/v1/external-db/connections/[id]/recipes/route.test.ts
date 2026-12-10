@@ -20,14 +20,14 @@ vi.mock("@/lib/audit", () => ({ audit: deps.audit }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: deps.admin,
 }));
-vi.mock("@/lib/installation/modulos", () => ({
+vi.mock("@/lib/installation/modules", () => ({
   isModuleEnabled: deps.modulo,
 }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({
   checkRateLimit: deps.rate,
 }));
-vi.mock("@/lib/external-db/recipes/instancias", async (importOriginal) => {
-  const actual = await importOriginal() as typeof import("@/lib/external-db/recipes/instancias");
+vi.mock("@/lib/external-db/recipes/instances", async (importOriginal) => {
+  const actual = await importOriginal() as typeof import("@/lib/external-db/recipes/instances");
   return {
     readRecipesFromDatabase: deps.receitas,
     validateRecipeFixedParams: deps.validarFixos,
@@ -35,8 +35,8 @@ vi.mock("@/lib/external-db/recipes/instancias", async (importOriginal) => {
     InvalidFixedParamsError: actual.InvalidFixedParamsError,
   };
 });
-vi.mock("@/lib/external-db/recipes/registro", async (importOriginal) => {
-  const actual = await importOriginal() as typeof import("@/lib/external-db/recipes/registro");
+vi.mock("@/lib/external-db/recipes/record", async (importOriginal) => {
+  const actual = await importOriginal() as typeof import("@/lib/external-db/recipes/record");
   return {
     ...actual,
     receitaDe: deps.receitaDe,
@@ -47,8 +47,8 @@ vi.mock("../../../_failure", () => ({
 }));
 
 import { GET, PUT } from "./route";
-import { InvalidFixedParamsError } from "@/lib/external-db/recipes/instancias";
-import type { receitaDe } from "@/lib/external-db/recipes/registro";
+import { InvalidFixedParamsError } from "@/lib/external-db/recipes/instances";
+import type { receitaDe } from "@/lib/external-db/recipes/record";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ID = "22222222-2222-4222-8222-222222222222";

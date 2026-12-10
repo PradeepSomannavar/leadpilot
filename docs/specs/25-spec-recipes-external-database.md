@@ -46,7 +46,7 @@ single path and turns advanced mode; the default becomes the ready recipe
 | D1 | Phase scope | Ready-made recipes per family (standard) + VIEW at the source (advanced) + photo per validated URL (proposal; confirmation goes to the PR of the party sending the photo) + trip to the pipeline via `crm_create_lead`. No free SQL in v1. |
 | D2 | v1 Families | `woocommerce` (products/orders), `wordpress` (the **content of any type of post** — properties, vehicles, courses, menu; ACF or JetEngine standard mode), `tabela-direta` (flat tables, column = data; the JetEngine CCT is a **model** of this recipe, not a separate recipe). Artisanal system with its own relationship: no recipe — falls into advanced (VIEW). |
 | D3 | Where the recipe lives | Template + parameter schema in **code** (versioned, reviewed, shipped in `update.sh`). The **instance** (recipe X + parameters filled in on the screen) is recorded in our Postgres, on the connection row (`jsonb`, RLS per org — same mechanics as the `sources` of Spec 23 D3/Slice 2a). A new column proposal follows the triple (migration with `-- manifest:`, idempotent appendix in `baseline.sql` with `add column if not exists`, new columns at the END of any view list, `revoke`/`grant` reissued if `_safe` changes, no line in `MANIFEST.md`, `pnpm checar:colisao-de-migration`); its own table only through the ADR-0002 provisioning function — maintainer decision. Precedent of the `sources`: the `receitas` column stays **outside** the `_safe` view and the `COLUNAS_SEGURAS` lists (only the count is exposed); the array is read only by the server with `organization_id` in the filter. |
-| D4 | Execution | Template + validated parameters (Zod) → linked placeholders, never concatenation. SELECT-only validator + tables allowed before running. The recipe JOIN tables go through the same list of sources released as Spec 23 D7, at the same single point of application (`tabelaLiberada`/`colunasLiberadas`/`aplicarAoCatalogo` in `lib/external-db/fontes.ts`, applied in `criarDialetoPostgres`, `lib/external-db/dialeto.ts`): table outside the list → `fonte_nao_liberada`; the recipe never steals from the list. Execution in the dialect armature: read-only transaction + timeouts (`lib/external-db/conexao.ts:127-147`, CONFIRMED) and ceilings (`max_rows`/`max_filters`/`max_response_bytes` at `lib/external-db/credenciais.ts`, cell truncation at `lib/external-db/leitura.ts:23`, tool byte ceiling — CONFIRMED). Nothing from the origin is persisted as an entity: the result returns to the turn and what remains is the trace of the execution under the rules of D8; audit with no values (default `dados-externos.ts:17-22`, CONFIRMED). |
+| D4 | Execution | Template + validated parameters (Zod) → linked placeholders, never concatenation. SELECT-only validator + tables allowed before running. The recipe JOIN tables go through the same list of sources released as Spec 23 D7, at the same single point of application (`tabelaLiberada`/`colunasLiberadas`/`aplicarAoCatalogo` in `lib/external-db/sources.ts`, applied in `criarDialetoPostgres`, `lib/external-db/dialect.ts`): table outside the list → `fonte_nao_liberada`; the recipe never steals from the list. Execution in the dialect armature: read-only transaction + timeouts (`lib/external-db/connection.ts:127-147`, CONFIRMED) and ceilings (`max_rows`/`max_filters`/`max_response_bytes` at `lib/external-db/credentials.ts`, cell truncation at `lib/external-db/read.ts:23`, tool byte ceiling — CONFIRMED). Nothing from the origin is persisted as an entity: the result returns to the turn and what remains is the trace of the execution under the rules of D8; audit with no values (default `dados-externos.ts:17-22`, CONFIRMED). |
 | D5 | ACF vs. JetEngine | Recipes separated by family; the system **suggests** through heuristics (existing tables + `meta_key` sample), the final word belongs to the admin on the screen. The heuristic runs only in the admin preview path (read-only); in a tie (both present, remains of `meta_key` legacies), suggest both and the admin chooses. No recipe is released without the green C1 in that family/version. |
 | D6 | Flow WhatsApp → pipeline | Up to the C4 ceiling (initial proposal: **2** — the sending ceiling per turn is 3, `DEFAULT_MAX_SENDS_PER_TURN` in `lib/agent-engine/agent/inbound-turn.ts`, CONFIRMED, and each item consumes one sending; 4 items require changing the knob, outside of v1), one item per message `send_message` (photo + caption; diverges from the internal pattern of N photos in a message in `lib/agent-engine/agent/product-photos.ts:100-111` — here one item = a mappable interest; friction with the anti-ban enters the test). Explicit interest → `crm_create_lead` (`lib/mcp/tools/leads.ts:236-260`, CONFIRMED: `pipeline_id` + `stage_id` required). PROPOSED contract (maintainer's decision): `source: "external"`, reference in unique format `<familia>:<id>` (e.g.: `acf:4821`) in `description` + note in the lead; target pipeline/step = default configured in the recipe instance (no default, warning in Central instead of lead — checklist item 4); repeated interest in the same item updates instead of duplicating (contact+reference dedup rule, to be designed in R5). |
 | D7 | Photo by URL | External fetch canonical guard: `assertUrlDeMidiaSegura` (`lib/messaging/media/url-de-midia-externa.ts:34`, CONFIRMED — textual + destination resolved, with the exception of signed Storage) + size ceiling + C3 timeout; C6 is the gate. No host equality (bank `localhost`/container vs. photos on domain/CDN — equality would kill the layman's case); without canonical custody, without sending. Media failure never takes down the text (send without photo and register). Caption inherits `LIMITE_DA_LEGENDA = 1024` (`lib/agent-engine/agent/product-photos.ts:23-24`, CONFIRMED): overflow comes out as text before the photo. WhatsApp doesn't have a "card": photo with caption is the format. Revised in R4: see "Revisions to D7 and out of scope". |
@@ -142,18 +142,18 @@ revised (no free SQL — that one is still out).
 
 Slice R1 (recipe `woocommerce` + instance + tool) delivers:
 
-- `lib/external-db/recipes/tipos.ts` — `DefinicaoDeReceita` and `InstanciaDeReceita`
+- `lib/external-db/recipes/types.ts` — `DefinicaoDeReceita` and `InstanciaDeReceita`
 - `lib/external-db/recipes/woocommerce.ts` — recipe `woocommerce-produtos` (JOIN posts+postmeta, parameters `termos`/`preco_max`/`so_em_estoque`/`limite`/`ordem`; each term accepts plural and also searches the summary `post_excerpt`; ceiling = limit × terms, up to 20)
 - parameter `ordem` of recipe `woocommerce-produtos`: `antigos` is the default; `recentes` becomes `order by ID desc` and `desc` is fixed in the code, it never comes from the agent
 - `lib/external-db/recipes/sql-mysql.ts` — `quotarIdentificadorMysql` and `escaparLikeMysql` in a single file (backticks and LIKE), reused by all recipe families; R2/R3 matter from here
-- `lib/external-db/recipes/registro.ts` — map `RECEITAS` and `receitaDe(id)`
-- `lib/external-db/recipes/validador.ts` — `validarConsultaDeReceita` (SELECT-only, no `;`/`--`/`INTO`/`SLEEP(`/etc., tables allowed)
-- `lib/external-db/recipes/instancias.ts` — `instanciaDeReceitaSchema`, `lerReceitasDoBanco`, `validarFixosDaReceita`
-- `lib/external-db/dialeto.ts` — `Dialeto.executarReceita` + checking `tabelaLiberada` on `criarDialetoDeLeitura`
-- `lib/external-db/dialects/mysql/dialeto.ts` + `leitura.ts` — `executarReceitaMysql` (armor `consultarMysql`, serialization `0x`, cut by items and bytes)
+- `lib/external-db/recipes/record.ts` — map `RECEITAS` and `receitaDe(id)`
+- `lib/external-db/recipes/validator.ts` — `validarConsultaDeReceita` (SELECT-only, no `;`/`--`/`INTO`/`SLEEP(`/etc., tables allowed)
+- `lib/external-db/recipes/instances.ts` — `instanciaDeReceitaSchema`, `lerReceitasDoBanco`, `validarFixosDaReceita`
+- `lib/external-db/dialect.ts` — `Dialeto.executarReceita` + checking `tabelaLiberada` on `criarDialetoDeLeitura`
+- `lib/external-db/dialects/mysql/dialect.ts` + `leitura.ts` — `executarReceitaMysql` (armor `consultarMysql`, serialization `0x`, cut by items and bytes)
 - `supabase/migrations/20261022120000_0706_banco_externo_receitas.sql` — column `receitas jsonb`, shape CHECK, view `_safe` with `receitas_count`
 - `supabase/baseline.sql` — idempotent appendix of 0706 before end
-- `lib/external-db/recipes/instancias.ts` + routes `PUT /recipes` and `POST /recipes/preview` (admin, audit counts only)
+- `lib/external-db/recipes/instances.ts` + routes `PUT /recipes` and `POST /recipes/preview` (admin, audit counts only)
 - `lib/audit/actions.ts` — `external_db_recipes.updated` and `external_db_recipes.previewed`
 - `lib/mcp/tools/receitas-externas.ts` — tool `crm_consultar_receita` (list/execute, `ctx` organization)
 - `lib/mcp/tools/catalog/receitas-externas.ts` + `index.ts` — catalog entry with `modulo: "banco_externo"`
@@ -279,7 +279,7 @@ filter — and get it wrong.
 
 ### The "Property" model (data only)
 
-`lib/external-db/recipes/modelos-wordpress.ts` — MODEL is **configuration**,
+`lib/external-db/recipes/templates-wordpress.ts` — MODEL is **configuration**,
 not code: it pre-populates the screen and nothing else. "Blank" is the other
 template (no suggested post type: each person's site calls it what they
 flame).
@@ -317,19 +317,19 @@ things her way, and the administrator adjusts it on the screen.
 
 ### What R2 delivers (files)
 
-- `lib/external-db/recipes/wordpress-conteudo.ts` — the recipe: SQL, Zod
+- `lib/external-db/recipes/wordpress-content.ts` — the recipe: SQL, Zod
   of fixed and search, validation of filters against the instance and
   description of filters;
-- `lib/external-db/recipes/modelos-wordpress.ts` — the "Property" model and the
+- `lib/external-db/recipes/templates-wordpress.ts` — the "Property" model and the
   "Blank" (data only);
-- `lib/external-db/recipes/erros.ts` — `ErroDeFiltroDesconhecido`;
-- `lib/external-db/recipes/taxonomia.ts` — no longer knows the fixed set
+- `lib/external-db/recipes/errors.ts` — `ErroDeFiltroDesconhecido`;
+- `lib/external-db/recipes/taxonomy.ts` — no longer knows the fixed set
   of categories (the category becomes a LIST, with the key and taxonomy
   of each);
-- `lib/external-db/recipes/tipos.ts` — the `wordpress` family and the
+- `lib/external-db/recipes/types.ts` — the `wordpress` family and the
   `descreverFiltros`;
-- `lib/external-db/recipes/registro.ts` — the recipe enters the register;
-- `lib/external-db/recipes/instancias.ts` — Zod's motif in 422 becomes
+- `lib/external-db/recipes/record.ts` — the recipe enters the register;
+- `lib/external-db/recipes/instances.ts` — Zod's motif in 422 becomes
   bring the line index;
 - `lib/mcp/tools/receitas-externas.ts` — the list shows the filters for each
   instance, and an invalid filter comes back as a readable error;
@@ -417,14 +417,14 @@ fixos: the CCT is a direct-table model, and the "Blank" model is also
 exists.
 
 ### What changed
-- `lib/external-db/recipes/tipos.ts` — family `tabela-direta` added to `FamiliaReceita`.
-- `lib/external-db/recipes/tabela-direta.ts` — `RECEITA_TABELA_DIRETA` (id `tabela-direta`, family `tabela-direta`): Zod of fixed and search, `tabelas()` = only the table informed, `colunas()` = the mapped columns (lock of sources/columns released — D4), `montar()` with `?` always, identifiers with `quotarIdentificadorMysql`, output nickname quoted, price with `precoNumero`, unknown filter = error (same pattern as `validarFiltrosDaBusca` from R2).
-- `lib/external-db/recipes/modelos-tabela-direta.ts` — model JetEngine CCT (real estate) and "Blank".
-- `lib/external-db/recipes/registro.ts` — the revenue `tabela-direta` recorded in the revenue map.
+- `lib/external-db/recipes/types.ts` — family `tabela-direta` added to `FamiliaReceita`.
+- `lib/external-db/recipes/table-direct.ts` — `RECEITA_TABELA_DIRETA` (id `tabela-direta`, family `tabela-direta`): Zod of fixed and search, `tabelas()` = only the table informed, `colunas()` = the mapped columns (lock of sources/columns released — D4), `montar()` with `?` always, identifiers with `quotarIdentificadorMysql`, output nickname quoted, price with `precoNumero`, unknown filter = error (same pattern as `validarFiltrosDaBusca` from R2).
+- `lib/external-db/recipes/templates-table-direct.ts` — model JetEngine CCT (real estate) and "Blank".
+- `lib/external-db/recipes/record.ts` — the revenue `tabela-direta` recorded in the revenue map.
 - `app/app/integracao-dados/[id]/_components/ReadyMadeRecipes.tsx` — "Add recipe" offers all three recipes; direct table editor with the same components/fields style as R2 + table, id column, title column, "only show when" and "hide when"; model applies with 1 click and asks before deleting what has already been typed.
 - `lib/i18n/dicionario.ts` — new sentences with translation `es` (without repeating key).
 - `lib/mcp/tools/receitas-externas.ts` and catalog — the new recipe appears with the filters that the instance declared (`descreverFiltrosDaInstanciaTabelaDireta`). D8 continues: the trail only keeps count.
-- `lib/external-db/recipes/tabela-direta.unit.test.ts` — unit (SQL, `?` = values, quoting, unknown filter, validator with and without freed table, unfreed column refused).
+- `lib/external-db/recipes/table-direct.unit.test.ts` — unit (SQL, `?` = values, quoting, unknown filter, validator with and without freed table, unfreed column refused).
 - `app/app/integracao-dados/[id]/_components/ReadyMadeRecipes.tabela-direta.test.tsx` — screen (choose recipe, CCT model, edit, PUT).
 - `tests/mysql/receita-tabela-direta.test.ts` — real MySQL 8: real CCT table (`_ID`, `cct_status`, `titulo`, `preco`, `quartos`, `bairro`, `cidade`, `area`, ...) and another different niche table (`carros`); try filters, "only published", "hide" and which neighborhood/city/rooms come out on the line.
 

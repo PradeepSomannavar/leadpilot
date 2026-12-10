@@ -45,7 +45,7 @@ import {
 import {
   type DraftNotice,
   type MotivoDeRecusa,
-} from "@/lib/inbox/rascunho-sugerido";
+} from "@/lib/inbox/draft-suggested";
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import { continuationNotice } from "@/lib/channels/attendant-number";
@@ -60,8 +60,8 @@ import {
 import { cn } from "@/lib/utils";
 import { resolveSharedContact } from "@/lib/messaging/contact-card";
 import { ToolsBar } from "@/components/inbox/composer/FeaturesBar";
-import { type Feature } from "@/lib/inbox/recursos";
-import { readSavedQuickReply } from "@/lib/inbox/resposta-rapida";
+import { type Feature } from "@/lib/inbox/features";
+import { readSavedQuickReply } from "@/lib/inbox/quick-reply";
 import type { Message } from "@/lib/types/messaging";
 import { ScheduledMessagesButton } from "./ScheduledMessages";
 

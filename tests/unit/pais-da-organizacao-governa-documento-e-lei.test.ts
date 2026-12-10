@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as Sentry from "@sentry/nextjs";
 
 import { anonymize, detectResidualPii, piiPatterns } from "@/lib/ai/anonymize";
-import type { CountryProfile } from "@/lib/legal/perfil-do-pais";
+import type { CountryProfile } from "@/lib/legal/country-profile";
 import {
   lawCitation,
   isValidCpf,
@@ -13,7 +13,7 @@ import {
   organizationProfile,
   countryProfile,
   COUNTRY_PROFILES,
-} from "@/lib/legal/perfil-do-pais";
+} from "@/lib/legal/country-profile";
 
 vi.mock("@sentry/nextjs", () => ({ captureMessage: vi.fn() }));
 

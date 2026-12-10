@@ -8,7 +8,7 @@ import { audit } from "@/lib/audit";
 import type { AuditAction } from "@/lib/audit/actions";
 import { ApiError } from "@/lib/api/types";
 import { canonicalPhoneBR, normalizePhoneBR } from "@/lib/channels/phone-variants";
-import { DEFAULT_COUNTRY, organizationProfile } from "@/lib/legal/perfil-do-pais";
+import { DEFAULT_COUNTRY, organizationProfile } from "@/lib/legal/country-profile";
 import {
   phoneMessage,
   PHONE_REGEX,

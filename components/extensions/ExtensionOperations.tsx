@@ -4,9 +4,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
-import { useIdioma } from "@/lib/i18n/IdiomaProvider";
+import { useIdioma } from "@/lib/i18n/LanguageProvider";
 import type { ExtensionOperationView } from "@/lib/extensions/view";
-import { isDowngrade as operationIsDowngrade } from "@/lib/extensions/versao";
+import { isDowngrade as operationIsDowngrade } from "@/lib/extensions/version";
 import { ArrowsClockwise, X } from "@/lib/ui/icons";
 
 import { organizationsWithExtensionEnabled, disabledOrganizations } from "./version-phrases";

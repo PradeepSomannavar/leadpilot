@@ -8,7 +8,7 @@ import {
 import { isAgentServing, type AgentFacts } from "@/lib/ai/agents/in-air";
 import { decideConversationEligibilityViaSupabase } from "@/lib/ai/eligibility/query-supabase";
 import { authorizationTtlMs } from "@/lib/ai/eligibility/gate";
-import { conversationControl } from "@/lib/inbox/comando-da-conversa";
+import { conversationControl } from "@/lib/inbox/command-of-the-conversation";
 import { resolveRoutingByNumber } from "@/lib/routing/decide";
 import { isOnDuty } from "@/lib/routing/eligibility";
 import { loadNumberRule } from "@/lib/routing/worker";

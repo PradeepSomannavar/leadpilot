@@ -3,7 +3,7 @@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import type { WaitSchedule } from "@/lib/followup/espera-no-horario";
+import type { WaitSchedule } from "@/lib/followup/wait-in-time";
 import { useT } from "@/hooks/i18n/useT";
 
 const DAYS = [0, 1, 2, 3, 4, 5, 6] as const;

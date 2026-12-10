@@ -9,7 +9,7 @@ import {
 } from "@/components/channels/ChannelPickerForConversation";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
-import { takeOverConversationOnOpen } from "@/lib/inbox/assumir-conversa-ao-abrir";
+import { takeOverConversationOnOpen } from "@/lib/inbox/take-over-conversation-on-open";
 
 export function OpenConversationAfterSave({ alvo: target }: { alvo: ConversationTarget }) {
   const t = useT();

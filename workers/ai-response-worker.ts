@@ -26,7 +26,7 @@ import {
 } from "@/lib/agent-engine/edge/llm/budget";
 import type { LlmKeySource } from "@/lib/agent-engine/edge/llm/credentials";
 import { computeCost } from "@/lib/ai/cost";
-import { currentSilence } from "@/lib/inbox/comando-da-conversa";
+import { currentSilence } from "@/lib/inbox/command-of-the-conversation";
 import { logInvocation } from "@/lib/ai/log-invocation";
 import { isEligibleForLegacyWorker, needsLegacyRecovery } from "@/lib/ai/agents/in-air";
 import { renderSystemPrompt } from "@/lib/ai/render-system-prompt";

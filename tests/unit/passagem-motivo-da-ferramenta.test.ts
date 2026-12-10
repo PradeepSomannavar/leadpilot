@@ -9,7 +9,7 @@ vi.mock("@/lib/agent-engine/cron/scheduler", () => ({ cancelPendingCronsForLead:
 
 import { applyRequestHumanHandoff } from "@/lib/agent-engine/agent/human-handoff";
 import { cancelPendingCronsForLead } from "@/lib/agent-engine/cron/scheduler";
-import { FRASE_DO_MOTIVO } from "@/lib/escalation/passagem";
+import { FRASE_DO_MOTIVO } from "@/lib/escalation/handoff";
 
 const ids = { tenantId: "org-teste", leadId: "contato-teste", conversationId: "conversa-teste" };
 const queries: Array<{ sql: string; params: readonly unknown[] }> = [];

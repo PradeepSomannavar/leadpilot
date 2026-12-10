@@ -6,7 +6,7 @@ import {
   leadProbability,
   type ForecastStage,
   type LeadDaPrevisao,
-} from "@/lib/leads/previsao";
+} from "@/lib/leads/forecast";
 
 const stageOf = (
   id: string,

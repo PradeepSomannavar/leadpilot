@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { MAX_FOLLOWUP_FLOW_NAME, copyName } from "./nome-da-copia";
+import { MAX_FOLLOWUP_FLOW_NAME, copyName } from "./copies-name";
 
 describe("nomeDaCopia", () => {
   it("first copy gets the English copy suffix", () => {

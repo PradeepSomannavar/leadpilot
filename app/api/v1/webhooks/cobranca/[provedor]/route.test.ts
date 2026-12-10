@@ -13,7 +13,7 @@ const h = vi.hoisted(() => ({
   erro: vi.fn(),
   banco: undefined as unknown as FakeDb,
 }));
-vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: async () => h.ligada }));
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: async () => h.ligada }));
 vi.mock("@/lib/billing/settings", () => ({ webhookSecret: async () => h.segredo }));
 vi.mock("@/lib/billing/providers", () => ({ adapter: () => ({ verificarWebhook: () => h.sinal }) }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({

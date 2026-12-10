@@ -45,7 +45,7 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/customer-service/source", () => ({ observeServiceOrigin: async () => "humano" }));
 
 import { createLeadHandler } from "@/app/api/v1/leads/_handler";
-import { requiredFieldsRejection, validateRequiredFields } from "@/lib/leads/campos-exigidos";
+import { requiredFieldsRejection, validateRequiredFields } from "@/lib/leads/fields-exigidos";
 
 const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const PIPELINE = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";

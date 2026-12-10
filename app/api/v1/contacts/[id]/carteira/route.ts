@@ -14,7 +14,7 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { qualifiedOwner } from "@/lib/portfolio/owner";
 import { verifyOwnership, OUTSIDE_OWNERSHIP_MESSAGE, ownershipResponse } from "@/lib/portfolio/ownership";
-import { recordControlChange } from "@/lib/inbox/atividade-de-comando";
+import { recordControlChange } from "@/lib/inbox/command-activity";
 import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";

@@ -14,7 +14,7 @@ vi.mock("@/app/api/v1/leads/_handler", () => ({
   moveLeadHandler: (...args: unknown[]) => spies.moveLeadHandler(...args),
 }));
 
-vi.mock("@/lib/leads/encerramento", () => ({
+vi.mock("@/lib/leads/closing", () => ({
   closeRequest: (...args: unknown[]) => spies.encerraDemanda(...args),
 }));
 
@@ -23,7 +23,7 @@ vi.mock("@/lib/customer-service/automation-source", () => ({
 }));
 
 import { getAction } from "@/lib/automation/actions";
-import { DEFAULT_CHANGE_REASON } from "@/lib/leads/motivo-da-perda";
+import { DEFAULT_CHANGE_REASON } from "@/lib/leads/loss-reason";
 import { CANONICAL_LOST_REASONS } from "@/lib/schemas/leads";
 import type { ActionCtx } from "@/lib/automation/types";
 

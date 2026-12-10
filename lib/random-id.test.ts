@@ -30,7 +30,7 @@ describe("randomId — UUID v4 inside AND outside secure contexts", () => {
       "o módulo vai ao bundle (CampoDeLogo importa TAMANHO_MAXIMO_DO_LOGO), mas caminhoNovoDoLogo só é chamado em app/api/v1/marca/logo",
     "lib/channels/session-name.ts":
       "nomeDaSessaoNovo só é chamado em lib/channels/connect-*, que cria a sessão pelo servidor",
-    "lib/followup/nome-da-copia.ts":
+    "lib/followup/copies-name.ts":
       "nomeDaCopia só é chamado em app/api/v1/ai/followup-flows/[id]/duplicate e em lib/ai/agents/duplicate (rota de duplicar e server action)",
     "lib/schemas/_validate.ts": "validação de body das rotas de app/api",
   };

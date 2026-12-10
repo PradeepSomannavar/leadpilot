@@ -1,7 +1,7 @@
 
 
 import type pg from "pg";
-import { callRejection } from "@/lib/mcp/desfecho-da-chamada";
+import { callRejection } from "@/lib/mcp/call-outcome";
 import type { ToolSet } from "../edge/llm/run-model-call";
 import type { Logger } from "../obs/logger";
 import type { TurnAgentResolution } from "./resolve-turn-agent";

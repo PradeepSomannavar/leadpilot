@@ -10,7 +10,7 @@ import { ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { pauseEnrollment } from "@/lib/followup/intervencao";
-import { failureResponse } from "@/lib/followup/intervencao-resposta";
+import { failureResponse } from "@/lib/followup/intervencao-reply";
 import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";

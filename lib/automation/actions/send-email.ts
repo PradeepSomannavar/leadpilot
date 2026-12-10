@@ -15,7 +15,7 @@ import {
 } from "@/lib/email/organization-resend";
 import { sendEmail, type EmailDeliveryError } from "@/lib/email/router";
 import { logger } from "@/lib/logger";
-import { recordedRejection } from "@/lib/lgpd/recusa-registrada";
+import { recordedRejection } from "@/lib/lgpd/rejection-recorded";
 import { checkRateLimit, peekRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 
 

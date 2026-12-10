@@ -13,18 +13,18 @@ import { recordActivityFailure } from "@/lib/leads/activity-write-failure";
 import {
   decideLossReason,
   databaseLossReasonRejection,
-} from "@/lib/leads/motivo-da-perda";
-import { PIPELINE_CHANGE_REJECTION } from "@/lib/leads/clonar-para-funil";
-import { stageEntryPosition } from "@/lib/kanban/entrada-na-etapa";
+} from "@/lib/leads/loss-reason";
+import { PIPELINE_CHANGE_REJECTION } from "@/lib/leads/clonar-for-pipeline";
+import { stageEntryPosition } from "@/lib/kanban/entry-in-stage";
 import { modoDeReabertura, recusaReabertura } from "@/lib/leads/reabertura";
-import { hideMetaProofInResponse } from "@/lib/leads/prova-meta-lead-submitted";
+import { hideMetaProofInResponse } from "@/lib/leads/evidence-meta-lead-submitted";
 import {
   fieldsWithAttachment,
   requiredFieldsRejection,
   winReasonRejection,
   pipelineSettings,
   validateRequiredFields,
-} from "@/lib/leads/campos-exigidos";
+} from "@/lib/leads/fields-exigidos";
 import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";

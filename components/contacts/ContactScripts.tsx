@@ -10,8 +10,8 @@ import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useChooseScriptDeal } from "@/hooks/contacts/useChooseScriptDeal";
 import { useContactScripts } from "@/hooks/contacts/useContactScripts";
 import { useT } from "@/hooks/i18n/useT";
-import { statusLabel, statusTone } from "@/lib/followup/eventos-legiveis";
-import type { ScreenDeal } from "@/lib/followup/negocio-do-roteiro";
+import { statusLabel, statusTone } from "@/lib/followup/events-readable";
+import type { ScreenDeal } from "@/lib/followup/script-deal";
 import { ListChecks } from "@/lib/ui/icons";
 
 interface Props {

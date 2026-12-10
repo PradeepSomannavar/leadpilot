@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { composerLockedUntilTakeover } from "@/lib/inbox/bloqueio-ate-assumir";
+import { composerLockedUntilTakeover } from "@/lib/inbox/block-until-take-over";
 
 type Translator = (text: string) => string;
 

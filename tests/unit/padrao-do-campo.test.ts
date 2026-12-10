@@ -8,7 +8,7 @@ import {
   rejectionMessage,
   patternRejections,
   validateFieldPattern,
-} from "@/lib/leads/padrao-do-campo";
+} from "@/lib/leads/field-padrao";
 
 
 const IDADES = {

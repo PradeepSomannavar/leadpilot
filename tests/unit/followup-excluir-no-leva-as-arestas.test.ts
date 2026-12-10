@@ -35,8 +35,8 @@ describe("delete node in follow-up screen", () => {
   it("POSITIVE CONTROL: clipping is the callback body, not the file", () => {
 
 
-    expect(SRC).toMatch(/import \{[^}]*withoutNodeEdges[^}]*\} from "\@\/lib\/followup\/excluir-do-grafo"/);
-    expect(bodyCallback("deleteNode")).not.toContain("from \"@/lib/followup/excluir-do-grafo\"");
+    expect(SRC).toMatch(/import \{[^}]*withoutNodeEdges[^}]*\} from "\@\/lib\/followup\/delete-of-graph"/);
+    expect(bodyCallback("deleteNode")).not.toContain("from \"@/lib/followup/delete-of-graph\"");
     expect(() => bodyCallback("naoExisteEsteCallback")).toThrow(/não achei/);
   });
 });

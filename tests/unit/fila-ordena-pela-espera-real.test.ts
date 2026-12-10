@@ -2,7 +2,7 @@ import { ptBR } from "date-fns/locale";
 import { describe, expect, it } from "vitest";
 
 import { listConversationsHandler } from "@/app/api/v1/conversations/_handler";
-import { conversationWait, waitLabel } from "@/lib/inbox/comando-da-conversa";
+import { conversationWait, waitLabel } from "@/lib/inbox/command-of-the-conversation";
 import { getQueuePositions } from "@/lib/routing/queue";
 
 const T = (hhmm: string): string => `2026-09-16T${hhmm}:00.000Z`;

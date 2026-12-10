@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { pipelineFields } from "@/lib/leads/campos-do-funil";
+import { pipelineFields } from "@/lib/leads/pipeline-fields";
 import type { CustomFieldDef } from "@/lib/schemas/settings";
 
 

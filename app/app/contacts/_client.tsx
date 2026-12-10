@@ -29,8 +29,8 @@ import { SyncPhoneContactsDialog } from "@/components/contacts/SyncPhoneContacts
 import { CUSTOMER_TAG } from "@/lib/contacts/customer";
 import { exportQuery, type ExportFormat } from "@/lib/contacts/export";
 import { roleAtLeast } from "@/lib/auth/types";
-import { PHONE_ADDRESS_BOOK_SOURCE } from "@/lib/leads/origem-do-contato";
-import { type LabelMode } from "@/lib/inbox/marcador-da-conversa";
+import { PHONE_ADDRESS_BOOK_SOURCE } from "@/lib/leads/contact-source";
+import { type LabelMode } from "@/lib/inbox/marker-of-the-conversation";
 import { useActiveOrg, usePermission } from "@/hooks/auth/AuthProvider";
 import { MergeDialog } from "@/components/contacts/MergeDialog";
 import { EmptyContacts } from "@/components/empty";
@@ -45,7 +45,7 @@ const SOURCE_OPTIONS = [
   { value: "import_csv", label: "Imported (CSV)" },
   { value: PHONE_ADDRESS_BOOK_SOURCE, label: "Phone contacts" },
   // The two values ad attribution writes to `contacts.source`
-  // (`PlataformaDeAnuncio` in lib/leads/atribuicao-de-anuncio.ts).
+  // (`PlataformaDeAnuncio` in lib/leads/ad-attribution.ts).
   { value: "meta_ads", label: "Meta ad" },
   { value: "google_ads", label: "Google ad" },
 ];

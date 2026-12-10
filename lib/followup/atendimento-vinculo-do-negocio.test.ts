@@ -6,7 +6,7 @@ import {
   processFlowInbound,
   renderCustomerServiceBlock,
   type CustomerServiceState,
-} from "./atendimento";
+} from "./customer-service";
 import type { FlowEdge, FlowGraph, FlowNode } from "./graph-schema";
 import {
   pinScriptDeal,
@@ -14,7 +14,7 @@ import {
   dealSummary,
   resolveDealLink,
   type DealCandidate,
-} from "./negocio-do-roteiro";
+} from "./script-deal";
 
 const ORG = "org-A";
 const CONTACT = "ct";

@@ -57,7 +57,7 @@ describe("the reason for birth has a translation", () => {
 
   it("the default source is ONE object — not a second copy of the text", () => {
     expect(dealSourceFromChannel(undefined)).toBe(WHATSAPP_SOURCE);
-    const leadBirth = readFileSync("lib/leads/nascimento-do-lead.ts", "utf8");
+    const leadBirth = readFileSync("lib/leads/lead-creation.ts", "utf8");
     expect(leadBirth).toMatch(/const ORIGEM_PADRAO: CreationSource = WHATSAPP_SOURCE;/);
     expect(leadBirth).not.toMatch(/motivo: "primeira mensagem recebida no WhatsApp"/);
   });
@@ -72,8 +72,8 @@ vi.mock("@/lib/channels/post-entry", () => ({
 vi.mock("@/lib/channels/mark-conversation", () => ({
   markConversationWithMessage: vi.fn(async () => {}),
 }));
-vi.mock("@/lib/leads/atribuicao-de-anuncio", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/leads/atribuicao-de-anuncio")>()),
+vi.mock("@/lib/leads/ad-attribution", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/leads/ad-attribution")>()),
   stampContactAttribution: vi.fn(async () => {}),
 }));
 vi.mock("@/lib/ad-platforms/google/atribuicao", () => ({

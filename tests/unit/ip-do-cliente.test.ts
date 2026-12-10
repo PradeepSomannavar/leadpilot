@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { clientIpFromHeaders, clientIpForInet } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders, clientIpForInet } from "@/lib/http/customer-ip";
 
 const FIRST_JUMP = "6.6.6.6";
 const REAL = "203.0.113.7";
@@ -56,10 +56,10 @@ describe("fence — a ruler just for the IP of those who access", () => {
     })
       .split("\n")
       .filter((f) => /\.(ts|tsx)$/.test(f) && !/\.test\.tsx?$/.test(f))
-      .filter((f) => f !== "lib/http/ip-do-cliente.ts");
+      .filter((f) => f !== "lib/http/customer-ip.ts");
     const reading = /\.get\(\s*["'`]x-forwarded-for["'`]\s*\)/i;
     const infratores = files.filter((f) => reading.test(readFileSync(f, "utf8")));
     expect(files.length, "a varredura não achou arquivo nenhum").toBeGreaterThan(100);
-    expect(infratores, "use ipDoCliente(headers) de @/lib/http/ip-do-cliente").toEqual([]);
+    expect(infratores, "use ipDoCliente(headers) de @/lib/http/customer-ip").toEqual([]);
   });
 });

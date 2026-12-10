@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { templateVariablesSchema } from '@/lib/channels/meta/flow-variables';
 
 import { TASK_PRIORITIES } from '@/lib/tasks/tipos';
-import { ehOpDeData, OPS_DE_DATA } from './condicao-por-data';
+import { ehOpDeData, OPS_DE_DATA } from './condition-by-date';
 
 /**
  * Flow graph schema for the follow-up automation system.

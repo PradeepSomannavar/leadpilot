@@ -4,8 +4,8 @@ import { join } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { EXTENSION_PERMISSIONS } from "@/lib/extensions/capacidades";
-import { portName } from "@/lib/extensions/portas-legiveis";
+import { EXTENSION_PERMISSIONS } from "@/lib/extensions/capabilities";
+import { portName } from "@/lib/extensions/entry-points-readable";
 
 const ROOT = join(__dirname, "..", "..");
 

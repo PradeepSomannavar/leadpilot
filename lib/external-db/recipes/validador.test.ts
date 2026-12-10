@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { validateRecipeQuery } from "./validador";
+import { validateRecipeQuery } from "./validator";
 
 const TABLES = ["wp_posts", "wp_postmeta"];
 

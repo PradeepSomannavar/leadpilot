@@ -7,10 +7,10 @@ const { auditSpy, encerraDemandaSpy: closesRequestSpy } = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/audit", () => ({ audit: auditSpy }));
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
-vi.mock("@/lib/leads/encerramento", () => ({ closeRequest: closesRequestSpy }));
+vi.mock("@/lib/leads/closing", () => ({ closeRequest: closesRequestSpy }));
 
-import { undoNotInterested, recordNotInterested } from "@/lib/lgpd/registrar-sem-interesse";
-import { consentWithNotInterested } from "@/lib/lgpd/sem-interesse";
+import { undoNotInterested, recordNotInterested } from "@/lib/lgpd/record-not-interested";
+import { consentWithNotInterested } from "@/lib/lgpd/not-interested";
 
 const ORG = "org-1";
 const CONTACT = "contato-1";

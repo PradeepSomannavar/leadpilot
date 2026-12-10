@@ -12,7 +12,7 @@ const h = vi.hoisted(() => ({
   banco: undefined as unknown as FakeDb,
 }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: h.papel }));
-vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: async () => true }));
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: async () => true }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: async () => ({ allowed: h.taxaOk }) }));
 vi.mock("@/lib/billing/providers", () => ({ adapter: () => ({ cancelarNoFim: h.cancelar }) }));
 vi.mock("@/lib/billing/sync", () => ({ synchronize: h.sincronizar }));

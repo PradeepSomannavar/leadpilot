@@ -150,7 +150,7 @@ third-party text in the prompt has already been rejected in ADR-0003.
 ### 2.4 Concessions
 
 **There is (1a):** `dados.proprios`, on the same consent screen as the other permissions
-(`grep -n 'dados.proprios' lib/extensions/capacidades.ts`).
+(`grep -n 'dados.proprios' lib/extensions/capabilities.ts`).
 
 **Missing (1b):** `contato.ler`, `lead.ler`, `lead.campos.escrever`, `linha_do_tempo.escrever`,
 `tarefa.criar`, `caixa.lancar`, `ia.consultar`, with consent by organization in readable sentences

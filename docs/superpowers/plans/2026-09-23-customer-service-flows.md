@@ -23,13 +23,13 @@ of human and opt-out.
 - Practical test (17 findings, with evidence): `triagem/operacao/prova-fluxos-1130.md`.
 - Owner's decision: docs 61 and 64 of the decision folder (option (a), 09/23 5:30 pm).
 - Author code: `git fetch origin +pull/1130/head:refs/remotes/pr/1130`; the files
-  of the engine are `lib/followup/atendimento.ts`, `lib/followup/captura-do-fluxo.ts`,
+  of the engine are `lib/followup/customer-service.ts`, `lib/followup/flow-capture.ts`,
   `lib/agent-engine/agent/flow-validate.ts` and the flow portion of `inbound-turn.ts`.
 
 ## Global restrictions
 
 - Key: `platform_config.chave = 'MODULO_FLUXOS_DE_ATENDIMENTO'`, value `ligado`/`desligado`;
-  missing or reading error = OFF (`lib/installation/modulos.ts` rule).
+  missing or reading error = OFF (`lib/installation/modules.ts` rule).
 - Off, no new path runs: the shift does not read script, does not call the validator, does not
   starts nothing; the API refuses to create flow `surface='atendimento'` (404, like the external database).
 - Migrations `0394` (and `0395` only if necessary), stamps > `20260923203100`. Every change of
@@ -131,7 +131,7 @@ and the "did the question come out?" after shipping.
 
 ### D7 — The module key
 
-`fluxos_atendimento` in `MODULOS_OPCIONAIS` (`lib/installation/modulos.ts`), line
+`fluxos_atendimento` in `MODULOS_OPCIONAIS` (`lib/installation/modules.ts`), line
 `MODULO_FLUXOS_DE_ATENDIMENTO` in `platform_config` (0341). Without migration: CHECK
 `platform_config.chave` is just format. The switch at `/admin/sistema` enters PR 3,
 along with the screen that uses it — turning it on before then would have nothing to configure.
@@ -240,7 +240,7 @@ of both paths, new invariant of RLS/LGPD. No new screens. Fragment `.changes/`
 
 ### Task 1: the module key
 
-**Files:** Modify `lib/installation/modulos.ts`, `lib/installation/modulos.test.ts`, and what the
+**Files:** Modify `lib/installation/modules.ts`, `lib/installation/modules.test.ts`, and what the
 `tsc` apontar como `Record<ModuloOpcional, …>` exaustivo (ex.: `lib/navigation/*`,
 `lib/mcp/tools/catalog/*`).
 
@@ -301,8 +301,8 @@ drop the version without `coletando`, for `update.sh` to change the constraint o
 ### Task 3: graph — nodes `collect`/`skill`, `settings`, `ao_finalizar`, publish per surface
 
 **Files (autor, port):** `lib/followup/graph-schema.ts`, `lib/followup/graph-mappers.ts`,
-`lib/followup/eventos-legiveis.ts`, `lib/followup/node-handlers.ts` (collect/skill = falha
-on the clock: they never get there, D2), `lib/followup/vocabulario.ts`, `lib/followup/api-schemas.ts`
+`lib/followup/events-readable.ts`, `lib/followup/node-handlers.ts` (collect/skill = falha
+on the clock: they never get there, D2), `lib/followup/vocabulary.ts`, `lib/followup/api-schemas.ts`
 (`FOLLOWUP_FLOW_SURFACES` + `surface` opcional no create), `lib/followup/validate-publish.ts`.
 **Files (ours):** route `app/api/v1/ai/followup-flows/route.ts` (create with
 `surface='atendimento'` only with the key on, otherwise 404) and `…/[id]/publish/route.ts`
@@ -321,9 +321,9 @@ valid; `select` no opt-out option; service with `wait` refuses with
 condition in service refusal.
 - [ ] Author's commit (port) + our commit (two-way surface, route, enroll).
 
-### Task 4: o motor do roteiro (`lib/followup/atendimento.ts`)
+### Task 4: o motor do roteiro (`lib/followup/customer-service.ts`)
 
-**Files:** Create `lib/followup/atendimento.ts` (port reescrito), `lib/followup/captura-do-fluxo.ts`
+**Files:** Create `lib/followup/customer-service.ts` (port reescrito), `lib/followup/flow-capture.ts`
 (almost literal port) and its tests.
 
 **Interfaces (Produces):**
@@ -401,7 +401,7 @@ use `routed.flowPointerId` at that same point.
 
 Covered by the migration (Task 2) and proven in the Task 8 invariant. The payload without value is
 surrounded by TYPE (`PayloadDoEvento` has no value field) and by the trail test in
-`lib/followup/atendimento.test.ts`; the display of new functions is monitored by the
+`lib/followup/customer-service.test.ts`; the display of new functions is monitored by the
 `tests/invariants/hardening-definer-varredura.test.ts` that already exists.
 
 ### Task 8: new invariant (runs on `test:db` of the CI)
@@ -451,7 +451,7 @@ of the option) — "motorcycle worth around 15 thousand" does not become "Other"
 5. **Engine minors.** End completed records `outcome='converted'` and not "Exhausted"
    (only sold out when a question is sold out); chain ignores the script itself and says
    why no publish; the selector does not offer the route itself.
-6. **Log without PII as a fence.** Test that scans `lib/followup/atendimento.ts`,
+6. **Log without PII as a fence.** Test that scans `lib/followup/customer-service.ts`,
    `roteiro-no-turno.ts` and `flow-validate.ts` and fail `log.*` with `texto`/`valor`.
 
 ## PR 2 — how it was executed (branch `feat/fluxos-atendimento-consertos`)
@@ -525,7 +525,7 @@ graph). The e2e spec reproduces the shift with engine functions, without worker 
 | cycle A → B → A | publish rejects a chain that returns to the script | `validate-publish.test.ts`, `tests/api/followup-flows.test.ts` |
 
 They remain for PR 4: the list cache when duplicating; the router edge → turn on the map
-`roteiros-de-atendimento`; reading repeated at `lib/followup/editar.ts`; the cycle that a
+`roteiros-de-atendimento`; reading repeated at `lib/followup/edit.ts`; the cycle that a
 ROLLBACK version would close (the fix only checks in the publication); the INSERT of
 `ai_router_members.flow_pointer_id` against real Postgres (the PR 3 test is via the route with
 fake database).

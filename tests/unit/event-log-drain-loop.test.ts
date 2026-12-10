@@ -6,7 +6,7 @@ import {
   _resetWorkSignal,
   wakeEventLogLoop,
   createWorkSignal,
-} from '@/lib/event-log/sinal-de-trabalho';
+} from '@/lib/event-log/work-signal';
 
 const drainEventLog = vi.fn();
 const ensureHandlersRegistered = vi.fn();

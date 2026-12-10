@@ -16,7 +16,7 @@ import {
   scriptSchema,
 } from "@/lib/cold-call/rules";
 import { ifColdCallDisabled } from "@/lib/cold-call/module";
-import { idBatches } from "@/lib/kanban/selecao";
+import { idBatches } from "@/lib/kanban/selection";
 import { translate } from "@/lib/i18n/dicionario";
 import { posicaoEntre, pipelineSlug } from "@/lib/pipelines/pipeline-editing";
 import { createClient } from "@/lib/supabase/server";

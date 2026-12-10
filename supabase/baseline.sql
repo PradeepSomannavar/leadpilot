@@ -17665,7 +17665,7 @@ grant  execute on function public.fn_conversation_assign(uuid, uuid, uuid, text,
 -- `tests/invariants/comando-da-conversa-espelha-o-ts.test.ts` — produto cartesiano
 -- do espaço de entrada inteiro (o domínio de `status` é lido de `pg_constraint`,
 -- não digitado), comparado caso a caso com `comandoDaConversa()` de
--- `lib/inbox/comando-da-conversa.ts`. Status novo no CHECK que o corpus não cubra
+-- `lib/inbox/command-of-the-conversation.ts`. Status novo no CHECK que o corpus não cubra
 -- REPROVA, em vez de sair da conta em silêncio.
 --
 -- ## Duas funções, e a separação tem motivo
@@ -17703,7 +17703,7 @@ as $fn_comando$
 $fn_comando$;
 
 comment on function public.fn_comando_da_conversa(text, uuid, timestamptz, boolean, boolean, timestamptz)
-  is 'Quem manda na conversa. Espelho SQL de comandoDaConversa() (lib/inbox/comando-da-conversa.ts); as duas são casadas por tests/invariants/comando-da-conversa-espelha-o-ts.test.ts.';
+  is 'Quem manda na conversa. Espelho SQL de comandoDaConversa() (lib/inbox/command-of-the-conversation.ts); as duas são casadas por tests/invariants/comando-da-conversa-espelha-o-ts.test.ts.';
 
 create or replace function public.comando_da_conversa(c public.conversations)
 returns text
@@ -23443,7 +23443,7 @@ begin
  -- automática não sai dela. Vale para o worker de rodízio e para o handoff da IA,
  -- que entram por esta função; a atribuição MANUAL não passa aqui de propósito.
  -- Módulo `setores` desligado ⇒ a fila não manda (mesma leitura de
- -- lib/installation/modulos.ts: só `ligado` liga). Quem liga, usa e desliga não
+ -- lib/installation/modules.ts: só `ligado` liga). Quem liga, usa e desliga não
  -- fica com a fila velha gravada restringindo o rodízio sem tela que a mostre.
  if c.sector_id is not null
   and exists(select 1 from public.platform_config pc where pc.chave='MODULO_SETORES' and pc.valor='ligado')
@@ -26189,7 +26189,7 @@ revoke execute on function public.fn_recalcular_cliente_do_contato(uuid, uuid, b
 --     que a tela chama de "Somente leitura" — da PRÓPRIA organização gravava
 --     `first_service_at = '2019-01-01'` e devolvia `UPDATE 1`. Isso é "Cliente
 --     desde 2019" forjado; é o lead daquele contato passando a nascer no funil
---     de clientes (`lib/leads/nascimento-do-lead.ts` lê exatamente essa
+--     de clientes (`lib/leads/lead-creation.ts` lê exatamente essa
 --     coluna); e é `contact.tag_added` silenciado para sempre naquele contato,
 --     porque `client_recognized_at` nunca volta a null. O limite multi-tenant
 --     não caía — nada disso alcança outra organização —, mas dentro do tenant o
@@ -28004,7 +28004,7 @@ comment on column public.organizations.country is
   'O país DA ORGANIZAÇÃO (ISO-3166 alpha-2, maiúsculas; null = Brasil), de onde saem o rótulo e a '
   'validação do documento do contato, a lei citada no PDF de acesso ao titular, o calendário de dias '
   'úteis do prazo desse direito e os padrões de dado pessoal que o anonimizador redige antes de a '
-  'conversa ir para o modelo. Resolvido por lib/legal/perfil-do-pais.ts — nenhuma rota lê esta coluna '
+  'conversa ir para o modelo. Resolvido por lib/legal/country-profile.ts — nenhuma rota lê esta coluna '
   'inline, pela mesma razão escrita em lib/catalog/org-currency.ts: duas leituras divergem no dia em '
   'que uma ganhar fallback e a outra não, e aqui a divergência prometeria a lei de um país com o prazo '
   'de outro. Sem default e sem backfill: null é o perfil brasileiro, o comportamento de antes da 0277. '
@@ -30347,7 +30347,7 @@ create table if not exists public.passagens_de_atendimento (
                      'legado_juridico','legado_etapa','legado_confianca','legado_teto',
                      'mcp_externo','runtime_nativo')),
   -- WHY it left automatic mode. This becomes a PHRASE on screen — the code is never
-  -- shown to a person (`lib/escalation/passagem.ts` → `FRASE_DO_MOTIVO`).
+  -- shown to a person (`lib/escalation/handoff.ts` → `FRASE_DO_MOTIVO`).
   motivo_codigo    text not null check (motivo_codigo in (
                      'requested_human','suspected_optout','orcamento_de_ia','low_sentiment',
                      'low_confidence','critical_stage','legal_mention','refund_mention',
@@ -30370,7 +30370,7 @@ create table if not exists public.passagens_de_atendimento (
   content          text,
 
   -- Structured, for the card's numbered list. It is NOT "loose free text": it is
-  -- validated by `tentativasDaPassagemSchema` (Zod, `lib/escalation/passagem.ts`)
+  -- validated by `tentativasDaPassagemSchema` (Zod, `lib/escalation/handoff.ts`)
   -- BEFORE insert and read by a typed parser, never a raw path — the CHECK here
   -- guarantees only the outer shape, because that is what a CHECK can guarantee.
   tentativas       jsonb not null default '[]'::jsonb
@@ -31153,7 +31153,7 @@ create table if not exists public.entregas_de_aviso_de_caso (
   channel_session_id  uuid references public.channel_sessions(id) on delete set null,
   status              text not null default 'pendente',
   tentativas          smallint not null default 0,
-  -- CLOSED vocabulary (lib/escalation/vocabulario-do-aviso.ts), never the
+  -- CLOSED vocabulary (lib/escalation/notice-vocabulary.ts), never the
   -- provider's message: this is what the screen reads and the Central translates.
   erro_codigo         text,
   -- Raw transport text, truncated. The ONLY column in this table capable of
@@ -32511,7 +32511,7 @@ grant  execute on function public.fn_atrito_metrics(uuid, timestamptz, timestamp
 --
 -- O QUE MUDA
 --
--- 1. Permissões viram conjunto fechado, o mesmo de `lib/extensions/capacidades.ts`: lista não
+-- 1. Permissões viram conjunto fechado, o mesmo de `lib/extensions/capabilities.ts`: lista não
 --    vazia, sem repetição, sem valor desconhecido. A mesma regra dos dois lados.
 -- 2. As cinco chaves de loja passam a ser aceitas NO CATÁLOGO. No manifesto continuam
 --    recusadas: o pacote descreve o que faz, o catálogo revisado descreve de quem é.
@@ -39307,7 +39307,7 @@ comment on column public.messages.sent_on_behalf_of_user_id is
 -- já cobre a linha de `crm_leads`. SEM CHECK e SEM trigger de propósito: a
 -- obrigatoriedade é opt-in por funil (`settings.won_reason_required`) e o
 -- vocabulário é `settings.won_reasons`, ambos decididos no servidor
--- (`lib/leads/campos-exigidos.ts`) — uma CHECK aqui tornaria o motivo exigido
+-- (`lib/leads/fields-exigidos.ts`) — uma CHECK aqui tornaria o motivo exigido
 -- para todo install, inclusive os que nunca cadastraram lista nenhuma. A CHECK
 -- da PERDA (`crm_leads_lost_reason_required`) é de outra issue (#917) e não
 -- muda. Idempotente porque o `update.sh` do clone re-executa este bloco a cada
@@ -39316,7 +39316,7 @@ alter table public.crm_leads
   add column if not exists won_reason text;
 
 comment on column public.crm_leads.won_reason is
-  'Motivo do ganho (issue #1536, migration 0420): por que este negócio foi fechado como ganho. null quando ninguém informou. Texto livre por padrão; settings.won_reasons do funil transforma em lista e settings.won_reason_required liga a obrigatoriedade — as duas decididas no servidor (lib/leads/campos-exigidos.ts), nunca por CHECK: o ganho não tinha exigência nenhuma antes e não pode ganhar uma para o install inteiro.';
+  'Motivo do ganho (issue #1536, migration 0420): por que este negócio foi fechado como ganho. null quando ninguém informou. Texto livre por padrão; settings.won_reasons do funil transforma em lista e settings.won_reason_required liga a obrigatoriedade — as duas decididas no servidor (lib/leads/fields-exigidos.ts), nunca por CHECK: o ganho não tinha exigência nenhuma antes e não pode ganhar uma para o install inteiro.';
 
 -- ---- publicar agente com o provedor personalizado (migration 0418, #1642) ----
 -- Para `custom`, o modelo é conferido na lista que o PRÓPRIO endpoint devolveu
@@ -40964,7 +40964,7 @@ notify pgrst, 'reload schema';
 
 -- ---- E1: followup automatico ao enviar (migration 0470) ----
 -- Onda E1 da spec de Propostas (2026-09-24): N2 (a proposta ENVIADA agenda um
--- retorno automático via lib/followup/retorno-crm.ts). `retorno_id` guarda QUAL
+-- retorno automático via lib/followup/return-crm.ts). `retorno_id` guarda QUAL
 -- retorno foi agendado, para cancelá-lo se o cliente decidir (aceita/recusada)
 -- antes da data marcada. `on delete set null`: se a linha do cron sumir, a
 -- proposta continua íntegra (o retorno já disparou ou foi cancelado por fora).
@@ -42203,7 +42203,7 @@ create table if not exists public.channel_session_groups (
 alter table public.channel_session_groups enable row level security;
 
 -- Só o service role ESCREVE (decidido na revisão final): o único escritor
--- legítimo é a API (`lib/groups/servico.ts`), que confirma o filtro do WhatsApp
+-- legítimo é a API (`lib/groups/service.ts`), que confirma o filtro do WhatsApp
 -- antes de gravar e audita. Uma policy de escrita para gerente deixava o
 -- PostgREST ligar grupo sem filtro e sem auditoria, ou apontar
 -- `conversation_id` para uma conversa 1:1 (e a mensagem do grupo emitiria
@@ -42694,7 +42694,7 @@ grant execute on function public.fn_lgpd_cascade_redact_contact(uuid,uuid,uuid) 
 -- ambígua). Funções `language sql` não registram dependência, então o drop não
 -- arrasta `comando_da_conversa(c)`, que é recriada logo abaixo passando
 -- `c.is_group`. Espelho TS: `comandoDaConversa()` em
--- lib/inbox/comando-da-conversa.ts, casados por
+-- lib/inbox/command-of-the-conversation.ts, casados por
 -- tests/invariants/comando-da-conversa-espelha-o-ts.test.ts.
 drop function if exists public.fn_comando_da_conversa(text, uuid, timestamptz, boolean, boolean, timestamptz);
 create or replace function public.fn_comando_da_conversa(
@@ -42725,7 +42725,7 @@ as $fn_comando$
 $fn_comando$;
 
 comment on function public.fn_comando_da_conversa(text, uuid, timestamptz, boolean, boolean, timestamptz, boolean)
-  is 'Quem manda na conversa. Espelho SQL de comandoDaConversa() (lib/inbox/comando-da-conversa.ts); as duas são casadas por tests/invariants/comando-da-conversa-espelha-o-ts.test.ts. Grupo sem dono é aguardando (migration 0482).';
+  is 'Quem manda na conversa. Espelho SQL de comandoDaConversa() (lib/inbox/command-of-the-conversation.ts); as duas são casadas por tests/invariants/comando-da-conversa-espelha-o-ts.test.ts. Grupo sem dono é aguardando (migration 0482).';
 
 -- `comando_da_conversa` segue a forma da 0404 (issue #1571, upstream):
 -- SECURITY DEFINER para a contagem das abas não reavaliar a RLS de `contacts`
@@ -48002,7 +48002,7 @@ alter table public.organizations
 
 -- ── B. a chave e o limite ────────────────────────────────────────────────────
 -- A régua SQL de "a cobrança está ligada": só `ligado` liga, como em
--- lib/installation/modulos.ts (linha ausente ou outro valor = desligada).
+-- lib/installation/modules.ts (linha ausente ou outro valor = desligada).
 create or replace function public.fn_cobranca_ligada()
 returns boolean
 language sql
@@ -51079,7 +51079,7 @@ grant execute on function public.fn_definir_carteira_do_cliente(uuid, uuid, uuid
 --   * é tudo ou nada: o recibo diz "passou" ou "não passou", nunca "algumas".
 --
 -- "Aberta" é a mesma lista da 9039 e de `STATUS_ENCERRADOS`
--- (`lib/inbox/comando-da-conversa.ts`): o complemento de closed/archived/resolved.
+-- (`lib/inbox/command-of-the-conversation.ts`): o complemento de closed/archived/resolved.
 
 create or replace function public.fn_passar_conversas_do_contato(
   p_org uuid,
@@ -51974,7 +51974,7 @@ comment on column public.lgpd_requests.export_claimed_at is
 -- ponto já é o rótulo novo.
 --
 -- O FORMATO (`Cliente Anonimizado #` + 8 dígitos hexadecimais) não muda: o
--- prefixo é o que `lib/escalation/texto-do-aviso.ts` usa para não cortar o rótulo
+-- prefixo é o que `lib/escalation/notice-text.ts` usa para não cortar o rótulo
 -- no primeiro token, e o regex de 8 hex casava com o sufixo novo também.
 --
 -- ─── `messages.external_id` ─────────────────────────────────────────────────────────────────
@@ -63533,13 +63533,13 @@ do $f$ begin perform public.fn_aplicar_travas_de_suporte(); end $f$;
 -- passa por esse ramo), ESTA função, que é quem o
 -- painel do Inbox dispara (`components/inbox/CRMSidePanel.tsx` → ação "move"
 -- em `POST /api/v1/leads/bulk` → `fn_mover_leads_em_lote`), e o nascimento
--- pela conversa (`lib/leads/nascimento-do-lead.ts` → `fn_nascer_lead_da_conversa`,
+-- pela conversa (`lib/leads/lead-creation.ts` → `fn_nascer_lead_da_conversa`,
 -- direto ou por `fn_nascer_lead_da_mensagem`), cujo insert nem citava a coluna
 -- e caía no DEFAULT 1000. Esse quarto é o que a issue nomeia primeiro ("quando
 -- uma conversa é iniciada"); com só os três primeiros no topo, o card nascido
 -- da conversa ficaria ABAIXO de todos os que entraram pelos outros caminhos.
 -- Fora do banco, o mesmo PR leva ao topo os dois caminhos TypeScript que
--- ainda gravavam o fim: o encerramento (`lib/leads/encerramento.ts` — `/win`,
+-- ainda gravavam o fim: o encerramento (`lib/leads/closing.ts` — `/win`,
 -- `/lose`, clone, retenção) e o "Mover para…"/seletor do dossiê do quadro.
 --
 -- Medido no Postgres local, numa coluna com três cards (1000, 2000, 3000),
@@ -63551,7 +63551,7 @@ do $f$ begin perform public.fn_aplicar_travas_de_suporte(); end $f$;
 -- O piso passa a ser o TOPO: `min(position_in_stage) − 1000` por card, na
 -- ordem do lote. É a mesma régua que a resposta rápida já usa desde a 0729
 -- ("a resposta NOVA nasce no topo — um passo acima da primeira") e a mesma que
--- o TypeScript passou a aplicar em `lib/kanban/entrada-na-etapa.ts`. Só a
+-- o TypeScript passou a aplicar em `lib/kanban/entry-in-stage.ts`. Só a
 -- ponta muda: continua UM `return query execute`, as posições continuam
 -- DISTINTAS entre os cards do lote (a razão de existir da 0209 — `midpoint`
 -- empata em NaN quando dois vizinhos têm o mesmo número) e a contagem continua
@@ -67711,7 +67711,7 @@ begin
   -- pessoa pode ser cliente da própria empresa (agência em que a equipe viaja
   -- pela agência). O número dela não vira INTERNO: o aviso sai e o que chega
   -- dele continua virando contato, conversa e atendimento — é a regra de
-  -- `lib/escalation/numero-interno-de-aviso.ts`, que lê `whatsapp_e164` para
+  -- `lib/escalation/internal-notice-number.ts`, que lê `whatsapp_e164` para
   -- saber disto. Perguntar "as mensagens dele vão parar de chegar?" seria
   -- perguntar sobre uma consequência que NÃO acontece neste modo, então a
   -- pergunta não é feita — e a resposta volta para a rota, que a registra.
@@ -68002,7 +68002,7 @@ begin
   -- pessoa pode ser cliente da própria empresa (agência em que a equipe viaja
   -- pela agência). O número dela não vira INTERNO: o aviso sai e o que chega
   -- dele continua virando contato, conversa e atendimento — é a regra de
-  -- `lib/escalation/numero-interno-de-aviso.ts`, que lê `whatsapp_e164` para
+  -- `lib/escalation/internal-notice-number.ts`, que lê `whatsapp_e164` para
   -- saber disto. Perguntar "as mensagens dele vão parar de chegar?" seria
   -- perguntar sobre uma consequência que NÃO acontece neste modo, então a
   -- pergunta não é feita — e a resposta volta para a rota, que a registra.
@@ -70303,7 +70303,7 @@ grant execute on function public.fn_passar_conversas_do_contato(uuid, uuid, uuid
 -- `comando_da_conversa(c)` devolvia `automatico` para TODA conversa sem dono e
 -- sem trava, sem perguntar se a organização tem atendimento automático de pé. O
 -- TypeScript pergunta (`comandoDaConversa`, `automaticoDaOrg === false` →
--- `ninguem`, lib/inbox/comando-da-conversa.ts:249), e a Fila compensava no
+-- `ninguem`, lib/inbox/command-of-the-conversation.ts:249), e a Fila compensava no
 -- SERVIDOR (`comandosDaFila` pedia `aguardando` E `automatico`). As funções do
 -- BANCO que decidem pelo comando, não: `fn_definir_carteira_do_cliente` (#3642),
 -- `fn_conversa_que_continua` e a adoção de `fn_conversation_assign` filtram
@@ -70633,7 +70633,7 @@ create table if not exists public.crm_materiais (
 comment on table public.crm_materiais is
   'Material pronto da empresa (catálogo em PDF, tabela de preços, ficha) que o agente envia na conversa pelo caminho de mídia do handler (#4129). NÃO entra no RAG: é enviado, não lido. A tela de cadastro fica para a fatia seguinte.';
 comment on column public.crm_materiais.storage_path is
-  'Caminho em storage/crm-materiais, sempre <organization_id>/<uuid>.<ext>. Quem lê confere o prefixo (lib/materials/materiais.ts) e o CHECK repete a regra no banco: a cópia por service role não tem RLS.';
+  'Caminho em storage/crm-materiais, sempre <organization_id>/<uuid>.<ext>. Quem lê confere o prefixo (lib/materials/materials.ts) e o CHECK repete a regra no banco: a cópia por service role não tem RLS.';
 comment on column public.crm_materiais.quando_enviar is
   'A frase que o modelo lê na descrição de send_message ao lado do id: em que situação este material deve ser enviado (#4129).';
 
@@ -70979,7 +70979,7 @@ as $campo$
 $campo$;
 
 comment on function public.automatico_da_conversa(public.conversations)
-  is 'Campo calculado exposto pelo PostgREST: há agente que vai responder ESTA conversa? Alimenta o espelho TypeScript (comandoDaConversa, lib/inbox/comando-da-conversa.ts) para a tela não recalcular a mesma pergunta com outra régua. Issue #4012.';
+  is 'Campo calculado exposto pelo PostgREST: há agente que vai responder ESTA conversa? Alimenta o espelho TypeScript (comandoDaConversa, lib/inbox/command-of-the-conversation.ts) para a tela não recalcular a mesma pergunta com outra régua. Issue #4012.';
 
 revoke execute on function public.automatico_da_conversa(public.conversations) from public, anon;
 grant  execute on function public.automatico_da_conversa(public.conversations) to authenticated, service_role;
@@ -76029,7 +76029,7 @@ create unique index if not exists job_queue_historico_analise_unica_idx
 -- `is_personal`; mais a LGPD (`is_anonymized`, ficha fundida) e a recusa
 -- REGISTRADA de `consent.automated_service` (o atendimento por IA) ou
 -- `consent.profiling` (perfilamento, que é o que esta análise faz), nos dois
--- formatos de `lib/lgpd/recusa-registrada.ts` — `declined_at` da captação e
+-- formatos de `lib/lgpd/rejection-recorded.ts` — `declined_at` da captação e
 -- `granted: false` da ficha. Ausência de consentimento NÃO é recusa.
 -- `force_human` fica fora de propósito: é a conversa com a equipe (#3310), não
 -- um pedido do contato, e a análise não fala com ninguém.
@@ -78441,7 +78441,7 @@ grant execute on function public.fn_agencia_criar_cliente(uuid,uuid,text,text) t
 --                                the "Voltar à agência" banner would appear with its
 --                                button pointing to a route returning 404;
 --   · `fn_create_tenant_with_owner` → enablement during global creation is refused.
--- Only the value `ligado` enables it (the same rule as `lib/installation/modulos.ts`).
+-- Only the value `ligado` enables it (the same rule as `lib/installation/modules.ts`).
 create or replace function public.fn_agencias_ligado()
 returns boolean language sql stable security definer set search_path=public,pg_temp as $$
  select exists(select 1 from public.platform_config where chave='MODULO_AGENCIAS' and valor='ligado');
@@ -81267,7 +81267,7 @@ end $$;
 -- means "this stage has no calibrated probability" — reported separately by the forecast
 -- rule ("no probability" bucket), never silently disappearing as
 -- zero. `is_won`/`is_lost` count as 100 and 0 in the rule
--- (`lib/leads/previsao.ts`), not stored: storing here would be a second place
+-- (`lib/leads/forecast.ts`), not stored: storing here would be a second place
 -- where the same truth could diverge.
 alter table public.crm_stages
   add column if not exists win_probability smallint;
@@ -81283,7 +81283,7 @@ alter table public.crm_stages
 --
 -- Per-stage flag, disabled by default: a deal ENTERING a marked stage
 -- opens a notification in Central (kind `other`, ref `lead`, button «Abrir negócio»).
--- Read by `lib/leads/aviso-de-etapa.handler.ts`, on the event
+-- Read by `lib/leads/stage-notice.handler.ts`, on the event
 -- `lead.stage_changed`. Additive and idempotent: column with default, no
 -- existing rows to correct first.
 alter table public.crm_stages
@@ -81725,7 +81725,7 @@ alter table public.channel_knobs
 --
 -- The key is (organization, kind, TITLE): `event_dead` has two families that
 -- must coexist open in the same organization (AI that stopped
--- replying and media/automation — `lib/event-log/aviso-de-evento-morto.ts`),
+-- replying and media/automation — `lib/event-log/dead-letter-event-notice.ts`),
 -- so (organization, kind) alone would reject the second. The predicate is PARTIAL
 -- (`where status = 'open'`): in the key, `status` would keep ONE resolved row
 -- forever and reopening would die on the second cycle. Scope only `event_dead`
@@ -82454,7 +82454,7 @@ $pedido_sem_conector$;
 -- `ai_opt_out` starts disabled: a new contact is served by AI until someone
 -- enables it. Intentionally separate from `force_human` (handoff lock, cleared on
 -- return): returning control MUST NOT clear this flag.
--- manifest: **Contato "sempre atendimento humano" nasce no banco (issue 2379): `contacts.ai_opt_out` com default desligado e índice parcial — a marca PERMANENTE, separada da trava de handoff.** A devolução automática (`lib/escalation/retomada.ts`, cron `handoff-devolucao`) limpava `contacts.force_human` e trazia a conversa de volta para a IA sem ninguém decidir; a coluna nova é o que ela passa a consultar antes de mexer em qualquer coisa. Quem marcou/quando fica na auditoria, sem coluna extra (mesma decisão do `is_personal`, spec 21 §3.6). Idempotente: `add column if not exists`, `create index if not exists`. Apêndice espelhado no fim do `baseline.sql`; `MANIFEST.md` é histórico e não recebe linha.
+-- manifest: **Contato "sempre atendimento humano" nasce no banco (issue 2379): `contacts.ai_opt_out` com default desligado e índice parcial — a marca PERMANENTE, separada da trava de handoff.** A devolução automática (`lib/escalation/resume.ts`, cron `handoff-devolucao`) limpava `contacts.force_human` e trazia a conversa de volta para a IA sem ninguém decidir; a coluna nova é o que ela passa a consultar antes de mexer em qualquer coisa. Quem marcou/quando fica na auditoria, sem coluna extra (mesma decisão do `is_personal`, spec 21 §3.6). Idempotente: `add column if not exists`, `create index if not exists`. Apêndice espelhado no fim do `baseline.sql`; `MANIFEST.md` é histórico e não recebe linha.
 
 -- 0624 — the permanent "always human service" lock (issue 2379).
 --
@@ -82906,14 +82906,14 @@ notify pgrst, 'reload schema';
 -- (right after `create table public.passagens_de_atendimento`), not here:
 -- rebuilding the constraint in a second block is what
 -- `tests/unit/baseline-constraint-reconstruida.test.ts` rejects. Counterpart to
--- `MOTIVOS_DA_PASSAGEM`/`FRASE_DO_MOTIVO` in `lib/escalation/passagem.ts`.
+-- `MOTIVOS_DA_PASSAGEM`/`FRASE_DO_MOTIVO` in `lib/escalation/handoff.ts`.
 
 -- ---- `restricao_comercial` handover reason (migration 9363) ----
 -- Same design as `verificacao_manual` above: the value was added to the SINGLE
 -- `passagens_de_atendimento_motivo_codigo_check` block and the inline `create
 -- table` CHECK, not here — rebuilding the constraint in a second block is what
 -- `tests/unit/baseline-constraint-reconstruida.test.ts` rejects. Counterpart to
--- `MOTIVOS_DA_PASSAGEM`/`FRASE_DO_MOTIVO` in `lib/escalation/passagem.ts`.
+-- `MOTIVOS_DA_PASSAGEM`/`FRASE_DO_MOTIVO` in `lib/escalation/handoff.ts`.
 
 -- ---- external database engine and test warning (migration 0691) ----
 alter table public.external_db_connections
@@ -83067,7 +83067,7 @@ end $$;
 --
 -- The card capture now reaches is the CONTACT'S OPEN DEAL in the source's
 -- pipeline — the same one the `create_or_move_lead` action already looks for with the contact
--- trigger since #958 (`lib/leads/negocio-aberto-do-contato.ts`). One query
+-- trigger since #958 (`lib/leads/open-contact-deal.ts`). One query
 -- serves both consumers, and its supporting index already exists
 -- (`idx_crm_leads_org_contact`, on `organization_id` + `contact_id`): no
 -- new structure is needed, and two implementations of the same question diverge

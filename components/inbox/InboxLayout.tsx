@@ -9,14 +9,14 @@ import { useBulkConversations, type BulkAction } from "@/hooks/inbox/useBulkConv
 import { useBulkSelection } from "@/hooks/inbox/useBulkSelection";
 import { windowState } from "@/lib/channels/window";
 import { rejectsVoiceNote } from "@/lib/channels/capabilities";
-import { closedWindowReason, contactReason } from "@/lib/inbox/motivo-do-envio-bloqueado";
-import { composerLockedUntilTakeover } from "@/lib/inbox/bloqueio-ate-assumir";
+import { closedWindowReason, contactReason } from "@/lib/inbox/send-block-reason";
+import { composerLockedUntilTakeover } from "@/lib/inbox/block-until-take-over";
 import { ClosedWindowNotice } from "@/components/inbox/ClosedWindowNotice";
 import { OfflineNumber } from "@/components/inbox/NumberOffline";
 import { useClaimConversation } from "@/hooks/inbox/useClaimConversation";
 import { useCloseConversation } from "@/hooks/inbox/useCloseConversation";
 import { useMarkAsRead } from "@/hooks/inbox/useMarkAsRead";
-import { saveRememberedFilters, readRememberedFilters } from "@/lib/inbox/filtros-lembrados";
+import { saveRememberedFilters, readRememberedFilters } from "@/lib/inbox/filters-lembrados";
 import {
   useConversationsRealtime,
   type ConversationsFilters,
@@ -34,7 +34,7 @@ import { ConversationHeader } from "./ConversationHeader";
 import { StartConversationButton } from "./DashboardStartConversation";
 import { RetentionNotice } from "./RetentionNotice";
 import { CRMSidePanel } from "./CRMSidePanel";
-import type { SidebarModule } from "@/lib/inbox/modulos-da-lateral";
+import type { SidebarModule } from "@/lib/inbox/sidebar-modules";
 import type { Message as ConversationMensagem } from "@/lib/types/messaging";
 import { InboxKeyboardShortcuts } from "./InboxKeyboardShortcuts";
 
@@ -46,10 +46,10 @@ import { CaretLeft, ChatCircle, IdentificationCard, MagnifyingGlass, X } from "@
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
-import { queueControls } from "@/lib/inbox/comando-da-conversa";
+import { queueControls } from "@/lib/inbox/command-of-the-conversation";
 import { toggleContactPanel } from "@/app/actions/inbox/toggleContactDashboard";
-import type { DraftNotice } from "@/lib/inbox/rascunho-sugerido";
-import { isSearchWorthQuerying } from "@/lib/inbox/termo-de-busca";
+import type { DraftNotice } from "@/lib/inbox/draft-suggested";
+import { isSearchWorthQuerying } from "@/lib/inbox/search-term";
 import { useAutomationEnabled } from "@/hooks/ai/useAutomaticActive";
 import { useVisibleHeight } from "@/lib/ui/altura-visivel";
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";

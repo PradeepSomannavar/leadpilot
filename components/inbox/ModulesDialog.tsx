@@ -22,7 +22,7 @@ import {
   moveModule,
   defaultModules,
   type SidebarModule,
-} from "@/lib/inbox/modulos-da-lateral";
+} from "@/lib/inbox/sidebar-modules";
 import { ArrowsClockwise, DragHandle, Gear } from "@/lib/ui/icons";
 
 import { saveSidebarModules, type SidebarModulesError } from "@/app/actions/inbox/sidebarModules";

@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { apiClient } from "@/lib/api/client";
-import type { Source } from "@/lib/external-db/fontes";
+import type { Source } from "@/lib/external-db/sources";
 import type { SourceMode } from "@/lib/external-db/types";
 
 export interface ConnectionSources {

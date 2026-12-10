@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { closePool, closeAllPools, getPool } from "./conexao";
+import { closePool, closeAllPools, getPool } from "./connection";
 import type { ExternalConnection } from "./types";
 
 function connection(over: Partial<ExternalConnection> = {}): ExternalConnection {

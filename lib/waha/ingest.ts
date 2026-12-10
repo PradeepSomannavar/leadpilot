@@ -10,7 +10,7 @@ import { markConversationWithMessage } from "@/lib/channels/mark-conversation";
 import { saveMessageReaction } from "@/lib/channels/reaction";
 import { applyPostInboundEffects } from "@/lib/channels/post-entry";
 import { OPERATOR_WHATSAPP_SOURCE } from "@/lib/channels/deal-source";
-import { ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
+import { ensureConversationLead } from "@/lib/leads/lead-creation";
 import {
   CONTROL_OFF_REASON,
   pauseAiDurably,
@@ -18,12 +18,12 @@ import {
   type PauseFailure,
 } from "@/lib/escalation/customer-service-manual";
 import { agentAcceptsMobileCommand, readControlCommand } from "@/lib/escalation/channel-command";
-import { returnCustomerServiceToAgent } from "@/lib/escalation/retomada";
+import { returnCustomerServiceToAgent } from "@/lib/escalation/resume";
 import { getWahaClient } from "@/lib/waha/client";
 import { accelerateEventPipeline } from "@/lib/dev/kick-local-pipeline";
 import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
-import { stampContactAttribution, adMetadata } from "@/lib/leads/atribuicao-de-anuncio";
-import { messageCtwaAnchor } from "@/lib/leads/prova-meta-lead-submitted";
+import { stampContactAttribution, adMetadata } from "@/lib/leads/ad-attribution";
+import { messageCtwaAnchor } from "@/lib/leads/evidence-meta-lead-submitted";
 import { extractWahaAttribution } from "@/lib/waha/atribuicao-de-anuncio";
 import { createGroupIngestDb, recordGroupMessage } from "@/lib/groups/ingest";
 import type { GroupSender } from "@/lib/messaging/remetente-de-grupo";
@@ -44,8 +44,8 @@ import {
   isInternalNoticeNumber,
   recordIgnoredMessage,
   type NoticeChatIdentity,
-} from "@/lib/escalation/numero-interno-de-aviso";
-import { consumeSupportReplyOnWhatsApp } from "@/lib/escalation/resposta-whatsapp-ao-caso";
+} from "@/lib/escalation/internal-notice-number";
+import { consumeSupportReplyOnWhatsApp } from "@/lib/escalation/reply-whatsapp-on-case";
 
 export type Admin = ReturnType<typeof createAdminClient>;
 

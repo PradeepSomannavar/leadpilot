@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { moveLeadConfigSchema, type FlowGraph, type FlowEdge, type FlowNode } from "./graph-schema";
-import { referencedStageIds, loadReferencedStages } from "./etapas-citadas";
+import { referencedStageIds, loadReferencedStages } from "./stages-referenced";
 import { validateFlowForPublish } from "./validate-publish";
-import { decideLossReason } from "../leads/motivo-da-perda";
+import { decideLossReason } from "../leads/loss-reason";
 
 const pos = { x: 0, y: 0 };
 const LOSS = "aaaaaaaa-1111-4111-8111-111111111111";

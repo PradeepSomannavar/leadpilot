@@ -1779,7 +1779,7 @@ export async function GET(req: NextRequest) {
 
 ### 10.3 `process-pending-webhooks`
 
-> **Implemented as `app/api/v1/cron/webhook-replay`**, and different from this draft in three points: it only relays `status='error'` with `error_message` starting with `transitoria:` (never `received`, which is the event still in flight, nor contract refusal); gives up in 20 attempts (not 3), because the round is per minute and the database can be out for an entire restart; and when you give up, notice `event_dead` opens in the Central with the title `MENSAGEM_QUE_NAO_ENTROU` (`lib/event-log/aviso-de-evento-morto.ts`). The sketch below remains as a record of the drawing.
+> **Implemented as `app/api/v1/cron/webhook-replay`**, and different from this draft in three points: it only relays `status='error'` with `error_message` starting with `transitoria:` (never `received`, which is the event still in flight, nor contract refusal); gives up in 20 attempts (not 3), because the round is per minute and the database can be out for an entire restart; and when you give up, notice `event_dead` opens in the Central with the title `MENSAGEM_QUE_NAO_ENTROU` (`lib/event-log/dead-letter-event-notice.ts`). The sketch below remains as a record of the drawing.
 
 ```ts
 export async function GET(req: NextRequest) {

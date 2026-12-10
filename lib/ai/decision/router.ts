@@ -9,7 +9,7 @@ import {
   PROMPT_FACTS_HEADER,
   formatCrmFacts,
   type CrmFacts,
-} from "@/lib/leads/fatos-do-crm-no-prompt";
+} from "@/lib/leads/facts-of-crm-in-prompt";
 import { costCents } from "@/lib/agent-engine/edge/llm/pricing";
 import { logger } from "@/lib/logger";
 import { scrubMessage } from "@/lib/sentry/scrub";

@@ -1,8 +1,8 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { stampContactAttribution } from "@/lib/leads/atribuicao-de-anuncio";
-import type { AdAttribution } from "@/lib/leads/atribuicao-de-anuncio";
+import { stampContactAttribution } from "@/lib/leads/ad-attribution";
+import type { AdAttribution } from "@/lib/leads/ad-attribution";
 import { REF_PATTERN } from "../captura-de-clique";
 import { matchClickRef } from "./captura-de-clique";
 

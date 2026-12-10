@@ -5,8 +5,8 @@ import { toast } from "sonner";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { apiClient } from "@/lib/api/client";
 import { useT } from "@/hooks/i18n/useT";
-import type { EnrollmentEvent, DossierNode } from "@/lib/followup/eventos-legiveis";
-import type { TimingPlan } from "@/lib/followup/plano-de-tempo";
+import type { EnrollmentEvent, DossierNode } from "@/lib/followup/events-readable";
+import type { TimingPlan } from "@/lib/followup/timing-plan-display";
 
 export interface StepOutput {
   edge_id: string;

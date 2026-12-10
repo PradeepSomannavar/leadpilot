@@ -10,8 +10,8 @@ import {
   MAX_MATERIAL_SIZE,
   materialType,
   type MaterialType,
-} from '@/lib/materials/materiais';
-import type { CopyMaterial } from '@/lib/materials/copiar-no-storage';
+} from '@/lib/materials/materials';
+import type { CopyMaterial } from '@/lib/materials/copy-in-storage';
 import { databaseInstant } from '@/lib/time/agora';
 
 

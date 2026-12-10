@@ -4,7 +4,7 @@
 -- ─── O que estava sem caminho indexado ──────────────────────────────────────
 --
 -- A aba Fila pede `comando_da_conversa in ('aguardando','ninguem')` e ordena por
--- `awaiting_since asc, id asc` (`ORDEM_DA_ESPERA`, lib/inbox/comando-da-conversa.ts).
+-- `awaiting_since asc, id asc` (`ORDEM_DA_ESPERA`, lib/inbox/command-of-the-conversation.ts).
 -- O pré-filtro do item 1 (commit b64b3c4f64) já impede a função de rodar em linha
 -- que ela recusaria, mas NENHUM índice servia o conjunto resultante:
 --

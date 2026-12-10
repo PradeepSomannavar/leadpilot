@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { flowDraft } from "@/lib/followup/rascunho";
+import { flowDraft } from "@/lib/followup/draft";
 
 const GRAPH_IN_AR = {
   nodes: [
@@ -110,7 +110,7 @@ describe("the two places that opened the screen keep asking the draft", () => {
   });
 
   it("constructor loader resolves draft by rule", async () => {
-    const source = await read("lib/followup/editar.ts");
+    const source = await read("lib/followup/edit.ts");
     expect(source, "o carregador parou de importar a regra").toMatch(
       /import \{ flowDraft \} from "\.\/rascunho"/,
     );

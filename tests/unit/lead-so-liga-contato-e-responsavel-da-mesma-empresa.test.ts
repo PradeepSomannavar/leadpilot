@@ -116,7 +116,7 @@ vi.mock("@/lib/leads/activity-emitter", () => ({
 
 import { createLeadHandler, updateLeadHandler } from "@/app/api/v1/leads/_handler";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import { buildClonePayload, type CloneSource } from "@/lib/leads/clonar-para-funil";
+import { buildClonePayload, type CloneSource } from "@/lib/leads/clonar-for-pipeline";
 import { crmCreateLead, crmUpdateLead } from "@/lib/mcp/tools/leads";
 
 const ctx = {

@@ -1,5 +1,5 @@
 
-import { recordedRejection } from "@/lib/lgpd/recusa-registrada";
+import { recordedRejection } from "@/lib/lgpd/rejection-recorded";
 
 import type { CustomFields } from "./renderizador";
 import type { ExclusionReason, RecipientStatus } from "./types";

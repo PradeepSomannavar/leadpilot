@@ -14,7 +14,7 @@ import {
   getMysqlPool,
   testMysqlConnection,
   type PoolMysql,
-} from "./conexao";
+} from "./connection";
 import type { ExternalConnection } from "../../types";
 
 function connection(extra: Partial<ExternalConnection> = {}): ExternalConnection {

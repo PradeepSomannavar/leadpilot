@@ -9,7 +9,7 @@ import { type NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { readSourcesFromDatabase } from "@/lib/external-db/fontes";
+import { readSourcesFromDatabase } from "@/lib/external-db/sources";
 import { updateSourcesSchema } from "@/lib/external-db/schemas";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { translate } from "@/lib/i18n/dicionario";

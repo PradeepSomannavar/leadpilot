@@ -19,7 +19,7 @@ import {
   organizationOutputCap,
 } from "@/lib/agent-engine/edge/llm/run-model-call";
 import { normalizeBudgetKey } from "@/lib/agent-engine/edge/llm/budget";
-import { installationBudgetKey } from "@/lib/installation/comportamento";
+import { installationBudgetKey } from "@/lib/installation/behavior";
 import {
   resolveOrgLlmConfig,
   type LlmEdgeConfig,
@@ -44,7 +44,7 @@ import { validateProviderModelPair } from "@/lib/ai/pair-provider-template";
 import { reactToReferralCompletion } from "@/lib/escalation/technical-handoff";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { destinationRejectionReason } from "@/lib/automation/internal-destinations-authorized";
-import { TECHNICAL_DETAIL } from "@/lib/event-log/aviso-de-evento-morto";
+import { TECHNICAL_DETAIL } from "@/lib/event-log/dead-letter-event-notice";
 import { REDACTED_MESSAGE } from "@/lib/lgpd/cascata";
 import { readConversationPersonalStatus } from "@/lib/contacts/personal-contact";
 import { evaluateSpokenRequests } from "@/workers/media-derive-worker.pedidos";

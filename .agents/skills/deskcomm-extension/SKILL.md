@@ -15,7 +15,7 @@ room to grow. This guide is for people referred here by triage and for anyone wh
 they want to create a package.
 
 The doctrine is [`docs/doctrine/extensions.md`](../../../docs/doctrine/extensions.md). The current
-contract is defined in `lib/extensions/manifest.ts` and `lib/extensions/capacidades.ts`. If this
+contract is defined in `lib/extensions/manifest.ts` and `lib/extensions/capabilities.ts`. If this
 guide and the code disagree, the code is correct — and every number here comes with the command
 that verifies it.
 

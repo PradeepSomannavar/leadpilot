@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/workers/ai-sentiment-worker", () => ({ processSentiment: vi.fn() }));
 
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { withRequestOrigin } from "@/lib/event-log/origem-do-dreno";
+import { withRequestOrigin } from "@/lib/event-log/dreno-source";
 import { processSentiment } from "@/workers/ai-sentiment-worker";
 import { aiSentimentHandler } from "@/workers/ai-sentiment-worker.handler";
 

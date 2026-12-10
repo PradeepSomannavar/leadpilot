@@ -19,7 +19,7 @@ import {
   OTHER,
   isLossReasonAccepted,
   lossReasonOptions,
-} from "@/lib/leads/motivos-de-perda-do-funil";
+} from "@/lib/leads/pipeline-loss-reasons";
 
 interface LoseLeadDialogProps {
   open: boolean;

@@ -10,7 +10,7 @@ import { teamTracks } from "@/lib/calendar/types";
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import { translate } from "@/lib/i18n/dicionario";
-import { currentLanguage } from "@/lib/i18n/IdiomaProvider";
+import { currentLanguage } from "@/lib/i18n/LanguageProvider";
 
 import { ownerLabel } from "@/lib/calendar/assignee-identity";
 

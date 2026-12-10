@@ -9,7 +9,7 @@ import { delayedReading, readOverview, buildChecklist } from "@/lib/billing/over
 import type { ReadError, SubscriptionState } from "@/lib/billing/vocabulary";
 import { translate } from "@/lib/i18n/dicionario";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
-import { isModuleEnabled } from "@/lib/installation/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { PLAN_COLUMNS } from "@/lib/schemas/cobranca-plano";
 import { createAdminClient } from "@/lib/supabase/admin";
 

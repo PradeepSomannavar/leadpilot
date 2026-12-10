@@ -11,7 +11,7 @@ import { adapter } from "@/lib/billing/providers";
 import { companyDashboardUrl } from "@/lib/billing/url";
 import type { BillingProvider } from "@/lib/billing/vocabulary";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { isModuleEnabled } from "@/lib/installation/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";

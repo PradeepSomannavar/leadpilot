@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { conversationControl, type ControlFacts } from "@/lib/inbox/comando-da-conversa";
+import { conversationControl, type ControlFacts } from "@/lib/inbox/command-of-the-conversation";
 
 import { sql } from "./gov-helpers";
 

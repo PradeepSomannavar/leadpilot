@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { useActiveOrg } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 import { roleAtLeast } from "@/lib/auth/types";
-import { DEFAULT_COUNTRY, countryProfile } from "@/lib/legal/perfil-do-pais";
+import { DEFAULT_COUNTRY, countryProfile } from "@/lib/legal/country-profile";
 import {
   Dialog,
   DialogContent,
@@ -29,7 +29,7 @@ import {
   ADDRESS_FIELDS,
   type ContactAddress,
 } from "@/lib/contacts/address-by-cep";
-import { fieldsThatChanged, rejectionMessage, patternRejections } from "@/lib/leads/padrao-do-campo";
+import { fieldsThatChanged, rejectionMessage, patternRejections } from "@/lib/leads/field-padrao";
 import {
   contactPatchSchemaForCountry,
   CONTACT_TYPES,

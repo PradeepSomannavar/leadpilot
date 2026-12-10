@@ -27,7 +27,7 @@ describe("#4019 — each owner change path passes through the single port", () =
     ],
     [
       "assumir (botão Assumir e Iniciar conversa)",
-      "lib/inbox/assumir-conversa.ts",
+      "lib/inbox/take-over-conversation.ts",
       ['rpc("fn_conversation_assign"', 'p_reason: "claim"'],
     ],
     [
@@ -37,7 +37,7 @@ describe("#4019 — each owner change path passes through the single port", () =
     ],
     [
       "reativar o bot (libera a conversa para a IA)",
-      "lib/escalation/retomada.ts",
+      "lib/escalation/resume.ts",
       ['rpc("fn_conversation_assign"', 'p_reason: "release"', "p_to_user_id: null"],
     ],
     [
@@ -71,7 +71,7 @@ describe("#4019 — each owner change path passes through the single port", () =
       "app/api/v1/conversations/[id]/transfer/route.ts",
       "app/api/v1/conversations/[id]/claim/route.ts",
       "app/api/v1/conversations/[id]/reactivate-bot/route.ts",
-      "lib/inbox/assumir-conversa.ts",
+      "lib/inbox/take-over-conversation.ts",
       "lib/mcp/tools/governance.ts",
       "lib/mcp/tools/handoff.ts",
     ];

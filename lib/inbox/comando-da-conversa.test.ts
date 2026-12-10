@@ -9,7 +9,7 @@ import {
   CONTROL_LABEL,
   REASON_LABEL,
   type ControlFacts,
-} from "./comando-da-conversa";
+} from "./command-of-the-conversation";
 
 const NOW = new Date("2026-08-24T12:00:00.000Z");
 const ATTENDANT = "11111111-1111-4111-8111-111111111111";

@@ -83,8 +83,8 @@ describe("the text name of public pages comes from the BANK", () => {
     }
   });
 
-  it("/legal's body (`sistema` of `lib/legal/operador.ts`) also comes from the bank", () => {
-    const source = code("lib/legal/operador.ts");
+  it("/legal's body (`sistema` of `lib/legal/operator.ts`) also comes from the bank", () => {
+    const source = code("lib/legal/operator.ts");
     expect(source).not.toMatch(/\bbranding\(\)/);
     expect(source).toContain(`import { ${RESOLVE} } from "@/lib/branding/exit"`);
   });

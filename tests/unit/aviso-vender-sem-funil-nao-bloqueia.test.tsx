@@ -36,7 +36,7 @@ vi.mock("@/lib/ai/agents/scope", () => ({
 }));
 
 import { AgentForm } from "@/app/app/ai/agents/[id]/_components/AgentForm";
-import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
+import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
 
 const CREDENTIALS = [
   { id: CREDENTIAL, provider: "anthropic", label: "chave da casa", is_active: true },

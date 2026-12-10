@@ -10,7 +10,7 @@ import {
   onlyPurchases,
   readableValue,
   type WonLeadRow,
-} from "@/lib/leads/compras-do-contato";
+} from "@/lib/leads/contact-purchases";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useDateLocale: () => undefined }));

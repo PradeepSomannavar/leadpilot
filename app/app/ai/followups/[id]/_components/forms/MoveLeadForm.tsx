@@ -13,7 +13,7 @@ import {
 import { stagesByPipeline, stageName } from "@/hooks/followup/useTriggerStages";
 import { useT } from "@/hooks/i18n/useT";
 import { moveLeadConfigSchema } from "@/lib/followup/graph-schema";
-import { pipelineReasons, lossReasonOptions } from "@/lib/leads/motivos-de-perda-do-funil";
+import { pipelineReasons, lossReasonOptions } from "@/lib/leads/pipeline-loss-reasons";
 import { lossReasonLabel } from "@/lib/schemas/leads";
 
 import { useFlowStages } from "../FlowStages";

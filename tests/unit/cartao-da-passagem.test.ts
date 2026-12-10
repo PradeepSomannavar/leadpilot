@@ -12,8 +12,8 @@ import {
   JEV_PERCEIVED_REASON,
   HANDOFF_REASONS,
   MIN_BRIEFING_LENGTH,
-} from "@/lib/escalation/passagem";
-import { ANONYMIZED_LABEL } from "@/lib/escalation/texto-do-aviso";
+} from "@/lib/escalation/handoff";
+import { ANONYMIZED_LABEL } from "@/lib/escalation/notice-text";
 
 const NOW = "2026-09-18T12:00:00.000Z";
 

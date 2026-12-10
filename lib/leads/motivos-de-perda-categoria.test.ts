@@ -5,8 +5,8 @@ import {
   categorizedPipelineReasons,
   categoryReasons,
   pipelineReasons,
-} from "./motivos-de-perda-do-funil";
-import { recusaDeMotivoForaDoVocabulario } from "./motivo-da-perda";
+} from "./pipeline-loss-reasons";
+import { recusaDeMotivoForaDoVocabulario } from "./loss-reason";
 
 describe("motivosComCategoriaDoFunil (#1537)", () => {
   it("reads plain text and object in SAME list without migration", () => {

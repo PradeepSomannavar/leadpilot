@@ -10,10 +10,10 @@ const drenarEventsInbound = vi.fn(async () => {});
 vi.mock("@/lib/audit", () => ({
   audit: (record: Record<string, unknown>) => audit(record),
 }));
-vi.mock("@/lib/leads/encerramento", () => ({
+vi.mock("@/lib/leads/closing", () => ({
   closeRequest: vi.fn(async () => ({ lead: {}, jaEstava: false })),
 }));
-vi.mock("@/lib/leads/nascimento-do-lead", () => ({
+vi.mock("@/lib/leads/lead-creation", () => ({
   ensureConversationLead: (...a: unknown[]) => ensureLeadOfConversation(...(a as [])),
 }));
 vi.mock("@/lib/logger", () => ({
@@ -23,7 +23,7 @@ vi.mock("@/lib/dev/kick-local-pipeline", () => ({
   acelerarFollowupDoInbound: (...a: unknown[]) => acelerarFollowUpInbound(...(a as [])),
   drainInboundEvents: (...a: unknown[]) => drenarEventsInbound(...(a as [])),
 }));
-vi.mock("@/lib/escalation/numero-interno-de-aviso", () => ({
+vi.mock("@/lib/escalation/internal-notice-number", () => ({
   isInternalNumberContact: vi.fn(async () => false),
 }));
 

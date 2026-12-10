@@ -4,7 +4,7 @@ import {
   MIN_SEARCH_LENGTH,
   isSearchWorthQuerying,
   normalizeSearchTerm,
-} from "@/lib/inbox/termo-de-busca";
+} from "@/lib/inbox/search-term";
 
 describe("the search term tolerates how people type", () => {
   it("simple space becomes wildcard", () => {

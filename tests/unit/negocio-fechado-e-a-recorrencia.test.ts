@@ -22,7 +22,7 @@ const mold = vi.hoisted(() => ({
   dealRecurrence: vi.fn(async () => ({ estado: "criado" })),
   deactivateDealRecurrence: vi.fn(async () => ({ estado: "desativado" })),
 }));
-vi.mock("@/lib/finance/recorrencia-do-negocio", () => mold);
+vi.mock("@/lib/finance/deal-recurrence", () => mold);
 
 import { moveLeadHandler } from "@/app/api/v1/leads/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";

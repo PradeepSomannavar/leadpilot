@@ -8,8 +8,8 @@ vi.mock("@/lib/campaigns/lead-source", () => ({
 vi.mock("@/lib/leads/activity-emitter", () => ({ emitLeadActivity: vi.fn(async () => ({ ok: true })) }));
 vi.mock("@/lib/contacts/customer-from-appointment", () => ({ readCustomerFromAddressBook: vi.fn(async () => false) }));
 
-import { ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
-import { consentWithNotInterested } from "@/lib/lgpd/sem-interesse";
+import { ensureConversationLead } from "@/lib/leads/lead-creation";
+import { consentWithNotInterested } from "@/lib/lgpd/not-interested";
 
 interface Scene {
   consent: unknown;

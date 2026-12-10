@@ -12,7 +12,7 @@ vi.mock("@/lib/logger", () => ({
 
 import { decryptKey } from "@/lib/crypto/aes_gcm";
 
-import { loadConnection } from "./credenciais";
+import { loadConnection } from "./credentials";
 
 const ROW = {
   id: "conn-1",

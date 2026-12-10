@@ -22,14 +22,14 @@ Two choices that separate dossier from dump:
 - **The entire graph is not output via the API.** The reading is `viewer` and `config` loads the
   `prompt_hint`; the projection of `resumoDoNo` comes out.
 
-The translation lives in `lib/followup/eventos-legiveis.ts`, behind a border
+The translation lives in `lib/followup/events-readable.ts`, behind a border
 single (`descreveEvento` / `resumoDoNo` / `rotuloDoStatus`) — **is the exchange point
-for QAVivo**'s vocabulary: when `lib/followup/vocabulario.ts` publishes, the
+for QAVivo**'s vocabulary: when `lib/followup/vocabulary.ts` publishes, the
 tables here come out and become import, without touching any consumer.
 
 ### 2. The time that AI chose
 
-`lib/followup/plano-de-tempo.ts` reads the `timing_plan` produced by the engine (0144).
+`lib/followup/timing-plan-display.ts` reads the `timing_plan` produced by the engine (0144).
 For each wait: how much you chose, why, `clampado` highlighted — and **how much
 the AI asked before the cut**.
 
@@ -377,7 +377,7 @@ which is an artifact from the dev bench. Ready text in the appendix of this docu
 *Correction actually registered:* the routing came with the reason that QAVivo
 I would have already changed this invariant in the wave. `git log --oneline
    4f89a0da..feat/followup-vivo -- tests/invariants/vocabulario-banco-x-typescript.test.ts`
-returns **0 commits** — what it created was `lib/followup/vocabulario.ts`. THE
+returns **0 commits** — what it created was `lib/followup/vocabulary.ts`. THE
 routing remains good; only the reason was changed.
 
 2. **`timing_plan` created with `if not exists` in 0145 — and the reason is worse than

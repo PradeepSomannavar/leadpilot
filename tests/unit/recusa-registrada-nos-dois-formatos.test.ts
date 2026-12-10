@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { checkContactGuards } from "@/lib/automation/contact-guard";
 import { optedOutOfMarketing } from "@/lib/campaigns/eligibility";
-import { recordedRejection } from "@/lib/lgpd/recusa-registrada";
+import { recordedRejection } from "@/lib/lgpd/rejection-recorded";
 import { contactMayBeProspected } from "@/lib/prospecting/guard";
 
 const ROOT = process.cwd();

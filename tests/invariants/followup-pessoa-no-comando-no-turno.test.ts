@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-import { applyPersonInControlToTurn } from "@/lib/followup/pessoa-no-comando-no-turno";
+import { applyPersonInControlToTurn } from "@/lib/followup/person-in-command-in-turn";
 import { isLeadInHandoff } from "@/lib/agent-engine/agent/human-handoff";
 import { flowGraphSchema } from "@/lib/followup/graph-schema";
 

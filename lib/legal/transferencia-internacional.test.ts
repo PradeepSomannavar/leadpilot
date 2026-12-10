@@ -7,7 +7,7 @@ import {
   internationalTransferClause,
   COUNTRY_LOOKUP_URL,
   activeInstallationProviders,
-} from "@/lib/legal/operador";
+} from "@/lib/legal/operator";
 
 function dbOfCredentials(
   rows: Array<{ provider: string; is_active?: boolean; validated_at?: string | null }>,

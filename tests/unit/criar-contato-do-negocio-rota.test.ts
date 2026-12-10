@@ -13,7 +13,7 @@ vi.mock("@/lib/auth/require-role", () => ({
       : { ok: false, response: new Response("{}", { status: 403 }) },
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({}) }));
-vi.mock("@/lib/legal/perfil-do-pais", () => ({ organizationProfile: async () => ({}) }));
+vi.mock("@/lib/legal/country-profile", () => ({ organizationProfile: async () => ({}) }));
 vi.mock("@/lib/schemas", () => ({
   contactCreateSchemaForCountry: vi.fn(),
   validateRequest: async () => ({ name: "Sintético", phone_number: "+5511999999999" }),

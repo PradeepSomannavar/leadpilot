@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { singlePipelineForStages, referencedStageIds } from "../../lib/followup/etapas-citadas";
+import { singlePipelineForStages, referencedStageIds } from "../../lib/followup/stages-referenced";
 import { advanceActiveEnrollment, type AdminClient } from "../../lib/followup/engine";
 import type { EnrollmentRow } from "../../lib/followup/node-handlers";
 import type { FlowGraph, FlowNode } from "../../lib/followup/graph-schema";

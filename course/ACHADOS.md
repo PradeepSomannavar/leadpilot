@@ -44,7 +44,7 @@ Group C: 16 items (final paragraph).
 
 **A1. Follow-ups: the ready-made "Consulta · retomar quem sumiu na marcação" template has no limits.**
 - Observation: the installed template has no "maximum silence," repetition limit, or "only if the team has replied" setting. On its first sweep, it reaches every contact silent for over a day, including people who went quiet months ago. People who never reply receive "Esta é a última vez que eu apareço sobre isso" again, and the cycle never ends. It also reaches patients who wrote but never received a response. No trigger verifies the promise that the appointment is still unbooked.
-- Cause: `lib/followup/templates/clinica.ts:54-58` (trigger uses only `threshold_minutes`). The three gaps correspond to warnings in `lib/followup/validate-publish.ts:157-177`.
+- Cause: `lib/followup/templates/clinic.ts:54-58` (trigger uses only `threshold_minutes`). The three gaps correspond to warnings in `lib/followup/validate-publish.ts:157-177`.
 - Fix: add `max_silence_minutes`, `max_enrollments_por_contato`, and `exige_resposta_da_equipe` to the template trigger, and add a test that rejects a template that produces a publish warning.
 - Verification: confirmed in code.
 
@@ -202,7 +202,7 @@ Group C: 16 items (final paragraph).
 
 **A42. Agents: the "Publicado" badge does not warn when an agent cannot respond because its key is missing.** Cause: `deriveAgentStatus` and `AgentCard.tsx` do not check credentials. This happens only if the key disappears after publication, since publishing already requires one. Fix: show a missing-key badge when `credential_id` is null and the installation has no provider key. Verification: confirmed in code that the badge does not account for the key.
 
-**A43. Follow-ups (plausible): on official WhatsApp, fixed-text messages are sent without checking the 24-hour window.** Clinic templates trigger after 24 hours or more of silence, so Meta is likely to reject them on that channel. Cause: `lib/followup/enviar-texto-fixo.ts:293-299` checks only the media path. Fix: apply the same rule to text and warn in the builder and gallery. Verification: the missing text check was confirmed; Meta's rejection was not reproduced.
+**A43. Follow-ups (plausible): on official WhatsApp, fixed-text messages are sent without checking the 24-hour window.** Clinic templates trigger after 24 hours or more of silence, so Meta is likely to reject them on that channel. Cause: `lib/followup/send-fixed-text.ts:293-299` checks only the media path. Fix: apply the same rule to text and warn in the builder and gallery. Verification: the missing text check was confirmed; Meta's rejection was not reproduced.
 
 **A44. Cases: a case marked "Aguardando o cliente" never expires.** The `lead_unresponsive` event is in the CHECK constraint and has a label, but nothing emits it. The stale-case watcher only checks `awaiting_human`. Cause: `lib/ai/case-copy.ts:122`, `app/api/v1/cron/case-stale-watcher/route.ts:123`, `:196`. Fix: have the watcher expire `awaiting_lead` cases after a timeout and emit `lead_unresponsive`. Verification: confirmed in code.
 
@@ -232,7 +232,7 @@ Group C: 16 items (final paragraph).
 
 **A57. Meta Ads: the screen says figures arrive "no momento em que você clica em Atualizar", but fetching is automatic.** Observation: the query runs when the screen opens and whenever the account or date range changes, costing 2 calls from the Meta quota each time. Without a connected account, the button mentioned does not even appear. Cause: `app/app/ads/meta/page.tsx:67`; `hooks/ads/useMetaAds.ts:74-93` uses `enabled: Boolean(contaId)`, and the `queryKey` includes the period. Fix: fetch only on click (`enabled: false` + `refetch`) or correct the copy. Verification: confirmed in code.
 
-**A58. Activities: the count on "Por etiqueta" does not match the list its link opens.** Observation: the row shows "2", but the Inbox opens with 4. Cause: the report counts only conversation tags within the period (`app/api/v1/reports/tags/route.ts:350`); the link omits the period (`TagReportClient.tsx:155`), and the Inbox filter includes contact tags (`lib/inbox/marcador-da-conversa.ts:85`). Fix: use the same rules on both sides: pass the date range and conversation-only mode in the link, or include contact tags in the report. Verification: confirmed in code.
+**A58. Activities: the count on "Por etiqueta" does not match the list its link opens.** Observation: the row shows "2", but the Inbox opens with 4. Cause: the report counts only conversation tags within the period (`app/api/v1/reports/tags/route.ts:350`); the link omits the period (`TagReportClient.tsx:155`), and the Inbox filter includes contact tags (`lib/inbox/marker-of-the-conversation.ts:85`). Fix: use the same rules on both sides: pass the date range and conversation-only mode in the link, or include contact tags in the report. Verification: confirmed in code.
 
 **A59. Inbox: the "?" shortcut (Shift+/) does not open "Atalhos de teclado", the only way to access that help.** Reproduced: Shift+/, "?", and Shift+Slash open nothing; "j" works. Cause: `components/inbox/InboxKeyboardShortcuts.tsx:71` registers `"shift+/"`, which the shortcut library does not match when the keyboard produces "?". Fix: register the resulting key (`"?"` with `useKey`) and cover it with a UI test. Verification: the line was confirmed and the defect reproduced.
 
@@ -270,7 +270,7 @@ Group C: 16 items (final paragraph).
 | A82 | Agents | Two "Estilo de resposta" cards; the second says "Desligada por você" even though no one chose it | `AjustesDeEstilo.tsx:29`, `:45-47` | Rename it and say it is off by default | Confirmed |
 | A83 | Agents | "Fuso horário" is a free-text field that expects `America/Sao_Paulo` | `TriggerEditor.tsx:200-206` | Time zone selector (`Intl.supportedValuesOf`) | Confirmed |
 | A84 | Agents | With unsaved changes to a published agent, the warning says "Sem rascunho para publicar." | `lib/ai/agents/publication-block.ts:102-104` (check order) | Check `alteracoesNaoSalvas` first | Confirmed |
-| A85 | Follow-ups | The builder opens an installed template with "Início" and the end off-screen | `lib/followup/templates/escada.ts:44`; `FlowCanvas.tsx:384` has no `minZoom` | Lower `minZoom` or use a multi-row layout | Missing `minZoom` confirmed |
+| A85 | Follow-ups | The builder opens an installed template with "Início" and the end off-screen | `lib/followup/templates/ladder.ts:44`; `FlowCanvas.tsx:384` has no `minZoom` | Lower `minZoom` or use a multi-row layout | Missing `minZoom` confirmed |
 | A86 | Follow-ups | When the agent editor is scrolled to Follow-up, the left half is blank | No file cited | Investigate the layout | Unconfirmed (seen in screenshot) |
 | A87 | Cases | A long title cannot be read: truncated in the list and absent from the detail page | `CaseList.tsx:134`; `CaseDetail.tsx` does not use `title` | Show the title on the detail page and add `title=` in the list | Confirmed |
 | A88 | Cases | "Abrir IA › Provedores" appears for all roles and leads to /403 | `CaseChatPanel.tsx:265-267`; `app/app/ai/providers/page.tsx:27` | Hide from roles below manager | Confirmed |
@@ -341,9 +341,9 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 ### admin-configuracao
 
 - **D015 · code review.** app/admin/(protected)/configuracao/page.tsx:35: the email panel summary says "Sem isto o sistema não envia convite para a equipe nem recuperação de senha." This became outdated after the key and sender moved to /admin/email (DEC-009).
-- **D016 · code review.** lib/installation/catalogo.ts:282: the explanation of "Chave que tranca as credenciais" says "inclusive as que você digita nesta tela".
+- **D016 · code review.** lib/installation/catalog.ts:282: the explanation of "Chave que tranca as credenciais" says "inclusive as que você digita nesta tela".
 - **D017 · code review.** app/actions/admin/saveInstallationSettings.ts:75-83: SUPPORT_EMAIL and LGPD_DPO_EMAIL are saved without email-format validation. Source: `(billing/page.tsx:80`.
-- **D018 · code review.** lib/installation/catalogo.ts:148: the support email explanation ("mostra a quem usa") promises more than it delivers. Source: `(app/account-suspended/page.tsx:96-100`.
+- **D018 · code review.** lib/installation/catalog.ts:148: the support email explanation ("mostra a quem usa") promises more than it delivers. Source: `(app/account-suspended/page.tsx:96-100`.
 
 ### admin-dashboard
 
@@ -367,7 +367,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 ### admin-email
 
 - **D032 · code review.** The 'Nome que aparece como remetente' field (app/admin/(protected)/email/_form.tsx:216) is ignored for invitations, LGPD deliveries, and deadline notices.
-- **D033 · code review.** The explanation for 'Chave do serviço de e-mail' (lib/installation/catalogo.ts:126-127) says 'Sem ela o sistema não consegue enviar e-mail nenhum — nem convite para a equipe, nem recuperação de senha'.
+- **D033 · code review.** The explanation for 'Chave do serviço de e-mail' (lib/installation/catalog.ts:126-127) says 'Sem ela o sistema não consegue enviar e-mail nenhum — nem convite para a equipe, nem recuperação de senha'.
 - **D034 · code review.** The screen does not say which external service is supported. Source: `(lib/email/resend.ts:71-74`.
 - **D035 · code review.** Saving the 'Serviço externo de envio' card does not update the rest of the screen. salvarConfiguracaoDaInstalacao and voltarConfiguracaoAoPadrao only call revalidatePath('/admin/configuracao') (app/actions/admin/saveInstallationSettings.ts:114,144), and CampoEditavel does not call router.refresh().
 - **D036 · code review.** The custom-server flow requires saving before testing. 'Testar conexão' checks only saved settings (lib/email/smtp.ts:97-99), and saving immediately routes ALL email through the custom server, with no automatic fallback to the external service (lib/email/router.ts:14-29, 83-85).
@@ -397,7 +397,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 - **D051 · hypothesis.** Inflated audit history without an admin action (plausible, not reproduced): hooks/useAdminInboxRealtime.ts:18-20 invalidates ['admin','inbox'] on every INSERT into messages for any company. Source: `([id]/route.ts:106`.
 - **D052 · hypothesis.** Admin list pagination (plausible, not reproduced): route.ts:111-114 builds the cursor with last_inbound_at.lt/eq, excluding rows where last_inbound_at is NULL. Source: `(route.ts:115-118`.
 - **D053 · code review.** The Admin conversation detail does not fetch metadata or sent_on_behalf_of_user_id (app/api/v1/admin/inbox/conversations/[id]/route.ts:74-92).
-- **D054 · code review.** The status filter offers dead options and hides the real ones: InboxList.tsx:60-65 and route.ts:15 accept only pending/open/resolved, but current code writes neither pending nor resolved (lib/inbox/comando-da-conversa.ts:191).
+- **D054 · code review.** The status filter offers dead options and hides the real ones: InboxList.tsx:60-65 and route.ts:15 accept only pending/open/resolved, but current code writes neither pending nor resolved (lib/inbox/command-of-the-conversation.ts:191).
 - **D055 · code review.** Cosmetic i18n and privacy debt: the labels 'Contato', 'Contato anonimizado', 'Bloqueado', 'Tenant', 'Slug:', 'Status:', and 'Abrir tenant' are hardcoded without t() (AdminSidePanel.tsx:30, 36, 52, 64, 73, 76, 82) and do not appear in Spanish.
 
 ### admin-incidents
@@ -508,7 +508,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 
 ### aviso-de-agendamento
 
-- **D123 · code review.** Incorrect error text on the calendar screen: FRASE_DO_ERRO_DO_AVISO.canal_nao_aceita_aviso_livre says "...ela não serve para o aviso de caso." (lib/escalation/vocabulario-do-aviso.ts:79-80). Source: `(app/app/agenda/avisos/_components/AppointmentNotice.tsx:163-164,`.
+- **D123 · code review.** Incorrect error text on the calendar screen: FRASE_DO_ERRO_DO_AVISO.canal_nao_aceita_aviso_livre says "...ela não serve para o aviso de caso." (lib/escalation/notice-vocabulary.ts:79-80). Source: `(app/app/agenda/avisos/_components/AppointmentNotice.tsx:163-164,`.
 - **D124 · code review.** The key help lists only the origins 'IA, equipe ou Google Agenda' (AvisoDeAgendamento.tsx:259-261). Source: `(lib/calendar/google/change-google-from.ts:1-12`.
 - **D125 · code review.** The 'Conexão que envia os avisos' selector shows disconnected numbers without any indication (the only filter is aceitaMensagemLivre, AvisoDeAgendamento.tsx:124 and :209-213).
 - **D126 · code review.** In the 'Últimos avisos' list, 'Cancelado' is both the event type (TITULO_DO_EVENTO, AvisoDeAgendamento.tsx:55) and the delivery status (FRASE_DO_STATUS_DE_AGENDAMENTO.cancelado, lib/calendar/appointment-notice-vocabulary.ts:48).
@@ -529,7 +529,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 
 - **D136 · code review.** The 'Testar' button appears for every team member (app/app/integracao-dados/_components/ConnectionList.tsx:211-218, without the canWrite guard), but the POST /api/v1/external-db/connections/[id]/test route requires an administrator (route.ts:42).
 - **D137 · code review.** The External Data screen does not explain that an agent can use the database only when the 'Ver as tabelas do banco conectado' and 'Buscar dados no banco conectado' capabilities are enabled. Source: `(lib/mcp/tools/catalog/dados-externos.ts:33,44`.
-- **D138 · code review.** The latest test error appears raw and in English on the card (ListaDeConexoes.tsx:193-195). Source: `(lib/external-db/conexao.ts:156-162`.
+- **D138 · code review.** The latest test error appears raw and in English on the card (ListaDeConexoes.tsx:193-195). Source: `(lib/external-db/connection.ts:156-162`.
 - **D139 · code review.** The page for a disabled connection says 'Ative-a na lista para consultar os dados.' (app/app/integracao-dados/[id]/page.tsx:86), but the list has no activation toggle.
 
 ### distribuicao-de-atendimento
@@ -624,8 +624,8 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 
 ### organizacao
 
-- **D200 · code review.** The screen copy contradicts the rule: app/app/settings/tenant/_inbox.tsx:67 says the lock applies to someone opening 'uma conversa sem responsável', but lib/inbox/bloqueio-ate-assumir.ts:31 locks any conversation whose assignee is not the current user, including a coworker's conversation.
-- **D201 · code review.** The 'URL política de privacidade' is not public: lib/legal/operador.ts:97-108, 120-122 populates politicaPropria only for a company member's session, so app/legal/privacy/page.tsx:20 redirects only logged-in team members.
+- **D200 · code review.** The screen copy contradicts the rule: app/app/settings/tenant/_inbox.tsx:67 says the lock applies to someone opening 'uma conversa sem responsável', but lib/inbox/block-until-take-over.ts:31 locks any conversation whose assignee is not the current user, including a coworker's conversation.
+- **D201 · code review.** The 'URL política de privacidade' is not public: lib/legal/operator.ts:97-108, 120-122 populates politicaPropria only for a company member's session, so app/legal/privacy/page.tsx:20 redirects only logged-in team members.
 - **D202 · code review.** The Danger Zone omits proposals: _danger-zone.tsx:79,107 lists 'mensagens, conversas, negócios, contatos, agendamentos e pedidos', but lib/settings/apagar-dados-operacionais.ts:66,142-147 also deletes crm_proposals and their PDFs.
 - **D203 · code review.** CNPJ uniqueness is based only on exact text and is not validated: lib/schemas/settings.ts:90-95 accepts any text up to 20 characters, and baseline.sql:2383 (UNIQUE(cnpj)) does not normalize the format.
 - **D204 · code review.** The organization form's 'Dados inválidos.' warning (app/app/settings/tenant/_form.tsx:58-61) does not identify the invalid field: users who exceed 120 characters for the name or 20 for CNPJ have no clue what to fix.
@@ -654,7 +654,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 
 ### recursos-opcionais
 
-- **D218 · code review.** Modules fail closed when read. Source: `(lib/installation/modulos.ts:136-150`.
+- **D218 · code review.** Modules fail closed when read. Source: `(lib/installation/modules.ts:136-150`.
 - **D219 · code review.** The subtitle under 'Em cada agente' says 'Estes se ligam em cada agente, em Agente de IA › Agentes.' (app/app/settings/recursos/page.tsx:145).
 - **D220 · code review.** The company screen heading says 'Tudo o que se liga e desliga, num lugar só' (page.tsx:86), but the list omits installation- and server-level resources (Email, Google Calendar, Meta Official API, voice, Nuvemshop, Google Ads, Transcription, Who can create an account), in catalogo.ts:163-350 and page.tsx:55-57.
 - **D221 · code review.** When enabled, the 'Login do Codex por assinatura' module appears as 'Disponível nesta instalação' with no Ajustar button. Source: `lib/navigation/catalogo.ts`.
@@ -731,7 +731,7 @@ These items came from reviewer screenshots. They remain observations or hypothes
 - **V026 · equipe.** Schedule editor: the header 'Sem janelas, o roteamento aceita conversa a qualquer hora...' remains after windows are published.
 - **V027 · extensoes.** Likely, inferred only from screenshots and not checked in a live browser: the sidebar and top bar stop sticking when a list (Select) or notice (AlertDialog) opens while the page is scrolled.
 - **V028 · extensoes.** Missing space after the semicolon in installed-card permissions: 'Abre Agenda;não lê seus dados.' / 'Abre Contatos e Tarefas;não lê seus dados.'.
-- **V029 · financeiro.** The Accounts section says 'o valor aqui é só o ponto de partida', but the screen has no opening-balance field. opening_balance_cents exists in the API (lib/finance/catalogo.ts:46), but the form and list do not display it.
+- **V029 · financeiro.** The Accounts section says 'o valor aqui é só o ponto de partida', but the screen has no opening-balance field. opening_balance_cents exists in the API (lib/finance/catalog.ts:46), but the form and list do not display it.
 - **V030 · lgpd.** The same request shows a different delay in the list and detail (7c41e9a2).
 - **V031 · lgpd.** A Completed request continues to show the deadline counting down.
 - **V032 · lgpd.** There are two different rules for the 'yellow' state.

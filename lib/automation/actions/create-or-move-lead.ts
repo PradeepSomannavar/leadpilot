@@ -12,14 +12,14 @@ import {
   chooseDestinationStage,
   type PipelineStage,
   type CloneSource,
-} from "@/lib/leads/clonar-para-funil";
-import { createPipelineClone } from "@/lib/leads/clone-com-anexos";
+} from "@/lib/leads/clonar-for-pipeline";
+import { createPipelineClone } from "@/lib/leads/clone-with-attachments";
 
 
-import { SOURCE_COLUMNS, transferToPipeline } from "@/lib/leads/transfere-para-o-funil";
+import { SOURCE_COLUMNS, transferToPipeline } from "@/lib/leads/transfers-for-the-pipeline";
 
 
-import { contactOpenDeal } from "@/lib/leads/negocio-aberto-do-contato";
+import { contactOpenDeal } from "@/lib/leads/open-contact-deal";
 
 
 const REASON_OF_AUTOMATION = "Moved to another pipeline by the automation";

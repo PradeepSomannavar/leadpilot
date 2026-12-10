@@ -1,7 +1,7 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
-import type { LinkExibivel } from "@/lib/leads/links-de-contato";
+import type { LinkExibivel } from "@/lib/leads/contact-links";
 
 export interface RecordForComparison {
   id: string;

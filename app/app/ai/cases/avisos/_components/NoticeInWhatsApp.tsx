@@ -22,7 +22,7 @@ import { Switch } from "@/components/ui/switch";
 import { useT } from "@/hooks/i18n/useT";
 import { useExamplePhone } from "@/hooks/contacts/usePhoneExample";
 import { useActiveOrgCountry } from "@/hooks/auth/AuthProvider";
-import { countryProfile } from "@/lib/legal/perfil-do-pais";
+import { countryProfile } from "@/lib/legal/country-profile";
 import {
   useCaseNotice,
   useRemoveCaseNotice,
@@ -38,7 +38,7 @@ import {
   type NoticeConnection,
   type ScreenNoticeMember,
 } from "@/lib/escalation/notice-state";
-import { NOTICE_ERROR_PHRASE } from "@/lib/escalation/vocabulario-do-aviso";
+import { NOTICE_ERROR_PHRASE } from "@/lib/escalation/notice-vocabulary";
 import { CheckCircle, PaperPlaneTilt, WarningOctagon } from "@/lib/ui/icons";
 
 import { NoticeAlerts } from "./NoticeAlerts";

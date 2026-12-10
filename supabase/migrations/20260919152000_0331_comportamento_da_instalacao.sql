@@ -23,7 +23,7 @@
 -- ligada SEM policy, leitura e escrita só do servidor. A AUSÊNCIA da linha
 -- também é resposta ("não opinou"), então esta migration não semeia linha
 -- nenhuma: quem cria a linha é o primeiro salvamento, que é `upsert` (ver
--- `lib/installation/comportamento-servidor.ts`).
+-- `lib/installation/behavior-server.ts`).
 --
 -- As CHECKs são escritas com `is null or ...`: recusam valor que ninguém
 -- reconhece, e não obrigam a instalação a ter opinião.

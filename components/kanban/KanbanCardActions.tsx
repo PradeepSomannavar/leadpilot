@@ -36,7 +36,7 @@ import { EditLeadDialog } from "./EditLeadDialog";
 import type { Lead } from "@/lib/types/leads";
 import type { Stage } from "@/lib/kanban/types";
 import { memberLabel } from "@/lib/users/rotulo-do-atendente";
-import { stagesToMove } from "@/lib/kanban/ordem-das-etapas";
+import { stagesToMove } from "@/lib/kanban/stages-order";
 
 interface KanbanCardActionsProps {
   lead: Lead;

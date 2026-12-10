@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import type { InstallationKey } from "@/lib/installation/catalogo";
+import type { InstallationKey } from "@/lib/installation/catalog";
 import type { ScreenState } from "@/lib/installation/config";
 
 /** UM CAMPO DE CONFIGURAÇÃO DA INSTALAÇÃO — e o mesmo em toda tela que o mostre. */

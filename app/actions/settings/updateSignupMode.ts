@@ -12,7 +12,7 @@ import {
   signupMode,
   type SignupMode,
 } from "@/lib/auth/registration-policy";
-import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
 
 export type UpdateSignupModeResult = { ok: true } | { ok: false; error: string };
 

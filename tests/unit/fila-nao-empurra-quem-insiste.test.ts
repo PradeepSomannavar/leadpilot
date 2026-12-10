@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { listConversationsHandler } from "@/app/api/v1/conversations/_handler";
-import { conversationWait } from "@/lib/inbox/comando-da-conversa";
+import { conversationWait } from "@/lib/inbox/command-of-the-conversation";
 
 interface Conversation {
   awaiting_since: string | null;

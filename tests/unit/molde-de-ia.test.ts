@@ -11,7 +11,7 @@ import {
   type TemplateBinding,
 } from "@/lib/ai/ai-template";
 import { IDS_WITH_KEYS, SUBSCRIPTION_PROVIDER, DECISION_PROVIDER_IDS } from "@/lib/ai/points/providers";
-import { readEnvironment } from "@/lib/installation/ambiente";
+import { readEnvironment } from "@/lib/installation/environment";
 
 const ROOT = join(__dirname, "..", "..");
 

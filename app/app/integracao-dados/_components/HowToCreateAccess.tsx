@@ -2,7 +2,7 @@
 
 import { useT } from "@/hooks/i18n/useT";
 import { Info } from "@/lib/ui/icons";
-import { SQL_MYSQL_CREATE_AND_GRANT_VIEW, SQL_MYSQL_CREATE_USER } from "@/lib/external-db/guia-de-acesso";
+import { SQL_MYSQL_CREATE_AND_GRANT_VIEW, SQL_MYSQL_CREATE_USER } from "@/lib/external-db/access-guide";
 
 /**
  * Guia rápido, em linguagem de quem NÃO programa, dentro da janela de conexão: a

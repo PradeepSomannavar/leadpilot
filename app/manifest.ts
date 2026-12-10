@@ -6,7 +6,7 @@ import { installationBranding } from "@/lib/branding/installation";
 import { PRODUCT_SCALE } from "@/lib/branding/product-schedule";
 import { outputBranding } from "@/lib/branding/exit";
 import { translate } from "@/lib/i18n/dicionario";
-import { visitorLanguage } from "@/lib/i18n/idiomaAnonimo";
+import { visitorLanguage } from "@/lib/i18n/languageAnonimo";
 
 // A imagem distribuída é construída sem a marca da instalação. Uma função
 // async, sozinha, ainda pode ser prerenderizada com o nome de fallback do build.

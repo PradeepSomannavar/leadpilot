@@ -4,7 +4,7 @@ import {
   assessHumanReview,
   classifyLeadInitially,
   type InitialClassificationInput,
-} from "@/lib/leads/classificacao-inicial";
+} from "@/lib/leads/initial-classification";
 
 function base(overrides: Partial<InitialClassificationInput> = {}): InitialClassificationInput {
   return {

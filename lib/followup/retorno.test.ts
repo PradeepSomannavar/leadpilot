@@ -10,8 +10,8 @@ import {
   type PayloadDoRetorno,
   type RetornoAgendado,
   type RetornoDb,
-} from "./retorno";
-import { resolveReturnWindow, RETORNO_MIN_AHEAD_MS_PADRAO } from "./janela";
+} from "./return";
+import { resolveReturnWindow, RETORNO_MIN_AHEAD_MS_PADRAO } from "./window";
 
 const NOW = new Date("2026-08-04T12:00:00Z");
 const WINDOW = { minAheadMs: 30 * 60_000, maxAheadMs: 30 * 86_400_000, staggerWindowMs: 0 };

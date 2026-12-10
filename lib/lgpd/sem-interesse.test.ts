@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { recordedRejection } from "@/lib/lgpd/recusa-registrada";
+import { recordedRejection } from "@/lib/lgpd/rejection-recorded";
 import {
   conversationProspectingCampaign,
   consentWithNotInterested,
@@ -11,7 +11,7 @@ import {
   notInterestedLossReason,
   recentNotInterestedRejection,
   offerRejectionStatus,
-} from "@/lib/lgpd/sem-interesse";
+} from "@/lib/lgpd/not-interested";
 import { deriveLgpdFromContact } from "@/lib/agent-engine/guardrails/lgpd/legal-basis";
 
 const NOW = "2026-11-14T12:00:00.000Z";

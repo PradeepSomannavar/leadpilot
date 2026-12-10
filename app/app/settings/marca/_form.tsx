@@ -34,7 +34,7 @@ import {
   type InstallationRow,
 } from "@/lib/branding/resolve";
 import { organizationBrandingSchema } from "@/lib/schemas/settings";
-import { reportTip, type VocabularioDaEmpresa } from "@/lib/legal/dica-do-relatorio-de-dados";
+import { reportTip, type VocabularioDaEmpresa } from "@/lib/legal/tip-of-data-report";
 import { useT } from "@/hooks/i18n/useT";
 
 interface Props {
@@ -72,7 +72,7 @@ interface Props {
   };
   /**
    * O vocabulário da EMPRESA no país da organização (#2503): o rótulo do nome
-   * legal e o nome da lei, resolvidos do perfil (`lib/legal/perfil-do-pais`).
+   * legal e o nome da lei, resolvidos do perfil (`lib/legal/country-profile`).
    */
   readonly vocabulario: VocabularioDaEmpresa;
 }

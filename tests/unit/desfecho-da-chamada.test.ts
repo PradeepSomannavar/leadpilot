@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { callRejection, rejectionLabel } from "../../lib/mcp/desfecho-da-chamada";
+import { callRejection, rejectionLabel } from "../../lib/mcp/call-outcome";
 
 describe("refusalOfCall — the catalog formats", () => {
   it("`{ erro, mensagem }` (external data, recipes, knowledge)", () => {

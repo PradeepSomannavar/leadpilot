@@ -3,8 +3,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { attachPipelineFields, valueWithLabel } from "@/lib/automation/render-fields";
-import { withoutCurrency, currencyFieldValue } from "@/lib/leads/campo-de-moeda";
-import { pipelineFields, fieldsByScope } from "@/lib/leads/campos-do-funil";
+import { withoutCurrency, currencyFieldValue } from "@/lib/leads/currency-field";
+import { pipelineFields, fieldsByScope } from "@/lib/leads/pipeline-fields";
 import { formatCents, parseCurrencyToCents } from "@/lib/money";
 import type { CustomFieldDef } from "@/lib/schemas/settings";
 import { agentNamesWith } from "@/lib/users/nome-do-atendente";

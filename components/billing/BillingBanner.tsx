@@ -7,7 +7,7 @@ import { useT } from "@/hooks/i18n/useT";
 import type { BillingBand as Faixa } from "@/lib/billing/banner";
 import { dateFormatter } from "@/lib/billing/time-zone";
 import { safePaymentLink } from "@/lib/billing/link";
-import { useIdioma } from "@/lib/i18n/IdiomaProvider";
+import { useIdioma } from "@/lib/i18n/LanguageProvider";
 
 const PANEL = "/app/settings/billing";
 

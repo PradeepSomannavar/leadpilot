@@ -18,7 +18,7 @@ vi.mock("@/lib/followup/turn-bridge", () => ({
 vi.mock("@/lib/followup/engine", () => ({ createSupabaseAdminClient: () => ({}) }));
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
-import { sendPendingFixedText } from "./enviar-texto-fixo";
+import { sendPendingFixedText } from "./send-fixed-text";
 import { StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
 import { InactiveOrgError } from "@/lib/organization/operante";
 import { CHANNEL_CAPABILITIES, MESSAGE_PROVIDERS } from "@/lib/channels/capabilities";

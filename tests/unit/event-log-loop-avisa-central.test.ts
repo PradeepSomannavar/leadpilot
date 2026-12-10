@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   syncEventLogLoopNotice,
   DEGRADED_EVENT_LOG_LOOP_TITLE,
-} from "@/lib/event-log/aviso-do-laco";
+} from "@/lib/event-log/loop-notice";
 
 type Filter = [string, unknown];
 type Row = Record<string, unknown>;

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   openDealForNewConversation,
   AUTOMATIC_ENTRY_SOURCE,
-} from "@/lib/leads/entrada-automatica-no-funil";
+} from "@/lib/leads/automatic-entry-in-pipeline";
 import { declaredAutomaticPipelineEntry } from "@/lib/schemas/settings";
 
 const loggerWarn = vi.fn();
@@ -376,16 +376,16 @@ describe("the reasons for the birth reach whoever calls", () => {
     [{ criado: false, motivo: "reaberto", detalhe: "janela de 3 dias", leadId: LEAD_NEW }],
   ])("%o", async (doBirth) => {
     vi.resetModules();
-    vi.doMock("@/lib/leads/nascimento-do-lead", () => ({
+    vi.doMock("@/lib/leads/lead-creation", () => ({
       ensureConversationLead: async () => doBirth,
     }));
     settingsOfOrg = configured;
 
-    const mod = await import("@/lib/leads/entrada-automatica-no-funil");
+    const mod = await import("@/lib/leads/automatic-entry-in-pipeline");
     const r = await mod.openDealForNewConversation(admin, conversation);
 
     expect(r).toEqual(doBirth);
-    vi.doUnmock("@/lib/leads/nascimento-do-lead");
+    vi.doUnmock("@/lib/leads/lead-creation");
     vi.resetModules();
   });
 });
@@ -423,7 +423,7 @@ describe("slice scope controls", () => {
   it("the WEBHOOK remains the same: source capture does not pass through this port", async () => {
     const { readFile } = await import("node:fs/promises");
     const route = await readFile("app/api/v1/webhooks/in/[token]/route.ts", "utf8");
-    expect(route).not.toContain("entrada-automatica-no-funil");
+    expect(route).not.toContain("automatic-entry-in-pipeline");
     expect(route).toContain("pipeline_id: source.default_pipeline_id");
     expect(route).toContain("stage_id: source.default_stage_id");
   });
@@ -433,7 +433,7 @@ describe("slice scope controls", () => {
     vi.doMock("@/lib/customer-service/source", () => ({
       beginServiceAtOrigin: async () => ({ conversation_id: CONVERSATION }),
     }));
-    vi.doMock("@/lib/leads/entrada-automatica-no-funil", () => ({
+    vi.doMock("@/lib/leads/automatic-entry-in-pipeline", () => ({
       openDealForNewConversation: async () => {
         throw new Error("boom");
       },
@@ -451,7 +451,7 @@ describe("slice scope controls", () => {
     expect(id).toBe(CONVERSATION);
     expect(loggerError).toHaveBeenCalled();
     vi.doUnmock("@/lib/customer-service/source");
-    vi.doUnmock("@/lib/leads/entrada-automatica-no-funil");
+    vi.doUnmock("@/lib/leads/automatic-entry-in-pipeline");
     vi.doUnmock("@/lib/logger");
     vi.resetModules();
   });

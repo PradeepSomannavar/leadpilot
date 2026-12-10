@@ -20,31 +20,31 @@ import {
 } from "@/components/ui/select";
 import { updatePipelineConfig } from "@/app/actions/settings/updatePipelineConfig";
 import type { PipelineConfigPatch } from "@/lib/schemas/settings";
-import { pipelineFields, fieldScope } from "@/lib/leads/campos-do-funil";
+import { pipelineFields, fieldScope } from "@/lib/leads/pipeline-fields";
 import {
   MAX_CUTOFF_DAYS,
   MIN_CUTOFF_DAYS,
   DEFAULT_CUTOFF_DAYS,
   cutoffDays,
-} from "@/lib/kanban/recorte-de-encerrados";
+} from "@/lib/kanban/closed-slice";
 import {
   searchOptions,
   exportCsvOptions,
   importCsvOptions,
-} from "@/lib/leads/campos-pesquisaveis";
-import { pipelineShortcuts, templateRejectionReason, type CardShortcut } from "@/lib/leads/atalhos-do-card";
+} from "@/lib/leads/fields-pesquisaveis";
+import { pipelineShortcuts, templateRejectionReason, type CardShortcut } from "@/lib/leads/card-shortcuts";
 import {
   MAX_REOPEN_DAYS,
   MIN_REOPEN_DAYS,
   DEFAULT_REOPEN_DAYS,
   daysToReopenLostDeal,
-} from "@/lib/leads/janela-do-perdido";
+} from "@/lib/leads/lost-window";
 import { modoDeReabertura } from "@/lib/leads/reabertura";
 import {
   editablePipelineCategories,
   categoriesPersistingAfterTextEdit,
   reasonGroupLabels,
-} from "@/lib/leads/motivos-de-perda-do-funil";
+} from "@/lib/leads/pipeline-loss-reasons";
 import { typeLabel } from "@/lib/schemas/rotulos-do-campo";
 import { ShortcutsEditor } from "./_card-shortcuts";
 import { useActiveOrgCurrency } from "@/hooks/auth/AuthProvider";
@@ -68,7 +68,7 @@ import {
 } from "@/lib/schemas/mostrar-quando";
 import { goToMfaChallenge } from "@/lib/auth/go-to-mfa-challenge";
 import { CaretDown, CaretUp, DragHandle, Plus, Trash } from "@/lib/ui/icons";
-import { entradaDoInboxDeclarada } from "@/lib/leads/entrada-do-inbox";
+import { entradaDoInboxDeclarada } from "@/lib/leads/inbox-entry";
 import { ArrivalScroll, type ScrollArrival } from "@/lib/ui/rolagem-de-chegada";
 import { AgentMappingSection, mappingAnchor } from "./_mapping";
 import { StagesSection, stageAnchor } from "./_stages";
@@ -1201,7 +1201,7 @@ function PipelineEditor({
           aqui: a tela só passa a mandar `entrada_do_inbox`.
 
           SÓ NO FUNIL QUE O SERVIDOR LÊ: `funilDeEntrada`
-          (`lib/leads/nascimento-do-lead.ts`) consulta a chave apenas no funil
+          (`lib/leads/lead-creation.ts`) consulta a chave apenas no funil
           `is_default` e no `is_client_pipeline`. Num funil secundário a escolha
           seria salva e nunca usada, e o aviso diria que as conversas caem numa
           etapa dele, onde elas não entram. Não é `ehFunilPadrao`: ele cai em

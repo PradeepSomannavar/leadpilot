@@ -18,7 +18,7 @@ import {
   type ContactFlowFieldType,
   type ResponseDestination,
 } from "@/lib/followup/graph-schema";
-import { FIELD_TYPES, options as fieldTypeOptions } from "@/lib/followup/vocabulario";
+import { FIELD_TYPES, options as fieldTypeOptions } from "@/lib/followup/vocabulary";
 import { useT } from "@/hooks/i18n/useT";
 
 import type { ConfigOf } from "./shared";

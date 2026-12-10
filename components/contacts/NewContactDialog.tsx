@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { useActiveOrg } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 import { roleAtLeast } from "@/lib/auth/types";
-import { DEFAULT_COUNTRY, countryProfile } from "@/lib/legal/perfil-do-pais";
+import { DEFAULT_COUNTRY, countryProfile } from "@/lib/legal/country-profile";
 import {
   Dialog,
   DialogContent,
@@ -26,7 +26,7 @@ import { useSetTagColor } from "@/hooks/tags/useSetTagColor";
 import { OpenConversationAfterSave } from "@/components/channels/OpenConversationAfterSave";
 import type { ConversationTarget } from "@/components/channels/ChannelPickerForConversation";
 import { useDefaultPipeline } from "@/hooks/pipelines/useDefaultPipeline";
-import { pipelineFields, fieldsByScope } from "@/lib/leads/campos-do-funil";
+import { pipelineFields, fieldsByScope } from "@/lib/leads/pipeline-fields";
 import { CustomFieldsEditor } from "@/components/contacts/CustomFieldsEditor";
 import { ContactTags } from "@/components/contacts/ContactTags";
 import { AddressFields } from "@/components/contacts/AddressFields";

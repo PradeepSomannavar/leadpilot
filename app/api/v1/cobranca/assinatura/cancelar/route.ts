@@ -12,7 +12,7 @@ import { adapter } from "@/lib/billing/providers";
 import { synchronize } from "@/lib/billing/sync";
 import type { BillingProvider } from "@/lib/billing/vocabulary";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { isModuleEnabled } from "@/lib/installation/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 

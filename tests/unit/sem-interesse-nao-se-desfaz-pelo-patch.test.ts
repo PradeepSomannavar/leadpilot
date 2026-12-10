@@ -7,7 +7,7 @@ vi.mock("@/lib/audit", () => ({
   hashEmail: (e: string) => e,
 }));
 
-import { consentWithNotInterested } from "@/lib/lgpd/sem-interesse";
+import { consentWithNotInterested } from "@/lib/lgpd/not-interested";
 
 const ORG = "c05e7a00-0000-4000-8000-000000000001";
 const CONTACT = "c05e7a00-0000-4000-8000-0000000000c1";

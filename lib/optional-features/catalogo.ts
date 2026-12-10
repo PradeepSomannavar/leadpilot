@@ -1,5 +1,5 @@
 import { type Role, isVisibilityRestrictedToAttendant } from "@/lib/auth/types";
-import { MODULES_NOT_YET_ENABLEABLE, OPTIONAL_MODULES, OPTIONAL_MODULES_BY_FLAG, INSTALLATION_ONLY_MODULES, type OptionalModule } from "@/lib/installation/modulos";
+import { MODULES_NOT_YET_ENABLEABLE, OPTIONAL_MODULES, OPTIONAL_MODULES_BY_FLAG, INSTALLATION_ONLY_MODULES, type OptionalModule } from "@/lib/installation/modules";
 import { catalogModule } from "@/lib/modules/catalogo";
 import { NAV_CATALOG, type NavMetadata } from "@/lib/navigation/catalogo";
 import { channelSalesEnabled } from "@/lib/conversions/sale-through-channel";

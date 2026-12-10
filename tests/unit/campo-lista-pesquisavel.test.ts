@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { pipelineFields } from "@/lib/leads/campos-do-funil";
+import { pipelineFields } from "@/lib/leads/pipeline-fields";
 import {
   searchOptions,
   exportCsvOptions,
@@ -10,7 +10,7 @@ import {
   validateSearchableValue,
   canonicalValue,
   type SearchableOption,
-} from "@/lib/leads/campos-pesquisaveis";
+} from "@/lib/leads/fields-pesquisaveis";
 import { customFieldSchema } from "@/lib/schemas/settings";
 
 

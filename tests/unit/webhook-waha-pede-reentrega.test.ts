@@ -111,7 +111,7 @@ import { POST as postPorToken } from "@/app/api/v1/webhooks/waha/[token]/route";
 import { clearSessionCache } from "@/lib/waha/sessao-do-webhook";
 import { MAX_ATTEMPTS, replayWebhookArchive } from "@/lib/channels/reprocess-webhook-file";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { MESSAGE_NOT_RECEIVED } from "@/lib/event-log/aviso-de-evento-morto";
+import { MESSAGE_NOT_RECEIVED } from "@/lib/event-log/dead-letter-event-notice";
 
 const EVENT = {
   event: "message",

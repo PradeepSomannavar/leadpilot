@@ -31,7 +31,7 @@ create unique index if not exists job_queue_historico_analise_unica_idx
 -- `is_personal`; mais a LGPD (`is_anonymized`, ficha fundida) e a recusa
 -- REGISTRADA de `consent.automated_service` (o atendimento por IA) ou
 -- `consent.profiling` (perfilamento, que é o que esta análise faz), nos dois
--- formatos de `lib/lgpd/recusa-registrada.ts` — `declined_at` da captação e
+-- formatos de `lib/lgpd/rejection-recorded.ts` — `declined_at` da captação e
 -- `granted: false` da ficha. Ausência de consentimento NÃO é recusa.
 -- `force_human` fica fora de propósito: é a conversa com a equipe (#3310), não
 -- um pedido do contato, e a análise não fala com ninguém.

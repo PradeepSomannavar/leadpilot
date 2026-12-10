@@ -31,19 +31,19 @@ const summary = () => ({
   vindos_de_planilha: 0,
   parados_no_assistido: stopped.n,
 });
-vi.mock("@/lib/followup/gatilho-etapa", () => ({
+vi.mock("@/lib/followup/stage-trigger", () => ({
   STAGE_EVENT: "lead.stage_changed",
   applyStageTrigger: async () => summary(),
   createSupabaseStageTriggerDb: () => ({}),
 }));
-vi.mock("@/lib/followup/gatilho-lead", () => ({
+vi.mock("@/lib/followup/lead-trigger", () => ({
   LEAD_CREATED_EVENT: "lead.created",
   applyLeadTrigger: async () => summary(),
   createSupabaseLeadTriggerDb: () => ({}),
 }));
 
-import { followupStageTriggerHandler } from "@/lib/followup/gatilho-etapa.handler";
-import { followupLeadTriggerHandler } from "@/lib/followup/gatilho-lead.handler";
+import { followupStageTriggerHandler } from "@/lib/followup/stage-trigger.handler";
+import { followupLeadTriggerHandler } from "@/lib/followup/lead-trigger.handler";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 
 const LEAD = "44444444-4444-4444-8444-444444444444";

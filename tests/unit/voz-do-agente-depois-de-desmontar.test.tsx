@@ -6,7 +6,7 @@ vi.mock("@/lib/api/client", () => ({ apiClient: network }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { AgentVoice } from "@/app/app/ai/agents/[id]/_components/AgentVoice";
-import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
+import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
 
 function postponed<T>() {
   let resolve!: (v: T) => void;

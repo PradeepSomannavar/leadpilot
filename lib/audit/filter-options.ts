@@ -1,5 +1,5 @@
 
-import { termWithoutAccents } from "@/lib/inbox/termo-de-busca";
+import { termWithoutAccents } from "@/lib/inbox/search-term";
 
 
 export function filterOptions<T extends { label: string }>(

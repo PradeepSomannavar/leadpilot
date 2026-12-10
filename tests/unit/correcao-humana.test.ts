@@ -4,7 +4,7 @@ import {
   isAiMoveCorrection,
   whereAiMakesMostErrors,
   type RecordedMove,
-} from "@/lib/leads/correcao-humana";
+} from "@/lib/leads/human-fix";
 
 const STAGE = "aaaaaaaa-0000-4000-8000-00000000000a";
 const STAGE_B = "bbbbbbbb-0000-4000-8000-00000000000b";

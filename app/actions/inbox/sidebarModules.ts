@@ -14,7 +14,7 @@ import {
   sidebarModulesSchema,
   normalizeModules,
   type SidebarModule,
-} from "@/lib/inbox/modulos-da-lateral";
+} from "@/lib/inbox/sidebar-modules";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 

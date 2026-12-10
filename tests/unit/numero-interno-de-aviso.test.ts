@@ -7,7 +7,7 @@ import {
   isNoticeChat,
   readInternalNoticeNumber,
   clearInternalNumberCache,
-} from "@/lib/escalation/numero-interno-de-aviso";
+} from "@/lib/escalation/internal-notice-number";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 

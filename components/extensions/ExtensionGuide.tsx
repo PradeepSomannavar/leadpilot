@@ -8,9 +8,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
-import { useIdioma } from "@/lib/i18n/IdiomaProvider";
-import { ALLOWED_DESTINATIONS, type ExtensionCapability } from "@/lib/extensions/capacidades";
-import { readablePorts } from "@/lib/extensions/portas-legiveis";
+import { useIdioma } from "@/lib/i18n/LanguageProvider";
+import { ALLOWED_DESTINATIONS, type ExtensionCapability } from "@/lib/extensions/capabilities";
+import { readablePorts } from "@/lib/extensions/entry-points-readable";
 import { localize, type ExtensionManifest } from "@/lib/extensions/manifest";
 import type { ExtensionGuideView } from "@/lib/extensions/view";
 import {

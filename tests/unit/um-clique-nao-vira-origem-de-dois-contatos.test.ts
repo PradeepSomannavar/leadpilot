@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { stampPageSource } from "@/lib/leads/origem-do-site";
+import { stampPageSource } from "@/lib/leads/site-source";
 import {
   matchSourceByTime,
   forgetTimeBasedSourceKey,
-} from "@/lib/leads/origem-por-horario";
+} from "@/lib/leads/source-by-time";
 import { matchClickRef } from "@/lib/ad-platforms/meta/captura-de-clique";
 
 vi.mock("@/lib/logger", () => ({

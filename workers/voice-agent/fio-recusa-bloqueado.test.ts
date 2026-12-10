@@ -45,7 +45,7 @@ vi.mock("@/lib/voip/resolve-caller", () => ({
   },
 }));
 
-vi.mock("@/lib/leads/nascimento-do-lead", () => ({
+vi.mock("@/lib/leads/lead-creation", () => ({
   ensureConversationLead: (...args: Array<unknown>) => fakes.garantir(...args),
 }));
 

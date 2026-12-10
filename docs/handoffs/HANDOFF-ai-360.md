@@ -412,11 +412,11 @@ capacity that appears on the screen, the human turns it on, and the server silen
 
 **The rule became one (Decision 4 taken seriously).** Window, anti-stacking guard and shape of the
 scheduling lived inside the engine (`schedule-followup.ts`, about `pg.Pool`). Now they live in
-`lib/followup/retorno.ts`, no I/O, behind port `RetornoDb`; each runtime comes with its adapter
+`lib/followup/return.ts`, no I/O, behind port `RetornoDb`; each runtime comes with its adapter
 (`retorno-pg.ts`, `retorno-crm.ts`). The engine started to enter through the same door and its file
 He was left with only what was his: the payload whitelist and the TEACHING in Portuguese for the model. Even
 treatment for the radar (`lib/leads/radar-de-risco.ts`, extracted from the route) and for the closure
-(`lib/leads/encerramento.ts`, extracted from gain/loss routes).
+(`lib/leads/closing.ts`, extracted from gain/loss routes).
 
 **Schema:** migration `0102_cron_jobs_retorno_cancelado` + idempotent appendage in
 `baseline.sql` + line in `MANIFEST.md` — all three together.
@@ -466,7 +466,7 @@ call the SAME function; no duplicate SQL):
 
 | New file | What centralizes | Who started calling |
 |---|---|---|
-| `lib/escalation/retomada.ts` | devolver o atendimento ao agente | rota `reactivate-bot` + `crm_resume_ai_attendance` |
+| `lib/escalation/resume.ts` | devolver o atendimento ao agente | rota `reactivate-bot` + `crm_resume_ai_attendance` |
 | `lib/escalation/continuity.ts` | what the person did, in text that the model reads | resume + `crm_get_human_case` |
 | `lib/escalation/tickets.ts` | listar/ler chamados | rotas `/ai/cases` e `/ai/cases/[id]` + 2 capacidades |
 | `lib/escalation/attendants.ts` | roster + "can take over now" | route `/attendants/availability` + `crm_list_available_attendants` |
@@ -585,7 +585,7 @@ gitignored by repo convention).
 ### BUG-01 — returning customer service to the agent returned nothing
 
 - **Found at:** `99cd0fc`, by the "Maestro" terminal, while extracting the rule from route
-  `POST /api/v1/conversations/[id]/reactivate-bot` to `lib/escalation/retomada.ts`.
+  `POST /api/v1/conversations/[id]/reactivate-bot` to `lib/escalation/resume.ts`.
 - **Symptom observed:** the route responded `{ reactivated: true }` and the agent
   remained silent forever. Measured against actual Postgres in
   `tests/invariants/escalacao-ciclo-humano.test.ts`: after
@@ -599,7 +599,7 @@ gitignored by repo convention).
   `lib/agent-engine/guardrails/before-send.ts` (`(is_blocked or force_human) as
   stopped`, which vetoes EVERY send). The third lock is `assignee_kind='user'`
   (`skip("assigned_to_human")`).
-- **Correction:** `lib/escalation/retomada.ts` — releases the owner according to the existing rule
+- **Correction:** `lib/escalation/resume.ts` — releases the owner according to the existing rule
   (`fn_conversation_assign` reason `release`), clears the handoff markers in the
   conversation and clears `force_human` on the contact. Fix SHA: `c0db6aa`.
 - **Proof of fix:** the invariant runs the REAL guard function and shows both
@@ -616,7 +616,7 @@ to a person and never came back — half a continuity cycle, presented as
 - **Root cause:** only the outward route had a sender; closed vocabulary
 (`lib/leads/activity-vocabulary.ts`) didn't have the type of return.
 - **Correction:** type `handoff_resolved` ("Returned to automatic answering")
-  + issuance at `lib/escalation/retomada.ts` via `emitLeadActivity` with the constant
+  + issuance at `lib/escalation/resume.ts` via `emitLeadActivity` with the constant
   shared constant (never a string literal). SHA: `c0db6aa`.
 - **Proof of the fix:** `a volta aparece na linha do tempo do negócio`, which fails
 when the type is changed.
@@ -2175,7 +2175,7 @@ execution: `pnpm test:unit` → 225 files, 1948 tests, exit 0. `pnpm typecheck` 
 ### BUG-03 — "return to automatic service" did not return anything · FIXED
 
 - **Found in** `99cd0fc` by the **Maestro** terminal (W3), when extracting the
-  `POST /api/v1/conversations/[id]/reactivate-bot` to `lib/escalation/retomada.ts`.
+  `POST /api/v1/conversations/[id]/reactivate-bot` to `lib/escalation/resume.ts`.
 - **Confirmed** by independent measurement by the Maestro of the epic: `grep` by `force_human` in
 `lib/`, `app/` and `workers/` returns **zero** writes of `false` throughout the base.
 - **Pre-existing at `main`.**

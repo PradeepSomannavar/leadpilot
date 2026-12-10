@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mock = vi.hoisted(() => ({ admin: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mock.admin }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn() } }));
-import { dataSubjectCopy } from "@/lib/lgpd/copia-do-titular";
+import { dataSubjectCopy } from "@/lib/lgpd/titular-copies";
 import { collectExportData } from "@/lib/lgpd/export-collector";
 
 type Row = Record<string, unknown>;

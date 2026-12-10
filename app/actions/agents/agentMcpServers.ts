@@ -13,7 +13,7 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { outputBranding } from "@/lib/branding/exit";
 import type { Tables } from "@/lib/database.types";
 import { supportWriteError } from "@/lib/impersonate/support";
-import { isModuleEnabled } from "@/lib/installation/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { listServerTools } from "@/lib/mcp/external-server/chamada";
 import { clearedSecretColumns, encrypt, last4 } from "@/lib/mcp/external-server/cifra";
 import { mcpCallbackUrl } from "@/lib/mcp/external-server/agent/enderecos";

@@ -7,8 +7,8 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
-import { copyName as buildCopyName } from "@/lib/followup/nome-da-copia";
-import { flowDraft } from "@/lib/followup/rascunho";
+import { copyName as buildCopyName } from "@/lib/followup/copies-name";
+import { flowDraft } from "@/lib/followup/draft";
 import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";

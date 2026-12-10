@@ -5,12 +5,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { isInboundForQuestion } from "@/lib/followup/aplicar-inbound";
+import { isInboundForQuestion } from "@/lib/followup/apply-inbound";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { moveLeadHandler } from "@/app/api/v1/leads/_handler";
 import type { EnrollmentPatch } from "./engine";
 import { triggerConfigSchema } from "./api-schemas";
-import { actorFromSameFlow } from "./saida-da-etapa";
+import { actorFromSameFlow } from "./stage-exit";
 import type { EnrollmentOutcome, EnrollmentStatus } from "./node-handlers";
 import { contactAndTwinIds } from "@/lib/channels/contact-by-phone";
 

@@ -1,4 +1,4 @@
-// lib/groups/servico.test.ts
+// lib/groups/service.test.ts
 import { describe, expect, it, vi } from "vitest";
 
 import { DEFAULT_CHANNEL_PROVIDER } from "@/lib/channels/capabilities";
@@ -10,7 +10,7 @@ import {
   GroupError,
   listGroupsForNumber,
   type GroupDeps,
-} from "./servico";
+} from "./service";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const SESS = "22222222-2222-4222-8222-222222222222";

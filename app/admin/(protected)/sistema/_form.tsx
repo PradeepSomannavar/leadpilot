@@ -20,8 +20,8 @@ import { WRITE_REJECTION_MESSAGE, isWriteRejection } from "@/lib/auth/admin-writ
 import type {
   InstallationBudgetKey,
   InstallationBehavior,
-} from "@/lib/installation/comportamento";
-import type { OptionalModule, OPTIONAL_MODULES_BY_FLAG } from "@/lib/installation/modulos";
+} from "@/lib/installation/behavior";
+import type { OptionalModule, OPTIONAL_MODULES_BY_FLAG } from "@/lib/installation/modules";
 
 /**
  * Only modules this screen toggles — never "honorarios" (a table module,

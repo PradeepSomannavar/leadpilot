@@ -5,7 +5,7 @@ const deps = vi.hoisted(() => ({ role: vi.fn(), client: vi.fn(), modulo: vi.fn()
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: deps.role }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: deps.client }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
-vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: deps.modulo }));
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: deps.modulo }));
 
 import { GET } from "./route";
 

@@ -29,8 +29,8 @@ import { channelLabel, useChannelSessions } from "@/hooks/channels/useChannelSes
 import {
   type LabelMode,
   selectedMarkers,
-} from "@/lib/inbox/marcador-da-conversa";
-import { termWithoutAccents } from "@/lib/inbox/termo-de-busca";
+} from "@/lib/inbox/marker-of-the-conversation";
+import { termWithoutAccents } from "@/lib/inbox/search-term";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useContactTagVocabulary } from "@/hooks/contacts/useContactTagVocabulary";
 import { useConversationTagVocabulary } from "@/hooks/inbox/useConversationTags";

@@ -7,7 +7,7 @@ import {
   META_SIGNATURE_HEADER,
   isMetaSignatureValid,
   signalAge,
-} from "./assinatura";
+} from "./subscription";
 
 const SECRET = "segredo-do-app-de-teste";
 

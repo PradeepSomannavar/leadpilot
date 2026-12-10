@@ -1,4 +1,4 @@
-import { pipelineFields, fieldScope } from "@/lib/leads/campos-do-funil";
+import { pipelineFields, fieldScope } from "@/lib/leads/pipeline-fields";
 
 export const PIPELINE_CONFIG = "revisao_por_km";
 

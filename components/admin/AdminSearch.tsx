@@ -5,7 +5,7 @@ import { MagnifyingGlass } from "@/lib/ui/icons";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/hooks/i18n/useT";
 import { AdminCommandPalette } from "./AdminCommandPalette";
-import type { OptionalModule } from "@/lib/installation/modulos";
+import type { OptionalModule } from "@/lib/installation/modules";
 
 /** O gatilho da busca no painel do administrador — botão + ⌘K/Ctrl+K. */
 export function AdminSearch({

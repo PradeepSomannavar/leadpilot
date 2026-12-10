@@ -6,17 +6,17 @@ import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import { usePaginatedLeads } from "@/hooks/kanban/useLeadsPaginados";
-import { pipelineShortcuts } from "@/lib/leads/atalhos-do-card";
+import { pipelineShortcuts } from "@/lib/leads/card-shortcuts";
 import type { LeadFilters } from "@/lib/kanban/filters";
 import {
   type OffListFilter,
   listFilters,
   offListFilters,
   listFilterParams,
-} from "@/lib/kanban/filtros-da-lista";
-import { pipelineFields, fieldsByScope } from "@/lib/leads/campos-do-funil";
+} from "@/lib/kanban/list-filters";
+import { pipelineFields, fieldsByScope } from "@/lib/leads/pipeline-fields";
 import { formatDealValue } from "@/lib/money";
-import { recurrenceLabel } from "@/lib/leads/valor-recorrente";
+import { recurrenceLabel } from "@/lib/leads/value-recorrente";
 import type { Lead } from "@/lib/types/leads";
 import type { Pipeline, Stage } from "@/lib/kanban/types";
 

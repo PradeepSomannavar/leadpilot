@@ -7,7 +7,7 @@ import { ProductMark } from "@/components/branding/ProductBranding";
 import { isProductBranding } from "@/lib/branding";
 import { useInstallationBranding } from "@/lib/branding/context";
 import { useT } from "@/hooks/i18n/useT";
-import type { OptionalModule } from "@/lib/installation/modulos";
+import type { OptionalModule } from "@/lib/installation/modules";
 import { destinosDoAdmin } from "@/lib/admin/navigation";
 
 /** Menu do administrador da instalação. */

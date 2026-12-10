@@ -33,7 +33,7 @@ vi.mock("@/lib/contacts/data-proposal", () => ({
     return { vencidas: 0, itensDeCaixa: 0 };
   },
 }));
-vi.mock("@/lib/leads/proposta-de-campos-por-documento", () => ({
+vi.mock("@/lib/leads/proposal-of-fields-by-document", () => ({
   expireFieldProposals: async (db: unknown, org: string) => {
     h.vencidasNoCard.push(org);
     return { vencidas: 1 };

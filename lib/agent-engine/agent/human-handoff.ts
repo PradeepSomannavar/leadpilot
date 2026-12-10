@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type pg from 'pg';
 
 import { customerServiceExpectation } from '@/lib/escalation/availability';
-import { contactCardFieldsInDatabase } from '@/lib/leads/campos-do-resumo-da-passagem';
+import { contactCardFieldsInDatabase } from '@/lib/leads/fields-of-handoff-summary';
 import { HANDOFF_NOTICE_EVENT, HANDOFF_EPISODE_MARKER, HANDOFF_REQUEST_MARKER } from '@/lib/escalation/handoff-notice';
 import {
   TECHNICAL_HANDOFF_KEY,
@@ -23,7 +23,7 @@ import {
   type HandoffNoticeOutcome,
   type RecordedHandoffReason,
   type HandoffSource,
-} from '@/lib/escalation/passagem';
+} from '@/lib/escalation/handoff';
 import { translate } from '@/lib/i18n/dicionario';
 import { normalizeLanguage, type Idioma } from '@/lib/i18n/idiomas';
 import { internalContactSql } from '@/lib/contacts/internal-tags';

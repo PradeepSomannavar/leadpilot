@@ -12,7 +12,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => state.admin })
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => state.sessao }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: async () => ({ ok: true, user: { id: state.usuario, idioma: "pt-BR" }, org: { orgId: "cccccccc-0000-4000-8000-000000000001", role: "agent" } }) }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
-vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: async () => true }));
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: async () => true }));
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/auth/rate-limit", () => ({ tokenFailureLimited: async () => false, recordTokenFailure: async () => undefined }));

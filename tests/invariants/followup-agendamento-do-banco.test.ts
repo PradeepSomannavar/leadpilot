@@ -4,7 +4,7 @@ import pg from "pg";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import type { FollowupGateDb } from "@/lib/followup/agent-followup-gate";
 import { graphTriggerNode } from "@/lib/followup/agent-followup-gate";
-import { applyStageTrigger, type StageTriggerDb, type StagePointer } from "@/lib/followup/gatilho-etapa";
+import { applyStageTrigger, type StageTriggerDb, type StagePointer } from "@/lib/followup/stage-trigger";
 import { applyReactivityEvent, type ReactivityAdminClient, type LiveEnrollmentRef } from "@/lib/followup/reactivity";
 import type { EnrollmentPatch } from "@/lib/followup/engine";
 import type { FlowGraph } from "@/lib/followup/graph-schema";

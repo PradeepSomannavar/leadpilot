@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readLeadSpreadsheet } from "./planilha";
+import { readLeadSpreadsheet } from "./spreadsheet";
 
 const DICTIONARY_FAKE: Record<string, string> = {
   "The spreadsheet is empty.": "EMPTY SPREADSHEET.",

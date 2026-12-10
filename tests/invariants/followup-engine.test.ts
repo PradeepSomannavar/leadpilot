@@ -5,9 +5,9 @@ import pg from "pg";
 import { runFollowupTick, type AdminClient, type FollowupJobRequest, type TickDeps } from "@/lib/followup/engine";
 import { flowGraphSchema, type FlowGraph } from "@/lib/followup/graph-schema";
 import { MAX_ACTION_RECHECKS, type EnrollmentEventRef, type EnrollmentRow } from "@/lib/followup/node-handlers";
-import { leadLabels } from "@/lib/followup/etiquetas-do-lead";
+import { leadLabels } from "@/lib/followup/lead-tags";
 import { completeTurnForEnrollment, createPgAdminClient } from "@/lib/followup/turn-bridge";
-import { persistFollowupResponsePg } from "@/lib/followup/persistir-resposta";
+import { persistFollowupResponsePg } from "@/lib/followup/persist-reply";
 
 import { isolateFollowUpFixture } from "./followup-isolamento";
 import { dbAnchoredClock } from "./followup-relogio";

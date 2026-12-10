@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { pipelineFields, fieldsByScope } from "@/lib/leads/campos-do-funil";
+import { pipelineFields, fieldsByScope } from "@/lib/leads/pipeline-fields";
 
 vi.mock("@/hooks/auth/AuthProvider", () => ({ useActiveOrg: () => ({ country: null }) }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));

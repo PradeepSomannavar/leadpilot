@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { EngineOperations } from "@/lib/external-db/dialeto";
+import type { EngineOperations } from "@/lib/external-db/dialect";
 import type { ExternalConnection } from "@/lib/external-db/types";
 import type { McpContext } from "@/lib/mcp/types";
 
@@ -11,7 +11,7 @@ const m = vi.hoisted(() => ({
   admin: vi.fn(),
 }));
 
-vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: m.modulo }));
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: m.modulo }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: m.admin }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: async () => ({ allowed: true }) }));
@@ -32,7 +32,7 @@ vi.mock("@/lib/auth/require-role", () => ({
   }),
 }));
 vi.mock("@/lib/external-db/drivers", async () => {
-  const { createReadDialect: createReadingDialect } = await import("@/lib/external-db/dialeto");
+  const { createReadDialect: createReadingDialect } = await import("@/lib/external-db/dialect");
   const columns = (names: string[]) => names.map((name, i) => ({ nome: name, tipo: "text", nulavel: true, posicao: i }));
   const ops: EngineOperations = {
     listarTabelas: async () => [],

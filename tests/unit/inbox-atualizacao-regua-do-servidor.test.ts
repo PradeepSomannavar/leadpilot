@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assessUpdate } from "@/lib/inbox/atualizacao-da-lista";
+import { assessUpdate } from "@/lib/inbox/list-update";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 
 const base = {

@@ -1,4 +1,4 @@
-import type { CardFieldAttachments } from "@/lib/kanban/anexos-no-card";
+import type { CardFieldAttachments } from "@/lib/kanban/attachments-in-card";
 import type { ScoreBand } from "@/lib/kanban/score-band";
 import type { TaskSummary } from "@/lib/tasks/tipos";
 

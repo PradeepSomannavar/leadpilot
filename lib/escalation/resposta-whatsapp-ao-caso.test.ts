@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseSupportReplyCommand } from "./resposta-whatsapp-ao-caso";
+import { parseSupportReplyCommand } from "./reply-whatsapp-on-case";
 
 const CASE = "02920000-5555-4000-8000-000000000001";
 

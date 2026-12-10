@@ -276,14 +276,14 @@
         {
           "origem": "cetico--admin-configuracao.json",
           "indice": 1,
-          "texto": "lib/installation/catalogo.ts:282: a explicação da \"Chave que tranca as credenciais\" diz \"inclusive as que você digita nesta tela\". Nenhum item editável que sobrou em /admin/configuracao é segredo (SUPPORT_EMAIL e LGPD_DPO_EMAIL são texto e ficam gravados sem cifra). Os segredos digitados agora ficam em /admin/email e /admin/cobranca. Proposta: \"inclusive as que você digita nas telas do Admin\"."
+          "texto": "lib/installation/catalog.ts:282: a explicação da \"Chave que tranca as credenciais\" diz \"inclusive as que você digita nesta tela\". Nenhum item editável que sobrou em /admin/configuracao é segredo (SUPPORT_EMAIL e LGPD_DPO_EMAIL são texto e ficam gravados sem cifra). Os segredos digitados agora ficam em /admin/email e /admin/cobranca. Proposta: \"inclusive as que você digita nas telas do Admin\"."
         }
       ],
       "anterior": null,
       "id": "D016",
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
-        "lib/installation/catalogo.ts:282"
+        "lib/installation/catalog.ts:282"
       ]
     },
     {
@@ -311,7 +311,7 @@
         {
           "origem": "cetico--admin-configuracao.json",
           "indice": 3,
-          "texto": "lib/installation/catalogo.ts:148: a explicação do E-mail de suporte (\"mostra a quem usa\") promete mais do que entrega. O endereço só é mostrado a quem administra a empresa, e só quando a cobrança automática está desligada ou a suspensão não é a de pagamento (app/account-suspended/page.tsx:96-100; app/app/settings/billing/page.tsx:37)."
+          "texto": "lib/installation/catalog.ts:148: a explicação do E-mail de suporte (\"mostra a quem usa\") promete mais do que entrega. O endereço só é mostrado a quem administra a empresa, e só quando a cobrança automática está desligada ou a suspensão não é a de pagamento (app/account-suspended/page.tsx:96-100; app/app/settings/billing/page.tsx:37)."
         }
       ],
       "anterior": null,
@@ -320,7 +320,7 @@
       "referencias": [
         "(app/account-suspended/page.tsx:96-100",
         "app/app/settings/billing/page.tsx:37",
-        "lib/installation/catalogo.ts:148"
+        "lib/installation/catalog.ts:148"
       ]
     },
     {
@@ -563,7 +563,7 @@
         {
           "origem": "cetico--admin-email.json",
           "indice": 0,
-          "texto": "O campo 'Nome que aparece como remetente' (app/admin/(protected)/email/_form.tsx:216) é ignorado em convites, entrega da LGPD e avisos de prazo. Esses envios mandam fromName: marca.nome (lib/auth/issue-invite.ts:77, lib/lgpd/email-delivery.ts:104, lib/lgpd/sla-alarm.ts:288, lib/lgpd/avisos-do-artigo-12.ts:293), e esse nome nunca vem vazio (lib/branding/exit.ts:120). Por isso, em lib/email/smtp.ts:37, o valor da tela é sempre substituído. A tela oferece um campo que não tem efeito nos e-mails que ela própria anuncia."
+          "texto": "O campo 'Nome que aparece como remetente' (app/admin/(protected)/email/_form.tsx:216) é ignorado em convites, entrega da LGPD e avisos de prazo. Esses envios mandam fromName: marca.nome (lib/auth/issue-invite.ts:77, lib/lgpd/email-delivery.ts:104, lib/lgpd/sla-alarm.ts:288, lib/lgpd/article-12-notices.ts:293), e esse nome nunca vem vazio (lib/branding/exit.ts:120). Por isso, em lib/email/smtp.ts:37, o valor da tela é sempre substituído. A tela oferece um campo que não tem efeito nos e-mails que ela própria anuncia."
         }
       ],
       "anterior": null,
@@ -574,7 +574,7 @@
         "(lib/auth/issue-invite.ts:77,",
         "(lib/branding/exit.ts:120",
         "lib/email/smtp.ts:37,",
-        "lib/lgpd/avisos-do-artigo-12.ts:293",
+        "lib/lgpd/article-12-notices.ts:293",
         "lib/lgpd/email-delivery.ts:104,",
         "lib/lgpd/sla-alarm.ts:288,"
       ]
@@ -585,19 +585,19 @@
         {
           "origem": "cetico--admin-email.json",
           "indice": 1,
-          "texto": "A explicação da 'Chave do serviço de e-mail' (lib/installation/catalogo.ts:126-127) diz 'Sem ela o sistema não consegue enviar e-mail nenhum — nem convite para a equipe, nem recuperação de senha'. Isso é falso quando o servidor próprio está configurado, e a frase aparece em /admin/email logo abaixo do quadro do servidor próprio."
+          "texto": "A explicação da 'Chave do serviço de e-mail' (lib/installation/catalog.ts:126-127) diz 'Sem ela o sistema não consegue enviar e-mail nenhum — nem convite para a equipe, nem recuperação de senha'. Isso é falso quando o servidor próprio está configurado, e a frase aparece em /admin/email logo abaixo do quadro do servidor próprio."
         },
         {
           "origem": "visual--admin-email.json",
           "indice": 0,
-          "texto": "Texto que se contradiz na mesma tela. Em lib/installation/catalogo.ts:127 (RESEND_API_KEY), a explicação diz 'Sem ela o sistema não consegue enviar e-mail nenhum — nem convite para a equipe, nem recuperação de senha.'. Logo acima, no mesmo quadro, a tela diz que o serviço externo é a alternativa ao servidor próprio e que o servidor próprio tem preferência. Com o servidor próprio salvo, a frase é falsa. Correção sugerida: 'Sem ela, e sem o servidor próprio no quadro de cima, o sistema não envia e-mail nenhum.'"
+          "texto": "Texto que se contradiz na mesma tela. Em lib/installation/catalog.ts:127 (RESEND_API_KEY), a explicação diz 'Sem ela o sistema não consegue enviar e-mail nenhum — nem convite para a equipe, nem recuperação de senha.'. Logo acima, no mesmo quadro, a tela diz que o serviço externo é a alternativa ao servidor próprio e que o servidor próprio tem preferência. Com o servidor próprio salvo, a frase é falsa. Correção sugerida: 'Sem ela, e sem o servidor próprio no quadro de cima, o sistema não envia e-mail nenhum.'"
         }
       ],
       "anterior": null,
       "id": "D033",
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
-        "(lib/installation/catalogo.ts:126-127"
+        "(lib/installation/catalog.ts:126-127"
       ]
     },
     {
@@ -976,14 +976,14 @@
         {
           "origem": "cetico--admin-inbox.json",
           "indice": 5,
-          "texto": "O filtro de situação oferece opções mortas e esconde as reais: InboxList.tsx:60-65 e route.ts:15 só aceitam pending/open/resolved, mas nenhum código atual grava pending nem resolved (lib/inbox/comando-da-conversa.ts:191). Não dá para filtrar 'com a IA' (ai_handling), 'com atendente' (claimed), 'encerrada' (closed) nem 'arquivada' (archived), que são as situações que existem de fato. Conserto: trocar as opções pelas 7 do CHECK (ou pelas 5 em uso), com os rótulos do STATUS_LABEL."
+          "texto": "O filtro de situação oferece opções mortas e esconde as reais: InboxList.tsx:60-65 e route.ts:15 só aceitam pending/open/resolved, mas nenhum código atual grava pending nem resolved (lib/inbox/command-of-the-conversation.ts:191). Não dá para filtrar 'com a IA' (ai_handling), 'com atendente' (claimed), 'encerrada' (closed) nem 'arquivada' (archived), que são as situações que existem de fato. Conserto: trocar as opções pelas 7 do CHECK (ou pelas 5 em uso), com os rótulos do STATUS_LABEL."
         }
       ],
       "anterior": null,
       "id": "D054",
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
-        "(lib/inbox/comando-da-conversa.ts:191",
+        "(lib/inbox/command-of-the-conversation.ts:191",
         "InboxList.tsx:60-65",
         "route.ts:15"
       ]
@@ -1590,7 +1590,7 @@
         {
           "origem": "cetico--admin-sistema.json",
           "indice": 1,
-          "texto": "A conferência de promessa mostra estados que se contradizem entre duas telas. No /admin/sistema o padrão é ligado (lib/installation/comportamento-servidor.ts:46, PROMISE_SEMANTIC_ENABLED !== 'false'), e é esse valor que o worker usa (lib/agent-engine/agent/turn-knobs.ts:58). Já o painel de segurança do agente calcula o padrão como PROMISE_SEMANTIC_ENABLED === 'true', ou seja, desligado por padrão (lib/agent-engine/guardrails/camadas-da-org.ts:149, app/api/v1/ai/guardrail-layers/route.ts:59-68). O painel pode dizer \"Desligada — vem da configuração do servidor\" (PainelDeSeguranca.tsx:110) com a conferência ligada no Admin e rodando de fato."
+          "texto": "A conferência de promessa mostra estados que se contradizem entre duas telas. No /admin/sistema o padrão é ligado (lib/installation/behavior-server.ts:46, PROMISE_SEMANTIC_ENABLED !== 'false'), e é esse valor que o worker usa (lib/agent-engine/agent/turn-knobs.ts:58). Já o painel de segurança do agente calcula o padrão como PROMISE_SEMANTIC_ENABLED === 'true', ou seja, desligado por padrão (lib/agent-engine/guardrails/camadas-da-org.ts:149, app/api/v1/ai/guardrail-layers/route.ts:59-68). O painel pode dizer \"Desligada — vem da configuração do servidor\" (PainelDeSeguranca.tsx:110) com a conferência ligada no Admin e rodando de fato."
         }
       ],
       "anterior": null,
@@ -1600,7 +1600,7 @@
         "(PainelDeSeguranca.tsx:110",
         "(lib/agent-engine/agent/turn-knobs.ts:58",
         "(lib/agent-engine/guardrails/camadas-da-org.ts:149,",
-        "(lib/installation/comportamento-servidor.ts:46,",
+        "(lib/installation/behavior-server.ts:46,",
         "app/api/v1/ai/guardrail-layers/route.ts:59-68"
       ]
     },
@@ -2253,7 +2253,7 @@
         {
           "origem": "cetico--aviso-de-agendamento.json",
           "indice": 0,
-          "texto": "Frase de erro errada na tela da agenda: FRASE_DO_ERRO_DO_AVISO.canal_nao_aceita_aviso_livre diz \"...ela não serve para o aviso de caso.\" (lib/escalation/vocabulario-do-aviso.ts:79-80). A mesma tabela é usada na lista 'Últimos avisos' e no toast do teste do Aviso de agendamento (app/app/agenda/avisos/_components/AppointmentNotice.tsx:163-164, :333-335). Ali a frase precisa ser neutra, por exemplo: \"A conexão escolhida só envia mensagens aprovadas e não serve para estes avisos.\""
+          "texto": "Frase de erro errada na tela da agenda: FRASE_DO_ERRO_DO_AVISO.canal_nao_aceita_aviso_livre diz \"...ela não serve para o aviso de caso.\" (lib/escalation/notice-vocabulary.ts:79-80). A mesma tabela é usada na lista 'Últimos avisos' e no toast do teste do Aviso de agendamento (app/app/agenda/avisos/_components/AppointmentNotice.tsx:163-164, :333-335). Ali a frase precisa ser neutra, por exemplo: \"A conexão escolhida só envia mensagens aprovadas e não serve para estes avisos.\""
         }
       ],
       "anterior": null,
@@ -2261,7 +2261,7 @@
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
         "(app/app/agenda/avisos/_components/AppointmentNotice.tsx:163-164,",
-        "(lib/escalation/vocabulario-do-aviso.ts:79-80"
+        "(lib/escalation/notice-vocabulary.ts:79-80"
       ]
     },
     {
@@ -2506,7 +2506,7 @@
         {
           "origem": "cetico--dados-externos.json",
           "indice": 2,
-          "texto": "O erro do último teste aparece cru e em inglês no cartão (ListaDeConexoes.tsx:193-195). É a primeira linha da mensagem do driver (lib/external-db/conexao.ts:156-162 e dialetos/mysql/conexao.ts:165-171), sem tradução para o leigo. A mensagem do toast passa pela tradução, mas o texto do driver não tem entrada no dicionário."
+          "texto": "O erro do último teste aparece cru e em inglês no cartão (ListaDeConexoes.tsx:193-195). É a primeira linha da mensagem do driver (lib/external-db/connection.ts:156-162 e dialetos/mysql/conexao.ts:165-171), sem tradução para o leigo. A mensagem do toast passa pela tradução, mas o texto do driver não tem entrada no dicionário."
         }
       ],
       "anterior": null,
@@ -2514,7 +2514,7 @@
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
         "(ListaDeConexoes.tsx:193-195",
-        "(lib/external-db/conexao.ts:156-162",
+        "(lib/external-db/connection.ts:156-162",
         "dialetos/mysql/conexao.ts:165-171"
       ]
     },
@@ -3672,7 +3672,7 @@
         {
           "origem": "cetico--organizacao.json",
           "indice": 0,
-          "texto": "Texto da tela diz o contrário da regra: app/app/settings/tenant/_inbox.tsx:67 diz que a trava vale para quem abre 'uma conversa sem responsável', mas lib/inbox/bloqueio-ate-assumir.ts:31 trava qualquer conversa cujo responsável não é quem está na tela, inclusive a que é de um colega. Corrigir para algo como: 'Com a opção ligada, só o responsável pela conversa consegue digitar; os outros, inclusive em conversa sem responsável, precisam clicar em Assumir'."
+          "texto": "Texto da tela diz o contrário da regra: app/app/settings/tenant/_inbox.tsx:67 diz que a trava vale para quem abre 'uma conversa sem responsável', mas lib/inbox/block-until-take-over.ts:31 trava qualquer conversa cujo responsável não é quem está na tela, inclusive a que é de um colega. Corrigir para algo como: 'Com a opção ligada, só o responsável pela conversa consegue digitar; os outros, inclusive em conversa sem responsável, precisam clicar em Assumir'."
         }
       ],
       "anterior": null,
@@ -3680,7 +3680,7 @@
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
         "app/app/settings/tenant/_inbox.tsx:67",
-        "lib/inbox/bloqueio-ate-assumir.ts:31"
+        "lib/inbox/block-until-take-over.ts:31"
       ]
     },
     {
@@ -3689,7 +3689,7 @@
         {
           "origem": "cetico--organizacao.json",
           "indice": 1,
-          "texto": "'URL política de privacidade' não chega ao público: lib/legal/operador.ts:97-108 e 120-122 só preenche politicaPropria com sessão de um membro da empresa, então app/legal/privacy/page.tsx:20 só redireciona a equipe logada. O cliente que abre a página sem login sempre vê o texto genérico do sistema. O campo promete um efeito público que não existe; ao menos a tela deveria dizer isso."
+          "texto": "'URL política de privacidade' não chega ao público: lib/legal/operator.ts:97-108 e 120-122 só preenche politicaPropria com sessão de um membro da empresa, então app/legal/privacy/page.tsx:20 só redireciona a equipe logada. O cliente que abre a página sem login sempre vê o texto genérico do sistema. O campo promete um efeito público que não existe; ao menos a tela deveria dizer isso."
         }
       ],
       "anterior": null,
@@ -3697,7 +3697,7 @@
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
         "app/legal/privacy/page.tsx:20",
-        "lib/legal/operador.ts:97-108"
+        "lib/legal/operator.ts:97-108"
       ]
     },
     {
@@ -3993,7 +3993,7 @@
         {
           "origem": "cetico--recursos-opcionais.json",
           "indice": 0,
-          "texto": "Os módulos falham fechados na leitura. Se o banco falha, modulosLigados devolve [] (lib/installation/modulos.ts:136-150; lib/optional-features/estado.ts:71-74), e a tela mostra 'Desligado por quem administra o servidor' para todos os módulos. Isso também vale para os recursos que dependem de módulo, como 'Proposta comercial da empresa' e 'Roteiro que não recomeça' (page.tsx:60-67). Quebra o contrato do próprio catálogo, de que falha de leitura nunca vira 'desligado' (catalogo.ts:47-48), e manda o leigo pedir a quem administra o servidor algo que já está ligado."
+          "texto": "Os módulos falham fechados na leitura. Se o banco falha, modulosLigados devolve [] (lib/installation/modules.ts:136-150; lib/optional-features/estado.ts:71-74), e a tela mostra 'Desligado por quem administra o servidor' para todos os módulos. Isso também vale para os recursos que dependem de módulo, como 'Proposta comercial da empresa' e 'Roteiro que não recomeça' (page.tsx:60-67). Quebra o contrato do próprio catálogo, de que falha de leitura nunca vira 'desligado' (catalogo.ts:47-48), e manda o leigo pedir a quem administra o servidor algo que já está ligado."
         }
       ],
       "anterior": null,
@@ -4001,7 +4001,7 @@
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
         "(catalogo.ts:47-48",
-        "(lib/installation/modulos.ts:136-150",
+        "(lib/installation/modules.ts:136-150",
         "(page.tsx:60-67",
         "lib/optional-features/estado.ts:71-74"
       ]
@@ -4656,7 +4656,7 @@
           "modulo": "admin-configuracao",
           "origem": "visual--admin-configuracao.json",
           "indice": 0,
-          "texto": "Frase curta errada na 'Chave que assina os documentos de privacidade' (LGPD_SIGNING_KEY). Em lib/installation/catalogo.ts:297 ela está com motivo \"chave_mestra\", então a tela mostra 'É a chave que protege as outras · por quê?', a mesma frase da chave do cofre. A explicação completa da própria entrada diz que é uma chave de assinatura ('trocá-la invalida a conferência dos documentos já assinados'). Falta um motivo próprio no MOTIVO_CURTO de app/admin/(protected)/configuracao/_form.tsx:30-36, por exemplo 'Trocá-la invalida o que já foi assinado'.",
+          "texto": "Frase curta errada na 'Chave que assina os documentos de privacidade' (LGPD_SIGNING_KEY). Em lib/installation/catalog.ts:297 ela está com motivo \"chave_mestra\", então a tela mostra 'É a chave que protege as outras · por quê?', a mesma frase da chave do cofre. A explicação completa da própria entrada diz que é uma chave de assinatura ('trocá-la invalida a conferência dos documentos já assinados'). Falta um motivo próprio no MOTIVO_CURTO de app/admin/(protected)/configuracao/_form.tsx:30-36, por exemplo 'Trocá-la invalida o que já foi assinado'.",
           "conferencia": "observacao_visual_relata_pelo_revisor; pendente de triagem/reproducao"
         }
       ]
@@ -5063,14 +5063,14 @@
       "id": "V029",
       "modulo": "financeiro",
       "origem_indice": 88,
-      "resumo": "A seção Contas diz 'o valor aqui é só o ponto de partida', mas a tela não tem campo de saldo inicial. opening_balance_cents existe na API (lib/finance/catalogo.ts:46), só que o formulário e a lista não mostram esse valor.",
+      "resumo": "A seção Contas diz 'o valor aqui é só o ponto de partida', mas a tela não tem campo de saldo inicial. opening_balance_cents existe na API (lib/finance/catalog.ts:46), só que o formulário e a lista não mostram esse valor.",
       "conferencia": "observacao visual relatada; sem reproducao independente",
       "relatos": [
         {
           "modulo": "financeiro",
           "origem": "visual--financeiro.json",
           "indice": 0,
-          "texto": "A seção Contas diz 'o valor aqui é só o ponto de partida', mas a tela não tem campo de saldo inicial. opening_balance_cents existe na API (lib/finance/catalogo.ts:46), só que o formulário e a lista não mostram esse valor. Arquivo: app/app/settings/tenant/financeiro/_client.tsx:146. O texto fala de algo que o usuário não acha.",
+          "texto": "A seção Contas diz 'o valor aqui é só o ponto de partida', mas a tela não tem campo de saldo inicial. opening_balance_cents existe na API (lib/finance/catalog.ts:46), só que o formulário e a lista não mostram esse valor. Arquivo: app/app/settings/tenant/financeiro/_client.tsx:146. O texto fala de algo que o usuário não acha.",
           "conferencia": "observacao_visual_relata_pelo_revisor; pendente de triagem/reproducao"
         }
       ]

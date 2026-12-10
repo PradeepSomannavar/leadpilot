@@ -87,15 +87,15 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
 
 import { Composer } from "@/components/inbox/Composer";
 import { ToolsBar } from "@/components/inbox/composer/FeaturesBar";
-import { barFeatures, type Feature } from "@/lib/inbox/recursos";
-import { readSavedQuickReply } from "@/lib/inbox/resposta-rapida";
+import { barFeatures, type Feature } from "@/lib/inbox/features";
+import { readSavedQuickReply } from "@/lib/inbox/quick-reply";
 import {
   COLLAPSED_VISIBLE_FEATURES,
   barKey,
   saveBarOpen,
   readBarOpen,
   visibleFeatures,
-} from "@/lib/inbox/barra-de-respostas";
+} from "@/lib/inbox/replies-bar";
 
 const CONV = "aaaaaaaa-3333-4000-8000-000000000001";
 const text = RESOURCES[0] as unknown as Feature;

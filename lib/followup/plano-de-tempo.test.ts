@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { describeWait, leituraDoPlano } from "./plano-de-tempo";
+import { describeWait, leituraDoPlano } from "./timing-plan-display";
 import { plannedWaitFor } from "./timing-plan";
 
 /** Um plano no formato que o MOTOR escreve (timing-plan.ts, migration 0144). */

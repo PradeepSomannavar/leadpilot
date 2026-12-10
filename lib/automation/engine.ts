@@ -20,7 +20,7 @@ import {
 } from "@/lib/schemas/webhooks";
 import { logger } from "@/lib/logger";
 import { readSendChoice } from "@/lib/calendar/choice-in-send";
-import { hideMetaProofInResponse } from "@/lib/leads/prova-meta-lead-submitted";
+import { hideMetaProofInResponse } from "@/lib/leads/evidence-meta-lead-submitted";
 
 export const AUTOMATION_CONSUMER_KEY = "automation-rules";
 

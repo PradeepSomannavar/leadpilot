@@ -1,7 +1,7 @@
 
 import type { CatalogEntry, ExtensionConfiguration, ExtensionManifest } from "./manifest";
-import type { ThemePalette } from "./tema";
-import type { ExtensionOperationKind, ExtensionOperationStatus } from "./vocabulario";
+import type { ThemePalette } from "./theme";
+import type { ExtensionOperationKind, ExtensionOperationStatus } from "./vocabulary";
 
 export interface ExtensionOperationView {
   id: string;

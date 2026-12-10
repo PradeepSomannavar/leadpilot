@@ -1,7 +1,7 @@
-// lib/leads/pagina-do-negocio.test.ts
+// lib/leads/deal-page.test.ts
 import { describe, expect, it } from "vitest";
 
-import { dealPageHref, backHref } from "./pagina-do-negocio";
+import { dealPageHref, backHref } from "./deal-page";
 
 describe("hrefDaPaginaDoNegocio", () => {
   it("links to deal page and retains board URL WITH filter", () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { graphBaseUrl } from "@/lib/channels/meta/graph-base";
-import { fetchLeadAnswers, pageForToken, FETCH_TIMEOUT_MS } from "./respostas-na-meta";
+import { fetchLeadAnswers, pageForToken, FETCH_TIMEOUT_MS } from "./replies-in-meta";
 
 const LEADGEN = "1122334455667788";
 const TOKEN = "token-da-pagina-que-le-adultos-".padEnd(40, "x");

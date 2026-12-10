@@ -5,8 +5,8 @@ import { verifyInviteToken } from "@/lib/auth/invite-token";
 import { authRateLimited, AUTH_LIMITS } from "@/lib/auth/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 import { AcceptInviteForm } from "./AcceptInviteForm";
-import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
-import { visitorLanguage } from "@/lib/i18n/idiomaAnonimo";
+import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
+import { visitorLanguage } from "@/lib/i18n/languageAnonimo";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { translate } from "@/lib/i18n/dicionario";
 

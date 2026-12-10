@@ -8,7 +8,7 @@ import { z } from "zod";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { CLOSED_STATUSES } from "@/lib/inbox/comando-da-conversa";
+import { CLOSED_STATUSES } from "@/lib/inbox/command-of-the-conversation";
 import { validTimeZone } from "@/lib/reports/atividades";
 import { createClient } from "@/lib/supabase/server";
 

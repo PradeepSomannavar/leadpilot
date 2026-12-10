@@ -10,8 +10,8 @@ import { z } from "zod";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
-import { isModuleEnabled } from "@/lib/installation/modulos";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { logger } from "@/lib/logger";
 import {
   RECEIPT_URL_PARAM,

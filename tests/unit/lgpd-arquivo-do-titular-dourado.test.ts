@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { dataSubjectFileParts } from "@/lib/lgpd/copia-do-titular";
+import { dataSubjectFileParts } from "@/lib/lgpd/titular-copies";
 import type { ExportPayload } from "@/lib/lgpd/export-collector";
 
 async function fileHowWorkerRise(data: ExportPayload, country: string): Promise<Buffer> {

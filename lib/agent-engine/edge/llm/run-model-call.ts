@@ -47,8 +47,8 @@ import {
 } from './budget';
 import { bodyAsObject, costReportedByOpenRouter, terraCostByStep, costCents, oneHourCacheWriteTokens } from './pricing';
 import { modelCostOutsideEngine } from './catalog-pricing';
-import { installationBudgetKey } from '../../../installation/comportamento';
-import { isBillingEnabledWithMemo } from '../../../installation/modulos';
+import { installationBudgetKey } from '../../../installation/behavior';
+import { isBillingEnabledWithMemo } from '../../../installation/modules';
 import { createDefaultRegistry, isOfficialOpenRouter, type ProviderRegistry } from './providers';
 import { buildStablePrefix } from './stable-prefix';
 import { callByCatalogName } from './call-through-catalog-name';

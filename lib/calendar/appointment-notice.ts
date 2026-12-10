@@ -17,7 +17,7 @@ import {
   type NoticePacing,
   type NoticeTransport,
 } from "@/lib/escalation/notice-on-support";
-import type { NoticeDeliveryError } from "@/lib/escalation/vocabulario-do-aviso";
+import type { NoticeDeliveryError } from "@/lib/escalation/notice-vocabulary";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { logger } from "@/lib/logger";
 

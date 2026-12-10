@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { ROLE_RANK, type AuthUser, type Role } from "@/lib/auth/types";
 import { fail } from "@/lib/api/wrappers";
 import { readFileSync } from "node:fs";
-import { LOSS_REASON_REQUIRED } from "@/lib/leads/motivo-da-perda";
+import { LOSS_REASON_REQUIRED } from "@/lib/leads/loss-reason";
 
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));

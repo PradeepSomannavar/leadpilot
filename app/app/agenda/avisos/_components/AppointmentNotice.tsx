@@ -36,7 +36,7 @@ import {
 } from "@/lib/calendar/appointment-notice-vocabulary";
 import { ApiError } from "@/lib/api/types";
 import { normalizeNoticePhone, validNoticePhone } from "@/lib/escalation/notice-state";
-import { NOTICE_ERROR_PHRASE } from "@/lib/escalation/vocabulario-do-aviso";
+import { NOTICE_ERROR_PHRASE } from "@/lib/escalation/notice-vocabulary";
 import { CheckCircle, PaperPlaneTilt, WarningOctagon } from "@/lib/ui/icons";
 
 const SEND_INTERVAL_MESSAGE =

@@ -2,11 +2,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { audit } from "@/lib/audit";
-import { recordControlChange } from "@/lib/inbox/atividade-de-comando";
-import { takeOverConversationWithEffects } from "./assumir-conversa";
+import { recordControlChange } from "@/lib/inbox/command-activity";
+import { takeOverConversationWithEffects } from "./take-over-conversation";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-vi.mock("@/lib/inbox/atividade-de-comando", () => ({
+vi.mock("@/lib/inbox/command-activity", () => ({
   recordControlChange: vi.fn(async () => undefined),
 }));
 const entry = {

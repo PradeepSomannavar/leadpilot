@@ -24,7 +24,7 @@ vi.mock("@/lib/ai/rag/version", () => ({
   activateVersion: deps.ativar,
   markVersionFailed: deps.marcarFalha,
 }));
-vi.mock("@/lib/legal/perfil-do-pais", () => ({ organizationProfile: deps.perfil }));
+vi.mock("@/lib/legal/country-profile", () => ({ organizationProfile: deps.perfil }));
 vi.mock("@/lib/ai/anonymize", () => ({
   anonymize: (text: string) => ({ anonymized: text, hits: [] }),
   detectResidualPii: () => null,

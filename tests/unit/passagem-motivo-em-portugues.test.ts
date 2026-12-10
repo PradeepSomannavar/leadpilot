@@ -8,7 +8,7 @@ import {
   NOTICE_REASON_PHRASE,
   HANDOFF_REASONS,
   NOTICE_REASONS,
-} from "@/lib/escalation/passagem";
+} from "@/lib/escalation/handoff";
 
 const ROOT = join(__dirname, "..", "..");
 

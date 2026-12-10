@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { groupAllowsAi } from "./ia-no-grupo";
+import { groupAllowsAi } from "./group-ai";
 
 describe("grupoLiberaIa", () => {
   it("releases only explicitly enabled keys", () => {

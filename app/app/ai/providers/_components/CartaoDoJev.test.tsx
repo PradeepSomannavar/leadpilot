@@ -10,7 +10,7 @@ import {
   ROUTER_TASK,
   FOLLOWUP_TASK,
 } from "@/lib/ai/decision/tasks";
-import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
+import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
 
 import { JevCard, isJevReady, useJevData, type JevData } from "./JevCard";
 

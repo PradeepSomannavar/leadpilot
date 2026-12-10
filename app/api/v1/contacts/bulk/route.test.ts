@@ -181,7 +181,7 @@ vi.mock("@/lib/audit", () => ({
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
-vi.mock("@/lib/legal/perfil-do-pais", () => ({
+vi.mock("@/lib/legal/country-profile", () => ({
   organizationProfile: vi.fn(async () => ({
     documento: { valida: () => true, mensagemInvalido: "CPF inválido" },
     telefoneExemplo: "+5511999999999",

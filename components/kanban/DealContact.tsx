@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { NewContactDialog } from "@/components/contacts/NewContactDialog";
-import { cardDataForContact } from "@/lib/leads/dados-do-card-para-contato";
+import { cardDataForContact } from "@/lib/leads/data-of-card-for-contact";
 import type { Lead } from "@/lib/types/leads";
 import { useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -38,7 +38,7 @@ import {
   invalidTypes,
   type ContactLinks,
   type LinkType,
-} from "@/lib/leads/links-de-contato";
+} from "@/lib/leads/contact-links";
 import { contactName } from "@/lib/contacts/contact-label";
 import type { Contact } from "@/lib/types/contacts";
 

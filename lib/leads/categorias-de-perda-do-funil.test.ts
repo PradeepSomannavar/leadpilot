@@ -10,7 +10,7 @@ import {
   categoriesPersistingAfterTextEdit,
   categoriesUsedByReasons,
   reasonGroupLabels,
-} from "./motivos-de-perda-do-funil";
+} from "./pipeline-loss-reasons";
 
 
 const PIPELINE_OF_ISSUE = {

@@ -22,7 +22,7 @@ const dialect = {
   lerTabela: async () => ({ colunas: ["id"], linhas: [{ id: "1" }], limite: 20, offset: 0 }),
   catalogoCompleto: async () => [],
 };
-vi.mock("@/lib/external-db/acesso", () => ({
+vi.mock("@/lib/external-db/access", () => ({
   openAccess: async () => ({ ok: true, conexao: CONNECTION, dialeto: dialect }),
 }));
 

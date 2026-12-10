@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   NOTICE_DELIVERY_ERRORS,
   NOTICE_ERROR_PHRASE,
-} from "@/lib/escalation/vocabulario-do-aviso";
+} from "@/lib/escalation/notice-vocabulary";
 
 const ROOT = join(process.cwd(), "supabase");
 const MIGRATIONS = join(ROOT, "migrations");

@@ -15,7 +15,7 @@ import type { Stage } from "@/lib/kanban/types";
 import { ArrowLeft, ArrowsOutSimple } from "@/lib/ui/icons";
 import { DealContact } from "./DealContact";
 import { SourceLevels } from "@/components/contacts/SourceNiveis";
-import { contactSource } from "@/lib/leads/origem-do-contato";
+import { contactSource } from "@/lib/leads/contact-source";
 import { DealShortcuts } from "./CardShortcuts";
 import { DossierConversation } from "./ConversationInDossier";
 import { NumberConversations } from "./NumbersConversations";
@@ -29,7 +29,7 @@ import { OwnerBadge } from "./OwnerBadge";
 import { DossierStage } from "./StageInDossier";
 import { DossierSection, useCollapsedSections } from "./DossierSection";
 import { resolveLeadOwner } from "@/lib/kanban/owner";
-import type { CardShortcut } from "@/lib/leads/atalhos-do-card";
+import type { CardShortcut } from "@/lib/leads/card-shortcuts";
 import { formatDealValue, DEFAULT_CURRENCY } from "@/lib/money";
 import type { CustomFieldDef } from "@/components/contacts/CustomFieldsEditor";
 

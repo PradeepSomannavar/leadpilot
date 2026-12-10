@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { fullDateAndTime, shortTime } from "./hora-curta";
-import { localeDeData } from "./datas";
+import { fullDateAndTime, shortTime } from "./time-short";
+import { localeDeData } from "./dates";
 
 const PT = localeDeData("en");
 const NOW = new Date("2026-11-07T15:00:00");

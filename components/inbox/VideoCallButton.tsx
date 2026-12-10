@@ -16,7 +16,7 @@ import { useSendMessage } from "@/hooks/inbox/useSendMessage";
 import { useT } from "@/hooks/i18n/useT";
 import { windowState } from "@/lib/channels/window";
 import { copyToClipboard } from "@/lib/clipboard";
-import { closedWindowReason } from "@/lib/inbox/motivo-do-envio-bloqueado";
+import { closedWindowReason } from "@/lib/inbox/send-block-reason";
 import { ArrowSquareOut, VideoCamera } from "@/lib/ui/icons";
 import { newRoom, videoServer, roomUrl } from "@/lib/video/jitsi";
 

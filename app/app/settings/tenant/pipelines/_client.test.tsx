@@ -32,7 +32,7 @@ globalThis.ResizeObserver = class {
 };
 
 import { updatePipelineConfig } from "@/app/actions/settings/updatePipelineConfig";
-import { importCsvOptions } from "@/lib/leads/campos-pesquisaveis";
+import { importCsvOptions } from "@/lib/leads/fields-pesquisaveis";
 import { TYPE_LABELS } from "@/lib/schemas/rotulos-do-campo";
 import { NAV_DESTINATIONS } from "@/lib/navigation/registry";
 import {

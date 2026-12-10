@@ -21,7 +21,7 @@ vi.mock("@/lib/installation/config", () => ({
   saveFromScreen: mocks.gravarPelaTela,
   revertToEnvironment: mocks.voltarAoAmbiente,
 }));
-vi.mock("@/lib/extensions/tema-da-plataforma", () => ({
+vi.mock("@/lib/extensions/platform-theme", () => ({
   PLATFORM_THEME_KEY: "APP_TEMA_DA_PLATAFORMA",
   checkPlatformTheme: mocks.conferirTemaDaPlataforma,
   invalidatePlatformTheme: mocks.invalidarTemaDaPlataforma,

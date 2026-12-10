@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { applyFilters } from "@/lib/kanban/filters";
-import { UNCATEGORIZED, reasonCategory } from "@/lib/leads/motivos-de-perda-do-funil";
+import { UNCATEGORIZED, reasonCategory } from "@/lib/leads/pipeline-loss-reasons";
 import type { Lead } from "@/lib/types/leads";
 
 const SETTINGS = {

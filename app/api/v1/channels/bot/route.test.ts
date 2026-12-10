@@ -16,7 +16,7 @@ vi.mock("@/lib/auth/require-role", () => ({
   }),
 }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
-vi.mock("@/lib/installation/modulos", () => ({
+vi.mock("@/lib/installation/modules", () => ({
   isModuleEnabled: async (_db: unknown, module: string) => {
     h.modulosPerguntados.push(module);
     return h.ligado;

@@ -22,7 +22,7 @@ import {
   UTM_KEYS,
   buildSiteSourceCode,
   MAX_CODE_LENGTH,
-} from "@/lib/leads/origem-do-site";
+} from "@/lib/leads/site-source";
 import { formatCentsBRL } from "@/lib/money";
 import {
   missingGoogleAdsConnectionRequirements,
@@ -53,7 +53,7 @@ import { SourceByTime } from "./_sourceByTime";
 import { LeadSubmittedCausal } from "./_leadSubmittedCausal";
 import { metaLeadActivation } from "@/lib/conversions/activation-lead-meta";
 import { channelSalesEnabled } from "@/lib/conversions/sale-through-channel";
-import { isTimeBasedSourceEnabled } from "@/lib/leads/origem-por-horario";
+import { isTimeBasedSourceEnabled } from "@/lib/leads/source-by-time";
 import { metaIdentity } from "@/lib/ad-platforms/meta/identidade";
 import { GoogleConversionRules, type OpenStage } from "./_googleRules";
 import { listGoogleRules } from "@/lib/conversions/google-rules";

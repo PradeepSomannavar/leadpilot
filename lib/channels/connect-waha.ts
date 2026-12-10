@@ -8,7 +8,7 @@ import {
 import { readKeepHistory } from "@/lib/channels/history-archive";
 import type { WahaClient } from "@/lib/waha/client";
 import { WahaSessionError } from "@/lib/waha/client";
-import { syncGroupReception } from "@/lib/groups/sincronizar-filtro";
+import { syncGroupReception } from "@/lib/groups/sync-filter";
 import { readExceededLimit } from "@/lib/billing/limits";
 
 const channelSchema = z.object({

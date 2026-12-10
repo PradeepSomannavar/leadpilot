@@ -4,7 +4,7 @@ import type { MouseEvent } from "react";
 
 import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
-import { fullDateAndTime, shortTime } from "@/lib/i18n/hora-curta";
+import { fullDateAndTime, shortTime } from "@/lib/i18n/time-short";
 import { ChatCircle } from "@/lib/ui/icons";
 import type { Lead } from "@/lib/types/leads";
 import { cn } from "@/lib/utils";

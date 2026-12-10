@@ -7,7 +7,7 @@ import {
   CLICK_WINDOW_MINUTES,
   isTimeBasedSourceEnabled,
   type CandidateClick,
-} from "@/lib/leads/origem-por-horario";
+} from "@/lib/leads/source-by-time";
 
 vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },

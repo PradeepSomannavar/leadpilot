@@ -2,7 +2,7 @@
 
 import type { MouseEvent } from "react";
 import { useT } from "@/hooks/i18n/useT";
-import { TIPOS_DE_LINK } from "@/lib/leads/links-de-contato";
+import { TIPOS_DE_LINK } from "@/lib/leads/contact-links";
 
 interface Props {
   links: ReadonlyArray<{ tipo: string; href: string }>;

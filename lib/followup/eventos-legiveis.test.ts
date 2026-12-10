@@ -11,7 +11,7 @@ import {
   edgeLabel,
   statusLabel,
   type DossierNode,
-} from "./eventos-legiveis";
+} from "./events-readable";
 import type { FlowNode } from "./graph-schema";
 import { ACTION_DEFERRED_EVENT, CLASSIFICATION_WAITING_EVENT, TURN_DISCARDED_EVENT } from "./node-handlers";
 

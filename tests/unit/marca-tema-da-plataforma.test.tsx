@@ -29,7 +29,7 @@ vi.mock("@/lib/branding/custom-css", () => ({
   installationCustomDarkCss: mocks.cssPersonalizadoEscuroDaInstalacao,
   validateCustomCss: () => ({ css: null, erro: null, regras: 0, declaracoes: 0 }),
 }));
-vi.mock("@/lib/extensions/tema-da-plataforma", () => ({
+vi.mock("@/lib/extensions/platform-theme", () => ({
   installedPlatformThemes: mocks.temasInstaladosDaPlataforma,
   platformThemeId: mocks.idDoTemaDaPlataforma,
 }));

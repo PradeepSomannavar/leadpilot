@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { LEADS_PER_REQUEST, columnRange, idBatches } from "@/lib/kanban/selecao";
+import { LEADS_PER_REQUEST, columnRange, idBatches } from "@/lib/kanban/selection";
 
 describe("lotsDeIds — breaks the selection at the ceiling that the route accepts", () => {
   it("keeps a small selection in one batch", () => {

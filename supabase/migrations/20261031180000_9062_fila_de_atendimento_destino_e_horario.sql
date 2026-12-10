@@ -178,7 +178,7 @@ begin
  -- automática não sai dela. Vale para o worker de rodízio e para o handoff da IA,
  -- que entram por esta função; a atribuição MANUAL não passa aqui de propósito.
  -- Módulo `setores` desligado ⇒ a fila não manda (mesma leitura de
- -- lib/installation/modulos.ts: só `ligado` liga). Quem liga, usa e desliga não
+ -- lib/installation/modules.ts: só `ligado` liga). Quem liga, usa e desliga não
  -- fica com a fila velha gravada restringindo o rodízio sem tela que a mostre.
  if c.sector_id is not null
   and exists(select 1 from public.platform_config pc where pc.chave='MODULO_SETORES' and pc.valor='ligado')

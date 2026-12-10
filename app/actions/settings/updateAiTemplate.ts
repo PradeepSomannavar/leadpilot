@@ -8,9 +8,9 @@ import type { TemplateSummary } from "@/lib/ai/ai-template";
 import { audit } from "@/lib/audit";
 import { requireAdminWriteOrReject } from "@/lib/auth/adminOuRejectionWrite";
 import type { AdminWriteRejection } from "@/lib/auth/admin-write-rejection";
-import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
 import { isOperating } from "@/lib/organization/operante";
-import { saveAiTemplate, readAiTemplate, databaseTemplateSummary } from "@/lib/installation/molde-de-ia-servidor";
+import { saveAiTemplate, readAiTemplate, databaseTemplateSummary } from "@/lib/installation/ai-template-server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export type UpdateAiTemplateResult =

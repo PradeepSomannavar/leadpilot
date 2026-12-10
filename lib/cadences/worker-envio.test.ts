@@ -7,7 +7,7 @@ import { processCadences } from "./worker";
 import type { Step } from "./types";
 
 const mocks = vi.hoisted(() => ({ modulo: vi.fn(), empresa: vi.fn(), enviar: vi.fn(), atividade: vi.fn() }));
-vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: mocks.modulo }));
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: mocks.modulo }));
 vi.mock("./module", () => ({ cadencesOn: mocks.empresa }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 vi.mock("@/lib/tasks/atividade", () => ({ recordTaskActivity: mocks.atividade }));

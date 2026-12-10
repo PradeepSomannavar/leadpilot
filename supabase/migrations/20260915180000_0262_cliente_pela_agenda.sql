@@ -5,7 +5,7 @@
 -- cancelado e falta não contam; a etiqueta tirada à mão é respeitada; e quando o
 -- sistema põe a etiqueta, as automações enxergam.
 --
--- O PROBLEMA, medido pelo autor: `lib/leads/nascimento-do-lead.ts` abre um lead
+-- O PROBLEMA, medido pelo autor: `lib/leads/lead-creation.ts` abre um lead
 -- no funil `is_default` para TODO número que escreve. Num estúdio com 630
 -- contatos e a agenda inteira migrada, quem é cliente há anos entra no funil de
 -- captação a cada "oi" — e o funil de entrada deixa de significar "gente nova".
@@ -361,7 +361,7 @@ revoke execute on function public.fn_recalcular_cliente_do_contato(uuid, uuid, b
 --     que a tela chama de "Somente leitura" — da PRÓPRIA organização gravava
 --     `first_service_at = '2019-01-01'` e devolvia `UPDATE 1`. Isso é "Cliente
 --     desde 2019" forjado; é o lead daquele contato passando a nascer no funil
---     de clientes (`lib/leads/nascimento-do-lead.ts` lê exatamente essa
+--     de clientes (`lib/leads/lead-creation.ts` lê exatamente essa
 --     coluna); e é `contact.tag_added` silenciado para sempre naquele contato,
 --     porque `client_recognized_at` nunca volta a null. O limite multi-tenant
 --     não caía — nada disso alcança outra organização —, mas dentro do tenant o

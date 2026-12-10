@@ -70,7 +70,7 @@ vi.mock("@/lib/voip/ariClient", () => ({
 vi.mock("@/lib/voip/resolve-caller", () => ({
   resolveOrCreateCallerContact: async () => ({ id: "contato-do-fio", is_blocked: false }),
 }));
-vi.mock("@/lib/leads/nascimento-do-lead", () => ({
+vi.mock("@/lib/leads/lead-creation", () => ({
   ensureConversationLead: async () => ({ criado: false, motivo: "ja_existe" }),
 }));
 vi.mock("@/lib/ai/agents", () => ({ getActiveVoiceAgent: async () => null }));

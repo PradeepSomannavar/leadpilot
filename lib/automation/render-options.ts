@@ -1,5 +1,5 @@
 
-import type { DateOptions } from "@/lib/i18n/data-na-mensagem";
+import type { DateOptions } from "@/lib/i18n/date-in-message";
 import { IDIOMA_PADRAO } from "@/lib/i18n/idiomas";
 import { DEFAULT_TIME_ZONE, isUsableTimeZone } from "@/lib/time/fusos";
 

@@ -22,7 +22,7 @@
 --
 -- O card que a captação passa a alcançar é o NEGÓCIO ABERTO DO CONTATO no funil
 -- da fonte — o mesmo que a ação `create_or_move_lead` já procura para o gatilho
--- de contato desde o #958 (`lib/leads/negocio-aberto-do-contato.ts`). A consulta
+-- de contato desde o #958 (`lib/leads/open-contact-deal.ts`). A consulta
 -- é uma só para os dois consumidores, e o índice que a serve já existe
 -- (`idx_crm_leads_org_contact`, em `organization_id` + `contact_id`): nenhuma
 -- estrutura nova é necessária, e duas implementações da mesma pergunta divergem

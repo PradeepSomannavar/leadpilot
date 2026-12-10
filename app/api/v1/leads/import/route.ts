@@ -15,7 +15,7 @@ import { contactsOwningExtras } from "@/lib/channels/contact-by-phone";
 import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-variants";
 import { CSV_MAX_BYTES, CSV_MAX_DATA_ROWS, decodeCsv } from "@/lib/contacts/csv";
 import { translate } from "@/lib/i18n/dicionario";
-import { readLeadSpreadsheet, type RowError } from "@/lib/leads/planilha";
+import { readLeadSpreadsheet, type RowError } from "@/lib/leads/spreadsheet";
 import { createLeadHandler } from "@/app/api/v1/leads/_handler";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";

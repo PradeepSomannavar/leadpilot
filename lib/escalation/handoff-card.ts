@@ -9,8 +9,8 @@ import {
   type NoticeReason,
   type HandoffSource,
   type HandoffAttempt,
-} from "./passagem";
-import { ANONYMIZED_LABEL } from "./texto-do-aviso";
+} from "./handoff";
+import { ANONYMIZED_LABEL } from "./notice-text";
 
 
 export interface ConversationHandoff {

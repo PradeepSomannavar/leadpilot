@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { linksToDisplay } from "@/lib/leads/links-de-contato";
+import { linksToDisplay } from "@/lib/leads/contact-links";
 
 import { LinksList } from "./LinkList";
 

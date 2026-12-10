@@ -1,10 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 
-import { createSupabaseCaseTriggerDb } from "./gatilho-caso";
-import { createSupabaseStageTriggerDb } from "./gatilho-etapa";
-import { createSupabaseLeadTriggerDb } from "./gatilho-lead";
-import { createSupabaseReturnTriggerDb } from "./gatilho-retorno";
+import { createSupabaseCaseTriggerDb } from "./case-trigger";
+import { createSupabaseStageTriggerDb } from "./stage-trigger";
+import { createSupabaseLeadTriggerDb } from "./lead-trigger";
+import { createSupabaseReturnTriggerDb } from "./return-trigger";
 import { createSupabaseSilenceSweepDb, runSilenceSweep, type SilenceSweepDb } from "./silence-sweep";
 
 const SILENCE = { kind: "silence", params: { threshold_minutes: 60 } };

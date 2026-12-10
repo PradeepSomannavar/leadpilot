@@ -6,7 +6,7 @@ import { type NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { loadConnection } from "@/lib/external-db/credenciais";
+import { loadConnection } from "@/lib/external-db/credentials";
 import { testConnection } from "@/lib/external-db/drivers";
 import { validateDatabaseHost } from "@/lib/external-db/guardas";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";

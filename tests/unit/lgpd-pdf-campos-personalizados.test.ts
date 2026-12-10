@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { renderLgpdPdf } from "@/lib/lgpd/pdf-renderer";
 import type { ExportPayload } from "@/lib/lgpd/export-collector";
-import { readableFields, graphQuestions } from "@/lib/lgpd/campos-personalizados";
+import { readableFields, graphQuestions } from "@/lib/lgpd/fields-custom";
 
 function payload(): ExportPayload {
   return {

@@ -2,7 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { isOperating } from "@/lib/organization/operante";
-import { isModuleEnabled } from "@/lib/installation/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 
 export function cadencesEnabled(settings: unknown): boolean {
   if (!settings || typeof settings !== "object" || Array.isArray(settings)) return false;

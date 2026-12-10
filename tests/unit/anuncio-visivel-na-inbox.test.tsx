@@ -8,7 +8,7 @@ import {
   adMetadata,
   safeUrl,
   type AdAttribution,
-} from "@/lib/leads/atribuicao-de-anuncio";
+} from "@/lib/leads/ad-attribution";
 import type { Message } from "@/lib/types/messaging";
 
 const assignment = (over: Partial<AdAttribution> = {}): AdAttribution => ({

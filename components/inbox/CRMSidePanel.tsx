@@ -9,7 +9,7 @@ import { ContactAd, type SourceAd, type MostRecentAd } from "./ContactAd";
 import { ContactRecentPurchases } from "@/components/contacts/LatestPurchases";
 import type { ProspectEnrichment } from "@/lib/prospecting/schema";
 import type { ProspectingPersonalization } from "@/lib/prospecting/personalizar";
-import type { OfferRejectionStatus } from "@/lib/lgpd/sem-interesse";
+import type { OfferRejectionStatus } from "@/lib/lgpd/not-interested";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { roleAtLeast } from "@/lib/auth/types";
 import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
@@ -31,9 +31,9 @@ import { apiClient } from "@/lib/api/client";
 import { toast } from "sonner";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 import { activityLabel, actorLabel, actorShape } from "@/lib/leads/activity-vocabulary";
-import { onlyChangedKeys } from "@/lib/leads/custom-fields-so-diff";
-import { recurrenceLabel } from "@/lib/leads/valor-recorrente";
-import { readCurrencyField, currencyFieldValue } from "@/lib/leads/campo-de-moeda";
+import { onlyChangedKeys } from "@/lib/leads/custom-fields-only-diff";
+import { recurrenceLabel } from "@/lib/leads/value-recorrente";
+import { readCurrencyField, currencyFieldValue } from "@/lib/leads/currency-field";
 import { DEFAULT_CURRENCY, formatDealValue, currencySymbol } from "@/lib/money";
 import { ConversationTagsEditor } from "./ConversationTagsEditor";
 import { ContactTagsEditor } from "./ContactTagsEditor";
@@ -45,7 +45,7 @@ import {
   defaultModules,
   type SidebarModuleId,
   type SidebarModule,
-} from "@/lib/inbox/modulos-da-lateral";
+} from "@/lib/inbox/sidebar-modules";
 import { useDefaultPipeline } from "@/hooks/pipelines/useDefaultPipeline";
 import { LoseLeadDialog } from "@/components/kanban/LoseLeadDialog";
 import { NewLeadDialog } from "@/components/kanban/NewLeadDialog";
@@ -59,7 +59,7 @@ import { NEW_MESSAGE_NEXT_STEP } from "@/lib/customer-service/next-step-padrao";
 import { labelForTeam } from "@/lib/contacts/contact-label";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 import { DealShortcuts } from "@/components/kanban/CardShortcuts";
-import type { CardShortcut } from "@/lib/leads/atalhos-do-card";
+import type { CardShortcut } from "@/lib/leads/card-shortcuts";
 
 interface Props {
   conversation: ConversationWithContact | null;

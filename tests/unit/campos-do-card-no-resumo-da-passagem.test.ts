@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { buildHandoffBriefing } from "@/lib/escalation/handoff-briefing";
-import { cardFieldsForSummary, fieldsMarkedForSummary } from "@/lib/leads/campos-do-resumo-da-passagem";
+import { cardFieldsForSummary, fieldsMarkedForSummary } from "@/lib/leads/fields-of-handoff-summary";
 
 
 function pipeline(options: {

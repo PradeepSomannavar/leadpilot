@@ -13,7 +13,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { env } from "@/lib/env";
 import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { isModuleEnabled } from "@/lib/installation/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { logger } from "@/lib/logger";
 import { noticeUrl } from "@/lib/payments/assinatura";
 import { registerReceipt } from "@/lib/payments/registrar";

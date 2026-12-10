@@ -18,7 +18,7 @@ import {
 import { ifColdCallDisabled } from "@/lib/cold-call/module";
 import { translate } from "@/lib/i18n/dicionario";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import { closeRequest } from "@/lib/leads/encerramento";
+import { closeRequest } from "@/lib/leads/closing";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 

@@ -1,4 +1,4 @@
--- manifest: **Motivo novo `restricao_comercial` na passagem para humano (Spec 34).** O CHECK de `passagens_de_atendimento.motivo_codigo` aceita `restricao_comercial`, gravado quando a trava de valores e negociação barra a resposta da IA e a conversa vai para a equipe — antes o cartão dizia "o assistente não teve confiança suficiente", o que não é o que aconteceu: foi uma regra da organização que o impediu de falar. Só alarga o vocabulário: nenhuma linha existente viola o CHECK novo. Par de `MOTIVOS_DA_PASSAGEM`/`FRASE_DO_MOTIVO` em `lib/escalation/passagem.ts`, cobrado por `tests/invariants/vocabulario-banco-x-typescript.test.ts`. No `baseline.sql`, o valor entra no bloco único de `passagens_de_atendimento_motivo_codigo_check` (e no CHECK inline do `create table`); o apêndice só registra isso em comentário.
+-- manifest: **Motivo novo `restricao_comercial` na passagem para humano (Spec 34).** O CHECK de `passagens_de_atendimento.motivo_codigo` aceita `restricao_comercial`, gravado quando a trava de valores e negociação barra a resposta da IA e a conversa vai para a equipe — antes o cartão dizia "o assistente não teve confiança suficiente", o que não é o que aconteceu: foi uma regra da organização que o impediu de falar. Só alarga o vocabulário: nenhuma linha existente viola o CHECK novo. Par de `MOTIVOS_DA_PASSAGEM`/`FRASE_DO_MOTIVO` em `lib/escalation/handoff.ts`, cobrado por `tests/invariants/vocabulario-banco-x-typescript.test.ts`. No `baseline.sql`, o valor entra no bloco único de `passagens_de_atendimento_motivo_codigo_check` (e no CHECK inline do `create table`); o apêndice só registra isso em comentário.
 
 -- MOTIVO NOVO NA PASSAGEM: `restricao_comercial`
 --
@@ -8,7 +8,7 @@
 -- que manda quem assume procurar uma dúvida da IA onde havia uma regra da
 -- organização. O motivo próprio diz o que houve.
 --
--- Par obrigatório de `lib/escalation/passagem.ts` (MOTIVOS_DA_PASSAGEM +
+-- Par obrigatório de `lib/escalation/handoff.ts` (MOTIVOS_DA_PASSAGEM +
 -- FRASE_DO_MOTIVO): TS e banco mudam no MESMO commit, ou o INSERT falha com
 -- 23514 no caminho pouco exercitado.
 

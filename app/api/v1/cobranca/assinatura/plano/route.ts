@@ -13,7 +13,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { providerLimitPerOrg } from "@/lib/billing/failures";
 import { switchOrganizationPlan } from "@/lib/billing/switch";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { isModuleEnabled } from "@/lib/installation/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";

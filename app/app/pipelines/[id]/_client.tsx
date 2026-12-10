@@ -40,8 +40,8 @@ import { Plus } from "@/lib/ui/icons";
 import type { LeadFilters } from "@/lib/kanban/filters";
 import { applyFilters, filtersFromParams, filtersToParams } from "@/lib/kanban/filters";
 import type { Pipeline, Stage } from "@/lib/kanban/types";
-import { reasonCategory } from "@/lib/leads/motivos-de-perda-do-funil";
-import { dealPageHref } from "@/lib/leads/pagina-do-negocio";
+import { reasonCategory } from "@/lib/leads/pipeline-loss-reasons";
+import { dealPageHref } from "@/lib/leads/deal-page";
 import { ROLE_RANK, type Role } from "@/lib/auth/types";
 import { cn } from "@/lib/utils";
 

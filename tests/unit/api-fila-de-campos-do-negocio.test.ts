@@ -104,7 +104,7 @@ vi.mock("@/lib/audit", () => ({
     h.auditados.push({ action: e.action, metadata: e.metadata });
   },
 }));
-vi.mock("@/lib/leads/campos-exigidos", () => ({ pipelineSettings: async () => h.funil }));
+vi.mock("@/lib/leads/fields-exigidos", () => ({ pipelineSettings: async () => h.funil }));
 vi.mock("@/app/api/v1/leads/_handler", () => ({
   updateLeadHandler: async (db: unknown, ctxLocal: unknown, leadId: string, patch: unknown) => {
     if (h.erroNaGravacao) throw h.erroNaGravacao;
@@ -115,7 +115,7 @@ vi.mock("@/app/api/v1/leads/_handler", () => ({
 
 import { GET } from "@/app/api/v1/leads/[id]/field-proposals/route";
 import { POST } from "@/app/api/v1/leads/[id]/field-proposals/[pid]/route";
-import { checkExtractedField } from "@/lib/leads/proposta-de-campos-por-documento";
+import { checkExtractedField } from "@/lib/leads/proposal-of-fields-by-document";
 
 function ctx(id = LEAD, pid = PID) {
   return { params: Promise.resolve({ id, pid }) };

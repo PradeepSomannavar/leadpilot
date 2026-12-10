@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { compareInStage, stageEntryPosition, stageTopPosition } from "./entrada-na-etapa";
+import { compareInStage, stageEntryPosition, stageTopPosition } from "./entry-in-stage";
 
 describe("posicaoDeEntradaNaEtapa", () => {
   it("empty stage keeps usual midpoint: 1000 (column DEFAULT)", () => {

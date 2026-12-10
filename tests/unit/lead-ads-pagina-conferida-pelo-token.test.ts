@@ -25,7 +25,7 @@ vi.mock("@/lib/webhooks/secrets", () => ({
   encryptWebhookSecret: async () => "\\x0cifrado",
   decryptWebhookSecret: h.decifrar,
 }));
-vi.mock("@/lib/leads/lead-ads/respostas-na-meta", () => ({ pageForToken: h.paginaDoToken }));
+vi.mock("@/lib/leads/lead-ads/replies-in-meta", () => ({ pageForToken: h.paginaDoToken }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => customer("sessao") }));
 
 

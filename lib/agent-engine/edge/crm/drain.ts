@@ -13,8 +13,8 @@ import {
   runAfterWithInterval,
   lastAiReply,
 } from './interval-between-replies';
-import { deadEventNotice, AI_DID_NOT_RESPOND } from '@/lib/event-log/aviso-de-evento-morto';
-import { wakeEventLogLoop } from '@/lib/event-log/sinal-de-trabalho';
+import { deadEventNotice, AI_DID_NOT_RESPOND } from '@/lib/event-log/dead-letter-event-notice';
+import { wakeEventLogLoop } from '@/lib/event-log/work-signal';
 import { channelDisabled } from '@/lib/channels/desativado';
 import { DERIVATION_WAIT_CAP_MS } from '@/lib/messaging/media/derivable';
 import {
@@ -25,8 +25,8 @@ import {
 import { pendingDerivableMedia } from './media-derivavel';
 import { hasSessionCoverage } from '@/lib/ai/agents/who-serves-to-session';
 import { decideConversationEligibility } from '@/lib/ai/eligibility/query-pg';
-import { shouldYieldTurnToCallback } from '@/lib/followup/ceder-turno-ao-retorno';
-import { groupAllowsAi } from '@/lib/groups/ia-no-grupo';
+import { shouldYieldTurnToCallback } from '@/lib/followup/ceder-turn-on-return';
+import { groupAllowsAi } from '@/lib/groups/group-ai';
 import { isOperating } from '@/lib/organization/operante';
 
 const DRAIN_CONSUMER = 'agent-engine';

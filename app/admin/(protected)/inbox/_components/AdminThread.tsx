@@ -2,7 +2,7 @@
 import { useMemo } from "react";
 import { useAdminConversation } from "@/hooks/useAdminConversation";
 import { MessageBubble } from "@/components/inbox/MessageBubble";
-import { splitReactions } from "@/lib/inbox/reacoes-no-fio";
+import { splitReactions } from "@/lib/inbox/reactions-in-thread";
 import { TenantBadge } from "@/components/admin/inbox/TenantBadge";
 import { AdminSidePanel } from "./AdminSidePanel";
 import { CircleNotch, Lock } from "@/lib/ui/icons";

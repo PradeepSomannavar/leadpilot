@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { DIRECT_TABLE_RECIPE } from "./tabela-direta";
-import { validateRecipeQuery } from "./validador";
+import { DIRECT_TABLE_RECIPE } from "./table-direct";
+import { validateRecipeQuery } from "./validator";
 
 const FIXED_CCT = {
   tabela: "wp_jet_cct_imovel",

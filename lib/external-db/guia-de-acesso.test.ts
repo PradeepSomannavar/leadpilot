@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SQL_MYSQL_CREATE_AND_GRANT_VIEW, SQL_MYSQL_CREATE_USER } from "./guia-de-acesso";
+import { SQL_MYSQL_CREATE_AND_GRANT_VIEW, SQL_MYSQL_CREATE_USER } from "./access-guide";
 
 describe("guia de acesso só de leitura (MySQL)", () => {
   it("o usuário nasce sem nenhum privilégio e com senha de enfeite para trocar", () => {

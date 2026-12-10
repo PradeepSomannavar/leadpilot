@@ -11,13 +11,13 @@ import { logger } from "@/lib/logger";
 import type { NoticeDestination } from "./notice-destination";
 import { resolveSendDestination, type NoticeContextData } from "./notice-members";
 import type { TemplateAssessment, NoticeTemplate } from "./notice-template";
-import { buildCaseNotice } from "./texto-do-aviso";
-import { caseLink, usablePublicUrl } from "./url-publica";
+import { buildCaseNotice } from "./notice-text";
+import { caseLink, usablePublicUrl } from "./public-url";
 import {
   NOTICE_ERROR_PHRASE,
   type NoticeDeliveryError,
   type NoticeDeliveryStatus,
-} from "./vocabulario-do-aviso";
+} from "./notice-vocabulary";
 
 
 export const CASE_OPENED_EVENT = "ai.case_opened";

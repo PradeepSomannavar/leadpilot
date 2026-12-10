@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { messageFailureReason } from "./motivo-da-falha";
+import { messageFailureReason } from "./failure-reason";
 
 const t = (s: string) => s;
 const reason = (error_code: string | null, error_message: string | null) =>

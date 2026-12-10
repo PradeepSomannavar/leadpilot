@@ -5,7 +5,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
-import { normalizeUtm } from "@/lib/leads/origem-do-site";
+import { normalizeUtm } from "@/lib/leads/site-source";
 import { createClickRef } from "@/lib/ad-platforms/captura-de-clique";
 import { readLandingConfig } from "@/lib/ad-platforms/landing-config";
 import {

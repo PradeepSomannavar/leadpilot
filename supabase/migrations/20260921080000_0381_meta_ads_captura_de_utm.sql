@@ -10,7 +10,7 @@
 -- chega depois é o TEXTO da mensagem.
 --
 -- Hoje esse caso é atendido pelo contrato `[dk1:<base64url>]`
--- (`lib/leads/origem-do-site.ts`), que funciona e CONTINUA valendo — esta
+-- (`lib/leads/site-source.ts`), que funciona e CONTINUA valendo — esta
 -- migration não o depreca. O que ela troca são os dois custos de USO dele: o
 -- lead vê ~200 caracteres de base64 dentro da própria mensagem, e quem monta a
 -- página precisa colar um script (o marcador tem de ser gerado por visitante, e
@@ -89,7 +89,7 @@ create table if not exists public.meta_ads_click_refs (
   -- o mesmo gerador.
   token text not null,
   -- As UTMs já NORMALIZADAS: só as chaves de `CHAVES_DE_UTM`
-  -- (`lib/leads/origem-do-site.ts`), com o mesmo teto por valor do `[dk1:]`.
+  -- (`lib/leads/site-source.ts`), com o mesmo teto por valor do `[dk1:]`.
   -- Nunca vazio: um ref que não aponta para origem nenhuma só sujaria a
   -- mensagem do lead, e a rota não chega a gravar nesse caso.
   utm jsonb not null,

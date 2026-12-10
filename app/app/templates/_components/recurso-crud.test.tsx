@@ -113,8 +113,8 @@ import { DELETE, PATCH } from "@/app/api/v1/message-templates/[id]/route";
 import { TemplatesClient } from "@/app/app/templates/_components/TemplatesClient";
 import { ToolsBar } from "@/components/inbox/composer/FeaturesBar";
 import type { MessageTemplate } from "@/hooks/inbox/useMessageTemplates";
-import { barFeatures, type Feature } from "@/lib/inbox/recursos";
-import { readSavedQuickReply } from "@/lib/inbox/resposta-rapida";
+import { barFeatures, type Feature } from "@/lib/inbox/features";
+import { readSavedQuickReply } from "@/lib/inbox/quick-reply";
 import { usagePayload } from "@/lib/inbox/template-vars";
 import type { TemplateMedia } from "@/lib/templates/midias";
 

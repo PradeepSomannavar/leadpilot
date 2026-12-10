@@ -22,7 +22,7 @@ import {
   Warning,
   WebhooksLogo,
 } from "@/lib/ui/icons";
-import type { OptionalModule } from "@/lib/installation/modulos";
+import type { OptionalModule } from "@/lib/installation/modules";
 
 export type AdminGrupoId = "operacao" | "clientes" | "canais" | "plataforma";
 

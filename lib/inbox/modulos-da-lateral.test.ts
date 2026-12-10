@@ -9,7 +9,7 @@ import {
   moveModule,
   normalizeModules,
   type SidebarModule,
-} from "./modulos-da-lateral";
+} from "./sidebar-modules";
 
 const SIDEBAR_OF_TODAY = [
   "contato",

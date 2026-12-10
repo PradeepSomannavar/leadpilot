@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { templatesSentByFlow, type ChannelTemplateRow } from "./modelos-aprovados";
+import { templatesSentByFlow, type ChannelTemplateRow } from "./approved-templates";
 
 function row(id: string, status: string, textLocal: string): ChannelTemplateRow {
   return {

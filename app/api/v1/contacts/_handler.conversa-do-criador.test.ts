@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => mocks.db }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => mocks.db }));
-vi.mock("@/lib/leads/entrada-automatica-no-funil", () => ({
+vi.mock("@/lib/leads/automatic-entry-in-pipeline", () => ({
   openDealForNewConversation: async () => ({ criado: false, motivo: "nao_configurado" }),
 }));
 

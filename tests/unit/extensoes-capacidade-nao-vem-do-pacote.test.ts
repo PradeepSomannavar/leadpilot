@@ -9,7 +9,7 @@ import {
   EXTENSION_CAPABILITIES,
   CAPABILITY_PORT,
   capabilityDestination,
-} from "@/lib/extensions/capacidades";
+} from "@/lib/extensions/capabilities";
 import { NAV_CATALOG } from "@/lib/navigation/catalogo";
 
 const ROOT = join(__dirname, "..", "..");

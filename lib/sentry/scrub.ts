@@ -1,5 +1,5 @@
 
-import { COUNTRY_PROFILES, type CountryPiiPattern } from "@/lib/legal/perfil-do-pais";
+import { COUNTRY_PROFILES, type CountryPiiPattern } from "@/lib/legal/country-profile";
 
 type EventLike = {
   request?: {

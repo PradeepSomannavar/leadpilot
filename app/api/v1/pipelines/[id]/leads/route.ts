@@ -5,7 +5,7 @@ import { type NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { translate } from "@/lib/i18n/dicionario";
-import { filterOwner, readListFilters } from "@/lib/kanban/filtros-da-lista";
+import { filterOwner, readListFilters } from "@/lib/kanban/list-filters";
 import { createClient } from "@/lib/supabase/server";
 import type { Lead } from "@/lib/types/leads";
 

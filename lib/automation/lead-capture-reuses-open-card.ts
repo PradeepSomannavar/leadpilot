@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { contactOpenDeal, type OpenDealInPipeline } from "@/lib/leads/negocio-aberto-do-contato";
+import { contactOpenDeal, type OpenDealInPipeline } from "@/lib/leads/open-contact-deal";
 
 
 export type OpenLeadCaptureCard = OpenDealInPipeline;

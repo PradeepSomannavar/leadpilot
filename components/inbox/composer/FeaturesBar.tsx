@@ -1,13 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useT } from "@/hooks/i18n/useT";
-import { barFeatures, type Feature } from "@/lib/inbox/recursos";
+import { barFeatures, type Feature } from "@/lib/inbox/features";
 import { replySections, type ReplyGroup } from "@/lib/templates/grupos";
 import {
   readSavedQuickReply,
   type QuickReplyContent,
   type QuickReplyRead,
-} from "@/lib/inbox/resposta-rapida";
+} from "@/lib/inbox/quick-reply";
 import {
   COLLAPSED_VISIBLE_FEATURES,
   browserStorage,
@@ -16,7 +16,7 @@ import {
   readBarOpen,
   visibleFeatures,
   type LightweightStorage,
-} from "@/lib/inbox/barra-de-respostas";
+} from "@/lib/inbox/replies-bar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 interface Props {

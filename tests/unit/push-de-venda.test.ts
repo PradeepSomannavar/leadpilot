@@ -15,7 +15,7 @@ vi.mock("@/lib/notifications/web_push", () => ({
 
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { translate } from "@/lib/i18n/dicionario";
-import { stageNoticeBody, stageNoticeTitle } from "@/lib/leads/aviso-de-etapa";
+import { stageNoticeBody, stageNoticeTitle } from "@/lib/leads/stage-notice";
 import { formatDealValue } from "@/lib/money";
 import { webPushInboundHandler } from "@/lib/notifications/push.handler";
 import {

@@ -4,7 +4,7 @@ import { contactsOwningExtras } from "@/lib/channels/contact-by-phone";
 import { askDeletedBatchDataSubjects, type BatchResponse } from "@/lib/channels/meta/titular-deleted";
 import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-variants";
 import { writableName } from "@/lib/contacts/calendar-name";
-import { PHONE_ADDRESS_BOOK_SOURCE } from "@/lib/leads/origem-do-contato";
+import { PHONE_ADDRESS_BOOK_SOURCE } from "@/lib/leads/contact-source";
 import { logger } from "@/lib/logger";
 import type { createAdminClient } from "@/lib/supabase/admin";
 

@@ -6,10 +6,10 @@ import {
   agendaRetornoNoCrm,
   cancelCallbackInCrm,
   listCallbacksInCrm,
-} from "@/lib/followup/retorno-crm";
-import { readableDuration } from "@/lib/followup/retorno";
+} from "@/lib/followup/return-crm";
+import { readableDuration } from "@/lib/followup/return";
 import { ApiError } from "@/lib/api/types";
-import { closeRequest } from "@/lib/leads/encerramento";
+import { closeRequest } from "@/lib/leads/closing";
 import { loadRiskRadar } from "@/lib/leads/radar-de-risco";
 import { dealContact } from "@/lib/operations/modelos-de-mensagem";
 import { proposeReactivation } from "@/lib/leads/reactivation";

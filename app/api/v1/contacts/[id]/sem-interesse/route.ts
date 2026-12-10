@@ -6,7 +6,7 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { undoNotInterested, recordNotInterested } from "@/lib/lgpd/registrar-sem-interesse";
+import { undoNotInterested, recordNotInterested } from "@/lib/lgpd/record-not-interested";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";

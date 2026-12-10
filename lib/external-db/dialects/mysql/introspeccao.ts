@@ -1,5 +1,5 @@
 
-import { queryMysql, type PoolMysql } from "./conexao";
+import { queryMysql, type PoolMysql } from "./connection";
 import type { ExternalTable } from "../../types";
 
 interface CatalogRow {

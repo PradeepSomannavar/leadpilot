@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { normalizeGoogleMetadata } from "@/lib/ad-platforms/google/metadados-da-campanha";
 import { createClickRef } from "@/lib/ad-platforms/google/captura-de-clique";
 import { extractAndStampGoogleAttribution } from "@/lib/ad-platforms/google/atribuicao";
-import { ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
+import { ensureConversationLead } from "@/lib/leads/lead-creation";
 import { readAttribution } from "@/lib/conversions/attribution-read";
 
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
@@ -10,7 +10,7 @@ vi.mock("@/lib/campaigns/lead-source", () => ({
   conversationCampaignOrigin: vi.fn(async () => null),
   originMarker: vi.fn(),
 }));
-vi.mock("@/lib/leads/reabrir-perdido", () => ({ reopenRecentlyLostDeal: vi.fn(async () => null) }));
+vi.mock("@/lib/leads/reopen-lost", () => ({ reopenRecentlyLostDeal: vi.fn(async () => null) }));
 vi.mock("@/lib/leads/activity-emitter", () => ({
   emitLeadActivity: vi.fn(async () => ({ ok: true })),
 }));

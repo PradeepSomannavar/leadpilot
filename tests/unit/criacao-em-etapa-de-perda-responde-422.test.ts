@@ -35,7 +35,7 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/customer-service/source", () => ({ observeServiceOrigin: async () => "humano" }));
 
 import { createLeadHandler } from "@/app/api/v1/leads/_handler";
-import { lossReasonRejection } from "@/lib/leads/motivo-da-perda";
+import { lossReasonRejection } from "@/lib/leads/loss-reason";
 
 const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const PIPELINE = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";

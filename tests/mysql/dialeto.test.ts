@@ -5,10 +5,10 @@ import {
   closeAllMysqlPools,
   getMysqlPool,
   testMysqlConnection,
-} from "@/lib/external-db/dialects/mysql/conexao";
+} from "@/lib/external-db/dialects/mysql/connection";
 import { WRITE_NOTICE, BROAD_READ_NOTICE } from "@/lib/external-db/dialects/mysql/grants";
 import { describeMysqlTable, listMysqlTables } from "@/lib/external-db/dialects/mysql/introspeccao";
-import { readMysqlTable } from "@/lib/external-db/dialects/mysql/leitura";
+import { readMysqlTable } from "@/lib/external-db/dialects/mysql/read";
 import type { ReadRequest } from "@/lib/external-db/types";
 
 import {

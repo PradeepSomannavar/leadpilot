@@ -49,7 +49,7 @@ describe("telemetry scrub with country profile defaults", () => {
 
   it("scrub reads the profile registry, not handwritten regex here", () => {
     const source = readFileSync(join(__dirname, "..", "..", "lib", "sentry", "scrub.ts"), "utf8");
-    expect(source).toMatch(/from "@\/lib\/legal\/perfil-do-pais"/);
+    expect(source).toMatch(/from "@\/lib\/legal\/country-profile"/);
     expect(source).toMatch(/COUNTRY_PROFILES/);
     expect(source).toMatch(/aplicarPadroesDoPerfil\(/);
   });

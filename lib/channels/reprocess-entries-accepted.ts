@@ -4,7 +4,7 @@ import {
   type EventEffect,
   OFFICIAL_NUMBER_MESSAGE_NOT_RECEIVED,
   OFFICIAL_NUMBER_MESSAGE_UNHANDLED,
-} from "@/lib/event-log/aviso-de-evento-morto";
+} from "@/lib/event-log/dead-letter-event-notice";
 import { logger } from "@/lib/logger";
 import { isOptOutRequest } from "@/lib/opt-out/deteccao";
 import type { createAdminClient } from "@/lib/supabase/admin";

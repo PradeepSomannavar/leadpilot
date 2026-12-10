@@ -30,7 +30,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
 vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers({ "x-request-id": "req-1" })) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
-vi.mock("@/lib/http/ip-do-cliente", () => ({ clientIpFromHeaders: vi.fn(() => "10.0.0.1") }));
+vi.mock("@/lib/http/customer-ip", () => ({ clientIpFromHeaders: vi.fn(() => "10.0.0.1") }));
 
 const KEY_ORG = "re_org_key_1234567890";
 const INPUT = { api_key: KEY_ORG, from_email: "contato@lojadaana.com" };

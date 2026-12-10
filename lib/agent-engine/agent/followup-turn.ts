@@ -69,8 +69,8 @@ import { isLeadInHandoff } from './human-handoff';
 import { CalendarSkipError, MOTIVO_DO_PULO, decideAtSend } from '@/lib/calendar/choice-in-send';
 import { flowChoicePg } from '@/lib/calendar/choice-in-send-read';
 import { calendarProtectionPg } from '@/lib/calendar/protection-followup';
-import { applyPersonInControlToTurn } from '@/lib/followup/pessoa-no-comando-no-turno';
-import { allowSendWithOwner } from '@/lib/followup/envio-com-o-dono';
+import { applyPersonInControlToTurn } from '@/lib/followup/person-in-command-in-turn';
+import { allowSendWithOwner } from '@/lib/followup/send-with-the-owner';
 import { organizationTimeZone } from './org-time-zone';
 import {
   enrollmentPublishedFollowUp,
@@ -86,7 +86,7 @@ import {
 } from './followup-flow-classify';
 import { consultJevInFollowup } from '@/lib/ai/decision/followup';
 import { sendWithConfigurableOptOut } from "@/lib/prospecting/saida-configuravel";
-import { wordingAllowedInWindow } from "@/lib/followup/variacoes-do-passo";
+import { wordingAllowedInWindow } from "@/lib/followup/step-variations";
 import { loadRecentCopies, loadSpinningKnobs } from "../spinning/store";
 import { loadDealBlock } from './followup-deal';
 
@@ -413,7 +413,7 @@ export function createFollowupTurnHandler(deps: FollowupTurnDeps) {
     // pé, mas a checagem de atualidade só rodava no `complete` — DEPOIS do
     // envio. A mensagem de um fluxo apagado saía calada, e o job terminava
     // `done`. A MESMA régua do caminho inline (`enviarTextoFixoPendente`,
-    // `lib/followup/enviar-texto-fixo.ts`): inscrição existente, no MESMO nó, e
+    // `lib/followup/send-fixed-text.ts`): inscrição existente, no MESMO nó, e
     // em estado que anda (`active`/`waiting_reply`). Fora disso o turno termina
     // sem tocar a cadeia; o worker fecha o job como `done` no caminho normal.
     //

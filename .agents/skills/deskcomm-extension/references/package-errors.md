@@ -18,7 +18,7 @@ third-party packages have been published yet):
 | Character limit exceeded | 101 characters in the title, 2,001 in the body | count **characters**, not bytes |
 | Slug with uppercase letters, accents, spaces, or `_` | `publisher: "Minha_Clínica"` | `minha-clinica` |
 | Version with extra characters | `"1.0.0-beta"`, `"v1.0.0"` | `x.y.z`, integers without leading zeros |
-| Empty `permissions`, duplicate entries, or an unknown name | `["navigation.tarefas"]` | see `lib/extensions/capacidades.ts` for allowed names |
+| Empty `permissions`, duplicate entries, or an unknown name | `["navigation.tarefas"]` | see `lib/extensions/capabilities.ts` for allowed names |
 | Nonempty `dependencies` | `["outra-extensao"]` | exactly `[]` |
 | Two cards with the same `id` | | each `id` must be unique within the package |
 | More than 4 cards or more than 8 blocks | | cut content or split it into two packages |

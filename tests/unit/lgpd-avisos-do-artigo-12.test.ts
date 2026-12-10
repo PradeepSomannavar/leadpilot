@@ -9,8 +9,8 @@ import {
   buildArt12Notice,
   oneMonthDeadline,
   type Art12Notice,
-} from "@/lib/lgpd/avisos-do-artigo-12";
-import { countryProfile } from "@/lib/legal/perfil-do-pais";
+} from "@/lib/lgpd/article-12-notices";
+import { countryProfile } from "@/lib/legal/country-profile";
 
 const BRAND: OutputBranding = {
   nome: "Silva & Filhos",
@@ -136,7 +136,7 @@ describe("the deletion email is honest about the deadline", () => {
 });
 
 describe("the text is OUT OF Brazil — the Brazilian branch left in one piece", () => {
-  const source = readFileSync(join(process.cwd(), "lib", "lgpd", "avisos-do-artigo-12.ts"), "utf8");
+    const source = readFileSync(join(process.cwd(), "lib", "lgpd", "article-12-notices.ts"), "utf8");
   const code = source
     .replace(/\/\*[\s\S]*?\*\//g, " ")
     .replace(/(^|[^:])\/\/[^\n]*/g, "$1 ");

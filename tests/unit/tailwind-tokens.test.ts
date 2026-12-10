@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { THEME_TOKEN_KEYS } from "@/lib/extensions/tema";
+import { THEME_TOKEN_KEYS } from "@/lib/extensions/theme";
 
 const ROOT = process.cwd();
 const CSS = fs.readFileSync(path.join(ROOT, "app/globals.css"), "utf8");

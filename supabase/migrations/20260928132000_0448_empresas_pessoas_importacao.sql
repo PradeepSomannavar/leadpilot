@@ -7,7 +7,7 @@
 -- Módulo opcional DESLIGADO por padrão (doc 68, opção b): `MODULO_CRM_B2B` em
 -- `platform_config` (0341). As tabelas existem em toda instalação — schema não
 -- é por instalação —, mas nenhuma tela nem rota as alcança com o módulo
--- desligado (`lib/installation/modulos.ts`).
+-- desligado (`lib/installation/modules.ts`).
 --
 -- Por que por operação, e não `for all` org-flat: rota não é fronteira. O
 -- `ALTER DEFAULT PRIVILEGES ... GRANT ALL ON TABLES TO authenticated` do

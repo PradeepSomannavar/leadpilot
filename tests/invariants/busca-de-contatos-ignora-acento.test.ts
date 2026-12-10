@@ -4,7 +4,7 @@ import {
   normalizeSearchTerm,
   termSafeForOr,
   termWithoutAccents,
-} from "@/lib/inbox/termo-de-busca";
+} from "@/lib/inbox/search-term";
 
 import { lastLine, sql } from "./gov-helpers";
 

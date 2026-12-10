@@ -1,5 +1,5 @@
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/archived";
-import { deadEventNotice, MESSAGE_NOT_RECEIVED } from "@/lib/event-log/aviso-de-evento-morto";
+import { deadEventNotice, MESSAGE_NOT_RECEIVED } from "@/lib/event-log/dead-letter-event-notice";
 import { logger } from "@/lib/logger";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { processWahaEvent } from "@/lib/waha/desfecho-do-webhook";

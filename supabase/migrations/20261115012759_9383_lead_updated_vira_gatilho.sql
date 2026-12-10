@@ -6,7 +6,7 @@
 --
 -- `lead.updated` nasce de `updateLeadHandler` (PATCH /api/v1/leads/[id]) com
 -- `p_payload = { fields }`, onde `fields` são os NOMES das colunas que a edição
--- realmente mudou (`lib/leads/campos-alterados.ts`) — nunca os valores (§9:
+-- realmente mudou (`lib/leads/fields-changed.ts`) — nunca os valores (§9:
 -- nenhuma PII nova em log, evento ou webhook). O evento existe desde a wave 6.
 --
 -- O que faltava era consumidor: a 0239 colocou o tipo na lista de REGISTRO, e o

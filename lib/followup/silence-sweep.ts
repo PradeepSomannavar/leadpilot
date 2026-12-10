@@ -20,11 +20,11 @@ import {
   type FollowupGateDb,
   type TriggerNode,
 } from "./agent-followup-gate";
-import { inReentryPause, type PauseBasis, type ReentryFacts } from "./pausa-de-reentrada";
-import { contactsHeldByCallback, graceAfterCallback } from "./retorno-segura-o-fluxo";
-import { contactsWhoOnlyRepliedToAutomation, type SilenceCandidate } from "./resposta-a-automacao";
+import { inReentryPause, type PauseBasis, type ReentryFacts } from "./reentrada-pause";
+import { contactsHeldByCallback, graceAfterCallback } from "./return-holds-the-flow";
+import { contactsWhoOnlyRepliedToAutomation, type SilenceCandidate } from "./automation-reply";
 
-import { CONTACT_BATCH, readContactsWithLiveEnrollment, STATUS_VIVOS } from "./inscricao-viva";
+import { CONTACT_BATCH, readContactsWithLiveEnrollment, STATUS_VIVOS } from "./enrollment-live";
 
 export interface SilencePointer {
   id: string;

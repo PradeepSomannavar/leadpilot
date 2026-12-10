@@ -10,7 +10,7 @@ import { assertMeetingDeliverySupabase } from "@/lib/calendar/meet-delivery";
 import { CalendarDeferredError } from "@/lib/calendar/protection-followup";
 import { CalendarSkipError, MOTIVO_DO_PULO } from "@/lib/calendar/choice-in-send";
 import { assertCalendarEffectSupabase, guardCalendarEffect } from "@/lib/calendar/effect";
-import { JUMP_KEY, jumpSnapshot } from "@/lib/inbox/pulo-da-agenda";
+import { JUMP_KEY, jumpSnapshot } from "@/lib/inbox/calendar-skip";
 import { hasSameBoundary, StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
 import { assertServiceBoundarySupabase } from "@/lib/customer-service/source";
 import {

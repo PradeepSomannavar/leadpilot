@@ -48,7 +48,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => customerFalse 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/catalog/org-currency", () => ({ organizationCurrency: vi.fn(async () => "BRL") }));
 vi.mock("@/lib/catalog/feed-remote", () => ({ fetchFeedFromUrl: vi.fn() }));
-vi.mock("@/lib/installation/modulos", () => ({
+vi.mock("@/lib/installation/modules", () => ({
   isModuleEnabled: vi.fn(async (db: unknown, module: string) => module === "catalogo_por_feed" && state.moduloLigado),
 }));
 

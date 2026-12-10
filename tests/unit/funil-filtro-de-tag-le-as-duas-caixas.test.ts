@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { applyFilters } from "@/lib/kanban/filters";
-import { cardMarkers, cardHasMarker } from "@/lib/kanban/marcadores-do-card";
+import { cardMarkers, cardHasMarker } from "@/lib/kanban/card-markers";
 import type { Lead } from "@/lib/types/leads";
 
 const base: Lead = {

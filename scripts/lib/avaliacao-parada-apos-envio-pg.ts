@@ -4,8 +4,8 @@
 
 import type pg from "pg";
 
-import { cancelCallback } from "@/lib/followup/retorno";
-import { criaRetornoDbPg } from "@/lib/followup/retorno-pg";
+import { cancelCallback } from "@/lib/followup/return";
+import { criaRetornoDbPg } from "@/lib/followup/postgres-return";
 
 import { batchPattern, type BatchSpend } from "./avaliacao-parada-apos-envio";
 

@@ -14,11 +14,11 @@ import {
   buildArt12Notice,
   oneMonthDeadline,
   sendArt12Notice,
-} from "@/lib/lgpd/avisos-do-artigo-12";
+} from "@/lib/lgpd/article-12-notices";
 import { EmailNotConfigured } from "@/lib/lgpd/email-delivery";
 import { deadlineDay } from "@/lib/lgpd/sla";
 import { outputBranding } from "@/lib/branding/exit";
-import { organizationProfile, DEFAULT_COUNTRY } from "@/lib/legal/perfil-do-pais";
+import { organizationProfile, DEFAULT_COUNTRY } from "@/lib/legal/country-profile";
 import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 

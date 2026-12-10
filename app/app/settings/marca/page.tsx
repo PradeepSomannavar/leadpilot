@@ -12,7 +12,7 @@ import { organizationBrandingFromSettings } from "@/lib/branding/organization";
 import { resendAccountStatus } from "@/lib/email/organization-resend";
 import { domainFromAddress } from "@/lib/email/sending-domain";
 import { env } from "@/lib/env";
-import { countryProfile } from "@/lib/legal/perfil-do-pais";
+import { countryProfile } from "@/lib/legal/country-profile";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";

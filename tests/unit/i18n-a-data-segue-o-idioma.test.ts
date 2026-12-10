@@ -4,7 +4,7 @@ import { join, relative, sep } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { localeDeData, tagDeIdioma } from "@/lib/i18n/datas";
+import { localeDeData, tagDeIdioma } from "@/lib/i18n/dates";
 import { IDIOMAS } from "@/lib/i18n/idiomas";
 
 const ROOT = join(__dirname, "..", "..");
@@ -12,7 +12,7 @@ const AREAS = ["app", "components", "lib", "hooks", "workers"];
 const IGNORED = new Set(["node_modules"]);
 
 const LAYER_OF_DATA = new Set([
-  "lib/i18n/datas.ts",
+  "lib/i18n/dates.ts",
   "hooks/i18n/useLocaleDeData.ts",
 ]);
 
@@ -23,7 +23,7 @@ const OUT_OF_INTERFACE: Record<string, string> = {
   "lib/email/templates/invite.ts": "e-mail: renderizado fora do React; quem recebe convite ainda não tem conta",
   "lib/lgpd/email-delivery.ts": "e-mail de LGPD: mesma fronteira do convite",
   "lib/lgpd/sla-alarm.ts": "alarme por e-mail: mesma fronteira",
-  "lib/lgpd/avisos-do-artigo-12.ts":
+  "lib/lgpd/article-12-notices.ts":
     "e-mail do art. 12.º: mesma fronteira — a data segue o país do titular (BR/PT), não a interface",
 
   "lib/lgpd/pdf-renderer.tsx": "documento legal brasileiro: a data acompanha a lei, não a interface",

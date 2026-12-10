@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { compareVersions, isDowngrade } from "./versao";
+import { compareVersions, isDowngrade } from "./version";
 
 describe("compararVersoes", () => {
   it("compares each version component numerically, not lexically", () => {

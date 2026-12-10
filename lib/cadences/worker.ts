@@ -12,7 +12,7 @@ import { contactName } from "@/lib/contacts/contact-label";
 import { sendEmail } from "@/lib/email/router";
 import { env } from "@/lib/env";
 import { cadencesOn } from "@/lib/cadences/module";
-import { isModuleEnabled } from "@/lib/installation/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { logger } from "@/lib/logger";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { z } from "zod";

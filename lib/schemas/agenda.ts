@@ -2,7 +2,7 @@
 import { z } from "zod";
 
 import { ApiErrorCodes } from "@/lib/api/errors";
-import { dayOf } from "@/lib/kanban/calendario-do-funil";
+import { dayOf } from "@/lib/kanban/pipeline-calendar";
 
 import { pipelineFieldKeySchema } from "./settings";
 

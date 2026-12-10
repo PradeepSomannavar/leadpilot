@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { WelcomeForm } from "./_form";
 import { outputBranding } from "@/lib/branding/exit";
 import { createClient } from "@/lib/supabase/server";
-import { readInstallationSnapshot } from "@/lib/installation/retrato";
+import { readInstallationSnapshot } from "@/lib/installation/snapshot";
 import { ReadyToGo } from "../_components/AlreadySetUp";
 import { translate } from "@/lib/i18n/dicionario";
 

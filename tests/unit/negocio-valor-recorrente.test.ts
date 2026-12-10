@@ -20,7 +20,7 @@ vi.mock("@/lib/customer-service/source", () => ({ observeServiceOrigin: async ()
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({ rpc: async () => ({ error: null }) }),
 }));
-vi.mock("@/lib/mcp/conferencia-de-campos", () => ({
+vi.mock("@/lib/mcp/fields-check", () => ({
   checkCustomFields: vi.fn(async () => ({ custom_fields: undefined, recusados: [] })),
 }));
 
@@ -47,13 +47,13 @@ import { KanbanCard } from "@/components/kanban/KanbanCard";
 import { CRMSidePanel } from "@/components/inbox/CRMSidePanel";
 import { RecentPurchases } from "@/components/contacts/LatestPurchases";
 import { buildCardInput } from "@/lib/kanban/card-state";
-import { buildPurchases, type WonLeadRow } from "@/lib/leads/compras-do-contato";
+import { buildPurchases, type WonLeadRow } from "@/lib/leads/contact-purchases";
 import {
   DEFAULT_FREQUENCY,
   readFormRecurrence,
   recurrenceToSave,
   recurrenceLabel,
-} from "@/lib/leads/valor-recorrente";
+} from "@/lib/leads/value-recorrente";
 import { crmUpdateLead } from "@/lib/mcp/tools/leads";
 import { createLeadSchema, updateLeadSchema } from "@/lib/schemas/leads";
 import type { HandlerCtx } from "@/lib/api/handlers/types";

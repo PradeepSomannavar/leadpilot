@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { checkCompatibility, parseManifest } from "@/lib/extensions/manifest";
-import { readablePorts } from "@/lib/extensions/portas-legiveis";
+import { readablePorts } from "@/lib/extensions/entry-points-readable";
 
 
 function packageOfData() {

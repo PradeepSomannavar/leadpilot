@@ -2,8 +2,8 @@ import { ProductLogo } from "@/components/branding/ProductBranding";
 import { isProductBranding } from "@/lib/branding";
 import { outputBranding } from "@/lib/branding/exit";
 import { createClient } from "@/lib/supabase/server";
-import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
-import { visitorLanguage } from "@/lib/i18n/idiomaAnonimo";
+import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
+import { visitorLanguage } from "@/lib/i18n/languageAnonimo";
 
 /** The shell for access screens — login, sign-up, recovery, MFA, and access confirmation. */
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {

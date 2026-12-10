@@ -14,7 +14,7 @@ import {
   placeholderValue,
   type CardShortcut,
   type ShortcutData,
-} from "./atalhos-do-card";
+} from "./card-shortcuts";
 
 
 const DATA: ShortcutData = {

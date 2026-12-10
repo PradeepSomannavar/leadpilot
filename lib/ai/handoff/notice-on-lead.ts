@@ -17,7 +17,7 @@ import type {
   CustomerNoticeOutcome,
   NoticeReason as MotivoDoAvisoDaPassagem,
   HandoffSource,
-} from "@/lib/escalation/passagem";
+} from "@/lib/escalation/handoff";
 import type { EligibleAgent } from "@/lib/escalation/availability";
 import { logger } from "@/lib/logger";
 

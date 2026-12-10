@@ -1,6 +1,6 @@
 import { ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { capabilityDestination } from "@/lib/extensions/capacidades";
+import { capabilityDestination } from "@/lib/extensions/capabilities";
 import {
   ExtensionServiceError,
   extensionFailure,

@@ -1,7 +1,7 @@
 import { toast } from "sonner";
 
 import { translate } from "@/lib/i18n/dicionario";
-import { currentLanguage } from "@/lib/i18n/IdiomaProvider";
+import { currentLanguage } from "@/lib/i18n/LanguageProvider";
 import { noticeAddresses } from "@/lib/notifications/marca-do-aviso";
 import { lockScreenContentWriteSchema, type LockScreenContent } from "@/lib/schemas/settings";
 import { emitNotification } from "./emit";

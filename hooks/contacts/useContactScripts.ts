@@ -2,7 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
-import type { ContactScript } from "@/lib/followup/roteiros-do-contato";
+import type { ContactScript } from "@/lib/followup/contact-scripts";
 
 export function useContactScripts(contactId: string, enabled: boolean) {
   return useQuery({

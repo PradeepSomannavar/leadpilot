@@ -1,4 +1,4 @@
-import { computeSlaBucket } from "../../lib/lgpd/balde-de-sla";
+import { computeSlaBucket } from "../../lib/lgpd/sla-bucket";
 import { computeDueAt } from "../../lib/lgpd/sla";
 import { type Context, contactId, requireValue, timeAgo, assertNoError } from "../seed-demo";
 

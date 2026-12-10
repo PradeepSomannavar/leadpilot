@@ -20,7 +20,7 @@ import { NOTICE_REF } from "@/lib/catalog/feed-source";
 import { fetchFeedFromUrl } from "@/lib/catalog/feed-remote";
 import { organizationCurrency } from "@/lib/catalog/org-currency";
 import { idleResource } from "@/lib/cron/floor-idle";
-import { isModuleEnabled } from "@/lib/installation/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { inactiveOrgIds } from "@/lib/organization/operante";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";

@@ -6,7 +6,7 @@ import {
   waitWindow,
   firstInstantInSchedule,
   type WaitSchedule,
-} from "./espera-no-horario";
+} from "./wait-in-time";
 import { flowGraphSchema, waitConfigSchema, type FlowEdge, type FlowGraph, type FlowNode } from "./graph-schema";
 import { processNode, type EnrollmentRow, type LeadFacts } from "./node-handlers";
 import { validateFlowForPublish } from "./validate-publish";

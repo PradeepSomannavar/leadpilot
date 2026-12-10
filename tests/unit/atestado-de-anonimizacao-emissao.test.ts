@@ -5,9 +5,9 @@ import { extractPdfText } from "@/lib/ai/rag/extractors/pdf";
 import {
   CERTIFICATE_VERSION,
   type CertificateData,
-} from "@/lib/lgpd/atestado-de-anonimizacao";
-import { renderCertificatePdf } from "@/lib/lgpd/atestado-renderer";
-import { CERTIFICATE_BUCKET, issueAnonymizationCertificate } from "@/lib/lgpd/emitir-atestado";
+} from "@/lib/lgpd/anonymization-certificate";
+import { renderCertificatePdf } from "@/lib/lgpd/certificate-renderer";
+import { CERTIFICATE_BUCKET, issueAnonymizationCertificate } from "@/lib/lgpd/issue-certificate";
 
 function date(over: Partial<CertificateData> = {}): CertificateData {
   return {

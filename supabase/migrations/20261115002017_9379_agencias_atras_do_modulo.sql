@@ -10,7 +10,7 @@
 --                                a faixa de "Voltar à agência" apareceria com o
 --                                botão apontando para uma rota que responde 404;
 --   · `fn_create_tenant_with_owner` → a habilitação na criação global é recusada.
--- Só o valor `ligado` liga (a mesma regra de `lib/installation/modulos.ts`).
+-- Só o valor `ligado` liga (a mesma regra de `lib/installation/modules.ts`).
 create or replace function public.fn_agencias_ligado()
 returns boolean language sql stable security definer set search_path=public,pg_temp as $$
  select exists(select 1 from public.platform_config where chave='MODULO_AGENCIAS' and valor='ligado');

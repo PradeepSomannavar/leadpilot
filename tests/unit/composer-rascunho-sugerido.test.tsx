@@ -27,7 +27,7 @@ vi.mock("@/lib/api/client", () => ({
 }));
 
 import { Composer } from "@/components/inbox/Composer";
-import type { DraftNotice } from "@/lib/inbox/rascunho-sugerido";
+import type { DraftNotice } from "@/lib/inbox/draft-suggested";
 
 it("contact response preview shows name without raw vCard", () => {
   renderComposer({ respondendo: {

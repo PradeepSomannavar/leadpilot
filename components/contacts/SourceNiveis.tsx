@@ -1,5 +1,5 @@
 import { useT } from "@/hooks/i18n/useT";
-import type { ContactSource } from "@/lib/leads/origem-do-contato";
+import type { ContactSource } from "@/lib/leads/contact-source";
 
 function LevelOfSource({ rotulo: label, valor: value }: { rotulo: string; valor: string | null }) {
   if (!value) return null;

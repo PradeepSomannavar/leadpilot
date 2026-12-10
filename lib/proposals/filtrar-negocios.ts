@@ -1,6 +1,6 @@
 
 import { contactLabel, type NameableContact } from "@/lib/contacts/contact-label";
-import { termWithoutAccents } from "@/lib/inbox/termo-de-busca";
+import { termWithoutAccents } from "@/lib/inbox/search-term";
 
 
 export interface SearchableDeal {

@@ -9,7 +9,7 @@ import { flowGraphSchema } from "@/lib/followup/graph-schema";
 import { triggerConfigSchema } from "@/lib/followup/api-schemas";
 import { referencedIds, buildFlowFile, fileName } from "@/lib/followup/portabilidade";
 import { sourceNames } from "@/lib/followup/portabilidade-db";
-import { flowDraft } from "@/lib/followup/rascunho";
+import { flowDraft } from "@/lib/followup/draft";
 import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";

@@ -24,7 +24,7 @@
 
 | file | paper |
 |---|---|
-| `lib/leads/nascimento-do-lead.ts` | the rule: where the lead is born and when it is **not** born |
+| `lib/leads/lead-creation.ts` | the rule: where the lead is born and when it is **not** born |
 | `lib/waha/ingest.ts` | the connection between STOP and dispatch |
 | `lib/leads/activity-vocabulary.ts` | `lead_created` → "Entered at WhatsApp" |
 | `tests/pg-como-supabase.ts` | adapter that allows running Supabase code against Postgres of `test:db` |

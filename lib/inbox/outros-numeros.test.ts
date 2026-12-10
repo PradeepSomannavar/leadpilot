@@ -6,7 +6,7 @@ import {
   NON_MESSAGING_PROVIDERS,
 } from "@/lib/channels/capabilities";
 
-import { offlineNumberWithAlternative, contactOtherNumbers, type NumberSession } from "./outros-numeros";
+import { offlineNumberWithAlternative, contactOtherNumbers, type NumberSession } from "./other-numbers";
 
 const session = (id: string, over: Partial<NumberSession> = {}): NumberSession => ({
   id,

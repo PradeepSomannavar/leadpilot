@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { OutputBranding } from "@/lib/branding/exit";
-import type { CountryProfile } from "@/lib/legal/perfil-do-pais";
+import type { CountryProfile } from "@/lib/legal/country-profile";
 
 const sent = vi.hoisted(
   () => [] as Array<{ to: string; subject: string; html: string; text: string; tags?: unknown }>,
@@ -21,14 +21,14 @@ vi.mock("@/lib/branding/exit", async (orig) => ({
   ...(await orig<typeof import("@/lib/branding/exit")>()),
   outputBranding: vi.fn(async (): Promise<OutputBranding> => brandMock as unknown as OutputBranding),
 }));
-vi.mock("@/lib/legal/perfil-do-pais", async (orig) => {
-  const real = await orig<typeof import("@/lib/legal/perfil-do-pais")>();
+vi.mock("@/lib/legal/country-profile", async (orig) => {
+  const real = await orig<typeof import("@/lib/legal/country-profile")>();
   return { ...real, organizationProfile: vi.fn(async (): Promise<CountryProfile> => real.countryProfile("PT")) };
 });
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
 import { logger } from "@/lib/logger";
-import { notifyDataSubjectAfterErasure } from "@/lib/lgpd/aviso-apos-apagar";
+import { notifyDataSubjectAfterErasure } from "@/lib/lgpd/notice-after-delete";
 
 const ORG = "0657aaaa-0000-4000-8000-000000000001";
 const ORDER = "0657bbbb-0000-4000-8000-000000000001";

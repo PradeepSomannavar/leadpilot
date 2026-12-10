@@ -16,9 +16,9 @@ import {
   type PendingResume,
 } from "@/hooks/kanban/useMoveCard";
 import { apiClient } from "@/lib/api/client";
-import { pipelineShortcuts } from "@/lib/leads/atalhos-do-card";
-import { pipelineFields, fieldsByScope } from "@/lib/leads/campos-do-funil";
-import { decideLossReason } from "@/lib/leads/motivo-da-perda";
+import { pipelineShortcuts } from "@/lib/leads/card-shortcuts";
+import { pipelineFields, fieldsByScope } from "@/lib/leads/pipeline-fields";
+import { decideLossReason } from "@/lib/leads/loss-reason";
 import type { Pipeline, Stage } from "@/lib/kanban/types";
 import type { Lead } from "@/lib/types/leads";
 

@@ -1,8 +1,8 @@
 
 import { z } from "zod";
 
-import { FILTER_LIMIT, ROW_LIMIT, DEFAULT_GRID_LIMIT, RESPONSE_BYTE_LIMIT } from "./limites";
-import { sourcesSchema, SOURCE_MODES } from "./fontes";
+import { FILTER_LIMIT, ROW_LIMIT, DEFAULT_GRID_LIMIT, RESPONSE_BYTE_LIMIT } from "./limits";
+import { sourcesSchema, SOURCE_MODES } from "./sources";
 
 /** Espelha o CHECK de `external_db_connections.ssl_mode` e `ModoTls`. */
 export const TLS_MODES = ["disable", "prefer", "require", "verify-ca", "verify-full"] as const;

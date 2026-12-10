@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { pacingDeferral } from "./ritmo-do-texto-fixo";
+import { pacingDeferral } from "./fixed-text-pace";
 import { decideSpacing } from "@/lib/agent-engine/pacing/ledger-supabase";
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
 

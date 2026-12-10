@@ -3,7 +3,7 @@ import type { EventHandler, HandlerResult } from "@/lib/event-log/dispatcher";
 import { audit } from "@/lib/audit";
 import { createChannelPacing } from "@/lib/agent-engine/pacing/ledger-supabase";
 import { env } from "@/lib/env";
-import { origemDoDreno } from "@/lib/event-log/origem-do-dreno";
+import { origemDoDreno } from "@/lib/event-log/dreno-source";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   CASE_OPENED_EVENT,

@@ -117,7 +117,7 @@
       "lane": "regra",
       "col": 3,
       "type": "lib",
-      "label": "lib/followup/retorno.ts",
+      "label": "lib/followup/return.ts",
       "sublabel": "janela + guard anti-empilhamento + situação; sem I/O, atrás da porta RetornoDb"
     },
     {
@@ -125,7 +125,7 @@
       "lane": "regra",
       "col": 3,
       "type": "lib",
-      "label": "lib/followup/janela.ts",
+      "label": "lib/followup/window.ts",
       "sublabel": "os mesmos números para o worker e para o app — dois defaults fariam o mesmo horário ser aceito de um lado e recusado do outro"
     },
     {
@@ -157,7 +157,7 @@
       "lane": "regra",
       "col": 4,
       "type": "lib",
-      "label": "lib/leads/encerramento.ts",
+      "label": "lib/leads/closing.ts",
       "sublabel": "extraído das rotas de ganho/perda; passou a emitir atividade"
     },
     {

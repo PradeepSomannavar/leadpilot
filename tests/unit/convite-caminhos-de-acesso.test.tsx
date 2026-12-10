@@ -17,7 +17,7 @@ vi.mock("@/lib/auth/rate-limit", () => ({
   authRateLimited: async () => false,
   AUTH_LIMITS: { invite_accept: {} },
 }));
-vi.mock("@/lib/i18n/idiomaAnonimo", () => ({ visitorLanguage: async () => visitor.idioma }));
+vi.mock("@/lib/i18n/languageAnonimo", () => ({ visitorLanguage: async () => visitor.idioma }));
 vi.mock("@/lib/auth/registration-policy", () => ({ signupMode: async () => "aberto" }));
 vi.mock("@/components/auth/LoginForm", () => ({
   LoginForm: ({ email, next }: { email?: string; next?: string }) => (

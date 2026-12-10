@@ -14,7 +14,7 @@ function answered(output: string): boolean {
 
 const MODULES_PURE = [
   "@/lib/leads/timeline-query",
-  "@/lib/escalation/texto-do-aviso",
+  "@/lib/escalation/notice-text",
 ] as const;
 
 

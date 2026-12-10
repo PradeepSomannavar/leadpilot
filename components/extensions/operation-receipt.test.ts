@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { ExtensionOperationKind } from "@/lib/extensions/vocabulario";
+import type { ExtensionOperationKind } from "@/lib/extensions/vocabulary";
 
 import {
   compatibleKinds,

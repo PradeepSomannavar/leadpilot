@@ -6,7 +6,7 @@ import { flowGraphSchema, type FlowGraph, type FlowNode } from "./graph-schema";
 import { randomId } from "@/lib/random-id";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-import { MAX_FOLLOWUP_FLOW_NAME } from "./nome-da-copia";
+import { MAX_FOLLOWUP_FLOW_NAME } from "./copies-name";
 
 
 export const FILE_FORMAT = "followup_flow" as const;

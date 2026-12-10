@@ -1,6 +1,6 @@
 
 import type { EventHandler, HandlerResult } from "@/lib/event-log/dispatcher";
-import { applyTextToFollowups, inboundPayloadText } from "@/lib/followup/aplicar-inbound";
+import { applyTextToFollowups, inboundPayloadText } from "@/lib/followup/apply-inbound";
 import { eventChannelDisabled } from "@/lib/channels/desativado";
 import { applyReactivityEvent, createSupabaseReactivityClient } from "@/lib/followup/reactivity";
 import { createAdminClient } from "@/lib/supabase/admin";

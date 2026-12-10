@@ -10,11 +10,11 @@ import type { NextRequest } from "next/server";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { fail, ok } from "@/lib/api/wrappers";
 import { webhookSecret } from "@/lib/billing/settings";
-import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
 import { adapter } from "@/lib/billing/providers";
 import type { WebhookSignal } from "@/lib/billing/providers/contract";
 import { BILLING_PROVIDERS, type BillingProvider } from "@/lib/billing/vocabulary";
-import { isModuleEnabled } from "@/lib/installation/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { decideWindowDeferral } from "./janela-de-disparo";
+import { decideWindowDeferral } from "./dispatch-window";
 
 
 type Tables = Record<string, Record<string, unknown> | null | undefined>;

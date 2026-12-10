@@ -1,7 +1,7 @@
 
 import { z } from "zod";
 
-import type { RecipeDefinition } from "./tipos";
+import type { RecipeDefinition } from "./types";
 import { quoteMysqlIdentifier, escaparLikeMysql } from "./sql-mysql";
 
 const DEFAULT_PREFIX = "wp_";

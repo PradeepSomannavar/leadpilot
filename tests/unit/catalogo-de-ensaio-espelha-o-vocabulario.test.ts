@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { EXTENSION_CAPABILITIES, EXTENSION_PERMISSIONS } from "@/lib/extensions/capacidades";
+import { EXTENSION_CAPABILITIES, EXTENSION_PERMISSIONS } from "@/lib/extensions/capabilities";
 
 const CATALOG_PY = join(__dirname, "..", "..", "experiments", "extensions", "catalog", "catalog.py");
 const source = readFileSync(CATALOG_PY, "utf8");

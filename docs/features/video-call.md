@@ -98,7 +98,7 @@ composer with the **same** checks.
    be left for the operator to discover through a platform error.
 2. **Blocked/anonymized contact and closed conversation.** Messages come from the
    SAME composer functions (`motivoDoContato` and `motivoDaJanelaFechada`, in
-`lib/inbox/motivo-do-envio-bloqueado.ts`), including networks without approved
+`lib/inbox/send-block-reason.ts`), including networks without approved
    templates (`zernio_social`), which tell the operator to wait for the customer. A closed conversation
    (`encerrada`) only disables sending, without text, as composer does.
 
@@ -185,7 +185,7 @@ conversation." — the way back is to copy, not give up.
 - `lib/video/jitsi.ts` — servidor (`EH_HTTP`), sala (`novaSala`), URL (puro).
 - `components/inbox/VideoCallButton.tsx` — button, dialog, window, copy/send.
 - `components/inbox/ConversationHeader.tsx` — assembly, `bloqueio` and `encerrada`.
-- `lib/inbox/motivo-do-envio-bloqueado.ts` — the blocking texts, the same as in the composer.
+- `lib/inbox/send-block-reason.ts` — the blocking texts, the same as in the composer.
 - `lib/env.ts` — `JITSI_SERVER_URL` validada (`.refine().catch()`).
 - `lib/optional-features/{catalogo,estado}.ts` — the line in the catalog.
 - `app/public-env-script.tsx` + `types/public-env.d.ts` — injection at runtime.

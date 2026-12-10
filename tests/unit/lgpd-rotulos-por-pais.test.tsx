@@ -58,8 +58,8 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
-vi.mock("@/lib/i18n/idiomaAnonimo", () => ({ visitorLanguage: async () => "pt-BR" }));
-vi.mock("@/lib/legal/operador", () => ({
+vi.mock("@/lib/i18n/languageAnonimo", () => ({ visitorLanguage: async () => "pt-BR" }));
+vi.mock("@/lib/legal/operator", () => ({
   resolverOperador: async () => operator.valor,
   operatorName: () => operator.valor.razaoSocial ?? "the operator of this installation",
 }));

@@ -5,7 +5,7 @@ import {
   PROVIDER_DISABLED_MESSAGE,
   isProviderDisabledForInstallation,
 } from "@/lib/ai/points/providers-offered";
-import { copyName } from "@/lib/followup/nome-da-copia";
+import { copyName } from "@/lib/followup/copies-name";
 
 import { mcpAgentDraftRecords } from "./create-draft";
 import { legacyBodyAsCreateBody } from "./legacy-for-version";

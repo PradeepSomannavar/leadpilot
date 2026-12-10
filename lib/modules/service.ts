@@ -6,7 +6,7 @@ import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { SQL_ERRORS } from "@/lib/extensions/erros-do-banco";
+import { SQL_ERRORS } from "@/lib/extensions/database-errors";
 import { ExtensionServiceError } from "@/lib/extensions/http";
 
 import { MODULE_CATALOG, catalogModule } from "./catalogo";

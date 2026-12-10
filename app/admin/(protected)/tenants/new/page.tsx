@@ -1,5 +1,5 @@
-import { readAiTemplate } from "@/lib/installation/molde-de-ia-servidor";
-import { isModuleEnabled } from "@/lib/installation/modulos";
+import { readAiTemplate } from "@/lib/installation/ai-template-server";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { NewTenantForm, type SelectablePlan } from "./_form";

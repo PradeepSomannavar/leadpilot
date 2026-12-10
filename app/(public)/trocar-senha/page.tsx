@@ -2,9 +2,9 @@ import { redirect } from "next/navigation";
 
 import { ChangeTemporaryPasswordForm } from "@/components/auth/SwitchTemporaryPasswordForm";
 import { createClient } from "@/lib/supabase/server";
-import { visitorLanguage } from "@/lib/i18n/idiomaAnonimo";
+import { visitorLanguage } from "@/lib/i18n/languageAnonimo";
 import { translate } from "@/lib/i18n/dicionario";
-import { publicPageTitle } from "@/lib/i18n/titulo-da-tela-publica";
+import { publicPageTitle } from "@/lib/i18n/publishes-screen-title";
 
 /**
  * `/trocar-senha` — the only screen someone whose account was created without an invitation can see before

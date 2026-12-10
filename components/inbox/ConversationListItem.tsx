@@ -17,13 +17,13 @@ import {
   waitLabel,
   CONTROL_LABEL,
   CLOSED_STATUSES,
-} from "@/lib/inbox/comando-da-conversa";
+} from "@/lib/inbox/command-of-the-conversation";
 import { cn } from "@/lib/utils";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 import { labelForTeam } from "@/lib/contacts/contact-label";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 import { conversationChannelLabel } from "@/lib/channels/state";
-import { shortTime as relativeTime } from "@/lib/i18n/hora-curta";
+import { shortTime as relativeTime } from "@/lib/i18n/time-short";
 
 interface Props {
   conversation: ConversationWithContact;

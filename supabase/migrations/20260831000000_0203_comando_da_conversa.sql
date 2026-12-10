@@ -31,7 +31,7 @@
 -- `tests/invariants/comando-da-conversa-espelha-o-ts.test.ts` — produto cartesiano
 -- do espaço de entrada inteiro (o domínio de `status` é lido de `pg_constraint`,
 -- não digitado), comparado caso a caso com `comandoDaConversa()` de
--- `lib/inbox/comando-da-conversa.ts`. Status novo no CHECK que o corpus não cubra
+-- `lib/inbox/command-of-the-conversation.ts`. Status novo no CHECK que o corpus não cubra
 -- REPROVA, em vez de sair da conta em silêncio.
 --
 -- ## Duas funções, e a separação tem motivo
@@ -69,7 +69,7 @@ as $fn_comando$
 $fn_comando$;
 
 comment on function public.fn_comando_da_conversa(text, uuid, timestamptz, boolean, boolean, timestamptz)
-  is 'Quem manda na conversa. Espelho SQL de comandoDaConversa() (lib/inbox/comando-da-conversa.ts); as duas são casadas por tests/invariants/comando-da-conversa-espelha-o-ts.test.ts.';
+  is 'Quem manda na conversa. Espelho SQL de comandoDaConversa() (lib/inbox/command-of-the-conversation.ts); as duas são casadas por tests/invariants/comando-da-conversa-espelha-o-ts.test.ts.';
 
 create or replace function public.comando_da_conversa(c public.conversations)
 returns text

@@ -10,7 +10,7 @@ vi.mock("@/lib/channels/contact-by-phone", () => ({
   findContactByPhone: async () => null,
   findContactByPhoneWithAnonymization: async () => null,
 }));
-vi.mock("@/lib/escalation/numero-interno-de-aviso", () => ({
+vi.mock("@/lib/escalation/internal-notice-number", () => ({
   isInternalNoticeNumber: async () => false,
   recordIgnoredMessage: async () => undefined,
 }));

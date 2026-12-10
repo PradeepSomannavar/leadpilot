@@ -17,7 +17,7 @@ vi.mock("@/lib/installation/config", () => ({
   }),
 }));
 
-import { INSTALLATION_CATALOG } from "@/lib/installation/catalogo";
+import { INSTALLATION_CATALOG } from "@/lib/installation/catalog";
 
 import { saveInstallationSettings, resetSettingsToDefaults } from "./saveInstallationSettings";
 

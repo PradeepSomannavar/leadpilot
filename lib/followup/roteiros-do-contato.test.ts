@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildContactScripts } from "./roteiros-do-contato";
+import { buildContactScripts } from "./contact-scripts";
 
 const GRAPH = {
   nodes: [

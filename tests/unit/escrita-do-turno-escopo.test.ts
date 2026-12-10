@@ -6,7 +6,7 @@ const { pickToolsFromMcp } = await import("@/lib/ai/runtime/tools");
 const { allTools, getToolByName } = await import("@/lib/mcp/tools");
 const { catalogEntry } = await import("@/lib/mcp/tools/catalog");
 const { WRITE_SCOPE: SCOPE_OF_WRITES, isWriteAllowedInTurn: writeFitsInShift } = await import("@/lib/ai/runtime/writes-scope");
-const { OPTIONAL_MODULES: MODULES_OPTIONAL } = await import("@/lib/installation/modulos");
+const { OPTIONAL_MODULES: MODULES_OPTIONAL } = await import("@/lib/installation/modules");
 const { ORGANIZATION_CAPABILITIES: CAPABILITIES_OF_ORGANIZATION } = await import("@/lib/organization/capacidades");
 
 const ORG = "11111111-1111-4111-8111-111111111111";

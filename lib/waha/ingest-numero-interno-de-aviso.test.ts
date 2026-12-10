@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
 import { dispatchWahaEvent, type WahaEnvelope, type WahaPayload } from "@/lib/waha/ingest";
-import { clearInternalNumberCache } from "@/lib/escalation/numero-interno-de-aviso";
+import { clearInternalNumberCache } from "@/lib/escalation/internal-notice-number";
 
 const ORG = "org-1";
 const SESSION = "sessao-1";

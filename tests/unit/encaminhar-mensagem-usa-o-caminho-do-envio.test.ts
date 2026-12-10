@@ -10,7 +10,7 @@ vi.mock("@/app/api/v1/messages/_handler", () => ({
 }));
 
 import { ApiError } from "@/lib/api/types";
-import { forwardMessage, reasonNotToForward } from "@/lib/inbox/encaminhar-mensagem";
+import { forwardMessage, reasonNotToForward } from "@/lib/inbox/forward-message";
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ORIGIN_ID = "22222222-2222-4222-8222-222222222222";
 const ORIGIN_CONV = "33333333-3333-4333-8333-333333333333";

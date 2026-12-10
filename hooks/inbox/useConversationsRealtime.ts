@@ -4,15 +4,15 @@ import { useCallback, useMemo } from "react";
 import { useRealtimeChannel } from "@/hooks/realtime/useRealtimeChannel";
 import { useSafetyRefetch } from "@/hooks/realtime/useSecurityRefetch";
 import { scheduleConversationReload } from "@/hooks/inbox/conversationReload";
-import { applyListUpdate } from "@/lib/inbox/atualizacao-da-lista";
+import { applyListUpdate } from "@/lib/inbox/list-update";
 import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import {
   type LabelMode,
   selectedMarkers,
-} from "@/lib/inbox/marcador-da-conversa";
+} from "@/lib/inbox/marker-of-the-conversation";
 import type { Conversation } from "@/lib/types/messaging";
-import { isQueue, type DatabaseControl } from "@/lib/inbox/comando-da-conversa";
+import { isQueue, type DatabaseControl } from "@/lib/inbox/command-of-the-conversation";
 
 export interface ContactSummary {
   id: string;

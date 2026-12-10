@@ -182,7 +182,7 @@ Step by step: turn the chain of (b), enter as `e2e-manager`, Follow-ups › Queu
    steps before starting. The seed dates the events with `daqui(-(i + 2) * DIA)` and
    does not indent the `created_at` of the inscription.
 2. The two lines come out as "Step registered by motor · code: enrolled" and
-   "· code: node_entered" — the `default` of `lib/followup/eventos-legiveis.ts`.
+   "· code: node_entered" — the `default` of `lib/followup/events-readable.ts`.
    `node_entered` is not emitted by any code in the repository; `enrolled` just for
    `baseline.sql` missed appointment function.
 3. The application is "Awaiting response" in "Resume contact", and the trail ends in

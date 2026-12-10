@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { filterLabels } from "./filtrar-etiquetas";
+import { filterLabels } from "./filter-tags";
 
 const TAGS = ["Promoção", "vip", "Objeção de preço", "Cliente novo"];
 

@@ -12,8 +12,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createLeadHandler, moveLeadHandler, updateLeadHandler } from "@/app/api/v1/leads/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import { stampContactAttribution } from "@/lib/leads/atribuicao-de-anuncio";
-import { classifyLeadInitially, type InitialClassificationResult } from "@/lib/leads/classificacao-inicial";
+import { stampContactAttribution } from "@/lib/leads/ad-attribution";
+import { classifyLeadInitially, type InitialClassificationResult } from "@/lib/leads/initial-classification";
 import type { CreateLeadInput } from "@/lib/schemas";
 import { mapInboundPayload, extractInboundAttribution, verifyInboundSignature, type FieldMap } from "@/lib/webhooks/inbound";
 import { INBOUND_SIGNATURE_HEADER } from "@/lib/webhooks/assinatura";
@@ -38,7 +38,7 @@ import {
   recordLeadCapture,
   type RejectionReason,
 } from "@/lib/webhooks/captacao";
-import { clientIpForInet } from "@/lib/http/ip-do-cliente";
+import { clientIpForInet } from "@/lib/http/customer-ip";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
 import { openCardReusedByLeadCapture } from "@/lib/automation/lead-capture-reuses-open-card";
 import { ApiError } from "@/lib/api/types";

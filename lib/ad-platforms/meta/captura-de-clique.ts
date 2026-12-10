@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { undoInferredSource } from "@/lib/leads/origem-por-horario";
+import { undoInferredSource } from "@/lib/leads/source-by-time";
 import { logger } from "@/lib/logger";
 
 export interface MatchedPageClickRef {

@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Actor } from "@/lib/api/handlers/types";
 import { selfOnly, type VisibilityMode } from "@/lib/auth/types";
-import { takeOverConversationWithEffects } from "@/lib/inbox/assumir-conversa";
+import { takeOverConversationWithEffects } from "@/lib/inbox/take-over-conversation";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 

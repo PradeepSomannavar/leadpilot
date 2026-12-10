@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type * as RequestIdLogado from "@/lib/log/request-id-logado";
+import type * as RequestIdLogado from "@/lib/log/request-id-logged";
 import { args, fakeDb, filters, operation, type FakeDb, type Chain, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
 
 const h = vi.hoisted(() => ({
@@ -18,14 +18,14 @@ const h = vi.hoisted(() => ({
   banco: undefined as unknown as FakeDb,
 }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: h.papel }));
-vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: async () => h.ligada }));
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: async () => h.ligada }));
 vi.mock("@/lib/billing/settings", () => ({ installationProvider: async () => h.provedor }));
 vi.mock("@/lib/billing/providers", () => ({ adapter: () => h.ad, providerMode: async () => "teste" }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 // The double records the requestId like the real logger does (lib/logger.ts): without it,
 // fail() does not know the route already logged and writes a 2nd line that does not exist in production.
 vi.mock("@/lib/logger", async () => {
-  const { recordLoggedRequestId: recordLoggedRequestId } = await vi.importActual<typeof RequestIdLogado>("@/lib/log/request-id-logado");
+  const { recordLoggedRequestId: recordLoggedRequestId } = await vi.importActual<typeof RequestIdLogado>("@/lib/log/request-id-logged");
   return {
     logger: {
       error: (...args: [string, Record<string, unknown>?]) => { recordLoggedRequestId(args[1]); h.logError(...args); },

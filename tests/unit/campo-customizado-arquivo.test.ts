@@ -24,8 +24,8 @@ import {
   attachmentMediaPath,
   type CardFieldAttachments,
   type BoardAttachmentRow,
-} from "@/lib/kanban/anexos-no-card";
-import { dealFileFields } from "@/lib/leads/campos-do-funil";
+} from "@/lib/kanban/attachments-in-card";
+import { dealFileFields } from "@/lib/leads/pipeline-fields";
 import { FilesOnCard } from "@/components/kanban/FilesInCard";
 import { KanbanCard } from "@/components/kanban/KanbanCard";
 import type { CardInput } from "@/lib/kanban/card-state";

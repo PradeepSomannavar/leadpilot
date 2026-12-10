@@ -10,7 +10,7 @@ import {
   applyStageTrigger,
   type StageTriggerDb,
   type StagePointer,
-} from "@/lib/followup/gatilho-etapa";
+} from "@/lib/followup/stage-trigger";
 import type { FlowGraph } from "@/lib/followup/graph-schema";
 
 const container = process.env.TEST_DB_CONTAINER;

@@ -1,4 +1,4 @@
-import { countryProfile, type DataSubjectDocument } from "@/lib/legal/perfil-do-pais";
+import { countryProfile, type DataSubjectDocument } from "@/lib/legal/country-profile";
 import { normalizePhoneBR } from "@/lib/webhooks/inbound";
 import { normalizeTags } from "@/lib/contacts/tag-normalizada";
 

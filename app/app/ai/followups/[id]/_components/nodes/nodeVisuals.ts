@@ -2,7 +2,7 @@ import type { ComponentType } from "react";
 
 import { Bell, Play, Clock, GitBranch, Brain, ChatCircle, ArrowsClockwise, PaperPlaneTilt, Flag, Question, PuzzlePiece, Funnel, Tag } from "@/lib/ui/icons";
 import type { FlowNode, NodeType } from "@/lib/followup/graph-schema";
-import { END_RESULTS } from "@/lib/followup/vocabulario";
+import { END_RESULTS } from "@/lib/followup/vocabulary";
 import { SURFACE_NODES } from "@/lib/followup/validate-publish";
 
 /**

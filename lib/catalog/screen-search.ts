@@ -1,5 +1,5 @@
 
-import { isSearchWorthQuerying, normalizeSearchTerm } from "@/lib/inbox/termo-de-busca";
+import { isSearchWorthQuerying, normalizeSearchTerm } from "@/lib/inbox/search-term";
 
 
 export const PRODUCTS_PER_PAGE = 50;

@@ -1,6 +1,6 @@
 import postcss, { type Root } from "postcss";
 
-import { INSTALLATION_SCOPE } from "@/lib/extensions/tema";
+import { INSTALLATION_SCOPE } from "@/lib/extensions/theme";
 import { installationValue } from "@/lib/installation/config";
 
 export const CUSTOM_CSS_KEY = "APP_CUSTOM_CSS";

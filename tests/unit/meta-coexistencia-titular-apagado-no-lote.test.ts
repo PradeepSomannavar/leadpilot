@@ -13,7 +13,7 @@ vi.mock("@/lib/channels/contact-by-phone", () => ({
   findContactByPhone: async () => state.contato,
   findContactByPhoneWithAnonymization: async () => state.contato,
 }));
-vi.mock("@/lib/escalation/numero-interno-de-aviso", () => ({
+vi.mock("@/lib/escalation/internal-notice-number", () => ({
   isInternalNoticeNumber: async () => false,
   recordIgnoredMessage: async () => undefined,
 }));

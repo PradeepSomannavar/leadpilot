@@ -6,10 +6,10 @@ import type { NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { itemSchema, totalDoItem } from "@/lib/finance/comanda";
-import { itemPercentage } from "@/lib/finance/comissao-do-item";
+import { itemSchema, totalDoItem } from "@/lib/finance/service-order";
+import { itemPercentage } from "@/lib/finance/item-commission";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { isModuleEnabled } from "@/lib/installation/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 

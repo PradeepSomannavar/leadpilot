@@ -8,9 +8,9 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
-import { organizationProfile } from "@/lib/legal/perfil-do-pais";
-import { deletionOutsideBrazil } from "@/lib/lgpd/atestado-de-anonimizacao";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
+import { organizationProfile } from "@/lib/legal/country-profile";
+import { deletionOutsideBrazil } from "@/lib/lgpd/anonymization-certificate";
 import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";

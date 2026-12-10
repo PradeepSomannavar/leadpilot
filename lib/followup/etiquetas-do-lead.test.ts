@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { leadLabels } from "./etiquetas-do-lead";
+import { leadLabels } from "./lead-tags";
 
 describe("etiquetasDoLead", () => {
   it("junta a etiqueta do negócio com a do contato — a da campanha não some", () => {

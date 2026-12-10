@@ -6,11 +6,11 @@ import { recordActivityFailure } from "@/lib/leads/activity-write-failure";
 import type { ActivityType } from "@/lib/leads/activity-vocabulary";
 import { logger } from "@/lib/logger";
 
-import { resolveCallbackTarget } from "./retorno-crm";
+import { resolveCallbackTarget } from "./return-crm";
 import { flowGraphSchema, type FlowEdge, type FlowNode } from "./graph-schema";
-import { loadReferencedStages, stageNames } from "./etapas-citadas";
-import { edgeLabel } from "./eventos-legiveis";
-import type { ValueNames } from "./vocabulario";
+import { loadReferencedStages, stageNames } from "./stages-referenced";
+import { edgeLabel } from "./events-readable";
+import type { ValueNames } from "./vocabulary";
 
 
 export const STATUSES_WITH_CLOCK = ["active", "waiting_reply"] as const;

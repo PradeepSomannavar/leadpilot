@@ -21,13 +21,13 @@ const PAIRS: Array<{
     coluna: "kind",
 
 
-    arquivo: "lib/extensions/vocabulario.ts",
+    arquivo: "lib/extensions/vocabulary.ts",
     simbolo: "EXTENSION_OPERATION_KINDS",
   },
   {
     tabela: "extension_operations",
     coluna: "status",
-    arquivo: "lib/extensions/vocabulario.ts",
+    arquivo: "lib/extensions/vocabulary.ts",
     simbolo: "EXTENSION_OPERATION_STATUSES",
   },
   {
@@ -191,37 +191,37 @@ const PAIRS: Array<{
   {
     tabela: "passagens_de_atendimento",
     coluna: "motor",
-    arquivo: "lib/escalation/passagem.ts",
+    arquivo: "lib/escalation/handoff.ts",
     simbolo: "HANDOFF_ENGINES",
   },
   {
     tabela: "passagens_de_atendimento",
     coluna: "origem",
-    arquivo: "lib/escalation/passagem.ts",
+    arquivo: "lib/escalation/handoff.ts",
     simbolo: "HANDOFF_SOURCES",
   },
   {
     tabela: "passagens_de_atendimento",
     coluna: "motivo_codigo",
-    arquivo: "lib/escalation/passagem.ts",
+    arquivo: "lib/escalation/handoff.ts",
     simbolo: "HANDOFF_REASONS",
   },
   {
     tabela: "passagens_de_atendimento",
     coluna: "aviso_motivo_codigo",
-    arquivo: "lib/escalation/passagem.ts",
+    arquivo: "lib/escalation/handoff.ts",
     simbolo: "NOTICE_REASONS",
   },
   {
     tabela: "entregas_de_aviso_de_caso",
     coluna: "status",
-    arquivo: "lib/escalation/vocabulario-do-aviso.ts",
+    arquivo: "lib/escalation/notice-vocabulary.ts",
     simbolo: "NOTICE_DELIVERY_STATUSES",
   },
   {
     tabela: "entregas_de_aviso_de_caso",
     coluna: "erro_codigo",
-    arquivo: "lib/escalation/vocabulario-do-aviso.ts",
+    arquivo: "lib/escalation/notice-vocabulary.ts",
     simbolo: "NOTICE_DELIVERY_ERRORS",
   },
   {
@@ -259,7 +259,7 @@ const PAIRS: Array<{
     coluna: "erro_codigo",
 
 
-    arquivo: "lib/escalation/vocabulario-do-aviso.ts",
+    arquivo: "lib/escalation/notice-vocabulary.ts",
     simbolo: "NOTICE_DELIVERY_ERRORS",
   },
   {

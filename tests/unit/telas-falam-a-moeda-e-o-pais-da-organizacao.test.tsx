@@ -5,7 +5,7 @@ import { cleanup, render as renderRTL, screen, waitFor } from "@testing-library/
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { COUNTRY_PROFILES, type CountryProfile } from "@/lib/legal/perfil-do-pais";
+import { COUNTRY_PROFILES, type CountryProfile } from "@/lib/legal/country-profile";
 
 const orgActive = vi.hoisted(() => ({ atual: null as { currency?: string | null; country?: string | null } | null }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({

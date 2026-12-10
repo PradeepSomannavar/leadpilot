@@ -12,7 +12,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import { signupRequiresPlanSelection } from "@/lib/billing/registration";
 import { CURRENCIES, type Interval, type Currency } from "@/lib/billing/vocabulary";
-import { useIdioma } from "@/lib/i18n/IdiomaProvider";
+import { useIdioma } from "@/lib/i18n/LanguageProvider";
 import { formatCents } from "@/lib/money";
 import { newPlanSchema } from "@/lib/schemas/cobranca-plano";
 

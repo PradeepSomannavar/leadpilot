@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { validateFieldPattern } from "@/lib/leads/padrao-do-campo";
-import { testWithTimeout } from "@/lib/leads/padrao-do-campo-no-servidor";
+import { validateFieldPattern } from "@/lib/leads/field-padrao";
+import { testWithTimeout } from "@/lib/leads/padrao-of-field-in-server";
 
 const SLOW = "^(a+)+$";
 const TEXT_SLOW = `${"a".repeat(26)}!`;
@@ -36,14 +36,14 @@ describe("pattern checking on the server", () => {
       { encoding: "utf8" },
     )
       .split("\n")
-      .filter((file) => file && file !== "lib/leads/padrao-do-campo.ts");
+      .filter((file) => file && file !== "lib/leads/field-padrao.ts");
 
 
     expect(callers).toEqual(
       expect.arrayContaining([
         "app/api/v1/contacts/_handler.ts",
         "app/api/v1/leads/_handler.ts",
-        "lib/mcp/conferencia-de-campos.ts",
+        "lib/mcp/fields-check.ts",
       ]),
     );
     for (const file of callers) {

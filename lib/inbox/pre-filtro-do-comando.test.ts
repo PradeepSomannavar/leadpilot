@@ -8,7 +8,7 @@ import {
   withControlPrefilter,
   controlPrefilter,
   type ControlFacts,
-} from "@/lib/inbox/comando-da-conversa";
+} from "@/lib/inbox/command-of-the-conversation";
 import { listConversationsHandler } from "@/app/api/v1/conversations/_handler";
 import { listConversationsQuerySchema } from "@/lib/schemas";
 

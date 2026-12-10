@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { withIdempotency } from "@/lib/api/idempotency";
 import { isPersonalContact, type PersonalMarker } from "@/lib/contacts/personal-contact";
-import { idBatches } from "@/lib/kanban/selecao";
+import { idBatches } from "@/lib/kanban/selection";
 
 import { readKeepHistory } from "./history-archive";
 import { capabilitiesOf } from "./capabilities";

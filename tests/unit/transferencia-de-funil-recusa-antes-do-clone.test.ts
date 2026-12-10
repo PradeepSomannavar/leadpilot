@@ -37,8 +37,8 @@ vi.mock("@/lib/supabase/admin", () => ({
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/customer-service/source", () => ({ observeServiceOrigin: async () => "humano" }));
 
-import { requiredFieldsRejection } from "@/lib/leads/campos-exigidos";
-import { transferToPipeline } from "@/lib/leads/transfere-para-o-funil";
+import { requiredFieldsRejection } from "@/lib/leads/fields-exigidos";
+import { transferToPipeline } from "@/lib/leads/transfers-for-the-pipeline";
 
 const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const PIPELINE = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { shouldYieldTurnToCallback } from "./ceder-turno-ao-retorno";
+import { shouldYieldTurnToCallback } from "./ceder-turn-on-return";
 
 const ORG = "11111111-1111-1111-1111-111111111111";
 const CONTACT = "22222222-2222-4222-8222-222222222222";

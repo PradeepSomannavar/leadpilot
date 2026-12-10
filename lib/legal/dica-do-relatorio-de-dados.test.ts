@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 
-import { REPORT_TIP, reportTip } from "./dica-do-relatorio-de-dados";
+import { REPORT_TIP, reportTip } from "./tip-of-data-report";
 
 const BR = { lei: "LGPD", rotuloNomeLegal: "Legal name" };
 const PT = { lei: "RGPD", rotuloNomeLegal: "Corporate name" };

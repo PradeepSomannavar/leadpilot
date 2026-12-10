@@ -114,7 +114,7 @@ describe("path 4 — hot follow-up cancels everything and text does not feed", (
   });
 
   it("applyTextoNosFollowups returns early to staff", () => {
-    const src = withoutComments(source("lib", "followup", "aplicar-inbound.ts"));
+    const src = withoutComments(source("lib", "followup", "apply-inbound.ts"));
     expect(src).toMatch(/is_personal/);
   });
 });

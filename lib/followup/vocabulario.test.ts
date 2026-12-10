@@ -18,7 +18,7 @@ import {
   endConfigSchema,
   waitConfigSchema,
 } from "./graph-schema";
-import * as vocabulario from "./vocabulario";
+import * as vocabulario from "./vocabulary";
 import {
   CLASSIFICATION_TARGETS,
   CONDITION_FIELDS,
@@ -43,7 +43,7 @@ import {
   options,
   type ConditionField,
   type ConditionOperator,
-} from "./vocabulario";
+} from "./vocabulary";
 
 
 

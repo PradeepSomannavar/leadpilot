@@ -27,7 +27,7 @@ vi.mock("@/lib/leads/activity-emitter", () => ({
 vi.mock("@/lib/leads/activity-write-failure", () => ({
   recordActivityFailure: vi.fn(async () => undefined),
 }));
-vi.mock("@/lib/mcp/conferencia-de-campos", () => ({
+vi.mock("@/lib/mcp/fields-check", () => ({
   checkCustomFields: vi.fn(async (ctxLocal: unknown, target: unknown, fieldsLocal: unknown) => ({
     custom_fields: fieldsLocal,
     recusados: [],
@@ -37,7 +37,7 @@ vi.mock("@/lib/mcp/conferencia-de-campos", () => ({
 import { createLeadHandler, updateLeadHandler } from "@/app/api/v1/leads/_handler";
 import { ApiError } from "@/lib/api/types";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
-import { OUT_OF_LIST_MESSAGE } from "@/lib/leads/opcao-do-campo-no-servidor";
+import { OUT_OF_LIST_MESSAGE } from "@/lib/leads/option-of-field-in-server";
 import { crmCreateLead, crmUpdateLead } from "@/lib/mcp/tools/leads";
 
 const ORG = "22222222-2222-4222-8222-222222222222";

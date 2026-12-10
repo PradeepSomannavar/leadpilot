@@ -13,9 +13,9 @@ import {
   edgeLabel,
   type EnrollmentEvent,
   type DossierNode,
-} from "@/lib/followup/eventos-legiveis";
-import { loadReferencedStages, stageNames as buildStageNames } from "@/lib/followup/etapas-citadas";
-import { leituraDoPlano, type TimingPlan } from "@/lib/followup/plano-de-tempo";
+} from "@/lib/followup/events-readable";
+import { loadReferencedStages, stageNames as buildStageNames } from "@/lib/followup/stages-referenced";
+import { leituraDoPlano, type TimingPlan } from "@/lib/followup/timing-plan-display";
 import { flowGraphSchema } from "@/lib/followup/graph-schema";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";

@@ -22,7 +22,7 @@ window.HTMLElement.prototype.releasePointerCapture = vi.fn();
 
 import { NewLeadDialog } from "@/components/kanban/NewLeadDialog";
 import { createLeadSchema } from "@/lib/schemas/leads";
-import { validateRequiredFields } from "@/lib/leads/campos-exigidos";
+import { validateRequiredFields } from "@/lib/leads/fields-exigidos";
 import type { Stage } from "@/lib/kanban/types";
 
 const STAGE_PROSPECTING = "11111111-1111-4111-8111-111111111111";

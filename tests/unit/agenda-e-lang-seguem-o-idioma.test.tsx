@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { describe, expect, it } from "vitest";
 
 import { CalendarGrid } from "@/components/calendar/CalendarGrade";
-import { IdiomaProvider, useT } from "@/lib/i18n/IdiomaProvider";
+import { IdiomaProvider, useT } from "@/lib/i18n/LanguageProvider";
 
 function gridWithFailureOfLoad(locale: "pt-BR" | "es") {
   return render(

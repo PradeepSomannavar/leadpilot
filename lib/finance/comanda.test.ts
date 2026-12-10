@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { commissionPercentage, totalDoItem, type CommissionRule } from "./comanda";
+import { commissionPercentage, totalDoItem, type CommissionRule } from "./service-order";
 
 const ANA = "11111111-1111-4111-8111-111111111111";
 const BIA = "22222222-2222-4222-8222-222222222222";

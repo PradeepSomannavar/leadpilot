@@ -1,12 +1,12 @@
 
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import { firstName } from "@/lib/escalation/texto-do-aviso";
+import { firstName } from "@/lib/escalation/notice-text";
 import { contactName } from "@/lib/contacts/contact-label";
 import {
   LEAD_TEXT_CAPS,
   sanitizeLeadText,
-} from "@/lib/escalation/sanitizar-texto-do-lead";
+} from "@/lib/escalation/sanitize-lead-text";
 import { formatCurrency } from "@/lib/proposals/moeda";
 import { PHONE_REGEX } from "@/lib/schemas/contacts";
 import { sanitizeTeamSummary } from "./sanitize-summary-for-to-team";

@@ -29,7 +29,7 @@ the `data` profile stores data — the first part of this ADR — and `theme.app
 Verify the current vocabulary rather than relying on this paragraph:
 
 ```bash
-grep -n 'EXTENSION_PERMISSIONS\|EXTENSION_CAPABILITIES' -A16 lib/extensions/capacidades.ts
+grep -n 'EXTENSION_PERMISSIONS\|EXTENSION_CAPABILITIES' -A16 lib/extensions/capabilities.ts
 grep -n "profile:" lib/extensions/manifest.ts
 ```
 
@@ -180,7 +180,7 @@ declarado no manifesto  ∩  consentido por AQUELA organização  ∩  papel de 
 
 Installation grants no authority (non-negotiable 3). A data module currently has only one
 permission, `dados.proprios`, shown on the same consent screen as the other permissions
-(`lib/extensions/capacidades.ts`). Other grants and the revalidation below belong to waves 1b/2.
+(`lib/extensions/capabilities.ts`). Other grants and the revalidation below belong to waves 1b/2.
 The instance admits and installs the package; the organization consents to plainly worded
 permissions and can grant less than the manifest requests. When no user initiates the action
 (event or cron), authority is capped at the `agent` role. The database revalidates authority in
@@ -302,7 +302,7 @@ Measured at `ccbae41fd` (14/10). The 0611 header is **not** the full list of ope
 | Component | Location |
 |---|---|
 | Manifest with `profile: "data"` and `data: {mode:"declarado", objetos}` (7 types, only `contato`, only `cascata`) | `lib/extensions/manifest.ts` (`ObjetoDeclarado`) |
-| `dados.proprios` grant on the consent screen | `lib/extensions/capacidades.ts` |
+| `dados.proprios` grant on the consent screen | `lib/extensions/capabilities.ts` |
 | Fixed compiler `fn_modulo_dados_compilar(uuid)`, called by `fn_extensions_finish_install` | migration 0611 + appendix in `baseline.sql` |
 | Unique index `(organization_id, id)` on `contacts` for the composite foreign key | migration 0611 |
 | Read: `GET /api/v1/modulos/{modulo}/{objeto}` | `app/api/v1/modulos/[modulo]/[objeto]/route.ts` |

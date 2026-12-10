@@ -1,7 +1,7 @@
 
 import type pg from 'pg';
 
-import { labelDealWithPresentedProduct } from '@/lib/leads/etiqueta-do-produto-apresentado';
+import { labelDealWithPresentedProduct } from '@/lib/leads/product-apresentado-tag';
 
 import type { ChannelSendResult } from '../channel-adapter';
 import type { Logger } from '../obs/logger';

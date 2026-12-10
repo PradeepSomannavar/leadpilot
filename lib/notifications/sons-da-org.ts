@@ -1,5 +1,5 @@
 /** Os SONS dos avisos da Central, escolhidos pela organização. */
-import { isStageNotice } from "@/lib/leads/aviso-de-etapa";
+import { isStageNotice } from "@/lib/leads/stage-notice";
 
 import type { SoundId } from "./sounds";
 

@@ -2,7 +2,7 @@ import { z } from "zod";
 import {
   CAMPAIGN_METADATA_KEYS,
   type AdAttribution,
-} from "@/lib/leads/atribuicao-de-anuncio";
+} from "@/lib/leads/ad-attribution";
 
 export type GoogleCampaignMetadata = NonNullable<AdAttribution["metadadosDaCampanha"]>;
 

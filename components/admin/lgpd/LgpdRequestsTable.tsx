@@ -23,7 +23,7 @@ import type {
   AdminLgpdStatus,
   AdminLgpdRequestType,
 } from "@/hooks/useAdminLGPDRequests";
-import { deadlineCount } from "@/lib/lgpd/contagem-do-prazo";
+import { deadlineCount } from "@/lib/lgpd/deadline-count";
 import { useT } from "@/hooks/i18n/useT";
 
 // Helpers

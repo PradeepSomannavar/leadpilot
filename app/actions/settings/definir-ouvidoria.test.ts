@@ -18,7 +18,7 @@ vi.mock("@/lib/auth/server", () => ({
 }));
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: () => null }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.createAdminClient }));
-vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: mocks.moduloLigado }));
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: mocks.moduloLigado }));
 
 import { setCompanyOmbudsman } from "./set-ombudsman";
 

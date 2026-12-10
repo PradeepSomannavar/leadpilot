@@ -7,7 +7,7 @@ const h = vi.hoisted(() => ({ post: vi.fn(), abrir: vi.fn(), replace: vi.fn(), r
 vi.mock("@/lib/api/client", () => ({ apiClient: { post: h.post } }));
 vi.mock("@/lib/billing/navigate", () => ({ openInBrowser: h.abrir }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: h.replace, refresh: h.refresh }) }));
-vi.mock("@/lib/i18n/IdiomaProvider", () => ({ useT: () => (s: string) => s }));
+vi.mock("@/lib/i18n/LanguageProvider", () => ({ useT: () => (s: string) => s }));
 import { ContinuePayment } from "./ContinuePayment";
 
 const props = {

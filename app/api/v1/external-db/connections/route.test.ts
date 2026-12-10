@@ -15,10 +15,10 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: deps.role }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: deps.support }));
 vi.mock("@/lib/audit", () => ({ audit: deps.audit }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: deps.admin }));
-vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: deps.modulo }));
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: deps.modulo }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: deps.rate }));
 vi.mock("@/lib/external-db/guardas", () => ({ validateDatabaseHost: deps.host }));
-vi.mock("@/lib/external-db/credenciais", () => ({
+vi.mock("@/lib/external-db/credentials", () => ({
   encryptPassword: () => ({ password_encrypted: "\\x01", password_iv: "\\x02", password_tag: "\\x03" }),
 }));
 

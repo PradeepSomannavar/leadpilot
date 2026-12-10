@@ -8,7 +8,7 @@ import {
   conversationChannel,
   prepareCompanyMaterial,
 } from "@/lib/agent-engine/agent/company-materials";
-import { copyMaterialInStorage } from "@/lib/materials/copiar-no-storage";
+import { copyMaterialInStorage } from "@/lib/materials/copy-in-storage";
 import { sendMessageSchema } from "@/lib/schemas/messaging";
 import { paceDeps, recordSendByToken, holdSendByToken } from "@/lib/messaging/ritmo-do-envio-por-token";
 import { createAdminClient } from "@/lib/supabase/admin";

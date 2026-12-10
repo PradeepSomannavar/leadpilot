@@ -15,7 +15,7 @@ import type { AuthUser } from '@/lib/auth/types';
 import { recordStaleCaseReply } from '@/lib/customer-service/notice-case-obsoleto';
 import { channelHealthTick } from '@/lib/agent-engine/health/circuit';
 import { enforceHolds } from '@/lib/agent-engine/edge/crm/session-watchdog';
-import { query } from '@/lib/external-db/conexao';
+import { query } from '@/lib/external-db/connection';
 import { resolveCaseFromHuman } from '@/lib/agent-engine/agent/human-cases';
 import { chatAboutAgent } from '@/lib/prospecting/agent-chat';
 import { setupProspectingAgent } from '@/lib/prospecting/agent-setup';

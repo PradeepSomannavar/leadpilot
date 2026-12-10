@@ -3,7 +3,7 @@ import { assertServiceBoundarySupabase, observeServiceOrigin } from "@/lib/custo
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
-import { readEntryPosition } from "@/lib/leads/posicao-de-entrada";
+import { readEntryPosition } from "@/lib/leads/entry-posicao";
 import { emitLeadActivity, stageChangeReason } from "@/lib/leads/activity-emitter";
 import { recordActivityFailure } from "@/lib/leads/activity-write-failure";
 import {
@@ -11,7 +11,7 @@ import {
   requiredFieldsRejection,
   pipelineSettings,
   validateRequiredFields,
-} from "@/lib/leads/campos-exigidos";
+} from "@/lib/leads/fields-exigidos";
 
 
 export const HANDOFF_STAGE_SLUG = "chamar-humano";

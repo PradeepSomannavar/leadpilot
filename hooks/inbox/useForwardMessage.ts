@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
-import { messageFailureReason } from "@/lib/inbox/motivo-da-falha";
+import { messageFailureReason } from "@/lib/inbox/failure-reason";
 import { randomId } from "@/lib/random-id";
 import type { Message } from "@/lib/types/messaging";
 

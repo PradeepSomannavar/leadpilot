@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readInstallationSnapshot } from "@/lib/installation/retrato";
+import { readInstallationSnapshot } from "@/lib/installation/snapshot";
 
 type Row = Record<string, unknown>;
 

@@ -2,7 +2,7 @@
 import { z } from "zod";
 
 import { listPipelinesHandler } from "@/app/api/v1/pipelines/_handler";
-import { loadForecast } from "@/lib/leads/previsao";
+import { loadForecast } from "@/lib/leads/forecast";
 import type { McpToolDefinition } from "../types";
 
 const listInputShape = {

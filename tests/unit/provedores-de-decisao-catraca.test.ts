@@ -129,7 +129,7 @@ describe("only the KEY surfaces require union", () => {
     "app/app/ai/credentials/_components/RotateCredentialDialog.tsx",
 
 
-    "lib/legal/operador.ts",
+    "lib/legal/operator.ts",
   ].sort();
 
   const use = sourceFiles(["app", "lib", "components", "hooks", "workers"])

@@ -5,7 +5,7 @@ import {
   stepWordings,
   wordingsInRotationOrder,
   currentWording,
-} from "@/lib/followup/variacoes-do-passo";
+} from "@/lib/followup/step-variations";
 import { SPINNING_DEFAULTS, type SpinningKnobs } from "@/lib/agent-engine/spinning/defaults";
 import { hashNormalized, normalizeCopy } from "@/lib/agent-engine/spinning/engine";
 

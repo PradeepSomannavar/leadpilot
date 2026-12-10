@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { FlowNode } from "./graph-schema";
-import { loadReferencedStages, referencedStageIds, stageNames } from "./etapas-citadas";
+import { loadReferencedStages, referencedStageIds, stageNames } from "./stages-referenced";
 
 const ID_A = "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b";
 const ID_B = "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d";

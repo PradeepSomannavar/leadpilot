@@ -37,7 +37,7 @@ import { mintEphemeralToken, revokeEphemeralToken } from "./mcp_token";
 import { loadTurnExternalMcpServer } from "@/lib/mcp/external-server/carregar";
 import { loadAgentServersForTurn } from "@/lib/mcp/external-server/agent/carregar";
 import { pickToolsFromMcp, type RuntimeHandoffSignal } from "./tools";
-import { enabledModules } from "@/lib/installation/modulos";
+import { enabledModules } from "@/lib/installation/modules";
 import { organizationCapabilities } from "@/lib/organization/capacidades";
 import { serializeSteps } from "./serialize";
 import {

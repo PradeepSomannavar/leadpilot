@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { HandlerCtx } from "@/lib/api/handlers/types";
-import { forwardMessage } from "@/lib/inbox/encaminhar-mensagem";
+import { forwardMessage } from "@/lib/inbox/forward-message";
 import { createHandlerDouble } from "@/tests/helpers/duble-do-handler";
 
 const ORG = "11111111-1111-4111-8111-111111111111";

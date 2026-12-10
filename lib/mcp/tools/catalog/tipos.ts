@@ -1,5 +1,5 @@
 
-import type { OptionalModule } from "@/lib/installation/modulos";
+import type { OptionalModule } from "@/lib/installation/modules";
 import type { OrganizationCapability } from "@/lib/organization/capacidades";
 
 import type { McpToolCategory } from "../../types";

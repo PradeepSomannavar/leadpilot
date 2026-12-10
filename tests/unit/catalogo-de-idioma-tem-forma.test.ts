@@ -6,7 +6,7 @@ import { enUS, tr, zhCN } from "date-fns/locale";
 import { describe, expect, it } from "vitest";
 
 import { IDIOMA_PADRAO, IDIOMAS } from "@/lib/i18n/idiomas";
-import { LANGUAGE_REGISTRY } from "@/lib/i18n/registro";
+import { LANGUAGE_REGISTRY } from "@/lib/i18n/record";
 
 const ROOT = join(__dirname, "..", "..");
 const FOLDER = join(ROOT, "lib", "i18n", "translations");
@@ -71,7 +71,7 @@ describe("all language catalog", () => {
 });
 
 
-const READER = "lib/i18n/catalogos.ts";
+const READER = "lib/i18n/catalogs.ts";
 
 const IMPORT = /(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*|\bimport\s+)["']([^"']+)["']/g;
 

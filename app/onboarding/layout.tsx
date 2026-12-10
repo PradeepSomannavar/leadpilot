@@ -13,7 +13,7 @@ import { outputBranding } from "@/lib/branding/exit";
 import { storageBase } from "@/lib/branding/logo";
 import { visibleSteps } from "@/lib/onboarding/passos";
 import { env } from "@/lib/env";
-import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
+import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
 
 export default async function OnboardingLayout({ children }: { children: React.ReactNode }) {
   const user = await requireAuth();

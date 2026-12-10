@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { listConversationsHandler } from "@/app/api/v1/conversations/_handler";
-import { isQueue, WAIT_ORDER } from "@/lib/inbox/comando-da-conversa";
+import { isQueue, WAIT_ORDER } from "@/lib/inbox/command-of-the-conversation";
 import { conversationStatusFilterSchema, CONVERSATION_TERMINAL_STATUSES, listConversationsQuerySchema } from "@/lib/schemas";
 
-import { automationInControl, dashboardQueries, howLongAgo, buildColumns, type DashboardConversation } from "./painel-de-atendimento";
+import { automationInControl, dashboardQueries, howLongAgo, buildColumns, type DashboardConversation } from "./customer-service-dashboard";
 
 const now = new Date("2026-10-23T21:00:00Z");
 const SP = "America/Sao_Paulo";

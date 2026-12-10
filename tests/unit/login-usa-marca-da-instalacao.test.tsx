@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/branding/exit", () => ({ outputBranding: mocks.marcaDaSaida }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.createClient }));
-vi.mock("@/lib/i18n/idiomaAnonimo", () => ({ visitorLanguage: vi.fn(async () => "pt-BR") }));
+vi.mock("@/lib/i18n/languageAnonimo", () => ({ visitorLanguage: vi.fn(async () => "pt-BR") }));
 vi.mock("@/lib/i18n/dicionario", () => ({ translate: (text: string) => text }));
 vi.mock("@/components/auth/LoginForm", () => ({ LoginForm: () => null }));
 vi.mock("@/components/auth/SignInWithGoogle", () => ({ SignInWithGoogle: () => null }));

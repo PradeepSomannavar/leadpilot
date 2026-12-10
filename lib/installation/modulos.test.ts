@@ -1,9 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 
-import { openAccess } from "@/lib/external-db/acesso";
+import { openAccess } from "@/lib/external-db/access";
 
-import { MODULE_KEY, clearModulesMemo, MODULE_MEMO_MS, isModuleEnabledWithMemo, enabledModules } from "./modulos";
+import { MODULE_KEY, clearModulesMemo, MODULE_MEMO_MS, isModuleEnabledWithMemo, enabledModules } from "./modules";
 
 type Response = { data?: unknown; error?: unknown } | Error;
 

@@ -93,7 +93,7 @@ vi.mock("@/components/inbox/ShortcutsHelpDialog", () => ({ ShortcutsHelpDialog: 
 vi.mock("@/components/inbox/ClosedWindowNotice", () => ({ ClosedWindowNotice: () => null }));
 
 import { InboxLayout } from "@/components/inbox/InboxLayout";
-import type { DraftNotice } from "@/lib/inbox/rascunho-sugerido";
+import type { DraftNotice } from "@/lib/inbox/draft-suggested";
 
 const TEXT = "Oi Maria, seu boleto venceu hoje.";
 const draft: DraftNotice = {

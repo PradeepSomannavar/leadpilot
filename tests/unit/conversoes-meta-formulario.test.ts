@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { readAttribution } from "@/lib/conversions/attribution-read";
-import { stampContactAttribution } from "@/lib/leads/atribuicao-de-anuncio";
+import { stampContactAttribution } from "@/lib/leads/ad-attribution";
 import { INTERNALS, metaTransport } from "@/lib/ad-platforms/meta/conversions";
 import type { OfflineConversion } from "@/lib/ad-platforms/types";
 import { extractInboundAttribution, mapInboundPayload } from "@/lib/webhooks/inbound";

@@ -15,7 +15,7 @@ import {
   lostStage,
   timelineLossReason,
   databaseLossReasonRejection,
-} from "@/lib/leads/motivo-da-perda";
+} from "@/lib/leads/loss-reason";
 import {
   modoDeReabertura,
   recusaReabertura,
@@ -25,7 +25,7 @@ import {
   requiredFieldsRejection,
   pipelineSettings,
   validateRequiredFields,
-} from "@/lib/leads/campos-exigidos";
+} from "@/lib/leads/fields-exigidos";
 import { createClient } from "@/lib/supabase/server";
 import { observeServiceOrigin } from "@/lib/customer-service/source";
 import { createAdminClient } from "@/lib/supabase/admin";

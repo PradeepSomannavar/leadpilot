@@ -85,7 +85,7 @@ vi.mock("@/lib/audit", () => ({ audit: (...a: unknown[]) => auditar(...a) }));
 vi.mock("@/lib/logger", () => ({
   logger: { error: (...a: unknown[]) => errorOfLog(...a), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
-vi.mock("@/lib/escalation/retomada", () => ({
+vi.mock("@/lib/escalation/resume", () => ({
   returnCustomerServiceToAgent: (...a: unknown[]) => returnValue(...a),
 }));
 vi.mock("@/lib/supabase/admin", () => ({

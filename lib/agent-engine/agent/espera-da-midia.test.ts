@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { acordarLacoDeEventLog: wakeLoopOfEventLog } = vi.hoisted(() => ({ acordarLacoDeEventLog: vi.fn() }));
-vi.mock("@/lib/event-log/sinal-de-trabalho", () => ({ wakeEventLogLoop: wakeLoopOfEventLog }));
+vi.mock("@/lib/event-log/work-signal", () => ({ wakeEventLogLoop: wakeLoopOfEventLog }));
 
 import {
   WAIT_INTERVAL_MS,

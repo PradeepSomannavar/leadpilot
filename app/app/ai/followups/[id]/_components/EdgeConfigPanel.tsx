@@ -13,7 +13,7 @@ import { ArrowRight, Trash } from "@/lib/ui/icons";
 import { conditionKey } from "@/lib/followup/edge-condition-options";
 import { branchIdForCondition, nodeBranches } from "@/lib/followup/graph-schema";
 import type { FlowEdge, FlowNode } from "@/lib/followup/graph-schema";
-import { branchLabel } from "@/lib/followup/rotulo-do-ramo";
+import { branchLabel } from "@/lib/followup/branch-label";
 import { useT } from "@/hooks/i18n/useT";
 import { useFlowStages } from "./FlowStages";
 

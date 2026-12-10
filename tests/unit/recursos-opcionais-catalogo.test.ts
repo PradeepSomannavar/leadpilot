@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { MODULES_NOT_YET_ENABLEABLE, OPTIONAL_MODULES, OPTIONAL_MODULES_BY_FLAG, type OptionalModule } from "@/lib/installation/modulos";
+import { MODULES_NOT_YET_ENABLEABLE, OPTIONAL_MODULES, OPTIONAL_MODULES_BY_FLAG, type OptionalModule } from "@/lib/installation/modules";
 import { catalogModule } from "@/lib/modules/catalogo";
 import { NAV_CATALOG, type NavMetadata } from "@/lib/navigation/catalogo";
 import { ORGANIZATION_CAPABILITIES } from "@/lib/organization/capacidades";

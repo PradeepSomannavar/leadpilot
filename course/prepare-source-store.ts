@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { isIP } from "node:net";
 import path from "node:path";
 import pg from "pg";
-import { encryptPassword } from "../lib/external-db/credenciais";
+import { encryptPassword } from "../lib/external-db/credentials";
 import { validateDatabaseHost } from "../lib/external-db/guardas";
 import { requireLocalDatabase } from "./security";
 import { testBenchContext } from "./seed-jornadas";

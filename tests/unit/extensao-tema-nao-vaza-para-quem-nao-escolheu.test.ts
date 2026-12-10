@@ -9,7 +9,7 @@ import {
   rawThemeRow,
   applicableTheme,
   type ExtensionTheme,
-} from "@/lib/extensions/tema";
+} from "@/lib/extensions/theme";
 
 const themeMinimum: ExtensionTheme = {
   palette: "mist",

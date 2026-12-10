@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
+import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
 import type { SourceRow } from "@/hooks/ai/useKnowledgeSources";
 
 import { KnowledgeSourceCard } from "./KnowledgeSourceCard";

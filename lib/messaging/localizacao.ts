@@ -11,7 +11,7 @@ export interface Location {
   endereco?: string | null;
   /**
    * Rua, cidade e região que o Google deu para as coordenadas, quando a
-   * organização cadastrou a chave de Mapas (`lib/maps/credencial.ts`). …
+   * organização cadastrou a chave de Mapas (`lib/maps/credential.ts`). …
    */
   aproximado?: ApproximateAddress | null;
 }

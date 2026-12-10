@@ -4,7 +4,7 @@ import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { drainExclusively } from "@/lib/event-log/trava-do-dreno";
+import { drainExclusively } from "@/lib/event-log/dreno-lock";
 import { ensureHandlersRegistered } from "@/lib/event-log/register-handlers";
 import { logger } from "@/lib/logger";
 import { authorizeCron } from "@/lib/auth/cron-auth";

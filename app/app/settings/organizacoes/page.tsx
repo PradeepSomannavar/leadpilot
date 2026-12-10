@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { SubpageHeader } from "@/components/settings/SubScreenHeader";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
-import { isModuleEnabled } from "@/lib/installation/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { AgencyClients } from "./_client";
 export default async function AgencyOrganizationsPage() {

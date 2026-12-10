@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { governingCondition, preSendDeviation } from "../../lib/followup/condicao-antes-do-envio";
+import { governingCondition, preSendDeviation } from "../../lib/followup/condition-send-before";
 import { advanceActiveEnrollment, type AdminClient, type TickDeps } from "../../lib/followup/engine";
 import type { EnrollmentRow, LeadFacts } from "../../lib/followup/node-handlers";
 import type { FlowEdge, FlowGraph, FlowNode } from "../../lib/followup/graph-schema";

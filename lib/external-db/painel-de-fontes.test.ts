@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { MAX_COLUMNS_PER_SOURCE, MAX_DESCRICAO, MAX_SOURCES, type Source } from "./fontes";
+import { MAX_COLUMNS_PER_SOURCE, MAX_DESCRICAO, MAX_SOURCES, type Source } from "./sources";
 import {
   toggleColumn,
   toggleTable,
@@ -18,7 +18,7 @@ import {
   useCheckedColumns,
   useAllColumns,
   type CatalogTable,
-} from "./painel-de-fontes";
+} from "./sources-dashboard";
 
 function tab(name: string, columns: string[], extra: Partial<CatalogTable> = {}): CatalogTable {
   return { schema: "public", nome: name, tipo: "tabela", colunas: columns.map((c) => ({ nome: c })), ...extra };

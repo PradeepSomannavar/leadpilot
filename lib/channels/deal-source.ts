@@ -1,4 +1,4 @@
-import type { CreationSource } from "@/lib/leads/nascimento-do-lead";
+import type { CreationSource } from "@/lib/leads/lead-creation";
 
 import { SOCIAL_NETWORKS } from "./social/catalog";
 

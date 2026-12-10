@@ -9,7 +9,7 @@ import {
 } from "@/lib/followup/engine";
 import type { FlowGraph } from "@/lib/followup/graph-schema";
 import type { EnrollmentRow } from "@/lib/followup/node-handlers";
-import { graceAfterCallback, reassessAfterCallback } from "@/lib/followup/retorno-segura-o-fluxo";
+import { graceAfterCallback, reassessAfterCallback } from "@/lib/followup/return-holds-the-flow";
 import { createSupabaseSilenceSweepDb, runSilenceSweep, type SilenceSweepDb } from "@/lib/followup/silence-sweep";
 
 const NOW = new Date("2026-09-25T15:00:00.000Z");

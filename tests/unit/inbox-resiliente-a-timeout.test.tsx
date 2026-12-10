@@ -9,7 +9,7 @@ import {
   isWriteRetryableStatus,
   failureKind,
 } from "@/lib/api/retry";
-import { listFailureText } from "@/lib/inbox/falha-da-lista";
+import { listFailureText } from "@/lib/inbox/list-failure";
 import type { ConversationsFilters } from "@/hooks/inbox/useConversationsRealtime";
 
 

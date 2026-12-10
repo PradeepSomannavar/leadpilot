@@ -30,7 +30,7 @@ import { TemplatesDialog } from "@/app/app/ai/followups/_components/TemplatesDia
 import { NewFlowDialog } from "@/app/app/ai/followups/_components/NewFlowDialog";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
+import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
 
 afterEach(() => {
   cleanup();

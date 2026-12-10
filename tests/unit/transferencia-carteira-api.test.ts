@@ -7,7 +7,7 @@ const reading=vi.hoisted(()=>{const l:Record<string,unknown>={};l.select=()=>l;l
 vi.mock("@/lib/supabase/server",()=>({createClient:async()=>({rpc:mocks.rpc,from:()=>reading})}));
 vi.mock("@/lib/supabase/admin",()=>({createAdminClient:vi.fn()}));
 vi.mock("@/lib/audit",()=>({audit:mocks.audit,isServiceRoleConfigured:()=>false}));
-vi.mock("@/lib/inbox/atividade-de-comando",()=>({recordControlChange:mocks.atividade}));
+vi.mock("@/lib/inbox/command-activity",()=>({recordControlChange:mocks.atividade}));
 vi.mock("@/lib/auth/require-role",()=>({requireRole:mocks.auth}));
 import { POST } from "@/app/api/v1/conversations/[id]/transfer/route";
 const org="11111111-1111-4111-8111-111111111111";

@@ -7,7 +7,7 @@ import {
   readAcceptedManifest,
   buildPrevious,
   buildInstalled,
-} from "./instalada";
+} from "./installed";
 
 const INSTALLATION = "00000000-0000-4000-8000-000000000031";
 const ARTIFACT = "00000000-0000-4000-8000-000000000032";

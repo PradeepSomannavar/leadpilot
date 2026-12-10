@@ -1,7 +1,7 @@
 
 import type pg from 'pg';
 
-import { pipelineFields, fieldsByScope } from '@/lib/leads/campos-do-funil';
+import { pipelineFields, fieldsByScope } from '@/lib/leads/pipeline-fields';
 import type { CustomFieldDef } from '@/lib/schemas/settings';
 
 

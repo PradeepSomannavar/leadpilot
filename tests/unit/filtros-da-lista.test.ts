@@ -6,7 +6,7 @@ import {
   offListFilters,
   readListFilters,
   listFilterParams,
-} from "@/lib/kanban/filtros-da-lista";
+} from "@/lib/kanban/list-filters";
 
 const ANA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const AGENT = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";

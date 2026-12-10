@@ -3,7 +3,7 @@ import { contactAndTwinIds } from "@/lib/channels/contact-by-phone";
 import { drainEventLog } from "@/lib/event-log/drain";
 import { ensureHandlersRegistered } from "@/lib/event-log/register-handlers";
 import { createSupabaseFollowupGateDb } from "@/lib/followup/agent-followup-gate";
-import { isInboundForQuestion } from "@/lib/followup/aplicar-inbound";
+import { isInboundForQuestion } from "@/lib/followup/apply-inbound";
 import {
   applyInboundResponse,
   createSupabaseAdminClient,
@@ -11,8 +11,8 @@ import {
   type FollowupJobRequest,
   type TickDeps,
 } from "@/lib/followup/engine";
-import { closeExpiredScripts } from "@/lib/followup/atendimento";
-import { sendPendingFixedText } from "@/lib/followup/enviar-texto-fixo";
+import { closeExpiredScripts } from "@/lib/followup/customer-service";
+import { sendPendingFixedText } from "@/lib/followup/send-fixed-text";
 import type { EnrollmentRow } from "@/lib/followup/node-handlers";
 import { createSupabaseSilenceSweepDb, runSilenceSweep } from "@/lib/followup/silence-sweep";
 import { logger } from "@/lib/logger";

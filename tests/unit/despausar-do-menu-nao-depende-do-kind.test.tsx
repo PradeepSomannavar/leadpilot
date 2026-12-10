@@ -29,7 +29,7 @@ vi.mock("@/app/app/ai/agents/_actions", () => ({
 import { toast } from "sonner";
 
 import { AgentRowMenu } from "@/app/app/ai/agents/_components/AgentRowMenu";
-import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
+import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
 import type { AgentRow } from "@/hooks/ai/useAgent";
 
 const ID = "11111111-1111-4111-8111-111111111111";

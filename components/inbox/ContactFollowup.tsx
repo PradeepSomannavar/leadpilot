@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
-import { statusLabel, statusTone } from "@/lib/followup/eventos-legiveis";
+import { statusLabel, statusTone } from "@/lib/followup/events-readable";
 
 type EnrollmentRow = {
   id: string;

@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { runFollowupTick, type AdminClient, type FollowupJobRequest } from "@/lib/followup/engine";
-import { describeEvent, nodeSummary } from "@/lib/followup/eventos-legiveis";
+import { describeEvent, nodeSummary } from "@/lib/followup/events-readable";
 import { flowGraphSchema } from "@/lib/followup/graph-schema";
 import type { EnrollmentEventRef, EnrollmentRow } from "@/lib/followup/node-handlers";
 import { applyReactivityEvent, type ReactivityAdminClient } from "@/lib/followup/reactivity";

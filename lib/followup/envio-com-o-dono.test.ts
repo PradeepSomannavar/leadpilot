@@ -7,7 +7,7 @@ import {
   allowSendWithOwnerViaSupabase,
   optionAllowsSend,
   type ControlStatus,
-} from "./envio-com-o-dono";
+} from "./send-with-the-owner";
 
 const ORG = "org-1";
 const CONTACT = "contato-1";

@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { EXPLANATION_BY_BUCKET, installerExplanation } from "@/lib/installation/explicacao-da-falha";
+import { EXPLANATION_BY_BUCKET, installerExplanation } from "@/lib/installation/failure-explanation";
 import {
   classifyResponse,
   OUTPUT_LIMIT_REACHED,
   buildProofRequest,
   verifyCredit,
-} from "@/lib/installation/prova-de-credito";
+} from "@/lib/installation/credit-proof";
 import { PROVIDER_IDS, SUBSCRIPTION_PROVIDER } from "@/lib/ai/points/providers";
 
 describe("montarRequisicaoDeProva", () => {

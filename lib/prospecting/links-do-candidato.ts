@@ -1,6 +1,6 @@
 import type pg from "pg";
 
-import { applyLinks, normalizeLink, type ContactLinks } from "@/lib/leads/links-de-contato";
+import { applyLinks, normalizeLink, type ContactLinks } from "@/lib/leads/contact-links";
 import { SOCIAL_NETWORK_DOMAINS, isAggregator, siteHost } from "./site-classify";
 import type { Prospect } from "./schema";
 

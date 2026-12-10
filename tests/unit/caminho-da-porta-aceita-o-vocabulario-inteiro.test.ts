@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { EXTENSION_CAPABILITIES, CAPABILITY_PORT } from "@/lib/extensions/capacidades";
+import { EXTENSION_CAPABILITIES, CAPABILITY_PORT } from "@/lib/extensions/capabilities";
 import { checkCompatibility } from "@/lib/extensions/manifest";
 import { openRequestSchema } from "@/lib/extensions/requests";
 

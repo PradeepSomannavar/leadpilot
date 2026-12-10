@@ -18,7 +18,7 @@ import { calculateProration } from "@/lib/billing/prorata";
 import { openInBrowser } from "@/lib/billing/navigate";
 import type { SwitchPlanOption } from "@/lib/billing/dashboard";
 import type { SubscriptionState, BillingProvider } from "@/lib/billing/vocabulary";
-import { useIdioma } from "@/lib/i18n/IdiomaProvider";
+import { useIdioma } from "@/lib/i18n/LanguageProvider";
 import { formatCents } from "@/lib/money";
 
 export interface ActionProps {

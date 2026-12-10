@@ -1,7 +1,7 @@
 
 
-import { TRANSFER_REASON } from "@/lib/leads/motivo-da-perda";
-import { UNCATEGORIZED, reasonCategory } from "@/lib/leads/motivos-de-perda-do-funil";
+import { TRANSFER_REASON } from "@/lib/leads/loss-reason";
+import { UNCATEGORIZED, reasonCategory } from "@/lib/leads/pipeline-loss-reasons";
 
 
 export { UNCATEGORIZED };

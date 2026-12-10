@@ -7,10 +7,10 @@ import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import type { DealCandidate } from "@/lib/followup/negocio-do-roteiro";
-import { buildContactScripts, type ScriptLine } from "@/lib/followup/roteiros-do-contato";
+import type { DealCandidate } from "@/lib/followup/script-deal";
+import { buildContactScripts, type ScriptLine } from "@/lib/followup/contact-scripts";
 import { translate } from "@/lib/i18n/dicionario";
-import { isModuleEnabled } from "@/lib/installation/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 

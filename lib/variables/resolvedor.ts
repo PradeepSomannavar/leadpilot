@@ -3,7 +3,7 @@ import { CONTACT_CPF_COLUMNS, resolveField } from "@/lib/automation/conditions";
 import { renderOptions } from "@/lib/automation/render-options";
 import { hourInTimeZone } from "@/lib/campaigns/clock";
 import { contactName, type NameableContact } from "@/lib/contacts/contact-label";
-import { formatValueWithDateModifier } from "@/lib/i18n/data-na-mensagem";
+import { formatValueWithDateModifier } from "@/lib/i18n/date-in-message";
 import { VARIABLE_MODIFIER } from "@/lib/text/modificador-da-variavel";
 import { VARIABLE_FALLBACK } from "@/lib/text/reserva-da-variavel";
 

@@ -2,7 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
+import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
 
 import { MonthlyGoalPanel, type CompanyGoal } from "@/app/app/metrics/_components/MonthlyGoalPanel";
 import type { PeriodValues } from "@/lib/metrics/valores-do-periodo";

@@ -1,5 +1,5 @@
 
-import { offeredCountries } from "@/lib/legal/perfil-do-pais";
+import { offeredCountries } from "@/lib/legal/country-profile";
 import { normalizeLanguage, parseAcceptLanguage, type Idioma } from "@/lib/i18n/idiomas";
 import { SUPPORTED_CURRENCIES, type SupportedCurrency } from "@/lib/money";
 import { OFFERED_TIME_ZONES, validTimeZone } from "@/lib/time/fusos";

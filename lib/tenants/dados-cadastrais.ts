@@ -1,5 +1,5 @@
 import { invalidateOrganization } from "@/lib/auth/short-lived-cache";
-import { offeredCountries } from "@/lib/legal/perfil-do-pais";
+import { offeredCountries } from "@/lib/legal/country-profile";
 import type { TenantInput } from "@/lib/schemas/settings";
 import type { createAdminClient } from "@/lib/supabase/admin";
 

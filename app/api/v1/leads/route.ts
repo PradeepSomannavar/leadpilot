@@ -13,7 +13,7 @@ import { selfOnly, type VisibilityMode } from "@/lib/auth/types";
 import {
   EXISTING_OPEN_DEAL_NOTICE,
   existingOpenDeal,
-} from "@/lib/leads/negocio-aberto-duplicado";
+} from "@/lib/leads/open-deal-duplicate";
 import { createLeadSchema, validateRequest, type CreateLeadInput } from "@/lib/schemas";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";

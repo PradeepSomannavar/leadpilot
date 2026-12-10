@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { hrefFromAddress, partsWithLinks } from "./links-no-texto";
+import { hrefFromAddress, partsWithLinks } from "./links-in-text";
 
 
 function rebuild(parts: ReturnType<typeof partsWithLinks>): string {

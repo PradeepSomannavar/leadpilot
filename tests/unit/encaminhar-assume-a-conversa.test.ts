@@ -17,10 +17,10 @@ vi.mock("@/lib/supabase/admin", () => ({
 const { auditado: audited } = vi.hoisted(() => ({ auditado: vi.fn(async () => {}) }));
 vi.mock("@/lib/audit", () => ({ audit: audited, isServiceRoleConfigured: () => false }));
 const { trocaDeComando: switchOfCommand } = vi.hoisted(() => ({ trocaDeComando: vi.fn(async () => {}) }));
-vi.mock("@/lib/inbox/atividade-de-comando", () => ({ recordControlChange: switchOfCommand }));
+vi.mock("@/lib/inbox/command-activity", () => ({ recordControlChange: switchOfCommand }));
 
-import { takeOverConversationAfterSend } from "@/lib/inbox/assumir-conversa-apos-envio";
-import { forwardMessage } from "@/lib/inbox/encaminhar-mensagem";
+import { takeOverConversationAfterSend } from "@/lib/inbox/take-over-conversation-after-send";
+import { forwardMessage } from "@/lib/inbox/forward-message";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ORIGIN_ID = "22222222-2222-4222-8222-222222222222";

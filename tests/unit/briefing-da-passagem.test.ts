@@ -7,7 +7,7 @@ import {
   buildHandoffBriefing,
   type EntradaDoBriefing,
 } from "@/lib/escalation/handoff-briefing";
-import { shortNoticeBody, JEV_MARKER } from "@/lib/escalation/passagem";
+import { shortNoticeBody, JEV_MARKER } from "@/lib/escalation/handoff";
 import { translate } from "@/lib/i18n/dicionario";
 
 const DECLARATION: TurnDeclaration = {

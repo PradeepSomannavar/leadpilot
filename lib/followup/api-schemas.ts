@@ -1,8 +1,8 @@
 /** Zod "shape" schemas for the follow-up flows REST API (Task 3.1). */
 import { z } from "zod";
 import { flowGraphSchema } from "./graph-schema";
-import { MAX_THRESHOLD_MINUTES, MIN_THRESHOLD_MINUTES } from "./gap-de-retorno";
-import { PAUSE_BASES, MAX_REENTRY_PAUSE_MINUTES } from "./pausa-de-reentrada";
+import { MAX_THRESHOLD_MINUTES, MIN_THRESHOLD_MINUTES } from "./return-gap";
+import { PAUSE_BASES, MAX_REENTRY_PAUSE_MINUTES } from "./reentrada-pause";
 
 
 export const FOLLOWUP_FLOW_SURFACES = ["followup", "crm_automation", "atendimento"] as const;

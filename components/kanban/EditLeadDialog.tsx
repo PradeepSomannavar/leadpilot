@@ -21,7 +21,7 @@ import type { Lead } from "@/lib/types/leads";
 import { updateLeadSchema, type UpdateLeadInput } from "@/lib/schemas/leads";
 import { DEFAULT_CURRENCY, parseCurrencyToCents, currencySymbol } from "@/lib/money";
 import { ContactTagsEditor } from "@/components/inbox/ContactTagsEditor";
-import { readFormRecurrence } from "@/lib/leads/valor-recorrente";
+import { readFormRecurrence } from "@/lib/leads/value-recorrente";
 import { ValueEcho } from "./ValueEco";
 
 interface FormShape {

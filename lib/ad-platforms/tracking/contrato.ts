@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { normalizeUtm } from "@/lib/leads/origem-do-site";
+import { normalizeUtm } from "@/lib/leads/site-source";
 import { textWithoutRef } from "../texto-do-ref";
 
 export const linkSchema = z.object({

@@ -17,8 +17,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { LoseLeadDialog } from "@/components/kanban/LoseLeadDialog";
 import { boardKey } from "@/hooks/kanban/useBoard";
 import { CANONICAL_LOST_REASONS } from "@/lib/schemas/leads";
-import { pipelineReasons } from "@/lib/leads/motivos-de-perda-do-funil";
-import { TRANSFER_REASON } from "@/lib/leads/motivo-da-perda";
+import { pipelineReasons } from "@/lib/leads/pipeline-loss-reasons";
+import { TRANSFER_REASON } from "@/lib/leads/loss-reason";
 import type { BoardData } from "@/lib/kanban/types";
 
 const { apiPost } = vi.hoisted(() => ({

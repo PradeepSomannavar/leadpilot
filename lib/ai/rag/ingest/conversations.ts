@@ -3,7 +3,7 @@
 import { embedText } from "@/lib/ai/embed";
 import { embeddingModel, resolveEmbeddingKey } from "@/lib/ai/embeddings/key";
 import { anonymize, detectResidualPii, ingestionPatterns } from "@/lib/ai/anonymize";
-import { organizationProfile } from "@/lib/legal/perfil-do-pais";
+import { organizationProfile } from "@/lib/legal/country-profile";
 import { chunkText, computeContentHash } from "@/lib/ai/rag/chunker";
 import {
   activateVersion,

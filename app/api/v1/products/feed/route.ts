@@ -20,7 +20,7 @@ import { applyPlan, type FeedDatabase, type UpdateFields, type ProductRow } from
 import { fetchFeedFromUrl } from "@/lib/catalog/feed-remote";
 import { organizationCurrency } from "@/lib/catalog/org-currency";
 import { NOTICE_REF } from "@/lib/catalog/feed-source";
-import { isModuleEnabled } from "@/lib/installation/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";

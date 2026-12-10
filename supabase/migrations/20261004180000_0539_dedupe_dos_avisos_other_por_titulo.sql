@@ -15,7 +15,7 @@
 --   * a recusa por endereço sem chave da empresa
 --     (`lib/agent-engine/edge/llm/run-model-call.ts`) repete o desenho — o
 --     comentário do aviso do Jev cita as duas como a MESMA corrida;
---   * o laço do event-log (`lib/event-log/aviso-do-laco.ts`) faz select-e-insert
+--   * o laço do event-log (`lib/event-log/loop-notice.ts`) faz select-e-insert
 --     por título e já filtra as organizações que têm aviso aberto.
 --
 -- E ELES SÃO CONCORRENTES: o worker roda jobs em PARALELO (main.ts chama

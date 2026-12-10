@@ -5,7 +5,7 @@ import { z } from "zod";
 import { dateTriggerConfig, GATILHO_DE_DATA_DO_FUNIL } from "@/lib/automation/trigger-of-pipeline-date";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import { isContactField, pipelineFields, fieldScope } from "@/lib/leads/campos-do-funil";
+import { isContactField, pipelineFields, fieldScope } from "@/lib/leads/pipeline-fields";
 
 export const CONTACT_DATE_FIELD_MESSAGE =
   "This date field belongs to the contact, and the date trigger only reads deal fields. Choose a deal date field.";

@@ -72,7 +72,7 @@ vi.mock("@/lib/followup/reactivity", () => ({
     applyReactivityEvent(db, clock, row),
   createSupabaseReactivityClient: () => ({}),
 }));
-vi.mock("@/lib/followup/aplicar-inbound", () => ({
+vi.mock("@/lib/followup/apply-inbound", () => ({
   applyTextToFollowups: (admin: unknown, opts: unknown) =>
     applyTextInFollowups(admin, opts),
   advanceActiveContactFollowups: async () => undefined,
@@ -86,7 +86,7 @@ const appliesTriggerOfReturn = vi.fn(async (depsLocal: unknown, rowLocal: unknow
   pointers_barrados_pelo_gate: 0, skipped_gap: 0, skipped_humano: 0,
   skipped_grupo: 0, skipped_bloqueado: 0,
 }));
-vi.mock("@/lib/followup/gatilho-retorno", () => ({
+vi.mock("@/lib/followup/return-trigger", () => ({
   RETURN_EVENT: "message.received",
   applyReturnTrigger: (deps: unknown, row: unknown) => appliesTriggerOfReturn(deps, row),
   createSupabaseReturnTriggerDb: () => ({}),
@@ -109,7 +109,7 @@ vi.mock("@/lib/automation/actions/register-all", () => ({}));
 
 import { webPushInboundHandler } from "@/lib/notifications/push.handler";
 import { followupReactivityHandler } from "@/lib/followup/reactivity.handler";
-import { followupReturnTriggerHandler } from "@/lib/followup/gatilho-retorno.handler";
+import { followupReturnTriggerHandler } from "@/lib/followup/return-trigger.handler";
 import { automationRulesHandler } from "@/lib/automation/engine.handler";
 
 function event(over: Partial<EventRow> = {}): EventRow {

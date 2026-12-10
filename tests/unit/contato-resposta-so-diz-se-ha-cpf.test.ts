@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { hashCpf } from "@/lib/contacts/cpf";
 import { roleAtLeast, type Role } from "@/lib/auth/types";
-import type * as PerfilDoPais from "@/lib/legal/perfil-do-pais";
+import type * as PerfilDoPais from "@/lib/legal/country-profile";
 
 vi.mock("@/lib/audit", () => ({
   audit: vi.fn(async () => undefined),
@@ -14,8 +14,8 @@ vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async (
 vi.mock("@/lib/contacts/conversation-on-create", () => ({
   openNewContactConversation: vi.fn(async () => ({ aberta: false })),
 }));
-vi.mock("@/lib/legal/perfil-do-pais", async () => {
-  const real = await vi.importActual<typeof PerfilDoPais>("@/lib/legal/perfil-do-pais");
+vi.mock("@/lib/legal/country-profile", async () => {
+  const real = await vi.importActual<typeof PerfilDoPais>("@/lib/legal/country-profile");
   return { ...real, organizationProfile: vi.fn(async () => real.countryProfile("BR")) };
 });
 

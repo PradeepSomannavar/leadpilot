@@ -12,11 +12,11 @@ const { moduloLigado: moduleEnabled, moduloLigadoComMemo: moduleEnabledWithMemo 
   moduloLigado: vi.fn(),
   moduloLigadoComMemo: vi.fn(),
 }));
-vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: moduleEnabled, isModuleEnabledWithMemo: moduleEnabledWithMemo }));
-vi.mock("@/lib/leads/encerramento", () => ({
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: moduleEnabled, isModuleEnabledWithMemo: moduleEnabledWithMemo }));
+vi.mock("@/lib/leads/closing", () => ({
   closeRequest: vi.fn(async () => ({ lead: {}, jaEstava: false })),
 }));
-vi.mock("@/lib/leads/nascimento-do-lead", () => ({
+vi.mock("@/lib/leads/lead-creation", () => ({
   ensureConversationLead: vi.fn(async () => ({ criado: true, leadId: "lead-1" })),
 }));
 vi.mock("@/lib/dev/kick-local-pipeline", () => ({
@@ -63,7 +63,7 @@ import {
   type OmbudsmanPorts,
   type OmbudsmanDraft,
 } from "@/lib/ombudsman/whatsapp";
-import { ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
+import { ensureConversationLead } from "@/lib/leads/lead-creation";
 import { INBOUND_DIVERSIONS } from "@/lib/modules/desvios-da-entrada";
 import { MAX_TEXT_LENGTH } from "@/lib/ombudsman/registro";
 import { ORG_ID, makeDb } from "@/tests/helpers/stages-db-double";

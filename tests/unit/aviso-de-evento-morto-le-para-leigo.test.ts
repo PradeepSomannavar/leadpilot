@@ -6,7 +6,7 @@ import {
   TECHNICAL_DETAIL,
   AI_DID_NOT_RESPOND,
   OFFICIAL_NUMBER_MESSAGE_UNHANDLED,
-} from "@/lib/event-log/aviso-de-evento-morto";
+} from "@/lib/event-log/dead-letter-event-notice";
 
 
 const IDENTIFIER_TECHNICAL = /\b[a-z][a-z0-9]*(?:[._][a-z0-9]+)+\b/;

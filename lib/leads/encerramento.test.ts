@@ -9,7 +9,7 @@ vi.mock("@/lib/leads/activity-write-failure", () => ({
   recordActivityFailure: vi.fn(async () => undefined),
 }));
 
-import { closeRequest } from "./encerramento";
+import { closeRequest } from "./closing";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const OTHER_ORG = "22222222-2222-4222-8222-222222222222";

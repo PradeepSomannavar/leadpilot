@@ -1,10 +1,10 @@
 
 import { z } from "zod";
 
-import { openAccess } from "@/lib/external-db/acesso";
-import { SourceNotAllowedError } from "@/lib/external-db/dialeto";
-import { InvalidReadError } from "@/lib/external-db/leitura";
-import { FILTER_LIMIT, ROW_LIMIT } from "@/lib/external-db/limites";
+import { openAccess } from "@/lib/external-db/access";
+import { SourceNotAllowedError } from "@/lib/external-db/dialect";
+import { InvalidReadError } from "@/lib/external-db/read";
+import { FILTER_LIMIT, ROW_LIMIT } from "@/lib/external-db/limits";
 import type {
   ExternalConnection,
   ReadFilter,

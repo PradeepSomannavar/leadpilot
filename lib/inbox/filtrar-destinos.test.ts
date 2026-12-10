@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { filterDestinations } from "./filtrar-destinos";
+import { filterDestinations } from "./filter-destinations";
 
 const DESTINOS = [
   { id: "1", rotulo: "João" },

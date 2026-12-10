@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { markConversationWithMessage } from "@/lib/channels/mark-conversation";
 import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-variants";
 import { contactName } from "@/lib/contacts/contact-label";
-import { groupAllowsAi } from "@/lib/groups/ia-no-grupo";
+import { groupAllowsAi } from "@/lib/groups/group-ai";
 import { logger } from "@/lib/logger";
 import { MENTIONS_KEY, textWithResolvedMentions } from "@/lib/messaging/mencoes-de-grupo";
 import { groupSenderSchema, type GroupSender } from "@/lib/messaging/remetente-de-grupo";

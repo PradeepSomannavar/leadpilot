@@ -14,7 +14,7 @@ vi.mock("@/lib/contacts/customer-from-appointment", () => ({
   readCustomerFromAddressBook: vi.fn(async () => false),
 }));
 
-import { ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
+import { ensureConversationLead } from "@/lib/leads/lead-creation";
 
 const ORG = "org-1";
 

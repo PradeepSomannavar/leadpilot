@@ -15,7 +15,7 @@ import { buildProposalPdf } from "@/lib/proposals/pdf-da-proposta";
 import { buildProposalDocument } from "@/lib/proposals/document/documento-da-proposta";
 import { contactLabel } from "@/lib/contacts/contact-label";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import { agendaRetornoNoCrm } from "@/lib/followup/retorno-crm";
+import { agendaRetornoNoCrm } from "@/lib/followup/return-crm";
 import { fetchOrganizationDefaults } from "@/lib/proposals/padroes-da-organizacao";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";

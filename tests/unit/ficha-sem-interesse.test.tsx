@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ContactDetailClient } from "@/app/app/contacts/[id]/_client";
-import { consentWithNotInterested } from "@/lib/lgpd/sem-interesse";
+import { consentWithNotInterested } from "@/lib/lgpd/not-interested";
 import type { Contact } from "@/lib/types/contacts";
 
 const role = vi.hoisted(() => ({ atual: "admin" }));

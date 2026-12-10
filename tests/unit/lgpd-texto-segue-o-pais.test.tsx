@@ -43,7 +43,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   },
 }));
 
-import { COUNTRY_PROFILES, countryProfile, type CountryProfile } from "@/lib/legal/perfil-do-pais";
+import { COUNTRY_PROFILES, countryProfile, type CountryProfile } from "@/lib/legal/country-profile";
 import { sendExportEmail } from "@/lib/lgpd/email-delivery";
 import { collectExportData, type ExportPayload } from "@/lib/lgpd/export-collector";
 import { LgpdExportPdf } from "@/lib/lgpd/pdf-renderer";

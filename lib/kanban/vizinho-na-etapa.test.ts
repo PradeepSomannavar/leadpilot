@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { midpoint } from "./fractional-indexing";
-import { stageEndPosition, nextInEntireStage } from "./vizinho-na-etapa";
+import { stageEndPosition, nextInEntireStage } from "./neighbor-in-stage";
 
 type Card = { id: string; position_in_stage: number };
 

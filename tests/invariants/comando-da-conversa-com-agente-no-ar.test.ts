@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { isAgentServing, type AgentFacts } from "@/lib/ai/agents/in-air";
-import { conversationControl, queueControls } from "@/lib/inbox/comando-da-conversa";
+import { conversationControl, queueControls } from "@/lib/inbox/command-of-the-conversation";
 
 import { lastLine, sql } from "./gov-helpers";
 

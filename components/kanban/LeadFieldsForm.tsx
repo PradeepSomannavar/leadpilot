@@ -14,10 +14,10 @@ import { useEditLead } from "@/hooks/kanban/useUpdateLead";
 import type { Lead } from "@/lib/types/leads";
 import { updateLeadSchema, type UpdateLeadInput } from "@/lib/schemas/leads";
 import { DEFAULT_CURRENCY, parseCurrencyToCents, currencySymbol } from "@/lib/money";
-import { onlyChangedKeys } from "@/lib/leads/custom-fields-so-diff";
+import { onlyChangedKeys } from "@/lib/leads/custom-fields-only-diff";
 import { CustomFieldsEditor, type CustomFieldDef } from "@/components/contacts/CustomFieldsEditor";
 import { ContactTagsEditor } from "@/components/inbox/ContactTagsEditor";
-import { readFormRecurrence } from "@/lib/leads/valor-recorrente";
+import { readFormRecurrence } from "@/lib/leads/value-recorrente";
 import { ValueEcho } from "./ValueEco";
 import type { ConfirmedDocumentField } from "./DocumentReview";
 

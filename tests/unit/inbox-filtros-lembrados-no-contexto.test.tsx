@@ -72,7 +72,7 @@ vi.mock("@/components/inbox/ClosedWindowNotice", () => ({ ClosedWindowNotice: ()
 import { InboxLayout } from "@/components/inbox/InboxLayout";
 
 
-import { FILTERS_KEY, readRememberedFilters } from "@/lib/inbox/filtros-lembrados";
+import { FILTERS_KEY, readRememberedFilters } from "@/lib/inbox/filters-lembrados";
 
 const A = { channel_session_id: "numero-org-a", onlyUnread: true };
 const B = { channel_session_id: "numero-org-b" };

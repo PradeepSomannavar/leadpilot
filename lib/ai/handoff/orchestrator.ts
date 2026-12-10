@@ -5,7 +5,7 @@ import { assertServiceBoundarySupabase } from "@/lib/customer-service/source";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
 import { moveLeadToHandoffStage } from "@/lib/leads/handoff-stage-move";
-import { leadCardFields } from "@/lib/leads/campos-do-resumo-da-passagem";
+import { leadCardFields } from "@/lib/leads/fields-of-handoff-summary";
 import { decideConversationEligibilityViaSupabase } from "@/lib/ai/eligibility/query-supabase";
 import { readAiWithOwnerMode } from "@/lib/ai/eligibility/ai-with-owner";
 import { authorizationTtlMs } from "@/lib/ai/eligibility/gate";
@@ -22,7 +22,7 @@ import {
   type HandoffNoticeOutcome,
   type RecordedHandoffReason,
   type HandoffSource,
-} from "@/lib/escalation/passagem";
+} from "@/lib/escalation/handoff";
 import { MOOD_KEYS, type MoodEngine } from "@/lib/ai/decision/mood-metadata";
 import { translate } from "@/lib/i18n/dicionario";
 import { normalizeLanguage, type Idioma } from "@/lib/i18n/idiomas";

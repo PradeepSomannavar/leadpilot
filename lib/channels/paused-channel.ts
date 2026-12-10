@@ -1,6 +1,6 @@
 import { channelDisabled } from "@/lib/channels/desativado";
 import { channelName } from "@/lib/channels/state";
-import { tagDeIdioma } from "@/lib/i18n/datas";
+import { tagDeIdioma } from "@/lib/i18n/dates";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { DEFAULT_TIME_ZONE } from "@/lib/time/fusos";
 

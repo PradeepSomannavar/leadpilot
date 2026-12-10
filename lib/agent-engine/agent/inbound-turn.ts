@@ -84,7 +84,7 @@ import {
   prepareCompanyMaterial,
   type MaterialAttachment,
 } from './company-materials';
-import { copyMaterialInStorage } from '@/lib/materials/copiar-no-storage';
+import { copyMaterialInStorage } from '@/lib/materials/copy-in-storage';
 import {
   createImageProvenance,
   describeWithoutQuery,
@@ -201,7 +201,7 @@ import {
 import { versionModelFallback } from './fallback-of-version-template';
 import { ensureScriptQuestion, canSendScriptQuestion, prepareTurnScript } from './script-in-turn';
 import { validateFlowReply } from './flow-validate';
-import { isModuleEnabledWithMemo } from '@/lib/installation/modulos';
+import { isModuleEnabledWithMemo } from '@/lib/installation/modules';
 import { msUntilWindowOpens, msUntilWindowOpensSkippingHolidays } from './customer-service-window';
 import { turnTriggersOnMessages } from './word-trigger-key';
 import { agentHasRepliedInCustomerService } from './agent-ja-replied';
@@ -279,7 +279,7 @@ import { classifyPromise, memoizeByCandidate, guardSchedulingReview } from '../g
 import { buildReviewContext } from '../guardrails/promise/review-context';
 import { shouldOpenFailsafeCase } from '../guardrails/case-failsafe';
 import { customerServiceExpectation } from '@/lib/escalation/availability';
-import { buildCaseSummary } from '@/lib/escalation/resumo-do-caso';
+import { buildCaseSummary } from '@/lib/escalation/case-summary';
 import {
   buildHandoffBriefing,
   type HandoffBriefing,

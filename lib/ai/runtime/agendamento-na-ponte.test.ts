@@ -14,7 +14,7 @@ vi.mock("@/lib/mcp/tools", () => {
   return { allTools: [def], getToolByName: (id: string) => (id === def.name ? def : undefined) };
 });
 
-vi.mock("@/lib/leads/escopo-de-funil", () => ({
+vi.mock("@/lib/leads/pipeline-scope", () => ({
   canCallTool: async () => ({ permitido: true }),
   rejectionForModel: () => null,
 }));

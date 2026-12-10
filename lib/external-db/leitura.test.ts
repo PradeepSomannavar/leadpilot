@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { InvalidReadError, buildQuery, quoteIdentifier } from "./leitura";
-import { ROW_LIMIT } from "./limites";
+import { InvalidReadError, buildQuery, quoteIdentifier } from "./read";
+import { ROW_LIMIT } from "./limits";
 import type { ReadRequest } from "./types";
 
 const COLS = new Set(["id", "nome", "criado_em", "valor"]);

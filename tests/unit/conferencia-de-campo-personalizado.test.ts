@@ -12,7 +12,7 @@ import {
   checkCustomFields,
   pendingTurnMessages,
   isAiAgentOrigin,
-} from "@/lib/mcp/conferencia-de-campos";
+} from "@/lib/mcp/fields-check";
 import type { McpContext } from "@/lib/mcp/types";
 
 const notices = vi.hoisted(() => [] as Array<[string, Record<string, unknown>]>);

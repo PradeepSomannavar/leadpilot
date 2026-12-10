@@ -38,7 +38,7 @@ import {
   type DiagramIssue,
   type TriggerScreen,
 } from "@/lib/automation/rule-design";
-import { dealDateFields } from "@/lib/leads/campos-do-funil";
+import { dealDateFields } from "@/lib/leads/pipeline-fields";
 import { ActionConfigForm, type ActionItem } from "@/app/app/webhooks/_components/ActionConfigForm";
 import {
   ContactConditionValue,

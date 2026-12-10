@@ -6,8 +6,8 @@ import { format } from "date-fns";
 import { Card } from "@/components/ui/card";
 import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
-import { NOTICE_ERROR_PHRASE } from "@/lib/escalation/vocabulario-do-aviso";
-import type { ScreenDelivery } from "@/lib/escalation/tela-do-aviso";
+import { NOTICE_ERROR_PHRASE } from "@/lib/escalation/notice-vocabulary";
+import type { ScreenDelivery } from "@/lib/escalation/notice-screen";
 import type { NoticeLoop } from "@/lib/escalation/notice-loop";
 import { ArrowSquareOut } from "@/lib/ui/icons";
 

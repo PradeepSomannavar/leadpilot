@@ -14,8 +14,8 @@ import {
   deadlineProgress,
   deadlineInBrazil,
 } from "@/lib/lgpd/sla";
-import { computeRiskLevel, computeSlaBucket } from "@/lib/lgpd/balde-de-sla";
-import { deadlineCount, distanceToDeadline } from "@/lib/lgpd/contagem-do-prazo";
+import { computeRiskLevel, computeSlaBucket } from "@/lib/lgpd/sla-bucket";
+import { deadlineCount, distanceToDeadline } from "@/lib/lgpd/deadline-count";
 
 const ROOT = process.cwd();
 const DAY_MS = 86_400_000;
@@ -694,8 +694,8 @@ function codeWithoutComment(file: string): string {
 const READ_BY_HELPER: readonly string[] = [
   "lib/lgpd/sla.ts",
   "lib/lgpd/sla-alarm.ts",
-  "lib/lgpd/balde-de-sla.ts",
-  "lib/lgpd/contagem-do-prazo.ts",
+  "lib/lgpd/sla-bucket.ts",
+  "lib/lgpd/deadline-count.ts",
   "lib/lgpd/repository.ts",
   "app/api/v1/lgpd/requests/[id]/art12/route.ts",
   "app/api/v1/lgpd/requests/route.ts",
@@ -727,8 +727,8 @@ const DEBT_FROZEN: ReadonlyArray<{ arquivo: string; motivo: string }> = [];
 
 const MODULES_THAT_READ_DAY = [
   "@/lib/lgpd/sla",
-  "@/lib/lgpd/balde-de-sla",
-  "@/lib/lgpd/contagem-do-prazo",
+  "@/lib/lgpd/sla-bucket",
+  "@/lib/lgpd/deadline-count",
   "./sla",
   "./balde-de-sla",
   "./contagem-do-prazo",
@@ -818,22 +818,22 @@ describe("no consumer of due_at is born outside the list", () => {
         "o prazo voltou a ser formatado com fuso — para quem lê a oeste de UTC volta a sair o dia anterior.",
       ],
       [
-        "lib/lgpd/balde-de-sla.ts",
+        "lib/lgpd/sla-bucket.ts",
         /Math\.round\(\s*\(?[\s\S]{0,80}due[\s\S]{0,80}\/\s*86_400_000/,
         "o balde voltou a comparar instantes — 'Vencido' acende 26 horas antes do prazo.",
       ],
       [
-        "lib/lgpd/balde-de-sla.ts",
+        "lib/lgpd/sla-bucket.ts",
         /msUntilDue/,
         "o selo da plataforma voltou a medir a distância até a MEIA-NOITE UTC do dia do prazo, e não até o fim desse dia — é o que fazia 'expired' cair na véspera.",
       ],
       [
-        "lib/lgpd/contagem-do-prazo.ts",
+        "lib/lgpd/deadline-count.ts",
         /differenceInHours|new Date\(dueAt\)\.getTime\(\)/,
         "a coluna 'Vence em' voltou a contar até a meia-noite UTC do dia, e não até o fim dele — '12h em atraso' às 9h do dia do prazo.",
       ],
       [
-        "lib/lgpd/contagem-do-prazo.ts",
+        "lib/lgpd/deadline-count.ts",
         /if\s*\(\s*(?:inteiras|horas)\s*<\s*0\s*\)/,
         "a frase 'em atraso' voltou a ser governada pela contagem truncada (`inteiras < 0`) em vez do predicado do selo — o `Math.trunc` leva (-1h, 0] a zero, e é o que fazia a última hora do dia do prazo dizer '0h restantes' ao lado de 'Vencido'.",
       ],

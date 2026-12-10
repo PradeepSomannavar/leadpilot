@@ -1,7 +1,7 @@
 
 
 import { IDIOMA_PADRAO, parseAcceptLanguage } from "@/lib/i18n/idiomas";
-import { visibleLanguageByCode } from "@/lib/i18n/registro";
+import { visibleLanguageByCode } from "@/lib/i18n/record";
 
 
 export interface ApproximateAddress {

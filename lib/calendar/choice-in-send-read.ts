@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { enrollmentPublishedFollowUp } from "@/lib/agent-engine/agent/followup-window";
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
-import { publishedFollowupSupabase } from "@/lib/followup/janela-de-disparo";
+import { publishedFollowupSupabase } from "@/lib/followup/dispatch-window";
 import { logger } from "@/lib/logger";
 
 import { DEFAULT_CHOICE, readSendChoice, type SendChoice } from "./choice-in-send";

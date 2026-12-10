@@ -269,7 +269,7 @@ as $campo$
 $campo$;
 
 comment on function public.automatico_da_conversa(public.conversations)
-  is 'Campo calculado exposto pelo PostgREST: há agente que vai responder ESTA conversa? Alimenta o espelho TypeScript (comandoDaConversa, lib/inbox/comando-da-conversa.ts) para a tela não recalcular a mesma pergunta com outra régua. Issue #4012.';
+  is 'Campo calculado exposto pelo PostgREST: há agente que vai responder ESTA conversa? Alimenta o espelho TypeScript (comandoDaConversa, lib/inbox/command-of-the-conversation.ts) para a tela não recalcular a mesma pergunta com outra régua. Issue #4012.';
 
 revoke execute on function public.automatico_da_conversa(public.conversations) from public, anon;
 grant  execute on function public.automatico_da_conversa(public.conversations) to authenticated, service_role;

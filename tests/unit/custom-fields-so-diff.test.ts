@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { onlyChangedKeys } from "@/lib/leads/custom-fields-so-diff";
+import { onlyChangedKeys } from "@/lib/leads/custom-fields-only-diff";
 
 const LOADED = { orcamento: "3000", prazo: "15 dias" };
 

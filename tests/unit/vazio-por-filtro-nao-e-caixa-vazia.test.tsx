@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup } from "@testing-library/react";
 
-import { activeAuxiliaryFilters } from "@/lib/inbox/filtros-ativos";
+import { activeAuxiliaryFilters } from "@/lib/inbox/active-filters";
 import type { ConversationsFilters } from "@/hooks/inbox/useConversationsRealtime";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));

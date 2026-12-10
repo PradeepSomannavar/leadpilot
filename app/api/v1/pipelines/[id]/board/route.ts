@@ -11,22 +11,22 @@ import {
   type AmbiguousProposal,
 } from "@/lib/leads/next-action";
 import type { LeadCandidate } from "@/lib/leads/active-lead";
-import { attachContactData, type BoardContactRow } from "@/lib/kanban/dados-do-contato";
+import { attachContactData, type BoardContactRow } from "@/lib/kanban/contact-data";
 import {
   attachFilesToDeals,
   type BoardAttachmentRow,
-} from "@/lib/kanban/anexos-no-card";
-import { dealFileFields } from "@/lib/leads/campos-do-funil";
-import { cutoffDays, filterOutOldClosedDeals } from "@/lib/kanban/recorte-de-encerrados";
-import { attachTasksToDeals, type BoardTaskRow } from "@/lib/kanban/tarefas-no-quadro";
-import { withOwnerUserNames } from "@/lib/kanban/nome-do-dono";
+} from "@/lib/kanban/attachments-in-card";
+import { dealFileFields } from "@/lib/leads/pipeline-fields";
+import { cutoffDays, filterOutOldClosedDeals } from "@/lib/kanban/closed-slice";
+import { attachTasksToDeals, type BoardTaskRow } from "@/lib/kanban/tasks-in-board";
+import { withOwnerUserNames } from "@/lib/kanban/owner-name";
 import { fetchInBatches } from "@/lib/supabase/em-lotes";
 import { readPaginated, readPaginatedInBatches } from "@/lib/supabase/pagina";
 import { createClient } from "@/lib/supabase/server";
 import { personalContactIds } from "@/app/api/v1/conversations/_handler";
 import type { BoardData, Pipeline, Stage } from "@/lib/kanban/types";
 import type { Lead } from "@/lib/types/leads";
-import { hideMetaProofInResponse } from "@/lib/leads/prova-meta-lead-submitted";
+import { hideMetaProofInResponse } from "@/lib/leads/evidence-meta-lead-submitted";
 
 export const dynamic = "force-dynamic";
 
@@ -551,7 +551,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }
 
   // The human owner's NAME (#3945, part 2): a fixed number of reads per board,
-  // never one per card — see `lib/kanban/nome-do-dono.ts`.
+  // never one per card — see `lib/kanban/owner-name.ts`.
   const leadsWithOwnerNames = await withOwnerUserNames(
     (pipeline as Pipeline).organization_id,
     leadsWithOwner.leads,

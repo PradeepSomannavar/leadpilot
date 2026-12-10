@@ -17,7 +17,7 @@ repairs — dead decisions are at an end, with the measurement that killed them,
 
 ## The unique concept: `comandoDaConversa()`
 
-`lib/inbox/comando-da-conversa.ts` — pure function, no I/O, three real consumers (list line,
+`lib/inbox/command-of-the-conversation.ts` — pure function, no I/O, three real consumers (list line,
 header, panel). Answer both questions with ONE truth, reading only columns that the line already carries:
 
 ```

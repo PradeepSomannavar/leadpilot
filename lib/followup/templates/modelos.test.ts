@@ -5,8 +5,8 @@ import { flowGraphSchema } from "@/lib/followup/graph-schema";
 import { validateFlowForPublish } from "@/lib/followup/validate-publish";
 
 import { FOLLOWUP_TEMPLATES, templateById, nicheTemplates } from "./index";
-import { templateHorizonMs, templateTouches } from "./tipos";
-import { buildLadder, waitLabel } from "./escada";
+import { templateHorizonMs, templateTouches } from "./types";
+import { buildLadder, waitLabel } from "./ladder";
 
 const STAGE = "44444444-4444-4444-8444-444444444444";
 const DAY_MS = 86_400_000;

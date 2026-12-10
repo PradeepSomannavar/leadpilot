@@ -5,11 +5,11 @@ import type { ServiceBoundary } from "@/lib/customer-service/fronteira";
  */
 import { NO_REPLY_BRANCH_ID, REPEAT_BODY_BRANCH_ID, REPEAT_DONE_BRANCH_ID, nodeBranches } from "./graph-schema";
 import type { FlowEdge, FlowNode, ReplySaveTo } from "./graph-schema";
-import { evaluateRelativeDate, ehOpDeData, type OpDeData } from "./condicao-por-data";
+import { evaluateRelativeDate, ehOpDeData, type OpDeData } from "./condition-by-date";
 import { parseReplyCount } from "./parse-count";
-import { waitWindow, firstInstantInSchedule } from "./espera-no-horario";
+import { waitWindow, firstInstantInSchedule } from "./wait-in-time";
 import { clampWait, plannedWaitFor, type AdaptiveWait } from "./timing-plan";
-import { fraseDeConfirmacao } from "./vocabulario";
+import { fraseDeConfirmacao } from "./vocabulary";
 
 export type EnrollmentStatus =
   | "active"

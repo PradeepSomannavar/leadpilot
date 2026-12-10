@@ -5,7 +5,7 @@ import {
   MIN_CUTOFF_DAYS,
   cutoffDays,
   filterOutOldClosedDeals,
-} from "@/lib/kanban/recorte-de-encerrados";
+} from "@/lib/kanban/closed-slice";
 
 const NOW = new Date("2026-10-23T12:00:00.000Z");
 const DAY = 24 * 60 * 60 * 1000;

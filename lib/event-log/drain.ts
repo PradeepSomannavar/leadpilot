@@ -6,7 +6,7 @@ import {
   OFFICIAL_NUMBER_MESSAGE_NOT_RECEIVED,
   OFFICIAL_NUMBER_MESSAGE_UNHANDLED,
   MESSAGE_NOT_RECEIVED,
-} from "@/lib/event-log/aviso-de-evento-morto";
+} from "@/lib/event-log/dead-letter-event-notice";
 import { dispatchEvent, getRegisteredHandlers, type EventRow } from "@/lib/event-log/dispatcher";
 import { logger } from "@/lib/logger";
 import { isOperating } from "@/lib/organization/operante";

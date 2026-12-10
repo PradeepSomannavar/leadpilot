@@ -1,7 +1,7 @@
 /** LGPD data-layer helpers. */
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { organizationProfile } from "@/lib/legal/perfil-do-pais";
+import { organizationProfile } from "@/lib/legal/country-profile";
 import { computeDueAt } from "./sla";
 import type { LgpdRequest, LgpdRequestType, LgpdScope } from "./types";
 

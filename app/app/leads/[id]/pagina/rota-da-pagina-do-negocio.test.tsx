@@ -53,7 +53,7 @@ vi.mock("@/lib/supabase/server", () => ({
 // ROUTE (what it finds, what it returns), not the layout.
 vi.mock("./_page", () => ({ DealPage: pageMock }));
 
-import { META_CREATION_PROOF_KEY } from "@/lib/leads/prova-meta-lead-submitted";
+import { META_CREATION_PROOF_KEY } from "@/lib/leads/evidence-meta-lead-submitted";
 
 import LeadPage from "./page";
 

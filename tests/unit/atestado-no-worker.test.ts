@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import type { CountryProfile } from "@/lib/legal/perfil-do-pais";
+import type { CountryProfile } from "@/lib/legal/country-profile";
 
 
 const PII = {
@@ -98,8 +98,8 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.criar() }));
 vi.mock("@/lib/installation/config", () => ({
   installationValue: vi.fn(async () => ({ valor: h.estado.dpoDaInstalacao })),
 }));
-vi.mock("@/lib/legal/perfil-do-pais", async (orig) => {
-  const real = await orig<typeof import("@/lib/legal/perfil-do-pais")>();
+vi.mock("@/lib/legal/country-profile", async (orig) => {
+  const real = await orig<typeof import("@/lib/legal/country-profile")>();
 
   return {
     ...real,
@@ -141,7 +141,7 @@ vi.mock("@/lib/lgpd/redact-cascade", () => ({
     return { alreadyAnonymized: false, counts: { contacts: 1, conversations: 0, messages: 0 }, mediaPaths: [] };
   }),
 }));
-vi.mock("@/lib/lgpd/aviso-apos-apagar", () => ({
+vi.mock("@/lib/lgpd/notice-after-delete", () => ({
   notifyDataSubjectAfterErasure: vi.fn(async () => {
     h.estado.eventos.push("aviso");
     return { enviado: true, motivo: null, mensagemId: "m1" };
@@ -155,7 +155,7 @@ vi.mock("@/lib/audit", () => ({
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
 import { extractPdfText } from "@/lib/ai/rag/extractors/pdf";
-import { CERTIFICATE_BUCKET } from "@/lib/lgpd/emitir-atestado";
+import { CERTIFICATE_BUCKET } from "@/lib/lgpd/issue-certificate";
 import { processLgpdRedact } from "@/workers/lgpd-redact-worker";
 
 const source = readFileSync(join(process.cwd(), "workers", "lgpd-redact-worker.ts"), "utf8");

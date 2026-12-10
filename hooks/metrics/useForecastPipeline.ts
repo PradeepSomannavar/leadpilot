@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
 import { useDefaultPipeline } from "@/hooks/pipelines/useDefaultPipeline";
-import type { LoadedForecast } from "@/lib/leads/previsao";
+import type { LoadedForecast } from "@/lib/leads/forecast";
 
 export type PipelineForecast = LoadedForecast;
 

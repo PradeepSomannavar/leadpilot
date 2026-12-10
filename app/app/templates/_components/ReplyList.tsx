@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { PencilSimple, Trash, DragHandle } from "@/lib/ui/icons";
 import type { MessageTemplate, ReplyGroup } from "@/hooks/inbox/useMessageTemplates";
-import { readSavedQuickReply } from "@/lib/inbox/resposta-rapida";
+import { readSavedQuickReply } from "@/lib/inbox/quick-reply";
 import { replySections } from "@/lib/templates/grupos";
 
 /** A LISTA DE RESPOSTAS RÁPIDAS, em duas formas (#3244 + #3245). */

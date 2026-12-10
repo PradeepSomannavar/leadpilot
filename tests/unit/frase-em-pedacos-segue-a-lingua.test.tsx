@@ -7,7 +7,7 @@ vi.mock("@/hooks/followup/useFlowApprovedTemplates", () => ({
 
 import { ActionForm } from "@/app/app/ai/followups/[id]/_components/forms/ActionForm";
 import { SuspendedBanner } from "@/components/admin/tenants/SuspendedBanner";
-import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
+import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 afterEach(cleanup);

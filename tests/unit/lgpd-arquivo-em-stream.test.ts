@@ -9,7 +9,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mock.admin }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }));
 
 import { logger } from "@/lib/logger";
-import { dataSubjectCopy, dataSubjectFileParts } from "@/lib/lgpd/copia-do-titular";
+import { dataSubjectCopy, dataSubjectFileParts } from "@/lib/lgpd/titular-copies";
 import { collectExportData, type ExportPayload } from "@/lib/lgpd/export-collector";
 
 const ROOT = join(__dirname, "..", "..");
@@ -442,7 +442,7 @@ describe("the cause described in the issue is reproduced in the measurement", ()
 
 describe("no deep copy left in the file path", () => {
   it("the copy collector and worker write the file in parts", () => {
-    const copy = readsSource("lib/lgpd/copia-do-titular.ts");
+    const copy = readsSource("lib/lgpd/titular-copies.ts");
     expect(copy).toContain("dataSubjectFileParts");
     expect(copy).not.toContain("JSON.parse(JSON.stringify(");
 

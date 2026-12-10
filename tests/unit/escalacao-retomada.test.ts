@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { returnCustomerServiceToAgent, type OrigemDaRetomada } from "@/lib/escalation/retomada";
+import { returnCustomerServiceToAgent, type OrigemDaRetomada } from "@/lib/escalation/resume";
 import type { Actor } from "@/lib/api/handlers/types";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn().mockResolvedValue(undefined) }));

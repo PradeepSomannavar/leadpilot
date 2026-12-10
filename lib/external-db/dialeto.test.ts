@@ -2,15 +2,15 @@ import type pg from "pg";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./introspeccao", () => ({ listTables: vi.fn(), describeTable: vi.fn() }));
-vi.mock("./leitura", async () => {
-  const real = (await vi.importActual("./leitura")) as Record<string, unknown>;
+vi.mock("./read", async () => {
+  const real = (await vi.importActual("./read")) as Record<string, unknown>;
   return { ...real, readTable: vi.fn() };
 });
 
-import { createReadDialect, createPostgresDialect, SourceNotAllowedError } from "./dialeto";
-import type { Source, SourceRule } from "./fontes";
+import { createReadDialect, createPostgresDialect, SourceNotAllowedError } from "./dialect";
+import type { Source, SourceRule } from "./sources";
 import { describeTable, listTables } from "./introspeccao";
-import { InvalidReadError, readTable, buildQuery } from "./leitura";
+import { InvalidReadError, readTable, buildQuery } from "./read";
 import type { ReadRequest, ExternalTable } from "./types";
 
 const POOL = {} as pg.Pool;

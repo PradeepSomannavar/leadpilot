@@ -18,7 +18,7 @@ vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: deps.rateLimi
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => deps.admin }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => deps.pool }));
 vi.mock("@/lib/agent-engine/env", () => ({ loadEnv: () => ({}) }));
-vi.mock("@/lib/installation/comportamento", () => ({ installationBudgetKey: (floor: string) => floor }));
+vi.mock("@/lib/installation/behavior", () => ({ installationBudgetKey: (floor: string) => floor }));
 vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({
   resolveOrgLlmConfig: deps.resolveOrgLlmConfig,
   LlmNotConfiguredError: class LlmNotConfiguredError extends Error {},

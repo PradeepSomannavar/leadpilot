@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { withoutEdge, withoutNodeEdges, withoutNode } from "./excluir-do-grafo";
+import { withoutEdge, withoutNodeEdges, withoutNode } from "./delete-of-graph";
 
 describe("excluir do grafo de follow-up", () => {
   it("tira o nó e as arestas que entram ou saem dele", () => {

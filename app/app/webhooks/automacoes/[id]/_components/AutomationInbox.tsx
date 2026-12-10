@@ -9,7 +9,7 @@ import { GATILHO_ETAPA_PARADA, GATILHO_SILENCIO } from "@/lib/automation/time-tr
 import { VALUELESS_OPERATORS, changedFieldLabel } from "@/lib/automation/conditions";
 import { GOOGLE_ADS_LABEL_FIELDS, GOOGLE_ADS_LABEL_FIELD_NAMES } from "@/lib/automation/tags-google-ads";
 import type { BoxData, ScreenExtras, BoxKind } from "@/lib/automation/rule-design";
-import { pipelineFields } from "@/lib/leads/campos-do-funil";
+import { pipelineFields } from "@/lib/leads/pipeline-fields";
 import { cn } from "@/lib/utils";
 import { useT } from "@/hooks/i18n/useT";
 import { useAgentsList } from "@/hooks/ai/useAgents";

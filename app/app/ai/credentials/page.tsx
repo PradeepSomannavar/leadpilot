@@ -21,7 +21,7 @@ import {
 import { effectiveLayers } from "@/lib/agent-engine/guardrails/camadas-da-org";
 import { DEFAULT_CLASSIFIER_MODEL } from "@/lib/ai/gateway";
 import { resolvePointModel } from "@/lib/ai/gateway-binding";
-import { readEnvironment } from "@/lib/installation/ambiente";
+import { readEnvironment } from "@/lib/installation/environment";
 import { logger } from "@/lib/logger";
 import { createPkceSession, generateSiwcNonce, SIWC_DYNAMIC_CLIENT } from "@/lib/ai/points/subscription-pkce";
 import { readCodexLogin } from "@/lib/ai/credentials/login-codex";
@@ -29,9 +29,9 @@ import { readOrCreateSiwcHostId } from "@/lib/ai/credentials/host-siwc";
 import { issueState } from "@/lib/calendar/google/state";
 import { env } from "@/lib/env";
 import { SUBSCRIPTION_PROVIDER, CONVERSATION_PROVIDERS } from "@/lib/ai/points/providers";
-import { isModuleEnabled } from "@/lib/installation/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { tagDeIdioma } from "@/lib/i18n/datas";
+import { tagDeIdioma } from "@/lib/i18n/dates";
 import { CredentialsList } from "./_components/CredentialsList";
 import { CodexLoginPanel } from "./_components/LoginCodexDashboard";
 

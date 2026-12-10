@@ -8,7 +8,7 @@ import { audit } from "@/lib/audit";
 import { requireAdminWriteOrReject } from "@/lib/auth/adminOuRejectionWrite";
 import type { AdminWriteRejection } from "@/lib/auth/admin-write-rejection";
 import { ensureTenantForUser } from "@/lib/auth/provision";
-import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const inputSchema = z.object({

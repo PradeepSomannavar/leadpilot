@@ -5,7 +5,7 @@ Status on 16/Sep/2026: installation, configuration and recovery **implemented an
 
 > **Updated by ADR-0003 (18/Sep/2026).** The declarative profile gained a **closed list** of
 > ports and permissions, and the store metadata now lives in the catalog. Where does this document still
-> says "the capacity `tasks.open`" in the singular, the source is `lib/extensions/capacidades.ts` — and the
+> says "the capacity `tasks.open`" in the singular, the source is `lib/extensions/capabilities.ts` — and the
 > command that reveals it is in the doctrine. The `0282` migration took the change to the bank.
 
 ## Journey and limits
@@ -16,7 +16,7 @@ This increment delivers initial installation, configuration, deactivation, react
 
 ## Document contract
 
-Strict UTF-8 JSON package, no ZIP, comments, duplicate keys, `__proto__`/`prototype`/`constructor` keys, HTML, script, SQL, CSS, expressions or URLs of assets. Text is rendered as text. The exception that confirms the rule is the theme (`contributions.theme`, PR #2091): it is not CSS, it is a map of color tokens — key from a closed list (`CHAVES_DE_TOKEN_DO_TEMA` in `lib/extensions/tema.ts`) and value in the same shape ruler as the mark (`#rrggbb`, `rgb()`, `rgba()`, `var(--nome)`) —, and the CSS that `/app` injects is assembled by the host from these tokens. Declaring a theme requires `theme.apply` permission. Authority structures are strict; unknown property is error. The host format and API are separate from the public version of the CRM. Localized texts need readable content; NUL and malformed Unicode are rejected before the bank.
+Strict UTF-8 JSON package, no ZIP, comments, duplicate keys, `__proto__`/`prototype`/`constructor` keys, HTML, script, SQL, CSS, expressions or URLs of assets. Text is rendered as text. The exception that confirms the rule is the theme (`contributions.theme`, PR #2091): it is not CSS, it is a map of color tokens — key from a closed list (`CHAVES_DE_TOKEN_DO_TEMA` in `lib/extensions/theme.ts`) and value in the same shape ruler as the mark (`#rrggbb`, `rgb()`, `rgba()`, `var(--nome)`) —, and the CSS that `/app` injects is assembled by the host from these tokens. Declaring a theme requires `theme.apply` permission. Authority structures are strict; unknown property is error. The host format and API are separate from the public version of the CRM. Localized texts need readable content; NUL and malformed Unicode are rejected before the bank.
 
 ```typescript
 type LocalizedText = { "pt-BR": string; es?: string };
@@ -149,7 +149,7 @@ RPCs return JSON with post-operation registration; subscriptions:
 - `fn_extensions_remove_installation(p_actor uuid, p_operation uuid, p_installation uuid, p_expected_installation_revision integer)`.
 - `fn_extensions_installation_counts(p_actor uuid)`, only numbers per installation (see "Inter-organization readings").
 
-The format of records and SQL codes will be published by the bank implementer before APIs integration. Errors are enumerated codes, never package text; the phrase and status of each one live in `lib/extensions/erros-do-banco.ts`, and a test requires all the code that the migration raises there. The types generated from Supabase come from the applied database, without manual editing.
+The format of records and SQL codes will be published by the bank implementer before APIs integration. Errors are enumerated codes, never package text; the phrase and status of each one live in `lib/extensions/database-errors.ts`, and a test requires all the code that the migration raises there. The types generated from Supabase come from the applied database, without manual editing.
 
 HTTP ports under `/api/v1/extensions`: GET list; POST `catalogs` admits bytes from file (`application/json`, key at `Idempotency-Key`); POST `install` requests/resumes installation, update, exchange and reinstallation (body with `expected_installation_revision`); GET `operations/:id`; POST `operations/:id/cancel`; PUT `:id/configuration`; GET `:id` read active guide; POST `:id/open` resolves the card capacity by constant host map, after review, status and existence of `card_id`; POST `:id/revert` and POST `:id/remove`, with `Idempotency-Key` and body `{expected_installation_revision}`. Bodies with limits, strict schema and `ok`/`fail`; reading `no-store`.
 
@@ -162,7 +162,7 @@ Parser/hostile network validations; real bank for RLS/RBAC, replay/revision, lat
 | Doctrine question | Artifact implemented in this increment |
 |---|---|
 | Who feeds? | `CatalogAdmission` receives the revised file; the server downloads bytes from the source supported by `downloadArtifact`. |
-| Who receives the output? | `NavHub`, `ExtensionGuide` and the named port the card requests, resolved to `lib/extensions/capacidades.ts` for an already existing screen. |
+| Who receives the output? | `NavHub`, `ExtensionGuide` and the named port the card requests, resolved to `lib/extensions/capabilities.ts` for an already existing screen. |
 | What record does it issue? | `extension_operations` is the transactional receipt; `audit()` issues `extension.*` shares in `api_audit_log`, as a supplementary registration. |
 | Where does the record appear? | `ExtensionOperations` displays receipts in management; the supplemental audit appears at `/admin/audit` for the platform and at `/app/audit` for the organization, where removal leaves `extension.deactivated_by_removal`. |
 | Which door do you arrive through? | Entry Extensions in `NAV_CATALOG` of `lib/navigation/catalogo.ts`, Organization group › "Your company" (visible to all members; actions for admin only); Active cards also open guides through the CRM hub. |

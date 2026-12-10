@@ -10,7 +10,7 @@ import {
   selectedMarkers,
   labelMode,
   multipleLabelPredicate,
-} from "@/lib/inbox/marcador-da-conversa";
+} from "@/lib/inbox/marker-of-the-conversation";
 import { listConversationsQuerySchema } from "@/lib/schemas";
 import { applyFilters, filtersFromParams, filtersToParams, filterMarkers } from "@/lib/kanban/filters";
 import type { Lead } from "@/lib/types/leads";

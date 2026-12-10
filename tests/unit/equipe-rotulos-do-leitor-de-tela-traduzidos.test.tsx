@@ -5,7 +5,7 @@ import "@testing-library/jest-dom/vitest";
 
 import { RoutingCard, ScheduleDialog } from "@/app/app/team/_components/AttendantsClient";
 import type { AttendantAvailability } from "@/hooks/team/useAttendants";
-import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
+import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
 
 vi.mock("@/hooks/team/useAttendants", async (original) => ({
   ...(await original<typeof import("@/hooks/team/useAttendants")>()),

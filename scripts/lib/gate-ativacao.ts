@@ -286,7 +286,7 @@ const PATHS_WITH_GATE: Array<[string, string]> = [
   ["lib/agent-engine/edge/crm/drain.ts", "decideConversationEligibility"],
   ["lib/agent-engine/agent/inbound-turn.ts", "decideConversationEligibility"],
   ["workers/ai-response-worker.ts", "decideConversationEligibilityViaSupabase"],
-  ["lib/followup/enviar-texto-fixo.ts", "decideConversationEligibilityViaSupabase"],
+  ["lib/followup/send-fixed-text.ts", "decideConversationEligibilityViaSupabase"],
   ["lib/ai/runtime/agent.ts", "decideConversationEligibilityViaSupabase"],
   ["lib/ai/handoff/orchestrator.ts", "decideConversationEligibilityViaSupabase"],
   ["workers/ai-sentiment-worker.ts", "decideConversationEligibilityViaSupabase"],

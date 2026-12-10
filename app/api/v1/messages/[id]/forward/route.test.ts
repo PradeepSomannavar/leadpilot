@@ -4,11 +4,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
-vi.mock("@/lib/inbox/encaminhar-mensagem", () => ({ forwardMessage: vi.fn() }));
+vi.mock("@/lib/inbox/forward-message", () => ({ forwardMessage: vi.fn() }));
 
 import { ApiError } from "@/lib/api/types";
 import { requireRole } from "@/lib/auth/require-role";
-import { forwardMessage } from "@/lib/inbox/encaminhar-mensagem";
+import { forwardMessage } from "@/lib/inbox/forward-message";
 import { createClient } from "@/lib/supabase/server";
 
 import { POST } from "./route";

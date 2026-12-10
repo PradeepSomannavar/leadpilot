@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { WOOCOMMERCE_PRODUCTS_RECIPE } from "./woocommerce";
-import { validateRecipeQuery } from "./validador";
+import { validateRecipeQuery } from "./validator";
 
 describe("woocommerce-produtos recipe unit coverage without MySQL", () => {
   const fixed = { prefixo: "wp_" };

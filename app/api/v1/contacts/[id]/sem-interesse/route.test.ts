@@ -4,14 +4,14 @@ import { NextRequest } from "next/server";
 import { fail } from "@/lib/api/wrappers";
 import { loadAuthUser } from "@/lib/auth/server";
 import { requireRole } from "@/lib/auth/require-role";
-import { undoNotInterested, recordNotInterested } from "@/lib/lgpd/registrar-sem-interesse";
+import { undoNotInterested, recordNotInterested } from "@/lib/lgpd/record-not-interested";
 
 import { DELETE, POST } from "./route";
 
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: vi.fn() }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({})) }));
-vi.mock("@/lib/lgpd/registrar-sem-interesse", () => ({
+vi.mock("@/lib/lgpd/record-not-interested", () => ({
   recordNotInterested: vi.fn(),
   undoNotInterested: vi.fn(),
 }));

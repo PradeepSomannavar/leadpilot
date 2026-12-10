@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 
 import { MessageBubble } from "@/components/inbox/MessageBubble";
 import { mergeThreadItems } from "@/components/inbox/ChatThread";
-import { splitReactions } from "@/lib/inbox/reacoes-no-fio";
+import { splitReactions } from "@/lib/inbox/reactions-in-thread";
 import type { Message } from "@/lib/types/messaging";
 
 function msg(over: Partial<Message> = {}): Message {

@@ -4,8 +4,8 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { applyScheduleFollowup } from "@/lib/agent-engine/agent/schedule-followup";
-import { cancelCallback, listCallbacks, callbackStatus } from "@/lib/followup/retorno";
-import { criaRetornoDbPg } from "@/lib/followup/retorno-pg";
+import { cancelCallback, listCallbacks, callbackStatus } from "@/lib/followup/return";
+import { criaRetornoDbPg } from "@/lib/followup/postgres-return";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {

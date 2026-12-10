@@ -4,14 +4,14 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 vi.mock("@/lib/channels/post-entry", () => ({ applyPostInboundEffects: vi.fn() }));
 vi.mock("@/lib/dev/kick-local-pipeline", () => ({ accelerateEventPipeline: vi.fn() }));
 vi.mock("@/lib/escalation/customer-service-manual", () => ({ pauseAiForManualCustomerService: vi.fn() }));
-vi.mock("@/lib/leads/atribuicao-de-anuncio", () => ({ stampContactAttribution: vi.fn() }));
+vi.mock("@/lib/leads/ad-attribution", () => ({ stampContactAttribution: vi.fn() }));
 vi.mock("@/lib/ad-platforms/google/atribuicao", () => ({ extractAndStampGoogleAttribution: vi.fn() }));
 
 import { audit } from "@/lib/audit";
 import { applyPostInboundEffects } from "@/lib/channels/post-entry";
 import { accelerateEventPipeline } from "@/lib/dev/kick-local-pipeline";
 import { pauseAiForManualCustomerService } from "@/lib/escalation/customer-service-manual";
-import { stampContactAttribution } from "@/lib/leads/atribuicao-de-anuncio";
+import { stampContactAttribution } from "@/lib/leads/ad-attribution";
 import { extractAndStampGoogleAttribution } from "@/lib/ad-platforms/google/atribuicao";
 import {
   dispatchWahaEvent,

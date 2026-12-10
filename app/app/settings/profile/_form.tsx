@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/select";
 import { updateProfile } from "@/app/actions/settings/updateProfile";
 import { useT } from "@/hooks/i18n/useT";
-import { VISIBLE_LANGUAGES } from "@/lib/i18n/registro";
+import { VISIBLE_LANGUAGES } from "@/lib/i18n/record";
 import {
   profileSchema,
   NO_LANGUAGE_PREFERENCE,
