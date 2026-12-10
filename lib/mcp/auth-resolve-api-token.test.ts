@@ -330,7 +330,7 @@ describe("validateBearerToken — the traduçãthe for MCP nãthe mudou", () => 
     expect(r).toEqual({
       organizationId: ORG_ID,
       role: "agent",
-      // `api_token`, NUNCA `user` — ver `lib/mcp/auth-ator.test.ts`, que é o
+      // `api_token`, NUNCA `user` — ver `lib/mcp/auth-actor.test.ts`, que é o
 
       actor: { type: "api_token", id: TOKEN_ID, role: "agent" },
       apiTokenId: TOKEN_ID,

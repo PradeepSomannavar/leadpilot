@@ -469,7 +469,13 @@ patches accordingly; do not apply the older path-only versions.
   Final typecheck and preservation exit 0 (one literal-only code file,
   zero URL/route changes). SQL/manifest edits only update test citations.
   No unit/build/shell suites run, as requested.
-- Next: chunk 039.
+- Chunk 039 accepted: final typecheck and preservation exit 0;
+  all 250 destinations verified, two changed code files, zero
+  non-literal or URL/route changes. Parallel static review found and
+  repaired the branding exemption key for `external.test.ts`.
+  Nonblocking stale comment citations remain for the final cleanup.
+  No unit/build/shell suites run.
+- Next: chunk 040. No per-chunk test suites.
 - The batch helper supports `W3_REVIEW_BEFORE_COMMIT=1`:
   it pauses after typecheck/audit/destination verification so reference
   review happens BEFORE committing. A paused chunk must not rerun
