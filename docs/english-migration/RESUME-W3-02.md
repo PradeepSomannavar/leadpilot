@@ -382,7 +382,20 @@ patches accordingly; do not apply the older path-only versions.
     across 10 files: 119 passing cases, one pre-existing Portuguese
     handoff-prompt assertion failure confirmed in `baseline-index.json`.
     Full lint/unit/build/shell remain deferred until the last move.
-- Next: chunk 033 (250 file moves across cadences, campaigns, portfolio,
-  catalog, channels, billing, cold-call, contacts, conversions, cron,
-  email, errors and escalation). Scan full paths, bare filenames and
-  source-reading regexes after the moves; preserve runtime strings.
+- Chunk 033 pushed at `1d4ca4381f` (250 file moves across cadences,
+  campaigns, portfolio, catalog, channels, billing, cold-call, contacts,
+  conversions, cron, email, errors and escalation).
+  - Initial typecheck exit 2 exposed a stale `rodada.ts` path-map key.
+    Repaired that key plus caller/reader/random-id/address-book maps,
+    the email-template filename, and split source-reading paths.
+    Latest typecheck exit 0; preservation exit 0 (973 code files,
+    zero non-literal changes, zero URL/route changes). All destinations
+    present and old paths absent.
+  - Targeted unit run: 71 passed, 8 failed. All eight failure titles
+    match `baseline-index.json`: seven email-language assertions and
+    the Windows address-book path comparison. Do not call the full
+    suite green; it has not run for this ticket yet.
+- Next: chunk 034 (250 file moves across escalation, event-log,
+  extensions, external-db, finance, followup, inbox, leads and others).
+  Scan full paths, bare filenames and source-reading regexes after the
+  moves; preserve runtime strings.

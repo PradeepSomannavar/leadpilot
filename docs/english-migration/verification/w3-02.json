@@ -633,6 +633,26 @@
       "physicalDestinationCheck": "All destinations present and old roots absent.",
       "commit": "0e52ab0ee0af9823ae0f0541602a59755b4e2908",
       "note": "Move commit 0e52ab0ee0; source-reading repairs 1ea7461aa4. Initial move preservation audit is literal-only; follow-up changes are mapped paths and two mapped filename regexes, not runtime contract changes. Repaired DESCRIPTION_READERS, caller and branding maps, image-capability/custom-CSS import assertions, negative import guards, and split path filenames query-pg.ts/query-supabase.ts/requests.ts. Typecheck and scoped ESLint exit 0. Across 10 targeted files after repairs: 119 passed, one pre-existing Portuguese handoff-prompt assertion failed, confirmed in baseline-index.json. Full lint/unit/build/shell remain deferred to W3-02 end."
+    },
+    {
+      "id": "033",
+      "entries": [
+        2481,
+        2730
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 1637,
+      "physicalPathEdits": 300,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 973,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "1d4ca4381f0ebc69e61f22f91cd098b651770ec9",
+      "note": "Initial typecheck caught the stale lib/campaigns/rodada.ts key in empresas-paradas-sem-lista-de-ids; repaired it to round.ts. Also repaired caller/reader/random-id/phone-address-book path maps, email template filename, session-name and support-notice source readers, campaign reply split path. Final typecheck exit 0; preservation exit 0 (973 code files, zero non-literal changes, zero URL/route changes); all 250 destinations verified. Targeted unit: 71 passed, 8 failed; all 8 failure titles match baseline-index.json (7 email language assertions and 1 Windows phone-address-book path comparison). No runtime strings or fixtures translated."
     }
   ],
   "driverRegressionTests": {
@@ -640,7 +660,7 @@
     "failed": 0
   },
   "driverLint": "Repository ESLint ignores these tool files; warnings disclosed, not counted as a lint pass.",
-  "nextChunk": 33,
+  "nextChunk": 34,
   "skillIdAuthorization": "User explicitly selected 'Rename IDs too (Recommended)' on 2026-12-09: migrate corresponding skill invocation IDs and all activation references with folders, regenerate mirrors, and keep loader checks strict.",
   "finalGates": "Lint, full unit, build and packaging shell gate deferred until ordered moves finish; no completed broad test suite repeated. Docker Linux engine currently unavailable; four changed shell files passed syntax parsing only.",
   "evidence": "Ignored test-results/english-migration/w3-02 contains chunk manifests, per-stage exits and raw logs.",
