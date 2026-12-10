@@ -953,6 +953,26 @@
       "physicalDestinationCheck": "All destinations present and old roots absent.",
       "commit": "ec9bfb78e9e5a10b409c7dbc023aca6d275f66c2",
       "note": "250 destinations verified; static filename/escaped-regex/self-reference scan clean. Typecheck/preservation exit0:6 code files, zero non-literal or URL/route changes. No per-chunk test suites."
+    },
+    {
+      "id": "049",
+      "entries": [
+        6481,
+        6730
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 0,
+      "physicalPathEdits": 172,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 8,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "76ecdb3e5b40377e742f3c2fc4845a8ee203da33",
+      "note": "250 destinations verified. Repaired3 PR-guard filename exemption keys; remaining prose citation deferred. Typecheck/preservation exit0:8 changed code files, zero non-literal or URL/route changes. No per-chunk tests."
     }
   ],
   "driverRegressionTests": {
@@ -960,7 +980,7 @@
     "failed": 0
   },
   "driverLint": "Repository ESLint ignores these tool files; warnings disclosed, not counted as a lint pass.",
-  "nextChunk": 49,
+  "nextChunk": 50,
   "skillIdAuthorization": "User explicitly selected 'Rename IDs too (Recommended)' on 2026-12-09: migrate corresponding skill invocation IDs and all activation references with folders, regenerate mirrors, and keep loader checks strict.",
   "finalGates": "Lint, full unit, build and packaging shell gate deferred until ordered moves finish; no completed broad test suite repeated. Docker Linux engine currently unavailable; four changed shell files passed syntax parsing only.",
   "evidence": "Ignored test-results/english-migration/w3-02 contains chunk manifests, per-stage exits and raw logs.",
