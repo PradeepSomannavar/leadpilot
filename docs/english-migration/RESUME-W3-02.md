@@ -265,3 +265,29 @@ patches accordingly; do not apply the older path-only versions.
   an inherited platform limitation, not a regression.
 - Next: chunks 017-024 in order. Patch 022 contexts were corrected to keep
   `measurement-leak` and change only `turnos` -> `turns`.
+- Chunks 017-024 accepted and pushed:
+  - 017 `b853cbf0a1` (2 changed-code files), 018 `f79aa0848c` (7),
+    019 `d9b8d45114` (144, one reviewed non-literal change in the
+    Tailwind probe that maps before/after folders explicitly),
+    020 `1a7e18e7f6` (294), 021 `ce5f4cd286` (103),
+    022 `5aba25b11b` (64), 023 `ef53e6e5e7` (2), 024 `6e44f065e8` (324).
+  - Chunk 022 exposed a mover ambiguity: the directory
+    `agent/conversa-do-caso` moved to `case-conversation`, while the
+    sibling barrel file `conversa-do-caso.ts` stays until chunk 031.
+    The mover redirected bare imports to the directory; the three bare
+    imports were restored to `conversa-do-caso` until the file moves.
+  - Chunks 017-021 preservation logs were produced without
+    `MIGRATION_CHUNK`, so their move remapping was incomplete. A
+    retrospective audit compared each commit with its parent using that
+    chunk's move map; results above are the corrected counts. All are
+    literal-only except the reviewed chunk-019 conditional.
+  - Chunk 023 renamed skill reference folders and required
+    `pnpm skills:sync`; the generated `deskcomm-operations` mirror was
+    regenerated and committed with the chunk.
+- The OS temp cleanup removed the migration helper scripts. They were
+  recovered from the session database and now live under
+  `test-results/english-migration/w3-02/tools/` (ignored), together with
+  the preservation audit, batch runner, course patch and manual patches.
+- Next: chunk 025 (course lesson files) with the explicit module-id to
+  English-filename map applied before the moves; chunk 026 adds the seed
+  map.

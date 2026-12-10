@@ -314,6 +314,164 @@
         "installGuidesShellTest": "17/80 failed on this Windows host: Git Bash ln -s copies instead of linking, so -L assertions and copy/link-specific cases cannot pass; inherited platform limitation, not a regression."
       },
       "physicalDestinationCheck": "All ten destinations present and old roots absent."
+    },
+    {
+      "id": "017",
+      "entries": [
+        161,
+        170
+      ],
+      "moves": 10,
+      "movedTrackedFiles": 35,
+      "moduleSpecifierEdits": 0,
+      "physicalPathEdits": 21,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 2,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All ten destinations present and old roots absent.",
+      "commit": "b853cbf0a1"
+    },
+    {
+      "id": "018",
+      "entries": [
+        171,
+        180
+      ],
+      "moves": 10,
+      "movedTrackedFiles": 83,
+      "moduleSpecifierEdits": 0,
+      "physicalPathEdits": 141,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 7,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All ten destinations present and old roots absent.",
+      "commit": "f79aa0848c",
+      "preparedManualRepairs": "approved patch"
+    },
+    {
+      "id": "019",
+      "entries": [
+        181,
+        190
+      ],
+      "moves": 10,
+      "movedTrackedFiles": 109,
+      "moduleSpecifierEdits": 231,
+      "physicalPathEdits": 86,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 144,
+        "nonLiteralSyntaxChanges": 1,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All ten destinations present and old roots absent.",
+      "commit": "d9b8d45114",
+      "preparedManualRepairs": "approved patch"
+    },
+    {
+      "id": "020",
+      "entries": [
+        191,
+        200
+      ],
+      "moves": 10,
+      "movedTrackedFiles": 105,
+      "moduleSpecifierEdits": 471,
+      "physicalPathEdits": 146,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 294,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All ten destinations present and old roots absent.",
+      "commit": "1a7e18e7f6",
+      "preparedManualRepairs": "approved patch"
+    },
+    {
+      "id": "021",
+      "entries": [
+        201,
+        210
+      ],
+      "moves": 10,
+      "movedTrackedFiles": 78,
+      "moduleSpecifierEdits": 163,
+      "physicalPathEdits": 48,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 103,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All ten destinations present and old roots absent.",
+      "commit": "ce5f4cd286",
+      "preparedManualRepairs": "approved patch"
+    },
+    {
+      "id": "022",
+      "entries": [
+        211,
+        220
+      ],
+      "moves": 10,
+      "movedTrackedFiles": 78,
+      "moduleSpecifierEdits": 84,
+      "physicalPathEdits": 60,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 64,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All ten destinations present and old roots absent.",
+      "commit": "5aba25b11b",
+      "preparedManualRepairs": "approved patch"
+    },
+    {
+      "id": "023",
+      "entries": [
+        221,
+        230
+      ],
+      "moves": 10,
+      "movedTrackedFiles": 20,
+      "moduleSpecifierEdits": 0,
+      "physicalPathEdits": 2,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 2,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All ten destinations present and old roots absent.",
+      "commit": "ef53e6e5e7",
+      "preparedManualRepairs": "approved patch"
+    },
+    {
+      "id": "024",
+      "entries": [
+        231,
+        480
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 427,
+      "physicalPathEdits": 203,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 324,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All ten destinations present and old roots absent.",
+      "commit": "6e44f065e8"
     }
   ],
   "driverRegressionTests": {
@@ -321,7 +479,7 @@
     "failed": 0
   },
   "driverLint": "Repository ESLint ignores these tool files; warnings disclosed, not counted as a lint pass.",
-  "nextChunk": 17,
+  "nextChunk": 25,
   "skillIdAuthorization": "User explicitly selected 'Rename IDs too (Recommended)' on 2026-12-09: migrate corresponding skill invocation IDs and all activation references with folders, regenerate mirrors, and keep loader checks strict.",
   "finalGates": "Lint, full unit, build and packaging shell gate deferred until ordered moves finish; no completed broad test suite repeated. Docker Linux engine currently unavailable; four changed shell files passed syntax parsing only.",
   "evidence": "Ignored test-results/english-migration/w3-02 contains chunk manifests, per-stage exits and raw logs.",
