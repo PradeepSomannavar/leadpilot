@@ -99,7 +99,7 @@ describe('automatic handoff message to the CUSTOMER (#4363)', () => {
       join(process.cwd(), 'lib/agent-engine/agent/transfer-agent.ts'),
       'utf8',
     );
-    expect(sourceFromExplicit).not.toContain('passagem-do-roteador');
+    expect(sourceFromExplicit).not.toContain('router-handoff');
     expect(sourceFromExplicit).not.toContain('avisarClienteDaTrocaDeAgente');
   });
 

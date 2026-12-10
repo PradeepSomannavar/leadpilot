@@ -185,14 +185,14 @@ describe("weather meter × team ruler (#3534)", () => {
 
   it("the rule is the same as for the shift: both transports read `contacts.tags` and deliver `contactTags`", () => {
     // Shift and drain (`pg` pool).
-    const pg = withoutComments(source("lib", "ai", "eligibility", "consulta-pg.ts"));
+    const pg = withoutComments(source("lib", "ai", "eligibility", "query-pg.ts"));
     expect(pg, "o SQL do turno deixou de trazer a etiqueta interna").toMatch(
       /ct\.tags\s+as contact_tags/,
     );
     expect(pg).toMatch(/contactTags:\s*r\.contact_tags/);
 
     // Climate meter (supabase-js).
-    const sb = withoutComments(source("lib", "ai", "eligibility", "consulta-supabase.ts"));
+    const sb = withoutComments(source("lib", "ai", "eligibility", "query-supabase.ts"));
     expect(sb, "o embed do contato deixou de trazer a etiqueta interna").toMatch(
       /contacts:contact_id\([^)]*\btags\b/,
     );

@@ -291,7 +291,7 @@ describe("the three places that decided alone continue to ask the rule", () => {
   it("the provider route resolves the view by rule, not by column", async () => {
     const source = await read("app/api/v1/ai/providers/route.ts");
     expect(source, "a rota parou de importar a regra").toMatch(
-      /import \{[^}]*supportsImages[^}]*\} from "@\/lib\/ai\/points\/capacidade-em-vigor"/s,
+      /import \{[^}]*supportsImages[^}]*\} from "@\/lib\/ai\/points\/capability-in-effective"/s,
     );
 
     expect(

@@ -95,7 +95,7 @@ describe("custom stylesheet in the root layout", () => {
   it("neither root layout nor this module imports the validator statically", () => {
     for (const file of ["app/layout.tsx", "lib/branding/custom-stylesheet.ts"]) {
       expect(readFileSync(file, "utf8"), file).not.toMatch(
-        /^import[^;]*["'](?:@\/lib\/branding|\.)\/css-personalizado["']/m,
+      /^import[^;]*["'](?:@\/lib\/branding|\.)\/custom-css["']/m,
       );
     }
   });

@@ -188,7 +188,7 @@ describe("the phrase map and the code that emits the reasons cannot diverge", ()
       deleted.length,
       `${deleted.length} motivo(s) com frase que o recibo troca por internal_error:\n` +
         `${describeStopReasonOccurrence(deleted)}\nConserto: acrescente o código a CODIGOS_DAS_ACOES em ` +
-        "lib/automation/resultado-para-recibo.ts.",
+        "lib/automation/result-for-receipt.ts.",
     ).toBe(0);
   });
 

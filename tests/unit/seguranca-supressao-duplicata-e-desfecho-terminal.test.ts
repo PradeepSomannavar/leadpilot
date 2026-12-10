@@ -14,7 +14,7 @@ describe("fixed follow-up has no near-dup gate (decision maintained and document
     expect(followUp).not.toContain("findDuplicate");
     expect(followUp).not.toContain("bodiesSentSinceLastInbound");
     expect(followUp).not.toContain("from './near-dup'");
-    expect(followUp).not.toContain("from './memoria-envio'");
+    expect(followUp).not.toContain("from './memory-send'");
   });
 
   it("the `duplicate_suppressed` outcome no longer exists in type and consumption", () => {

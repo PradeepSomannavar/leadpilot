@@ -132,7 +132,7 @@ type EntryOfBrand = {
 
 const BRAND_FROZEN: Record<string, EntryOfBrand> = {
 
-  "lib/ai/points/pkce-da-assinatura.ts": {
+  "lib/ai/points/subscription-pkce.ts": {
     categoria: "PROTOCOLO",
     motivo:
       "`agent_name_hint` identifica o aplicativo auto-hospedado durante a autorização SIWC da OpenAI; não é o nome apresentado nas telas do CRM. O fluxo de login depende deste identificador de produto.",
