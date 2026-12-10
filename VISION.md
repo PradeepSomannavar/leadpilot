@@ -58,7 +58,7 @@ Feature requests from this community pushed the product in the direction that is
 
 ## Project model (without small print)
 
-- **The software is 100% open source (MIT), complete, with no paid version.** We do not sell subscriptions; Those who install can charge their own customers ([ADR-0004](docs/adr/0004-cobranca-do-revendedor.md)). There is no locked feature.
+- **The software is 100% open source (MIT), complete, with no paid version.** We do not sell subscriptions; Those who install can charge their own customers ([ADR-0004](docs/adr/0004-reseller-billing.md)). There is no locked feature.
 - **Monetization is via infrastructure:** the project is developed in partnership with **HostGator** — the recommended production path is their VPS (datacenter in São Paulo), installed by `hostgator-setup-kit` with 1 command. Subscribing through the partner link supports the project and is cheaper for those who subscribe.
 - **The generic path is never sabotaged:** `docker compose` and the self-host kit work on any VPS. Partnership is the recommended path, never the only one. (Golden rule of sustainable open source: perceived gotcha kills the brand.)
 

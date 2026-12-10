@@ -1,4 +1,4 @@
-import { type Context, assertNoError } from "../semear-demonstracao";
+import { type Context, assertNoError } from "../seed-demo";
 
 export async function seed(c: Context) {
   const r = await c.db.from("platform_smtp_settings").select("smtp_host, from_email, smtp_username, smtp_password_encrypted, from_name").eq("id", 1).maybeSingle();

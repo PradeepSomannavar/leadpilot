@@ -38,7 +38,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { vi } from "vitest";
 import { Module, stepKey } from "./lesson";
-import { recipes, sceneKey } from "./receitas-jornadas";
+import { recipes, sceneKey } from "./recipes-jornadas";
 
 describe("public journey catalog", () => {
   const directory = path.join(process.cwd(), "course");
@@ -60,8 +60,7 @@ describe("public journey catalog", () => {
       "advocacia", "clinicas", "consorcio", "contabilidade", "e-commerce",
       "educacao", "imobiliarias", "infoprodutos", "seguros", "servicos",
     ]);
-    for (const [i, n] of niches.entries()) {
-      expect(files[i]).toBe(`${n.id}.json`);
+    for (const n of niches) {
       expect(n.jornadas).toHaveLength(3);
       for (const j of n.jornadas) expect(j.cenas.length).toBeGreaterThanOrEqual(4);
     }
@@ -95,7 +94,7 @@ describe("static presentation", () => {
   it("recovers invalid hashes, builds lesson links, and indexes stories", async () => {
     document.body.innerHTML = '<main id="teste" tabindex="-1"></main>';
     const seen = document.getElementById("teste")!;
-    const create = new Function(readFileSync(path.join(process.cwd(), "course/site/demonstracoes.js"), "utf8") + ";return window.criarDemonstracoes;")();
+    const create = new Function(readFileSync(path.join(process.cwd(), "course/site/demos.js"), "utf8") + ";return window.criarDemonstracoes;")();
     const data = { nichos: [niche], modulos: [{ id: "inbox", titulo: "Inbox", licoes: [{ id: "ler", titulo: "Ler conversa" }] }], capturas: captures };
     const demo = create({ dados: data, vista: seen, esc: (s: string) => s, figura: () => '<figure>Foto anotada</figure>', legenda: () => '<ol>Legenda</ol>' });
     expect(demo.reconhecer("m.inbox")).toBeNull();

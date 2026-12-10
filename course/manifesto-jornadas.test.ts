@@ -78,16 +78,16 @@ describe("journey recapture with a previous manifest", () => {
 
   it("a CLI failure invalidates subsequent assembly even with the old photo and entry present", () => {
     const f = fixture();
-    const before = f.cli("montar.ts");
+    const before = f.cli("build.ts");
     expect(before.status).toBe(0);
     const previousIndex = readFileSync(path.join(f.saida, "index.html"));
     const capture = f.cli("capture-jornadas.ts", "clinicas-primeira-consulta");
     expect(capture.status).toBe(1);
-    const assembly = f.cli("montar.ts");
+    const assembly = f.cli("build.ts");
     expect(assembly.status).toBe(1);
     expect(assembly.stderr).toMatch(/pendente.*demo-clinicas-primeira-consulta/s);
     expect(readFileSync(path.join(f.saida, "index.html")).equals(previousIndex), "o índice anterior mudou").toBe(true);
-    const partial = f.cli("montar.ts", "inbox");
+    const partial = f.cli("build.ts", "inbox");
     expect(partial.status).toBe(0);
     const html = readFileSync(path.join(f.saida, "index.html"), "utf8");
     const data = JSON.parse(html.match(/<script[^>]+id="dados"[^>]*>(.*?)<\/script>/s)![1]!);
@@ -95,7 +95,7 @@ describe("journey recapture with a previous manifest", () => {
     expect(data.capturas).not.toHaveProperty(action);
     const withoutPreviousEntry = readManifest(f.arquivo);
     delete withoutPreviousEntry.capturas[action]; f.salvar(withoutPreviousEntry);
-    const withoutJourney = f.cli("montar.ts", "inbox");
+    const withoutJourney = f.cli("build.ts", "inbox");
     expect(withoutJourney.status).toBe(0);
   });
 
@@ -103,7 +103,7 @@ describe("journey recapture with a previous manifest", () => {
     const f = fixture();
     f.manifesto.falhas = [failure]; f.salvar(f.manifesto);
     writeFileSync(path.join(f.saida, "index.html"), "índice anterior");
-    const assembly = f.cli("montar.ts");
+    const assembly = f.cli("build.ts");
     expect(assembly.status).toBe(1);
     expect(assembly.stderr).toMatch(/falha nos módulos selecionados/);
     expect(readFileSync(path.join(f.saida, "index.html"), "utf8")).toBe("índice anterior");
@@ -115,15 +115,15 @@ describe("journey recapture with a previous manifest", () => {
     expect(f.manifesto.capturas[key]).toBeDefined();
     const photo = path.join(f.saida, f.manifesto.capturas[key]!.foto);
     const previousPhoto = readFileSync(photo);
-    expect(f.cli("montar.ts", "agenda").status).toBe(0);
+    expect(f.cli("build.ts", "agenda").status).toBe(0);
     const previousIndex = readFileSync(path.join(f.saida, "index.html"));
     f.manifesto.falhas = [key]; f.salvar(f.manifesto);
-    const assembly = f.cli("montar.ts", "agenda");
+    const assembly = f.cli("build.ts", "agenda");
     expect(assembly.status).toBe(1);
     expect(assembly.stderr).toMatch(/capturas com falha nos módulos selecionados: agenda/);
     expect(readFileSync(photo)).toEqual(previousPhoto);
     expect(readFileSync(path.join(f.saida, "index.html")).equals(previousIndex), "o índice anterior mudou").toBe(true);
-    const otherSlice = f.cli("montar.ts", "inbox");
+    const otherSlice = f.cli("build.ts", "inbox");
     expect(otherSlice.status).toBe(0);
     const html = readFileSync(path.join(f.saida, "index.html"), "utf8");
     const data = JSON.parse(html.match(/<script[^>]+id="dados"[^>]*>(.*?)<\/script>/s)![1]!);
@@ -152,13 +152,13 @@ describe("journey recapture with a previous manifest", () => {
       expect(readManifest(f.arquivo)).toEqual(after);
     }
     writeFileSync(path.join(f.saida, "index.html"), "índice anterior à falha da segunda cena");
-    expect(f.cli("montar.ts").status).toBe(1);
+    expect(f.cli("build.ts").status).toBe(1);
     expect(readFileSync(path.join(f.saida, "index.html"), "utf8")).toBe("índice anterior à falha da segunda cena");
     for (const key of selected.slice(1)) await register(key, async () => ({ ...f.manifesto.capturas[key]!, versao: "2.0.0" }));
     expect(readManifest(f.arquivo).falhas).toEqual([outsideOfSlice]);
     const clinics = JSON.parse(readFileSync(path.join(f.pasta, "course/demos/clinics.json"), "utf8"));
     const story = clinics.jornadas.find((j: { id: string }) => j.id === "clinicas-primeira-consulta");
-    const assembly = f.cli("montar.ts", ...story.montagem.map((r: { modulo: string }) => r.modulo));
+    const assembly = f.cli("build.ts", ...story.montagem.map((r: { modulo: string }) => r.modulo));
     expect(assembly.status).toBe(0);
     f.salvar({ ...readManifest(f.arquivo), falhas: [...lessonFailures, outsideOfSlice] });
     const otherRun = openRunManifest(f.arquivo, [first]);
@@ -177,7 +177,7 @@ describe("journey recapture with a previous manifest", () => {
     expect(runFailures).toEqual([]);
     expect(readManifest(f.arquivo).falhas).toEqual([outsideOfSlice, ...selected]);
     writeFileSync(path.join(f.saida, "index.html"), "índice antes da rodada de lições");
-    const assembly = f.cli("montar.ts");
+    const assembly = f.cli("build.ts");
     expect(assembly.status).toBe(1);
     expect(assembly.stderr).toMatch(/pendente.*demo-clinicas-primeira-consulta/s);
     expect(readFileSync(path.join(f.saida, "index.html"), "utf8")).toBe("índice antes da rodada de lições");

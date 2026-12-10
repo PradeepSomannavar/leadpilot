@@ -304,7 +304,7 @@ From the campaign dashboard:
    Administrator compares campaigns in four modes and sees the effect of the strategy. **Debt
    declarada:** spam reports and bans do not reach the system (WhatsApp does not notify you), so the
    tie measures what can be measured, not the entire risk.
-10. **Map:** `docs/architecture/prospeccao-nativa.architecture.json` wins the piece
+10. **Map:** `docs/architecture/native-prospecting.architecture.json` wins the piece
     `saida-configuravel` with edges `inbound-turn → saida-configuravel`,
     `followup-turn → saida-configuravel`, `saida-configuravel → prospecting_candidates`.
 
@@ -340,7 +340,7 @@ offered). Repeat for the 3rd (**[removed by decision of the maintainer (doc 170 
   `secao: adicionado`, title "Prospecting lets you choose when to offer the option to stop
   receber: in the 1st, 2nd or 3rd message, or don't offer." `pnpm release:conferir`.
   (Entered: "… in the 1st or 2nd message" — 3rd **[removed by maintainer's decision (doc 170 = B, 20/10): only 1st and 2nd]**; not offering **[not implemented in this PR; depends on maintainer's decision]**.)
-- `docs/features/prospeccao-nativa.md`: paragraph of modes, acceptance and edge cases.
+- `docs/features/native-prospecting.md`: paragraph of modes, acceptance and edge cases.
 - Destination declared in the PR: **core** — without anyone touching the radio, the common operation continues
   identical.
 - **Commits separated by mode**, so that screening can accept one part and discuss another: (1)

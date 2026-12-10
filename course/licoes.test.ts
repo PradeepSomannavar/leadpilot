@@ -9,7 +9,7 @@ import { NAV_CATALOG } from "@/lib/navigation/catalogo";
 import { LESSON_FILE_OF_MODULE, Module, stepKey } from "./lesson";
 import { boxInScreenshot } from "./geometria";
 import { adminMenu } from "./menu-do-admin";
-import { requireLocalDatabase, validateExtraOrganizations } from "./seguranca";
+import { requireLocalDatabase, validateExtraOrganizations } from "./security";
 
 const DIRECTORY = path.join(__dirname, "lessons");
 const files = readdirSync(DIRECTORY).filter((f) => f.endsWith(".json"));

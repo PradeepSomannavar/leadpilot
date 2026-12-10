@@ -1,4 +1,4 @@
-import { type Context, timeAgo, assertNoError } from "../semear-demonstracao";
+import { type Context, timeAgo, assertNoError } from "../seed-demo";
 
 const id = (prefix: string, n: number) => `${prefix}-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const contact = (n: number) => id("be3a0000", n);

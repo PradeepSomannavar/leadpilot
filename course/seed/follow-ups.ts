@@ -1,5 +1,5 @@
 import { FOLLOWUP_TEMPLATES } from "../../lib/followup/templates";
-import { type Context, contactId, conversationId, requireValue, timeAgo, assertNoError } from "../semear-demonstracao";
+import { type Context, contactId, conversationId, requireValue, timeAgo, assertNoError } from "../seed-demo";
 
 const flowId = (n: number) => `be300000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const enrollmentId = (n: number) => `be320000-0000-4000-8000-${String(n).padStart(12, "0")}`;

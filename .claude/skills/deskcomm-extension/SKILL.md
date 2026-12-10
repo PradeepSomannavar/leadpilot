@@ -3,7 +3,7 @@ name: deskcomm-extension
 description: 'Guide to creating a DeskcommCRM extension — a declarative package — instead of opening a core PR. ALWAYS use when someone wants to create an extension, plugin, module, theme, or niche integration (barber shop ledger, commission, loyalty, clinic workflow, a field for one use case), asks "is this core or an extension?", "how do I publish to the catalog?", "can I add a screen for my industry?", or triage asks them to turn a niche PR into an extension. Provides routing criteria, the package contract field by field with a valid example, what extensions CANNOT do today (no code, tables, screens, menus, or AI tools), and the submission process with human review.'
 metadata:
   publico: niche contributor, agency, package author
-  lei: docs/doctrine/extensoes.md
+  lei: docs/doctrine/extensions.md
 ---
 
 # Create a DeskcommCRM extension
@@ -14,7 +14,7 @@ core must remain useful with **zero** extensions: that keeps the product generic
 room to grow. This guide is for people referred here by triage and for anyone who already knows
 they want to create a package.
 
-The doctrine is [`docs/doctrine/extensoes.md`](../../../docs/doctrine/extensoes.md). The current
+The doctrine is [`docs/doctrine/extensions.md`](../../../docs/doctrine/extensions.md). The current
 contract is defined in `lib/extensions/manifest.ts` and `lib/extensions/capacidades.ts`. If this
 guide and the code disagree, the code is correct — and every number here comes with the command
 that verifies it.
@@ -154,7 +154,7 @@ admitted through the UI. A PR is only needed to join the official catalog.
 This applies to most good ideas, and an honest answer is more useful than a pleasant redirect. In order:
 
 1. **Does it need to store data, have its own screen, or appear in the menu?** The path is a native
-   module under [ADR-0002](../../../docs/adr/0002-tabelas-de-modulo-num-banco-so.md) — tables created by a
+   module under [ADR-0002](../../../docs/adr/0002-tables-of-module-in-a-database-only.md) — tables created by a
    provisioning function when the module is installed on the instance. It was **accepted on
    2026-09-17 and has not yet been implemented**. There is no date, and this guide will not invent one.
 2. **Is part of your work generic and already used by the core?** That part can follow the normal

@@ -170,7 +170,7 @@ Parser/hostile network validations; real bank for RLS/RBAC, replay/revision, lat
 | Where is it configured? | `InstalledExtensionCard` allows you to activate, deactivate, change density and description; `fn_extensions_configure` checks paper, organization and review. |
 | What is the AI ↔ human continuity? | This profile only displays text and opens an existing screen. Does not create new AI, handoff, dispatch, or authority tools; These integrations belong to the following milestones. |
 | What changes when there is an error? | The operation saves failure/cancellation or remains reconcilable; management re-reads the receipt and advises to correct the catalog/file before placing a new order. It does not repeat an uncertain effect or alter another organization. A defective published version is returned via undo, without relying on the catalog, or leaves all organizations via removal; each disconnected organization sees the reason in the audit itself and in the "Was active until…" card. |
-| Where is the map? | `docs/architecture/extensoes-declarativas.architecture.json` connects intake, download, persistence, configuration, hub, Tasks, receipts and auditing. Your state separates implementation from completed tests. |
+| Where is the map? | `docs/architecture/extensions-declarativas.architecture.json` connects intake, download, persistence, configuration, hub, Tasks, receipts and auditing. Your state separates implementation from completed tests. |
 
 These responses identify the implemented code; acceptance of their journeys depends on the evidence recorded in PROG-021.
 

@@ -474,7 +474,7 @@ The number leaves here on purpose — number gets old, command doesn’t:
 - **Rule**: GIVEN any action that consumes resources (message sent/received, LLM call, storage usage); WHEN occurs; THEN entry at `usage_events` with `tenant_id`, `metric_type`, `quantity`, `cost_cents` (calculated), `recorded_at`.
 - **Enforcement**: Workers for each subsystem (WhatsApp send/recv, IA invocation, storage upload).
 - **Exception**: None.
-- **Status**: **not built.** Table `usage_events` does not exist (`grep -c usage_events supabase/baseline.sql`). The cost per organization that exists is that of AI, at `llm_calls.cost_cents` (B-02). The reseller charge ([ADR-0004](../adr/0004-cobranca-do-revendedor.md)) charges a fixed plan, not consumption, and does not depend on this rule; for the agent operator, the decided unit is retainer, not consumption (`docs/doctrine/operacao-de-agentes.md` §0).
+- **Status**: **not built.** Table `usage_events` does not exist (`grep -c usage_events supabase/baseline.sql`). The cost per organization that exists is that of AI, at `llm_calls.cost_cents` (B-02). The reseller charge ([ADR-0004](../adr/0004-cobranca-do-revendedor.md)) charges a fixed plan, not consumption, and does not depend on this rule; for the agent operator, the decided unit is retainer, not consumption (`docs/doctrine/agents-operations.md` §0).
 
 ### B-02 — AI cost is prorated per tenant
 - **Origin**: Sub-PRD 05 §3.9 + IA-10

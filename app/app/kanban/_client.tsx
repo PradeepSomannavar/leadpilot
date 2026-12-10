@@ -299,7 +299,7 @@ export function PipelinesClient({
 
                   {/*
                     `AlertDialog`, e não `Card`: é o padrão que
-                    `docs/doctrine/destrutivo-pede-confirmacao.md` (§Como aplicar)
+                    `docs/doctrine/destructive-requests-confirmation.md` (§Como aplicar)
                     fixa para o clique que apaga, o mesmo do quadro
                     (`KanbanCardActions`). O `Card` avisava, mas o foco ficava
                     solto na página e o leitor de tela continuava lendo a lista

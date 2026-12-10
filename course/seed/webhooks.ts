@@ -1,4 +1,4 @@
-import { type Context, requireValue, timeAgo, assertNoError } from "../semear-demonstracao";
+import { type Context, requireValue, timeAgo, assertNoError } from "../seed-demo";
 
 const uuid = (prefix: string) => (n: number) => `${prefix}-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const sourceId = uuid("0e0b0000");

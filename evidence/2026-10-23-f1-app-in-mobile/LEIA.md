@@ -14,7 +14,7 @@ the device's personal home screen and the address bar.
 
 ## What these photos DO NOT show
 
-The F1 ready criteria in [ADR-0006](../../docs/adr/0006-app-no-celular-e-a-pwa-do-mesmo-next.md#fases)
+The F1 ready criteria in [ADR-0006](../../docs/adr/0006-app-in-mobile-and-to-pwa-of-same-next.md#fases)
 Orders more than the photos show. The items below depend solely on the owner's statement:
 
 - **Real Android:** no photos.

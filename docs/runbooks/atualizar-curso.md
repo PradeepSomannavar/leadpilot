@@ -2,11 +2,11 @@
 
 `/deskcomm-course` conducts maintenance in the Claude or Codex session: reads changes, reviews
 material, fix selectors, capture the real app and prepare for publication. The program
-`course/planejar-atualizacao.ts` does deterministic screening; it doesn't call models, it doesn't open the
+`course/plan-update.ts` does deterministic screening; it doesn't call models, it doesn't open the
 app and does not publish. There is no daemon or additional AI charge implied.
 
 **CONFIRMED:** lessons in `course/lessons/*.json`, itineraries in `course/demos/*.json`,
-capturers at `course/capture.ts` and `course/capture-jornadas.ts`, assembly at `course/montar.ts`.
+capturers at `course/capture.ts` and `course/capture-jornadas.ts`, assembly at `course/build.ts`.
 The public site belongs to **melgarafael/deskcomm-site**, in another clone/PR. The canonical source of
 skill lives in `.agents/skills/deskcomm-course/`; `pnpm skills:sync` generates the Claude mirror.
 `scripts/instalar-guias.sh` installs the `deskcomm-*` guides for Claude and Codex.
@@ -36,14 +36,14 @@ The versioned public receipt has this contract (the values below are examples, n
 }
 ```
 
-`course/publicacao.json` only progresses after checking the site's deployment. Compare this receipt with the
+`course/publication.json` only progresses after checking the site's deployment. Compare this receipt with the
 effective publication before relying on it; the planner validates its Git format and history, not
 check accommodation. A photo's date and release tag do not prove the latest content
 published. `package.json` is not the product version either.
 
 ```bash
-pnpm exec tsx course/planejar-atualizacao.ts --help
-pnpm exec tsx course/planejar-atualizacao.ts --head HEAD --saida curso/saida/plano-atualizacao.json
+pnpm exec tsx course/plan-update.ts --help
+pnpm exec tsx course/plan-update.ts --head HEAD --saida curso/saida/plano-atualizacao.json
 ```
 
 Options: `--head <ref>` chooses the font; `--idioma pt-BR` / `--idioma es` can be repeated;
@@ -146,8 +146,8 @@ present, `course/spanish-alvos.json`; New fictional phrase also needs explicit t
 Example of a candidate class, in Spanish, using the existing capturers API:
 
 ```bash
-CURSO_IDIOMA=es pnpm exec tsx --env-file=.env.e2e course/semear-demonstracao.ts agenda
-CURSO_IDIOMA=es CURSO_SAIDA=curso/saida/es CURSO_URL=http://127.0.0.1:3460 CURSO_ANTES_DA_LICAO='pnpm exec tsx --env-file=.env.e2e course/semear-demonstracao.ts agenda' pnpm exec tsx --env-file=.env.e2e course/capture.ts agenda conhecendo-a-agenda
+CURSO_IDIOMA=es pnpm exec tsx --env-file=.env.e2e course/seed-demo.ts agenda
+CURSO_IDIOMA=es CURSO_SAIDA=curso/saida/es CURSO_URL=http://127.0.0.1:3460 CURSO_ANTES_DA_LICAO='pnpm exec tsx --env-file=.env.e2e course/seed-demo.ts agenda' pnpm exec tsx --env-file=.env.e2e course/capture.ts agenda conhecendo-a-agenda
 ```
 
 Confirm the **real version of the photographed app** and set `CURSO_VERSAO_FOTOS` before capturing;
@@ -165,7 +165,7 @@ course, never from unreliable text. It restores the state before each class with
 Related journeys are a capture of their own, as their itineraries seed/evolve the scenario:
 
 The story `e-commerce-consultar-pedido` requires the real fictional source of orders, prepared
-by `course/preparar-fonte-loja.ts` according to [the reproduction of the days](../testing/curso-em-acao.md).
+by `course/prepare-source-store.ts` according to [the reproduction of the days](../testing/curso-em-acao.md).
 Use the Postgres **from the bench** at `SUPABASE_DB_URL`, a IPv4 LAN reachable by the app at
 `CURSO_FONTE_HOST` and your port at `CURSO_FONTE_PORT`; preserve destination and destination guards
 helper ownership. The connection must exist in the active organization before capture. The sources
@@ -196,8 +196,8 @@ rename an old photo as current. A newly added language always requires its own p
 After capture, mount each language:
 
 ```bash
-CURSO_IDIOMA=pt-BR CURSO_SAIDA=curso/saida CURSO_BASE=/curso/ pnpm exec tsx course/montar.ts
-CURSO_IDIOMA=es CURSO_SAIDA=curso/saida/es CURSO_BASE=/es/curso/ pnpm exec tsx course/montar.ts
+CURSO_IDIOMA=pt-BR CURSO_SAIDA=curso/saida CURSO_BASE=/curso/ pnpm exec tsx course/build.ts
+CURSO_IDIOMA=es CURSO_SAIDA=curso/saida/es CURSO_BASE=/es/curso/ pnpm exec tsx course/build.ts
 pnpm exec vitest run course/update.test.ts
 ```
 
@@ -269,7 +269,7 @@ resolve the faults. Follow the publication authorization already given in the se
 merge/deploy, leave the PRs and previews ready for review as the last step.
 
 After the approved deployment, check out `/curso/` and `/es/curso/`, the images and a class/journey
-representative across the screen, including the changed points. Only then move forward `course/publicacao.json`
+representative across the screen, including the changed points. Only then move forward `course/publication.json`
 in PR, with exact `commit_fonte` of the source taught, languages actually completed, actual date and
 `site_commit` published. The commit that writes the receipt comes after the source and does not require recapture
 by itself. Do not advance the receipt in partial capture, unpublished preview or failed attempt.

@@ -1,6 +1,6 @@
 # Core or extension — the rule, and both sides of it
 
-The law is [`docs/doctrine/extensoes.md`](../../../../docs/doctrine/extensoes.md). Here it is
+The law is [`docs/doctrine/extensions.md`](../../../../docs/doctrine/extensions.md). Here it is
 applied, with examples on both sides, because the rule is short and its application is what deceives.
 
 ## The deciding question
@@ -64,7 +64,7 @@ This is the most frequent case today, and an honest answer matters more than the
 The declarative package that exists has **no table, screen, menu, or code**. Ledger, commission, and
 loyalty are extensions by the rule and **cannot be built as a package today** — they need to store
 data. Their path is the native module from
-[ADR-0002](../../../../docs/adr/0002-tabelas-de-modulo-num-banco-so.md), accepted on 2026-09-17 and
+[ADR-0002](../../../../docs/adr/0002-tables-of-module-in-a-database-only.md), accepted on 2026-09-17 and
 **not yet built**. There is no date, and this guide does not invent one.
 
 The doctrine anticipates exactly this situation: *"while the platform is being built, 'extension' is a

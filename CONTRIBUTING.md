@@ -87,7 +87,7 @@ When finishing an epic:
 5. **Touched an authority document?** Fix the state claims **of that** document —
    the ones saying what is active, what is missing, what points where. Do not go hunting in the
    others: the debt decays by itself if nobody feeds it. Measured findings, with the command for each,
-   in [`docs/audits/2026-08-14-afirmacoes-de-estado.md`](docs/audits/2026-08-14-afirmacoes-de-estado.md).
+   in [`docs/audits/2026-08-14-state-claims.md`](docs/audits/2026-08-14-state-claims.md).
 
 6. CI must pass before merge. Required: `verify`, `invariants` (RLS isolation),
 `build-and-size`, `e2e` and `imagens-ok`.

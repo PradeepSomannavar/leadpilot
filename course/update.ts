@@ -1,7 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { z } from "zod";
 
-import { MODULE_OF_LESSON_FILE } from "./lesson";
+import { MODULE_OF_LESSON_FILE, MODULE_OF_SEED_FILE } from "./lesson";
 
 const Language = z.enum(["pt-BR", "es"]);
 export type PlanLanguage = z.infer<typeof Language>;
@@ -101,7 +101,7 @@ function withoutDirectVisualImpact(file: string): boolean {
     || /\.(test|spec)\.[cm]?[jt]sx?$/.test(file)
     || /^(docs|evidence|\.changes|\.github|\.agents|\.claude)\//.test(file)
     || /^(README|CHANGELOG|CLAUDE|AGENTS)\.md$/.test(file)
-    || /^course\/(saida\/|publicacao\.json$|atualizacao\.ts$|planejar-atualizacao\.ts$)/.test(file);
+    || /^course\/(saida\/|publication\.json$|update\.ts$|plan-update\.ts$)/.test(file);
 }
 
 export function planUpdate(options: {
@@ -119,11 +119,11 @@ export function planUpdate(options: {
   let published: PlanLanguage[] = [];
   const fullRun: string[] = [];
   let incompleteReceipt = false;
-  const courseFiles = git(repository, ["ls-tree", "-z", "--name-only", head, "--", "course/publicacao.json"]);
+  const courseFiles = git(repository, ["ls-tree", "-z", "--name-only", head, "--", "course/publication.json"]);
   if (courseFiles) {
     let publication: z.infer<typeof Publication> | undefined;
     try {
-      const result = Publication.safeParse(readCommitJson(repository, head, "course/publicacao.json"));
+      const result = Publication.safeParse(readCommitJson(repository, head, "course/publication.json"));
       if (result.success) publication = result.data;
       else incompleteReceipt = true;
     } catch { incompleteReceipt = true; }
@@ -179,7 +179,7 @@ export function planUpdate(options: {
     if (withoutDirectVisualImpact(file)) { withoutImpact.push(file); continue; }
     const courseModule = /^course\/(?:lessons\/([^/]+)\.json|seed\/([^/]+)\.ts)$/.exec(file);
     const moduleFile = courseModule?.[1] ?? courseModule?.[2];
-    const mod = moduleFile && modules.find((m) => m.id === (MODULE_OF_LESSON_FILE[moduleFile] ?? moduleFile));
+    const mod = moduleFile && modules.find((m) => m.id === (MODULE_OF_SEED_FILE[moduleFile] ?? MODULE_OF_LESSON_FILE[moduleFile] ?? moduleFile));
     if (mod) {
       select(mod, { arquivo: file, motivo: "Lição ou semente do próprio módulo mudou; revisar todas as suas aulas." });
       continue;

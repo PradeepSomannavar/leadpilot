@@ -1,7 +1,7 @@
 import pg from "pg";
 
-import type { Context } from "../semear-demonstracao";
-import { requireLocalDatabase } from "../seguranca";
+import type { Context } from "../seed-demo";
+import { requireLocalDatabase } from "../security";
 
 export async function seed(c: Context) {
   const url = requireLocalDatabase(process.env.SUPABASE_DB_URL);

@@ -13,7 +13,7 @@
 -- O relatório sai por `/api/v1/reports/financeiro`, e a função tem `grant` para
 -- `authenticated` — qualquer sessão a chama por RPC. Mudar a forma ou o
 -- significado de `faturado_cents` numa minor quebraria quem já lê o campo
--- (docs/doctrine/versionamento.md). Então esta migration é ADITIVA:
+-- (docs/doctrine/versioning.md). Então esta migration é ADITIVA:
 --
 --   - assinatura, `returns jsonb`, `stable`, INVOKER, `search_path` e grants
 --     ficam iguais aos da 0356;

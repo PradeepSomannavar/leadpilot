@@ -4,9 +4,9 @@ import { runInContext } from "node:vm";
 import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
 
-const page = readFileSync("course/site/pagina.html", "utf8");
+const page = readFileSync("course/site/page.html", "utf8");
 const app = readFileSync("course/site/app.js", "utf8");
-const demos = readFileSync("course/site/demonstracoes.js", "utf8");
+const demos = readFileSync("course/site/demos.js", "utf8");
 const windows: JSDOM[] = [];
 
 interface Options {

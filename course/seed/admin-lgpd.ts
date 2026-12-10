@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { computeRiskLevel, type RiskLevel } from "../../lib/lgpd/balde-de-sla";
 import { computeDueAt } from "../../lib/lgpd/sla";
-import { type Context, timeAgo, assertNoError } from "../semear-demonstracao";
+import { type Context, timeAgo, assertNoError } from "../seed-demo";
 import { seed as semearPedidosDaClinica } from "./lgpd";
 
 export const ORG = {

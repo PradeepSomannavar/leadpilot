@@ -1,6 +1,6 @@
 # THE NUMBER: how many % of shifts leak internal jargon
 
-> Step 1 of the mat from [`docs/doctrine/separacao-fala-e-operacao.md`](../../../docs/doctrine/separacao-fala-e-operacao.md):
+> Step 1 of the mat from [`docs/doctrine/separacao-utterance-and-operations.md`](../../../docs/doctrine/separacao-utterance-and-operations.md):
 > *"Leak gate in before-send. […] Deliver the real problem number today.
 > **Signal of success: knowing how many % of shifts leak.**"*
 >

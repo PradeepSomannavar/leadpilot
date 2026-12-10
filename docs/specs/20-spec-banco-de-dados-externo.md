@@ -3,7 +3,7 @@
 Autoria: **@vgamkt**, written for PR #1130. It arrived at `main` in two cuts:
 core, API and screen first (#1372); the **agent tools** later (see the
 own section below). Living map:
-`docs/architecture/banco-de-dados-externo.architecture.json`.
+`docs/architecture/external-data-database.architecture.json`.
 
 Numbered `18` at origin; `18` and `19` were already from other specs in `main`.
 

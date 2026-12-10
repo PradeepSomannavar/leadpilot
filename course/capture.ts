@@ -12,8 +12,8 @@ import {
   outputDirectory,
   interfaceText,
 } from "./language";
-import { openRunManifest } from "./manifesto";
-import { requireLocalHttp } from "./seguranca";
+import { openRunManifest } from "./manifest";
+import { requireLocalHttp } from "./security";
 import { type Action, type Target, LESSON_FILE_OF_MODULE, Module, stepKey } from "./lesson";
 
 const ROOT = path.dirname(new URL(import.meta.url).pathname);

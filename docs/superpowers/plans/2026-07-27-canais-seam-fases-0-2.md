@@ -4,7 +4,7 @@
 
 **Goal:** Open the channel seam in DeskcommCRM — declarative capabilities, WAHA as the first adapter, `provider` in the schema and anti-leak lint — **without changing a single behavior visible to the user**.
 
-**Architecture:** Features stop knowing providers and start asking **capabilities** (`lib/channels/capabilities.ts`). The WAHA becomes the first `ChannelAdapter`; all business logic (pacing, window, gates) is outside the adapters. The existing `before_send` chain gains capability awareness without changing order or behavior version. See the doctrine at `docs/doctrine/restricao-de-canal.md`.
+**Architecture:** Features stop knowing providers and start asking **capabilities** (`lib/channels/capabilities.ts`). The WAHA becomes the first `ChannelAdapter`; all business logic (pacing, window, gates) is outside the adapters. The existing `before_send` chain gains capability awareness without changing order or behavior version. See the doctrine at `docs/doctrine/channel-restriction.md`.
 
 **Tech Stack:** Next.js 16 App Router, TypeScript 6 strict, Vitest (`npm run test:unit`), Playwright (`npm run test:e2e`), Supabase/Postgres with RLS.
 
@@ -163,7 +163,7 @@ git commit -m "test(canais): baseline de regressão da jornada WAHA antes do sea
 - Consumes: `PacingKnobs` from `lib/agent-engine/pacing/defaults.ts` (unchanged).
 - Produces: `PacingInput` gets the **optional** field `banRisk?: boolean` (default `true`). Task 5 passes `caps.banRisk` here.
 
-> **Design decision:** we did not separate `PacingKnobs` into two types. A flag in `decidePacing` + the test below delivers the same invariant with 1/5 the diff — and smaller diff is less conflict with the other active sessions in the repo. The invariant is the test, not the form (see `docs/doctrine/restricao-de-canal.md`, invariant 3).
+> **Design decision:** we did not separate `PacingKnobs` into two types. A flag in `decidePacing` + the test below delivers the same invariant with 1/5 the diff — and smaller diff is less conflict with the other active sessions in the repo. The invariant is the test, not the form (see `docs/doctrine/channel-restriction.md`, invariant 3).
 
 - [ ] **Step 1: Write the test that fails**
 
@@ -986,4 +986,4 @@ Each one becomes its own file at `docs/superpowers/plans/`, written **after** th
 - **Phase 3a** — `deriveTemplateContract` + sync via webhook + template screen. *Blocks 3b: the contract must exist before the sender.*
 - **Phase 3b** — adapter Meta Cloud (send + webhook + media), hand-pasted BYO credentials. **Requires external resource:** App Meta + trial number + public webhook URL.
 - **Phase 4** — gate `messaging-window`, template fallback in follow-up, template proposal by the agent.
-- **Phase 5 — credential per session, with screen** (NOT Embedded Signup; see `docs/doctrine/restricao-de-canal.md`, section "Embedded Signup does not fit in self-host").
+- **Phase 5 — credential per session, with screen** (NOT Embedded Signup; see `docs/doctrine/channel-restriction.md`, section "Embedded Signup does not fit in self-host").

@@ -109,7 +109,7 @@ calling the tool directly), include both measurements in the PR, and count the c
 only when they **agree**. Agent passes while the tool fails means you measured the model's ability
 to compensate for the tool; the defect remains. This happened with `"quero 2 iphone 15"` (#476),
 which passed a suite expected to catch it. The rule is in
-[`docs/doctrine/prova-em-par.md`](../../../../docs/doctrine/prova-em-par.md). The pair **does not**
+[`docs/doctrine/paired-verification.md`](../../../../docs/doctrine/paired-verification.md). The pair **does not**
 replace proof through the screen.
 
 ### New e2e spec

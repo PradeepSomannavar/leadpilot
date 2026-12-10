@@ -4,7 +4,7 @@ Measured against the real Graph API on 2026-07-28. WABA test `2434045433735175`,
 number `+1 555-632-0979` (`1103328999528818`), registered recipient.
 
 Contexto: validates the design of `lib/channels/meta/template-contract.ts` and the
-"rule that kills mismatch" in `docs/doctrine/restricao-de-canal.md`.
+"rule that kills mismatch" in `docs/doctrine/channel-restriction.md`.
 
 | # | Shipping | Result |
 |---|---|---|

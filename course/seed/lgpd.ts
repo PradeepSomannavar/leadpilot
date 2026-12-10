@@ -1,6 +1,6 @@
 import { computeSlaBucket } from "../../lib/lgpd/balde-de-sla";
 import { computeDueAt } from "../../lib/lgpd/sla";
-import { type Context, contactId, requireValue, timeAgo, assertNoError } from "../semear-demonstracao";
+import { type Context, contactId, requireValue, timeAgo, assertNoError } from "../seed-demo";
 
 export const REQUEST = {
   julianaExclusao: "7c41e9a2-5b10-4d3e-9f21-be7000000001",

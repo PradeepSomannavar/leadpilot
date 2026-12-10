@@ -1,4 +1,4 @@
-import { type Context, requireValue, timeAgo, assertNoError } from "../semear-demonstracao";
+import { type Context, requireValue, timeAgo, assertNoError } from "../seed-demo";
 
 const contact = (n: number) => `7a900000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const deal = (n: number) => `7a910000-0000-4000-8000-${String(n).padStart(12, "0")}`;

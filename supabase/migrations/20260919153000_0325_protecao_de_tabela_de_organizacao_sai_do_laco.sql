@@ -2,7 +2,7 @@
 -- SEM PARÂMETRO — o mecanismo que a ADR-0002 (D5) exige para que uma tabela
 -- criada DEPOIS do baseline nasça protegida.
 --
--- Lei: docs/adr/0002-tabelas-de-modulo-num-banco-so.md, decisão D5:
+-- Lei: docs/adr/0002-tables-of-module-in-a-database-only.md, decisão D5:
 --   "Essas rotinas saem do laço do baseline para funções sem parâmetro,
 --    chamadas pelo baseline e pela provisionadora."
 --

@@ -1,6 +1,6 @@
 # Spec 16 — The three roles of the agent
 
-> Executes [`docs/doctrine/separacao-fala-e-operacao.md`](../doctrine/separacao-fala-e-operacao.md),
+> Executes [`docs/doctrine/separacao-utterance-and-operations.md`](../doctrine/separacao-fala-e-operacao.md),
 > now with the number measured and product decisions closed.
 > Sister doctrine: [`sistema-vivo.md`](../doctrine/sistema-vivo.md).
 >

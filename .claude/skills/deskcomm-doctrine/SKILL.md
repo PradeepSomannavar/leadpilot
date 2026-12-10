@@ -57,7 +57,7 @@ If the user journey you tested passes through an **AI agent**, a passing agent t
 the underlying layer works. Every acceptance case that passes through the agent **must be paired**
 with a direct measurement of the tool, using the **same raw text**. The pair is the unit, and both
 measurements count only when they agree. If they disagree, you measured the model. The rule is in
-[`docs/doctrine/prova-em-par.md`](../../../docs/doctrine/prova-em-par.md).
+[`docs/doctrine/paired-verification.md`](../../../docs/doctrine/paired-verification.md).
 
 ## Non-goals
 

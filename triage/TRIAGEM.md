@@ -147,8 +147,8 @@ latency that it exists to kill.
 ## 2-bis. Change target — core, extension, or both
 
 For a change in behavior, record the destination and reason before reconciliation. The law
-is the [extensions doctrine](../docs/doctrine/extensoes.md) (DoD item 18); the criterion was
-approved in PROG-017, section 2 (internal decision document, outside the public repository; the ruler that applies to PR is in [`docs/doctrine/extensoes.md`](../docs/doctrine/extensoes.md)).
+is the [extensions doctrine](../docs/doctrine/extensions.md) (DoD item 18); the criterion was
+approved in PROG-017, section 2 (internal decision document, outside the public repository; the ruler that applies to PR is in [`docs/doctrine/extensions.md`](../docs/doctrine/extensions.md)).
 The core must remain useful with zero extensions; niches can add capabilities without
 determine the operation of all facilities.
 
@@ -1341,7 +1341,7 @@ in ~100% and no one had added: the e2e at 30m00s of 30m, and the `verify` at 15m
 repository: no customer VPS receives it, ever. Screening until the merge and leaving leaves the work
 of the contributor halfway — it stays in the repo, and the client continues with the defect.
 
-The law is [`docs/doctrine/versionamento.md`](../docs/doctrine/versionamento.md). What changes for you:
+The law is [`docs/doctrine/versioning.md`](../docs/doctrine/versioning.md). What changes for you:
 
 ### O fragmento é bloqueador, e você o escreve quando falta
 
@@ -1452,7 +1452,7 @@ court disapproves the entire release. Escalate to maintainer instead of investig
 10 minutes and read `CHANGELOG.md` by `raw.githubusercontent.com`, who keeps another 5: the version
 appears in up to ~15 min, and it is the access itself that schedules the regeneration. Therefore the step of
 `release.yml` repeats the probe 35 times with one minute in between — not two. If it persists later
-Furthermore, the investigation order is at `docs/doctrine/versionamento.md` (section "The Showcase").
+Furthermore, the investigation order is at `docs/doctrine/versioning.md` (section "The Showcase").
 
 The `grep -c` is on purpose: it counts, and to count it reads the entire entry. A `grep -q` in place
 comes out at the first wedding, the `curl` on the other side of the pipe takes EPIPE and gives up — and the version
@@ -1576,7 +1576,7 @@ What **doesn't** change when she passes, because she wasn't the one holding it:
 - **No UI enters without screen proof.** DoD 12. And when the path passes through an AI agent, the
   screen alone does not close: the case of acceptance measures the **par** (screen by agent + tool called
   direct, with the same raw text), and disagreement between the two means that the model was measured, not
-  the tool — the defect remains where it was (law at `docs/doctrine/prova-em-par.md`, #489).
+  the tool — the defect remains where it was (law at `docs/doctrine/paired-verification.md`, #489).
 - **No PR is closed silently.** Closing is the only truly irreversible action for the
   contributor — his code survives in a fork, but his willingness to contribute again does not.
   Every closing comes with a written reason and credit for what he got right. When there is what

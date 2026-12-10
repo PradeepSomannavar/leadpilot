@@ -103,7 +103,7 @@ The menu and code take precedence over this file; to see subsequent changes, use
 
 - **Self-repairing database** — The baseline reapplies automatically without breaking a clone with existing data. _(since 1.0.0)_
 
-### Kit: desinstalar_docker.sh
+### Kit: uninstall_docker.sh
 
 - **Clean uninstall** — The script removes only the project's containers, volumes, and networks, after confirmation. _(since 1.39.0)_
 

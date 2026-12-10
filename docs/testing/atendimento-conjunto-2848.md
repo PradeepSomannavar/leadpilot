@@ -26,6 +26,6 @@ The entire output was mechanically formatted with Prettier 3.9.10: SHA256 `cdccb
 
 The head that incorporates central fixture and types still needs the final five checks before leaving the draft. The above evidence belongs only to the stated sources. No Ready or auto-merge.
 
-Entrada: Inbox header and `/api/v1/conversations/[id]/participants`. Registration: `conversation.invited` and `conversation.participant_removed`. Preserves responsible, RLS, visibility preferences, and Assume. Map: `docs/architecture/atendimento-conjunto.architecture.json`.
+Entrada: Inbox header and `/api/v1/conversations/[id]/participants`. Registration: `conversation.invited` and `conversation.participant_removed`. Preserves responsible, RLS, visibility preferences, and Assume. Map: `docs/architecture/customer-service-combined.architecture.json`.
 
 Future CI collection fixes CLI 2.122.0 in isolation through its own helper, without changing dependencies, lock or stack version. The local numeric DSN is validated before appending `sslmode=disable` with URLSearchParams. AST checks the own table, proposals and the computed field; gross 2,122 passed and gross 2,117 without the field was refused. External transport does not receive this TLS exception.

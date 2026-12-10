@@ -303,7 +303,7 @@ jobs:
         if: matrix.parte == 2
         run: pnpm lint
 
-      # Invariante 1 de docs/doctrine/restricao-de-canal.md: nenhuma feature
+      # Invariante 1 de docs/doctrine/channel-restriction.md: nenhuma feature
       # nomeia um provider. Step próprio (e não só dentro de `gov:verify`)
       # porque é o CI que gateia PR — `gov:verify` não é invocado por nenhum
       # workflow, e mecanismo que não roda no gate não protege nada.

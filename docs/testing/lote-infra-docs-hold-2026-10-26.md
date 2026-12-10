@@ -29,7 +29,7 @@ and the list of exclusions are identical to those in the base.
 
 ## Own change and proof of integration
 
-`d93feb40b` corrects only `course/montar.ts`: old photos cannot allow
+`d93feb40b` corrects only `course/build.ts`: old photos cannot allow
 assembly of a module whose capture round failed. The guard recognizes
 capture and revocation failures in selected modules, preserves the assembly
 partial and accepts legacy manifests without the `falhas` field. The error does not repeat the text
@@ -48,7 +48,7 @@ they were removed after testing. No website has been published.
 | Modified Turkish Tests | Same combination of three fonts | 117 cases, nine files, one worker, PASS in 33.91 s |
 | Hold + language stitching | `e7bf13dec35e7a6aa6e0c19a3bce15004380b1ee`, after the four merges | 62 cases in five files, one worker, PASS in 31.38 s |
 | Restore with real gzip/tar and fake Docker/psql | Script and tests identical to head #3447 | 63 PASS checks; no real Docker started |
-| Own delta lint, Bash syntax and diff | `course/montar.ts`, restore and integration | PASS |
+| Own delta lint, Bash syntax and diff | `course/build.ts`, restore and integration | PASS |
 | Release fragments | Four contributions plus the fragments already present in the base | `release:conferir` PASS, minor ruler, without writing release |
 
 The 62 cases from the last round include the 32 unit tests of hold and

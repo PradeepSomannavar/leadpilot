@@ -4,7 +4,7 @@
 set -uo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
-SCRIPT="$ROOT_DIR/desinstalar_docker.sh"
+SCRIPT="$ROOT_DIR/uninstall_docker.sh"
 FAILS=0
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT

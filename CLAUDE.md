@@ -92,7 +92,7 @@ DeskcommCRM é um sistema operacional de vendas open source com agentes de IA na
 - Append-only **no schema**: `anon`, `authenticated` e `service_role` sem GRANT de UPDATE/DELETE/TRUNCATE (migration 0258). Enumerar privilégio no dump não protege no Supabase real; só `revoke` explícito no apêndice
 - Retenção default 5 anos (`AUDIT_LOG_RETENTION_DAYS`), executada por `fn_expurgar_auditoria_vencida` (piso de 90 dias no corpo), via cron `data-retention`. Não há camada cold/S3
 - Falha de write em audit gera alerta Sentry, não bloqueia a mutação
-- Os comandos de conferência, o histórico e o argumento de por que o expurgo não é porta de adulteração: [`docs/doctrine/auditoria.md`](docs/doctrine/auditoria.md)
+- Os comandos de conferência, o histórico e o argumento de por que o expurgo não é porta de adulteração: [`docs/doctrine/audit.md`](docs/doctrine/audit.md)
 
 ### LGPD
 - Anonimização preferida sobre delete. Nome do contato vira `Cliente Anonimizado #N`
@@ -116,7 +116,7 @@ DeskcommCRM é um sistema operacional de vendas open source com agentes de IA na
 - **Resolvedor NUNCA lança.** `lib/branding/instalacao.ts` e `lib/branding/saida.ts` degradam para o padrão do produto e seguem: `branding()` roda em `app/layout.tsx`, e um throw ali é 500 em todas as telas
 - **Saída sem DOM usa `marcaDaSaida()`** (`lib/branding/saida.ts`) — e-mail, remetente, ícone, `issuer` do MFA. Um hex e uma frente legível, tema **claro** sempre. Nunca passe `MarcaResolvida` a template de e-mail
 - **O PDF de LGPD NUNCA leva marca.** Ele nomeia o **controlador** (`organizations.legal_name`) e o DPO resolvido. Nomear ali o revendedor — que é operador — inverteria papéis num documento que responde a direito legal. Vigiado em `tests/unit/mapas-de-arquitetura.test.ts`
-- Vazamento de marca no código é vigiado por `tests/unit/branding.test.ts` (varre `app|components|lib|workers|hooks`), com allowlist que **só encolhe**. Contexto de venda em [`docs/white-label.md`](docs/white-label.md); mapa em `docs/architecture/marca-propria.architecture.json`
+- Vazamento de marca no código é vigiado por `tests/unit/branding.test.ts` (varre `app|components|lib|workers|hooks`), com allowlist que **só encolhe**. Contexto de venda em [`docs/white-label.md`](docs/white-label.md); mapa em `docs/architecture/white-label.architecture.json`
 
 ### Doutrina DIRC (antes de adicionar campo)
 - **D**uplicar — vive aqui mesmo?
@@ -240,7 +240,7 @@ reprova o retorno do padrão. Ver a doutrina abaixo.
 
 Lei completa em [`docs/doctrine/packaging.md`](docs/doctrine/packaging.md);
 decisões estruturais e o que foi recusado em
-[`docs/adr/0001-packaging-e-distribuicao.md`](docs/adr/0001-packaging-e-distribuicao.md).
+[`docs/adr/0001-packaging-and-distribution.md`](docs/adr/0001-packaging-and-distribution.md).
 O não-negociável, em quatro linhas:
 
 1. **Nenhum serviço de `docker-compose.prod.yml` constrói na máquina do
@@ -271,7 +271,7 @@ migração e vai para uma major.
 
 ## Extensões — DOUTRINA (NÃO NEGOCIÁVEL)
 
-Lei completa em [`docs/doctrine/extensoes.md`](docs/doctrine/extensoes.md); o
+Lei completa em [`docs/doctrine/extensions.md`](docs/doctrine/extensions.md); o
 contrato que existe hoje em
 [`docs/specs/extensoes-declarativas-v1.md`](docs/specs/extensoes-declarativas-v1.md).
 A pergunta que decide o destino de uma mudança não é "isto serve a muita gente?",
@@ -292,7 +292,7 @@ O não-negociável:
 5. **Não anunciar o que não existe** (SDK, código isolado, marketplace público), e
    não extrair do núcleo recurso já distribuído sem equivalência e migração.
 6. **Módulo oficial com dados não põe tabela no baseline para todos**
-   ([ADR-0002](docs/adr/0002-tabelas-de-modulo-num-banco-so.md), aceita em 17/09/2026). Um banco
+   ([ADR-0002](docs/adr/0002-tables-of-module-in-a-database-only.md), aceita em 17/09/2026). Um banco
    só, schema `public`; as tabelas nascem por função provisionadora fixa do módulo, quando ele é
    **instalado na instância**. Ninguém opera segundo banco — é decisão do dono, e seria impossível
    com chave estrangeira para o núcleo.
@@ -338,7 +338,7 @@ pnpm vitest run lib/foo/bar.test.ts   # um arquivo; -t "nome" um caso; pnpm test
 - **Checks obrigatórios da `main`:** `verify, build-and-size, invariants, e2e, imagens-ok`. Reconfira na fonte: `gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")'`
 - Em PR que pula partes do e2e, o verde **não prova tela nenhuma**
 - Vermelho conhecido que não é seu: `lib/ai/dispatcher/rate-limit.test.ts` com `UPSTASH_*` no `.env.local` e Redis fora do ar
-- Procedimento completo (reconciliar falhas, e2e `FORA_DO_CI`, executor próprio, fila de merge): [`docs/doctrine/testes-e-gates.md`](docs/doctrine/testes-e-gates.md)
+- Procedimento completo (reconciliar falhas, e2e `FORA_DO_CI`, executor próprio, fila de merge): [`docs/doctrine/tests-and-gates.md`](docs/doctrine/tests-and-gates.md)
 
 ## QA Visual com Recursos Reais — DOUTRINA (produto self-host)
 
@@ -397,7 +397,7 @@ Os guias têm página pública em [deskcomm.com.br/guias](https://www.deskcomm.c
 à mão em `deskcomm-site/conteudo/guias.ts`: guia criado, renomeado ou com comando novo pede a mesma
 mudança lá — senão a página ensina um guia que não existe. Ela e a de changelog saem do mesmo PR do
 `deskcomm-site`; enquanto as duas não responderem 200, vale o `curl` que abre a seção "A vitrine" de
-[`docs/doctrine/versionamento.md`](docs/doctrine/versionamento.md), não a frase acima.
+[`docs/doctrine/versioning.md`](docs/doctrine/versioning.md), não a frase acima.
 
 - `superpowers:brainstorming` — antes de implementar feature não-trivial
 - `superpowers:writing-plans` — pra task com mais de 1 etapa de DB/API
@@ -427,7 +427,7 @@ Antes de declarar uma task pronta:
 9. Env vars novas adicionadas em `.env.example` + `lib/env.ts`
 10. Doc atualizada se mudou contrato (PRD/spec)
 11. **Mudança de schema saiu como migration versionada (com `-- manifest:` no cabeçalho) + apêndice no baseline** (ver Doutrina de Migrations) — clones conseguem atualizar
-12. **Se tocou UI/fluxo de usuário: provado pela tela como um leigo faria**, em ambiente fresco estilo VPS, com evidência visual (ver Doutrina de QA Visual com Recursos Reais) — curl não conta. Quando o caminho passa por um agente de IA, o caso de aceite mede o **par** (a tela pelo agente + a ferramenta chamada direto, com o mesmo texto cru) e só conta como prova quando os dois concordam — emenda em [`docs/doctrine/prova-em-par.md`](docs/doctrine/prova-em-par.md) (#489)
+12. **Se tocou UI/fluxo de usuário: provado pela tela como um leigo faria**, em ambiente fresco estilo VPS, com evidência visual (ver Doutrina de QA Visual com Recursos Reais) — curl não conta. Quando o caminho passa por um agente de IA, o caso de aceite mede o **par** (a tela pelo agente + a ferramenta chamada direto, com o mesmo texto cru) e só conta como prova quando os dois concordam — emenda em [`docs/doctrine/paired-verification.md`](docs/doctrine/paired-verification.md) (#489)
 13. **Living System Checklist respondido** (lei em `docs/doctrine/living-system.md`; racional no manual `docs/doctrine/living-system/`) — a feature não é ilha: tem entrada + saída, emite atividade/log, aparece na tela, tem porta na navegação, tem mecanismo anti-morte, **declara seu laço de retorno** (invariante 7 — o que muda no sistema quando ela erra), e o mapa vivo (`docs/architecture/`) reflete peça nova com ≥2 arestas. Resposta que não **nomeia o artefato concreto** (consumidor real, tela real, log real) não conta
 14. **Tela nova tem porta** — declarada em **`lib/navigation/catalogo.ts`** (no `NAV_CATALOG`, com seu grupo), ou na allowlist de `tests/unit/navegacao-completude.test.ts` **com justificativa escrita**. Ter tela e ser alcançável são coisas diferentes: o CI reprova tela que existe mas em que só se chega digitando a URL.
 
@@ -445,12 +445,12 @@ Antes de declarar uma task pronta:
     sobre o que você mudou, e só nos documentos de autoridade — não saia caçando pelo repo. A
     documentação afirma como o mundo *está*, e uma auditoria de 2026-08-14 achou **227
     afirmações desatualizadas em 393 medidas**
-    ([`docs/audits/2026-08-14-afirmacoes-de-estado.md`](docs/audits/2026-08-14-afirmacoes-de-estado.md)).
+    ([`docs/audits/2026-08-14-state-claims.md`](docs/audits/2026-08-14-state-claims.md)).
     Onde a afirmação puder virar **comando**, troque em vez de corrigir: um número corrigido
     envelhece de novo; um `rode isto para saber` não envelhece nunca
 
 17. **Se o PR muda comportamento visível a quem opera uma VPS, ele traz o seu fragmento em
-    `.changes/`** (lei em [`docs/doctrine/versionamento.md`](docs/doctrine/versionamento.md)).
+    `.changes/`** (lei em [`docs/doctrine/versioning.md`](docs/doctrine/versioning.md)).
     O fragmento declara **o efeito no operador** — `nada_mudou` / `capacidade_nova` /
     `exige_acao` —, nunca o número: o número é calculado a partir do conjunto, e é por isso
     que duas sessões paralelas não colidem mais. Confira com `pnpm release:conferir`.
@@ -466,7 +466,7 @@ Antes de declarar uma task pronta:
     estado ela está abre a seção. Lei: seção "A vitrine" de `versionamento.md`.
 
 18. **Se o PR muda comportamento, ele declara o destino: núcleo, extensão, ambos ou
-    infraestrutura** (lei em [`docs/doctrine/extensoes.md`](docs/doctrine/extensoes.md)), com a razão
+    infraestrutura** (lei em [`docs/doctrine/extensions.md`](docs/doctrine/extensions.md)), com a razão
     medida pela pergunta "se nenhuma organização ativar isto, a operação comum continua inteira?".
     "Ambos" traz o consumidor real do ponto novo do núcleo e a prova dos dois lados. Classificar como
     extensão não autoriza remover nem desligar o que já foi distribuído.

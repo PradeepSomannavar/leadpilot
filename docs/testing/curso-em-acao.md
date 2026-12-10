@@ -1,6 +1,6 @@
 # Course journeys — local playback
 
-The catalog contains ten niches, thirty stories and four scenes per story. The companies, people and dialogues are fictitious. `course/receitas-jornadas.json` declares the surfaces and lines of each scene; `course/demos/*.json` contains the public narrative. The IDs in the photos are `demo-<jornada>--historia--<cena>`.
+The catalog contains ten niches, thirty stories and four scenes per story. The companies, people and dialogues are fictitious. `course/recipes-jornadas.json` declares the surfaces and lines of each scene; `course/demos/*.json` contains the public narrative. The IDs in the photos are `demo-<jornada>--historia--<cena>`.
 
 ## What the screenshot demonstrates
 
@@ -10,7 +10,7 @@ The catalog contains ten niches, thirty stories and four scenes per story. The c
 
 ## Preparation and capture
 
-Use local test installation with baseline applied, owner created and `course/semear-demonstracao.ts` base prepared. Stop workers before seeding: inserted messages emit real events. Keep credentials in the private workbench environment and `curso/saida/contas.json` outside of Git. Do not copy secrets to published commands, recipes, or assets.
+Use local test installation with baseline applied, owner created and `course/seed-demo.ts` base prepared. Stop workers before seeding: inserted messages emit real events. Keep credentials in the private workbench environment and `curso/saida/contas.json` outside of Git. Do not copy secrets to published commands, recipes, or assets.
 
 The photographed app may use a different published version of the course checkout. You must inform the version actually executed. Catch refuses execution before seeding if `CURSO_VERSAO_FOTOS` is missing, instead assuming a release:
 
@@ -23,7 +23,7 @@ The order source has its own helper, without fixed credentials or changing the a
 
 ```bash
 CURSO_FONTE_HOST=10.0.2.2 CURSO_FONTE_PORT=5432 \
-  pnpm exec tsx course/preparar-fonte-loja.ts
+  pnpm exec tsx course/prepare-source-store.ts
 ```
 
 The address above is an example of the measured workbench: enter the IPv4 LAN through which the app container reaches the local Postgres. The helper manages **only** the Postgres of the localhost URL; the LAN host goes to the read register and passes the actual product policy. Creates `curso_loja_demo` and a read-only role with an encrypted random password. In repetition, it requires owner and marker `curso-jornadas:loja:v1` on existing objects; does not adopt unknown databases or roles. Upserts only CT-4729 and CT-4730, without deleting the table. The workbench previously prepared by another script needs explicit verification from the person responsible before receiving this marker.
@@ -31,7 +31,7 @@ The address above is an example of the measured workbench: enter the IPv4 LAN th
 The argument accepts an exact journey or a niche; no argument captures all. `CURSO_BROWSER_CHANNEL=chrome` selects the installed Chrome if Playwright's Chromium is not available. To inspect just one condition without taking photos:
 
 ```bash
-pnpm exec tsx course/semear-jornadas.ts clinicas-remarcar-sessao acao
+pnpm exec tsx course/seed-jornadas.ts clinicas-remarcar-sessao acao
 ```
 
 `NEXT_PUBLIC_SUPABASE_URL` and `CURSO_URL` must be localhost HTTP sources. The guard refuses remote hosts, user/password in URL, query, fragment and paths. The seed does not use SSH or direct access to Postgres. The old helper maintains his own custody of `SUPABASE_DB_URL` when restoring the base.
@@ -64,8 +64,8 @@ In the insurance, accounting, and technical support examples, the External Data 
 ## Checking and assembly
 
 ```bash
-pnpm exec vitest run course/manifesto-jornadas.test.ts course/receitas-jornadas.test.ts course/navegar-agenda.test.ts course/working-hours.test.ts course/lessons.test.ts
-CURSO_BASE=/curso/ pnpm exec tsx course/montar.ts
+pnpm exec vitest run course/manifesto-jornadas.test.ts course/recipes-jornadas.test.ts course/navigate-calendar.test.ts course/working-hours.test.ts course/lessons.test.ts
+CURSO_BASE=/curso/ pnpm exec tsx course/build.ts
 ```
 
 The unit test derives the expected photos from the versioned catalog: runs on fresh clone without `curso/saida`. The editor requires the manifest and physical existence of each referenced photo. Files in `curso/saida/` are ignored private output and should not be committed. The final visual test needs to go through the catalogue, scenes and montage on desktop/cell phone, check decoded images and browser errors; Unity success does not replace this proof.
@@ -85,7 +85,7 @@ Work was stacked onto the infrastructure branch of PR #3481, first
 to `366b9ef88` and then to `0d33c2a4a`, which already contains the previous course and protection
 capture/revocation. The parent update only added documentation and
 an adjustment of a test fixture, without changing the runtime.
-The only conflict was at `course/montar.ts`. The resolution preserves the refusal when
+The only conflict was at `course/build.ts`. The resolution preserves the refusal when
 `falhas` points to a selected module, even if the manifest still has
 old photos, along with the validation of the journeys, physical existence of the photos and
 filtering public captures. Old manifests without `falhas` are still accepted.

@@ -429,7 +429,7 @@ from the database. It is the step that most hinders the debut of a new image.
        Bumpar ou confirmar que ficam — congelar sem revisar é como o `srh` ficou
        três versões atrás sem ninguém decidir isso
 [ ] 5. PR de release aprovado e merged na `main`; o CI cria `vX.Y.Z` a partir
-       desse commit, conforme `docs/doctrine/versionamento.md`
+       desse commit, conforme `docs/doctrine/versioning.md`
 [ ] 6. O run de publicação ficou verde:
        gh run list --workflow=publish-image.yml --limit 3
 [ ] 7. As QUATRO imagens existem E são públicas nesta versão, com AMD64 e ARM64:

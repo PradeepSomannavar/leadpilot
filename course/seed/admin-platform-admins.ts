@@ -1,4 +1,4 @@
-import { type Context, requireValue, assertNoError } from "../semear-demonstracao";
+import { type Context, requireValue, assertNoError } from "../seed-demo";
 
 const MARCOS = { email: "marcos.teixeira@clinicabemviver.com.br", nome: "Marcos Teixeira" };
 

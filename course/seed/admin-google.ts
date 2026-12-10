@@ -1,4 +1,4 @@
-import { type Context, assertNoError } from "../semear-demonstracao";
+import { type Context, assertNoError } from "../seed-demo";
 
 export async function seed(c: Context) {
   const r = await c.db.from("platform_google_oauth").select("client_id, client_secret_encrypted").eq("id", 1).maybeSingle();

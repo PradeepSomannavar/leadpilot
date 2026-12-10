@@ -127,7 +127,7 @@ describe("archive drawer (#979)", () => {
     await user.click(screen.getByTestId("excluir-arquivado-f-arq"));
 
     // O clique ABRE a pergunta; a ação destrutiva só sai de dentro dela
-    // (docs/doctrine/destrutivo-pede-confirmacao.md).
+    // (docs/doctrine/destructive-requests-confirmation.md).
     expect(screen.getByTestId("excluir-painel-f-arq")).toBeInTheDocument();
     expect(arquivar).not.toHaveBeenCalled();
 

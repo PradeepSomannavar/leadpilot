@@ -1,4 +1,4 @@
-import { type Context, requireValue, assertNoError } from "../semear-demonstracao";
+import { type Context, requireValue, assertNoError } from "../seed-demo";
 
 const ORG = {
   odonto: "a9100000-0000-4000-8000-000000000001",

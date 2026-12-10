@@ -86,7 +86,7 @@ Migration 0401 adds connection API and sending protocol, preserves existing RLS/
 7. Configuration: `_formGoogle` chooses step/action and `_formCapturaDeUtm` configures the destination; existing forms, explicit choice of new authorization and explanation when credentials are missing.
 8. Continuity: gain by human or existing capabilities feeds the same consumer; Ad failure does not interfere with service.
 9. Return: result changes the record and pending; manual order returns to the same consumer, with the same sales identity.
-10. Map: `docs/architecture/conversoes-de-anuncios.architecture.json`.
+10. Map: `docs/architecture/ads-conversions.architecture.json`.
 
 ## Script for the website (capture v1)
 

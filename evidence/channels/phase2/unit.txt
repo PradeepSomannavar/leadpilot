@@ -6,12 +6,12 @@
  RUN  v4.1.10 /Users/rafaelmelgaco/DeskcommCRM-canais
 
  ❯ tests/unit/evidencia-citada.test.ts (30 tests | 1 failed) 1885ms
-     × docs/growth/lp-prompts-imagens.md não cita imagem fora do versionamento 85ms
+     × docs/growth/lp-prompts-images.md não cita imagem fora do versionamento 85ms
 
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
 
- FAIL  tests/unit/evidencia-citada.test.ts > evidência citada > docs/growth/lp-prompts-imagens.md não cita imagem fora do versionamento
-AssertionError: docs/growth/lp-prompts-imagens.md aponta para arquivo que não está em git ls-files — quem clonar acha o vazio:
+ FAIL  tests/unit/evidencia-citada.test.ts > evidência citada > docs/growth/lp-prompts-images.md não cita imagem fora do versionamento
+AssertionError: docs/growth/lp-prompts-images.md aponta para arquivo que não está em git ls-files — quem clonar acha o vazio:
   docs/growth/mesa-01-a-tampo.png
   docs/growth/mesa-01-b-trilhas.png
   docs/growth/mesa-01-c-pecas.png

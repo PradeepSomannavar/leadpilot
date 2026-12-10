@@ -878,7 +878,7 @@ API, 2 screens, 5 components, 13 `lib` modules, migration applied.
 |---|---|---|
 | Migration | `supabase/migrations/20260917120000_0271_extensoes_declarativas.sql` | `1e6d4f381`, **2026-09-17** |
 | Spec | `docs/specs/extensoes-declarativas-v1.md` | na `main` |
-| Architecture | `docs/architecture/extensoes-declarativas.architecture.json` | at `main` |
+| Architecture | `docs/architecture/extensions-declarativas.architecture.json` | at `main` |
 | Pesquisa (11 arquivos, ~174 KB) | `docs/research/extensoes/01-…` a `10-…` + `README.md` | `f65d04667`, `e24a2b94e`, `cb72a9f2c`, `213dee0d4`, `0e97e2d79` |
 
 ⚠️ **There is already a `02-o-que-sera-impactado.md` in `docs/research/extensions/`** — a

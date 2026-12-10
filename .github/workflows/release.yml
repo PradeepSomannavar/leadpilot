@@ -23,7 +23,7 @@ on:
     inputs:
       major:
         # Major só por decisão explícita do dono — nenhum fragmento a produz
-        # (docs/doctrine/versionamento.md).
+        # (docs/doctrine/versioning.md).
         description: "Cortar como MAJOR (só quando o dono pedir)"
         type: boolean
         default: false
@@ -493,7 +493,7 @@ jobs:
 
       # ─── A VERSÃO CHEGOU À VITRINE? ───────────────────────────────────────
       #
-      # Lei em docs/doctrine/versionamento.md, seção "A vitrine". A página de
+      # Lei em docs/doctrine/versioning.md, seção "A vitrine". A página de
       # changelog da LP (deskcomm-site) lê o CHANGELOG.md da `main` e revalida a
       # cada 10 min; somando o cache de 5 min do raw.githubusercontent.com, a
       # versão aparece em até ~15 min. Ninguém escreve release no site — por isso

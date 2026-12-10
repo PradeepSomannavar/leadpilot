@@ -1,4 +1,4 @@
-import { type Context, contactId, conversationId, requireValue, timeAgo, assertNoError } from "../semear-demonstracao";
+import { type Context, contactId, conversationId, requireValue, timeAgo, assertNoError } from "../seed-demo";
 
 export const EVENT = {
   transferencia: "ad100000-0000-4000-8000-000000000001",

@@ -447,7 +447,7 @@ cached copy are left out (see "Out of scope").
 
 ### Spec 20 D6 Review
 
-**PROPOSAL — maintainer's decision.** D6 of Spec 20 says today: "Any connection table, without allowlist" (`docs/specs/20-spec-banco-de-dados-externo.md:26`, CONFIRMED), and the map repeats the argument on card `card-nao-ligacao`: "an allowlist would be a second list to keep in sync with a schema that changes every day" (`docs/architecture/banco-de-dados-externo.architecture.json:336-339`, CONFIRMED). This spec REVISES that decision, without erasing it:
+**PROPOSAL — maintainer's decision.** D6 of Spec 20 says today: "Any connection table, without allowlist" (`docs/specs/20-spec-banco-de-dados-externo.md:26`, CONFIRMED), and the map repeats the argument on card `card-nao-ligacao`: "an allowlist would be a second list to keep in sync with a schema that changes every day" (`docs/architecture/external-data-database.architecture.json:336-339`, CONFIRMED). This spec REVISES that decision, without erasing it:
 
 (a) the `all` mode (today's D6) continues to exist and is for connections that already exist (they remain `all`, nothing changes for those who already use it); what changes is that connections CREATED later are born in `list`, and that the list exists;
 
@@ -497,7 +497,7 @@ There is NO new table. The two columns in the list (`source_mode`, `sources`) en
   could pass the write and fail a restore — INFERRED, PostgreSQL documentation,
   not measured).
 
-Why column and not table (CONFIRMED by opening `docs/adr/0002-tabelas-de-modulo-num-banco-so.md`:
+Why column and not table (CONFIRMED by opening `docs/adr/0002-tables-of-module-in-a-database-only.md`:
 decision D9 rejects "Baseline tables for all" for module with own data; and
 `banco_externo` is a module per FLAG — `MODULOS_OPCIONAIS_POR_FLAG` in
 `lib/installation/modulos.ts:71-77`, key `MODULO_BANCO_EXTERNO` in `modulos.ts:82` — whose
@@ -749,7 +749,7 @@ default 30 thousand bytes ≈ 8 thousand tokens, adjustable up to 1 MiB. The lis
   `filtro_sem_valor` teaches instead of handing out the table; audit without PII (same test as Spec 20).
 - E2E of sources on the screen: select a table, see the assistant list only it, try another and
   receive `fonte_nao_liberada`.
-- The acceptance case that passes through the agent comes in pairs (law in `docs/doctrine/prova-em-par.md:10-20`:
+- The acceptance case that passes through the agent comes in pairs (law in `docs/doctrine/paired-verification.md:10-20`:
   the pair is the unit — `prova-em-par.md:10-12`): the tool called directly AND the agent's turn with
   the SAME raw text (asking for data from a view, or marking a table and trying to
   other); It only counts if they agree; disagreement means that the model was measured.
@@ -792,7 +792,7 @@ Measured against `main` `17a67d3da`, which already contains #2280; slices 1 and 
 ## Destination and delivery
 
 - **Target: optional official module that is already in the product (`banco_externo`, migration
-  0384), evolved.** By the doctrine question (`docs/doctrine/extensoes.md:26`): "if none
+  0384), evolved.** By the doctrine question (`docs/doctrine/extensions.md:26`): "if none
   organization of this installation activate this, does the common operation continue in one piece?" — yes, what
   in principle it would admit extension (`extensoes.md:28`: "If yes, the resource can be extended").
   But the extension contract that exists today **does not reach** a bank driver, a screen
@@ -813,7 +813,7 @@ Measured against `main` `17a67d3da`, which already contains #2280; slices 1 and 
   calculated path), for tracking to see `mysql2` — MEASURED (F6): `standalone` takes `mysql2`; the proof is `pnpm build` + `next start` with a
   test MySQL connection (C1e). The weight that `mysql2` adds: MEASURED in `build-and-size` (job summary, `du -sh`) — `.next` = 2.0 GB and `.next/static` = 14 MB in both 4a-1 (without `mysql2`, run perf #5858) and 4a-2a (with `mysql2`, run perf #5859): no visible difference in this ruler, which rounds. `build-and-size` (`.github/workflows/perf.yml`, CONFIRMED) runs `pnpm build` and only publishes the size of `.next` in the summary; does not build the image Docker and does not compare with threshold (line 55 says that thresholds, Lighthouse and bundle-analyzer, were deferred). The weight of the image Docker itself is UNMEASURED (I didn't find a job that measures it).
 - Fragment in `.changes/` (format in
-  `docs/doctrine/versionamento.md`, section "The Fragment"; example in
+  `docs/doctrine/versioning.md`, section "The Fragment"; example in
   any file from `.changes/` (list with `ls .changes/*.md`): `impacto`, `secao`, `titulo` + prose
   for the operator) — **one per slice, PROPOSAL — maintainer decision**: Slice 1,
   `nada_mudou` (defect fixes, nothing new for the operator); Slice 2a,
@@ -876,7 +876,7 @@ Measured against `main` `17a67d3da`, which already contains #2280; slices 1 and 
 7. Where is it configured? Connection form (engine/port/TLS/limits) + marking sources per connection; no connection, `sem_conexao` visible; empty list, yellow warning `sem_fontes_liberadas`.
 8. What is the continuity? AI↔human unchanged: error-text for the model + explorer for the human to check the same table.
 9. What is my feedback loop? `motivoDoVazio` (errors count as a failure in the capabilities panel — including `fonte_nao_liberada` and `sem_fontes_liberadas`) + visible `last_test_error` + **excessive privilege warning** (`last_test_aviso`): connection created with a writer user now declares itself insecure instead of appearing healthy.
-10. Did I update the map? Yes: `docs/architecture/banco-de-dados-externo.architecture.json` gains the MySQL dialect node, the `Dialeto` interface node, and the "released sources" node (markup screen → connection → dialect → tools/grid), each with 2+ edges — existing nodes checked: `pool` (`conexao.ts`), `introspeccao`, `leitura`, `acesso`, `migration0372`, `safeview`, `apiLeitura`, `toolsAgente` (JSON lines 35-162).
+10. Did I update the map? Yes: `docs/architecture/external-data-database.architecture.json` gains the MySQL dialect node, the `Dialeto` interface node, and the "released sources" node (markup screen → connection → dialect → tools/grid), each with 2+ edges — existing nodes checked: `pool` (`conexao.ts`), `introspeccao`, `leitura`, `acesso`, `migration0372`, `safeview`, `apiLeitura`, `toolsAgente` (JSON lines 35-162).
 
 ## Vocabulary invariant
 

@@ -43,10 +43,10 @@ function filesWithMention(): string[] {
 const QUARENTENA = new Set([
 
   "docs/handoffs/HANDOFF-harness-evolution.md",
-  "docs/handoffs/HANDOFF-ia-360.md",
-  "docs/handoffs/HANDOFF-operacao-visivel.md",
-  "docs/audits/2026-08-14-afirmacoes-de-estado.md",
-  "docs/handoffs/HANDOFF-canais-oficial.md",
+  "docs/handoffs/HANDOFF-ai-360.md",
+  "docs/handoffs/HANDOFF-visible-operations.md",
+  "docs/audits/2026-08-14-state-claims.md",
+  "docs/handoffs/HANDOFF-official-channels.md",
   "docs/handoffs/HANDOFF-inbox-multimodal.md",
   "docs/superpowers/handoffs/2026-07-17-webhooks.md",
   "docs/testing/HANDOFF-vps-qa.md",

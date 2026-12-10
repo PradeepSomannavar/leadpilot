@@ -399,7 +399,7 @@ numa VPS **é** o produto. Toda feature nova, ou fix de comportamento visível, 
 pela tela como um usuário leigo faria, em ambiente fresco estilo VPS, com evidência visual.
 `curl` não conta como prova de UX. Quando o caminho passa por um agente de IA, o caso de aceite
 mede o **par** (tela pelo agente + ferramenta chamada direto, com o mesmo texto cru) e só conta
-quando os dois concordam: [`docs/doctrine/prova-em-par.md`](docs/doctrine/prova-em-par.md). Mapa de jornadas:
+quando os dois concordam: [`docs/doctrine/paired-verification.md`](docs/doctrine/paired-verification.md). Mapa de jornadas:
 [`docs/testing/user-journey-map.md`](docs/testing/user-journey-map.md).
 
 Cada linha abaixo traz o comando que a mede — **rode o comando em vez de citar número**. Este
@@ -519,7 +519,7 @@ Lei completa em [`docs/doctrine/packaging.md`](docs/doctrine/packaging.md). O n�
 
 ## Extensões — se sua mudança muda comportamento
 
-Lei completa em [`docs/doctrine/extensoes.md`](docs/doctrine/extensoes.md); contrato vigente em
+Lei completa em [`docs/doctrine/extensions.md`](docs/doctrine/extensions.md); contrato vigente em
 [`docs/specs/extensoes-declarativas-v1.md`](docs/specs/extensoes-declarativas-v1.md). Declare o
 destino (núcleo, extensão, ambos ou infraestrutura) respondendo: **se nenhuma organização ativar
 isto, a operação comum continua inteira?** O não-negociável:
@@ -534,7 +534,7 @@ isto, a operação comum continua inteira?** O não-negociável:
 - **Não anuncie SDK, código isolado ou marketplace público**, e não extraia do núcleo recurso já
   distribuído sem equivalência e migração.
 - **Módulo oficial com dados não põe tabela no baseline para todos**
-  ([ADR-0002](docs/adr/0002-tabelas-de-modulo-num-banco-so.md)): um banco só, `public`, tabelas criadas
+  ([ADR-0002](docs/adr/0002-tables-of-module-in-a-database-only.md)): um banco só, `public`, tabelas criadas
   por função provisionadora fixa quando o módulo é instalado na instância.
 
 ## Critério de conclusão
@@ -567,7 +567,7 @@ Os guias têm vitrine pública em [deskcomm.com.br/guias](https://www.deskcomm.c
 en, es), escrita à mão no repositório `deskcomm-site` (`conteudo/guias.ts`). Guia criado,
 renomeado ou com comando novo → o PR avisa que aquela página precisa acompanhar. Ela sai do mesmo
 PR do `deskcomm-site` que a página de changelog; quem quiser saber se já está no ar usa o `curl` da
-seção "A vitrine" em [`docs/doctrine/versionamento.md`](docs/doctrine/versionamento.md).
+seção "A vitrine" em [`docs/doctrine/versioning.md`](docs/doctrine/versioning.md).
 
 ## Regra final — não invente
 
@@ -580,13 +580,13 @@ que é `INFERIDO`.
 **Release** — mudança de comportamento visível a quem opera uma VPS traz o fragmento em
 `.changes/` declarando o **efeito no operador** (`nada_mudou` / `capacidade_nova` / `exige_acao`),
 nunca o número. O número é calculado a partir do conjunto; confira com `pnpm release:conferir` e
-corte com `pnpm release:cortar`. Régua e porquê: [`docs/doctrine/versionamento.md`](docs/doctrine/versionamento.md).
+corte com `pnpm release:cortar`. Régua e porquê: [`docs/doctrine/versioning.md`](docs/doctrine/versioning.md).
 Quem instalou lê o [`CHANGELOG.md`](CHANGELOG.md) antes de rodar `update.sh` — mudança que exige
 ação manual aparece sob "⚠️ Requer atenção".
 Toda versão publicada aparece também em [deskcomm.com.br/changelog](https://www.deskcomm.com.br/changelog)
 (pt-BR, en, es): a LP lê o `CHANGELOG.md` da `main`, ninguém escreve release no site, e o último
 passo do corte reprova se a versão não chegou lá. Mudar o cabeçalho `## [X.Y.Z] — AAAA-MM-DD` quebra
-essa página — ver "A vitrine" em `docs/doctrine/versionamento.md`. Enquanto as três páginas não
+essa página — ver "A vitrine" em `docs/doctrine/versioning.md`. Enquanto as três páginas não
 responderem 200, esse passo reprova TODO corte; o `curl` que mede isso abre aquela seção.
 
 **Regra final — não invente.** Este repositório tem PRDs, specs, regras de negócio e doutrina

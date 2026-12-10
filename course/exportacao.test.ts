@@ -49,8 +49,8 @@ function fixture(previous = false) {
       cenas: [{ id: "chegada", titulo: "Chegada", cliente: "Pede um horário.", operacao: "Abre a agenda.", valor: "Consulta registrada.", captura: "demo-clinicas-consulta--historia--chegada" }],
     }],
   };
-  write(path.join(course, "licoes/agenda.json"), JSON.stringify(mod));
-  write(path.join(course, "demonstracoes/clinicas.json"), JSON.stringify(niche));
+  write(path.join(course, "lessons/agenda.json"), JSON.stringify(mod));
+  write(path.join(course, "demos/clinicas.json"), JSON.stringify(niche));
   const ids = readExpectedIds(course);
   const manifest: ExportableManifest = {
     largura: 1, altura: 1, idioma: "es", commit_fonte: "a".repeat(40), versao: "1.89.0", gerado_em: "2026-10-27T12:00:00.123Z", falhas: [],

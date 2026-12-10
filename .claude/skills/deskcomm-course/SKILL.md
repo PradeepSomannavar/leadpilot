@@ -2,7 +2,7 @@
 name: deskcomm-course
 description: 'Update the visual course.'
 metadata:
-  fonte-de-verdade: course/publicacao.json
+  fonte-de-verdade: course/publication.json
   procedimento: docs/runbooks/atualizar-curso.md
 ---
 
@@ -22,7 +22,7 @@ the clone; the global skill directory does not contain the course.
 
 ## Essential decisions
 
-- The baseline is `commit_fonte` from `course/publicacao.json`, checked against the course that
+- The baseline is `commit_fonte` from `course/publication.json`, checked against the course that
   was actually published. Do not substitute the "latest tag," image date, or `package.json`.
   The receipt also requires `site_commit` with a full SHA. If that link or proof of a previous
   publication is missing, do a full run and explain why.
@@ -42,7 +42,7 @@ the clone; the global skill directory does not contain the course.
 1. Check the published source and the commit to teach. Run:
 
    ```bash
-   pnpm exec tsx course/planejar-atualizacao.ts --head HEAD --saida curso/saida/plano-atualizacao.json
+   pnpm exec tsx course/plan-update.ts --head HEAD --saida curso/saida/plano-atualizacao.json
    ```
 
    `--idioma pt-BR` and `--idioma es` restrict the languages; without them the plan includes both.

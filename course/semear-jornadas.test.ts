@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { testBenchFreeTime } from "./semear-jornadas";
+import { testBenchFreeTime } from "./seed-jornadas";
 
 const preferred = "2026-10-28T20:00:00.000Z";
 const interval = (starts_at: string, ends_at: string) => ({ starts_at, ends_at });

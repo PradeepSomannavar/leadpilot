@@ -6,7 +6,7 @@ version: 0.2
 status: rascunho
 date: 2026-09-13
 owner: Josue Tostado
-related_rules: (no formal business rules yet — product decisions are in §1.2 of this spec and the doctrine in docs/doctrine/operacao-de-agentes.md)
+related_rules: (no formal business rules yet — product decisions are in §1.2 of this spec and the doctrine in docs/doctrine/agents-operations.md)
 ---
 
 # Technical Spec 19 — Agency Console (N client operation)

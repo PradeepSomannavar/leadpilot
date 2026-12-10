@@ -179,7 +179,7 @@ test header; not rotated). The links enter through the same column and are clean
 7. **Configuration:** no new switches; the person corrects it in the Links tab itself. Mapper failure = record without links, never blocks creation (fail-open).
 8. **Continuity AI↔human:** the person who takes care of the service starts to see the website and networks without leaving the card. The passage briefing does not read links; is out of scope.
 9. **Loopback:** none — there is no automatic decision; human editing always prevails. Justification recorded.
-10. **Map:** at `docs/architecture/prospeccao-nativa.architecture.json` the edge `candidates → crm` ("authorized activation") already exists; the label goes on to say that the contact is born with the links.
+10. **Map:** at `docs/architecture/native-prospecting.architecture.json` the edge `candidates → crm` ("authorized activation") already exists; the label goes on to say that the contact is born with the links.
 
 ## 6. Tests and proof
 - **Mapper Unit** (`lib/prospecting/links-do-candidato.test.ts`): website Instagram → `instagram` and **not** `site`; own website → `site`; aggregator → `outro`; `socials` beats `website`; `javascript:` and address >1000 characters discarded; `data` empty → `{}`; Maps → `google_meu_negocio`.

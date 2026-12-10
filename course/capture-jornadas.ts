@@ -9,7 +9,7 @@ import {
   blurClickedElement,
   type Capture,
 } from "./capture";
-import { requireLocalHttp } from "./seguranca";
+import { requireLocalHttp } from "./security";
 import {
   sceneKey,
   readStories,
@@ -18,15 +18,15 @@ import {
   requireScreenshotVersion,
   type Story,
   type Recipe,
-} from "./receitas-jornadas";
-import { testBenchContext, seedScene } from "./semear-jornadas";
+} from "./recipes-jornadas";
+import { testBenchContext, seedScene } from "./seed-jornadas";
 import type { Target } from "./lesson";
-import { navigateCalendarTo } from "./navegar-agenda";
+import { navigateCalendarTo } from "./navigate-calendar";
 import { screenshotCommit, captureLanguage, outputDirectory, interfaceText } from "./language";
 import { demoText } from "./spanish-demo";
-import { openRunManifest } from "./manifesto";
+import { openRunManifest } from "./manifest";
 
-export { openRunManifest } from "./manifesto";
+export { openRunManifest } from "./manifest";
 
 type State = Awaited<ReturnType<typeof seedScene>>;
 

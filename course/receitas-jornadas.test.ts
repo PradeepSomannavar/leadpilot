@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { requireLocalDatabase, requireLocalHttp } from "./seguranca";
-import { requireSourceLan } from "./preparar-fonte-loja";
-import { sceneKey, storyId, readStories, recipes, caseProgression, requireScreenshotVersion } from "./receitas-jornadas";
+import { requireLocalDatabase, requireLocalHttp } from "./security";
+import { requireSourceLan } from "./prepare-source-store";
+import { sceneKey, storyId, readStories, recipes, caseProgression, requireScreenshotVersion } from "./recipes-jornadas";
 
 describe("reproducible journey recipes", () => {
   it("covers every scene and its exclusive photo without depending on ignored output", () => {
@@ -76,7 +76,7 @@ describe("reproducible journey recipes", () => {
   });
   it("allows importing the capturer and helpers without accounts or connections", async () => {
     const capturer = await import("./capture");
-    const seed = await import("./semear-demonstracao");
+    const seed = await import("./seed-demo");
     expect(capturer.measure).toBeTypeOf("function");
     expect(seed.seedBase).toBeTypeOf("function");
   });

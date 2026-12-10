@@ -13,8 +13,8 @@ function catalog(name: string): Record<string, string> {
     ? (JSON.parse(readFileSync(file, "utf8")) as Record<string, string>)
     : {};
 }
-const targetsEs = catalog("espanhol-alvos.json");
-const dataEs = catalog("espanhol-demonstracao.json");
+const targetsEs = catalog("spanish-alvos.json");
+const dataEs = catalog("spanish-demo.json");
 
 export function interfaceText(text: string): string {
   if (captureLanguage() === "pt-BR") return text;

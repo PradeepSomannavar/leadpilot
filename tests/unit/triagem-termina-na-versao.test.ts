@@ -10,8 +10,8 @@ const COMMAND = fs.readFileSync(path.join(ROOT, ".claude/commands/pr-triage.md")
 describe("PR triage carries release discipline", () => {
   it("the procedure has a pass on the version, and it points to the law", () => {
     expect(SCREENING).toMatch(/##\s+12\.\s+A versão/);
-    expect(SCREENING, "o passe não aponta para docs/doctrine/versionamento.md").toContain(
-      "docs/doctrine/versionamento.md",
+    expect(SCREENING, "o passe não aponta para docs/doctrine/versioning.md").toContain(
+      "docs/doctrine/versioning.md",
     );
   });
 

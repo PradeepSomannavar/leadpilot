@@ -42,7 +42,7 @@ The deadline is the mechanism for not accumulating indefinite pending issues.
 Human feedback changes the confirmed value that the next calls read in the
 card. Discard reason is saved, but **no learning consumer
 automatic of this reason has been implemented**; automatic adjustment of
-prompt. The map is `docs/architecture/propostas-de-campos.architecture.json`.
+prompt. The map is `docs/architecture/fields-proposals.architecture.json`.
 
 The original 0772 was preserved: there is no way to say that no fork applied it.
 0797 corrects the wording of the motif below and repeats the current body of the cascade,

@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 const ROOT = process.cwd();
 
 
-const LEI = "docs/doctrine/prova-em-par.md";
+const LEI = "docs/doctrine/paired-verification.md";
 
 const GUIDES_OF_ACCEPT = [
   ".agents/skills/deskcomm-contribute/SKILL.md",

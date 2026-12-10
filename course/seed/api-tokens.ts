@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 
-import { type Context, timeAgo, assertNoError } from "../semear-demonstracao";
+import { type Context, timeAgo, assertNoError } from "../seed-demo";
 
 const tokenId = (n: number) => `0a7c0000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 

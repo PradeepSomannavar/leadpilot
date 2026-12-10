@@ -23,4 +23,4 @@ To roll back the application version, restore the previous image recorded at dep
 - Return: route errors appear on the screen; the preview applies the response without depending on refresh.
 - AI/human continuity: not applicable, the change only represents the visual identity.
 - Next step: removing each file restores the fallback; there is no queue or pending activity.
-- Mapa: `docs/architecture/marca-propria.architecture.json` descreve a mesma cadeia de consumidores.
+- Mapa: `docs/architecture/white-label.architecture.json` descreve a mesma cadeia de consumidores.

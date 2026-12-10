@@ -72,4 +72,4 @@ The schema types were generated with the official `@supabase/postgres-meta` agai
 - Configuration: enablement, limit and commercial agreement in global administration.
 - AI/human continuity: Delegation does not create AI automation or change existing flows.
 - Return: error does not create partial client; Invalid session loses access and offers exit.
-- Map: `docs/architecture/organizacoes-agencias.architecture.json`.
+- Map: `docs/architecture/organizations-agencies.architecture.json`.

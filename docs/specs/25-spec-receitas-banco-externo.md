@@ -115,7 +115,7 @@ revised (no free SQL — that one is still out).
 - Unit: SELECT-only validator (sabotages: `INSERT`, `;--`, table outside the list, parameter pasted), render of each template with invalid params.
 - Integration (real MySQL/WP): C1 per family + C3 + C6.
 - Isolation: instance of another org is not found (gap 1 in the #2527 screening, applied here since day 1).
-- Pair test (doctrine `docs/doctrine/prova-em-par.md`): C4 with people + e2e from the apartment flow (question → 3 photos → interest → lead in the pipeline with external reference).
+- Pair test (doctrine `docs/doctrine/paired-verification.md`): C4 with people + e2e from the apartment flow (question → 3 photos → interest → lead in the pipeline with external reference).
 
 ## Delivery order (one PR per slice)
 
@@ -163,7 +163,7 @@ Slice R1 (recipe `woocommerce` + instance + tool) delivers:
 - `app/app/integracao-dados/[id]/page.tsx` — passes `db_type` and renders `ReceitasProntas`
 - `lib/i18n/dicionario.ts` — Spanish entries for new texts
 - `lib/hooks/external-db/useReceitasDaConexao.ts` — read/save/preview hook
-- `docs/architecture/banco-de-dados-externo.architecture.json` — new parts with ≥2 edges
+- `docs/architecture/external-data-database.architecture.json` — new parts with ≥2 edges
 - `docs/threat-model.md` — new surface entry (preview + tool)
 - `.changes/banco-externo-receitas-woocommerce.md` — `impacto: capacidade_nova`, `secao: adicionado`
 - Tests: `validador.test.ts`, `woocommerce.test.ts`, `serialize.test.ts`, `receitas-externas.test.ts`, `dialeto.test.ts` (executarReceita not released), `apendice-0706-banco-externo-receitas.test.ts`
@@ -205,7 +205,7 @@ guard and where each one comes from. Three reasons, all written down:
 way** (post type + `wp_postmeta` + categories) and I couldn't use the
    receita: the real estate fields were fixed in the code.
 2. **A recipe from a niche only tends to be an EXTENSION, not a core**
-(`docs/doctrine/extensoes.md`). The core remains useful with zero extensions.
+(`docs/doctrine/extensions.md`). The core remains useful with zero extensions.
 3. **The "Properties" continues to exist — as a MODEL**: a configuration that
 pre-populates the screen (one click), no niche code in the recipe.
 

@@ -128,8 +128,8 @@ Never write "all in real time" in a spec. Say *who observes* and *what acts*.
 **It does not replace other doctrines — run them together:**
 
 - Schema, RLS, migrations, DIRC → `CLAUDE.md` and the `tomik-db-doctrine` skill
-- External channels → `docs/doctrine/restricao-de-canal.md`
-- Speech × operation → `docs/doctrine/separacao-fala-e-operacao.md`
+- External channels → `docs/doctrine/channel-restriction.md`
+- Speech × operation → `docs/doctrine/separacao-utterance-and-operations.md`
 
 This skill covers **connectivity and life**; the others cover correctness on specific axes.
 

@@ -1,4 +1,4 @@
-import { type Context, requireValue, timeAgo, assertNoError } from "../semear-demonstracao";
+import { type Context, requireValue, timeAgo, assertNoError } from "../seed-demo";
 import { demoText as demo } from "../spanish-demo";
 
 const versionId = (n: number) => `d1180000-0000-4000-8000-${String(n).padStart(12, "0")}`;

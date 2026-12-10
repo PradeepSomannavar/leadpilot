@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = process.cwd();
 const release = readFileSync(join(ROOT, ".github/workflows/release.yml"), "utf8");
-const doctrine = readFileSync(join(ROOT, "docs/doctrine/versionamento.md"), "utf8");
+const doctrine = readFileSync(join(ROOT, "docs/doctrine/versioning.md"), "utf8");
 const changelog = readFileSync(join(ROOT, "CHANGELOG.md"), "utf8");
 
 const STEP_IMAGES = "- name: As três imagens existem nesta versão?";

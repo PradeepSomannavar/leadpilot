@@ -293,7 +293,7 @@ The list of alternatives is below.
 7. **Configuration:** columns and limits declared on the screen + model to download; what is missing appears as a rejected line with reason.
 8. **AI↔human continuity:** unchanged (Inbox, canonical handoff).
 9. **Return loop:** rejected messages return to the operator with line and reason; it corrects the spreadsheet and goes up again (those already imported hit `unique` and do not duplicate).
-10. **Map:** at `docs/architecture/prospeccao-nativa.architecture.json`, node `operator` gains the "spreadsheet" edge for `candidates`, parallel to `discovery`.
+10. **Map:** at `docs/architecture/native-prospecting.architecture.json`, node `operator` gains the "spreadsheet" edge for `candidates`, parallel to `discovery`.
 
 ---
 
@@ -303,7 +303,7 @@ The list of alternatives is below.
 - **Schema:** none. No migration, no appendix in the baseline (statement to check in the PR: `git diff --stat origin/main -- supabase/` empty).
 - **Env:** none.
 - **Dependency:** none (`fflate` is already in the project).
-- **Docs:** section "Own list (spreadsheet)" in `docs/features/prospeccao-nativa.md`; map from §7.10.
+- **Docs:** section "Own list (spreadsheet)" in `docs/features/native-prospecting.md`; map from §7.10.
 - **Release:** fragment `.changes/prospeccao-por-planilha.md` with `capacidade_nova`.
 - **Suggested PR slices:**
   1. Reader refactor to `lib/spreadsheet/` + `normalizeProspectPhone` exported (no new behavior).

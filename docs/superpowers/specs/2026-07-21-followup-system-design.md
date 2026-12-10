@@ -7,9 +7,9 @@
 > on 2026-07-21 and should not be read as the current operational state. The
 > implemented presence, silence protection and recovery add-ons
 > linked/revised are in
-> `docs/architecture/ponte-agendamento-followup.md`; selection, identity,
+> `docs/architecture/bridge-appointment-followup.md`; selection, identity,
 > conflicts and synchronization limits Google are in
-> `docs/architecture/agenda-google-sync.architecture.json`.
+> `docs/architecture/calendar-google-sync.architecture.json`.
 
 ## 1. Objective
 

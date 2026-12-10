@@ -39,11 +39,11 @@ function fixture() {
   write("app/app/agenda/page.tsx", "export default function Agenda() { return null; }\n");
   const source = save();
   const publish = (sourceCommit = source, languages = ["pt-BR", "es"]) => {
-    write("course/publicacao.json", JSON.stringify({ versao: 1, commit_fonte: sourceCommit, site_commit: "c".repeat(40), idiomas: languages, publicado_em: "2026-10-27T12:00:00Z" }));
+    write("course/publication.json", JSON.stringify({ versao: 1, commit_fonte: sourceCommit, site_commit: "c".repeat(40), idiomas: languages, publicado_em: "2026-10-27T12:00:00Z" }));
     return save();
   };
   const plan = (options: Partial<Parameters<typeof planUpdate>[0]> = {}) => planUpdate({ repositorio: directory, ...options });
-  const cli = (...args: string[]) => spawnSync(process.execPath, [path.join(root, "node_modules/tsx/dist/cli.mjs"), path.join(root, "course/planejar-atualizacao.ts"), ...args], {
+  const cli = (...args: string[]) => spawnSync(process.execPath, [path.join(root, "node_modules/tsx/dist/cli.mjs"), path.join(root, "course/plan-update.ts"), ...args], {
     cwd: directory, encoding: "utf8", timeout: 20_000, env: environment,
   });
   return { pasta: directory, git, escrever: write, salvar: save, fonte: source, publicar: publish, planejar: plan, cli };
@@ -66,14 +66,14 @@ describe("course planning against real Git objects", () => {
     const head = f.publicar();
     const planLocal = f.planejar();
     expect(planLocal).toMatchObject({ base: f.fonte, head, origem_base: "publicacao_versionada", modo: "sem-recaptura", revisao_ia_necessaria: false });
-    expect(planLocal.arquivos_alterados).toEqual(["course/publicacao.json"]);
+    expect(planLocal.arquivos_alterados).toEqual(["course/publication.json"]);
     expect(planLocal.modulos_candidatos).toEqual([]);
     expect(planLocal.jornadas_candidatas).toEqual([]);
   });
 
   it("does not use an uncommitted publication record from the working tree", () => {
     const f = fixture();
-    f.escrever("course/publicacao.json", JSON.stringify({ versao: 1, commit_fonte: f.fonte, site_commit: "c".repeat(40), idiomas: ["pt-BR", "es"], publicado_em: "2026-10-27T12:00:00Z" }));
+    f.escrever("course/publication.json", JSON.stringify({ versao: 1, commit_fonte: f.fonte, site_commit: "c".repeat(40), idiomas: ["pt-BR", "es"], publicado_em: "2026-10-27T12:00:00Z" }));
     expect(f.planejar()).toMatchObject({ origem_base: "ausente", modo: "completa" });
   });
 
@@ -122,7 +122,7 @@ describe("course planning against real Git objects", () => {
   it("renaming a screen retains both removed and new paths in triage", () => {
     const f = fixture();
     f.publicar(); f.git("mv", "app/app/agenda/page.tsx", "app/app/agenda/novo.tsx"); f.salvar();
-    expect(f.planejar().arquivos_alterados).toEqual(["app/app/agenda/novo.tsx", "app/app/agenda/page.tsx", "course/publicacao.json"]);
+    expect(f.planejar().arquivos_alterados).toEqual(["app/app/agenda/novo.tsx", "app/app/agenda/page.tsx", "course/publication.json"]);
     expect(f.planejar().modulos_candidatos.map((m) => m.id)).toEqual(["agenda", "inbox"]);
   });
 
@@ -153,13 +153,13 @@ describe("course planning against real Git objects", () => {
     const f = fixture();
     f.publicar("a".repeat(40));
     expect(f.planejar()).toMatchObject({ modo: "completa", base: null });
-    f.escrever("course/publicacao.json", "{registro legado"); f.salvar();
+    f.escrever("course/publication.json", "{registro legado"); f.salvar();
     expect(f.planejar()).toMatchObject({ modo: "completa", base: null });
   });
 
   it.each([undefined, "curto"])("a receipt without a site SHA link requires a full run: %s", (siteCommit) => {
     const f = fixture();
-    f.escrever("course/publicacao.json", JSON.stringify({ versao: 1, commit_fonte: f.fonte, idiomas: ["pt-BR", "es"], publicado_em: "2026-10-27T12:00:00Z", site_commit: siteCommit })); f.salvar();
+    f.escrever("course/publication.json", JSON.stringify({ versao: 1, commit_fonte: f.fonte, idiomas: ["pt-BR", "es"], publicado_em: "2026-10-27T12:00:00Z", site_commit: siteCommit })); f.salvar();
     const planLocal = f.planejar();
     expect(planLocal).toMatchObject({ base: null, origem_base: "ausente", modo: "completa", revisao_ia_necessaria: true });
     expect(planLocal.razoes_rodada_completa.join(" ")).toContain("site_commit");

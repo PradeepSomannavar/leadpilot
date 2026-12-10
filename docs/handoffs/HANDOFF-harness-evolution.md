@@ -192,7 +192,7 @@ A section **«Steps of this pipeline»** within the Funnels screen (`/app/settin
 
 `typecheck EXIT=0` · `lint EXIT=0` (0 errors, **159 warnings** — the same as before the feature) · `vitest` **1355 passed / 1356 in 163 files, EXIT=1** · `test:db` **372 passed + 1 skip in 56 files, EXIT=0** · `build EXIT=0`.
 
-**The only red one is INHERITED from `main` and is not from this feature:** `tests/unit/evidencia-citada.test.ts` fails because `docs/growth/lp-prompts-imagens.md` cites 11 3D images that have never been versioned. The file came from `main` (`60216e7`) and this branch did not touch `docs/growth/` nor the test — checked by `git diff origin/main...HEAD`.
+**The only red one is INHERITED from `main` and is not from this feature:** `tests/unit/evidencia-citada.test.ts` fails because `docs/growth/lp-prompts-images.md` cites 11 3D images that have never been versioned. The file came from `main` (`60216e7`) and this branch did not touch `docs/growth/` nor the test — checked by `git diff origin/main...HEAD`.
 
 Feature tests, **measured file by file now** (not summed from reports): `lib/leads/stage-editing.test.ts` **31** · `stages/route.test.ts` **10** · `stages/[stageId]/route.test.ts` **34** · `_stages.test.tsx` **34** = **109 in the four files that the feature created**; plus `_mapping.test.tsx`, who went from 18 to **19** when he gained custody of the link back.
 Sabotagens: **97** (24 + 38 + 34 + 1 of this task) — the first three numbers are **reported by tasks**, with a versioned script next to each report; the last one is mine, described below.

@@ -182,7 +182,7 @@ Include both measurements in the PR. The case counts as evidence only when **bot
 When they disagree, **you measured the model, not the tool**: the passing result measured the
 model's ability to compensate for the tool, and the defect remains. That is how defect #476 passed
 a test suite expected to catch it. The full rule and the case that led to it:
-[`docs/doctrine/prova-em-par.md`](../../../docs/doctrine/prova-em-par.md).
+[`docs/doctrine/paired-verification.md`](../../../docs/doctrine/paired-verification.md).
 
 The pair does **not replace** UI proof—the UI is still the only way to catch a prompt that does not
 call the tool or an agent that escalates instead of serving the customer.

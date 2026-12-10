@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { openRunManifest, type Manifest } from "./manifesto";
+import { openRunManifest, type Manifest } from "./manifest";
 import type { Capture } from "./capture";
 
 const directories: string[] = [];

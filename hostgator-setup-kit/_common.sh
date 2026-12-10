@@ -264,7 +264,7 @@ dc() {
   if ca_do_supabase_ok && [ -f docker-compose.supabase-ca.yml ]; then ca=(-f docker-compose.supabase-ca.yml); fi
   # Supabase self-hosted network on the SAME host: without this overlay, compose
   # recreates app/worker/scheduler only on CRM networks and `supabase-db` stops resolving.
-  if rede_do_supabase_ok && [ -f docker-compose.supabase-rede.yml ]; then ca+=(-f docker-compose.supabase-rede.yml); fi
+  if rede_do_supabase_ok && [ -f docker-compose.supabase-network.yml ]; then ca+=(-f docker-compose.supabase-network.yml); fi
   if [ "${SINGLE_SERVER:-0}" = "1" ]; then
     # #2099: the single-server also respects the hosting proxy. The two
     # branches were `if SINGLE_SERVER` → return BEFORE the selector, so the
@@ -298,8 +298,8 @@ dc_files() {
   if ca_do_supabase_ok && [ -f docker-compose.supabase-ca.yml ]; then
     sufixo=" -f docker-compose.supabase-ca.yml"
   fi
-  if rede_do_supabase_ok && [ -f docker-compose.supabase-rede.yml ]; then
-    sufixo="${sufixo} -f docker-compose.supabase-rede.yml"
+  if rede_do_supabase_ok && [ -f docker-compose.supabase-network.yml ]; then
+    sufixo="${sufixo} -f docker-compose.supabase-network.yml"
   fi
   if [ "${SINGLE_SERVER:-0}" = "1" ]; then
     # #2099: same junction as dc() — the -f list has to match what dc() actually

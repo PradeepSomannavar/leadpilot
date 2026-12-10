@@ -249,7 +249,7 @@ static.** A public showcase is not born here without new work — or it is born 
 
 ### 5.3 The public "showcase" already exists, with that name, **and lives in another repository** — CONFIRMED
 
-`docs/doctrine/versionamento.md:198` opens the section **"The showcase"**: the LP in
+`docs/doctrine/versioning.md:198` opens the section **"The showcase"**: the LP in
 `www.deskcomm.com.br`, repository **`deskcomm-site`**, with `/changelog`, `/en/changelog`,
 `/es/changelog` (page per version in `/changelog/X.Y.Z`) and **`/guias`**. She reads `CHANGELOG.md`
 da `main` of this repo and revalidate every 10 minutes; no one writes a release on the website.
@@ -314,7 +314,7 @@ and `lib/env.ts:80` — empty by default, and **lab**.
 
 ## 6. The laws that the epic cannot violate
 
-Each line cites `docs/doctrine/extensoes.md`'s non-negotiable and says what it **prohibits in
+Each line cites `docs/doctrine/extensions.md`'s non-negotiable and says what it **prohibits in
 practice** for a marketplace. All **CONFIRMED** (I read the file).
 
 | No. | What the law says | What is prohibited for the marketplace |
@@ -335,7 +335,7 @@ practice** for a marketplace. All **CONFIRMED** (I read the file).
 
 ### 6.1 No. 11 in detail — what the window can and cannot say
 
-The text (`docs/doctrine/extensoes.md:111-114`) nominally prohibits promising, before the test:
+The text (`docs/doctrine/extensions.md:111-114`) nominally prohibits promising, before the test:
 **SDK**, **isolated code execution**, **public marketplace** and **trials**. And define what
 To be called an extension, an extension candidate must have: *"installation, permissions,
 compatibility, update, retirement, and data preservation"* — declarative profile v1 has
@@ -394,8 +394,8 @@ column says "does not exist".
 | **1b. Download count on the storefront** | **Does not exist** — `grep -rnwiE "rating\|avaliacao\|review\|download_count\|downloads\|install_count"` over the entire feature returns **1 line, and is a comment** (`components/extensions/ExtensionsManager.test.tsx:1334`) | Catalog server (separate process, SQLite — spec :98), **never** to VPS | DEC-004 §3: metric with published method; "downloads are not active users" printed on the panel |
 | **1c. Reviews / stars** | **Does not exist** (same command as above) | Catalog server + moderation | Non-neg. **11** (do not promise evaluations before the test) + DEC-004 §1 |
 | **1d. Rich page/description of each extension** | **Impossible with the current contract**: `ExtensionManifest` has no homepage, repository, author, screenshot, tags, changelog or README (`lib/extensions/manifest.ts:29-57`) | `lib/extensions/manifest.ts` (schema `.strict()`), `CatalogEntry`, the migration (persisted manifest is revalidated) and **all existing installation** | Non-neg. **6** (pointer exchange with precondition) + migrations doctrine (triple) |
-| **2. Doctrine + built-in skill that teaches how to create extension** | 7 skills in `.agents/skills/`; `deskcomm-contribuir` is the template (`references/` + `scripts/` + `agents/openai.yaml`); doctrine already written in `docs/doctrine/extensoes.md` | `.agents/skills/<nova>/SKILL.md`; `pnpm skills:sync`; `.agents/rules/deskcomm-guides.md`; `tests/unit/skills-embutidas.test.ts` (budget of 8,000 characters); `scripts/instalar-guias.sh` (the `--help` nominates the guides) | DoD 16 (the rules' "five situations" becomes an unsuccessful statement) |
-| **2a. Redirect PR-in-core contributor to extension** | `triage/TRIAGEM.md:137` (2-bis) already classifies; `deskcomm-contribuir` is "the triage mirror" | `triage/TRIAGEM.md` §2-bis **e** `docs/doctrine/extensoes.md` (the table is duplicated — changing one without the other causes them to diverge) | DoD 18 |
+| **2. Doctrine + built-in skill that teaches how to create extension** | 7 skills in `.agents/skills/`; `deskcomm-contribuir` is the template (`references/` + `scripts/` + `agents/openai.yaml`); doctrine already written in `docs/doctrine/extensions.md` | `.agents/skills/<nova>/SKILL.md`; `pnpm skills:sync`; `.agents/rules/deskcomm-guides.md`; `tests/unit/skills-embutidas.test.ts` (budget of 8,000 characters); `scripts/instalar-guias.sh` (the `--help` nominates the guides) | DoD 16 (the rules' "five situations" becomes an unsuccessful statement) |
+| **2a. Redirect PR-in-core contributor to extension** | `triage/TRIAGEM.md:137` (2-bis) already classifies; `deskcomm-contribuir` is "the triage mirror" | `triage/TRIAGEM.md` §2-bis **e** `docs/doctrine/extensions.md` (the table is duplicated — changing one without the other causes them to diverge) | DoD 18 |
 | **2b. An SDK / package creation kit** | **Does not exist.** The only authoring artifact is the JSON of the manifest | — | Non-neg. **11** prohibits **announcing** SDK before the test |
 | **3. Excellent install/activate/use journey for laymen** | Implemented and proven: `ExtensionsManager.tsx`, `InstalledExtensionCard.tsx`, `ExtensionOperations.tsx`, `ExtensionGuide.tsx`; E2E `tests/e2e/extensoes-declarativas.spec.ts`, `extensoes-recuperacao.spec.ts`, `extensoes-versao.spec.ts` (J25/J26) | These components + `docs/testing/user-journey-map.md` (new journey) + visual evidence | DoD 12 (fresh bench from `baseline.sql`, missing optional envs) |
 | **3a. Navigation door to showcase** | `lib/navigation/catalogo.ts:697` already has `/app/extensions` (Organization group) | `NAV_CATALOG` (`catalogo.ts`) + `lib/navigation/registry.ts` (icon) + `tests/unit/navegacao-completude.test.ts` | DoD 14 |
@@ -453,11 +453,11 @@ bank error **they were not audited by me**.
 6. **I haven't read `docs/research/extensions/`**'s 10 reports in addition to `README.md`. In particular, the
 `01-o-que-impacta.md` from that folder answers a question similar to mine, in a SHA
 previous (`25edc35b0`), and I **did not reconcile** my findings with his.
-7. **I didn't open `deskcomm-site`.** Everything I say about the LP comes from `docs/doctrine/versionamento.md`,
+7. **I didn't open `deskcomm-site`.** Everything I say about the LP comes from `docs/doctrine/versioning.md`,
 from `tests/unit/release-chega-na-lp.test.ts` and the evidence at `evidence/lp-guides-changelog/`.
 I didn't rotate the `curl` of the four pages; **I don't know if they answer 200 today**.
 8. **I have not read the internal decision documents** (PROG-016 to PROG-021, DEC-004). They are **out
-of this repository** and the doctrine says that what is valid for PR is the law in `docs/doctrine/extensoes.md`.
+of this repository** and the doctrine says that what is valid for PR is the law in `docs/doctrine/extensions.md`.
 Where I quote "PROG-017 §11" I am repeating the doctrinal pointer, not the content.
 9. **I didn't check the protection branch.** I repeat `CLAUDE.md`'s list; the command that measures it is
    `gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")'`.
@@ -467,5 +467,5 @@ mirror by the test header and `diff -rq` of a single skill.
     `pnpm release:conferir`.
 12. **I didn't evaluate performance at all** — not the cost of listing large catalogs, nor the effect of
 128 items per catalog on screen.
-13. **I haven't read `docs/architecture/extensoes-declarativas.architecture.json`**, which is the living map that
+13. **I haven't read `docs/architecture/extensions-declarativas.architecture.json`**, which is the living map that
     DoD 13 cobra.

@@ -141,7 +141,7 @@ Specifically, three conditions — and none of them are optional:
 
 ## 2. Open publishing
 
-Non-negotiable 13 (`docs/doctrine/extensoes.md:120-123`) and DEC-004 §1 say: **official catalog is
+Non-negotiable 13 (`docs/doctrine/extensions.md:120-123`) and DEC-004 §1 say: **official catalog is
 revised**, any creator submits, "automatic validation and review proportional to the profile precedes the
 publication", "green test is not a seal". The question is what is left for human review.
 
@@ -239,7 +239,7 @@ Specifically — and within policy A of DEC-004:
 ## 4. Advertising what doesn't exist - **the list of promises that the window would make and the product doesn't deliver**
 
 This is the main deliverable. I compare the desire for the epic with the table "what exists today and what
-does not exist yet" (`docs/doctrine/extensoes.md:141-149`) and with the code measured above. O
+does not exist yet" (`docs/doctrine/extensions.md:141-149`) and with the code measured above. O
 non-negotiable 11 says: "Screen, README or changelog do not promise SDK, isolated code execution,
 **public marketplace** or reviews before their test" (`extensoes.md:111-114`).
 

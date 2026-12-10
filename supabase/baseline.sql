@@ -43367,7 +43367,7 @@ grant execute on function public.fn_lgpd_cascade_redact_contact(uuid,uuid,uuid) 
 -- Idempotente: `if not exists`, `create or replace`, `drop trigger if exists`.
 -- 0485 — A anonimização de LGPD alcança as SEÇÕES DE MÓDULO declaradas (D8 da ADR-0002, #1114)
 --
--- Lei: `docs/adr/0002-tabelas-de-modulo-num-banco-so.md`, D8:
+-- Lei: `docs/adr/0002-tables-of-module-in-a-database-only.md`, D8:
 --   "Anonimização e retenção alcançam as tabelas do módulo por SQL dinâmico protegido por
 --    `to_regclass`: onde o módulo não está instalado, pulam sem erro. Uma cascata que citasse
 --    a tabela pelo nome abortaria a anonimização inteira em toda instalação sem o módulo —

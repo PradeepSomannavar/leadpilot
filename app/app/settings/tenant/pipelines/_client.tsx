@@ -1308,7 +1308,7 @@ function PipelineEditor({
 
       {/* ─── A COMANDA DO GANHO (#1477) ───────────────────────────────
           Porta do consumidor de `lead.won`. Desligada por padrão, pela régua
-          de `docs/doctrine/extensoes.md`: quem não ativar continua com a
+          de `docs/doctrine/extensions.md`: quem não ativar continua com a
           operação inteira, e em loja com checkout o valor do negócio não é
           conta a receber. Sem o módulo `financeiro` instalado (#1907) não
           há comanda, e o interruptor some; o valor salvo no funil fica como

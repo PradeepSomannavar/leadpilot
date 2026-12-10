@@ -75,7 +75,7 @@ async function editMessage(req: NextRequest, ctx: Ctx, action: "edit" | "revoke"
       .eq("id", conversation.contact_id).eq("organization_id", authz.org.orgId).maybeSingle(),
   ]);
   // The channel decides whether it can edit: the route tests the method's presence, never
-  // WHICH provider it is (invariant 1 of docs/doctrine/restricao-de-canal.md).
+  // WHICH provider it is (invariant 1 of docs/doctrine/channel-restriction.md).
   const adapter = session && !session.archived_at && carriesMessages(session.provider)
     ? getAdapter(session.provider as ChannelProvider) : null;
   const sessionRef = session ? resolveSessionRef(session as unknown as ChannelSessionRef) : null;

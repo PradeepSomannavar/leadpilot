@@ -47,7 +47,7 @@ open; a new beat ends the warning. Reading does not create mutations or new ones
 audit activity. The door and the owner's identity remain the same.
 The return of this correction is the next heartbeat, consumed by the same route and
 through the panel; there is no automatic learning or new configuration. The map
-`docs/architecture/atualizacao-self-service.architecture.json` records age
+`docs/architecture/update-self-service.architecture.json` records age
 on the existing connection between the bank, the route and the screen.
 
 Original implementation of @webtecnica in PR #3504, preserved in ancestry

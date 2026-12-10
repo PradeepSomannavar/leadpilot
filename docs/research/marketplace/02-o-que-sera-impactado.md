@@ -368,7 +368,7 @@ human", "reveal prompt". A third-party package, on a public display, would have 
 CRM owner about the conversation with the end customer. Structural Mitigation: Package Instruction
 goes to a section **labeled as non-authoritative** and delimited, never released.
 3. **The channel doctrine.** `pnpm lint:channels` runs as `verify`'s own step
-   (`.github/workflows/ci.yml:49-51`, "Invariante 1 de `docs/doctrine/restricao-de-canal.md`:
+   (`.github/workflows/ci.yml:49-51`, "Invariante 1 de `docs/doctrine/channel-restriction.md`:
 no feature names a provider"). A package that contributes instruction mentioning WhatsApp
 or a provider **is not reached by this lint** — the lint scans the repo, not the contents of a
 third party package. The doctrine would have a hole with the same radius as the window.
@@ -682,7 +682,7 @@ sell.**
 ls .changes/*.md | wc -l   # 22 fragmentos no SHA base
 ```
 
-Format (`docs/doctrine/versionamento.md:126`): front matter with
+Format (`docs/doctrine/versioning.md:126`): front matter with
 `impacto: nada_mudou | capacidade_nova | exige_acao`, `secao`, `titulo`, and — when
 `exige_acao` — an `## Requer atenção` block (`:142`).
 
@@ -753,7 +753,7 @@ Explicit, so that no one can measure against the wrong ruler:
    the mechanism) and `CLAUDE.md` (which is the doctrine).
 8. **I haven't read `docs/doctrine/living-system.md` beyond the titles of the 7 invariants** (`grep` of
 heading). I didn't answer the Living System Checklist for the feature — that's PR's job.
-9. **I didn't read `docs/architecture/extensoes-declarativas.architecture.json`** — I just confirmed that
+9. **I didn't read `docs/architecture/extensions-declarativas.architecture.json`** — I just confirmed that
 exists. The live map needs the new part with ≥2 edges (DoD 13) and I didn't measure the edges
    atuais.
 10. **CI times are ONE green run per workflow**, the most recent at `main` at the time of

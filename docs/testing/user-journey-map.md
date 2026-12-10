@@ -2991,7 +2991,7 @@ Selected captures: `evidence/comunidade-360/task4-conversa-fechada-demanda-abert
 
 [P1] `tests/e2e/central-avisos-destino.spec.ts`: conversation warning → real context → F5 → Back still open → resolve → Resolved → reopen; contact and reference removed; links under RLS at `own`/`own_and_unassigned`, another person responsible and another tenant; manager/admin/viewer and bearer without session; authorized destination even hidden in the menu; desktop/mobile with measurements and screenshot uploaded. Run on 2026-09-06: four scenarios passed the isolated QA production build, including click that opens the deal dossier in the right pipeline and mobile in Spanish. Selected tests: `evidence/comunidade-360/task5-desktop.png` and `evidence/comunidade-360/task5-mobile.png`, with JSON measurements alongside. Commands, logs and limits in `.superpowers/sdd/comunidade-360/task-5-report.md`.
 
-The link comes from the authenticated projection `lib/ai/inbox-destino.ts`; does not change the status of the warning. Channel templates open the Connections/Partner template area, and screenless technical references receive guidance. Radar's human cutout starts using the lead/conversation RLS in Task6, as per the contract in `docs/architecture/ponte-agendamento-followup.md`.
+The link comes from the authenticated projection `lib/ai/inbox-destino.ts`; does not change the status of the warning. Channel templates open the Connections/Partner template area, and screenless technical references receive guidance. Radar's human cutout starts using the lead/conversation RLS in Task6, as per the contract in `docs/architecture/bridge-appointment-followup.md`.
 
 ## Comunidade 360 — Agenda, presence and recovery (Task6)
 
@@ -3595,7 +3595,7 @@ there it reintroduces the defect that `flex-wrap` just fixed. The thread already
 messages and notes by timestamp and auto-scroll brings the end to the viewport — and how the
 passage SHUTS the AI, it is almost always the last event when the person arrives.
 
-**Found from this wave, and not from the product:** `docs/architecture/escalacao-ciclo-humano.architecture.json`
+**Found from this wave, and not from the product:** `docs/architecture/escalation-human-cycle.architecture.json`
 was on `main` of the branch **with committed merge conflict markers** (`<<<<<<< HEAD`
 on lines 422 and 910, from merge `f7523adc5`). The file was not valid JSON and
 `tests/unit/mapas-de-arquitetura.test.ts` was **red in 5 cases** since then.

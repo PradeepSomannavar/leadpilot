@@ -56,34 +56,34 @@ roda_kit() {  # roda_kit <ENV=value...> -- <command> (from repository root)
 
 echo "── 1. Sem a variável: nada muda"
 roda_kit -- "dc ps" >/dev/null
-check "dc não recebe o overlay da rede" bash -c "! grep -q docker-compose.supabase-rede.yml \"$DOCKER_LOG\""
+check "dc não recebe o overlay da rede" bash -c "! grep -q docker-compose.supabase-network.yml \"$DOCKER_LOG\""
 check "e nem consulta a rede" bash -c "! grep -q \"network inspect\" \"$DOCKER_LOG\""
 check "dc_files não inventa o overlay" \
-  bash -c "! printf %s \"\$1\" | grep -q supabase-rede" _ "$(roda_kit -- dc_files)"
+  bash -c "! printf %s \"\$1\" | grep -q supabase-network" _ "$(roda_kit -- dc_files)"
 
 echo "── 2. Variável + rede existente: o overlay entra"
 roda_kit SUPABASE_DOCKER_NETWORK=supabase_default REDES_OK=supabase_default -- "dc ps" >/dev/null
-check "dc recebe -f docker-compose.supabase-rede.yml" grep -q -- "-f docker-compose.supabase-rede.yml" "$DOCKER_LOG"
+check "dc recebe -f docker-compose.supabase-network.yml" grep -q -- "-f docker-compose.supabase-network.yml" "$DOCKER_LOG"
 check "consulta a rede pelo nome declarado" grep -q "network inspect supabase_default" "$DOCKER_LOG"
 check "dc_files ensina o MESMO comando que dc roda" \
-  bash -c "printf %s \"\$1\" | grep -q -- \"-f docker-compose.supabase-rede.yml\"" _ \
+  bash -c "printf %s \"\$1\" | grep -q -- \"-f docker-compose.supabase-network.yml\"" _ \
   "$(roda_kit SUPABASE_DOCKER_NETWORK=supabase_default REDES_OK=supabase_default -- dc_files)"
 
 echo "── 3. Variável + rede inexistente: o overlay NÃO entra"
 roda_kit SUPABASE_DOCKER_NETWORK=outra REDES_OK=supabase_default -- "dc ps" >/dev/null
 check "dc não recebe o overlay (rede external ausente derrubaria o up)" \
-  bash -c "! grep -q docker-compose.supabase-rede.yml \"$DOCKER_LOG\""
+  bash -c "! grep -q docker-compose.supabase-network.yml \"$DOCKER_LOG\""
 check "dc_files também não" \
-  bash -c "! printf %s \"\$1\" | grep -q supabase-rede" _ \
+  bash -c "! printf %s \"\$1\" | grep -q supabase-network" _ \
   "$(roda_kit SUPABASE_DOCKER_NETWORK=outra REDES_OK=supabase_default -- dc_files)"
 
 echo "── 4. install.sh (gêmeo) anda junto"
 check "install.sh define rede_do_supabase_ok" grep -q "^rede_do_supabase_ok()" "$KIT/install.sh"
-check "install.sh leva o overlay em dc()" grep -q "ca+=(-f docker-compose.supabase-rede.yml)" "$KIT/install.sh"
-check "install.sh leva o overlay em dc_files()" grep -q "supabase-rede.yml\"$" "$KIT/install.sh"
+check "install.sh leva o overlay em dc()" grep -q "ca+=(-f docker-compose.supabase-network.yml)" "$KIT/install.sh"
+check "install.sh leva o overlay em dc_files()" grep -q "supabase-network.yml\"$" "$KIT/install.sh"
 
-echo "── 5. docker-compose.supabase-rede.yml"
-OVERLAY="$REPO_ROOT/docker-compose.supabase-rede.yml"
+echo "── 5. docker-compose.supabase-network.yml"
+OVERLAY="$REPO_ROOT/docker-compose.supabase-network.yml"
 check "o arquivo existe na raiz" test -f "$OVERLAY"
 for svc in app worker scheduler voice-agent; do
   check "liga o serviço $svc" grep -q "^  $svc:" "$OVERLAY"

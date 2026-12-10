@@ -46,4 +46,4 @@ native without additions does not issue an audit. Counts also come out in the lo
 8. Continuity: does not send messages or change agents; The decision remains with the operator.
 9. Return: validation/error prevents invalid writing and the next round repeats the
 reading. No preference learning: cron only discovers metadata.
-10. Mapa: `docs/architecture/catalogo-de-modelos.architecture.json`.
+10. Mapa: `docs/architecture/templates-catalog.architecture.json`.

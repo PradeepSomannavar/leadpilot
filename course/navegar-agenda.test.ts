@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appointmentTab, dayInTimeZone, calendarDirectionForDay } from "./navegar-agenda";
+import { appointmentTab, dayInTimeZone, calendarDirectionForDay } from "./navigate-calendar";
 
 const HISTORICAL = ["2026-10-25", "2026-10-26", "2026-10-27", "2026-10-28", "2026-10-29", "2026-10-30", "2026-10-31"];
 
