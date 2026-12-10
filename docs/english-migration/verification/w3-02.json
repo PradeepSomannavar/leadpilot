@@ -773,6 +773,26 @@
       "physicalDestinationCheck": "All destinations present and old roots absent.",
       "commit": "249c4c5d415b69bf4433bc40a3389b1e7aa72167",
       "note": "250 test-file moves, all destinations verified. Static parallel review repaired branding exemption key lib/mcp/external-server/external.test.ts. Final typecheck and preservation exit0: two changed code files, no non-literal or URL/route changes. Nonblocking comment-only citations deferred to final cleanup. Per user cadence no unit/build/shell suites; final ticket gate pending."
+    },
+    {
+      "id": "040",
+      "entries": [
+        4231,
+        4480
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 0,
+      "physicalPathEdits": 232,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 9,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "1f7e65c24803eb16e66bfd3d9683175c877297a8",
+      "note": "All250 destinations verified. Static parallel review repaired120 E2E filenames in workflow lists preserving entire mapped spec-token sequence/order/membership; zero stale chunk040 spec tokens. Repaired4 calendar-spec exemption keys and identity-validated.test.ts branding key. Final typecheck and preservation exit0:9 code files, no non-literal or URL/route changes. Skills sync faithful. User cadence: no unit/build/shell suites; final gate deferred to W3-02 end."
     }
   ],
   "driverRegressionTests": {
@@ -780,7 +800,7 @@
     "failed": 0
   },
   "driverLint": "Repository ESLint ignores these tool files; warnings disclosed, not counted as a lint pass.",
-  "nextChunk": 40,
+  "nextChunk": 41,
   "skillIdAuthorization": "User explicitly selected 'Rename IDs too (Recommended)' on 2026-12-09: migrate corresponding skill invocation IDs and all activation references with folders, regenerate mirrors, and keep loader checks strict.",
   "finalGates": "Lint, full unit, build and packaging shell gate deferred until ordered moves finish; no completed broad test suite repeated. Docker Linux engine currently unavailable; four changed shell files passed syntax parsing only.",
   "evidence": "Ignored test-results/english-migration/w3-02 contains chunk manifests, per-stage exits and raw logs.",
