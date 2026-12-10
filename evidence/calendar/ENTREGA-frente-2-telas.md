@@ -5,7 +5,7 @@ prova-em-tela: tests/e2e/calendar-kit-visual.spec.ts
 > Esta frente TEM pixel, então a linha acima não é uma promessa: a spec existe,
 > roda no CI (`SPECS_PARTE_2` do `e2e.yml`) e fechou **17/17** no momento deste
 > registro. Declaro assim mesmo porque o gate do maestro
-> (`tests/unit/entrega-sem-tela-declara-quem-prova.test.ts`) confere que o
+> (`tests/unit/delivery-without-screen-declares-who-evidence.test.ts`) confere que o
 > caminho existe — e um registro que passa por já ser verdade custa nada e
 > mantém o formato uniforme para quem varrer depois.
 

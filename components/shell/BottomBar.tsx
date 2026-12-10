@@ -93,7 +93,7 @@ export function BottomBar() {
         {/*
           A quinta vaga é a gaveta com o inventário completo. O botão dela mora
           dentro da própria `GavetaDeNavegacao`, e não aqui: o gate
-          `tests/unit/controle-decorativo.test.ts` só aceita botão sem `onClick`
+          `tests/unit/control-decorativo.test.ts` só aceita botão sem `onClick`
           quando ele está IMEDIATAMENTE dentro de um gatilho `asChild` — e ele
           mede isso pelas duas linhas anteriores. Passar o botão por prop daqui
           o faria acusar um botão correto. O porquê está em `MobileSidebar.tsx`.

@@ -161,7 +161,7 @@ in `references/local-e2e-recipe.md`. If you lack Docker or time, report what you
 the public agreement, not a failure.
 
 Add new specs to `SPECS_PARTE_N` in `.github/workflows/e2e.yml` (or `FORA_DO_CI` with a written
-reason); `tests/unit/e2e-cobertura-completa.test.ts` rejects orphaned specs.
+reason); `tests/unit/e2e-coverage-complete.test.ts` rejects orphaned specs.
 
 ### If the flow goes through an AI agent, measure both sides
 

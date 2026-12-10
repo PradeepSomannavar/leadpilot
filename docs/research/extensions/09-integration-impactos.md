@@ -72,7 +72,7 @@ Informed reference: the PR branch #1016, commit `b3a056b85`, incorporating `orig
 - **CONFIRMED:** `scripts/seed-e2e-tenant-b.ts` creates B with its own user and active scenario to test isolation between sessions; `scripts/seed-e2e-two-organizations.ts` creates the other case: the same user, member of A and B, with different data. These are complementary scenarios, not substitutes.
 - **CONFIRMED:** `tests/e2e/interface-by-link.spec.ts` creates isolated users/orgs and separate browser contexts; demonstrates visible personalization, direct access, context switching, and cleanup. `tests/invariants/rls-isolation.test.ts` has A/B seeds and execution as `authenticated` with JWT, useful for bank gate.
 - **PROPOSED:** create the pilot's own fixture with exclusive names, without competing for slugs from other seeds; combine platform/admin/agent/viewer, separate A/B and member of the two. The catalog must provide the real package without network interception simulating download; synthetic data only.
-- **CONFIRMED:** `.github/workflows/e2e.yml` selects specs explicitly; `tests/unit/e2e-cobertura-completa.test.ts` saves the inclusion. **PROPOSED:** add the journey to the selection and `docs/testing/user-journey-map.md`, with screenshot/trace, refusals via API and reading of the persisted effect.
+- **CONFIRMED:** `.github/workflows/e2e.yml` selects specs explicitly; `tests/unit/e2e-coverage-complete.test.ts` saves the inclusion. **PROPOSED:** add the journey to the selection and `docs/testing/user-journey-map.md`, with screenshot/trace, refusals via API and reading of the persisted effect.
 
 ## Closing the cutout
 

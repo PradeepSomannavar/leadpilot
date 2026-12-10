@@ -36,7 +36,7 @@ export const FAILURE_LIMIT = 3;
 
 /**
   * What runs AFTER the idle-floor gate, in file order — read by
- * `tests/unit/cron-passa-pelo-portao.test.ts`.
+ * `tests/unit/cron-passes-through-portao.test.ts`.
  */
 const PASSOS_DEPOIS_DO_PORTAO = ["try"] as const;
 void PASSOS_DEPOIS_DO_PORTAO;

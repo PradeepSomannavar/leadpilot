@@ -314,7 +314,7 @@ per second, it enters without re-running the IC and leaves `main` red**, in eith
 
 This base has several of these inventories, and they all have the same property:
 `tests/unit/navegacao-completude.test.ts` (telas), `tests/invariants/rls-isolation.test.ts` (a lista
-fixed `TABLES`), `tests/unit/e2e-cobertura-completa.test.ts` (specs), `GATILHO_ESPERADO` (jobs).
+fixed `TABLES`), `tests/unit/e2e-coverage-complete.test.ts` (specs), `GATILHO_ESPERADO` (jobs).
 
 **How to cover the hole, free of charge:** after assembling the matrix per file, make a second one
 scan — for each PR in the queue, does diff **add or remove** an inventory entry?
@@ -1917,7 +1917,7 @@ in the same way — sabotaging and demanding red.
     | **audit line per cron round EMPTY** | more writing per minute | **95% of the audit log** on a real VPS, and ~51,840 lines/month on an installation that serves no one |
 
     The third one already has a gate, and its design is the template to copy:
-    `tests/unit/cron-audita-so-quando-ha-efeito.test.ts` travels the **AST** of **every** route
+    `tests/unit/cron-audita-only-when-ha-effect.test.ts` travels the **AST** of **every** route
     `app/api/v1/cron/` — **21** today — instead of a fixed list, then reach route that has not yet
     exists. And it measures **two** directions: *auditing when there was an effect* **and** *not stopping
     audit*. A gate that only prohibits writing would be satisfied by "never audit", which is the

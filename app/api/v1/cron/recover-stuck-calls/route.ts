@@ -93,7 +93,7 @@ export async function recoverStuckCalls(
 
 /**
   * WHAT RUNS AFTER THE IDLE-FLOOR GATE, in file order.
-  * `tests/unit/cron-passa-pelo-portao.test.ts` compares this list with the AST.
+  * `tests/unit/cron-passes-through-portao.test.ts` compares this list with the AST.
  */
 const PASSOS_DEPOIS_DO_PORTAO = [
   "let result",

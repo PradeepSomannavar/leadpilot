@@ -57,7 +57,7 @@
 -- backfill. Mesmo texto no apêndice do `supabase/baseline.sql`, ANTES da VARREDURA
 -- anon (0116). Sem linha nova no `MANIFEST.md` (doutrina de 02/10/2026 — a
 -- descrição é a linha `-- manifest:` acima). Mantido sob gate por
--- `tests/unit/demanda-marca-proximo-passo-com-o-caso.test.ts`.
+-- `tests/unit/request-branding-next-step-with-the-case.test.ts`.
 -- ============================================================================
 
 create or replace function public.fn_demanda_marca_proximo_passo_com_o_caso()

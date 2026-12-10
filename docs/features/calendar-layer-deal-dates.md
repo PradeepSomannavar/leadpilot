@@ -92,7 +92,7 @@ Google — the grid receives exactly the same list as before.
 9. Return: the item leads to the business (`/app/pipelines/<funil>?lead=<id>`), which is where
 the date is corrected; the return is the Agenda itself.
 10. Mapa: `docs/architecture/calendar-layer-deal-dates.architecture.json`.
-11. Proof: `tests/unit/datas-dos-negocios-na-agenda.test.ts`,
+11. Proof: `tests/unit/deal-dates-in-calendar.test.ts`,
     `tests/unit/calendar-layer-deal-dates.test.tsx`,
     `tests/unit/calendar-layer-dates-off-and-same.test.tsx` e
     `app/api/v1/agenda/datas-dos-negocios/route.test.ts`.

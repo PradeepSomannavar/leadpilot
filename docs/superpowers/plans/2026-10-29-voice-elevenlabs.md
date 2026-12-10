@@ -431,7 +431,7 @@ idempotent at `supabase/baseline.sql`**. Without the appendix, the change **does
   self-hosters** (`CLAUDE.md:440`).
 - New tests: service pairing, `texto-falavel`, voice-in-ceiling, idempotent-voice.
 - Spec e2e registered in `SPECS_PARTE_*` or in `FORA_DO_CI` **with written reason** —
-`tests/unit/e2e-cobertura-completa.test.ts` deprecates orphan spec.
+`tests/unit/e2e-coverage-complete.test.ts` deprecates orphan spec.
 - Visual evidence in `evidence/voz-elevenlabs/` (versioned — visual QA doctrine in `CLAUDE.md`): audio
 received becoming text, and voice note leaving the real WhatsApp.
 

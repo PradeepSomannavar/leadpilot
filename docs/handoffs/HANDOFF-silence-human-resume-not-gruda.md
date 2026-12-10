@@ -125,7 +125,7 @@ with so-and-so") as proof that something was recorded in the CRM.
 `.request_human_handoff`) — reinforced descriptions: mention someone’s name
 does not replace calling the tool in the same turn.
 - `typecheck` 0, `lint` 0, `tests/unit/operador-*.test.ts` +
-  `tests/unit/handoff-fantasma-fiacao.test.ts` + `tests/unit/entrega-de-capacidade.test.ts`
+  `tests/unit/handoff-fantasma-fiacao.test.ts` + `tests/unit/capability-delivery.test.ts`
   → 55/55 verdes.
 - Card da lead (`crm_leads.id = <id-3>`) movido
 manually for stage `repassado-ao-atendente`, with activity recorded in

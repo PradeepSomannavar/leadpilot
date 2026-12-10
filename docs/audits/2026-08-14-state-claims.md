@@ -27,7 +27,7 @@ Sorting is **by document type**, not by severity:
 | **Registration** — `CHANGELOG.md` | Each section describes a version and is historical in nature. You only correct what you say about **that** version and it is false. |
 | **Planning** — `docs/stories/`, `docs/handoffs/`, `docs/specs/` | Leave it as it is. Historical record can point to what never existed; the 385 dead pointers from the repo live there, and the gate deletes them on purpose. |
 
-The `tests/unit/documentacao-aponta-para-o-que-existe.test.ts` gate prevents recurrence
+The `tests/unit/documentation-points-to-for-the-that-exists.test.ts` gate prevents recurrence
 of the two worst forms (dead pointer and surviving pending note) in the documents
 of authority. The rest is debt that decays on its own if no one feeds it.
 
@@ -218,7 +218,7 @@ rodam = 47, soma = 48 (bate com o disco)
 
 **Suggestion:** runs **all specs Playwright except those declared in `FORA_DO_CI`** against a real Supabase location with `baseline.sql` applied. The number is not written here on purpose — it has already rotted four times. Measure: `ls tests/e2e/*.spec.ts | wc -l` (disk) and `echo $SPECS_PARTE_1 $SPECS_PARTE_2 | wc -w` in the `.github/workflows/e2e.yml` lists.
 
-**Test becomes:** tests/unit: SPECS_PARTE_1 + SPECS_PARTE_2 + FORA_DO_CI == ls tests/e2e/*.spec.ts (the repo already has tests/unit/e2e-cobertura-completa.test.ts for the sum; the gate on the NUMBER mentioned in the docs is missing)
+**Test becomes:** tests/unit: SPECS_PARTE_1 + SPECS_PARTE_2 + FORA_DO_CI == ls tests/e2e/*.spec.ts (the repo already has tests/unit/e2e-coverage-complete.test.ts for the sum; the gate on the NUMBER mentioned in the docs is missing)
 
 ### L69 · FRAGILE · medium severity · active-obligatory
 
@@ -770,7 +770,7 @@ cd "$(git rev-parse --show-toplevel)" && ls tests/e2e/*.spec.ts | wc -l && pytho
 
 **Suggestion:** - **`e2e`** (`e2e.yml`) — go up Supabase local, apply `baseline.sql` and run all specs from `tests/e2e/` except those declared in `FORA_DO_CI`. **Do not quote the number here** — it has already rotted four times. Measure: `ls tests/e2e/*.spec.ts | wc -l` for the disk, and the "Declare what this job does NOT yet cover" step from the job itself, which COUNTS rather than asserts. Today's exclusion is `vps-fresh-onboarding` (needs WAHA + Redis + Resend + Nuvemshop) — and it is the **P0** of the Visual QA doctrine, that is, `e2e` green **does not** prove the fresh installation journey, which is the product that is sold.
 
-**Test becomes:** tests/unit/e2e-cobertura-completa.test.ts already guarantees the SUM of the three lists. The complement is missing: fail when CLAUDE.md contains the string 'das NN specs' — the number must not exist in the doctrine.
+**Test becomes:** tests/unit/e2e-coverage-complete.test.ts already guarantees the SUM of the three lists. The complement is missing: fail when CLAUDE.md contains the string 'das NN specs' — the number must not exist in the doctrine.
 
 
 ## `CONTRIBUTING.md` — 11
@@ -3472,7 +3472,7 @@ ls tests/e2e/*.spec.ts | wc -l; awk '/SPECS_PARTE_1:/,/FORA_DO_CI:/' .github/wor
 verify, build-and-size, invariants, e2e, imagens-ok
 ```
 
-**Suggestion:** `e2e.yml` runs **all specs except one**, and `e2e` **is a mandatory check** in the protection branch (along with `verify`, `build-and-size`, `invariants` and `imagens-ok` — **five**). The only one out is `vps-fresh-onboarding`. Do not copy the number from here: `ls tests/e2e/*.spec.ts | wc -l` against the `FORA_DO_CI` of `.github/workflows/e2e.yml`; the sum is given by `tests/unit/e2e-cobertura-completa.test.ts`. This number has already rotted **four** times — the fourth was this line, written on 2026-08-14 and wrong within two days.
+**Suggestion:** `e2e.yml` runs **all specs except one**, and `e2e` **is a mandatory check** in the protection branch (along with `verify`, `build-and-size`, `invariants` and `imagens-ok` — **five**). The only one out is `vps-fresh-onboarding`. Do not copy the number from here: `ls tests/e2e/*.spec.ts | wc -l` against the `FORA_DO_CI` of `.github/workflows/e2e.yml`; the sum is given by `tests/unit/e2e-coverage-complete.test.ts`. This number has already rotted **four** times — the fourth was this line, written on 2026-08-14 and wrong within two days.
 
 ### L163 · FALSA · gravidade media · contagem
 
@@ -3982,7 +3982,7 @@ ls tests/e2e/*.spec.ts | wc -l; awk '/SPECS_PARTE_1:/,/FORA_DO_CI:/' .github/wor
 47
 ```
 
-**Suggestion:** Missing: **one** E2E spec outside the CI (`vps-fresh-onboarding`, at P0, due to dependence on WAHA/Redis/Resend/Nuvemshop); `format:check` outside the IC; and the local single command (`gov:verify`) does not cover `test:db`/`test:e2e`/`test:shell`. Don't quote the album's total here — it changes every week and `tests/unit/e2e-cobertura-completa.test.ts` already guarantees the sum.
+**Suggestion:** Missing: **one** E2E spec outside the CI (`vps-fresh-onboarding`, at P0, due to dependence on WAHA/Redis/Resend/Nuvemshop); `format:check` outside the IC; and the local single command (`gov:verify`) does not cover `test:db`/`test:e2e`/`test:shell`. Don't quote the album's total here — it changes every week and `tests/unit/e2e-coverage-complete.test.ts` already guarantees the sum.
 
 ### L39 · FALSA · gravidade alta · contagem
 
@@ -4133,9 +4133,9 @@ ls tests/e2e/*.spec.ts | wc -l; awk '/SPECS_PARTE_1:/,/FORA_DO_CI:/' .github/wor
 verify, build-and-size, invariants, e2e, imagens-ok
 ```
 
-**Suggestion:** | 13 | E2E Tests | ⚠️ | All specs on the disk except one run on `e2e.yml`, which **is a mandatory check**. The only one left out is P0 `vps-fresh-onboarding` (needs WAHA + Redis + Resend + Nuvemshop) — therefore, `e2e` green **doesn't** prove a fresh installation. Recount before citing number: `ls tests/e2e/*.spec.ts \| wc -l` against `FORA_DO_CI` in `.github/workflows/e2e.yml`; the sum is already checked by `tests/unit/e2e-cobertura-completa.test.ts` |
+**Suggestion:** | 13 | E2E Tests | ⚠️ | All specs on the disk except one run on `e2e.yml`, which **is a mandatory check**. The only one left out is P0 `vps-fresh-onboarding` (needs WAHA + Redis + Resend + Nuvemshop) — therefore, `e2e` green **doesn't** prove a fresh installation. Recount before citing number: `ls tests/e2e/*.spec.ts \| wc -l` against `FORA_DO_CI` in `.github/workflows/e2e.yml`; the sum is already checked by `tests/unit/e2e-coverage-complete.test.ts` |
 
-**Becomes test:** Already exists: tests/unit/e2e-cobertura-completa.test.ts fails spec on disk outside the three lists. What's missing is for the doc to stop repeating the number by hand.
+**Becomes test:** Already exists: tests/unit/e2e-coverage-complete.test.ts fails spec on disk outside the three lists. What's missing is for the doc to stop repeating the number by hand.
 
 ### L72 · FALSA · gravidade media · sobre-o-codigo
 

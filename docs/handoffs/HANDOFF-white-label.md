@@ -217,7 +217,7 @@ twice." It rotted again:
 
 I didn't correct it here: `CLAUDE.md` is a shared doctrine and changing it in the middle of an epic
 conflicts with other sessions. **It remains as its own item.** And the honest ruler for "how many
-rotam" is not counting by hand — it is the gate `tests/unit/e2e-cobertura-completa.test.ts`, which
+rotam" is not counting by hand — it is the gate `tests/unit/e2e-coverage-complete.test.ts`, which
 is **green**: every disk spec is declared in one of the three lists.
 
 > I tried counting the lists with `sed` and got `SPECS_PARTE_1: 45` **and** `FORA_DO_CI: 45` —

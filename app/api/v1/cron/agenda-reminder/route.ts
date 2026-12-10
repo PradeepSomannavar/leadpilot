@@ -585,7 +585,7 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
     // A run that notified nobody is NOT a mutation, so it isn't audited — the rule is in
-    // CLAUDE.md §Audit log, and `tests/unit/cron-audita-so-quando-ha-efeito.test.ts` …
+    // CLAUDE.md §Audit log, and `tests/unit/cron-audita-only-when-ha-effect.test.ts` …
   if (enviados > 0) {
     await audit({
       action: "agenda.lembrete_enviado",

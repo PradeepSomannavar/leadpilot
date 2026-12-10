@@ -62,7 +62,7 @@ Conclusion `CONFIRMADA`: 40% of what the search engine calls "with a website" **
 * AI keys present in the VPS (names, never values): `AI_GATEWAY_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_*` in app and worker. There are no `PAGESPEED`/`GEMINI`/`GROQ`/`NVIDIA` — PageSpeed enters as optional key **per organization**, not env (decision §3.5).
 * RLS: `tests/invariants/prospecting.test.ts:11` proves 3 tables with RLS and zero grant to `anon`/`authenticated`; dedup `unique (organization_id, place_id)` + single phone number per org.
 * Navigation: `/app/prospecting` is already a declared port (`lib/navigation/catalog.ts:140`, crm group, `minRole admin`, outside the sidebar due to space limits) — the audit panel **does not create a port**.
-* E2E: `git show origin/main:.github/workflows/e2e.yml` → 6 parts (`parte: [1..6]`), `FORA_DO_CI` with 6 specs, **no spec covers prospecting** (`grep prospec tests/e2e` empty) — this change requires new spec e2e + registration in test coverage (`tests/unit/e2e-cobertura-completa.test.ts`).
+* E2E: `git show origin/main:.github/workflows/e2e.yml` → 6 parts (`parte: [1..6]`), `FORA_DO_CI` with 6 specs, **no spec covers prospecting** (`grep prospec tests/e2e` empty) — this change requires new spec e2e + registration in test coverage (`tests/unit/e2e-coverage-complete.test.ts`).
 * `gov:verify` = `typecheck + lint + lint:channels + lint:role-rank + test:unit` (measured via `node -e` on `package.json`); `origin/main = 048c94b04`; next spec free = **24** (`ls docs/specs`: 01–20 and 23 occupied); newest migration `20261005090000_0543` (new number only in PR, with `pnpm checar:colisao-de-migration`).
 
 ### 1.4 Queue state justifying priority — measured

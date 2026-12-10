@@ -113,6 +113,6 @@ unique with an audit, one event per episode even after `event_log` pruning, new 
 after resuming automatic, and no event with transfers turned off.
 
 `tests/unit/case-screen-notice.test.tsx` assembles the real component with simulated hooks and measures the
-explanatory text. `tests/unit/dispatcher-org-parada.test.ts` measures registration and rank
+explanatory text. `tests/unit/dispatcher-org-stop.test.ts` measures registration and rank
 of the consumer. This does not replace the journey across the screen in fresh installation, the proof of the
 agent and tool or database invariants; the body of the PR records what was performed.

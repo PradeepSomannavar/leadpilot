@@ -120,7 +120,7 @@ In drain `lib/event-log/drain.ts`, eligibility (`pending` and missing deadline o
 expired) is revalidated in the `UPDATE` that claims the line. Filter only on
 batch reading allows another drain to reschedule the event and an old reading
 ignore this postponement. Executable regression:
-`pnpm test:unit tests/unit/dreno-concorrente-nao-roda-gatilho-em-dobro.test.ts`.
+`pnpm test:unit tests/unit/dreno-concurrent-not-runs-trigger-in-double.test.ts`.
 
 ### 2.2 Indexes
 

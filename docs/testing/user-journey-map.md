@@ -549,8 +549,8 @@ connected, and proves routing through the event account.
 | J58.7 | More than 50 companies connected by one click | the installation webhook is UNfiltered (the provider accepts a maximum of 50 profiles), instead of refusing the new connection; the input discards with 200 the event that is not from an active connection | **PASS (unit)** — `lib/channels/zernio/installation-webhook.test.ts` |
 | J58.8 | The connected number SENDS but does not RECEIVE (the provider's probe shows `inboundWebhookSubscribed: false`) | the status follows `WORKING` (sending is not blocked); the card in Connections changes “Connected” to “Attention” and says “Meta informs you that this number does not receive messages”; the Center opens a critical warning with the name of the connection, in the organization's language, which closes itself when the probe comes back clean | **PASS (unit)** — `tests/unit/numero-de-pe-com-defeito.test.ts`, `tests/unit/vigia-grava-o-defeito-do-numero.test.ts` (the cron route), `components/connections/NumberIssue.test.tsx`. Probe that does not inform the field (`null`, key missing, body unreadable) does not open or close, defect. **NOT proven by screen** |
 | J58.9 | The number with restricted sending by the platform (`messagingRestriction` 131042 payment, 131031 blocked account, 368 policy) | the same “Attention” stamp with the code; the warning tells you why and where to resolve it, and it closes by itself when a message is delivered again | **PASS (unit)** — same files. **NOT proven by screen** |
-| J58.10 | The provider asks for calm sending (429 with `Retry-After`, or 131056 with `platformError.code`) | the message from the person or agent does not fail: it remains `queued`, it comes out again IN THE SAME bubble after the requested wait (30 s to 5 min), in the order of the conversation and only once; after 4 attempts, `failed` with the reason. The campaign or automation one follows `failed`, which is what her loop reads | **PASS (unit)** — `tests/unit/envio-desacelerado-sai-de-novo.test.ts`, `tests/unit/envio-desacelerado-nao-e-falha.test.ts`. **NOT proven by screen** |
-| J58.11 | New message arriving via webhook (via connection or installation) | the route responds 200 `accepted` without waiting for ingestion (with ingestion taking 2 s, the response comes out in < 500 ms); the message comes in soon after, just once. Without the webhook file saved and marked, 503 + `Retry-After` — never 200 | **PASS (unit)** — `tests/unit/webhook-responde-antes-de-processar.test.ts`, `tests/unit/contrato-do-webhook-zernio.test.ts` |
+| J58.10 | The provider asks for calm sending (429 with `Retry-After`, or 131056 with `platformError.code`) | the message from the person or agent does not fail: it remains `queued`, it comes out again IN THE SAME bubble after the requested wait (30 s to 5 min), in the order of the conversation and only once; after 4 attempts, `failed` with the reason. The campaign or automation one follows `failed`, which is what her loop reads | **PASS (unit)** — `tests/unit/send-desacelerado-new-exits.test.ts`, `tests/unit/send-desacelerado-is-not-failure.test.ts`. **NOT proven by screen** |
+| J58.11 | New message arriving via webhook (via connection or installation) | the route responds 200 `accepted` without waiting for ingestion (with ingestion taking 2 s, the response comes out in < 500 ms); the message comes in soon after, just once. Without the webhook file saved and marked, 503 + `Retry-After` — never 200 | **PASS (unit)** — `tests/unit/webhook-responde-antes-de-processar.test.ts`, `tests/unit/webhook-zernio-contract.test.ts` |
 | J58.12 | The server restarts between 200 and the end of ingestion | cron `webhook-replay` (behind the idle floor, whose signal sees the line accepted) reprocesses the line ONCE, for the same ingestion, without duplication, and resumes the effects of the recorded message that stopped in the middle (no second round or no further reading); bank error leaves the line pending; at the maximum number of attempts or after 6 hours, `dead` and ONE warning in the Central that tells you to check the provider's panel, with the request to leave recorded beforehand; after 6 hours with the message in the CRM and without the dispatch request, the effects run without waking up the AI and the unanswered message warning opens | **PASS (unit)** — `tests/unit/webhook-responde-antes-de-processar.test.ts`, `tests/unit/channel-ingest-zernio.test.ts`, `lib/cron/floor-idle.test.ts` |
 
 Not proven by the screen: the real window of Meta (QR of coexistence, number code) — only
@@ -2044,7 +2044,7 @@ default agent, in an organization with the key at `.env`. Other than that, measu
 **Proof**: `tests/e2e/knowledge-collection.spec.ts` (6 cases, entire day
 across the screen) + `tests/invariants/rag-organization-archive.test.ts` (cropping of the
 search, legacy versions, scope immutability, RBAC of the 4 tables) +
-`tests/unit/dreno-nao-perde-evento.test.ts`.
+`tests/unit/dreno-does-not-lose-event.test.ts`.
 
 **NOT MEASURED**: behavior with a large collection (thousands of excerpts). The index
 vector `ivfflat` exists and the planner does not choose it with the tenant cutout — the
@@ -2221,7 +2221,7 @@ software he didn't hire. There is no average gravity in this.
 |---|---|---|
 | `M1` `[P0]` | Installation with the dealer's brand: the **tab** shows the dealer's name and the **icon** loads **logged out** | **PASS by behavior** (2026-08-13, production build): with `app_name='Vendas Turbo'` and `accent_hex='#f2c94c'` engraved, the icon became **V over `#6e5c28`** — the DERIVED accent, not the raw seed — and the title changed. Spec `tests/e2e/branding-icon.spec.ts` on disk **and subscribed** to `SPECS_PARTE_1` (`.github/workflows/e2e.yml:106`). **NOT measured: her first run at CI** |
 | `M2` `[P0]` | The **account confirmation email** arrives with the reseller's brand — or, without `SUPABASE_ACCESS_TOKEN`, the manual step is printed and the installation continues | **PARTIAL.** The mechanism was measured against the real API in a throwaway project: `PATCH /v1/projects/{ref}/config/auth` with `mailer_templates_*` **is accepted and PERSISTS without custom SMTP** (reread by `GET`, state restored). Rig finding: **paused project responds 400 "Project is paused."** — failure mode that a script relying on 2xx would report as success, and therefore `marca-emails.sh` rereads what it recorded. **NOT measured: an email actually delivered to an inbox** |
-| `M3` `[P0]` | **Team invitation**: subject and body with the brand; without `RESEND_*`, the screen shows `accept_url` instead of failing silently | **COVERED BY TESTING, NOT PROVEN ON SCREEN.** `tests/unit/email-marca-e-remetente.test.ts` and `tests/unit/branding-exit.test.ts` store the resolution and sender; Empty `RESEND_FROM_EMAIL` now means `not_configured`, which falls into the path that already existed (`accept_url` on the screen, `pending_review` on LGPD's worker). It remains to run the browser in a cool environment **sem** `RESEND_API_KEY` |
+| `M3` `[P0]` | **Team invitation**: subject and body with the brand; without `RESEND_*`, the screen shows `accept_url` instead of failing silently | **COVERED BY TESTING, NOT PROVEN ON SCREEN.** `tests/unit/email-branding-and-sender.test.ts` and `tests/unit/branding-exit.test.ts` store the resolution and sender; Empty `RESEND_FROM_EMAIL` now means `not_configured`, which falls into the path that already existed (`accept_url` on the screen, `pending_review` on LGPD's worker). It remains to run the browser in a cool environment **sem** `RESEND_API_KEY` |
 | `M4` `[P1]` | **MFA registration**: the authenticator app registers the installation brand | **DELIVERED, PROOF AGAINST REAL GoTrue NOT LOCATED.** `app/actions/auth/enrollMfa.ts:59` passes `issuer: marca.nome` — the field that actually writes to the cell phone (`friendlyName` **does not** go into URI `otpauth://`, measured against GoTrue v2.188.1). The plan required repeating the actual enroll rig before closing; I found no record of this execution. **Only valid for those who do it later: changing the `issuer` does not rewrite the already registered factor** |
 | `M5` `[P1]` | **Export from LGPD**: PDF names **controller** (`legal_name`) and DPO — **never** reseller brand | **COVERED BY TESTING.** The test isolates the footer and requires that the text between `Controlador:` and `· Relatório LGPD` is **exactly** the `legal_name` (the first version only checked `/deskcomm/i` and would have missed a reseller's mark). Also monitored in the architecture map, which disapproves anyone who links the PDF to the brand resolver. **Living trap:** `legal_name` is born the same as the fantasy name — the bad case is the plausible and wrong value, and the solver is the screen `/app/settings/tenant` |
 | `M6` `[P1]` | **Brand by organization**: the org's color paints `/app` and **doesn't** leak into `/login` | **PASS on screen** (2026-08-13), with PURE tenant admin — precondition failed first and was the predicted trap (`e2e-admin` **was** `platform_admin`; measured `count=1`, revoked, reasserted `count=0`, only then tested). `#b3261e` in light, `#f16051` in dark, persisted on reload, and **absent** in `/login` without session. Evidence: `evidence/org-1-screen.png`, `evidence/org-2-typed.png`, `evidence/org-3-saved.png`, `evidence/org-4-recarregado.png`, `evidence/org-5-login.png` |
@@ -2458,7 +2458,7 @@ fitting in 1280×900 — the gap measured above is 19px, less than one line —,
 |---|---|---|
 | The number of Cases is that of the Cases list (items “Waiting for you”), it goes up with a new case and goes down when it closes | `[P1]` | **PASS** (2026-09-27), `tests/e2e/menu-counters.spec.ts` — sows the case itself. Measured: 1 → 2 with the case, back to 1 when closing. Evidence: `evidence/counters-in-menu/01-cases-with-counter.png`, `evidence/counters-in-menu/02-cases-close-after.png` and `evidence/counters-in-menu/measurements-cases.json` |
 | The Inbox number is that of the Queue tab and goes down when the conversation leaves it | `[P1]` | **PASS** (2026-09-27), same spec: 3 in the tab and menu, 2 later. Evidence: `evidence/counters-in-menu/03-inbox-with-counter-of-queue.png`, `evidence/counters-in-menu/04-inbox-after-of-sair-of-queue.png` and `evidence/counters-in-menu/measurements-queue.json` |
-| Zero doesn't draw anything | `[P1]` | `tests/unit/contador-de-casos.test.tsx` and `tests/unit/contador-da-fila.test.tsx`; in spec, when the organization has no pending issues |
+| Zero doesn't draw anything | `[P1]` | `tests/unit/cases-counter.test.tsx` and `tests/unit/queue-counter.test.tsx`; in spec, when the organization has no pending issues |
 | The seal lives inside the item and does not break the thread | `[P1]` | **PASS**, measured by `getBoundingClientRect` in the spec: stamp contained in the item, item height **28px** = that of the neighbor without a stamp |
 | The menu continues to fit at 900px with Cases instead of Routers | `[P1]` | **PASS**, `tests/e2e/navigation.spec.ts` (the fold case); the gap measured by the new spec remains **19px**, without scrolling |
 | Routers continue to have ports (DoD 14) | `[P1]` | `tests/unit/navegacao-completude.test.ts` and the “See everything in AI” hub |
@@ -3752,12 +3752,12 @@ yes. Fixed by order: publish first, decide port later.
 
 ### Step rules for Meta without direct connection (06/10/2026)
 
-- [P1] `tests/e2e/conversions-reprocessing.spec.ts`: organization WITHOUT direct connection to Meta. With the "Send sales via conversation channel" switch turned off, the section "What each stage of the pipeline tells Meta" does not appear; On, it appears with the pipeline steps to edit. Evidence: `evidence/meta-rules-through-channel/01-rules-visible-without-connection-direct.png`. It does not prove sending to the provider (covered by `tests/unit/conversao-pelo-canal.test.ts`).
+- [P1] `tests/e2e/conversions-reprocessing.spec.ts`: organization WITHOUT direct connection to Meta. With the "Send sales via conversation channel" switch turned off, the section "What each stage of the pipeline tells Meta" does not appear; On, it appears with the pipeline steps to edit. Evidence: `evidence/meta-rules-through-channel/01-rules-visible-without-connection-direct.png`. It does not prove sending to the provider (covered by `tests/unit/channel-conversion.test.ts`).
 
 ### Conversions Google: capture and qualification
 
 - [P1] `tests/e2e/conversions-reprocessing.spec.ts`: save capture Google on the screen, reload configuration, open address with wbraid and check the created reference. Destination WhatsApp intercepted; does not send a message or prove external attribution.
-- Components: `tests/unit/conversoes-formularios.test.tsx` covers step/action choice, blocking of the same purchase action and capture form.
+- Components: `tests/unit/conversions-forms.test.tsx` covers step/action choice, blocking of the same purchase action and capture form.
 - Database: `tests/invariants/conversions-qualification-isolated.test.ts` covers identifiers, step isolation, snapshot, and event-based reprocessing.
 - Real pilot still required: announcement → message → step → platform receipt and diagnostics.
 
@@ -4066,7 +4066,7 @@ fresh from `baseline.sql` with `ON_ERROR_STOP=1`, `bootstrap-owner.ts`, bills
 synthetic and production build, on candidate `bfca6673f` on base `bb7b6cb33`.
 Captures from both cases and traces were inspected; local evidence in
 `.superpowers/evidence/pr3409-01a178b3/`. The unitary
-`tests/unit/controles-do-topo-nome-acessivel.test.tsx` covers names in PT/ES and
+`tests/unit/top-name-accessible-controles.test.tsx` covers names in PT/ES and
 initials with full name, a name and fallback by email: 8 red ones before,
 8 greens later. **Not measured:** voice recognition on a real device and the
 entire stream in Spanish (Spanish coverage here is from the component).
@@ -4375,8 +4375,8 @@ does not prove delivery by Resend or arrival in the inbox.
 | Disconnect via screen | removes only the active organization account and restores installation transport | unitary action; spec on CI |
 
 Sources: `lib/email/organization-resend*.test.ts`, `lib/email/sending-domain*.test.ts`,
-`tests/unit/conferir-dominio-de-envio.test.ts` and
-`tests/unit/conectar-conta-resend-da-organizacao.test.ts`. Evidence of rescue
+`tests/unit/verify-sending-domain.test.ts` and
+`tests/unit/connect-account-organization-resend.test.ts`. Evidence of rescue
 remain associated with the checkout and head in operational receipts; no PASS
 unit is counted as UX capture.
 

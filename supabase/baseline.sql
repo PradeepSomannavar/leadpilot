@@ -51639,7 +51639,7 @@ notify pgrst, 'reload schema';
 -- 0644 — as cópias de skill editadas antes do #1960 voltam a apontar o
 -- catálogo (issue #1974). Bloco IDÊNTICO, linha a linha, ao da migration
 -- `20261011210004_0644_copias_antigas_de_skill_reconstroem_o_vinculo_com_o_catalogo.sql`
--- (`tests/unit/copias-antigas-de-skill-reconstruem-o-vinculo.test.ts` prende os
+-- (`tests/unit/copias-old-of-skill-reconstruem-the-link.test.ts` prende os
 -- dois à mesma letra). Não cria função, então entra aqui em cima da VARREDURA
 -- anon por ordem de apêndice, não por necessidade. Instalação nova roda sobre
 -- `skill_versions` vazia (no-op); instalação que atualiza cura as cópias da
@@ -74303,7 +74303,7 @@ revoke execute on function public.fn_channel_sessions_ligacao_ao_provedor_e_do_s
 -- nome (o Postgres o batiza de `ai_router_decisions_outcome_check`, o MESMO nome
 -- que a constraint daqui). Fica ACIMA da VARREDURA anon, como todo apêndice novo.
 -- IMPORTANTE — por que `= any (array[...])` e não `in (...)`:
--- a cerca `tests/unit/desfecho-da-captacao-um-vocabulario-so.test.ts` acha o
+-- a cerca `tests/unit/outcome-of-lead-capture-one-vocabulary-only.test.ts` acha o
 -- CHECK de `webhook_lead_captures.outcome` pela ÚLTIMA ocorrência, no
 -- `baseline.sql` inteiro, da grafia `outcome` + `in (...)`. Um apêndice novo, no fim do
 -- arquivo, com essa mesma grafia para OUTRA tabela cega a cerca (ela passa a

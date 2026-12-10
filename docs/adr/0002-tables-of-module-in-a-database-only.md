@@ -106,7 +106,7 @@ can do because:
 - **The argument does not depend on isolating DDL.** The database-owner connection
   (`SUPABASE_DB_ADMIN_URL`) **reaches containers** when declared — `docker-compose.prod.yml`
   passes the entire `.env` to the app and worker — and the current gate prohibits app code from
-  using it (`tests/unit/env-ddl-fora-do-app.test.ts`). This decision's rationale is the one above:
+  using it (`tests/unit/env-ddl-app-outside.test.ts`). This decision's rationale is the one above:
   the provisioning function gives the app no DDL it can choose.
   *Note from 2026-09-25:* since #1680, `docker-compose.prod.yml` overrides the key with an empty
   value in every service with `env_file` (app, worker, and voice-agent), and the same test checks

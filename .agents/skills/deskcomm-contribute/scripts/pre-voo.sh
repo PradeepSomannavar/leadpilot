@@ -262,7 +262,7 @@ fi
 specs="$(git diff --diff-filter=A --name-only "$B" HEAD | grep -E '^tests/e2e/.*\.spec\.ts$' || true)"
 for s in $specs; do
   nome="$(basename "$s")"
-  grep -q "$nome" .github/workflows/e2e.yml && ok "spec $nome está no e2e.yml" || trava "spec nova $nome fora do .github/workflows/e2e.yml — entre em SPECS_PARTE_N ou FORA_DO_CI com motivo (tests/unit/e2e-cobertura-completa.test.ts reprova)"
+  grep -q "$nome" .github/workflows/e2e.yml && ok "spec $nome está no e2e.yml" || trava "spec nova $nome fora do .github/workflows/e2e.yml — entre em SPECS_PARTE_N ou FORA_DO_CI com motivo (tests/unit/e2e-coverage-complete.test.ts reprova)"
 done
 
 # ── 8. Identity of commits ──────────────────────── ────────────────────────

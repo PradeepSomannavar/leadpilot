@@ -501,7 +501,7 @@ export function BookingPanel({
               "nada acontece": ele não tinha o que reportar além disso.
 
               É a SEGUNDA forma de controle decorativo, e a varredura que esta
-              base tem para essa classe (`tests/unit/controle-decorativo.test.ts`)
+              base tem para essa classe (`tests/unit/control-decorativo.test.ts`)
               era cega para ela: procurava `disabled={!callback}`, e botão mudo
               não tem `disabled`. A varredura passou a cobrir as duas.
 

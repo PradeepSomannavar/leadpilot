@@ -120,7 +120,7 @@ control and that of conquered silence remain green.
 The absent ones were the new ones — among them `agente-papeis-operador.spec.ts`, the screen test of the epic of
 three roles, presented as 7/7 and which **never appeared in any job**.
 
-Now there is one source per list, the summary **counts**, and `tests/unit/e2e-cobertura-completa.test.ts` stores
+Now there is one source per list, the summary **counts**, and `tests/unit/e2e-coverage-complete.test.ts` stores
 three properties with three failure modes: completeness, validity (filter that matches nothing leaves the job
 green) and **consumption** (declaring is not executing). Sabotages: 1 + 1 + 1, each in a different test.
 

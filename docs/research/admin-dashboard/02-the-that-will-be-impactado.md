@@ -175,7 +175,7 @@ container, behind the same proxy. An "admin mode" does not need to cross origin,
 cookie or domain.
 
 ⚠️ Note that `SUPABASE_DB_ADMIN_URL` is a **completely different** thing (connection
-DDL of the kit, issue #192) and is watched by `tests/unit/env-ddl-fora-do-app.test.ts`
+DDL of the kit, issue #192) and is watched by `tests/unit/env-ddl-app-outside.test.ts`
 to **never** be named in app code — don't confuse the two when greasing.
 
 ---

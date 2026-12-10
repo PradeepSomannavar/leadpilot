@@ -139,7 +139,7 @@ That's why it leaves and doesn't come back: the question "does the fresh install
   git show origin/main:.github/workflows/e2e.yml | python3 -c "import sys,re; y=sys.stdin.read(); print('vps-fresh-onboarding no CI:', 'vps-fresh-onboarding.spec.ts' in {s for _,c in re.findall(r'(SPECS_PARTE_\d+):\s*>-\n((?:[ ]{8,}.*\n)+)',y) for s in re.findall(r'[a-z0-9-]+\.spec\.ts',c)})"
   ```
 
-The two outputs close against each other because `tests/unit/e2e-cobertura-completa.test.ts` disapproves spec that is neither in `SPECS_PARTE_*` nor in `FORA_DO_CI`: absence of the first output is presence in the second, and no spec falls in the gap between the two.
+The two outputs close against each other because `tests/unit/e2e-coverage-complete.test.ts` disapproves spec that is neither in `SPECS_PARTE_*` nor in `FORA_DO_CI`: absence of the first output is presence in the second, and no spec falls in the gap between the two.
 
 What **doesn't** get old and that's what matters: `vps-fresh-onboarding` is the **P0** of the Visual QA doctrine because the fresh installation is the product that is sold. Having a gate does not eliminate testing on the screen (DoD 12) — gate proves that there was no regression, not that the experience was good. And the caveat at the beginning of the item still stands: in PR that skips the parts, the green does not show any screen, including the fresh installation.
 
@@ -155,7 +155,7 @@ What **doesn't** get old and that's what matters: `vps-fresh-onboarding` is the 
   PY
   ```
 
-**Why is there no more number here.** The fix this paragraph called for was to put the prose under gate — `tests/unit/e2e-cobertura-completa.test.ts` also charging the text here. Removing the number is better and cheaper: there is nothing to police, and the difference between disk and CI remains monitored where it matters, in the test itself, which fails every new spec that is not in `SPECS_PARTE_*` or in `FORA_DO_CI` **with a written reason**. Prose that no gate reads is prose that diverges; prose that does not state a number has no way of differing.
+**Why is there no more number here.** The fix this paragraph called for was to put the prose under gate — `tests/unit/e2e-coverage-complete.test.ts` also charging the text here. Removing the number is better and cheaper: there is nothing to police, and the difference between disk and CI remains monitored where it matters, in the test itself, which fails every new spec that is not in `SPECS_PARTE_*` or in `FORA_DO_CI` **with a written reason**. Prose that no gate reads is prose that diverges; prose that does not state a number has no way of differing.
 - **`imagens-ok`** (`publish-image.yml`) — fails when any of the three Docker images do not build. **It is mandatory since 2026-08-13**; this file said the opposite in another paragraph (see the packaging doctrine above, already corrected).
 
 All **five** are **required** — measured on 2026-08-14 in the protection branch:

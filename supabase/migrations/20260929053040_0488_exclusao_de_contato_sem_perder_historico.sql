@@ -56,7 +56,7 @@
 --
 -- Gates: `tests/invariants/contact-with-turn-of-followup-exits-entire.test.ts`
 -- (ficha inteira, recusa direta e ficha com compromisso) e
--- `tests/unit/contato-delete.test.ts` (a rota chama UMA função).
+-- `tests/unit/contact-delete.test.ts` (a rota chama UMA função).
 
 create or replace function public.fn_followup_generation_write()
 returns trigger language plpgsql security definer set search_path=public as $$

@@ -580,7 +580,7 @@ to loosen `webServer`'s ceiling and **reverted before commit**.
 must enter: they are the instrument of a QA session, with fixtures that seed and
 erase in the test organization. The one who watches over each repair and each PR continues
 being the unit/invariant test that the group itself brought — which is why
-`tests/unit/e2e-cobertura-completa.test.ts` requires them declared in `FORA_DO_CI`
+`tests/unit/e2e-coverage-complete.test.ts` requires them declared in `FORA_DO_CI`
 **with written reason** if one day they go to `tests/e2e/` permanently.
 
 There are two things in them **against INFRA and never against the product**, and neither

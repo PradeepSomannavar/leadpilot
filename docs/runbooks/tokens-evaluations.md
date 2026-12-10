@@ -16,7 +16,7 @@ The script is `scripts/evaluate-tokens.ts` (C and F5, and G's plan/report) and
 tested without network: `scripts/lib/tokens-evaluation.ts` (ruler and verdict),
 `scripts/lib/evaluation-corpus.ts` (the corpus), `scripts/lib/evaluation-requests.ts`
 (the request for each conversation, assembled by production functions) and tests
-`tests/unit/tokens-evaluation.test.ts` and `tests/unit/corpus-de-avaliacao.test.ts`.
+`tests/unit/tokens-evaluation.test.ts` and `tests/unit/evaluation-corpus.test.ts`.
 
 **Nothing here was run with a network.** The plan (count and cost) runs without a bank and without
 provider; `executar`, `julgar` and `scripts/evaluate-closing.ts` **spend** and

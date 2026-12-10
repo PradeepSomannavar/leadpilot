@@ -651,7 +651,7 @@ layout measurements via `getBoundingClientRect` / `getComputedStyle` prove. Noth
 priority (`[P0]` is first impression: login, onboarding, first lead).
 - **Place the spec in the CI**: add the name to one of the `SPECS_PARTE_N` lists of the
 `.github/workflows/e2e.yml` — or `FORA_DO_CI`, with the reason written, if it depends on
-WhatsApp, real email or store. Test `tests/unit/e2e-cobertura-completa.test.ts` fails spec
+WhatsApp, real email or store. Test `tests/unit/e2e-coverage-complete.test.ts` fails spec
 which is nowhere.
 - Run `pnpm typecheck` later: the spec is also TypeScript.
 

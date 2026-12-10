@@ -70,7 +70,7 @@ In the interface, sidebar, hubs and search derive from `NAV_CATALOG`; groups and
 
 There is already a valuable frontier: the screen registers order, and the host agent pulls that order. What goes through the answer is “is there an update?” and the run identifier, not a shell command (`app/api/v1/system/agent/route.ts:4`, `:138`). The host chooses and executes its known `update.sh` (`hostgator-setup-kit/agent.sh:276`).
 
-DDL uses `url_do_schema()`, which prefers the administrative connection and keeps fallback for old installations (`hostgator-setup-kit/_common.sh:433`). **Actual limit:** the administrative credential still reaches the app/worker for `env_file` in full; a test prohibits its use in code, but this is not isolation against third parties (`lib/env.ts:128`; `tests/unit/env-ddl-fora-do-app.test.ts:9`). This environment should not be inherited in an extension runtime.
+DDL uses `url_do_schema()`, which prefers the administrative connection and keeps fallback for old installations (`hostgator-setup-kit/_common.sh:433`). **Actual limit:** the administrative credential still reaches the app/worker for `env_file` in full; a test prohibits its use in code, but this is not isolation against third parties (`lib/env.ts:128`; `tests/unit/env-ddl-app-outside.test.ts:9`). This environment should not be inherited in an extension runtime.
 
 **PROPOSED — first phase preserving the doctrine:** official pilots with relational data receive schema for the current triple. Tables can exist in the entire installation while the capacity remains offline in organizations that have not chosen it. This phase proves modularity and activation; should not be advertised as a schema-independent distribution. Queries, RLS, direct API access and scheduled jobs must respect activation; hiding the screen is not enough.
 
@@ -105,7 +105,7 @@ rg -n 'loadSkills|skill_pointers|organization_id is null' lib/agent-engine/agent
 rg -n 'VALID_TOOL_IDS|tool_ids' lib/ai/agents/validation.ts
 rg -n 'NAV_CATALOG|destinos|canSee' lib/navigation
 rg -n 'baseline.sql|url_do_schema|PREV_IMAGE|ROLLBACK_ARGS' hostgator-setup-kit/update.sh hostgator-setup-kit/agent.sh
-rg -n 'SUPABASE_DB_ADMIN_URL' lib/env.ts tests/unit/env-ddl-fora-do-app.test.ts
+rg -n 'SUPABASE_DB_ADMIN_URL' lib/env.ts tests/unit/env-ddl-app-outside.test.ts
 rg -n 'fn_event_log_e_registro|trg_event_log_marca_registro' supabase/baseline.sql
 nl -ba lib/mcp/types.ts
 nl -ba app/api/v1/system/agent/route.ts

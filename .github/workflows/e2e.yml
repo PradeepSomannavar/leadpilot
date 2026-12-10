@@ -4,7 +4,7 @@ name: e2e
 # buraco com o subconjunto que não depende de serviço externo.
 #
 # NÃO conte aqui quantas são: o summary do job CONTA em vez de afirmar, e
-# `tests/unit/e2e-cobertura-completa.test.ts` reprova o build quando uma spec do
+# `tests/unit/e2e-coverage-complete.test.ts` reprova o build quando uma spec do
 # disco não está em nenhuma das quatro listas abaixo. Um número escrito nesta linha
 # é a quarta fonte da mesma verdade, e as três anteriores já divergiram — este
 # cabeçalho dizia "29 de 33" quando o disco tinha 45 e o job rodava 44.
@@ -213,7 +213,7 @@ jobs:
   # do WAHA —, com a parte 3 do mesmo run em 26m04s. Agora eles sobem por
   # `docker run` no passo "Subir WAHA e o par Redis da VPS fresca", com
   # `if: matrix.parte == 4`. Não os devolva para `services:`: a guarda
-  # `tests/unit/e2e-parte-4-fala-com-os-servicos-do-runner.test.ts` reprova.
+  # `tests/unit/e2e-part-4-utterance-with-the-services-of-runner.test.ts` reprova.
   e2e-parte:
     needs: [e2e-alcance]
     # Head superado não pede vaga no grupo (#2449): quem decide isso é o passo
@@ -298,7 +298,7 @@ jobs:
     #
     # Cobertura parcial silenciosa se lê como cobertura total. Agora há UMA fonte
     # por lista, o summary CONTA em vez de afirmar, e
-    # `tests/unit/e2e-cobertura-completa.test.ts` reprova o build quando um arquivo
+    # `tests/unit/e2e-coverage-complete.test.ts` reprova o build quando um arquivo
     # de spec não está em nenhuma das quatro listas.
     #
     # FORA_DO_CI exige motivo escrito no próprio nome do bloco abaixo — spec fora
@@ -1642,7 +1642,7 @@ jobs:
             echo "ORCAMENTO_SEGUNDOS=1440"
             # O MESMO teto do `timeout-minutes` do job (30 min). Dois números
             # medindo o mesmo relógio divergem: a catraca é
-            # tests/unit/e2e-avisa-antes-do-teto.test.ts, que reprova se este
+            # tests/unit/e2e-notifies-cap-before.test.ts, que reprova se este
             # valor e o `timeout-minutes` deixarem de concordar.
             echo "TETO_SEGUNDOS=1800"
             # Corte antecipado, 2 min antes do teto. A margem paga o que o
@@ -2954,7 +2954,7 @@ jobs:
           FORA=$(echo "$FORA_LISTA" | grep -c . || true)
           # E o recorte passa a ter CONTROLE, não só um piso.
           #
-          # `tests/unit/e2e-cobertura-completa.test.ts` já garante que toda spec
+          # `tests/unit/e2e-coverage-complete.test.ts` já garante que toda spec
           # do disco está em exatamente uma das quatro listas, sem duplicata e sem
           # fantasma. Logo `RODOU + FORA` TEM de dar `NO_DISCO` — e quando não
           # der, o recorte leu a mais ou a menos. Sem esta linha, ler a mais é

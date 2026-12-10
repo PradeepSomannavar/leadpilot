@@ -733,7 +733,7 @@ default 30 thousand bytes ≈ 8 thousand tokens, adjustable up to 1 MiB. The lis
   Supabase local, WAHA and Redis (CONFIRMED: `CLAUDE.md` Tests section, item `e2e`; WAHA/Redis via `docker run`
   at `e2e.yml:1387-1460`) and **does not have MySQL**. **PROPOSAL — maintainer's decision**: E2E
   MySQL enters the list `FORA_DO_CI` with the reason written (the variable requires reason by spec —
-  `e2e.yml:1212-1241`, CONFIRMED; and `tests/unit/e2e-cobertura-completa.test.ts:185-200`
+  `e2e.yml:1212-1241`, CONFIRMED; and `tests/unit/e2e-coverage-complete.test.ts:185-200`
   fails spec on disk without list), running in the integration job until the decision to put MySQL
   at `e2e` mandatory.
 - The CI job with MySQL (Slice 4a) changes `.github/workflows`, and changes in

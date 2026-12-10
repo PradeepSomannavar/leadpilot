@@ -86,7 +86,7 @@ records a trace; open it with `pnpm exec playwright show-trace test-results/<pas
 - Record the journey in `docs/testing/user-journey-map.md` with its priority (`[P0]` for first impressions).
 - Add a new spec to `SPECS_PARTE_N` in `.github/workflows/e2e.yml`, or to `FORA_DO_CI` with a
   written reason if it depends on real WAHA/Resend/Nuvemshop/Redis. The
-  `tests/unit/e2e-cobertura-completa.test.ts` test rejects orphaned specs.
+  `tests/unit/e2e-coverage-complete.test.ts` test rejects orphaned specs.
 - `pnpm typecheck` after writing it (the spec is TypeScript and typecheck covers `tests/`).
 
 ## 6. When you cannot run it

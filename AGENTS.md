@@ -37,7 +37,7 @@ Playwright 1 · Sentry 11 · WAHA 2026.7.2 (engine NOWEB) · Upstash Redis · Ve
 > [`tests/unit/agents-md-versions.test.ts`](tests/unit/agents-md-versions.test.ts) — declare **só a
 > major**; afirmar minor em prosa cria débito que nenhum gate cobre e trava bump do Dependabot.
 > Um teste irmão,
-> [`tests/unit/documentacao-aponta-para-o-que-existe.test.ts`](tests/unit/documentacao-aponta-para-o-que-existe.test.ts),
+> [`tests/unit/documentation-points-to-for-the-that-exists.test.ts`](tests/unit/documentation-points-to-for-the-that-exists.test.ts),
 > reprova todo path citado aqui que não exista no disco.
 
 ## Architecture & Data Flow
