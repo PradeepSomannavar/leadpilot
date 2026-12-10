@@ -713,6 +713,26 @@
       "physicalDestinationCheck": "All destinations present and old roots absent.",
       "commit": "31f5f339be85dcda676657037547a5d2edd6846d",
       "note": "Final typecheck exit 0; scripts-only tsc exit 2 with 11 diagnostics, all present in recorded W3-01 baseline after filename normalization (baseline 15, no introduced diagnostics). Preservation exit 0: 859 code files, zero non-literal or URL/route changes; all 250 destinations verified. Targeted unit after repaired path regexes: 388 passed and 11 existing LGPD language assertions failed, matching baseline-index titles; 21 files total. Four targeted shell suites pass. Guide installer has exactly the same 17/80 failures on detached parent f90a4455d2, no introduced failure labels. Skills sync faithful. Repaired shell fixture/CI mount paths, script basename entrypoint, split source-reader paths, PDF/LGPD fixture filenames, import regexes and maps. Preserved PDF probe container destination and invocation; only host mount path moved. Full lint/unit/build/shell remain for ticket end."
+    },
+    {
+      "id": "037",
+      "entries": [
+        3481,
+        3730
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 122,
+      "physicalPathEdits": 76,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 130,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "3cda24d9f2333557449285e5f1126561ce5a3e2f",
+      "note": "Final typecheck and preservation exit 0; 130 changed code files, zero non-literal or URL/route changes; all destinations verified. Repaired Python module imports using aliases that preserve local/runtime names, fixture filenames, shell add-on refs, media-reader map and shutdown source filename. Python85 tests: same13 failures+22 errors as clean parent62a2dd7799; shell111/112, same parent failure. Unit first120files:64 baseline failures and one missed _history.tsx read repaired (5/5 recheck). Batch04:272/272 pass. Batch05 interrupted by user cadence change;06-07 not started. Course76pass/100 baseline failures. User now requires NO per-chunk unit/build/shell suites; defer those to W3-02 end. Keep typecheck/reference/preservation/destination checks per chunk."
     }
   ],
   "driverRegressionTests": {
@@ -720,7 +740,7 @@
     "failed": 0
   },
   "driverLint": "Repository ESLint ignores these tool files; warnings disclosed, not counted as a lint pass.",
-  "nextChunk": 37,
+  "nextChunk": 38,
   "skillIdAuthorization": "User explicitly selected 'Rename IDs too (Recommended)' on 2026-12-09: migrate corresponding skill invocation IDs and all activation references with folders, regenerate mirrors, and keep loader checks strict.",
   "finalGates": "Lint, full unit, build and packaging shell gate deferred until ordered moves finish; no completed broad test suite repeated. Docker Linux engine currently unavailable; four changed shell files passed syntax parsing only.",
   "evidence": "Ignored test-results/english-migration/w3-02 contains chunk manifests, per-stage exits and raw logs.",
