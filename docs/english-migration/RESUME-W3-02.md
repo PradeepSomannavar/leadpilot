@@ -559,7 +559,16 @@ patches accordingly; do not apply the older path-only versions.
     at a Windows alias. A test-only ignored launcher now invokes the
     installed Python312 interpreter; shell suite was relaunched.
   - Full unit uses two workers and JSON output for baseline comparison.
-    Lint also runs independently. Await completion notifications; do
+    Artifact-excluded lint completed with exit 0. The invocation used
+    `--ignore-pattern test-results/**`; unfiltered lint had 159 errors,
+    all in ignored local migration helpers, none in tracked source.
+    No repository lint configuration was changed.
+  - Standard shell run reached update-guard and stopped on two Unix
+    permission-600 assertions. Baseline update-guard comparison is
+    running in an isolated archived-source fixture; the other 61
+    commands run independently with per-file exit records in
+    `final-shell-remaining.json`. Do not call the whole suite passed.
+    Await completion notifications; do
     not poll or infer success from partial logs.
 - W3-02 is NOT accepted yet. Finish verification, fix introduced
   regressions only, record pre-existing/environment failures honestly,
