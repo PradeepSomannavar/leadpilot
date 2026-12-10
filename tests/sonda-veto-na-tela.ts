@@ -62,7 +62,7 @@ async function main(): Promise<void> {
       .waitFor({ state: "visible", timeout: 15_000 });
 
     const text = await panel.innerText();
-    await shotPage(page, "wave-3-c11-veto-na-tela.png");
+    await shotPage(page, "wave-3-c11-veto-in-screen.png");
     await browser.close();
 
     const rotulado = /Envio bloqueado/.test(text);
@@ -72,7 +72,7 @@ async function main(): Promise<void> {
     console.info(`rótulo em pt-BR ("Envio bloqueado"): ${rotulado ? "SIM" : "NÃO"}`);
     console.info(`motivo legível na linha: ${withReason ? "SIM" : "NÃO"}`);
     console.info(`sem UUID visível: ${withoutUuid ? "SIM" : "NÃO"}`);
-    console.info(`print: ${EVIDENCE}/wave-3-c11-veto-na-tela.png`);
+    console.info(`print: ${EVIDENCE}/wave-3-c11-veto-in-screen.png`);
 
     if (!(rotulado && withReason && withoutUuid)) process.exitCode = 1;
   } finally {

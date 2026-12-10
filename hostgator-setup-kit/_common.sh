@@ -7,7 +7,7 @@ set -euo pipefail
 # without going through install.sh; installation already in progress in the same
 # process (install.sh) keeps the choice, already exported in DESKCOMM_IDIOMA_CLI.
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/_i18n.sh"
-source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/_manifestos.sh"
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/_manifests.sh"
 
 COMPOSE="docker-compose.prod.yml"
 COMPOSE_TRAEFIK="docker-compose.traefik.yml"
@@ -645,7 +645,7 @@ gravar_modelos_do_gotrue() {  # gravar_modelos_do_gotrue <.env of Supabase> <htt
   # it reads from its own configuration (`GOTRUE_MAILER_SUBJECTS_*`), and
   # without it it sends its pattern, in English — « Confirm Your Signup », «
   # Reset Your Password » — over the body in Portuguese. In the cloud,
-  # marca-emails.sh (`mailer_subjects_*`) records; on the single-server, no one recorded.
+  # brand-emails.sh (`mailer_subjects_*`) records; on the single-server, no one recorded.
   #
   # WITHOUT the brand, on purpose: the `APP_NAME` in the app's .env doesn't
   # yet exist when the installer comes by, and it's just the seed — a
@@ -668,7 +668,7 @@ gravar_modelos_do_gotrue() {  # gravar_modelos_do_gotrue <.env of Supabase> <htt
 }
 
 # ── The Site URL warning, ONCE, at update.sh without token ────────────────────
-# By topology, in the same order as marca-emails.sh. The cloud text
+# By topology, in the same order as brand-emails.sh. The cloud text
 # (Supabase panel + `export SUPABASE_ACCESS_TOKEN=sbp_...`) came
 # out in EVERY installation — and sent whoever has Supabase on their
 # own VPS to another account, behind a key that doesn't work there.

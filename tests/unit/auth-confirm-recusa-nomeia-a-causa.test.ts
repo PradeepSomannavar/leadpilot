@@ -98,6 +98,6 @@ describe("/auth/confirm names the reason for refusal", () => {
       "utf8",
     );
     expect(source).toContain('error === "template_padrao"');
-    expect(source).toContain("marca-emails.sh");
+    expect(source).toContain("brand-emails.sh");
   });
 });

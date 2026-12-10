@@ -103,7 +103,7 @@ async function main(): Promise<void> {
     await row.first().waitFor({ state: "visible", timeout: 15_000 });
     const inScreen = await row.count();
     const text = await row.first().innerText();
-    await shotPage(page, `wave-4-ambiguo-na-caixa${SUFFIX}.png`);
+    await shotPage(page, `wave-4-ambiguo-in-inbox${SUFFIX}.png`);
     await browser.close();
 
     const wasborn = before.size === 0 && newValue.length === 1 && inScreen === 1;
@@ -118,7 +118,7 @@ async function main(): Promise<void> {
     console.info(`rótulo específico na linha: ${rotulado ? "SIM" : "NÃO"}`);
     console.info(`a linha NÃO cai no genérico: ${withoutGeneric ? "SIM" : "NÃO"}`);
     console.info(`corpo diz o que fazer: ${askChoice ? "SIM" : "NÃO"}`);
-    console.info(`print: ${EVIDENCE}/wave-4-ambiguo-na-caixa${SUFFIX}.png`);
+    console.info(`print: ${EVIDENCE}/wave-4-ambiguo-in-inbox${SUFFIX}.png`);
 
     if (!(wasborn && rotulado && withoutGeneric && askChoice)) process.exitCode = 1;
   } finally {

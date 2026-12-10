@@ -16,7 +16,7 @@ set -euo pipefail
 KIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 
 REPO_URL="${REPO_URL:-https://github.com/melgarafael/DeskcommCRM.git}"
-# One constant, two uses (the happy ending and the stuck ending) — and comecar.sh
+# One constant, two uses (the happy ending and the stuck ending) — and start.sh
 # has the twin. Link repeated by hand becomes divergent link in the first exchange.
 COMUNIDADE_URL="https://lp-comunidade.automatiklabs.com.br"
 REPO_DIR="${REPO_DIR:-deskcommcrm}"
@@ -285,7 +285,7 @@ v_email() {
 }
 
 # The brand color. It ONLY accepts `#` + 6 hex digits, and this narrowness is measured, I
-# don't like it: `marca-emails.sh:125` recognizes exactly this shape and falls silent into the
+# don't like it: `brand-emails.sh:125` recognizes exactly this shape and falls silent into the
 # green of the product in any other (`case "$ACCENT" in \#[0-9a-fA-F]x6`),
 # while `ehHexValido` of `lib/branding/rampa.ts:49` accepts four more shapes
 # (`#abc`, `abc`, `aabbcc` in addition to `#aabbcc`) and paints the screen with
@@ -1843,7 +1843,7 @@ esac
   printf '# imagem pública para trocar o texto por logo na sidebar. Ver lib/branding.ts.\n'
   printf '# APP_ACCENT_HEX é a SEMENTE da cor: o banco (platform_branding) manda depois\n'
   printf '# da primeira leitura. Nos e-mails de acesso depende da topologia: na NUVEM do\n'
-  printf '# Supabase quem empurra é o marca-emails.sh, lendo daqui, e o banco não alcança;\n'
+  printf '# Supabase quem empurra é o brand-emails.sh, lendo daqui, e o banco não alcança;\n'
   printf '# num Supabase PRÓPRIO o GoTrue busca /email-templates/ do app, que resolve a\n'
   printf '# marca pelo banco — e aí trocar em Configurações > Marca chega ao e-mail.\n'
   # Normalizes the choice of language BEFORE recording: the field accepts "1"/"2"
@@ -2130,7 +2130,7 @@ fi
 #
 # `|| true` as a seat belt: the script already promises to never leave anything other than
 # 0, and even so the installation cannot die because of the
-# email. What `marca-emails.sh` was unable to do alone,
+# email. What `brand-emails.sh` was unable to do alone,
 # repeated on the FINAL SCREEN with the domain already filled in.
 #
 # His warning has been around forever, and comes out ~200 lines before the end
@@ -2300,7 +2300,7 @@ PEND
 PENDENCIA_EMAIL="$(mktemp)"
 PENDENCIA_ARQUIVO="$PENDENCIA_EMAIL" \
   SUPABASE_ACCESS_TOKEN="${SUPABASE_ACCESS_TOKEN:-}" \
-  bash "$KIT_DIR/marca-emails.sh" --projeto "$PROJECT_DIR" || true
+  bash "$KIT_DIR/brand-emails.sh" --projeto "$PROJECT_DIR" || true
 
 # ── 8. Bootstrap from the 1st owner (creates in Auth + promotes via psql) ───────────────
 step "$(t "Criando o primeiro admin ({1})" "$OWNER_EMAIL")"

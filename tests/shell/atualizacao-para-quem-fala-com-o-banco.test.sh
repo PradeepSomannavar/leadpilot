@@ -355,7 +355,7 @@ religar_o_supabase > "$tmp/religa2.txt" 2>&1
 # container, and the warning takes on the nickname `app` on the internal network.
 export KIT_DIR="$RAIZ/hostgator-setup-kit"
 # shellcheck disable=SC1090
-. "$KIT_DIR/manutencao.sh"
+. "$KIT_DIR/maintenance.sh"
 set +e
 
 duble_diario() {
@@ -373,7 +373,7 @@ echo "caso 20 — GUARDA DE VACUIDADE: as duas funcoes existem"
 if declare -F manutencao_sobe >/dev/null 2>&1 && declare -F manutencao_desce >/dev/null 2>&1; then
   ok "manutencao_sobe e manutencao_desce estao declaradas"
 else
-  nao "as duas funcoes existem" "declaradas em manutencao.sh" "ausente — os casos abaixo medem o nada"
+  nao "as duas funcoes existem" "declaradas em maintenance.sh" "ausente — os casos abaixo medem o nada"
 fi
 
 echo "caso 21 — com proxy externo, o aviso sobe roteado pelo dominio REAL"
@@ -411,9 +411,9 @@ echo "caso 23 — ⛔ REGRESSAO: a variavel do dominio e DOMAIN, nao APP_DOMAIN"
 # first. The first version looked at the entire file and turned red because
 # from the comment above, which CITES `${APP_DOMAIN}` to explain the error. Guard
 # who disapproves of the documentation of his own error teaches us to delete the documentation.
-codigo_manutencao="$(grep -v '^[[:space:]]*#' "$KIT_DIR/manutencao.sh")"
+codigo_manutencao="$(grep -v '^[[:space:]]*#' "$KIT_DIR/maintenance.sh")"
 case "$codigo_manutencao" in
-  *'${APP_DOMAIN'*) nao "nao usa APP_DOMAIN" "(ausente)" "manutencao.sh usa APP_DOMAIN no codigo" ;;
+  *'${APP_DOMAIN'*) nao "nao usa APP_DOMAIN" "(ausente)" "maintenance.sh usa APP_DOMAIN no codigo" ;;
   *) ok "usa a variavel que o compose realmente define" ;;
 esac
 case "$codigo_manutencao" in
@@ -547,8 +547,8 @@ echo "caso 32 — o aviso e RELIDO depois da troca de versao, como o resto do ki
 # update-guard, which mounts two versions of the kit in a fake repository. Here
 # it is enough to prove that the warning travels with `_common.sh` at BOTH points.
 n_checkout="$(printf '%s' "$UP" | grep -n 'git checkout --quiet "\$TARGET_TAG"' | head -1 | cut -d: -f1)"
-n_antes="$(printf '%s' "$UP" | grep -n 'source "\$KIT_DIR/manutencao.sh"' | head -1 | cut -d: -f1)"
-n_depois="$(printf '%s' "$UP" | grep -n 'source "\$KIT_DIR/manutencao.sh"' | tail -1 | cut -d: -f1)"
+n_antes="$(printf '%s' "$UP" | grep -n 'source "\$KIT_DIR/maintenance.sh"' | head -1 | cut -d: -f1)"
+n_depois="$(printf '%s' "$UP" | grep -n 'source "\$KIT_DIR/maintenance.sh"' | tail -1 | cut -d: -f1)"
 # Positive CONTROL, measured in the SAME command and against the SAME target:
 # the `_common.sh` — which the `main` already reread before this wave — must
 # appear twice. If only one appears, it was the probe that broke, not the warning.
@@ -562,7 +562,7 @@ if [ -n "$n_checkout" ] && [ -n "$n_antes" ] && [ -n "$n_depois" ] \
    && [ "$n_antes" -lt "$n_checkout" ] && [ "$n_depois" -gt "$n_checkout" ]; then
   ok "o aviso e carregado antes E relido depois da troca de versao"
 else
-  nao "releitura do aviso" "source manutencao.sh dos dois lados do git checkout" \
+  nao "releitura do aviso" "source maintenance.sh dos dois lados do git checkout" \
       "antes=$n_antes checkout=$n_checkout depois=$n_depois"
 fi
 

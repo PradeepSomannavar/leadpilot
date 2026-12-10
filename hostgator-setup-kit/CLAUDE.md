@@ -36,7 +36,7 @@ discordarem, vale o guia; quando o guia e `install.sh` discordarem, vale o insta
 ## What the person needs to have (ask for one at a time, when the time comes)
 
 - A **VPS server** (HostGator is the partnered and tested path; any VPS with Docker will do).
-Serverless: `bash comecar.sh` on her computer names the plan (2 vCPU / 4 GB) and opens the link.
+Serverless: `bash start.sh` on her computer names the plan (2 vCPU / 4 GB) and opens the link.
 - A **domain** (e.g. `crm.empresadela.com.br`) pointed to the server IP with an A record.
 Cloudflare: gray cloud until the padlock appears.
 - An account at **Supabase** (the bank). Prefer the **personal access token**

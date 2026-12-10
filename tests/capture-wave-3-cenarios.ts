@@ -428,7 +428,7 @@ async function main(): Promise<void> {
     `${pulsosAfterEvent} início(s) na chegada · ${pulsosTardios} novo(s) início(s) na janela seguinte` +
       (pulsosTardios > 0 ? " — está reanimando sozinho" : " — cessou"),
   );
-  await shotPage(tabB, `wave-3-c12-apos-pulso${suffixStamp}.png`, false);
+  await shotPage(tabB, `wave-3-c12-after-pulse${suffixStamp}.png`, false);
 
   await armCounterOfPulsos(tab, TARGET);
   await moveByKeyboard(tab, TARGET);
@@ -523,7 +523,7 @@ async function main(): Promise<void> {
         ` · animação="${ovDuring?.animacao ?? "-"}" (informativo, não decide)` +
         ` · fundo="${ovDuring?.fundo ?? "-"}" (cobertor=${cobertor})`,
     );
-    await shotPage(tabB, `wave-3-c12d-duas-chegadas${suffixStamp}.png`, false);
+    await shotPage(tabB, `wave-3-c12d-two-chegadas${suffixStamp}.png`, false);
   }
 
   const ctxRM = await browser.newContext({
@@ -577,7 +577,7 @@ async function main(): Promise<void> {
     pulsou ? undefined : "BLOQUEADO",
   );
   console.info(`  [rm] repouso="${repousoRM.amostras[0]?.slice(0, 28)}" transições=${duringRM.transicoes}`);
-  await shotPage(tabRM, `wave-3-c12rm-movimento-reduzido${suffixStamp}.png`, false);
+  await shotPage(tabRM, `wave-3-c12rm-movement-reduzido${suffixStamp}.png`, false);
   await ctxRM.close();
 
 
@@ -603,7 +603,7 @@ async function main(): Promise<void> {
       ? "inconclusivo: o pulso não funcionou nem no tenant certo — silêncio alheio não prova filtro"
       : `${pulsoC.transicoes} transição(ões) no board do outro tenant`,
   );
-  await shotPage(tabC, `wave-3-c12-outro-tenant${suffixStamp}.png`, false);
+  await shotPage(tabC, `wave-3-c12-other-tenant${suffixStamp}.png`, false);
 
 
   const ok200 = responsesToken.filter((r) => r.status === 200);
@@ -715,7 +715,7 @@ async function main(): Promise<void> {
           ? "tipo cru visível (ex.: stage_changed) em vez de rótulo humano"
           : "rótulos humanos",
     );
-    await shotPage(tab, `wave-3-c10-timeline-contato${suffixStamp}.png`, false);
+    await shotPage(tab, `wave-3-c10-timeline-contact${suffixStamp}.png`, false);
   }
 
   const conversationId = (CREDS.lgpd as { conversation_id?: string } | undefined)?.conversation_id;
@@ -767,7 +767,7 @@ async function main(): Promise<void> {
       hasContent && panel.blocosColapsados === 0 && !panel.temRotuloCru,
       panel.temRotuloCru ? "tipo cru visível" : "rótulos humanos",
     );
-    await shotPage(tab, `wave-3-c10-painel-inbox${suffixStamp}.png`, false);
+    await shotPage(tab, `wave-3-c10-dashboard-inbox${suffixStamp}.png`, false);
 
     await tab.route(/\/rest\/v1\/crm_leads|\/api\/v1\/.*(leads|crm)/, (route) =>
       route.fulfill({ status: 500, contentType: "application/json", body: '{"message":"falha simulada"}' }),
@@ -792,7 +792,7 @@ async function main(): Promise<void> {
           ? "painel sinaliza falha de leitura"
           : `painel não diz nada: "${withFailure.slice(0, 100)}"`,
     );
-    await shotPage(tab, `wave-3-c10-painel-falha-de-leitura${suffixStamp}.png`, false);
+    await shotPage(tab, `wave-3-c10-dashboard-failure-of-read${suffixStamp}.png`, false);
     await tab.unroute(/\/rest\/v1\/crm_leads|\/api\/v1\/.*(leads|crm)/).catch(() => null);
   }
 

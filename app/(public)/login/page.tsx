@@ -87,7 +87,7 @@ export default async function LoginPage({
           {t(
             "This link came from Supabase's default email template, which doesn't lock down access on this installation — requesting another link won't fix it. Whoever administers the system needs to configure the email templates: on Supabase Cloud, with ",
           )}
-          <code>marca-emails.sh</code>
+          <code>brand-emails.sh</code>
           {t(
             "; on a self-hosted Supabase, pointing GOTRUE_MAILER_TEMPLATES_* to the app's /email-templates/ routes.",
           )}

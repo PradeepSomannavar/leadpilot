@@ -9,12 +9,12 @@ const HANDLES = "trata";
 const CALLERS: Record<string, string> = {
   "app/api/v1/cron/agenda-reminder/route.ts": HANDLES, // tests/unit/lembrete-pula-org-parada.test.ts
   "app/api/v1/cron/task-reminder/route.ts": HANDLES, // app/api/v1/cron/task-reminder/route.test.ts (OrgNaoOperanteError in the WhatsApp catch)
-  "lib/calendar/encaixe-supabase.ts":
+  "lib/calendar/waitlist-offer-supabase.ts":
     "configDaEspera já nega a org parada antes de oferecer; se a suspensão chegar no meio, o aviso devolve false e a vaga é solta, sem nada gravado como enviado",
   "lib/campaigns/rodada.ts": HANDLES,
   "lib/prospecting/worker.ts": HANDLES, // tests/unit/prospecting-worker.test.ts
   "lib/followup/enviar-texto-fixo.ts": HANDLES, // lib/followup/enviar-texto-fixo.test.ts
-  "lib/scheduled-messages/envio.ts": HANDLES,
+  "lib/scheduled-messages/send.ts": HANDLES,
   "lib/agent-engine/edge/crm/send-message.ts":
     "propaga o 403 como ApiError; sendWithLedger relança a suspensão e o agent-worker encerra o job terminal",
   "app/api/v1/messages/route.ts": "rota de API: o ApiError 403 org_suspended vira a resposta JSON de quem chamou",
@@ -23,7 +23,7 @@ const CALLERS: Record<string, string> = {
   "app/api/v1/proposals/[id]/send/route.ts":
     "o catch devolve a proposta a rascunho; nada fica gravado como enviado, e a pessoa reenvia depois",
   "lib/ai/handoff/aviso-ao-lead.ts": "devolve avisado:false; é aviso de um instante, sem fila nem estado que sobreviva",
-  "lib/agent-engine/agent/aviso-fora-do-horario.ts":
+  "lib/agent-engine/agent/notice-time-outside.ts":
     "propaga ao chamador; o inbound-turn engole e só perde o aviso — nada gravado, sem retentativa, e o turno da org parada já é negado antes",
   "lib/ai/runtime/finalize.ts": "devolve null ao turno; o gate já nega a org parada antes de existir turno",
   "lib/automation/actions/send-ai-message.ts": "o desfecho vira failed na execução da regra; registro do instante, sem retentativa",

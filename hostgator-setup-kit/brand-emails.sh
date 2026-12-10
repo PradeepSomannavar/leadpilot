@@ -4,8 +4,8 @@
 # the installation brand — subject, body, button color — and configure
 # Site URL / Redirect URLs, which are a prerequisite for the link to work.
 #
-#   bash marca-emails.sh                      # reads ../.env and starts services
-#   bash marca-emails.sh --render-em /tmp/x   # renders only; starts nothing
+#   bash brand-emails.sh                      # reads ../.env and starts services
+#   bash brand-emails.sh --render-em /tmp/x   # renders only; starts nothing
 #
 # ── WHY IS THIS A SCRIPT, AND NOT A FUNCTION OF THE APP ───────────────────────
 #
@@ -69,7 +69,7 @@ while [ $# -gt 0 ]; do
     # project is are the ones who call; Therefore, the origin is a parameter, not a guess.
     --projeto)   PROJ_DIR="${2:-}"; shift 2 || shift;;
     -h|--help)   printf '%s\n' 'Apply branded sign-up and password reset emails.' \
-                   'Usage: bash marca-emails.sh [--env FILE] [--projeto DIR] [--render-em DIR]' \
+                   'Usage: bash brand-emails.sh [--env FILE] [--projeto DIR] [--render-em DIR]' \
                    'Use --render-em to render the templates without uploading them.'; exit 0;;
     *)           c_ylw "unknown option: $1"; exit 0;;
   esac

@@ -2,14 +2,14 @@
 
 This kit uploads **DeskcommCRM** to your HostGator VPS server. You have two paths:
 
-> **You don't even have a server yet?** Start with `comecar.sh` — it runs **on your computer**, before
+> **You don't even have a server yet?** Start with `start.sh` — it runs **on your computer**, before
 > de VPS exist, and answers the question that stops everyone at the beginning: *what do I need
 > hire?* He names the plan (VPS Turing, 2 vCPU / 4 GB — Cartesius can't handle the
 > WhatsApp), opens the page if you want, and returns the exact command in your case. After
 > a VPS exists, the path is `install.sh` from below.
 >
 > ```bash
-> bash comecar.sh
+> bash start.sh
 > ```
 
 > **Other accommodation?** The kit is made for HostGator (it is the project's partnership and the way

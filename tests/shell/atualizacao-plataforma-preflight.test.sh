@@ -117,7 +117,7 @@ echo '✓ bootstrap legado só lê e não divulga segredo'
 # name expires without warning. The merge with #1955 produced exactly that: two
 # `preflight_atualizacao` in _common.sh, and the one in ARM64 (2 arguments, reason
 # in stderr) shut down the general preflight that update.sh calls with 1 argument.
-dup="$(cat "$ROOT"/hostgator-setup-kit/{_i18n,_manifestos,_common,_supabase-images,manutencao}.sh \
+dup="$(cat "$ROOT"/hostgator-setup-kit/{_i18n,_manifests,_common,_supabase-images,maintenance}.sh \
   | grep -oE '^[A-Za-z_][A-Za-z0-9_]*\(\)' | sort | uniq -d)"
 [ -z "$dup" ] || { echo "✗ função definida duas vezes no kit: $dup"; exit 1; }
 echo '✓ nenhuma função do kit é definida duas vezes'

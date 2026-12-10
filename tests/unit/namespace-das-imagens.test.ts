@@ -28,7 +28,7 @@ const RECADO_TO_FORK =
   "IMG_NS em hostgator-setup-kit/_common.sh, o default das três linhas `image:` de " +
   "docker-compose.prod.yml, e as três *_IMAGE de .env.hostgator.example. Depois " +
   "atualize NAMESPACE_DESTE_REPO neste arquivo, e a URL do repositório em " +
-  "install.sh, comecar.sh, _common.sh e nos três Dockerfiles (os casos abaixo " +
+  "install.sh, start.sh, _common.sh e nos três Dockerfiles (os casos abaixo " +
   "prendem os seis). Todo o resto deriva de IMG_NS. Se você está lendo isto no CI " +
   "do seu próprio fork, houve engano nosso: lá este caso não cobra nada.";
 
@@ -89,7 +89,7 @@ describe("compose's default says the same as the kit", () => {
 describe("the kit points to what the CI actually publishes", () => {
   it("code defaults and source labels point to this repository", () => {
     const repo = `https://github.com/${THIS_REPO_OWNER}/DeskcommCRM`;
-    for (const script of ["install.sh", "comecar.sh"]) {
+    for (const script of ["install.sh", "start.sh"]) {
       const text = fs.readFileSync(path.join(ROOT, "hostgator-setup-kit", script), "utf8");
       expect(text).toContain(`REPO_URL="\${REPO_URL:-${repo}.git}"`);
     }

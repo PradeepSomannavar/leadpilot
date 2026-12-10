@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# diagnostico.sh — "esta instalação foi afetada pelo worker que nunca era atualizado?"
+# diagnose.sh — "esta instalação foi afetada pelo worker que nunca era atualizado?"
 #
 # ABSOLUTE READ-ONLY. It doesn't write files, it doesn't pull images, it doesn't upload or
 # restart anything, it doesn't touch the .env. Just read the status and explain. It's safe

@@ -6,7 +6,7 @@
 #
 # The defect it has is the same as #2568 — HostGator's VPS listens to SSH on
 # 22022, not on 22 —, in the three files that that PR didn't touch:
-# `comecar.sh` (the first thing the installer sees), the kit's README and the
+# `start.sh` (the first thing the installer sees), the kit's README and the
 # WAHA runbook. Sending `ssh root@IP` leads to 22 and receives a closed door;
 # releasing `ufw allow 22/tcp` and activating ufw locks the person out of the server.
 #
@@ -14,7 +14,7 @@
 set -uo pipefail
 
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-COMECAR="$RAIZ/hostgator-setup-kit/comecar.sh"
+COMECAR="$RAIZ/hostgator-setup-kit/start.sh"
 README_KIT="$RAIZ/hostgator-setup-kit/README.md"
 RUNBOOK="$RAIZ/docs/runbooks/waha-hostgator.md"
 
@@ -38,14 +38,14 @@ ufw_ssh_sem_22022() {
 tem_ssh() { grep -qE '^[[:space:]]*ssh ' "$1"; }
 tem_ufw() { grep -qE 'ufw allow ' "$1"; }
 
-# ── comecar.sh: the kit's INPUT script (curl | bash) ────────────────────
-check "o comecar.sh tem ao menos um comando ssh (senão o resto passaria vazio)" tem_ssh "$COMECAR"
-check "todo ssh do comecar.sh leva -p 22022" test -z "$(ssh_sem_porta "$COMECAR")"
+# ── start.sh: the kit's INPUT script (curl | bash) ────────────────────
+check "o start.sh tem ao menos um comando ssh (senão o resto passaria vazio)" tem_ssh "$COMECAR"
+check "todo ssh do start.sh leva -p 22022" test -z "$(ssh_sem_porta "$COMECAR")"
 # The text of `ssh` lives in a heredoc WITHOUT quotation marks in the delimiter: there a
 # backtick becomes a command substitution, and whoever runs `curl | bash` sees "-p: command
 # not found" in place of the phrase. Executes the block as bash would and requires empty stderr.
 mensagem_ssh_stderr() { awk '/cat <<SSH$/{p=1} p{print} p&&/^SSH$/{exit}' "$1" | bash 2>&1 >/dev/null; }
-check "a mensagem de SSH do comecar.sh sai sem erro do bash (crase em heredoc vira comando)" test -z "$(mensagem_ssh_stderr "$COMECAR")"
+check "a mensagem de SSH do start.sh sai sem erro do bash (crase em heredoc vira comando)" test -z "$(mensagem_ssh_stderr "$COMECAR")"
 
 # ── README of the kit: the firewall it teaches ────────────────────────────────
 check "o README do kit tem ao menos um ufw allow (senão o resto passaria vazio)" tem_ufw "$README_KIT"
@@ -58,8 +58,8 @@ check "todo scp do runbook leva -P 22022 (maiúsculo: no scp, -p é outra coisa)
 check "nenhum ufw allow do runbook deixa a porta de ssh sem a 22022" test -z "$(ufw_ssh_sem_22022 "$RUNBOOK")"
 
 if [ "$FAILS" -gt 0 ]; then
-  ssh_sem_porta "$COMECAR" | sed 's/^/    comecar.sh ssh sem porta: /'
-  mensagem_ssh_stderr "$COMECAR" | sed 's/^/    comecar.sh mensagem de ssh: /'
+  ssh_sem_porta "$COMECAR" | sed 's/^/    start.sh ssh sem porta: /'
+  mensagem_ssh_stderr "$COMECAR" | sed 's/^/    start.sh mensagem de ssh: /'
   ssh_sem_porta "$RUNBOOK" | sed 's/^/    runbook ssh sem porta: /'
   scp_sem_porta "$RUNBOOK" | sed 's/^/    runbook scp sem porta: /'
   ufw_ssh_sem_22022 "$README_KIT" | sed 's/^/    README ufw sem a 22022: /'

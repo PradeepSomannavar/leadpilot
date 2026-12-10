@@ -8,7 +8,7 @@
 # instalar isso?" — and delivers the right command for each person's case.
 #
 # Use:
-#   bash comecar.sh
+#   bash start.sh
 #   curl -fsSL https://raw.githubusercontent.com/melgarafael/DeskcommCRM/main/hostgator-setup-kit/comecar.sh | bash
 #
 set -euo pipefail

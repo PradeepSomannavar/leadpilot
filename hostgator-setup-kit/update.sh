@@ -17,8 +17,8 @@ source "$KIT_DIR/_common.sh"
 # The warning that takes over the door while the CRM is stopped. It
 # remains in its own file because only the UPDATE for the CRM —
 # install.sh and agent.sh sourceiam `_common.sh` and has nothing to announce.
-# shellcheck source=manutencao.sh
-source "$KIT_DIR/manutencao.sh"
+# shellcheck source=maintenance.sh
+source "$KIT_DIR/maintenance.sh"
 enter_project
 aviso_rede_do_supabase
 
@@ -356,7 +356,7 @@ source "$KIT_DIR/_common.sh"
 # Without this line, the paragraph above would be valid for `_common.sh` and
 # would be false for the kit — a fix on the maintenance page would result in
 # a late update, which is exactly the defect that the reread exists to close.
-source "$KIT_DIR/manutencao.sh"
+source "$KIT_DIR/maintenance.sh"
 
 # Single-server: Supabase goes to the version pinned to the new code BEFORE the
 # database (step 4 pauses parts of it, and a `up` later would reconnect them).
@@ -718,7 +718,7 @@ fi
 AVISO_SITE_URL=""
 MARCA_AVISO_SITE_URL="$PROJECT_DIR/.deskcomm-site-url-avisado"
 if [ -n "${SUPABASE_ACCESS_TOKEN:-}" ]; then
-  bash "$KIT_DIR/marca-emails.sh" --projeto "$PROJECT_DIR" || true
+  bash "$KIT_DIR/brand-emails.sh" --projeto "$PROJECT_DIR" || true
   : > "$MARCA_AVISO_SITE_URL" 2>/dev/null || true   # the automatic step rotated
 elif [ ! -e "$MARCA_AVISO_SITE_URL" ]; then
   AVISO_SITE_URL=1

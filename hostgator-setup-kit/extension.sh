@@ -23,9 +23,9 @@
 # arquivo certo e conferir que ele não mudou no caminho.
 #
 # Uso:
-#   ./extensao.sh listar                    # o que existe no catálogo oficial
-#   ./extensao.sh baixar [destino]          # baixa e confere; imprime o caminho
-#   ./extensao.sh --ajuda
+#   ./extension.sh listar                    # o que existe no catálogo oficial
+#   ./extension.sh baixar [destino]          # baixa e confere; imprime o caminho
+#   ./extension.sh --ajuda
 
 source "$(dirname "$0")/_common.sh"
 

@@ -12,13 +12,13 @@
 set -euo pipefail
 
 RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"
-SCRIPT="${RAIZ}/hostgator-setup-kit/extensao.sh"
+SCRIPT="${RAIZ}/hostgator-setup-kit/extension.sh"
 falhas=0
 
 ok()   { echo "  ok   — $1"; }
 erro() { echo "  FALHA — $1" >&2; falhas=$((falhas + 1)); }
 
-echo "extensao.sh — cerca e comportamento"
+echo "extension.sh — cerca e comportamento"
 
 # ── A CERCA ─────────────────────────────────────────────────────────────────
 for proibido in \

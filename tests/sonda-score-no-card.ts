@@ -145,7 +145,7 @@ async function main(): Promise<void> {
     console.info(`1. o card mostra o medidor: ${showsMedidor}`);
     console.info(`2. e o número: ${showsNumber}`);
 
-    await page.screenshot({ path: `evidence/wave5-15-card-com-score${suffix}.png` });
+    await page.screenshot({ path: `evidence/wave5-15-card-with-score${suffix}.png` });
 
 
     await medidor.click();
@@ -157,7 +157,7 @@ async function main(): Promise<void> {
     console.info(`3. o porquê abre ao clique: ${opened}`);
     console.info(`4. e traz as evidências com peso: ${hasEvidencias}`);
     if (opened) console.info(`   painel: ${content.slice(0, 120).replace(/\s+/g, " ")}`);
-    await page.screenshot({ path: `evidence/wave5-15-evidencias-abertas${suffix}.png` });
+    await page.screenshot({ path: `evidence/wave5-15-open-evidence${suffix}.png` });
     await page.keyboard.press("Escape");
 
 

@@ -88,7 +88,7 @@ echo '✓ sonda antecede .runtime, rede e setup oficial'
 mkdir -p "$TMP/instalador/hostgator-setup-kit"
 cp "$ROOT/hostgator-setup-kit/install-single-server.sh" \
   "$ROOT/hostgator-setup-kit/_common.sh" \
-  "$ROOT/hostgator-setup-kit/_manifestos.sh" \
+  "$ROOT/hostgator-setup-kit/_manifests.sh" \
   "$ROOT/hostgator-setup-kit/_supabase-images.sh" \
   "$ROOT/hostgator-setup-kit/_i18n.sh" "$TMP/instalador/hostgator-setup-kit/"
 cat > "$TMP/bin/uname" <<'STUB'

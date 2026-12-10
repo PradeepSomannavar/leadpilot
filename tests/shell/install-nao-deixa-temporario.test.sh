@@ -2,7 +2,7 @@
 # ── install.sh does not leave a temporary file behind ─────────────────────
 #
 # THE DEFECT: the access emails step (step 7) creates
-# `PENDENCIA_EMAIL="$(mktemp)"` for `marca-emails.sh` to write what not
+# `PENDENCIA_EMAIL="$(mktemp)"` for `brand-emails.sh` to write what not
 # managed to do, and the final screen reads this file — but no one
 # deleted it. Measured on a test VPS: one `/tmp/tmp.*` (600, 231 bytes) per
 # installation that passed step 7, three left over in three installations.
@@ -134,7 +134,7 @@ OWNER_EMAIL='eu@exemplo.com.br'
 OWNER_PASSWORD='senha12345'
 ENV
   OUT="$raiz/saida.txt"; TMPD="$raiz/tmp"; RC=0
-  # `SUPABASE_ACCESS_TOKEN=` empty: marca-emails.sh does not call the network and
+  # `SUPABASE_ACCESS_TOKEN=` empty: brand-emails.sh does not call the network and
   # WRITE the pending issue — this is the case where the temporary file has content.
   ( cd "$proj" && env PATH="$WORK/bin:$PATH" TMPDIR="$TMPD" \
       DOCKER_LOG="$raiz/docker.log" FAKE_CRONTAB="$raiz/crontab.txt" \

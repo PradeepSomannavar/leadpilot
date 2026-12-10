@@ -185,7 +185,7 @@ describe("the fence: no screen reassembles the label on its own", () => {
       const source = fs.readFileSync(path.join(ROOT, file), "utf8");
 
 
-      return !/rotulo-do-atendente|identidade-do-responsavel/.test(source);
+      return !/rotulo-do-atendente|assignee-identity|identidade-do-responsavel/.test(source);
     });
     expect(withoutHelper).toEqual([]);
   });

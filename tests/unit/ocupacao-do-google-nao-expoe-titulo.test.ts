@@ -6,7 +6,7 @@ import type { Database } from "@/lib/database.types";
 
 const ROOT = process.cwd();
 
-const OWNER_OF_READING = path.join(ROOT, "lib", "calendar", "ocupacao-externa.ts");
+const OWNER_OF_READING = path.join(ROOT, "lib", "calendar", "external-busy-time.ts");
 
 const PATHS_UNTIL_SCREEN = [
   OWNER_OF_READING,

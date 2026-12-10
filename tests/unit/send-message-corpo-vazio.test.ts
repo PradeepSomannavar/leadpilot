@@ -21,7 +21,7 @@ describe("send_message never sends a blank bubble", () => {
   it("the lock uses the visible content function, not just trim(): U+200E does not exit as a bubble", () => {
 
     expect(bodySend).not.toMatch(/body\.trim\(\) === ''/);
-    expect(SOURCE).toContain("import { hasNoVisibleContent } from './conteudo-visivel';");
+    expect(SOURCE).toContain("import { hasNoVisibleContent } from './visible-content';");
     expect("‎".trim()).toBe("‎");
   });
 

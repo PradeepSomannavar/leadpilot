@@ -200,7 +200,7 @@ const BRAND_FROZEN: Record<string, EntryOfBrand> = {
       "User-Agent exigido pela Nuvemshop, que identifica a aplicação registrada na plataforma deles. Trocar pelo nome do revendedor descreveria uma aplicação que não existe lá",
     marcas: ["deskcommcrm"],
   },
-  "lib/calendar/google/evento.ts": {
+  "lib/calendar/google/event.ts": {
     categoria: "PROTOCOLO",
     motivo:
       "sufixo do `iCalUID` e prefixo das `extendedProperties` que GRAVAMOS dentro do Google Calendar do cliente. É por essa string que reconhecemos, meses depois, quais eventos daquela agenda vieram do CRM — e é o que impede o laço de eco. Trocar pela marca do revendedor faz todo evento já criado deixar de ser reconhecido, e o sintoma é compromisso fantasma ocupando horário, sem erro nenhum",
@@ -495,7 +495,7 @@ describe("brand ratchet on what GoTrue renders", () => {
     "supabase/config.toml": {
       categoria: "DEV",
       motivo:
-        "config do Supabase LOCAL (o `supabase start` de dev e do CI). NÃO embarca na imagem e NÃO alcança clone nenhum: um self-hoster usa um projeto na nuvem do Supabase, cuja config de auth vem do marca-emails.sh, ou um GoTrue próprio, que lê env. `project_id` ainda nomeia os contêineres locais (supabase_auth_deskcomm-crm) e os assuntos são o que a suíte local envia",
+        "config do Supabase LOCAL (o `supabase start` de dev e do CI). NÃO embarca na imagem e NÃO alcança clone nenhum: um self-hoster usa um projeto na nuvem do Supabase, cuja config de auth vem do brand-emails.sh, ou um GoTrue próprio, que lê env. `project_id` ainda nomeia os contêineres locais (supabase_auth_deskcomm-crm) e os assuntos são o que a suíte local envia",
       marcas: ["deskcomm-crm", "deskcommcrm", "deskcommcrm"],
     },
   };
@@ -541,7 +541,7 @@ describe("brand ratchet on what GoTrue renders", () => {
     expect(
       newValue,
       `Marca hardcoded em arquivo que o GoTrue renderiza.\n` +
-        `Use o placeholder __APP_NAME__ (quem substitui é hostgator-setup-kit/marca-emails.sh):\n` +
+        `Use o placeholder __APP_NAME__ (quem substitui é hostgator-setup-kit/brand-emails.sh):\n` +
         newValue.map((f) => `  ${f}  ${JSON.stringify(foundHere.get(f))}`).join("\n"),
     ).toEqual([]);
   });

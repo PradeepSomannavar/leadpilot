@@ -27,21 +27,21 @@ async function main(): Promise<void> {
 
   await page.getByRole("tab", { name: "Leads recebidos" }).click();
   await page.waitForTimeout(1500);
-  await page.screenshot({ path: path.join(DESTINATION, "01-leads-recebidos.png"), fullPage: false });
+  await page.screenshot({ path: path.join(DESTINATION, "01-leads-received.png"), fullPage: false });
 
 
   const firstLocal = page.getByRole("row").nth(1).getByRole("button").first();
   if (await firstLocal.count()) {
     await firstLocal.click();
     await page.waitForTimeout(800);
-    await page.screenshot({ path: path.join(DESTINATION, "02-detalhe-da-captacao.png") });
+    await page.screenshot({ path: path.join(DESTINATION, "02-lead-capture-details.png") });
     await page.keyboard.press("Escape");
     await page.waitForTimeout(400);
   }
 
   await page.getByRole("tab", { name: "Atividade" }).click();
   await page.waitForTimeout(1500);
-  await page.screenshot({ path: path.join(DESTINATION, "03-atividade-diz-falhou.png") });
+  await page.screenshot({ path: path.join(DESTINATION, "03-activity-says-falhou.png") });
 
 
   await page.getByRole("tab", { name: "Automações" }).click();
@@ -57,7 +57,7 @@ async function main(): Promise<void> {
       "Agradeça citando o segmento que a pessoa informou, mostre em uma frase como resolvemos a dificuldade que ela descreveu, e pergunte qual o melhor horário para conversar.",
     );
   await page.waitForTimeout(600);
-  await page.screenshot({ path: path.join(DESTINATION, "04-acao-mensagem-pela-ia.png") });
+  await page.screenshot({ path: path.join(DESTINATION, "04-action-message-through-ai.png") });
 
   await browser.close();
   console.log(`evidência em ${DESTINATION}`);

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The Supabase CLOUD token warning in an installation with Supabase on the VPS itself.
 #
-# UNDER TEST: `marca-emails.sh`, invoked by install.sh for a
+# UNDER TEST: `brand-emails.sh`, invoked by install.sh for a
 # single-server installation, must NOT send beginners to supabase.com
 # for `SUPABASE_ACCESS_TOKEN` (`sbp_...`). That token belongs to the
 # CLOUD Management API; this VPS's Supabase has no Management API,
@@ -20,7 +20,7 @@
 set -uo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
-SCRIPT="$ROOT_DIR/hostgator-setup-kit/marca-emails.sh"
+SCRIPT="$ROOT_DIR/hostgator-setup-kit/brand-emails.sh"
 FAILS=0
 
 check() {
@@ -74,7 +74,7 @@ SB_COM_MOLDES='SITE_URL=https://crm.exemplo.com.br
 GOTRUE_MAILER_TEMPLATES_CONFIRMATION=https://crm.exemplo.com.br/email-templates/confirmation
 GOTRUE_MAILER_TEMPLATES_RECOVERY=https://crm.exemplo.com.br/email-templates/recovery'
 
-echo "marca-emails.sh com o Supabase na própria VPS"
+echo "brand-emails.sh com o Supabase na própria VPS"
 
 # (1) The measured case: newly installed single-server, templates already at GoTrue.
 montar single "$CRM_SINGLE" "$SB_COM_MOLDES"
@@ -197,7 +197,7 @@ check "update.sh não receita o token sbp_ fora da função" bash -c '! grep -qF
 # the repo cause the script to fall into `instrua_e_saia` at the same point
 # (:232). So the difference measured is only the TEXT, not the path to it.
 echo
-echo "marca-emails.sh: a orientação manual de instrua_e_saia, por topologia"
+echo "brand-emails.sh: a orientação manual de instrua_e_saia, por topologia"
 
 montar_sem_modelos() {  # montar_sem_modelos <name> <lines of CRM .env>
   montar "$1" "$2"

@@ -61,8 +61,8 @@ export function isDeferWithoutReaderEnabled(value: string): boolean {
  * `haLeitorDaDescricao` que cobre a leitura dele.
  */
 export const DESCRIPTION_READERS: Record<string, string> = {
-  "lib/agent-engine/agent/contexto-do-atendimento.ts": "agent that sees images",
-  "lib/agent-engine/agent/conversa-do-caso/leitura.ts": "agent that sees images | case open with no agent live",
+  "lib/agent-engine/agent/customer-service-context.ts": "agent that sees images",
+  "lib/agent-engine/agent/case-conversation/read.ts": "agent that sees images | case open with no agent live",
   "lib/agent-engine/agent/inbound-turn.ts": "agent that sees images",
   "lib/agent-engine/agent/palavra-chave-do-gatilho.ts": "agent that sees images",
   "lib/agent-engine/agent/resolve-turn-agent.ts": "agent that sees images",

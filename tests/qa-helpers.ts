@@ -146,7 +146,7 @@ const EVIDENCE_HISTORICA = new Set([
   "wave-0-card-titulo-longo-antes.png",
   "wave-0-navegacao.png",
   "wave-2-antes-depois.png",
-  "wave4-13-antes.png",
+  "wave4-13-before.png",
 ]);
 
 function storesEvidence(file: string): void {
