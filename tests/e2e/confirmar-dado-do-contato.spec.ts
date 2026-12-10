@@ -110,7 +110,7 @@ test.describe("the data that the customer said awaits confirmation", () => {
     await page.reload();
     await expect(page.locator("header").getByText(email)).toBeVisible({ timeout: 20_000 });
 
-    await page.screenshot({ path: "evidence/spec-17/proposta-confirmada.png", fullPage: true });
+    await page.screenshot({ path: "evidence/spec-17/proposal-confirmed.png", fullPage: true });
   });
 
   test("DISCARD removes the screen without recording", async ({ page }) => {

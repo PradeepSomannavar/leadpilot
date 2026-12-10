@@ -51,7 +51,7 @@ test("the app screens say their own name in the tab, and none of them fall into 
   ).toBe(SCREENS.length);
 
   await page.goto("/app/team", { waitUntil: "domcontentloaded" });
-  await page.screenshot({ path: "evidence/triage-14set/727-titulo-equipe.png", fullPage: false });
+  await page.screenshot({ path: "evidence/triage-14set/727-title-team.png", fullPage: false });
   // eslint-disable-next-line no-console
   console.log(JSON.stringify(read, null, 2));
 });

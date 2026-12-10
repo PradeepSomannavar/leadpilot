@@ -85,7 +85,7 @@ test("the email entered on the contact screen is saved", async ({ page }) => {
     "o Postgres deriva a coluna — era só não escrever nela",
   ).toBe(EMAIL.toLowerCase());
 
-  await page.screenshot({ path: "evidence/spec-17/contato-com-email-salvo.png", fullPage: true });
+  await page.screenshot({ path: "evidence/spec-17/contact-with-email-saved.png", fullPage: true });
 });
 
 test("invalid document notifies in the field; fix allows create and empty remains optional (#3496)", async ({

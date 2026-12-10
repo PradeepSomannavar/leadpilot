@@ -134,7 +134,7 @@ which columns are generated and scans `app/`, `lib/`, `scripts/`. The detector c
 first reported 11 false positives (type declaration, HTTP response assembly), and gate that
 screams where there is no defect, it is a gate that someone turns off.
 
-Screenshot: [`evidence/spec-17/contato-com-email-salvo.png`](evidence/spec-17/contato-com-email-salvo.png)
+Screenshot: [`evidence/spec-17/contact-with-email-saved.png`](evidence/spec-17/contact-with-email-saved.png)
 (`contato-salva-email.spec.ts`, J4.26–J4.27).
 
 ### Slice B — the phone that always arrived (migration 0122)
@@ -287,7 +287,7 @@ in registration with a legal basis (`transactional`, L-05) and audit on both sid
 decides **wins** — because a deadline that no one covers is worse than no deadline: it promises a limit that doesn’t
 exists and the pending issue becomes a permanent badge, which simulates attention and postpones the decision.
 
-Screenshot: [`evidence/spec-17/proposta-confirmada.png`](evidence/spec-17/proposta-confirmada.png)
+Screenshot: [`evidence/spec-17/proposal-confirmed.png`](evidence/spec-17/proposal-confirmed.png)
 (`confirmar-dado-do-contato.spec.ts`, J4.28–J4.30).
 
 **e2e went through the wrong reason in the first version**, and only the evidence stuck: `getByText(email)`
@@ -443,10 +443,10 @@ returns" — which says that the assistant qualifies too early, and the owner kn
 line 243) — new proof outside the gate would be to repeat the defect that the Operator spec records.
 
 The marking appears closed and the screen **explains** instead of leaving it blank:
-[`evidence/spec-17/escopo-nasce-fechado.png`](evidence/spec-17/escopo-nasce-fechado.png). After
+[`evidence/spec-17/scope-closed-is-created.png`](evidence/spec-17/scope-closed-is-created.png). After
 mark, save and **reload**, it survives — and the pipeline marked without translation shows the charge for
 step 4 next to the name:
-[`evidence/spec-17/escopo-sobrevive-ao-reload.png`](evidence/spec-17/escopo-sobrevive-ao-reload.png).
+[`evidence/spec-17/scope-survives-on-reload.png`](evidence/spec-17/scope-survives-on-reload.png).
 
 **What the two CI failures were, and what they taught.** Neither product era:
 

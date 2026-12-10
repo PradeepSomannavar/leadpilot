@@ -62,7 +62,7 @@ test.describe("marking wizard funnels", () => {
     ).toBeVisible();
 
     await page.screenshot({
-      path: "evidence/spec-17/escopo-nasce-fechado.png",
+      path: "evidence/spec-17/scope-closed-is-created.png",
       fullPage: true,
     });
   });
@@ -91,7 +91,7 @@ test.describe("marking wizard funnels", () => {
     });
 
     await page.screenshot({
-      path: "evidence/spec-17/escopo-sobrevive-ao-reload.png",
+      path: "evidence/spec-17/scope-survives-on-reload.png",
       fullPage: true,
     });
   });

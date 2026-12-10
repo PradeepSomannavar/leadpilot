@@ -63,7 +63,7 @@ footer counts time (`8h em Proposta enviada`). The same number does not appear t
 
 ## Fragility of the evidence itself (found on my tooling)
 
-`evidence/wave-0-board-antes.png` is **historical artifact**: it is the only image on the board
+`evidence/wave-0-board-before.png` is **historical artifact**: it is the only image on the board
 before the slot. `tests/capture-wave-0.ts` **overwrites this file** with each execution —
 running it today would destroy the "before" silently, and scenario 8 would lose the left half.
 
