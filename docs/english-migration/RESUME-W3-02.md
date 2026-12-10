@@ -408,7 +408,18 @@ patches accordingly; do not apply the older path-only versions.
   - Repairs cover caller/reader/random-id maps, followup scheduling
     filename keys, split source-reading paths, import regexes and a
     negative import guard. No runtime contract strings translated.
-- Next: chunk 035. Do not rerun chunk 034 dry/apply. Continue in map
-  order, scan full paths/bare filenames/source regexes, then typecheck
-  and preservation review. Full lint/unit/build/shell and relative
-  docs/evidence-link repair remain for the end of W3-02.
+- Chunk 035 pushed at `92fe596162`, with source-reading repairs at
+  `bf751ba2c0`. All 250 moves verified; move preservation audit:
+  876 changed code files, zero non-literal changes, zero URL/route
+  changes. Follow-up audit: six literal-only files.
+  - Latest typecheck and scoped ESLint exit 0; six targeted test files,
+    73/73 cases pass. Repaired the media reader map (including its own
+    path), branding map, retention policy/API-version split paths,
+    evolution platform-control fixtures and MCP tool exclusions.
+- Next: chunk 036 (scripts and remaining lib paths, then early test
+  files). The batch helper now supports `W3_REVIEW_BEFORE_COMMIT=1`:
+  it pauses after typecheck/audit/destination verification so reference
+  review happens BEFORE committing. A paused chunk must not rerun
+  dry/apply; finish its checks and commit manually, retaining `chunk NNN`
+  in the message. Full lint/unit/build/shell and relative docs/evidence
+  link repair remain for the end of W3-02.
