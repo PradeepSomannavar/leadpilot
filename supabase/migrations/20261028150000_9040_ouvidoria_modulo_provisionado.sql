@@ -24,7 +24,7 @@
 -- O contato é OPCIONAL e, quando existe, é uma referência ao CRM com
 -- `on delete set null`: anonimizar a pessoa preserva a manifestação e o
 -- protocolo. A decisão de LGPD está em
--- `tests/invariants/lgpd-redact-unificado-alcanca-pelo-catalogo.test.ts`.
+-- `tests/invariants/lgpd-redact-unificado-reaches-through-catalog.test.ts`.
 --
 -- ─── Corte de 30/10/2026 ────────────────────────────────────────────────────
 --

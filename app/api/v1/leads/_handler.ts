@@ -483,7 +483,7 @@ export async function getLeadHandler(
   // the HTTP route with a session client (RLS protects it) and MCP
   // tools with `createAdminClient()` (`lib/mcp/server.ts:39`), which
   // **bypasses RLS**. Without this line, an agent from one organization could READ another's deal
-  // — measured, not assumed: `tests/invariants/mcp-nao-alcanca-outro-tenant.test.ts`
+  // — measured, not assumed: `tests/invariants/mcp-not-reaches-other-tenant.test.ts`
   // failed here before this filter. This is anti-pattern 10 in CLAUDE.md.
   const { data, error } = await supabase
     .from("crm_leads")

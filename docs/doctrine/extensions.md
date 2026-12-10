@@ -175,7 +175,7 @@ implicitly.
 
 ## Verification
 
-- Database: `tests/invariants/extensoes-declarativas.test.ts` (authority, isolation, idempotence,
+- Database: `tests/invariants/extensions-declarativas.test.ts` (authority, isolation, idempotence,
 precondition, race between activating and removing, coordination with the core), by `pnpm test:db`.
 - Service and screen: the tests co-located at `lib/extensions/` and `components/extensions/`, for
   `pnpm test:unit` without a path.

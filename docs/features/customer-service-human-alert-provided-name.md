@@ -107,7 +107,7 @@ simulated interruption, concurrent receipt, scope, opt-in, original message and 
 database and transport are synthetic: they do not prove executed SQL, RLS, multiple processes,
 real drop, delivery WhatsApp nor rating by a real model.
 
-`tests/invariants/nome-informado-e-aviso-de-handoff.test.ts` (`pnpm test:db`) executes new SQL
+`tests/invariants/provided-name-and-handoff-notice.test.ts` (`pnpm test:db`) executes new SQL
 in Postgres real: name filled never overwritten, id of another organization without effect, recording
 unique with an audit, one event per episode even after `event_log` pruning, new episode
 after resuming automatic, and no event with transfers turned off.

@@ -522,7 +522,7 @@ Every count I give came from `grep`/`wc -l` mentioned in the text itself.
 `fn_extensions_admit_catalog`, `fn_extensions_finish_install`, grants and declarations of
 table. **I haven't read** `fn_extensions_configure`, `fn_extensions_revert_install`,
 `fn_extensions_remove_installation` nor RLS policies — so **I'm not saying anything about
-isolation between organizations**; this is `tests/invariants/extensoes-declarativas.test.ts`, which
+isolation between organizations**; this is `tests/invariants/extensions-declarativas.test.ts`, which
 I didn't ride.
 4. **I haven't checked whether the tests I mention actually pass** the SHA `8ad4e2572`. I quote what they
 *they claim* from the names and bodies I read — `download-rebinding.test.ts` I read it in its entirety; of

@@ -67,7 +67,7 @@ without RLS it passes green.
 
 ## 3. ~~`security definer` exposed to `anon`~~ — NOW A GATE (issue #128, 2026-08-05)
 
-**Left this list.** `tests/invariants/hardening-definer-varredura.test.ts` **scans** all
+**Left this list.** `tests/invariants/hardening-definer-sweep.test.ts` **scans** all
 `security definer` of `public` in the applied baseline and fails any executable by `anon`,
 plus any **volatile** executable by `authenticated` for no written reason. Run in the job
 `invariants`, which is mandatory.

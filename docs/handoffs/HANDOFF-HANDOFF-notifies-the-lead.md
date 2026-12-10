@@ -64,7 +64,7 @@ guarantee; disarming is. Frozen at `tests/unit/aviso-ao-lead.test.ts`.
 
 ## Observed evidence
 
-- `pnpm test:db tests/invariants/handoff-avisa-o-lead.test.ts` → **8/8**, shift
+- `pnpm test:db tests/invariants/handoff-notifies-the-lead.test.ts` → **8/8**, shift
   REAL against Postgres of `baseline.sql`. Log in
   `evidence/handoff-advance-notice/order-in-turn-real.txt`: 10 gates → `spinning:
   skipped` → "lead warned" → **only then** "human handoff applied".

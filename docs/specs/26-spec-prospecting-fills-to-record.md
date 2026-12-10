@@ -164,7 +164,7 @@ for system prompt it is not even followed by the server (no fetch).
 - The value becomes `<a href>`: the lock of `javascript:`/`data:` lives at `normalizarLink` and when reading
 (`linksParaExibir`), as `links-de-contato.ts`'s header requires.
 - Anonymization: `contacts.custom_fields` is cleaned by the cascade per state trigger, and the invariant
-`tests/invariants/lgpd-alcanca-campos-personalizados-do-contato.test.ts` save this (according to the
+`tests/invariants/lgpd-reaches-fields-custom-of-contact.test.ts` save this (according to the
 test header; not rotated). The links enter through the same column and are cleaned together.
 - Old data: the link is just an address; "About the company" continues to show the date of the search. The origin
 (campaign and place) is already at `source_metadata`.

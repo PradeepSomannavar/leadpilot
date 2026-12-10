@@ -23,7 +23,7 @@
 --
 -- COBERTURA (as cercas que o texto desta função guarda)
 -- `tests/invariants/lgpd-cascade-does-not-shrink.test.ts` (a catraca da lista de
--- tabelas) e `tests/invariants/lgpd-redact-unificado-alcanca-pelo-catalogo.test.ts`
+-- tabelas) e `tests/invariants/lgpd-redact-unificado-reaches-through-catalog.test.ts`
 -- (decisão escrita por tabela) foram editadas NO MESMO COMMIT: `sales` saiu da
 -- lista da cascata e entrou como `redigir` por seção declarada — edição
 -- deliberada, com a razão escrita no próprio arquivo, que é o que as duas

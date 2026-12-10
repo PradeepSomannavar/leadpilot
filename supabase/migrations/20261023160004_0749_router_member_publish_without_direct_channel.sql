@@ -35,7 +35,7 @@
 -- delegam e não mudam. O comentário da coluna `channel_session_id` (0241)
 -- dizia que publicar com NULL é sempre recusado: reescrito no fim. Idempotente.
 -- Gates: `tests/invariants/rascunho-de-agente-sem-numero.test.ts`,
--- `tests/invariants/membro-de-roteador-sem-numero-nao-atende.test.ts`.
+-- `tests/invariants/member-of-router-without-number-not-serves.test.ts`.
 -- ============================================================================
 
 create or replace function public.fn_publish_ai_agent_version(

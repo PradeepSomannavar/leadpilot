@@ -107,7 +107,7 @@ state that counts.
 
 - Format the same as the brothers (register the reason and leave) on purpose: `followup-turn.ts:432` does
 exactly that. Persisting the outcome is a separate task and applies to all four in the same way.
-- **Proof:** `tests/invariants/operador-nao-pisa-no-humano.test.ts`, 4 cases against Postgres real
+- **Proof:** `tests/invariants/operator-not-pisa-in-human.test.ts`, 4 cases against Postgres real
 (baseline install + update), running **handler**, not asserting that the line exists. The two arms
 of `or` have their own case, plus the case of silence **defeated** (in the opposite direction: a guard who
 reading `is not null` would silence the paper forever). The first case is **vacuity guard**.

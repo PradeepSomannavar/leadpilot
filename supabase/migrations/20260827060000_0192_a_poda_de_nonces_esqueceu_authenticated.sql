@@ -25,7 +25,7 @@
 -- Não é vazamento de dado, e é exatamente por isso que passou: quem revisa
 -- procura leitura indevida, e esta função só APAGA.
 --
--- Achado por `tests/invariants/hardening-definer-varredura.test.ts`, que varre
+-- Achado por `tests/invariants/hardening-definer-sweep.test.ts`, que varre
 -- TODA definer volátil de `public` — não uma lista fixa. Foi a varredura que
 -- pegou, não a leitura.
 --

@@ -15,7 +15,7 @@ const DEBT_LGPD_KNOWN: Record<string, string> = {
     "⚠️ ELA JÁ ESTÁ PROTEGIDA: desde a 0494 (#1964) o gatilho " +
     "`fn_redigir_conversas_ao_anonimizar` (desenho da 0391) troca headline/body por " +
     "'(anonimizado)' e anula o embedding na virada de is_anonymized, e " +
-    "`tests/invariants/lgpd-cascata-do-banco-alcanca-notas-itens.test.ts` prova o efeito; " +
+    "`tests/invariants/lgpd-cascata-of-database-reaches-notas-items.test.ts` prova o efeito; " +
     "a camada de app (lib/lgpd/cascata.ts passo 5, #1958) também a redige. A entrada existe " +
     "só porque ESTE instrumento lê UMA função e não enxerga trigger — a mesma razão de " +
     "crm_tasks. Sai no dia em que `tabelasNaCascata()` derivar também os triggers de " +
@@ -25,7 +25,7 @@ const DEBT_LGPD_KNOWN: Record<string, string> = {
     "na prática nomeia a pessoa (\"Ligar para Fulano confirmar o orçamento\"). " +
     "⚠️ ELA JÁ ESTÁ PROTEGIDA: o trigger `trg_redigir_tarefas_ao_anonimizar` troca o " +
     "título e apaga a descrição na transição `is_anonymized false → true`, e " +
-    "`tests/invariants/lgpd-tarefa-do-contato-anonimizado.test.ts` prova o efeito " +
+    "`tests/invariants/lgpd-contact-anonimizado-task.test.ts` prova o efeito " +
     "pelo comportamento, não pelo símbolo. A entrada existe só porque ESTE instrumento " +
     "lê UMA função (`fn_lgpd_cascade_redact_contact`) e não enxerga trigger — a mesma " +
     "razão pela qual `webhook_lead_captures` (0174) e `calendar_appointments` (0184) " +
@@ -36,7 +36,7 @@ const DEBT_LGPD_KNOWN: Record<string, string> = {
     "Migration 9336 (#3118, primeira parte). Guarda `title` e `body` do texto agendado para a pessoa. " +
     "⚠️ ELA JÁ ESTÁ PROTEGIDA: o gatilho `trg_contacts_anonimizado_mensagens_agendadas` troca o texto, " +
     "apaga o título e cancela o pendente na virada de is_anonymized, e " +
-    "`tests/invariants/lgpd-mensagem-agendada-do-contato-anonimizado.test.ts` prova o efeito pela " +
+    "`tests/invariants/lgpd-scheduled-message-of-contact-anonimizado.test.ts` prova o efeito pela " +
     "cascata real. A entrada existe só porque ESTE instrumento lê UMA função e não enxerga gatilho — " +
     "a mesma razão de crm_tasks. Sai no mesmo dia que crm_tasks: quando `tabelasNaCascata()` derivar " +
     "também os gatilhos de `contacts`.",

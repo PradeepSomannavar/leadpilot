@@ -1,6 +1,6 @@
 -- 0477 — a cascata de anonimização (LGPD) não alcançava crm_proposals.
 --
--- Achado por tests/invariants/lgpd-redact-unificado-alcanca-pelo-catalogo.test.ts
+-- Achado por tests/invariants/lgpd-redact-unificado-reaches-through-catalog.test.ts
 -- (issue #1504): o catálogo (`pg_constraint`) mede TODA tabela com FK para
 -- `contacts`, e `crm_proposals.contact_id` (nascida na 0466, D9) nunca
 -- ganhou decisão escrita. Sem este passo, anonimizar o contato devolvia

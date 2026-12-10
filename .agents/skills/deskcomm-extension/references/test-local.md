@@ -60,5 +60,5 @@ pnpm test:db; echo exit=$?     # toca schema, RLS ou as RPCs fn_extensions_*
 
 `pnpm test:unit` **without a path** — the script reaches tests placed in `lib/` and `components/`,
 which is where the service and extension-screen tests live. The database invariants
-(`tests/invariants/extensoes-declarativas.test.ts`) are not in `test:unit`: they run through `test:db`,
+(`tests/invariants/extensions-declarativas.test.ts`) are not in `test:unit`: they run through `test:db`,
 with real Postgres, and they are what exercises isolation, idempotency, and preconditions.

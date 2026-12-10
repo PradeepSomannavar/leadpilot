@@ -73,7 +73,7 @@
 --
 -- ─── A prova ────────────────────────────────────────────────────────────────
 --
--- `tests/invariants/gatilho-de-etapa-parada-alcanca-a-origem.test.ts` mede o
+-- `tests/invariants/stage-trigger-stop-reaches-to-source.test.ts` mede o
 -- par, o carimbo GRAVADO (kind/contact_id/destinations) e a resolução, com os
 -- quatro lados opostos: `lead.date_field_due` continua funcionando,
 -- `lead.silent_for` continua recusado com `PT409`, evento sem contato segue sem

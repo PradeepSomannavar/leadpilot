@@ -34,7 +34,7 @@
 -- ─── POR QUE AS COLUNAS SE CHAMAM `title`/`body`/`notes`/`content` ────────
 --
 -- De propósito, e não por gosto — é a mesma escolha da 0281.
--- `tests/invariants/lgpd-cascata-alcanca-quem-guarda-pessoa.test.ts` só enxerga
+-- `tests/invariants/lgpd-cascata-reaches-who-guard-person.test.ts` só enxerga
 -- a tabela que satisfaz as DUAS condições: FK para `contacts` E coluna cujo NOME
 -- case o padrão de PII (`…|notes|note|body|content|title|subject…`). Uma tabela
 -- com `resumo`/`motivo_texto`/`cliente_quer` — que foi o desenho anterior —

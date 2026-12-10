@@ -498,7 +498,13 @@ patches accordingly; do not apply the older path-only versions.
     `teto-do-nome-de-sessao-no-banco.test.ts` must become
     `cap-of-name-of-session-in-database.test.ts` after the move.
     Shell shard lists derive from package scripts; no separate list.
-- Ten path-move chunks remain to accept (042–051), followed by
+- Chunk 042 accepted: 250 invariant-file moves verified; full/base/bare
+  and moved-file self-reference scans found no executable stale paths.
+  Remaining hits are prose/comment citations, deferred to cleanup.
+  Final typecheck and preservation exit 0: eight changed code files,
+  zero non-literal or URL/route changes. No test suites run.
+- Next: chunk 043; apply the recorded session-name split-path repair.
+- Nine path-move chunks remain to accept (043–051), followed by
   final link cleanup and the W3-02 full verification gate.
 - The batch helper supports `W3_REVIEW_BEFORE_COMMIT=1`:
   it pauses after typecheck/audit/destination verification so reference

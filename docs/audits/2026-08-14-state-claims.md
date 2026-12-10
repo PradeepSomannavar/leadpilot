@@ -4416,13 +4416,13 @@ grep em update.sh/agent.sh/_common.sh: nenhuma ocorrência de WAHA_IMAGE. O runb
 **Measures with:**
 
 ```bash
-ls -la tests/invariants/hardening-definer-varredura.test.ts ; grep -ciE 'security definer' supabase/baseline.sql
+ls -la tests/invariants/hardening-definer-sweep.test.ts ; grep -ciE 'security definer' supabase/baseline.sql
 ```
 
 **Deu:**
 
 ```
-tests/invariants/hardening-definer-varredura.test.ts existe (8831 bytes) e está na suíte `invariants`, que é required check na `main`. O baseline tem 51 ocorrências de `security definer`. O "8 de 25" da mesma frase é medição histórica contra a árvore da 1.2.0 e não é reproduzível sem subir o Postgres daquele momento — a varredura, que é a parte que protege daqui pra frente, está de pé.
+tests/invariants/hardening-definer-sweep.test.ts existe (8831 bytes) e está na suíte `invariants`, que é required check na `main`. O baseline tem 51 ocorrências de `security definer`. O "8 de 25" da mesma frase é medição histórica contra a árvore da 1.2.0 e não é reproduzível sem subir o Postgres daquele momento — a varredura, que é a parte que protege daqui pra frente, está de pé.
 ```
 
 ### L254 · FALSA · gravidade media · sobre-o-codigo

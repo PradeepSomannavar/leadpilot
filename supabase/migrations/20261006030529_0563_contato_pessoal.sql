@@ -13,7 +13,7 @@
 -- outro é `23514` num caminho pouco exercitado.
 --
 -- Medido no CI pelo invariante ao lado
--- (`tests/invariants/contato-pessoal-coluna.test.ts`): coluna existe com default
+-- (`tests/invariants/personal-contact-column.test.ts`): coluna existe com default
 -- false, índice parcial existe, CHECK aceita `personal`.
 
 alter table public.contacts

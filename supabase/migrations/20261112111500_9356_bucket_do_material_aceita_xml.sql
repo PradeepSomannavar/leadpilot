@@ -12,7 +12,7 @@
 -- no Storage, antes de qualquer código da aplicação rodar, então o material
 -- cadastrado a partir de um XML do cliente morre sem mensagem que explique.
 --
--- `tests/invariants/crm-materiais-rls.test.ts:192` compara as duas listas de
+-- `tests/invariants/crm-materials-rls.test.ts:192` compara as duas listas de
 -- propósito ("O que o upload do Inbox aceita tem de poder ser cadastrado como
 -- material"). Vermelho com `bucket sem application/xml`.
 --

@@ -40,7 +40,7 @@
 -- impede escalação caso o EXECUTE desta função escape um dia para
 -- `authenticated` (o ator vem por argumento porque o admin client não tem
 -- `auth.uid()`). Essa fuga é vigiada por
--- `tests/invariants/hardening-definer-varredura.test.ts`.
+-- `tests/invariants/hardening-definer-sweep.test.ts`.
 --
 -- ─── O CHECK que o jsonb não pode ter ───────────────────────────────────────
 --

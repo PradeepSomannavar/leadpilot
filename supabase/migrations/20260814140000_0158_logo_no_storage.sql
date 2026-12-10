@@ -17,7 +17,7 @@
 -- no dia do vencimento, sem ninguém tocar em nada, e o sintoma ("o logo sumiu")
 -- não apontaria para a causa.
 --
--- O que mantém a exceção contida, e o que `tests/invariants/marca-logo.test.ts`
+-- O que mantém a exceção contida, e o que `tests/invariants/branding-logo.test.ts`
 -- mede:
 --   * bucket EXCLUSIVO de logo — nada de conversa, export ou base de conhecimento
 --     mora aqui, então "público" não vaza histórico de cliente nenhum;
@@ -209,7 +209,7 @@ comment on function public.fn_definir_logo_da_organizacao(uuid, uuid, text) is
 --
 -- Sem as três linhas de `logo_path` abaixo, salvar nome/cor pela tela apaga o
 -- logo da organização — em silêncio, com a tela dizendo "salvo". Sabotá-las tem
--- de reprovar `tests/invariants/marca-logo.test.ts` e só ele.
+-- de reprovar `tests/invariants/branding-logo.test.ts` e só ele.
 
 create or replace function public.fn_definir_marca_da_organizacao(
   p_org   uuid,

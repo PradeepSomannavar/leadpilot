@@ -181,7 +181,7 @@ like `off` is giving the VPS operator at 2am what he meant.
 Being an exported constant is what allows the invariant to execute **real SQL** against
 a real Postgres, rather than reimplementing it — reimplementing would measure my copy, and the
 copy would still be correct with the sabotaged original (same technique of
-`tests/invariants/orcamento-apos-backfill.test.ts`, which extracts the block from the baseline by
+`tests/invariants/budget-after-backfill.test.ts`, which extracts the block from the baseline by
 label).
 
 The statement, on a trip to the database:
@@ -944,10 +944,10 @@ mutation emits the audit line.
 relaunch) — and that's what matters, because swallowing it would exchange a visible flaw for a
 silenciosa.
 
-### 4.7 `tests/invariants/orcamento-nasce-desarmado.test.ts` — **`pnpm test:db`, Postgres real**
+### 4.7 `tests/invariants/budget-is-created-desarmado.test.ts` — **`pnpm test:db`, Postgres real**
 
 Mandatory technique: **extract the DO `baseline.sql` blocks by label and execute them as
-text** (template `tests/invariants/orcamento-apos-backfill.test.ts`). Reimplementing would measure
+text** (template `tests/invariants/budget-after-backfill.test.ts`). Reimplementing would measure
 my copy, and the copy would still be correct with the sabotaged baseline.
 
 | # | Property | Sabotage that makes it red |

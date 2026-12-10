@@ -122,7 +122,7 @@ const PROOF_OF_MODULE: Record<string, { readonly arquivo: string; readonly razao
       "e que o link resolve por ele.",
   },
   honorarios_contratos: {
-    arquivo: "tests/invariants/honorarios-rls-por-operacao.test.ts",
+    arquivo: "tests/invariants/honorarios-rls-by-operations.test.ts",
     razao:
       "JWT real (`set role authenticated` + claims): viewer e agent não criam, não editam e não " +
       "apagam contrato nem parcela; manager escreve (controle positivo); parcela paga é " +
@@ -130,14 +130,14 @@ const PROOF_OF_MODULE: Record<string, { readonly arquivo: string; readonly razao
       "cross-org na própria FK). A leitura cross-org por contagem é medida neste arquivo.",
   },
   honorarios_parcelas: {
-    arquivo: "tests/invariants/honorarios-rls-por-operacao.test.ts",
+    arquivo: "tests/invariants/honorarios-rls-by-operations.test.ts",
     razao:
       "Mesmo arquivo: `writeCountAs` com JWT para viewer/agent/manager nas quatro operações, " +
       "imutabilidade da parcela paga (status e financial_entry_id não mudam sem o caixa) e a " +
       "recusa de FK cross-org. A leitura cross-org por contagem é medida neste arquivo.",
   },
   calendar_waitlist: {
-    arquivo: "tests/invariants/lista-de-espera-encaixe.test.ts",
+    arquivo: "tests/invariants/waitlist-waitlist-offer.test.ts",
     razao:
       "JWT real: a organização lê só a própria fila, a sessão não grava (42501) e o gatilho de " +
       "vínculos recusa contato, tipo, profissional e compromisso de outra organização mesmo " +
@@ -180,7 +180,7 @@ const PROOF_OF_MODULE: Record<string, { readonly arquivo: string; readonly razao
       "NÃO redigir (razão `manter` do #1504) mora no redact-unificado, e é outra régua.",
   },
   ouvidoria_manifestacoes: {
-    arquivo: "tests/invariants/ouvidoria-registro-privado.test.ts",
+    arquivo: "tests/invariants/ombudsman-record-private.test.ts",
     razao:
       "JWT real (`set role authenticated` + claims): admin lê a manifestação da própria " +
       "organização e zero do vizinho nos dois sentidos; agent e viewer da MESMA organização " +

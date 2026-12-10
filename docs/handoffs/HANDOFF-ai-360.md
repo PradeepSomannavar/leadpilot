@@ -495,7 +495,7 @@ New tests (110 assertions in the 4 wave files):
 `tests/unit/escalacao-retomada.test.ts` (14),
 `tests/unit/mcp-escalacao-tools.test.ts` (20),
 `tests/unit/attendants-availability-route.test.ts` (4),
-`tests/invariants/escalacao-ciclo-humano.test.ts` (16),
+`tests/invariants/escalation-human-cycle.test.ts` (16),
 `tests/e2e/escalation-cycle.spec.ts` (1 complete journey).
 Pillar 3 (`catalogo-tools-leigo-friendly`) gate went from **53 to 73**.
 
@@ -588,7 +588,7 @@ gitignored by repo convention).
   `POST /api/v1/conversations/[id]/reactivate-bot` to `lib/escalation/resume.ts`.
 - **Symptom observed:** the route responded `{ reactivated: true }` and the agent
   remained silent forever. Measured against actual Postgres in
-  `tests/invariants/escalacao-ciclo-humano.test.ts`: after
+  `tests/invariants/escalation-human-cycle.test.ts`: after
   `performHumanHandoff`, clear only `bot_silenced_until` (exactly what the route
   did) leaves the REAL guard function `isLeadInHandoff` returning `true`.
 - **Root cause:** handing off to a human sets **three** locks, and the route released

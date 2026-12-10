@@ -240,7 +240,7 @@ qualified.” Change this to "A business on the campaign list is not yet a quali
 
 - The legal basis remains the same as the campaign (`legal_basis_ref`, mandatory in `start`) and goes to `contacts.consent.legitimate_interest` along the current path.
 - **"Where did this list come from?"** is mandatory when importing, it is at `search.origem_da_lista`. The holder's export already delivers `campaign_id` and `place_id` (`planilha:…` says it came from his own list); Also returning the text of `origem_da_lista` in the export is for a next PR (touches the projection of LGPD and its surroundings).
-- Depression: whoever was anonymized does not return via spreadsheet (HMAC of the phone in the existing trigger — covered by the invariant `tests/invariants/lgpd-alcanca-prospeccao-de-quem-ja-era-contato.test.ts`; add a case with `place_id` `planilha:`).
+- Depression: whoever was anonymized does not return via spreadsheet (HMAC of the phone in the existing trigger — covered by the invariant `tests/invariants/lgpd-covers-prospecting-for-existing-contacts.test.ts`; add a case with `place_id` `planilha:`).
 - Opt-out "STOP", trigger window, prospecting days, 50/24 h, minimum interval of 5 min: **unchanged** — the queue does not know where the candidate came from.
 
 ---

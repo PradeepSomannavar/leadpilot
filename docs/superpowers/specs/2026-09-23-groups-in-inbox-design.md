@@ -191,7 +191,7 @@ read from the contact's OLD line, and redacts body, media (the file goes into
 including —, preserving timestamps, and resets the preview of the group conversation. The export
 (`lib/lgpd/export-collector.ts`) delivers the same messages in
 `group_messages_authored`, `data.json` and in a separate section of the PDF. Watched by
-`tests/invariants/lgpd-alcanca-mensagens-de-grupo-do-contato.test.ts`.
+`tests/invariants/lgpd-reaches-messages-of-group-of-contact.test.ts`.
 
 **The participant who is not a contact remains without a path.** He has no record or request
 LGPD on this screen, and finding it would require searching for a loose phone/lid, outside of a holder —

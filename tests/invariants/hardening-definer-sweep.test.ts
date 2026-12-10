@@ -80,7 +80,7 @@ const AUTHENTICATED_ALLOWED: readonly Exception[] = [
       "reescrever um fato. A definer carrega a mesma guarda de fn_conversation_assign: " +
       "com sessão, exige membro `agent`+ DAQUELA organização (fn_role_at_least), e o " +
       "update é fechado por organization_id + conversation_id, só em linha ainda não " +
-      "reconhecida. tests/invariants/passagem-se-reconhece-sozinha.test.ts prova " +
+      "reconhecida. tests/invariants/handoff-if-recognizes-alone.test.ts prova " +
       "cross-org, viewer e a idempotência.",
   },
   {
@@ -97,7 +97,7 @@ const AUTHENTICATED_ALLOWED: readonly Exception[] = [
       "POST app/api/v1/lgpd/anonymize/route.ts usa createClient da sessão " +
       "no passo transacional do contato: admin ou plataforma fora de suporte, " +
       "MFA comprovada e tenant explícito antes do mutex. " +
-      "tests/invariants/lgpd-agenda-lock-order.test.ts prova ator/tenant, " +
+      "tests/invariants/lgpd-calendar-lock-order.test.ts prova ator/tenant, " +
       "service_role negado, suporte readonly/expirado, MFA e retomada.",
   },
   {

@@ -21,7 +21,7 @@
 -- cada lado mexeu num trecho diferente do arquivo. Quem reemitir esta função de
 -- novo confere a lista de passos contra a da `main` ANTES de commitar.
 --
--- Vigiado por `tests/invariants/lgpd-cascata-alcanca-quem-guarda-pessoa.test.ts`,
+-- Vigiado por `tests/invariants/lgpd-cascata-reaches-who-guard-person.test.ts`,
 -- que deriva o escopo do CATÁLOGO (FK para contacts + coluna de PII) e lê o
 -- corpo REAL da função instalada — não uma lista de tabelas escrita ao lado.
 

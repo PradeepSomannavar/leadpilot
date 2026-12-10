@@ -201,7 +201,7 @@ describe("repository date rulers see the `Date` that the driver delivers", () =>
 
   it("the list covers the rules of the previous invariant (#3959) — two lists do not diverge", () => {
     const previous = readFileSync(
-      path.join(process.cwd(), "tests/invariants/data-do-banco-nao-vem-como-texto.test.ts"),
+      path.join(process.cwd(), "tests/invariants/database-date-is-not-returned-as-text.test.ts"),
       "utf8",
     );
     const namesOfPrevious = [...previous.matchAll(/nome:\s*"([^"]+)"/g)].map((m) => m[1]!);

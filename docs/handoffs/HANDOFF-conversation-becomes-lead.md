@@ -28,8 +28,8 @@
 | `lib/waha/ingest.ts` | the connection between STOP and dispatch |
 | `lib/leads/activity-vocabulary.ts` | `lead_created` → "Entered at WhatsApp" |
 | `tests/pg-as-supabase.ts` | adapter that allows running Supabase code against Postgres of `test:db` |
-| `tests/invariants/nascimento-do-lead.test.ts` | 12 cases |
-| `tests/invariants/pg-como-supabase.test.ts` | 6 cases — **the instrument measured before measuring** |
+| `tests/invariants/lead-creation.test.ts` | 12 cases |
+| `tests/invariants/pg-as-supabase.test.ts` | 6 cases — **the instrument measured before measuring** |
 
 ### Ingest position is the rule, not detail
 

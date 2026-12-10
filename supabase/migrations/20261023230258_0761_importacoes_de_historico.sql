@@ -27,7 +27,7 @@
 -- Não cria função; fica ANTES das proteções do fim do arquivo (0325/0274), que
 -- precisam ver toda tabela de organização na primeira aplicação.
 --
--- Gate: `tests/invariants/importacoes-de-historico-rls.test.ts`.
+-- Gate: `tests/invariants/history-rls-imports.test.ts`.
 
 create table if not exists public.importacoes_de_historico (
   id uuid primary key default gen_random_uuid(),

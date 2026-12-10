@@ -91,7 +91,7 @@ warranty is no longer valid.
 ### 2.1 Network size (CONFIRMED)
 
 ```bash
-grep -cE "^\s+it\(" tests/invariants/extensoes-declarativas.test.ts   # 38
+grep -cE "^\s+it\(" tests/invariants/extensions-declarativas.test.ts   # 38
 grep -cE 'step\("' tests/e2e/extensions-declarativas.spec.ts           # 12
 grep -cE 'step\("' tests/e2e/extensions-recovery.spec.ts            #  3
 grep -cE 'step\("' tests/e2e/extensions-version.spec.ts                 #  7
@@ -101,7 +101,7 @@ for f in lib/extensions/*.test.ts components/extensions/*.test.*; do \
 
 | Layer | Files | Cases |
 |---|---|---|
-| Invariants (Postgres real, `pnpm test:db`) | `tests/invariants/extensoes-declarativas.test.ts` (830 lines) | **38** `it` |
+| Invariants (Postgres real, `pnpm test:db`) | `tests/invariants/extensions-declarativas.test.ts` (830 lines) | **38** `it` |
 | E2E (Playwright, frontend) | 3 specs (1069 + 342 + 427 lines) | **3** `test`, **22** `test.step` |
 | Co-located units | 16 files in `lib/extensions/` and `components/extensions/` | **136** cases |
 
@@ -116,7 +116,7 @@ The 136 units, per file: `manifest.test.ts` 16 · `service.test.ts` 12 ·
 tests/unit` would lose. Anyone who measures the suite by path will not see anything from this section. The command that
 valley is `pnpm test:unit`, without path (doctrine in `CLAUDE.md`).
 
-### 2.2 The 38 invariants, one by one (CONFIRMED — `tests/invariants/extensoes-declarativas.test.ts`)
+### 2.2 The 38 invariants, one by one (CONFIRMED — `tests/invariants/extensions-declarativas.test.ts`)
 
 **Block "real authority and isolation"** (line 115):
 
@@ -395,7 +395,7 @@ manage available packages." (`http.ts:43-52`)
 - `if ((platform.mfa_required && (await sessionAal()) !== "aal2") || (await mfaEmDivida()))` →
 403 `mfa_required` (`http.ts:80-91`)
 
-And invariant #5 (`tests/invariants/extensoes-declarativas.test.ts:204`) proves the same thing
+And invariant #5 (`tests/invariants/extensions-declarativas.test.ts:204`) proves the same thing
 on the database: *"undo and remove are only for those who manage the installation, never for those who manage
 an organization"*.
 
@@ -585,7 +585,7 @@ edit `.env`, compose or any file by hand. If you demand it, don't enter."*
 ### 5.4 The coordination that ALREADY exists between extensions and the core update (CONFIRMED)
 
 This is the easiest detail to break without realizing it. Five invariants (No. 18 to 22,
-`tests/invariants/extensoes-declarativas.test.ts:400-463`) prove that **an installation of
+`tests/invariants/extensions-declarativas.test.ts:400-463`) prove that **an installation of
 in-flight extension secures the system update**, and vice versa:
 
 - nº 18 (`:400`): preparation blocks INSERT and transition `dispatched` until explicit cancellation;

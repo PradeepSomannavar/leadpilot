@@ -303,7 +303,7 @@ needs to reach `fn_modulo_dados_compilar` — the current one only reaches `fn_*
 
 ## 7. How is this proven
 
-1. **Invariants in real Postgres.** Exists: `tests/invariants/modulo-de-dados-compilador.test.ts`
+1. **Invariants in real Postgres.** Exists: `tests/invariants/data-compilador-module.test.ts`
    (table with prefixed name, server-only and isolated by organization; each type becomes the column of the
    vocabulary; Composite FK refusing contact from other organization; tables created in the same
    receipt transaction; the name that the route resolves to is the table that the compiler created). Missing: 63-byte name, sabotage of service validation for the

@@ -238,10 +238,10 @@ URLs is suitable.
 - Storage, and this is MEASURED and DECLARED rather than "not measured": `brand-logos` (migration
   0158) is the **only public bucket** in the repository — all others are born
 `public = false` (including `catalog-photos`, from the catalog photos, migration 0390), and
-the one who counts is `tests/invariants/marca-logo.test.ts`, who disapproves a second public bucket. The exception exists because the logo is rendered on `<img>` of the screen.
+the one who counts is `tests/invariants/branding-logo.test.ts`, who disapproves a second public bucket. The exception exists because the logo is rendered on `<img>` of the screen.
 **login**, served to those who do not have a session, and signed URL **wins**: the brand of the installation
 it would disappear from the facade alone on the due date. What contains it, and what
-  `tests/invariants/marca-logo.test.ts` fails when it no longer holds: an **exclusive** bucket
+  `tests/invariants/branding-logo.test.ts` fails when it no longer holds: an **exclusive** bucket
 logo (no conversation, export or knowledge base lives in it, so "public" doesn't
 leaks customer history), **zero policy** in `storage.objects` citing the bucket
 (`public = true` opens READING via endpoint `/object/public/...`; INSERT and DELETE

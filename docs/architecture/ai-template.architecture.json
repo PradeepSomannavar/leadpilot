@@ -134,7 +134,7 @@
     {
       "id": "invariante",
       "lane": "guarda",
-      "label": "tests/invariants/molde-de-ia-empresas-novas.test.ts",
+      "label": "tests/invariants/ai-template-new-companies.test.ts",
       "sublabel": "sem molde nada muda · exclusões · lista = TEMPLATE_PROVIDERS · outras orgs intactas · molde excluído",
       "type": "teste",
       "dot": "amber"

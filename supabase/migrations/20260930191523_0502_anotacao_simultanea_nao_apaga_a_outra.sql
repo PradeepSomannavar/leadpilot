@@ -92,7 +92,7 @@ end $fn$;
 -- service_role) e o grant a PUBLIC que o Postgres dá a qualquer função ao
 -- criá-la. Revogar só de `public, anon` deixaria esta função — que ESCREVE —
 -- executável por qualquer usuário logado de QUALQUER organização.
--- `tests/invariants/hardening-definer-varredura.test.ts` cobra as duas origens.
+-- `tests/invariants/hardening-definer-sweep.test.ts` cobra as duas origens.
 revoke all on function public.fn_lead_anotar_campos(uuid, uuid, jsonb) from public, anon, authenticated;
 grant execute on function public.fn_lead_anotar_campos(uuid, uuid, jsonb) to service_role;
 

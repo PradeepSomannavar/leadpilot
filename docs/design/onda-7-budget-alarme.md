@@ -9,7 +9,7 @@
 > `HANDOFF-marca-propria.md` — no measured files on this page have changed, and the
 > quotes from `HANDOFF-marca-propria.md:1038-1043` were rechecked in HEAD
 > novo (follow these lines). The measurement is valid for both SHAs. Also appeared
-> `M tests/invariants/marca-logo.test.ts` in the working tree, from another session; no
+> `M tests/invariants/branding-logo.test.ts` in the working tree, from another session; no
 > was played here.
 > **NOT MEASURED in database:** no query was executed, no test was run — o
 > daemon from Docker is down (it's the same reason why wave 7 wasn't
@@ -375,7 +375,7 @@ irreversible action, observation only.
 exist. Refused in this wave because it would reach three reading paths
 (`app/app/ai/usage/page.tsx:7`, `app/api/v1/admin/dashboard/kpis/route.ts:210`,
 `app/api/v1/admin/tenants/[id]/health/route.ts:185`) and an invariant
-(`tests/invariants/orcamento-apos-backfill.test.ts`), changing a radius of
+(`tests/invariants/budget-after-backfill.test.ts`), changing a radius of
 small impact for a big one. It is declared as the natural next step, not
 as hidden debt.
 
@@ -662,7 +662,7 @@ the natural place is a block on the existing AI map
 6. **The month-turn drift disappears:** fixture with expenditure in two months,
    prove that after one pass the counter reflects **only** the current month.
    This is the proof that 0140 is already rehearsing in
-   `tests/invariants/orcamento-apos-backfill.test.ts` — the new case is the brother
+   `tests/invariants/budget-after-backfill.test.ts` — the new case is the brother
    her.
 7. **RLS/isolation:** the watcher uses admin client (service role bypassa RLS), and the
    `organization_id` comes from the scan, never from the body. Prove non-leak with 2

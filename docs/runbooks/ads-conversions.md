@@ -71,7 +71,7 @@ Pilot acceptance: first check real capture of the identifier and message; then m
 Migration 0401 adds connection API and sending protocol, preserves existing RLS/grants and prevents demoting `sent` in a delayed execution. Reprocessing RPC is only executable by `service_role`; route requires administrator, MFA by canonical guard and blocks read-only support. Organization comes from the session. RPC uses locking in the registry and prevents two simultaneous pending requests.
 
 - Units: `conversoes-entrega-confiavel`, `conversoes-de-anuncio`, `conversao-reprocessar-rota`, `google-ads-conversoes` and `google-ads-cartao-sem-credenciais`.
-- Database: `tests/invariants/conversoes-reprocessamento-isolado.test.ts` and database/TypeScript vocabulary.
+- Database: `tests/invariants/conversions-reprocessing-isolated.test.ts` and database/TypeScript vocabulary.
 - Browser: `tests/e2e/conversions-reprocessing.spec.ts`, registered with CI. Requires Supabase location and app built. Does not actually call ad accounts.
 - External pilot required before activating on an installation: actual click → message received → deal won → receipt/processing → diagnostics and attribution on the platform. Synthetic test events and credentials do not prove this external journey.
 

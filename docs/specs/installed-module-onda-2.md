@@ -73,7 +73,7 @@ that the kit swallows — **no longer swallows**, because command B changes the 
 
 Invariants in **new files** (`tests/invariants/` is frozen for editing):
 
-At `tests/invariants/modulo-instalado.test.ts`:
+At `tests/invariants/installed-module.test.ts`:
 
 - install: refuses anyone who does not manage the installation; refuses module without provisioner; and
 idempotent by key; is refused during core update; creates the module table
@@ -86,7 +86,7 @@ read from file; lock dispute relaunches without suspending; provisioner who disa
 fixed, next reapplication reactivates;
 - surface: `fn_modulo_instalar` outside of `public`, `anon` and `authenticated`; the record closed.
 
-In `tests/invariants/modulo-suspenso-o-kit-reporta.test.ts`, the operator path: the two lines
+In `tests/invariants/suspended-module-the-kit-reporta.test.ts`, the operator path: the two lines
 footer, read from `baseline.sql`, applied with `psql -q -f` without `ON_ERROR_STOP` (like
 `reaplicar_baseline` does) and filtered by the kit expression. Sane module → nothing accused; module
 broken with `already exists` → an accused line, naming the module, and the suspension persists.

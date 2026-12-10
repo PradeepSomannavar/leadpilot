@@ -40,7 +40,7 @@
 -- tabela é a rota do servidor, com o admin client filtrando `organization_id` à
 -- mão — o mesmo padrão de `ad_conversion_dispatches`.
 --
--- Gate: `tests/invariants/credencial-de-anuncios-e-server-side.test.ts`, que
+-- Gate: `tests/invariants/credential-of-ads-and-server-side.test.ts`, que
 -- mede privilégio E comportamento (`permission denied` sob `set role`).
 --
 -- ─── Por que `organization_id` no índice único ──────────────────────────────

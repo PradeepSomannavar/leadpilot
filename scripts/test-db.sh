@@ -603,7 +603,7 @@ echo "==> banco \`postgres\` a partir do molde (o setupFile o recria a cada arqu
 #  - if someone removes `setupFiles` from vitest.db.config.ts, the suite returns to
 #    OLD regime — shared global database — instead of exploding with
 #    "database postgres does not exist" in 99 files. Then the invariant
-#    tests/invariants/harness-isola-por-arquivo.test.ts points to the right
+#    tests/invariants/harness-isola-by-file.test.ts points to the right
 #    regression, with two assertions, instead of the run becoming a wall of noise.
 docker exec -i "$CONTAINER" psql -U postgres -d template1 -q -v ON_ERROR_STOP=1 -f - <<SQL
 drop database if exists postgres with (force);

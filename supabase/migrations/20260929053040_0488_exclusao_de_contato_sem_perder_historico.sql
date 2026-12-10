@@ -54,7 +54,7 @@
 -- vai no apêndice ANTES do bloco da `VARREDURA anon` (0116) — depois dela,
 -- `tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts` reprova função criada.
 --
--- Gates: `tests/invariants/contato-com-turno-de-followup-sai-inteiro.test.ts`
+-- Gates: `tests/invariants/contact-with-turn-of-followup-exits-entire.test.ts`
 -- (ficha inteira, recusa direta e ficha com compromisso) e
 -- `tests/unit/contato-delete.test.ts` (a rota chama UMA função).
 

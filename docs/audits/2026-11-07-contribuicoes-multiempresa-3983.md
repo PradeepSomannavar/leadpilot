@@ -125,7 +125,7 @@ New block **after** the scan is not covered by it: the table/column arrives afte
 intermediate different from the end. The ruler that charges this lives in
 `tests/unit/apendice-do-baseline-espelha-a-migration.test.ts` (*"lives in the middle of the baseline,
 before the last scan block"*) and in
-`tests/invariants/grants-explicitos-das-tabelas-do-apendice.test.ts` (appendix table
+`tests/invariants/grants-explicitos-of-tables-of-apendice.test.ts` (appendix table
 without `grant` himself disapproves).
 
 Measured in two PRs open **today** (final hunk of `git diff merge-base..head -- supabase/baseline.sql`,

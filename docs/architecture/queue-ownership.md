@@ -47,14 +47,14 @@ and then lock the job with the exact identity/lease. Only then do the UPDATE in
 a new instruction, checking non-anonymized contact and `rowCount`. This is the
 same contact→job ordering as canonical anonymization; an isolated EXISTS does not
 serializes the two producers. The test in two sessions is in
-`tests/invariants/fila-snapshot-e-lgpd-concorrencia.test.ts`. ACL does not replace
+`tests/invariants/queue-snapshot-and-lgpd-concurrency.test.ts`. ACL does not replace
 lease, service, and operation cuts into the worker's trusted code.
 The direct UPDATE from `contacts.is_anonymized` already passes through the canonical trigger
 `fn_contact_redaction_lock`: when the mutex is busy, the attempt is not
 wait with the row lock inverted; refuse with `40001/contact_redaction_busy`.
 The caller needs to retry the entire transaction. The 9020 retains this port.
 
-Database tests in `tests/invariants/fila-propriedade-e-snapshot-interno.test.ts`:
+Database tests in `tests/invariants/queue-ownership-and-internal-snapshot.test.ts`:
 ACL for two tenants, service/worker, claim/lease, RPCs human, cascade and port
 of the scheduler. Test preparation does not mean execution; the PR report
 should record the actual install/update results and observed limits.

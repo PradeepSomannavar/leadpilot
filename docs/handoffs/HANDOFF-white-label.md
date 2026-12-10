@@ -572,7 +572,7 @@ written in the commit. Phase 1b wraps this up.
 | `lib/schemas/settings.ts` | `platformBrandingSchema` |
 | `lib/audit/actions.ts` + `components/admin/audit/action-codes.ts` | `platform_branding.updated` in **both** lists |
 | `tests/unit/branding-instalacao.test.ts` | **new** — 26 cases (decisions, no I/O) |
-| `tests/invariants/marca-da-instalacao.test.ts` | **new** — 14 cases (privilege, behavior, CHECK, trigger) |
+| `tests/invariants/installation-branding.test.ts` | **new** — 14 cases (privilege, behavior, CHECK, trigger) |
 
 ### Proof on disposable Postgres (`pgvector/pgvector:pg17`, the repo harness)
 
@@ -1049,7 +1049,7 @@ it doesn't get messed up — it's the gate that exercises the `baseline.sql` tha
 
 ### What remains pending proof, nominally
 
-- `tests/invariants/marca-logo.test.ts` — **written and never executed**.
+- `tests/invariants/branding-logo.test.ts` — **written and never executed**.
 - `install`/`update` from baseline **with 0158** — not proven.
 - On-screen test of waves 2 and 6 (right in the sidebar, in `/login` logged out, and the exchange
 between layers) — ready script in the wave 6 report.
@@ -1173,7 +1173,7 @@ both are **required** branch-protection checks.
 
 ### What the first real execution revealed
 
-**`tests/invariants/marca-logo.test.ts`: 21 of 22 passed.** What failed was
+**`tests/invariants/branding-logo.test.ts`: 21 of 22 passed.** What failed was
 the **empty-result guard** — the one that proves the other 21 do not pass
 vacuously. It compared `p.oid::regprocedure::text` with a string literal; the output
 cast omits `public.` when `public` is in `search_path`, so the count
@@ -1249,7 +1249,7 @@ for the tenant is decorative — the user changes it and the code ignores it.
 
 | Pending | Before | Now |
 |---|---|---|
-| `tests/invariants/marca-logo.test.ts` | written, **never executed** | **executed and green**, 22 cases |
+| `tests/invariants/branding-logo.test.ts` | written, **never executed** | **executed and green**, 22 cases |
 | baseline `install`/`update` with **0158** | unproven | **proved** — the job applies it with `ON_ERROR_STOP=1` and reapplies it |
 
 `Test Files 104 passed (104)`, and all three branding files appear in the list

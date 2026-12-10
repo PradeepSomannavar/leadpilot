@@ -131,7 +131,7 @@ describe("#4019 — writing the deal within the single door and the crm_leads RL
     const fn = lastDefinitionOfAssign();
     expect(fn).toContain("if v_negocios = 1 then");
 
-    const invariante = read("tests/invariants/negocio-aberto-acompanha-o-dono.test.ts");
+    const invariante = read("tests/invariants/open-deal-tracks-the-owner.test.ts");
     expect(invariante).toContain("caminho 1: atendente transfere em own_and_unassigned");
   });
 });

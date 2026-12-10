@@ -1198,7 +1198,7 @@ $topo$;
 -- A guarda é `to_regclass('public.sales')`, e não "módulo instalado": em banco NOVO
 -- a comanda não existe, a linha não nasce, e os testes que medem
 -- `modulos_instalados` VAZIA no banco novo continuam medindo o que dizem medir
--- (`tests/invariants/modulo-instalado.test.ts`). O `on conflict` deixa re-rodar a
+-- (`tests/invariants/installed-module.test.ts`). O `on conflict` deixa re-rodar a
 -- migration sem duplicar e sem religar um módulo que o dono suspendeu depois.
 insert into public.modulos_instalados (modulo, estado, instalado_por, reaplicado_em)
   select 'financeiro', 'ativo', null, now()

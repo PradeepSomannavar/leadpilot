@@ -19,7 +19,7 @@
 --   * `trg_reply_inbound_revision` → +1 na revisão de contexto.
 --
 -- Medido no banco do `baseline.sql` antes deste bloco
--- (`tests/invariants/historico-importado-nao-dispara.test.ts`): a entrada
+-- (`tests/invariants/history-imported-not-triggers.test.ts`): a entrada
 -- importada nascia com `event_log` `["message.received"]` e `service_revision`
 -- carimbado; a saída importada, com `["message.sent"]`.
 --
@@ -66,7 +66,7 @@
 -- (`create or replace`; `revoke`/`grant` repetidos com a ACL da última
 -- definição de cada função).
 --
--- Gate: `tests/invariants/historico-importado-nao-dispara.test.ts`.
+-- Gate: `tests/invariants/history-imported-not-triggers.test.ts`.
 
 create or replace function public.fn_demanda_abre_no_inbound()
 returns trigger language plpgsql security definer set search_path=public as $fn$

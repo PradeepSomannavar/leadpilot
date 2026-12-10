@@ -220,7 +220,7 @@ describe("GET /api/v1/ai/runs", () => {
 
   it("Jev's failure in manipulation claims no consequence: the usual AI kept deciding", async () => {
     // The row `lib/ai/decision/manipulation.ts` writes when the key is refused
-    // (the same one `tests/invariants/jev-manipulacao-no-turno.test.ts` reads from the database).
+    // (the same one `tests/invariants/jev-manipulation-in-turn.test.ts` reads from the database).
     rows = [
       rowOf({
         purpose: "jailbreak_detect",

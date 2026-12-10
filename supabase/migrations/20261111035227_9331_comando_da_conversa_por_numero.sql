@@ -180,7 +180,7 @@ comment on function public.fn_automatico_da_conversa(uuid, uuid, uuid)
 -- `authenticated` EXPLÍCITO: o `ALTER DEFAULT PRIVILEGES` do projeto concede
 -- EXECUTE a `authenticated` em toda função nova de `public`, e o revoke de
 -- `public` não desfaz esse grant — medido por `has_function_privilege` na
--- varredura de definer (tests/invariants/definer-membership-varredura.test.ts).
+-- varredura de definer (tests/invariants/definer-membership-sweep.test.ts).
 revoke execute on function public.fn_automatico_da_conversa(uuid, uuid, uuid) from public, anon, authenticated;
 -- A régua é INTERNA: só os wrappers `comando_da_conversa` e
 -- `automatico_da_conversa` (ambos definer) a chamam. Expor ao `authenticated`

@@ -402,7 +402,7 @@ use `routed.flowPointerId` at that same point.
 Covered by the migration (Task 2) and proven in the Task 8 invariant. The payload without value is
 surrounded by TYPE (`PayloadDoEvento` has no value field) and by the trail test in
 `lib/followup/customer-service.test.ts`; the display of new functions is monitored by the
-`tests/invariants/hardening-definer-varredura.test.ts` that already exists.
+`tests/invariants/hardening-definer-sweep.test.ts` that already exists.
 
 ### Task 8: new invariant (runs on `test:db` of the CI)
 

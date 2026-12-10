@@ -184,7 +184,7 @@ Flip to the other side (never warn) → (c) red and `inbound_turn` red.
 `send_vetoed`; Analysis › Activities shows the line. Cases: a loose price word ("cost"),
 currency with number ("R$ 99"), installment ("in 3 installments"). Sabotage: do not record the section → red.
 - Cascade of LGPD: anonymizing the contact erases the barred text, in the form of
-  `tests/invariants/lgpd-cascata-alcanca-a-passagem.test.ts`. Sabotage: remove the text from the cascade →
+  `tests/invariants/lgpd-cascata-reaches-to-handoff.test.ts`. Sabotage: remove the text from the cascade →
 the test turns red.
 
 ### Fatia 3
