@@ -23,9 +23,9 @@ import {
   deselectServer,
   remoteToolMark,
   selectRemoteTool,
-} from "@/lib/mcp/external-server/escolha-do-editor";
+} from "@/lib/mcp/external-server/editor-choice";
 import { serverChoices, type RemoteMark } from "@/lib/mcp/external-server/ids";
-import { TOOLS_PER_AGENT_CAP } from "@/lib/mcp/tools/selecao-por-pacote";
+import { TOOLS_PER_AGENT_CAP } from "@/lib/mcp/tools/selection-by-package";
 import { randomId } from "@/lib/random-id";
 
 type Modo = "nenhuma" | "chave_estatica" | "oauth_por_contato";

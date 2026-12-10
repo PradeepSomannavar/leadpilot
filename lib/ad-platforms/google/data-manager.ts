@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { OfflineConversion, ConversionCredential, SendResult } from "../types";
 import { googleAdsConfig } from "./config";
 import { refreshToken } from "./token";
-import { hashedPhone } from "./telefone";
+import { hashedPhone } from "./phone";
 
 const BASE = "https://datamanager.googleapis.com/v1";
 const text = z.string().min(1);

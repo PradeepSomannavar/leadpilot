@@ -23,7 +23,7 @@ Oi, tudo bem? Aqui é da Padaria Central?
 Se não quiser mais receber mensagens, responda PARAR.
 ```
 
-The person who assembles this is `comSaida()` (`lib/prospecting/rodape-de-saida.ts`), called in one place,
+The person who assembles this is `comSaida()` (`lib/prospecting/exit-footer.ts`), called in one place,
 `lib/prospecting/worker.ts:291` (`body: comSaida(generated.texto, locale)`), and watched by
 `tests/unit/prospeccao-oferece-saida-e-a-saida-funciona.test.ts`.
 
@@ -46,7 +46,7 @@ edit code.
 
 1. **Blocking by "STOP" is valid from the first message, in all three modes — including
 off.** It does not depend on the footer: intake (`lib/channels/post-entry.ts`,
-`ehPedidoDeOptOut` of `lib/opt-out/deteccao.ts`) runs on **every** message received. Who
+`ehPedidoDeOptOut` of `lib/opt-out/detection.ts`) runs on **every** message received. Who
 Replying "STOP" or "stop messaging me" is blocked just like today. What is chosen is
 **if and when the product offers the word**, never if it works.
 2. **Default is output in the first message.** Configuration written before this key exists
@@ -217,8 +217,8 @@ to revoke `EXECUTE` does not apply.
 | file | change |
 |---|---|
 | `lib/prospecting/schema.ts` | `exit_offer` + `exit_offer_risk_accepted` with `superRefine` (§4.1) — the accepted and the `superRefine` **[not implemented in this PR; depends on maintainer's decision]** |
-| `lib/prospecting/rodape-de-saida.ts` | equal functions; the header gets a paragraph about the modes and why turning off requires registered acceptance |
-| `lib/prospecting/saida-configuravel.ts` (new) | `contarEnvioAutomatico(db, org, conversationId)` → `{ candidatoId, campanhaId, levaASaida, reservadaEm, locale } \| null` and `desfazerContagem(db, org, candidatoId, reservadaEm)`. Reads `organizations.locale` (same font as worker) |
+| `lib/prospecting/exit-footer.ts` | equal functions; the header gets a paragraph about the modes and why turning off requires registered acceptance |
+| `lib/prospecting/exit-configurable.ts` (new) | `contarEnvioAutomatico(db, org, conversationId)` → `{ candidatoId, campanhaId, levaASaida, reservadaEm, locale } \| null` and `desfazerContagem(db, org, candidatoId, reservadaEm)`. Reads `organizations.locale` (same font as worker) |
 | `lib/prospecting/worker.ts` | `body`: `comSaida(...)` only in `first_message`; in late cases, the fixed instruction gains the sentence from §2.4; writes `automatic_sends`/`exit_offered_at` (§4.2) |
 | `lib/prospecting/store.ts` **[not implemented in this PR; depends on maintainer's decision]** | at `start`: with `exit_offer = "off"`, record `exit_offer_risk_accepted_by/_at` from the actor and issue the audit `prospecting.exit_offer_disabled` |
 | `lib/prospecting/context.ts` | delayed modes with pending exit: "Before the message carrying the exit instruction, do not present service, price or proposal: introduce yourself and ask for permission. The system adds the exit instruction itself; do not write it." |
@@ -315,7 +315,7 @@ From the campaign dashboard:
 | `tests/unit/prospeccao-oferece-saida-e-a-saida-funciona.test.ts` (updated) | `first_message` keeps sending `comSaida`; old config looks like `first_message` | change Zod's pattern |
 | `lib/prospecting/schema` (new cases) **[not implemented in this PR; depends on maintainer's decision]** | `off` no acceptance → rejected; accepted in non-`off` mode → rejected; `exit_offer_risk_accepted_by` in the body → rejected (`.strict()`) | remove the `superRefine` |
 | `tests/unit/prospecting-worker.test.ts` (new cases) | late: body is the raw text **and** the instruction has the phrase "no offer"; `off`: raw text without the phrase; default: `exit_offered_at` recorded | remove the phrase from the instruction; remove `comSaida` from the default branch |
-| `lib/prospecting/saida-configuravel.test.ts` | 2nd: the 1st automatic sending after opening takes it, the next one does not; 3rd: only the 2nd after opening (**[removed by decision of the maintainer (doc 170 = B, 20/10): only the 1st and 2nd]**); `>=` covers the target that could not be taken; undo returns count and reservation; `first_message` and `off` do not count | exchange `>=` for `=`; remove `exit_offered_at is null` |
+| `lib/prospecting/exit-configurable.test.ts` | 2nd: the 1st automatic sending after opening takes it, the next one does not; 3rd: only the 2nd after opening (**[removed by decision of the maintainer (doc 170 = B, 20/10): only the 1st and 2nd]**); `>=` covers the target that could not be taken; undo returns count and reservation; `first_message` and `off` do not count | exchange `>=` for `=`; remove `exit_offered_at is null` |
 | `inbound-turn` (new case) | in a prospecting conversation on the 2nd, the 1st `send_message` leaves with the exit and the 2nd on the same shift does not; preview does not count | **remove the call** at `inbound-turn.ts` (sabotage the call, not just the helper) |
 | `followup-turn` (new case) | text follow-up counts and leads; of template no | remove call on `followup-turn.ts` |
 | `store`/route (new case) **[not implemented in this PR; depends on maintainer's decision]** | `start` in `off` writes `_by` = session actor and outputs `prospecting.exit_offer_disabled` | record `_by` from the body |

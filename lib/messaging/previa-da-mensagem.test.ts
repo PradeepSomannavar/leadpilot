@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { messagePreview, TYPE_LABEL } from "@/lib/messaging/previa-da-mensagem";
+import { messagePreview, TYPE_LABEL } from "@/lib/messaging/message-preview";
 
 describe("previaDaMensagem — prévia dos tipos sem corpo (#2742)", () => {
   it("todo tipo com rótulo mapeado devolve o rótulo, e nunca o literal em inglês", () => {

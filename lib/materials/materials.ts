@@ -1,6 +1,6 @@
 
-import { classifyMediaWithCaption, type MediaTypeWithCaption } from '@/lib/messaging/media/midia-com-legenda';
-import { safeFilename } from '@/lib/messaging/media/nome-para-envio';
+import { classifyMediaWithCaption, type MediaTypeWithCaption } from '@/lib/messaging/media/media-with-legenda';
+import { safeFilename } from '@/lib/messaging/media/name-for-send';
 import { MAX_MEDIA_BYTES } from '@/lib/messaging/media/types';
 
 

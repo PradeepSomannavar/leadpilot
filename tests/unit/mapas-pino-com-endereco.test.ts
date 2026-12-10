@@ -8,7 +8,7 @@ import {
   readGoogleResponse,
   approximateAddressText,
 } from "@/lib/maps/geocodificacao";
-import { locationBody, readLocation } from "@/lib/messaging/localizacao";
+import { locationBody, readLocation } from "@/lib/messaging/location";
 
 vi.mock("@/lib/channels/zernio/credentials", async (orig) => ({
   ...(await orig<typeof import("@/lib/channels/zernio/credentials")>()),

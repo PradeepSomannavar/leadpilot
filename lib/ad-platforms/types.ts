@@ -1,4 +1,4 @@
-import type { GoogleIdentifiers } from "./google/identificadores";
+import type { GoogleIdentifiers } from "./google/identifiers";
 
 /** O vocabulário AGNÓSTICO do eixo de plataformas de anúncio. */
 

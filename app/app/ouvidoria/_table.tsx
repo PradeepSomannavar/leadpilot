@@ -15,8 +15,8 @@ import {
 import { localeDeData } from "@/lib/i18n/dates";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import type { OmbudsmanChannel, OmbudsmanStatus } from "@/lib/ombudsman/registro";
-import { REPORTS_PER_PAGE, type ListedReport } from "@/lib/ombudsman/tela";
+import type { OmbudsmanChannel, OmbudsmanStatus } from "@/lib/ombudsman/record";
+import { REPORTS_PER_PAGE, type ListedReport } from "@/lib/ombudsman/screen";
 
 /** A LISTA DA OUVIDORIA (#3611, fatia 3) — quatro colunas e um link. */
 

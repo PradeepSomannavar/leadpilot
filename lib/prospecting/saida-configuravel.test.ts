@@ -7,7 +7,7 @@ import {
   countAutomatedSend,
   undoCount,
   sendWithConfigurableOptOut,
-} from "@/lib/prospecting/saida-configuravel";
+} from "@/lib/prospecting/exit-configurable";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 const auditMock = vi.mocked(audit);

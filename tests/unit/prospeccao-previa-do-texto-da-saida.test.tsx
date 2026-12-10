@@ -40,7 +40,7 @@ vi.mock("@/app/app/prospecting/_create-agent", () => ({
 }));
 
 import { ProspectingClient } from "@/app/app/prospecting/_client";
-import { optOutFooter } from "@/lib/prospecting/rodape-de-saida";
+import { optOutFooter } from "@/lib/prospecting/exit-footer";
 
 function open() {
   api.get.mockResolvedValue({

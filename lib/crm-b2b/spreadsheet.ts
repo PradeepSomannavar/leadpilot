@@ -4,8 +4,8 @@ export {
   isCsvFilename,
   isXlsxFilename,
   parseImportFile,
-} from "@/lib/spreadsheet/ler-arquivo";
-export type { SheetMatrix } from "@/lib/spreadsheet/ler-arquivo";
+} from "@/lib/spreadsheet/read-file";
+export type { SheetMatrix } from "@/lib/spreadsheet/read-file";
 
 const ALIASES: Record<string, string[]> = {
   company_name: ["empresa", "business", "company", "company_name", "nome da empresa", "company name", "razao", "razão social"],

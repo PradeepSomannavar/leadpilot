@@ -13,7 +13,7 @@ import {
   ELIGIBLE_ROLES,
   retainedTextBlock,
   retainedTextRoles,
-} from "@/lib/messaging/texto-retido";
+} from "@/lib/messaging/withheld-text";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export type RetainedTextProfilesResult =

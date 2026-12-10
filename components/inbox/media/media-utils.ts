@@ -1,5 +1,5 @@
 import { extFromMime } from "@/lib/messaging/media/types";
-import { originalMessageFilename } from "@/lib/messaging/media/nome-de-arquivo";
+import { originalMessageFilename } from "@/lib/messaging/media/file-name";
 
 export function mediaSrc(messageId: string): string {
   return `/api/v1/messages/${messageId}/media`;

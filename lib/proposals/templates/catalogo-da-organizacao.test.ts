@@ -1,7 +1,7 @@
-// lib/proposals/templates/catalogo-da-organizacao.test.ts
+// lib/proposals/templates/organization-catalog.test.ts
 import { describe, expect, it } from "vitest";
 
-import { listActiveTemplates, listOrganizationTemplates } from "./catalogo-da-organizacao";
+import { listActiveTemplates, listOrganizationTemplates } from "./organization-catalog";
 
 function db(rows: Array<Record<string, unknown>>, settings: unknown = {}) {
   const chain: Record<string, unknown> = {};

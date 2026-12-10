@@ -15,9 +15,9 @@ import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { isModuleEnabled } from "@/lib/installation/modules";
 import { logger } from "@/lib/logger";
-import { noticeUrl } from "@/lib/payments/assinatura";
-import { registerReceipt } from "@/lib/payments/registrar";
-import { RECEIPT_PROVIDERS, MAX_VALUE_CENTS } from "@/lib/payments/vocabulario";
+import { noticeUrl } from "@/lib/payments/subscription";
+import { registerReceipt } from "@/lib/payments/record";
+import { RECEIPT_PROVIDERS, MAX_VALUE_CENTS } from "@/lib/payments/vocabulary";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 

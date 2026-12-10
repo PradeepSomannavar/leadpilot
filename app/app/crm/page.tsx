@@ -6,7 +6,7 @@ import { logger } from "@/lib/logger";
 import type { ExtensionGuideView } from "@/lib/extensions/view";
 import { translate } from "@/lib/i18n/dicionario";
 import { enabledModules } from "@/lib/installation/modules";
-import { organizationCapabilities } from "@/lib/organization/capacidades";
+import { organizationCapabilities } from "@/lib/organization/capabilities";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";

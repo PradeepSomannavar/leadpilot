@@ -12,8 +12,8 @@ import { requireRole } from "@/lib/auth/require-role";
 import { removeCatalogPresentationAudio } from "@/lib/catalog/presentation-in-bucket";
 import { deleteFromBucket } from "@/lib/catalog/photos-in-bucket";
 import { storePhotosByUrl } from "@/lib/catalog/photos-by-url";
-import { organizationCapabilities } from "@/lib/organization/capacidades";
-import { PRODUCT_COLUMNS, productPatchSchema } from "@/lib/schemas/produtos";
+import { organizationCapabilities } from "@/lib/organization/capabilities";
+import { PRODUCT_COLUMNS, productPatchSchema } from "@/lib/schemas/products";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
 

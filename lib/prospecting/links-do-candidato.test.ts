@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { candidateLinks } from "@/lib/prospecting/links-do-candidato";
+import { candidateLinks } from "@/lib/prospecting/candidate-links";
 
 describe("Candidate links (Spec 26 §3.1)", () => {
   it("An Instagram website becomes instagram, NOT site", () => {

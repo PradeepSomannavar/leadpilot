@@ -1,23 +1,23 @@
 
 import type { OptionalModule } from "@/lib/installation/modules";
-import type { OrganizationCapability } from "@/lib/organization/capacidades";
-import { TOOLS_SCHEDULING } from "./agendamento";
-import { TOOLS_CUSTOMER_SERVICE } from "./atendimento";
+import type { OrganizationCapability } from "@/lib/organization/capabilities";
+import { TOOLS_SCHEDULING } from "./appointment";
+import { TOOLS_CUSTOMER_SERVICE } from "./customer-service";
 import { TOOLS_COMMERCE } from "./comercio";
-import { TOOLS_EXTERNAL_DATA } from "./dados-externos";
-import { TOOLS_EVOLUTION } from "./evolucao";
-import { TOOLS_ESCALATION } from "./escalacao";
-import { TOOLS_PIPELINE } from "./funil";
-import { TOOLS_GOVERNANCE } from "./governanca";
+import { TOOLS_EXTERNAL_DATA } from "./external-data";
+import { TOOLS_EVOLUTION } from "./evolution";
+import { TOOLS_ESCALATION } from "./escalation";
+import { TOOLS_PIPELINE } from "./pipeline";
+import { TOOLS_GOVERNANCE } from "./governance";
 import { TOOLS_PROFESSIONAL_FEES } from "./honorarios";
 import { TOOLS_MARKETING } from "./marketing";
-import { TOOLS_OPERATIONS } from "./operacao";
-import { TOOLS_EXTERNAL_REVENUE } from "./receitas-externas";
-import { TOOLS_RETENTION } from "./retencao";
-import type { McpToolCatalogEntry } from "./tipos";
+import { TOOLS_OPERATIONS } from "./operations";
+import { TOOLS_EXTERNAL_REVENUE } from "./external-recipes";
+import { TOOLS_RETENTION } from "./retention";
+import type { McpToolCatalogEntry } from "./types";
 
-export type { McpToolCatalogEntry } from "./tipos";
-export { declareTools } from "./tipos";
+export type { McpToolCatalogEntry } from "./types";
+export { declareTools } from "./types";
 
 export const TOOL_CATALOG: ReadonlyArray<McpToolCatalogEntry> = [
   ...TOOLS_SCHEDULING,

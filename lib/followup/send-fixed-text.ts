@@ -21,8 +21,8 @@ import { pacingDeferral } from "@/lib/followup/fixed-text-pace";
 import type { EnrollmentRow } from "@/lib/followup/node-handlers";
 import { completeTurnForEnrollment, type TurnBridgeAdminClient } from "@/lib/followup/turn-bridge";
 import { logger } from "@/lib/logger";
-import { classifyMediaWithCaption, type MediaTypeWithCaption } from "@/lib/messaging/media/midia-com-legenda";
-import { outOfWindowMediaRejection } from "@/lib/messaging/media/recusa-de-midia-fora-da-janela";
+import { classifyMediaWithCaption, type MediaTypeWithCaption } from "@/lib/messaging/media/media-with-legenda";
+import { outOfWindowMediaRejection } from "@/lib/messaging/media/rejection-of-media-window-outside";
 import { InactiveOrgError } from "@/lib/organization/operante";
 
 function bridgeSupabase(admin: SupabaseClient): TurnBridgeAdminClient {

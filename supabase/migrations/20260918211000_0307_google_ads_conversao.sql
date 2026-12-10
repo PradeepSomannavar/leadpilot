@@ -29,7 +29,7 @@
 --
 -- Sem CHECK cruzando `platform` com estas colunas: mesma folga que
 -- `dataset_id`/`access_token_encrypted` já têm para a Meta — a completude é
--- responsabilidade de `lib/ad-platforms/credenciais.ts`, não do
+-- responsabilidade de `lib/ad-platforms/credentials.ts`, não do
 -- schema, porque o que conta como "completo" varia por plataforma.
 
 alter table public.ad_platform_connections

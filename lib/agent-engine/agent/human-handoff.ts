@@ -28,7 +28,7 @@ import { translate } from '@/lib/i18n/dicionario';
 import { normalizeLanguage, type Idioma } from '@/lib/i18n/idiomas';
 import { internalContactSql } from '@/lib/contacts/internal-tags';
 import { CONVERSATION_TERMINAL_STATUSES } from '@/lib/schemas';
-import { isLikelyOptOut } from '@/lib/opt-out/deteccao';
+import { isLikelyOptOut } from '@/lib/opt-out/detection';
 import { emitAgentActivityForContact } from '@/lib/leads/agent-activity';
 
 import type { NoticeOutcome } from './escalation-notice';
@@ -166,7 +166,7 @@ export function isBotReply(
 
 /**
  * True se a última mensagem do lead SUGERE opt-out. A regra mora em
- * `lib/opt-out/deteccao.ts` — a MESMA que a ingestão usa para gravar o bloqueio …
+ * `lib/opt-out/detection.ts` — a MESMA que a ingestão usa para gravar o bloqueio …
  */
 export function detectAmbiguousOptOut(message: string): boolean {
   return isLikelyOptOut(message);

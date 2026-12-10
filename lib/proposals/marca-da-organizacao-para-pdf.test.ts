@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { organizationBrandForPdf } from "./marca-da-organizacao-para-pdf";
+import { organizationBrandForPdf } from "./organization-branding-for-pdf";
 
 function buildSupabase(settings: unknown) {
   const chain = {

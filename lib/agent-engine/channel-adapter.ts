@@ -3,7 +3,7 @@ import type { AgentOperationContext } from '@/lib/ai/agents/operation';
 import type { JobClaim } from './queue/claim';
 
 
-import type { MediaTypeWithCaption } from '@/lib/messaging/media/midia-com-legenda';
+import type { MediaTypeWithCaption } from '@/lib/messaging/media/media-with-legenda';
 
 
 

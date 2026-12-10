@@ -4,7 +4,7 @@ import { editBody, editDraft } from "@/lib/catalog/product-editing";
 import { readSpreadsheet } from "@/lib/catalog/spreadsheet";
 import { crmSearchProducts } from "@/lib/mcp/tools/comercio";
 import type { McpContext } from "@/lib/mcp/types";
-import { productCreateSchema, productPatchSchema, type Product } from "@/lib/schemas/produtos";
+import { productCreateSchema, productPatchSchema, type Product } from "@/lib/schemas/products";
 
 const BASE = { codigo: "PRD-00001", nome: "iPhone 17 Pro Max", preco_cents: 999900 };
 

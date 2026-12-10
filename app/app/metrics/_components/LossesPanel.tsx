@@ -6,7 +6,7 @@
  */
 import { useT } from "@/hooks/i18n/useT";
 import { lossReasonLabel } from "@/lib/schemas/leads";
-import { UNCATEGORIZED, NO_STAGE, NO_CURRENCY, NO_REASON } from "@/lib/metrics/perdas";
+import { UNCATEGORIZED, NO_STAGE, NO_CURRENCY, NO_REASON } from "@/lib/metrics/losses";
 import { useLossMetrics } from "@/hooks/metrics/useLossesMetrics";
 import { formatDealValue } from "@/lib/money";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";

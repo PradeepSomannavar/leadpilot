@@ -18,7 +18,7 @@ SQL keeps organization_id=$1 AND contact_id=$2, non-cancelled/current end filter
 ## lib/agent-engine/agent/inbound-turn.ts
 Complete result tape remains same turn; existing pruning retained; closing call has no tools. Fresh read uses job tenant/contact, preview skips it, read failure is caught after send instead of causing replay. Native insertCheckpoint remains tenant/contact scoped.
 
-## lib/mcp/tools/agendamento.ts
+## lib/mcp/tools/appointment.ts
 Only adds local labels to existing result payloads. Existing list guard refuses foreign contact/lead in a conversation; organizationId comes from trusted context. Writer actor/role/scope/idempotency/source checks and human outcome confirmation unchanged.
 
 Supporting evidence: tests/unit/agenda-horarios-locais-no-turno.test.ts; tests/unit/mcp-lista-agendamentos-periodo.test.ts; tests/unit/mcp-escrita-de-agenda-tem-horario-local.test.ts; tests/unit/o-agente-enxerga-os-compromissos-do-contato.test.ts; tests/unit/mcp-agendamento-tools.test.ts; tests/invariants/agenda-atual-no-fechamento.test.ts; tests/invariants/o-agente-nao-le-compromisso-de-outra-organizacao.test.ts; tests/invariants/agenda-mcp-nao-alcanca-contato-alheio.test.ts. Existing three-file native PostgreSQL run: 8 tests passed, fictitious records and captured channel. Tests validate read isolation and turn-closing integration; they do not certify the complete repository.

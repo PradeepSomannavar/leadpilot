@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as ModuloDeEnv from "@/lib/env";
-import type * as ModuloDaLeitura from "@/lib/messaging/media/leitura-adiada";
+import type * as ModuloDaLeitura from "@/lib/messaging/media/read-deferred";
 
 const uploadMock = vi.fn();
 const updateEqMock = vi.fn();
@@ -40,7 +40,7 @@ vi.mock("@/lib/env", async (importOriginal) => {
     },
   };
 });
-vi.mock("@/lib/messaging/media/leitura-adiada", async (importOriginal) => ({
+vi.mock("@/lib/messaging/media/read-deferred", async (importOriginal) => ({
   ...(await importOriginal<typeof ModuloDaLeitura>()),
   hasDescriptionReader: (...args: unknown[]) => reader.haLeitorMock(...args),
 }));
@@ -115,7 +115,7 @@ vi.mock("@/lib/messaging/media/waha-source", () => ({
 
 import { persistMessageMedia } from "@/workers/media-persist-worker";
 import { fetchWahaMedia } from "@/lib/messaging/media/waha-source";
-import { isDeferWithoutReaderEnabled, NO_READER_REASON } from "@/lib/messaging/media/leitura-adiada";
+import { isDeferWithoutReaderEnabled, NO_READER_REASON } from "@/lib/messaging/media/read-deferred";
 
 function eventRow(attempts = 0) {
   return {

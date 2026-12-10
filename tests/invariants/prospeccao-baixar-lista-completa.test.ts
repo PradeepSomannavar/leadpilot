@@ -1,8 +1,8 @@
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { listCsv, qualifiesForList, listSummary, companyStatus } from "@/lib/prospecting/exportar";
-import { readCampaignList } from "@/lib/prospecting/exportar-leitura";
+import { listCsv, qualifiesForList, listSummary, companyStatus } from "@/lib/prospecting/export";
+import { readCampaignList } from "@/lib/prospecting/export-read";
 
 
 

@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DoneClient } from "@/app/onboarding/done/_client";
-import type { SummaryItem } from "@/lib/onboarding/passos";
+import type { SummaryItem } from "@/lib/onboarding/steps";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("@/app/actions/onboarding/finishOnboarding", () => ({

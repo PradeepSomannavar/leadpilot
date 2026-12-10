@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
-import { tagsWithColor } from "@/lib/tags/cor-da-etiqueta";
+import { tagsWithColor } from "@/lib/tags/tag-color";
 
 export const dynamic = "force-dynamic";
 

@@ -9,7 +9,7 @@ import { applicationPort } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { inactiveOrgIds } from "@/lib/organization/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { generateOccurrences } from "@/lib/tasks/recorrencia";
+import { generateOccurrences } from "@/lib/tasks/recurrence";
 
 export const dynamic = "force-dynamic";
 

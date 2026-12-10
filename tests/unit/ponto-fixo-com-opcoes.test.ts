@@ -10,7 +10,7 @@ import {
   type BindingRow,
 } from "@/lib/ai/points/resolver";
 import { validateBinding } from "@/lib/ai/points/validate-binding";
-import { decideTranscription } from "@/lib/messaging/media/escada-de-transcricao";
+import { decideTranscription } from "@/lib/messaging/media/transcricao-ladder";
 
 const PATTERN = { provider: "anthropic", defaultModel: "claude-sonnet-5" };
 

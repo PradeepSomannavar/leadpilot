@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
-import { classifyMediaWithCaption } from "@/lib/messaging/media/midia-com-legenda";
+import { classifyMediaWithCaption } from "@/lib/messaging/media/media-with-legenda";
 import { wahaSendPlanFor } from "@/lib/waha/media-send";
 
 const sendMessageHandler = vi.fn();

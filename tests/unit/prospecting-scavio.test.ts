@@ -19,8 +19,8 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 import { configureCredential, createSearch, synchronizeSearch } from "@/lib/prospecting/store";
 import { ProspectingError } from "@/lib/prospecting/provider";
-import { organizationProvider } from "@/lib/prospecting/provedor";
-import { scavioItem, scavioProvider } from "@/lib/prospecting/provedor-scavio";
+import { organizationProvider } from "@/lib/prospecting/provider-dispatcher";
+import { scavioItem, scavioProvider } from "@/lib/prospecting/provider-scavio";
 import { normalizeProspect, searchSchema } from "@/lib/prospecting/schema";
 
 const ORG_SCAVIO = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";

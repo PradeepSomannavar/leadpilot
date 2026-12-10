@@ -192,7 +192,7 @@
       "id": "toolsAgente",
       "lane": "agente",
       "label": "crm_describe / crm_query_external_data",
-      "sublabel": "lib/mcp/tools/dados-externos.ts · tetos da conexão · aviso anti prompt-injection · vazio fica vazio",
+      "sublabel": "lib/mcp/tools/external-data.ts · tetos da conexão · aviso anti prompt-injection · vazio fica vazio",
       "type": "lib",
       "dot": "amber"
     },

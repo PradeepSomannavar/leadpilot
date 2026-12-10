@@ -407,7 +407,7 @@ describe("Jev never shuts up, blocks or responds to the customer", () => {
     expect(importsOfPaste(PASTE_OF_ORDERS, textOfPaste).semOsLeitores).not.toContain("agent-engine/agent/");
     const range = achieved([{ arquivo: PASTE_OF_ORDERS, texto: importsOfPaste(PASTE_OF_ORDERS, textOfPaste).semOsLeitores }]);
     expect(range.map((m) => m.arquivo)).toEqual(
-      expect.arrayContaining(["lib/ai/decision/requests.ts", "lib/ai/agents/who-serves-to-session.ts", "lib/opt-out/deteccao.ts"]),
+      expect.arrayContaining(["lib/ai/decision/requests.ts", "lib/ai/agents/who-serves-to-session.ts", "lib/opt-out/detection.ts"]),
     );
   });
 

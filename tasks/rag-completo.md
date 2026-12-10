@@ -71,7 +71,7 @@ category by agent.
 ### O4 — Multi-source recovery
 - `agent-config.ts`: `knowledgeSourceIds`; `search_knowledge` uses the new RPC;
   fallback to `activeKbVersionId` when the list is empty.
-- `lib/ai/knowledge/search.ts` and `lib/mcp/tools/evolucao.ts`: same operation, same knobs.
+- `lib/ai/knowledge/search.ts` and `lib/mcp/tools/evolution.ts`: same operation, same knobs.
 - Threshold: ONE default (0.40, the bank's since 0097) in the three code sites.
 
 ### O5 — Screen

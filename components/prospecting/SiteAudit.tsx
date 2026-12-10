@@ -15,7 +15,7 @@ import {
   itemLabel,
   CHECKLIST_LABELS,
   type CampaignOffer,
-} from "@/lib/prospecting/estrategia-site";
+} from "@/lib/prospecting/strategy-site";
 
 export interface SiteAuditData {
   classe: SiteClass;

@@ -105,7 +105,7 @@ DeskcommCRM é um sistema operacional de vendas open source com agentes de IA na
 - Imagem NOWEB pinada por arquitetura (`latest-2026.7.2` x86, `noweb-arm-2026.7.2` ARM64); engine NOWEB default
 - Auth: env do WAHA recebe **hash SHA512 hex**; cliente envia plaintext em `X-Api-Key`. Webhooks: HMAC SHA512 com `crypto.timingSafeEqual`
 - Anti-banimento: throttle 1 msg/1.2s + jitter ≤800ms; campanha 1 msg/5s; janela de disparo 7h-22h (knob por canal)
-- STOP detection: uma regra só, em `lib/opt-out/deteccao.ts`, usada pela ingestão e pelo runtime. O Jev nunca bloqueia
+- STOP detection: uma regra só, em `lib/opt-out/detection.ts`, usada pela ingestão e pelo runtime. O Jev nunca bloqueia
 - Mídia: Storage primeiro, URL ao WAHA. Multi-device: assinar `message.any`. Grupos: só os ligados em Conexões › Grupos
 - Cron `recover-stuck-messages`: `sending` >5min vira `failed` + aviso na Central; **não toca `queued`** e não reenvia (envio em dobro é pior que não-envio)
 - Detalhe, motivos e medições: [`docs/doctrine/waha.md`](docs/doctrine/waha.md)
@@ -429,7 +429,7 @@ Antes de declarar uma task pronta:
 11. **Mudança de schema saiu como migration versionada (com `-- manifest:` no cabeçalho) + apêndice no baseline** (ver Doutrina de Migrations) — clones conseguem atualizar
 12. **Se tocou UI/fluxo de usuário: provado pela tela como um leigo faria**, em ambiente fresco estilo VPS, com evidência visual (ver Doutrina de QA Visual com Recursos Reais) — curl não conta. Quando o caminho passa por um agente de IA, o caso de aceite mede o **par** (a tela pelo agente + a ferramenta chamada direto, com o mesmo texto cru) e só conta como prova quando os dois concordam — emenda em [`docs/doctrine/paired-verification.md`](docs/doctrine/paired-verification.md) (#489)
 13. **Living System Checklist respondido** (lei em `docs/doctrine/living-system.md`; racional no manual `docs/doctrine/living-system/`) — a feature não é ilha: tem entrada + saída, emite atividade/log, aparece na tela, tem porta na navegação, tem mecanismo anti-morte, **declara seu laço de retorno** (invariante 7 — o que muda no sistema quando ela erra), e o mapa vivo (`docs/architecture/`) reflete peça nova com ≥2 arestas. Resposta que não **nomeia o artefato concreto** (consumidor real, tela real, log real) não conta
-14. **Tela nova tem porta** — declarada em **`lib/navigation/catalogo.ts`** (no `NAV_CATALOG`, com seu grupo), ou na allowlist de `tests/unit/navegacao-completude.test.ts` **com justificativa escrita**. Ter tela e ser alcançável são coisas diferentes: o CI reprova tela que existe mas em que só se chega digitando a URL.
+14. **Tela nova tem porta** — declarada em **`lib/navigation/catalog.ts`** (no `NAV_CATALOG`, com seu grupo), ou na allowlist de `tests/unit/navegacao-completude.test.ts` **com justificativa escrita**. Ter tela e ser alcançável são coisas diferentes: o CI reprova tela que existe mas em que só se chega digitando a URL.
 
     ⚠️ Esta linha dizia `lib/navigation/registry.ts`, e quem a seguisse abria um
     arquivo **sem um único lugar onde declarar**: o `registry.ts` só deriva
@@ -438,7 +438,7 @@ Antes de declarar uma task pronta:
     declara é o catálogo. Para conferir sem acreditar nesta linha:
 
     ```bash
-    grep -c 'href:' lib/navigation/catalogo.ts lib/navigation/registry.ts
+    grep -c 'href:' lib/navigation/catalog.ts lib/navigation/registry.ts
     ```
 15. **Se tocou Dockerfile, compose ou setup kit: a mudança chega a quem já instalou** (lei em `docs/doctrine/packaging.md`) — nenhum serviço de produção ficou `build:`-only; variável nova tem default que não quebra `.env` antigo; a atualização não pede edição manual de arquivo; e, se mudou o que a imagem contém, o `update.sh` alcança essa peça. Rode `pnpm test:shell` — é o único gate que exercita o kit
 16. **Se o PR muda comportamento, procure a afirmação de estado sobre esse comportamento.** Só

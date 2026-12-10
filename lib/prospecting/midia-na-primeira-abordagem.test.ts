@@ -127,7 +127,7 @@ import {
   MAX_VIDEO_SIZE,
   CAPTION_CAP,
   MEDIA_URL_TTL_S,
-} from "@/lib/prospecting/midia-da-abordagem";
+} from "@/lib/prospecting/outreach-media";
 
 function customerOfSupa() {
   const rowsLocal: Record<string, unknown> = {

@@ -61,10 +61,10 @@ vi.mock("@/lib/prospecting/store", () => ({
   validateConfig: vi.fn().mockResolvedValue(undefined),
   prepareCandidateAtSend: mocks.prepare,
 }));
-vi.mock("@/lib/prospecting/preparo", () => ({ prepareCandidates: mocks.preparo }));
+vi.mock("@/lib/prospecting/preparation", () => ({ prepareCandidates: mocks.preparo }));
 
 import { recordSend } from "@/lib/agent-engine/pacing/store";
-import { assertChannelAvailable } from "@/lib/prospecting/canal-da-campanha";
+import { assertChannelAvailable } from "@/lib/prospecting/campaign-channel";
 import { withProspectingLock, type Campaign } from "@/lib/prospecting/store";
 import { ProspectingError } from "@/lib/prospecting/provider";
 import { tickProspecting } from "@/lib/prospecting/worker";

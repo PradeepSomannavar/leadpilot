@@ -13,13 +13,13 @@ import {
 import { generateFormOutreach } from "@/lib/agent-engine/agent/form-outreach";
 import { llmEdgeConfigFromEnv } from "@/lib/agent-engine/edge/llm/credentials";
 import { assertServiceBoundarySupabase } from "@/lib/customer-service/source";
-import { withOptOut } from "./rodape-de-saida";
+import { withOptOut } from "./exit-footer";
 import { splitForSend } from "@/lib/agent-engine/agent/split-message";
 import type { Message } from "@/lib/types/messaging";
 import {
   nextColdOutreachSend,
   coldOutreachDailyCap,
-} from "./ritmo-da-esteira-fria";
+} from "./cold-outreach-pace";
 import { parseServiceBoundary } from "@/lib/customer-service/fronteira";
 import { authorizeContactForAi } from "@/lib/ai/eligibility/authorization";
 import { decideChannelPreGoLiveViaSupabase } from "@/lib/ai/eligibility/query-pre-go-live";
@@ -30,28 +30,28 @@ import {
   assertProspectingDelivery,
   contactVetoBeforeSlot,
 } from "./guard";
-import { coldOutreachInstruction, buildOutreachData, candidateStrategy } from "./estrategia-site";
+import { coldOutreachInstruction, buildOutreachData, candidateStrategy } from "./strategy-site";
 import {
   MIN_INTERVAL_BETWEEN_ATTEMPTS_MIN,
   ATTEMPT_LIMIT,
   effectiveSite,
-} from "./site-efetivo";
-import { agentPreview } from "./previa";
-import { salespersonVoiceBlock, organizationPersonalization } from "./personalizar";
+} from "./site-effective";
+import { agentPreview } from "./preview";
+import { salespersonVoiceBlock, organizationPersonalization } from "./customize";
 import { campaignConfigSchema, type CampaignOffer } from "./schema";
-import { prepareCandidates } from "./preparo";
+import { prepareCandidates } from "./preparation";
 import { providersThatVerifyNumber } from "@/lib/channels";
 import { isModuleEnabled } from "@/lib/installation/modules";
 import { ChannelReconnectingError, ProspectingError } from "./provider";
-import { channelRejectionMessage } from "./motivo-da-pausa";
-import { campaignChannel } from "./canal-da-campanha";
-import { prospectingRequest } from "./pedido-da-prospeccao";
+import { channelRejectionMessage } from "./pause-reason";
+import { campaignChannel } from "./campaign-channel";
+import { prospectingRequest } from "./prospecting-request";
 import {
   outreachesWithMediaSince,
   prepareOutreachMedia,
   CAPTION_CAP,
   DAILY_MEDIA_CAP_PER_NUMBER,
-} from "./midia-da-abordagem";
+} from "./outreach-media";
 import { InactiveOrgError } from "@/lib/organization/operante";
 import {
   withProspectingLock,

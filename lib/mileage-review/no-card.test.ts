@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/mileage-review/modulo", () => ({
+vi.mock("@/lib/mileage-review/module", () => ({
   isMileageReviewEnabled: vi.fn(async () => true),
   isMileageReviewEnabledWithMemo: vi.fn(async () => true),
 }));

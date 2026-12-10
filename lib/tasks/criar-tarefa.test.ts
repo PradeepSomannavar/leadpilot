@@ -4,8 +4,8 @@ import type { Db } from "@/lib/db";
 
 import { sendPushToUser } from "@/lib/notifications/web_push";
 
-import { createInternalTask, interpolateTitle } from "./criar-tarefa";
-import { MY_TASKS_HREF } from "./tipos";
+import { createInternalTask, interpolateTitle } from "./create-task";
+import { MY_TASKS_HREF } from "./types";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/notifications/web_push", () => ({

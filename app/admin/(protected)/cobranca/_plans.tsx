@@ -14,7 +14,7 @@ import { signupRequiresPlanSelection } from "@/lib/billing/registration";
 import { CURRENCIES, type Interval, type Currency } from "@/lib/billing/vocabulary";
 import { useIdioma } from "@/lib/i18n/LanguageProvider";
 import { formatCents } from "@/lib/money";
-import { newPlanSchema } from "@/lib/schemas/cobranca-plano";
+import { newPlanSchema } from "@/lib/schemas/billing-plan";
 
 /** A `cobranca_planos` plan as received by the screen (COLUNAS_DO_PLANO). */
 export interface DisplayPlan {

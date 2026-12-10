@@ -9,12 +9,12 @@ import {
   calculateRates,
   type StageActivity,
   type Window,
-} from "@/lib/metrics/taxa-da-etapa";
+} from "@/lib/metrics/stage-rate";
 import {
   aggregateByStage,
   type MeasuredStage,
   type LeadUnderMeasurement,
-} from "@/lib/metrics/tempo-da-etapa";
+} from "@/lib/metrics/stage-time";
 import { createClient } from "@/lib/supabase/server";
 
 /**

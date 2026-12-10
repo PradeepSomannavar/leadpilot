@@ -13,7 +13,7 @@ import { useUpdateContact } from "@/hooks/contacts/useUpdateContact";
 import { useEditLead } from "@/hooks/kanban/useUpdateLead";
 import { useContactTagVocabulary } from "@/hooks/contacts/useContactTagVocabulary";
 import { useSetTagColor } from "@/hooks/tags/useSetTagColor";
-import { tagKey } from "@/lib/tags/cor-da-etiqueta";
+import { tagKey } from "@/lib/tags/tag-color";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { tagSuggestions, tagToWrite, createOption } from "@/lib/contacts/tags";

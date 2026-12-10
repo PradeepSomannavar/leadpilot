@@ -10,8 +10,8 @@ import { z } from "zod";
 
 import { codeChallengeS256, generateCodeVerifier } from "@/lib/ai/points/subscription-pkce";
 
-import { MCP_CLIENT_NAME, outboundFetch } from "../chamada";
-import type { OauthMetadata } from "./registro";
+import { MCP_CLIENT_NAME, outboundFetch } from "../call";
+import type { OauthMetadata } from "./record";
 
 export type OauthErrorCode =
   | "descoberta_falhou"

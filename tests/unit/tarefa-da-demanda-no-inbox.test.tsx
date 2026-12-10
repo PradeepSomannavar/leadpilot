@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RequestTasks } from "@/components/inbox/RequestTasks";
-import type { Task } from "@/lib/tasks/tipos";
+import type { Task } from "@/lib/tasks/types";
 
 const EU = "u-eu";
 const REQUEST = "d-1";

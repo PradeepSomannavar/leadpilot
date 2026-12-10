@@ -17,7 +17,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 
 import { ExternalServerInCustomerService } from "@/app/app/ai/agents/[id]/_components/ExternalServerInCustomerService";
-import { TOOLS_PER_AGENT_CAP } from "@/lib/mcp/tools/selecao-por-pacote";
+import { TOOLS_PER_AGENT_CAP } from "@/lib/mcp/tools/selection-by-package";
 
 /** The three ERP tools from the #3586 report, all declared read-only. */
 const TOOLS = [

@@ -11,11 +11,11 @@ import {
   isCsvFilename,
   isXlsxFilename,
   parseImportFile,
-} from "@/lib/spreadsheet/ler-arquivo";
+} from "@/lib/spreadsheet/read-file";
 import { ProspectingError } from "@/lib/prospecting/provider";
 import { spreadsheetImportFieldsSchema } from "@/lib/prospecting/schema";
-import type { ImportPreview } from "@/lib/prospecting/importacao-previa";
-import { readProspectingSpreadsheet, SPREADSHEET_MAX_ROWS } from "@/lib/prospecting/planilha";
+import type { ImportPreview } from "@/lib/prospecting/import-preview";
+import { readProspectingSpreadsheet, SPREADSHEET_MAX_ROWS } from "@/lib/prospecting/spreadsheet";
 import { importSpreadsheet, spreadsheetPreview } from "@/lib/prospecting/store";
 
 export const dynamic = "force-dynamic";

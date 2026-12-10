@@ -1,7 +1,7 @@
 import { calendarProtectionSupabase } from "@/lib/calendar/protection-followup";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { fetchInBatches } from "@/lib/supabase/em-lotes";
+import { fetchInBatches } from "@/lib/supabase/in-batches";
 
 import { classifyRisk, resolveStageWindow, type RiskBucket } from "@/lib/leads/risk-radar";
 import { sinceDoBucket } from "@/lib/leads/risk-since";

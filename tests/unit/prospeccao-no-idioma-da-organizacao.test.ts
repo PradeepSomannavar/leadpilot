@@ -5,7 +5,7 @@ vi.mock("@/lib/webhooks/secrets", () => ({
   encryptWebhookSecret: vi.fn(async () => "cifrado"),
 }));
 
-import { organizationLanguage } from "@/lib/prospecting/idioma";
+import { organizationLanguage } from "@/lib/prospecting/language";
 import { startSearch } from "@/lib/prospecting/provider";
 import { searchSchema } from "@/lib/prospecting/schema";
 import { createSearch } from "@/lib/prospecting/store";

@@ -17,8 +17,8 @@ import { deferUntilWindowOpens } from "@/lib/automation/channel-window";
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import { reportSend, type SentMessage } from "@/lib/automation/send-outcome";
 import { checkContactGuards } from "@/lib/automation/contact-guard";
-import { classifyMediaWithCaption, type MediaTypeWithCaption } from "@/lib/messaging/media/midia-com-legenda";
-import { outOfWindowMediaRejection } from "@/lib/messaging/media/recusa-de-midia-fora-da-janela";
+import { classifyMediaWithCaption, type MediaTypeWithCaption } from "@/lib/messaging/media/media-with-legenda";
+import { outOfWindowMediaRejection } from "@/lib/messaging/media/rejection-of-media-window-outside";
 import { errorMessage } from "@/lib/automation/actions/error-readable";
 
 async function postponeUntil(ctx: ActionCtx, config: Record<string, unknown>): Promise<string | null> {

@@ -3,9 +3,9 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { env } from "@/lib/env";
-import { targetOf, classifyReachabilityFailure, type ReachabilityFailure } from "@/lib/net/alcance";
+import { targetOf, classifyReachabilityFailure, type ReachabilityFailure } from "@/lib/net/scope";
 import { validateRedisRestConfig } from "@/lib/redis-config";
-import { serverSupabaseUrl } from "@/lib/supabase/url-do-servidor";
+import { serverSupabaseUrl } from "@/lib/supabase/server-url";
 import { withRequestId } from "@/lib/api/wrappers";
 
 export const dynamic = "force-dynamic";

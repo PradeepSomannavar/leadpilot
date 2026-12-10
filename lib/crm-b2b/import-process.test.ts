@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 
 import { INVALID_CNPJ_MESSAGE } from "@/lib/crm-b2b/normalize";
-import { parseImportFile } from "@/lib/spreadsheet/ler-arquivo";
+import { parseImportFile } from "@/lib/spreadsheet/read-file";
 
 import { processCompaniesPeopleImport } from "./import-process";
 

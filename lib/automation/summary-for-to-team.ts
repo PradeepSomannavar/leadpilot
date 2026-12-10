@@ -7,7 +7,7 @@ import {
   LEAD_TEXT_CAPS,
   sanitizeLeadText,
 } from "@/lib/escalation/sanitize-lead-text";
-import { formatCurrency } from "@/lib/proposals/moeda";
+import { formatCurrency } from "@/lib/proposals/currency";
 import { PHONE_REGEX } from "@/lib/schemas/contacts";
 import { sanitizeTeamSummary } from "./sanitize-summary-for-to-team";
 

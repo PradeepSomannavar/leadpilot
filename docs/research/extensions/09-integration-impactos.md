@@ -33,7 +33,7 @@ Informed reference: the PR branch #1016, commit `b3a056b85`, incorporating `orig
 
 ## Navigation and contribution: existing consumers
 
-**CONFIRMED:** `lib/navigation/catalogo.ts` contains `NAV_CATALOG`; `registry.ts` derives icons, sidebar, hubs and search. `interface.ts:7` validates destinations by enum from this static list; `lerInterface` eliminates unknown destinations. Therefore, just writing a URL external to the catalog in JSON does not make it an accepted destination.
+**CONFIRMED:** `lib/navigation/catalog.ts` contains `NAV_CATALOG`; `registry.ts` derives icons, sidebar, hubs and search. `interface.ts:7` validates destinations by enum from this static list; `lerInterface` eliminates unknown destinations. Therefore, just writing a URL external to the catalog in JSON does not make it an accepted destination.
 
 **CONFIRMED:** `components/shell/NavHub.tsx` consumes `hubSections`; `app/app/crm/page.tsx` resolves user/org and passes role and preferences to the hub. `Sidebar.tsx`, `MobileSidebar.tsx` and `CommandPalette.tsx` are navigation consumers. There is no generic package contribution point in these read contracts.
 
@@ -53,7 +53,7 @@ Informed reference: the PR branch #1016, commit `b3a056b85`, incorporating `orig
 4. Admin deactivates; contribution and specific entry disappear, direct access to inactive content is refused or shows status without allowing use. The Tasks screen and data already created continue to be available in the normal way.
 5. Reactivate recovers configuration supported by the screen; B remains intact. Reloading, switching A/B and resuming another tab does not restore the old incorrect state.
 
-**CONFIRMED — effect already implemented:** `app/app/tasks/page.tsx` allows reading and enables editing from the agent; `TarefasClient` uses `hooks/tasks/useTasks.ts`. `app/api/v1/tasks/route.ts` requires viewer for GET, agent for POST, validates Zod and filters `crm_tasks.organization_id`; mutation records activity by `lib/tasks/atividade.ts` and audit. Do not add parallel business API.
+**CONFIRMED — effect already implemented:** `app/app/tasks/page.tsx` allows reading and enables editing from the agent; `TarefasClient` uses `hooks/tasks/useTasks.ts`. `app/api/v1/tasks/route.ts` requires viewer for GET, agent for POST, validates Zod and filters `crm_tasks.organization_id`; mutation records activity by `lib/tasks/activity.ts` and audit. Do not add parallel business API.
 
 **LIMIT:** card/tab opening task proves declarative distribution, activation and navigation integration. Does not test widgets with arbitrary queries, new functional capabilities, AI, isolated code, per-package schema or public marketplace. If the pilot expectation requires vivid summary of tasks, this is an explicit increment of the reading contract; do not call a list limited to 500 rows total count.
 

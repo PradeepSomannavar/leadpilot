@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";
-import { PACKAGES, RISKS, type ToolBundle } from "@/lib/mcp/tools/pacotes";
+import { PACKAGES, RISKS, type ToolBundle } from "@/lib/mcp/tools/packages";
 
 const JARGAO_PROHIBITED = [
   "mcp",

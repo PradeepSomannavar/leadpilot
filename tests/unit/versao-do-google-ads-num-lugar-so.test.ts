@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { INTERNALS } from "@/lib/ad-platforms/google/conversions";
-import { GOOGLE_ADS_API_VERSION } from "@/lib/ad-platforms/google/versao-da-api";
+import { GOOGLE_ADS_API_VERSION } from "@/lib/ad-platforms/google/api-version";
 
 const ROOT = path.join(__dirname, "..", "..");
 

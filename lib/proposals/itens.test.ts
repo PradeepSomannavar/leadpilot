@@ -1,6 +1,6 @@
-// lib/proposals/itens.test.ts
+// lib/proposals/items.test.ts
 import { describe, expect, it, vi } from "vitest";
-import { resolveProposalItems } from "./itens";
+import { resolveProposalItems } from "./items";
 
 function buildSupabase(priceOfCatalog: number | null, currencyOfCatalog = "BRL") {
   const chain = {

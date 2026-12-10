@@ -28909,7 +28909,7 @@ grant execute on function public.fn_mark_conversation_message(uuid,text,text,tim
 --     release routes (app/api/v1/conversations/[id]/{claim,release,transfer}/route.ts) go through it,
 --     all using the SESSION client — which is why they continue
 --     working after this revoke (the invariant's positive control).
---   · the "Zona de perigo" reset (lib/settings/apagar-dados-operacionais.ts)
+--   · the "Zona de perigo" reset (lib/settings/delete-operational-data.ts)
 --     deletes `conversations`; all three tables disappear through CASCADE, which runs as the
 --     table owner, not as whoever deleted.
 -- Reproduced with: rg -n "agent_cases|agent_case_events|conversation_assignment_events" app lib hooks components workers scripts
@@ -39077,7 +39077,7 @@ notify pgrst, 'reload schema';
 -- Apêndice idempotente: o `update.sh` do clone re-executa este bloco inteiro a
 -- cada atualização. Quem aplica o prazo é ESTA função, chamada em lotes pelo
 -- cron `app/api/v1/cron/data-retention` — a declaração em
--- `lib/retention/politica.ts` sem ela é decorativa, e o teste de guarda diz
+-- `lib/retention/policy.ts` sem ela é decorativa, e o teste de guarda diz
 -- isso. Padrão 365 / piso 90, decisão do dono (24/09/2026, PR #1577).
 -- O relógio é `coalesce(attempted_at, created_at)`: nunca contatado conta da
 -- criação, contatado conta da última tentativa. `queued`/`sending` nunca
@@ -47568,7 +47568,7 @@ as $$
   --
   -- A comparação normaliza os DOIS lados com `lower(btrim(...))`: etiqueta é texto que o
   -- operador digita (`Fornecedor ` e `fornecedor` são a mesma), e é a MESMA normalização de
-  -- `contatoCarregaEtiqueta()` em `lib/metrics/mediana-e-recorte-por-etiqueta.ts` — o par
+  -- `contatoCarregaEtiqueta()` em `lib/metrics/median-and-slice-by-tag.ts` — o par
   -- TS×SQL é comparado lado a lado em `tests/invariants/mediana-e-recorte-por-etiqueta.test.ts`.
   contatos_excluidos as (
     select ct.id
@@ -47678,7 +47678,7 @@ as $$
       avg(extract(epoch from (fr.first_human_out - fr.first_in))) as avg_first_response_seconds,
       -- (0754) MEDIANA da 1ª resposta: o valor do MEIO da amostra ordenada (com
       -- tamanho par, `percentile_cont(0.5)` interpola os dois do meio — o mesmo de
-      -- `mediana()` em `lib/metrics/mediana-e-recorte-por-etiqueta.ts`). Grupo sem
+      -- `mediana()` em `lib/metrics/median-and-slice-by-tag.ts`). Grupo sem
       -- par válido não existe no agregado e o campo sai `null` (não medida), NUNCA 0.
       percentile_cont(0.5) within group (
         order by extract(epoch from (fr.first_human_out - fr.first_in))
@@ -55192,7 +55192,7 @@ grant execute on function public.fn_service_inbound(uuid) to service_role;
 --     ficaria invisível até para o autor, porque `own` não abre nada sem dono.
 --   · entregar a tarefa a um colega. A tela oferece a EQUIPE INTEIRA no campo
 --     de responsável (`useAssignableMembers`) e a rota confere que o membro é da
---     organização (`lib/tasks/responsavel.ts`). Com o criador enxergando o que
+--     organização (`lib/tasks/assignee.ts`). Com o criador enxergando o que
 --     criou, o agent continua podendo ENTREGAR trabalho a um colega — o que a
 --     #2902 pede é parar de EDITAR e EXCLUIR o que o outro escreveu, e isso é o
 --     que fica barrado (tarefa de B, criada por B: o agent A não lê, não edita,
@@ -66981,7 +66981,7 @@ begin
   begin
     if to_regclass('public.ouvidoria_manifestacoes') is not null then
       comment on column public.ouvidoria_manifestacoes.protocolo is
-        'Protocolo da manifestação, GERADO NO SERVIDOR (lib/ombudsman/registro.ts) — nunca aceito do cliente. Único POR ORGANIZAÇÃO (índice ouvidoria_manifestacoes_protocolo_org_idx); a forma OUV-AAAAMMDD-XXXXXXXX é cobrada pelo CHECK da coluna (9040).';
+        'Protocolo da manifestação, GERADO NO SERVIDOR (lib/ombudsman/record.ts) — nunca aceito do cliente. Único POR ORGANIZAÇÃO (índice ouvidoria_manifestacoes_protocolo_org_idx); a forma OUV-AAAAMMDD-XXXXXXXX é cobrada pelo CHECK da coluna (9040).';
       comment on column public.ouvidoria_manifestacoes.contact_id is
         'Contato do CRM que relatou, OPCIONAL. on delete set null: apagar ou anonimizar a pessoa NÃO apaga a manifestação nem o protocolo (decisão escrita no catálogo LGPD dos invariantes).';
       comment on column public.ouvidoria_manifestacoes.status is
@@ -69338,7 +69338,7 @@ comment on column public.ai_agent_versions.image_vision_enabled is
   'Migration 9108. O agente vê as fotos que o cliente envia (descrição pela visão e '
   'imagem no turno). Desligado: recebe o aviso de que chegou uma imagem que não viu. '
   'Lido em lib/agent-engine/agent/agent-config.ts e no predicado '
-  'lib/messaging/media/leitura-adiada.ts:haLeitorDaDescricao.';
+  'lib/messaging/media/read-deferred.ts:haLeitorDaDescricao.';
 
 -- ---- Reserva de modelo configurável: reserve_provider + reserve_model (migration 9368) ----
 -- Espelho idêntico da 9368 (o porquê está no cabeçalho dela). Fica ANTES da
@@ -80026,7 +80026,7 @@ comment on column public.channel_sessions.meta_webhook_override_em is
 -- the four pointing to `public.messages(id)` outside the sisters' `on delete set
 -- null` pattern (see 11337, 14759 and 19939). Result: in an organization that had
 -- sent a revised reply, the FIRST Danger zone delete
--- (`messages`, in `lib/settings/apagar-dados-operacionais.ts`) was rejected with
+-- (`messages`, in `lib/settings/delete-operational-data.ts`) was rejected with
 -- 23503 — `violates foreign key constraint "ai_reply_drafts_message_id_fkey"` —
 -- and the reset died without deleting anything. `set null`, not `cascade`: there are legitimate paths
 -- that delete a message for reasons unrelated to the reply (echo deduplication,
@@ -81296,7 +81296,7 @@ notify pgrst, 'reload schema';
 
 -- ---- the Central notification sounds bucket (migration 0441) ----
 -- Private; only service_role reads and writes through route `app/api/v1/settings/sons`.
--- Ceiling and types match `lib/notifications/sons-da-org.ts` (1 MB, MP3/OGG/WAV),
+-- Ceiling and types match `lib/notifications/org-sounds.ts` (1 MB, MP3/OGG/WAV),
 -- checked by `tests/invariants/sons-dos-avisos.test.ts`. No policy on
 -- `storage.objects`. Idempotent.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -82696,7 +82696,7 @@ notify pgrst, 'reload schema';
 --
 -- Sem RLS nova: a policy de `crm_tasks` isola por `organization_id`. A FK só
 -- garante que a demanda apontada existe; que ela é da organização de quem grava
--- é conferido nas rotas de criar e editar, em `lib/tasks/demanda.ts`. Sem
+-- é conferido nas rotas de criar e editar, em `lib/tasks/request.ts`. Sem
 -- trigger. Idempotente (`add column if not exists`, `create index if not
 -- exists`), re-aplicável pelo `update.sh` de um clone.
 
@@ -84300,7 +84300,7 @@ comment on column public.llm_calls.prefixo_hash is
 -- ---- deferred media reading index (migration 9106) ----
 -- Photos stored without descriptions because no reader is available (MEDIA_VISION_WITHOUT_READER=defer):
 -- the `media-leitura-adiada` cron and turn drain find what to reopen without scanning
--- `messages`. The key name is in CHAVE_ADIADA (lib/messaging/media/leitura-adiada.ts).
+-- `messages`. The key name is in CHAVE_ADIADA (lib/messaging/media/read-deferred.ts).
 create index if not exists idx_messages_derivacao_adiada
   on public.messages (organization_id, conversation_id, created_at desc)
   where (metadata ? 'derivacao_adiada') and media_storage_path is not null;

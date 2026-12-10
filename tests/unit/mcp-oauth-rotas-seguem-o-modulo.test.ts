@@ -8,7 +8,7 @@ const process = vi.fn();
 vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: (db: unknown, m: string) => enabled(db, m) }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: async () => ({ allowed: true }) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
-vi.mock("@/lib/mcp/external-server/agent/retorno", () => ({
+vi.mock("@/lib/mcp/external-server/agent/return", () => ({
   startAuthorization: (...a: unknown[]) => start(...a),
   processCallback: (...a: unknown[]) => process(...a),
   outcomePage: () => "<html></html>",

@@ -72,7 +72,7 @@ Vivo ("nothing is an island"): what prospecting collects feeds into a screen and
 
 ## 3. Drawing
 
-### 3.1 Pure function `linksDoCandidato(data)` — `lib/prospecting/links-do-candidato.ts` (new)
+### 3.1 Pure function `linksDoCandidato(data)` — `lib/prospecting/candidate-links.ts` (new)
 Entrada: the candidate's `data`. Output: `LinksDoContato` (the type that already exists). Rules, in this order:
 
 | From where | Turn | Rule |
@@ -182,13 +182,13 @@ test header; not rotated). The links enter through the same column and are clean
 10. **Map:** at `docs/architecture/native-prospecting.architecture.json` the edge `candidates → crm` ("authorized activation") already exists; the label goes on to say that the contact is born with the links.
 
 ## 6. Tests and proof
-- **Mapper Unit** (`lib/prospecting/links-do-candidato.test.ts`): website Instagram → `instagram` and **not** `site`; own website → `site`; aggregator → `outro`; `socials` beats `website`; `javascript:` and address >1000 characters discarded; `data` empty → `{}`; Maps → `google_meu_negocio`.
+- **Mapper Unit** (`lib/prospecting/candidate-links.test.ts`): website Instagram → `instagram` and **not** `site`; own website → `site`; aggregator → `outro`; `socials` beats `website`; `javascript:` and address >1000 characters discarded; `data` empty → `{}`; Maps → `google_meu_negocio`.
 - **Link** (`tests/unit/prospeccao-funil-no-envio.test.ts`, block `criarPegadaDoCandidato`): `createContactHandler` receives `custom_fields` with the links. Sabotage **the mapper, the hosts rule AND each calling point** (both callers) one at a time and predict the reds first.
 - **Complete, in the database (invariant, `pnpm test:db` in CI):** the atomic SQL from §3.3 with (a) key that the person entered preserved, (b) missing key added, (c) second round without writing anything (`updated_at` does not change), (d) **anonymized** contact untouched, (e) contact from **another organization** untouched, (f) the `custom_fields` with fields that are not `link_*` preserved, (g) contact **merged** untouched. Sabotage the `||` operator (reverse the order) and predict the red of (a).
 - **Action:** route refuses `completar_fichas` by token (403) and accepts by session; returns the counts; audits without addresses; `faltam` > 0 when it exceeds 100.
 - **The screen:** the button calls the action and shows the message; is disabled while busy.
 - **Real data, without writing:** run the mapper on the 197 PLJR candidates and check the expected count: own website ≈ 72, Instagram **at least 61** (the networks of `socials` plus the 41 `website` which are Instagram, minus the overlap), Facebook at least 33, LinkedIn 8, Maps 197. The numbers of site, Instagram and aggregator from §1 come from approximate sort by expression in SQL, not from TypeScript code; this test is what confirms them.
-- **Screen test (DoD 12):** fresh database from `baseline.sql`, test provider (`lib/prospecting/provedor-teste.ts`), activate a campaign and open the file, card and dossier.
+- **Screen test (DoD 12):** fresh database from `baseline.sql`, test provider (`lib/prospecting/provider-test.ts`), activate a campaign and open the file, card and dossier.
 
 ## 7. Owner's decisions (10/23/2026)
 1. **Complete the 197 existing ones: manual button "Complete forms"** (§3.3). The automatic tick step is left out: no one will have their chips changed without clicking.

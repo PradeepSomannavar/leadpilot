@@ -17,7 +17,7 @@ import {
   prepareCatalogPresentationPayloads,
   type PreparedCatalogPresentationPayload,
 } from "@/lib/catalog/presentation-preparation";
-import type { Product } from "@/lib/schemas/produtos";
+import type { Product } from "@/lib/schemas/products";
 
 type Envelope<T> = { data: T };
 

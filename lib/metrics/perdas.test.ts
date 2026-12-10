@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import { groupLosses, type LossRow } from "./perdas";
+import { groupLosses, type LossRow } from "./losses";
 
 function row(partial: Partial<LossRow>): LossRow {
   return {

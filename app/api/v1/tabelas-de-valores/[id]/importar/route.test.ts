@@ -22,13 +22,13 @@ vi.mock("@/lib/api/body-with-cap", () => ({
 }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => ({}) }));
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
-vi.mock("@/lib/spreadsheet/ler-arquivo", () => ({
+vi.mock("@/lib/spreadsheet/read-file", () => ({
   IMPORT_MAX_BYTES: 2 * 1024 * 1024,
   isCsvFilename: (n: string) => n.endsWith(".csv"),
   isXlsxFilename: (n: string) => n.endsWith(".xlsx"),
   parseImportFile: async () => ({ ok: true, sheet: {} }),
 }));
-vi.mock("@/lib/price-table/planilha", () => ({
+vi.mock("@/lib/price-table/spreadsheet", () => ({
   readPriceTableSpreadsheet: () => ({ colunasIgnoradas: [] }),
 }));
 vi.mock("@/lib/price-table/store", () => ({

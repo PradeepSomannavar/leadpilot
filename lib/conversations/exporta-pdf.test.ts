@@ -18,7 +18,7 @@ vi.mock("@/lib/i18n/dicionario", () => ({ translate: (text: string) => text }));
 vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
-vi.mock("@/lib/proposals/marca-da-organizacao-para-pdf", () => ({
+vi.mock("@/lib/proposals/organization-branding-for-pdf", () => ({
   organizationBrandForPdf: vi.fn(async () => ({
     appName: "Clínica Bem Viver",
     accentHex: "#0f766e",

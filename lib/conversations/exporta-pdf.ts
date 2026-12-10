@@ -5,10 +5,10 @@ import React from "react";
 
 import { contactLabel, type NameableContact } from "@/lib/contacts/contact-label";
 import { logger } from "@/lib/logger";
-import { readGroupSender, senderLabel } from "@/lib/messaging/remetente-de-grupo";
+import { readGroupSender, senderLabel } from "@/lib/messaging/group-sender";
 import { tagDeIdioma } from "@/lib/i18n/dates";
 import { IDIOMA_PADRAO, type Idioma } from "@/lib/i18n/idiomas";
-import { organizationBrandForPdf, type OrganizationBrandForPdf } from "@/lib/proposals/marca-da-organizacao-para-pdf";
+import { organizationBrandForPdf, type OrganizationBrandForPdf } from "@/lib/proposals/organization-branding-for-pdf";
 
 export const MESSAGE_LIMIT = 500;
 

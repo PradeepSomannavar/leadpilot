@@ -11,7 +11,7 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { translate } from "@/lib/i18n/dicionario";
-import { canSeeRetainedText } from "@/lib/messaging/texto-retido";
+import { canSeeRetainedText } from "@/lib/messaging/withheld-text";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";

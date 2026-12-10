@@ -394,7 +394,7 @@ jobs:
       # O MAPA DA SKILL COBRE O MENU? — aviso, nunca reprova.
       #
       # A skill deskcomm-operacao ensinava só parte das telas do menu
-      # porque nada comparava o menu (lib/navigation/catalogo.ts) com o
+      # porque nada comparava o menu (lib/navigation/catalog.ts) com o
       # mapa dela.
       # Este passo confere e AVISA (::warning); continue-on-error garante
       # o verde. Transformar em bloqueio é decisão do dono do produto.

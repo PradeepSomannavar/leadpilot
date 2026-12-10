@@ -10,7 +10,7 @@ import type { ExternalConnection, ExternalTable } from "@/lib/external-db/types"
 import type { McpContext } from "@/lib/mcp/types";
 import { createImageProvenance } from "@/lib/agent-engine/agent/image-by-url";
 
-import { crmDescribeExternalData, crmQueryExternalData, externalEmptyReason } from "./dados-externos";
+import { crmDescribeExternalData, crmQueryExternalData, externalEmptyReason } from "./external-data";
 
 
 const dialect = {

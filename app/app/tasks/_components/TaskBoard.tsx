@@ -17,14 +17,14 @@ import {
   boardColumns,
   BOARD_LIMIT,
   type BoardColumn,
-} from "@/lib/tasks/quadro";
+} from "@/lib/tasks/board";
 import {
   calculateDueDateUrgency,
   isClosed,
   type TaskPriority,
   type TaskStatus,
   type Task,
-} from "@/lib/tasks/tipos";
+} from "@/lib/tasks/types";
 import { Kanban, UserCircle } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 

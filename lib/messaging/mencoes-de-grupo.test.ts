@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readGroupMentions, textWithResolvedMentions } from "./mencoes-de-grupo";
+import { readGroupMentions, textWithResolvedMentions } from "./group-mencoes";
 
 const MARIA = { lid: "75235009282237", phone: null, name: "Maria Exemplo" };
 const UNKNOWN = { lid: "99887766554433", phone: null, name: null };

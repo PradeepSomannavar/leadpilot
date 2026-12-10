@@ -1,7 +1,7 @@
 
 import { NoSuchToolError, type ToolCallRepairFunction, type ToolSet } from 'ai';
 
-import { COVERED_BY_NATIVE_TOOL } from '@/lib/mcp/tools/ferramentas-do-harness';
+import { COVERED_BY_NATIVE_TOOL } from '@/lib/mcp/tools/harness-tools';
 
 export const callByCatalogName: ToolCallRepairFunction<ToolSet> = async ({ toolCall, tools, inputSchema, error }) => {
   if (!NoSuchToolError.isInstance(error)) return null;

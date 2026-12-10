@@ -7,7 +7,7 @@ import {
   buildPreview,
   type SpreadsheetCandidate,
   type ExcludedRow,
-} from "./importacao-previa";
+} from "./import-preview";
 
 function prospect(phone: string, name = "Empresa Exemplo"): Prospect & { phone: string } {
   return {

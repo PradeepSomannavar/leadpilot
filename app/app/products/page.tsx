@@ -19,8 +19,8 @@ import { feedSourceView } from "@/lib/catalog/feed-source";
 import { tagDeIdioma } from "@/lib/i18n/dates";
 import { translate } from "@/lib/i18n/dicionario";
 import { isModuleEnabled } from "@/lib/installation/modules";
-import { organizationCapabilities } from "@/lib/organization/capacidades";
-import { PRODUCT_COLUMNS, type Product } from "@/lib/schemas/produtos";
+import { organizationCapabilities } from "@/lib/organization/capabilities";
+import { PRODUCT_COLUMNS, type Product } from "@/lib/schemas/products";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 

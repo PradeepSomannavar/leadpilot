@@ -11,7 +11,7 @@ import {
   totalWins,
   type WinClose,
   type Granularity,
-} from "@/lib/metrics/serie-temporal";
+} from "@/lib/metrics/series-time";
 import { createClient } from "@/lib/supabase/server";
 import { isUsableTimeZone } from "@/lib/time/fusos";
 

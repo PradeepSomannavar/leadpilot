@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { presentationOfferedInTurn } from "@/lib/catalog/presentation-enabled";
 
-vi.mock("@/lib/organization/capacidades", () => ({
+vi.mock("@/lib/organization/capabilities", () => ({
   organizationCapabilities: vi.fn(async () => ["apresentacao_do_catalogo"]),
 }));
 

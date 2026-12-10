@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { env } from "@/lib/env";
-import { assertSafeMediaUrl } from "@/lib/messaging/media/url-de-midia-externa";
+import { assertSafeMediaUrl } from "@/lib/messaging/media/external-media-url";
 
 describe("assertUrlDeMidiaSegura", () => {
   it("aceita the URL assinada by the Storage desta instalaçãthe, without consultar DNS", async () => {

@@ -9,7 +9,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
-import { normalizeTag } from "@/lib/metrics/mediana-e-recorte-por-etiqueta";
+import { normalizeTag } from "@/lib/metrics/median-and-slice-by-tag";
 import { organizationMembers } from "@/lib/users/nome-do-atendente";
 
 export const dynamic = "force-dynamic";

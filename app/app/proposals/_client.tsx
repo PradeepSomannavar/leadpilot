@@ -9,7 +9,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import type { ApiSuccess } from "@/lib/api/wrappers";
 import { formatCents } from "@/lib/money";
-import type { ProposalStatus } from "@/lib/proposals/tipos";
+import type { ProposalStatus } from "@/lib/proposals/types";
 
 interface PropostaResumo {
   id: string;

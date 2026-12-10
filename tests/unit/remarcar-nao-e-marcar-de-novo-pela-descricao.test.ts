@@ -6,7 +6,7 @@ import {
   crmFindFreeSlots,
   crmListAppointments,
   crmRescheduleAppointment,
-} from "@/lib/mcp/tools/agendamento";
+} from "@/lib/mcp/tools/appointment";
 
 describe("Marking description pushes those who should mark down to the right tool", () => {
   it("⭐ find_and_book does not declare a preferred path without having to rebook it", () => {

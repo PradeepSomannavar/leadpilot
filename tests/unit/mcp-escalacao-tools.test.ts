@@ -8,7 +8,7 @@ import {
   crmListAvailableAttendants,
   crmListHumanCases,
   crmResumeAiAttendance,
-} from "@/lib/mcp/tools/escalacao";
+} from "@/lib/mcp/tools/escalation";
 import type { McpContext } from "@/lib/mcp/types";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn().mockResolvedValue(undefined) }));

@@ -15,9 +15,9 @@ import { CompanyInboxForm } from "./_inbox";
 import { TenantForm } from "./_form";
 import { CompanyInterfaceForm } from "./_interface";
 import { RetainedTextProfilesForm } from "./_permissions";
-import { retainedTextRoles } from "@/lib/messaging/texto-retido";
+import { retainedTextRoles } from "@/lib/messaging/withheld-text";
 import { pipelineDealFields } from "@/lib/leads/contact-purchases";
-import { enabledCapabilities } from "@/lib/organization/capacidades";
+import { enabledCapabilities } from "@/lib/organization/capabilities";
 
 export const dynamic = "force-dynamic";
 

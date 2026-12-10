@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
-import { organizationCapabilities } from "@/lib/organization/capacidades";
+import { organizationCapabilities } from "@/lib/organization/capabilities";
 
 
 export async function catalogPresentationEnabled(

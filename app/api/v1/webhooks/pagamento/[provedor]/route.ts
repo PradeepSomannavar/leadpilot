@@ -17,15 +17,15 @@ import {
   RECEIPT_URL_PARAM,
   TOKEN_URL_PARAM,
   verifyOrigin,
-} from "@/lib/payments/assinatura";
-import { confirmPayment, readNoticeReceipt } from "@/lib/payments/confirmar";
+} from "@/lib/payments/subscription";
+import { confirmPayment, readNoticeReceipt } from "@/lib/payments/confirm";
 import {
   CLOSING_EVENTS,
   PAYMENT_EVENTS,
   BODY_LIMIT,
   MAX_EXTERNAL_ID_LENGTH,
   isReceiptProvider,
-} from "@/lib/payments/vocabulario";
+} from "@/lib/payments/vocabulary";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";

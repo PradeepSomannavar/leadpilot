@@ -5,7 +5,7 @@ import {
   messageRecipients,
   userReceivesNotice,
   type AssignmentReader,
-} from "./destinatarios-da-mensagem";
+} from "./message-recipients";
 
 const ADMIN = "u-admin";
 

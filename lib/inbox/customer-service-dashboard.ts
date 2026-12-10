@@ -1,8 +1,8 @@
 
 
 import { queueControls, conversationWait, currentSilence, CLOSED_STATUSES } from "@/lib/inbox/command-of-the-conversation";
-import { startOfDay } from "@/lib/notifications/push-de-venda";
-import { isoDateInTimeZone } from "@/lib/proposals/data-no-fuso";
+import { startOfDay } from "@/lib/notifications/sale-push";
+import { isoDateInTimeZone } from "@/lib/proposals/date-in-time-zone";
 
 export interface DashboardConversation {
   id: string;

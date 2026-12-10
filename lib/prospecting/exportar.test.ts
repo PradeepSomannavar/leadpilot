@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { parseImportFile } from "@/lib/spreadsheet/ler-arquivo";
-import { readProspectingSpreadsheet } from "@/lib/prospecting/planilha";
+import { parseImportFile } from "@/lib/spreadsheet/read-file";
+import { readProspectingSpreadsheet } from "@/lib/prospecting/spreadsheet";
 import {
   LIST_COLUMNS,
   listCsv,
@@ -15,7 +15,7 @@ import {
   companyStatus,
   type ListCandidate,
   type ListContact,
-} from "@/lib/prospecting/exportar";
+} from "@/lib/prospecting/export";
 
 function company(extra: Partial<ListCandidate["data"]> = {}): ListCandidate["data"] {
   return {

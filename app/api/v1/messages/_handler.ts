@@ -39,20 +39,20 @@ import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/arch
 import { channelDisabled } from "@/lib/channels/desativado";
 import { definitionButtons } from "@/lib/channels/definition-buttons";
 import { verifyDefinition } from "@/lib/channels/check-definition";
-import { TEMPLATE_BUTTONS_KEY } from "@/lib/messaging/botoes-do-modelo";
+import { TEMPLATE_BUTTONS_KEY } from "@/lib/messaging/template-buttons";
 import { windowState } from "@/lib/channels/window";
 import {
   METADATA_NAME_KEY,
   cleanFilename,
   outboundAttachmentName,
-} from "@/lib/messaging/media/nome-de-arquivo";
+} from "@/lib/messaging/media/file-name";
 import { isMediaPathOwnedBy } from "@/lib/messaging/media/upload-validation";
-import { assertSafeMediaUrl } from "@/lib/messaging/media/url-de-midia-externa";
+import { assertSafeMediaUrl } from "@/lib/messaging/media/external-media-url";
 import {
   safeFilename,
   outboundDocumentName,
-} from "@/lib/messaging/media/nome-para-envio";
-import { withoutDerivationKeys } from "@/lib/messaging/media/leitura-adiada";
+} from "@/lib/messaging/media/name-for-send";
+import { withoutDerivationKeys } from "@/lib/messaging/media/read-deferred";
 import {
   buildVcard,
   normalizePhoneForDisplay,
@@ -69,13 +69,13 @@ import {
   numberOverview,
   numberVerdict,
 } from "@/lib/channels/attendant-number";
-import { emitDeliveryFailure } from "@/lib/messaging/falha-de-entrega";
-import { messagePreview } from "@/lib/messaging/previa-da-mensagem";
-import { maskRetainedText, retainedTextRoles } from "@/lib/messaging/texto-retido";
-import { requestThrottledRetry, throttledRetryApplies } from "@/lib/messaging/reenvio-desacelerado";
+import { emitDeliveryFailure } from "@/lib/messaging/delivery-failure";
+import { messagePreview } from "@/lib/messaging/message-preview";
+import { maskRetainedText, retainedTextRoles } from "@/lib/messaging/withheld-text";
+import { requestThrottledRetry, throttledRetryApplies } from "@/lib/messaging/retry-desacelerado";
 import { channelRequestedWait } from "@/lib/channels/platform-error";
-import { applySignature, signatureConfig, signatureLine } from "@/lib/messaging/assinatura";
-import { aiAgentName } from "@/lib/messaging/nome-do-agente-de-ia";
+import { applySignature, signatureConfig, signatureLine } from "@/lib/messaging/subscription";
+import { aiAgentName } from "@/lib/messaging/name-ai-agent";
 import { contactName } from "@/lib/contacts/contact-label";
 import { agentNames } from "@/lib/users/nome-do-atendente";
 import { createAdminClient } from "@/lib/supabase/admin";

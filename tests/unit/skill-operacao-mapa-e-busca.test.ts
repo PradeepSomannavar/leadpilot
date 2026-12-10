@@ -9,7 +9,7 @@ const ROOT = process.cwd();
 const SKILL = join(ROOT, ".agents/skills/deskcomm-operations");
 const SEARCH = join(SKILL, "scripts/buscar.sh");
 const CHECK = join(SKILL, "scripts/conferir-mapa.sh");
-const CATALOG = readFileSync(join(ROOT, "lib/navigation/catalogo.ts"), "utf8");
+const CATALOG = readFileSync(join(ROOT, "lib/navigation/catalog.ts"), "utf8");
 
 const hasBash = ((): boolean => {
   try {
@@ -50,7 +50,7 @@ function rootFalse(citadas: string[], names: Record<string, string> = {}): strin
     "export const NAV_CATALOG = [\n" +
     screens.map((t) => `  {\n    href: "${t.href}",\n    label: "${t.label}",\n    group: "atendimento",\n  },`).join("\n") +
     "\n];\n";
-  writeFileSync(join(dir, "lib/navigation/catalogo.ts"), catalog);
+  writeFileSync(join(dir, "lib/navigation/catalog.ts"), catalog);
   const map =
     "# Mapa\n\n" +
     citadas

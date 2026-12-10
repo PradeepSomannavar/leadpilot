@@ -1,7 +1,7 @@
 import { Document, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import React from "react";
 
-import { formatCurrency } from "./moeda";
+import { formatCurrency } from "./currency";
 
 const styles = StyleSheet.create({
   page: { padding: 32, fontSize: 10 },

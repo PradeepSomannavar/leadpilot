@@ -60,8 +60,8 @@ the route starts calling. The existing test of the route is the safety net.
 
 ### Capabilities to be delivered
 
-Declare in `lib/mcp/tools/catalog/escalacao.ts` (your **new** file) and the handlers in
-`lib/mcp/tools/escalacao.ts`. Register in the aggregator with **an import line and a spread line**.
+Declare in `lib/mcp/tools/catalog/escalation.ts` (your **new** file) and the handlers in
+`lib/mcp/tools/escalation.ts`. Register in the aggregator with **an import line and a spread line**.
 
 Expected coverage:
 

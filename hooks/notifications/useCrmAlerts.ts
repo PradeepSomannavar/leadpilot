@@ -18,7 +18,7 @@ import { mentionTargetsUser, readableMentionText } from "@/lib/notifications/men
 import {
   clearMentionsFromList,
   markMentionedConversation,
-} from "@/lib/notifications/mencao-na-lista";
+} from "@/lib/notifications/mencao-in-list";
 import { fetchDealEvents } from "./deal-events";
 
 function str(v: unknown): string | null {

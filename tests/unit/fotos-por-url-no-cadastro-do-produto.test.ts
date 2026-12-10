@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { POST } from "@/app/api/v1/products/route";
 import { requireRole } from "@/lib/auth/require-role";
-import { assertSafeMediaUrl } from "@/lib/messaging/media/url-de-midia-externa";
+import { assertSafeMediaUrl } from "@/lib/messaging/media/external-media-url";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -13,7 +13,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/catalog/org-currency", () => ({ organizationCurrency: vi.fn(async () => "BRL") }));
-vi.mock("@/lib/messaging/media/url-de-midia-externa", () => ({
+vi.mock("@/lib/messaging/media/external-media-url", () => ({
   assertSafeMediaUrl: vi.fn(async () => undefined),
 }));
 

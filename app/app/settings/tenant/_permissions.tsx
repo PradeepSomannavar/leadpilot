@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
 import { setRetainedTextProfiles } from "@/app/actions/settings/setWithheldTextProfiles";
-import { ELIGIBLE_ROLES } from "@/lib/messaging/texto-retido";
+import { ELIGIBLE_ROLES } from "@/lib/messaging/withheld-text";
 import { ROLE_LABEL, type Role } from "@/lib/auth/types";
 
 /**

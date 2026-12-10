@@ -10,7 +10,7 @@ import type { ReadError, SubscriptionState } from "@/lib/billing/vocabulary";
 import { translate } from "@/lib/i18n/dicionario";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { isModuleEnabled } from "@/lib/installation/modules";
-import { PLAN_COLUMNS } from "@/lib/schemas/cobranca-plano";
+import { PLAN_COLUMNS } from "@/lib/schemas/billing-plan";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { BillingTabs } from "./_tabs";

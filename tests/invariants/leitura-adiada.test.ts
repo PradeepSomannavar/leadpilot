@@ -11,7 +11,7 @@ import {
   hasDescriptionReader,
   organizationsWithDeferredReads,
   reopenDeferredRead,
-} from "@/lib/messaging/media/leitura-adiada";
+} from "@/lib/messaging/media/read-deferred";
 
 import { indexExists } from "./gov-helpers";
 

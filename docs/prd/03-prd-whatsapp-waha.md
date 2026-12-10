@@ -175,7 +175,7 @@ Meta's 24-hour window (proactive submission only with approved template outside 
 **ACs principais.**
 - Receipt of each of the 10 types is persisted with correct `type` and parsed payload
 - Outbound image with upload + signed URL passes through WAHA and arrives at the client in <10s p95
-- Revoked message is marked (`revoked_at`) in the thread, with the original timestamp preserved; the bubble turns gray and says who deleted it. The **text** follows the `lib/messaging/apagada.ts` rule: the one revoked **by contact** does not show the text; the one revoked **by the attendant** remains visible to the team, marked "Only visible here in the CRM". Search, citation and PDF of the conversation do not show the deleted text. Whoever deletes it via the WhatsApp** app (the contact, or the number itself on the cell phone) leaves an audit trail (`message.revoked_in_channel`: the event, never the body); the erase made by the CRM screen is audited as `message.revoked`, with the actor, and the echo that the WhatsApp returns from it does not generate a double track when it arrives after the route stamps `revoked_at`, nor in a re-delivery of the same event (the ingest only records the line that was not yet erased). If the echo arrives before the stamp — the route stamps after the WAHA responds, and the order is not guaranteed or measured —, an extra `message.revoked_in_channel` comes out next to the `message.revoked`
+- Revoked message is marked (`revoked_at`) in the thread, with the original timestamp preserved; the bubble turns gray and says who deleted it. The **text** follows the `lib/messaging/deleted.ts` rule: the one revoked **by contact** does not show the text; the one revoked **by the attendant** remains visible to the team, marked "Only visible here in the CRM". Search, citation and PDF of the conversation do not show the deleted text. Whoever deletes it via the WhatsApp** app (the contact, or the number itself on the cell phone) leaves an audit trail (`message.revoked_in_channel`: the event, never the body); the erase made by the CRM screen is audited as `message.revoked`, with the actor, and the echo that the WhatsApp returns from it does not generate a double track when it arrives after the route stamps `revoked_at`, nor in a re-delivery of the same event (the ingest only records the line that was not yet erased). If the echo arrives before the stamp — the route stamps after the WAHA responds, and the order is not guaranteed or measured —, an extra `message.revoked_in_channel` comes out next to the `message.revoked`
 
 ### 3.6 Media via Supabase Storage
 
@@ -228,7 +228,7 @@ Meta's 24-hour window (proactive submission only with approved template outside 
    - Human attendant can send outside the window (with warning)
 
 6. **Automatic STOP detection**:
-   - Inbound recognized by `ehPedidoDeOptOut` (`lib/opt-out/deteccao.ts`) → brand
+   - Inbound recognized by `ehPedidoDeOptOut` (`lib/opt-out/detection.ts`) → brand
      `contacts.is_blocked=true` automatically + blocks automatic submissions (campaigns, AI)
      for this contact. **The rule is no longer the single word in the sentence** (2026-08-21, PR #295):
      It is an ISOLATED word or verb of cessation with the object of COMMUNICATION. The old regex blocked

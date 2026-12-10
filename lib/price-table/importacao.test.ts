@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import type { SheetMatrix } from "@/lib/spreadsheet/ler-arquivo";
-import { fileKey, buildPreview } from "@/lib/price-table/importacao";
-import { readPriceTableSpreadsheet } from "@/lib/price-table/planilha";
-import type { PriceTableReadResult } from "@/lib/price-table/tipos";
+import type { SheetMatrix } from "@/lib/spreadsheet/read-file";
+import { fileKey, buildPreview } from "@/lib/price-table/import";
+import { readPriceTableSpreadsheet } from "@/lib/price-table/spreadsheet";
+import type { PriceTableReadResult } from "@/lib/price-table/types";
 
 function read(headers: string[], rows: string[][]): PriceTableReadResult {
   const sheet: SheetMatrix = { headers, rows };

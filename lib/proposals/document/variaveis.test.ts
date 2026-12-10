@@ -1,7 +1,7 @@
-// lib/proposals/document/variaveis.test.ts
+// lib/proposals/document/variables.test.ts
 import { describe, expect, it } from "vitest";
 
-import { extractVariables, replaceVariables } from "./variaveis";
+import { extractVariables, replaceVariables } from "./variables";
 
 describe("extrairVariaveis", () => {
   it("acha the caminho simples", () => {

@@ -4,7 +4,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({})) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
-import { crmListTeamMembers } from "@/lib/mcp/tools/operacao";
+import { crmListTeamMembers } from "@/lib/mcp/tools/operations";
 import type { McpContext } from "@/lib/mcp/types";
 
 const ORG = "22222222-2222-4222-8222-222222222222";

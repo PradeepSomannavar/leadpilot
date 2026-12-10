@@ -1,6 +1,6 @@
 # Interface map
 
-This list was extracted from the navigation catalog (`lib/navigation/catalogo.ts`) on 2026-10-10.
+This list was extracted from the navigation catalog (`lib/navigation/catalog.ts`) on 2026-10-10.
 The catalog takes precedence over this file: if the screen says something different, the screen is
 right.
 For a live lookup, see the 'Looking things up on the spot' section in SKILL.md.

@@ -8,7 +8,7 @@ describe("address and note exist in the appointment and arrive at the appointmen
   const route = readFileSync("app/api/v1/agenda/agendamentos/route.ts", "utf8");
   const detalhe = readFileSync("components/calendar/AppointmentDetails.tsx", "utf8");
   const get = readFileSync("app/api/v1/agenda/agendamentos/[id]/route.ts", "utf8");
-  const mcp = readFileSync("lib/mcp/tools/agendamento.ts", "utf8");
+  const mcp = readFileSync("lib/mcp/tools/appointment.ts", "utf8");
 
   it("the marking screen has both fields, and only when creating", () => {
     const field = readFileSync("components/calendar/BookingAddress.tsx", "utf8");

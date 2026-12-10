@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
-import { localDueDate, isOverdue, isClosed, type Task } from "@/lib/tasks/tipos";
+import { localDueDate, isOverdue, isClosed, type Task } from "@/lib/tasks/types";
 import { CaretLeft, CaretRight } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 

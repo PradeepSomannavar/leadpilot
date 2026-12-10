@@ -2,8 +2,8 @@
 import { z } from "zod";
 import { ROLE_RANK, type Role } from "@/lib/auth/types";
 import type { OptionalModule } from "@/lib/installation/modules";
-import type { OrganizationCapability } from "@/lib/organization/capacidades";
-import { NAV_CATALOG, type NavMetadata, type NavDestinationId } from "./catalogo";
+import type { OrganizationCapability } from "@/lib/organization/capabilities";
+import { NAV_CATALOG, type NavMetadata, type NavDestinationId } from "./catalog";
 
 const ids = NAV_CATALOG.map((d) => d.href);
 /** A preferência da ORGANIZAÇÃO, no mesmo jsonb que já existe (`interface_settings`). */

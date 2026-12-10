@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 
-import { withOptOut, optOutWord, optOutFooter } from "@/lib/prospecting/rodape-de-saida";
-import { isOptOutRequest } from "@/lib/opt-out/deteccao";
+import { withOptOut, optOutWord, optOutFooter } from "@/lib/prospecting/exit-footer";
+import { isOptOutRequest } from "@/lib/opt-out/detection";
 
 const ROOT = path.resolve(__dirname, "../..");
 
@@ -47,7 +47,7 @@ describe("and the offered exit actually works (the return)", () => {
 
 
     const source = fs.readFileSync(
-      path.join(ROOT, "lib/prospecting/rodape-de-saida.ts"),
+      path.join(ROOT, "lib/prospecting/exit-footer.ts"),
       "utf8",
     );
     expect(source).toContain("OPT_OUT_WORDS");

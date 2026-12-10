@@ -1,6 +1,6 @@
-// lib/proposals/orcamento-de-ia-disponivel.test.ts
+// lib/proposals/ai-available-budget.test.ts
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { availableAiBudget } from "./orcamento-de-ia-disponivel";
+import { availableAiBudget } from "./ai-available-budget";
 
 interface WorldOpts {
 

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { SpreadsheetCandidate } from "./importacao-previa";
+import type { SpreadsheetCandidate } from "./import-preview";
 import type { Prospect } from "./schema";
 import { importSpreadsheet } from "./store";
 

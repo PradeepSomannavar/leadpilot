@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { OperationsDeps } from "@/lib/operations/entradas-automaticas";
+import type { OperationsDeps } from "@/lib/operations/automatic-entries";
 
-import { listAutomaticRules } from "./regras-automaticas";
+import { listAutomaticRules } from "./automatic-rules";
 
 
 function databaseWith(rows: Array<Record<string, unknown>>): OperationsDeps["supabase"] {

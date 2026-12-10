@@ -7,7 +7,7 @@ import {
   Impact,
   parseFragment,
   nextVersion,
-} from "./fragmento";
+} from "./fragment";
 
 const good = [
   "---",

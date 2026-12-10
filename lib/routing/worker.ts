@@ -8,9 +8,9 @@ import {
   decideRouting,
   resolveRoutingByNumber,
   type NumberRule,
-} from "@/lib/routing/decide";
-import { reasonNotToRoute, type CaseReason } from "@/lib/routing/caso-da-conversa";
-import { readAiWait, readAiQualification, waitDeadline } from "@/lib/routing/qualificacao-da-ia";
+} from "@/lib/routing/decides";
+import { reasonNotToRoute, type CaseReason } from "@/lib/routing/case-of-the-conversation";
+import { readAiWait, readAiQualification, waitDeadline } from "@/lib/routing/ai-qualification";
 import { loadEligibleAttendants, InvalidRoutingChannel, InvalidRoutingSector } from "@/lib/routing/eligibles";
 import { routingConfigSchema } from "@/lib/schemas/routing";
 

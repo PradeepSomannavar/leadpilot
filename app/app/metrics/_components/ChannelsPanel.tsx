@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/table";
 import { useT } from "@/hooks/i18n/useT";
 import { useChannelMetrics } from "@/hooks/metrics/useChannelMetrics";
-import { formatDuration, channelLabel, totalConversations } from "@/lib/metrics/canais";
+import { formatDuration, channelLabel, totalConversations } from "@/lib/metrics/channels";
 
 /** A mesma célula do ranking de `MetricsClient`: "Rótulo valor" no cartão do celular. */
 const CELULA_DE_NUMERO = "text-right tabular-nums max-md:p-0 max-md:text-left max-md:before:mr-1 max-md:before:text-muted-foreground max-md:before:content-[attr(data-rotulo)]";

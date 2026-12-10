@@ -4,7 +4,7 @@ import {
   OPT_OUT_WORDS,
   isLikelyOptOut,
   isOptOutRequest,
-} from "@/lib/opt-out/deteccao";
+} from "@/lib/opt-out/detection";
 
 
 describe("#4579 — before: the phrases that recorded `is_blocked` upon ingestion", () => {

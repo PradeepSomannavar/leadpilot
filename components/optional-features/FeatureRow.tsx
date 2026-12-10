@@ -9,7 +9,7 @@ import {
   DEFAULT_LABEL,
   type FeatureState,
   type OptionalFeature,
-} from "@/lib/optional-features/catalogo";
+} from "@/lib/optional-features/catalog";
 
 const VARIANT: Record<FeatureState, "success" | "neutral" | "info" | "warning"> = {
   ligado: "success",

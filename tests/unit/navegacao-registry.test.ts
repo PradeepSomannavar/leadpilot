@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import type { OptionalModule } from "@/lib/installation/modules";
-import type { OrganizationCapability } from "@/lib/organization/capacidades";
+import type { OrganizationCapability } from "@/lib/organization/capabilities";
 import {
   NAV_DESTINATIONS,
   NAV_GROUPS,

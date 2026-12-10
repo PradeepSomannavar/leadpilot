@@ -167,7 +167,7 @@ describe("the links that disappear without noise", () => {
 
 
     expect(source).toMatch(/deletedMessageTextAppearsInInbox/);
-    const rule = readFileSync("lib/messaging/apagada.ts", "utf8");
+    const rule = readFileSync("lib/messaging/deleted.ts", "utf8");
     expect(rule).toMatch(/This message was deleted by the contact/);
   });
 });

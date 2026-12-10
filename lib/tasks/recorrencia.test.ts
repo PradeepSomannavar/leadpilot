@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { normalizeRule, nextOccurrence } from "./recorrencia";
+import { normalizeRule, nextOccurrence } from "./recurrence";
 
 const SECOND_9_H_BRASILIA = new Date("2026-11-16T12:00:00.000Z");
 

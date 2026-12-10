@@ -344,7 +344,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 // The anti-SSRF guard resolves hostnames through DNS and is tested in its own
 // suite. Here, verify it is in the request path before any fetch.
-vi.mock("@/lib/messaging/media/url-de-midia-externa", () => ({
+vi.mock("@/lib/messaging/media/external-media-url", () => ({
   assertSafeMediaUrl: async (url: string) => {
     sonda.guardadas.push(url);
   },

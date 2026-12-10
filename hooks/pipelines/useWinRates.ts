@@ -2,7 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
-import type { StageRate } from "@/lib/metrics/taxa-da-etapa";
+import type { StageRate } from "@/lib/metrics/stage-rate";
 
 export interface TimeInStageRow {
   etapa_id: string;

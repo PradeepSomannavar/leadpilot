@@ -9,9 +9,9 @@ import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { translate } from "@/lib/i18n/dicionario";
 import { resolveTemplate } from "@/lib/proposals/templates/resolver";
-import { readEditedSections } from "@/lib/proposals/document/documento-da-proposta";
-import { ifProposalsDisabled } from "@/lib/proposals/porta";
-import { resolveReviewNoticeIfReadyOrClosed } from "@/lib/proposals/aviso-de-revisao";
+import { readEditedSections } from "@/lib/proposals/document/proposal-document";
+import { ifProposalsDisabled } from "@/lib/proposals/entry-point";
+import { resolveReviewNoticeIfReadyOrClosed } from "@/lib/proposals/review-notice";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";

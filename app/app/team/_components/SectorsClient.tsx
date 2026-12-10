@@ -41,7 +41,7 @@ import { Clock, PencilSimple, Trash, X } from "@/lib/ui/icons";
 import { SectorHoursDialog } from "@/app/app/team/_components/SectorTime";
 import { workingHoursSummary } from "@/lib/calendar/working-hours-editor";
 import { TagChip } from "@/components/tags/TagChip";
-import { SHADE_NAME, TAG_PALETTE } from "@/lib/tags/cor-da-etiqueta";
+import { SHADE_NAME, TAG_PALETTE } from "@/lib/tags/tag-color";
 import { cn } from "@/lib/utils";
 
 /** Cadastro de setores de atendimento (migration 0801). */

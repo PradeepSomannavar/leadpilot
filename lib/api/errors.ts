@@ -161,7 +161,7 @@ export const ApiErrorCodes = {
   pagamento_do_periodo_pendente: "pagamento_do_periodo_pendente",
   channel_without_session: "channel_without_session",
   janela_fechada: "janela_fechada",
-  // POST /api/v1/messages/{id}/retry (lib/messaging/reenvio.ts):
+  // POST /api/v1/messages/{id}/retry (lib/messaging/retry.ts):
   reenvio_indisponivel: "reenvio_indisponivel",
   confirmacao_necessaria: "confirmacao_necessaria",
   reenvio_em_curso: "reenvio_em_curso",

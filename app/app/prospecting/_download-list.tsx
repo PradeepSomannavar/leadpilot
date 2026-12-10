@@ -15,11 +15,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { apiClient } from "@/lib/api/client";
 import { useT } from "@/hooks/i18n/useT";
-import type { ListChoice, ListSummary } from "@/lib/prospecting/exportar";
+import type { ListChoice, ListSummary } from "@/lib/prospecting/export";
 
 type Resumo = ListSummary & { truncada?: boolean };
 
-/** Os valores de `?quem=` (`LISTAS` em `lib/prospecting/exportar.ts`). */
+/** Os valores de `?quem=` (`LISTAS` em `lib/prospecting/export.ts`). */
 const SO_AS_NAO_ABORDADAS: ListChoice = "nao_abordadas";
 const TODAS: ListChoice = "todas";
 

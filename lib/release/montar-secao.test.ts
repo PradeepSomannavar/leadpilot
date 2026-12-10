@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { extractChangelogSection, markdownToPlainText } from "../system/changelog";
-import { parseFragment } from "./fragmento";
-import { applyToChangelog, buildSection } from "./montar-secao";
+import { parseFragment } from "./fragment";
+import { applyToChangelog, buildSection } from "./build-section";
 
 const compare = (of: string, to: string) => `https://exemplo.test/compare/${of}...${to}`;
 

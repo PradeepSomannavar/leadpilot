@@ -4,7 +4,7 @@ import { createContext, useContext, useMemo, type ReactNode } from "react";
 
 import { apiClient } from "@/lib/api/client";
 import { useAuth } from "@/hooks/auth/AuthProvider";
-import { tagKey, vocabularyColors, type ColorsByTag } from "@/lib/tags/cor-da-etiqueta";
+import { tagKey, vocabularyColors, type ColorsByTag } from "@/lib/tags/tag-color";
 
 export const COLORS_KEY = "cores-das-etiquetas";
 

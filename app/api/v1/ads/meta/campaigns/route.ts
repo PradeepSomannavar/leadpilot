@@ -5,9 +5,9 @@ import { z } from "zod";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { readReadCredential } from "@/lib/ad-platforms/credenciais-de-leitura";
+import { readReadCredential } from "@/lib/ad-platforms/read-credentials";
 import { readCampaigns, readInsights } from "@/lib/ad-platforms/meta/insights";
-import { buildCampaignTable } from "@/lib/ad-platforms/meta/tabela-de-campanhas";
+import { buildCampaignTable } from "@/lib/ad-platforms/meta/campaigns-table";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { failureResponse, noConnectionResponse } from "../_failure";

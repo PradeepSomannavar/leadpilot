@@ -38,7 +38,7 @@ function tabsOfRoute(route: string): string[] {
 }
 
 function labelInMenu(route: string): string | undefined {
-  const catalog = readFileSync(path.join(ROOT, "lib/navigation/catalogo.ts"), "utf8");
+  const catalog = readFileSync(path.join(ROOT, "lib/navigation/catalog.ts"), "utf8");
   return new RegExp(`href: "${route.replace(/\//g, "\\/")}",\\s*label: "([^"]+)"`).exec(catalog)?.[1];
 }
 

@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { translate } from "@/lib/i18n/dicionario";
-import type { SheetMatrix } from "@/lib/spreadsheet/ler-arquivo";
+import type { SheetMatrix } from "@/lib/spreadsheet/read-file";
 import {
   fieldFromHeader,
   centsFrom,
   readPriceTableSpreadsheet,
-} from "@/lib/price-table/planilha";
+} from "@/lib/price-table/spreadsheet";
 
 function spreadsheet(headers: string[], rows: string[][], rowNumbers?: number[]): SheetMatrix {
   return { headers, rows, rowNumbers };

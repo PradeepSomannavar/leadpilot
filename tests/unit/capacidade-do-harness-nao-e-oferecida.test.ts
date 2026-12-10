@@ -2,17 +2,17 @@ import { describe, expect, it } from "vitest";
 
 import { allTools } from "@/lib/mcp/tools";
 import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";
-import { joinCatalogWithHandlers } from "@/lib/mcp/tools/catalogo-servido";
+import { joinCatalogWithHandlers } from "@/lib/mcp/tools/catalog-servido";
 import {
   HARNESS_TOOLS,
   HARNESS_IDS,
   harnessReason,
-} from "@/lib/mcp/tools/ferramentas-do-harness";
+} from "@/lib/mcp/tools/harness-tools";
 import {
   automaticPackageCapabilities,
   criticalPackageCapabilities,
   type SelectableCapability,
-} from "@/lib/mcp/tools/selecao-por-pacote";
+} from "@/lib/mcp/tools/selection-by-package";
 import { BLOCKED_TOOL_IDS } from "@/lib/agent-engine/edge/crm/mcp-tools";
 
 

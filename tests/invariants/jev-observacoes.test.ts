@@ -6,7 +6,7 @@ import { QUERYING_TASK_STATES } from "@/lib/ai/decision/config";
 import {
   DEFAULT_JEV_OBSERVATION_RETENTION_DAYS,
   MIN_JEV_OBSERVATION_RETENTION_DAYS,
-} from "@/lib/retention/politica";
+} from "@/lib/retention/policy";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {

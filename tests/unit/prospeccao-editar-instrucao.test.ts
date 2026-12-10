@@ -16,7 +16,7 @@ import {
   MIN_BRIEFING_LENGTH,
   prospectingInputSchema,
 } from "@/lib/prospecting/schema";
-import { agentPreview } from "@/lib/prospecting/previa";
+import { agentPreview } from "@/lib/prospecting/preview";
 import {
   FREEZE_CONTACTED_BRIEFING_SQL,
   DROP_QUEUED_PREVIEWS_SQL,

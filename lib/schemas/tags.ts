@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { isValidTagColor, normalizeTagColor } from "@/lib/tags/cor-da-etiqueta";
+import { isValidTagColor, normalizeTagColor } from "@/lib/tags/tag-color";
 
 export const TAG_MAX = 60;
 

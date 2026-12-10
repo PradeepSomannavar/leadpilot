@@ -6,9 +6,9 @@ import {
   remoteToolMark,
   selectRemoteTool,
   removeOrphanedRemoteTools,
-} from "./escolha-do-editor";
+} from "./editor-choice";
 import { serverChoices, remoteChoices, readRemoteToolId, selectedServers, isToolIdAccepted, remoteToolId } from "./ids";
-import { accessToolName, modelFacingName, nameSlug } from "./agent/registro";
+import { accessToolName, modelFacingName, nameSlug } from "./agent/record";
 
 const S1 = "11111111-0000-4000-8000-000000000001";
 const S2 = "22222222-0000-4000-8000-000000000002";

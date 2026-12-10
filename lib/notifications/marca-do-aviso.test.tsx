@@ -8,7 +8,7 @@ vi.mock("./emit", () => ({ emitNotification: vi.fn() }));
 import { toast } from "sonner";
 
 import { deliverNotice } from "./deliver";
-import { ChannelMark, noticeAddresses } from "./marca-do-aviso";
+import { ChannelMark, noticeAddresses } from "./notice-branding";
 
 const CHANNEL_WITHOUT_ICON = "var(--color-text-muted)";
 

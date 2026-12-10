@@ -10,15 +10,15 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import { resolveProposalItems } from "@/lib/proposals/itens";
+import { resolveProposalItems } from "@/lib/proposals/items";
 import { organizationCurrency } from "@/lib/catalog/org-currency";
-import { resolveProposalDefaults } from "@/lib/proposals/padroes-da-organizacao";
-import { proposalCreateSchema } from "@/lib/schemas/propostas";
+import { resolveProposalDefaults } from "@/lib/proposals/organization-patterns";
+import { proposalCreateSchema } from "@/lib/schemas/proposals";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
-import { organizationTimeZone, addDaysInTimeZone } from "@/lib/proposals/data-no-fuso";
-import { ifProposalsDisabled } from "@/lib/proposals/porta";
+import { organizationTimeZone, addDaysInTimeZone } from "@/lib/proposals/date-in-time-zone";
+import { ifProposalsDisabled } from "@/lib/proposals/entry-point";
 
 export const dynamic = "force-dynamic";
 

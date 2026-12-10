@@ -142,7 +142,7 @@ async function ensureLead(
 }
 
 async function main(): Promise<void> {
-  const { crmScheduleFollowup } = await import("../lib/mcp/tools/retencao");
+  const { crmScheduleFollowup } = await import("../lib/mcp/tools/retention");
   const creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
   const orgId = creds.org_id;
 

@@ -28,7 +28,7 @@ import { isSupportedServiceProvider } from "@/lib/ai/points/service-providers";
 import { listSubscriptionModelsOrEmpty } from "@/lib/ai/catalog/subscription-templates";
 import { validateBinding } from "@/lib/ai/points/validate-binding";
 import { readEnvironment } from "@/lib/installation/environment";
-import { decideTranscription } from "@/lib/messaging/media/escada-de-transcricao";
+import { decideTranscription } from "@/lib/messaging/media/transcricao-ladder";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";

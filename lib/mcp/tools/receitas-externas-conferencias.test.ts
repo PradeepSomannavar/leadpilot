@@ -54,7 +54,7 @@ vi.mock("@/lib/audit", () => ({
 
 import { auditMcpToolCall } from "@/lib/mcp/audit";
 
-import { crmQueryRevenue } from "./receitas-externas";
+import { crmQueryRevenue } from "./external-recipes";
 
 const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const OTHER_ORG = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";

@@ -2,7 +2,7 @@
 import type pg from 'pg';
 
 import { DERIVATION_FINISHED, DERIVABLE_TYPES } from '@/lib/messaging/media/derivable';
-import { ISO_8601_ANCHOR } from '@/lib/messaging/media/leitura-adiada';
+import { ISO_8601_ANCHOR } from '@/lib/messaging/media/read-deferred';
 
 export interface PendingDerivableMedia {
   type: string;

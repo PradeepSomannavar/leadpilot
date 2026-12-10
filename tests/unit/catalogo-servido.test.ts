@@ -5,7 +5,7 @@ import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";
 import {
   joinCatalogWithHandlers,
   type DeclaredHandler,
-} from "@/lib/mcp/tools/catalogo-servido";
+} from "@/lib/mcp/tools/catalog-servido";
 
 const HANDLER_FAKE: DeclaredHandler = {
   name: "crm_fazer_algo",

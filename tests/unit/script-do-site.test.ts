@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { runInContext } from "node:vm";
 import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
-import { GOOGLE_CAPTURE_KEYS } from "@/lib/ad-platforms/google/metadados-da-campanha";
+import { GOOGLE_CAPTURE_KEYS } from "@/lib/ad-platforms/google/campaign-metadata";
 
 const source = readFileSync("public/rastreio/v1.js", "utf8");
 const windows: JSDOM[] = [];

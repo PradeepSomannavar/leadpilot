@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { periodExceedsCap } from "@/lib/reports/builder/janela";
+import { periodExceedsCap } from "@/lib/reports/builder/window";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";

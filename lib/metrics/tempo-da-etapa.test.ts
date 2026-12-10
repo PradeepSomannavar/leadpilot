@@ -7,7 +7,7 @@ import {
   hoursInStage,
   type MeasuredStage,
   type LeadUnderMeasurement,
-} from "./tempo-da-etapa";
+} from "./stage-time";
 
 const NOW = new Date("2026-10-03T12:00:00.000Z");
 

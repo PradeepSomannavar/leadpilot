@@ -66,7 +66,7 @@ vi.mock("@/lib/messaging/media/voice-transcode", () => ({
 }));
 
 import { GET } from "@/app/api/v1/messages/[id]/media/route";
-import { MEDIA_LINK_TTL_S } from "@/lib/messaging/media/link-temporario";
+import { MEDIA_LINK_TTL_S } from "@/lib/messaging/media/link-temporary";
 
 function ask(formato = "") {
   return GET(new Request(`https://app.example/api/v1/messages/${MESSAGE}/media${formato}`) as never, {

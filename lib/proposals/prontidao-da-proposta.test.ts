@@ -1,7 +1,7 @@
-// lib/proposals/prontidao-da-proposta.test.ts
+// lib/proposals/proposal-prontidao.test.ts
 import { describe, expect, it } from "vitest";
 
-import { buildReadinessInput, type ProposalForReadiness } from "./prontidao-da-proposta";
+import { buildReadinessInput, type ProposalForReadiness } from "./proposal-prontidao";
 
 const BASE: ProposalForReadiness = {
   contact_id: "contato-1",

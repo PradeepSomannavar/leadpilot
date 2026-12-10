@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # conferir-mapa.sh — warns when a menu screen is outside the skill map.
 #
-# Compares each NAV_CATALOG href (lib/navigation/catalogo.ts) against the
+# Compares each NAV_CATALOG href (lib/navigation/catalog.ts) against the
 # backtick references in the skill's references/mapa-da-interface.md,
 # and checks whether the map still uses the current menu name. WARNING
 # only, never fails: the product owner decides whether to make this blocking.

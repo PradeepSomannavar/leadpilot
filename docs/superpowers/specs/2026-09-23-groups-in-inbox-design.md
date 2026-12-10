@@ -139,7 +139,7 @@ as #1428 taught: WAHA responds 200 for an operation that did not happen), the ke
 | Ask | Behavior |
 |---|---|
 | AI agent (drain, dispatcher, response worker) | Jump. Already jumping today; wins explicit test |
-| STOP / opt-out detection (`lib/opt-out/deteccao.ts` on entry) | **Does not record `is_blocked`** in the group contact |
+| STOP / opt-out detection (`lib/opt-out/detection.ts` on entry) | **Does not record `is_blocked`** in the group contact |
 | Business/lead creation and post-entry effects (`lib/leads/pos-entrada.ts`) | Does not create |
 | Automation rules and outbound webhooks at `message.received` | They don't fire |
 | Follow-up (reactivity and return trigger), campaigns and routing | Ignore |

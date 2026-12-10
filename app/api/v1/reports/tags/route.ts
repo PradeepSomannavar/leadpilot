@@ -9,7 +9,7 @@ import { z } from "zod";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { CLOSED_STATUSES } from "@/lib/inbox/command-of-the-conversation";
-import { validTimeZone } from "@/lib/reports/atividades";
+import { validTimeZone } from "@/lib/reports/activities";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";

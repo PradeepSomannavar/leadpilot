@@ -5,7 +5,7 @@ import {
   nextStep,
   onboardingSummary,
   type StepContext,
-} from "@/lib/onboarding/passos";
+} from "@/lib/onboarding/steps";
 import type { OnboardingState } from "@/lib/schemas/onboarding";
 
 const WITHOUT_STORE: StepContext = { lojaLigada: false };

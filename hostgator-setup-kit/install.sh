@@ -2606,7 +2606,7 @@ fi
 # from show_recovery, which exists for those who stopped in the MIDDLE. Nothing is left
 # half done here: the config is saved and the stack is standing; the app needs to respond.
 if [ "${APP_SAUDAVEL:-0}" != 1 ]; then
-  # `tls_recusado` (lib/net/alcance.ts) = the app did not trust the certificate
+  # `tls_recusado` (lib/net/scope.ts) = the app did not trust the certificate
   # from its OWN domain. On a newly appointed domain it is the padlock that has
   # not yet come off (measured behind Coolify at 14/10/2026: the 1st request to
   # Let's Encrypt failed and the certificate came out ~3 min later). Telling people

@@ -1,7 +1,7 @@
-// lib/proposals/resumo-comercial.test.ts
+// lib/proposals/commercial-summary.test.ts
 import { describe, expect, it } from "vitest";
 
-import { generateCommercialSummary } from "./resumo-comercial";
+import { generateCommercialSummary } from "./commercial-summary";
 
 const BASE = {
   tituloProjeto: "Site catálogo de imóveis",

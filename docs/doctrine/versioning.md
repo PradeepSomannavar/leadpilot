@@ -163,7 +163,7 @@ cliente não recebia mensagem nenhuma: ele falava, e ninguém respondia.
 `impacto: minor` would invite back exactly the error this document exists to
 correct, because "minor" is the *answer*, and answering the answer is what you do when you don't
 if you have a question. `nada_mudou` can't be answered wrong by someone who knows what
-he did. The number starts from `BUMP_DO_IMPACTO`, at `lib/release/fragmento.ts`, and the ruler is
+he did. The number starts from `BUMP_DO_IMPACTO`, at `lib/release/fragment.ts`, and the ruler is
 trapped by value in the test on the side — inverting the table fails the CI.
 
 When `impacto: exige_acao`, the fragment also contains a block `## Requer atenção` with the

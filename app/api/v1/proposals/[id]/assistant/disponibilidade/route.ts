@@ -6,10 +6,10 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { env } from "@/lib/env";
 import { normalizeBudgetKey } from "@/lib/agent-engine/edge/llm/budget";
-import { availableAiBudget } from "@/lib/proposals/orcamento-de-ia-disponivel";
+import { availableAiBudget } from "@/lib/proposals/ai-available-budget";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { translate } from "@/lib/i18n/dicionario";
-import { ifProposalsDisabled } from "@/lib/proposals/porta";
+import { ifProposalsDisabled } from "@/lib/proposals/entry-point";
 
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };

@@ -10,7 +10,7 @@ import {
   messageWithRef,
   linkUtms,
   type TrackableLink,
-} from "@/lib/ad-platforms/tracking/contrato";
+} from "@/lib/ad-platforms/tracking/contract";
 import { isPublicPath } from "@/lib/auth/public-paths";
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn() } }));
 const link: TrackableLink = {

@@ -9,14 +9,14 @@ const mocks = vi.hoisted(() => ({
   error: vi.fn(),
 }));
 vi.mock("@/lib/prospecting/site-enrich", () => ({ enrichPendingSites: mocks.enriquecer }));
-vi.mock("@/lib/prospecting/previa-gerar", () => ({ generateCandidatePreview: mocks.gerar }));
+vi.mock("@/lib/prospecting/preview-generate", () => ({ generateCandidatePreview: mocks.gerar }));
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: mocks.warn, error: mocks.error, debug: vi.fn() },
 }));
 vi.mock("@/lib/prospecting/store", () => ({ withProspectingLock: mocks.withLock }));
 
-import { prepareCandidates, PREVIEW_CAP_PER_ROUND } from "./preparo";
+import { prepareCandidates, PREVIEW_CAP_PER_ROUND } from "./preparation";
 
 const ORG = "99999999-9999-4999-8999-999999999999";
 const AGENT = "55555555-5555-4555-8555-555555555555";

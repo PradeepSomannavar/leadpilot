@@ -6,8 +6,8 @@ import {
   suggestionRequest,
   suggestPipeline,
   type Generate,
-} from "@/lib/onboarding/sugerir-funil";
-import { DEFAULT_PACKAGE } from "@/lib/onboarding/pacotes-de-funil";
+} from "@/lib/onboarding/sugerir-pipeline";
+import { DEFAULT_PACKAGE } from "@/lib/onboarding/pipeline-packages";
 
 const CTX = { nome: "Clínica Bem Viver", oQueFaz: "Atendimento odontológico" };
 

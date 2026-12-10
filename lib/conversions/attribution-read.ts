@@ -1,7 +1,7 @@
 import {
   readGoogleIdentifiers,
   type GoogleIdentifiers,
-} from "@/lib/ad-platforms/google/identificadores";
+} from "@/lib/ad-platforms/google/identifiers";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { isKnownPlatform } from "@/lib/ad-platforms/registry";

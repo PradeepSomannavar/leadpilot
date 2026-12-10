@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { allocateNumber } from "./numeracao";
+import { allocateNumber } from "./numbering";
 
 function world(opts: { numero?: number; rpcError?: { message: string } | null; updateError?: { code?: string; message: string } | null; fuso?: string | null }) {
   const rpc = vi.fn(async () =>

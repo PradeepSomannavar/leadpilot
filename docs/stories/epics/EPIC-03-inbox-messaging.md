@@ -1579,7 +1579,7 @@ exposes:
   **or** cessation verb with **object of communication**. Free phrases block YES when the
   object is communication ("I don't want to receive it anymore", "take me off the list") — which 07 prohibited —,
   and DO NOT block when the object is something else ("stop the pain", "leave early"). Rule in
-  `lib/opt-out/deteccao.ts`, measurement at `tests/unit/opt-out-deteccao.test.ts`, context at PR #295.
+  `lib/opt-out/detection.ts`, measurement at `tests/unit/opt-out-deteccao.test.ts`, context at PR #295.
   **Why reversing is the right thing:** leaving 21 out of 33 actual orders ineffective is half
   expensive in a product that is sold as LGPD-native — opt-out is a right, not a UX preference.
 - **ADR-EPIC03-08**: Realtime channels named `{resource}-{scope_id}` (`inbox-{org}`, `messages-{conv}`, `typing-{conv}`).

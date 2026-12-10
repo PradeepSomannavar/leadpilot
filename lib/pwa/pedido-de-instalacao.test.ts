@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { requestInstallation, useInstallationRequest } from "./pedido-de-instalacao";
+import { requestInstallation, useInstallationRequest } from "./installation-request";
 
 function requestFake() {
   const event = new Event("beforeinstallprompt", { cancelable: true });

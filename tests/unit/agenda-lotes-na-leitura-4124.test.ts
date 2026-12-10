@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { calendarProtectionSupabase, calendarProtection } from "@/lib/calendar/protection-followup";
-import { IDS_PER_BATCH } from "@/lib/supabase/em-lotes";
+import { IDS_PER_BATCH } from "@/lib/supabase/in-batches";
 import { logger } from "@/lib/logger";
 
 const ORG = "11111111-1111-1111-1111-111111111111";

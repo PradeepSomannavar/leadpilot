@@ -4,11 +4,11 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { TOOL_CATALOG, fromDisabledModule } from "@/lib/mcp/tools/catalog";
-import { HARNESS_IDS } from "@/lib/mcp/tools/ferramentas-do-harness";
+import { HARNESS_IDS } from "@/lib/mcp/tools/harness-tools";
 import {
   TOOLS_PER_AGENT_CAP,
   requiredPackageSlots,
-} from "@/lib/mcp/tools/selecao-por-pacote";
+} from "@/lib/mcp/tools/selection-by-package";
 
 const SPEC_OF_AND_2_AND = join(process.cwd(), "tests/e2e/capacidades-do-agente.spec.ts");
 

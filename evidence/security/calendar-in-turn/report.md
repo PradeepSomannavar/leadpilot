@@ -12,7 +12,7 @@ Focused six-file production diff security review, immutable 17a67d3da..1adb4ee92
 - Inventory strategy: diff
 - Included paths: .
 - Excluded paths: none
-- Artifacts reviewed: lib/agent-engine/agent/opening/calendar-in-closing.ts, lib/agent-engine/agent/opening/checkpoint.ts, lib/agent-engine/agent/opening/ritual.ts, lib/agent-engine/agent/contact-appointments.ts, lib/agent-engine/agent/inbound-turn.ts, lib/mcp/tools/agendamento.ts, SECURITY.md, artifacts/agenda-diff-review.md, docs/testing/calendar-slots-and-closing.md
+- Artifacts reviewed: lib/agent-engine/agent/opening/calendar-in-closing.ts, lib/agent-engine/agent/opening/checkpoint.ts, lib/agent-engine/agent/opening/ritual.ts, lib/agent-engine/agent/contact-appointments.ts, lib/agent-engine/agent/inbound-turn.ts, lib/mcp/tools/appointment.ts, SECURITY.md, artifacts/agenda-diff-review.md, docs/testing/calendar-slots-and-closing.md
 
 Limitations and exclusions:
 - Only the immutable six-file production diff and relevant dependencies were reviewed.
@@ -72,4 +72,4 @@ No reportable findings survived the canonical discovery, validation, and reporta
 | lib/agent-engine/agent/opening/ritual.ts | not recorded | No issue found | Existing same-contact appointment block receives precedence text. No new record source or output channel; appointment titles are still data. Evidence: artifacts/agenda-diff-review.md |
 | lib/agent-engine/agent/contact-appointments.ts | not recorded | No issue found | SQL keeps organization_id=$1 AND contact_id=$2, non-cancelled/current end filter, limit 6. Formatter adds validated local labels/ISO offsets, conserves instants and existing meeting-link readiness rule. Evidence: artifacts/agenda-diff-review.md |
 | lib/agent-engine/agent/inbound-turn.ts | not recorded | No issue found | Complete result tape remains same turn; existing pruning retained; closing call has no tools. Fresh read uses job tenant/contact, preview skips it, read failure is caught after send instead of causing replay. Native insertCheckpoint remains tenant/contact scoped. Evidence: artifacts/agenda-diff-review.md |
-| lib/mcp/tools/agendamento.ts | not recorded | No issue found | Only adds local labels to existing result payloads. Existing list guard refuses foreign contact/lead in a conversation; organizationId comes from trusted context. Writer actor/role/scope/idempotency/source checks and human outcome confirmation unchanged. Evidence: artifacts/agenda-diff-review.md |
+| lib/mcp/tools/appointment.ts | not recorded | No issue found | Only adds local labels to existing result payloads. Existing list guard refuses foreign contact/lead in a conversation; organizationId comes from trusted context. Writer actor/role/scope/idempotency/source checks and human outcome confirmation unchanged. Evidence: artifacts/agenda-diff-review.md |

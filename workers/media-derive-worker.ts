@@ -37,7 +37,7 @@ import {
   decideTranscription,
   type TranscriptionDecision,
   type TranscriptionOrigin,
-} from "@/lib/messaging/media/escada-de-transcricao";
+} from "@/lib/messaging/media/transcricao-ladder";
 import { TranscriptionTooLargeError, type TranscriptionProvider } from "@/lib/messaging/media/transcription";
 import { logger } from "@/lib/logger";
 import { validateProviderModelPair } from "@/lib/ai/pair-provider-template";

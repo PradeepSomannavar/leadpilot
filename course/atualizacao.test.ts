@@ -91,7 +91,7 @@ describe("course planning against real Git objects", () => {
     expect(planLocal.pendencias_nao_mapeadas).toEqual([]);
   });
 
-  it.each(["components/ui/button.tsx", "lib/navigation/catalogo.ts", "app/api/v1/agenda/route.ts", "app/layout.tsx", "supabase/baseline.sql"])("%s does not silence any module", (file) => {
+  it.each(["components/ui/button.tsx", "lib/navigation/catalog.ts", "app/api/v1/agenda/route.ts", "app/layout.tsx", "supabase/baseline.sql"])("%s does not silence any module", (file) => {
     const f = fixture();
     f.publicar(); f.escrever(file, "mudança compartilhada\n"); f.salvar();
     const planLocal = f.planejar();

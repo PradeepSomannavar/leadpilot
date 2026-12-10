@@ -19,7 +19,7 @@ vi.mock("@/lib/leads/lead-creation", () => ({
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
 const createTaskInternal = vi.fn(async (..._a: unknown[]) => ({ ok: true, tarefa_id: "tarefa-1", assigned_to: "vendedor-1" }));
-vi.mock("@/lib/tasks/criar-tarefa", () => ({
+vi.mock("@/lib/tasks/create-task", () => ({
   createInternalTask: (...a: unknown[]) => createTaskInternal(...a),
 }));
 

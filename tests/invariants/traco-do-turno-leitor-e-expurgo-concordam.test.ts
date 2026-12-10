@@ -3,7 +3,7 @@ import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { TRACE_COLUMNS, traceReceipt } from "@/lib/agent-engine/agent/trace-receipt";
-import { readWindow } from "@/lib/retention/janela-do-traco";
+import { readWindow } from "@/lib/retention/trace-window";
 
 if (!process.env.TEST_DB_CONTAINER) throw new Error("Rode por pnpm test:db no banco efêmero.");
 const pool = new pg.Pool({

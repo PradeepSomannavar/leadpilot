@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { isoDateInTimeZone, yearInTimeZone, addDaysInTimeZone, organizationTimeZone } from "./data-no-fuso";
+import { isoDateInTimeZone, yearInTimeZone, addDaysInTimeZone, organizationTimeZone } from "./date-in-time-zone";
 
 describe("dataIsoNoFuso (pura)", () => {
   it("23h59 of 31/12 in UTC still é 01/01 in Lisboa (mesma virada of ano, fuso diferente)", () => {

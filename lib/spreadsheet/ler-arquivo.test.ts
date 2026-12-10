@@ -1,7 +1,7 @@
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 
-import { IMPORT_MAX_DATA_ROWS, parseImportFile } from "@/lib/spreadsheet/ler-arquivo";
+import { IMPORT_MAX_DATA_ROWS, parseImportFile } from "@/lib/spreadsheet/read-file";
 
 function csv(text: string): ArrayBuffer {
   const b = new TextEncoder().encode(text);

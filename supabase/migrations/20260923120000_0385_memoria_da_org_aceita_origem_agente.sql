@@ -1,7 +1,7 @@
 -- 0385 — a memória da organização aceita a origem 'agent'.
 --
 -- ─── O defeito ──────────────────────────────────────────────────────────────
--- A ferramenta MCP `crm_save_org_memory` (lib/mcp/tools/evolucao.ts) grava em
+-- A ferramenta MCP `crm_save_org_memory` (lib/mcp/tools/evolution.ts) grava em
 -- `org_memory_entries` com `source = 'agent'`, e a descrição dela promete isso
 -- ao modelo ("nasce com origem 'agent' para o humano distinguir o que a IA
 -- anotou"). Mas o CHECK da coluna, desde a 0067, só aceita `manual` e

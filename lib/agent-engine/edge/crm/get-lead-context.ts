@@ -5,7 +5,7 @@ import { deriveLgpdFromContact, type LgpdInput } from '../../guardrails/lgpd/leg
 import { localIsoWithOffset } from '@/lib/time/agora';
 import { logger } from '@/lib/logger';
 import { contactName } from '@/lib/contacts/contact-label';
-import { readGroupSender } from '@/lib/messaging/remetente-de-grupo';
+import { readGroupSender } from '@/lib/messaging/group-sender';
 
 
 import { senderFirstName } from '@/lib/inbox/name-in-bubble';

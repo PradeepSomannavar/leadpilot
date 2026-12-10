@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readGroupSender, senderLabel } from "./remetente-de-grupo";
+import { readGroupSender, senderLabel } from "./group-sender";
 
 describe("remetente de grupo", () => {
   it("lê o remetente gravado em metadata.group_sender", () => {

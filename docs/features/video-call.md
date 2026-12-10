@@ -129,9 +129,9 @@ pass through Zod again.
 
 ## Where it appears to the server owner
 
-`lib/optional-features/catalogo.ts` — line **Video Call (Jitsi Meet)**,
+`lib/optional-features/catalog.ts` — line **Video Call (Jitsi Meet)**,
 level `servidor`, next to "Voice call by WhatsApp". Turned off by
-pattern; `lib/optional-features/estado.ts` marks as on when
+pattern; `lib/optional-features/state.ts` marks as on when
 `JITSI_SERVER_URL` resolves to an origin `http(s)`. The same value that connects the
 button is what the Optional Features screen shows, so there is no way to both
 screens disagree.

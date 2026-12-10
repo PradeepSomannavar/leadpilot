@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
 import { calendarSettingsSchema } from "@/lib/schemas/settings";
 import { logger } from "@/lib/logger";
-import { IDS_PER_BATCH } from "@/lib/supabase/em-lotes";
+import { IDS_PER_BATCH } from "@/lib/supabase/in-batches";
 
 export interface ProtectedAppointment {
   id: string;

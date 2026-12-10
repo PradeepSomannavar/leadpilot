@@ -92,7 +92,7 @@ describe("#2591 — slice 2: notice to seller owner", () => {
         order: { organizationId: string; atribuirA: unknown; contactId: string | null; origem: string },
       ) => ({ ok: true as const, tarefa_id: "tarefa-1", assigned_to: "u-a" }),
     );
-    vi.doMock("@/lib/tasks/criar-tarefa", () => ({ createInternalTask: createTaskInternal }));
+    vi.doMock("@/lib/tasks/create-task", () => ({ createInternalTask: createTaskInternal }));
 
     const rows: Record<string, Array<Record<string, unknown>>> = {
       contacts: [{ id: "contato-1", organization_id: "org-1", carteira_user_id: "u-a", name: "Client" }],
@@ -118,7 +118,7 @@ describe("#2591 — slice 2: notice to seller owner", () => {
     const orderLocal = createTaskInternal.mock.calls[0]![1];
     expect(orderLocal.atribuirA).toEqual({ usuario_id: "u-a" });
     expect(orderLocal.contactId).toBe("contato-1");
-    vi.doUnmock("@/lib/tasks/criar-tarefa");
+    vi.doUnmock("@/lib/tasks/create-task");
     vi.doUnmock("@/lib/supabase/admin");
     vi.resetModules();
   });
@@ -127,7 +127,7 @@ describe("#2591 — slice 2: notice to seller owner", () => {
 describe("#2591 — slice 2: owner who left the team does not receive notice (rule 5)", () => {
   it("with the owner revoked, the handler does not create a task", async () => {
     const createTaskInternal = vi.fn(async () => ({ ok: true as const, tarefa_id: "t", assigned_to: "u-a" }));
-    vi.doMock("@/lib/tasks/criar-tarefa", () => ({ createInternalTask: createTaskInternal }));
+    vi.doMock("@/lib/tasks/create-task", () => ({ createInternalTask: createTaskInternal }));
     const rows: Record<string, Array<Record<string, unknown>>> = {
       contacts: [{ id: "contato-1", organization_id: "org-1", carteira_user_id: "u-a", name: "Client" }],
       conversations: [{ id: "conv-1", organization_id: "org-1", assigned_to_user_id: "u-b" }],
@@ -144,7 +144,7 @@ describe("#2591 — slice 2: owner who left the team does not receive notice (ru
     const r = await noticeToOwnerOfPortfolio.handle(event());
     expect(r.status).toBe("skipped");
     expect(createTaskInternal).not.toHaveBeenCalled();
-    vi.doUnmock("@/lib/tasks/criar-tarefa");
+    vi.doUnmock("@/lib/tasks/create-task");
     vi.doUnmock("@/lib/supabase/admin");
     vi.resetModules();
   });

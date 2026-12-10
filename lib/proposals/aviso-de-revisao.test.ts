@@ -1,4 +1,4 @@
-// lib/proposals/aviso-de-revisao.test.ts
+// lib/proposals/review-notice.test.ts
 import { describe, expect, it } from "vitest";
 
 import {
@@ -6,7 +6,7 @@ import {
   notifyProposalNeedsReview,
   resolveReviewNoticeIfReadyOrClosed,
   noticeTitle,
-} from "./aviso-de-revisao";
+} from "./review-notice";
 
 interface Opts {
   avisoAbertoExistente?: boolean;

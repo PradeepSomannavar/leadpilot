@@ -1,5 +1,5 @@
 
-import { normalizeText } from "@/lib/opt-out/deteccao";
+import { normalizeText } from "@/lib/opt-out/detection";
 import { recordedRejection } from "@/lib/lgpd/rejection-recorded";
 
 

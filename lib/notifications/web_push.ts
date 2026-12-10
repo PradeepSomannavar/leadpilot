@@ -5,9 +5,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
 import { env } from "@/lib/env";
 import { isVapidReady, publicVapidKey, vapidSubject } from "./vapid";
-import { isKnownPushService } from "./servicos-de-push";
+import { isKnownPushService } from "./push-services";
 import type { PushPayload } from "./push_payload";
-import { readLockScreen, redactForLockScreen } from "./tela-bloqueada";
+import { readLockScreen, redactForLockScreen } from "./lock-screen";
 
 type Admin = ReturnType<typeof createAdminClient>;
 

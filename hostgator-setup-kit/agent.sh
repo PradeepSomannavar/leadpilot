@@ -300,7 +300,7 @@ if [ -n "$LATEST_TAG" ] && [ "$LATEST_TAG" != "$CURRENT" ]; then
   # `[` and `]`, and escaping that in awk is where it goes wrong. Installation
   # outside of release (CURRENT is a SHA) never works, it ends up in the entire cut
   # file, and the app declares that it did not reach it. KEEP on a single physical
-  # line: `lib/release/cabe-na-tela.ts` reads the ceiling AND `-v cur=` from here by
+  # line: `lib/release/fits-in-screen.ts` reads the ceiling AND `-v cur=` from here by
   # single-line regex and EXPLODES if it is broken. There are two readers, with
   # different actors — the test charged by the PR AUTHOR
   # (tests/unit/changelog-cabe-na-tela-da-vps.test.ts) and the one charged by the HOUSE (pnpm

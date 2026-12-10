@@ -9,7 +9,7 @@ import pg from "pg";
 import { z } from "zod";
 
 import { waitForReveal } from "../e2e/helpers/test";
-import { isKnownPushService } from "../../lib/notifications/servicos-de-push";
+import { isKnownPushService } from "../../lib/notifications/push-services";
 
 const NAMES = ["dossie", "inbox", "pausa", "assinatura", "avisos", "ack"] as const;
 type Name = (typeof NAMES)[number];

@@ -7,7 +7,7 @@ vi.mock("@/lib/audit", () => ({
   audit: vi.fn(),
 }));
 
-vi.mock("@/lib/prospecting/provedor", () => ({
+vi.mock("@/lib/prospecting/provider-dispatcher", () => ({
   organizationProvider: vi.fn(),
   providerRequiresOrganizationCredential: vi.fn(async () => true),
   validateOrganizationCredential: vi.fn(),
@@ -18,7 +18,7 @@ vi.mock("@/lib/webhooks/secrets", () => ({
   encryptWebhookSecret: vi.fn(async () => "CHAVE"),
 }));
 
-import { organizationProvider } from "@/lib/prospecting/provedor";
+import { organizationProvider } from "@/lib/prospecting/provider-dispatcher";
 
 const ORG = "00000000-0000-4000-8000-000000000001";
 const CAMP = "00000000-0000-4000-8000-000000000002";

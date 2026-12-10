@@ -16,8 +16,8 @@ import {
   STATE_LABEL,
   featureState,
   type FeatureState,
-} from "@/lib/optional-features/catalogo";
-import { detectServer } from "@/lib/optional-features/estado";
+} from "@/lib/optional-features/catalog";
+import { detectServer } from "@/lib/optional-features/state";
 
 import { BehaviorForm, ModulesForm } from "./_form";
 import { AiTemplateForm } from "./_ai-template";

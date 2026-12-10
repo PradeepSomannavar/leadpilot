@@ -9,7 +9,7 @@ import {
   sniffType,
   MAX_PHOTO_SIZE,
 } from "@/lib/catalog/photos";
-import { assertSafeMediaUrl } from "@/lib/messaging/media/url-de-midia-externa";
+import { assertSafeMediaUrl } from "@/lib/messaging/media/external-media-url";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 

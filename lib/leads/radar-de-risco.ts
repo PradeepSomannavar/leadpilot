@@ -1,5 +1,5 @@
 import { calendarProtectionSupabase, type CalendarProtection } from "@/lib/calendar/protection-followup";
-import { fetchInBatches } from "@/lib/supabase/em-lotes";
+import { fetchInBatches } from "@/lib/supabase/in-batches";
 import type { Role } from "@/lib/auth/types";
 
 import type { SupabaseClient } from "@supabase/supabase-js";

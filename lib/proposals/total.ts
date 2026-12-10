@@ -1,5 +1,5 @@
 // lib/proposals/total.ts
-import type { ProposalItemInput } from "./tipos";
+import type { ProposalItemInput } from "./types";
 
 
 export function calculateTotal(items: readonly ProposalItemInput[]): number {

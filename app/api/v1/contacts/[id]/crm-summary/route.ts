@@ -2,7 +2,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { readMessageAd, readContactAd, sameAd } from "@/lib/leads/ad-attribution";
 import { prospectEnrichmentSchema } from "@/lib/prospecting/schema";
-import { readPersonalization } from "@/lib/prospecting/personalizar";
+import { readPersonalization } from "@/lib/prospecting/customize";
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 

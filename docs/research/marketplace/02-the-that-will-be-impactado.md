@@ -652,7 +652,7 @@ entra: the ceiling is what betrays growth."*
 **2. `verify` → `test:unit`.** Two concrete pitfalls:
 
 - **`navegacao-completude.test.ts`** (`tests/unit/navegacao-completude.test.ts:71-74`): full screen
-  new in `app/app/**` fails if not in `lib/navigation/catalogo.ts` or in
+  new in `app/app/**` fails if not in `lib/navigation/catalog.ts` or in
   `NAV_ALLOWLIST` **with justification ≥ 20 characters** (`:108-114`, `motivo.trim().length < 20`). A screen
   `/app/marketplace` or `/app/extensions/vitrine` **fail**. Automatic exception: directories
   `[…]` are skipped (`:55-56`), so `/app/extensions/[id]` is already exempt.

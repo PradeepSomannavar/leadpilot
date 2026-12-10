@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { mirrorRejectedNotice, type MirrorReason } from "@/lib/agent-engine/edge/crm/move-lead-stage";
 import { isStageNotice, stageNoticeTitle } from "@/lib/leads/stage-notice";
 import { IDIOMAS } from "@/lib/i18n/idiomas";
-import { sniffAudio, noticeSound, newSounds } from "@/lib/notifications/sons-da-org";
+import { sniffAudio, noticeSound, newSounds } from "@/lib/notifications/org-sounds";
 
 const bytes = (...parts: (string | number[])[]) =>
   new Uint8Array(parts.flatMap((p) => (typeof p === "string" ? [...p].map((c) => c.charCodeAt(0)) : p)).concat(Array(16).fill(0)));

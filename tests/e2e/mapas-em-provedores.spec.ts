@@ -3,7 +3,7 @@ import * as path from "node:path";
 
 import { expect, test } from "./helpers/test";
 import { generateTotp, msUntilNextTotpWindow } from "./utils/totp";
-import { locationBody } from "../../lib/messaging/localizacao";
+import { locationBody } from "../../lib/messaging/location";
 import { openConversation, admin, capture, creds, insertQaRecord, login, recordQaEvidence } from "./qa-l12-comum";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");

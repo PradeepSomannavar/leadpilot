@@ -10,7 +10,7 @@ import {
   pruneHistory,
   type PruneDb,
 } from "@/app/api/v1/cron/data-retention/route";
-import { MIN_MEDIA_RETENTION_DAYS } from "@/lib/retention/politica";
+import { MIN_MEDIA_RETENTION_DAYS } from "@/lib/retention/policy";
 
 const ROOT = process.cwd();
 const MIGRATION = join(

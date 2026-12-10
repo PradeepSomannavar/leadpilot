@@ -11,9 +11,9 @@ import {
   DEFAULT_AI_TELEMETRY_RETENTION_DAYS,
   MIN_AI_TELEMETRY_RETENTION_DAYS,
   parseRetention,
-} from "@/lib/retention/politica";
+} from "@/lib/retention/policy";
 import { createClient } from "@/lib/supabase/server";
-import { isoDay, readWindow } from "@/lib/retention/janela-do-traco";
+import { isoDay, readWindow } from "@/lib/retention/trace-window";
 import {
   TRACE_COLUMNS,
   MAX_LIMIT,

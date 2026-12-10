@@ -12,10 +12,10 @@ import { agentNames } from "@/lib/users/nome-do-atendente";
 
 
 
-vi.mock("@/lib/messaging/nome-do-agente-de-ia", () => ({
+vi.mock("@/lib/messaging/name-ai-agent", () => ({
   aiAgentName: vi.fn(async () => "Bia da Locação"),
 }));
-import { aiAgentName } from "@/lib/messaging/nome-do-agente-de-ia";
+import { aiAgentName } from "@/lib/messaging/name-ai-agent";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CONV = "22222222-2222-4222-8222-222222222222";

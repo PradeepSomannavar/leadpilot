@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { decideRouting, type RoutingCandidate } from "@/lib/routing/decide";
+import { decideRouting, type RoutingCandidate } from "@/lib/routing/decides";
 import {
   readAiWait,
   readAiQualification,
@@ -8,7 +8,7 @@ import {
   qualificationInProgress,
   mutedNow,
   type ConversationToQualify,
-} from "@/lib/routing/qualificacao-da-ia";
+} from "@/lib/routing/ai-qualification";
 import {
   channelRoutingPatchSchema,
   MAX_AI_WAIT_MINUTES,

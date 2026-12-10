@@ -10,7 +10,7 @@ import {
   CAPABILITY_PORT,
   capabilityDestination,
 } from "@/lib/extensions/capabilities";
-import { NAV_CATALOG } from "@/lib/navigation/catalogo";
+import { NAV_CATALOG } from "@/lib/navigation/catalog";
 
 const ROOT = join(__dirname, "..", "..");
 const ROUTE_OPEN = join(ROOT, "app", "api", "v1", "extensions", "[id]", "open", "route.ts");

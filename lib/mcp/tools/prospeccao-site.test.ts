@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CHECKLIST_LABELS, candidateStrategy } from "@/lib/prospecting/estrategia-site";
+import { CHECKLIST_LABELS, candidateStrategy } from "@/lib/prospecting/strategy-site";
 import { describeProblem, type SiteEnrichment } from "@/lib/prospecting/site-classify";
 
 import type { McpContext } from "../types";
@@ -11,7 +11,7 @@ import {
   buildSiteAnalysis,
   dateInDdMmYyyy,
   type AnalysisResult,
-} from "./prospeccao-site";
+} from "./prospecting-site";
 
 
 const tool = {

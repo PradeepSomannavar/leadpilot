@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { AgentInboxItem } from "@/hooks/ai/useAgentInbox";
 import { apiClient } from "@/lib/api/client";
 import { playSound } from "@/lib/notifications/sounds";
-import { DEFAULT_SOUND, newSounds, type SoundType } from "@/lib/notifications/sons-da-org";
+import { DEFAULT_SOUND, newSounds, type SoundType } from "@/lib/notifications/org-sounds";
 
 type SoundUrls = Record<SoundType, string | null>;
 

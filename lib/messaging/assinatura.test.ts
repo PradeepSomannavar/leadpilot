@@ -5,7 +5,7 @@ import {
   capitalizeInitials,
   signatureConfig,
   signatureLine,
-} from "./assinatura";
+} from "./subscription";
 
 describe("configAssinatura", () => {
   it("degenera para tudo desligado quando não há settings (adição não muda instalação existente)", () => {
@@ -81,7 +81,7 @@ describe("aplicarAssinatura", () => {
   });
 });
 describe("semAssinatura — a volta do que aplicarAssinatura pôs (#2079)", async () => {
-  const { withoutSignature: withoutSignature } = await import("./assinatura");
+  const { withoutSignature: withoutSignature } = await import("./subscription");
 
   it("tira exatamente a linha que a assinatura pôs, para IA e humano", () => {
     const cfg = signatureConfig({ assinatura_mensagens: { humanos: true, ia: true, nome_ia: "Bia" } });

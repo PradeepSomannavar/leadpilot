@@ -7,7 +7,7 @@ import {
 } from "@/lib/ai/agents/capabilities-padrao";
 import { BLOCKED_TOOL_IDS } from "@/lib/agent-engine/edge/crm/mcp-tools";
 import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";
-import { TOOLS_PER_AGENT_CAP, packageState } from "@/lib/mcp/tools/selecao-por-pacote";
+import { TOOLS_PER_AGENT_CAP, packageState } from "@/lib/mcp/tools/selection-by-package";
 
 const IDS = defaultOnboardingCapabilities();
 const CATALOG = catalogWithHandler();

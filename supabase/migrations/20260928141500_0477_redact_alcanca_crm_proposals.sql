@@ -17,7 +17,7 @@
 --   briefing_json      — insumo estruturado do briefing (0472): descreve
 --                        o que o CLIENTE disse sobre o próprio negócio.
 --   resumo_comercial   — texto gerado na emissão a partir do briefing e do
---                        nome do destinatário (lib/proposals/resumo-comercial.ts).
+--                        nome do destinatário (lib/proposals/commercial-summary.ts).
 -- `template_slug_sugerido` NÃO entra: é o slug de um MODELO da plataforma ou
 -- da empresa, nunca dado do contato.
 --

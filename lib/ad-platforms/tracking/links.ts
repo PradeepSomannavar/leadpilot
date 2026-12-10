@@ -1,11 +1,11 @@
 import { logger } from "@/lib/logger";
-import { messageWithRef, linkUtms, type TrackableLink, type LinkMetrics } from "./contrato";
-export type { TrackableLink } from "./contrato";
+import { messageWithRef, linkUtms, type TrackableLink, type LinkMetrics } from "./contract";
+export type { TrackableLink } from "./contract";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { createClickRef } from "../captura-de-clique";
-import { readGoogleIdentifiers } from "../google/identificadores";
-import { normalizeGoogleMetadata } from "../google/metadados-da-campanha";
-import { textWithoutRef, whatsAppUrl } from "../pagina-de-captura";
+import { createClickRef } from "../click-capture";
+import { readGoogleIdentifiers } from "../google/identifiers";
+import { normalizeGoogleMetadata } from "../google/campaign-metadata";
+import { textWithoutRef, whatsAppUrl } from "../capture-page";
 
 export async function listLinks(admin: SupabaseClient, org: string): Promise<TrackableLink[]> {
   const { data, error } = await admin

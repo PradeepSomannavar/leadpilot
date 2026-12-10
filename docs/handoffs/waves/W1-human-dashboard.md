@@ -48,7 +48,7 @@ Add the fields to the response: `rotulo`, `explicacao`, `o_que_toca`, `risco`, `
 
 `app/app/ai/agents/[id]/_components/ToolPicker.tsx` — reconstrua.
 
-- **Default path:** the 6 packages from `lib/mcp/tools/pacotes.ts`, each with label, explanation and
+- **Default path:** the 6 packages from `lib/mcp/tools/packages.ts`, each with label, explanation and
 capacity count. Linking a package turns on its capabilities.
 - **`entraPorPacote()` it is law:** risk capacity `critico` is **never** turned on per package. To connect
 "Answer and reply" cannot alone give the agent the right to send a message from WhatsApp

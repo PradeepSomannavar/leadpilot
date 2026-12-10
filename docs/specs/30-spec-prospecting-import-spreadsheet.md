@@ -66,7 +66,7 @@ values($1,$2,$3,$4,$5) on conflict do nothing
 
 | reader | reads | consequence for the spreadsheet |
 |---|---|---|
-| `opcoesDoPreparo(c.search)` (`lib/prospecting/opcoes-do-preparo.ts`) | `avaliar_site`, `gerar_previa` | gravar as duas chaves na campanha importada |
+| `opcoesDoPreparo(c.search)` (`lib/prospecting/preparation-options.ts`) | `avaliar_site`, `gerar_previa` | gravar as duas chaves na campanha importada |
 | `previa-gerar.ts:91` | `search.niche ?? data.category` | ask for "public or segment" when importing |
 | `agent-chat.ts:206` | `campaign.search` integer, as configuration wizard context | `origem: "planilha"` arrives at the assistant without change |
 | `agent-chat.ts:162`, `agent-session.ts:114`, `activateCampaign` (`store.ts:670`) | exigem `search_status='succeeded'` | campanha importada nasce `succeeded` |
@@ -109,11 +109,11 @@ automatic column mapping, refused row reporting and the rest of the mat unchange
 
 ### 3.1 Neutral reader (refactor without behavior change)
 
-- Move `parseImportFile`, `isCsvFilename`, `isXlsxFilename`, `IMPORT_MAX_BYTES` and the XLSX reader from `lib/crm-b2b/spreadsheet.ts` to **`lib/spreadsheet/ler-arquivo.ts`**.
+- Move `parseImportFile`, `isCsvFilename`, `isXlsxFilename`, `IMPORT_MAX_BYTES` and the XLSX reader from `lib/crm-b2b/spreadsheet.ts` to **`lib/spreadsheet/read-file.ts`**.
 - `lib/crm-b2b/spreadsheet.ts` starts **re-exporting** (maintains `suggestColumnMapping`/`applyMapping`, which are from the B2B domain). `lib/crm-b2b/spreadsheet.test.ts` remains green without editing.
 - The line ceiling becomes a parameter (`maxLinhas`, default 2,000 = current behavior).
 
-### 3.2 Domain: `lib/prospecting/planilha.ts`
+### 3.2 Domain: `lib/prospecting/spreadsheet.ts`
 
 ```ts
 export const PLANILHA_MAX_LINHAS = 500;          // 10 dias no teto de 50/dia
@@ -125,7 +125,7 @@ export function lerPlanilhaDeProspeccao(sheet: SheetMatrix):
 ```
 
 > **Changes after reviewing #3724:** the candidate uploads the **spreadsheet line** and each refusal
-> carries the reason **code** (`lib/prospecting/importacao-previa.ts`). Without both, the preview will not
+> carries the reason **code** (`lib/prospecting/import-preview.ts`). Without both, the preview will not
 > can tell *which* Excel line is already a CRM contact or group refusals by reason.
 
 Recognized columns (comparison without accent and without box, same pattern as `lib/leads/spreadsheet.ts`;
@@ -249,8 +249,8 @@ qualified.” Change this to "A business on the campaign list is not yet a quali
 
 | test | proof | sabotage that needs to turn you red |
 |---|---|---|
-| `lib/spreadsheet/ler-arquivo.test.ts` (+ `crm-b2b/spreadsheet.test.ts` unchanged) | the refactor doesn't change CSV/XLSX/zip-bomba | change the XML ceiling |
-| `lib/prospecting/planilha.test.ts` | nicknames pt/es, telephone number 10/11 digits/+351, repeated in the file, no name, > 500 lines, missing columns | accept phone `null`; do not refuse the repeated |
+| `lib/spreadsheet/read-file.test.ts` (+ `crm-b2b/spreadsheet.test.ts` unchanged) | the refactor doesn't change CSV/XLSX/zip-bomba | change the XML ceiling |
+| `lib/prospecting/spreadsheet.test.ts` | nicknames pt/es, telephone number 10/11 digits/+351, repeated in the file, no name, > 500 lines, missing columns | accept phone `null`; do not refuse the repeated |
 | `lib/prospecting/schema.test.ts` (or the existing `telefone-estrangeiro.test.ts`) | `normalizeProspectPhone` exported with the same ruler | — |
 | `app/api/v1/prospecting/importar/route.test.ts` | 401 no session; 403 for `manager`; bearer refused; `requireSupportWrite`; 422 file; even `request_id` returns the same campaign; `audit` called once without file name | remove the `organization_id` filter |
 | isolation invariant (2 tenants) | org A's spreadsheet does not create a candidate in B; phone that is already a candidate in B **enters** in A | — |
@@ -307,7 +307,7 @@ The list of alternatives is below.
 - **Release:** fragment `.changes/prospeccao-por-planilha.md` with `capacidade_nova`.
 - **Suggested PR slices:**
   1. Reader refactor to `lib/spreadsheet/` + `normalizeProspectPhone` exported (no new behavior).
-  2. `lib/prospecting/planilha.ts` + `gravarCandidatos` comum + rota + testes + invariantes.
+  2. `lib/prospecting/spreadsheet.ts` + `gravarCandidatos` comum + rota + testes + invariantes.
   3. Screen, i18n, downloadable model, doc, map, E2E and evidence.
 
 ## 9. Not measured

@@ -7,7 +7,7 @@ import {
   visibleFields,
   declaredConditions,
   showWhenSchema,
-} from "@/lib/schemas/mostrar-quando";
+} from "@/lib/schemas/show-when";
 import { customFieldSchema, pipelineConfigPatchSchema } from "@/lib/schemas/settings";
 
 const TYPE = "tipo_servico";

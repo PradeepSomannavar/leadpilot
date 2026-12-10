@@ -25,7 +25,7 @@
 
     { "id": "rota", "lane": "borda", "col": 2, "type": "api", "label": "GET/POST /api/v1/cron/data-retention", "sublabel": "Bearer fail-closed; só relógio e laço — não decide o que é podável" },
 
-    { "id": "politica", "lane": "regra", "col": 1, "type": "service", "label": "lib/retention/politica.ts", "sublabel": "parseRetention — lixo vira padrão COM aviso; nunca lança (env.ts derrubaria o app)" },
+    { "id": "politica", "lane": "regra", "col": 1, "type": "service", "label": "lib/retention/policy.ts", "sublabel": "parseRetention — lixo vira padrão COM aviso; nunca lança (env.ts derrubaria o app)" },
     { "id": "podar", "lane": "regra", "col": 2, "type": "service", "label": "pruneHistory() — lotes de 1000, teto de 20", "sublabel": "para no lote incompleto; declara fila_tem_resto quando sobrou trabalho" },
     { "id": "efeito", "lane": "regra", "col": 3, "type": "service", "label": "hadEffect()", "sublabel": "rodada que não apagou nada não ocupa linha de auditoria" },
 

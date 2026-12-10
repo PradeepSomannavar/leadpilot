@@ -4,7 +4,7 @@ import {
   savePreview,
   validPreview,
   type SavedPreview,
-} from "@/lib/prospecting/previa";
+} from "@/lib/prospecting/preview";
 import type { SiteEnrichment } from "@/lib/prospecting/site-classify";
 
 const ORG = "99999999-9999-4999-8999-999999999999";

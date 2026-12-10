@@ -8,7 +8,7 @@ import {
   noticeText,
   type NoticeReason as MotivoDaFrase,
 } from "@/lib/escalation/notice-on-lead";
-import { startsWithOptOutWord } from "@/lib/opt-out/deteccao";
+import { startsWithOptOutWord } from "@/lib/opt-out/detection";
 import { readConfiguredNoticePhrase } from "@/lib/escalation/notice-configured-phrase";
 import { loadCustomerServiceRoster, canTakeOverNow } from "@/lib/escalation/attendants";
 

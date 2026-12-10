@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { LockScreenContent } from "@/lib/schemas/settings";
 
 import type { PushPayload } from "./push_payload";
-import { readLockScreen, redactForLockScreen } from "./tela-bloqueada";
+import { readLockScreen, redactForLockScreen } from "./lock-screen";
 
 const complete: PushPayload = {
   title: "Ana",

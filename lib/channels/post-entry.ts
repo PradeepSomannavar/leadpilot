@@ -10,20 +10,20 @@ import {
   extractPageSource,
 } from "@/lib/leads/site-source";
 import { logger } from "@/lib/logger";
-import { REF_PATTERN } from "@/lib/ad-platforms/captura-de-clique";
-import { extractAndStampGoogleAttribution } from "@/lib/ad-platforms/google/atribuicao";
-import { matchClickRef } from "@/lib/ad-platforms/meta/captura-de-clique";
+import { REF_PATTERN } from "@/lib/ad-platforms/click-capture";
+import { extractAndStampGoogleAttribution } from "@/lib/ad-platforms/google/attribution";
+import { matchClickRef } from "@/lib/ad-platforms/meta/click-capture";
 import { matchSourceByTime } from "@/lib/leads/source-by-time";
 import type { createAdminClient } from "@/lib/supabase/admin";
-import { isOptOutRequest } from "@/lib/opt-out/deteccao";
-import { classifyDisinterest } from "@/lib/opt-out/sem-interesse";
+import { isOptOutRequest } from "@/lib/opt-out/detection";
+import { classifyDisinterest } from "@/lib/opt-out/not-interested";
 import { recordNotInterested } from "@/lib/lgpd/record-not-interested";
 import { conversationProspectingCampaign } from "@/lib/lgpd/not-interested";
 import {
   createResumptionTask,
   withinProspectingWindow,
   readProspectingWindow,
-} from "@/lib/prospecting/resposta-da-prospeccao";
+} from "@/lib/prospecting/prospecting-reply";
 import { applicationPort } from "@/lib/db";
 import { closeProspectingFollowups } from "@/lib/followup/close-on-decline";
 import { isInternalNumberContact } from "@/lib/escalation/internal-notice-number";
@@ -32,7 +32,7 @@ import { dealSourceFromChannel } from "@/lib/channels/deal-source";
 import { authorizeContactForAi } from "@/lib/ai/eligibility/authorization";
 import { matchCampaign, readCampaigns } from "@/lib/ai/eligibility/campaign";
 import { readContactPersonalStatus } from "@/lib/contacts/personal-contact";
-import { moduleThatHandlesInbound } from "@/lib/modules/desvios-da-entrada";
+import { moduleThatHandlesInbound } from "@/lib/modules/entry-desvios";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { applyReactivityEvent, createSupabaseReactivityClient } from "@/lib/followup/reactivity";

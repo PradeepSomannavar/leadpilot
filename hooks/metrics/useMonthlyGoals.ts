@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
-import type { PeriodValues } from "@/lib/metrics/valores-do-periodo";
+import type { PeriodValues } from "@/lib/metrics/period-values";
 
 export interface MonthlyGoal {
   id: string;

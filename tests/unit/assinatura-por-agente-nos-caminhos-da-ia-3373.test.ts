@@ -7,12 +7,12 @@ import type * as OrigemDeAtendimento from "@/lib/customer-service/source";
 import type { SendMessageInput } from "@/lib/schemas";
 import { createHandlerDouble } from "@/tests/helpers/duble-do-handler";
 
-vi.mock("@/lib/messaging/nome-do-agente-de-ia", () => ({
+vi.mock("@/lib/messaging/name-ai-agent", () => ({
   aiAgentName: vi.fn(async (supabaseLocal: unknown, org: unknown, agentId: string | null | undefined) =>
     agentId === "66666666-6666-4666-8666-666666666666" ? "Bia da Locação" : null,
   ),
 }));
-import { aiAgentName } from "@/lib/messaging/nome-do-agente-de-ia";
+import { aiAgentName } from "@/lib/messaging/name-ai-agent";
 const mockedNameOfAgent = vi.mocked(aiAgentName);
 
 

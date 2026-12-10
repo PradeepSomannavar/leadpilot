@@ -21,7 +21,7 @@ import {
 import { SUPPORTED_CURRENCIES } from "@/lib/money";
 
 import { conversationTagSchema } from "./messaging";
-import { showWhenSchema } from "./mostrar-quando";
+import { showWhenSchema } from "./show-when";
 
 const LOCALES = IDIOMAS;
 

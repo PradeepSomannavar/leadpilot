@@ -1,10 +1,10 @@
-// lib/proposals/templates/importar.test.ts
+// lib/proposals/templates/import.test.ts
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const runModelCall = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/agent-engine/edge/llm/run-model-call", () => ({ runModelCall }));
 
-import { generateTemplateFromText } from "./importar";
+import { generateTemplateFromText } from "./import";
 
 const entry = { texto: "Proposta para a Imobiliária Rio...", pool: {} as never, cfg: {} as never, tenantId: "org-1" };
 

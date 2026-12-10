@@ -13,17 +13,17 @@ import { ProspectingError } from "@/lib/prospecting/provider";
 import { campaignConfigSchema, prospectingInputSchema, type Prospect } from "@/lib/prospecting/schema";
 import { archivedAt } from "@/lib/prospecting/arquivamento";
 import { defaultOrganizationConfig } from "@/lib/prospecting/config-padrao";
-import { providerRequiresOrganizationCredential } from "@/lib/prospecting/provedor";
+import { providerRequiresOrganizationCredential } from "@/lib/prospecting/provider-dispatcher";
 import { auditSite } from "@/lib/prospecting/site-fetch";
-import { savePreview } from "@/lib/prospecting/previa";
-import { generateCandidatePreview } from "@/lib/prospecting/previa-gerar";
+import { savePreview } from "@/lib/prospecting/preview";
+import { generateCandidatePreview } from "@/lib/prospecting/preview-generate";
 import { enrichPendingSites } from "@/lib/prospecting/site-enrich";
-import { readPersonalization } from "@/lib/prospecting/personalizar";
+import { readPersonalization } from "@/lib/prospecting/customize";
 import {
   completeContactLinks,
   contactNeedsLinks,
   candidateLinks,
-} from "@/lib/prospecting/links-do-candidato";
+} from "@/lib/prospecting/candidate-links";
 import {
   activateCampaign,
   adjustPace,

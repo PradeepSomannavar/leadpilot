@@ -51,13 +51,13 @@ import {
   type NavGroup,
   type NavGroupId,
   movesToSidebar,
-} from "./catalogo";
+} from "./catalog";
 import type { OptionalModule } from "@/lib/installation/modules";
-import type { OrganizationCapability } from "@/lib/organization/capacidades";
+import type { OrganizationCapability } from "@/lib/organization/capabilities";
 
 import { interfaceDestinations, type InterfaceSettings } from "./interface";
-export { NAV_GROUPS, FOOTER_GROUP } from "./catalogo";
-export type { NavGroup, NavGroupId } from "./catalogo";
+export { NAV_GROUPS, FOOTER_GROUP } from "./catalog";
+export type { NavGroup, NavGroupId } from "./catalog";
 const ICONS = {
   Bell,
   BookOpen,

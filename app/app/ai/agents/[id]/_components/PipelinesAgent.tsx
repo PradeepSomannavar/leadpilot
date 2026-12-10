@@ -116,7 +116,7 @@ export function AgentPipelines({ funis: pipelines, value, onChange, cobertura: c
           {checkedDisabled.length === 1
             ? `${t("You checked")} ${checkedDisabled[0]}${t(", but nobody told the assistant what each stage of that pipeline means — it will respond and leave deals stuck where they are.")}`
             : `${t("You checked")} ${checkedDisabled.length} ${t("pipelines where nobody told the assistant what each stage means — it will respond and leave deals stuck where they are.")}`}{" "}
-          {/* Follow the menu path (`lib/navigation/catalogo.ts`): stages have lived
+          {/* Follow the menu path (`lib/navigation/catalog.ts`): stages have lived
               under CRM since the navigation reorganization, while the old text
               ("Configurações › Funis") sent users to a nonexistent location. */}
           {t("This is configured in")}{" "}

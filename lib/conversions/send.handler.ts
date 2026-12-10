@@ -1,7 +1,7 @@
 import { channelReportingConversion } from "@/lib/channels/channel-conversion";
 import type { ChannelConversionInput, ChannelConversionResult } from "@/lib/channels/types";
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
-import { readCredential } from "@/lib/ad-platforms/credenciais";
+import { readCredential } from "@/lib/ad-platforms/credentials";
 import { transportFor, isKnownPlatform } from "@/lib/ad-platforms/registry";
 import type {
   OfflineConversion,

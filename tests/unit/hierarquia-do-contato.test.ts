@@ -1,17 +1,17 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { resolveContactHierarchy } from "@/lib/ad-platforms/hierarquia-do-contato";
+import { resolveContactHierarchy } from "@/lib/ad-platforms/contact-hierarchy";
 
 const { leitura: reading, credencial: credential } = vi.hoisted(() => ({
   leitura: vi.fn(),
   credencial: vi.fn(),
 }));
 
-vi.mock("@/lib/ad-platforms/meta/hierarquia-do-anuncio", () => ({
+vi.mock("@/lib/ad-platforms/meta/ad-hierarchy", () => ({
   readAdHierarchy: reading,
 }));
-vi.mock("@/lib/ad-platforms/credenciais-de-leitura", () => ({
+vi.mock("@/lib/ad-platforms/read-credentials", () => ({
   readReadCredential: credential,
 }));
 

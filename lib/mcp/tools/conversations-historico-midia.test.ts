@@ -16,7 +16,7 @@ import { listMessagesHandler } from "@/app/api/v1/messages/_handler";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { McpContext } from "@/lib/mcp/types";
 
-import { MEDIA_LINK_TTL_S } from "@/lib/messaging/media/link-temporario";
+import { MEDIA_LINK_TTL_S } from "@/lib/messaging/media/link-temporary";
 
 import { crmGetConversationHistory, resolveHistoryMedia } from "./conversations";
 

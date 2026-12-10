@@ -8,7 +8,7 @@ vi.mock("@/lib/api/client", () => ({ apiClient: api }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
 import { ProspectingClient } from "@/app/app/prospecting/_client";
-import { DAILY_MEDIA_CAP_PER_NUMBER } from "@/lib/prospecting/midia-da-abordagem";
+import { DAILY_MEDIA_CAP_PER_NUMBER } from "@/lib/prospecting/outreach-media";
 
 const CAMPAIGN = "11111111-1111-4111-8111-111111111111";
 const CHANNEL = "22222222-2222-4222-8222-222222222222";

@@ -69,9 +69,9 @@ vi.mock("@/lib/prospecting/store", () => ({
 }));
 
 
-vi.mock("@/lib/prospecting/preparo", () => ({ prepareCandidates: mocks.preparo }));
+vi.mock("@/lib/prospecting/preparation", () => ({ prepareCandidates: mocks.preparo }));
 import { sendNextCandidate, tickProspecting } from "@/lib/prospecting/worker";
-import { optOutFooter } from "@/lib/prospecting/rodape-de-saida";
+import { optOutFooter } from "@/lib/prospecting/exit-footer";
 import { ProspectingError } from "@/lib/prospecting/provider";
 import { InactiveOrgError } from "@/lib/organization/operante";
 import { withProspectingLock } from "@/lib/prospecting/store";

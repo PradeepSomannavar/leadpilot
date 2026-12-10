@@ -10,7 +10,7 @@ import {
 import { drainEventLog } from "@/lib/event-log/drain";
 import { ensureHandlersRegistered } from "@/lib/event-log/register-handlers";
 import { pinRetryHandler } from "@/lib/channels/zernio/pin-reintento.handler";
-import { throttledRetryHandler } from "@/lib/messaging/reenvio-desacelerado.handler";
+import { throttledRetryHandler } from "@/lib/messaging/retry-desacelerado.handler";
 import { automationRulesHandler } from "@/lib/automation/engine.handler";
 import { campaignReplyHandler } from "@/lib/campaigns/reply.handler";
 import { billingSignalHandler } from "@/lib/billing/signal.handler";
@@ -34,7 +34,7 @@ import { stageNoticeHandler } from "@/lib/leads/stage-notice.handler";
 import { notifyPortfolioOwner } from "@/lib/portfolio/notice-on-owner";
 import { wonDealOrderTicketHandler } from "@/lib/finance/deal-won-service-order.handler";
 import { webPushInboundHandler } from "@/lib/notifications/push.handler";
-import { proposalNoticeOnWhatsAppHandler } from "@/lib/proposals/aviso-no-whatsapp.handler";
+import { proposalNoticeOnWhatsAppHandler } from "@/lib/proposals/notice-in-whatsapp.handler";
 import { aiHandoffFromSentimentHandler } from "@/workers/ai-handoff-from-sentiment.handler";
 import { aiResponseHandler } from "@/workers/ai-response-worker.handler";
 import { aiSentimentHandler } from "@/workers/ai-sentiment-worker.handler";

@@ -80,7 +80,7 @@ Organization › Data and access.
 ### Agent Tools
 
 The second clipping from #1130. The agent working at WhatsApp reads the external database
-by two tools MCP (`lib/mcp/tools/dados-externos.ts`):
+by two tools MCP (`lib/mcp/tools/external-data.ts`):
 
 - `crm_describe_external_data` (`read`) — live catalog for the model
   choose the table and fields.
@@ -125,7 +125,7 @@ query in the conversation is refused when the contact does not have the data in 
 (`tabela_sem_identificador_do_cliente`). Without the column configured, the query
 follows as before (minor version, maintainer's decision), and the list of **Data
 external** displays prominently until the column is chosen. Outside of the shift, nothing changes. Proof:
-`lib/mcp/tools/dados-externos.test.ts`.
+`lib/mcp/tools/external-data.test.ts`.
 
 ## Security
 

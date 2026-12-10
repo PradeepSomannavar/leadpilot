@@ -476,7 +476,7 @@
         {
           "origem": "cetico--admin-destinos-internos.json",
           "indice": 0,
-          "texto": "lib/optional-features/catalogo.ts:212 descreve Destinos internos como algo que 'Libera endereços da rede interna, como um modelo de IA rodando na própria máquina.' Isso é falso. O modelo de IA é escolhido pela EMPRESA em Provedores e é validado com a regra da organização (lib/ai/provider-validators.ts:351, fetchParaDestinoDaOrganizacao em lib/ai/runtime/agent.ts e lib/ai/gateway-binding.ts), na qual a lista nunca vale (destinos-internos-autorizados.ts:297). O comentário de app/admin/(protected)/destinos-internos/page.tsx:18-20 repete essa premissa."
+          "texto": "lib/optional-features/catalog.ts:212 descreve Destinos internos como algo que 'Libera endereços da rede interna, como um modelo de IA rodando na própria máquina.' Isso é falso. O modelo de IA é escolhido pela EMPRESA em Provedores e é validado com a regra da organização (lib/ai/provider-validators.ts:351, fetchParaDestinoDaOrganizacao em lib/ai/runtime/agent.ts e lib/ai/gateway-binding.ts), na qual a lista nunca vale (destinos-internos-autorizados.ts:297). O comentário de app/admin/(protected)/destinos-internos/page.tsx:18-20 repete essa premissa."
         }
       ],
       "anterior": null,
@@ -488,7 +488,7 @@
         "app/admin/(protected)/destinos-internos/page.tsx:18-20",
         "lib/ai/gateway-binding.ts",
         "lib/ai/runtime/agent.ts",
-        "lib/optional-features/catalogo.ts:212"
+        "lib/optional-features/catalog.ts:212"
       ]
     },
     {
@@ -1451,7 +1451,7 @@
         {
           "origem": "cetico--admin-modulos.json",
           "indice": 3,
-          "texto": "A tela usa jargão onde um leigo vai ler. O subtítulo diz 'Módulos opcionais com tabela própria... quem não instala não carrega as tabelas dele' (app/admin/(protected)/modulos/page.tsx:35). A descrição de Honorários diz 'ligado ao caixa do núcleo' (lib/modules/catalogo.ts:21-22). A de Comandas diz 'Toda instalação anterior a esta versão continua com Comandas ligada' (catalogo.ts:35-36), frase que confunde em instalação nova."
+          "texto": "A tela usa jargão onde um leigo vai ler. O subtítulo diz 'Módulos opcionais com tabela própria... quem não instala não carrega as tabelas dele' (app/admin/(protected)/modulos/page.tsx:35). A descrição de Honorários diz 'ligado ao caixa do núcleo' (lib/modules/catalog.ts:21-22). A de Comandas diz 'Toda instalação anterior a esta versão continua com Comandas ligada' (catalogo.ts:35-36), frase que confunde em instalação nova."
         },
         {
           "origem": "visual--admin-modulos.json",
@@ -1470,7 +1470,7 @@
       "referencias": [
         "(app/admin/(protected)/modulos/page.tsx:35",
         "(catalogo.ts:35-36",
-        "(lib/modules/catalogo.ts:21-22"
+        "(lib/modules/catalog.ts:21-22"
       ]
     },
     {
@@ -1571,7 +1571,7 @@
         {
           "origem": "cetico--admin-sistema.json",
           "indice": 0,
-          "texto": "A chave \"Divulgação de pagamento no atendimento\" não faz nada e tem nome enganoso. Ela controla o aviso de \"assistente virtual\" (lib/agent-engine/guardrails/disclosure/template.ts:2,15), e não algo de pagamento. Só funciona se a empresa tiver um texto em disclosure_template_versions, mas nenhuma tela, rota ou script grava ali: insertDisclosureTemplateVersion e setDisclosureTemplatePointer não têm quem as chame fora do próprio arquivo. Sem o texto, a verificação deixa tudo passar (before-send.ts:840). Em toda instalação, \"Injetar\" e \"Vetar\" não mudam nada. Rótulos em app/admin/(protected)/sistema/_form.tsx:183,187 e lib/optional-features/catalogo.ts:184-185."
+          "texto": "A chave \"Divulgação de pagamento no atendimento\" não faz nada e tem nome enganoso. Ela controla o aviso de \"assistente virtual\" (lib/agent-engine/guardrails/disclosure/template.ts:2,15), e não algo de pagamento. Só funciona se a empresa tiver um texto em disclosure_template_versions, mas nenhuma tela, rota ou script grava ali: insertDisclosureTemplateVersion e setDisclosureTemplatePointer não têm quem as chame fora do próprio arquivo. Sem o texto, a verificação deixa tudo passar (before-send.ts:840). Em toda instalação, \"Injetar\" e \"Vetar\" não mudam nada. Rótulos em app/admin/(protected)/sistema/_form.tsx:183,187 e lib/optional-features/catalog.ts:184-185."
         }
       ],
       "anterior": null,
@@ -1581,7 +1581,7 @@
         "(before-send.ts:840",
         "(lib/agent-engine/guardrails/disclosure/template.ts:2,15",
         "app/admin/(protected)/sistema/_form.tsx:183,187",
-        "lib/optional-features/catalogo.ts:184-185"
+        "lib/optional-features/catalog.ts:184-185"
       ]
     },
     {
@@ -2489,15 +2489,15 @@
         {
           "origem": "cetico--dados-externos.json",
           "indice": 1,
-          "texto": "A tela de Dados externos não avisa que o agente só usa o banco se tiver as capacidades 'Ver as tabelas do banco conectado' e 'Buscar dados no banco conectado' ligadas. Essas capacidades ficam só no pacote 'Organizar a operação' (lib/mcp/tools/catalog/dados-externos.ts:33,44), cuja explicação fala em 'marcadores, etapas do funil, avisos automáticos e distribuição de trabalho' e não menciona o banco conectado (lib/mcp/tools/pacotes.ts:71-75). O usuário conecta, libera as tabelas e o agente continua sem consultar nada, sem nenhuma pista do motivo."
+          "texto": "A tela de Dados externos não avisa que o agente só usa o banco se tiver as capacidades 'Ver as tabelas do banco conectado' e 'Buscar dados no banco conectado' ligadas. Essas capacidades ficam só no pacote 'Organizar a operação' (lib/mcp/tools/catalog/external-data.ts:33,44), cuja explicação fala em 'marcadores, etapas do funil, avisos automáticos e distribuição de trabalho' e não menciona o banco conectado (lib/mcp/tools/packages.ts:71-75). O usuário conecta, libera as tabelas e o agente continua sem consultar nada, sem nenhuma pista do motivo."
         }
       ],
       "anterior": null,
       "id": "D137",
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
-        "(lib/mcp/tools/catalog/dados-externos.ts:33,44",
-        "(lib/mcp/tools/pacotes.ts:71-75"
+        "(lib/mcp/tools/catalog/external-data.ts:33,44",
+        "(lib/mcp/tools/packages.ts:71-75"
       ]
     },
     {
@@ -2562,7 +2562,7 @@
         {
           "origem": "cetico--equipe.json",
           "indice": 6,
-          "texto": "A mesma configuração da empresa (modo, tentativas, espera) pode ser editada em duas telas com nomes diferentes: \"Tentativas máx.\" e \"Backoff (s)\" em Equipe › Atendimento (AttendantsClient.tsx:478-526), \"Tentativas antes de desistir\" e \"Espera entre tentativas (segundos)\" em Configurações › Distribuição de atendimento (app/app/settings/atendimento/_form.tsx:187-208). \"Desistir\" contradiz o motor, que continua tentando a cada 15 min (lib/routing/decide.ts:105-107). E o aviso \"Uma conversa aguarda um responsável\" manda o usuário para \"Configurações → Atendimento\" (supabase/baseline.sql:23103), mas a tela se chama \"Distribuição de atendimento\" (lib/navigation/catalogo.ts:976-978)."
+          "texto": "A mesma configuração da empresa (modo, tentativas, espera) pode ser editada em duas telas com nomes diferentes: \"Tentativas máx.\" e \"Backoff (s)\" em Equipe › Atendimento (AttendantsClient.tsx:478-526), \"Tentativas antes de desistir\" e \"Espera entre tentativas (segundos)\" em Configurações › Distribuição de atendimento (app/app/settings/atendimento/_form.tsx:187-208). \"Desistir\" contradiz o motor, que continua tentando a cada 15 min (lib/routing/decides.ts:105-107). E o aviso \"Uma conversa aguarda um responsável\" manda o usuário para \"Configurações → Atendimento\" (supabase/baseline.sql:23103), mas a tela se chama \"Distribuição de atendimento\" (lib/navigation/catalog.ts:976-978)."
         }
       ],
       "anterior": null,
@@ -2998,14 +2998,14 @@
         {
           "origem": "cetico--financeiro.json",
           "indice": 6,
-          "texto": "Textos da tela presumem Comandas ligado: a descrição de 'Formas de pagamento' ('quando a comanda é fechada', _client.tsx:214) e o aviso 'sem conta definida' aparecem também na instalação nova, onde o módulo vem desligado (lib/modules/catalogo.ts:29-36) e a forma de pagamento não é usada em lugar nenhum."
+          "texto": "Textos da tela presumem Comandas ligado: a descrição de 'Formas de pagamento' ('quando a comanda é fechada', _client.tsx:214) e o aviso 'sem conta definida' aparecem também na instalação nova, onde o módulo vem desligado (lib/modules/catalog.ts:29-36) e a forma de pagamento não é usada em lugar nenhum."
         }
       ],
       "anterior": null,
       "id": "D163",
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
-        "(lib/modules/catalogo.ts:29-36",
+        "(lib/modules/catalog.ts:29-36",
         "_client.tsx:214"
       ]
     },
@@ -3050,7 +3050,7 @@
         {
           "origem": "cetico--lgpd.json",
           "indice": 2,
-          "texto": "Não há como registrar um pedido LGPD fora da Nuvemshop: os únicos criadores de lgpd_requests são os 3 webhooks da Nuvemshop (createLgpdRequest em customer-data-request/route.ts:236, customer-redact/route.ts:209, store-redact/route.ts:208), e source 'admin_panel'/'api' existe no tipo (lib/lgpd/repository.ts:20) sem nenhum chamador. Numa instalação sem Nuvemshop, que fica fora do menu (lib/navigation/catalogo.ts:771-773), a tela fica sempre vazia, e um pedido feito por WhatsApp ou telefone não tem prazo nem trilha."
+          "texto": "Não há como registrar um pedido LGPD fora da Nuvemshop: os únicos criadores de lgpd_requests são os 3 webhooks da Nuvemshop (createLgpdRequest em customer-data-request/route.ts:236, customer-redact/route.ts:209, store-redact/route.ts:208), e source 'admin_panel'/'api' existe no tipo (lib/lgpd/repository.ts:20) sem nenhum chamador. Numa instalação sem Nuvemshop, que fica fora do menu (lib/navigation/catalog.ts:771-773), a tela fica sempre vazia, e um pedido feito por WhatsApp ou telefone não tem prazo nem trilha."
         }
       ],
       "anterior": null,
@@ -3058,7 +3058,7 @@
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
         "(lib/lgpd/repository.ts:20",
-        "(lib/navigation/catalogo.ts:771-773",
+        "(lib/navigation/catalog.ts:771-773",
         "customer-data-request/route.ts:236,",
         "customer-redact/route.ts:209,",
         "store-redact/route.ts:208"
@@ -3325,7 +3325,7 @@
         {
           "origem": "cetico--meta-de-vendas.json",
           "indice": 1,
-          "texto": "O viewer (somente leitura) não abre o Desempenho: a página não tem minRole (lib/navigation/catalogo.ts:846-853), mas as APIs exigem agent (app/api/v1/metrics/attendants/route.ts:60). A tela cai em \"Não consegui carregar o desempenho... pode não estar incluído no plano\" (MetricsClient.tsx:117-126), um motivo enganoso para uma recusa por papel."
+          "texto": "O viewer (somente leitura) não abre o Desempenho: a página não tem minRole (lib/navigation/catalog.ts:846-853), mas as APIs exigem agent (app/api/v1/metrics/attendants/route.ts:60). A tela cai em \"Não consegui carregar o desempenho... pode não estar incluído no plano\" (MetricsClient.tsx:117-126), um motivo enganoso para uma recusa por papel."
         }
       ],
       "anterior": "A55",
@@ -3334,7 +3334,7 @@
       "referencias": [
         "(MetricsClient.tsx:117-126",
         "(app/api/v1/metrics/attendants/route.ts:60",
-        "(lib/navigation/catalogo.ts:846-853"
+        "(lib/navigation/catalog.ts:846-853"
       ]
     },
     {
@@ -3428,7 +3428,7 @@
         {
           "origem": "cetico--modelos-de-proposta.json",
           "indice": 0,
-          "texto": "O campo 'Para que serve (opcional)' dos modelos (proposal_templates.descricao) não é lido por ninguém. Ele é gravado pelo POST/PATCH (app/api/v1/settings/proposal-templates/route.ts:167; [slug]/route.ts:115) e lido só pelo GET do editor. A listagem (lib/proposals/templates/catalogo-da-organizacao.ts:36-40), o seletor da proposta (DocumentoCanvas.tsx:190) e a IA (lib/mcp/tools/propostas.ts:265) nunca o veem. Segundo a doutrina Sistema Vivo, é um campo sem saída: ou ele aparece no seletor e no prompt da IA, ou sai da tela."
+          "texto": "O campo 'Para que serve (opcional)' dos modelos (proposal_templates.descricao) não é lido por ninguém. Ele é gravado pelo POST/PATCH (app/api/v1/settings/proposal-templates/route.ts:167; [slug]/route.ts:115) e lido só pelo GET do editor. A listagem (lib/proposals/templates/organization-catalog.ts:36-40), o seletor da proposta (DocumentoCanvas.tsx:190) e a IA (lib/mcp/tools/proposals.ts:265) nunca o veem. Segundo a doutrina Sistema Vivo, é um campo sem saída: ou ele aparece no seletor e no prompt da IA, ou sai da tela."
         }
       ],
       "anterior": null,
@@ -3437,8 +3437,8 @@
       "referencias": [
         "(DocumentoCanvas.tsx:190",
         "(app/api/v1/settings/proposal-templates/route.ts:167",
-        "(lib/mcp/tools/propostas.ts:265",
-        "(lib/proposals/templates/catalogo-da-organizacao.ts:36-40",
+        "(lib/mcp/tools/proposals.ts:265",
+        "(lib/proposals/templates/organization-catalog.ts:36-40",
         "[slug]/route.ts:115"
       ]
     },
@@ -3465,7 +3465,7 @@
         {
           "origem": "cetico--modelos-de-proposta.json",
           "indice": 2,
-          "texto": "O hub de Configurações não filtra o cartão 'Modelos de proposta' por capacidade nem por módulo. app/app/settings/page.tsx:34-45 não passa capacidadesLigadas ao NavHub (sem esse parâmetro, o hub não filtra: components/shell/NavHub.tsx:25-26), e a entrada do catálogo tem capacidade mas não tem modulo (lib/navigation/catalogo.ts:449-457). Com o módulo Propostas desligado na instalação, o cartão continua visível e leva a uma página 404 (app/app/settings/tenant/proposals/layout.tsx:14). Para piorar, o cartão 'Propostas', para onde o aviso manda, fica escondido nesse caso."
+          "texto": "O hub de Configurações não filtra o cartão 'Modelos de proposta' por capacidade nem por módulo. app/app/settings/page.tsx:34-45 não passa capacidadesLigadas ao NavHub (sem esse parâmetro, o hub não filtra: components/shell/NavHub.tsx:25-26), e a entrada do catálogo tem capacidade mas não tem modulo (lib/navigation/catalog.ts:449-457). Com o módulo Propostas desligado na instalação, o cartão continua visível e leva a uma página 404 (app/app/settings/tenant/proposals/layout.tsx:14). Para piorar, o cartão 'Propostas', para onde o aviso manda, fica escondido nesse caso."
         },
         {
           "origem": "visual--propostas.json",
@@ -3478,7 +3478,7 @@
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
         "(app/app/settings/tenant/proposals/layout.tsx:14",
-        "(lib/navigation/catalogo.ts:449-457",
+        "(lib/navigation/catalog.ts:449-457",
         "app/app/settings/page.tsx:34-45",
         "components/shell/NavHub.tsx:25-26"
       ]
@@ -3507,7 +3507,7 @@
         {
           "origem": "cetico--modelos-de-proposta.json",
           "indice": 4,
-          "texto": "O editor de modelo não mostra quais campos existem. Quem escreve precisa adivinhar nomes técnicos em inglês, como {{project.objective}}. O quadro 'Campos usados' lista só o que já está no texto ([slug]/_client.tsx:202-209), embora o catálogo de rótulos exista (lib/proposals/document/rotulos-das-variaveis.ts:8-43). Campo com acento é recusado só na hora de salvar (validar-modelo.ts:41-45)."
+          "texto": "O editor de modelo não mostra quais campos existem. Quem escreve precisa adivinhar nomes técnicos em inglês, como {{project.objective}}. O quadro 'Campos usados' lista só o que já está no texto ([slug]/_client.tsx:202-209), embora o catálogo de rótulos exista (lib/proposals/document/variables-labels.ts:8-43). Campo com acento é recusado só na hora de salvar (validar-modelo.ts:41-45)."
         }
       ],
       "anterior": null,
@@ -3515,7 +3515,7 @@
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
         "([slug]/_client.tsx:202-209",
-        "(lib/proposals/document/rotulos-das-variaveis.ts:8-43",
+        "(lib/proposals/document/variables-labels.ts:8-43",
         "(validar-modelo.ts:41-45"
       ]
     },
@@ -3599,7 +3599,7 @@
         {
           "origem": "cetico--notificacoes.json",
           "indice": 2,
-          "texto": "O lembrete de tarefa por WhatsApp manda só o nome da tarefa, sem dizer que é um lembrete nem se está perto de vencer ou já venceu (app/api/v1/cron/task-reminder/route.ts:415 usa texto.corpo; lib/tasks/preferencia-de-lembrete.ts:242-249)."
+          "texto": "O lembrete de tarefa por WhatsApp manda só o nome da tarefa, sem dizer que é um lembrete nem se está perto de vencer ou já venceu (app/api/v1/cron/task-reminder/route.ts:415 usa texto.corpo; lib/tasks/reminder-preference.ts:242-249)."
         }
       ],
       "anterior": null,
@@ -3607,7 +3607,7 @@
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
         "(app/api/v1/cron/task-reminder/route.ts:415",
-        "lib/tasks/preferencia-de-lembrete.ts:242-249"
+        "lib/tasks/reminder-preference.ts:242-249"
       ]
     },
     {
@@ -3633,7 +3633,7 @@
         {
           "origem": "cetico--notificacoes.json",
           "indice": 4,
-          "texto": "Apagar o número de WhatsApp e sair do campo grava string vazia, que a validação recusa (regex ^[0-9]{8,15}$ em lib/tasks/preferencia-de-lembrete.ts:111-115). Aparece 'Não foi possível salvar' e o número antigo volta (_tarefas.tsx:164-167): o número só some se a pessoa desligar o interruptor."
+          "texto": "Apagar o número de WhatsApp e sair do campo grava string vazia, que a validação recusa (regex ^[0-9]{8,15}$ em lib/tasks/reminder-preference.ts:111-115). Aparece 'Não foi possível salvar' e o número antigo volta (_tarefas.tsx:164-167): o número só some se a pessoa desligar o interruptor."
         }
       ],
       "anterior": null,
@@ -3641,7 +3641,7 @@
       "conferencia": "hipotese do revisor; precisa conferir causa e reproduzir",
       "referencias": [
         "(_tarefas.tsx:164-167",
-        "lib/tasks/preferencia-de-lembrete.ts:111-115"
+        "lib/tasks/reminder-preference.ts:111-115"
       ]
     },
     {
@@ -3706,7 +3706,7 @@
         {
           "origem": "cetico--organizacao.json",
           "indice": 2,
-          "texto": "A Zona de perigo omite as propostas: _danger-zone.tsx:79 e 107 listam 'mensagens, conversas, negócios, contatos, agendamentos e pedidos', mas lib/settings/apagar-dados-operacionais.ts:66 e 142-147 também apaga crm_proposals e os PDFs delas. A tela de confirmação de uma ação irreversível não lista tudo o que apaga."
+          "texto": "A Zona de perigo omite as propostas: _danger-zone.tsx:79 e 107 listam 'mensagens, conversas, negócios, contatos, agendamentos e pedidos', mas lib/settings/delete-operational-data.ts:66 e 142-147 também apaga crm_proposals e os PDFs delas. A tela de confirmação de uma ação irreversível não lista tudo o que apaga."
         }
       ],
       "anterior": null,
@@ -3714,7 +3714,7 @@
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
         "_danger-zone.tsx:79",
-        "lib/settings/apagar-dados-operacionais.ts:66"
+        "lib/settings/delete-operational-data.ts:66"
       ]
     },
     {
@@ -3909,7 +3909,7 @@
         {
           "origem": "cetico--plano-e-cobranca.json",
           "indice": 3,
-          "texto": "Com o módulo de cobrança desligado (o padrão de um self-host sem revenda), o cartão de Plano e cobrança mostra ao cliente final 'Em breve — Fase 2' e 'Billing entra na Fase 2 do roadmap.' (app/app/settings/billing/page.tsx:74-76): jargão interno em inglês ('Billing', 'roadmap', 'Fase 2'). A tela continua com porta no hub (lib/navigation/catalogo.ts:1094-1103) mesmo sem nada a mostrar."
+          "texto": "Com o módulo de cobrança desligado (o padrão de um self-host sem revenda), o cartão de Plano e cobrança mostra ao cliente final 'Em breve — Fase 2' e 'Billing entra na Fase 2 do roadmap.' (app/app/settings/billing/page.tsx:74-76): jargão interno em inglês ('Billing', 'roadmap', 'Fase 2'). A tela continua com porta no hub (lib/navigation/catalog.ts:1094-1103) mesmo sem nada a mostrar."
         }
       ],
       "anterior": null,
@@ -3976,7 +3976,7 @@
         {
           "origem": "cetico--propostas.json",
           "indice": 3,
-          "texto": "A dica da chave 'Avisar no WhatsApp da equipe…' diz só 'Sem ele configurado e ligado, nada é enviado' (_client.tsx:96-98). O envio também falha calado quando o número escolhido está desconectado ou não aceita mensagem livre (lib/proposals/aviso-no-whatsapp.ts:126-133). Essa falha só aparece no registro de auditoria, nunca na tela."
+          "texto": "A dica da chave 'Avisar no WhatsApp da equipe…' diz só 'Sem ele configurado e ligado, nada é enviado' (_client.tsx:96-98). O envio também falha calado quando o número escolhido está desconectado ou não aceita mensagem livre (lib/proposals/notice-in-whatsapp.ts:126-133). Essa falha só aparece no registro de auditoria, nunca na tela."
         }
       ],
       "anterior": null,
@@ -3984,7 +3984,7 @@
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
         "(_client.tsx:96-98",
-        "(lib/proposals/aviso-no-whatsapp.ts:126-133"
+        "(lib/proposals/notice-in-whatsapp.ts:126-133"
       ]
     },
     {
@@ -3993,7 +3993,7 @@
         {
           "origem": "cetico--recursos-opcionais.json",
           "indice": 0,
-          "texto": "Os módulos falham fechados na leitura. Se o banco falha, modulosLigados devolve [] (lib/installation/modules.ts:136-150; lib/optional-features/estado.ts:71-74), e a tela mostra 'Desligado por quem administra o servidor' para todos os módulos. Isso também vale para os recursos que dependem de módulo, como 'Proposta comercial da empresa' e 'Roteiro que não recomeça' (page.tsx:60-67). Quebra o contrato do próprio catálogo, de que falha de leitura nunca vira 'desligado' (catalogo.ts:47-48), e manda o leigo pedir a quem administra o servidor algo que já está ligado."
+          "texto": "Os módulos falham fechados na leitura. Se o banco falha, modulosLigados devolve [] (lib/installation/modules.ts:136-150; lib/optional-features/state.ts:71-74), e a tela mostra 'Desligado por quem administra o servidor' para todos os módulos. Isso também vale para os recursos que dependem de módulo, como 'Proposta comercial da empresa' e 'Roteiro que não recomeça' (page.tsx:60-67). Quebra o contrato do próprio catálogo, de que falha de leitura nunca vira 'desligado' (catalogo.ts:47-48), e manda o leigo pedir a quem administra o servidor algo que já está ligado."
         }
       ],
       "anterior": null,
@@ -4003,7 +4003,7 @@
         "(catalogo.ts:47-48",
         "(lib/installation/modules.ts:136-150",
         "(page.tsx:60-67",
-        "lib/optional-features/estado.ts:71-74"
+        "lib/optional-features/state.ts:71-74"
       ]
     },
     {
@@ -4012,7 +4012,7 @@
         {
           "origem": "cetico--recursos-opcionais.json",
           "indice": 1,
-          "texto": "O subtítulo da parte 'Em cada agente' diz 'Estes se ligam em cada agente, em Agente de IA › Agentes.' (app/app/settings/recursos/page.tsx:145). Mas 'Roteiro que não recomeça' vale para cada roteiro e se ajusta em /app/ai/atendimento, ou seja, Fluxos de atendimento (lib/optional-features/catalogo.ts:646-655)."
+          "texto": "O subtítulo da parte 'Em cada agente' diz 'Estes se ligam em cada agente, em Agente de IA › Agentes.' (app/app/settings/recursos/page.tsx:145). Mas 'Roteiro que não recomeça' vale para cada roteiro e se ajusta em /app/ai/atendimento, ou seja, Fluxos de atendimento (lib/optional-features/catalog.ts:646-655)."
         }
       ],
       "anterior": null,
@@ -4020,7 +4020,7 @@
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
         "(app/app/settings/recursos/page.tsx:145",
-        "(lib/optional-features/catalogo.ts:646-655"
+        "(lib/optional-features/catalog.ts:646-655"
       ]
     },
     {
@@ -4047,7 +4047,7 @@
         {
           "origem": "cetico--recursos-opcionais.json",
           "indice": 3,
-          "texto": "O módulo 'Login do Codex por assinatura', quando está ligado, aparece como 'Disponível nesta instalação' sem botão Ajustar. Isso acontece porque nenhuma porta do menu declara modulo login_codex, então portaDoModuloNaEmpresa devolve null (catalogo.ts:143-146; lib/navigation/catalogo.ts, onde só existem modulo crm_b2b, propostas, financeiro, fluxos_atendimento, honorarios e banco_externo). O texto do próprio módulo manda conectar 'em Credenciais' (catalogo.ts:132-136), mas a linha não leva até lá."
+          "texto": "O módulo 'Login do Codex por assinatura', quando está ligado, aparece como 'Disponível nesta instalação' sem botão Ajustar. Isso acontece porque nenhuma porta do menu declara modulo login_codex, então portaDoModuloNaEmpresa devolve null (catalogo.ts:143-146; lib/navigation/catalog.ts, onde só existem modulo crm_b2b, propostas, financeiro, fluxos_atendimento, honorarios e banco_externo). O texto do próprio módulo manda conectar 'em Credenciais' (catalogo.ts:132-136), mas a linha não leva até lá."
         }
       ],
       "anterior": null,
@@ -4056,7 +4056,7 @@
       "referencias": [
         "(catalogo.ts:132-136",
         "(catalogo.ts:143-146",
-        "lib/navigation/catalogo.ts"
+        "lib/navigation/catalog.ts"
       ]
     },
     {
@@ -4179,7 +4179,7 @@
         {
           "origem": "cetico--servidor-mcp-externo.json",
           "indice": 0,
-          "texto": "Cadastrar o servidor MCP externo não tem efeito em nenhum agente, e não há porta na interface para isso. O runtime só usa ferramentas remotas cujo id 'mcp_externo:<leitura|escrita>:<nome>' esteja em tool_ids (lib/ai/runtime/tools.ts:633-645; lib/mcp/external-server/carregar.ts:245). O ToolPicker do agente (app/app/ai/agents/[id]/_components/ToolPicker.tsx) só lista o catálogo próprio. listarFerramentasMcpExternas, cujo cabeçalho diz que é 'para o EDITOR do agente', só é chamada pela tela de configurações. Resultado: o dono cadastra, testa, vê as ferramentas e não tem como dá-las a um agente."
+          "texto": "Cadastrar o servidor MCP externo não tem efeito em nenhum agente, e não há porta na interface para isso. O runtime só usa ferramentas remotas cujo id 'mcp_externo:<leitura|escrita>:<nome>' esteja em tool_ids (lib/ai/runtime/tools.ts:633-645; lib/mcp/external-server/load.ts:245). O ToolPicker do agente (app/app/ai/agents/[id]/_components/ToolPicker.tsx) só lista o catálogo próprio. listarFerramentasMcpExternas, cujo cabeçalho diz que é 'para o EDITOR do agente', só é chamada pela tela de configurações. Resultado: o dono cadastra, testa, vê as ferramentas e não tem como dá-las a um agente."
         }
       ],
       "anterior": null,
@@ -4188,7 +4188,7 @@
       "referencias": [
         "(app/app/ai/agents/[id]/_components/ToolPicker.tsx",
         "(lib/ai/runtime/tools.ts:633-645",
-        "lib/mcp/external-server/carregar.ts:245"
+        "lib/mcp/external-server/load.ts:245"
       ]
     },
     {

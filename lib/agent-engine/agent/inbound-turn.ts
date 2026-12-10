@@ -128,7 +128,7 @@ import {
 } from "./opening/checkpoint";
 import { buildOpeningMessage, ritualBlocks, type HistoryFormat } from "./opening/ritual";
 import { caseSnapshot } from "./case-conversation/context";
-import { readGroupSender, type GroupSender } from "@/lib/messaging/remetente-de-grupo";
+import { readGroupSender, type GroupSender } from "@/lib/messaging/group-sender";
 import { applySaveLeadNote, buildNotesIndexBlock, getLeadNoteBody } from './lead-notes';
 import { buildAppointmentsBlock } from './contact-appointments';
 import { buildKnowledgeIndexBlock, DEFAULT_INDEX_BUDGET } from './knowledge-index';
@@ -206,7 +206,7 @@ import { msUntilWindowOpens, msUntilWindowOpensSkippingHolidays } from './custom
 import { turnTriggersOnMessages } from './word-trigger-key';
 import { agentHasRepliedInCustomerService } from './agent-ja-replied';
 import { sendAfterHoursNotice, productionPorts } from './notice-time-outside';
-import { sendWithConfigurableOptOut } from "@/lib/prospecting/saida-configuravel";
+import { sendWithConfigurableOptOut } from "@/lib/prospecting/exit-configurable";
 import { isSendWindowOpen, nextWindowOpening } from '../pacing/engine';
 import { deferredByWindow } from '../pacing/window-adiados';
 import { loadChannelKnobs } from '../pacing/store';

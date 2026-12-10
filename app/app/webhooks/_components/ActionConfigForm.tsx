@@ -41,7 +41,7 @@ import {
   followupFlowsListQueryKey,
   type FollowupFlowPointerRow,
 } from "@/hooks/followup/useFollowupFlows";
-import type { TaskPlan } from "@/lib/tasks/plano";
+import type { TaskPlan } from "@/lib/tasks/plan";
 import { CaretDown, CaretUp, Pause, Play, X } from "@/lib/ui/icons";
 import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 import {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";
-import { PACKAGES, type ToolBundle } from "@/lib/mcp/tools/pacotes";
+import { PACKAGES, type ToolBundle } from "@/lib/mcp/tools/packages";
 import {
   TOOLS_PER_AGENT_CAP,
   automaticPackageCapabilities,
@@ -13,7 +13,7 @@ import {
   remainingSlots,
   type SelectableCapability,
   countText,
-} from "@/lib/mcp/tools/selecao-por-pacote";
+} from "@/lib/mcp/tools/selection-by-package";
 
 const ALL: ReadonlyArray<ToolBundle> = PACKAGES.map((p) => p.id);
 

@@ -1,7 +1,7 @@
 
 import { allTools } from "@/lib/mcp/tools";
 import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";
-import { enablePackage } from "@/lib/mcp/tools/selecao-por-pacote";
+import { enablePackage } from "@/lib/mcp/tools/selection-by-package";
 
 
 export const DEFAULT_ONBOARDING_PACKAGE = "vender" as const;

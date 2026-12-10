@@ -14,7 +14,7 @@ import {
   isValidLeadTime,
   defaultReminderPreference,
   type ReminderPreference,
-} from "@/lib/tasks/preferencia-de-lembrete";
+} from "@/lib/tasks/reminder-preference";
 
 /** As três antecedências que a tela oferece, na ordem em que se leem. */
 const ANTCEDENCIAS: ReadonlyArray<{ min: 15 | 60 | 1440; rotulo: string }> = [

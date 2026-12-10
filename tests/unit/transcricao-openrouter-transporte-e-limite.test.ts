@@ -16,7 +16,7 @@ vi.mock("@/lib/env", async (importOriginal) => {
 });
 
 import { EgressBlockedError } from "@/lib/agent-engine/edge/egress";
-import { decideTranscription } from "@/lib/messaging/media/escada-de-transcricao";
+import { decideTranscription } from "@/lib/messaging/media/transcricao-ladder";
 import { MAX_MEDIA_BYTES } from "@/lib/messaging/media/types";
 
 const LIMIT_DOCUMENTED_BYTES = 25_000_000;

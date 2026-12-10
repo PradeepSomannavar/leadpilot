@@ -5,9 +5,9 @@ import {
   readTokenResponse,
   buildConsentUrl,
 } from "@/lib/ad-platforms/google/oauth";
-import { issueState, verifyState } from "@/lib/ad-platforms/google/estado";
+import { issueState, verifyState } from "@/lib/ad-platforms/google/state";
 import { INTERNALS } from "@/lib/ad-platforms/google/conversions";
-import { readCredential } from "@/lib/ad-platforms/credenciais";
+import { readCredential } from "@/lib/ad-platforms/credentials";
 
 const SECRET = "0123456789abcdef0123456789abcdef";
 const ORG = "11111111-1111-1111-1111-111111111111";

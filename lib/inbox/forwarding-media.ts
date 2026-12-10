@@ -1,6 +1,6 @@
 
 import { isMediaPathOwnedBy } from "@/lib/messaging/media/upload-validation";
-import { assertSafeMediaUrl } from "@/lib/messaging/media/url-de-midia-externa";
+import { assertSafeMediaUrl } from "@/lib/messaging/media/external-media-url";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 

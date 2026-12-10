@@ -4,7 +4,7 @@ import path from "node:path";
 import pg from "pg";
 import { describe, expect, it } from "vitest";
 
-import { NAV_CATALOG } from "@/lib/navigation/catalogo";
+import { NAV_CATALOG } from "@/lib/navigation/catalog";
 
 import { LESSON_FILE_OF_MODULE, Module, stepKey } from "./lesson";
 import { boxInScreenshot } from "./geometria";

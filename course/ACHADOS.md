@@ -162,7 +162,7 @@ Group C: 16 items (final paragraph).
 
 **A22. Pipelines: a card marked won or lost keeps its orange border and "Sem resposta" label for up to 60 seconds.** Cause: the cooling-off indicator comes from `useAtRiskLeads` (`components/kanban/KanbanBoard.tsx:121-139`, polling every 60 seconds). Marking a deal won or lost invalidates only the board (`hooks/kanban/useUpdateLead.ts`, `onSettled`). Fix: invalidate `["leads-at-risk"]` when marking a deal won or lost or moving it. Verification: confirmed in code.
 
-**A23. Pipelines: "Marcar como perdido" directs users to "Configurações › Funis" to create loss reasons, but that path does not exist.** Reasons are under "Etapas do funil" in the CRM group. Cause: `components/kanban/LoseLeadDialog.tsx:212`; the actual label is in `lib/navigation/catalogo.ts:519-520`. Fix: point to "CRM › Etapas do funil" and link to it. Verification: confirmed in code.
+**A23. Pipelines: "Marcar como perdido" directs users to "Configurações › Funis" to create loss reasons, but that path does not exist.** Reasons are under "Etapas do funil" in the CRM group. Cause: `components/kanban/LoseLeadDialog.tsx:212`; the actual label is in `lib/navigation/catalog.ts:519-520`. Fix: point to "CRM › Etapas do funil" and link to it. Verification: confirmed in code.
 
 **A24. Calendar: "Sincronização Google" reports pending changes on an installation without Google.** Observation: every appointment shows "Há alterações aguardando sincronização.", and its owner sees "Tentar sincronizar novamente". Cause: `app/api/v1/agenda/agendamentos/[id]/route.ts:87` derives `configured` from how the appointment type is published without checking Google configuration or connectivity; see `components/calendar/AppointmentSync.tsx:66-75` and `:158-160` and unconditional rendering in `DetalheDoCompromisso.tsx:140-147`. Fix: set `configured = false` when there are neither credentials nor an owner connection, so the UI shows "Somente no CRM". Verification: confirmed in code.
 
@@ -192,7 +192,7 @@ Group C: 16 items (final paragraph).
 
 **A37. Tasks: the Editar and Apagar buttons are invisible on touchscreens.** Cause: `app/app/tasks/_components/TaskList.tsx:162` (`opacity-0` + `group-hover`/`focus-within`). Fix: make them visible by default under `@media (hover: none)`. Verification: confirmed in code.
 
-**A38. Tasks: two rules determine whether a task is overdue.** Observation: a task due today at 8 a.m., viewed at 2 p.m., appears under "Hoje" while counting as "1 atrasada" on the card and detail page. Cause: `lib/tasks/tipos.ts:179-180` groups by the start of the day, while `:113-120`/`:136-148` use the exact time. The comment at `:131-134` says the rules are the same. Fix: use one function for both. Verification: confirmed in code.
+**A38. Tasks: two rules determine whether a task is overdue.** Observation: a task due today at 8 a.m., viewed at 2 p.m., appears under "Hoje" while counting as "1 atrasada" on the card and detail page. Cause: `lib/tasks/types.ts:179-180` groups by the start of the day, while `:113-120`/`:136-148` use the exact time. The comment at `:131-134` says the rules are the same. Fix: use one function for both. Verification: confirmed in code.
 
 **A39. Agents: paused agents show a "Rascunho" badge, and the "Pausado" filter returns nothing.** The filter also lacks a "Rascunho" option. Cause: `app/app/ai/agents/_components/AgentStatusBadge.tsx:44-45` maps "parado" to `draft`; the filter offers `paused` (`AgentsListFilters.tsx:49`). Fix: distinguish `paused` (with `paused_at`) from `draft` (never published) and align the filter. Verification: confirmed in code.
 
@@ -226,7 +226,7 @@ Group C: 16 items (final paragraph).
 
 **A54. Webhooks (plausible): the WordPress instructions do not work with Contact Form 7.** The fields `your-name` and `your-email` result in `sem_campo_mapeavel`; the seed data itself shows the rejection. Cause: the text in `SourceDetail.tsx:502-506`. Fix: map CF7 field names or explain how to map them. Verification: the text was confirmed; mapping was not checked.
 
-**A55. Performance: users with the "viewer" role see "Desempenho" in the menu and reach an error screen that blames the network or the plan.** Cause: `lib/navigation/catalogo.ts:845-852` has no `minRole`, but every route requires `agent` (`app/api/v1/metrics/atrito/route.ts:99`, `attendants/route.ts:60`, `serie/route.ts:66`). The error text is in `app/app/metrics/_components/MetricsClient.tsx:104-105`. Fix: add `minRole: "agent"` to the catalog. Verification: confirmed in code.
+**A55. Performance: users with the "viewer" role see "Desempenho" in the menu and reach an error screen that blames the network or the plan.** Cause: `lib/navigation/catalog.ts:845-852` has no `minRole`, but every route requires `agent` (`app/api/v1/metrics/atrito/route.ts:99`, `attendants/route.ts:60`, `serie/route.ts:66`). The error text is in `app/app/metrics/_components/MetricsClient.tsx:104-105`. Fix: add `minRole: "agent"` to the catalog. Verification: confirmed in code.
 
 **A56. Performance: "Passagens para humano" counts only handoffs with a linked deal.** Cause: `supabase/baseline.sql:32139` counts `crm_lead_activities type='handoff_triggered'`, which is recorded only when there is a lead (`lib/mcp/tools/handoff.ts:6`). Fix: count `ai.handoff_triggered` in `event_log`. Verification: confirmed in code.
 
@@ -258,7 +258,7 @@ Group C: 16 items (final paragraph).
 | A70 | Quick replies | In the "/" menu, audio replies have no 🎧 and the row is blank | `TemplateMenu.tsx:44-45` (the toolbar has it: `BarraDeRecursos.tsx:42`) | Use the same indicator as the toolbar | Confirmed |
 | A71 | Inbox | The "Ontem" separator covers the "Por que a IA passou para você" card header | No file cited | Adjust stacking (z-index/sticky) | Seen in screenshot |
 | A72 | Pipelines | The Calendário tab says "não tem campo de data" despite "Fechamento previsto" | `components/kanban/PipelineCalendar.tsx:168-174` | Offer expected closing date as a default field | Confirmed |
-| A73 | Pipelines | New organizations start with the "Pedidos" e-commerce pipeline and retail loss reasons | `supabase/baseline.sql:716-729` | Review the default for users who skip the pipeline step in onboarding | Partial: onboarding already offers niche pipelines (`lib/onboarding/pacotes-de-funil.ts`); e-commerce remains the default when skipped |
+| A73 | Pipelines | New organizations start with the "Pedidos" e-commerce pipeline and retail loss reasons | `supabase/baseline.sql:716-729` | Review the default for users who skip the pipeline step in onboarding | Partial: onboarding already offers niche pipelines (`lib/onboarding/pipeline-packages.ts`); e-commerce remains the default when skipped |
 | A74 | Contacts | The detail page does not offer "Iniciar conversa" for a contact with a phone number and no conversation | `app/app/contacts/[id]/_client.tsx:362`; `components/kanban/ConversationInDossier.tsx:37-41` | Pass `contactId`/`phone` | Confirmed |
 | A75 | Contacts | Exported CSV uses commas and English headers; Brazilian Portuguese Excel opens it in one column (plausible) | `lib/contacts/export.ts:111-113` | Use `;` and Portuguese headers, or make it configurable | Format confirmed; Excel behavior untested |
 | A76 | Tasks | The task badge overlaps "agora em <etapa>" on the card | `components/kanban/KanbanCard.tsx:304-316` | Let the badge shrink or wrap | Structure confirmed; overlap seen in screenshot |
@@ -280,8 +280,8 @@ Group C: 16 items (final paragraph).
 | A92 | Webhooks | The "Fonte ativa" toggle does not respect `webhooks.manage` | `SourceDetail.tsx:704-716` (only `isPending`) | `disabled={!podeGerirWebhooks}` | Confirmed |
 | A93 | Performance | With "Mês" selected over 30 days, "Ganhos por período" shows 1 point, invisible without a marker | `app/api/v1/metrics/serie/route.ts:87`; `SeriePanel.tsx:168` (`dot={false}`) | Show a marker for a single point or use a monthly window | Confirmed in code; not reproduced |
 | A94 | Performance | The "Insistência" note says "demandas que passaram por atendimento humano", but N counts requests with an agent case (plausible) | `lib/metrics/atrito.ts:219`; `insistencia` CTE in the baseline | Match the copy to the measurement | CTE not checked |
-| A95 | Activities | "Últimos 7 dias" draws 8 bars (30 → 31), and Por etiqueta uses a different rule | `lib/reports/atividades.ts:206-210` vs. `lib/reports/etiquetas.ts:61-65` | Use the same full-day window for both | Confirmed |
-| A96 | Activities | Latent: an `actor_kind='contact'` action would show a filled dot but count under "Automático" | `lib/leads/activity-vocabulary.ts:368` vs. `lib/reports/atividades.ts:188-192` | Align the two mappings | Confirmed (nothing currently writes `contact`) |
+| A95 | Activities | "Últimos 7 dias" draws 8 bars (30 → 31), and Por etiqueta uses a different rule | `lib/reports/activities.ts:206-210` vs. `lib/reports/tags.ts:61-65` | Use the same full-day window for both | Confirmed |
+| A96 | Activities | Latent: an `actor_kind='contact'` action would show a filled dot but count under "Automático" | `lib/leads/activity-vocabulary.ts:368` vs. `lib/reports/activities.ts:188-192` | Align the two mappings | Confirmed (nothing currently writes `contact`) |
 | A97 | Meta Ads | No walkthrough for generating the token in Meta for Developers | `app/app/settings/meta-ads/page.tsx:76` | Add a short guide with a link and expiration warning | Copy confirmed |
 
 ---
@@ -296,10 +296,10 @@ Group C: 16 items (final paragraph).
 - **Tasks:** "Outubro De 2026" (`capitalize` in `CalendarioDeTarefas.tsx:85`).
 - **Agents:** English jargon on the Teste, Execuções, and Histórico tabs ("provider", "dry-run", "sample", "Tokens in/out", "Custo (cents)", "Steps", "Diff", "superseded", "revert"; `TestPanel.tsx`, `VersionHistory.tsx`); raw values on the card ("rag_bot" and the "default" badge, `AgentCard.tsx:78-80`, `:92-93`); unexplained "~N tokens" and "Tools adicionadas"/"Prompt:" (`PublishConfirmDialog.tsx:100`, `:109`); Segurança copy with "Jev" and contradictory wording (not found in this checkout, so it comes from another branch or the database); the example "8h às 18h" versus the 8h–20h default (not checked).
 - **Follow-ups:** Fila shows the raw step ID ("resposta-2") instead of its name (`app/api/v1/ai/followups/queue/route.ts:117`), and the empty state says "Enrollments ativos" (`QueueTab.tsx:199`); jargon such as "Handoff", "Rollback", "nó", "aresta", "Inscrições", and "lead" (`FlowsList.tsx:176`, `PublishBar.tsx`, `NodePalette.tsx:39`).
-- **Cases:** the menu description, "Os atendimentos que o agente conduziu…", does not describe what the screen shows (`lib/navigation/catalogo.ts:652`); the provider warning tells even admins "Peça a quem administra" (`CaseChatPanel.tsx:262`).
+- **Cases:** the menu description, "Os atendimentos que o agente conduziu…", does not describe what the screen shows (`lib/navigation/catalog.ts:652`); the provider warning tells even admins "Peça a quem administra" (`CaseChatPanel.tsx:262`).
 - **Connections:** raw status "WORKING" (`CanalOficialClient.tsx:96`, `CanalParceiroClient.tsx:156`); jargon such as "E.164", fields in "ms", "accountIds", "WABA", and "Ressincronizar webhook"; the hint says "Salvar" but the button says "Buscar perfis", and "Zernio" appears without context (`RedesSociaisClient.tsx:247`); nontechnical users see `WACALLS_API_BASE_URL` (`CanalVozClient.tsx:148`).
 - **Webhooks:** Spanish placeholder "https://tusitio.com/gracias" outside `t()` (`CreateSourceDialog.tsx:152`); raw codes "http_404"/"redirect_not_followed" in Activity (`ActivityTab.tsx:366`, `call-webhook.ts:491`); help pointing to `docs/integration/exit-webhooks.md` (`ActionConfigForm.tsx:943`); "Run" in resend messages (`automation-rules/runs/[runId]/resend/route.ts`); technical blocks (external_id, ai_service_consent) at the top of the source panel.
-- **Performance:** `` `visibility_mode='own'` `` and "Limiar de 0,7" on screen (`lib/metrics/atrito.ts:291`); decimal points, as in "27.8%" (`atrito.ts:419`, `:423`); durations over 1 hour still shown in minutes, as in "136min 46s" (`lib/metrics/canais.ts:91-98`); "p90", "Vetos por execução", "Turnos (mediana)", "balde"; the description "nos últimos 30 dias" also applies to Pipeline and Forecast, which are point-in-time snapshots (`catalogo.ts:848`).
+- **Performance:** `` `visibility_mode='own'` `` and "Limiar de 0,7" on screen (`lib/metrics/atrito.ts:291`); decimal points, as in "27.8%" (`atrito.ts:419`, `:423`); durations over 1 hour still shown in minutes, as in "136min 46s" (`lib/metrics/channels.ts:91-98`); "p90", "Vetos por execução", "Turnos (mediana)", "balde"; the description "nos últimos 30 dias" also applies to Pipeline and Forecast, which are point-in-time snapshots (`catalogo.ts:848`).
 
 ---
 
@@ -358,7 +358,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 
 ### admin-destinos-internos
 
-- **D027 · code review.** lib/optional-features/catalogo.ts:212 describes Destinos internos as something that 'Libera endereços da rede interna, como um modelo de IA rodando na própria máquina.' This is false. Source: `(lib/ai/provider-validators.ts:351,`.
+- **D027 · code review.** lib/optional-features/catalog.ts:212 describes Destinos internos as something that 'Libera endereços da rede interna, como um modelo de IA rodando na própria máquina.' This is false. Source: `(lib/ai/provider-validators.ts:351,`.
 - **D028 · code review.** app/app/ai/providers/_components/ProviderDashboard.tsx:661 points to a path that does not exist: 'só funciona se quem administra a instalação o tiver liberado em Destinos internos — e, mesmo liberado, ele não vale para o endereço que esta empresa escolhe aqui'.
 - **D029 · hypothesis.** Even when allowlisted, an internal address using HTTP is rejected by the actual server: unsafe_url:https_required (outbound-url.ts:28-30) runs before the allowlist exception (destinos-internos-autorizados.ts:300-303).
 - **D030 · code review.** app/admin/(protected)/destinos-internos/_form.tsx:28: after saving, the field is not updated with the list actually stored (deduplicated and normalized by the action in updateDestinosInternos.ts:64-74).
@@ -528,7 +528,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 ### dados-externos
 
 - **D136 · code review.** The 'Testar' button appears for every team member (app/app/integracao-dados/_components/ConnectionList.tsx:211-218, without the canWrite guard), but the POST /api/v1/external-db/connections/[id]/test route requires an administrator (route.ts:42).
-- **D137 · code review.** The External Data screen does not explain that an agent can use the database only when the 'Ver as tabelas do banco conectado' and 'Buscar dados no banco conectado' capabilities are enabled. Source: `(lib/mcp/tools/catalog/dados-externos.ts:33,44`.
+- **D137 · code review.** The External Data screen does not explain that an agent can use the database only when the 'Ver as tabelas do banco conectado' and 'Buscar dados no banco conectado' capabilities are enabled. Source: `(lib/mcp/tools/catalog/external-data.ts:33,44`.
 - **D138 · code review.** The latest test error appears raw and in English on the card (ListaDeConexoes.tsx:193-195). Source: `(lib/external-db/connection.ts:156-162`.
 - **D139 · code review.** The page for a disabled connection says 'Ative-a na lista para consultar os dados.' (app/app/integracao-dados/[id]/page.tsx:86), but the list has no activation toggle.
 
@@ -566,7 +566,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 - **D160 · code review.** Deactivation (accounts, payment methods, plans) and the '×' for recurring accounts take effect immediately, without confirmation (_client.tsx:447, _recorrencias.tsx:213-220), and no screen allows reactivation: the API accepts ?inativos=1 (app/api/v1/financeiro/catalogo/[tipo]/route.ts:71), but nothing uses it.
 - **D161 · code review.** The recurring-account cron ignores the registration date: an account registered with a day of the month that has already passed generates the current month's pending entry on the next run (app/api/v1/cron/recurring-entries/route.ts:75-81).
 - **D162 · code review.** Label mismatch: the recurring-account '×' has aria-label 'Remover lançamento recorrente' (_recorrencias.tsx:215), but the action only deactivates the entry.
-- **D163 · code review.** The screen copy assumes Comandas is enabled: the 'Formas de pagamento' description ('quando a comanda é fechada', _client.tsx:214) and 'sem conta definida' notice also appear on a fresh installation, where the module is disabled (lib/modules/catalogo.ts:29-36) and payment methods are unused.
+- **D163 · code review.** The screen copy assumes Comandas is enabled: the 'Formas de pagamento' description ('quando a comanda é fechada', _client.tsx:214) and 'sem conta definida' notice also appear on a fresh installation, where the module is disabled (lib/modules/catalog.ts:29-36) and payment methods are unused.
 
 ### lgpd
 
@@ -596,7 +596,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 ### meta-de-vendas
 
 - **D180 · code review.** For an attendant, the "Empresa" row in the "Meta do mês" card shows an incorrect sales count. /api/v1/metrics/metas counts won deals using the requester's access (app/api/v1/metrics/metas/route.ts:162-168), and crm_leads_select lets an agent see only their own and unassigned deals…
-- **D181 · code review; complements A55.** A viewer (read-only) cannot open Performance: the page has no minRole (lib/navigation/catalogo.ts:846-853), but the APIs require agent (app/api/v1/metrics/attendants/route.ts:60).
+- **D181 · code review; complements A55.** A viewer (read-only) cannot open Performance: the page has no minRole (lib/navigation/catalog.ts:846-853), but the APIs require agent (app/api/v1/metrics/attendants/route.ts:60).
 - **D182 · code review.** The Performance card can remain stale for up to 30 seconds after a goal is corrected: useMetasDoMes has staleTime 30_000 (hooks/metrics/useMonthlyGoals.ts:42-47), the cache is global (app/providers.tsx), and definirMetaMensal does not clear ['metrics','metas'] (it only calls revalidatePath,…
 - **D183 · code review.** On the Sales Goal screen, the "Mês" selector does not reload anything. Source: `(app/app/settings/metas/_form.tsx:44-45,`.
 - **D184 · code review.** The mfa_required error that the action can return (definirMetaMensal.ts:87) is missing from ERRO_EM_PORTUGUES (_form.tsx:25-31).
@@ -617,16 +617,16 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 
 - **D194 · code review.** Push notifications sent while the site is closed ignore per-type preferences: the server sends 'Lead atribuído', 'Lead ganho', 'Lead perdido', and 'Você foi mencionado' to every subscribed device without checking the per-category Push toggles (lib/notifications/push.handler.ts:286-316; lib/notifications/prefs.ts:133-135 itself acknowledges that '… Source: `(app/app/settings/notifications/_client.tsx:171-178`.
 - **D195 · code review.** The push-status-ready card says 'In-app (toast) e Push (Chrome) já funcionam para as cinco categorias, inclusive com a aba fechada.' (app/app/settings/notifications/_push-in-this-address.tsx:43-45).
-- **D196 · code review.** A task reminder sent by WhatsApp contains only the task name, without saying it is a reminder or whether it is due soon or overdue (app/api/v1/cron/task-reminder/route.ts:415 uses texto.corpo; lib/tasks/preferencia-de-lembrete.ts:242-249).
+- **D196 · code review.** A task reminder sent by WhatsApp contains only the task name, without saying it is a reminder or whether it is due soon or overdue (app/api/v1/cron/task-reminder/route.ts:415 uses texto.corpo; lib/tasks/reminder-preference.ts:242-249).
 - **D197 · code review.** The WhatsApp field label says 'Número com DDD, só dígitos' (_tarefas.tsx:155) and does not ask for the country code, but without 55 the contact lookup never matches (lib/channels/phone-variants.ts:35-38 only adds '+'), and the reminder silently fails with reason sem_contato.
-- **D198 · hypothesis.** Clearing the WhatsApp number and leaving the field saves an empty string, which validation rejects (regex ^[0-9]{8,15}$ in lib/tasks/preferencia-de-lembrete.ts:111-115).
+- **D198 · hypothesis.** Clearing the WhatsApp number and leaving the field saves an empty string, which validation rejects (regex ^[0-9]{8,15}$ in lib/tasks/reminder-preference.ts:111-115).
 - **D199 · code review.** Minor: the no-keys card shows terminal commands ('bash hostgator-setup-kit/update.sh', 'npx web-push generate-vapid-keys') and .env variable names to every member, including nontechnical users without server access (app/app/settings/notifications/page.tsx:87-105).
 
 ### organizacao
 
 - **D200 · code review.** The screen copy contradicts the rule: app/app/settings/tenant/_inbox.tsx:67 says the lock applies to someone opening 'uma conversa sem responsável', but lib/inbox/block-until-take-over.ts:31 locks any conversation whose assignee is not the current user, including a coworker's conversation.
 - **D201 · code review.** The 'URL política de privacidade' is not public: lib/legal/operator.ts:97-108, 120-122 populates politicaPropria only for a company member's session, so app/legal/privacy/page.tsx:20 redirects only logged-in team members.
-- **D202 · code review.** The Danger Zone omits proposals: _danger-zone.tsx:79,107 lists 'mensagens, conversas, negócios, contatos, agendamentos e pedidos', but lib/settings/apagar-dados-operacionais.ts:66,142-147 also deletes crm_proposals and their PDFs.
+- **D202 · code review.** The Danger Zone omits proposals: _danger-zone.tsx:79,107 lists 'mensagens, conversas, negócios, contatos, agendamentos e pedidos', but lib/settings/delete-operational-data.ts:66,142-147 also deletes crm_proposals and their PDFs.
 - **D203 · code review.** CNPJ uniqueness is based only on exact text and is not validated: lib/schemas/settings.ts:90-95 accepts any text up to 20 characters, and baseline.sql:2383 (UNIQUE(cnpj)) does not normalize the format.
 - **D204 · code review.** The organization form's 'Dados inválidos.' warning (app/app/settings/tenant/_form.tsx:58-61) does not identify the invalid field: users who exceed 120 characters for the name or 20 for CNPJ have no clue what to fix.
 
@@ -650,14 +650,14 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 - **D214 · code review.** The default validity period is ignored for manually created proposals. app/app/proposals/novo/_client.tsx:57-60,81 sets a fixed today + 15 days without reading 'Validade padrão (dias)'. Source: `(app/api/v1/proposals/route.ts:128-132`.
 - **D215 · hypothesis.** Settings › Proposals gives no confirmation when saving (app/app/settings/tenant/proposals/_client.tsx:34-49).
 - **D216 · code review.** The validity field has min=1 but no max=365 (_client.tsx:69-75), although the server rejects values above 365 (route.ts:17).
-- **D217 · code review.** The helper for 'Avisar no WhatsApp da equipe…' only says 'Sem ele configurado e ligado, nada é enviado' (_client.tsx:96-98). Source: `(lib/proposals/aviso-no-whatsapp.ts:126-133`.
+- **D217 · code review.** The helper for 'Avisar no WhatsApp da equipe…' only says 'Sem ele configurado e ligado, nada é enviado' (_client.tsx:96-98). Source: `(lib/proposals/notice-in-whatsapp.ts:126-133`.
 
 ### recursos-opcionais
 
 - **D218 · code review.** Modules fail closed when read. Source: `(lib/installation/modules.ts:136-150`.
 - **D219 · code review.** The subtitle under 'Em cada agente' says 'Estes se ligam em cada agente, em Agente de IA › Agentes.' (app/app/settings/recursos/page.tsx:145).
 - **D220 · code review.** The company screen heading says 'Tudo o que se liga e desliga, num lugar só' (page.tsx:86), but the list omits installation- and server-level resources (Email, Google Calendar, Meta Official API, voice, Nuvemshop, Google Ads, Transcription, Who can create an account), in catalogo.ts:163-350 and page.tsx:55-57.
-- **D221 · code review.** When enabled, the 'Login do Codex por assinatura' module appears as 'Disponível nesta instalação' with no Ajustar button. Source: `lib/navigation/catalogo.ts`.
+- **D221 · code review.** When enabled, the 'Login do Codex por assinatura' module appears as 'Disponível nesta instalação' with no Ajustar button. Source: `lib/navigation/catalog.ts`.
 
 ### seguranca
 

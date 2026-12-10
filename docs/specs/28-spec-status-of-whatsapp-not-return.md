@@ -81,7 +81,7 @@ In `handleAck` (`lib/waha/ingest.ts`), with the same ruler as Zernio:
 - **Error warning (`ack = -1`):**
   - Message still `sending` or `sent` (never confirmed as delivered) → `status
     = failed`, `error_code = 'ack_error'`, `error_message` with the text of the sentence
-    below, and `emitirFalhaDeEntrega` (`lib/messaging/falha-de-entrega.ts`, the
+    below, and `emitirFalhaDeEntrega` (`lib/messaging/delivery-failure.ts`, the
     same contract `message.failed` as shipping, Meta and `recover-stuck`) with
     `erro.codigo = 'ack_error'`. Never returns to `sending`.
   - Message already `delivered` or `read` → status does not change (device confirmed);

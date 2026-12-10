@@ -12,7 +12,7 @@ vi.mock("@/lib/calendar/query", async (original) => ({
 }));
 const h = await import("@/app/api/v1/agenda/agendamentos/_handler");
 const query = await import("@/lib/calendar/query");
-const tools = await import("@/lib/mcp/tools/agendamento");
+const tools = await import("@/lib/mcp/tools/appointment");
 const id = "99999999-0000-4000-8000-000000000001";
 const r = {
   id,

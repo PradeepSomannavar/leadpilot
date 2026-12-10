@@ -5,7 +5,7 @@ import {
   readLayerChoice,
   defaultLayerChoice,
 } from "@/lib/calendar/layer-preference";
-import { layerSelectionSchema } from "@/lib/schemas/agenda";
+import { layerSelectionSchema } from "@/lib/schemas/calendar";
 import type { PipelineWithDates } from "@/lib/calendar/deal-dates";
 
 const PIPELINES: PipelineWithDates[] = [

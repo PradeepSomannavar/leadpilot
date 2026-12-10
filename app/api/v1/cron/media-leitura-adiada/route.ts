@@ -18,7 +18,7 @@ import {
   REOPEN_BATCH_SIZE,
   organizationsWithDeferredReads,
   reopenDeferredRead,
-} from "@/lib/messaging/media/leitura-adiada";
+} from "@/lib/messaging/media/read-deferred";
 
 export const dynamic = "force-dynamic";
 

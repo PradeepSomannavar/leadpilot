@@ -64,8 +64,8 @@ import {
   type OmbudsmanDraft,
 } from "@/lib/ombudsman/whatsapp";
 import { ensureConversationLead } from "@/lib/leads/lead-creation";
-import { INBOUND_DIVERSIONS } from "@/lib/modules/desvios-da-entrada";
-import { MAX_TEXT_LENGTH } from "@/lib/ombudsman/registro";
+import { INBOUND_DIVERSIONS } from "@/lib/modules/entry-desvios";
+import { MAX_TEXT_LENGTH } from "@/lib/ombudsman/record";
 import { ORG_ID, makeDb } from "@/tests/helpers/stages-db-double";
 
 const CONVERSATION = "66666666-6666-4666-8666-666666666666";

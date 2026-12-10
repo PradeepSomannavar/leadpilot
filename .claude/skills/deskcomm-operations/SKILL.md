@@ -102,7 +102,7 @@ Respond in this order:
 Precedence when sources disagree:
 
 1. the search command (`bash scripts/search.sh`, relative to the skill directory);
-2. `lib/navigation/catalogo.ts` (screens) and `CHANGELOG.md` (releases);
+2. `lib/navigation/catalog.ts` (screens) and `CHANGELOG.md` (releases);
 3. current repository code and state;
 4. current documentation (`docs/current-state.md`, specs, and runbooks);
 5. the area's specialized guide;

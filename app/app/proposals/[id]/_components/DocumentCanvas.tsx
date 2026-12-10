@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import type { ApiSuccess } from "@/lib/api/wrappers";
-import { TEMPLATE_LABEL } from "@/lib/proposals/templates/rotulos";
+import { TEMPLATE_LABEL } from "@/lib/proposals/templates/labels";
 
 interface SecaoDocumento {
   id: string;

@@ -1,6 +1,6 @@
 
 import { CONVERSATION_PROVIDERS } from "./providers";
-import type { TranscriptionDecision } from "@/lib/messaging/media/escada-de-transcricao";
+import type { TranscriptionDecision } from "@/lib/messaging/media/transcricao-ladder";
 import { POINT_BY_ID, type AiPoint } from "./record";
 
 

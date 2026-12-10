@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildTranscript, suggestConversationValues } from "./preencher-com-conversa";
-import type { FieldForSuggestion } from "./preencher-com-conversa";
+import { buildTranscript, suggestConversationValues } from "./fill-with-conversation";
+import type { FieldForSuggestion } from "./fill-with-conversation";
 
 describe("montarTranscricao", () => {
   it("rotula inbound como Cliente e outbound como Atendente, na ordem em que vieram", () => {

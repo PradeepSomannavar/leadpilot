@@ -49,7 +49,7 @@ single path and turns advanced mode; the default becomes the ready recipe
 | D4 | Execution | Template + validated parameters (Zod) → linked placeholders, never concatenation. SELECT-only validator + tables allowed before running. The recipe JOIN tables go through the same list of sources released as Spec 23 D7, at the same single point of application (`tabelaLiberada`/`colunasLiberadas`/`aplicarAoCatalogo` in `lib/external-db/sources.ts`, applied in `criarDialetoPostgres`, `lib/external-db/dialect.ts`): table outside the list → `fonte_nao_liberada`; the recipe never steals from the list. Execution in the dialect armature: read-only transaction + timeouts (`lib/external-db/connection.ts:127-147`, CONFIRMED) and ceilings (`max_rows`/`max_filters`/`max_response_bytes` at `lib/external-db/credentials.ts`, cell truncation at `lib/external-db/read.ts:23`, tool byte ceiling — CONFIRMED). Nothing from the origin is persisted as an entity: the result returns to the turn and what remains is the trace of the execution under the rules of D8; audit with no values (default `dados-externos.ts:17-22`, CONFIRMED). |
 | D5 | ACF vs. JetEngine | Recipes separated by family; the system **suggests** through heuristics (existing tables + `meta_key` sample), the final word belongs to the admin on the screen. The heuristic runs only in the admin preview path (read-only); in a tie (both present, remains of `meta_key` legacies), suggest both and the admin chooses. No recipe is released without the green C1 in that family/version. |
 | D6 | Flow WhatsApp → pipeline | Up to the C4 ceiling (initial proposal: **2** — the sending ceiling per turn is 3, `DEFAULT_MAX_SENDS_PER_TURN` in `lib/agent-engine/agent/inbound-turn.ts`, CONFIRMED, and each item consumes one sending; 4 items require changing the knob, outside of v1), one item per message `send_message` (photo + caption; diverges from the internal pattern of N photos in a message in `lib/agent-engine/agent/product-photos.ts:100-111` — here one item = a mappable interest; friction with the anti-ban enters the test). Explicit interest → `crm_create_lead` (`lib/mcp/tools/leads.ts:236-260`, CONFIRMED: `pipeline_id` + `stage_id` required). PROPOSED contract (maintainer's decision): `source: "external"`, reference in unique format `<familia>:<id>` (e.g.: `acf:4821`) in `description` + note in the lead; target pipeline/step = default configured in the recipe instance (no default, warning in Central instead of lead — checklist item 4); repeated interest in the same item updates instead of duplicating (contact+reference dedup rule, to be designed in R5). |
-| D7 | Photo by URL | External fetch canonical guard: `assertUrlDeMidiaSegura` (`lib/messaging/media/url-de-midia-externa.ts:34`, CONFIRMED — textual + destination resolved, with the exception of signed Storage) + size ceiling + C3 timeout; C6 is the gate. No host equality (bank `localhost`/container vs. photos on domain/CDN — equality would kill the layman's case); without canonical custody, without sending. Media failure never takes down the text (send without photo and register). Caption inherits `LIMITE_DA_LEGENDA = 1024` (`lib/agent-engine/agent/product-photos.ts:23-24`, CONFIRMED): overflow comes out as text before the photo. WhatsApp doesn't have a "card": photo with caption is the format. Revised in R4: see "Revisions to D7 and out of scope". |
+| D7 | Photo by URL | External fetch canonical guard: `assertUrlDeMidiaSegura` (`lib/messaging/media/external-media-url.ts:34`, CONFIRMED — textual + destination resolved, with the exception of signed Storage) + size ceiling + C3 timeout; C6 is the gate. No host equality (bank `localhost`/container vs. photos on domain/CDN — equality would kill the layman's case); without canonical custody, without sending. Media failure never takes down the text (send without photo and register). Caption inherits `LIMITE_DA_LEGENDA = 1024` (`lib/agent-engine/agent/product-photos.ts:23-24`, CONFIRMED): overflow comes out as text before the photo. WhatsApp doesn't have a "card": photo with caption is the format. Revised in R4: see "Revisions to D7 and out of scope". |
 | D8 | LGPD/trace | The result of the recipe goes through the execution trail (`ai_agent_runs.tool_calls`, writing by key + cut — point raised in the #2527 screening). The fixed spec: what is redacted, the slice by field, and the retention — explicit before the first slice. |
 
 ## D8 scope rule (written in R1)
@@ -58,7 +58,7 @@ What was measured before writing the code:
 
 - `lib/ai/runtime/serialize.ts:16-29` (`redactValue`): writes only by the keys `authorization`, `api_key`, `token`, `password`, `cpf` and cuts long string at 500 + `...[truncated]`. **Does not cover** `email`, `telefone`, `endereço`, `hash` — and **does not cover** the `linhas` field of an external bank query. A product line with price, SKU, inventory and title would go in one piece to `ai_agent_runs.tool_calls`.
 - `lib/ai/runtime/serialize.ts:53-76` (`serializeSteps`): records `result: redactValue(result)` of each tool. If the `crm_consultar_receita` tool returned the lines, they would go to the trail.
-- `lib/retention/politica.ts`: there is no purge for `ai_agent_runs` time (migration 0587 purges seven other tables without touching `ai_agent_runs`, checked in its file). What exists is contact writing (`fn_lgpd_redigir_tool_calls`, baseline:43935-43960), which leaves the skeleton (`{step, tool_name, redacted}`) and removes the content.
+- `lib/retention/policy.ts`: there is no purge for `ai_agent_runs` time (migration 0587 purges seven other tables without touching `ai_agent_runs`, checked in its file). What exists is contact writing (`fn_lgpd_redigir_tool_calls`, baseline:43935-43960), which leaves the skeleton (`{step, tool_name, redacted}`) and removes the content.
 
 A regra, escrita na R1:
 
@@ -67,7 +67,7 @@ A regra, escrita na R1:
 How it is implemented (not just in the text):
 
 - `lib/ai/runtime/serialize.ts` won the set `RESULTADO_RESUMIDO` with the key `linhas` (`serialize.ts:16-17`). Any tool result with a key in this set has the array replaced by `[N itens resumidos pelo rastro]` (`serialize.ts:23-27`), never the contents. This goes for `crm_consultar_receita` and for any other tool that returns `linhas`.
-- The tool `crm_consultar_receita` (`lib/mcp/tools/receitas-externas.ts`) returns the lines already serialized and truncated by the dialect to the model, but in the trace (`serializeSteps`) the field `linhas` is replaced by the summary — so the serialized JSON of `ai_agent_runs.tool_calls` **does not contain any line values**.
+- The tool `crm_consultar_receita` (`lib/mcp/tools/external-recipes.ts`) returns the lines already serialized and truncated by the dialect to the model, but in the trace (`serializeSteps`) the field `linhas` is replaced by the summary — so the serialized JSON of `ai_agent_runs.tool_calls` **does not contain any line values**.
 
 Teste: `lib/ai/runtime/serialize.test.ts` takes a single sentinel value (`__SENTINELA_WOOCOMMERCE_42__`) on a line and proves that it does **not** appear in `serializeSteps`'s serialized JSON.
 
@@ -155,8 +155,8 @@ Slice R1 (recipe `woocommerce` + instance + tool) delivers:
 - `supabase/baseline.sql` — idempotent appendix of 0706 before end
 - `lib/external-db/recipes/instances.ts` + routes `PUT /recipes` and `POST /recipes/preview` (admin, audit counts only)
 - `lib/audit/actions.ts` — `external_db_recipes.updated` and `external_db_recipes.previewed`
-- `lib/mcp/tools/receitas-externas.ts` — tool `crm_consultar_receita` (list/execute, `ctx` organization)
-- `lib/mcp/tools/catalog/receitas-externas.ts` + `index.ts` — catalog entry with `modulo: "banco_externo"`
+- `lib/mcp/tools/external-recipes.ts` — tool `crm_consultar_receita` (list/execute, `ctx` organization)
+- `lib/mcp/tools/catalog/external-recipes.ts` + `index.ts` — catalog entry with `modulo: "banco_externo"`
 - `lib/mcp/tools/index.ts` — `crmConsultarReceita` in `allTools`
 - `lib/ai/runtime/serialize.ts` — `RESULTADO_RESUMIDO` with `linhas` (rule D8)
 - `app/app/integracao-dados/[id]/_components/ReadyMadeRecipes.tsx` — "Ready recipes" section (MySQL only)
@@ -331,7 +331,7 @@ things her way, and the administrator adjusts it on the screen.
 - `lib/external-db/recipes/record.ts` — the recipe enters the register;
 - `lib/external-db/recipes/instances.ts` — Zod's motif in 422 becomes
   bring the line index;
-- `lib/mcp/tools/receitas-externas.ts` — the list shows the filters for each
+- `lib/mcp/tools/external-recipes.ts` — the list shows the filters for each
   instance, and an invalid filter comes back as a readable error;
 - `app/app/integracao-dados/[id]/_components/ReadyMadeRecipes.tsx` — the screen;
 - `lib/i18n/dicionario.ts` — new texts in Spanish;
@@ -423,7 +423,7 @@ exists.
 - `lib/external-db/recipes/record.ts` — the revenue `tabela-direta` recorded in the revenue map.
 - `app/app/integracao-dados/[id]/_components/ReadyMadeRecipes.tsx` — "Add recipe" offers all three recipes; direct table editor with the same components/fields style as R2 + table, id column, title column, "only show when" and "hide when"; model applies with 1 click and asks before deleting what has already been typed.
 - `lib/i18n/dicionario.ts` — new sentences with translation `es` (without repeating key).
-- `lib/mcp/tools/receitas-externas.ts` and catalog — the new recipe appears with the filters that the instance declared (`descreverFiltrosDaInstanciaTabelaDireta`). D8 continues: the trail only keeps count.
+- `lib/mcp/tools/external-recipes.ts` and catalog — the new recipe appears with the filters that the instance declared (`descreverFiltrosDaInstanciaTabelaDireta`). D8 continues: the trail only keeps count.
 - `lib/external-db/recipes/table-direct.unit.test.ts` — unit (SQL, `?` = values, quoting, unknown filter, validator with and without freed table, unfreed column refused).
 - `app/app/integracao-dados/[id]/_components/ReadyMadeRecipes.tabela-direta.test.tsx` — screen (choose recipe, CCT model, edit, PUT).
 - `tests/mysql/receita-tabela-direta.test.ts` — real MySQL 8: real CCT table (`_ID`, `cct_status`, `titulo`, `preco`, `quartos`, `bairro`, `cidade`, `area`, ...) and another different niche table (`carros`); try filters, "only published", "hide" and which neighborhood/city/rooms come out on the line.

@@ -12,7 +12,7 @@ import {
   INVALID_CALENDAR_DATE_CODE,
   dealDatesQuerySchema,
   calendarRejection,
-} from "@/lib/schemas/agenda";
+} from "@/lib/schemas/calendar";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";

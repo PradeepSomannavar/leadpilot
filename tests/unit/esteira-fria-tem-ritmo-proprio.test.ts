@@ -8,7 +8,7 @@ import {
   COLD_OUTREACH_FACTOR,
   nextColdOutreachSend,
   coldOutreachDailyCap,
-} from "@/lib/prospecting/ritmo-da-esteira-fria";
+} from "@/lib/prospecting/cold-outreach-pace";
 
 const ROOT = path.resolve(__dirname, "../..");
 

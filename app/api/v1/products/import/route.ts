@@ -13,8 +13,8 @@ import { storePhotosByUrl } from "@/lib/catalog/photos-by-url";
 import { deleteFromBucket } from "@/lib/catalog/photos-in-bucket";
 import { translate } from "@/lib/i18n/dicionario";
 import { CSV_MAX_BYTES, CSV_MAX_DATA_ROWS, decodeCsv } from "@/lib/contacts/csv";
-import { organizationCapabilities } from "@/lib/organization/capacidades";
-import { PRODUCT_COLUMNS } from "@/lib/schemas/produtos";
+import { organizationCapabilities } from "@/lib/organization/capabilities";
+import { PRODUCT_COLUMNS } from "@/lib/schemas/products";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";

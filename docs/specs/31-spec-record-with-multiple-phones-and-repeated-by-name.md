@@ -196,7 +196,7 @@ merger (item B5).
      main). `@lid` does not provide a number to compare and remains valid.
    - You need to follow this rule, **all equal**: `lib/waha/send.ts` (`resolveWahaChatId`),
      `lib/ai/runtime/agent.ts`, `app/api/v1/messages/_handler.ts`, `app/api/v1/messages/[id]/route.ts`,
-     `lib/messaging/presenca.ts` and forwarding `lib/agent-engine/edge/crm/session-reconciler.ts`
+     `lib/messaging/presence.ts` and forwarding `lib/agent-engine/edge/crm/session-reconciler.ts`
      (which today copies the rule and says that both must remain the same). `cron/contact-avatars`
      Follow the main section (the photo is from the file).
    - **Meta and Zernio:** continue as today (by the main). The conversation shows by which number the

@@ -6,7 +6,7 @@ import {
   newNoticeToken,
   noticeUrl,
   verifyOrigin,
-} from "./assinatura";
+} from "./subscription";
 
 const { token: TOKEN, hash: HASH } = newNoticeToken();
 const REC = "cccccccc-0000-4000-8000-000000000005";

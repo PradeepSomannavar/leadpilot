@@ -6,7 +6,7 @@ import {
   OFFICIAL_NUMBER_MESSAGE_UNHANDLED,
 } from "@/lib/event-log/dead-letter-event-notice";
 import { logger } from "@/lib/logger";
-import { isOptOutRequest } from "@/lib/opt-out/deteccao";
+import { isOptOutRequest } from "@/lib/opt-out/detection";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
 import { closeWebhookArchive, markWebhookArchiveDead } from "./webhook-file";

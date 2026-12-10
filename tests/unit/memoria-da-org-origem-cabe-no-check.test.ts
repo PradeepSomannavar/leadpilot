@@ -63,16 +63,16 @@ describe("org_memory_entries.source — what the code writes fits in CHECK", () 
     const pathLinux = join("/srv/deskcomm", "lib", "mcp", "tools", "evolucao.ts");
 
     expect(separatorPosix(pathWindows.slice(rootWindows.length + 1))).toBe(
-      "lib/mcp/tools/evolucao.ts",
+      "lib/mcp/tools/evolution.ts",
     );
     expect(separatorPosix(pathLinux.slice("/srv/deskcomm".length + 1))).toBe(
-      "lib/mcp/tools/evolucao.ts",
+      "lib/mcp/tools/evolution.ts",
     );
 
     expect(
       pathWindows.slice(rootWindows.length + 1),
       "controle negativo: se isto casasse, a normalização seria inútil e o defeito voltaria",
-    ).not.toBe("lib/mcp/tools/evolucao.ts");
+    ).not.toBe("lib/mcp/tools/evolution.ts");
   });
 
   it("the MCP tool writes 'agent' and the baseline CHECK accepts", () => {
@@ -81,7 +81,7 @@ describe("org_memory_entries.source — what the code writes fits in CHECK", () 
 
     expect(gravadas).toEqual(
       expect.arrayContaining([
-        { arquivo: "lib/mcp/tools/evolucao.ts", valor: "agent" },
+        { arquivo: "lib/mcp/tools/evolution.ts", valor: "agent" },
         { arquivo: "lib/ai/apply-proposal.ts", valor: "flywheel" },
         { arquivo: "app/api/v1/ai/memory/entries/route.ts", valor: "manual" },
       ]),

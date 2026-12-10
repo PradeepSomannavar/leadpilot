@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readPlansFromSettings } from "./plano";
+import { readPlansFromSettings } from "./plan";
 
 const PLAN = "plano-proposta-enviada";
 const OTHER = "77777777-0000-4000-8000-000000000007";

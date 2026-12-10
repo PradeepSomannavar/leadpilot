@@ -44,7 +44,7 @@ import { connectionDefinition } from '@/lib/channels/espelho-row';
 import { windowState } from '@/lib/channels/window';
 import { renderTemplateBody } from '@/lib/channels/meta/render-template';
 import { contactContext, renderFollowupText } from '@/lib/automation/followup-text';
-import { classifyMediaWithCaption, type MediaTypeWithCaption } from '@/lib/messaging/media/midia-com-legenda';
+import { classifyMediaWithCaption, type MediaTypeWithCaption } from '@/lib/messaging/media/media-with-legenda';
 import { isStatusSendable } from '@/lib/channels/meta/template-binding';
 import { deriveTemplateContract } from '@/lib/channels/meta/template-contract';
 import {
@@ -85,7 +85,7 @@ import {
   type RawWaitProposal,
 } from './followup-flow-classify';
 import { consultJevInFollowup } from '@/lib/ai/decision/followup';
-import { sendWithConfigurableOptOut } from "@/lib/prospecting/saida-configuravel";
+import { sendWithConfigurableOptOut } from "@/lib/prospecting/exit-configurable";
 import { wordingAllowedInWindow } from "@/lib/followup/step-variations";
 import { loadRecentCopies, loadSpinningKnobs } from "../spinning/store";
 import { loadDealBlock } from './followup-deal';

@@ -16,7 +16,7 @@ import { capabilitiesOf } from "@/lib/channels/capabilities";
 import type { ChannelProvider } from "@/lib/channels/types";
 import { prospectingAgentSetupSchema, type ProspectingAgentSetupInput } from "./agent-setup-schema";
 import { agentSessionLock, agentSetupSessionSchema } from "./agent-session-schema";
-import { CONVERSATION_LANGUAGE, organizationLanguage } from "./idioma";
+import { CONVERSATION_LANGUAGE, organizationLanguage } from "./language";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 export class AgentSetupError extends Error {

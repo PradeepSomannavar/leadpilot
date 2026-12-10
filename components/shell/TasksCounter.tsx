@@ -2,7 +2,7 @@
 
 import { useT } from "@/hooks/i18n/useT";
 import { useTasks } from "@/hooks/tasks/useTasks";
-import { isTaskOpen } from "@/lib/tasks/tipos";
+import { isTaskOpen } from "@/lib/tasks/types";
 import { cn } from "@/lib/utils";
 
 export function TaskCounter({ compacto: compact }: { compacto: boolean }) {

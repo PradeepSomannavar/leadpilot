@@ -12,7 +12,7 @@ import { canManageCompany } from "@/lib/auth/can-administer-company";
 import {
   deleteOrganizationOperationalData,
   type DeletionCounts,
-} from "@/lib/settings/apagar-dados-operacionais";
+} from "@/lib/settings/delete-operational-data";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const entradaSchema = z.object({ confirmNome: z.string().min(1).max(200) });

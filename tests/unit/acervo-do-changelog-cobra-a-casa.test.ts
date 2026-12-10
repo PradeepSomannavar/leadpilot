@@ -10,8 +10,8 @@ import {
   agentCap,
   archiveVerdict,
   type Measurement,
-} from "@/lib/release/cabe-na-tela";
-import type { Fragment } from "@/lib/release/fragmento";
+} from "@/lib/release/fits-in-screen";
+import type { Fragment } from "@/lib/release/fragment";
 
 const ROOT = process.cwd();
 const RAW = fs.readFileSync(path.join(ROOT, "CHANGELOG.md"), "utf8");
@@ -178,7 +178,7 @@ describe("the measurement of the .changes/ collection left PR and is still alive
 
   describe("5. the message in red is from the house, not from the taxpayer", () => {
     const SCRIPT = fs.readFileSync(path.join(ROOT, "scripts/acervo-cabe-na-tela.ts"), "utf8");
-    const RULE = fs.readFileSync(path.join(ROOT, "lib/release/cabe-na-tela.ts"), "utf8");
+    const RULE = fs.readFileSync(path.join(ROOT, "lib/release/fits-in-screen.ts"), "utf8");
     const ACUSACAO = /enxug(?:ue|ar) o corpo d[oa]s fragmentos/i;
 
     it("the repair of the collection names the owner of the debt — the house, never the PR", () => {

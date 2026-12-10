@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 import { hubSections, searchable } from "@/lib/navigation/registry";
-import { PLAN_LIMITS } from "@/lib/tasks/limites-do-plano";
-import { explainPlanRejection } from "@/lib/tasks/recusa-do-plano";
+import { PLAN_LIMITS } from "@/lib/tasks/plan-limits";
+import { explainPlanRejection } from "@/lib/tasks/plan-rejection";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
@@ -75,7 +75,7 @@ describe("the Tasks › Plans screen appears in the menu", () => {
     const inBuscador = searchable(false, "manager");
     expect(
       inBuscador.map((d) => d.href),
-      "sem a entrada em lib/navigation/catalogo.ts o registry deriva nada",
+      "sem a entrada em lib/navigation/catalog.ts o registry deriva nada",
     ).toContain(HREF);
 
     const sections = hubSections("crm", false, "manager");

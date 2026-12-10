@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 
 import { extractPdfText } from "@/lib/ai/rag/extractors/pdf";
 
-import { documentBlocks, renderPdfDocument, type PdfDocumentInput } from "./pdf-do-documento";
+import { documentBlocks, renderPdfDocument, type PdfDocumentInput } from "./document-pdf";
 
 const section = (id: string) => ({ id, title: id, body: `corpo ${id}`, faltantes: [] });
 

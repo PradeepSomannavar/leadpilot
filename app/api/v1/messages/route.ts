@@ -20,7 +20,7 @@ import {
   recordSendByToken,
   holdSendByToken,
   type HeldSend,
-} from "@/lib/messaging/ritmo-do-envio-por-token";
+} from "@/lib/messaging/pace-of-send-by-token";
 import {
   sendMessageByPhoneSchema,
   validateRequest,
@@ -274,7 +274,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     const normalizedInput: SendMessageInput = { ...bodyFields, conversation_id: conversationId };
 
     // Number anti-ban brake (spacing + daily ceiling), token only:
-    // see the header of `lib/messaging/ritmo-do-envio-por-token.ts`.
+    // see the header of `lib/messaging/pace-of-send-by-token.ts`.
     const pacing = authz.via === "token" ? await paceDeps(createAdminClient()) : null;
     const securedSend: HeldSend = pacing
       ? await holdSendByToken(pacing, {

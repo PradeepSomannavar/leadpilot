@@ -10,7 +10,7 @@ import type * as McpClient from "@/lib/agent-engine/edge/crm/mcp-client";
 import {
   __resetServerUrlNotice,
   serverSupabaseUrl,
-} from "@/lib/supabase/url-do-servidor";
+} from "@/lib/supabase/server-url";
 
 const PUBLIC = "https://abcxyz.supabase.co";
 const PRIVADA = "http://kong:8000";

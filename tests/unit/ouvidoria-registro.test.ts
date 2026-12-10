@@ -8,8 +8,8 @@ vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: moduleEnabled })
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { readReport } from "@/lib/ombudsman/leitura";
-import { generateTrackingCode, registerReport } from "@/lib/ombudsman/registro";
+import { readReport } from "@/lib/ombudsman/read";
+import { generateTrackingCode, registerReport } from "@/lib/ombudsman/record";
 import { OTHER_ORG, ORG_ID, makeDb } from "@/tests/helpers/stages-db-double";
 
 const CONTACT = "55555555-5555-4555-8555-555555555555";

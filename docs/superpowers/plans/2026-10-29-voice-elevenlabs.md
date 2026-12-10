@@ -370,7 +370,7 @@ shipping) also remain open.
 30 conflicting files. What changed the design, and why:
 
 1. **Transcription: the Whisper/Scribe menu became step 0 on the ladder.** `main` changed the point
-   fixed `transcricao_de_audio` by a LADDER (`lib/messaging/media/escada-de-transcricao.ts`,
+   fixed `transcricao_de_audio` by a LADDER (`lib/messaging/media/transcricao-ladder.ts`,
    #2171/#2190) which decides who listens to each audio — installation service → key OpenAI →
    OpenRouter → model conversation with `audio` → nothing with a reason. Set "Whisper" as default
    I would erase those steps. The menu (`fixo.opcoes`) was left with "Automatic" (the entire ladder; the pair

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { TagChip } from "@/components/tags/TagChip";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { SHADE_NAME, TAG_PALETTE } from "@/lib/tags/cor-da-etiqueta";
+import { SHADE_NAME, TAG_PALETTE } from "@/lib/tags/tag-color";
 import { useT } from "@/hooks/i18n/useT";
 import { Palette } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";

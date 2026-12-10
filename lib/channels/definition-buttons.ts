@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { templateButtons } from "@/lib/messaging/botoes-do-modelo";
+import { templateButtons } from "@/lib/messaging/template-buttons";
 
 import { mirrorRow, type DefinitionKey } from "./espelho-row";
 

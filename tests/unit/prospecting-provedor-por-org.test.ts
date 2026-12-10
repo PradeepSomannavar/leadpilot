@@ -7,7 +7,7 @@ vi.mock("@/lib/webhooks/secrets", () => ({
 
 import { configureCredential, createSearch, synchronizeSearch } from "@/lib/prospecting/store";
 import { ProspectingError } from "@/lib/prospecting/provider";
-import { testProvider } from "@/lib/prospecting/provedor-teste";
+import { testProvider } from "@/lib/prospecting/provider-test";
 import { searchSchema } from "@/lib/prospecting/schema";
 
 const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";

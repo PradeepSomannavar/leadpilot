@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ApiError } from "@/lib/api/types";
 import { DEFAULT_FREQUENCY } from "@/lib/leads/value-recorrente";
-import { readPaginated } from "@/lib/supabase/pagina";
+import { readPaginated } from "@/lib/supabase/page";
 
 export type ProbabilitySource = "etapa" | "ia_quando_houver";
 

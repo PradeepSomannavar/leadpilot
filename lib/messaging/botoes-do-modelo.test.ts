@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { templateButtons, TEMPLATE_BUTTONS_KEY, readTemplateButtons } from "./botoes-do-modelo";
+import { templateButtons, TEMPLATE_BUTTONS_KEY, readTemplateButtons } from "./template-buttons";
 
 describe("os botões de um modelo", () => {
   it("lê os textos do componente BUTTONS, na ordem, em maiúscula ou minúscula", () => {

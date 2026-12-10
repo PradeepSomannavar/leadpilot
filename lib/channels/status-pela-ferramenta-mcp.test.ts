@@ -4,7 +4,7 @@ import { ApiError } from "@/lib/api/types";
 import { fromDisabledModule } from "@/lib/mcp/tools/catalog";
 import { crmPublishWhatsappStatus as tool } from "@/lib/mcp/tools/status";
 import type { McpContext } from "@/lib/mcp/types";
-import type * as Ritmo from "@/lib/messaging/ritmo-do-envio-por-token";
+import type * as Ritmo from "@/lib/messaging/pace-of-send-by-token";
 import { fakeDb, type Row } from "@/tests/helpers/banco-falso-do-status";
 
 const h = vi.hoisted(() => ({
@@ -17,7 +17,7 @@ vi.mock("@/lib/waha/client", () => ({
   getWahaClient: () => ({ sendStatusImage: h.sendStatusImage }),
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
-vi.mock("@/lib/messaging/ritmo-do-envio-por-token", async (original) => {
+vi.mock("@/lib/messaging/pace-of-send-by-token", async (original) => {
   const real = await original<typeof Ritmo>();
   const deps: Ritmo.PaceDeps = {
     lerCanalDaConversa: async () => null,

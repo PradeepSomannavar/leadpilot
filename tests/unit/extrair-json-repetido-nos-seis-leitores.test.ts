@@ -5,7 +5,7 @@ import { parseFollowupClassification, parseWaitPlan } from "../../lib/agent-engi
 import type { Logger } from "../../lib/agent-engine/obs/logger";
 import { parseJailbreakClassification } from "../../lib/agent-engine/guardrails/jailbreak/classifier";
 import { parsePromiseClassification } from "../../lib/agent-engine/guardrails/promise/semantic";
-import { extractJson } from "../../lib/onboarding/sugerir-funil";
+import { extractJson } from "../../lib/onboarding/sugerir-pipeline";
 
 describe("suggest-funnel — extractJson (#2124, reader 1 of 6)", () => {
   it("reads the FIRST copy when the model repeats the object in the middle of the prose", () => {

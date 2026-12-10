@@ -59,7 +59,7 @@ vi.mock("@/lib/external-db/drivers", async () => {
   };
 });
 
-import { crmQueryRevenue } from "@/lib/mcp/tools/receitas-externas";
+import { crmQueryRevenue } from "@/lib/mcp/tools/external-recipes";
 
 import { POST } from "./route";
 

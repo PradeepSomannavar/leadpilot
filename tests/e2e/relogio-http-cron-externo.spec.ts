@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { expect, test } from "./helpers/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-import { TICK_PATH } from "../../lib/clock/tarefas";
+import { TICK_PATH } from "../../lib/clock/tasks";
 import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
 
 const APP_URL = `http://localhost:${process.env.E2E_PORT ?? "3001"}`;

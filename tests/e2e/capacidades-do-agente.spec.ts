@@ -4,7 +4,7 @@ import * as path from "node:path";
 
 import { test, expect, type Page } from "./helpers/test";
 
-import { TOOLS_PER_AGENT_CAP } from "@/lib/mcp/tools/selecao-por-pacote";
+import { TOOLS_PER_AGENT_CAP } from "@/lib/mcp/tools/selection-by-package";
 
 import { loginAsAdmin } from "./helpers/login-admin";
 

@@ -29,7 +29,7 @@ import { useStageRates } from "@/hooks/pipelines/useWinRates";
 import { LEAD_STAGES, type LeadStage } from "@/lib/agent-engine/agent/lead-state";
 import { ApiError } from "@/lib/api/types";
 import { STEP_LABEL } from "@/lib/leads/agent-mapping";
-import type { StageRate } from "@/lib/metrics/taxa-da-etapa";
+import type { StageRate } from "@/lib/metrics/stage-rate";
 import { Archive, CaretDown, CaretUp, Plus, Warning } from "@/lib/ui/icons";
 import { AuthorshipBadge } from "@/components/operations/AuthorshipBadge";
 import { useT } from "@/hooks/i18n/useT";

@@ -1,7 +1,7 @@
-// lib/proposals/moeda.test.ts
+// lib/proposals/currency.test.ts
 import { describe, expect, it } from "vitest";
 
-import { formatCurrency } from "./moeda";
+import { formatCurrency } from "./currency";
 
 describe("formatarMoeda", () => {
   it("formata centavos em real", () => {

@@ -4,7 +4,7 @@ import { NextRequest } from "next/server";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { GET } from "@/app/api/v1/ai/turn-traces/route";
-import { readWindow } from "@/lib/retention/janela-do-traco";
+import { readWindow } from "@/lib/retention/trace-window";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));

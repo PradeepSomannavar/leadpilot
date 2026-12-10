@@ -19,7 +19,7 @@ import type {
   ActorRow,
   TypeRow,
   DayRow,
-} from "@/lib/reports/atividades";
+} from "@/lib/reports/activities";
 import { ClockCounterClockwise } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 

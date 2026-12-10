@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { decideRouting, resolveRoutingByNumber, selectRoundRobin, type RoutingCandidate } from "./decide";
+import { decideRouting, resolveRoutingByNumber, selectRoundRobin, type RoutingCandidate } from "./decides";
 import { routingConfigSchema } from "@/lib/schemas/routing";
 
 const NOW = new Date("2026-07-13T17:00:00Z");

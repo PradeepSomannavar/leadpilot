@@ -11,7 +11,7 @@ vi.mock("@/lib/calendar/query", async (original) => {
 });
 
 const { listAppointments: listAppointments } = await import("@/lib/calendar/query");
-const { crmListAppointments } = await import("@/lib/mcp/tools/agendamento");
+const { crmListAppointments } = await import("@/lib/mcp/tools/appointment");
 
 const OWNER = "11111111-1111-4111-8111-111111111111";
 const CONTACT = "22222222-2222-4222-8222-222222222222";

@@ -17,7 +17,7 @@ import {
   editDraft,
   syncedFromSource,
 } from "@/lib/catalog/product-editing";
-import type { Product } from "@/lib/schemas/produtos";
+import type { Product } from "@/lib/schemas/products";
 import { toast } from "sonner";
 
 const TEXTS = { titulo: "Products", subtitulo: "", vazio: "vazio", vazioDica: "" };

@@ -3,7 +3,7 @@ import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { serverSupabaseUrl } from "@/lib/supabase/url-do-servidor";
+import { serverSupabaseUrl } from "@/lib/supabase/server-url";
 
 
 export type GoTruePublicConfig = {

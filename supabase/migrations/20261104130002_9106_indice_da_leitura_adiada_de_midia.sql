@@ -3,7 +3,7 @@
 -- 9106 — a busca das fotos adiadas não varre `messages`.
 --
 -- O nome da chave (`derivacao_adiada`) está em `CHAVE_ADIADA`
--- (lib/messaging/media/leitura-adiada.ts): renomear lá exige trocar o
+-- (lib/messaging/media/read-deferred.ts): renomear lá exige trocar o
 -- predicado aqui, numa migration nova.
 create index if not exists idx_messages_derivacao_adiada
   on public.messages (organization_id, conversation_id, created_at desc)

@@ -12,7 +12,7 @@ import { decideConversationEligibilityViaSupabase } from "@/lib/ai/eligibility/q
 import { authorizationTtlMs } from "@/lib/ai/eligibility/gate";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
-import { isLikelyOptOut, isOptOutRequest } from "@/lib/opt-out/deteccao";
+import { isLikelyOptOut, isOptOutRequest } from "@/lib/opt-out/detection";
 import { aiDispatchModeSchema } from "@/lib/schemas/settings";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { loadCurrentConversation, extractCustomerRequests } from "@/workers/ai-sentiment-worker.pedidos";

@@ -1,7 +1,7 @@
 -- 0441 — o bucket dos sons dos avisos da Central.
 --
 -- A organização escolhe o som do negócio que entrou numa etapa que avisa (0440)
--- e o do pedido de pessoa (`lib/notifications/sons-da-org.ts`). O arquivo vive
+-- e o do pedido de pessoa (`lib/notifications/org-sounds.ts`). O arquivo vive
 -- aqui, PRIVADO: só o service_role lê e grava, pela rota
 -- `app/api/v1/settings/sons`, e a tela recebe URL assinada. O caminho fica em
 -- `organizations.settings.sons_de_aviso` (jsonb, sem coluna nova). Teto e tipos

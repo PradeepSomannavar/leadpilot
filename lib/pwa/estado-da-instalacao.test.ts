@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { appState, type DeviceEnvironment } from "./estado-da-instalacao";
+import { appState, type DeviceEnvironment } from "./installation-state";
 
 const ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Mobile Safari/537.36";
 const ANDROID_WEBVIEW = "Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/128.0 Mobile Safari/537.36";

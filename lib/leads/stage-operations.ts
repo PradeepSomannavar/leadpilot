@@ -18,7 +18,7 @@ import {
   type MarkerPatch,
   type MarkerUpdate,
 } from "@/lib/leads/stage-editing";
-import { changeAuthorship } from "@/lib/operations/autoria";
+import { changeAuthorship } from "@/lib/operations/authorship";
 
 type SB = SupabaseClient;
 

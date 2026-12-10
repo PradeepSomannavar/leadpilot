@@ -6,7 +6,7 @@ import {
   subscribeToMentionList,
   clearMentionsFromList,
   markMentionedConversation,
-} from "./mencao-na-lista";
+} from "./mencao-in-list";
 
 beforeEach(() => {
   clearMentionsFromList();

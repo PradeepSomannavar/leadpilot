@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { resultSizeBytes } from "./resultado-bytes";
+import { resultSizeBytes } from "./result-bytes";
 
 describe("tamanhoDoResultado", () => {
   it("conta os bytes do JSON que volta ao modelo", () => {

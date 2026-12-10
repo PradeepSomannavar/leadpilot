@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { calculateBump, InvalidFragment, parseFragment } from "@/lib/release/fragmento";
+import { calculateBump, InvalidFragment, parseFragment } from "@/lib/release/fragment";
 
 const DIR = path.join(process.cwd(), ".changes");
 

@@ -45,7 +45,7 @@ business. The tool is a thin facade on them (Decision 4 of the briefing), never 
 
 What changed:
 
-- `lib/mcp/tools/pacotes.ts` (new) — client-safe presentation layer: the 6 packets per
+- `lib/mcp/tools/packages.ts` (new) — client-safe presentation layer: the 6 packets per
 journey (`atender`, `vender`, `reter`, `escalar`, `organizar`, `evoluir`), the 3 risk levels
 (`seguro`, `atencao`, `critico`) and the rule `entraPorPacote()` — capacity `critico` is never
 linked by packet, requires explicit human marking.
@@ -99,7 +99,7 @@ get old — if the wave delivers the tools and no one takes the debt package, th
 
 **1. The route serves the human layer** (`ddb53bd`)
 `app/api/v1/mcp/tools/route.ts` assembled the response only from the handlers, which carry half
-of the MODEL. Now `lib/mcp/tools/catalogo-servido.ts` joins the two halves for `name` and **refuses
+of the MODEL. Now `lib/mcp/tools/catalog-servido.ts` joins the two halves for `name` and **refuses
 serve handler without catalog entry** — serve with empty label pushes the defect to the
 owner of the clinic, where he appears as a monospaced id inside a card. New fields in the wire:
 `rotulo`, `explicacao`, `o_que_toca`, `risco`, `pacotes`.
@@ -113,7 +113,7 @@ sees something on the screen that never reaches the model. If you add input, add
 `ToolPicker.tsx` rebuilt. Default path = the 6 packages; advanced mode = checkbox by
 capacity with the form (label, explanation, what it touches, risk) and the technical `name` just there.
 
-The rule **doesn't** live in the component: `lib/mcp/tools/selecao-por-pacote.ts` is a pure function over lists
+The rule **doesn't** live in the component: `lib/mcp/tools/selection-by-package.ts` is a pure function over lists
 name. What does it hold, besides `entraPorPacote`:
 - turning off a package takes with it its ability `critico` **—declaring that the journey is over and
 getting the right to send WhatsApp is the worst possible surprise (failed closed);
@@ -403,7 +403,7 @@ type today, but whoever regenerates types must include it.
 | Situations distinguishable from a return | 2 (`agendado`, `enabled=false` ambiguous) | 3 (`agendado`, `disparado`, `cancelado`) |
 | Closing business emits activity on the timeline | **no** | yes (`demand_closed`) |
 
-**The six capabilities** (`lib/mcp/tools/catalog/retencao.ts` + `lib/mcp/tools/retencao.ts`):
+**The six capabilities** (`lib/mcp/tools/catalog/retention.ts` + `lib/mcp/tools/retention.ts`):
 `crm_schedule_followup`, `crm_cancel_followup`, `crm_list_followups`,
 `crm_list_at_risk_leads`, `crm_close_demand` (**critical** — never included per package) and
 `crm_propose_reactivation`. All with `requiresRole: "agent"`, because it is with `role:agent` that the
@@ -471,8 +471,8 @@ call the SAME function; no duplicate SQL):
 | `lib/escalation/tickets.ts` | listar/ler chamados | rotas `/ai/cases` e `/ai/cases/[id]` + 2 capacidades |
 | `lib/escalation/attendants.ts` | roster + "can take over now" | route `/attendants/availability` + `crm_list_available_attendants` |
 
-**As 6 capacidades novas** (`lib/mcp/tools/catalog/escalacao.ts` + handlers em
-`lib/mcp/tools/escalacao.ts`; 1 import line and 1 spread line in the aggregator):
+**As 6 capacidades novas** (`lib/mcp/tools/catalog/escalation.ts` + handlers em
+`lib/mcp/tools/escalation.ts`; 1 import line and 1 spread line in the aggregator):
 `crm_list_available_attendants`, `crm_list_human_cases`, `crm_get_human_case`,
 `crm_add_case_note`, `crm_close_human_case`, `crm_resume_ai_attendance`.
 
@@ -1079,7 +1079,7 @@ seen to fail: fixing only the observed instance gives the sisters an alibi.
   with transport; `app/api/v1/pipelines/[id]/stages/_funil.ts` was absorbed and removed.
 - `lib/api/rejection.ts` (new) — `respostaDeRecusa()`: `ApiError` from domain → `Response`. Error
   which is not `ApiError` **sobe**: translating it to a polite 500 would erase the stack trace.
-- `lib/operations/autoria.ts` + **migration 0101** — `last_change_actor_kind` (`user|ai|system`,
+- `lib/operations/authorship.ts` + **migration 0101** — `last_change_actor_kind` (`user|ai|system`,
   with CHECK) and `last_change_at` in `crm_stages`, `webhook_sources`, `automation_rules`.
 Migration + idempotent appendage in `baseline.sql` + line in MANIFEST, all three together.
 
@@ -1112,8 +1112,8 @@ Restaurado: `3 passed`.
 
 #### Milestone 2 — the 15 capabilities of `organizar` (`9ccec11`, clean tree)
 
-`lib/mcp/tools/catalog/operacao.ts` (new, mine) + two lines in aggregator, handlers in
-`lib/mcp/tools/operacao.ts`, rule at `lib/operations/*`.
+`lib/mcp/tools/catalog/operations.ts` (new, mine) + two lines in aggregator, handlers in
+`lib/mcp/tools/operations.ts`, rule at `lib/operations/*`.
 
 | # | capacity | category · risk |
 |---|---|---|
@@ -1373,7 +1373,7 @@ getting it out would require changing what `mintEphemeralToken` writes — trans
 from being touched by the base. **For the Maestro.**
 
 This also forced me to **correct five of my texts that have aged lying** (the comment
-from `lib/operations/autoria.ts`, migration 0101, the `baseline.sql` appendix, the MANIFEST line
+from `lib/operations/authorship.ts`, migration 0101, the `baseline.sql` appendix, the MANIFEST line
 and the living map card). Everyone said "the three paths disagree", which is no longer true
 30 minutes after I wrote. The decision not to create FK remains correct; the **reason** has changed,
 and wrong reason in the repo is worse than missing reason — the next person to read it decides with him.
@@ -2379,7 +2379,7 @@ depois → assistente: 1 · você/time: 0   (100%)
 ```
 
 Seven lines telling the owner that he was the one who messed with it, drowning out the only one he needs to see.
-**Correction:** changes made by a person do not generate a stamp (`lib/operations/autoria.ts`). The ambiguity
+**Correction:** changes made by a person do not generate a stamp (`lib/operations/authorship.ts`). The ambiguity
 resulting is innocuous — without a seal it means "it was a person" **or** "it is before 0101", and
 In both cases the answer to the question that matters is the same. Saved in
 `tests/e2e/qa-selo-no-funil-usado.spec.ts`, which fails if the noise returns. The final state is in
@@ -2585,7 +2585,7 @@ message he received talks about "role" without saying from whom.
 
 ### Corrected, and tested with the same model
 
-`lib/mcp/recusa-para-o-modelo.ts` (new): paper refusal no longer reaches the model as
+`lib/mcp/rejection-for-the-template.ts` (new): paper refusal no longer reaches the model as
 technical message and starts to arrive as **product instruction**, in the same family as the veto
 instruction that the engine already uses in the sending gates. `lib/ai/runtime/tools.ts` uses it in the `catch` of
 `McpAuthError` — the original message remains in the log and observability, where it serves.

@@ -113,7 +113,7 @@ create table if not exists public.google_ads_click_refs (
   -- acontece. Diferente de `contacts.source_metadata` (que só grava no
   -- PRIMEIRO toque do contato), este carimbo é sobre o CLIQUE: um clique só
   -- pode ser consumido uma vez, e é isto que a UPDATE condicional em
-  -- `lib/ad-platforms/google/atribuicao.ts` garante.
+  -- `lib/ad-platforms/google/attribution.ts` garante.
   matched_at timestamptz,
   contact_id uuid references public.contacts(id) on delete set null
 );

@@ -5,7 +5,7 @@ import {
   readLocation,
   mapLink,
   messageLocation,
-} from "@/lib/messaging/localizacao";
+} from "@/lib/messaging/location";
 import { fetchZernioLocation, isLocationMarker } from "@/lib/channels/zernio/location";
 
 const CREDS = { accountId: "acc_1", apiKey: "k", baseUrl: "https://z.test/api", source: "session" as const };

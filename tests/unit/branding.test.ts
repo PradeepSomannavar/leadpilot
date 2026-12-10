@@ -610,12 +610,12 @@ const HOSTS_DECLARED: Record<string, EntryOfHost> = {
   "fcm.googleapis.com": {
     categoria: "FORNECEDOR",
     motivo:
-      "serviço de push do Chrome, Edge Android, Opera e Samsung Internet: o servidor faz POST no endpoint da inscrição (`lib/notifications/web_push.ts`), e só hosts de `lib/notifications/servicos-de-push.ts` são aceitos. O destino é do fornecedor do navegador, não da instalação.",
+      "serviço de push do Chrome, Edge Android, Opera e Samsung Internet: o servidor faz POST no endpoint da inscrição (`lib/notifications/web_push.ts`), e só hosts de `lib/notifications/push-services.ts` são aceitos. O destino é do fornecedor do navegador, não da instalação.",
   },
   "updates.push.services.mozilla.com": {
     categoria: "FORNECEDOR",
     motivo:
-      "serviço de push do Firefox: o mesmo papel do FCM para inscrições feitas no Firefox, listado em `lib/notifications/servicos-de-push.ts`. Trocar pelo domínio do revendedor faria o aviso não chegar a aparelho nenhum.",
+      "serviço de push do Firefox: o mesmo papel do FCM para inscrições feitas no Firefox, listado em `lib/notifications/push-services.ts`. Trocar pelo domínio do revendedor faria o aviso não chegar a aparelho nenhum.",
   },
   "datamanager.googleapis.com": {
     categoria: "FORNECEDOR",
@@ -630,7 +630,7 @@ const HOSTS_DECLARED: Record<string, EntryOfHost> = {
   "maps.google.com": {
     categoria: "PLATAFORMA",
     motivo:
-      "link de mapa que `lib/messaging/localizacao.ts` monta com as coordenadas do pino que o CLIENTE mandou pelo WhatsApp: é o que o atendente toca para ver o endereço de entrega e o que o agente lê. O código não chama o host; o celular abre o app de mapas. Trocar pelo domínio do revendedor não abriria mapa nenhum.",
+      "link de mapa que `lib/messaging/location.ts` monta com as coordenadas do pino que o CLIENTE mandou pelo WhatsApp: é o que o atendente toca para ver o endereço de entrega e o que o agente lê. O código não chama o host; o celular abre o app de mapas. Trocar pelo domínio do revendedor não abriria mapa nenhum.",
   },
 
   "brasilapi.com.br": {
@@ -654,7 +654,7 @@ const HOSTS_DECLARED: Record<string, EntryOfHost> = {
   "api.scavio.dev": {
     categoria: "FORNECEDOR",
     motivo:
-      "endpoint da API da Scavio que busca os lugares do Google Maps (`lib/prospecting/provedor-scavio.ts`), só para a organização que escolheu `scavio` em `settings.prospecting.provider`. É o destino do request, com a chave da PRÓPRIA organização — trocar pelo domínio do revendedor quebraria a chamada.",
+      "endpoint da API da Scavio que busca os lugares do Google Maps (`lib/prospecting/provider-scavio.ts`), só para a organização que escolheu `scavio` em `settings.prospecting.provider`. É o destino do request, com a chave da PRÓPRIA organização — trocar pelo domínio do revendedor quebraria a chamada.",
   },
 
   "s.whatsapp.net": {
@@ -912,7 +912,7 @@ const HOSTS_DECLARED: Record<string, EntryOfHost> = {
   "fb.com": {
     categoria: "RECONHECIMENTO",
     motivo:
-      "apelido curto do Facebook publicado em `socials`: o rótulo da rede na 1ª mensagem sai do host (`lib/prospecting/sinais-da-empresa.ts`). Nunca chamado, nunca exibido como endereço — o prompt recebe `Facebook: <url>`.",
+      "apelido curto do Facebook publicado em `socials`: o rótulo da rede na 1ª mensagem sai do host (`lib/prospecting/company-signals.ts`). Nunca chamado, nunca exibido como endereço — o prompt recebe `Facebook: <url>`.",
   },
   "google.com": {
     categoria: "RECONHECIMENTO",

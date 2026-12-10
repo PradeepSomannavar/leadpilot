@@ -6,10 +6,10 @@ import { z } from "zod";
 
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
-import { ombudsmanAccess } from "@/lib/ombudsman/acesso";
-import { readReport } from "@/lib/ombudsman/leitura";
-import { OMBUDSMAN_STATUSES, type OmbudsmanStatus } from "@/lib/ombudsman/registro";
-import { checkTransition, type TransitionRejection } from "@/lib/ombudsman/transicao";
+import { ombudsmanAccess } from "@/lib/ombudsman/access";
+import { readReport } from "@/lib/ombudsman/read";
+import { OMBUDSMAN_STATUSES, type OmbudsmanStatus } from "@/lib/ombudsman/record";
+import { checkTransition, type TransitionRejection } from "@/lib/ombudsman/transition";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -20,7 +20,7 @@ import { createClient } from "@/lib/supabase/server";
 const requestSchema = z.strictObject({
   id: z.uuid(),
   status: z.enum(OMBUDSMAN_STATUSES),
-  /** Only used (and required) when reopening — see `lib/ombudsman/transicao.ts`. */
+  /** Only used (and required) when reopening — see `lib/ombudsman/transition.ts`. */
   motivo: z.string().optional(),
 });
 

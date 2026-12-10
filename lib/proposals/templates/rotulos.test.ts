@@ -1,7 +1,7 @@
-// lib/proposals/templates/rotulos.test.ts
+// lib/proposals/templates/labels.test.ts
 import { describe, expect, it } from "vitest";
-import { BASE_TEMPLATES } from "./catalogo-base";
-import { TEMPLATE_LABEL } from "./rotulos";
+import { BASE_TEMPLATES } from "./catalog-base";
+import { TEMPLATE_LABEL } from "./labels";
 
 describe("ROTULO_DO_MODELO — every model of the catálogo tem rótulo amigável", () => {
   it("the duas listas of chaves sãthe exatamente iguais", () => {

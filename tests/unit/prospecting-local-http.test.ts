@@ -25,8 +25,8 @@ import {
   synchronizeSearch,
 } from "@/lib/prospecting/store";
 import { ProspectingError } from "@/lib/prospecting/provider";
-import { organizationProvider } from "@/lib/prospecting/provedor";
-import { testProvider } from "@/lib/prospecting/provedor-teste";
+import { organizationProvider } from "@/lib/prospecting/provider-dispatcher";
+import { testProvider } from "@/lib/prospecting/provider-test";
 import { searchSchema } from "@/lib/prospecting/schema";
 import { forgetInternalDestinations } from "@/lib/automation/internal-destinations-authorized";
 

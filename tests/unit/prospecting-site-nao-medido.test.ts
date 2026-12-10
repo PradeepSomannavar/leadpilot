@@ -8,13 +8,13 @@ import {
   type SiteEnrichment,
 } from "@/lib/prospecting/site-classify";
 import { auditSite, ATTEMPT_LIMIT as LIMITE_TENTATIVAS } from "@/lib/prospecting/site-fetch";
-import { normalizeVerdict, effectiveSite } from "@/lib/prospecting/site-efetivo";
+import { normalizeVerdict, effectiveSite } from "@/lib/prospecting/site-effective";
 import {
   buildOutreachData,
   buildStrategy,
   scoreCandidate,
-} from "@/lib/prospecting/estrategia-site";
-import { pendingPreview } from "@/lib/prospecting/previa";
+} from "@/lib/prospecting/strategy-site";
+import { pendingPreview } from "@/lib/prospecting/preview";
 import { prospectEnrichmentSchema } from "@/lib/prospecting/schema";
 
 const NOW = "2026-10-30T12:00:00.000Z";

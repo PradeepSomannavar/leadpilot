@@ -15,14 +15,14 @@ import {
   reportWindow,
   defaultPeriod,
   periodExceedsCap,
-} from "@/lib/reports/builder/janela";
+} from "@/lib/reports/builder/window";
 import {
   buildCommercialReport,
   type ReportContact,
   type RawDeal,
   type CommercialReportResponse,
-} from "@/lib/reports/builder/comercial";
-import { readPaginated } from "@/lib/supabase/pagina";
+} from "@/lib/reports/builder/commercial";
+import { readPaginated } from "@/lib/supabase/page";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";

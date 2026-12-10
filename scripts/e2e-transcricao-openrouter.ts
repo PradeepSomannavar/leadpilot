@@ -106,7 +106,7 @@ async function main(): Promise<void> {
 
 
   stage = "controle_do_caminho_antigo";
-  const { transcribeWithModel: transcriptionByModel } = await import("@/lib/messaging/media/escada-de-transcricao");
+  const { transcribeWithModel: transcriptionByModel } = await import("@/lib/messaging/media/transcricao-ladder");
   const { UnsupportedFunctionalityError } = await import("ai");
   const old = transcriptionByModel({
     provider: "openrouter", apiKey: keyFake, modelId: "google/gemini-2.5-flash",
@@ -186,7 +186,7 @@ async function main(): Promise<void> {
 
   stage = "egress";
   redirect = true;
-  const { decideTranscription: decideTranscription } = await import("@/lib/messaging/media/escada-de-transcricao");
+  const { decideTranscription: decideTranscription } = await import("@/lib/messaging/media/transcricao-ladder");
   const { EgressBlockedError } = await import("@/lib/agent-engine/edge/egress");
   const decision = await decideTranscription({
     conversa: { provider: "openrouter", apiKey: keyFake, modelId: "google/gemini-2.5-flash", baseUrl: null },

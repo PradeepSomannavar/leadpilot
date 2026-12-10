@@ -59,8 +59,8 @@ for one of the two.
 
 ### Capacidades a entregar
 
-Declare in `lib/mcp/tools/catalog/retencao.ts` (your **new** file; no one else writes to it)
-and the handlers at `lib/mcp/tools/retencao.ts`. Register at `lib/mcp/tools/index.ts` and the aggregator
+Declare in `lib/mcp/tools/catalog/retention.ts` (your **new** file; no one else writes to it)
+and the handlers at `lib/mcp/tools/retention.ts`. Register at `lib/mcp/tools/index.ts` and the aggregator
 `lib/mcp/tools/catalog/index.ts` — **one import line and one spread line**, don't touch the rest.
 
 Expected coverage (reading, writing, updating, closing):

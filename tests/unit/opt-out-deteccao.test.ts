@@ -5,7 +5,7 @@ import {
   isLikelyOptOut,
   isOptOutRequest,
   withoutAgentSignature,
-} from "@/lib/opt-out/deteccao";
+} from "@/lib/opt-out/detection";
 
 
 const ASK_TO_SAIR = [

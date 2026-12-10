@@ -33,7 +33,7 @@ globalThis.ResizeObserver = class {
 
 import { updatePipelineConfig } from "@/app/actions/settings/updatePipelineConfig";
 import { importCsvOptions } from "@/lib/leads/fields-pesquisaveis";
-import { TYPE_LABELS } from "@/lib/schemas/rotulos-do-campo";
+import { TYPE_LABELS } from "@/lib/schemas/field-labels";
 import { NAV_DESTINATIONS } from "@/lib/navigation/registry";
 import {
   PipelinesClient,
@@ -582,7 +582,7 @@ describe("multiple conditions in 'mostrar quando' (#4041)", () => {
       normalizeShowWhen: normalizaMostrarQuando,
       removeConditionAtIndex: removeCondicaoNoIndice,
     } = await import("./_client");
-    const { declaredMode: modoDeclarado } = await import("@/lib/schemas/mostrar-quando");
+    const { declaredMode: modoDeclarado } = await import("@/lib/schemas/show-when");
 
     const comBranco = escreveModoMostrarQuando(adicionaCondicao(AEREO), "todas");
     expect(modoDeclarado(comBranco)).toBe("todas");

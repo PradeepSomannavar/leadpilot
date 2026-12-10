@@ -9,7 +9,7 @@ import {
   invalidateSession,
   cookieSession,
 } from "@/lib/auth/short-lived-cache";
-import { validateIdentity, type IdentityResponse } from "@/lib/supabase/identidade-validada";
+import { validateIdentity, type IdentityResponse } from "@/lib/supabase/identity-validated";
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const clock = { agora: Date.UTC(2026, 10, 11, 12, 0, 0) };

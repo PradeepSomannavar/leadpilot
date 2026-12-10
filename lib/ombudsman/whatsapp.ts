@@ -7,7 +7,7 @@ import {
   MAX_TEXT_LENGTH,
   type RegisteredReport,
   type RegistrationResult,
-} from "@/lib/ombudsman/registro";
+} from "@/lib/ombudsman/record";
 import { isOmbudsmanEnabled } from "@/lib/schemas/settings";
 
 /** A chave do rascunho dentro de `conversations.metadata`. */

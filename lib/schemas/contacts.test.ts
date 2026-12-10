@@ -9,7 +9,7 @@ import {
   lgpdAnonymizeSchema,
 } from "./contacts";
 import { countryProfile } from "@/lib/legal/country-profile";
-import { isFieldVisible, visibleFields, showWhenSchema } from "./mostrar-quando";
+import { isFieldVisible, visibleFields, showWhenSchema } from "./show-when";
 import { customFieldSchema } from "./settings";
 
 describe("isValidCpf", () => {

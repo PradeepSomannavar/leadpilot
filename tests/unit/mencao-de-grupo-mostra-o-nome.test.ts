@@ -5,7 +5,7 @@ import { createGroupIngestDb, recordGroupMessage } from "@/lib/groups/ingest";
 import {
   readGroupMentions,
   textWithResolvedMentions,
-} from "@/lib/messaging/mencoes-de-grupo";
+} from "@/lib/messaging/group-mencoes";
 import { groupMentions } from "@/lib/waha/ingest";
 
 const ORG = "11111111-1111-4111-8111-111111111111";

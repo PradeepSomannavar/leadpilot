@@ -11,7 +11,7 @@ import {
   crmListAppointments,
   crmListEventTypes,
   crmRescheduleAppointment,
-} from "@/lib/mcp/tools/agendamento";
+} from "@/lib/mcp/tools/appointment";
 
 
 const DAYS_FRONT_PATTERN = 7;

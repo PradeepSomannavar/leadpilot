@@ -3,7 +3,7 @@
 import { useT } from "@/hooks/i18n/useT";
 import { MapPin } from "@/lib/ui/icons";
 import { approximateAddressText } from "@/lib/maps/geocodificacao";
-import { mapLink, type Location } from "@/lib/messaging/localizacao";
+import { mapLink, type Location } from "@/lib/messaging/location";
 
 export function LocationCard({ localizacao: location }: { localizacao: Location }) {
   const t = useT();

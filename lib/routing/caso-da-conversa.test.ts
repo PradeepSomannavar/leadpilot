@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { reasonNotToRoute } from "./caso-da-conversa";
-import { decideRouting, type RoutingCandidate } from "./decide";
+import { reasonNotToRoute } from "./case-of-the-conversation";
+import { decideRouting, type RoutingCandidate } from "./decides";
 import { routingCaseReason } from "./worker";
 import { routingConfigSchema } from "@/lib/schemas/routing";
 

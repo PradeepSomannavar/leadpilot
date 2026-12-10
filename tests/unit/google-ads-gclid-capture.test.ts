@@ -4,8 +4,8 @@ import { readAttribution } from "@/lib/conversions/attribution-read";
 import {
   matchClickRef,
   createClickRef,
-} from "@/lib/ad-platforms/google/captura-de-clique";
-import { extractAndStampGoogleAttribution } from "@/lib/ad-platforms/google/atribuicao";
+} from "@/lib/ad-platforms/google/click-capture";
+import { extractAndStampGoogleAttribution } from "@/lib/ad-platforms/google/attribution";
 
 const ORG = "11111111-1111-1111-1111-111111111111";
 const CONTACT = "33333333-3333-3333-3333-333333333333";

@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ capacidades: vi.fn() }));
-vi.mock("@/lib/organization/capacidades", () => ({ organizationCapabilities: mocks.capacidades }));
+vi.mock("@/lib/organization/capabilities", () => ({ organizationCapabilities: mocks.capacidades }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 
-import { ifProposalsDisabled } from "./porta";
+import { ifProposalsDisabled } from "./entry-point";
 
 describe("sePropostasDesligadas", () => {
   beforeEach(() => mocks.capacidades.mockReset());

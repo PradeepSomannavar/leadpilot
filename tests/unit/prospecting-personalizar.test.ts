@@ -3,8 +3,8 @@ import {
   salespersonVoiceBlock,
   readPersonalization,
   organizationPersonalization,
-} from "@/lib/prospecting/personalizar";
-import { nicheVocabulary } from "@/lib/prospecting/estrategia-site";
+} from "@/lib/prospecting/customize";
+import { nicheVocabulary } from "@/lib/prospecting/strategy-site";
 
 describe("personalizar", () => {
   it("reads the slice without ever launching", () => {

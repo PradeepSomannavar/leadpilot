@@ -5,10 +5,10 @@ import {
   candidateStrategy,
   coldOutreachInstruction,
   buildOutreachData,
-} from "@/lib/prospecting/estrategia-site";
+} from "@/lib/prospecting/strategy-site";
 import type { Prospect } from "@/lib/prospecting/schema";
-import { effectiveSite } from "@/lib/prospecting/site-efetivo";
-import { googleRecord, phoneType } from "@/lib/prospecting/sinais-da-empresa";
+import { effectiveSite } from "@/lib/prospecting/site-effective";
+import { googleRecord, phoneType } from "@/lib/prospecting/company-signals";
 
 const NOW = "2026-11-12T12:00:00.000Z";
 

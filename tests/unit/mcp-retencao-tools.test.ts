@@ -7,7 +7,7 @@ import {
   crmCloseDemand,
   crmProposeReactivation,
   crmListAtRiskLeads,
-} from "@/lib/mcp/tools/retencao";
+} from "@/lib/mcp/tools/retention";
 import { ACTIVITY_LABELS } from "@/lib/leads/activity-vocabulary";
 import { pickToolsFromMcp } from "@/lib/ai/runtime/tools";
 import type { McpAuthResult } from "@/lib/mcp/auth";

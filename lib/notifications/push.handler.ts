@@ -11,10 +11,10 @@ import {
   sendStagePushToDealViewers,
   sendOrgPush,
 } from "./web_push";
-import { loadMessageRecipients, type MessageRecipients } from "./destinatarios-da-mensagem";
+import { loadMessageRecipients, type MessageRecipients } from "./message-recipients";
 import { logger } from "@/lib/logger";
 import { isVapidReady } from "./vapid";
-import { pushOrganization, centralNoticePush } from "./push-dos-avisos";
+import { pushOrganization, centralNoticePush } from "./notices-push";
 import {
   recipientScope,
   todaysWins,
@@ -22,7 +22,7 @@ import {
   dayRow,
   titleWithValue,
   dealValue,
-} from "./push-de-venda";
+} from "./sale-push";
 import { translate } from "@/lib/i18n/dicionario";
 import type { PushPayload } from "./push_payload";
 import { contactLabel, NO_NAME } from "@/lib/contacts/contact-label";

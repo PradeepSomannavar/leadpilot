@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { TICK_PATH, clockCurlCommand, CLOCK_TASKS, clockTickUrl } from "@/lib/clock/tarefas";
+import { TICK_PATH, clockCurlCommand, CLOCK_TASKS, clockTickUrl } from "@/lib/clock/tasks";
 
 describe("tarefas do relógio", () => {
   it("inclui o worker de follow-up — sem ele o SIM não anda", () => {

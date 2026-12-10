@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
 
 import { MonthlyGoalPanel, type CompanyGoal } from "@/app/app/metrics/_components/MonthlyGoalPanel";
-import type { PeriodValues } from "@/lib/metrics/valores-do-periodo";
+import type { PeriodValues } from "@/lib/metrics/period-values";
 
 afterEach(cleanup);
 

@@ -42,9 +42,9 @@ import {
   requestWait,
   throttledRetryHandler,
   handleThrottledRetry,
-} from "@/lib/messaging/reenvio-desacelerado.handler";
-import { THROTTLED_RETRY_EVENT, throttledRetryApplies } from "@/lib/messaging/reenvio-desacelerado";
-import { messageRetry } from "@/lib/messaging/reenvio";
+} from "@/lib/messaging/retry-desacelerado.handler";
+import { THROTTLED_RETRY_EVENT, throttledRetryApplies } from "@/lib/messaging/retry-desacelerado";
+import { messageRetry } from "@/lib/messaging/retry";
 import type { SendMessageInput } from "@/lib/schemas";
 import { createHandlerDouble } from "@/tests/helpers/duble-do-handler";
 

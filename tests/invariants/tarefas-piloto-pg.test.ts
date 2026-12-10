@@ -2,11 +2,11 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { Pool } from "pg";
 
 import { createPort } from "@/lib/db";
-import { recordTaskActivity } from "@/lib/tasks/atividade";
-import { createInternalTask } from "@/lib/tasks/criar-tarefa";
-import { checkRequest } from "@/lib/tasks/demanda";
-import { applyTaskPlan } from "@/lib/tasks/plano";
-import { checkAssignee } from "@/lib/tasks/responsavel";
+import { recordTaskActivity } from "@/lib/tasks/activity";
+import { createInternalTask } from "@/lib/tasks/create-task";
+import { checkRequest } from "@/lib/tasks/request";
+import { applyTaskPlan } from "@/lib/tasks/plan";
+import { checkAssignee } from "@/lib/tasks/assignee";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/notifications/web_push", () => ({

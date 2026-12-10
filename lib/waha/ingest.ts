@@ -26,20 +26,20 @@ import { stampContactAttribution, adMetadata } from "@/lib/leads/ad-attribution"
 import { messageCtwaAnchor } from "@/lib/leads/evidence-meta-lead-submitted";
 import { extractWahaAttribution } from "@/lib/waha/atribuicao-de-anuncio";
 import { createGroupIngestDb, recordGroupMessage } from "@/lib/groups/ingest";
-import type { GroupSender } from "@/lib/messaging/remetente-de-grupo";
-import { messagePreview } from "@/lib/messaging/previa-da-mensagem";
-import { CONTACT_DELETED_MESSAGE_PREVIEW } from "@/lib/messaging/texto-retido";
-import { locationBody, readLocation, type Location } from "@/lib/messaging/localizacao";
-import { withoutSignature } from "@/lib/messaging/assinatura";
+import type { GroupSender } from "@/lib/messaging/group-sender";
+import { messagePreview } from "@/lib/messaging/message-preview";
+import { CONTACT_DELETED_MESSAGE_PREVIEW } from "@/lib/messaging/withheld-text";
+import { locationBody, readLocation, type Location } from "@/lib/messaging/location";
+import { withoutSignature } from "@/lib/messaging/subscription";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { ackToStatus } from "@/lib/types/messaging";
 import { channelFailurePhrase } from "@/lib/channels/failure-phrases";
-import { emitDeliveryFailure, embedPhone, type ContactEmbed } from "@/lib/messaging/falha-de-entrega";
+import { emitDeliveryFailure, embedPhone, type ContactEmbed } from "@/lib/messaging/delivery-failure";
 import type { WahaEnvelope, WahaPayload } from "@/lib/waha/envelope";
 import { bareWaMessageId, chatIdFromWaMessageId, wahaEchoExternalIds } from "@/lib/waha/message-id";
 import { logger } from "@/lib/logger";
 import { isNumberWarmedUp } from "@/lib/ai/pacing-knobs";
-import { cleanFilename } from "@/lib/messaging/media/nome-de-arquivo";
+import { cleanFilename } from "@/lib/messaging/media/file-name";
 import {
   isInternalNoticeNumber,
   recordIgnoredMessage,

@@ -12,7 +12,7 @@ import {
   buildReport,
   type KnownNames,
   type RawReport,
-} from "@/lib/reports/atividades";
+} from "@/lib/reports/activities";
 import { agentNames } from "@/lib/users/nome-do-atendente";
 import { createClient } from "@/lib/supabase/server";
 

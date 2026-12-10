@@ -1,8 +1,8 @@
 "use server";
 
 /** LIST OMBUDSMAN REPORTS (#3611, slice 3). */
-import { ombudsmanAccess } from "@/lib/ombudsman/acesso";
-import { listReports, type ListPage } from "@/lib/ombudsman/tela";
+import { ombudsmanAccess } from "@/lib/ombudsman/access";
+import { listReports, type ListPage } from "@/lib/ombudsman/screen";
 import { createClient } from "@/lib/supabase/server";
 
 export type ListOmbudsmanReportsResult =

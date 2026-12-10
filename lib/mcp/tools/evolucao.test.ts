@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { McpContext } from "../types";
-import { crmGetOrgMemory, crmSaveOrgMemory } from "./evolucao";
+import { crmGetOrgMemory, crmSaveOrgMemory } from "./evolution";
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 

@@ -37,7 +37,7 @@ vi.mock("@/lib/prospecting/store", () => ({
 
 import { POST } from "./route";
 import { audit } from "@/lib/audit";
-import { buildPreview, type ReadWithReasons } from "@/lib/prospecting/importacao-previa";
+import { buildPreview, type ReadWithReasons } from "@/lib/prospecting/import-preview";
 
 const ORG_DA_AUTH = "99999999-9999-4999-8999-999999999999";
 const ORG_DO_FORMULARIO = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";

@@ -180,7 +180,7 @@ export const AI_POINTS: readonly AiPoint[] = [
       "Interprets a short request ('lower it 10% and remove hosting') and builds the changes to the commercial proposal, for a person to review before applying.",
     papel: "atender",
     exige: { tools: true },
-    emissor: "lib/proposals/assistente.ts",
+    emissor: "lib/proposals/assistant.ts",
     sintomaDeFalha:
       "The button to adjust the proposal by instruction returns no changes, and whoever is editing has to change field by field by hand.",
     registraEm: "llm_calls",
@@ -192,7 +192,7 @@ export const AI_POINTS: readonly AiPoint[] = [
       "Reads the conversation with the client and suggests values for the fields still missing in the proposal document, for a person to review and confirm field by field.",
     papel: "atender",
     exige: { tools: true },
-    emissor: "lib/proposals/preencher-com-conversa.ts",
+    emissor: "lib/proposals/fill-with-conversation.ts",
     sintomaDeFalha:
       "The 'Fill in from the conversation' button suggests nothing, and whoever reviews it fills in each field by reading the conversation manually.",
     registraEm: "llm_calls",
@@ -204,7 +204,7 @@ export const AI_POINTS: readonly AiPoint[] = [
       "Reads the proposal the company already uses (PDF or text) and splits it into template sections, swapping a specific client's data for fillable fields, for a person to review before saving.",
     papel: "atender",
     exige: { tools: true },
-    emissor: "lib/proposals/templates/importar.ts",
+    emissor: "lib/proposals/templates/import.ts",
     sintomaDeFalha:
       "The button to create a template from a file returns nothing, and the person builds the template section by section by hand.",
     registraEm: "llm_calls",

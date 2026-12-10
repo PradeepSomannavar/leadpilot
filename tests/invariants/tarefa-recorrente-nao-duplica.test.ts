@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Pool } from "pg";
 
 import { createPort } from "@/lib/db";
-import { generateOccurrences } from "@/lib/tasks/recorrencia";
+import { generateOccurrences } from "@/lib/tasks/recurrence";
 
 if (!process.env.TEST_DB_PORT) throw new Error("TEST_DB_PORT ausente — execute pnpm test:db");
 

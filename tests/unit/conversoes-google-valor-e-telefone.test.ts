@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { buildEvent } from "@/lib/ad-platforms/google/data-manager";
-import { hashedPhone, phoneE164 } from "@/lib/ad-platforms/google/telefone";
+import { hashedPhone, phoneE164 } from "@/lib/ad-platforms/google/phone";
 import type { OfflineConversion, ConversionCredential } from "@/lib/ad-platforms/types";
 
 const mocks = vi.hoisted(() => ({
@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.admin }));
 vi.mock("@/lib/conversions/attribution-read", () => ({ readAttribution: mocks.atribuicao }));
-vi.mock("@/lib/ad-platforms/credenciais", () => ({ readCredential: mocks.credencial }));
+vi.mock("@/lib/ad-platforms/credentials", () => ({ readCredential: mocks.credencial }));
 vi.mock("@/lib/ad-platforms/registry", () => ({
   isKnownPlatform: (p: string) => ["google_ads", "meta_ads"].includes(p),
   transportFor: () => ({ enviar: mocks.enviar }),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { otherSystemFeatures } from "@/lib/onboarding/o-que-mais-existe";
+import { otherSystemFeatures } from "@/lib/onboarding/what-else-exists";
 import { NAV_DESTINATIONS } from "@/lib/navigation/registry";
 
 const PIECES = otherSystemFeatures();

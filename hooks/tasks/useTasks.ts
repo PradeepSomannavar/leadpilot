@@ -7,7 +7,7 @@ import {
   type TaskEdit,
   type NewTask,
   type Task,
-} from "@/lib/tasks/tipos";
+} from "@/lib/tasks/types";
 
 const BASE = "/api/v1/tasks";
 const KEY = ["crm_tasks"] as const;

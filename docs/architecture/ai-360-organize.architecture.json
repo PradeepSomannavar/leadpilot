@@ -74,7 +74,7 @@
       "lane": "borda",
       "col": 2,
       "type": "api",
-      "label": "lib/mcp/tools/operacao.ts",
+      "label": "lib/mcp/tools/operations.ts",
       "sublabel": "15 capacidades — fachada fina, zero SQL próprio"
     },
     {
@@ -114,7 +114,7 @@
       "lane": "regra",
       "col": 3,
       "type": "service",
-      "label": "lib/operations/autoria.ts",
+      "label": "lib/operations/authorship.ts",
       "sublabel": "espécie do ator; nunca o id do agente — ver o card"
     },
     {

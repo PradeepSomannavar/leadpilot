@@ -2,9 +2,9 @@
 -- revisão humana: falta confirmar o modelo sugerido (plano N1) ou falta
 -- preço de catálogo (§4 da spec de modelos, item [4]-[5] — "abre o aviso
 -- interno... acompanha a proposta até ter valor"). Nasce ao rascunhar
--- (lib/mcp/tools/propostas.ts) e se resolve sozinho quando as duas
+-- (lib/mcp/tools/proposals.ts) e se resolve sozinho quando as duas
 -- pendências somem, ou quando a proposta é enviada ou descartada
--- (lib/proposals/aviso-de-revisao.ts).
+-- (lib/proposals/review-notice.ts).
 alter table public.agent_inbox_items
   drop constraint if exists agent_inbox_items_kind_check;
 alter table public.agent_inbox_items

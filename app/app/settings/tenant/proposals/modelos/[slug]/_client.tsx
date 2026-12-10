@@ -13,7 +13,7 @@ import {
   variableLabel,
   dealLabels,
   type PipelineFieldForLabel,
-} from "@/lib/proposals/document/rotulos-das-variaveis";
+} from "@/lib/proposals/document/variables-labels";
 import { IMPORTED_TEMPLATE_KEY } from "../_client";
 
 interface Secao { id: string; title: string; body: string; required: boolean; conditional: boolean }

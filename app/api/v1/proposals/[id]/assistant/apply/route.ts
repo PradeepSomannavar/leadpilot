@@ -6,12 +6,12 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { applyChanges, changeSchema, type ProposalState } from "@/lib/proposals/assistente";
-import { resolveProposalItems } from "@/lib/proposals/itens";
+import { applyChanges, changeSchema, type ProposalState } from "@/lib/proposals/assistant";
+import { resolveProposalItems } from "@/lib/proposals/items";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
-import { ifProposalsDisabled } from "@/lib/proposals/porta";
+import { ifProposalsDisabled } from "@/lib/proposals/entry-point";
 
 export const dynamic = "force-dynamic";
 const bodySchema = z.object({

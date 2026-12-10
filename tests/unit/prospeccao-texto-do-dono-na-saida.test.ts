@@ -13,8 +13,8 @@ import {
   MAX_OPT_OUT_TEXT_LENGTH,
   hasOptOut,
   effectiveOptOutText,
-} from "@/lib/prospecting/rodape-de-saida";
-import { sendWithConfigurableOptOut } from "@/lib/prospecting/saida-configuravel";
+} from "@/lib/prospecting/exit-footer";
+import { sendWithConfigurableOptOut } from "@/lib/prospecting/exit-configurable";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 const auditMock = vi.mocked(audit);

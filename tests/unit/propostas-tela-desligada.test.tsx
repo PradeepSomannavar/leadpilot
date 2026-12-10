@@ -14,7 +14,7 @@ vi.mock("@/lib/auth/server", () => ({
   requireAuth: vi.fn(async () => ({ id: "u-1" })),
   resolveActiveOrg: vi.fn(async () => ({ orgId: "org-1", role: "admin" })),
 }));
-vi.mock("@/lib/organization/capacidades", () => ({ organizationCapabilities: mocks.capacidades }));
+vi.mock("@/lib/organization/capabilities", () => ({ organizationCapabilities: mocks.capacidades }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 
 import ProposalsLayout from "@/app/app/proposals/layout";

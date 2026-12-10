@@ -3,19 +3,19 @@ import { claimOfJob } from '@/lib/agent-engine/queue/claim';
 
 import type { Tool } from 'ai';
 
-import { loadTurnExternalMcpServer } from '@/lib/mcp/external-server/carregar';
-import { loadAgentServersForTurn } from '@/lib/mcp/external-server/agent/carregar';
+import { loadTurnExternalMcpServer } from '@/lib/mcp/external-server/load';
+import { loadAgentServersForTurn } from '@/lib/mcp/external-server/agent/load';
 import { pickToolsFromMcp, type RuntimeHandoffSignal } from '@/lib/ai/runtime/tools';
 import { mintEphemeralToken, revokeEphemeralToken } from '@/lib/ai/runtime/mcp_token';
 import {
   COVERED_BY_NATIVE_TOOL,
   HARNESS_IDS,
   harnessReason,
-} from '@/lib/mcp/tools/ferramentas-do-harness';
+} from '@/lib/mcp/tools/harness-tools';
 import type { McpAuthResult } from '@/lib/mcp/auth';
 import type { McpContext } from '@/lib/mcp/types';
 import { enabledModules } from '@/lib/installation/modules';
-import { organizationCapabilities } from '@/lib/organization/capacidades';
+import { organizationCapabilities } from '@/lib/organization/capabilities';
 import { filterToolsWithDisabledCallback } from '@/lib/followup/callback-policy';
 
 import type { Logger } from '../../obs/logger';

@@ -7,7 +7,7 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { McpContext } from "@/lib/mcp/types";
-import { crmRenderMessageTemplate } from "@/lib/mcp/tools/operacao";
+import { crmRenderMessageTemplate } from "@/lib/mcp/tools/operations";
 import { ORG_ID, makeDb, deal } from "@/tests/helpers/stages-db-double";
 
 const TEMPLATE = "66666666-6666-4666-8666-666666666666";

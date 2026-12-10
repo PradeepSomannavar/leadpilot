@@ -169,7 +169,7 @@ vi.mock("@/lib/audit", () => ({ audit: (...a: unknown[]) => auditar(...a) }));
 vi.mock("@/lib/logger", () => ({
   logger: { error: (...a: unknown[]) => errorOfLog(...a), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
-vi.mock("@/lib/routing/decide", () => ({
+vi.mock("@/lib/routing/decides", () => ({
   decideRouting: (...a: unknown[]) => decide(...a),
   resolveRoutingByNumber: (config: { mode: string }, rule?: { distribution_mode?: string; default_assignee_user_id?: string | null } | null) => ({
     mode: rule?.distribution_mode ?? config.mode,

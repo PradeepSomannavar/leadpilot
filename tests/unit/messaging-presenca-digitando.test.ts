@@ -10,7 +10,7 @@ vi.mock("@/lib/waha/client", async (original) => ({
 }));
 
 import { getAdapter } from "@/lib/channels";
-import { signalTyping } from "@/lib/messaging/presenca";
+import { signalTyping } from "@/lib/messaging/presence";
 
 interface RowOfConversation {
   contact_id?: string | null;

@@ -27,15 +27,15 @@ import { pickToolsFromMcp } from "@/lib/ai/runtime/tools";
 import type { McpAuthResult } from "@/lib/mcp/auth";
 import type { McpContext } from "@/lib/mcp/types";
 
-import { encrypt } from "../cifra";
+import { encrypt } from "../cipher";
 import { remoteToolId } from "../ids";
-import { inMemoryDatabase, type InMemoryDatabase } from "./banco-em-memoria.test-helper";
-import { loadAgentServersForTurn, type AgentServerForTurn } from "./carregar";
-import { consumeRequest, contactCredential, requestScopes, refreshCredential } from "./credencial";
+import { inMemoryDatabase, type InMemoryDatabase } from "./database-in-memory.test-helper";
+import { loadAgentServersForTurn, type AgentServerForTurn } from "./load";
+import { consumeRequest, contactCredential, requestScopes, refreshCredential } from "./credential";
 import { OauthError, discover, registerClient } from "./oauth";
-import { TURN_CALL_TIMEOUT_MS, TURN_DISCOVERY_TIMEOUT_MS } from "../tempos-do-turno";
-import { startAuthorization, processCallback } from "./retorno";
-import { revokeContactAccess, revokeServerAccess, revokeExpired } from "./revogacao";
+import { TURN_CALL_TIMEOUT_MS, TURN_DISCOVERY_TIMEOUT_MS } from "../turn-times";
+import { startAuthorization, processCallback } from "./return";
+import { revokeContactAccess, revokeServerAccess, revokeExpired } from "./revocation";
 
 const ORG = "bcc12320-f555-4fef-8d90-38a0ac5950e0";
 const ORG_Y = "0f0f0f0f-0000-4000-8000-0000000000f0";
@@ -582,7 +582,7 @@ describe("token expirado renova without the contact perceber; corrida nãthe cor
 
   it("duas renovações concorrentes of the MESMA credencial: the refresh in the the, the duas ficam with the token vencedor", async () => {
     await contactAuthorizes(await requestLink(CONTACT_A, CONVERSATION_A), "alice");
-    const server = (await import("./registro")).readServerRow(database.tabelas.ai_agent_mcp_servers![0]!)!;
+    const server = (await import("./record")).readServerRow(database.tabelas.ai_agent_mcp_servers![0]!)!;
     const readLocal = (await contactCredential(database.cliente as never, ORG, SERVER, CONTACT_A))!;
     const [x, y] = await Promise.all([
       refreshCredential(database.cliente as never, server, CONTACT_A, readLocal, network),
@@ -770,7 +770,7 @@ describe("revogaçãthe: rodadas sobrepostas, orçamento, troca of origem and ex
   it("acessos of the server: revoga with the configuraçãwhat the emitiu, apaga the rows and the pedidos pendentes", async () => {
     await contactAuthorizes(await requestLink(CONTACT_A, CONVERSATION_A), "alice");
     await requestLink(CONTACT_B, CONVERSATION_B);
-    const server = (await import("./registro")).readServerRow(database.tabelas.ai_agent_mcp_servers![0]!)!;
+    const server = (await import("./record")).readServerRow(database.tabelas.ai_agent_mcp_servers![0]!)!;
     expect(await revokeServerAccess(database.cliente as never, server, network)).toBe(1);
     expect(stub.revogados.some((t) => t.startsWith("RT-MARCADOR-alice"))).toBe(true);
     expect(database.tabelas.contato_mcp_credenciais).toHaveLength(0);

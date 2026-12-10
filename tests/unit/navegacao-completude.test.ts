@@ -62,7 +62,7 @@ describe("completeness of navigation", () => {
     expect(
       withoutPort,
       `Tela sem porta — existe mas não se chega nela pela navegação.\n` +
-        `Declare em lib/navigation/catalogo.ts (NAV_CATALOG), com seu grupo, ou\n` +
+        `Declare em lib/navigation/catalog.ts (NAV_CATALOG), com seu grupo, ou\n` +
         `à NAV_ALLOWLIST deste arquivo COM a justificativa:\n  ${withoutPort.join("\n  ")}`,
     ).toEqual([]);
   });

@@ -45,7 +45,7 @@ import {
   categoriesPersistingAfterTextEdit,
   reasonGroupLabels,
 } from "@/lib/leads/pipeline-loss-reasons";
-import { typeLabel } from "@/lib/schemas/rotulos-do-campo";
+import { typeLabel } from "@/lib/schemas/field-labels";
 import { ShortcutsEditor } from "./_card-shortcuts";
 import { useActiveOrgCurrency } from "@/hooks/auth/AuthProvider";
 import { DEFAULT_CURRENCY } from "@/lib/money";
@@ -65,7 +65,7 @@ import {
   type ConditionMode,
   type ShowWhen,
   type VisibilityOperator,
-} from "@/lib/schemas/mostrar-quando";
+} from "@/lib/schemas/show-when";
 import { goToMfaChallenge } from "@/lib/auth/go-to-mfa-challenge";
 import { CaretDown, CaretUp, DragHandle, Plus, Trash } from "@/lib/ui/icons";
 import { entradaDoInboxDeclarada } from "@/lib/leads/inbox-entry";

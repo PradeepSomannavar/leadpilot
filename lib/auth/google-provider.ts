@@ -1,6 +1,6 @@
 
 import { env } from "@/lib/env";
-import { serverSupabaseUrl } from "@/lib/supabase/url-do-servidor";
+import { serverSupabaseUrl } from "@/lib/supabase/server-url";
 
 
 export type GoogleProviderState = "ligado" | "desligado" | "desconhecido";

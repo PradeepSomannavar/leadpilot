@@ -5,7 +5,7 @@ import {
   ATTEMPT_LIMIT,
   needsNetwork,
   effectiveSite,
-} from "@/lib/prospecting/site-efetivo";
+} from "@/lib/prospecting/site-effective";
 import type { Prospect } from "@/lib/prospecting/schema";
 import type { SiteEnrichment } from "@/lib/prospecting/site-classify";
 

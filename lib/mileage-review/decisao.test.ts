@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { scheduleNextReview, mileageChanged } from "@/lib/mileage-review/decisao";
+import { scheduleNextReview, mileageChanged } from "@/lib/mileage-review/decision";
 import { matchesDate } from "@/lib/automation/trigger-of-pipeline-date";
-import { mileageReviewConfiguration, addDays } from "@/lib/mileage-review/conta";
+import { mileageReviewConfiguration, addDays } from "@/lib/mileage-review/account";
 
 const FIELDS_OF_PIPELINE = [
   { key: "data_retirada", label: "Data da retirada", type: "date" },

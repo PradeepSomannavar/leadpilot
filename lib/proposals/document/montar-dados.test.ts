@@ -1,9 +1,9 @@
-// lib/proposals/document/montar-dados.test.ts
+// lib/proposals/document/build-data.test.ts
 import { describe, expect, it } from "vitest";
 
-import { BLANK_LINE, buildDocumentData } from "./montar-dados";
-import { dealData } from "./negocio-do-documento";
-import { replaceVariables } from "./variaveis";
+import { BLANK_LINE, buildDocumentData } from "./build-data";
+import { dealData } from "./document-deal";
+import { replaceVariables } from "./variables";
 
 describe("montarDadosDoDocumento", () => {
   it("espalha the briefing_json in the result", () => {

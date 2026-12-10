@@ -1,6 +1,6 @@
-// lib/proposals/padroes-da-organizacao.test.ts
+// lib/proposals/organization-patterns.test.ts
 import { describe, expect, it, vi } from "vitest";
-import { resolveProposalDefaults, fetchOrganizationDefaults } from "./padroes-da-organizacao";
+import { resolveProposalDefaults, fetchOrganizationDefaults } from "./organization-patterns";
 
 describe("resolverPadroesDaProposta (pura)", () => {
   it("settings vazio: 15 days, without condições (same default of hoje)", () => {

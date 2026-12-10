@@ -1,7 +1,7 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
-import type { ChannelRow } from "@/lib/metrics/canais";
+import type { ChannelRow } from "@/lib/metrics/channels";
 
 export interface ChannelMetrics {
   window: { from: string; to: string };

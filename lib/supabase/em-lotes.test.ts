@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { IDS_PER_BATCH, fetchInBatches } from "./em-lotes";
+import { IDS_PER_BATCH, fetchInBatches } from "./in-batches";
 
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `id-${i}`);
 

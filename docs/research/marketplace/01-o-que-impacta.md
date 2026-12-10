@@ -132,7 +132,7 @@ Limits **outside** of `EXTENSION_LIMITS`, which also condition: mutation request
 
 ### 4.1 Navigation is static at compile time — **CONFIRMED**
 
-`NAV_CATALOG` is a frozen literal: `lib/navigation/catalogo.ts:105` opens the array and `:705` closes it with
+`NAV_CATALOG` is a frozen literal: `lib/navigation/catalog.ts:105` opens the array and `:705` closes it with
 `] as const satisfies readonly NavMetadata[]`. It's not a function, it doesn't take arguments, it doesn't query anything.
 
 ```bash
@@ -373,7 +373,7 @@ accountant.
 - **DoD 18** (`CLAUDE.md:616`) — every epic PR declares target (core / extension / both /
 infrastructure) with the ratio measured by the root question. The showcase itself is **core or
 infrastructure**, never extension.
-- **DoD 14** (`CLAUDE.md:18` of the section) — new screen enters `NAV_CATALOG` (`lib/navigation/catalogo.ts`) or the allowlist with written justification.
+- **DoD 14** (`CLAUDE.md:18` of the section) — new screen enters `NAV_CATALOG` (`lib/navigation/catalog.ts`) or the allowlist with written justification.
 - **DoD 13 / living-system** — new part needs input, output, visible register, gate, anti-kill, loopback and ≥2 edges at `docs/architecture/`.
 - **DoD 12 / QA Visual** — install/activate/use journey has to be proven **onscreen**, on fresh bank of `baseline.sql` + `bootstrap-owner.ts`, with missing optional envs. `curl` doesn't count.
 - **DoD 17 / versioning** — fragment in `.changes/` declaring the effect on the operator.
@@ -398,12 +398,12 @@ column says "does not exist".
 | **2a. Redirect PR-in-core contributor to extension** | `triage/TRIAGEM.md:137` (2-bis) already classifies; `deskcomm-contribuir` is "the triage mirror" | `triage/TRIAGEM.md` §2-bis **e** `docs/doctrine/extensions.md` (the table is duplicated — changing one without the other causes them to diverge) | DoD 18 |
 | **2b. An SDK / package creation kit** | **Does not exist.** The only authoring artifact is the JSON of the manifest | — | Non-neg. **11** prohibits **announcing** SDK before the test |
 | **3. Excellent install/activate/use journey for laymen** | Implemented and proven: `ExtensionsManager.tsx`, `InstalledExtensionCard.tsx`, `ExtensionOperations.tsx`, `ExtensionGuide.tsx`; E2E `tests/e2e/extensoes-declarativas.spec.ts`, `extensoes-recuperacao.spec.ts`, `extensoes-versao.spec.ts` (J25/J26) | These components + `docs/testing/user-journey-map.md` (new journey) + visual evidence | DoD 12 (fresh bench from `baseline.sql`, missing optional envs) |
-| **3a. Navigation door to showcase** | `lib/navigation/catalogo.ts:697` already has `/app/extensions` (Organization group) | `NAV_CATALOG` (`catalogo.ts`) + `lib/navigation/registry.ts` (icon) + `tests/unit/navegacao-completude.test.ts` | DoD 14 |
+| **3a. Navigation door to showcase** | `lib/navigation/catalog.ts:697` already has `/app/extensions` (Organization group) | `NAV_CATALOG` (`catalogo.ts`) + `lib/navigation/registry.ts` (icon) + `tests/unit/navegacao-completude.test.ts` | DoD 14 |
 | **3b. Extension that appears outside the CRM hub** | **Does not exist**: `contributions` only accepts `crm_cards` (`manifest.ts:150-189`); navigation is 100% static | `manifest.ts` (`contributions` new), `lib/navigation/` (would no longer be static) and `checkCompatibility` | Non-neg. **1** (turning off cannot take the journey offline) + **2** |
 | **3c. Extension command in the VPS kit** | **None** (`grep -rn -i "extens" hostgator-setup-kit/` → 13 lines, all `create extension` from Postgres) | `hostgator-setup-kit/start.sh` and/or `diagnostico.sh`; `pnpm test:shell` is the only gate that exercises the kit | Packaging doctrine + DoD 15 |
 | **4. Extension with own data** | **Accepted and not built**: ADR-0002 (09/17/2026). `data.mode` only accepts `"none"` | Provisioner function `security definer` without parameter + test template with modules installed + provisioner invariant (none of this exists) | Non-neg. **9**; ADR-0002 D9 ("third party package still does not include SQL") |
 | **5. Extension executing code** | **Does not exist** in the product. There is experimental bench (Wasmtime / container) in `docs/research/extensoes/04` and `07`, and runbook in `experiments/extensions/README.md` | choice of executor based on evidence (PROG-017 §7 and §14) | Non-neg. **11** prohibits promising isolated execution before the test |
-| **6. AI tool coming from extension** | **Does not exist**: catalog MCP by static import (`lib/mcp/tools/index.ts`) | `lib/mcp/tools/` integer (would no longer be static), `TETO_TOOLS_POR_AGENTE`, capacity packages (`lib/mcp/tools/pacotes.ts`) | Non-neg. **2** and **3** (installation does not authorize) |
+| **6. AI tool coming from extension** | **Does not exist**: catalog MCP by static import (`lib/mcp/tools/index.ts`) | `lib/mcp/tools/` integer (would no longer be static), `TETO_TOOLS_POR_AGENTE`, capacity packages (`lib/mcp/tools/packages.ts`) | Non-neg. **2** and **3** (installation does not authorize) |
 | **7. AI skills distributed as an extension** | **Parallel system already exists**: `lib/ai/skills/package.ts` installs agent skill package `.zip` (limits: 64 files, 5 MiB total, 1 MiB per file, assets in closed list) | Reconcile two "third party package" models that are not spoken of today — the spec already states that *"Facilities and artifacts are not copies of skills"* (`extensoes-declarativas-v1.md:102`) | Non-neg. **11** (do not call an extension something that does not have the six attributes) |
 
 ### 7.1 The three things the epic cannot do without changing the contract

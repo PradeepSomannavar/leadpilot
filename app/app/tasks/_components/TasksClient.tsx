@@ -18,8 +18,8 @@ import { useTasks } from "@/hooks/tasks/useTasks";
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import { useAttendants } from "@/hooks/team/useAttendants";
 import { useSectors, type Sector } from "@/hooks/team/useSectors";
-import { assigneeFromFilter, type AssigneeFilter } from "@/lib/tasks/filtro-de-responsavel";
-import type { NewTask, TaskStatus, Task } from "@/lib/tasks/tipos";
+import { assigneeFromFilter, type AssigneeFilter } from "@/lib/tasks/assignee-filter";
+import type { NewTask, TaskStatus, Task } from "@/lib/tasks/types";
 
 import { TaskCalendar } from "./TasksCalendar";
 import { TaskForm } from "./TaskForm";

@@ -30,7 +30,7 @@ import {
   emitDeliveryFailure,
   embedPhone,
   type ContactEmbed,
-} from "@/lib/messaging/falha-de-entrega";
+} from "@/lib/messaging/delivery-failure";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";

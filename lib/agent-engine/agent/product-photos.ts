@@ -1,6 +1,6 @@
 
 import { PHOTO_BUCKET, photoBelongsToProduct, photoMime } from '@/lib/catalog/photos';
-import type { MediaTypeWithCaption } from '@/lib/messaging/media/midia-com-legenda';
+import type { MediaTypeWithCaption } from '@/lib/messaging/media/media-with-legenda';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 import type { Queryable } from '../queue/queue';

@@ -13,7 +13,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
 import { ProductsClient } from "@/app/app/products/_client";
-import type { Product } from "@/lib/schemas/produtos";
+import type { Product } from "@/lib/schemas/products";
 
 function product(over: Partial<Product> = {}): Product {
   return {

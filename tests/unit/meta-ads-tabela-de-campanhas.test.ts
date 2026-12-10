@@ -12,7 +12,7 @@ import {
   sumActions,
   actionValue,
   indicatedValue,
-} from "@/lib/ad-platforms/meta/tabela-de-campanhas";
+} from "@/lib/ad-platforms/meta/campaigns-table";
 
 // ─── Fixtures collected from the live API ──────────────────────────────────
 

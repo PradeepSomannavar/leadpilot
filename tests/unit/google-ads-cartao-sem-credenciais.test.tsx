@@ -5,7 +5,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { GoogleConversionsForm } from "@/app/app/settings/conversoes/_formGoogle";
-import type { GoogleConnectionState } from "@/lib/ad-platforms/google/estado-da-conexao";
+import type { GoogleConnectionState } from "@/lib/ad-platforms/google/connection-state";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/app/actions/settings/updateGoogleAdsConnection", () => ({

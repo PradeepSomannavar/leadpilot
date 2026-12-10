@@ -1,9 +1,9 @@
-// lib/proposals/aviso-no-whatsapp.test.ts
+// lib/proposals/notice-in-whatsapp.test.ts
 import { describe, expect, it, vi } from "vitest";
 
 import type { NoticeContextData } from "@/lib/escalation/notice-members";
 
-import { proposalNoticeApplies, buildProposalNotice, type ProposalNoticeDeps } from "./aviso-no-whatsapp";
+import { proposalNoticeApplies, buildProposalNotice, type ProposalNoticeDeps } from "./notice-in-whatsapp";
 
 const NOW = new Date("2026-09-26T12:00:00.000Z");
 

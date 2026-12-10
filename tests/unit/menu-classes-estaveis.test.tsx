@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Sidebar } from "@/components/shell/Sidebar";
 import { validateCustomCss } from "@/lib/branding/custom-css";
-import { FOOTER_GROUP, NAV_GROUPS, NAV_CATALOG } from "@/lib/navigation/catalogo";
+import { FOOTER_GROUP, NAV_GROUPS, NAV_CATALOG } from "@/lib/navigation/catalog";
 import {
   GROUP_CLASSES,
   ITEM_CLASSES,

@@ -15,7 +15,7 @@ import {
   knownTags,
   tagSuggestions,
 } from "@/lib/contacts/tags";
-import { tagKey } from "@/lib/tags/cor-da-etiqueta";
+import { tagKey } from "@/lib/tags/tag-color";
 import { cn } from "@/lib/utils";
 import { Plus, X } from "@/lib/ui/icons";
 

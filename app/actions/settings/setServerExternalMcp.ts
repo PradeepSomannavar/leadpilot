@@ -11,14 +11,14 @@ import { audit } from "@/lib/audit";
 import { loadAuthUser, resolveActiveOrg } from "@/lib/auth/server";
 import { platformAdminRule } from "@/lib/extensions/http";
 import { supportWriteError } from "@/lib/impersonate/support";
-import { EXTERNAL_MCP_SETTINGS_KEY, checkSafeEndpoint, endpointHost, mergeExternalMcpServer } from "@/lib/mcp/external-server/registro";
+import { EXTERNAL_MCP_SETTINGS_KEY, checkSafeEndpoint, endpointHost, mergeExternalMcpServer } from "@/lib/mcp/external-server/record";
 import {
   SHARED_CONNECTION,
   readWriteAllowlist,
   mergeWriteAllowlist,
   splitEnteredNames,
-} from "@/lib/mcp/external-server/escrita-liberada";
-import { DELETED_SECRET, encryptExternalMcpKey } from "@/lib/mcp/external-server/segredo";
+} from "@/lib/mcp/external-server/write-released";
+import { DELETED_SECRET, encryptExternalMcpKey } from "@/lib/mcp/external-server/secret";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export type McpServerRegistrationResult =

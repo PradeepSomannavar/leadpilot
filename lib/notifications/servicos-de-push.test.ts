@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isKnownPushService } from "./servicos-de-push";
+import { isKnownPushService } from "./push-services";
 
 describe("a inscrição aceita só serviços de push conhecidos", () => {
   it.each([

@@ -98,7 +98,7 @@ below wins `db_type`, `last_test_aviso`, `source_mode` and `sources_count`):
 | `app/app/integracao-dados/page.tsx:25-26` | `COLUNAS_SEGURAS` of the list (the 20 columns) |
 | `app/app/integracao-dados/[id]/page.tsx:31` | `.select("id, label, host, port, database_name, username, ssl_mode, enabled")` (only 8 — the detail does not carry the rest) |
 | `hooks/external-db/useExternalConnections.ts:10-31,59-73` | `ConexaoExternaRow` and `EntradaDeConexao` (types that mirror the columns, already with `customer_key_*`) |
-| `lib/mcp/tools/dados-externos.ts:101-106` | **Need (field `motor`)**: `.select("id, label")` now includes `db_type`, so that `motor` can accompany the object `conexao` of the two tools and each item in the list of `conexao_ambigua` |
+| `lib/mcp/tools/external-data.ts:101-106` | **Need (field `motor`)**: `.select("id, label")` now includes `db_type`, so that `motor` can accompany the object `conexao` of the two tools and each item in the list of `conexao_ambigua` |
 
 The `audit()` of `external_db_connection.created` (`connections/route.ts:143-151`,
 CONFIRMED metadata `{label, host, port, ssl_mode}`) starts recording `db_type` and `source_mode` in the metadata.
@@ -125,8 +125,8 @@ Files that call today with `pg.Pool` and change their internal call (CONFIRMED b
 | `app/api/v1/external-db/connections/[id]/tables/[schema]/[tabela]/route.ts:19-20,70,92` | `colunasDaTabela(acesso.pool, ...)` and `lerTabela(acesso.pool, ...)` |
 | `app/api/v1/external-db/connections/[id]/test/route.ts:20,58` | `testarConexao(leitura.conexao)` (receives connection, not pool — switches over dialect wiring; writes `last_tested_*`, `last_test_error`, and `last_test_aviso` as `testar` returns) |
 | `app/api/v1/external-db/connections/[id]/route.ts:22,153,200` | `fecharPool(id)` in PATCH (when credential/destination changes) and in DELETE |
-| `lib/mcp/tools/dados-externos.ts` | `abrirAcesso()` + `listarTabelas` / `colunasDaTabela` / `lerTabela` with `acesso.pool` (describe: `abrirAcesso` ~line 231, `listarTabelas` ~line 236; query: `abrirAcesso` ~line 342, `listarTabelas` ~line 428, `colunasDaTabela` ~lines 419/441, `lerTabela` ~line 483) |
-| `lib/mcp/tools/dados-externos.test.ts:3-11,71` | Simulates `acesso`, `introspeccao` and `leitura` (`pool: {} as never`) |
+| `lib/mcp/tools/external-data.ts` | `abrirAcesso()` + `listarTabelas` / `colunasDaTabela` / `lerTabela` with `acesso.pool` (describe: `abrirAcesso` ~line 231, `listarTabelas` ~line 236; query: `abrirAcesso` ~line 342, `listarTabelas` ~line 428, `colunasDaTabela` ~lines 419/441, `lerTabela` ~line 483) |
+| `lib/mcp/tools/external-data.test.ts:3-11,71` | Simulates `acesso`, `introspeccao` and `leitura` (`pool: {} as never`) |
 | `tests/unit/valor-de-filtro-nao-vai-ao-audit.test.ts:26-39` | Simulates the same three modules |
 | `lib/installation/modules.test.ts:13,116-127` | Simulates the module gate via `abrirAcesso()` with the module turned off |
 
@@ -212,7 +212,7 @@ INFERRED — documentation, not measured):
 - Aliased columns in **lowercase** (MySQL 8 would return UPPERCASE without alias, and `agrupar()`
 from PG house by exact name); `coalesce(table_rows, 0)` because view comes `NULL`;
 primary key by `statistics` with `index_name = 'PRIMARY'` ordered by `seq_in_index`.
-- Note: `lib/mcp/tools/dados-externos.ts:438` prefers schema `public`, and without it,
+- Note: `lib/mcp/tools/external-data.ts:438` prefers schema `public`, and without it,
 takes the first candidate (`candidatas[0]`). In MySQL there is only one schema, so this
 works without adaptation.
 
@@ -273,7 +273,7 @@ silent.
 ### The flow of a reading
 
 1. The model calls `crm_describe_external_data` (`crmDescribeExternalData`,
-   `lib/mcp/tools/dados-externos.ts:215`, CONFIRMADO) ou `crm_query_external_data`
+   `lib/mcp/tools/external-data.ts:215`, CONFIRMADO) ou `crm_query_external_data`
    (`crmQueryExternalData`, `dados-externos.ts:323`, CONFIRMADO).
 2. `resolverConexao` (`dados-externos.ts:95-133`, CONFIRMED) reads the ACTIVE connections of the
 organization at `external_db_connections_safe` (`.select("id, label")`,
@@ -384,7 +384,7 @@ contactless, such as catalog and knowledge);
 `lib/agent-engine/agent/tool-breaker.ts:60-70` (`READ_ONLY_TOOLS` list — pure reads);
 `lib/customer-service/fronteira-server.ts:143-153` (`guardServiceTools` reading set —
 no border because `SELECT` already runs in a read-only transaction);
-`lib/mcp/tools/catalog/dados-externos.ts:28,38` (pacotes `["organizar"]` nas duas entradas —
+`lib/mcp/tools/catalog/external-data.ts:28,38` (pacotes `["organizar"]` nas duas entradas —
 "are DATA SOURCE capabilities", 22-27). HOW does the "organize" packet arrive at a mailing agent?
 on-screen attendance is UNMETERED.
 
@@ -413,10 +413,10 @@ tied to a database, but a WordPress with many plugins has thousands of columns �
 **DELIVERED in Slice 1 (#2537, merged on 10/08/2026; commit `812b3da2d`).** The text below is the diagnosis that originated that PR; "CONFIRMED BY READING" are valid for `main` of `17a67d3da`, prior to the repair.
 
 **The tool leaks the existence of the disconnected module (CONFIRMED BY READING, not executed).**
-The two `lib/mcp/tools/catalog/dados-externos.ts:13-40` entries do NOT declare
+The two `lib/mcp/tools/catalog/external-data.ts:13-40` entries do NOT declare
 `modulo: "banco_externo"`, unlike `lib/mcp/tools/catalog/honorarios.ts:25,36`
 which declare `modulo: "honorarios"` (CONFIRMED). The declaration is what does `deModuloDesligado`
-(`lib/mcp/tools/catalog/index.ts:79-81`, CONFIRMED; effect on `lib/mcp/tools/catalog/tipos.ts:46-52`)
+(`lib/mcp/tools/catalog/index.ts:79-81`, CONFIRMED; effect on `lib/mcp/tools/catalog/types.ts:46-52`)
 capacity disappears when the module is turned off. Without it, with the module turned off the tool
 remains offered to the agent and the external MCP, and the response falls to `mensagemDeAcesso`
 (`dados-externos.ts:182-197`, CONFIRMED — no case `modulo_desligado`, falls into `default`):
@@ -468,7 +468,7 @@ trabalho: this spec's list decides WHICH tables and columns; the #2280 filter de
 LINES. The filter is opt-in per connection (`customer_key_column` + `customer_key_kind`,
 `phone`|`email`, both together or neither — `lib/external-db/schemas.ts:21-22,46-47,51-63`,
 CONFIRMED), is only valid during the conversation, and the value comes from the contact's registration, read by the
-server (`identificadoresDoContato` on `lib/mcp/tools/dados-externos.ts:143-165`, CONFIRMED)
+server (`identificadoresDoContato` on `lib/mcp/tools/external-data.ts:143-165`, CONFIRMED)
 — never from the model.
 
 Order at `crm_query_external_data` (CONFIRMED at `dados-externos.ts:342-368`): the order filter

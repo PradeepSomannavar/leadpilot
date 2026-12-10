@@ -13,7 +13,7 @@ import { roleAtLeast } from "@/lib/auth/types";
 import { windowState } from "@/lib/channels/window";
 import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { messageRetry } from "@/lib/messaging/reenvio";
+import { messageRetry } from "@/lib/messaging/retry";
 import type { SendMessageInput } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 

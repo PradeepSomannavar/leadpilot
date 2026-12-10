@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { normalizeGoogleMetadata } from "@/lib/ad-platforms/google/metadados-da-campanha";
-import { createClickRef } from "@/lib/ad-platforms/google/captura-de-clique";
-import { extractAndStampGoogleAttribution } from "@/lib/ad-platforms/google/atribuicao";
+import { normalizeGoogleMetadata } from "@/lib/ad-platforms/google/campaign-metadata";
+import { createClickRef } from "@/lib/ad-platforms/google/click-capture";
+import { extractAndStampGoogleAttribution } from "@/lib/ad-platforms/google/attribution";
 import { ensureConversationLead } from "@/lib/leads/lead-creation";
 import { readAttribution } from "@/lib/conversions/attribution-read";
 

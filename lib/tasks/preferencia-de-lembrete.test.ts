@@ -6,7 +6,7 @@ import {
   decideReminderWhatsApp,
   readReminderPreference,
   defaultReminderPreference,
-} from "./preferencia-de-lembrete";
+} from "./reminder-preference";
 
 const NOW = new Date("2026-10-13T12:00:00.000Z");
 const MIN = 60_000;

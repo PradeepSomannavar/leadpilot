@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { signatureConfig, signatureLine, aiSignatureName } from "@/lib/messaging/assinatura";
-import { aiAgentName } from "@/lib/messaging/nome-do-agente-de-ia";
+import { signatureConfig, signatureLine, aiSignatureName } from "@/lib/messaging/subscription";
+import { aiAgentName } from "@/lib/messaging/name-ai-agent";
 
 const ORG = "00000000-0000-4000-8000-000000000001";
 const LEAD = "00000000-0000-4000-8000-000000000002";

@@ -1,7 +1,7 @@
 
 import { detectInternalLeak } from '../guardrails/internal-leak';
 import type { LeadContext } from '../edge/crm/get-lead-context';
-import { senderLabel } from '@/lib/messaging/remetente-de-grupo';
+import { senderLabel } from '@/lib/messaging/group-sender';
 
 
 export function shouldProjectTurn(toolNamesOfCatalog: readonly string[]): boolean {

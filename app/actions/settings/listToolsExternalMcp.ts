@@ -7,9 +7,9 @@
 import { loadAuthUser, resolveActiveOrg } from "@/lib/auth/server";
 import { platformAdminRule } from "@/lib/extensions/http";
 import { supportWriteError } from "@/lib/impersonate/support";
-import { loadExternalMcpServer } from "@/lib/mcp/external-server/carregar";
+import { loadExternalMcpServer } from "@/lib/mcp/external-server/load";
 import { remoteToolId, type RemoteMark } from "@/lib/mcp/external-server/ids";
-import { endpointHost } from "@/lib/mcp/external-server/registro";
+import { endpointHost } from "@/lib/mcp/external-server/record";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /** An announced tool with the `tool_id`s the administrator can select. */

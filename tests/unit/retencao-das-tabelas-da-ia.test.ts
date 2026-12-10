@@ -21,7 +21,7 @@ import {
   MIN_SEND_PACE_RETENTION_DAYS,
   DEFAULT_AI_TELEMETRY_RETENTION_DAYS,
   MIN_AI_TELEMETRY_RETENTION_DAYS,
-} from "@/lib/retention/politica";
+} from "@/lib/retention/policy";
 
 vi.mock("@/lib/env", () => ({
   env: { INTERNAL_CRON_SECRET: "segredo", INTERNAL_SECRET: "" },

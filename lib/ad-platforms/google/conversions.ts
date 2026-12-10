@@ -1,12 +1,12 @@
 /** O transporte de conversões do Google Ads. */
 import { z } from "zod";
-import { uploadIdentifier } from "./identificadores";
+import { uploadIdentifier } from "./identifiers";
 import { sendToDataManager, queryDataManager } from "./data-manager";
 import { logger } from "@/lib/logger";
 import { googleAdsConfig } from "./config";
 import { refreshToken } from "./token";
-import { hashedPhone } from "./telefone";
-import { GOOGLE_ADS_API_VERSION } from "./versao-da-api";
+import { hashedPhone } from "./phone";
+import { GOOGLE_ADS_API_VERSION } from "./api-version";
 import type {
   OfflineConversion,
   ConversionCredential,

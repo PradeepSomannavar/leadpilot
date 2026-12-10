@@ -24,7 +24,7 @@ vi.mock("@/lib/calendar/query", async (original) => {
 
 const { listServiceTypes: listTypesOfService, organizationAvailableSlots: timesFreeOfOrg } = await import("@/lib/calendar/query");
 const { crmListEventTypes, crmConfirmAppointment, crmSetAppointmentOutcome, crmFindFreeSlots } =
-  await import("@/lib/mcp/tools/agendamento");
+  await import("@/lib/mcp/tools/appointment");
 const handlers = await import("@/app/api/v1/agenda/agendamentos/_handler");
 const { ApiError } = await import("@/lib/api/types");
 

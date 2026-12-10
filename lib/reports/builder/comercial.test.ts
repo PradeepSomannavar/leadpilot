@@ -5,8 +5,8 @@ import {
   buildCommercialReport,
   type RawDeal,
   type CommercialReport,
-} from "./comercial";
-import { reportWindow } from "./janela";
+} from "./commercial";
+import { reportWindow } from "./window";
 
 const WINDOW_SEPTEMBER = reportWindow("2026-09-01", "2026-09-30", "UTC");
 

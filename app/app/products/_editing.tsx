@@ -14,7 +14,7 @@ import {
   syncedFromSource,
   type EditDraft,
 } from "@/lib/catalog/product-editing";
-import type { Product } from "@/lib/schemas/produtos";
+import type { Product } from "@/lib/schemas/products";
 
 import { CatalogProductAiPresentation } from "./_presentation-ai";
 

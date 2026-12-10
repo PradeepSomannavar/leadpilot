@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { DELETION_ROOTS } from "@/lib/settings/apagar-dados-operacionais";
+import { DELETION_ROOTS } from "@/lib/settings/delete-operational-data";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const OTHER_ORG = "33333333-3333-4333-8333-333333333333";

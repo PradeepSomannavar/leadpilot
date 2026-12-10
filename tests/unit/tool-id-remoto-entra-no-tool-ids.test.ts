@@ -19,7 +19,7 @@ vi.mock("@/lib/auth/server", () => ({
   isMfaOutstandingStrict: vi.fn(async () => false),
   sessionAal: vi.fn(async () => "aal2"),
 }));
-vi.mock("@/lib/mcp/external-server/carregar", () => ({
+vi.mock("@/lib/mcp/external-server/load", () => ({
   loadExternalMcpServer: vi.fn(async () => state.montado),
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));

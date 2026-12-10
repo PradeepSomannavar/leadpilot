@@ -1,6 +1,6 @@
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import { metaLeadActivation, leadCreatedAfterActivation } from "./activation-lead-meta";
-import { readCredential } from "@/lib/ad-platforms/credenciais";
+import { readCredential } from "@/lib/ad-platforms/credentials";
 import { transportFor } from "@/lib/ad-platforms/registry";
 import { createAdminClient } from "@/lib/supabase/admin";
 

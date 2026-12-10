@@ -147,7 +147,7 @@ describe("slice S4 — tag vocabulary (contract of what was written)", () => {
   });
 
   it("the screen is in NAV_CATALOG, for manager, and the page exists", () => {
-    const catalog = read("lib/navigation/catalogo.ts");
+    const catalog = read("lib/navigation/catalog.ts");
     expect(catalog).toMatch(/href: "\/app\/settings\/tags"/);
     expect(catalog).toMatch(/minRole: "manager"/);
     expect(existsSync(join(root, "app/app/settings/tags/page.tsx"))).toBe(true);

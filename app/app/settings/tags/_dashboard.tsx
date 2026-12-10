@@ -16,7 +16,7 @@ import { Label } from "@/components/ui/label";
 import { TagChip } from "@/components/tags/TagChip";
 import { invalidateTagColors } from "@/components/tags/TagsColors";
 import { cn } from "@/lib/utils";
-import { TAG_PALETTE, SHADE_NAME, normalizeTagColor } from "@/lib/tags/cor-da-etiqueta";
+import { TAG_PALETTE, SHADE_NAME, normalizeTagColor } from "@/lib/tags/tag-color";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import type { VocabularyAction, VocabularyRow } from "@/lib/schemas/tags";
@@ -25,7 +25,7 @@ import type { VocabularyAction, VocabularyRow } from "@/lib/schemas/tags";
 const TETO_DA_LISTA = 500;
 
 /**
- * O NOME DE CADA TOM DA PALETA mora em `@/lib/tags/cor-da-etiqueta` desde a
+ * O NOME DE CADA TOM DA PALETA mora em `@/lib/tags/tag-color` desde a
  * #2718 — junto da paleta, que o seletor de criação também usa.
  */
 

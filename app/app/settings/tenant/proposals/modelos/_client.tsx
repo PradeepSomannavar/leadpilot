@@ -50,7 +50,7 @@ export function ProposalTemplates() {
       .catch((e: unknown) => {
         if (controller.signal.aborted) return;
         // Com as propostas desligadas na organização, a rota responde 404
-        // `not_found` (lib/proposals/porta.ts):
+        // `not_found` (lib/proposals/entry-point.ts):
         if (e instanceof ApiError && e.code === "not_found") {
           setPropostasDesligadas(true);
           return;

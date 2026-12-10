@@ -12,7 +12,7 @@ import {
   type WindowLead,
   type ConversionRow,
   type PipelineReport,
-} from "./funil";
+} from "./pipeline";
 
 const WINDOW: Window = { from: "2026-09-01T00:00:00.000Z", to: "2026-10-01T00:00:00.000Z" };
 

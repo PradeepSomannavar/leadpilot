@@ -2,7 +2,7 @@
 import type pg from 'pg';
 
 import { normalizeLanguage, type Idioma } from '@/lib/i18n/idiomas';
-import { CONVERSATION_LANGUAGE } from '@/lib/prospecting/idioma';
+import { CONVERSATION_LANGUAGE } from '@/lib/prospecting/language';
 
 
 export interface ReceivedHandoff {

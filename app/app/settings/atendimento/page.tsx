@@ -7,7 +7,7 @@ import { DEFAULT_VISIBILITY_MODE, ROLE_RANK, type VisibilityMode } from "@/lib/a
 import { routingConfigSchema } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 import { loadChannelRoutingSettings } from "@/lib/routing/channel-policies";
-import { signatureConfig } from "@/lib/messaging/assinatura";
+import { signatureConfig } from "@/lib/messaging/subscription";
 import { canManageCompany } from "@/lib/auth/can-administer-company";
 import { customerRules, isPhoneForEmptyRecordEnabled, isProvidedNameEnabled, isDuplicateDetectionByNameEnabled } from "@/lib/schemas/settings";
 import { SignatureForm } from "./_subscription-form";

@@ -7,7 +7,7 @@ import {
   maskRetainedText,
   retainedTextRoles,
   canSeeRetainedText,
-} from "./texto-retido";
+} from "./withheld-text";
 
 const withProfiles = (profiles: unknown) => ({ [RETAINED_TEXT_KEY]: { perfis: profiles } });
 

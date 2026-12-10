@@ -51,7 +51,7 @@ describe("OpenRouter assignment comes from the installation, never from the code
       "lib/agent-engine/edge/llm/providers.ts",
       "lib/ai/runtime/agent.ts",
       "lib/installation/credit-proof.ts",
-      "lib/messaging/media/escada-de-transcricao.ts",
+      "lib/messaging/media/transcricao-ladder.ts",
     ];
     for (const rel of files) {
       // eslint-disable-next-line @typescript-eslint/no-require-imports

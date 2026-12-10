@@ -23,13 +23,13 @@ It's a conversation to only offer a website even with the three boxes checked.
   "Social network only") and there is no rating or number of reviews in the register. In
   response at 11:28 am, the agent only offered a website.
 - **The strategy ignores offers outside of a case.** `montarEstrategia`
-  (`lib/prospecting/estrategia-site.ts`): `querAutomacao` only changes the angle
+  (`lib/prospecting/strategy-site.ts`): `querAutomacao` only changes the angle
   within the branch `classe === "site-ok"` **e** `numAvaliacoes >= 50` ("Site ok,
   high demand"). On branches `agregador`/`sem-site`, `fora-do-ar`, unsafe,
   non-mobile, slow, constructor and "with problems" the angle, the hooks and the
   objections are website-only, with any combination of offers.
 - **Agent does not receive offers.** The tool
-  `crm_get_prospecting_site_audit` (`lib/mcp/tools/prospeccao-site.ts`) returns
+  `crm_get_prospecting_site_audit` (`lib/mcp/tools/prospecting-site.ts`) returns
   `estrategia_de_abordagem` (scenario, angle, hooks, objections, next step)
   calculated with `campanha.ofertas`, but does not return the list of offers. O
   context that the turn pastes in every response (`prospectingConversationContext`,

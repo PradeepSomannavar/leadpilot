@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { sendBody } from "@/lib/agent-engine/edge/crm/send-message";
 import { actionConfigSchema } from "@/lib/followup/graph-schema";
-import { classifyMediaWithCaption } from "@/lib/messaging/media/midia-com-legenda";
+import { classifyMediaWithCaption } from "@/lib/messaging/media/media-with-legenda";
 
 describe("classifyMidiaComLegenda — image, video, audio and document", () => {
   it("accepts what Inbox accepts as an image", () => {

@@ -2,8 +2,8 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { archiveCandidate, measure, archiveVerdict } from "../lib/release/cabe-na-tela";
-import { type Fragment, parseFragment } from "../lib/release/fragmento";
+import { archiveCandidate, measure, archiveVerdict } from "../lib/release/fits-in-screen";
+import { type Fragment, parseFragment } from "../lib/release/fragment";
 
 const ROOT = path.resolve(__dirname, "..");
 const DIR_FRAGMENTS = path.join(ROOT, ".changes");

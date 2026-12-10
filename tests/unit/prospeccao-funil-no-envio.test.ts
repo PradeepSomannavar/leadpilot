@@ -23,7 +23,7 @@ import {
   type Candidate,
 } from "@/lib/prospecting/store";
 
-import { prospectingRequest } from "@/lib/prospecting/pedido-da-prospeccao";
+import { prospectingRequest } from "@/lib/prospecting/prospecting-request";
 import { AUTOMATION_CONSUMER_KEY, runAutomationForEvent } from "@/lib/automation/engine";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import type { HandlerCtx } from "@/lib/api/handlers/types";

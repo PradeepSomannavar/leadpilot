@@ -182,7 +182,7 @@ effects of "the customer responded":
 
 | Effect | In recovery from the fall | Who does (the same as ingestion) |
 |---|---|---|
-| Detection of "STOP" (`lib/opt-out/deteccao.ts`), with the blocking and closing of businesses and demands from those who asked to stop | **wheel** | `aplicarOptOut` in `lib/channels/post-entry.ts` (today private: export an entry with only the allowed effects) |
+| Detection of "STOP" (`lib/opt-out/detection.ts`), with the blocking and closing of businesses and demands from those who asked to stop | **wheel** | `aplicarOptOut` in `lib/channels/post-entry.ts` (today private: export an entry with only the allowed effects) |
 | Campaign response | **wheel** | `avaliarCampanha` (`pos-entrada.ts`) and `aplicarRespostaNaCampanha` (`lib/campaigns/reply.ts`) |
 | Silence follow-up stops, because the customer responded | **wheel** | `applyReactivityEvent` (`lib/followup/reactivity.ts`) with the event line mounted in memory, without writing to `event_log`, and `aplicarTextoNosFollowups` |
 | The conversation goes up in the box: `last_message_at` (with `greatest`, so an older message does not go down the conversation), preview and unread (+1 per received received) | **wheel** | `marcarConversaComMensagem` (`lib/channels/mark-conversation.ts`) |

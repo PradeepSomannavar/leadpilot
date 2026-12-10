@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { body } from '@/lib/leads/stage-operations';
-import { crmListStages } from '@/lib/mcp/tools/operacao';
+import { crmListStages } from '@/lib/mcp/tools/operations';
 
 const stage = (extra: Record<string, unknown>) => ({
   id: 'e', name: 'Stage', slug: 'etapa', description: null, position: 1, is_won: false, is_lost: false, is_archived: false,

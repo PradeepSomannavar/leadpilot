@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-import { completeContactLinks } from "@/lib/prospecting/links-do-candidato";
+import { completeContactLinks } from "@/lib/prospecting/candidate-links";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {

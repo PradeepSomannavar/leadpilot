@@ -1175,7 +1175,7 @@ export async function updateLeadHandler(
     // (`pipelines.settings.revisao_por_km`) AND the installation enabled the
     // optional `revisao_por_km` module — the gate lives inside the module
     // (`lib/mileage-review/no-card.ts`), not here. The calculation itself is in
-    // `lib/mileage-review/conta.ts`; this is only the entry point, in the organization's timezone.
+    // `lib/mileage-review/account.ts`; this is only the entry point, in the organization's timezone.
     // Failure here does NOT fail PATCH: mileage is already stored, and the projection is
     // a consequence — the log records that it didn't happen.
     if (editSettings !== undefined) {

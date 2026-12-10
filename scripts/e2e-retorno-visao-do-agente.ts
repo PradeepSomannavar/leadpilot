@@ -20,7 +20,7 @@ interface Creds {
 }
 
 async function main(): Promise<void> {
-  const { crmListFollowups } = await import("../lib/mcp/tools/retencao");
+  const { crmListFollowups } = await import("../lib/mcp/tools/retention");
   const creds = JSON.parse(
     fs.readFileSync(path.join(process.cwd(), ".e2e-creds.json"), "utf8"),
   ) as Creds;

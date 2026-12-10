@@ -34,7 +34,7 @@
 --     release (app/api/v1/conversations/[id]/{claim,release,transfer}/route.ts),
 --     todas com o client de SESSÃO — e é por isso que elas continuam
 --     funcionando depois deste revoke (controle positivo do invariante).
---   · o reset da "Zona de perigo" (lib/settings/apagar-dados-operacionais.ts)
+--   · o reset da "Zona de perigo" (lib/settings/delete-operational-data.ts)
 --     apaga `conversations`; as três tabelas somem por CASCADE, que roda como o
 --     dono da tabela e não como quem apagou.
 -- Refeito por: rg -n "agent_cases|agent_case_events|conversation_assignment_events" app lib hooks components workers scripts

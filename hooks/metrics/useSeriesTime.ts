@@ -1,7 +1,7 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
-import type { WinBucket, Granularity } from "@/lib/metrics/serie-temporal";
+import type { WinBucket, Granularity } from "@/lib/metrics/series-time";
 
 export interface TimeSeries {
   window: { from: string; to: string };

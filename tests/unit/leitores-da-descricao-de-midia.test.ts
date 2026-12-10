@@ -3,7 +3,7 @@ import { join, relative } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { DESCRIPTION_READERS } from "@/lib/messaging/media/leitura-adiada";
+import { DESCRIPTION_READERS } from "@/lib/messaging/media/read-deferred";
 
 const ROOT = join(__dirname, "..", "..");
 const RAIZES = ["lib", "app", "workers", "components", "hooks"];
@@ -48,7 +48,7 @@ describe("media description readers × lock predicate", () => {
     expect(
       achados,
       "Arquivo novo lê media_derived_text sem entrada em LEITORES_DA_DESCRICAO " +
-        "(lib/messaging/media/leitura-adiada.ts), ou a entrada ficou para um arquivo que não lê mais. " +
+        "(lib/messaging/media/read-deferred.ts), ou a entrada ficou para um arquivo que não lê mais. " +
         "Diga qual componente de haLeitorDaDescricao cobre o leitor novo; se nenhum cobre, some-o ao predicado.",
     ).toEqual(mapeados);
   });

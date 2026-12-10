@@ -19,7 +19,7 @@ import {
   readActionStages,
   lostStageWithoutReasonMessage,
 } from "@/lib/automation/loss-reason-in-action";
-import { changeAuthorship } from "@/lib/operations/autoria";
+import { changeAuthorship } from "@/lib/operations/authorship";
 import type { Conditions } from "@/lib/automation/conditions";
 import { updateAutomationRuleSchema } from "@/lib/schemas";
 import {

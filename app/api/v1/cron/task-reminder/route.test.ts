@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { defaultReminderPreference } from "@/lib/tasks/preferencia-de-lembrete";
+import { defaultReminderPreference } from "@/lib/tasks/reminder-preference";
 import { phoneLookupVariants } from "@/lib/channels/phone-variants";
 import {
   centralNotice,

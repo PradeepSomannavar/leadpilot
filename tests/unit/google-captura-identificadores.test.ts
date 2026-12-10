@@ -4,12 +4,12 @@ import { GET } from "@/app/api/v1/anuncios/google/[org]/route";
 import {
   readGoogleIdentifiers,
   uploadIdentifier,
-} from "@/lib/ad-platforms/google/identificadores";
+} from "@/lib/ad-platforms/google/identifiers";
 import { buildEvent } from "@/lib/ad-platforms/google/data-manager";
 import type { OfflineConversion, ConversionCredential } from "@/lib/ad-platforms/types";
 
 const mock = vi.hoisted(() => ({ criar: vi.fn(), rate: vi.fn() }));
-vi.mock("@/lib/ad-platforms/google/captura-de-clique", () => ({
+vi.mock("@/lib/ad-platforms/google/click-capture", () => ({
   createClickRef: mock.criar,
 }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: mock.rate }));

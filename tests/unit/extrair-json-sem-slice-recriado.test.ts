@@ -7,7 +7,7 @@ const MIGRADOS: ReadonlyArray<{ caminho: string; helper: string }> = [
   { caminho: "lib/agent-engine/flywheel/live.ts", helper: "@/lib/agent-engine/text/extract-text-json" },
   { caminho: "lib/agent-engine/agent/intent-classifier.ts", helper: "@/lib/agent-engine/text/extract-text-json" },
 
-  { caminho: "lib/onboarding/sugerir-funil.ts", helper: "@/lib/agent-engine/text/extract-text-json" },
+  { caminho: "lib/onboarding/sugerir-pipeline.ts", helper: "@/lib/agent-engine/text/extract-text-json" },
   { caminho: "lib/agent-engine/agent/flow-validate.ts", helper: "@/lib/agent-engine/text/extract-text-json" },
   { caminho: "lib/agent-engine/agent/followup-flow-classify.ts", helper: "@/lib/agent-engine/text/extract-text-json" },
   { caminho: "lib/agent-engine/guardrails/jailbreak/classifier.ts", helper: "@/lib/agent-engine/text/extract-text-json" },

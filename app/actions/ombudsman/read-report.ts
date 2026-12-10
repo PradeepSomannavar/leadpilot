@@ -1,8 +1,8 @@
 "use server";
 
 /** READ AN OMBUDSMAN REPORT (#3611, slice 1). */
-import { ombudsmanAccess } from "@/lib/ombudsman/acesso";
-import { readReport, type ReadReport } from "@/lib/ombudsman/leitura";
+import { ombudsmanAccess } from "@/lib/ombudsman/access";
+import { readReport, type ReadReport } from "@/lib/ombudsman/read";
 import { createClient } from "@/lib/supabase/server";
 
 export type ReadOmbudsmanReportResult =

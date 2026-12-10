@@ -1,7 +1,7 @@
 
 import { isHolidayBR } from "@/lib/lgpd/holidays-br";
 import { countryProfile } from "@/lib/legal/country-profile";
-import { isoDateInTimeZone, addDaysInTimeZone } from "@/lib/proposals/data-no-fuso";
+import { isoDateInTimeZone, addDaysInTimeZone } from "@/lib/proposals/date-in-time-zone";
 import { DEFAULT_TIME_ZONE, validTimeZone } from "@/lib/time/fusos";
 
 import type { Logger } from "../obs/logger";

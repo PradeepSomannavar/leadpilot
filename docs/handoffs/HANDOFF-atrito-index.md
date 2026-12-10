@@ -353,7 +353,7 @@ assertion, count how many times the sabotaged object exists.
 
 **Risk Radar now knows `demandas`**, and in an INCREMENTAL way
 purpose: the module's lead logic is shared with the ability that AI
-uses (`lib/mcp/tools/retencao.ts`), and the screen and the agent have to say the same
+uses (`lib/mcp/tools/retention.ts`), and the screen and the agent have to say the same
 thing about the same business. Rewriting it would risk this parity without
 need; adding it doesn't risk anything.
 
@@ -473,7 +473,7 @@ Measured: **no one reads this field.**
 
 ```
 lib/ai/runtime/tools.ts:57      description: def.description   ← do HANDLER
-lib/mcp/tools/catalogo-servido.ts:58  description: handler.description  ← do HANDLER
+lib/mcp/tools/catalog-servido.ts:58  description: handler.description  ← do HANDLER
 catalogEntry(...) é usado para: rotulo, risco, apenasHumano, pacotes — nunca description
 ```
 

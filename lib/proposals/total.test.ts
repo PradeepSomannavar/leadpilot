@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { calculateTotal } from "./total";
-import type { ProposalItemInput } from "./tipos";
+import type { ProposalItemInput } from "./types";
 
 function item(over: Partial<ProposalItemInput> = {}): ProposalItemInput {
   return {

@@ -13,7 +13,7 @@ import { signBinding, NOME_DO_VINCULO, BINDING_TTL_S } from "@/lib/calendar/goog
 import { requireRole } from "@/lib/auth/require-role";
 import { env } from "@/lib/env";
 import { CALLBACK_PATH, googleAdsConfig } from "@/lib/ad-platforms/google/config";
-import { issueState } from "@/lib/ad-platforms/google/estado";
+import { issueState } from "@/lib/ad-platforms/google/state";
 import { buildConsentUrl } from "@/lib/ad-platforms/google/oauth";
 import { cookieSecure } from "@/lib/supabase/cookie-secure";
 import { withRequestId } from "@/lib/api/wrappers";

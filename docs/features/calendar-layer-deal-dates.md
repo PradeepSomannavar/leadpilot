@@ -57,7 +57,7 @@ asks for the field again, with the reason visible (the server responds
 explicit: the server responds `data_de_calendario_invalida` (422) before
 query the database, and the layer tells you why — instead of showing an empty grid
 which would be confused with "no business in this period". The parameters pass
-by the canonical schema `datasDosNegociosQuerySchema` (`lib/schemas/agenda.ts`):
+by the canonical schema `datasDosNegociosQuerySchema` (`lib/schemas/calendar.ts`):
 `pipeline_id` is UUID, `campo`/`campo_fim` follow the pipeline writing ruler and
 `de`/`ate` are real calendar days, with `de <= ate`.
 - **Cropping = what the grid draws.** Day, week or month, the same days as the columns

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fireEvent, render, screen, cleanup, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-import { NAV_GROUPS } from "@/lib/navigation/catalogo";
+import { NAV_GROUPS } from "@/lib/navigation/catalog";
 import { NAV_DESTINATIONS } from "@/lib/navigation/registry";
 
 

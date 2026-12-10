@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { prCandidates, measure } from "@/lib/release/cabe-na-tela";
+import { prCandidates, measure } from "@/lib/release/fits-in-screen";
 
 const ROOT = process.cwd();
 const RAW = fs.readFileSync(path.join(ROOT, "CHANGELOG.md"), "utf8");

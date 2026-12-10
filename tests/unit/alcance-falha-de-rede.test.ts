@@ -4,7 +4,7 @@ import {
   targetOf,
   classifyReachabilityFailure,
   explainReachabilityFailure,
-} from "@/lib/net/alcance";
+} from "@/lib/net/scope";
 import { wahaFriendlyError } from "@/lib/waha/client";
 
 

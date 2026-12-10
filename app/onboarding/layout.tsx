@@ -11,7 +11,7 @@ import { installationBranding } from "@/lib/branding/installation";
 import { DRAWN_ICON, tabIcon } from "@/lib/branding/icon";
 import { outputBranding } from "@/lib/branding/exit";
 import { storageBase } from "@/lib/branding/logo";
-import { visibleSteps } from "@/lib/onboarding/passos";
+import { visibleSteps } from "@/lib/onboarding/steps";
 import { env } from "@/lib/env";
 import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
 

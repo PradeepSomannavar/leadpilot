@@ -6,8 +6,8 @@ import {
   normalizeProposal,
   validateProposal,
   type PipelineProposal,
-} from "@/lib/onboarding/proposta-de-funil";
-import { PACKAGES, DEFAULT_PACKAGE } from "@/lib/onboarding/pacotes-de-funil";
+} from "@/lib/onboarding/pipeline-proposal";
+import { PACKAGES, DEFAULT_PACKAGE } from "@/lib/onboarding/pipeline-packages";
 import { STEPS_REQUIRING_STAGE, pipelineCoverage } from "@/lib/leads/agent-mapping";
 import { slugFromName } from "@/lib/leads/stage-editing";
 

@@ -6,7 +6,7 @@ import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
-import { organizationCapabilities } from "@/lib/organization/capacidades";
+import { organizationCapabilities } from "@/lib/organization/capabilities";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export default async function ProposalsLayout({ children }: { children: ReactNode }) {

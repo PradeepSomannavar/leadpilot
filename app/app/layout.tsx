@@ -24,7 +24,7 @@ import { env } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { enabledModules } from "@/lib/installation/modules";
-import { enabledCapabilities } from "@/lib/organization/capacidades";
+import { enabledCapabilities } from "@/lib/organization/capabilities";
 import { isTelephonyInUse } from "@/lib/telephony/em-uso";
 import { isOperating } from "@/lib/organization/operante";
 import {

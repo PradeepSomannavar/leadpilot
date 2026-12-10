@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/api/v1/messages/_handler", () => ({ sendMessageHandler: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({})) }));
-vi.mock("@/lib/messaging/ritmo-do-envio-por-token", () => ({
+vi.mock("@/lib/messaging/pace-of-send-by-token", () => ({
   paceDeps: vi.fn(async () => ({})),
   holdSendByToken: vi.fn(async () => null),
   recordSendByToken: vi.fn(async () => {}),
@@ -11,7 +11,7 @@ vi.mock("@/lib/messaging/ritmo-do-envio-por-token", () => ({
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import { ApiError } from "@/lib/api/types";
 import type { McpContext } from "@/lib/mcp/types";
-import { recordSendByToken, holdSendByToken } from "@/lib/messaging/ritmo-do-envio-por-token";
+import { recordSendByToken, holdSendByToken } from "@/lib/messaging/pace-of-send-by-token";
 
 import { crmSendWhatsappMessage } from "./messages";
 

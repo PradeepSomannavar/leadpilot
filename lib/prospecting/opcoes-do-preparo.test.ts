@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { preparationOptions } from "./opcoes-do-preparo";
+import { preparationOptions } from "./preparation-options";
 
 describe("opcoesDoPreparo", () => {
   it("chave ausente (campanha antiga): verifica o site, mas NÃO gera prévia (doc 163, B)", () => {

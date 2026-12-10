@@ -14,8 +14,8 @@ import {
   normalizeProposal,
   validateProposal,
   type PipelineProposal,
-} from "@/lib/onboarding/proposta-de-funil";
-import { choosePackageFromText, suggestPipeline, type Suggestion } from "@/lib/onboarding/sugerir-funil";
+} from "@/lib/onboarding/pipeline-proposal";
+import { choosePackageFromText, suggestPipeline, type Suggestion } from "@/lib/onboarding/sugerir-pipeline";
 import { requireOnboardingCtx, patchOnboardingState, loadOnboardingState, OnboardingError } from "./_shared";
 
 /** The pipeline the trigger seeded — what the person has before this step. */

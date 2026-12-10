@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { organizationCapabilities, enabledCapabilities } from "./capacidades";
+import { organizationCapabilities, enabledCapabilities } from "./capabilities";
 
 describe("capacidadesLigadas — só the booleano true liga", () => {
   it("proposals.enabled === true liga propostas, with the módulo of the instalaçãthe enabled", () => {

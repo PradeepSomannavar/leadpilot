@@ -4,8 +4,8 @@
 import { useT } from "@/hooks/i18n/useT";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { PeriodValues } from "@/lib/metrics/valores-do-periodo";
-import { readableMonth } from "@/lib/goals/periodo";
+import type { PeriodValues } from "@/lib/metrics/period-values";
+import { readableMonth } from "@/lib/goals/period";
 import { DEFAULT_CURRENCY, formatDealValue } from "@/lib/money";
 import Link from "next/link";
 

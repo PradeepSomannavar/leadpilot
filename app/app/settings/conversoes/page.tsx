@@ -28,7 +28,7 @@ import {
   missingGoogleAdsConnectionRequirements,
   isGoogleAdsConfigured,
 } from "@/lib/ad-platforms/google/config";
-import { readGoogleConnectionState } from "@/lib/ad-platforms/google/estado-da-conexao";
+import { readGoogleConnectionState } from "@/lib/ad-platforms/google/connection-state";
 import { readCaptureState } from "@/lib/ad-platforms/landing-config";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -54,7 +54,7 @@ import { LeadSubmittedCausal } from "./_leadSubmittedCausal";
 import { metaLeadActivation } from "@/lib/conversions/activation-lead-meta";
 import { channelSalesEnabled } from "@/lib/conversions/sale-through-channel";
 import { isTimeBasedSourceEnabled } from "@/lib/leads/source-by-time";
-import { metaIdentity } from "@/lib/ad-platforms/meta/identidade";
+import { metaIdentity } from "@/lib/ad-platforms/meta/identity";
 import { GoogleConversionRules, type OpenStage } from "./_googleRules";
 import { listGoogleRules } from "@/lib/conversions/google-rules";
 import { MetaConversionRules } from "./_metaRules";

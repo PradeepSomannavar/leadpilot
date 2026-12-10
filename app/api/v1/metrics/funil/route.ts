@@ -12,9 +12,9 @@ import {
   type PipelineReference,
   type WindowLead,
   buildPipelineReport,
-} from "@/lib/metrics/funil";
-import { splitPeriodValues } from "@/lib/metrics/valores-do-periodo";
-import { readPaginated } from "@/lib/supabase/pagina";
+} from "@/lib/metrics/pipeline";
+import { splitPeriodValues } from "@/lib/metrics/period-values";
+import { readPaginated } from "@/lib/supabase/page";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";

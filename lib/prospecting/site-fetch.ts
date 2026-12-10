@@ -24,8 +24,8 @@ import {
   withoutScriptBlocks,
   withoutTags,
   hasLinkWithHttpHref,
-} from "@/lib/prospecting/leitura-do-html";
-import { ATTEMPT_LIMIT } from "@/lib/prospecting/site-efetivo";
+} from "@/lib/prospecting/html-read";
+import { ATTEMPT_LIMIT } from "@/lib/prospecting/site-effective";
 
 const TIMEOUT_MS = 8000;
 const MAX_REDIRECTS = 5;
@@ -351,7 +351,7 @@ export {
   shouldRecheck,
   MIN_INTERVAL_BETWEEN_ATTEMPTS_MIN,
   ATTEMPT_LIMIT,
-} from "@/lib/prospecting/site-efetivo";
+} from "@/lib/prospecting/site-effective";
 
 export async function auditSites(
   urls: string[],

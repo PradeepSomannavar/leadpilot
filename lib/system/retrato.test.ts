@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SNAPSHOT_STALE_AFTER_MS, isHostSnapshotStale } from "./retrato";
+import { SNAPSHOT_STALE_AFTER_MS, isHostSnapshotStale } from "./snapshot";
 
 describe("Old host snapshot — snapshot age (#3488)", () => {
   const NOW = new Date("2026-10-26T19:00:00.000Z");

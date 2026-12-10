@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 
 import { requireRole } from "@/lib/auth/require-role";
 import { listAccounts } from "@/lib/ad-platforms/meta/insights";
-import { readReadCredential } from "@/lib/ad-platforms/credenciais-de-leitura";
+import { readReadCredential } from "@/lib/ad-platforms/read-credentials";
 import { ok } from "@/lib/api/wrappers";
 import { createAdminClient } from "@/lib/supabase/admin";
 

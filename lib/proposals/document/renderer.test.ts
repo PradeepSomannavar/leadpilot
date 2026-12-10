@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import { renderDocument } from "./renderer";
-import type { BaseTemplate } from "../templates/tipos";
+import type { BaseTemplate } from "../templates/types";
 
 const TEMPLATE: BaseTemplate = {
   slug: "teste",

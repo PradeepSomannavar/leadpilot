@@ -222,7 +222,7 @@ existing, it is not a side effect.**
 ⚠️ TWO STATEMENTS FOR THIS ITEM WON, and both measured against a ruler that no longer exists:
 (a) the ceiling was 20 and became **25**, when the product owner was left with no way to connect the
 scheduling capabilities in a full agent — why is next to the constant in
-`lib/mcp/tools/selecao-por-pacote.ts`; (b) the e2e `capacidades-do-agente.spec.ts` **is not
+`lib/mcp/tools/selection-by-package.ts`; (b) the e2e `capacidades-do-agente.spec.ts` **is not
 outside the CI**: it runs at `SPECS_PARTE_2` of `.github/workflows/e2e.yml`, and `e2e` is status
 mandatory check. Anyone planning the division of roles against this item checks both in the
 source before.

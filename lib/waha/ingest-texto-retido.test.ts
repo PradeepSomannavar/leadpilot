@@ -6,7 +6,7 @@ vi.mock("@/lib/logger", () => ({
 }));
 
 import { dispatchWahaEvent } from "@/lib/waha/ingest";
-import { CONTACT_DELETED_MESSAGE_PREVIEW } from "@/lib/messaging/texto-retido";
+import { CONTACT_DELETED_MESSAGE_PREVIEW } from "@/lib/messaging/withheld-text";
 
 const CONVERSATION = "conv-1";
 const SESSION = { id: "sessao-1", organization_id: "org-1" };

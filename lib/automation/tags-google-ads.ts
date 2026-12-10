@@ -1,7 +1,7 @@
 import {
   GOOGLE_METADATA_KEYS,
   normalizeGoogleMetadata,
-} from "@/lib/ad-platforms/google/metadados-da-campanha";
+} from "@/lib/ad-platforms/google/campaign-metadata";
 
 
 export const GOOGLE_ADS_LABEL_FIELDS = [

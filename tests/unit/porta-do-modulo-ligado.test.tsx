@@ -8,8 +8,8 @@ import {
   NAV_GROUPS,
   movesToSidebar,
   type NavMetadata,
-} from "@/lib/navigation/catalogo";
-import { entryPointPath, modulePlacement } from "@/lib/navigation/onde-o-modulo-aparece";
+} from "@/lib/navigation/catalog";
+import { entryPointPath, modulePlacement } from "@/lib/navigation/where-the-module-appears";
 import { DISPLAY_MODULES } from "@/app/admin/(protected)/sistema/_form";
 import { combineInterfaces, interfaceDestinations, getAllowedNavigationItems } from "@/lib/navigation/interface";
 import { OPTIONAL_MODULES, type OptionalModule } from "@/lib/installation/modules";

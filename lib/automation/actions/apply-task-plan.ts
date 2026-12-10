@@ -2,7 +2,7 @@
 import { registerAction } from "@/lib/automation/actions";
 import { applicationPort } from "@/lib/db";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
-import { applyTaskPlan } from "@/lib/tasks/plano";
+import { applyTaskPlan } from "@/lib/tasks/plan";
 
 async function execute(
   ctx: ActionCtx,

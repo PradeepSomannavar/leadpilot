@@ -57,8 +57,8 @@ the route starts calling. The route test is the safety net.
 
 ### Capacidades a entregar
 
-Declare in `lib/mcp/tools/catalog/operacao.ts` (your **new** file) and the handlers in
-`lib/mcp/tools/operacao.ts`. Register in the aggregator with **an import line and a spread line**.
+Declare in `lib/mcp/tools/catalog/operations.ts` (your **new** file) and the handlers in
+`lib/mcp/tools/operations.ts`. Register in the aggregator with **an import line and a spread line**.
 
 Expected coverage:
 

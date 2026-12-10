@@ -4,7 +4,7 @@
 import { invalidateUser } from "@/lib/auth/short-lived-cache";
 import { loadAuthUser } from "@/lib/auth/server";
 import { CHAVE_DA_CAMADA, type LayerChoice } from "@/lib/calendar/layer-preference";
-import { layerSelectionSchema } from "@/lib/schemas/agenda";
+import { layerSelectionSchema } from "@/lib/schemas/calendar";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";

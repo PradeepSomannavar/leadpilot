@@ -2,7 +2,7 @@
 import { useT } from "@/hooks/i18n/useT";
 import { useId } from "react";
 import type { Role } from "@/lib/auth/types";
-import { NAV_GROUPS, type NavDestinationId } from "@/lib/navigation/catalogo";
+import { NAV_GROUPS, type NavDestinationId } from "@/lib/navigation/catalog";
 import {
   interfaceDestinations,
   isEssential,

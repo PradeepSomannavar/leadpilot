@@ -12,7 +12,7 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
 import { ProductsClient } from "@/app/app/products/_client";
 import { formatCents } from "@/lib/money";
-import type { Product } from "@/lib/schemas/produtos";
+import type { Product } from "@/lib/schemas/products";
 
 const TEXTS = { titulo: "Products", subtitulo: "", vazio: "vazio", vazioDica: "" };
 

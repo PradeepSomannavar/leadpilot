@@ -11,7 +11,7 @@ import { cancelCallbackInCrm } from "@/lib/followup/return-crm";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
-import { ifProposalsDisabled } from "@/lib/proposals/porta";
+import { ifProposalsDisabled } from "@/lib/proposals/entry-point";
 
 export const dynamic = "force-dynamic";
 const bodySchema = z.object({

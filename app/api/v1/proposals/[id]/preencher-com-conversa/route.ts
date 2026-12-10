@@ -9,11 +9,11 @@ import { llmEdgeConfigFromEnv } from "@/lib/agent-engine/edge/llm/credentials";
 import { normalizeBudgetKey } from "@/lib/agent-engine/edge/llm/budget";
 import { LlmBudgetExceededError, LlmProviderUnknownError, LlmModelNotEnabledError } from "@/lib/agent-engine/edge/llm/run-model-call";
 import { getSkillsPool } from "@/lib/ai/skills/db";
-import { buildProposalDocument, type ProposalForDocument } from "@/lib/proposals/document/documento-da-proposta";
-import type { ContactForDocument } from "@/lib/proposals/document/montar-dados";
-import { buildTranscript, suggestConversationValues } from "@/lib/proposals/preencher-com-conversa";
-import { availableAiBudget } from "@/lib/proposals/orcamento-de-ia-disponivel";
-import { ifProposalsDisabled } from "@/lib/proposals/porta";
+import { buildProposalDocument, type ProposalForDocument } from "@/lib/proposals/document/proposal-document";
+import type { ContactForDocument } from "@/lib/proposals/document/build-data";
+import { buildTranscript, suggestConversationValues } from "@/lib/proposals/fill-with-conversation";
+import { availableAiBudget } from "@/lib/proposals/ai-available-budget";
+import { ifProposalsDisabled } from "@/lib/proposals/entry-point";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { translate } from "@/lib/i18n/dicionario";
 

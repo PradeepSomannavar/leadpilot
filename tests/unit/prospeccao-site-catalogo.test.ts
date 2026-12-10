@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { allTools } from "@/lib/mcp/tools";
 import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";
-import { HARNESS_TOOLS } from "@/lib/mcp/tools/ferramentas-do-harness";
-import { enablePackage } from "@/lib/mcp/tools/selecao-por-pacote";
+import { HARNESS_TOOLS } from "@/lib/mcp/tools/harness-tools";
+import { enablePackage } from "@/lib/mcp/tools/selection-by-package";
 import { defaultOnboardingCapabilities, catalogWithHandler, DEFAULT_ONBOARDING_PACKAGE } from "@/lib/ai/agents/capabilities-padrao";
 
 const NAME = "crm_get_prospecting_site_audit";

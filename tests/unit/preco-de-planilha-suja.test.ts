@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { priceToCents } from "@/lib/schemas/produtos";
+import { priceToCents } from "@/lib/schemas/products";
 
 describe("price in free text becomes cents", () => {
   it("reads the shapes that the store writes", () => {

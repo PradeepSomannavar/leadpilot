@@ -1,6 +1,6 @@
 
-import { COVERED_BY_NATIVE_TOOL } from "@/lib/mcp/tools/ferramentas-do-harness";
-import type { ToolRisk } from "@/lib/mcp/tools/pacotes";
+import { COVERED_BY_NATIVE_TOOL } from "@/lib/mcp/tools/harness-tools";
+import type { ToolRisk } from "@/lib/mcp/tools/packages";
 
 
 export interface UsageRow {

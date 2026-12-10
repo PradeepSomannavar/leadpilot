@@ -6,7 +6,7 @@ import { TagDot } from "@/components/tags/TagPoint";
 import { TagColorPicker } from "@/components/tags/TagColorPicker";
 import { NewTagDialog } from "@/components/tags/NewTagDialog";
 import { useTagColors } from "@/components/tags/TagsColors";
-import { tagKey } from "@/lib/tags/cor-da-etiqueta";
+import { tagKey } from "@/lib/tags/tag-color";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { Button } from "@/components/ui/button";

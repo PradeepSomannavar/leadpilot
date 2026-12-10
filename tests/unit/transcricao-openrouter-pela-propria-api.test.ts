@@ -75,7 +75,7 @@ afterEach(() => {
   vi.resetModules();
 });
 
-import { decideTranscription } from "@/lib/messaging/media/escada-de-transcricao";
+import { decideTranscription } from "@/lib/messaging/media/transcricao-ladder";
 
 
 const KEY_ORG = "chave-openrouter-de-controle";
@@ -189,7 +189,7 @@ describe("installation changes the destination and attribution, as with the rest
     vi.stubEnv("OPENROUTER_BASE_URL", "https://meu-gateway.example.com/v1");
     vi.resetModules();
     const { decideTranscription: decideOfNew } = await import(
-      "@/lib/messaging/media/escada-de-transcricao"
+      "@/lib/messaging/media/transcricao-ladder"
     );
 
     const decision = await decideOfNew({
@@ -216,7 +216,7 @@ describe("installation changes the destination and attribution, as with the rest
     vi.stubEnv("OPENROUTER_APP_TITLE", "CRM da Exemplo");
     vi.resetModules();
     const { decideTranscription: decideOfNew } = await import(
-      "@/lib/messaging/media/escada-de-transcricao"
+      "@/lib/messaging/media/transcricao-ladder"
     );
     const ofNew = await decideOfNew({
       conversa: CONVERSATION_OPENROUTER,

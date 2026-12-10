@@ -6,7 +6,7 @@ import {
   LABEL_MODES,
 } from "@/lib/inbox/marker-of-the-conversation";
 import { MIN_SEARCH_LENGTH, isSearchWorthQuerying } from "@/lib/inbox/search-term";
-import { MAX_FILENAME_LENGTH } from "@/lib/messaging/media/nome-de-arquivo";
+import { MAX_FILENAME_LENGTH } from "@/lib/messaging/media/file-name";
 
 export const conversationStatusSchema = z.enum([
   "open",

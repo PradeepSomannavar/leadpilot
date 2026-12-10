@@ -34,11 +34,11 @@ import { sendFinalResponse } from "./finalize";
 import { finalizeHandoff } from "./handoff";
 import { loadHistoryWithBudget } from "./history";
 import { mintEphemeralToken, revokeEphemeralToken } from "./mcp_token";
-import { loadTurnExternalMcpServer } from "@/lib/mcp/external-server/carregar";
-import { loadAgentServersForTurn } from "@/lib/mcp/external-server/agent/carregar";
+import { loadTurnExternalMcpServer } from "@/lib/mcp/external-server/load";
+import { loadAgentServersForTurn } from "@/lib/mcp/external-server/agent/load";
 import { pickToolsFromMcp, type RuntimeHandoffSignal } from "./tools";
 import { enabledModules } from "@/lib/installation/modules";
-import { organizationCapabilities } from "@/lib/organization/capacidades";
+import { organizationCapabilities } from "@/lib/organization/capabilities";
 import { serializeSteps } from "./serialize";
 import {
   CHANNEL_SESSION_REF_COLUMNS,

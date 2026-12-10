@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { TICK_PATH, clockTickUrl } from "@/lib/clock/tarefas";
+import { TICK_PATH, clockTickUrl } from "@/lib/clock/tasks";
 
 describe("workflow relogio (Hobby)", () => {
   const yml = readFileSync(join(process.cwd(), ".github/workflows/clock.yml"), "utf8");

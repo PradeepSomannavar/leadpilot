@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { applyChanges, generateChanges } from "./assistente";
-import type { ProposalState } from "./assistente";
+import { applyChanges, generateChanges } from "./assistant";
+import type { ProposalState } from "./assistant";
 
 function state(): ProposalState {
   return {

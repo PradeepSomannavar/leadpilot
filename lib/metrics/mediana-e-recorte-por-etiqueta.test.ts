@@ -4,7 +4,7 @@ import {
   contactHasTag,
   median,
   normalizeTag,
-} from "./mediana-e-recorte-por-etiqueta";
+} from "./median-and-slice-by-tag";
 
 describe("mediana — the valor of the meio, with the ausência preservada", () => {
   it("amostra VAZIA returns null — nãthe medida, NEVER zero", () => {

@@ -7,7 +7,7 @@ import {
   recordSendByToken,
   holdSendByToken,
   type HeldSend,
-} from "@/lib/messaging/ritmo-do-envio-por-token";
+} from "@/lib/messaging/pace-of-send-by-token";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { McpToolDefinition } from "../types";
 

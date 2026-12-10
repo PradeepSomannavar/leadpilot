@@ -22,7 +22,7 @@ vi.mock("@/lib/notifications/deliver", () => ({ deliverNotice: deliver }));
 import {
   conversationsWithMentions,
   clearMentionsFromList,
-} from "@/lib/notifications/mencao-na-lista";
+} from "@/lib/notifications/mencao-in-list";
 
 import { useCrmAlerts } from "./useCrmAlerts";
 

@@ -7,7 +7,7 @@ import type { ActiveOrg, AuthUser } from "@/lib/auth/types";
 import { HelpContent } from "@/app/app/ajuda/_client";
 import { roleHelp, HELP_BY_ROLE } from "@/lib/help/role";
 import { HUMAN_ROLES, ROLE_RANK, type Role } from "@/lib/auth/types";
-import { NAV_CATALOG, type NavMetadata } from "@/lib/navigation/catalogo";
+import { NAV_CATALOG, type NavMetadata } from "@/lib/navigation/catalog";
 
 const authRef: {
   user: Pick<AuthUser, "is_platform_admin" | "support" | "idioma">;

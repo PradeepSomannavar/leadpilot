@@ -31,28 +31,28 @@ import type {
   ExcludedRow,
   ExclusionReason,
   ImportPreview,
-} from "./importacao-previa";
-import { buildPreview, countReasons, emptySummary } from "./importacao-previa";
+} from "./import-preview";
+import { buildPreview, countReasons, emptySummary } from "./import-preview";
 import { audit } from "@/lib/audit";
 import { pureVerdict } from "./site-classify";
-import { candidateLinks } from "./links-do-candidato";
+import { candidateLinks } from "./candidate-links";
 import { applyLinks } from "@/lib/leads/contact-links";
 import { newContactSegment } from "@/lib/contacts/contact-diagnostics";
 import { defsDoPadraoDaOrg } from "@/lib/leads/field-padrao";
-import { prospectingRequest } from "./pedido-da-prospeccao";
+import { prospectingRequest } from "./prospecting-request";
 import { noWhatsappReason } from "./whatsapp";
-import { organizationLanguage } from "./idioma";
+import { organizationLanguage } from "./language";
 import { isMediaPathInOrganization } from "@/lib/messaging/media/upload-validation";
 import {
   optOutWord,
   optOutTextProblemInLanguage,
   MAX_OPT_OUT_TEXT_LENGTH,
-} from "./rodape-de-saida";
+} from "./exit-footer";
 import {
   organizationProvider,
   providerRequiresOrganizationCredential,
   validateOrganizationCredential,
-} from "./provedor";
+} from "./provider-dispatcher";
 
 export interface Campaign {
   id: string;
@@ -856,7 +856,7 @@ export async function enqueueCandidates(
     await createCandidateFootprint(db, admin, org, c, config, p, triageLocal.contatoDaCampanha);
   }
 }
-import { assertChannelAvailable, campaignChannel } from "./canal-da-campanha";
+import { assertChannelAvailable, campaignChannel } from "./campaign-channel";
 export { assertChannelAvailable, campaignChannel };
 
 export async function activateCampaign(

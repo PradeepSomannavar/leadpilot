@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { downloadName } from "./nome-para-baixar";
+import { downloadName } from "./name-for-download";
 
 const base = {
   id: "c98de420-9e85-4177-9c72-846bbae57276",

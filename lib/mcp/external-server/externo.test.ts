@@ -28,11 +28,11 @@ import {
   callRemoteTool,
   outboundFetch,
   listServerTools,
-} from "./chamada";
+} from "./call";
 import { lookup } from "node:dns/promises";
-import { loadExternalMcpServer, loadTurnExternalMcpServer } from "./carregar";
-import { readExternalMcpEndpoint, mergeExternalMcpServer } from "./registro";
-import { encryptExternalMcpKey } from "./segredo";
+import { loadExternalMcpServer, loadTurnExternalMcpServer } from "./load";
+import { readExternalMcpEndpoint, mergeExternalMcpServer } from "./record";
+import { encryptExternalMcpKey } from "./secret";
 import { remoteToolId } from "./ids";
 import { assertSafeOutboundUrl } from "@/lib/automation/outbound-url";
 import { assertSafeResolvedDestination } from "@/lib/automation/outbound-ip";

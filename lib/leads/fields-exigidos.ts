@@ -5,7 +5,7 @@ import { translate } from "@/lib/i18n/dicionario";
 import { IDIOMA_PADRAO, type Idioma } from "@/lib/i18n/idiomas";
 import { pipelineFields, fieldScope } from "@/lib/leads/pipeline-fields";
 import { logger } from "@/lib/logger";
-import { visibleFields } from "@/lib/schemas/mostrar-quando";
+import { visibleFields } from "@/lib/schemas/show-when";
 import type { CustomFieldDef } from "@/lib/schemas/settings";
 
 

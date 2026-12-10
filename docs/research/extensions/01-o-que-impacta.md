@@ -52,11 +52,11 @@ Single receipt avoids duplicating the same local delivery, but does not promise 
 
 ## 4. Capabilities and interface offer ports, but still compiled
 
-**CONFIRMED.** The MCP catalog separates handlers and presentation; declares stable name, risk, explanation, package and human constraint (`lib/mcp/tools/catalog/tipos.ts:11`). The aggregator is static (`lib/mcp/tools/catalog/index.ts:16`). The join rejects handler without presentation (`lib/mcp/tools/catalogo-servido.ts:42`), and agent publication validates IDs against the compiled list (`lib/ai/agents/validation.ts:91`).
+**CONFIRMED.** The MCP catalog separates handlers and presentation; declares stable name, risk, explanation, package and human constraint (`lib/mcp/tools/catalog/types.ts:11`). The aggregator is static (`lib/mcp/tools/catalog/index.ts:16`). The join rejects handler without presentation (`lib/mcp/tools/catalog-servido.ts:42`), and agent publication validates IDs against the compiled list (`lib/ai/agents/validation.ts:91`).
 
 The runtime selects authorized capabilities, applies role, scope, and funnels, and does not assemble human-only capabilities (`lib/ai/runtime/tools.ts:98`, `:233`). The bridge excludes alternative sending and handoff to preserve engine mechanisms (`lib/agent-engine/edge/crm/mcp-tools.ts:11`). Installing a module may not automatically insert it into all agent tools.
 
-In the interface, sidebar, hubs and search derive from `NAV_CATALOG`; groups and destinations are static types (`lib/navigation/catalogo.ts:18`, `:105`). Link preference also validates destinations against this list and expressly states that hide menu neither authorizes nor prohibits actions (`lib/navigation/interface.ts:1`, `:6`). You cannot treat a new menu entry as safe activation.
+In the interface, sidebar, hubs and search derive from `NAV_CATALOG`; groups and destinations are static types (`lib/navigation/catalog.ts:18`, `:105`). Link preference also validates destinations against this list and expressly states that hide menu neither authorizes nor prohibits actions (`lib/navigation/interface.ts:1`, `:6`). You cannot treat a new menu entry as safe activation.
 
 **INFERRED.** Unzipping a folder with Next pages on the VPS does not automatically integrate these pages: the image runs the standalone build result (`Dockerfile:78`), and the CSS has declared build sources (`app/globals.css:10`).
 

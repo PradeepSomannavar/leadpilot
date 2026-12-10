@@ -5,7 +5,7 @@ import { llmEdgeConfigFromEnv } from "@/lib/agent-engine/edge/llm/credentials";
 import { runModelCall, tool, type ModelMessage } from "@/lib/agent-engine/edge/llm/run-model-call";
 import { getSkillsPool } from "@/lib/ai/skills/db";
 import { env } from "@/lib/env";
-import { buildTranscript } from "@/lib/proposals/preencher-com-conversa";
+import { buildTranscript } from "@/lib/proposals/fill-with-conversation";
 
 const LIMIT_OF_MESSAGES = 80;
 

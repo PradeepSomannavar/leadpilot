@@ -11,7 +11,7 @@ import { audit } from "@/lib/audit";
 import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
 import { canManageCompany } from "@/lib/auth/can-administer-company";
 import { supportWriteError } from "@/lib/impersonate/support";
-import { META_ID_PATTERN } from "@/lib/ad-platforms/meta/identidade";
+import { META_ID_PATTERN } from "@/lib/ad-platforms/meta/identity";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export type ConversionIdentityResult =

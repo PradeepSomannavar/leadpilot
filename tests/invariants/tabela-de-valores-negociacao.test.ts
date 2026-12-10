@@ -2,9 +2,9 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import type { SheetMatrix } from "@/lib/spreadsheet/ler-arquivo";
-import { fileKey, buildPreview } from "@/lib/price-table/importacao";
-import { readPriceTableSpreadsheet } from "@/lib/price-table/planilha";
+import type { SheetMatrix } from "@/lib/spreadsheet/read-file";
+import { fileKey, buildPreview } from "@/lib/price-table/import";
+import { readPriceTableSpreadsheet } from "@/lib/price-table/spreadsheet";
 import {
   fetchPriceTable,
   createPriceTable,

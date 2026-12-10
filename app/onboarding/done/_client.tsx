@@ -6,8 +6,8 @@ import { useT } from "@/hooks/i18n/useT";
 
 import { Button } from "@/components/ui/button";
 import { finishOnboarding } from "@/app/actions/onboarding/finishOnboarding";
-import type { SummaryItem } from "@/lib/onboarding/passos";
-import type { SystemFeature } from "@/lib/onboarding/o-que-mais-existe";
+import type { SummaryItem } from "@/lib/onboarding/steps";
+import type { SystemFeature } from "@/lib/onboarding/what-else-exists";
 
 export function DoneClient({
   itens,

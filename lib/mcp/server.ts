@@ -3,13 +3,13 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { z } from "zod";
 
 import type { OptionalModule } from "@/lib/installation/modules";
-import type { OrganizationCapability } from "@/lib/organization/capacidades";
+import type { OrganizationCapability } from "@/lib/organization/capabilities";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { auditMcpToolCall } from "./audit";
 import { McpAuthError, ensureRole, ensureScope, type McpAuthResult } from "./auth";
 import { callRejection, rejectionLabel } from "./call-outcome";
 import { checkMcpCap } from "./rate-limit";
-import { resultSizeBytes } from "./resultado-bytes";
+import { resultSizeBytes } from "./result-bytes";
 import { allTools } from "./tools";
 import { fromDisabledCapability, fromDisabledModule } from "./tools/catalog";
 import { sanitizePlaceholderUuids } from "./uuid-de-aterro";

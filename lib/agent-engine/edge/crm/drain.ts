@@ -21,7 +21,7 @@ import {
   hasDescriptionReader,
   REOPEN_BATCH_SIZE,
   reopenDeferredRead,
-} from '@/lib/messaging/media/leitura-adiada';
+} from '@/lib/messaging/media/read-deferred';
 import { pendingDerivableMedia } from './media-derivavel';
 import { hasSessionCoverage } from '@/lib/ai/agents/who-serves-to-session';
 import { decideConversationEligibility } from '@/lib/ai/eligibility/query-pg';

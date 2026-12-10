@@ -20,7 +20,7 @@ import {
   type TurnFacts,
   type RuleMatch,
 } from "@/lib/ai/decision/requests";
-import { isOptOutRequest } from "@/lib/opt-out/deteccao";
+import { isOptOutRequest } from "@/lib/opt-out/detection";
 import { applyCurrentRule as regraDoWorker } from "@/workers/ai-sentiment-worker.pedidos";
 
 const ADMIN = "22222222-2222-4222-8222-222222222222";

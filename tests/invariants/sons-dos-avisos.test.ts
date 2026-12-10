@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { MAX_SOUND_SIZE, ACCEPTED_AUDIO_TYPES } from "@/lib/notifications/sons-da-org";
+import { MAX_SOUND_SIZE, ACCEPTED_AUDIO_TYPES } from "@/lib/notifications/org-sounds";
 
 import { lastLine, sql } from "./gov-helpers";
 

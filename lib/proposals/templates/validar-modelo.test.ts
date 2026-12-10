@@ -1,9 +1,9 @@
-// lib/proposals/templates/validar-modelo.test.ts
+// lib/proposals/templates/validate-template.test.ts
 import { describe, expect, it } from "vitest";
 
-import { BASE_TEMPLATES } from "./catalogo-base";
-import { TEMPLATE_LABEL } from "./rotulos";
-import { companySlug, validateTemplate, type EditableTemplate } from "./validar-modelo";
+import { BASE_TEMPLATES } from "./catalog-base";
+import { TEMPLATE_LABEL } from "./labels";
+import { companySlug, validateTemplate, type EditableTemplate } from "./validate-template";
 
 const section = (id: string, body = "Texto de {{project.name}}.") => ({
   id, title: `Título ${id}`, titleEs: null, body, bodyEs: null, required: true, conditional: false,

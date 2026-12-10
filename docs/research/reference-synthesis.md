@@ -121,7 +121,7 @@ create policy "tenant_isolation_X_all" on public.<tabela> for all
 - **HMAC SHA512** in webhooks with `crypto.timingSafeEqual`
 - **Rate limit anti-ban**: 1 msg/1.2s + jitter ≤800ms (campaign: 1 msg/5s); warm-up 7-14d; copy spinning; limits 200-500/day on new numbers; window 7am-10pm, avoid Sunday
 - **Automatic STOP detection**: was regex `/STOP|PARAR|SAIR|UNSUBSCRIBE/i` in inbound → `is_blocked=true`.
-**Exceeded on 2026-08-21** (PR #295): the rule in force is `lib/opt-out/deteccao.ts` — word
+**Exceeded on 2026-08-21** (PR #295): the rule in force is `lib/opt-out/detection.ts` — word
 ISOLATED or cessation verb with object of communication. This document records what was
 INHERITED from the reference course, so the original line is marked.
 - **Media**: goes up to Storage first, passes URL to WAHA (not inline base64)

@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { chipStyle } from "@/lib/tags/cor-da-etiqueta";
+import { chipStyle } from "@/lib/tags/tag-color";
 import { useTagColor } from "@/components/tags/TagsColors";
 
 interface Props extends Omit<BadgeProps, "children"> {

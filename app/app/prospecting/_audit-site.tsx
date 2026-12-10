@@ -15,14 +15,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/hooks/i18n/useT";
 import { SiteAudit } from "@/components/prospecting/SiteAudit";
 import { describeProblem, type SiteClass } from "@/lib/prospecting/site-classify";
-import { effectiveSite } from "@/lib/prospecting/site-efetivo";
+import { effectiveSite } from "@/lib/prospecting/site-effective";
 import {
   scoreCandidate,
   classLabel,
   type LeadStrategy,
   type CampaignOffer,
   type Score,
-} from "@/lib/prospecting/estrategia-site";
+} from "@/lib/prospecting/strategy-site";
 import type { Prospect } from "@/lib/prospecting/schema";
 
 /** Classes que `vereditoPuro` resolve sem rede: não há verificação a datar. */

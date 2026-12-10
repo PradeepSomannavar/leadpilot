@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { BASE_TEMPLATES } from "../templates/catalogo-base";
-import { extractVariables } from "./variaveis";
-import { VARIABLE_LABEL, fillLocation, variableLabel, dealLabels } from "./rotulos-das-variaveis";
+import { BASE_TEMPLATES } from "../templates/catalog-base";
+import { extractVariables } from "./variables";
+import { VARIABLE_LABEL, fillLocation, variableLabel, dealLabels } from "./variables-labels";
 
 describe("rótulos of the variáveis", () => {
   it("every variável usada pelos modelos of the plataforma tem name legível (varre, nãthe lista)", () => {

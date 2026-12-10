@@ -17,7 +17,7 @@ import type { FollowupFlowPointerRow } from "@/hooks/followup/useFollowupFlows";
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import { usePipelineStages, usePipelines, useWebhookSources } from "@/hooks/webhooks/useWebhookSources";
 import { useSectors } from "@/hooks/team/useSectors";
-import type { TaskPlan } from "@/lib/tasks/plano";
+import type { TaskPlan } from "@/lib/tasks/plan";
 import { CURATED_FIELDS, OP_LABELS, type CuratedField, type Op } from "@/app/app/webhooks/_components/RuleEditor";
 import { displayedConditionValue } from "@/app/app/webhooks/_components/ContactCondition";
 import { CONTACT_CONDITIONS } from "@/lib/automation/conditions";

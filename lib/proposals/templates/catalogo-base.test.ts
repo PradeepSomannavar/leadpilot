@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BASE_TEMPLATES } from "./catalogo-base";
+import { BASE_TEMPLATES } from "./catalog-base";
 
 const SLUGS_EXPECTED = [
   "site_institucional",

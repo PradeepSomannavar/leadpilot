@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { readLocation, type Location } from "@/lib/messaging/localizacao";
+import { readLocation, type Location } from "@/lib/messaging/location";
 
 /** Assinatura HMAC-SHA256 no header `X-Zernio-Signature`. */
 export function verifyZernioSignature(

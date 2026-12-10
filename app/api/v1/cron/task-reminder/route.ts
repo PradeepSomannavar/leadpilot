@@ -26,8 +26,8 @@ import {
   taskNoticeText,
   type ReminderPreference,
   type TaskNoticeType,
-} from "@/lib/tasks/preferencia-de-lembrete";
-import { MY_TASKS_HREF } from "@/lib/tasks/tipos";
+} from "@/lib/tasks/reminder-preference";
+import { MY_TASKS_HREF } from "@/lib/tasks/types";
 
 export const dynamic = "force-dynamic";
 

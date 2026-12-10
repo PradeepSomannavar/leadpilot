@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { median } from "@/lib/metrics/mediana-e-recorte-por-etiqueta";
+import { median } from "@/lib/metrics/median-and-slice-by-tag";
 
 import { sql } from "./gov-helpers";
 

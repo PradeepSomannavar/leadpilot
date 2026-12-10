@@ -140,7 +140,7 @@ Three decisions worth re-reading:
 body is 97% weight and no one reads it after a week, so emptying and
 Keeping the line makes sense. Here the line IS the product: either the registration serves
 whole, or it won't work.
-  * **The policy comes from the canonical module**, `lib/retention/politica.ts` — the same
+  * **The policy comes from the canonical module**, `lib/retention/policy.ts` — the same
 that queue pruning and audit purging use. The first version of this
 pruning had its own `Math.max(dias, 30)`, which is duplication without a source
     declarada: two copies of the floor diverge on the first adjustment. And the module

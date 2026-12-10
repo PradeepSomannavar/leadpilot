@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { OrgMemoryState } from "@/hooks/ai/useOrgMemory";
 import { translate } from "@/lib/i18n/dicionario";
 import { supportWriteError } from "@/lib/impersonate/support";
-import { isoDateInTimeZone } from "@/lib/proposals/data-no-fuso";
+import { isoDateInTimeZone } from "@/lib/proposals/date-in-time-zone";
 import { isUsableTimeZone } from "@/lib/time/fusos";
 import { memoryWeightLimit } from "@/lib/schemas/settings";
 import { OrgMemoryClient, type ReadFailures } from "./_client";

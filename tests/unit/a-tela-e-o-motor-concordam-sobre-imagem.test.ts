@@ -8,7 +8,7 @@ import { supportsImages, effectiveVision } from "@/lib/ai/points/capability-in-e
 import {
   decideTranscription,
   type TranscriptionDecision,
-} from "@/lib/messaging/media/escada-de-transcricao";
+} from "@/lib/messaging/media/transcricao-ladder";
 
 const CATALOG_WRONG = false;
 

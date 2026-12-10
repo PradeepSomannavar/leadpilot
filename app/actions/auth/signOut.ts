@@ -10,7 +10,7 @@ import {
   type SessionFromCookies,
 } from "@/lib/auth/short-lived-cache";
 import { audit } from "@/lib/audit";
-import { endPushOnAllDevices } from "@/lib/notifications/encerrar-push-de-todos-os-aparelhos";
+import { endPushOnAllDevices } from "@/lib/notifications/close-push-of-all-the-devices";
 
 export async function signOut(): Promise<void> {
   const supabase = await createClient();

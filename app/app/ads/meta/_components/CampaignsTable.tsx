@@ -17,13 +17,13 @@ import {
   getLocalStorage,
   saveRememberedSort,
   readRememberedSort,
-} from "@/lib/ad-platforms/meta/ordem-lembrada";
+} from "@/lib/ad-platforms/meta/order-lembrada";
 import {
   DEFAULT_ORDER,
   type SortCriterion,
   sortCampaigns,
   indicatorLabel,
-} from "@/lib/ad-platforms/meta/tabela-de-campanhas";
+} from "@/lib/ad-platforms/meta/campaigns-table";
 import type { CampaignRow } from "@/lib/ad-platforms/types";
 
 /** The 16 columns. */

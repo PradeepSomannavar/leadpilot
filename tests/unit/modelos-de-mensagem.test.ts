@@ -7,8 +7,8 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Actor } from "@/lib/api/handlers/types";
-import type { OperationsDeps } from "@/lib/operations/entradas-automaticas";
-import { fillMessageTemplate } from "@/lib/operations/modelos-de-mensagem";
+import type { OperationsDeps } from "@/lib/operations/automatic-entries";
+import { fillMessageTemplate } from "@/lib/operations/message-templates";
 import { ORG_ID, makeDb } from "@/tests/helpers/stages-db-double";
 
 const TOKEN: Actor = { type: "api_token", id: "tok-1" };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { outboundAttachmentName } from "./nome-de-arquivo";
+import { outboundAttachmentName } from "./file-name";
 
 const PATH = "org/conv/out-3f9a2b1c-1111-4222-8333-444455556666.pdf";
 

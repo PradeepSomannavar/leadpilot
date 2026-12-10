@@ -11,7 +11,7 @@ import {
   itemLabel,
   nicheVocabulary,
   type StrategyInput,
-} from "@/lib/prospecting/estrategia-site";
+} from "@/lib/prospecting/strategy-site";
 import {
   campaignConfigSchema,
   campaignOffersSchema,

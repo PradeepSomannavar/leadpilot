@@ -16,19 +16,19 @@ import { assertSafeResolvedDestination } from "@/lib/automation/outbound-ip";
 import { assertSafeOutboundUrl } from "@/lib/automation/outbound-url";
 import { pickToolsFromMcp } from "@/lib/ai/runtime/tools";
 import type { McpAuthResult } from "@/lib/mcp/auth";
-import { outboundFetch } from "@/lib/mcp/external-server/chamada";
-import type { RemoteTool } from "@/lib/mcp/external-server/chamada";
-import { loadExternalMcpServer } from "@/lib/mcp/external-server/carregar";
+import { outboundFetch } from "@/lib/mcp/external-server/call";
+import type { RemoteTool } from "@/lib/mcp/external-server/call";
+import { loadExternalMcpServer } from "@/lib/mcp/external-server/load";
 import {
   SHARED_CONNECTION,
   connectionWriteAllowlist,
   readWriteAllowlist,
   mergeWriteAllowlist,
   splitEnteredNames,
-} from "@/lib/mcp/external-server/escrita-liberada";
-import { summarizeWriteArguments } from "@/lib/mcp/external-server/auditoria-da-escrita";
+} from "@/lib/mcp/external-server/write-released";
+import { summarizeWriteArguments } from "@/lib/mcp/external-server/write-audit";
 import { remoteToolId } from "@/lib/mcp/external-server/ids";
-import { encryptExternalMcpKey } from "@/lib/mcp/external-server/segredo";
+import { encryptExternalMcpKey } from "@/lib/mcp/external-server/secret";
 import type { McpContext } from "@/lib/mcp/types";
 
 const ORG = "bcc12320-f555-4fef-8d90-38a0ac5950e0";

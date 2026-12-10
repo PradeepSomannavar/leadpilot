@@ -13,8 +13,8 @@ import {
 const h = vi.hoisted(() => ({ erro: vi.fn(), aviso: vi.fn() }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: h.aviso, error: h.erro, info: vi.fn() } }));
 
-import { hashToken } from "./assinatura";
-import { registerReceipt, type Receipt } from "./registrar";
+import { hashToken } from "./subscription";
+import { registerReceipt, type Receipt } from "./record";
 
 const ORG = "cccccccc-0000-4000-8000-000000000001";
 const CONV = "cccccccc-0000-4000-8000-000000000002";

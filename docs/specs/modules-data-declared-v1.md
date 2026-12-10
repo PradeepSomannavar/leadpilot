@@ -239,7 +239,7 @@ GET    /api/v1/modulos/{modulo}/{objeto}            lista (filtro opcional ?cont
 ```
 
 `app/api/v1/modulos/[modulo]/[objeto]/route.ts`. Organization comes from the session (`requireRole`), never from
-URL; the table name is derived from what is installed (`lib/modules/data/tabela.ts`), and what is not
+URL; the table name is derived from what is installed (`lib/modules/data/table.ts`), and what is not
 home is 404. Since the table is server-only, this route is the **only** read path — the filter by
 organization exists only there, in the code.
 

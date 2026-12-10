@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { NAV_CATALOG } from "@/lib/navigation/catalogo";
+import { NAV_CATALOG } from "@/lib/navigation/catalog";
 import {
   combineInterfaces,
   interfaceDestinations,

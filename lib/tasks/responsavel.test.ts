@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Db } from "@/lib/db";
 
-import { checkAssignee } from "./responsavel";
+import { checkAssignee } from "./assignee";
 
 function databaseFake(response: { linha?: unknown; erro?: Error }): {
   db: Db;

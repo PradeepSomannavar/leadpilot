@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/external-db/access", () => ({ openAccess: vi.fn() }));
 
 import type { McpContext } from "@/lib/mcp/types";
-import { crmQueryRevenue } from "./receitas-externas";
+import { crmQueryRevenue } from "./external-recipes";
 
 const CONNECTION = "11111111-1111-4111-8111-111111111111";
 const INSTANCE = "55555555-5555-4555-8555-555555555555";

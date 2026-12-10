@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { capabilityRejectionForModel } from "@/lib/mcp/recusa-para-o-modelo";
+import { capabilityRejectionForModel } from "@/lib/mcp/rejection-for-the-template";
 import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";
 
 

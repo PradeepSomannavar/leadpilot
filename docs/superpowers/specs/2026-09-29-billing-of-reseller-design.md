@@ -640,7 +640,7 @@ No "pulse" recorded: Cron's health appears derived (§9).
 ### Platform admin
 
 **`/admin/sistema`** — new line "Billing your customers":
-- `MODULOS_OPCIONAIS`, `MODULOS_OPCIONAIS_POR_FLAG`, `CHAVE_DO_MODULO.cobranca = "MODULO_COBRANCA"` (`lib/installation/modules.ts:50-94`); `MODULOS_NA_TELA` (`app/admin/(protected)/sistema/_form.tsx:190`); `TEXTO_DO_MODULO` (`lib/optional-features/catalogo.ts:99`, `Record` exhaustive);
+- `MODULOS_OPCIONAIS`, `MODULOS_OPCIONAIS_POR_FLAG`, `CHAVE_DO_MODULO.cobranca = "MODULO_COBRANCA"` (`lib/installation/modules.ts:50-94`); `MODULOS_NA_TELA` (`app/admin/(protected)/sistema/_form.tsx:190`); `TEXTO_DO_MODULO` (`lib/optional-features/catalog.ts:99`, `Record` exhaustive);
 - **new** `MODULOS_SO_DA_INSTALACAO: readonly ModuloOpcional[] = ["cobranca"]` in `modulos.ts`, filtered in `app/app/settings/recursos/page.tsx:54`: the company (manager+) **doesn't** see "Billing your customers — Disconnected by whoever administers the server". Test asserts absence;
 - in `MODULOS_AINDA_NAO_LIGAVEIS` (`modulos.ts:204`) during PR 2; exit at PR 3a.
 
@@ -663,7 +663,7 @@ No "pulse" recorded: Cron's health appears derived (§9).
 - use against limits (x/y people, x/y numbers, IA US$ spent/ceiling);
 - actions: Subscribe / Pay now, Already paid, Manage payment, Switch plan, Cancel, Subscribe again;
 - TEST MODE range when applicable.
-- **Port:** existing input `lib/navigation/catalogo.ts:971-979` (without `modulo`, so as not to disappear with the key off), `minRole:"admin"`. Today the label is "Billing" (dictionary `es` "Facturación", `zh-CN` "账单") and "Plan and billing." It's just the description. The label changes to "Plan and billing", with a new entry in the dictionary (`es` "Plan y facturación", plus `zh-CN`), so that the message in §5 ("Settings › Plan and billing") points to an item that exists.
+- **Port:** existing input `lib/navigation/catalog.ts:971-979` (without `modulo`, so as not to disappear with the key off), `minRole:"admin"`. Today the label is "Billing" (dictionary `es` "Facturación", `zh-CN` "账单") and "Plan and billing." It's just the description. The label changes to "Plan and billing", with a new entry in the dictionary (`es` "Plan y facturación", plus `zh-CN`), so that the message in §5 ("Settings › Plan and billing") points to an item that exists.
 
 **Range at `app/app/layout.tsx`** (trial ≤ 7 days, `em_atraso`, scheduled cancellation), only handles `cobranca` and `modulosLigados`.
 

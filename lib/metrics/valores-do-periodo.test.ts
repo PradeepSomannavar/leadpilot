@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { type DealWithValue, splitPeriodValues } from "./valores-do-periodo";
+import { type DealWithValue, splitPeriodValues } from "./period-values";
 
 const WINDOW = { from: "2026-09-01T00:00:00.000Z", to: "2026-10-01T00:00:00.000Z" };
 

@@ -5,24 +5,24 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
 import { pickToolsFromMcp } from "@/lib/ai/runtime/tools";
-import type { RemoteTool } from "@/lib/mcp/external-server/chamada";
+import type { RemoteTool } from "@/lib/mcp/external-server/call";
 import {
   deselectRemoteTool,
   remoteToolMark,
   selectRemoteTool,
   removeOrphanedRemoteTools,
   orphanedRemoteTools,
-} from "@/lib/mcp/external-server/escolha-do-editor";
+} from "@/lib/mcp/external-server/editor-choice";
 import { remoteChoices, remoteToolId } from "@/lib/mcp/external-server/ids";
-import type { ExternalMcpServer } from "@/lib/mcp/external-server/registro";
-import { defineRemoteTools } from "@/lib/mcp/tools/externo";
+import type { ExternalMcpServer } from "@/lib/mcp/external-server/record";
+import { defineRemoteTools } from "@/lib/mcp/tools/external";
 import {
   enablePackage,
   TOOLS_PER_AGENT_CAP,
   requiredPackageSlots,
   remainingSlots,
   type SelectableCapability,
-} from "@/lib/mcp/tools/selecao-por-pacote";
+} from "@/lib/mcp/tools/selection-by-package";
 import type { McpAuthResult } from "@/lib/mcp/auth";
 import type { McpContext } from "@/lib/mcp/types";
 

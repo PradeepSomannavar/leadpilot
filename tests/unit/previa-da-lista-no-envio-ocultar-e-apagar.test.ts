@@ -4,9 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { previewFrom } from "@/app/api/v1/messages/_handler";
 import { POST as ocultar, DELETE as restaurar } from "@/app/api/v1/messages/[id]/hide/route";
 import { DELETE as apagar } from "@/app/api/v1/messages/[id]/route";
-import { MENTIONS_KEY, textWithResolvedMentions } from "@/lib/messaging/mencoes-de-grupo";
-import type { GroupSender } from "@/lib/messaging/remetente-de-grupo";
-import { messagePreview } from "@/lib/messaging/previa-da-mensagem";
+import { MENTIONS_KEY, textWithResolvedMentions } from "@/lib/messaging/group-mencoes";
+import type { GroupSender } from "@/lib/messaging/group-sender";
+import { messagePreview } from "@/lib/messaging/message-preview";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const MSG = "22222222-2222-4222-8222-222222222222";

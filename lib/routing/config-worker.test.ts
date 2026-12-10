@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { decideRouting, type RoutingCandidate } from "./decide";
+import { decideRouting, type RoutingCandidate } from "./decides";
 import { isAttendantEligible } from "./eligibility";
 import { routingConfigSchema } from "@/lib/schemas/routing";
 

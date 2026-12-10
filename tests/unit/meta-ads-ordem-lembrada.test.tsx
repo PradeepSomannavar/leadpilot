@@ -3,8 +3,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CampaignsTable } from "@/app/app/ads/meta/_components/CampaignsTable";
-import { readRememberedSort } from "@/lib/ad-platforms/meta/ordem-lembrada";
-import { DEFAULT_ORDER } from "@/lib/ad-platforms/meta/tabela-de-campanhas";
+import { readRememberedSort } from "@/lib/ad-platforms/meta/order-lembrada";
+import { DEFAULT_ORDER } from "@/lib/ad-platforms/meta/campaigns-table";
 import type { CampaignRow } from "@/lib/ad-platforms/types";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));

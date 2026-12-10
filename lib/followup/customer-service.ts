@@ -9,7 +9,7 @@ import {
   type FlowNode,
 } from "./graph-schema";
 import { classifyInbound, type PendingCaptureField } from "./flow-capture";
-import { scheduleNextReviewFromWorkflow } from "@/lib/mileage-review/pelo-fluxo";
+import { scheduleNextReviewFromWorkflow } from "@/lib/mileage-review/through-flow";
 import { logger } from "@/lib/logger";
 import {
   pinScriptDeal,

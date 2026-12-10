@@ -2,7 +2,7 @@
 --
 -- Coluna opcional, sem default e sem backfill: nenhum produto já cadastrado muda.
 -- A tabela é a mesma para todos os nichos, e quem decide se o campo aparece é a
--- empresa (`capacidade_do_produto` em lib/organization/capacidades.ts).
+-- empresa (`capacidade_do_produto` em lib/organization/capabilities.ts).
 
 alter table public.catalog_products add column if not exists capacidade text;
 

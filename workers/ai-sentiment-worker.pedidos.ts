@@ -16,7 +16,7 @@ import {
 } from "@/lib/ai/decision/requests";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
-import { isLikelyOptOut, isOptOutRequest } from "@/lib/opt-out/deteccao";
+import { isLikelyOptOut, isOptOutRequest } from "@/lib/opt-out/detection";
 import { OPEN_LOAD_STATUSES } from "@/lib/routing/eligibility";
 import type { createAdminClient } from "@/lib/supabase/admin";
 

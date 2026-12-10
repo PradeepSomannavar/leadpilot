@@ -39,7 +39,7 @@
       "id": "navcatalogo",
       "lane": "fontes",
       "label": "NAV_CATALOG",
-      "sublabel": "lib/navigation/catalogo.ts · portas com modulo:/capacidade:",
+      "sublabel": "lib/navigation/catalog.ts · portas com modulo:/capacidade:",
       "type": "lib",
       "dot": "blue"
     },

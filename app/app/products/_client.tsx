@@ -11,7 +11,7 @@ import { apiClient } from "@/lib/api/client";
 import { viewQuery } from "@/lib/catalog/screen-search";
 import { MAX_PHOTOS } from "@/lib/catalog/photos";
 import { formatCents } from "@/lib/money";
-import { priceToCents, type Product } from "@/lib/schemas/produtos";
+import { priceToCents, type Product } from "@/lib/schemas/products";
 
 import { ProductEditor } from "./_editing";
 

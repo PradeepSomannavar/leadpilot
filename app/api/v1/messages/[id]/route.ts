@@ -16,7 +16,7 @@ import {
   type ChannelSessionRef,
 } from "@/lib/channels";
 import { translate } from "@/lib/i18n/dicionario";
-import { messagePreview } from "@/lib/messaging/previa-da-mensagem";
+import { messagePreview } from "@/lib/messaging/message-preview";
 import { createClient } from "@/lib/supabase/server";
 import { lastReceivedAddress } from "@/lib/channels/latest-inbound-address";
 

@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { PLAN_COLUMNS, newPlanSchema } from "@/lib/schemas/cobranca-plano";
+import { PLAN_COLUMNS, newPlanSchema } from "@/lib/schemas/billing-plan";
 
 import {
   declarePlan,

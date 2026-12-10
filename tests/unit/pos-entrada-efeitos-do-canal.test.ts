@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MessageInbound } from "@/lib/channels/post-entry";
 import { acelerarFollowupDoInbound, drainInboundEvents } from "@/lib/dev/kick-local-pipeline";
-import { optOutWord } from "@/lib/prospecting/rodape-de-saida";
+import { optOutWord } from "@/lib/prospecting/exit-footer";
 
 const audit = vi.fn(async () => {});
 const ensureLeadOfConversation = vi.fn(async () => ({ criado: true, leadId: "lead-1" }) as never);

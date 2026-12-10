@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.admin }));
 vi.mock("@/lib/conversions/attribution-read", () => ({ readAttribution: mocks.atribuicao }));
-vi.mock("@/lib/ad-platforms/credenciais", () => ({
+vi.mock("@/lib/ad-platforms/credentials", () => ({
   readCredential: async () => ({
     ok: true,
     credencial: {

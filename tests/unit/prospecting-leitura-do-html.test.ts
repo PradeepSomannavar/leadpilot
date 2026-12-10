@@ -9,7 +9,7 @@ import {
   withoutTags,
   hasLongDescription,
   hasLinkWithHttpHref,
-} from "@/lib/prospecting/leitura-do-html";
+} from "@/lib/prospecting/html-read";
 import { buildChecklist, type AuditItem, type SiteAudit } from "@/lib/prospecting/site-classify";
 import { auditSite, visibleText, type HostVerifier } from "@/lib/prospecting/site-fetch";
 

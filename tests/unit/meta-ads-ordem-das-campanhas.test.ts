@@ -9,7 +9,7 @@ import {
   buildCampaignTable,
   DEFAULT_ORDER,
   sortCampaigns,
-} from "@/lib/ad-platforms/meta/tabela-de-campanhas";
+} from "@/lib/ad-platforms/meta/campaigns-table";
 import type { CampaignRow } from "@/lib/ad-platforms/types";
 
 

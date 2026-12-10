@@ -7,7 +7,7 @@ import {
   MISSING_CONNECT_RATE_NOTICE,
   readInsights,
 } from "@/lib/ad-platforms/meta/insights";
-import { buildCampaignTable } from "@/lib/ad-platforms/meta/tabela-de-campanhas";
+import { buildCampaignTable } from "@/lib/ad-platforms/meta/campaigns-table";
 import type { RawCampaign } from "@/lib/ad-platforms/meta/insights";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));

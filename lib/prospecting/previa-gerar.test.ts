@@ -7,7 +7,7 @@ vi.mock("@/lib/agent-engine/agent/form-outreach", () => ({
 vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({ llmEdgeConfigFromEnv: () => ({}) }));
 vi.mock("@/lib/env", () => ({ env: {} }));
 
-import { generateCandidatePreview } from "./previa-gerar";
+import { generateCandidatePreview } from "./preview-generate";
 import type { Prospect } from "./schema";
 
 const AGENT = "55555555-5555-4555-8555-555555555555";

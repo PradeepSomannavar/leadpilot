@@ -4,7 +4,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { Sidebar } from "@/components/shell/Sidebar";
 import type { ActiveOrg, AuthUser } from "@/lib/auth/types";
 import { validateCustomCss } from "@/lib/branding/custom-css";
-import { NAV_GROUPS } from "@/lib/navigation/catalogo";
+import { NAV_GROUPS } from "@/lib/navigation/catalog";
 
 const authRef: { user: Pick<AuthUser, "is_platform_admin">; activeOrg: ActiveOrg | null } = {
   user: { is_platform_admin: false },

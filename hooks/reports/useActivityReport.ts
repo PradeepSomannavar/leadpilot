@@ -2,7 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
-import type { ActivityReport } from "@/lib/reports/atividades";
+import type { ActivityReport } from "@/lib/reports/activities";
 
 export interface ReportWithWindow extends ActivityReport {
   window: { from: string; to: string };

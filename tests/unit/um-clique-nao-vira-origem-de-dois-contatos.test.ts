@@ -5,7 +5,7 @@ import {
   matchSourceByTime,
   forgetTimeBasedSourceKey,
 } from "@/lib/leads/source-by-time";
-import { matchClickRef } from "@/lib/ad-platforms/meta/captura-de-clique";
+import { matchClickRef } from "@/lib/ad-platforms/meta/click-capture";
 
 vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },

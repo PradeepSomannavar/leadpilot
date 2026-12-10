@@ -9,7 +9,7 @@ import {
 } from "@/lib/ai/handoff/orchestrator";
 import { reasonCodeFromText } from "@/lib/escalation/handoff";
 import { loadEligibleAttendants, InvalidRoutingSector } from "@/lib/routing/eligibles";
-import { selectRoundRobin } from "@/lib/routing/decide";
+import { selectRoundRobin } from "@/lib/routing/decides";
 import { getQueuePosition } from "@/lib/routing/queue";
 import { logger } from "@/lib/logger";
 import { isModuleEnabled } from "@/lib/installation/modules";

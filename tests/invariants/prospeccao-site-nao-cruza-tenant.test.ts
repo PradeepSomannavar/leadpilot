@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
 import type { McpContext } from "@/lib/mcp/types";
-import { crmGetProspectingSiteAudit } from "@/lib/mcp/tools/prospeccao-site";
+import { crmGetProspectingSiteAudit } from "@/lib/mcp/tools/prospecting-site";
 
 import { pgAsSupabase } from "../pg-como-supabase";
 

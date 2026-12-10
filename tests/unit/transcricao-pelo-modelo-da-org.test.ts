@@ -115,7 +115,7 @@ vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({
 }));
 
 import { deriveMessageMedia } from "@/workers/media-derive-worker";
-import { TRANSCRIPTION_OUTPUT_CAP } from "@/lib/messaging/media/escada-de-transcricao";
+import { TRANSCRIPTION_OUTPUT_CAP } from "@/lib/messaging/media/transcricao-ladder";
 import type { OrgLlmConfig } from "@/lib/agent-engine/edge/llm/credentials";
 
 const KEY_GOOGLE = "chave-google-da-organizacao";

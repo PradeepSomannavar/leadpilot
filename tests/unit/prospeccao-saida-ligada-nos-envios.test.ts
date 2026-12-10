@@ -39,7 +39,7 @@ describe("configurable output connected to automatic sends", () => {
   });
 
   it("saida-configuravel.ts: enviarComSaidaConfiguravel chama contarEnvioAutomatico, comSaida, desfazerContagem e audita", () => {
-    const src = source("lib/prospecting/saida-configuravel.ts");
+    const src = source("lib/prospecting/exit-configurable.ts");
     const start = src.indexOf("export async function sendWithConfigurableOptOut(");
     expect(start).toBeGreaterThan(-1);
     const body = src.slice(start);

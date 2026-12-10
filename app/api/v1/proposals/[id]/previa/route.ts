@@ -5,8 +5,8 @@ import { type NextRequest } from "next/server";
 import { withRequestId, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { translate } from "@/lib/i18n/dicionario";
-import { ifProposalsDisabled } from "@/lib/proposals/porta";
-import { buildProposalPdf, type ProposalForPdf } from "@/lib/proposals/pdf-da-proposta";
+import { ifProposalsDisabled } from "@/lib/proposals/entry-point";
+import { buildProposalPdf, type ProposalForPdf } from "@/lib/proposals/proposal-pdf";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";

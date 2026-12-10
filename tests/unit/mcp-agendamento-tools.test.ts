@@ -25,7 +25,7 @@ const {
   crmFindAndBookAppointment,
   crmRescheduleAppointment,
   crmCancelAppointment,
-} = await import("@/lib/mcp/tools/agendamento");
+} = await import("@/lib/mcp/tools/appointment");
 const handlers = await import("@/app/api/v1/agenda/agendamentos/_handler");
 const { ApiError } = await import("@/lib/api/types");
 

@@ -16,7 +16,7 @@ Data: 2026-09-14. Base investigated: `25edc35b05c8d522e2bfe313863e6003f47b8f56`.
 
 ## 2. Journeys, navigation, brand and language
 
-**CONFIRMED — there is a single destinations declaration.** Sidebar, hubs and search are derived from `NAV_CATALOG` (`lib/navigation/catalogo.ts:4`, `lib/navigation/registry.ts:94`). The bond interface chooses destinations and preserves essential ports; your own contract says that presentation is not authorization (`lib/navigation/interface.ts:1`).
+**CONFIRMED — there is a single destinations declaration.** Sidebar, hubs and search are derived from `NAV_CATALOG` (`lib/navigation/catalog.ts:4`, `lib/navigation/registry.ts:94`). The bond interface chooses destinations and preserves essential ports; your own contract says that presentation is not authorization (`lib/navigation/interface.ts:1`).
 
 **PROPOSAL — connection `contribuiçõesDeInterface`.** Design authorized extension destinations on the same catalog and its consumers. Availability of the extension, role of the person and visual preference make up the projection. The route and operation check authorization independently. An eventual use screen enters the relevant hub; installing ten extensions does not create ten required items on the side. Extension management needs to be a retrievable port even when the simplified interface hides the rest.
 
@@ -28,7 +28,7 @@ The flow to preserve is **discover → understand → install → configure → 
 
 ## 3. Authority, agents and ongoing operations
 
-**CONFIRMED — capabilities already distinguish human audience and model.** Screen metadata and handlers are separated, with validated join (`lib/mcp/tools/catalogo-servido.ts:42`). Published names are stable contract (`lib/mcp/tools/catalog.ts:17`). Critical capabilities are not automatically enabled per package (`lib/mcp/tools/selecao-por-pacote.ts:74`). MCP checks role and scope (`lib/mcp/server.ts:72`); the AI runtime also enforces its operational scope (`lib/ai/runtime/tools.ts:98`).
+**CONFIRMED — capabilities already distinguish human audience and model.** Screen metadata and handlers are separated, with validated join (`lib/mcp/tools/catalog-servido.ts:42`). Published names are stable contract (`lib/mcp/tools/catalog.ts:17`). Critical capabilities are not automatically enabled per package (`lib/mcp/tools/selection-by-package.ts:74`). MCP checks role and scope (`lib/mcp/server.ts:72`); the AI runtime also enforces its operational scope (`lib/ai/runtime/tools.ts:98`).
 
 **PROPOSAL — connection `capacidadesDisponíveisDaOrganização`.** The same validated source feeds agent configuration, exposure MCP and execution. Installation offers a capability; agent selection/publication grants use within existing authority. Extensions do not receive `service_role` nor the unrestricted `admin` of current internal contracts. Names need a namespace, contractual version and risk classification. Updating does not silently add permissions or change the meaning of the tool used by published agents.
 
@@ -54,7 +54,7 @@ An external operation already accepted cannot be “undoed” by shutdown. If th
 
 ## 5. Data, privacy and maintenance on VPS
 
-**CONFIRMED — LGPD contains explicit enumerations.** The exporter collects contacts, orders, activities, calendar, tasks, and other sources individually (`lib/lgpd/export-collector.ts:316`, `:556`). Anonymization combines RPC and complementary routines (`lib/lgpd/redact-cascade.ts:106`, `lib/lgpd/cascata.ts:121`). Coverage test discovers tables in `public` with FK for contact and certain column names (`tests/invariants/lgpd-cascata-alcanca-quem-guarda-pessoa.test.ts:78`); does not prove every possible structure of a plugin. Retention has different policies for evidence and reconstructable data (`lib/retention/politica.ts:34`).
+**CONFIRMED — LGPD contains explicit enumerations.** The exporter collects contacts, orders, activities, calendar, tasks, and other sources individually (`lib/lgpd/export-collector.ts:316`, `:556`). Anonymization combines RPC and complementary routines (`lib/lgpd/redact-cascade.ts:106`, `lib/lgpd/cascata.ts:121`). Coverage test discovers tables in `public` with FK for contact and certain column names (`tests/invariants/lgpd-cascata-alcanca-quem-guarda-pessoa.test.ts:78`); does not prove every possible structure of a plugin. Retention has different policies for evidence and reconstructable data (`lib/retention/policy.ts:34`).
 
 **PROPOSAL — connection `obrigaçõesDosDadosDaExtensão`.** Declare personal data, link with organization/contact/demand, export, anonymization, archives and retention. Export and compose should reach inactive extensions. Partial result remains pending and visible; does not mark complete compliance. Cleanup cannot depend on reactivating unavailable or insecure code. This requires maintaining a reliable data adapter or core-managed declarative operations, including after packet removal. Without such guarantee, extension with personal data is not ready for publication.
 

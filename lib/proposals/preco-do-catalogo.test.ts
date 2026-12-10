@@ -1,6 +1,6 @@
-// lib/proposals/preco-do-catalogo.test.ts
+// lib/proposals/catalog-price.test.ts
 import { describe, expect, it, vi } from "vitest";
-import { fetchCatalogPrice } from "./preco-do-catalogo";
+import { fetchCatalogPrice } from "./catalog-price";
 
 function buildSupabase(result: { data: unknown; error: unknown }) {
   const chain = {

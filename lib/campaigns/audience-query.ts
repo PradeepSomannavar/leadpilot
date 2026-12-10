@@ -5,7 +5,7 @@ import { LIVE_CAMPAIGNS, silenceLimit, usesDeal, type AudienceFilter } from "./a
 import { contactName } from "@/lib/contacts/contact-label";
 import { optedOutOfMarketing, type AudienceCandidate } from "./eligibility";
 import { fieldsUsedInText, type CustomFields } from "./renderizador";
-import { fetchInBatches } from "@/lib/supabase/em-lotes";
+import { fetchInBatches } from "@/lib/supabase/in-batches";
 
 
 const POSTGREST_PAGE = 1000;

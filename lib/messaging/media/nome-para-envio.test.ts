@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { MAX_FILENAME_LENGTH } from "@/lib/messaging/media/nome-de-arquivo";
+import { MAX_FILENAME_LENGTH } from "@/lib/messaging/media/file-name";
 import {
   safeFilename,
   fallbackName,
   outboundDocumentName,
   hasExtension,
   lastPathSegment,
-} from "@/lib/messaging/media/nome-para-envio";
+} from "@/lib/messaging/media/name-for-send";
 
 const URL_OF_EXAMPLE = "https://armazenamento.exemplo/whatsapp-media/9f2c1a7b3d.pdf";
 

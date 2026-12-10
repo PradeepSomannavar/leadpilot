@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { parseImportFile, type SheetMatrix } from "@/lib/spreadsheet/ler-arquivo";
-import { readProspectingSpreadsheet, SPREADSHEET_MAX_ROWS } from "@/lib/prospecting/planilha";
+import { parseImportFile, type SheetMatrix } from "@/lib/spreadsheet/read-file";
+import { readProspectingSpreadsheet, SPREADSHEET_MAX_ROWS } from "@/lib/prospecting/spreadsheet";
 
 function ok(sheet: SheetMatrix) {
   const r = readProspectingSpreadsheet(sheet);

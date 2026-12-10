@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { isOptOutRequest } from "@/lib/opt-out/deteccao";
-import { classifyDisinterest, isDisinterestPhrase } from "@/lib/opt-out/sem-interesse";
+import { isOptOutRequest } from "@/lib/opt-out/detection";
+import { classifyDisinterest, isDisinterestPhrase } from "@/lib/opt-out/not-interested";
 
 describe("ehFraseDeSemInteresse", () => {
   it.each([

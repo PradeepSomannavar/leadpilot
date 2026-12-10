@@ -184,7 +184,7 @@ to **never** be named in app code — don't confuse the two when greasing.
 
 ### 2.1 The form of an input
 
-The record is `lib/navigation/catalogo.ts` (707 lines, **49 destinations** — `grep -c 'href: "/app' lib/navigation/catalogo.ts` → 49).
+The record is `lib/navigation/catalog.ts` (707 lines, **49 destinations** — `grep -c 'href: "/app' lib/navigation/catalog.ts` → 49).
 `lib/navigation/registry.ts` **does not declare anything**: import `NAV_CATALOG`, change the
 icon name by component (`registry.ts:96-99`) and exposes three projections.
 
@@ -224,7 +224,7 @@ to say **"only platform admin"** — the predicate is `platform || …`, never
 `platform && …`, and there is no field `platformOnly` or equivalent:
 
 ```console
-$ grep -n 'platform\|Platform' lib/navigation/catalogo.ts ; echo exit=$?
+$ grep -n 'platform\|Platform' lib/navigation/catalog.ts ; echo exit=$?
 exit=1
 ```
 

@@ -6,7 +6,7 @@ import { INTERNALS, metaTransport } from "@/lib/ad-platforms/meta/conversions";
 import {
   NO_IDENTITY,
   metaIdentity,
-} from "@/lib/ad-platforms/meta/identidade";
+} from "@/lib/ad-platforms/meta/identity";
 import { PLATFORMS, transportFor } from "@/lib/ad-platforms/registry";
 import { createAdminClient } from "@/lib/supabase/admin";
 

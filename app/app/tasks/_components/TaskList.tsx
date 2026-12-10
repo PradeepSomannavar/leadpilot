@@ -17,7 +17,7 @@ import {
   type DueDateBucket,
   type TaskPriority,
   type Task,
-} from "@/lib/tasks/tipos";
+} from "@/lib/tasks/types";
 import { Check, Kanban, PencilSimple, Trash, UserCircle } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 

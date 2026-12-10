@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { TYPE_LABELS, typeLabel } from "@/lib/schemas/rotulos-do-campo";
+import { TYPE_LABELS, typeLabel } from "@/lib/schemas/field-labels";
 import { customFieldSchema } from "@/lib/schemas/settings";
 
 describe("Field-type labels", () => {

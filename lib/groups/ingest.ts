@@ -6,9 +6,9 @@ import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-vari
 import { contactName } from "@/lib/contacts/contact-label";
 import { groupAllowsAi } from "@/lib/groups/group-ai";
 import { logger } from "@/lib/logger";
-import { MENTIONS_KEY, textWithResolvedMentions } from "@/lib/messaging/mencoes-de-grupo";
-import { groupSenderSchema, type GroupSender } from "@/lib/messaging/remetente-de-grupo";
-import { messagePreview } from "@/lib/messaging/previa-da-mensagem";
+import { MENTIONS_KEY, textWithResolvedMentions } from "@/lib/messaging/group-mencoes";
+import { groupSenderSchema, type GroupSender } from "@/lib/messaging/group-sender";
+import { messagePreview } from "@/lib/messaging/message-preview";
 
 export interface GroupInput {
   organizationId: string;

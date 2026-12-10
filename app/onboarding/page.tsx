@@ -1,14 +1,14 @@
 import { redirect } from "next/navigation";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { loadOnboardingState } from "@/app/actions/onboarding/_shared";
-import { nextStep } from "@/lib/onboarding/passos";
+import { nextStep } from "@/lib/onboarding/steps";
 import { env } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
 /**
  * O roteador do wizard. A ORDEM não mora mais aqui: mora em
- * `lib/onboarding/passos.ts`, junto com os rótulos e o resumo final — eram três …
+ * `lib/onboarding/steps.ts`, junto com os rótulos e o resumo final — eram três …
  */
 export default async function OnboardingIndex() {
   const user = await requireAuth();

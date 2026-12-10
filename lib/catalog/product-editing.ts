@@ -1,4 +1,4 @@
-import { priceToCents, type Product } from "@/lib/schemas/produtos";
+import { priceToCents, type Product } from "@/lib/schemas/products";
 
 
 

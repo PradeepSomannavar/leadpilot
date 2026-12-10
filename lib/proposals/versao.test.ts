@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { decideVersion, decideReview } from "./versao";
-import type { ProposalRow } from "./tipos";
+import { decideVersion, decideReview } from "./version";
+import type { ProposalRow } from "./types";
 
 function proposal(over: Partial<ProposalRow> = {}): ProposalRow {
   return {

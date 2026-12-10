@@ -1,7 +1,7 @@
 "use client";
 /**
  * Os sons dos avisos da Central — a etapa que avisa e o pedido de pessoa.
- * Ver `lib/notifications/sons-da-org.ts` e `app/api/v1/settings/sons`.
+ * Ver `lib/notifications/org-sounds.ts` e `app/api/v1/settings/sons`.
  */
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,7 +15,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { playSound } from "@/lib/notifications/sounds";
-import { DEFAULT_SOUND, SOUND_TYPES, type SoundType } from "@/lib/notifications/sons-da-org";
+import { DEFAULT_SOUND, SOUND_TYPES, type SoundType } from "@/lib/notifications/org-sounds";
 
 const ROTULO: Record<SoundType, { titulo: string; quando: string }> = {
   venda: {

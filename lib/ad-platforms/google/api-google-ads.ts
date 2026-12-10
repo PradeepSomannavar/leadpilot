@@ -7,7 +7,7 @@ import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
 
 import { googleAdsConfig } from "./config";
 import { refreshToken } from "./token";
-import { GOOGLE_ADS_API_VERSION } from "./versao-da-api";
+import { GOOGLE_ADS_API_VERSION } from "./api-version";
 
 const BASE = "https://googleads.googleapis.com";
 const DEADLINE_MS = 15_000;

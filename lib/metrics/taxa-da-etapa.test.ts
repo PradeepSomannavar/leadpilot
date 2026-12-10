@@ -5,7 +5,7 @@ import {
   calculateRates,
   type StageActivity,
   type RateStage,
-} from "@/lib/metrics/taxa-da-etapa";
+} from "@/lib/metrics/stage-rate";
 
 const NOW = Date.parse("2026-10-03T12:00:00.000Z");
 const DAY = 86400000;

@@ -136,14 +136,14 @@ const PAIRS: Array<{
   {
     tabela: "crm_tasks",
     coluna: "priority",
-    arquivo: "lib/tasks/tipos.ts",
+    arquivo: "lib/tasks/types.ts",
     simbolo: "TASK_PRIORITIES",
   },
   {
     tabela: "crm_tasks",
     coluna: "status",
-    // lib/tasks/tipos.ts → SITUACOES_DA_TAREFA.
-    arquivo: "lib/tasks/tipos.ts",
+    // lib/tasks/types.ts → SITUACOES_DA_TAREFA.
+    arquivo: "lib/tasks/types.ts",
     simbolo: "TASK_STATUSES",
   },
 
@@ -300,7 +300,7 @@ const PAIRS: Array<{
 
     tabela: "pagamento_recebimentos",
     coluna: "status",
-    arquivo: "lib/payments/vocabulario.ts",
+    arquivo: "lib/payments/vocabulary.ts",
     simbolo: "RECEIPT_STATUSES",
   },
   {

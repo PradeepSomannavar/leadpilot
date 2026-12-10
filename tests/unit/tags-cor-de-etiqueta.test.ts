@@ -19,7 +19,7 @@ import {
   chipStyle,
   tagsWithColor,
   normalizeTagColor,
-} from "@/lib/tags/cor-da-etiqueta";
+} from "@/lib/tags/tag-color";
 
 const root = process.cwd();
 
@@ -63,7 +63,7 @@ describe("the label palette", () => {
   it("⭐ the screen cannot gain an unnamed tone (nor lose one)", () => {
 
 
-    const lib = readFileSync(join(root, "lib/tags/cor-da-etiqueta.ts"), "utf8");
+    const lib = readFileSync(join(root, "lib/tags/tag-color.ts"), "utf8");
     const block = lib.slice(lib.indexOf("export const SHADE_NAME"));
     const map = block.slice(0, block.indexOf("};"));
     const tonesInMap = [...map.matchAll(/"?(#[0-9a-f]{6})"?:/g)].map((m) => m[1]!);
@@ -73,7 +73,7 @@ describe("the label palette", () => {
   it("the screen row uses the lib palette, not its own copy", () => {
     const panel = readFileSync(join(root, "app/app/settings/tags/_dashboard.tsx"), "utf8");
     expect(panel).toContain("TAG_PALETTE.map");
-    expect(panel).toContain('from "@/lib/tags/cor-da-etiqueta"');
+    expect(panel).toContain('from "@/lib/tags/tag-color"');
   });
 });
 

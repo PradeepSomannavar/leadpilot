@@ -32,7 +32,7 @@ import {
 import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import { useTimeSeries } from "@/hooks/metrics/useSeriesTime";
-import { validGranularity, type Granularity } from "@/lib/metrics/serie-temporal";
+import { validGranularity, type Granularity } from "@/lib/metrics/series-time";
 
 /** O rótulo do balde na data: `AAAA-MM` vira mês/ano, `AAAA-MM-DD` vira dia/mês. */
 function rotuloDoBalde(balde: string, tagDoIdioma: string): string {

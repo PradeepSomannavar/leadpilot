@@ -8,7 +8,7 @@ import {
   criticalPackageCapabilities,
   enablePackage,
   requiredPackageSlots,
-} from "@/lib/mcp/tools/selecao-por-pacote";
+} from "@/lib/mcp/tools/selection-by-package";
 
 const CATALOG = TOOL_CATALOG.map((t) => ({
   name: t.name,

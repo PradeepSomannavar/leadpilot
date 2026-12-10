@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { HELP_BLOCKS, visibleBlocks } from "@/lib/help/hub";
-import { FOOTER_GROUP, NAV_CATALOG } from "@/lib/navigation/catalogo";
+import { FOOTER_GROUP, NAV_CATALOG } from "@/lib/navigation/catalog";
 import { interfaceDestinations } from "@/lib/navigation/interface";
 
 const ROOT = process.cwd();

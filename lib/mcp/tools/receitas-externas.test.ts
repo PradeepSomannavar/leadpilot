@@ -11,7 +11,7 @@ vi.mock("@/lib/external-db/recipes/record", async (importOriginal) => ({
   receitaDe: mocks.receitaDe,
 }));
 
-import { crmQueryRevenue } from "./receitas-externas";
+import { crmQueryRevenue } from "./external-recipes";
 import { createImageProvenance } from "@/lib/agent-engine/agent/image-by-url";
 import type { McpContext } from "@/lib/mcp/types";
 

@@ -17,8 +17,8 @@ vi.mock("@/lib/audit", () => ({
   },
 }));
 
-import { confirmPayment, readNoticeReceipt } from "./confirmar";
-import type { Receipt } from "./registrar";
+import { confirmPayment, readNoticeReceipt } from "./confirm";
+import type { Receipt } from "./record";
 
 const ORG = "cccccccc-0000-4000-8000-000000000001";
 const CONV = "cccccccc-0000-4000-8000-000000000002";

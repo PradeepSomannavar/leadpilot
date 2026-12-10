@@ -12,8 +12,8 @@ each file.
 |---|---|
 | **Record** — address in `organizations.settings.mcp_externo`, encrypted key in columns `mcp_externo_chave_*`. Only those who manage the installation record. | `app/actions/settings/setServerExternalMcp.ts` |
 | **Choose by agent** — ids `mcp_externo:<leitura\|escrita>:<nome>` in `tool_ids` of the version. Without a choice, nothing opens the network. | `lib/mcp/external-server/ids.ts` |
-| **Call** — SDK client MCP, key `Authorization: Bearer` in every request, output by the webhooks anti-SSRF guard. | `lib/mcp/external-server/chamada.ts` |
-| **Shift load** — reads the log, discovers the tools, decides whether the shift gets a server. | `lib/mcp/external-server/carregar.ts` |
+| **Call** — SDK client MCP, key `Authorization: Bearer` in every request, output by the webhooks anti-SSRF guard. | `lib/mcp/external-server/call.ts` |
+| **Shift load** — reads the log, discovers the tools, decides whether the shift gets a server. | `lib/mcp/external-server/load.ts` |
 
 Every remote call goes through the same `wrapMcpTool` of the
 product and is at `api_audit_log` with `action = 'mcp.tool_called'`.

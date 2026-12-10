@@ -1,5 +1,5 @@
 
-import { declareTools } from "./tipos";
+import { declareTools } from "./types";
 
 export const TOOLS_MARKETING = declareTools([
   {

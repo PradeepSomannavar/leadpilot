@@ -40,7 +40,7 @@ export async function measureOffersInTurn(pool: pg.Pool, bruto: Entrada) {
     { prospectingConversationContext }, { enqueueJob, completeJob }] = await Promise.all([
     import("../../../lib/agent-engine/agent/request-deps"),
     import("../../../lib/agent-engine/agent/inbound-turn"),
-    import("../../../lib/mcp/tools/prospeccao-site"),
+    import("../../../lib/mcp/tools/prospecting-site"),
     import("../../../lib/prospecting/context"),
     import("../../../lib/agent-engine/queue/queue"),
   ]);

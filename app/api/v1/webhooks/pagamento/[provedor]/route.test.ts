@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { args, fakeDb, operation, type FakeDb, type Chain, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
 
-import { newNoticeToken } from "@/lib/payments/assinatura";
-import type { Receipt } from "@/lib/payments/registrar";
+import { newNoticeToken } from "@/lib/payments/subscription";
+import type { Receipt } from "@/lib/payments/record";
 
 const h = vi.hoisted(() => ({
   ligado: true,

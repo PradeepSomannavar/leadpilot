@@ -6,7 +6,7 @@
 --                       estágio, identidade, textos, fotos) — auditável.
 --   prazo_dias_uteis — prazo confirmado/autorizado, nunca inferido.
 --   pagamento        — texto curto (ex.: "50_50") ou livre validado.
---   resumo_comercial — gerado na emissão (lib/proposals/resumo-comercial.ts),
+--   resumo_comercial — gerado na emissão (lib/proposals/commercial-summary.ts),
 --                       nunca digitado à mão.
 --   version_reason   — motivo da revisão (POST .../revise), opcional.
 alter table public.crm_proposals add column if not exists briefing_json jsonb;

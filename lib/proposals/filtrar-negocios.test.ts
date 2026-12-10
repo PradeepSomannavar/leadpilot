@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { filterDeals } from "./filtrar-negocios";
+import { filterDeals } from "./filter-deals";
 
 const contact = (name: string | null, phone_number: string | null = null) => ({
   name,

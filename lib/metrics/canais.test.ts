@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { buildRows, channelLabel, totalConversations, type RawChannelRow } from "./canais";
+import { buildRows, channelLabel, totalConversations, type RawChannelRow } from "./channels";
 
 function row(partial: Partial<RawChannelRow>): RawChannelRow {
   return {

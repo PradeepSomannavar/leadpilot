@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { FOOTER_GROUP, NAV_CATALOG, NAV_GROUPS } from "../lib/navigation/catalogo";
+import { FOOTER_GROUP, NAV_CATALOG, NAV_GROUPS } from "../lib/navigation/catalog";
 import { Module, stepKey } from "./lesson";
 import { Niche, validateJourneys } from "./working-hours";
 import { adminMenu } from "./menu-do-admin";

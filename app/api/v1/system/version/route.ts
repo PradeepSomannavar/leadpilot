@@ -13,7 +13,7 @@ import {
   supportsForcedUpdate,
 } from "@/lib/system/runtime-identity";
 import { extractChangelogRange } from "@/lib/system/changelog";
-import { isHostSnapshotStale } from "@/lib/system/retrato";
+import { isHostSnapshotStale } from "@/lib/system/snapshot";
 import {
   isRunStale,
   databaseRoundFromRow,

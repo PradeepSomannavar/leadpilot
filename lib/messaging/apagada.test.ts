@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { deletedMessageMarker, deletedMessageTextAppearsInInbox } from "./apagada";
+import { deletedMessageMarker, deletedMessageTextAppearsInInbox } from "./deleted";
 
 describe("na Inbox, o texto da apagada aparece?", () => {
   it("apagada pelo CONTATO: não aparece — é o que ele pediu para tirar do ar", () => {

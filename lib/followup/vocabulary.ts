@@ -1,6 +1,6 @@
 
 import type { z } from "zod";
-import type { TaskPriority } from "@/lib/tasks/tipos";
+import type { TaskPriority } from "@/lib/tasks/types";
 
 import type { TriggerConfig } from "./api-schemas";
 import { conditionLabel } from "./edge-condition-options";

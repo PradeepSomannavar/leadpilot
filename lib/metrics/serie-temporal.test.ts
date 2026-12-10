@@ -5,7 +5,7 @@ import {
   validGranularity,
   totalWins,
   type WinClose,
-} from "./serie-temporal";
+} from "./series-time";
 
 
 function won(when: string): WinClose {

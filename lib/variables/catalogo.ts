@@ -325,7 +325,7 @@ export interface OpenVocabulary {
 
 export const OPEN_VOCABULARIES: readonly OpenVocabulary[] = [
   {
-    arquivo: "lib/proposals/document/variaveis.ts",
+    arquivo: "lib/proposals/document/variables.ts",
     dialeto: "Any `{{a.b}}` path over the proposal document's data.",
     motivo:
       "The vocabulary is the proposal template, which the organization writes. No other screen resolves these names: `{{cliente.nome}}` becomes \"[to be defined]\" outside the proposal.",

@@ -13,19 +13,19 @@ import {
   defineAgentServerTools,
   defineRemoteTools,
   accessRequestTool,
-} from "@/lib/mcp/tools/externo";
-import type { BuiltExternalMcpServer } from "@/lib/mcp/external-server/carregar";
-import type { AgentServerForTurn } from "@/lib/mcp/external-server/agent/carregar";
+} from "@/lib/mcp/tools/external";
+import type { BuiltExternalMcpServer } from "@/lib/mcp/external-server/load";
+import type { AgentServerForTurn } from "@/lib/mcp/external-server/agent/load";
 import { serverChoices, remoteChoices } from "@/lib/mcp/external-server/ids";
-import { markRemoteRead } from "@/lib/mcp/external-server/leitura-remota";
-import { summarizeWriteArguments } from "@/lib/mcp/external-server/auditoria-da-escrita";
-import { writeNotAllowedRejection } from "@/lib/mcp/external-server/escrita-liberada";
+import { markRemoteRead } from "@/lib/mcp/external-server/read-remote";
+import { summarizeWriteArguments } from "@/lib/mcp/external-server/write-audit";
+import { writeNotAllowedRejection } from "@/lib/mcp/external-server/write-released";
 import { catalogEntry, fromDisabledCapability, fromDisabledModule } from "@/lib/mcp/tools/catalog";
-import type { OrganizationCapability } from "@/lib/organization/capacidades";
+import type { OrganizationCapability } from "@/lib/organization/capabilities";
 import type { OptionalModule } from "@/lib/installation/modules";
 import { sanitizePlaceholderUuids } from "@/lib/mcp/uuid-de-aterro";
-import { capabilityRejectionForModel } from "@/lib/mcp/recusa-para-o-modelo";
-import { resultSizeBytes } from "@/lib/mcp/resultado-bytes";
+import { capabilityRejectionForModel } from "@/lib/mcp/rejection-for-the-template";
+import { resultSizeBytes } from "@/lib/mcp/result-bytes";
 import type { McpContext, McpToolDefinition } from "@/lib/mcp/types";
 import { resolveActiveLeadForContact, type LeadCandidate } from "@/lib/leads/active-lead";
 import { canCallTool, rejectionForModel } from "@/lib/leads/pipeline-scope";

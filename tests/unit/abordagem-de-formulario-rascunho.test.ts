@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { modeBlock, formatData } from "@/lib/agent-engine/agent/form-outreach";
-import { buildOutreachData } from "@/lib/prospecting/estrategia-site";
-import type { SavedPreview } from "@/lib/prospecting/previa";
+import { buildOutreachData } from "@/lib/prospecting/strategy-site";
+import type { SavedPreview } from "@/lib/prospecting/preview";
 
 const BASE = {
   name: "Vitta",

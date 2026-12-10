@@ -31,7 +31,7 @@ vi.mock("@/lib/agent-engine/agent/form-outreach", () => ({
 
 import { POST } from "./route";
 import { requireRole } from "@/lib/auth/require-role";
-import { prepareCandidates } from "@/lib/prospecting/preparo";
+import { prepareCandidates } from "@/lib/prospecting/preparation";
 
 const ORG = "99999999-9999-4999-8999-999999999999";
 const CAMPAIGN = "22222222-2222-4222-8222-222222222222";

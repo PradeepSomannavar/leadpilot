@@ -1,18 +1,18 @@
 /** Captures the Google identifier passed by the landing page button. */
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { readGoogleIdentifiers } from "@/lib/ad-platforms/google/identificadores";
-import { normalizeGoogleMetadata } from "@/lib/ad-platforms/google/metadados-da-campanha";
+import { readGoogleIdentifiers } from "@/lib/ad-platforms/google/identifiers";
+import { normalizeGoogleMetadata } from "@/lib/ad-platforms/google/campaign-metadata";
 
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
-import { createClickRef } from "@/lib/ad-platforms/google/captura-de-clique";
+import { createClickRef } from "@/lib/ad-platforms/google/click-capture";
 import { readLandingConfig } from "@/lib/ad-platforms/landing-config";
 import {
   clientIp,
   exitPage,
   textWithoutRef,
   whatsAppUrl,
-} from "@/lib/ad-platforms/pagina-de-captura";
+} from "@/lib/ad-platforms/capture-page";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { withRequestId } from "@/lib/api/wrappers";

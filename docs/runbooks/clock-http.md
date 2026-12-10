@@ -16,7 +16,7 @@ Then the clock needs to come from outside, striking `POST /api/v1/system/relogio
 
 ### ⚠️ The HTTP clock does not replace `scheduler` — it is a subset
 
-The tick executes the list `TAREFAS_DO_RELOGIO` of `lib/clock/tarefas.ts`, which is the
+The tick executes the list `TAREFAS_DO_RELOGIO` of `lib/clock/tasks.ts`, which is the
 minimum for follow-up, queue and event drain not to stop. The rest of the crontab
 (schedule, agent dispatcher, retention, watchers…) **does not run** in this path.
 To see today, in your tree, what is left out:
@@ -24,7 +24,7 @@ To see today, in your tree, what is left out:
 ```bash
 comm -23 \
   <(grep -oE 'api/v1/cron/[a-z0-9-]+' docker/scheduler/entrypoint.sh | sed 's|.*/||' | sort -u) \
-  <(grep -oE 'id: "[a-z0-9-]+"' lib/clock/tarefas.ts | sed 's/.*"\(.*\)"/\1/' | sort -u)
+  <(grep -oE 'id: "[a-z0-9-]+"' lib/clock/tasks.ts | sed 's/.*"\(.*\)"/\1/' | sort -u)
 ```
 
 Whoever **can** climb the `scheduler` wants the `scheduler`. This runbook is what to do
@@ -116,4 +116,4 @@ In the follow-up queue, the status changes to **Awaiting response**.
 3. `routing-worker`
 4. `recover-stuck-messages`
 
-Canonical definition: `lib/clock/tarefas.ts` + `lib/clock/executar.ts`.
+Canonical definition: `lib/clock/tasks.ts` + `lib/clock/executar.ts`.

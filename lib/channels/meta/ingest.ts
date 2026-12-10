@@ -23,8 +23,8 @@ import { markConversationWithMessage } from "../mark-conversation";
 import { saveMessageReaction } from "../reaction";
 import { canonicalPhoneBR, phoneLookupVariants } from "../phone-variants";
 import type { ChannelTenantScope } from "../types";
-import { cleanFilename } from "@/lib/messaging/media/nome-de-arquivo";
-import { messagePreview } from "@/lib/messaging/previa-da-mensagem";
+import { cleanFilename } from "@/lib/messaging/media/file-name";
+import { messagePreview } from "@/lib/messaging/message-preview";
 import type {
   AppContactSyncEvent,
   InboundMessageEvent,

@@ -1,5 +1,5 @@
 
-import { NAV_CATALOG, type NavGroupId } from "./catalogo";
+import { NAV_CATALOG, type NavGroupId } from "./catalog";
 
 
 export const GROUP_CLASSES: Readonly<Record<NavGroupId, string>> = Object.freeze({

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { INBOX_MINIMUM_ROLE } from "@/lib/ai/inbox-destination";
 import { HUMAN_ROLES, ROLE_RANK, type Role } from "@/lib/auth/types";
-import { NAV_CATALOG, type NavMetadata } from "@/lib/navigation/catalogo";
+import { NAV_CATALOG, type NavMetadata } from "@/lib/navigation/catalog";
 import { hubSections, searchable } from "@/lib/navigation/registry";
 
 const ADDRESS_OF_CENTER = "/app/ai/inbox";

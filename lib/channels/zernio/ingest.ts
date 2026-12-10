@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
 import { audit } from "@/lib/audit";
-import { locationBody } from "@/lib/messaging/localizacao";
+import { locationBody } from "@/lib/messaging/location";
 import { findContactByPhone } from "@/lib/channels/contact-by-phone";
 import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
 import { markConversationWithMessage } from "@/lib/channels/mark-conversation";

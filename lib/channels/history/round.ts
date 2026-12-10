@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
 import { summarizeImportError } from "@/lib/channels/history/error-summary";
-import { fetchInBatches } from "@/lib/supabase/em-lotes";
+import { fetchInBatches } from "@/lib/supabase/in-batches";
 import { getWahaClient } from "@/lib/waha/client";
 import {
   bodyOf,
@@ -12,7 +12,7 @@ import {
   resolveMessageType,
   type WahaPayload,
 } from "@/lib/waha/ingest";
-import { messagePreview } from "@/lib/messaging/previa-da-mensagem";
+import { messagePreview } from "@/lib/messaging/message-preview";
 import { CALL_MARGIN_MS, MAX_DOWNLOAD_MS } from "@/lib/channels/history/deadline";
 import {
   externalIdCandidates,

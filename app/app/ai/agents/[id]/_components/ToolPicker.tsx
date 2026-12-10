@@ -15,7 +15,7 @@ import {
   riskMetadata,
   type ToolBundle,
   type ToolRisk,
-} from "@/lib/mcp/tools/pacotes";
+} from "@/lib/mcp/tools/packages";
 import {
   TOOLS_PER_AGENT_CAP,
   automaticPackageCapabilities,
@@ -27,7 +27,7 @@ import {
   countText,
   remainingSlots,
   type SelectableCapability,
-} from "@/lib/mcp/tools/selecao-por-pacote";
+} from "@/lib/mcp/tools/selection-by-package";
 // An external MCP server tool ID (`mcp_externo:*`, #3586) is not a
 // capability in this catalog — it is selected in the external server card, and this …
 import { isRemoteToolId } from "@/lib/mcp/external-server/ids";

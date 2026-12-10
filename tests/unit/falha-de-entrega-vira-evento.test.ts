@@ -5,7 +5,7 @@ import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { deriveActor } from "@/lib/mcp/auth";
 import type { SendMessageInput } from "@/lib/schemas";
-import { embedPhone } from "@/lib/messaging/falha-de-entrega";
+import { embedPhone } from "@/lib/messaging/delivery-failure";
 import { EXPECTED_ENTITY_BY_TRIGGER } from "@/lib/schemas/webhooks";
 import { createHandlerDouble } from "@/tests/helpers/duble-do-handler";
 

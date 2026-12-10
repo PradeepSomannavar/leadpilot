@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 
 import { prospectingConversationContext } from "@/lib/prospecting/context";
-import { savePreview, agentPreview, type PreviewData } from "@/lib/prospecting/previa";
+import { savePreview, agentPreview, type PreviewData } from "@/lib/prospecting/preview";
 import {
   EDIT_BRIEFING_SQL,
   editBriefing,

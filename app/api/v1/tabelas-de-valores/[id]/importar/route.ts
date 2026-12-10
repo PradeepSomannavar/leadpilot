@@ -14,16 +14,16 @@ import {
   isCsvFilename,
   isXlsxFilename,
   parseImportFile,
-} from "@/lib/spreadsheet/ler-arquivo";
-import { fileKey } from "@/lib/price-table/importacao";
-import { readPriceTableSpreadsheet } from "@/lib/price-table/planilha";
+} from "@/lib/spreadsheet/read-file";
+import { fileKey } from "@/lib/price-table/import";
+import { readPriceTableSpreadsheet } from "@/lib/price-table/spreadsheet";
 import {
   hasFileBeenImported,
   fetchPriceTable,
   importPriceTable,
   spreadsheetPreview,
 } from "@/lib/price-table/store";
-import { TABLE_MAX_ROWS } from "@/lib/price-table/tipos";
+import { TABLE_MAX_ROWS } from "@/lib/price-table/types";
 
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "no-store" };

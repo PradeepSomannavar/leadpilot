@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type * as ModuloDaLeitura from "@/lib/messaging/media/leitura-adiada";
+import type * as ModuloDaLeitura from "@/lib/messaging/media/read-deferred";
 
 const SECRET = "segredo-do-cron";
 const ORG_WITHOUT_READER = "a0000000-0000-4000-8000-000000000001";
@@ -31,7 +31,7 @@ vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: (...a: unknown[]) => h.erroDeLog(...a) },
 }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => h.pool }));
-vi.mock("@/lib/messaging/media/leitura-adiada", async (importOriginal) => ({
+vi.mock("@/lib/messaging/media/read-deferred", async (importOriginal) => ({
   ...(await importOriginal<typeof ModuloDaLeitura>()),
   organizationsWithDeferredReads: (...a: unknown[]) => h.organizacoes(...a),
   hasDescriptionReader: (...a: unknown[]) => h.haLeitor(...a),
@@ -39,7 +39,7 @@ vi.mock("@/lib/messaging/media/leitura-adiada", async (importOriginal) => ({
 }));
 
 import { GET } from "@/app/api/v1/cron/media-leitura-adiada/route";
-import { CRON_WINDOW_DAYS, REOPEN_BATCH_SIZE } from "@/lib/messaging/media/leitura-adiada";
+import { CRON_WINDOW_DAYS, REOPEN_BATCH_SIZE } from "@/lib/messaging/media/read-deferred";
 
 function call(secret: string | null = SECRET): Promise<Response> {
   return GET(

@@ -4,7 +4,7 @@ import { pruneLeadCaptureHistory } from "@/lib/webhooks/retencao-da-captacao";
 import {
   DEFAULT_LEAD_CAPTURE_RETENTION_DAYS,
   MIN_LEAD_CAPTURE_RETENTION_DAYS,
-} from "@/lib/retention/politica";
+} from "@/lib/retention/policy";
 
 interface Order {
   tabela: string;

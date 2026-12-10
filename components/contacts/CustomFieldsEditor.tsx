@@ -18,7 +18,7 @@ import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
 import { searchOptions, canonicalValue } from "@/lib/leads/fields-pesquisaveis";
 import { cn } from "@/lib/utils";
-import { visibleFields, type ShowWhen } from "@/lib/schemas/mostrar-quando";
+import { visibleFields, type ShowWhen } from "@/lib/schemas/show-when";
 import { fieldMessage } from "@/lib/leads/field-padrao";
 
 import { FileUploadCustomField } from "@/components/kanban/FileUploadCustomField";

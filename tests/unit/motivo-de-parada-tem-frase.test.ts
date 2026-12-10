@@ -61,7 +61,7 @@ const ORIGENS: SourceDeclaration[] = [
     expressao: "classificada.motivo",
     porque:
       "a recusa da mídia que não é imagem nem PDF (#2734) chega à tela pelo `error` do resultado; o motivo é a frase de gente que o produtor escreve, e o produtor é varrido ao lado",
-    produtor: { arquivo: "lib/messaging/media/midia-com-legenda.ts" },
+    produtor: { arquivo: "lib/messaging/media/media-with-legenda.ts" },
   },
   {
     arquivo: "lib/automation/actions/send-ai-message.ts",
@@ -89,7 +89,7 @@ const ORIGENS: SourceDeclaration[] = [
     expressao: "resultado.codigo",
     porque:
       "a recusa da tarefa (sem alvo, sem dono, título vazio, falha de gravação) chega à tela pelo `reason` do resultado; os códigos possíveis são quatro e estão escritos no tipo ResultadoDaTarefa",
-    produtor: { arquivo: "lib/tasks/criar-tarefa.ts" },
+    produtor: { arquivo: "lib/tasks/create-task.ts" },
   },
   {
     arquivo: "lib/automation/actions/define-sector.ts",
@@ -103,7 +103,7 @@ const ORIGENS: SourceDeclaration[] = [
     expressao: "resultado.codigo",
     porque:
       "a recusa do PLANO de tarefas (#1752 — plano inexistente, sem alvo, sem dono, título vazio, falha de gravação) chega à tela pelo `reason` do resultado; os códigos possíveis estão escritos no tipo CodigoDaAplicacao",
-    produtor: { arquivo: "lib/tasks/plano.ts" },
+    produtor: { arquivo: "lib/tasks/plan.ts" },
   },
   {
     arquivo: "lib/automation/actions/ai-decides.ts",

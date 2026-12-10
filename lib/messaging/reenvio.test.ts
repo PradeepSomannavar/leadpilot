@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { messageRetry, type RetryMessage } from "./reenvio";
+import { messageRetry, type RetryMessage } from "./retry";
 
 const NOW = new Date("2026-10-21T12:00:00.000Z");
 const minutesAgo = (n: number) => new Date(NOW.getTime() - n * 60_000).toISOString();

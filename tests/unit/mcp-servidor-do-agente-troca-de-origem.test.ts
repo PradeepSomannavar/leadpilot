@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { inMemoryDatabase, type InMemoryDatabase } from "@/lib/mcp/external-server/agent/banco-em-memoria.test-helper";
+import { inMemoryDatabase, type InMemoryDatabase } from "@/lib/mcp/external-server/agent/database-in-memory.test-helper";
 import type { Tables } from "@/lib/database.types";
 import type * as Oauth from "@/lib/mcp/external-server/agent/oauth";
 
@@ -31,7 +31,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => database.clien
 vi.mock("@/lib/branding/exit", () => ({ outputBranding: async () => ({ nome: "Branding" }) }));
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
-vi.mock("@/lib/mcp/external-server/agent/revogacao", () => ({
+vi.mock("@/lib/mcp/external-server/agent/revocation", () => ({
   revokeServerAccess: async (db: unknown, server: { endpoint: string }) => {
     revocations.push({ servidorEndpoint: server.endpoint, noBanco: database.tabelas.ai_agent_mcp_servers![0]!.endpoint });
     return 1;

@@ -30,10 +30,10 @@ import { notifyPortfolioOwner } from "@/lib/portfolio/notice-on-owner";
 import { wonDealOrderTicketHandler } from "@/lib/finance/deal-won-service-order.handler";
 import { supportCaseNoticeHandler } from "@/lib/escalation/notice-on-support.handler";
 import { handoffNoticeHandler } from "@/lib/escalation/handoff-notice.handler";
-import { proposalNoticeOnWhatsAppHandler } from "@/lib/proposals/aviso-no-whatsapp.handler";
+import { proposalNoticeOnWhatsAppHandler } from "@/lib/proposals/notice-in-whatsapp.handler";
 import { appointmentNoticeOnWhatsAppHandler } from "@/lib/calendar/appointment-notice.handler";
 import { billingSignalHandler } from "@/lib/billing/signal.handler";
-import { throttledRetryHandler } from "@/lib/messaging/reenvio-desacelerado.handler";
+import { throttledRetryHandler } from "@/lib/messaging/retry-desacelerado.handler";
 import { registerHandler } from "@/lib/event-log/dispatcher";
 
 let _registered = false;

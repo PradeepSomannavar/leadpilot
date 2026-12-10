@@ -1,6 +1,6 @@
 
 
-import type { NavMetadata } from "@/lib/navigation/catalogo";
+import type { NavMetadata } from "@/lib/navigation/catalog";
 
 export interface HelpItem {
 

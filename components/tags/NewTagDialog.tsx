@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { TagChip } from "@/components/tags/TagChip";
-import { SHADE_NAME, TAG_PALETTE } from "@/lib/tags/cor-da-etiqueta";
+import { SHADE_NAME, TAG_PALETTE } from "@/lib/tags/tag-color";
 import { useT } from "@/hooks/i18n/useT";
 import { cn } from "@/lib/utils";
 

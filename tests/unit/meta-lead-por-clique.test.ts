@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { metaClickConversionHandler } from "@/lib/conversions/click-meta.handler";
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { readCredential } from "@/lib/ad-platforms/credenciais";
+import { readCredential } from "@/lib/ad-platforms/credentials";
 import { transportFor } from "@/lib/ad-platforms/registry";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
-vi.mock("@/lib/ad-platforms/credenciais", () => ({ readCredential: vi.fn() }));
+vi.mock("@/lib/ad-platforms/credentials", () => ({ readCredential: vi.fn() }));
 vi.mock("@/lib/ad-platforms/registry", () => ({ transportFor: vi.fn() }));
 
 const ORG = "11111111-1111-4111-8111-111111111111";

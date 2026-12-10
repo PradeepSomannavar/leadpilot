@@ -11,7 +11,7 @@ const calls = vi.hoisted(() => ({
 
 vi.mock("@/lib/mcp/audit", () => ({ auditMcpToolCall: calls.auditoria }));
 
-vi.mock("@/lib/mcp/tools/agendamento", async () => {
+vi.mock("@/lib/mcp/tools/appointment", async () => {
   const { z } = await import("zod");
   return {
     crmListEventTypes: { name: "crm_list_event_types", inputSchema: {}, handler: calls.tipos },

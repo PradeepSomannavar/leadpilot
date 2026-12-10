@@ -1101,7 +1101,7 @@ from the sister path of `:249-266`, 120 lines down in the same file.
    before the `generateText` goes through the SAME `aplicarOrcamento` of the seam — not a copy: with the
    roof reinforced and blown off, the photo doesn't come out, the refusal turns into a line `orcamento_esgotado` in
    `llm_calls`, the item `budget_exceeded` opens in the Center and the message receives the media marker
-   unread. Transcription depends on the step of the ladder (`lib/messaging/media/escada-de-transcricao.ts`)
+   unread. Transcription depends on the step of the ladder (`lib/messaging/media/transcricao-ladder.ts`)
 who made it, recorded at `llm_calls.origem_da_escolha`. Step 3 (`modelo_da_organizacao`)
    is the conversation model called by `generateText`, charged by TOKEN: writes tokens and
    `costCents`, adds up to the expense and passes through the SAME gate as the vision — and, with no price on the table,

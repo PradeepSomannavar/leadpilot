@@ -8,7 +8,7 @@ import { LeadEnrichment } from "./LeadEnrichment";
 import { ContactAd, type SourceAd, type MostRecentAd } from "./ContactAd";
 import { ContactRecentPurchases } from "@/components/contacts/LatestPurchases";
 import type { ProspectEnrichment } from "@/lib/prospecting/schema";
-import type { ProspectingPersonalization } from "@/lib/prospecting/personalizar";
+import type { ProspectingPersonalization } from "@/lib/prospecting/customize";
 import type { OfferRejectionStatus } from "@/lib/lgpd/not-interested";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { roleAtLeast } from "@/lib/auth/types";

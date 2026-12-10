@@ -14,7 +14,7 @@ import {
 import { renderNotesIndexBlock } from './lead-notes';
 import { countPayloadTokens } from '@/lib/ai/token-estimate';
 import { evaluateBeforeSend, type GateContext } from '../guardrails/before-send';
-import { markRemoteRead } from '@/lib/mcp/external-server/leitura-remota';
+import { markRemoteRead } from '@/lib/mcp/external-server/read-remote';
 import { PACING_DEFAULTS } from '../pacing/defaults';
 import { SPINNING_DEFAULTS } from '../spinning/defaults';
 const gate = (): GateContext => ({

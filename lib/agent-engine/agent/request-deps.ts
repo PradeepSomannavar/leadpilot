@@ -3,7 +3,7 @@ import { loadEnv } from '../env';
 import { crmEdgeConfigFromEnv } from '../edge/crm/mcp-client';
 import { llmEdgeConfigFromEnv } from '../edge/llm/run-model-call';
 import { createLogger } from '../obs/logger';
-import { serverSupabaseUrl } from '@/lib/supabase/url-do-servidor';
+import { serverSupabaseUrl } from '@/lib/supabase/server-url';
 import { turnKnobsFromEnv } from './turn-knobs';
 import type { InboundTurnDeps } from './inbound-turn';
 export function requestTurnDeps(): InboundTurnDeps {

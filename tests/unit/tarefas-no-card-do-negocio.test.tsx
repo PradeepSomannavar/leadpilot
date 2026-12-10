@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DealTasks } from "@/components/kanban/DealTasks";
 import { TasksOnCard } from "@/components/kanban/TasksInCard";
-import type { Task } from "@/lib/tasks/tipos";
+import type { Task } from "@/lib/tasks/types";
 
 const EU = "u-eu";
 

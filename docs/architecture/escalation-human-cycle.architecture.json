@@ -159,7 +159,7 @@
       "lane": "agente",
       "col": 3,
       "type": "service",
-      "label": "lib/mcp/tools/escalacao.ts",
+      "label": "lib/mcp/tools/escalation.ts",
       "sublabel": "fachada fina — zero SQL próprio"
     },
     {

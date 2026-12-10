@@ -9,7 +9,7 @@ vi.mock("@/app/api/v1/agenda/agendamentos/_handler", () => ({
   cancelAppointmentHandler: vi.fn(),
 }));
 
-import { crmBookAppointment } from "./agendamento";
+import { crmBookAppointment } from "./appointment";
 
 const CTX = {
   supabase: {

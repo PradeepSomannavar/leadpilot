@@ -9,7 +9,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { SQL_ERRORS } from "@/lib/extensions/database-errors";
 import { ExtensionServiceError } from "@/lib/extensions/http";
 
-import { MODULE_CATALOG, catalogModule } from "./catalogo";
+import { MODULE_CATALOG, catalogModule } from "./catalog";
 
 const operationRowSchema = z.object({
   id: z.string().uuid(),

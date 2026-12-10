@@ -1,10 +1,10 @@
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { redirect } from "next/navigation";
 import { loadOnboardingState } from "@/app/actions/onboarding/_shared";
-import { onboardingSummary } from "@/lib/onboarding/passos";
+import { onboardingSummary } from "@/lib/onboarding/steps";
 import { createClient } from "@/lib/supabase/server";
 import { env } from "@/lib/env";
-import { otherSystemFeatures } from "@/lib/onboarding/o-que-mais-existe";
+import { otherSystemFeatures } from "@/lib/onboarding/what-else-exists";
 import { DoneClient } from "./_client";
 
 export const dynamic = "force-dynamic";

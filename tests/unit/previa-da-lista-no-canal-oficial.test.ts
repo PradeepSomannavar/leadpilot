@@ -41,7 +41,7 @@ import type {
   InboundMessageEvent,
   OutboundEchoEvent,
 } from "@/lib/channels/meta/webhook";
-import { messagePreview, TYPE_LABEL } from "@/lib/messaging/previa-da-mensagem";
+import { messagePreview, TYPE_LABEL } from "@/lib/messaging/message-preview";
 
 
 const TYPES = ["image", "audio", "document", "video", "sticker"] as const;

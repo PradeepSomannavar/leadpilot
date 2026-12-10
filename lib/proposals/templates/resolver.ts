@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { BASE_TEMPLATES } from "./catalogo-base";
-import type { BaseTemplate, TemplateSection } from "./tipos";
+import { BASE_TEMPLATES } from "./catalog-base";
+import type { BaseTemplate, TemplateSection } from "./types";
 
 export type ResolvedTemplate = BaseTemplate & { origem: "organizacao" | "base" };
 

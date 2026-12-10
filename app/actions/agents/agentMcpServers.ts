@@ -14,9 +14,9 @@ import { outputBranding } from "@/lib/branding/exit";
 import type { Tables } from "@/lib/database.types";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { isModuleEnabled } from "@/lib/installation/modules";
-import { listServerTools } from "@/lib/mcp/external-server/chamada";
-import { clearedSecretColumns, encrypt, last4 } from "@/lib/mcp/external-server/cifra";
-import { mcpCallbackUrl } from "@/lib/mcp/external-server/agent/enderecos";
+import { listServerTools } from "@/lib/mcp/external-server/call";
+import { clearedSecretColumns, encrypt, last4 } from "@/lib/mcp/external-server/cipher";
+import { mcpCallbackUrl } from "@/lib/mcp/external-server/agent/addresses";
 import {
   OauthError,
   discover,
@@ -34,9 +34,9 @@ import {
   nameSlug,
   type OauthMetadata,
   type AgentServer,
-} from "@/lib/mcp/external-server/agent/registro";
-import { revokeServerAccess } from "@/lib/mcp/external-server/agent/revogacao";
-import { endpointHost } from "@/lib/mcp/external-server/registro";
+} from "@/lib/mcp/external-server/agent/record";
+import { revokeServerAccess } from "@/lib/mcp/external-server/agent/revocation";
+import { endpointHost } from "@/lib/mcp/external-server/record";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

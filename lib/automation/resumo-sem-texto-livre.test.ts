@@ -28,7 +28,7 @@ import "@/lib/automation/actions/notify-team";
 import "@/lib/automation/actions/send-email";
 import type { ActionCtx } from "@/lib/automation/types";
 import { sendEmail } from "@/lib/email/router";
-import { formatCurrency } from "@/lib/proposals/moeda";
+import { formatCurrency } from "@/lib/proposals/currency";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const MEMBER = "22222222-2222-4222-8222-222222222222";

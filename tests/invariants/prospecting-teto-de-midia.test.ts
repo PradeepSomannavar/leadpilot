@@ -1,7 +1,7 @@
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { outreachesWithMediaSince } from "@/lib/prospecting/midia-da-abordagem";
+import { outreachesWithMediaSince } from "@/lib/prospecting/outreach-media";
 import {
   createOfferFixture,
   clearOfferFixture,

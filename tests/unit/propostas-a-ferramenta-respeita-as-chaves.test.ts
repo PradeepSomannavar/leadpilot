@@ -78,7 +78,7 @@ describe("the agent's shift", () => {
 
 describe("the handler refuses alone (external MCP client that calls directly)", () => {
   it("organization disconnected: returns error and does not write", async () => {
-    const { crmDraftProposal } = await import("@/lib/mcp/tools/propostas");
+    const { crmDraftProposal } = await import("@/lib/mcp/tools/proposals");
     const insert = vi.fn();
     const supabase = {
       from: vi.fn((table: string) => {

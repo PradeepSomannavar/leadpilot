@@ -9,7 +9,7 @@ import {
 } from "@/lib/ad-platforms/google/data-manager";
 import { metaTransport } from "@/lib/ad-platforms/meta/conversions";
 import { buildConsentUrl } from "@/lib/ad-platforms/google/oauth";
-import { issueState, verifyState } from "@/lib/ad-platforms/google/estado";
+import { issueState, verifyState } from "@/lib/ad-platforms/google/state";
 import type { OfflineConversion, ConversionCredential } from "@/lib/ad-platforms/types";
 
 vi.mock("@/lib/ad-platforms/google/config", () => ({

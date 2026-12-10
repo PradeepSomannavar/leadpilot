@@ -27,7 +27,7 @@ import {
   visibilityMode,
   titleWithValue,
   dealValue,
-} from "@/lib/notifications/push-de-venda";
+} from "@/lib/notifications/sale-push";
 import {
   sendPushToConversationViewers,
   sendPushToUser,

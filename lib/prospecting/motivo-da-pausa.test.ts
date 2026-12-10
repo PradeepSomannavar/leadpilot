@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { translate } from "@/lib/i18n/dicionario";
 
-import { PAUSE_REASON_TEXT, channelRejectionMessage } from "./motivo-da-pausa";
+import { PAUSE_REASON_TEXT, channelRejectionMessage } from "./pause-reason";
 
 describe("Prospecting pause reason in screen wording", () => {
   it("Outside the test list, explains test mode, AI behavior and where to enable", () => {

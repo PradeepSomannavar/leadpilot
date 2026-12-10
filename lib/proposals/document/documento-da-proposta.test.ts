@@ -1,11 +1,11 @@
-// lib/proposals/document/documento-da-proposta.test.ts
+// lib/proposals/document/proposal-document.test.ts
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const resolveTemplate = vi.hoisted(() => vi.fn());
 vi.mock("../templates/resolver", () => ({ resolveTemplate: resolveTemplate }));
 
-import { BASE_TEMPLATES } from "../templates/catalogo-base";
-import { readEditedSections, buildProposalDocument, type ProposalForDocument } from "./documento-da-proposta";
+import { BASE_TEMPLATES } from "../templates/catalog-base";
+import { readEditedSections, buildProposalDocument, type ProposalForDocument } from "./proposal-document";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const db = {} as never;
