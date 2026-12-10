@@ -2,9 +2,9 @@ import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/arch
 import { deadEventNotice, MESSAGE_NOT_RECEIVED } from "@/lib/event-log/dead-letter-event-notice";
 import { logger } from "@/lib/logger";
 import type { createAdminClient } from "@/lib/supabase/admin";
-import { processWahaEvent } from "@/lib/waha/desfecho-do-webhook";
+import { processWahaEvent } from "@/lib/waha/webhook-outcome";
 import { checkWahaContract, type WahaRouting } from "@/lib/waha/envelope";
-import { TRANSIENT_PREFIX } from "@/lib/waha/falha-transitoria";
+import { TRANSIENT_PREFIX } from "@/lib/waha/failure-transient";
 
 import { markWebhookArchiveDead } from "./webhook-file";
 

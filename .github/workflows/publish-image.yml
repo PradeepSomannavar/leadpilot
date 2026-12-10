@@ -105,7 +105,7 @@ jobs:
       - uses: actions/checkout@v7
         if: github.event_name == 'pull_request'
         with:
-          sparse-checkout: scripts/pr-mexe-na-imagem.sh
+          sparse-checkout: scripts/pr-affects-image.sh
           sparse-checkout-cone-mode: false
 
       # `sim` constrói; `nao` pula os builds e o `imagens-ok` aceita o pulo.
@@ -132,7 +132,7 @@ jobs:
           if [ "$n" -ge 3000 ]; then
             resposta=sim
           else
-            resposta=$(printf '%s\n' "$arquivos" | bash scripts/pr-mexe-na-imagem.sh) || resposta=sim
+            resposta=$(printf '%s\n' "$arquivos" | bash scripts/pr-affects-image.sh) || resposta=sim
           fi
           [ "$resposta" = "nao" ] || resposta=sim
           echo "imagem=${resposta}" >> "$GITHUB_OUTPUT"
@@ -479,7 +479,7 @@ jobs:
           set -euo pipefail
           docker run --rm \
             -v "$PWD/tests/fixtures/sample-text.pdf:/fixture.pdf:ro" \
-            -v "$PWD/scripts/sonda-pdf-na-imagem.mjs:/sonda-pdf-na-imagem.mjs:ro" \
+            -v "$PWD/scripts/probe-pdf-in-image.mjs:/sonda-pdf-na-imagem.mjs:ro" \
             -e PDF_ESPERADO="DeskcommCRM RAG fixture" \
             deskcomm-smoke:pr node /sonda-pdf-na-imagem.mjs
 
@@ -584,7 +584,7 @@ jobs:
   #
   # O QUE ESTE JOB MEDE:
   #   1. dentro da imagem do worker, a MESMA função do boot
-  #      (`carregarDepsDoLaco`, via scripts/sonda-do-laco-de-event-log.ts)
+  #      (`carregarDepsDoLaco`, via scripts/probe-of-event-log-loop.ts)
   #      responde `ok:true` — com a marca `event-log drain: laço carregado` no
   #      log e `carregado:true` na prontidão;
   #   2. o `/healthz` do worker, o MESMO caminho que a produção consulta,
@@ -692,7 +692,7 @@ jobs:
           cache-to: ${{ github.event_name == 'pull_request' && format('type=gha,mode=max,scope=deskcommcrm-voice-agent-{0}', matrix.arch) || '' }}
 
       - name: O agente de voz abre AudioSocket no runner nativo?
-        run: bash scripts/sonda-voice-agent-na-imagem.sh deskcomm-voice-agent:pr
+        run: bash scripts/probe-voice-agent-in-image.sh deskcomm-voice-agent:pr
 
       - name: O laço do event_log CARREGA dentro da imagem do worker?
         run: |
@@ -710,7 +710,7 @@ jobs:
             -e SUPABASE_SERVICE_ROLE_KEY=chave-de-mentira \
             -e SENTRY_DSN=off \
             deskcomm-worker:pr \
-            exec tsx scripts/sonda-do-laco-de-event-log.ts)
+            exec tsx scripts/probe-of-event-log-loop.ts)
 
           echo "$saida"
           printf '%s' "$saida" | tail -1 | grep -q '"ok":true' || {
@@ -960,7 +960,7 @@ jobs:
             # uma lista `&&` que falha NÃO derruba o script.
             [ "$APP" = "skipped" ]
             [ "$FUNDO" = "skipped" ]
-            echo "PR não alcança imagem nenhuma — builds pulados (scripts/pr-mexe-na-imagem.sh)"
+            echo "PR não alcança imagem nenhuma — builds pulados (scripts/pr-affects-image.sh)"
           else
             [ "$APP" = "success" ]
             [ "$FUNDO" = "success" ]

@@ -5,7 +5,7 @@ import pg from "pg";
 
 import { emitVetoActivity } from "@/lib/leads/veto-activity";
 import { BASE, CREDS, EVIDENCE, login, shotPage } from "./qa-helpers";
-import { loadEnvLocal } from "../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../scripts/lib/test-env";
 
 const env = loadEnvLocal();
 

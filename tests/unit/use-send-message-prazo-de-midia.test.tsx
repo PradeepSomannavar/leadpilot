@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { MEDIA_SEND_TIMEOUT_MS, useSendMessage } from "@/hooks/inbox/useSendMessage";
-import { MEDIA_TIMEOUT_CAP_MS } from "@/lib/waha/teto-de-midia";
+import { MEDIA_TIMEOUT_CAP_MS } from "@/lib/waha/media-cap";
 
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 

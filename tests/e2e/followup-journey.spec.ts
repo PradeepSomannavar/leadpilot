@@ -4,11 +4,11 @@ import * as path from "node:path";
 
 import { test, expect, type Page } from "./helpers/test";
 
-import { zoomTo } from "./utils/canvas-do-fluxo";
+import { zoomTo } from "./utils/flow-canvas";
 
 import { assertTenantOnlyAdmin } from "./utils/precondicao";
 import { generateTotp, msUntilNextTotpWindow } from "./utils/totp";
-import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../../scripts/lib/test-env";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 const ARTIFACTS_DIR = path.join(process.cwd(), "e2e-artifacts");

@@ -5,7 +5,7 @@ import { PLAN_RESOURCES } from "@/lib/billing/vocabulary";
 import { sql } from "./gov-helpers";
 import {
   subscribe, billingKey, asAnon, asServer, asUser, createOrganization, createPlan, createUsers, errorFrom, uuid, value, link,
-} from "./cobranca-helpers";
+} from "./billing-helpers";
 
 const P = "c0b00003-0000-4000-8000";
 const ORG_WITH_CEILING = uuid(P, 1);

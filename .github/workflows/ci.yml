@@ -450,13 +450,13 @@ jobs:
       # Em DOIS pedaços desde 03/11/2026: a parte 8 roda só o arquivo mais pesado
       # do kit, a 7 roda as cercas e todo o resto. O porquê e a medida estão no
       # cabeçalho do job. O corte é feito sobre o próprio `pnpm test:shell`
-      # (scripts/test-shell-parte.sh), então o package.json continua sendo a
+      # (scripts/test-shell-shard.sh), então o package.json continua sendo a
       # única lista e teste novo cai na parte 7 sem editar o CI.
       - name: Kit self-host (bash)
         if: matrix.parte == 7 || matrix.parte == 8
         env:
           KIT_PESADO: tests/shell/install-nao-deixa-temporario.test.sh
-        run: bash scripts/test-shell-parte.sh ${{ matrix.parte == 8 && 'so' || 'menos' }} "$KIT_PESADO"
+        run: bash scripts/test-shell-shard.sh ${{ matrix.parte == 8 && 'so' || 'menos' }} "$KIT_PESADO"
 
       - name: Orçamento de tempo do verify-parte
         if: always()
@@ -611,7 +611,7 @@ jobs:
       - uses: actions/checkout@v7
         if: github.event_name == 'pull_request'
         with:
-          sparse-checkout: scripts/pr-mexe-no-piso-do-postgres.sh
+          sparse-checkout: scripts/pr-affects-postgres-floor.sh
           sparse-checkout-cone-mode: false
 
       - name: O PR alcança o piso do Postgres?
@@ -638,7 +638,7 @@ jobs:
           if [ "$n" -ge 3000 ]; then
             responde sim "lista cortada em ${n}"; exit 0
           fi
-          resposta=$(printf '%s\n' "$arquivos" | bash scripts/pr-mexe-no-piso-do-postgres.sh) || resposta=sim
+          resposta=$(printf '%s\n' "$arquivos" | bash scripts/pr-affects-postgres-floor.sh) || resposta=sim
           [ "$resposta" = "nao" ] || resposta=sim
           responde "$resposta" "${n} arquivo(s) no PR"
 
@@ -691,7 +691,7 @@ jobs:
         pg: ${{ fromJSON(needs.invariants-alcance.outputs.majors) }}
     env:
       # Uma variável, os dois scripts: `scripts/test-db.sh` e
-      # `scripts/test-update-com-dados.sh` leem esta para escolher a imagem.
+      # `scripts/test-update-with-data.sh` leem esta para escolher a imagem.
       TEST_DB_IMAGE: pgvector/pgvector:pg${{ matrix.pg }}
     steps:
       - uses: actions/checkout@v7
@@ -730,7 +730,7 @@ jobs:
       # O `update.sh` do cliente roda sobre um banco COM DADOS, e nenhum gate
       # exercitava isso: `test:db` aplica o baseline num banco VAZIO, então
       # constraint que só quebra com linha existente passava verde (é o achado
-      # que o cabeçalho de scripts/test-update-com-dados.sh mede). O script
+      # que o cabeçalho de scripts/test-update-with-data.sh mede). O script
       # existia desde 2026-08-27 e NENHUM workflow o chamava (issue #454): aqui
       # ele passa a ser gate, nas duas majors, pela mesma variável de imagem.
       - name: update.sh sobre banco COM DADOS (pg${{ matrix.pg }})

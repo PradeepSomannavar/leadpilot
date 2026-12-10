@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import pg from "pg";
 import { expect, test, type Page } from "./helpers/test";
 
-import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/test-env";
 import { seedPlatformPlaybook } from "../../lib/agent-engine/agent/playbook-seed";
 
 const credentials = testSupabaseCredentials();

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-import { pgAsSupabase } from "../pg-como-supabase";
+import { pgAsSupabase } from "../pg-as-supabase";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {

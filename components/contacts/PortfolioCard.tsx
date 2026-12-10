@@ -10,7 +10,7 @@ import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import { useContactPortfolio, useSetPortfolio } from "@/hooks/contacts/useContactPortfolio";
 import { useT } from "@/hooks/i18n/useT";
 import { UsersThree } from "@/lib/ui/icons";
-import { memberLabel } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/attendant-label";
 
 interface Props {
   contactId: string;

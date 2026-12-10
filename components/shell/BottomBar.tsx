@@ -9,7 +9,7 @@ import { NavigationDrawer } from "@/components/shell/MobileSidebar";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 import { sidebarGroups, type NavDestination } from "@/lib/navigation/registry";
-import { useFooterElement, type FooterElement } from "@/lib/ui/rodape-ocupado";
+import { useFooterElement, type FooterElement } from "@/lib/ui/footer-busy";
 import { usePrefetchOnIntent } from "@/hooks/navigation/prefetchByIntent";
 import { cn } from "@/lib/utils";
 

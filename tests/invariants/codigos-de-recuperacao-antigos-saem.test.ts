@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { sql } from "./psql-transporte";
+import { sql } from "./psql-transport";
 
 const ROOT = process.cwd();
 const BRAND = "-- ---- códigos de recuperação na forma antiga saem (migration 0759) ----";

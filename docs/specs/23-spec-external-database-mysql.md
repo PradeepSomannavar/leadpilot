@@ -715,7 +715,7 @@ default 30 thousand bytes ≈ 8 thousand tokens, adjustable up to 1 MiB. The lis
 (`tests/invariants/rls-isolation.test.ts:491-498,697`, CONFIRMED — seed with hand columns and
   table listed by name) passes with the new columns without changing, because they have
 `default`/nullable and the RLS is the same as the table.
-- Case of `pnpm test:db:update` (`bash scripts/test-update-com-dados.sh`,
+- Case of `pnpm test:db:update` (`bash scripts/test-update-with-data.sh`,
   `package.json:28`, CONFIRMED — install, seed, re-apply with `ON_ERROR_STOP=1`): a
   connection that existed BEFORE the migration continues `all` after it. The exact seed point
   of this line is UNMEASURED (the script sows, but I didn't confirm line of

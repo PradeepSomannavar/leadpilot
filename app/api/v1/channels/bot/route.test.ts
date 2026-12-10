@@ -24,7 +24,7 @@ vi.mock("@/lib/installation/modules", () => ({
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
-vi.mock("@/lib/webhooks/url-publica", () => ({ installationPublicBase: () => "https://crm.exemplo.com.br" }));
+vi.mock("@/lib/webhooks/public-url", () => ({ installationPublicBase: () => "https://crm.exemplo.com.br" }));
 vi.mock("@/lib/channels/bot/connect", () => ({
   CHANNEL_LABEL: "Robô",
   findBotSession: async () => {

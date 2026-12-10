@@ -91,7 +91,7 @@ export async function withActorName(
   if (userIds.length > 0) {
 
 
-    const { agentNames: namesOfAttendants } = await import("@/lib/users/nome-do-atendente");
+    const { agentNames: namesOfAttendants } = await import("@/lib/users/attendant-name");
     for (const [id, name] of await namesOfAttendants(orgId, userIds)) {
       if (typeof name === "string" && name.trim() !== "") nameUser.set(id, name);
     }

@@ -6,7 +6,7 @@ import * as path from "node:path";
 import type { Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 
-import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../../scripts/lib/test-env";
 import { loginAsAdmin, type E2eCredentials } from "./helpers/login-admin";
 import { expect, test } from "./helpers/test";
 

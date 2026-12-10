@@ -17,7 +17,7 @@ import { completeTurnForEnrollment, createPgAdminClient } from "@/lib/followup/t
 import { validateFlowForPublish } from "@/lib/followup/validate-publish";
 
 import { isolateFollowUpFixture } from "./followup-isolamento";
-import { dbAnchoredClock } from "./followup-relogio";
+import { dbAnchoredClock } from "./followup-clock";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {

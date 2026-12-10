@@ -3,7 +3,7 @@ import {
   msUntilWindowOpens,
   type CustomerServiceWindow,
 } from "@/lib/agent-engine/agent/customer-service-window";
-import { isUsableTimeZone } from "@/lib/time/fusos";
+import { isUsableTimeZone } from "@/lib/time/time-zones";
 
 
 export interface WaitSchedule {

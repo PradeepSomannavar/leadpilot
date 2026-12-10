@@ -12,7 +12,7 @@ import {
   checkReplyAuthorization,
   checkSchema0203,
   type ActivationContext,
-} from "../../scripts/lib/gate-ativacao";
+} from "../../scripts/lib/gate-activation";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) throw new Error("TEST_DB_CONTAINER não setado — rode via scripts/test-db.sh");

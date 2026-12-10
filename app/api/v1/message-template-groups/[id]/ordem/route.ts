@@ -13,7 +13,7 @@ import { moveGroupSchema } from "@/lib/schemas/templates";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
-import { renumberingOrder, positionBetween } from "@/lib/templates/ordem";
+import { renumberingOrder, positionBetween } from "@/lib/templates/order";
 
 export const dynamic = "force-dynamic";
 const COLS = "id, organization_id, name, ordem, created_at, updated_at";

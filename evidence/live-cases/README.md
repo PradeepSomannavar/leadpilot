@@ -2,7 +2,7 @@
 
 Bancada: Supabase isolated (own ports, without touching another session), `supabase/baseline.sql`
 applied from scratch — 139 tables, install mode with `ON_ERROR_STOP=1` —, `scripts/seed-e2e-credentials.ts`
-and `scripts/seed-e2e-escalacao.ts`, production build (`next build` + `next start`) on port 3107,
+and `scripts/seed-e2e-escalation.ts`, production build (`next build` + `next start`) on port 3107,
 **no AI key** (the stunt `INTERNAL_AGENT_RUN_STUB`, which is how the CI runs). It's the closest to
 a newly installed VPS that this machine allows.
 

@@ -20,7 +20,7 @@ import {
   VIP_RULE,
   demoRules,
   type DemoRule,
-} from "../../scripts/lib/automacoes-de-demonstracao";
+} from "../../scripts/lib/demo-automations";
 
 const ORG = "87500000-0000-4000-8000-000000000001";
 const MANAGER = "87500000-0000-4000-8000-000000000002";

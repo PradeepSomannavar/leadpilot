@@ -197,7 +197,7 @@ calls.
 
 #### QUALITY pass (not functioning) — and what she thought
 
-E2E responded “does it work?” It was missing "was it good?". `tests/sonda-qualidade-capacidades.ts`
+E2E responded “does it work?” It was missing "was it good?". `tests/probe-capability-quality.ts`
 measures what green test doesn't see: real overlap (`elementFromPoint`), contrast
 (WCAG AA), width, keyboard, dark theme and error state. Final round: **0 defects,
 7 OK, 3 declared non-conclusive**.
@@ -678,7 +678,7 @@ appears on the screen and in the export of LGPD.
 E2E proves the plumbing. It doesn't answer whether the surface is **good to use**.
 To do this, I ran a real published agent, with the 6 capabilities turned on,
 serving through the production path (webhook → `event_log` → worker → turn).
-Procedure in `scripts/observar-escalacao-turno-real.ts`; isolated in its own
+Procedure in `scripts/observe-escalation-turn-real.ts`; isolated in its own
 `channel_session` (`loadPublishedAgentConfig` filters by session, so
 no agents from the other waves were affected).
 
@@ -2255,7 +2255,7 @@ All the wave proved so far was that the capability **works when called**: E2E,
 invariant and unitary invoke the direct handler. Nothing proved that the agent **finds**,
 **chooses** and **assembles the arguments** alone — which is what the owner buys.
 
-`scripts/prova-modelo-escolhe-retorno.ts` turns the actual shift (`runAgent`, same as the button
+`scripts/evidence-template-chooses-return.ts` turns the actual shift (`runAgent`, same as the button
 "Test Agent" calls it), with real model and credential. The scenario is a SITUATION, never a
 instruction: nowhere does it say "use the schedule return tool".
 

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { subscribe, asAnon as asAnon, asServer as asServidor, asUser as asUser, createOrganization as createOrg, createPlan as createPlano, errorFrom as errorDe, number, result, uuid, value as value } from "./cobranca-helpers";
+import { subscribe, asAnon as asAnon, asServer as asServidor, asUser as asUser, createOrganization as createOrg, createPlan as createPlano, errorFrom as errorDe, number, result, uuid, value as value } from "./billing-helpers";
 
 const P = "c0b3a003-0000-4000-8000";
 const PLAN = uuid(P, 101);

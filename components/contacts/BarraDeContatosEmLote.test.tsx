@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { contrastInTheme, classToken } from "@/tests/setup/contraste-do-utilitario";
+import { contrastInTheme, classToken } from "@/tests/setup/utilitario-contrast";
 
 import { BulkContactsBar } from "./BulkContactsBar";
 

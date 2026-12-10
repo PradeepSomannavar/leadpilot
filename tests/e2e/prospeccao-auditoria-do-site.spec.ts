@@ -6,10 +6,10 @@ import pg from "pg";
 import { expect, test } from "./helpers/test";
 import { createClient } from "@supabase/supabase-js";
 
-import { loadEnvLocal, isLocalTarget } from "../../scripts/lib/env-de-teste";
+import { loadEnvLocal, isLocalTarget } from "../../scripts/lib/test-env";
 import { seedPlatformPlaybook } from "../../lib/agent-engine/agent/playbook-seed";
 import { readCredentials, loginAsAdmin } from "./helpers/login-admin";
-import { startTurnChild } from "./helpers/filho-do-turno-local";
+import { startTurnChild } from "./helpers/turn-local-filho";
 import {
   NO_WEBSITE_DETAILS, THREE_OFFER_DETAILS, PAIR_TEXT,
   createOfferFixture, clearOfferFixture, changeOffers,
@@ -215,7 +215,7 @@ test.describe("Website audit in the prospecting queue (#2703)", () => {
         agent: fixture.agent, channel: fixture.channel, texto: PAIR_TEXT,
       }));
       child = startTurnChild([
-        "--max-old-space-size=768", "--import", "tsx", "tests/e2e/helpers/ofertas-no-turno.ts",
+        "--max-old-space-size=768", "--import", "tsx", "tests/e2e/helpers/offers-in-turn.ts",
         "--medir-ofertas-controladas", entrada, receiptOfShift,
       ], 30_000, { E2E_TURNO_DB_URL: dbUrl });
       await child.resultado;

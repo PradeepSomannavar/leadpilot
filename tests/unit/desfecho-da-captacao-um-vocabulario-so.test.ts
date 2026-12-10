@@ -88,7 +88,7 @@ describe("the outcome vocabulary is one (#2316, migration 0683)", () => {
   });
 
   it("there is no CHECK bridge back at `registrarCaptacao`", () => {
-    const source = readFileSync(join(ROOT, "lib", "webhooks", "captacao.ts"), "utf8");
+    const source = readFileSync(join(ROOT, "lib", "webhooks", "lead-capture.ts"), "utf8");
     expect(
       source.includes("23514"),
       "a ponte do CHECK voltou ao módulo: o banco e o vocabulário divergiram de novo",

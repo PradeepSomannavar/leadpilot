@@ -1,7 +1,7 @@
 
 
 import pg from "pg";
-import { pgAsSupabase } from "../pg-como-supabase";
+import { pgAsSupabase } from "../pg-as-supabase";
 export function newCadenceConnection(): pg.Client {
   const port = Number(process.env.TEST_DB_PORT);
   if (!process.env.TEST_DB_CONTAINER || !Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("cadencias_exige_banco_descartavel_do_harness");

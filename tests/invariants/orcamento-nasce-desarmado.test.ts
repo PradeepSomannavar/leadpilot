@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { BUDGET_SQL, MIN_CAP_CENTS } from "@/lib/agent-engine/edge/llm/budget";
 
-import { sql } from "./psql-transporte";
+import { sql } from "./psql-transport";
 
 const BASELINE = join(process.cwd(), "supabase", "baseline.sql");
 

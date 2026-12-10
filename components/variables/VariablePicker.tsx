@@ -16,7 +16,7 @@ import {
   wildcardRoot,
   type VariableGroup,
   type Resolver,
-} from "@/lib/variables/catalogo";
+} from "@/lib/variables/catalog";
 
 export interface VariableShortcut {
   chave: string;

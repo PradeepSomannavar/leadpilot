@@ -11,7 +11,7 @@ import { audit } from "@/lib/audit";
 import { tenantSchema, type TenantInput } from "@/lib/schemas/settings";
 import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
 import { canManageCompany } from "@/lib/auth/can-administer-company";
-import { saveRegistrationData } from "@/lib/tenants/dados-cadastrais";
+import { saveRegistrationData } from "@/lib/tenants/registration-data";
 
 export type UpdateTenantResult =
   | { ok: true }
@@ -41,7 +41,7 @@ export async function updateTenant(input: TenantInput): Promise<UpdateTenantResu
   const userAgent = hdrs.get("user-agent") ?? null;
 
   // Country validation, unique CNPJ, and the column list: the write lives in
-  // `lib/tenants/dados-cadastrais.ts`, shared with platform tenant management …
+  // `lib/tenants/registration-data.ts`, shared with platform tenant management …
   invalidateOrganization(activeOrg.orgId);
   const saved = await saveRegistrationData(supabase, activeOrg.orgId, parsed.data);
   if (!saved.ok) {

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { errorReason, sql } from "./psql-transporte";
+import { errorReason, sql } from "./psql-transport";
 
 const U = "93140000-0000-4000-8000";
 const u = (n: number) => `${U}-${String(n).padStart(12, "0")}`;

@@ -283,7 +283,7 @@ describe("CERCA — whoever writes a bond, role or state of organization invalid
     "lib/auth/apply-invitation.ts",
     "lib/auth/provision.ts",
 
-    "lib/tenants/dados-cadastrais.ts",
+    "lib/tenants/registration-data.ts",
     "app/actions/onboarding/_shared.ts",
 
     "app/actions/settings/switchLanguage.ts",

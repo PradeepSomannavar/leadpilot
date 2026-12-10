@@ -278,7 +278,7 @@ grep -rl --include='*.json' '"declarative"' . | grep -v node_modules | wc -l   #
 Zero `.json` manifests on disk. The only package is `command_make_example`
 (`experiments/extensions/catalog/catalog.py:248-295`): `laboratorio-local/tarefas-praticas` 1.0.0,
 **one** card (`organizar-proximo-passo`), **one** block, "Open tasks" action. E2E fixtures
-(`tests/e2e/fixtures/catalogo-extensoes.ts:356-373, 601-636`) call `make-example` and **rewrite
+(`tests/e2e/fixtures/catalog-extensions.ts:356-373, 601-636`) call `make-example` and **rewrite
 publisher/name/version** to assemble variants — including the "changed package" that exists just to
 prove refusal by digestion. They are not extensions; are test cases.
 

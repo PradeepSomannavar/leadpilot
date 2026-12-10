@@ -19,7 +19,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 vi.mock("@/lib/webhooks/secrets", () => ({
   encryptWebhookSecret: vi.fn(async (db: unknown, v: string) => `cifrado:${v}`),
 }));
-vi.mock("@/lib/webhooks/url-publica", () => ({ installationPublicBase: () => "https://crm.test" }));
+vi.mock("@/lib/webhooks/public-url", () => ({ installationPublicBase: () => "https://crm.test" }));
 vi.mock("@/lib/channels/one-click-connection", () => ({ oneClickAvailable: async () => false }));
 vi.mock("@/lib/channels/connect", () => ({
   PARTNER_CHANNEL_LABEL: "Parceiro",

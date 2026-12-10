@@ -2,7 +2,7 @@
 import type pg from 'pg';
 
 import { canonicalWahaExternalId, chatIdFromWaMessageId, parseWahaMessageId, wahaEchoExternalIds } from '@/lib/waha/message-id';
-import { messageIndividualChat, doesChatStillBelongToRecord } from '@/lib/waha/ultima-recebida';
+import { messageIndividualChat, doesChatStillBelongToRecord } from '@/lib/waha/latest-inbound';
 import { readTestNumbers, canNumberTest, isPreGoLiveActive } from '@/lib/ai/eligibility/pre-go-live';
 import { channelDisabled } from '@/lib/channels/desativado';
 

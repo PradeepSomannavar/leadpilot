@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { NextRequest } from "next/server";
 
-import { requestWithSize } from "@/tests/helpers/pedido-com-tamanho";
+import { requestWithSize } from "@/tests/helpers/request-with-size";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resolveAuthDual } from "@/lib/api/auth-dual";
 

@@ -653,7 +653,7 @@
    atrás do indicador de home no iOS em tela cheia.
 
    Por que utilitário e não classe arbitrária espalhada: a faixa de baixo já tem
-   DONO — o contrato de `lib/ui/rodape-ocupado.tsx`. Este utilitário é o piso
+   DONO — o contrato de `lib/ui/footer-busy.tsx`. Este utilitário é o piso
    dele para quando não há peça fixa registrada; quando há, quem decide é o
    `estiloDaReserva()`, que também soma a área segura ao `max()`. Duas medidas
    para a mesma coisa foi exatamente o defeito da issue #1305. */

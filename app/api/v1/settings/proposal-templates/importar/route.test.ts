@@ -5,7 +5,7 @@
 // `formData().get() instanceof File` works. jsdom has two File realms,
 // and the route would return 400 "Nenhum arquivo foi enviado".)
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { requestWithSize } from "@/tests/helpers/pedido-com-tamanho";
+import { requestWithSize } from "@/tests/helpers/request-with-size";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const mocks: Record<string, any> = vi.hoisted(() => ({

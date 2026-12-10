@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useT } from "@/hooks/i18n/useT";
-import { memberLabel } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/attendant-label";
 
 export type Rule = {
   id: string;

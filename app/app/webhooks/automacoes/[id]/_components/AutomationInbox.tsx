@@ -24,7 +24,7 @@ import { CONTACT_CONDITIONS } from "@/lib/automation/conditions";
 import { ACTION_LABELS, TRIGGER_LABELS, type ActionType, type TriggerEvent } from "@/app/app/webhooks/_components/labels";
 
 import { CONDITIONS_VISUAL, TRIGGER_VISUAL, actionVisual } from "./visual";
-import { memberLabel } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/attendant-label";
 
 /**
  * O que o canvas põe em cada caixa: os dados da regra mais o que é só de tela —

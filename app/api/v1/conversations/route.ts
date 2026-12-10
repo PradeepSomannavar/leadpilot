@@ -9,7 +9,7 @@ import { apiActiveOrganization } from "@/lib/auth/require-role";
 import { translate } from "@/lib/i18n/dicionario";
 import { listConversationsQuerySchema } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
-import { withAgentName } from "@/lib/users/com-nome-do-atendente";
+import { withAgentName } from "@/lib/users/with-attendant-name";
 
 import { listConversationsHandler } from "./_handler";
 

@@ -4,7 +4,7 @@ import { chromium } from "@playwright/test";
 import { Pool } from "pg";
 
 import { BASE, CARD_ATTR, stamp, login } from "./qa-helpers";
-import { loadEnvLocal } from "../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../scripts/lib/test-env";
 
 const suffix = stamp([
   "tests/sonda-score-no-card.ts",

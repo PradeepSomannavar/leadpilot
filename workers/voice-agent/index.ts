@@ -26,7 +26,7 @@ import { searchKnowledge, resolveAgentKnowledgeCollection } from "@/lib/ai/knowl
 import { isOperating } from "@/lib/organization/operante";
 import { recordAiCall } from "@/lib/ai/usage/record-call";
 import { logger } from "@/lib/logger";
-import { publishMissedCall } from "@/lib/voip/evento-de-ligacao-perdida";
+import { publishMissedCall } from "@/lib/voip/missed-call-event";
 import { callRow } from "./uso-da-sessao";
 
 const supabaseAdmin = createAdminClient();

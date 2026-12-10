@@ -6,7 +6,7 @@ vi.mock("@/lib/waha/client", () => ({
   getWahaClient: () => ({ sendStatusImage }),
 }));
 
-import { fakeDb, type Row } from "@/tests/helpers/banco-falso-do-status";
+import { fakeDb, type Row } from "@/tests/helpers/database-status-false";
 
 import { readAudience, publishWhatsAppStatus } from "./status-publication";
 import { getAdapter } from "./index";

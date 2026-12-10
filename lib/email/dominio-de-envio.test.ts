@@ -14,7 +14,7 @@ import {
   DKIM,
   officialDomain,
   goodResponses,
-} from "@/tests/fixtures/email-dominio-oficial";
+} from "@/tests/fixtures/email-official-domain";
 const NOW = "2026-10-26T12:00:00.000Z";
 function row(typeLocal: "spf" | "dkim" | "mx" | "dmarc", values?: readonly string[]) {
   const responses = goodResponses();

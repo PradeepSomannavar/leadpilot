@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createSubscriptionSignupIntent } from "./signed-intent";
-import { fakeDb, filters } from "@/tests/helpers/banco-falso-da-cobranca";
+import { fakeDb, filters } from "@/tests/helpers/database-billing-false";
 import { readSubscriptionSignupIntent, firstPaymentPending, INTENT_VALIDITY_MS } from "./contratacao";
 
 const USER = "11111111-1111-4111-8111-111111111111";

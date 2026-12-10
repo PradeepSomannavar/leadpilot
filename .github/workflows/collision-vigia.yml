@@ -9,7 +9,7 @@ name: vigia-de-colisao
 # abertos contra a `main` de agora.
 #
 # Quatro limites, cada um pago numa madrugada de triagem (o porquê de cada um
-# está no cabeçalho de scripts/vigia-colisao-de-migration.ts):
+# está no cabeçalho de scripts/vigia-migration-collision.ts):
 #   (a) NÃO dispara CI — mede por `git` e pela API. A cura não pode custar mais
 #       fila que a doença, que é o gargalo que este repositório está desentupindo.
 #   (b) UM comentário por PR, EDITADO quando o estado muda.
@@ -58,4 +58,4 @@ jobs:
       - name: Remedir os PRs de schema abertos contra a main de agora
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: pnpm tsx scripts/vigia-colisao-de-migration.ts --escrever
+        run: pnpm tsx scripts/vigia-migration-collision.ts --escrever

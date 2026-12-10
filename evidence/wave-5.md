@@ -20,7 +20,7 @@
 | | |
 |---|---|
 | Stamp | `HEAD=1ff6990`, five dependencies declared, **all clean** |
-| Apparatus | `tests/capture-wave-5-cenarios.ts` (normal mode and `SELFCHECK=1`) |
+| Apparatus | `tests/capture-wave-5-scenarios.ts` (normal mode and `SELFCHECK=1`) |
 
 > **Reposted after schema change.** The first score (15/0/0 in
 > `c8156e3`) was valid for the state in which the score columns lived in

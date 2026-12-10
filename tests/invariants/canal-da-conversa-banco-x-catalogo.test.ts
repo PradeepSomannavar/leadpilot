@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { sql } from "./psql-transporte";
+import { sql } from "./psql-transport";
 import { CONVERSATION_CHANNELS } from "@/lib/channels/conversation-channels";
 
 

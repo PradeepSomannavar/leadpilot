@@ -2,7 +2,7 @@
 import { Pool } from "pg";
 
 import { stamp } from "./qa-helpers";
-import { loadEnvLocal } from "../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../scripts/lib/test-env";
 
 stamp([
   "tests/sonda-rascunho-respeita-recusa.ts",

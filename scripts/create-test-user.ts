@@ -3,7 +3,7 @@
  * Run: npx tsx scripts/create-test-user.ts <email> [password]
  */
 import { createClient } from "@supabase/supabase-js";
-import { loadEnvLocal } from "../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "./lib/test-env";
 
 const env = loadEnvLocal();
 

@@ -43,7 +43,7 @@ import {
   type ReplyGroup,
   type MessageTemplate,
 } from "@/hooks/inbox/useMessageTemplates";
-import { replySections } from "@/lib/templates/grupos";
+import { replySections } from "@/lib/templates/groups";
 import { TemplateFormDialog } from "./TemplateFormDialog";
 import { ExportRepliesButton, ImportRepliesDialog } from "./RepliesBlueprint";
 import { RepliesList, sectionKey } from "./ReplyList";

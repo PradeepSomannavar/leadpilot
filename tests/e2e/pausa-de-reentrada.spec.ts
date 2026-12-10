@@ -1,5 +1,5 @@
 import { expect, test } from "./helpers/test";
-import { admin, capture, creds, insertQaRecord, login, recordQaEvidence, type Creds } from "./qa-l12-comum";
+import { admin, capture, creds, insertQaRecord, login, recordQaEvidence, type Creds } from "./qa-l12-common";
 
 const SUFFIX = `${Date.now()}`.slice(-7);
 

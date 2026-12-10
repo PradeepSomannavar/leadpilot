@@ -7,7 +7,7 @@ import {
   PLAN_CAP_SQL,
 } from "@/lib/agent-engine/edge/llm/budget";
 
-import { sql } from "./psql-transporte";
+import { sql } from "./psql-transport";
 
 const ORG = "c0de0510-7e70-4000-8000-0000000000a1";
 const ORG_B = "c0de0510-7e70-4000-8000-0000000000b2";

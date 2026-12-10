@@ -9,7 +9,7 @@ import {
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { tenantSchema } from "@/lib/schemas/settings";
-import { saveRegistrationData } from "@/lib/tenants/dados-cadastrais";
+import { saveRegistrationData } from "@/lib/tenants/registration-data";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";

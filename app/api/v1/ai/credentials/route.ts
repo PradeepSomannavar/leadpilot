@@ -77,7 +77,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const input = parsed.data;
   const provider = input.provider;
 
-  // Trailing slash removed before saving, as `lib/webhooks/url-publica.ts`
+  // Trailing slash removed before saving, as `lib/webhooks/public-url.ts`
   // decided for the same format: `base + "/" + path` would become `.../v1//models`.
   const baseUrl = (input.base_url ?? "").trim().replace(/\/+$/, "");
   if (provider === "custom" && baseUrl === "") {

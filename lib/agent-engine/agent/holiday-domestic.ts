@@ -2,7 +2,7 @@
 import { isHolidayBR } from "@/lib/lgpd/holidays-br";
 import { countryProfile } from "@/lib/legal/country-profile";
 import { isoDateInTimeZone, addDaysInTimeZone } from "@/lib/proposals/date-in-time-zone";
-import { DEFAULT_TIME_ZONE, validTimeZone } from "@/lib/time/fusos";
+import { DEFAULT_TIME_ZONE, validTimeZone } from "@/lib/time/time-zones";
 
 import type { Logger } from "../obs/logger";
 import type { Queryable } from "../queue/queue";

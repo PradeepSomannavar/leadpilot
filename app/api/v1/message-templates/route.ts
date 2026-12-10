@@ -15,8 +15,8 @@ import { roleAtLeast } from "@/lib/auth/types";
 import { createTemplateSchema } from "@/lib/schemas/templates";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
-import { organizationGroup } from "@/lib/templates/grupo-da-resposta";
-import { positionBetween } from "@/lib/templates/ordem";
+import { organizationGroup } from "@/lib/templates/reply-group";
+import { positionBetween } from "@/lib/templates/order";
 
 export const dynamic = "force-dynamic";
 const COLS =

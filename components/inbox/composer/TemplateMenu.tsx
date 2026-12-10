@@ -2,7 +2,7 @@
 import { useT } from "@/hooks/i18n/useT";
 import type { ReplyGroup, MessageTemplate } from "@/hooks/inbox/useMessageTemplates";
 import { termWithoutAccents } from "@/lib/inbox/search-term";
-import { replyGroup } from "@/lib/templates/grupos";
+import { replyGroup } from "@/lib/templates/groups";
 
 export function resolveSlash(text: string): { open: boolean; query: string } {
   if (!text.startsWith("/")) return { open: false, query: "" };

@@ -19,7 +19,7 @@ import {
   type OperationsDeps,
 } from "@/lib/operations/automatic-entries";
 import { listMarkers, listTeam } from "@/lib/operations/markers-and-time";
-import { agentNamesWith } from "@/lib/users/nome-do-atendente";
+import { agentNamesWith } from "@/lib/users/attendant-name";
 import {
   MAX_VALUE_KEY,
   MAX_VARIABLE_VALUE,

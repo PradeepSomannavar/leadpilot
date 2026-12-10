@@ -129,16 +129,16 @@ describe("the measurement of the .changes/ collection left PR and is still alive
     it("the alias exists in package.json and points to the script", () => {
 
 
-      expect(PKG.scripts["release:acervo-cabe"]).toMatch(/scripts\/acervo-cabe-na-tela\.ts/);
+    expect(PKG.scripts["release:acervo-cabe"]).toMatch(/scripts\/archive-fits-in-screen\.ts/);
     });
 
     it("the script exists on disk", () => {
-      expect(fs.existsSync(path.join(ROOT, "scripts/acervo-cabe-na-tela.ts"))).toBe(true);
+      expect(fs.existsSync(path.join(ROOT, "scripts/archive-fits-in-screen.ts"))).toBe(true);
     });
 
     it("verify invokes the guard by ANY of the two names", () => {
       const invoca =
-        /pnpm release:acervo-cabe/.test(verify) || /tsx scripts\/acervo-cabe-na-tela\.ts/.test(verify);
+      /pnpm release:acervo-cabe/.test(verify) || /tsx scripts\/archive-fits-in-screen\.ts/.test(verify);
       expect(
         invoca,
         "nenhum passo do verify-parte chama a medição do acervo: ela saiu do PR e não ficou em lugar nenhum",
@@ -177,7 +177,7 @@ describe("the measurement of the .changes/ collection left PR and is still alive
   });
 
   describe("5. the message in red is from the house, not from the taxpayer", () => {
-    const SCRIPT = fs.readFileSync(path.join(ROOT, "scripts/acervo-cabe-na-tela.ts"), "utf8");
+    const SCRIPT = fs.readFileSync(path.join(ROOT, "scripts/archive-fits-in-screen.ts"), "utf8");
     const RULE = fs.readFileSync(path.join(ROOT, "lib/release/fits-in-screen.ts"), "utf8");
     const ACUSACAO = /enxug(?:ue|ar) o corpo d[oa]s fragmentos/i;
 

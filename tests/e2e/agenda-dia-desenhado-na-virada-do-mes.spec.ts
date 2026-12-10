@@ -1,6 +1,6 @@
 import { test, expect } from "./helpers/test";
 
-import { chooseRenderedDay } from "./helpers/agenda-semana-integra";
+import { chooseRenderedDay } from "./helpers/calendar-week-integrates";
 
 test.use({ timezoneId: "UTC" });
 

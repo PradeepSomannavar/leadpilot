@@ -6,12 +6,12 @@ import { createClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/lib/database.types";
 import { byteaToBuffer, decryptKey } from "@/lib/crypto/aes_gcm";
-import fixture from "../fixtures/resend-da-organizacao.json";
+import fixture from "../fixtures/organization-resend.json";
 import { test, expect, type Page } from "./helpers/test";
 import {
   stopEmailProofChildren,
   runEmailProofChild,
-} from "./helpers/filho-da-prova-de-email";
+} from "./helpers/filho-of-email-evidence";
 import { generateTotp, msUntilNextTotpWindow } from "./utils/totp";
 
 const RECEIVER = "http://127.0.0.1:3997";
@@ -171,7 +171,7 @@ test("admin connects and reloads without secret, checks DNS, sends via two accou
   };
   const run = async (id: string, subject: string) => {
     const receipt = await runEmailProofChild(
-      ["--import", "tsx", "scripts/proofs/enviar-email-da-organizacao.ts"],
+      ["--import", "tsx", "scripts/proofs/send-organization-email.ts"],
       { organization_id: id, recipient: `prova-${suffix}@destino.email-e2e.invalid`, subject },
     );
     children.push({ pid: receipt.pid, closed_before_cleanup: receipt.closed_before_cleanup });

@@ -34,7 +34,7 @@ describe("E2E seeds do not read .env.local from disk", () => {
     expect(
       READS_DISK.test(withoutComments(source)),
       `${seed} lê .env.local do disco. Num checkout de trabalho isso aponta para PRODUÇÃO — ` +
-        "use `credenciaisSupabaseDeTeste()` de scripts/lib/env-de-teste.ts, que faz process.env vencer.",
+        "use `credenciaisSupabaseDeTeste()` de scripts/lib/test-env.ts, que faz process.env vencer.",
     ).toBe(false);
   });
 
@@ -55,7 +55,7 @@ describe("E2E seeds do not read .env.local from disk", () => {
     expect(
       READS_DISK.test(withoutComments(source)),
       `${file} lê .env.local do disco. Num checkout de trabalho isso aponta para PRODUÇÃO — ` +
-        "use `carregarEnvLocal()` de scripts/lib/env-de-teste.ts, que faz process.env vencer " +
+        "use `carregarEnvLocal()` de scripts/lib/test-env.ts, que faz process.env vencer " +
         "e tolera a ausência do arquivo.",
     ).toBe(false);
   });

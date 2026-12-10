@@ -12,7 +12,7 @@ import { apiActiveOrganization } from "@/lib/auth/require-role";
 import { translate } from "@/lib/i18n/dicionario";
 import { listMessagesQuerySchema } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
-import { withSenderName } from "@/lib/users/nome-de-quem-enviou";
+import { withSenderName } from "@/lib/users/who-sent-name";
 
 import { listMessagesHandler } from "@/app/api/v1/messages/_handler";
 

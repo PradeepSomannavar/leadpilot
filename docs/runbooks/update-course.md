@@ -9,11 +9,11 @@ app and does not publish. There is no daemon or additional AI charge implied.
 capturers at `course/capture.ts` and `course/capture-jornadas.ts`, assembly at `course/build.ts`.
 The public site belongs to **melgarafael/deskcomm-site**, in another clone/PR. The canonical source of
 skill lives in `.agents/skills/deskcomm-course/`; `pnpm skills:sync` generates the Claude mirror.
-`scripts/instalar-guias.sh` installs the `deskcomm-*` guides for Claude and Codex.
+`scripts/install-guides.sh` installs the `deskcomm-*` guides for Claude and Codex.
 
 Call **`/deskcomm-course` on Claude Code** or **`$deskcomm-course` on Codex**, followed by the request
 update. To make the guide available outside of the clone, run
-`bash scripts/instalar-guias.sh --fonte .` in the root and open a new CLI session. When developing
+`bash scripts/install-guides.sh --fonte .` in the root and open a new CLI session. When developing
 the guide, this `--fonte` prevents an old global copy from taking precedence over the project version.
 
 ## 1. Escolher a fonte e planejar

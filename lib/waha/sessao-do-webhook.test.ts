@@ -6,7 +6,7 @@ import {
   webhookSession,
   TTL_MS,
   type SessionRow,
-} from "./sessao-do-webhook";
+} from "./webhook-session";
 
 const row: SessionRow = {
   id: "s1",

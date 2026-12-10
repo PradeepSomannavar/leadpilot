@@ -5,9 +5,9 @@ import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import pg from "pg";
 
-import { testSupabaseCredentials, isLocalTarget } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials, isLocalTarget } from "../../scripts/lib/test-env";
 import { expireFieldProposals } from "../../lib/leads/proposal-of-fields-by-document";
-import { pgAsSupabase } from "../pg-como-supabase";
+import { pgAsSupabase } from "../pg-as-supabase";
 import { test, expect, type Locator, type Page } from "./helpers/test";
 
 interface Creds {
@@ -43,7 +43,7 @@ test.beforeAll(async () => {
   creds = JSON.parse(readFileSync(file, "utf8")) as Creds;
   pool = new pg.Pool({ connectionString: environment.dbUrl, max: 3 });
   admin = customerOfProof(environment.url, environment.serviceRole);
-  execFileSync("npx", ["tsx", "scripts/seed-e2e-agente-mcp.ts"], { stdio: "inherit" });
+  execFileSync("npx", ["tsx", "scripts/seed-e2e-agent-mcp.ts"], { stdio: "inherit" });
   bearer = (JSON.parse(readFileSync(".e2e-agente-mcp.json", "utf8")) as { bearer: string }).bearer;
   const stamp = Date.now();
   const { data: pipeline, error } = await admin.from("crm_pipelines").insert({

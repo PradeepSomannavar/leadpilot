@@ -36,7 +36,7 @@ import {
   type Judgment,
   type Probe,
   type Validity,
-} from "@/scripts/lib/avaliacao-de-tokens";
+} from "@/scripts/lib/tokens-evaluation";
 
 const SCHEMA = z.object({
   id: z.string().uuid(),
@@ -219,7 +219,7 @@ describe("the judge side by side", () => {
     expect(judgeRequest("t", "a", "b")).toEqual({ prompt: judgePrompt("t", "a", "b"), maxOutputTokens: 4096 });
 
 
-    const source = readFileSync(join(__dirname, "..", "..", "scripts", "avaliar-tokens.ts"), "utf8");
+    const source = readFileSync(join(__dirname, "..", "..", "scripts", "evaluate-tokens.ts"), "utf8");
     const call = /generateText\(\{([^}]*)\}\)/.exec(source.slice(source.indexOf("async function julgar(")))?.[1];
     expect(call).toBeDefined();
     expect(call).toContain("...judgeRequest(");

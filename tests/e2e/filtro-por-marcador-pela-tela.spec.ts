@@ -13,7 +13,7 @@ import {
   login,
   recordQaEvidence,
   type Creds,
-} from "./qa-l12-comum";
+} from "./qa-l12-common";
 
 const SUFFIX = `${Date.now()}`.slice(-7);
 

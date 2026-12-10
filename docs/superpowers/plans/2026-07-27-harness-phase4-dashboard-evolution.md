@@ -570,7 +570,7 @@ Expected: PASS and 0 type errors.
 The repo already has the probe that proves this end-to-end path in two niches:
 
 ```bash
-npx tsx tests/sonda-agente-move-card.ts
+npx tsx tests/probe-agent-move-card.ts
 ```
 
 Expected: the output shows the card moving through the tenant pipeline in both niches (different stage names, same agent step).

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
-import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/test-env";
 
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
@@ -24,7 +24,7 @@ function readcredentials(): credentials {
   if (!fs.existsSync(p)) throw new Error("`.e2e-creds.json` ausente — rode `scripts/seed-e2e-credentials.ts`");
   let c = JSON.parse(fs.readFileSync(p, "utf8")) as credentials;
   if (!c.agenda) {
-    execFileSync("npx", ["tsx", "scripts/seed-e2e-agenda.ts"], { stdio: "inherit" });
+    execFileSync("npx", ["tsx", "scripts/seed-e2e-calendar.ts"], { stdio: "inherit" });
     c = JSON.parse(fs.readFileSync(p, "utf8")) as credentials;
   }
   return c;

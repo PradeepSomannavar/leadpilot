@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { test, expect, type Page } from "./helpers/test";
-import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/test-env";
 import { reconcileAppointment } from "../../lib/calendar/google/sync-executor";
 import { googleRpc } from "../../lib/calendar/google/sync-store";
 import { serviceReceipt } from "../../lib/calendar/services/write";

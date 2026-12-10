@@ -27,7 +27,7 @@ import { promisify } from "node:util";
 import { afterAll, describe, expect, it } from "vitest";
 
 const root = process.cwd();
-const probe = join(root, "scripts", "sonda-pdf-na-imagem.mjs");
+const probe = join(root, "scripts", "probe-pdf-in-image.mjs");
 const fixture = join(root, "tests", "fixtures", "sample-text.pdf");
 const TEXT_OF_FIXTURE = "DeskcommCRM RAG fixture";
 
@@ -122,7 +122,7 @@ afterAll(() => {
   for (const rootApp of images) rmSync(rootApp, { recursive: true, force: true });
 });
 
-describe("scripts/sonda-pdf-na-imagem.mjs", () => {
+describe("scripts/probe-pdf-in-image.mjs", () => {
   it("gives GREEN when the image extracts the text from the fixture by the packaged module", async () => {
     const rootApp = newImage({ comWorker: true });
     const { codigo: code, log } = await runProbe({
@@ -186,7 +186,7 @@ describe("scripts/sonda-pdf-na-imagem.mjs", () => {
     expect(job).toMatch(/deskcomm-smoke:pr node \/sonda-pdf-na-imagem\.mjs/);
 
     expect(job).toContain("tests/fixtures/sample-text.pdf:/fixture.pdf");
-    expect(job).toContain("scripts/sonda-pdf-na-imagem.mjs:/sonda-pdf-na-imagem.mjs");
+    expect(job).toContain("scripts/probe-pdf-in-image.mjs:/sonda-pdf-na-imagem.mjs");
     expect(job).toContain(`PDF_ESPERADO="${TEXT_OF_FIXTURE}"`);
   });
 });

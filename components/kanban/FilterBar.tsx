@@ -30,7 +30,7 @@ import {
 import { UNCATEGORIZED, reasonCategory, pipelineCategories } from "@/lib/leads/pipeline-loss-reasons";
 import { lossReasonLabel } from "@/lib/schemas/leads";
 import { cn } from "@/lib/utils";
-import { memberLabel } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/attendant-label";
 
 interface FilterBarProps {
   filters: LeadFilters;

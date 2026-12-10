@@ -31,7 +31,7 @@ import {
   OCCUPANCY_VARIABLE,
   elementOccupancy,
   useFooterElement,
-} from "@/lib/ui/rodape-ocupado";
+} from "@/lib/ui/footer-busy";
 
 const ACTION = "Delete node";
 

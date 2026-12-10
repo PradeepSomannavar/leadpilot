@@ -6,7 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 
 import { test, expect } from "./helpers/test";
 
-import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/test-env";
 import { readCredentials, loginAsAdmin, type E2eCredentials } from "./helpers/login-admin";
 import { WRITE_NOTICE } from "../../lib/external-db/dialects/mysql/grants";
 

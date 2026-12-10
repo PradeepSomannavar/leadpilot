@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_ADMIN, GOV_ORG, lastLine, seedGov, sql, writeCountAs } from "./gov-helpers";
-import { errorReason } from "./psql-transporte";
+import { errorReason } from "./psql-transport";
 
 
 const BRANDORG = "a4ca0157-0000-4000-8000-000000000001";

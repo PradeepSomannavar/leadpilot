@@ -2,7 +2,7 @@ import { channelDisabled } from "@/lib/channels/desativado";
 import { channelName } from "@/lib/channels/state";
 import { tagDeIdioma } from "@/lib/i18n/dates";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import { DEFAULT_TIME_ZONE } from "@/lib/time/fusos";
+import { DEFAULT_TIME_ZONE } from "@/lib/time/time-zones";
 
 export const PAUSED_CHANNEL_KIND = "canal_pausado" as const;
 

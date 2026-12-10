@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
 import { withIdempotency, bodyHash, RESERVATION_WINDOW_MS } from "@/lib/api/idempotency";
-import { pgAsSupabase } from "../pg-como-supabase";
+import { pgAsSupabase } from "../pg-as-supabase";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {

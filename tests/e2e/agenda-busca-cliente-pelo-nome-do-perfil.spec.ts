@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { expect, test, type Locator, type Page } from "./helpers/test";
 import { createClient } from "@supabase/supabase-js";
 
-import { loadEnvLocal, isLocalTarget } from "../../scripts/lib/env-de-teste";
+import { loadEnvLocal, isLocalTarget } from "../../scripts/lib/test-env";
 
 const wait = 30_000;
 const CREDSPATH = path.join(process.cwd(), ".e2e-creds.json");
@@ -37,7 +37,7 @@ function readcredentials(): credentials {
   }
   let c = JSON.parse(fs.readFileSync(CREDSPATH, "utf8")) as credentials;
   if (!c.agenda) {
-    execFileSync("npx", ["tsx", "scripts/seed-e2e-agenda.ts"], { stdio: "inherit" });
+    execFileSync("npx", ["tsx", "scripts/seed-e2e-calendar.ts"], { stdio: "inherit" });
     c = JSON.parse(fs.readFileSync(CREDSPATH, "utf8")) as credentials;
   }
   return c;

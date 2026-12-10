@@ -9,7 +9,7 @@ import {
   login,
   recordQaEvidence,
   type Creds,
-} from "./qa-l12-comum";
+} from "./qa-l12-common";
 
 const S = `${Date.now()}`.slice(-6);
 

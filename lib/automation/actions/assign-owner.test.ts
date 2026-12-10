@@ -3,7 +3,7 @@ import type { ActionCtx } from "@/lib/automation/types";
 
 import { getAction } from "@/lib/automation/actions";
 import "@/lib/automation/actions/assign-owner";
-import { memberSuffix } from "@/lib/users/rotulo-do-atendente";
+import { memberSuffix } from "@/lib/users/attendant-label";
 
 const PERSON = "11111111-1111-4111-8111-111111111111";
 

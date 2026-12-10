@@ -15,7 +15,7 @@
 -- um convite revogado mesmo com o token ainda dentro da validade.
 --
 -- STATUS (pendente/aceito/expirado/revogado) NÃO é coluna — é derivado de
--- `accepted_at`/`revoked_at`/`expires_at` em `lib/team/convites.ts` (doutrina
+-- `accepted_at`/`revoked_at`/`expires_at` em `lib/team/invitations.ts` (doutrina
 -- DIRC: Calcular). Guardar o status seria um quarto campo para manter em sincronia
 -- com os três que já contam a história.
 --

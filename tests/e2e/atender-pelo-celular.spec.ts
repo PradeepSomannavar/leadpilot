@@ -7,7 +7,7 @@ import { createClient } from "@supabase/supabase-js";
 import { strToU8, zipSync } from "fflate";
 import { test, expect, type Page, type Request as PedidoDeRede, type Response as RespostaDeRede } from "./helpers/test";
 
-import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/test-env";
 import { verifyOpenRouterTranscription } from "./helpers/openrouter-stt-real";
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, trace: "off", video: "off" });

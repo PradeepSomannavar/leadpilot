@@ -4,9 +4,9 @@ import { mkdirSync } from "node:fs";
 import { waitForRevealOnLoads, test, expect, type BrowserContext } from "./helpers/test";
 import {
   subscriptionFor, createPerson, db, drainUntil, signIn, snapshotKeys, insert, restoreKeys, type KeySnapshot,
-} from "./helpers/cobranca";
-import { billingDoublePort, startBillingProvider, type FakeBillingProvider } from "./fixtures/provedor-de-cobranca";
-import { generateCnpj, todayInSaoPaulo } from "./fixtures/provedor-de-cobranca-asaas";
+} from "./helpers/billing";
+import { billingDoublePort, startBillingProvider, type FakeBillingProvider } from "./fixtures/billing-provider";
+import { generateCnpj, todayInSaoPaulo } from "./fixtures/billing-asaas-provider";
 
 const suffix = randomUUID().slice(0, 8);
 const EVIDENCE = "evidence/billing-asaas";

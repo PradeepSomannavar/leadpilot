@@ -57,7 +57,7 @@
 -- tentativa morre (resposta perdida, processo reiniciado), a memória some: a
 -- lápide guarda os identificadores SEM SEGREDO (`inventario_externo`) e os
 -- membros, e a rota retoma a limpeza a partir dela quando há lápide sem
--- `organization.deletion_completed` (`lib/tenants/exclusao.ts`). Os logins
+-- `organization.deletion_completed` (`lib/tenants/deletion.ts`). Os logins
 -- removíveis são recalculados na hora por `fn_logins_sem_vinculo` — a mesma
 -- régua desta função, porque alguém pode ter ganho vínculo no intervalo.
 --

@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { throwIngestionFailure } from "@/lib/waha/falha-transitoria";
+import { throwIngestionFailure } from "@/lib/waha/failure-transient";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -24,7 +24,7 @@ import { accelerateEventPipeline } from "@/lib/dev/kick-local-pipeline";
 import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
 import { stampContactAttribution, adMetadata } from "@/lib/leads/ad-attribution";
 import { messageCtwaAnchor } from "@/lib/leads/evidence-meta-lead-submitted";
-import { extractWahaAttribution } from "@/lib/waha/atribuicao-de-anuncio";
+import { extractWahaAttribution } from "@/lib/waha/ad-attribution";
 import { createGroupIngestDb, recordGroupMessage } from "@/lib/groups/ingest";
 import type { GroupSender } from "@/lib/messaging/group-sender";
 import { messagePreview } from "@/lib/messaging/message-preview";

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { WahaClient } from "@/lib/waha/client";
 
-const fx = JSON.parse(readFileSync("lib/waha/__fixtures__/acervo-noweb-2026.7.2.json", "utf8")) as {
+const fx = JSON.parse(readFileSync("lib/waha/__fixtures__/archive-noweb-2026.7.2.json", "utf8")) as {
   chats: unknown[];
   messages: Record<string, Array<Record<string, unknown>>>;
   midia: { disponivel: unknown; expirada: unknown };

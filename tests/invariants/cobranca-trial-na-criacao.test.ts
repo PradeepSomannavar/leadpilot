@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { sql } from "./gov-helpers";
 import {
   billingKey, asServer, createOrganization, createPlan, createUsers, errorFrom, number, makePlatformAdmin, uuid, value,
-} from "./cobranca-helpers";
+} from "./billing-helpers";
 
 const P = "c0b00006-0000-4000-8000";
 const org = (n: number) => uuid(P, n);

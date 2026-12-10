@@ -6,7 +6,7 @@ import * as path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { test, expect, type Page, type Response as BrowserResponse } from "./helpers/test";
 
-import { testSupabaseCredentials, isLocalTarget } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials, isLocalTarget } from "../../scripts/lib/test-env";
 
 interface E2ECreds {
   org_id: string;

@@ -4,7 +4,7 @@ import * as path from "node:path";
 import { test, expect, type Page } from "./helpers/test";
 
 import { readCredentials, loginAsAdmin } from "./helpers/login-admin";
-import { admin, creds as credsDaOrganizacao, insertQaRecord } from "./qa-l12-comum";
+import { admin, creds as credsDaOrganizacao, insertQaRecord } from "./qa-l12-common";
 
 const EVIDENCE = path.join(process.cwd(), "evidence", "mobile-almost-native-20261005");
 mkdirSync(EVIDENCE, { recursive: true });

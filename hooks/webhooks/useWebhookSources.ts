@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import type { Pipeline, Stage } from "@/lib/kanban/types";
-import type { WebhookFormField } from "@/lib/webhooks/formulario";
+import type { WebhookFormField } from "@/lib/webhooks/form";
 
 export interface WebhookSourceRow {
   id: string;

@@ -8,7 +8,7 @@ import { MAX_ACTION_RECHECKS } from "@/lib/followup/node-handlers";
 import { completeTurnForEnrollment, createPgAdminClient } from "@/lib/followup/turn-bridge";
 
 import { isolateFollowUpFixture } from "./followup-isolamento";
-import { dbAnchoredClock } from "./followup-relogio";
+import { dbAnchoredClock } from "./followup-clock";
 import { createFollowUpOrigin as createOrigemDeFollowup } from "./followup-service-origin";
 
 const container = process.env.TEST_DB_CONTAINER;

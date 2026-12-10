@@ -132,7 +132,7 @@ Sabotagens: **49** (17 + 16 + 16) — number **reported by tasks**, not recounte
 
 ## The test that closes the cycle (the one that was missing)
 
-`tests/prova-ciclo-funil.ts` — **a single process**, with negative control and the same call on both sides:
+`tests/evidence-cycle-pipeline.ts` — **a single process**, with negative control and the same call on both sides:
 
 1. `mirrorLeadStageToCrm` (the function that the turn calls) with the step «Qualified» → `not_configured`, card stopped at «First contact»;
 2. **real browser**, login as `e2e-manager`, Funnels screen, choose «Negotiation» in the «Qualified» line by visible NAME, save;
@@ -199,7 +199,7 @@ Sabotagens: **97** (24 + 38 + 34 + 1 of this task) — the first three numbers a
 
 ## The proof that this is the reason the feature exists
 
-`tests/prova-org-fresca-clinica.ts` — **19/19**, in an organization created from scratch and deleted at the end.
+`tests/evidence-org-fresca-clinic.ts` — **19/19**, in an organization created from scratch and deleted at the end.
 
 1. `INSERT` in `organizations` → trigger `trg_seed_default_pipeline_for_org` seeds "Orders" with **e-commerce vocabulary** ("Abandoned cart" … "After-sale"), `Pago` with `is_won`, **no** steps with `agent_stage_hint`;
 2. **in the browser, logged in by password as manager**, the 8 steps are renamed to the vocabulary of a clinic ("First contact", "Assessment", … "Treatment completed", "Withdrawn") and the closing marking is **moved from «Paid» to «Treatment completed»** — slugs intact;

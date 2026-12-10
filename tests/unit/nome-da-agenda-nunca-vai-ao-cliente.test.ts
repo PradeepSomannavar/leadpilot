@@ -83,7 +83,7 @@ const WHO_READS_CALENDAR: Record<string, string> = {
   "lib/contacts/phone-address-book.ts":
     "o 'Sincronizar agenda' (#2776) que ESCREVE o campo no contato que acabou de nascer; não lê nem monta mensagem",
   "lib/contacts/contact-label.ts": "rotuloParaAEquipe, o rótulo das telas da equipe",
-  "lib/variables/resolvedor.ts": "a guarda que recusa {{contact.address_book_name}}",
+  "lib/variables/resolver.ts": "a guarda que recusa {{contact.address_book_name}}",
   "lib/database.types.ts": "tipos gerados do banco",
   "lib/audit/actions.ts": "só o NOME da ação de auditoria (contact.address_book_name_filled); não lê a coluna",
   "lib/types/contacts.ts": "tipo da ficha e da lista de contatos",

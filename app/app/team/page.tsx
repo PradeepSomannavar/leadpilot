@@ -11,7 +11,7 @@ import { TeamMembersClient } from "./_components/TeamMembersClient";
 import { TeamInvitesClient } from "./_components/TeamInvitesClient";
 import { AttendantsClient } from "./_components/AttendantsClient";
 import { SectorsClient } from "./_components/SectorsClient";
-import { isUsableTimeZone } from "@/lib/time/fusos";
+import { isUsableTimeZone } from "@/lib/time/time-zones";
 import { isModuleEnabled } from "@/lib/installation/modules";
 import { createAdminClient } from "@/lib/supabase/admin";
 

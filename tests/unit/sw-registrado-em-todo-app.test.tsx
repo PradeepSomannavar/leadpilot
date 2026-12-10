@@ -14,7 +14,7 @@ vi.mock("@/hooks/calls/useInboundCallAlerts", () => ({ useInboundCallAlerts: () 
 vi.mock("@/lib/notifications/notify_open", () => ({ useNotifyOpenFromServiceWorker: () => {} }));
 
 import { AppShell } from "@/app/app/_components/AppShell";
-import { FooterOccupancyProvider } from "@/lib/ui/rodape-ocupado";
+import { FooterOccupancyProvider } from "@/lib/ui/footer-busy";
 
 describe("service worker across /app", () => {
   it("logs when assembling the shell, without waiting for warnings permission", () => {

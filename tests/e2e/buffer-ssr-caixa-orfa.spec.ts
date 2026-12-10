@@ -4,8 +4,8 @@ import * as path from "node:path";
 
 import { test, expect, type Page } from "./helpers/test";
 
-import { boxesWithoutRevealer, BOX_REVEALER } from "./helpers/caixa-ssr";
-import { installInstrument } from "./helpers/instrumento-da-pagina";
+import { boxesWithoutRevealer, BOX_REVEALER } from "./helpers/inbox-ssr";
+import { installInstrument } from "./helpers/page-instrumento";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 const SCREEN = "/app/settings/atendimento";

@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
 import { expect, test } from "./helpers/test";
-import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/test-env";
 import { readCredentials, loginAsAdmin } from "./helpers/login-admin";
 
 test.describe.configure({ timeout: 60_000 });

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { args, fakeDb, filters, operation, type FakeDb, type Chain, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
+import { args, fakeDb, filters, operation, type FakeDb, type Chain, type Answer } from "@/tests/helpers/database-billing-false";
 
 import type { BillingAdapter, Status } from "@/lib/billing/providers/contract";
 

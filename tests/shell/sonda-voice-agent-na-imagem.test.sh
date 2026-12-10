@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-source "$ROOT/scripts/sonda-voice-agent-na-imagem.sh"
+source "$ROOT/scripts/probe-voice-agent-in-image.sh"
 
 ok_log='[voice-agent] worker iniciado, conectando ao ARI...
 [audiosocket] servidor TCP escutando na porta 9092

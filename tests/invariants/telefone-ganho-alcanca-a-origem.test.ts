@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_ORG, GOV_SESSION, GOV_VIEWER, lastLine, seedGov, sql } from "./gov-helpers";
-import { errorReason } from "./psql-transporte";
+import { errorReason } from "./psql-transport";
 
 
 const CONTACT = "cccccccc-3333-4000-8000-000000002812";

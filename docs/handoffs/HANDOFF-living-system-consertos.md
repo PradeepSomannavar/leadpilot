@@ -129,7 +129,7 @@ green) and **consumption** (declaring is not executing). Sabotages: 1 + 1 + 1, e
 > requires >50 models from OpenRouter and the catalog arrived there with 2 lines. The spec passed where the given by
 > happens to exist, and it went to `FORA_DO_CI` with the measured reason.
 >
-> **And then it came back** (`12e32806`): main created `scripts/seed-e2e-catalogo-openrouter.ts` and the job
+> **And then it came back** (`12e32806`): main created `scripts/seed-e2e-catalog-openrouter.ts` and the job
 > went on to seed it — the seed's docstring says exactly what I had measured ("a spec measures LUCK
 > from the environment"). The condition that excluded it no longer exists. Today `FORA_DO_CI` has just one item,
 > `vps-fresh-onboarding`, which is P0 of the Visual QA doctrine and depends on external infrastructure.

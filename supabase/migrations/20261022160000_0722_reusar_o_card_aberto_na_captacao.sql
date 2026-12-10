@@ -33,7 +33,7 @@
 -- Mesma régua da opção irmã (`update_existing_lead_on_capture`, 0683): reescrever
 -- um card que já existe é integração entre sistemas, e a opção só liga em fonte
 -- com assinatura configurada. A regra é exigida no PATCH da fonte
--- (`opcaoSemAssinatura`, em `lib/webhooks/assinatura-autorizacao.ts`), e não num
+-- (`opcaoSemAssinatura`, em `lib/webhooks/subscription-authorization.ts`), e não num
 -- CHECK, pelo mesmo motivo da 0683: um CHECK impediria REMOVER o segredo de uma
 -- fonte com a opção ligada, e a tela promete "desligue primeiro".
 --

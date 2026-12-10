@@ -7,7 +7,7 @@ import {
   expireDataProposals,
 } from "@/lib/contacts/data-proposal";
 
-import { pgAsSupabase } from "../pg-como-supabase";
+import { pgAsSupabase } from "../pg-as-supabase";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {

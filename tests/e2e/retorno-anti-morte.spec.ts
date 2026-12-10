@@ -32,7 +32,7 @@ function loadCreds(): Creds {
     return !c.users?.manager;
   };
   if (needsOfBase()) tsx("scripts/seed-e2e-credentials.ts");
-  tsx("scripts/seed-e2e-retorno.ts");
+  tsx("scripts/seed-e2e-return.ts");
   return JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
 }
 
@@ -108,7 +108,7 @@ test("a person cancels the return through the queue, and the agent discovers", a
   await expect(row).toContainText("Canceled", { timeout: 15_000 });
   await capture(page, "w2-retorno-na-fila-cancelada.png");
 
-  const saida = tsx("scripts/e2e-retorno-visao-do-agente.ts");
+  const saida = tsx("scripts/e2e-return-view-agent.ts");
   const rowJson = saida.split("\n").find((l) => l.startsWith("VISAO_DO_AGENTE="));
   expect(rowJson, "o script de visão do agente não imprimiu o resultado").toBeTruthy();
   const visa = JSON.parse(rowJson!.slice("VISAO_DO_AGENTE=".length)) as {

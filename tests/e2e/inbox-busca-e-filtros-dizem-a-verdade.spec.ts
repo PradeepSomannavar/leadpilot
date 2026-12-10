@@ -1,6 +1,6 @@
 import { expect, test } from "./helpers/test";
 
-import { waitForShortCacheExpiry, waitForExternalWrite } from "./helpers/cache-curto";
+import { waitForShortCacheExpiry, waitForExternalWrite } from "./helpers/short-lived-cache";
 import { readCredentials, loginAsAdmin } from "./helpers/login-admin";
 
 const FIELD_OF_SEARCH = "Search conversations";
@@ -123,7 +123,7 @@ test("number and Unread survive recharge and remain in your organization", async
   const { randomUUID } = await import("node:crypto");
   const { mkdirSync } = await import("node:fs");
   const { createClient } = await import("@supabase/supabase-js");
-  const { testSupabaseCredentials: credentialsSupabaseOfTeste } = await import("../../scripts/lib/env-de-teste");
+  const { testSupabaseCredentials: credentialsSupabaseOfTeste } = await import("../../scripts/lib/test-env");
   const c = credentialsSupabaseOfTeste();
   expect(["127.0.0.1", "localhost"]).toContain(new URL(c.url).hostname);
   const db = createClient(c.url, c.serviceRole, { auth: { persistSession: false } });

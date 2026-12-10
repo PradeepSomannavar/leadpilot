@@ -30,7 +30,7 @@ import {
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import { useT } from "@/hooks/i18n/useT";
 import { Check, PencilSimple, Tag, Users, X } from "@/lib/ui/icons";
-import { memberLabel } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/attendant-label";
 
 interface Props {
   quantidade: number;

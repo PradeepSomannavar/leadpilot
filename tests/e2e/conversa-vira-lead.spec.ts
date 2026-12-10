@@ -23,7 +23,7 @@ function readCreds(): Creds {
     c = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
   }
   if (!c.nascimento?.webhook_token) {
-    execFileSync("npx", ["tsx", "scripts/seed-e2e-nascimento-do-lead.ts"], { stdio: "inherit" });
+    execFileSync("npx", ["tsx", "scripts/seed-e2e-lead-creation.ts"], { stdio: "inherit" });
     c = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
   }
   return c;

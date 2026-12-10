@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
-import { catalogProvisioners, publicRelations } from "./molde-de-provisionadora";
+import { catalogProvisioners, publicRelations } from "./provisionadora-template";
 
 
 interface Violation {

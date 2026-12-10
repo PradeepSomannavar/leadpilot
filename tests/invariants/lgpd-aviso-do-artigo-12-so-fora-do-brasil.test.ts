@@ -3,7 +3,7 @@ import pg from "pg";
 import { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { pgAsSupabase } from "../pg-como-supabase";
+import { pgAsSupabase } from "../pg-as-supabase";
 
 type Sent = { to: string; subject: string; html: string; text: string; tags?: unknown };
 type Audit = { action: string; metadata?: Record<string, unknown> };

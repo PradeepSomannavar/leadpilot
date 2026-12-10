@@ -13,7 +13,7 @@ import {
   type Granularity,
 } from "@/lib/metrics/series-time";
 import { createClient } from "@/lib/supabase/server";
-import { isUsableTimeZone } from "@/lib/time/fusos";
+import { isUsableTimeZone } from "@/lib/time/time-zones";
 
 export const dynamic = "force-dynamic";
 

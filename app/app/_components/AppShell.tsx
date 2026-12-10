@@ -10,7 +10,7 @@ import { useInboundCallAlerts } from "@/hooks/calls/useInboundCallAlerts";
 import { useCrmAlerts } from "@/hooks/notifications/useCrmAlerts";
 import { useNotifyOpenFromServiceWorker } from "@/lib/notifications/notify_open";
 import { ensureNotifyServiceWorker } from "@/lib/notifications/service_worker";
-import { reservedSpaceStyle, useFooterOccupancy } from "@/lib/ui/rodape-ocupado";
+import { reservedSpaceStyle, useFooterOccupancy } from "@/lib/ui/footer-busy";
 
 interface AppShellProps {
   sidebarCollapsed: boolean;

@@ -35,7 +35,7 @@ other metadata keys and does not modify contacts or history. RUN only
 to service_role; the API resolves tenant/session role, never the body.
 
 The allowlist BY ORIGIN continues by script
-(`scripts/ativar-gate-elegibilidade-ia.ts`), which writes `ai_gate` and `ai_gate_mode`
+(`scripts/enable-gate-eligibility-ai.ts`), which writes `ai_gate` and `ai_gate_mode`
 in the SAME instruction: the target is valid in both fields, so connect the gate by source
 does not return the channel to test mode with the old list. The script preflight
 promises the verdict that `gate.ts` executes.

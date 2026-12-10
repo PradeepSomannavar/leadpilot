@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { sql } from "./psql-transporte";
+import { sql } from "./psql-transport";
 
 const SOURCE = join(process.cwd(), "lib", "agent-engine", "queue", "queue.ts");
 

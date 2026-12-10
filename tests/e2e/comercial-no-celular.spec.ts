@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { test, type Locator, type Page } from "./helpers/test";
 import { readCredentials, loginAsAdmin } from "./helpers/login-admin";
 
-import { admin, creds, expect, insertQaRecord, type Creds } from "./qa-l12-comum";
+import { admin, creds, expect, insertQaRecord, type Creds } from "./qa-l12-common";
 
 const FLOOR_OF_TAP = 44;
 const BORDER_RIGHT = 375;

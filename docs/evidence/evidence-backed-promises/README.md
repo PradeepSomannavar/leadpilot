@@ -23,7 +23,7 @@ Resultado: 12/12 as expected in this sample. The phrase “In the annual plan, r
 
 8,118 incoming and 233 outgoing tokens added over the 12 calls. Estimate $0.0030179 with $0.30/million in, $2.50/million out, and $0.03/million cache read. cost_cents null in records Google was not interpreted as zero. Source: [official Gemini API rates](https://ai.google.dev/gemini-api/docs/pricing). Not checked against invoice.
 
-Fixtures in tests/fixtures/promessas-com-evidencias.json; full results in classificador-real.json. Synthetic products preserve annual/monthly scope and the condition of vacancy confirmation; do not contain customer or company identification.
+Fixtures in tests/fixtures/promises-with-evidence.json; full results in classificador-real.json. Synthetic products preserve annual/monthly scope and the condition of vacancy confirmation; do not contain customer or company identification.
 
 ## Integration
 

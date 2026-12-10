@@ -6,7 +6,7 @@ import { GET } from "@/app/api/v1/contacts/[id]/timeline/route";
 
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: vi.fn(async () => ({ idioma: "pt-BR" })) }));
-vi.mock("@/lib/users/nome-do-atendente", () => ({
+vi.mock("@/lib/users/attendant-name", () => ({
   agentNames: vi.fn(async () => new Map<string, string>()),
 }));
 

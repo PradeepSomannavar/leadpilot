@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { fakeDb, filters } from "@/tests/helpers/banco-falso-da-cobranca";
+import { fakeDb, filters } from "@/tests/helpers/database-billing-false";
 
 import { attachPaymentLink } from "./notification-center";
 

@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useT } from "@/hooks/i18n/useT";
 import { barFeatures, type Feature } from "@/lib/inbox/features";
-import { replySections, type ReplyGroup } from "@/lib/templates/grupos";
+import { replySections, type ReplyGroup } from "@/lib/templates/groups";
 import {
   readSavedQuickReply,
   type QuickReplyContent,

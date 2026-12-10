@@ -40,7 +40,7 @@ async function arriveMessage(conversationId: string, body: string): Promise<void
   await new Promise<void>((resolves, reject) => {
     const child = spawn(
       process.execPath,
-      ["--import", "tsx", "scripts/e2e-chega-mensagem.ts", conversationId, body],
+      ["--import", "tsx", "scripts/e2e-message-arrival.ts", conversationId, body],
       { cwd: process.cwd(), stdio: "inherit" },
     );
     child.on("error", (error: Error) => reject(error));

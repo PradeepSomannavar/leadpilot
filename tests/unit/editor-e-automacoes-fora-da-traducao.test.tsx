@@ -17,7 +17,7 @@ import { ActionConfigForm, defaultActionConfig } from "@/app/app/webhooks/_compo
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
 import { VariablePicker } from "@/components/variables/VariablePicker";
-import { RESOLVERS } from "@/lib/variables/catalogo";
+import { RESOLVERS } from "@/lib/variables/catalog";
 
 afterEach(cleanup);
 

@@ -5,7 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 import { decideConversationEligibilityViaSupabase } from "@/lib/ai/eligibility/query-supabase";
 
 import { waitForRevealOnLoads, test, expect, type BrowserContext, type Page } from "./helpers/test";
-import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/test-env";
 
 const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, { auth: { persistSession: false } });
@@ -292,7 +292,7 @@ testOfPackage.describe(
         expect(["127.0.0.1", "localhost"]).toContain(
           new URL(credentials.url).hostname,
         );
-        const { startPackageChild: startChildOfPackage } = await import("./helpers/filho-do-pacote-lgpd");
+        const { startPackageChild: startChildOfPackage } = await import("./helpers/package-lgpd-filho");
         const { z } = await import("zod");
         const children: ReturnType<typeof startChildOfPackage>[] = [];
         const endOfPreparation = Date.now() + 90_000;
@@ -351,7 +351,7 @@ testOfPackage.describe(
               "--max-old-space-size=768",
               "--import",
               "tsx",
-              "tests/e2e/helpers/gerar-pacote-lgpd-manual.ts",
+              "tests/e2e/helpers/generate-package-lgpd-manual.ts",
               "--gerar-pacote-manual",
               JSON.stringify({ org, pedido: order, aprovador: user }),
             ],

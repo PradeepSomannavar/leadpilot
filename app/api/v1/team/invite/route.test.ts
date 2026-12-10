@@ -11,7 +11,7 @@ vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async (
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: h.role }));
 vi.mock("@/lib/audit", () => ({ isServiceRoleConfigured: () => true, audit: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.admin }));
-vi.mock("@/lib/team/convites", () => ({ issueInvitation: h.emitir }));
+vi.mock("@/lib/team/invitations", () => ({ issueInvitation: h.emitir }));
 vi.mock("@/lib/auth/issue-invite", () => ({ issueInvite: vi.fn() }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: h.warn, info: vi.fn(), error: vi.fn() } }));
 

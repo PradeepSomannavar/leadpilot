@@ -526,7 +526,7 @@ describe("isolation of the holder's file", () => {
     });
     const decided = new Set([...Object.keys(WHAT_STAYS), ...Object.keys(TEAM_SECTIONS)]);
     const full = JSON.parse(
-      readFileSync(join(__dirname, "..", "fixtures", "lgpd-brasil-before-doc88", "data-cheio.json"), "utf8"),
+      readFileSync(join(__dirname, "..", "fixtures", "lgpd-brasil-before-doc88", "date-full.json"), "utf8"),
     ) as Obj;
     const sections = new Set([...Object.keys(data), ...Object.keys(full), ...Object.keys(payloadFull())]);
     expect(sections.size).toBeGreaterThan(40);

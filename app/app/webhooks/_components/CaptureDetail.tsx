@@ -14,7 +14,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { ArrowSquareOut, Clock, Globe, IdentificationCard } from "@/lib/ui/icons";
-import { REJECTION_REASON_LABEL, type RejectionReason } from "@/lib/webhooks/captacao";
+import { REJECTION_REASON_LABEL, type RejectionReason } from "@/lib/webhooks/lead-capture";
 import type { LeadCaptureRow } from "@/hooks/webhooks/useLeadCaptures";
 import { OUTCOME_LABEL } from "./CapturasTab";
 import { useT } from "@/hooks/i18n/useT";

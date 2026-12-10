@@ -80,7 +80,7 @@ vi.mock("@/lib/waha/ingest", async (original) => ({
 import { POST as postSemToken } from "@/app/api/v1/webhooks/waha/route";
 import { POST as postComToken } from "@/app/api/v1/webhooks/waha/[token]/route";
 import { currentBehavior, forgetBehavior } from "@/lib/installation/behavior";
-import { clearSessionCache } from "@/lib/waha/sessao-do-webhook";
+import { clearSessionCache } from "@/lib/waha/webhook-session";
 
 const BODY = { event: "message", session: "default", payload: { id: "wamid.X" } };
 

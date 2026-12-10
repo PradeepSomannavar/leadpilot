@@ -7,7 +7,7 @@ import {
   type FakeDb,
   type Chain,
   type Answer,
-} from "@/tests/helpers/banco-falso-da-cobranca";
+} from "@/tests/helpers/database-billing-false";
 
 const h = vi.hoisted(() => ({ erro: vi.fn(), aviso: vi.fn(), auditorias: [] as Array<Record<string, unknown>> }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: h.aviso, error: h.erro, info: vi.fn() } }));

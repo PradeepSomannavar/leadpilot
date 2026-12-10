@@ -4,7 +4,7 @@ import * as path from "node:path";
 
 import { test, expect } from "./helpers/test";
 
-import { goToAppointmentWeek } from "./helpers/agenda-semana-integra";
+import { goToAppointmentWeek } from "./helpers/calendar-week-integrates";
 
 const APPURL = `http://localhost:${process.env.E2E_PORT ?? "3001"}`;
 const CREDSPATH = path.join(process.cwd(), ".e2e-creds.json");
@@ -34,7 +34,7 @@ function credentialsLocal1(): Required<credentials> {
   }
   let c = JSON.parse(fs.readFileSync(CREDSPATH, "utf8")) as credentials;
   if (!c.agenda) {
-    execFileSync("npx", ["tsx", "scripts/seed-e2e-agenda.ts"], { stdio: "inherit" });
+    execFileSync("npx", ["tsx", "scripts/seed-e2e-calendar.ts"], { stdio: "inherit" });
     c = JSON.parse(fs.readFileSync(CREDSPATH, "utf8")) as credentials;
   }
   if (!c.agenda) throw new Error("seed-e2e-agenda não gravou o bloco `agenda`");
@@ -42,7 +42,7 @@ function credentialsLocal1(): Required<credentials> {
 }
 
 function tokenDoagent(): TokenDoagent {
-  execFileSync("npx", ["tsx", "scripts/seed-e2e-agente-mcp.ts"], { stdio: "inherit" });
+  execFileSync("npx", ["tsx", "scripts/seed-e2e-agent-mcp.ts"], { stdio: "inherit" });
   return JSON.parse(fs.readFileSync(AGENTEPATH, "utf8")) as TokenDoagent;
 }
 

@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { countAs, GOV_AGENT_A, GOV_ORG, sql } from "./gov-helpers";
-import { catalogProvisioners, publicRelations } from "./molde-de-provisionadora";
+import { catalogProvisioners, publicRelations } from "./provisionadora-template";
 
 
 

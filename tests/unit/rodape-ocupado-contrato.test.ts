@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const ROOT = process.cwd();
-const CONTRACT = "lib/ui/rodape-ocupado.tsx";
+const CONTRACT = "lib/ui/footer-busy.tsx";
 const CASCA = "app/app/_components/AppShell.tsx";
 const LAYOUT = "app/app/layout.tsx";
 

@@ -4,7 +4,7 @@ import * as path from "node:path";
 import { expect, test } from "./helpers/test";
 import { createClient } from "@supabase/supabase-js";
 
-import { loadEnvLocal, isLocalTarget } from "../../scripts/lib/env-de-teste";
+import { loadEnvLocal, isLocalTarget } from "../../scripts/lib/test-env";
 import { readCredentials, loginAsAdmin } from "./helpers/login-admin";
 
 const env = loadEnvLocal();

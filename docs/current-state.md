@@ -187,7 +187,7 @@ protection on 2026-08-13 and left this list on 2026-08-14.)*
 > running on the CI, on `SPECS_PARTE_4` of `e2e.yml`, alone in one part. Everything below that gives it like
 > out, or concluding that "`e2e` green does not prove fresh installation", is a record from before
 > of this date. One caveat remains valid: PR that does not reach `e2e` (rule in
-> `scripts/pr-alcanca-o-e2e.sh`) skips the parts, and there the green doesn't prove any screen. What
+> `scripts/pr-affects-e2e.sh`) skips the parts, and there the green doesn't prove any screen. What
 > stay out today if you don't read this document — measure:
 >
 > ```bash

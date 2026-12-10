@@ -1,5 +1,5 @@
 
-import { type TemplateMedia } from "@/lib/templates/midias";
+import { type TemplateMedia } from "@/lib/templates/media";
 
 
 export interface Feature {

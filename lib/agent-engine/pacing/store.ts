@@ -1,5 +1,5 @@
 
-import { validTimeZone } from '@/lib/time/fusos';
+import { validTimeZone } from '@/lib/time/time-zones';
 
 import type { Logger } from '../obs/logger';
 import type { Queryable } from '../queue/queue';

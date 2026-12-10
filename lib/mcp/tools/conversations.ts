@@ -19,8 +19,8 @@ import { createDraft, MAX_WINDOW_HOURS, MAX_TEXT_LENGTH } from "@/lib/inbox/draf
 import { MEDIA_LINK_TTL_S } from "@/lib/messaging/media/link-temporary";
 import { getQueuePositions } from "@/lib/routing/queue";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { agentNamesWith } from "@/lib/users/nome-do-atendente";
-import { senderNamesWith } from "@/lib/users/nome-de-quem-enviou";
+import { agentNamesWith } from "@/lib/users/attendant-name";
+import { senderNamesWith } from "@/lib/users/who-sent-name";
 import type { McpToolDefinition } from "../types";
 
 /**

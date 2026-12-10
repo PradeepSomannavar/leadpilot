@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 
 
-const SCRIPT = "scripts/pr-alcanca-o-e2e.sh";
+const SCRIPT = "scripts/pr-affects-e2e.sh";
 
 function responde(paths: string[]): string {
   return execFileSync("bash", [SCRIPT], { input: paths.join("\n") + "\n", encoding: "utf-8" }).trim();
@@ -23,7 +23,7 @@ describe("pr-alcanca-o-e2e", () => {
     ["tests/setup/vitest.setup.ts"],
     ["tests/fixtures/x.json"],
     ["scripts/seed-e2e-credentials.ts"],
-    ["scripts/gerar-env-e2e.sh"],
+    ["scripts/generate-e2e-env.sh"],
     ["package.json"],
     ["pnpm-lock.yaml"],
     ["playwright.config.ts"],

@@ -14,9 +14,9 @@ import {
   readRows,
   summarize,
   writeVerb,
-} from "@/scripts/demandas-derivadas-de-arquivada.leitura";
+} from "@/scripts/requests-archived-derivadas.read";
 
-const QUERY = join("supabase", "diagnostico", "demandas-derivadas-de-arquivada.sql");
+const QUERY = join("supabase", "diagnostics", "requests-archived-derivadas.sql");
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ORG_B = "22222222-2222-4222-8222-222222222222";
 

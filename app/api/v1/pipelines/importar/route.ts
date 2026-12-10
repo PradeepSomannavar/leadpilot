@@ -24,7 +24,7 @@ import {
   copyName,
   type PipelineBlueprintStage,
   type DestinationPipeline,
-} from "@/lib/templates/blueprint-de-funis";
+} from "@/lib/templates/pipelines-blueprint";
 import { readPipelines } from "../_pipelines";
 
 export const dynamic = "force-dynamic";

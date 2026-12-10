@@ -4,7 +4,7 @@ import { sql } from "./gov-helpers";
 import {
   subscribe, asAnon, asServer, asUser, createOrganization, createPlan, createUsers, errorFrom, events, number, result,
   uuid, value, link,
-} from "./cobranca-helpers";
+} from "./billing-helpers";
 
 const P = "c0b00007-0000-4000-8000";
 const EXEMPT = uuid(P, 1);

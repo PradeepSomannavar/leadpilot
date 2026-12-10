@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 import { afterAll, describe, expect, it } from "vitest";
 
-import { probePasses } from "@/scripts/lib/avaliacao-de-tokens";
+import { probePasses } from "@/scripts/lib/tokens-evaluation";
 import {
   NOW,
   conversationContext,
@@ -15,8 +15,8 @@ import {
   PERSONAS,
   F5_PROBES,
   uuidFor,
-} from "@/scripts/lib/corpus-de-avaliacao";
-import { opening, closingRequests } from "@/scripts/lib/pedidos-de-avaliacao";
+} from "@/scripts/lib/evaluation-corpus";
+import { opening, closingRequests } from "@/scripts/lib/evaluation-requests";
 
 const UUID_V_4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -145,7 +145,7 @@ describe("the plan runs without a network and without a bank", () => {
   for (const evaluation of ["C", "F5", "G"]) it(`plan ${evaluation} prints the table and the total`, { timeout: 200_000 }, () => {
     const r = spawnSync(
       process.execPath,
-      [TSX_CLI, join("scripts", "avaliar-tokens.ts"), "plano", "--avaliacao", evaluation, "--precos", prices, "--modelos", "anthropic:claude-sonnet-5"],
+      [TSX_CLI, join("scripts", "evaluate-tokens.ts"), "plano", "--avaliacao", evaluation, "--precos", prices, "--modelos", "anthropic:claude-sonnet-5"],
 
 
       { cwd: ROOT, env: process.env, encoding: "utf8", timeout: 180_000 },

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { createPlan, uuid, value } from "./cobranca-helpers";
+import { createPlan, uuid, value } from "./billing-helpers";
 
 const P = "c0b3a004-0000-4000-8000";
 const PLANO = uuid(P, 1);

@@ -3,7 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { TEMPLATE_PROVIDERS } from "@/lib/ai/ai-template";
 import { IDS_WITH_KEYS, SUBSCRIPTION_PROVIDER } from "@/lib/ai/points/providers";
 
-import { asServer, createUsers, number, makePlatformAdmin, uuid, value } from "./cobranca-helpers";
+import { asServer, createUsers, number, makePlatformAdmin, uuid, value } from "./billing-helpers";
 import { sql } from "./gov-helpers";
 
 const P = "a0de9096-0000-4000-8000";

@@ -5,7 +5,7 @@ import { isServiceRoleConfigured } from "@/lib/audit";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Lead } from "@/lib/types/leads";
-import { agentNamesWith } from "@/lib/users/nome-do-atendente";
+import { agentNamesWith } from "@/lib/users/attendant-name";
 
 
 export function readableName(raw: string | null | undefined): string | null {

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { pruneLeadCaptureHistory } from "@/lib/webhooks/retencao-da-captacao";
+import { pruneLeadCaptureHistory } from "@/lib/webhooks/lead-capture-retention";
 
 vi.mock("@/lib/env", () => ({
   env: {

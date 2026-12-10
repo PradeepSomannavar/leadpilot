@@ -4,7 +4,7 @@ import * as path from "node:path";
 
 import { expect, test, type Page } from "./helpers/test";
 import { createClient } from "@supabase/supabase-js";
-import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../../scripts/lib/test-env";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 const EVIDENCE = path.join(process.cwd(), "evidence/ia-360-w3");
@@ -88,13 +88,13 @@ test.describe("IA 360 W3 — the agent stops, the person continues, the agent re
     creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
 
     if (!creds.escalacao) {
-      execFileSync("npx", ["tsx", "scripts/seed-e2e-escalacao.ts"], { stdio: "inherit" });
+      execFileSync("npx", ["tsx", "scripts/seed-e2e-escalation.ts"], { stdio: "inherit" });
       creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
     }
     if (!creds.escalacao) {
       throw new Error(
         "bloco `escalacao` ausente em .e2e-creds.json mesmo depois de semear — " +
-          "veja a saída de scripts/seed-e2e-escalacao.ts acima",
+          "veja a saída de scripts/seed-e2e-escalation.ts acima",
       );
     }
   });

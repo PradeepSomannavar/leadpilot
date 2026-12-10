@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as RequestIdLogado from "@/lib/log/request-id-logged";
-import { args, fakeDb, filters, operation, type FakeDb, type Chain, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
+import { args, fakeDb, filters, operation, type FakeDb, type Chain, type Answer } from "@/tests/helpers/database-billing-false";
 
 const h = vi.hoisted(() => ({
   papel: vi.fn(),

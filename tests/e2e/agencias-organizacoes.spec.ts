@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { createClient } from "@supabase/supabase-js";
 import { waitForRevealOnLoads, test, expect } from "./helpers/test";
-import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/test-env";
 import { readCredentials, loginAsOwner } from "./helpers/login-admin";
 import { assertServerOwner } from "./utils/precondicao";
 

@@ -405,7 +405,7 @@ describe("what is left out is declared, with the command that covers", () => {
   });
 
   it("the CI script (#1269) continues to be the one that measures open PRs, and declares its limit", () => {
-    const ci = fs.readFileSync(path.join(ROOT, "scripts/checar-colisao-de-migration.sh"), "utf8");
+    const ci = fs.readFileSync(path.join(ROOT, "scripts/check-migration-collisions.sh"), "utf8");
     expect(ci, "o script de CI deixou de declarar a lista de PRs abertos").toContain(
       "--state open",
     );

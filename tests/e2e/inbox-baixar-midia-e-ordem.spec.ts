@@ -6,7 +6,7 @@ import { deflateSync } from "node:zlib";
 import { createClient } from "@supabase/supabase-js";
 import { test, expect, type Page } from "./helpers/test";
 
-import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/test-env";
 
 test.use({ viewport: { width: 1366, height: 900 }, acceptDownloads: true });
 test.describe.configure({ timeout: 120_000 });

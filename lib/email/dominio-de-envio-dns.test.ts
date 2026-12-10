@@ -5,7 +5,7 @@ import {
   type DnsResolver,
 } from "./sending-domain-dns";
 import { diagnoseSendingDomain } from "./sending-domain";
-import { DOMAIN, DKIM, SPF, MX, officialDomain } from "@/tests/fixtures/email-dominio-oficial";
+import { DOMAIN, DKIM, SPF, MX, officialDomain } from "@/tests/fixtures/email-official-domain";
 const NOW = () => new Date("2026-10-26T12:00:00.000Z");
 
 function resolverFake(mapLocal: {

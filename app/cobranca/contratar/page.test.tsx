@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fakeDb, filters, type FakeDb } from "@/tests/helpers/banco-falso-da-cobranca";
+import { fakeDb, filters, type FakeDb } from "@/tests/helpers/database-billing-false";
 import { createSubscriptionSignupIntent } from "@/lib/billing/signed-intent";
 
 const h = vi.hoisted(() => ({ banco: undefined as unknown as FakeDb, role: "admin", support: null as unknown,

@@ -1,10 +1,10 @@
 
 import { partsInTimeZone } from "@/lib/calendar/time-zone";
-import { isUsableTimeZone } from "@/lib/time/fusos";
+import { isUsableTimeZone } from "@/lib/time/time-zones";
 
 import { IDIOMA_PADRAO } from "./idiomas";
 import { LANGUAGE_REGISTRY } from "./record";
-import { DATE_MODIFIER } from "@/lib/text/modificador-da-variavel";
+import { DATE_MODIFIER } from "@/lib/text/variable-modificador";
 
 
 export interface DateOptions {

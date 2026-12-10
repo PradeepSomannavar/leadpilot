@@ -7,7 +7,7 @@ import {
   createVersionCatalog,
   type ExtensionActors,
   type VersionCatalog,
-} from "./fixtures/catalogo-extensoes";
+} from "./fixtures/catalog-extensions";
 
 const expect = expectBase.configure({ timeout: 20_000 });
 

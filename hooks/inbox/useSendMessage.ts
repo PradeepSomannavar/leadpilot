@@ -5,7 +5,7 @@ import { apiClient } from "@/lib/api/client";
 import { randomId } from "@/lib/random-id";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import type { Message } from "@/lib/types/messaging";
-import { MEDIA_TIMEOUT_CAP_MS } from "@/lib/waha/teto-de-midia";
+import { MEDIA_TIMEOUT_CAP_MS } from "@/lib/waha/media-cap";
 
 interface SendArgs {
   conversation_id: string;

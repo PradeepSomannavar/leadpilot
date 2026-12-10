@@ -19,7 +19,7 @@ import { translate } from "@/lib/i18n/dicionario";
 import { translatePlanLimit } from "@/lib/billing/limits";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { decryptWebhookSecret, encryptWebhookSecret } from "@/lib/webhooks/secrets";
-import { installationPublicBase } from "@/lib/webhooks/url-publica";
+import { installationPublicBase } from "@/lib/webhooks/public-url";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

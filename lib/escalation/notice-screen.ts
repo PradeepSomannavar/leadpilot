@@ -7,7 +7,7 @@ import { readPacingState } from "@/lib/agent-engine/pacing/ledger-supabase";
 import { warmupCapFor } from "@/lib/agent-engine/pacing/engine";
 import { logger } from "@/lib/logger";
 
-import { agentNames } from "@/lib/users/nome-do-atendente";
+import { agentNames } from "@/lib/users/attendant-name";
 
 import { mask } from "./notice-on-support";
 import { noticeDestinationMode } from "./notice-destination";

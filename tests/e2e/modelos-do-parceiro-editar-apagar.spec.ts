@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { expect, test, type Page } from "./helpers/test";
 import { createClient } from "@supabase/supabase-js";
 
-import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../../scripts/lib/test-env";
 import { generateTotp, msUntilNextTotpWindow } from "./utils/totp";
 
 const PORT = 3998;

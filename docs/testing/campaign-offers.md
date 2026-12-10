@@ -22,7 +22,7 @@ seed agent are not replaced. Measured on 11/07/2026 in a new installation of
 baseline: the entire case took 14.1s, versus 5.4 to 6.0s before this section. Lists,
 CI ceilings, workers and retries remain intact.
 
-The `tests/e2e/helpers/ofertas-no-turno.ts` helper persists the raw synthetic text,
+The `tests/e2e/helpers/offers-in-turn.ts` helper persists the raw synthetic text,
 executes the normal inbound (not the preview), acquires only its job and calls the tool
 real directly over the same conversation. The tool has arguments `{}`; your contact
 comes from the trusted context. The controlled provider checks the received context and

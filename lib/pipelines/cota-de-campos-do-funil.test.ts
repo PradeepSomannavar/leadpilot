@@ -9,7 +9,7 @@ import {
 import {
   MAX_PIPELINE_FIELDS,
   withNewField,
-} from "@/lib/webhooks/campo-da-captacao";
+} from "@/lib/webhooks/lead-capture-field";
 
 
 function ofDeal(quantity: number, prefix = "n"): CustomFieldDef[] {

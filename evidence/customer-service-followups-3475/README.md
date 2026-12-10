@@ -70,7 +70,7 @@ The paths below start from the repository root. Each capture has a stated role; 
 
 ## Play and end
 
-The base runner is at `tests/qa/provar-atendimento-followups-3475.ts` with example manifest and contract alongside. [Manifesto for this execution](manifesto-sintetico.json) only contains IDs and variable names, without passwords/tokens. The auxiliary receiver and runner used in the real engine are as textual sources in `bancada/`; runner imports start from `scripts/qa/` in the served tree. They are not an installer nor do they open other services.
+The base runner is at `tests/qa/verify-customer-service-followups-3475.ts` with example manifest and contract alongside. [Manifesto for this execution](manifesto-sintetico.json) only contains IDs and variable names, without passwords/tokens. The auxiliary receiver and runner used in the real engine are as textual sources in `bancada/`; runner imports start from `scripts/qa/` in the served tree. They are not an installer nor do they open other services.
 
 [Released feature milestone](bancada/recursos-liberados.json): app, receivers, Supabase, Redis, network and exclusive volumes closed/removed by IDs/exact project. No remaining listener/container/own volume; seven course containers remained active. There was no local Docker, prune, global context switching, copying/reading of .env or actual client data. The session with synthetic environment in process has been terminated.
 

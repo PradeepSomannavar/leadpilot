@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { sql } from "./psql-transporte";
+import { sql } from "./psql-transport";
 
 const ORG = randomUUID();
 const ORG_B = randomUUID();

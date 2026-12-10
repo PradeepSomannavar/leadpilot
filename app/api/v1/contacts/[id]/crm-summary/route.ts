@@ -12,7 +12,7 @@ import { pipelineShortcuts } from "@/lib/leads/card-shortcuts";
 import { pipelineFields, fieldsByScope, settingsDoEmbed } from "@/lib/leads/pipeline-fields";
 import { pipelineReasons } from "@/lib/leads/pipeline-loss-reasons";
 import { createClient } from "@/lib/supabase/server";
-import { agentNames } from "@/lib/users/nome-do-atendente";
+import { agentNames } from "@/lib/users/attendant-name";
 import { offerRejectionStatus } from "@/lib/lgpd/not-interested";
 
 export const dynamic = "force-dynamic";

@@ -5,7 +5,7 @@ import {
   monthFromKey,
   gridMonth,
   nextMonth,
-} from "../e2e/helpers/agenda-mes-com-vaga";
+} from "../e2e/helpers/calendar-month-with-slot";
 
 describe("month that the mini-calendar is drawing", () => {
   it("October 2026 starts on the grid on 9/27, and the month on screen is OCTOBER", () => {

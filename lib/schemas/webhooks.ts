@@ -1,6 +1,6 @@
 /** Zod schemas for webhook-sources e automation-rules (feature Webhooks, Task 12). */
 import { z } from "zod";
-import { webhookFormFieldsSchema } from "@/lib/webhooks/formulario";
+import { webhookFormFieldsSchema } from "@/lib/webhooks/form";
 
 import { SEND_CHOICES } from "@/lib/calendar/choice-in-send";
 import { fieldConditions, conditionsSchema } from "@/lib/automation/conditions";

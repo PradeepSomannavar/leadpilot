@@ -4,7 +4,7 @@ import { sql, writeCountAs } from "./gov-helpers";
 import {
   occupiedSeats, subscribe, billingKey, asServer as asServidor, asUser as asUser, race, createOrganization as createOrg, createPlan as createPlano,
   createUsers as createUsuarios, errorFrom as errorDe, linkInsert, makePlatformAdmin, uuid, value as value, link,
-} from "./cobranca-helpers";
+} from "./billing-helpers";
 
 const P = "c0b00004-0000-4000-8000";
 const org = (n: number) => uuid(P, n);

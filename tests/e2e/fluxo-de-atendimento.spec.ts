@@ -7,11 +7,11 @@ import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "./helpers/test";
 import pg from "pg";
 
-import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/test-env";
 import { ensureScriptQuestion, prepareTurnScript } from "../../lib/agent-engine/agent/script-in-turn";
 import { isModuleEnabled } from "../../lib/installation/modules";
 import { readCredentials, loginAsOwner } from "./helpers/login-admin";
-import { zoomTo } from "./utils/canvas-do-fluxo";
+import { zoomTo } from "./utils/flow-canvas";
 
 const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, { auth: { persistSession: false } });
@@ -27,7 +27,7 @@ function credsWithWebhook(): CredsOfBirth {
   readCredentials();
   let c = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as CredsOfBirth;
   if (!c.nascimento?.webhook_token) {
-    execFileSync("npx", ["tsx", "scripts/seed-e2e-nascimento-do-lead.ts"], { stdio: "inherit" });
+    execFileSync("npx", ["tsx", "scripts/seed-e2e-lead-creation.ts"], { stdio: "inherit" });
     c = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as CredsOfBirth;
   }
   return c;

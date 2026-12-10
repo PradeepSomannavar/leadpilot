@@ -7,7 +7,7 @@
 // Symbol doesn't match across realms); with the real runtime's global File (Node), the
 // roundtrip preserves the zip's exact bytes.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { requestWithSize } from "@/tests/helpers/pedido-com-tamanho";
+import { requestWithSize } from "@/tests/helpers/request-with-size";
 import { NextRequest } from "next/server";
 import { zipSync, strToU8 } from "fflate";
 

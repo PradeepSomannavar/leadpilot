@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_TIME_ZONE, OFFERED_TIME_ZONES, offeredTimeZoneOrDefault } from "@/lib/time/fusos";
+import { DEFAULT_TIME_ZONE, OFFERED_TIME_ZONES, offeredTimeZoneOrDefault } from "@/lib/time/time-zones";
 
 describe("fusoOferecidoOuPadrao", () => {
   it("uses the organization's time zone when it is among those offered", () => {

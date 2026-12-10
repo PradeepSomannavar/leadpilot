@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 
 import { expect as expectBase, test, type Page } from "./helpers/test";
 
-import { createExtensionActors, type ExtensionActors } from "./fixtures/catalogo-extensoes";
+import { createExtensionActors, type ExtensionActors } from "./fixtures/catalog-extensions";
 
 const expect = expectBase.configure({ timeout: 20_000 });
 const EVIDENCE = "evidence/extensoes-portas-novas";

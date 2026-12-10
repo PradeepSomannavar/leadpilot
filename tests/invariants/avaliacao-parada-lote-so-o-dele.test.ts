@@ -6,13 +6,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { applyScheduleFollowup } from "@/lib/agent-engine/agent/schedule-followup";
 import { scheduleCronJob } from "@/lib/agent-engine/cron/scheduler";
 
-import { SCENARIOS, runPhoneNumber } from "../../scripts/lib/avaliacao-parada-apos-envio";
+import { SCENARIOS, runPhoneNumber } from "../../scripts/lib/evaluation-stop-after-send";
 import {
   cancelBatchFollowUps,
   batchSpend,
   CANCELLATION_REASON,
   AGENT_NAME,
-} from "../../scripts/lib/avaliacao-parada-apos-envio-pg";
+} from "../../scripts/lib/evaluation-stop-after-send-pg";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {

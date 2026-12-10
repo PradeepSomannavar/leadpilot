@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { callReasonInPortuguese } from '@/lib/wacalls/motivo-da-chamada';
+import { callReasonInPortuguese } from '@/lib/wacalls/call-reason';
 
 describe("Call reason in Portuguese", () => {
   it.each([

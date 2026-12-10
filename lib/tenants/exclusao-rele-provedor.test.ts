@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { args, fakeDb, operation, type FakeDb, type Chain, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
+import { args, fakeDb, operation, type FakeDb, type Chain, type Answer } from "@/tests/helpers/database-billing-false";
 
 import type { Status } from "@/lib/billing/providers/contract";
 
@@ -48,7 +48,7 @@ vi.mock("@/lib/billing/emails", () => ({ sendNoticeToAdmins: vi.fn() }));
 import { ProviderError } from "@/lib/billing/providers/contract";
 import { logger } from "@/lib/logger";
 
-import { deleteOrganization } from "./exclusao";
+import { deleteOrganization } from "./deletion";
 
 const ORG = "7e0a0000-0000-4000-8000-0000000000ee";
 const ACTOR = "7e0a1111-0000-4000-8000-0000000000ff";

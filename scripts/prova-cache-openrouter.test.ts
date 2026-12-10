@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { readableRow, runProbe } from "./prova-cache-openrouter";
+import { readableRow, runProbe } from "./evidence-cache-openrouter";
 
 
 function importsOf(path: string): string[] {
@@ -80,7 +80,7 @@ async function run(f: typeof fetch) {
 
 describe("the paid OpenRouter cache proof script", () => {
   it("requires only the OpenRouter key, without accessing app env (Supabase) or providers.ts", () => {
-    expect(importsOf("scripts/prova-cache-openrouter.ts").sort()).toEqual([
+    expect(importsOf("scripts/evidence-cache-openrouter.ts").sort()).toEqual([
       "@/lib/agent-engine/edge/llm/cache-da-openrouter",
       "@/lib/agent-engine/edge/llm/stable-prefix",
       "@ai-sdk/openai",

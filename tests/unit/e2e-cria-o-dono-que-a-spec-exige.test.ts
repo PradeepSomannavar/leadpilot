@@ -8,7 +8,7 @@ const ROOT = path.resolve(__dirname, "../..");
 const read = (rel: string): string => fs.readFileSync(path.join(ROOT, rel), "utf8");
 
 const workflow = read(".github/workflows/e2e.yml");
-const gerador = read("scripts/gerar-env-e2e.sh");
+const gerador = read("scripts/generate-e2e-env.sh");
 const spec = read("tests/e2e/vps-fresh-onboarding.spec.ts");
 
 

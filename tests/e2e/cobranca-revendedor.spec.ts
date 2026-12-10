@@ -6,8 +6,8 @@ import { extractAuthConfirmLink, followAccessLink, uniqueEmail, waitForEmail } f
 import {
   subscriptionFor, countAuditEntries, createPerson, db, daysAgo, drainUntil, signIn, organizationState, snapshotKeys,
   hoursAgo, insert, rollBack, restoreKeys, runBillingCron, outputsFor, password, type KeySnapshot,
-} from "./helpers/cobranca";
-import { billingDoublePort, startBillingProvider, type FakeBillingProvider } from "./fixtures/provedor-de-cobranca";
+} from "./helpers/billing";
+import { billingDoublePort, startBillingProvider, type FakeBillingProvider } from "./fixtures/billing-provider";
 
 const suffix = randomUUID().slice(0, 8);
 const EVIDENCE = "evidence/billing-reseller";

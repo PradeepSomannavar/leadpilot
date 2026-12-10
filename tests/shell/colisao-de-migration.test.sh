@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Proof of migration number collision gate (scripts/checar-colisao-de-migration.sh)
+# Proof of migration number collision gate (scripts/check-migration-collisions.sh)
 # in DISPOSABLE and networkless git repositories: each case sets up a local
 # "principal" playing the role of origin/main. Nothing here touches the clone of the rider.
 #
@@ -51,7 +51,7 @@
 set -uo pipefail
 
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-GATE_ORIGEM="$RAIZ/scripts/checar-colisao-de-migration.sh"
+GATE_ORIGEM="$RAIZ/scripts/check-migration-collisions.sh"
 
 falhas=0; casos=0
 ok()   { casos=$((casos+1)); printf '  ✓ %s\n' "$1"; }
@@ -144,7 +144,7 @@ git -C "$principal" add -A && git -C "$principal" commit -q -m "base"
 # runner I/O reading `$principal` — the only repository shared by the whole suite,
 # where `pr_no_principal()` executes `git push` between `clonar()` calls. Not
 # reproduced locally (rare: 1 run in several); use the same defense as
-# `scripts/checar-colisao-de-migration.sh` for another transient failure (PR-head fetch):
+# `scripts/check-migration-collisions.sh` for another transient failure (PR-head fetch):
 # retry before giving up and name the outcome if exhausted — never proceed with a partial
 # clone. Retrying NARROWS the window; it does not close it or prove the cause, and only
 # protects clones passing HERE. A raw `git clone` in another case reopens the flake later
@@ -187,9 +187,9 @@ clonar_ou_falhar() { # $1 = origin, $2 = destination, $3 = optional extra flag
 
 clonar() { # $1 = target (brings the gate UNDER PROOF, the working tree version)
   clonar_ou_falhar "$principal" "$1"
-  mkdir -p "$1/scripts"; cp "$GATE_ORIGEM" "$1/scripts/checar-colisao-de-migration.sh"
+  mkdir -p "$1/scripts"; cp "$GATE_ORIGEM" "$1/scripts/check-migration-collisions.sh"
 }
-gate() { ( cd "$1" && bash scripts/checar-colisao-de-migration.sh "${2:-origin/main}" 2>&1 ); }
+gate() { ( cd "$1" && bash scripts/check-migration-collisions.sh "${2:-origin/main}" 2>&1 ); }
 migrar() { printf 'select 9;\n' > "$1/supabase/migrations/$2"; }
 commit() { git -C "$1" add -A >/dev/null && git -C "$1" commit -q -m "$2"; }
 
@@ -271,7 +271,7 @@ printf 'select 1;\n' > "$principal2/supabase/migrations/20260101120000_0270_um.s
 printf 'select 2;\n' > "$principal2/supabase/migrations/20260102090000_0270_dois.sql"
 git -C "$principal2" add -A && git -C "$principal2" commit -q -m "base com divida herdada"
 c="$TMP/c8"; clonar_ou_falhar "$principal2" "$c"
-mkdir -p "$c/scripts"; cp "$GATE_ORIGEM" "$c/scripts/checar-colisao-de-migration.sh"
+mkdir -p "$c/scripts"; cp "$GATE_ORIGEM" "$c/scripts/check-migration-collisions.sh"
 git -C "$c" switch -q -c fix/livre
 migrar "$c" "20260916180000_0271_livre.sql"; commit "$c" "migration livre com dívida antiga na base"
 saida="$(gate "$c")"; code=$?
@@ -376,7 +376,7 @@ pr_no_principal() { # $1 = PR number, $2 = name of the migration that his head c
   [ "$push_ok" = 1 ] || { echo "pr_no_principal: push para refs/pull/$1/head falhou 3x" >&2; exit 90; }
 }
 gate_prs() { # $1 = PRs open gh fake list, $2 = clone
-  ( export FAKE_GH_PRS="$1"; cd "$2" && bash scripts/checar-colisao-de-migration.sh origin/main 2>&1 )
+  ( export FAKE_GH_PRS="$1"; cd "$2" && bash scripts/check-migration-collisions.sh origin/main 2>&1 )
 }
 pr_no_principal 7 "20260917100000_0276_do_fork.sql"
 pr_no_principal 9 "20260917120000_0400_abandonado.sql"
@@ -527,7 +527,7 @@ c="$TMP/c27"; clonar_ou_falhar "$fork_repo" "$c"
 git -C "$c" config remote.origin.url "https://github.com/contrib/DeskcommCRM.git"
 git -C "$c" config "url.$fork_repo.insteadOf" "https://github.com/contrib/DeskcommCRM.git"
 git -C "$c" config "url.$principal.insteadOf" "https://github.com/up/DeskcommCRM.git"
-mkdir -p "$c/scripts"; cp "$GATE_ORIGEM" "$c/scripts/checar-colisao-de-migration.sh"
+mkdir -p "$c/scripts"; cp "$GATE_ORIGEM" "$c/scripts/check-migration-collisions.sh"
 git -C "$c" switch -q -c fix/pr
 migrar "$c" "20260917220000_0276_meu.sql"; commit "$c" "PR com o 0276 que o #7 do pai também tem"
 export FAKE_GH_PAI="up/DeskcommCRM"; saida="$(gate_prs "7" "$c")"; code=$?; unset FAKE_GH_PAI

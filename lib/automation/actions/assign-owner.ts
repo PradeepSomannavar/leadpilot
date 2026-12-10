@@ -11,7 +11,7 @@ import {
   type DestinationDeal,
 } from "@/lib/automation/assign-destination";
 import { resolveOwnerPatch } from "@/lib/leads/owner-patch";
-import { memberLabel } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/attendant-label";
 
 
 type RotationOutcome =

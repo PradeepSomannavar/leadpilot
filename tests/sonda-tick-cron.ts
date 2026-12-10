@@ -2,7 +2,7 @@
 import pg from "pg";
 
 import { tickCron } from "@/lib/agent-engine/cron/scheduler";
-import { loadEnvLocal } from "../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../scripts/lib/test-env";
 
 const env = loadEnvLocal();
 

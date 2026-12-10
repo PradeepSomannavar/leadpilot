@@ -5,10 +5,10 @@ import { isBlueReadReceipt } from "../support/waha-visto-azul";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { test, expect, type Page, type TestInfo } from "./helpers/test";
-import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/test-env";
 import { reconcileAppointment } from "../../lib/calendar/google/sync-executor";
 import { createMeetDeliveryHandler } from "../../lib/agent-engine/agent/meet-delivery";
-import { chooseRenderedDay, goToNextWeek } from "./helpers/agenda-semana-integra";
+import { chooseRenderedDay, goToNextWeek } from "./helpers/calendar-week-integrates";
 
 const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, {

@@ -25,7 +25,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { enabledModules } from "@/lib/installation/modules";
 import { enabledCapabilities } from "@/lib/organization/capabilities";
-import { isTelephonyInUse } from "@/lib/telephony/em-uso";
+import { isTelephonyInUse } from "@/lib/telephony/in-usage";
 import { isOperating } from "@/lib/organization/operante";
 import {
   ImpersonateBanner,
@@ -38,7 +38,7 @@ import { logger } from "@/lib/logger";
 import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
 import { listDisconnectedConnections, type DisconnectedConnection } from "@/lib/channels/health";
 import { VoiceCallProvider } from "@/components/voice/VoiceCallContext";
-import { FooterOccupancyProvider } from "@/lib/ui/rodape-ocupado";
+import { FooterOccupancyProvider } from "@/lib/ui/footer-busy";
 import { wasAccessRevoked } from "@/lib/auth/revoked-membership";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {

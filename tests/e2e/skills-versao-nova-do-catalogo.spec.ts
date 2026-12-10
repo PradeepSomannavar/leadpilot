@@ -37,7 +37,7 @@ interface Creds {
 function seed(): Creds {
   const p = path.join(ROOT, ".e2e-creds.json");
   if (!fs.existsSync(p)) throw new Error("`.e2e-creds.json` ausente — rode `scripts/seed-e2e-credentials.ts`");
-  execFileSync(path.join(ROOT, "node_modules", ".bin", "tsx"), ["scripts/seed-e2e-skill-versao-nova.ts"], {
+  execFileSync(path.join(ROOT, "node_modules", ".bin", "tsx"), ["scripts/seed-e2e-skill-new-version.ts"], {
     stdio: "inherit",
     cwd: ROOT,
     env: process.env,

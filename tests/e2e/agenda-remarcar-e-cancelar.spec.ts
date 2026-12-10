@@ -4,7 +4,7 @@ import * as path from "node:path";
 
 import { test, expect } from "./helpers/test";
 
-import { chooseRenderedDay, goToNextWeek } from "./helpers/agenda-semana-integra";
+import { chooseRenderedDay, goToNextWeek } from "./helpers/calendar-week-integrates";
 
 const root = path.resolve(__dirname, "../..");
 
@@ -19,7 +19,7 @@ function readcredentials(): credentials {
   if (!fs.existsSync(p)) throw new Error("`.e2e-creds.json` ausente — rode `scripts/seed-e2e-credentials.ts`");
   let c = JSON.parse(fs.readFileSync(p, "utf8")) as credentials;
   if (!c.agenda) {
-    execFileSync("npx", ["tsx", "scripts/seed-e2e-agenda.ts"], { stdio: "inherit" });
+    execFileSync("npx", ["tsx", "scripts/seed-e2e-calendar.ts"], { stdio: "inherit" });
     c = JSON.parse(fs.readFileSync(p, "utf8")) as credentials;
   }
   if (!c.agenda) throw new Error("seed-e2e-agenda não gravou o bloco `agenda`");

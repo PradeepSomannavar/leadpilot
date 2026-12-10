@@ -267,12 +267,12 @@ describe("alarm to supervisor", () => {
 describe("data.json and access PDF", () => {
   it("Brazil: data.json is the same as before, without `lei_rotulo` or `fuso` — apart from the two keys from doc 110", async () => {
     const { vazio: empty, cheio: full } = await dataJson(null, "America/Sao_Paulo");
-    expect(howRecorded(empty)).toBe(fixture("data-vazio.json"));
-    expect(howRecorded(withoutKeysDoDoc110(full))).toBe(fixture("data-cheio.json"));
+    expect(howRecorded(empty)).toBe(fixture("empty-date.json"));
+    expect(howRecorded(withoutKeysDoDoc110(full))).toBe(fixture("date-full.json"));
 
     expect(full.messages_completas).toEqual([]);
     expect(full.secoes_no_limite).toEqual([]);
-    const gravadas = Object.keys(JSON.parse(fixture("data-cheio.json")));
+    const gravadas = Object.keys(JSON.parse(fixture("date-full.json")));
     expect(Object.keys(JSON.parse(howRecorded(full))).filter((k) => !gravadas.includes(k))).toEqual([
       "messages_completas",
       "secoes_no_limite",
@@ -296,13 +296,13 @@ describe("data.json and access PDF", () => {
 
 
     const { cheio: full } = await dataJson(null, "America/Sao_Paulo");
-    expect(pdfOf(full).join("\u0001")).toBe(fixture("pdf-textos.txt"));
+    expect(pdfOf(full).join("\u0001")).toBe(fixture("pdf-text.txt"));
   });
 
   it("Brazil: CPF informed in the conversation is masked (#2341) and the signature notice appears as before", async () => {
     const { cheio: full } = await dataJson(null, "America/Sao_Paulo");
     const pdf = pdfOf(full, { contato: { cpf_informado_na_conversa: true }, unsignedWarning: true });
-    expect(pdf.join("\u0001")).toBe(fixture("pdf-textos-cpf-da-conversa-e-aviso.txt"));
+    expect(pdf.join("\u0001")).toBe(fixture("pdf-text-cpf-of-the-conversation-and-notice.txt"));
   });
 
   it("Portugal: the CPF that came from the conversation is called CPF, not NIF", async () => {
@@ -330,7 +330,7 @@ describe("data.json and access PDF", () => {
     expect(full.lei_citada).toBe("RGPD art. 15.º (Regulamento (UE) 2016/679)");
     expect(full.documento_rotulo).toBe("NIF");
     const { cheio: withoutCountry } = await dataJson("BR", "America/Sao_Paulo");
-    expect(howRecorded(withoutKeysDoDoc110(withoutCountry))).toBe(fixture("data-cheio.json"));
+    expect(howRecorded(withoutKeysDoDoc110(withoutCountry))).toBe(fixture("date-full.json"));
   });
 
   it("the worker reads the country once and passes the same profile to the collector and email", () => {

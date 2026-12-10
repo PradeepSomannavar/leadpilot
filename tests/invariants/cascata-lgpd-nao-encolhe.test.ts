@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { sql } from "./psql-transporte";
+import { sql } from "./psql-transport";
 
 const TABLES_IN_CASCATA = [
   "campaign_recipients",

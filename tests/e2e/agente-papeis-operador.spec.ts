@@ -13,7 +13,7 @@ test.use({ locale: "pt-BR" });
 test.describe.configure({ timeout: 240_000 });
 
 test.beforeAll(() => {
-  execFileSync("npx", ["tsx", "scripts/seed-e2e-capacidades.ts"], { stdio: "inherit" });
+  execFileSync("npx", ["tsx", "scripts/seed-e2e-capabilities.ts"], { stdio: "inherit" });
   credentials = readCredentials();
 });
 
@@ -37,7 +37,7 @@ function agentOfTeste(): string {
   if (id === undefined || id === "") {
     throw new Error(
       "`.e2e-creds.json` sem `capacidades.agent_id` — o beforeAll deveria ter semeado. " +
-        "Rode `pnpm exec tsx scripts/seed-e2e-capacidades.ts` com o ambiente do e2e.",
+        "Rode `pnpm exec tsx scripts/seed-e2e-capabilities.ts` com o ambiente do e2e.",
     );
   }
   return id;

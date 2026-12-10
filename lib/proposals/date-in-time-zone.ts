@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { partsInTimeZone } from "@/lib/calendar/time-zone";
-import { isUsableTimeZone } from "@/lib/time/fusos";
+import { isUsableTimeZone } from "@/lib/time/time-zones";
 
 const twoDigits = (n: number): string => String(n).padStart(2, "0");
 

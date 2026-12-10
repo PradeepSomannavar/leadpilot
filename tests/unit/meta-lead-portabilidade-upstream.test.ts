@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { extractMetaAttribution } from "@/lib/channels/official-ad-attribution";
-import { extractWahaAttribution } from "@/lib/waha/atribuicao-de-anuncio";
+import { extractWahaAttribution } from "@/lib/waha/ad-attribution";
 import { buildClonePayload } from "@/lib/leads/clonar-for-pipeline";
 import { buildContext } from "@/lib/automation/engine";
 import type { EventRow } from "@/lib/event-log/dispatcher";

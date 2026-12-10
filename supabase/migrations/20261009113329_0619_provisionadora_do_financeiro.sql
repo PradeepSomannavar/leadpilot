@@ -19,7 +19,7 @@
 --     `%I`, dentro da transação do recibo;
 --   * `supabase/baseline.sql:33182` — `fn_reaplicar_modulos_instalados` a
 --     chama a cada atualização e suspende o módulo se ela falhar (D6);
---   * `tests/invariants/molde-de-provisionadora.ts` — o molde, que cobra a
+--   * `tests/invariants/provisionadora-template.ts` — o molde, que cobra a
 --     forma e o EFEITO.
 -- Só a PEÇA não existia. Esta migration é a peça.
 --

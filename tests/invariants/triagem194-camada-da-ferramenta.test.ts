@@ -4,7 +4,7 @@ import pg from "pg";
 import { crmGetLead, crmUpdateLead } from "@/lib/mcp/tools/leads";
 import type { McpContext } from "@/lib/mcp/types";
 
-import { pgAsSupabase } from "../pg-como-supabase";
+import { pgAsSupabase } from "../pg-as-supabase";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) throw new Error("TEST_DB_CONTAINER not set");

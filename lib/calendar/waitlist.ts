@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { scheduleWindowSchema, type ScheduleWindow } from "@/lib/schemas/routing";
-import { localLabel } from "@/lib/time/agora";
+import { localLabel } from "@/lib/time/now";
 
 import { localDayOfWeek, partsInTimeZone } from "./time-zone";
 

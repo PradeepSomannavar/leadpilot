@@ -3,7 +3,7 @@ import pg from "pg";
 
 import { entryPipeline, ensureConversationLead } from "@/lib/leads/lead-creation";
 
-import { pgAsSupabase } from "../pg-como-supabase";
+import { pgAsSupabase } from "../pg-as-supabase";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {

@@ -81,7 +81,7 @@ async function resolveAuthors(
     .filter((v): v is string => typeof v === "string" && v.length > 0);
   if (ids.length === 0) return {};
 
-  const { agentNames: attendantNames } = await import("@/lib/users/nome-do-atendente");
+  const { agentNames: attendantNames } = await import("@/lib/users/attendant-name");
   const names = await attendantNames(orgId, ids);
   const authors: Record<string, string> = {};
   for (const [id, name] of names) if (name && name.trim() !== "") authors[id] = name;

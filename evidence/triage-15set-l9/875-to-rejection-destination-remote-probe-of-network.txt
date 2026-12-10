@@ -1,5 +1,5 @@
 # #875 (a) — seed contra URL remota fictícia, SEM --permitir-remoto (cwd: worktree qa-l9, sem .env.local)
-# comando: env -i PATH HOME NEXT_PUBLIC_SUPABASE_URL=https://exemplo-remoto.invalid SUPABASE_SERVICE_ROLE_KEY=chave-ficticia NODE_OPTIONS=--require sonda-rede.cjs pnpm exec tsx scripts/seed-automacoes-e-followups.ts
+# comando: env -i PATH HOME NEXT_PUBLIC_SUPABASE_URL=https://exemplo-remoto.invalid SUPABASE_SERVICE_ROLE_KEY=chave-ficticia NODE_OPTIONS=--require sonda-rede.cjs pnpm exec tsx scripts/seed-automations-and-followups.ts
 # exit=2
 ## saída
 [seed-automacoes-e-followups] ⚠️  DESTINO MISTO — a API vai para REMOTO (https://exemplo-remoto.invalid) e o Postgres para LOCAL ((vazio)). Quem abre pg.Pool escreve no SEGUNDO. (origem: ambiente)
@@ -19,7 +19,7 @@
 # exit=1
 ## saída (início)
 [seed-automacoes-e-followups] ⚠️  DESTINO MISTO — a API vai para REMOTO (https://exemplo-remoto.invalid) e o Postgres para LOCAL ((vazio)). Quem abre pg.Pool escreve no SEGUNDO. (origem: ambiente)
-[seed] sem crm_vivo em .e2e-creds.json — a regra de aniversário fica de fora (rode scripts/seed-crm-vivo.ts antes para tê-la).
+[seed] sem crm_vivo em .e2e-creds.json — a regra de aniversário fica de fora (rode scripts/seed-crm-live.ts antes para tê-la).
 ❌ Seed de automações e follow-ups falhou: Error: regra "Lead VIP ganha prioridade e cai com o gerente": TypeError: fetch failed
     at semearAutomacoes (/Users/rafaelmelgaco/wt/qa-l9/scripts/seed-automacoes-e-followups.ts:140:22)
     at process.processTicksAndRejections (node:internal/process/task_queues:103:5)

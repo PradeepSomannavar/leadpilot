@@ -263,7 +263,7 @@ vi.mock("@/lib/channels/contact-by-phone", () => ({
   },
 }));
 
-vi.mock("@/lib/webhooks/captacao", async (original) => ({
+vi.mock("@/lib/webhooks/lead-capture", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   recordLeadCapture: vi.fn(async () => undefined),
 }));

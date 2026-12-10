@@ -216,11 +216,11 @@ at the no agent prompt.
 | Ask | Where | What is |
 |---|---|---|
 | Source | `.agents/skills/<nome>/SKILL.md` — 7 skills, 42 files (`find .agents/skills -type f \| wc -l` → 42) | open standard Agent Skills; frontmatter `name` + `description` (+ `metadata` free) |
-| Espelho | `.claude/skills/<nome>/` — as mesmas 7 | gerado por `pnpm skills:sync` (`scripts/sincronizar-skills.ts`, `package.json:33`) |
+| Espelho | `.claude/skills/<nome>/` — as mesmas 7 | gerado por `pnpm skills:sync` (`scripts/sync-skills.ts`, `package.json:33`) |
 | Portable shape | `.agents/skills/<nome>/agents/openai.yaml` — 1 per skill | (`diff -rq` shows that the mirror `.claude/` **doesn't** take the folder `agents/`) |
 | Gate | `tests/unit/skills-embutidas.test.ts` (229 lines) | fails divergent mirror, skill hidden by `.gitignore`, non-standard frontmatter, budget of 8,000 Codex characters and skill inside the image Docker |
 | Registration | `.agents/rules/deskcomm-guides.md` (`trigger: always_on`) | the "when to use each tab" table |
-| **Distribution** | **`scripts/instalar-guias.sh`** (280 lines) + `tests/shell/instalar-guias.test.sh` (21 cases) | `curl -fsSL …/scripts/instalar-guias.sh \| bash` maintains a **sparse clone of `main` in `~/.deskcomm/guias`** and links each `deskcomm-*` by symbolic link in `~/.claude/skills`, `~/.agents/skills` and `~/.gemini/config/skills` |
+| **Distribution** | **`scripts/install-guides.sh`** (280 lines) + `tests/shell/instalar-guias.test.sh` (21 cases) | `curl -fsSL …/scripts/instalar-guias.sh \| bash` maintains a **sparse clone of `main` in `~/.deskcomm/guias`** and links each `deskcomm-*` by symbolic link in `~/.claude/skills`, `~/.agents/skills` and `~/.gemini/config/skills` |
 
 **This is the most reusable find in the inventory.** There already exists, proven by shell testing, a channel of
 distribution of project artifacts to the user's machine, with: no artifact overwriting
@@ -231,7 +231,7 @@ deletes what it created, and copy fallback where there is no symbolic link. A ne
 **What this requires:** new skill requires (a) folder in `.agents/skills/`, (b) `pnpm skills:sync` to
 the mirror, (c) line at `.agents/rules/deskcomm-guides.md`, (d) fit the budget of 8 000
 added description characters, (and) the `--help` of `instalar-guias.sh` cites the guides **by name**
-(`scripts/instalar-guias.sh:7-9`) — adding one without updating there leaves the text lying.
+(`scripts/install-guides.sh:7-9`) — adding one without updating there leaves the text lying.
 
 **INFERRED:** `.agents/rules/deskcomm-guides.md:6`'s prose says *"guides for five situations"* and
 lists 5 bullets + 2 at the end (7 skills on the disc). A new extension skill makes this "five" a
@@ -394,7 +394,7 @@ column says "does not exist".
 | **1b. Download count on the storefront** | **Does not exist** — `grep -rnwiE "rating\|avaliacao\|review\|download_count\|downloads\|install_count"` over the entire feature returns **1 line, and is a comment** (`components/extensions/ExtensionsManager.test.tsx:1334`) | Catalog server (separate process, SQLite — spec :98), **never** to VPS | DEC-004 §3: metric with published method; "downloads are not active users" printed on the panel |
 | **1c. Reviews / stars** | **Does not exist** (same command as above) | Catalog server + moderation | Non-neg. **11** (do not promise evaluations before the test) + DEC-004 §1 |
 | **1d. Rich page/description of each extension** | **Impossible with the current contract**: `ExtensionManifest` has no homepage, repository, author, screenshot, tags, changelog or README (`lib/extensions/manifest.ts:29-57`) | `lib/extensions/manifest.ts` (schema `.strict()`), `CatalogEntry`, the migration (persisted manifest is revalidated) and **all existing installation** | Non-neg. **6** (pointer exchange with precondition) + migrations doctrine (triple) |
-| **2. Doctrine + built-in skill that teaches how to create extension** | 7 skills in `.agents/skills/`; `deskcomm-contribuir` is the template (`references/` + `scripts/` + `agents/openai.yaml`); doctrine already written in `docs/doctrine/extensions.md` | `.agents/skills/<nova>/SKILL.md`; `pnpm skills:sync`; `.agents/rules/deskcomm-guides.md`; `tests/unit/skills-embutidas.test.ts` (budget of 8,000 characters); `scripts/instalar-guias.sh` (the `--help` nominates the guides) | DoD 16 (the rules' "five situations" becomes an unsuccessful statement) |
+| **2. Doctrine + built-in skill that teaches how to create extension** | 7 skills in `.agents/skills/`; `deskcomm-contribuir` is the template (`references/` + `scripts/` + `agents/openai.yaml`); doctrine already written in `docs/doctrine/extensions.md` | `.agents/skills/<nova>/SKILL.md`; `pnpm skills:sync`; `.agents/rules/deskcomm-guides.md`; `tests/unit/skills-embutidas.test.ts` (budget of 8,000 characters); `scripts/install-guides.sh` (the `--help` nominates the guides) | DoD 16 (the rules' "five situations" becomes an unsuccessful statement) |
 | **2a. Redirect PR-in-core contributor to extension** | `triage/TRIAGEM.md:137` (2-bis) already classifies; `deskcomm-contribuir` is "the triage mirror" | `triage/TRIAGEM.md` §2-bis **e** `docs/doctrine/extensions.md` (the table is duplicated — changing one without the other causes them to diverge) | DoD 18 |
 | **2b. An SDK / package creation kit** | **Does not exist.** The only authoring artifact is the JSON of the manifest | — | Non-neg. **11** prohibits **announcing** SDK before the test |
 | **3. Excellent install/activate/use journey for laymen** | Implemented and proven: `ExtensionsManager.tsx`, `InstalledExtensionCard.tsx`, `ExtensionOperations.tsx`, `ExtensionGuide.tsx`; E2E `tests/e2e/extensoes-declarativas.spec.ts`, `extensoes-recuperacao.spec.ts`, `extensoes-versao.spec.ts` (J25/J26) | These components + `docs/testing/user-journey-map.md` (new journey) + visual evidence | DoD 12 (fresh bench from `baseline.sql`, missing optional envs) |
@@ -461,7 +461,7 @@ of this repository** and the doctrine says that what is valid for PR is the law 
 Where I quote "PROG-017 §11" I am repeating the doctrinal pointer, not the content.
 9. **I didn't check the protection branch.** I repeat `CLAUDE.md`'s list; the command that measures it is
    `gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")'`.
-10. **I haven't read `scripts/sincronizar-skills.ts` nor `scripts/bundled-skills/espelho.ts`.** I described the
+10. **I haven't read `scripts/sync-skills.ts` nor `scripts/bundled-skills/espelho.ts`.** I described the
 mirror by the test header and `diff -rq` of a single skill.
 11. **I didn't measure the stock of `.changes/`** (I only saw that the directory exists and has fragments), nor did I run it
     `pnpm release:conferir`.

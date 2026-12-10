@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { systemBinaries, SYSTEM_BINARIES } from "../helpers/path-hermetico-do-preparo";
+import { systemBinaries, SYSTEM_BINARIES } from "../helpers/path-preparation-hermetico";
 
 const AND_2_AND = path.resolve(__dirname, "../../.github/workflows/e2e.yml");
 

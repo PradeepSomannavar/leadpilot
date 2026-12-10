@@ -5,7 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 
 import { PROVIDER_WHERE_NUMBER_IS_CONNECTION as QR } from "@/lib/channels/capabilities";
-import { fakeDb, filters } from "@/tests/helpers/banco-falso-da-cobranca";
+import { fakeDb, filters } from "@/tests/helpers/database-billing-false";
 
 import { planOverage, readOrganizationUsage } from "./usage";
 

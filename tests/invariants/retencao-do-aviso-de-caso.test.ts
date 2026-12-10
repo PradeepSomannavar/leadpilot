@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { sql } from "./psql-transporte";
+import { sql } from "./psql-transport";
 
 const ORG = "02920002-0000-4000-8000-000000000001";
 const SESSION = "02920002-2222-4000-8000-000000000001";

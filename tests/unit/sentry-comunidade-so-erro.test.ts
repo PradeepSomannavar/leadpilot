@@ -144,7 +144,7 @@ describe("client init honors policy", () => {
 describe("the suite environment turns off telemetry", () => {
   it("the .env.e2e generator writes SENTRY_DSN=off", () => {
     const gerador = readFileSync(
-      path.join(process.cwd(), "scripts/gerar-env-e2e.sh"),
+      path.join(process.cwd(), "scripts/generate-e2e-env.sh"),
       "utf8",
     );
     expect(

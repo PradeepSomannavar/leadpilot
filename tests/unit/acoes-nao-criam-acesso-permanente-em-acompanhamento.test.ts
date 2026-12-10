@@ -52,7 +52,7 @@ vi.mock("@/lib/auth/server", () => ({
   }),
   resolveActiveOrg: async () => ({ orgId: ORG, name: "Business", role: "admin" }),
 }));
-vi.mock("@/lib/team/convites", () => ({
+vi.mock("@/lib/team/invitations", () => ({
   issueInvitation: async () => {
     state.emitidos += 1;
     return { email_dispatched: true, accept_url: "https://exemplo.invalid/aceite" };

@@ -2689,7 +2689,7 @@
         {
           "origem": "cetico--equipe.json",
           "indice": 2,
-          "texto": "\"Copiar link\" de um convite Expirado copia um link já vencido. A rota devolve accept_url também para convite expirado (app/api/v1/team/invites/route.ts:50; lib/team/convite-status.ts:25-28), e o link é reassinado com o expires_at antigo (lib/team/convites.ts:63-75). A tela oferece o botão nos dois lugares (TeamInvitesClient.tsx:147, 204). Ou o link sai só para Pendente, ou o botão em Expirado passa a reenviar antes de copiar."
+          "texto": "\"Copiar link\" de um convite Expirado copia um link já vencido. A rota devolve accept_url também para convite expirado (app/api/v1/team/invites/route.ts:50; lib/team/invitation-status.ts:25-28), e o link é reassinado com o expires_at antigo (lib/team/invitations.ts:63-75). A tela oferece o botão nos dois lugares (TeamInvitesClient.tsx:147, 204). Ou o link sai só para Pendente, ou o botão em Expirado passa a reenviar antes de copiar."
         }
       ],
       "anterior": null,
@@ -2698,8 +2698,8 @@
       "referencias": [
         "(TeamInvitesClient.tsx:147,",
         "(app/api/v1/team/invites/route.ts:50",
-        "(lib/team/convites.ts:63-75",
-        "lib/team/convite-status.ts:25-28"
+        "(lib/team/invitations.ts:63-75",
+        "lib/team/invitation-status.ts:25-28"
       ]
     },
     {
@@ -3792,7 +3792,7 @@
         {
           "origem": "cetico--perfil.json",
           "indice": 2,
-          "texto": "O fuso aparece pelo código técnico ('America/Sao_Paulo') no Perfil (app/app/settings/profile/_form.tsx:27,119-123) e na Organização (app/app/settings/tenant/_form.tsx:119-123), embora lib/time/fusos.ts:33+ já tenha o nome legível ('São Paulo (Brasil)'). Correção: mostrar f.rotulo no SelectItem."
+          "texto": "O fuso aparece pelo código técnico ('America/Sao_Paulo') no Perfil (app/app/settings/profile/_form.tsx:27,119-123) e na Organização (app/app/settings/tenant/_form.tsx:119-123), embora lib/time/time-zones.ts:33+ já tenha o nome legível ('São Paulo (Brasil)'). Correção: mostrar f.rotulo no SelectItem."
         }
       ],
       "anterior": null,
@@ -3801,7 +3801,7 @@
       "referencias": [
         "(app/app/settings/profile/_form.tsx:27,119-123",
         "(app/app/settings/tenant/_form.tsx:119-123",
-        "lib/time/fusos.ts:33"
+        "lib/time/time-zones.ts:33"
       ]
     },
     {
@@ -4471,7 +4471,7 @@
         {
           "origem": "cetico--trunk-sip.json",
           "indice": 0,
-          "texto": "Trunk SIP: salvar uma alteração com a senha em branco sempre falha, apesar do texto cinza 'Deixe em branco para manter a atual' (app/app/settings/voip-trunk/_client.tsx:187). O cliente omite password (_client.tsx:97), guardarTrunk faz um upsert sem as colunas de senha (lib/voip/guardar-trunk.ts:82-84), e password_encrypted/password_iv/password_tag/password_last4 são NOT NULL sem default (supabase/baseline.sql:33334-33337). No Postgres, o NOT NULL do INSERT é checado antes do ON CONFLICT, então a escrita é barrada e a rota devolve 500 internal_error (app/api/v1/voip/trunk/route.ts:98). Correção na causa: quando a linha já existe e não veio senha, usar UPDATE (.update(camposComuns).eq('organization_id', orgId)) em vez de upsert. Efeito colateral: o ramo '(senha não alterada nesta sessão — use a já configurada)' do bloco (_client.tsx:125) nunca é alcançado."
+          "texto": "Trunk SIP: salvar uma alteração com a senha em branco sempre falha, apesar do texto cinza 'Deixe em branco para manter a atual' (app/app/settings/voip-trunk/_client.tsx:187). O cliente omite password (_client.tsx:97), guardarTrunk faz um upsert sem as colunas de senha (lib/voip/store-trunk.ts:82-84), e password_encrypted/password_iv/password_tag/password_last4 são NOT NULL sem default (supabase/baseline.sql:33334-33337). No Postgres, o NOT NULL do INSERT é checado antes do ON CONFLICT, então a escrita é barrada e a rota devolve 500 internal_error (app/api/v1/voip/trunk/route.ts:98). Correção na causa: quando a linha já existe e não veio senha, usar UPDATE (.update(camposComuns).eq('organization_id', orgId)) em vez de upsert. Efeito colateral: o ramo '(senha não alterada nesta sessão — use a já configurada)' do bloco (_client.tsx:125) nunca é alcançado."
         },
         {
           "origem": "cetico--trunk-sip.json",
@@ -4492,7 +4492,7 @@
         "(_client.tsx:97",
         "(app/api/v1/voip/trunk/route.ts:98",
         "(app/app/settings/voip-trunk/_client.tsx:187",
-        "(lib/voip/guardar-trunk.ts:82-84",
+        "(lib/voip/store-trunk.ts:82-84",
         "(supabase/baseline.sql:33334-33337"
       ]
     },

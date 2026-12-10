@@ -7,7 +7,7 @@ import { withServiceJob, guardServiceEffect, requireCurrentAutonomousTurn } from
 import { StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
 import { handleJobAfterFailure } from "@/workers/agent-worker/dispor-job-apos-falha";
 import type { JobRow } from "@/lib/agent-engine/queue/queue";
-import { sql } from "./psql-transporte";
+import { sql } from "./psql-transport";
 const ORG = "06150001-0000-4000-8000-000000000001";
 const CONTACT = "06150001-0000-4000-8000-000000000002";
 const CONVERSATION = "06150001-0000-4000-8000-000000000003";

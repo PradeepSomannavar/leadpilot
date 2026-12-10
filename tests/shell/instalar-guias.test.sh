@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/instalar-guias.sh test in a disposable HOME and with a local "repositório"
+# scripts/install-guides.sh test in a disposable HOME and with a local "repositório"
 # in place of GitHub — nothing here touches the skills folders of whoever runs the test.
 #
 #   bash tests/shell/instalar-guias.test.sh
@@ -42,7 +42,7 @@ unset $(git rev-parse --local-env-vars)
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t.t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t.t
 
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-SCRIPT="$RAIZ/scripts/instalar-guias.sh"
+SCRIPT="$RAIZ/scripts/install-guides.sh"
 falhas=0; casos=0
 ok()   { casos=$((casos+1)); printf '  ✓ %s\n' "$1"; }
 falha(){ casos=$((casos+1)); falhas=$((falhas+1)); printf '  ✗ %s\n     %s\n' "$1" "${2:-}"; }

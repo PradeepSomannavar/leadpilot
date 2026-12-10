@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { errorReason, sql } from "./psql-transporte";
+import { errorReason, sql } from "./psql-transport";
 
 const TABLE = "platform_branding";
 

@@ -10,7 +10,7 @@ import {
   type PruneResult,
   pruneWebhookArchive,
 } from "@/lib/channels/file-retention";
-import { pruneLeadCaptureHistory } from "@/lib/webhooks/retencao-da-captacao";
+import { pruneLeadCaptureHistory } from "@/lib/webhooks/lead-capture-retention";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";

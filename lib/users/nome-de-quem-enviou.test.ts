@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { agentNames } from "./nome-do-atendente";
-import { withSenderName } from "./nome-de-quem-enviou";
+import { agentNames } from "./attendant-name";
+import { withSenderName } from "./who-sent-name";
 import { isServiceRoleConfigured } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { SentVia } from "@/lib/types/messaging";
 
-vi.mock("./nome-do-atendente", () => ({ agentNames: vi.fn() }));
+vi.mock("./attendant-name", () => ({ agentNames: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ isServiceRoleConfigured: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 

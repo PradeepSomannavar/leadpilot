@@ -3,7 +3,7 @@ import {
   customFieldKey,
   resolveVariables,
   type SendInstant,
-} from "@/lib/variables/resolvedor";
+} from "@/lib/variables/resolver";
 
 
 export const MARKER = VARIABLE_MARKUP;

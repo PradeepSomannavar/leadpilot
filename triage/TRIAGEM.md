@@ -738,7 +738,7 @@ takes the **last** `_NNNN_` of the name (the slug, when it has 4 digits) and, wi
 duplicate, returns the slug of both instead of NNNN — the duplicate of 0326
 disappeared from `uniq -d` (measured: `sed` empty greedy, anchor `0326`). The anchor of
 canonical name is the same as `scripts/migration-populacao.sh` (`pop_nnnn_de`) and
-from `scripts/checar-colisao-de-migration.sh` (#1273).
+from `scripts/check-migration-collisions.sh` (#1273).
 
 **There are THREE artifacts that accompany the file name, not two.** The MANIFEST and the file label
 appendix in `baseline.sql` are in the places you are looking for. The third no: **test that mentions the

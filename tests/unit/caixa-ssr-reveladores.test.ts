@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { boxesWithoutRevealer } from "../e2e/helpers/caixa-ssr";
+import { boxesWithoutRevealer } from "../e2e/helpers/inbox-ssr";
 
 const RS_MEASURED = '$RS("S:1","P:1")';
 const RC_MEASURED = '$RC("B:0","S:0")';

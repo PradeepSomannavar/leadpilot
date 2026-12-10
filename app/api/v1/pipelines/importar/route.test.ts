@@ -22,7 +22,7 @@ import {
   pipelineBlueprint,
   type ExportableStage,
   type ExportablePipeline,
-} from "@/lib/templates/blueprint-de-funis";
+} from "@/lib/templates/pipelines-blueprint";
 
 const ORG = "c7d40000-0000-4000-8000-000000000041";
 const USER = "c7d40000-0000-4000-8000-000000000042";

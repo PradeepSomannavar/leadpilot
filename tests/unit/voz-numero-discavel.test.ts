@@ -10,7 +10,7 @@ import { wahaAdapter } from "@/lib/channels/adapters/waha";
 import type { ChannelAdapter } from "@/lib/channels";
 import type { WahaClient } from "@/lib/waha/client";
 import { phoneJidDigitsFromCheckResult } from "@/lib/waha/resolve-contact-whatsapp-id";
-import { resolveDialableNumber } from "@/lib/voice/numero-discavel";
+import { resolveDialableNumber } from "@/lib/voice/number-dialable";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ANSWER_MEASUREMENT = { numberExists: true, chatId: "553198966398@c.us" };

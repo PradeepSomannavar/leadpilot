@@ -143,7 +143,7 @@ describe("the baseline is on the Postgres floor that we claim to support", () =>
 
 
     const withDate = readFileSync(
-      path.join(ROOT, "scripts/test-update-com-dados.sh"),
+      path.join(ROOT, "scripts/test-update-with-data.sh"),
       "utf8",
     );
     expect(withDate).toMatch(

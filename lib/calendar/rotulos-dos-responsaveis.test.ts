@@ -4,7 +4,7 @@ vi.mock("@/lib/audit", () => ({ isServiceRoleConfigured: mocks.configured }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.admin }));
 vi.mock("@/lib/logger", () => ({ logger: { info: mocks.info, warn: mocks.warn } }));
 import { calendarOwnerLabels } from "./assignee-labels";
-import { memberSuffix } from "@/lib/users/rotulo-do-atendente";
+import { memberSuffix } from "@/lib/users/attendant-label";
 beforeEach(() => {
   vi.resetAllMocks(); mocks.configured.mockReturnValue(true);
   mocks.admin.mockReturnValue({ auth: { admin: { getUserById: mocks.get } } });

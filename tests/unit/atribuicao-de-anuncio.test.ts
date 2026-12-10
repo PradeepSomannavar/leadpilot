@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { extractMetaAttribution } from "@/lib/channels/official-ad-attribution";
 import { stampContactAttribution } from "@/lib/leads/ad-attribution";
-import { extractWahaAttribution } from "@/lib/waha/atribuicao-de-anuncio";
+import { extractWahaAttribution } from "@/lib/waha/ad-attribution";
 import { extractInboundAttribution, mapInboundPayload } from "@/lib/webhooks/inbound";
 
 describe("extractAtribuicaoMeta — official webhook referral", () => {

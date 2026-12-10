@@ -8,7 +8,7 @@ on:
     paths:
       - "lib/external-db/**"
       - "tests/mysql/**"
-      - "scripts/verificar-standalone-mysql.mjs"
+      - "scripts/verify-standalone-mysql.mjs"
       - "package.json"
       - "pnpm-lock.yaml"
       - "next.config.ts"
@@ -65,4 +65,4 @@ jobs:
           NEXT_TELEMETRY_DISABLED: "1"
           SENTRY_DSN: "off"
       - name: O standalone leva o mysql2 completo?
-        run: node scripts/verificar-standalone-mysql.mjs
+        run: node scripts/verify-standalone-mysql.mjs

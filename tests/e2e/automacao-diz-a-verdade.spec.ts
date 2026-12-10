@@ -3,7 +3,7 @@ import * as path from "node:path";
 import { execFileSync } from "node:child_process";
 
 import { test, expect, type Page, type Locator, type APIRequestContext } from "./helpers/test";
-import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../../scripts/lib/test-env";
 
 const APPURL = `http://localhost:${process.env.E2E_PORT ?? "3001"}`;
 const CREDSPATH = path.join(process.cwd(), ".e2e-creds.json");
@@ -17,7 +17,7 @@ function loadcredentials(): credentials {
   if (!fs.existsSync(CREDSPATH)) {
     execFileSync("npx", ["tsx", "scripts/seed-e2e-credentials.ts"], { stdio: "inherit" });
   }
-  execFileSync("npx", ["tsx", "scripts/seed-e2e-numero-conectado.ts"], { stdio: "inherit" });
+  execFileSync("npx", ["tsx", "scripts/seed-e2e-connected-number.ts"], { stdio: "inherit" });
   return JSON.parse(fs.readFileSync(CREDSPATH, "utf8")) as credentials;
 }
 
@@ -63,7 +63,7 @@ test.describe("automation tells what really happened", () => {
   test.use({ actionTimeout: 15_000 });
 
   test.beforeAll(() => {
-    execFileSync("npx", ["tsx", "scripts/seed-e2e-numero-conectado.ts"], { stdio: "inherit" });
+    execFileSync("npx", ["tsx", "scripts/seed-e2e-connected-number.ts"], { stdio: "inherit" });
   });
 
   test("sending that dies appears as FAILED, with the reason — never as success", async ({
@@ -111,7 +111,7 @@ test.describe("automation tells what really happened", () => {
       const numbers = page.locator('[role="option"]:not([aria-disabled="true"])');
       await expect(
         numbers.first(),
-        "nenhum número de WhatsApp WORKING — rode scripts/seed-e2e-numero-conectado.ts",
+        "nenhum número de WhatsApp WORKING — rode scripts/seed-e2e-connected-number.ts",
       ).toBeVisible({ timeout: 10_000 });
       await numbers.first().click();
 

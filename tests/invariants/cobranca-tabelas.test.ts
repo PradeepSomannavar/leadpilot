@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { columnExists, sql } from "./gov-helpers";
-import { subscribe, asServer, createOrganization, createPlan, errorFrom, number, uuid, value } from "./cobranca-helpers";
+import { subscribe, asServer, createOrganization, createPlan, errorFrom, number, uuid, value } from "./billing-helpers";
 
 const P = "c0b00001-0000-4000-8000";
 const ORG = uuid(P, 1);

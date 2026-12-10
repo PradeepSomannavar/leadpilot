@@ -6,7 +6,7 @@ import {
   isTransientFailure,
   PermanentIngestionFailure,
   TransientIngestionFailure,
-} from "@/lib/waha/falha-transitoria";
+} from "@/lib/waha/failure-transient";
 import { dispatchWahaEvent, type WahaEnvelope } from "@/lib/waha/ingest";
 
 type Failure = { code: string; message: string } | null;

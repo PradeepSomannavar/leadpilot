@@ -44,7 +44,7 @@ instruction was wrong, not him. Sort by number, never by listing.
 **And the free number today may be taken when your PR comes in.** The collision only appears
 when SECOND schema PR is merged — measured on 9/19/2026: **11 PRs opens collided
 with `main` with the five mandatory green checks**. `verify` **already executes** the guard
-(`pnpm checar:colisao-de-migration`, the alias of `scripts/checar-colisao-de-migration.sh` —
+(`pnpm checar:colisao-de-migration`, the alias of `scripts/check-migration-collisions.sh` —
 searching for the file name in `ci.yml` returns zero and lies), and even so the 12 passed:
 each one measured the `main` of the day it ran — the `verify` of the #965 ended on 9/16 and remains green.
 That's why there are two more layers: the CI fails when **a number of this PR was taken** by

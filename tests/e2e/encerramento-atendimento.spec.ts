@@ -4,9 +4,9 @@ import { createServer } from "node:http";
 import { mkdirSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { waitForRevealOnLoads, test, expect, type Page } from "./helpers/test";
-import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
-import { changeLanguageViaUi } from "./helpers/idioma";
-import { HopMeter } from "./helpers/medir-hops";
+import { testSupabaseCredentials } from "../../scripts/lib/test-env";
+import { changeLanguageViaUi } from "./helpers/language";
+import { HopMeter } from "./helpers/measure-hops";
 
 const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, {

@@ -48,7 +48,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: async () => ({ allowed: true }) }));
 vi.mock("@/lib/webhooks/secrets", () => ({ decryptWebhookSecret: h.decrypt }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
-vi.mock("@/lib/webhooks/captacao", async (original) => ({
+vi.mock("@/lib/webhooks/lead-capture", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   recordLeadCapture: h.registrar,
 }));

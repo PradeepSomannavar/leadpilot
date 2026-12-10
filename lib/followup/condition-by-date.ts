@@ -1,4 +1,4 @@
-import { DEFAULT_TIME_ZONE, validTimeZone } from "@/lib/time/fusos";
+import { DEFAULT_TIME_ZONE, validTimeZone } from "@/lib/time/time-zones";
 
 
 

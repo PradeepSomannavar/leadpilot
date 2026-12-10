@@ -211,7 +211,7 @@ describe("the Date × string class: whoever reads the date column does not decid
     expect(
       newValue.map((v) => `${v.chave} (linha ${v.linhas.join(", ")})`),
       "decisão de data por tipo numa leitura do driver `pg` — o valor chega como `Date` e a régua fica inerte. " +
-        "Normalize na borda com `instanteDoBanco` (`lib/time/agora.ts`) e trate as DUAS formas; " +
+        "Normalize na borda com `instanteDoBanco` (`lib/time/now.ts`) e trate as DUAS formas; " +
         "se a origem for PostgREST/jsonb, congele a entrada em DEVIDAS com o motivo medido.",
     ).toEqual([]);
   });

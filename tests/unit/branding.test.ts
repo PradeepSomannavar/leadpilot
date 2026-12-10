@@ -138,7 +138,7 @@ const BRAND_FROZEN: Record<string, EntryOfBrand> = {
       "`agent_name_hint` identifica o aplicativo auto-hospedado durante a autorização SIWC da OpenAI; não é o nome apresentado nas telas do CRM. O fluxo de login depende deste identificador de produto.",
     marcas: ["deskcommcrm"],
   },
-  "lib/webhooks/assinatura.ts": {
+  "lib/webhooks/subscription.ts": {
     categoria: "PROTOCOLO",
     motivo:
       "header que o webhook de ENTRADA exige de quem envia. Renomear invalida a assinatura de todo integrador já configurado, e o sintoma para ele é 401 sem explicação. A rota que confere e a tela que ensina importam ESTA constante — o literal não se repete mais em nenhuma das duas",
@@ -599,7 +599,7 @@ const HOSTS_DECLARED: Record<string, EntryOfHost> = {
   "loja.exemplo": {
     categoria: "AMOSTRA",
     motivo:
-      "exemplo de LINK na prévia de variável (`lib/variables/previa.ts`): mostra a quem opera o formato do valor que entra no texto. O produto nunca faz requisição para este host — é amostra, no mesmo sentido do `wa.me` da tela de Conversões.",
+      "exemplo de LINK na prévia de variável (`lib/variables/preview.ts`): mostra a quem opera o formato do valor que entra no texto. O produto nunca faz requisição para este host — é amostra, no mesmo sentido do `wa.me` da tela de Conversões.",
   },
   "chatgpt.com": {
     categoria: "CONSOLE",

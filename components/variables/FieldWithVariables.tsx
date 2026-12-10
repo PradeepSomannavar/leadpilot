@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { VariablePicker, type VariableShortcut } from "@/components/variables/VariablePicker";
 import { PreviewWithValues } from "@/components/variables/PreviewWithValues";
-import type { Resolver } from "@/lib/variables/catalogo";
+import type { Resolver } from "@/lib/variables/catalog";
 
 export function FieldWithVariables({
   id,

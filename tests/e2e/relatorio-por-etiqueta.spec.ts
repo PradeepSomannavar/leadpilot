@@ -2,7 +2,7 @@ import { randomInt } from "node:crypto";
 
 import { test, type Page } from "./helpers/test";
 
-import { admin, capture, creds, expect, login, type Creds } from "./qa-l12-comum";
+import { admin, capture, creds, expect, login, type Creds } from "./qa-l12-common";
 
 const TAG = `rel-etq-${`${Date.now()}`.slice(-7)}`;
 

@@ -8,7 +8,7 @@ import {
   withNewField,
   suggestedLabel,
   suggestedType,
-} from "@/lib/webhooks/campo-da-captacao";
+} from "@/lib/webhooks/lead-capture-field";
 
 describe("Registrable key", () => {
   it("Accepts typical form submissions", () => {

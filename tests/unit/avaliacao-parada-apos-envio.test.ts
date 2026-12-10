@@ -12,7 +12,7 @@ import {
   runPhoneNumber,
   modelVerdict,
   type MeasuredTurn,
-} from "@/scripts/lib/avaliacao-parada-apos-envio";
+} from "@/scripts/lib/evaluation-stop-after-send";
 
 const scenario = (id: string) => {
   const c = SCENARIOS.find((x) => x.id === id);

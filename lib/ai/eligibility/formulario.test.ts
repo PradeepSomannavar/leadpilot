@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { limitFields } from "@/lib/webhooks/captacao";
+import { limitFields } from "@/lib/webhooks/lead-capture";
 import { authorizationTtlMs } from "./gate";
 import { authorizeLeadCaptureForAi, leadCaptureFields, formAuthorizationFields } from "./form";
 const input = {

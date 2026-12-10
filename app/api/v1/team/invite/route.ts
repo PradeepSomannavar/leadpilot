@@ -1,7 +1,7 @@
 import type { EmailDeliveryError } from "@/lib/email/router";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { issueInvite } from "@/lib/auth/issue-invite";
-import { issueInvitation } from "@/lib/team/convites";
+import { issueInvitation } from "@/lib/team/invitations";
 import { isServiceRoleConfigured } from "@/lib/audit";
 import { readPlanLimit, limitMessage } from "@/lib/billing/limits";
 import { logger } from "@/lib/logger";

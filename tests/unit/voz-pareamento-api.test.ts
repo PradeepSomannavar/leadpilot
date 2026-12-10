@@ -20,7 +20,7 @@ vi.mock("@/lib/auth/require-role", () => ({
   requireRole: async () => ({ ok: true, user: { id: "admin" }, org: { orgId: ORG } }),
 }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
-vi.mock("@/lib/voice/guarda", () => ({ requireVoiceEnabled: mocks.guarda }));
+vi.mock("@/lib/voice/guard", () => ({ requireVoiceEnabled: mocks.guarda }));
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn() } }));
 vi.mock("@/lib/env", () => ({

@@ -7,8 +7,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type * as ConfigDaInstalacao from "@/lib/installation/config";
 import { ProviderError } from "@/lib/billing/providers/contract";
 
-import { startBillingProvider, type FakeBillingProvider } from "../e2e/fixtures/provedor-de-cobranca";
-import { generateCpf, todayInSaoPaulo } from "../e2e/fixtures/provedor-de-cobranca-asaas";
+import { startBillingProvider, type FakeBillingProvider } from "../e2e/fixtures/billing-provider";
+import { generateCpf, todayInSaoPaulo } from "../e2e/fixtures/billing-asaas-provider";
 
 const state = vi.hoisted(() => ({
   base: "",

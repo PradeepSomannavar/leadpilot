@@ -30,7 +30,7 @@ import type {
   TaskStatus,
   Task,
 } from "@/lib/tasks/types";
-import { memberLabel } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/attendant-label";
 
 interface Props {
   aberto: boolean;

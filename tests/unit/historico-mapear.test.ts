@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
-import fixture from "@/lib/waha/__fixtures__/acervo-noweb-2026.7.2.json";
+import fixture from "@/lib/waha/__fixtures__/archive-noweb-2026.7.2.json";
 import { inboundExternalId, outboundExternalId, type WahaPayload } from "@/lib/waha/ingest";
 import { externalIdCandidates, chatIdentity, mapArchivedMessage } from "@/lib/channels/history/map";
 

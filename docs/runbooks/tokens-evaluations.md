@@ -11,15 +11,15 @@ and how much it costs — before you spend a dime.
 | **F5** | `LEAD_CONTEXT_HISTORY_FORMAT=linhas` | Lead history in lines instead of JSON. Preserve who said what, the time, and the group sender? | ~−375 tok per reading history |
 | **G** | binding of point `checkpoint` in the economic model | Does the closing of the economic turn lose more than the agent's model itself loses from one execution to the next? | ~−1.6¢/shift in Sonnet 5 (~−9.5% of total spending) |
 
-The script is `scripts/avaliar-tokens.ts` (C and F5, and G's plan/report) and
-`scripts/avaliar-fechamento.ts` (the execution of G). The party that decides is pure and
-tested without network: `scripts/lib/avaliacao-de-tokens.ts` (ruler and verdict),
-`scripts/lib/corpus-de-avaliacao.ts` (the corpus), `scripts/lib/pedidos-de-avaliacao.ts`
+The script is `scripts/evaluate-tokens.ts` (C and F5, and G's plan/report) and
+`scripts/evaluate-closing.ts` (the execution of G). The party that decides is pure and
+tested without network: `scripts/lib/tokens-evaluation.ts` (ruler and verdict),
+`scripts/lib/evaluation-corpus.ts` (the corpus), `scripts/lib/evaluation-requests.ts`
 (the request for each conversation, assembled by production functions) and tests
 `tests/unit/avaliacao-de-tokens.test.ts` and `tests/unit/corpus-de-avaliacao.test.ts`.
 
 **Nothing here was run with a network.** The plan (count and cost) runs without a bank and without
-provider; `executar`, `julgar` and `scripts/avaliar-fechamento.ts` **spend** and
+provider; `executar`, `julgar` and `scripts/evaluate-closing.ts` **spend** and
 demand `--teto-usd` / `TETO_USD`: they stop, and record what they measured, when the expenditure
 reaches the ceiling.
 
@@ -61,7 +61,7 @@ The script **refuses** banks that are not local.
 Prepare, via the screen:
 
 1. Credentials of OpenAI and Anthropic registered in the organization (the script uses the most recent active one from the batch provider).
-2. Four evaluation agents, one per business in the corpus, with the prompt `PERSONAS` (`scripts/lib/corpus-de-avaliacao.ts`) and **exactly** the capabilities listed there — the script checks and rejects agents that don't have them. Callback and pass-through linked.
+2. Four evaluation agents, one per business in the corpus, with the prompt `PERSONAS` (`scripts/lib/evaluation-corpus.ts`) and **exactly** the capabilities listed there — the script checks and rejects agents that don't have them. Callback and pass-through linked.
 3. Agenda: types of service and journey for the clinic (evaluation, cleaning, whitening, maintenance) and for the real estate agency (visit), with free times between 11/04 and 11/30/2026. Without this, `crm_find_free_slots` returns empty and C loses most of the calls with data.
 4. The default bootstrap pipeline is for stores, real estate agencies and courses.
 
@@ -74,12 +74,12 @@ Prices: `curl -s https://openrouter.ai/api/v1/models > /tmp/precos.json` (withou
 
 ## Roteiro
 
-Always use `pnpm exec tsx --env-file=.env.local scripts/avaliar-tokens.ts …`.
+Always use `pnpm exec tsx --env-file=.env.local scripts/evaluate-tokens.ts …`.
 
 1. **Plan** (without network): `plano --avaliacao C --precos /tmp/precos.json` (idem F5 and G). Prints, by model and arm, executions, calls, tokens and the cost with the Claude cache on and off.
 2. **Pilot** (cents): `executar --avaliacao C --braco off --modelo anthropic:claude-sonnet-5 --agentes clinica=<id>,loja=<id>,imobiliaria=<id>,curso=<id> --k 1 --conversas C02,C13,C21 --saida /tmp/piloto.jsonl --precos /tmp/precos.json --teto-usd 1`, and `relatorio --avaliacao C --entrada /tmp/piloto.jsonl`. The report prints the **measured expenditure per execution**: multiply by the number of plan executions before authorizing the batch — it replaces the plan constants with the measure.
 3. **Lot** C: the two arms × the 4 models, `--k 3`, one file per model. **Lot** F5: the three arms × the 4 models, `--k 1`; then `julgar --entrada f5-<modelo>.jsonl --saida juizo-<modelo>.jsonl --precos /tmp/precos.json --teto-usd <teto>` (key at `<PROVEDOR>_API_KEY`).
-4. **G:** `corpus-g --saida /tmp/corpus-g.json`, then, per model and twice (K = 2): `CORPUS=/tmp/corpus-g.json SAIDA=/tmp/g-<modelo>-<k>.json PROVEDOR=anthropic MODELO_AGENTE=claude-sonnet-5 MODELO_ECONOMICO=claude-haiku-5-5 PRECOS=/tmp/precos.json TETO_USD=<teto> ANTHROPIC_API_KEY=… pnpm exec tsx scripts/avaliar-fechamento.ts`.
+4. **G:** `corpus-g --saida /tmp/corpus-g.json`, then, per model and twice (K = 2): `CORPUS=/tmp/corpus-g.json SAIDA=/tmp/g-<modelo>-<k>.json PROVEDOR=anthropic MODELO_AGENTE=claude-sonnet-5 MODELO_ECONOMICO=claude-haiku-5-5 PRECOS=/tmp/precos.json TETO_USD=<teto> ANTHROPIC_API_KEY=… pnpm exec tsx scripts/evaluate-closing.ts`.
 5. **Report:** `relatorio --avaliacao C --entrada c-a.jsonl,c-b.jsonl`; `relatorio --avaliacao F5 --entrada f5.jsonl --juizo juizo.jsonl`; `relatorio --avaliacao G --entrada g-1.json,g-2.json`. Verdict by model: APPROVE, FAIL or INCONCLUSIVE, with reasons.
 
 A knob only becomes standard when **all** models in use at agents
@@ -128,7 +128,7 @@ format (`buildOpeningMessage` + `## Agora`), the entire order of each closure
 from G and the judge's prompt.
 
 What does he **take from production measurement** (source `MEDIDO`,
-`scripts/lib/avaliacao-de-tokens.ts`): the `system` of the motor (derived from the pitch
+`scripts/lib/tokens-evaluation.ts`): the `system` of the motor (derived from the pitch
 Nina, counting her prompt over each agent's — misses upward), 2
 steps per turn, 130 exit tokens per step, 363 per close, one
 promise_semantic of 3,143 tokens per turn, the 28.7/21.6 tokenizer factor of

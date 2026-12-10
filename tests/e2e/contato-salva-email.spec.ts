@@ -4,8 +4,8 @@ import * as path from "node:path";
 
 import { test, expect, type Page } from "./helpers/test";
 import { createClient } from "@supabase/supabase-js";
-import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
-import { waitForShortCacheExpiry, waitForExternalWrite } from "./helpers/cache-curto";
+import { testSupabaseCredentials } from "../../scripts/lib/test-env";
+import { waitForShortCacheExpiry, waitForExternalWrite } from "./helpers/short-lived-cache";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 

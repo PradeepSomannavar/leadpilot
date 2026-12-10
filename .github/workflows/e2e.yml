@@ -151,7 +151,7 @@ jobs:
       - uses: actions/checkout@v7
         if: github.event_name == 'pull_request'
         with:
-          sparse-checkout: scripts/pr-alcanca-o-e2e.sh
+          sparse-checkout: scripts/pr-affects-e2e.sh
           sparse-checkout-cone-mode: false
 
       - name: O PR alcança o que o e2e mede?
@@ -171,7 +171,7 @@ jobs:
           if [ "$n" -ge 3000 ]; then
             resposta=sim
           else
-            resposta=$(printf '%s\n' "$arquivos" | bash scripts/pr-alcanca-o-e2e.sh) || resposta=sim
+            resposta=$(printf '%s\n' "$arquivos" | bash scripts/pr-affects-e2e.sh) || resposta=sim
           fi
           [ "$resposta" = "nao" ] || resposta=sim
           echo "e2e=${resposta}" >> "$GITHUB_OUTPUT"
@@ -371,7 +371,7 @@ jobs:
     # lista de categorias vazia, isto é, TODAS: a organização estava suspensa por cota, e
     # cada tentativa barrada virava erro de console, que é o que esta spec cobra.
     #
-    # FONTE DA VERDADE do ambiente da suíte é `scripts/gerar-env-e2e.sh` (o `.env.e2e`
+    # FONTE DA VERDADE do ambiente da suíte é `scripts/generate-e2e-env.sh` (o `.env.e2e`
     # que o passo "Publicar" joga no `$GITHUB_ENV`, e que vale também para quem roda
     # local). As três linhas `SENTRY_DSN: "off"` de nível de passo FICAM como segunda
     # camada — `env:` de passo vence o `$GITHUB_ENV`, então elas protegem o CI se o
@@ -1041,7 +1041,7 @@ jobs:
       #
       # `prova-painel-provedores` esteve aqui e SAIU: em 2026-08-08 o caso F3 exigia
       # mais de 50 modelos da OpenRouter e o catálogo chegava ao CI com 2 linhas — a
-      # spec media a sorte do ambiente. `scripts/seed-e2e-catalogo-openrouter.ts`
+      # spec media a sorte do ambiente. `scripts/seed-e2e-catalog-openrouter.ts`
       # (main, 2026-08-09) semeia o catálogo no job, então a condição que a excluía
       # deixou de existir e ela voltou para a lista de execução.
       #
@@ -1440,7 +1440,7 @@ jobs:
       # anterior no `finally`). PREVISÃO, não medida: ~1 min + ~2,5 min.
       # `skills-versao-nova-do-catalogo` entrou em 2026-10-10 (PR da #1977) na
       # PARTE_6: semeia as três `skill_versions` do cenário pelo service role
-      # (`scripts/seed-e2e-skill-versao-nova.ts`, idempotente e re-usado a cada
+      # (`scripts/seed-e2e-skill-new-version.ts`, idempotente e re-usado a cada
       # rodada porque o "Adotar" do fim do caso move o ponteiro da org), lê só o
       # banco local e não depende de WAHA, Redis, Resend nem de seed de passo.
       # É o primeiro e2e de skills do repositório. Medido: 10,3s de caso.
@@ -1551,7 +1551,7 @@ jobs:
       #     `WAHA_WEBHOOK_REQUIRE_SIGNATURE=true`, `META_ADS_GRAPH_BASE_URL` no
       #     dublê 127.0.0.1:3995 e `META_GRAPH_BASE_URL` numa porta que recusa;
       #   - o passo "Semear funil de nascimento para a prova causal" roda
-      #     `scripts/seed-e2e-nascimento-do-lead.ts` além dos seeds de sempre.
+      #     `scripts/seed-e2e-lead-creation.ts` além dos seeds de sempre.
       # Os seeds comuns (`!= 4`) rodam aqui também. Um rebalanceamento pode
       # TRAZER spec para esta parte, com orçamento medido, desde que a spec
       # não poste no webhook do WAHA sem assinatura nem dependa do Graph real —
@@ -1779,7 +1779,7 @@ jobs:
           # O que a spec exercita é app→WAHA (o QR), não o webhook de volta.
           WHATSAPP_HOOK_URL: http://127.0.0.1:3001/api/whatsapp/webhook
           # A chave do WAHA tem UMA fonte: `.env.e2e`, gerado por
-          # `scripts/gerar-env-e2e.sh` e publicado no ambiente do job. Escrever a
+          # `scripts/generate-e2e-env.sh` e publicado no ambiente do job. Escrever a
           # chave aqui foi reprovado pelo guard
           # `tests/unit/e2e-workflow-honra-o-env.test.ts` (eram DOIS valores
           # diferentes, e o app levava 401) — e este passo roda ANTES do que
@@ -2075,7 +2075,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p evidence/historico-chat-invalido
-          pnpm exec tsx scripts/proofs/historico-chat-invalido.ts --executar-banco-local \
+          pnpm exec tsx scripts/proofs/history-chat-invalido.ts --executar-banco-local \
             | tee evidence/historico-chat-invalido/recibo.jsonl
 
       # Handler, JWT e Storage reais no stack já pronto; PDF local, sem IA paga.
@@ -2316,7 +2316,7 @@ jobs:
             | node -e 'let b="";process.stdin.on("data",c=>b+=c);process.stdin.on("end",()=>{try{if(JSON.parse(b).pid!==Number(process.argv[1]))process.exit(1)}catch{process.exit(1)}})' "$(cat /tmp/duble-saas-e2e.pid)"
           bash scripts/duble-saas-e2e-smoke.sh
           if [ "${{ matrix.parte }}" = 2 ]; then
-            node scripts/duble-saas-email-organizacao-smoke.mjs
+            node scripts/duble-saas-email-organization-smoke.mjs
           fi
 
       - if: matrix.parte == 2
@@ -2337,7 +2337,7 @@ jobs:
           set -euo pipefail
           # Só imports/contratoSDK: sem query ou envio. Falha alto antes daUI,
           # com prazo e sem publicar stderr bruto/credenciais do processo.
-          if timeout -k 2s 20s node --import tsx scripts/proofs/enviar-email-da-organizacao.ts --conferir-loader \
+          if timeout -k 2s 20s node --import tsx scripts/proofs/send-organization-email.ts --conferir-loader \
               > /tmp/email-runner-loader.json 2> /tmp/email-runner-loader.stderr; then
             cat /tmp/email-runner-loader.json
           else
@@ -2495,7 +2495,7 @@ jobs:
 
       - if: matrix.parte == 8
         name: Semear funil de nascimento para a prova causal
-        run: pnpm exec tsx scripts/seed-e2e-nascimento-do-lead.ts
+        run: pnpm exec tsx scripts/seed-e2e-lead-creation.ts
 
       # `SUPABASE_DB_URL` no `.env.local` (e não só no `env:` do passo de teste):
       # `seed-e2e-escalacao.ts` abre um `pg.Pool` direto, e o `.env.local` é a
@@ -2522,14 +2522,14 @@ jobs:
       - if: matrix.parte != 4
         name: Semear as fixtures que as specs não semeiam sozinhas
         run: |
-          pnpm exec tsx scripts/seed-e2e-escalacao.ts
-          pnpm exec tsx --env-file=.env.local scripts/seed-e2e-capacidades-ausentes.ts
+          pnpm exec tsx scripts/seed-e2e-escalation.ts
+          pnpm exec tsx --env-file=.env.local scripts/seed-e2e-capabilities-missing.ts
           pnpm exec tsx scripts/seed-e2e-followup-agent.ts
           # O catálogo da OpenRouter não existe em banco fresco (o baseline
           # semeia só anthropic/openai/google; os demais vêm do cron diário, que
           # busca na internet). Sem esta linha, `prova-painel-provedores` mede a
           # sorte do ambiente em vez da tela.
-          pnpm exec tsx scripts/seed-e2e-catalogo-openrouter.ts
+          pnpm exec tsx scripts/seed-e2e-catalog-openrouter.ts
 
       # O que ficou DE FORA (e por quê) é declarado no passo de summary —
       # cobertura parcial silenciosa se lê como cobertura total.
@@ -2702,12 +2702,12 @@ jobs:
         if: ${{ success() && matrix.parte == 8 }}
         env:
           CANDIDATO_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: bash scripts/gerar-tipos-do-banco-e2e.sh evidencia-gerada/tipos-do-banco meta_ctwa_click_dispatches
+        run: bash scripts/generate-e2e-database-types.sh evidencia-gerada/tipos-do-banco meta_ctwa_click_dispatches
       - name: Gerar tipos do banco real para a prova de atendimento conjunto
         if: ${{ success() && matrix.parte == 3 }}
         env:
           CANDIDATO_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: bash scripts/gerar-tipos-do-banco-e2e.sh evidencia-gerada/tipos-do-banco conversation_participants
+        run: bash scripts/generate-e2e-database-types.sh evidencia-gerada/tipos-do-banco conversation_participants
 
       # A EVIDÊNCIA VISUAL TAMBÉM QUANDO PASSA. As specs gravam capturas em
       # evidence/<feature>/ (doutrina de QA Visual, DoD 12); sem este passo elas
@@ -2874,7 +2874,7 @@ jobs:
           # "deu errado e ninguém viu":
           #
           #  (a) `e2e=nao` em pull_request — PR que não alcança nada que o
-          #      e2e mede (scripts/pr-alcanca-o-e2e.sh).
+          #      e2e mede (scripts/pr-affects-e2e.sh).
           #
           # Qualquer outra combinação exige `success`: parte pulada não mediu
           # nada, e ler isso como aprovação é o modo de falha que o
@@ -2894,7 +2894,7 @@ jobs:
             exit 1
           elif [ "$EVENTO" = "pull_request" ] && [ "$ALCANCE" = "nao" ]; then
             [ "$PARTES" = "skipped" ]
-            echo "PR não alcança nada que o e2e mede — partes puladas (scripts/pr-alcanca-o-e2e.sh)" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "PR não alcança nada que o e2e mede — partes puladas (scripts/pr-affects-e2e.sh)" | tee -a "$GITHUB_STEP_SUMMARY"
           else
             [ "$PARTES" = "success" ]
           fi

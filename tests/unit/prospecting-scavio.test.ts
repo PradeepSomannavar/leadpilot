@@ -30,7 +30,7 @@ const SEARCH_URL = "https://api.scavio.dev/api/v2/google/maps/search";
 
 
 const PAGE_REAL = JSON.parse(
-  readFileSync(join(process.cwd(), "tests/fixtures/scavio/maps-search-pagina.json"), "utf8"),
+  readFileSync(join(process.cwd(), "tests/fixtures/scavio/maps-search-page.json"), "utf8"),
 ) as { local_results: Record<string, unknown>[] };
 
 const SEARCH = searchSchema.parse({

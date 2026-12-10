@@ -14,7 +14,7 @@ import { serializeValue } from "@/lib/external-db/montagem";
 import { dayOfValue } from "@/lib/followup/condition-by-date";
 import { changedFields } from "@/lib/leads/fields-changed";
 import { deadlineDay } from "@/lib/lgpd/sla";
-import { databaseInstant } from "@/lib/time/agora";
+import { databaseInstant } from "@/lib/time/now";
 
 export const ARRIVAL = "2026-11-04T09:10:00.123Z";
 export const ARRIVAL_MS = Date.parse(ARRIVAL);
@@ -67,7 +67,7 @@ export function dateSchedules(pool: pg.Pool): DateSchedule[] {
     },
     {
       nome: "databaseInstant",
-      onde: "lib/time/agora.ts:171",
+      onde: "lib/time/now.ts:171",
 
 
       entrada: "valor",
@@ -195,7 +195,7 @@ export const NOT_LISTED: readonly { arquivo: string; motivo: string }[] = [
       "helper privado `toIso` do adaptador `pg` do turno: mesma normalização de borda do irmão acima, para o contrato string de `EnrollmentRow`",
   },
   {
-    arquivo: "scripts/demandas-derivadas-de-arquivada.leitura.ts",
+    arquivo: "scripts/requests-archived-derivadas.read.ts",
     motivo:
       "leitor de PLANILHA (CSV de importação), não de banco: o valor chega string e o `Date` é defensivo para quem chamar com uma célula já convertida",
   },

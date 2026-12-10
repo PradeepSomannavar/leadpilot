@@ -25,7 +25,7 @@ import { TaskCalendar } from "./TasksCalendar";
 import { TaskForm } from "./TaskForm";
 import { TaskList } from "./TaskList";
 import { TaskBoard } from "./TaskBoard";
-import { memberLabel } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/attendant-label";
 
 /** "aberto" não é uma situação do banco: é o filtro que a tela abre por padrão. */
 type FiltroDeSituacao = "aberto" | TaskStatus;

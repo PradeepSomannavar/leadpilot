@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import {
   stopEmailProofChildren,
   runEmailProofChild,
-} from "../e2e/helpers/filho-da-prova-de-email";
+} from "../e2e/helpers/filho-of-email-evidence";
 
 it("devolve somente o recibo depois de fechar o filho próprio", async () => {
   const receipt = await runEmailProofChild(

@@ -60,7 +60,7 @@ from the repository.
 
 ### What came in
 
-- **`scripts/seed-crm-vivo.ts`** — 10 leads in 6 stages, idempotent by `(organization_id, pipeline_id, title)`.
+- **`scripts/seed-crm-live.ts`** — 10 leads in 6 stages, idempotent by `(organization_id, pipeline_id, title)`.
   Follows the pattern of `scripts/seed-e2e-kanban.ts` (reading from `.env.local`, service role, writes ids to `.e2e-creds.json` in block `crm_vivo`).
 
 **Decision: own pipeline, not "Requests".** The seed creates `CRM Vivo — Clínica` (slug `crm-vivo-clinica`) instead of dirtying the default pipeline, for three concrete reasons:
@@ -89,7 +89,7 @@ from the repository.
 2. **Who I feed:** the Kanban board, the `/app/radar` (the two cold leads enter the radar today), the e2e of the following waves and `.e2e-creds.json` (block `crm_vivo`, consumed by specs).
 3. **Log that I emit:** none — it is a development fixture, not a production path. **Exception justification:** seeds are not part of the living system; it is the instrument that makes the pieces observable.
 4. **Where I appear on the screen:** the entire pipeline board `CRM Vivo — Clínica`. That's literally what the visual check looks at.
-5. **Anti-death:** re-runnable — `npx tsx scripts/seed-crm-vivo.ts` restores the board to the canonical state at any time. Tested by running 2x.
+5. **Anti-death:** re-runnable — `npx tsx scripts/seed-crm-live.ts` restores the board to the canonical state at any time. Tested by running 2x.
 6. **AI↔human continuity:** N/A in this wave — agent fields only exist from Wave 1 onwards. The seed gets the corresponding block there.
 7. **Updated live map:** not yet — nothing architectural has changed (just data). Enter Wave 1, next to the first new part.
 
@@ -276,7 +276,7 @@ that this delivery exists to eliminate — the live lead and no one seeing it. W
 
 ### Seed — Wave 1 block (ruler)
 
-`scripts/seed-crm-vivo.ts` won the block predicted for this wave: two leads now have
+`scripts/seed-crm-live.ts` won the block predicted for this wave: two leads now have
 **agent owner**, resolved by **name** and never by fixed uuid (a clone has other ids; if the
 agent does not exist, the lead remains without an owner and the seed warns instead of breaking).
 
@@ -2297,7 +2297,7 @@ It's an alley.
 would appear richer and would multiply by three the states in the component — and the disease that this route
 healing is exactly **distinct states collapsed into one**.
 
-**Two-way proof** (`tests/sonda-painel-inbox.ts`), 4/4:
+**Two-way proof** (`tests/probe-dashboard-inbox.ts`), 4/4:
 
 | | |
 |---|---|
@@ -2771,7 +2771,7 @@ the bulk doesn't even return the lines, just `updated_count`.
 
 | | result |
 |---|---|
-| `tests/sonda-pulso-12c.ts` (interface action, keyboard) | **PASS** — card changed column, **0** pulses on the tab itself, and the action produced **2 writes** |
+| `tests/probe-pulse-12c.ts` (interface action, keyboard) | **PASS** — card changed column, **0** pulses on the tab itself, and the action produced **2 writes** |
 | counter-test: `UPDATE` for another session | **1 pulse** — remote keeps warning |
 
 The third leg of the probe is what prevents the green vacuum: without confirming that there were **two**
@@ -2805,7 +2805,7 @@ measurement** — the time the action actually took, adjusting itself to the flo
 
 | proof | result |
 |---|---|
-| `tests/sonda-pulso-12c.ts` (clear stamp on `bb08e10`) | **PASS** — card changed, **0** pulses on the tab that acted, **2** written |
+| `tests/probe-pulse-12c.ts` (clear stamp on `bb08e10`) | **PASS** — card changed, **0** pulses on the tab that acted, **2** written |
 | remote event counterproof (clean stamp) | **1 pulse** — remote keeps warning |
 
 `typecheck` 0 · `lint` 0 · `test:unit` **889/889**. Among the 7 echo tests, what matters is the
@@ -2833,7 +2833,7 @@ round wasn't proving anything — and today we've already spent seven rounds wit
 |---|---|
 | unit of the overlapping scenario (sabotage/restoration) | red in the right test → green |
 | field: 2 consecutive drags, clean stamp at `839c72d` | 2 drags arrived on the route, **0** pulses on the flap that acted |
-| `tests/sonda-pulso-12c.ts`, clean stamp on `6a71fe9` | **PASS** — card changed, 0 pulses, 2 writes |
+| `tests/probe-pulse-12c.ts`, clean stamp on `6a71fe9` | **PASS** — card changed, 0 pulses, 2 writes |
 
 Also covered `liberar` without pair (retry, remount): the counter does not become negative, which would stop the
 mark forever and would make the lead **stop pulsing for good**.
@@ -3098,7 +3098,7 @@ depending on someone remembering that there is a healing path.
 ### The evidence is the cleanest of the delivery: the same instrument, reversed verdict
 
 Run the probe that `@QAVivo` wrote **to prove the dead channel**
-(`tests/prova-canal-agent-runs.ts`):
+(`tests/evidence-channel-agent-runs.ts`):
 
 | measure | before | after |
 |---|---|---|
@@ -3282,7 +3282,7 @@ not to cover forgetfulness — this now breaks the compilation.
 | take a value from the TS side of the pair | `test:db` **exit 1**, naming both sides |
 | restore both | exit 0 · `test:db` **331** (was 330) |
 
-**On-screen proof** — `tests/sonda-ambiguo-na-caixa.ts`, clean stamp on `5141ddb`, 4/4, exit 0.
+**On-screen proof** — `tests/probe-ambiguo-in-inbox.ts`, clean stamp on `5141ddb`, 4/4, exit 0.
 Creates a **real tie** (second open deal, same pipeline, same instant of activity — the
 only condition in which `resolveActiveLeadForContact` refuses to guess), leaves the board's **GET**
 detect by production code, reads the box and **undoes everything** at the end. Print:

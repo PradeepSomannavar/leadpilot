@@ -4,7 +4,7 @@ import { dirname, join, normalize } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const SCRIPT = "scripts/pr-mexe-na-imagem.sh";
+const SCRIPT = "scripts/pr-affects-image.sh";
 
 function responde(paths: string[]): string {
   return execFileSync("bash", [SCRIPT], { input: paths.join("\n") + "\n", encoding: "utf-8" }).trim();

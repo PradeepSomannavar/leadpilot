@@ -280,7 +280,7 @@ fixes are in this branch's own commits — search for the words below in
 | J5.7 | Revoke attendant | instantly loses access (next navigation) |
 | J5.8 | Revoke last admin | blocked with explanation |
 | J5.9 | Expired/tampered invite link | clear screen, no stack |
-| J5.10 `[P0]` | Pending invitation appears in the **Members** tab | "Invitations" section lists email, role, interface, status (Pending/Accepted/Expired/Revoked), sending and expiration date, who invited · previously only existed in an ephemeral list within the "Invite members" modal · `lib/team/convite-status.test.ts` + `tests/e2e/invite-lifecycle.spec.ts` cases 13–16 |
+| J5.10 `[P0]` | Pending invitation appears in the **Members** tab | "Invitations" section lists email, role, interface, status (Pending/Accepted/Expired/Revoked), sending and expiration date, who invited · previously only existed in an ephemeral list within the "Invite members" modal · `lib/team/invitation-status.test.ts` + `tests/e2e/invite-lifecycle.spec.ts` cases 13–16 |
 | J5.11 `[P0]` | Invitation email **did not go out** (VPS without Resend) | the line shows "Not sent" + **Copy link** button right there (uses `team_invites.email_dispatched`, previously only readable on `api_audit_log`) — the admin doesn't think it sent |
 | J5.12 | Admin **revokes** a pending invite | `POST /api/v1/team/invites/[id]/revoke` marks `revoked_at`; the acceptor starts to reject the token even within the validity period; audit `member.invite_revoked` |
 | J5.13 | Admin **resends** an invite | `POST /api/v1/team/invites/[id]/resend` re-sign the same `invite_id`, renew 24 hours, audit `member.invited`; re-invite the same pending email via the invite screen RENEW the row (unique partial index) |
@@ -326,7 +326,7 @@ The Outlook/Hotmail link checker opens the email link before the person does and
 | J6.2 | "Send test lead" | success toast + lead visible in Kanban + feed updates |
 | J6.3 | real external POST ("Zapier" curl) | lead enters; feed shows receipt; idempotence by external_id |
 | J6.4 | HMAC: source with secret + wrong signature | 401; Invalid tag feed |
-| J6.17 | **`[P0]` Turn on the font's signature on the screen, and it's really valid** | whoever administers generates the secret in Automations › Receive data, sees the value ONCE and copies it. With the value read from the screen itself: without secret → 200 (control), with secret and unsigned → 401, signature of another secret → 401, signed → 200. Reopening shows the state and no value; remove returns 200 · `tests/e2e/fonte-de-captacao-assina-os-envios.spec.ts` (SPECS_PARTE_6) + `tests/unit/fonte-de-webhook-assinatura-hmac.test.tsx` (12 cases). Evidence: `evidence/lead-capture-source-signature/1-off-subscription.png`, `evidence/lead-capture-source-signature/2-secret-once.png`, `evidence/lead-capture-source-signature/3-reopened-without-value.png`, `evidence/lead-capture-source-signature/4-subscription-removed.png`. **Finding from the execution itself:** the e2e rig did not write `nuvemshop_oauth_key` to `private.app_secrets` — the key that `install.sh` creates on every VPS —, so "Generate secret" responded 422 `encryption_unavailable` here and would work on the client. The rig measures a product that does not exist; fixed in `scripts/gerar-env-e2e.sh` |
+| J6.17 | **`[P0]` Turn on the font's signature on the screen, and it's really valid** | whoever administers generates the secret in Automations › Receive data, sees the value ONCE and copies it. With the value read from the screen itself: without secret → 200 (control), with secret and unsigned → 401, signature of another secret → 401, signed → 200. Reopening shows the state and no value; remove returns 200 · `tests/e2e/fonte-de-captacao-assina-os-envios.spec.ts` (SPECS_PARTE_6) + `tests/unit/fonte-de-webhook-assinatura-hmac.test.tsx` (12 cases). Evidence: `evidence/lead-capture-source-signature/1-off-subscription.png`, `evidence/lead-capture-source-signature/2-secret-once.png`, `evidence/lead-capture-source-signature/3-reopened-without-value.png`, `evidence/lead-capture-source-signature/4-subscription-removed.png`. **Finding from the execution itself:** the e2e rig did not write `nuvemshop_oauth_key` to `private.app_secrets` — the key that `install.sh` creates on every VPS —, so "Generate secret" responded 422 `encryption_unavailable` here and would work on the client. The rig measures a product that does not exist; fixed in `scripts/generate-e2e-env.sh` |
 | J6.5 | Create rule: lead with utm instagram → tag | rule is born slowly; activate by switch |
 | J6.6 | Drain wheel → rule executes | applied tag; Activity tab shows run Success |
 | J6.7 | Action call_webhook → local receiver REAL | payload arrives at the receiver; envelope without org_id/cpf |
@@ -351,7 +351,7 @@ The Outlook/Hotmail link checker opens the email link before the person does and
 Code context: catalog package `reter` (IA 360 · wave 2). Demand cools,
 agent marks the return by the capacity that the owner turned on the screen, the human sees it and can
 uncheck, and the agent discovers that they unchecked. Spec: `tests/e2e/retorno-anti-morte.spec.ts`
-(seed by REAL capacity — `scripts/seed-e2e-retorno.ts`, never INSERT by hand).
+(seed by REAL capacity — `scripts/seed-e2e-return.ts`, never INSERT by hand).
 
 | # | Case | Expectation | Result |
 |---|------|-------------|-----------|
@@ -375,7 +375,7 @@ locks — `contacts.force_human`, `conversations.bot_silenced_until` and
 `assignee_kind='user'`. The return is `POST /conversations/[id]/reactivate-bot`, today
 behind the "Return to automatic" button in the conversation header.
 
-Spec: `tests/e2e/escalacao-ciclo.spec.ts`. Seed: `scripts/seed-e2e-escalacao.ts`
+Spec: `tests/e2e/escalacao-ciclo.spec.ts`. Seed: `scripts/seed-e2e-escalation.ts`
 (calls the REAL functions `openCase` and `performHumanHandoff` — a seed that would call
 locks with `UPDATE` itself would prove the test against a copy of the rule).
 Evidence: `.superpowers/evidence/ia-360-w3/`.
@@ -786,7 +786,7 @@ where no one actually used it — this journey exists because it cost eight.
 **What the suite couldn't see, and why.** Every spec so far runs with
 user of ONE organization. The scope defect (D4) is invisible in this scenario
 by construction: without two organizations, RLS and the explicit filter return
-exactly the same set. `scripts/seed-e2e-duas-organizacoes.ts` mount the
+exactly the same set. `scripts/seed-e2e-two-organizations.ts` mount the
 missing scenario — the SAME user in two orgs, with a unique type in each
 one, so that the assertion can be about the SET OF NAMES and not about the count.
 
@@ -1249,9 +1249,9 @@ send). All fail-closed: eligibility reading error → does not respond.
 
 **E2E (fresh VPS style environment):** J20.6, J20.12 and J20.18 have their own spec
 (`tests/e2e/j20-elegibilidade-*.spec.ts`), running in CI job `e2e`. Seed
-shared `scripts/seed-e2e-elegibilidade.ts` (channel with `ai_gate='allowlist'`
+shared `scripts/seed-e2e-eligibility.ts` (channel with `ai_gate='allowlist'`
 + validated credential + funding source); raw SQL helpers
-`scripts/e2e-elegibilidade-helpers.ts` (runs 1 tick of the real `drainTick` — the suite
+`scripts/e2e-eligibility-helpers.ts` (runs 1 tick of the real `drainTick` — the suite
 does not rise worker —, reads `job_queue`/`event_log`/`followup_enrollments`, sows the
 two gate start states). Respondi's submission and WAHA's messages
 enter via the app's REAL routes (`/api/v1/webhooks/in/:token`,
@@ -1273,7 +1273,7 @@ list substitutes. Contract in [pre-go-live-whatsapp](../specs/pre-go-live-whatsa
 | J20.23 | Remove tester pending response | Watchdog rereads the list and fails the message without reaching the transport; reading error also does not send | `tests/invariants/agent-watchdog.test.ts` with real HTTP database and receiver; `session-reconciler.test.ts` |
 
 **Remaining debt:** `campanhas_whatsapp` editor and allowlist activation
-BY ORIGIN they continue by script/SQL (`scripts/ativar-gate-elegibilidade-ia.ts`).
+BY ORIGIN they continue by script/SQL (`scripts/enable-gate-eligibility-ai.ts`).
 The dashboard does not silently convert this legacy mode to test or open.
 
 **Debt in `campanhas_whatsapp`:** field `agent_id` of a campaign is accepted
@@ -1816,7 +1816,7 @@ Contexto: ADR-0006, phase F2 ("Answer by cell phone"), first PR. The attendant
 occupies the entire screen (layer `fixed` below `md`, at `colunasDoCelular`),
 covers the top and tab bars, respects the WhatsApp disconnected range
 (`components/shell/TopBanners.tsx` publishes `--faixas-de-cima`) and pastes it in the area
-visible when the keyboard opens (`lib/ui/altura-visivel.ts`, `data-teclado-aberto`).
+visible when the keyboard opens (`lib/ui/visible-height.ts`, `data-teclado-aberto`).
 Rewinding the screen undoes the step (`navegarNoInbox`) instead of stacking. Why
 P0: is the cell phone attendant's working path, and the first impression of
 who installed the F1 PWA.
@@ -3126,7 +3126,7 @@ bank invariants of this integration.
 ## J26 — Update, undo the last switch, remove and reinstall an extension `[P0]`
 
 Spec: `tests/e2e/extensoes-versao.spec.ts`. Fixture: `criarCatalogoDeVersoes` in
-`tests/e2e/fixtures/catalogo-extensoes.ts`, which publishes the SAME identity in 1.0.0 and 1.1.0 after
+`tests/e2e/fixtures/catalog-extensions.ts`, which publishes the SAME identity in 1.0.0 and 1.1.0 after
 to find `.next/BUILD_ID`, it serves the real HTTP process at `127.0.0.1:56331` and knows to disconnect and
 reconnect the catalog in the middle of the journey. Evidence: `evidence/extensions/version/` (eight captures and the
 catalog for that round).
@@ -3695,7 +3695,7 @@ workflow).
 
 **Why J29.10–13 doesn't run on CI.** `lib/escalation/test-notice.ts` and
 `lib/escalation/notice-on-support.ts` refuse to send a notice whose link would not open on the cell phone
-from someone else, and `scripts/gerar-env-e2e.sh` writes `NEXT_PUBLIC_APP_URL=http://localhost:$E2E_PORT`
+from someone else, and `scripts/generate-e2e-env.sh` writes `NEXT_PUBLIC_APP_URL=http://localhost:$E2E_PORT`
 — which is the address to which the server under test actually responds, and from which three specs of
 email flow depend. The address is read once at boot, so there is no way to use it just
 for a spec. What runs on CI **does not skip the subject**: J29.8 charges the entire refusal.
@@ -3983,14 +3983,14 @@ itself in `tests/invariants/gestao-de-tenants.test.ts` and
 
 Not proven by the screen: the external shutdown of exclusion (WhatsApp, voice, store), which
 now only happens after commit — the test tenant has no channel connected; the order
-is measured per unit in `lib/tenants/exclusao.test.ts`. Email to the old address,
+is measured per unit in `lib/tenants/deletion.test.ts`. Email to the old address,
 which does not go out without configured shipping: measured per unit on the route. The notice in EVERY company in
 that the login has active access (not just the path) and the 404 for revoked link — with the
 "Change email" button stuck for those with the "Access revoked" badge: measured by
 unit on the route (`…/members/[userId]/email/route.test.ts`). Deletion stopped after
 of the commit (response lost, process restarted) and resumed for the second attempt
 starting from the tombstone, with the 500 that does not say "nothing was erased": measured per unit in
-`lib/tenants/exclusao.test.ts` and `…/delete/route.test.ts`, and the tombstone inventory in
+`lib/tenants/deletion.test.ts` and `…/delete/route.test.ts`, and the tombstone inventory in
 `tests/invariants/gestao-de-tenants.test.ts`.
 
 ## J60 — The message that came out by model says which one and shows the options `[P1]` (2026-11-03)

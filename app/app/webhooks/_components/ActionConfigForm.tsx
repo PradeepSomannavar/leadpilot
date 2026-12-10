@@ -43,7 +43,7 @@ import {
 } from "@/hooks/followup/useFollowupFlows";
 import type { TaskPlan } from "@/lib/tasks/plan";
 import { CaretDown, CaretUp, Pause, Play, X } from "@/lib/ui/icons";
-import { memberLabel } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/attendant-label";
 import {
   GOOGLE_ADS_LABEL_FIELDS,
   GOOGLE_ADS_LABEL_FIELD_NAMES,

@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 
 import { describe, expect, it } from "vitest";
 
-const SCRIPT = "scripts/pr-mexe-no-piso-do-postgres.sh";
+const SCRIPT = "scripts/pr-affects-postgres-floor.sh";
 
 function responde(paths: string[]): string {
   return execFileSync("bash", [SCRIPT], { input: paths.join("\n") + "\n", encoding: "utf-8" }).trim();
@@ -15,12 +15,12 @@ describe("pr-move-on-the-postgres-floor", () => {
     ["supabase/migrations/MANIFEST.md"],
     ["supabase/config.toml"],
     ["scripts/test-db.sh"],
-    ["scripts/test-update-com-dados.sh"],
+    ["scripts/test-update-with-data.sh"],
     ["tests/invariants/isolamento-rls.test.ts"],
     ["hostgator-setup-kit/install.sh"],
     ["hostgator-setup-kit/update.sh"],
     [".github/workflows/ci.yml"],
-    ["scripts/pr-mexe-no-piso-do-postgres.sh"],
+    ["scripts/pr-affects-postgres-floor.sh"],
   ])("%s → runs both majors", (path) => {
     expect(responde(["docs/leia.md", path])).toBe("sim");
   });

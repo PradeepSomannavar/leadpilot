@@ -6,10 +6,10 @@ import { createSupabaseAdminClient, runFollowupTick, type FollowupJobRequest, ty
 import { flowGraphSchema, type FlowGraph } from "@/lib/followup/graph-schema";
 import { createPgAdminClient } from "@/lib/followup/turn-bridge";
 
-import { pgAsSupabase } from "../pg-como-supabase";
+import { pgAsSupabase } from "../pg-as-supabase";
 import { isolateFollowUpFixture } from "./followup-isolamento";
 import { createFollowUpOrigin as createOrigemDeFollowup } from "./followup-service-origin";
-import { dbAnchoredClock } from "./followup-relogio";
+import { dbAnchoredClock } from "./followup-clock";
 
 if (!process.env.TEST_DB_CONTAINER) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

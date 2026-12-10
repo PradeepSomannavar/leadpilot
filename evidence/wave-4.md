@@ -5,8 +5,8 @@
 | | |
 |---|---|
 | Stamp | `HEAD=feaf5be`, eight dependencies declared, **all clean** |
-| Apparatus | `tests/capture-wave-4-cenarios.ts` |
-| Support | `tests/ataque-sonda-ambiguo.ts` (ambiguous case probe attack) |
+| Apparatus | `tests/capture-wave-4-scenarios.ts` |
+| Support | `tests/ataque-probe-ambiguo.ts` (ambiguous case probe attack) |
 
 ## The apparatus was written BEFORE the code
 

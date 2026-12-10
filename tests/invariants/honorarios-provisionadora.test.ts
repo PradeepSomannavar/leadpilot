@@ -1,4 +1,4 @@
-import { provisionerTemplate } from "./molde-de-provisionadora";
+import { provisionerTemplate } from "./provisionadora-template";
 
 provisionerTemplate({
   modulo: "honorarios",

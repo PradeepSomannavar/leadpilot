@@ -41,7 +41,7 @@ function agents(): { a: string; b: string } {
   const p = path.join(process.cwd(), ".e2e-creds.json");
   const current = JSON.parse(fs.readFileSync(p, "utf8")) as CredsAcervo;
   if (!current.acervo) {
-    throw new Error("rode `npx tsx scripts/seed-e2e-acervo.ts` antes desta spec");
+    throw new Error("rode `npx tsx scripts/seed-e2e-archive.ts` antes desta spec");
   }
   return { a: current.acervo.agente_a, b: current.acervo.agente_b };
 }

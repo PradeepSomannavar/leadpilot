@@ -77,7 +77,7 @@ import { channelRequestedWait } from "@/lib/channels/platform-error";
 import { applySignature, signatureConfig, signatureLine } from "@/lib/messaging/subscription";
 import { aiAgentName } from "@/lib/messaging/name-ai-agent";
 import { contactName } from "@/lib/contacts/contact-label";
-import { agentNames } from "@/lib/users/nome-do-atendente";
+import { agentNames } from "@/lib/users/attendant-name";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { lastReceivedAddress } from "@/lib/channels/latest-inbound-address";
 import type { Message } from "@/lib/types/messaging";

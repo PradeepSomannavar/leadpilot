@@ -38,7 +38,7 @@ import {
   isAudioMedia,
   audioMediaFrom,
   type TemplateMedia,
-} from "@/lib/templates/midias";
+} from "@/lib/templates/media";
 
 const TEMPLATES_KEY = ["message-templates"];
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { errorReason, sql } from "./psql-transporte";
+import { errorReason, sql } from "./psql-transport";
 
 const ROLES = ["anon", "authenticated", "service_role"] as const;
 const FAMILIAS = ["functions", "sequences", "tables"] as const;

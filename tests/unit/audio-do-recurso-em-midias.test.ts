@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { requestWithSize } from "@/tests/helpers/pedido-com-tamanho";
+import { requestWithSize } from "@/tests/helpers/request-with-size";
 
 const h = vi.hoisted(() => ({
   guard: vi.fn(),
@@ -32,7 +32,7 @@ import {
   doesMediaBelongToTemplate,
   mediaMime,
   mediaCap,
-} from "@/lib/templates/midias";
+} from "@/lib/templates/media";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const OTHER_ORG = "33333333-3333-4333-8333-333333333333";

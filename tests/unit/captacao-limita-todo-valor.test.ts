@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { limitFields } from "@/lib/webhooks/captacao";
+import { limitFields } from "@/lib/webhooks/lead-capture";
 
 const CEILING = 2000;
 const enorme = "x".repeat(CEILING + 500);

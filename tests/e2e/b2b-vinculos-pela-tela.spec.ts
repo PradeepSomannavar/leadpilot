@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 
 import { createClient } from "@supabase/supabase-js";
 
-import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/test-env";
 import { waitForRevealOnLoads, test, expect, type Page } from "./helpers/test";
 import { readCredentials, loginAsAdmin, type E2eCredentials } from "./helpers/login-admin";
 

@@ -1,4 +1,4 @@
-import { memberSuffix } from "@/lib/users/rotulo-do-atendente";
+import { memberSuffix } from "@/lib/users/attendant-label";
 
 export function identityText(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;

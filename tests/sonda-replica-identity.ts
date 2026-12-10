@@ -3,7 +3,7 @@ import { chromium } from "@playwright/test";
 
 import { BASE, login } from "./qa-helpers";
 import { createClient } from "@supabase/supabase-js";
-import { loadEnvLocal } from "../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../scripts/lib/test-env";
 
 const e = loadEnvLocal();
 const admin = createClient(e.NEXT_PUBLIC_SUPABASE_URL!, e.SUPABASE_SERVICE_ROLE_KEY!, {

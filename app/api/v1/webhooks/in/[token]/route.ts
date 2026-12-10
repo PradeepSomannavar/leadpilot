@@ -16,7 +16,7 @@ import { stampContactAttribution } from "@/lib/leads/ad-attribution";
 import { classifyLeadInitially, type InitialClassificationResult } from "@/lib/leads/initial-classification";
 import type { CreateLeadInput } from "@/lib/schemas";
 import { mapInboundPayload, extractInboundAttribution, verifyInboundSignature, type FieldMap } from "@/lib/webhooks/inbound";
-import { INBOUND_SIGNATURE_HEADER } from "@/lib/webhooks/assinatura";
+import { INBOUND_SIGNATURE_HEADER } from "@/lib/webhooks/subscription";
 import { findContactByPhoneWithName } from "@/lib/channels/contact-by-phone";
 import {
   buildContactConsentGrant,
@@ -37,7 +37,7 @@ import {
   pageOrigin,
   recordLeadCapture,
   type RejectionReason,
-} from "@/lib/webhooks/captacao";
+} from "@/lib/webhooks/lead-capture";
 import { clientIpForInet } from "@/lib/http/customer-ip";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
 import { openCardReusedByLeadCapture } from "@/lib/automation/lead-capture-reuses-open-card";
@@ -48,7 +48,7 @@ import { kickLocalPipeline } from "@/lib/dev/kick-local-pipeline";
 import {
   normalizeNumericFields,
   webhookFormFieldsSchema,
-} from "@/lib/webhooks/formulario";
+} from "@/lib/webhooks/form";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

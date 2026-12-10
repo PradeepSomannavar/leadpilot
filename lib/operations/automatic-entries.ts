@@ -6,7 +6,7 @@ import { ApiError } from "@/lib/api/types";
 import type { Actor } from "@/lib/api/handlers/types";
 import { audit } from "@/lib/audit";
 import { changeAuthorship } from "@/lib/operations/authorship";
-import type { WebhookFormField } from "@/lib/webhooks/formulario";
+import type { WebhookFormField } from "@/lib/webhooks/form";
 
 type SB = SupabaseClient;
 

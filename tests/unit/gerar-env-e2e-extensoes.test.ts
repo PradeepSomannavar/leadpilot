@@ -14,8 +14,8 @@ describe("The usual E2E preparation includes the local extensions catalog", () =
     try {
       mkdirSync(path.join(destination, "scripts"));
       mkdirSync(path.join(destination, "bin"));
-      const script = path.join(destination, "scripts/gerar-env-e2e.sh");
-      copyFileSync(path.join(root, "scripts/gerar-env-e2e.sh"), script);
+      const script = path.join(destination, "scripts/generate-e2e-env.sh");
+      copyFileSync(path.join(root, "scripts/generate-e2e-env.sh"), script);
       writeFileSync(
         path.join(destination, "bin/supabase"),
         `#!/usr/bin/env bash

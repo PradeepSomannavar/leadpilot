@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { TemplateMedia } from "@/lib/templates/midias";
+import type { TemplateMedia } from "@/lib/templates/media";
 
 const h = vi.hoisted(() => ({
   midias: [] as TemplateMedia[],

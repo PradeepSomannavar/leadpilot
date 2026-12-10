@@ -764,7 +764,7 @@ pass the CI today — I used the state declared in `user-journey-map.md`, which 
 state and has a deadline** (declared date: 16/09/2026, commit `2bce4b7ec`; the base SHA of this
 document is `8ad4e2572`, and **I didn't differentiate the two**).
 12. **I haven't measured the storefront repository** (if it exists), nor the CLI that exports packages
-(`tests/e2e/fixtures/catalogo-extensoes.ts` was read only for reference in the journey map).
+(`tests/e2e/fixtures/catalog-extensions.ts` was read only for reference in the journey map).
 13. **I did not evaluate performance**: no measurement of CRM hub render time with N cards,
 nor from `loadCrmExtensions` with 8 installations.
 14. **Nothing here is a verdict on whether or not the epic should enter.** This document measures what

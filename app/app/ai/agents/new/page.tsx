@@ -9,7 +9,7 @@ import { offeredProviderIds } from "@/lib/ai/points/providers-offered";
 import type { CredentialRow } from "@/hooks/ai/useCredentials";
 
 import { readEnvironment } from "@/lib/installation/environment";
-import { isUsableTimeZone } from "@/lib/time/fusos";
+import { isUsableTimeZone } from "@/lib/time/time-zones";
 import { availableSkills } from "@/lib/ai/skills/skills-agent";
 
 import { AgentForm } from "../[id]/_components/AgentForm";

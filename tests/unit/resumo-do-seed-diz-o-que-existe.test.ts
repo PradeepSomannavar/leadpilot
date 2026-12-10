@@ -7,7 +7,7 @@ import {
   DEMO_SCREENS,
   summaryText,
   type DemoState,
-} from "../../scripts/lib/resumo-do-seed-de-demonstracao";
+} from "../../scripts/lib/summary-of-seed-of-demo";
 
 const ROOT = process.cwd();
 

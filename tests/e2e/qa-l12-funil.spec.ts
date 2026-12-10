@@ -10,7 +10,7 @@ import {
   recordQaEvidence,
   pageOverflow,
   type Creds,
-} from "./qa-l12-comum";
+} from "./qa-l12-common";
 
 const SUFFIX = `${Date.now()}`.slice(-7);
 const NAME_OF_PIPELINE = `QA L12 ${SUFFIX}`;
@@ -622,11 +622,11 @@ test("next generic action preserves the previous proposal and null clears by tur
   const { randomUUID } = await import("node:crypto");
   const { mkdirSync } = await import("node:fs");
   const pg = (await import("pg")).default;
-  const { testSupabaseCredentials: credentialsSupabaseOfTeste } = await import("../../scripts/lib/env-de-teste");
+  const { testSupabaseCredentials: credentialsSupabaseOfTeste } = await import("../../scripts/lib/test-env");
   const { loginAsAdmin: loginHowAdmin, readCredentials: readCreds } = await import("./helpers/login-admin");
   const { applyLeadStateUpdate } = await import("../../lib/agent-engine/agent/lead-state");
   const { seedPlatformPlaybook } = await import("../../lib/agent-engine/agent/playbook-seed");
-  const { startTurnChild: startChildOfShift } = await import("./helpers/filho-do-turno-local");
+  const { startTurnChild: startChildOfShift } = await import("./helpers/turn-local-filho");
   const children: ReturnType<typeof startChildOfShift>[] = [];
   const endOfShifts = Date.now() + 120_000;
   const environment = credentialsSupabaseOfTeste();
@@ -676,7 +676,7 @@ test("next generic action preserves the previous proposal and null clears by tur
           "--max-old-space-size=768",
           "--import",
           "tsx",
-          "tests/e2e/helpers/proxima-acao-no-turno.ts",
+          "tests/e2e/helpers/next-action-in-turn.ts",
           "--executar-proxima-acao",
           JSON.stringify({
             ids: { org, contato: contacts[0]!, canal: channel, conversa: conversation },

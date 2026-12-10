@@ -6,8 +6,8 @@ import { describe, expect, it } from "vitest";
 import { CONTACT_CPF_COLUMNS } from "@/lib/automation/conditions";
 import { renderTemplate } from "@/lib/automation/template";
 import { renderFollowupText } from "@/lib/automation/followup-text";
-import { RESOLVERS } from "@/lib/variables/catalogo";
-import { resolveVariables, type WhenEmpty } from "@/lib/variables/resolvedor";
+import { RESOLVERS } from "@/lib/variables/catalog";
+import { resolveVariables, type WhenEmpty } from "@/lib/variables/resolver";
 
 const SECRET = "52998224725";
 const POLICIES: readonly WhenEmpty[] = ["vazio", "literal", "remover", "pular"];

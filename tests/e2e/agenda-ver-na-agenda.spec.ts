@@ -3,7 +3,7 @@ import * as path from "node:path";
 
 import { test, expect, type Page } from "./helpers/test";
 
-import { chooseLastFullDay } from "./helpers/agenda-semana-integra";
+import { chooseLastFullDay } from "./helpers/calendar-week-integrates";
 
 const root = path.resolve(__dirname, "../..");
 
@@ -19,7 +19,7 @@ function readcredentials(): credentials {
   const p = path.join(root, ".e2e-creds.json");
   if (!fs.existsSync(p)) throw new Error("`.e2e-creds.json` ausente — rode `scripts/seed-e2e-credentials.ts`");
   const c = JSON.parse(fs.readFileSync(p, "utf8")) as credentials;
-  if (!c.agenda) throw new Error(".e2e-creds.json sem o bloco `agenda` — rode `scripts/seed-e2e-agenda.ts`");
+  if (!c.agenda) throw new Error(".e2e-creds.json sem o bloco `agenda` — rode `scripts/seed-e2e-calendar.ts`");
   return c;
 }
 

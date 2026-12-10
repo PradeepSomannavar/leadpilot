@@ -4,7 +4,7 @@
 #   bash tests/shell/env-e2e-porta-do-stack.test.sh
 #
 # ── WHY THIS FILE EXISTS ─────────────────────── ───────────────────────
-# `scripts/gerar-env-e2e.sh` wrote
+# `scripts/generate-e2e-env.sh` wrote
 # `SUPABASE_DB_URL=…@127.0.0.1:54322/postgres` with the default port LITERAL. With
 # two local stacks on the same host (each checkout has its own `project_id`, and
 # therefore its own range of ports — #1091 reproduces with the database in 55312), the
@@ -31,7 +31,7 @@
 set -uo pipefail
 
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-GERADOR_REAL="$RAIZ/scripts/gerar-env-e2e.sh"
+GERADOR_REAL="$RAIZ/scripts/generate-e2e-env.sh"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
@@ -46,7 +46,7 @@ falha(){ printf '  FALHA  %s\n' "$1"; falhas=$((falhas + 1)); }
 preparar() {
   local caso="$1"; shift
   mkdir -p "$TMP/$caso/bin" "$TMP/$caso/scripts"
-  cp "$GERADOR_REAL" "$TMP/$caso/scripts/gerar-env-e2e.sh"
+  cp "$GERADOR_REAL" "$TMP/$caso/scripts/generate-e2e-env.sh"
   {
     echo '#!/usr/bin/env bash'
     echo 'set -eu'
@@ -70,7 +70,7 @@ preparar() {
 
 # usage: run <case> → OUTPUT receives stdout+stderr and RC the exit code
 rodar() {
-  SAIDA="$(cd "$TMP/$1" && PATH="$TMP/$1/bin:$PATH" bash scripts/gerar-env-e2e.sh 2>&1)"
+  SAIDA="$(cd "$TMP/$1" && PATH="$TMP/$1/bin:$PATH" bash scripts/generate-e2e-env.sh 2>&1)"
   RC=$?
 }
 

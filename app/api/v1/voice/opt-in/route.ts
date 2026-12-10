@@ -13,7 +13,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 import { unpairVoice } from "@/lib/voice/desparear";
-import { readOrganizationSelection } from "@/lib/voice/guarda";
+import { readOrganizationSelection } from "@/lib/voice/guard";
 import { voiceState, doesInstallationOfferVoice } from "@/lib/voice/opt-in";
 import { getWacallsClient, wacallsFriendlyError } from "@/lib/wacalls/client";
 

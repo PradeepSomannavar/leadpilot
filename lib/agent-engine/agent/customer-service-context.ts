@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { Queryable } from '../queue/queue';
 import { resolveActiveLeadForContact, type LeadCandidate } from '@/lib/leads/active-lead';
 import { formatCents } from '@/lib/money';
-import { validTimeZone, DEFAULT_TIME_ZONE } from '@/lib/time/fusos';
+import { validTimeZone, DEFAULT_TIME_ZONE } from '@/lib/time/time-zones';
 
 export type ContextCategory = 'perfil' | 'decisoes' | 'operacoes' | 'continuidade';
 export interface ContextCoverage {

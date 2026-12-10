@@ -21,7 +21,7 @@ vi.mock("@/lib/webhooks/secrets", () => ({
   encryptWebhookSecret: vi.fn(async () => "cifrado"),
   decryptWebhookSecret: vi.fn(async () => null),
 }));
-vi.mock("@/lib/webhooks/url-publica", () => ({
+vi.mock("@/lib/webhooks/public-url", () => ({
   installationPublicBase: () => "https://crm.test",
   metaWebhookPublicBase: () => "https://crm.test",
 }));

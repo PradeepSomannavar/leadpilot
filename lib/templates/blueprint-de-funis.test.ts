@@ -15,7 +15,7 @@ import {
   pipelineFileName,
   type ExportableStage,
   type ExportablePipeline,
-} from "@/lib/templates/blueprint-de-funis";
+} from "@/lib/templates/pipelines-blueprint";
 
 const PIPELINE = "c7d40000-0000-4000-8000-0000000000f1";
 const OTHER_PIPELINE = "c7d40000-0000-4000-8000-0000000000f2";

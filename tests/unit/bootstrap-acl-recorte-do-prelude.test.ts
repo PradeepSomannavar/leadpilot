@@ -5,7 +5,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const ROOT = process.cwd();
-const script = readFileSync(path.join(ROOT, "scripts/test-update-com-dados.sh"), "utf8");
+const script = readFileSync(path.join(ROOT, "scripts/test-update-with-data.sh"), "utf8");
 const row = script.split("\n").find((text) => text.startsWith("prelude=$("));
 if (row === undefined) throw new Error("a extração do prelude não foi encontrada");
 

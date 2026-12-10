@@ -25,7 +25,7 @@ import { partnerEndpoint } from "@/lib/channels/connect";
 import {
   configuredInstallationPublicBase,
   localMachineAddress,
-} from "@/lib/webhooks/url-publica";
+} from "@/lib/webhooks/public-url";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

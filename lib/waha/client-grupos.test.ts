@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { WahaClient } from "./client";
 
 const fixture = JSON.parse(
-  readFileSync("lib/waha/__fixtures__/grupos-noweb-2026.7.2.json", "utf8"),
+  readFileSync("lib/waha/__fixtures__/groups-noweb-2026.7.2.json", "utf8"),
 ) as { groups: Array<{ id: string; subject: string }> };
 
 const groupsAsWahaReturns = Object.fromEntries(fixture.groups.map((g) => [g.id, g]));

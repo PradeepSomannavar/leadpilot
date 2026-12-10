@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "./helpers/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../../scripts/lib/test-env";
 import { readCredentials, loginAsAdmin } from "./helpers/login-admin";
 
 const env = loadEnvLocal();

@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_TIME_ZONE } from "@/lib/time/fusos";
+import { DEFAULT_TIME_ZONE } from "@/lib/time/time-zones";
 import type { Queryable } from "../queue/queue";
 import { CHECKPOINT_INSTRUCTION, closingInstruction } from "./opening/checkpoint";
 import { DECLARATION_INSTRUCTION, declarationInstruction } from "./declaration";

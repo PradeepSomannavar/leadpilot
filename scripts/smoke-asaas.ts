@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { ProviderError } from "@/lib/billing/providers/contract";
 import { ASAAS_API_BASE, createAsaasAdapter } from "@/lib/billing/providers/asaas";
 
-import { generateCpf, todayInSaoPaulo, addBillingCycle } from "../tests/e2e/fixtures/provedor-de-cobranca-asaas";
+import { generateCpf, todayInSaoPaulo, addBillingCycle } from "../tests/e2e/fixtures/billing-asaas-provider";
 
 const key = process.env.ASAAS_SANDBOX_API_KEY ?? "";
 if (!key) {

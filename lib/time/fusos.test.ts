@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_TIME_ZONE, isUsableTimeZone, validTimeZone } from "./fusos";
+import { DEFAULT_TIME_ZONE, isUsableTimeZone, validTimeZone } from "./time-zones";
 
 describe("Usable timezone", () => {
   it("PERSON preference overrides organization preference", () => {

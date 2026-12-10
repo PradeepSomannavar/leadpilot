@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { scrollAdjustment, boxFullyInsideCrop, type Box } from "../e2e/helpers/recorte-do-alvo";
+import { scrollAdjustment, boxFullyInsideCrop, type Box } from "../e2e/helpers/target-slice";
 
 
 const CROP: Box = { top: 128, bottom: 782 };

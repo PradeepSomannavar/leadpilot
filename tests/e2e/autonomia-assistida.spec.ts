@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import pg from "pg";
 import { createClient } from "@supabase/supabase-js";
 import { test, expect, type Page, type TestInfo, type Locator } from "./helpers/test";
-import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/test-env";
 import { createApprovedReplyHandler } from "../../lib/agent-engine/agent/approved-reply";
 import { seedPlatformPlaybook } from "../../lib/agent-engine/agent/playbook-seed";
 import { ASSISTED_SILENCE_SCENARIO } from "../../lib/agent-engine/agent/preview-fixture";

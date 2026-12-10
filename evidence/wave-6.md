@@ -6,7 +6,7 @@ axle defect that none of them would have caught alone.
 | | |
 |---|---|
 | Stamp | `dc03a74` (axis) and `e340882` (edit record), tree cleaned in the files involved |
-| Apparatus | `tests/sonda-dossie-d20-d21.ts` |
+| Apparatus | `tests/probe-dossier-d20-d21.ts` |
 
 ## D24 — contactless business stops saying "nothing happened"
 

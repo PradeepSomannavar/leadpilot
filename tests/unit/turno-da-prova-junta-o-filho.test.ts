@@ -1,7 +1,7 @@
 import { once } from "node:events";
 import { describe, expect, it } from "vitest";
 
-import { startTurnChild } from "../e2e/helpers/filho-do-turno-local";
+import { startTurnChild } from "../e2e/helpers/turn-local-filho";
 
 async function finishedUntil(promise: Promise<unknown>, deadline: number): Promise<boolean> {
   let timer: ReturnType<typeof setTimeout> | undefined;

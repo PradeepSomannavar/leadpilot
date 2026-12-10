@@ -5,10 +5,10 @@ import type { HandlerCtx } from "@/lib/api/handlers/types";
 import type { SendMessageInput } from "@/lib/schemas";
 import { createHandlerDouble } from "@/tests/helpers/duble-do-handler";
 
-vi.mock("@/lib/users/nome-do-atendente", () => ({
+vi.mock("@/lib/users/attendant-name", () => ({
   agentNames: vi.fn(async () => new Map()),
 }));
-import { agentNames } from "@/lib/users/nome-do-atendente";
+import { agentNames } from "@/lib/users/attendant-name";
 
 
 

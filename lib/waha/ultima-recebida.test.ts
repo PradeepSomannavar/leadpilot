@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({ warn: vi.fn() }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: mocks.warn, info: vi.fn(), error: vi.fn() } }));
 
 import { resolveWahaChatId } from "./send";
-import { lastReceivedChatId, messageIndividualChat } from "./ultima-recebida";
+import { lastReceivedChatId, messageIndividualChat } from "./latest-inbound";
 
 let responses: Record<string, { data: unknown; error: unknown }>;
 let filters: Record<string, string[]>;

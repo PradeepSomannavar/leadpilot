@@ -5,7 +5,7 @@ import { fromDisabledModule } from "@/lib/mcp/tools/catalog";
 import { crmPublishWhatsappStatus as tool } from "@/lib/mcp/tools/status";
 import type { McpContext } from "@/lib/mcp/types";
 import type * as Ritmo from "@/lib/messaging/pace-of-send-by-token";
-import { fakeDb, type Row } from "@/tests/helpers/banco-falso-do-status";
+import { fakeDb, type Row } from "@/tests/helpers/database-status-false";
 
 const h = vi.hoisted(() => ({
   sendStatusImage: vi.fn(),

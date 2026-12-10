@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { serializeStablePrefix } from "@/lib/agent-engine/edge/llm/stable-prefix";
-import { formatMeasurement, measurePrefix } from "@/scripts/ops-count-prefix.leitura";
+import { formatMeasurement, measurePrefix } from "@/scripts/ops-count-prefix.read";
 
 const SECRET = "SEGREDO-DE-TESTE";
 

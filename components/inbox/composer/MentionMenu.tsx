@@ -1,7 +1,7 @@
 "use client";
 import { useT } from "@/hooks/i18n/useT";
 import { termWithoutAccents } from "@/lib/inbox/search-term";
-import { memberLabel, type Translator } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel, type Translator } from "@/lib/users/attendant-label";
 import { cn } from "@/lib/utils";
 
 export interface MentionMember {

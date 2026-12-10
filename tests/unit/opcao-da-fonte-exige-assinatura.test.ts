@@ -18,7 +18,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   isRequiredSignatureMissing,
   optionWithoutSignature,
-} from "@/lib/webhooks/assinatura-autorizacao";
+} from "@/lib/webhooks/subscription-authorization";
 
 
 

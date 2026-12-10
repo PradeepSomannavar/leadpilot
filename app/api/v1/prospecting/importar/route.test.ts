@@ -4,7 +4,7 @@
 // default) has its own File/FormData, which NextRequest cannot read. Same
 // finding as in `app/api/v1/products/import/route.test.ts`.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { requestWithSize } from "@/tests/helpers/pedido-com-tamanho";
+import { requestWithSize } from "@/tests/helpers/request-with-size";
 
 const deps = vi.hoisted(() => ({
   support: vi.fn(),

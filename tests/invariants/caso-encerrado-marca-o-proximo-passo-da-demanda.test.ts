@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { sql } from "./psql-transporte";
+import { sql } from "./psql-transport";
 
 
 const FRASEDOTRIGGER = "Revisar o caso encerrado e registrar o desfecho da demanda";

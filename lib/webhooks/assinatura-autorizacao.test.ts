@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isRequiredSignatureMissing } from "./assinatura-autorizacao";
+import { isRequiredSignatureMissing } from "./subscription-authorization";
 describe("AI source signature requirement", () => {
   it("rejects enabling unsigned capture", () =>
     expect(

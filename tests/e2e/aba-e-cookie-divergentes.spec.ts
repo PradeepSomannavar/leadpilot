@@ -4,7 +4,7 @@ import * as path from "node:path";
 
 import { createClient } from "@supabase/supabase-js";
 
-import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/test-env";
 import { test, expect } from "./helpers/test";
 import type { Page } from "./helpers/test";
 
@@ -34,7 +34,7 @@ function readCreds(): Creds {
   if (!fs.existsSync(p)) throw new Error("`.e2e-creds.json` ausente — rode `scripts/seed-e2e-credentials.ts`");
   let c = JSON.parse(fs.readFileSync(p, "utf8")) as Creds;
   if (!c.duas_orgs) {
-    execFileSync("npx", ["tsx", "scripts/seed-e2e-duas-organizacoes.ts"], { stdio: "inherit" });
+    execFileSync("npx", ["tsx", "scripts/seed-e2e-two-organizations.ts"], { stdio: "inherit" });
     c = JSON.parse(fs.readFileSync(p, "utf8")) as Creds;
   }
   if (!c.duas_orgs) throw new Error("o seed rodou e não gravou o bloco `duas_orgs`");

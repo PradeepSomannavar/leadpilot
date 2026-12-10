@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { render } from "@/lib/campaigns/renderizador";
 import { renderTemplate } from "@/lib/automation/template";
 import { renderFollowupText } from "@/lib/automation/followup-text";
-import { resolveVariables } from "@/lib/variables/resolvedor";
+import { resolveVariables } from "@/lib/variables/resolver";
 
 
 function context(

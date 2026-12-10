@@ -9,8 +9,8 @@ import { createServer } from "node:http";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { waitForRevealOnLoads, test, expect, type Page, type TestInfo } from "./helpers/test";
-import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
-import { chooseRenderedDay, goToNextWeek } from "./helpers/agenda-semana-integra";
+import { testSupabaseCredentials } from "../../scripts/lib/test-env";
+import { chooseRenderedDay, goToNextWeek } from "./helpers/calendar-week-integrates";
 import { sendPendingFixedText } from "../../lib/followup/send-fixed-text";
 const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, {

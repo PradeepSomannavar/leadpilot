@@ -162,7 +162,7 @@ Rules of behavior:
 ### Task 4: Fechamento
 
 - [ ] **Step 1: Live map** — the new screen enters `docs/architecture/` with at least 2 edges: `painel → tela de mapeamento` (the gap becomes action) and `tela de mapeamento → turno do agente` (the configuration changes the behavior). Run the validator and re-render.
-- [ ] **Step 2: Proof that the cycle closes** — with a mapping configured on the screen, exercising the bridge (`tests/sonda-agente-move-card.ts` already has the scenario `pelaPonte()`) and confirming that the card moves to the step **chosen on the screen**. It is proof that user configuration reaches agent behavior.
+- [ ] **Step 2: Proof that the cycle closes** — with a mapping configured on the screen, exercising the bridge (`tests/probe-agent-move-card.ts` already has the scenario `pelaPonte()`) and confirming that the card moves to the step **chosen on the screen**. It is proof that user configuration reaches agent behavior.
 - [ ] **Step 3: Final check** — `npm run typecheck`, `npm run lint`, `npx vitest run`, `npm run test:db`, each with exit code captured directly.
 - [ ] **Step 4: Handoff** atualizado.
 

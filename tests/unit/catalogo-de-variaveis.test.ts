@@ -26,10 +26,10 @@ import {
   normalizeToken,
   catalogVariable,
   variablesFor,
-} from "@/lib/variables/catalogo";
+} from "@/lib/variables/catalog";
 
 const ROOT = join(__dirname, "..", "..");
-const CATALOG = join(ROOT, "lib", "variables", "catalogo.ts");
+const CATALOG = join(ROOT, "lib", "variables", "catalog.ts");
 const INBOX = "lib/inbox/template-vars.ts";
 const CAMPAIGN = "lib/campaigns/renderizador.ts";
 const AUTOMATION = "lib/automation/template.ts";
@@ -287,7 +287,7 @@ describe("every variable that a source knows is in the catalog", () => {
     for (const { arquivo: file, fonte: sourceOfScreen } of SCREENS_WITH_SELECTOR) {
       const text = source(file);
       expect(text, `${file} não importa o seletor único`).toMatch(
-        /from "@\/components\/variables\/(SeletorDeVariavel|CampoComVariaveis)"/,
+        /from "@\/components\/variables\/(VariablePicker|FieldWithVariables)"/,
       );
       if (!text.includes("FieldWithVariables")) {
         expect(text, `${file} usa o seletor sem dizer a fonte`).toContain(

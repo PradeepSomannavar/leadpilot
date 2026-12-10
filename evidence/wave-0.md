@@ -59,7 +59,7 @@ Today the card grows with the data — 2-line title adds height, missing value s
 
 ## Seed matrix, checked at the bank
 
-`scripts/seed-crm-vivo.ts` run **3× in a row**: same ids, same board — idempotent.
+`scripts/seed-crm-live.ts` run **3× in a row**: same ids, same board — idempotent.
 
 | Requirement | Status | Evidence |
 |---|---|---|
@@ -92,7 +92,7 @@ becomes a rate limit finding.
 
 ## What was left behind
 
-- **Delivery 1 was not written by me.** `scripts/seed-crm-vivo.ts` already existed when
+- **Delivery 1 was not written by me.** `scripts/seed-crm-live.ts` already existed when
 I went to record (mtime 18:06). I didn't overwrite it — rule 1 of §10 says stop and talk.
 My role became **verifying** the seed, not rewriting it.
 - **"Compact" Density was not exercised** — it is a Wave 2 scenario, outside of this order.

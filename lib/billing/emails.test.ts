@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { args, fakeDb, filters, filterValue, type Chain, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
+import { args, fakeDb, filters, filterValue, type Chain, type Answer } from "@/tests/helpers/database-billing-false";
 
 const h = vi.hoisted(() => ({ enviar: vi.fn(), aviso: vi.fn() }));
 vi.mock("@/lib/email/router", () => ({ sendEmail: h.enviar }));

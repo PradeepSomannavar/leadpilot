@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = process.cwd();
 const DIR_E_2_E = path.join(ROOT, "tests/e2e");
-const MODULE = path.join(DIR_E_2_E, "helpers/agenda-semana-integra.ts");
+const MODULE = path.join(DIR_E_2_E, "helpers/calendar-week-integrates.ts");
 
 
 const CALLS = [
@@ -82,7 +82,7 @@ function specsOfCalendar(): string[] {
       const choosesPeriod =
         /\[data-testid\^="(dia|bloco|horario)-"\]|getByTestId\(`(dia|bloco|faixa)-/.test(source) ||
         /faixa-\$\{|confirmar-marcacao|crm_book_appointment/.test(source) ||
-        /from "\.\/helpers\/agenda-semana-integra"/.test(source);
+        /from "\.\/helpers\/calendar-week-integrates"/.test(source);
       return inCalendar && choosesPeriod;
     });
 }
@@ -97,14 +97,14 @@ describe("agenda spec does not choose the period itself", () => {
     for (const spec of specsOfCalendar()) {
       if (spec in DISPENSADAS) continue;
       const source = readFileSync(path.join(DIR_E_2_E, spec), "utf8");
-      const matters = /from "\.\/helpers\/agenda-semana-integra"/.test(source);
+      const matters = /from "\.\/helpers\/calendar-week-integrates"/.test(source);
       const calls = CALLS.some((f) => new RegExp(`\\b${f}\\(`).test(source));
       if (!matters || !calls) missing.push(`${spec} (importa=${matters}, chama=${calls})`);
     }
     expect(
       missing,
       "estas specs escolhem dia ou bloco na agenda sem passar por " +
-        "`tests/e2e/helpers/agenda-semana-integra`. O período que elas pegarem será o de " +
+        "`tests/e2e/helpers/calendar-week-integrates`. O período que elas pegarem será o de " +
         "HOJE, e hoje encolhe: 16 vagas às 9h, 2 às 16h, ZERO das 17h em diante e zero o " +
         "sábado inteiro. Use `irParaASemanaSeguinte` + `escolherDiaDesenhado` (quando a " +
         "asserção envolve a grade) ou `escolherPrimeiroDiaCheio` (quando é só o painel) — " +

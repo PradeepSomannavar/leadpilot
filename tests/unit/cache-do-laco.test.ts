@@ -1,7 +1,7 @@
 import type { LanguageModelUsage } from "ai";
 import { describe, expect, it } from "vitest";
 
-import { didNextStepReadCache } from "@/scripts/lib/cache-do-laco";
+import { didNextStepReadCache } from "@/scripts/lib/loop-cache";
 
 const use = (read: number, written: number, entry = read + written + 3): Pick<LanguageModelUsage, "inputTokenDetails" | "inputTokens"> => ({
   inputTokens: entry,

@@ -29,7 +29,7 @@ import {
   suggestedLabel,
   suggestedType,
   type RegistrableType,
-} from "@/lib/webhooks/campo-da-captacao";
+} from "@/lib/webhooks/lead-capture-field";
 
 type Traduz = (texto: string) => string;
 

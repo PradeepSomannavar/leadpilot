@@ -46,7 +46,7 @@ whoever created the rule, "nothing appeared" and "didn't run" were the same scre
 
 ## Screen evidence
 
-Produzida por `scripts/evidencia-webhooks.ts` contra o rig fresco (Supabase
+Produzida por `scripts/evidence-webhooks.ts` contra o rig fresco (Supabase
 local aplicado do `baseline.sql` + `bootstrap`/seed, `next build` + `next
 start`), with the app run by Playwright:
 
@@ -131,7 +131,7 @@ the sender was his, and the guards would depend on him obeying.
 The migration header 0174 already DESCRIBED the pruning when it did not yet exist
 — a false state claim within the artifact itself, which is the defect that
 the DoD 16 combats. It now exists:
-`lib/webhooks/retencao-da-captacao.ts`, call on the SAME cron tick
+`lib/webhooks/lead-capture-retention.ts`, call on the SAME cron tick
 `webhook-log-retention`.
 
 Three decisions worth re-reading:

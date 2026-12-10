@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { filterReplies } from "@/components/inbox/composer/TemplateMenu";
-import { replyGroup, replySections } from "@/lib/templates/grupos";
+import { replyGroup, replySections } from "@/lib/templates/groups";
 
 const GROUPS = [
   { id: "g2", name: "Objeção", ordem: 2000 },

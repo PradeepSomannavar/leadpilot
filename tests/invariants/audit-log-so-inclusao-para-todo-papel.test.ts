@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { errorReason, sql } from "./psql-transporte";
+import { errorReason, sql } from "./psql-transport";
 
 const ROOT = process.cwd();
 const BASELINE = readFileSync(join(ROOT, "supabase", "baseline.sql"), "utf8");

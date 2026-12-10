@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { resolveVariables } from "@/lib/variables/resolvedor";
+import { resolveVariables } from "@/lib/variables/resolver";
 
 import { slotKey } from "./build-components";
 import type { ParamSlot, TemplateContract } from "./template-contract";

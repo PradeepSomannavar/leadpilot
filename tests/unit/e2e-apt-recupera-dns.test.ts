@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { systemBinaries } from "../helpers/path-hermetico-do-preparo";
+import { systemBinaries } from "../helpers/path-preparation-hermetico";
 
 const ROOT = path.resolve(__dirname, "../..");
 

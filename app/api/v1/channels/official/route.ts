@@ -28,7 +28,7 @@ import { reactivateChannelSession } from "@/lib/channels/reactivate";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { initialChannelMetadata } from "@/lib/ai/eligibility/pre-go-live";
 import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
-import { metaWebhookPublicBase } from "@/lib/webhooks/url-publica";
+import { metaWebhookPublicBase } from "@/lib/webhooks/public-url";
 import { translate } from "@/lib/i18n/dicionario";
 import { translatePlanLimit } from "@/lib/billing/limits";
 

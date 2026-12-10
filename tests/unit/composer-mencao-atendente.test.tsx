@@ -55,7 +55,7 @@ window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
 window.HTMLElement.prototype.setPointerCapture = vi.fn();
 window.HTMLElement.prototype.releasePointerCapture = vi.fn();
 
-import { agentLabel } from "@/lib/users/rotulo-do-atendente";
+import { agentLabel } from "@/lib/users/attendant-label";
 
 import { Composer } from "@/components/inbox/Composer";
 import { ReassignDialog } from "@/components/inbox/ReassignDialog";

@@ -11,7 +11,7 @@ import { assertSafeResolvedDestination } from "@/lib/automation/outbound-ip";
 import { assertSafeOutboundUrl } from "@/lib/automation/outbound-url";
 import { errorMessage } from "@/lib/automation/actions/error-readable";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
-import { agentNamesWith } from "@/lib/users/nome-do-atendente";
+import { agentNamesWith } from "@/lib/users/attendant-name";
 
 const TIMEOUT_MS = 10_000;
 const RETRY_DELAYS_MS = [1_000, 5_000];

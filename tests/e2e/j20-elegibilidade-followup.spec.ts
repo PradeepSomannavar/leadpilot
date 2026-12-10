@@ -4,7 +4,7 @@ import * as path from "node:path";
 
 import { expect, test, type Page } from "./helpers/test";
 
-import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../../scripts/lib/test-env";
 
 const APP_URL = `http://localhost:${process.env.E2E_PORT ?? "3001"}`;
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
@@ -26,7 +26,7 @@ function seedBase(): void {
   }
   const current = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
   if (!current.elegibilidade) {
-    execFileSync("npx", ["tsx", "scripts/seed-e2e-elegibilidade.ts"], { stdio: "inherit" });
+    execFileSync("npx", ["tsx", "scripts/seed-e2e-eligibility.ts"], { stdio: "inherit" });
   }
   creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
   if (!creds.elegibilidade) {
@@ -41,7 +41,7 @@ function internalSecret(): string {
 }
 
 function helper<T = unknown>(...args: string[]): T {
-  const stdout = execFileSync("npx", ["tsx", "scripts/e2e-elegibilidade-helpers.ts", ...args], {
+  const stdout = execFileSync("npx", ["tsx", "scripts/e2e-eligibility-helpers.ts", ...args], {
     encoding: "utf8",
   });
   const last = stdout.trim().split("\n").filter(Boolean).pop();

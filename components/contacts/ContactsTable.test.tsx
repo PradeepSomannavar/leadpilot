@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ContactsTable } from "./ContactsTable";
 import type { Contact } from "@/lib/types/contacts";
-import { contrastInTheme, classToken } from "@/tests/setup/contraste-do-utilitario";
+import { contrastInTheme, classToken } from "@/tests/setup/utilitario-contrast";
 
 
 vi.mock("sonner", () => ({

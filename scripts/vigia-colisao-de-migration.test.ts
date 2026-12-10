@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { MARKER, action, collisions, noticeBody, resolvedBody, identity, joinPages, nextAvailable } from "./vigia-colisao-de-migration";
+import { MARKER, action, collisions, noticeBody, resolvedBody, identity, joinPages, nextAvailable } from "./vigia-migration-collision";
 
 const BASE = [
   "supabase/migrations/20260915193743_0263_etapa_de_perda.sql",

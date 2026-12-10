@@ -6,7 +6,7 @@ import {
   normalizeFormBRLCurrency,
   normalizeFormNumber,
   webhookFormFieldsSchema,
-} from "@/lib/webhooks/formulario";
+} from "@/lib/webhooks/form";
 
 describe("Numeric webhook form fields", () => {
   it("Schema accepts number and currency types", () => {

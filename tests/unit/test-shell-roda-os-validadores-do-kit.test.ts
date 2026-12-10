@@ -39,11 +39,11 @@ describe("test:shell", () => {
     const [, condition, pesado, run] = step!;
     expect(condition, "o kit tem de rodar nas partes 7 e 8").toBe("matrix.parte == 7 || matrix.parte == 8");
     expect(run).toBe(
-      `bash scripts/test-shell-parte.sh \${{ matrix.parte == 8 && 'so' || 'menos' }} "$KIT_PESADO"`,
+      `bash scripts/test-shell-shard.sh \${{ matrix.parte == 8 && 'so' || 'menos' }} "$KIT_PESADO"`,
     );
 
     const piece = (modo: string) =>
-      execFileSync("bash", ["scripts/test-shell-parte.sh", modo, pesado!], {
+      execFileSync("bash", ["scripts/test-shell-shard.sh", modo, pesado!], {
         env: { ...process.env, LISTAR: "1" },
         encoding: "utf8",
       })

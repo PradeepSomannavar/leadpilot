@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { chromium } from "@playwright/test";
 
 import { BASE, stamp, login } from "./qa-helpers";
-import { loadEnvLocal } from "../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../scripts/lib/test-env";
 
 stamp([
   "tests/sonda-timeline-ao-vivo.ts",

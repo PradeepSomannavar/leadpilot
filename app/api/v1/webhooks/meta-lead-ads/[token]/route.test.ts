@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { fakeDb as createFakeDb, operation, type FakeDb, type Chain } from "@/tests/helpers/banco-falso-da-cobranca";
+import { fakeDb as createFakeDb, operation, type FakeDb, type Chain } from "@/tests/helpers/database-billing-false";
 import {
   EXPECTED_EXAMPLE,
   leadAdsDelivery,
@@ -34,7 +34,7 @@ vi.mock("@/lib/webhooks/secrets", () => ({
   decryptWebhookSecret: h.decifrar,
   encryptWebhookSecret: vi.fn(),
 }));
-vi.mock("@/lib/webhooks/captacao", () => ({
+vi.mock("@/lib/webhooks/lead-capture", () => ({
   recordLeadCapture: h.registrar,
   registrarCaptacaoRecusada: h.registrar,
 }));

@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_ADMIN, GOV_ORG, seedGov, sql } from "./gov-helpers";
-import { errorReason } from "./psql-transporte";
+import { errorReason } from "./psql-transport";
 
 const REFUSAL = "canal_ligacao_ao_provedor_e_do_servidor";
 

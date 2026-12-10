@@ -49,7 +49,7 @@ vi.mock("@/lib/waha/ingest", async (original) => ({
 import { checkWahaContract, readWahaRouting } from "@/lib/waha/envelope";
 import { parseChatId } from "@/lib/waha/ingest";
 import { POST } from "@/app/api/v1/webhooks/waha/route";
-import { clearSessionCache } from "@/lib/waha/sessao-do-webhook";
+import { clearSessionCache } from "@/lib/waha/webhook-session";
 
 
 beforeEach(() => clearSessionCache());

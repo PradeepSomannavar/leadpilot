@@ -19,7 +19,7 @@ tested on SHA **`d823662503b993519010b9967748be3febf4e565`**
   "Aurora Clinic"); **onboarding completed via screen**, skipping the optional.
   **No Google, no AI key, no Resend, no Redis** — optional envs
   missing, which is the state of a first deployment.
-- `.env.e2e` handwritten for THIS stack (the `scripts/gerar-env-e2e.sh` reads the stack
+- `.env.e2e` handwritten for THIS stack (the `scripts/generate-e2e-env.sh` reads the stack
   from another session). `pnpm e2e:build` → **exit 0 in 399 s**, with positive control
   from the script itself: *"OK (control): localhost (127.0.0.1:61321) IS in the bundle"*.
   `next start` on port **3051**.

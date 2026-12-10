@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { fakeDb, type Chain, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
+import { fakeDb, type Chain, type Answer } from "@/tests/helpers/database-billing-false";
 
 vi.mock("@/lib/billing/settings", () => ({ installationProvider: async () => null }));
 vi.mock("@/lib/billing/providers", () => ({ providerMode: async () => "teste" }));

@@ -30,7 +30,7 @@ import { resolveVocabulary } from "@/lib/kanban/vocabulary";
 import { filterLabels } from "@/lib/kanban/filter-tags";
 import type { PipelineVocabulary, Stage } from "@/lib/kanban/types";
 import { LoseLeadDialog } from "./LoseLeadDialog";
-import { memberLabel } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/attendant-label";
 
 interface BulkActionBarProps {
   selectedIds: string[];

@@ -269,7 +269,7 @@ describe("the script runs without Supabase variables", () => {
     const corpus = join(DIR, "corpus.json");
     const outputJson = join(DIR, "saida.json");
     writeFileSync(corpus, JSON.stringify([{ id: "c1" }]));
-    const r = spawnSync(process.execPath, [TSX_CLI, join("scripts", "avaliar-fechamento.ts")], {
+    const r = spawnSync(process.execPath, [TSX_CLI, join("scripts", "evaluate-closing.ts")], {
       cwd: ROOT,
 
       env: {

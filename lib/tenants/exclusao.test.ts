@@ -51,7 +51,7 @@ vi.mock("@/lib/auth/short-lived-cache", () => ({
 import { audit } from "@/lib/audit";
 import { disconnectInventoriedChannels, tombstoneInventory } from "@/lib/channels/disable-of-organization";
 
-import { deleteOrganization, InterruptedDeletion, RejectedDeletion } from "./exclusao";
+import { deleteOrganization, InterruptedDeletion, RejectedDeletion } from "./deletion";
 
 const ORG = "7e0a0000-0000-4000-8000-0000000000ee";
 const ACTOR = "7e0a1111-0000-4000-8000-0000000000ff";

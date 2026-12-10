@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { BILLING_PROVIDERS } from "@/lib/billing/vocabulary";
 
 import { countAs, sql } from "./gov-helpers";
-import { createOrganization, createUsers, errorFrom, number, uuid, value, link } from "./cobranca-helpers";
+import { createOrganization, createUsers, errorFrom, number, uuid, value, link } from "./billing-helpers";
 
 const P = "c0b3a001-0000-4000-8000";
 const ORG = uuid(P, 1);

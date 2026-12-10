@@ -3,7 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RecoveryInbound, MessageInbound } from "@/lib/channels/post-entry";
 import { contactMayBeProspected } from "@/lib/prospecting/guard";
 import { optedOutOfMarketing } from "@/lib/campaigns/eligibility";
-import { PROSPECTING_DEFERRAL_SOURCE } from "@/lib/tasks/vocabulario-de-origem";
+import { PROSPECTING_DEFERRAL_SOURCE } from "@/lib/tasks/source-vocabulary";
 
 const audit = vi.fn(async (..._a: unknown[]) => {});
 const closesRequest = vi.fn(async (..._a: unknown[]) => ({ lead: {}, jaEstava: false }) as never);

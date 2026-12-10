@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useVisibleHeight } from "./altura-visivel";
+import { useVisibleHeight } from "./visible-height";
 
 class ViewportFake extends EventTarget {
   height = 844;

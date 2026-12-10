@@ -7,7 +7,7 @@ import { runModelCall, type LlmEdgeConfig } from '../edge/llm/run-model-call';
 import type { LeadContext } from '../edge/crm/get-lead-context';
 import { extractJsonObjectFromText } from '@/lib/agent-engine/text/extract-text-json';
 import { organizationTimeZone } from './org-time-zone';
-import { renderNow } from '@/lib/time/agora';
+import { renderNow } from '@/lib/time/now';
 
 const CLASSIFY_INSTRUCTION =
   "You're an auxiliary follow-up classifier (you DON'T reply to the lead). Classify the lead's LAST message below into ONE of the listed classes. Reply ONLY with JSON, without explanation: {\"class\": \"<one of the classes, exactly as listed>\"}.";

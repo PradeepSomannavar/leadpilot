@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_CONTACT_1, GOV_ORG, GOV_VIEWER, seedGov, sql } from "./gov-helpers";
-import { errorReason } from "./psql-transporte";
+import { errorReason } from "./psql-transport";
 
 function viewer(type: string): string {
   return `

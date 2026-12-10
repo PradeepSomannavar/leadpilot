@@ -412,7 +412,7 @@ cabeçalho passava a mentir por todos eles.
   `invariants` do CI**. Quantos: `git ls-files 'tests/invariants/*.test.ts' | wc -l`.
 - Specs Playwright em `tests/e2e/`, quase todas no CI (via `e2e.yml`, **obrigatório**), em todo PR que
   alcança o que elas medem — PR só de documentação/teste de outra suíte pula as partes
-  (`scripts/pr-alcanca-o-e2e.sh`), e ali o `e2e` verde não prova tela. As que
+  (`scripts/pr-affects-e2e.sh`), e ali o `e2e` verde não prova tela. As que
   ficam de fora estão declaradas em `FORA_DO_CI`, **com o motivo escrito ao lado**. Esta linha
   já afirmou "menos uma" depois de deixarem de ser uma — por isso não conta mais. A issue #63,
   que originou a discussão, está **fechada** e o título dela descreve um estado que já não vale.
@@ -449,7 +449,7 @@ itens envelhecem em ritmos diferentes, e o cabeçalho passava a mentir por todos
   ```
 
   Gate não substitui prova: se você mexeu numa jornada, a prova pela tela continua sendo sua
-  (DoD 12). E o gate só vale em PR que alcança o `e2e` (regra em `scripts/pr-alcanca-o-e2e.sh`):
+  (DoD 12). E o gate só vale em PR que alcança o `e2e` (regra em `scripts/pr-affects-e2e.sh`):
   o que pula as partes sai com `e2e` verde sem ter provado tela nenhuma, a da instalação fresca
   inclusive. O número e a contagem que ficavam aqui eram de uma fotografia de agosto.
 - Rate limit HTTP: `lib/auth/rate-limit.ts` cobre **login, signup, recuperação de senha e
@@ -550,7 +550,7 @@ O repositório embute guias em `.agents/skills/` — lidos por Codex, Cursor, Op
 Antigravity; o Claude Code lê o espelho em `.claude/skills/` (`pnpm skills:sync` regrava, e
 `tests/unit/skills-embutidas.test.ts` reprova divergência). Carregue o guia quando o pedido
 casar, mesmo que a pessoa não saiba que ele existe. Fora de um clone (ou num clone antigo),
-`bash scripts/instalar-guias.sh` liga os guias nas pastas globais dos cinco CLIs:
+`bash scripts/install-guides.sh` liga os guias nas pastas globais dos cinco CLIs:
 
 | situação | guia |
 |---|---|

@@ -11,7 +11,7 @@ import {
   recordQaEvidence,
   pageOverflow,
   type Creds,
-} from "./qa-l12-comum";
+} from "./qa-l12-common";
 
 const SUFFIX = `${Date.now()}`.slice(-7);
 const TAG = `obra${SUFFIX}`;

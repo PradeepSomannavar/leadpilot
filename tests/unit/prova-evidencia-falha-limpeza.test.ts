@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 
-import { finishProofWithEvidence } from "../e2e/helpers/finalizar-prova-com-evidencia";
+import { finishProofWithEvidence } from "../e2e/helpers/finish-evidence-with-evidence";
 
 describe("evidence failure does not prevent cleanup or turn green", () => {
   it("attach rejected saves the error and performs cleanup and final receipt", async () => {

@@ -13,7 +13,7 @@ import { changeAuthorship } from "@/lib/operations/authorship";
 import { updateWebhookSourceSchema } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { optionWithoutSignature } from "@/lib/webhooks/assinatura-autorizacao";
+import { optionWithoutSignature } from "@/lib/webhooks/subscription-authorization";
 import { decryptWebhookSecret, encryptWebhookSecret } from "@/lib/webhooks/secrets";
 import { pageForToken } from "@/lib/leads/lead-ads/replies-in-meta";
 import { translate } from "@/lib/i18n/dicionario";

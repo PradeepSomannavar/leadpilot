@@ -4,10 +4,10 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { STRIPE_API_BASE, STRIPE_VERSION } from "@/lib/billing/providers/stripe";
 
 import { waitForRevealOnLoads, test, expect, type BrowserContext } from "./helpers/test";
-import { readStripeTestKey } from "./helpers/chave-stripe-de-teste";
+import { readStripeTestKey } from "./helpers/key-test-stripe";
 import {
   subscriptionFor, createPerson, db, drainUntil, signIn, organizationState, snapshotKeys, insert, restoreKeys, type KeySnapshot,
-} from "./helpers/cobranca";
+} from "./helpers/billing";
 
 const READING = readStripeTestKey(process.env.STRIPE_TEST_SECRET_KEY);
 const KEY = READING.tipo === "teste" ? READING.chave : "";

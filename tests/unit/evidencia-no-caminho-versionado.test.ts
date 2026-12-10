@@ -72,7 +72,7 @@ const QUARENTENA = new Set([
   "experiments/extensions/runtime/container/runner.mjs",
   "experiments/extensions/runtime/verify.mjs",
   "experiments/extensions/runtime/workspace.test.mjs",
-  "scripts/evidencia-webhooks.ts",
+  "scripts/evidence-webhooks.ts",
   "tests/e2e/capacidades-do-agente.spec.ts",
   "tests/e2e/moeda-da-organizacao.spec.ts",
 

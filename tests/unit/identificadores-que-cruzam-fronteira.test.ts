@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { STORAGE_NAME_ALPHABET } from "@/lib/ai/skills/package";
 import { WAHA_SESSION_NAME_LIMIT, shortSessionName, newSessionName } from "@/lib/channels/session-name";
 import { randomId } from "@/lib/random-id";
-import { voiceSessionName } from "@/lib/wacalls/nome-da-sessao";
+import { voiceSessionName } from "@/lib/wacalls/session-name";
 
 const ROOT = process.cwd();
 const ORG = "20000000-0000-4000-8000-000000000001";
@@ -46,7 +46,7 @@ const FRONTEIRAS: Boundary[] = [
     terceiro: "WaCalls (relay de voz)",
     teto: null,
     forma: null,
-    fonte: "lib/wacalls/nome-da-sessao.ts — o upstream não publica limite de `name` nesta página",
+    fonte: "lib/wacalls/session-name.ts — o upstream não publica limite de `name` nesta página",
     lacuna:
       "é o segundo gerador de nome de sessão do produto e vai para um terceiro diferente do WAHA. O que sai hoje é `org_` + uuid (40). Sem documento do WaCalls dizendo o teto, o teto não é inventado: fica medido aqui, pendente de número.",
     medir: () => [voiceSessionName(ORG)],

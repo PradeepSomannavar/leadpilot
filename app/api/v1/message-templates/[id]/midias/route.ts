@@ -17,7 +17,7 @@ import { logger } from "@/lib/logger";
 import { templateUploadFieldsSchema, mediaSnapshotSchema } from "@/lib/schemas/templates";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { deleteTemplateMedia } from "@/lib/templates/midias-no-bucket";
+import { deleteTemplateMedia } from "@/lib/templates/media-in-bucket";
 import {
   MEDIA_BUCKET,
   MAX_MEDIA,
@@ -29,7 +29,7 @@ import {
   doesMediaBelongToTemplate,
   templatePrefix,
   mediaCap,
-} from "@/lib/templates/midias";
+} from "@/lib/templates/media";
 
 export const dynamic = "force-dynamic";
 

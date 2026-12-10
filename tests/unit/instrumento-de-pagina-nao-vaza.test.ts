@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Page } from "@playwright/test";
 
-import { installInstrument } from "../e2e/helpers/instrumento-da-pagina";
+import { installInstrument } from "../e2e/helpers/page-instrumento";
 
 type Ouvinte = (arg: unknown) => void;
 

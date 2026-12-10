@@ -14,7 +14,7 @@ import { metaApp } from "@/lib/channels/meta/app";
 import { verificationChallenge } from "@/lib/channels/meta/webhook";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { recordLeadCapture, type RejectionReason } from "@/lib/webhooks/captacao";
+import { recordLeadCapture, type RejectionReason } from "@/lib/webhooks/lead-capture";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
 import { META_SIGNATURE_HEADER, isMetaSignatureValid, signalAge } from "@/lib/leads/lead-ads/subscription";
 import { entradaDoLeadDoFormulario, type LeadAdsSource } from "@/lib/leads/lead-ads/entry";

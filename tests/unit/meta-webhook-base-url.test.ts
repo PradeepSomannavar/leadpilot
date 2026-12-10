@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { installationPublicBase, metaWebhookPublicBase } from "@/lib/webhooks/url-publica";
+import { installationPublicBase, metaWebhookPublicBase } from "@/lib/webhooks/public-url";
 import { env } from "@/lib/env";
 
 describe("basePublicaDoWebhookMeta / META_WEBHOOK_BASE_URL (#1426)", () => {

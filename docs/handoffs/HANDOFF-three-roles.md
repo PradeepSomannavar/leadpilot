@@ -234,7 +234,7 @@ because it had been created in the cloud. **93 files** have this pattern.
 |---|---|---|
 | 1 | `.env.e2e` + injection into `webServer`, with guard that **refuses** if the file is missing | the server talks to the cloud |
 | 2 | `pnpm e2e:build` | the production `NEXT_PUBLIC_*` stay **within the browser bundle** |
-| 3 | `scripts/lib/env-de-teste.ts` — `process.env` wins, and every seed **announces destiny** | seeds escape isolation |
+| 3 | `scripts/lib/test-env.ts` — `process.env` wins, and every seed **announces destiny** | seeds escape isolation |
 
 Layer 2 exists because `node --env-file` **is useless**: `next build` creates Workers and Node
 refuses to propagate the flag (`ERR_WORKER_INVALID_EXEC_ARGV`). The script tests **both** directions — host

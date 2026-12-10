@@ -11,11 +11,11 @@ import {
   metadataWithGate,
   postGateVerdict,
   type ActivationContext,
-} from "../../scripts/lib/gate-ativacao";
+} from "../../scripts/lib/gate-activation";
 
 const ROOT = process.cwd();
 const MIGRATION = "supabase/migrations/20260914210000_0251_acesso_da_ia_volta_a_trilha_do_operador.sql";
-const SCRIPT = "scripts/ativar-gate-elegibilidade-ia.ts";
+const SCRIPT = "scripts/enable-gate-eligibility-ai.ts";
 const TTL_MS = 21 * 86_400_000;
 
 const PHONE_OF_TEST = "+551****8888";

@@ -116,7 +116,7 @@ import type { MessageTemplate } from "@/hooks/inbox/useMessageTemplates";
 import { barFeatures, type Feature } from "@/lib/inbox/features";
 import { readSavedQuickReply } from "@/lib/inbox/quick-reply";
 import { usagePayload } from "@/lib/inbox/template-vars";
-import type { TemplateMedia } from "@/lib/templates/midias";
+import type { TemplateMedia } from "@/lib/templates/media";
 
 const ORG = "b7c30000-0000-4000-8000-000000000001";
 const OUTRA_ORG = "b7c30000-0000-4000-8000-0000000000ff";

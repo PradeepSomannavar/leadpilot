@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const ROOT = process.cwd();
-const SCRIPT = fs.readFileSync(path.join(ROOT, "scripts/test-update-com-dados.sh"), "utf8");
+const SCRIPT = fs.readFileSync(path.join(ROOT, "scripts/test-update-with-data.sh"), "utf8");
 
 function blockOfProntidao(script = SCRIPT): string {
   const start = script.indexOf("# `pg_isready` e `psql` sem `-h` mentem aqui");

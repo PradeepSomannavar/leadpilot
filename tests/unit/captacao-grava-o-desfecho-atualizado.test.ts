@@ -17,7 +17,7 @@ const h = vi.hoisted(() => ({
   erro: null as { code: string; message: string } | null,
 }));
 
-import { recordLeadCapture } from "@/lib/webhooks/captacao";
+import { recordLeadCapture } from "@/lib/webhooks/lead-capture";
 
 type AdminTest = Parameters<typeof recordLeadCapture>[0];
 

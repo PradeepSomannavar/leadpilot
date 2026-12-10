@@ -51,7 +51,7 @@ import { toggleContactPanel } from "@/app/actions/inbox/toggleContactDashboard";
 import type { DraftNotice } from "@/lib/inbox/draft-suggested";
 import { isSearchWorthQuerying } from "@/lib/inbox/search-term";
 import { useAutomationEnabled } from "@/hooks/ai/useAutomaticActive";
-import { useVisibleHeight } from "@/lib/ui/altura-visivel";
+import { useVisibleHeight } from "@/lib/ui/visible-height";
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import {
   RECORD_LIMITS,

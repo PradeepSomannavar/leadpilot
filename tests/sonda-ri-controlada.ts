@@ -3,7 +3,7 @@ import * as fs from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 
 import { chooseTarget } from "./qa-helpers";
-import { loadEnvLocal } from "../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../scripts/lib/test-env";
 
 const env = loadEnvLocal();
 const creds = JSON.parse(fs.readFileSync(".e2e-creds.json", "utf8"));

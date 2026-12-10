@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
 
-import { MEDIA_BUCKET, MAX_MEDIA_SIZE } from "@/lib/templates/midias";
+import { MEDIA_BUCKET, MAX_MEDIA_SIZE } from "@/lib/templates/media";
 import { MAX_MEDIA_BYTES } from "@/lib/messaging/media/types";
 
 export const CAMPAIGN_MEDIA_BUCKET = MEDIA_BUCKET;

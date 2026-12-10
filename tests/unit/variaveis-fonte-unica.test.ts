@@ -6,13 +6,13 @@ import { describe, expect, it } from "vitest";
 import { renderTemplate } from "@/lib/automation/template";
 import { render } from "@/lib/campaigns/renderizador";
 import { interpolateTemplate } from "@/lib/inbox/template-vars";
-import { VARIABLE_MARKUP, markupInText } from "@/lib/variables/resolvedor";
+import { VARIABLE_MARKUP, markupInText } from "@/lib/variables/resolver";
 
 const ROOT = join(__dirname, "..", "..");
 const source = (file: string): string => readFileSync(join(ROOT, file), "utf8");
 
-const RESOLVE = "lib/variables/resolvedor.ts";
-const CATALOG = "lib/variables/catalogo.ts";
+const RESOLVE = "lib/variables/resolver.ts";
+const CATALOG = "lib/variables/catalog.ts";
 const SELECTOR = "components/variables/VariablePicker.tsx";
 const FIELD = "components/variables/FieldWithVariables.tsx";
 
@@ -79,7 +79,7 @@ describe("the `{{...}}` marking has an owner", () => {
     for (const screen of SCREENS) {
       const text = source(screen.arquivo);
       expect(text, `${screen.arquivo} não usa o resolvedor único`).toContain(
-        "@/lib/variables/resolvedor",
+        "@/lib/variables/resolver",
       );
       expect(text, `${screen.arquivo} usa o resolvedor único`).toContain("resolveVariables");
 
@@ -137,7 +137,7 @@ describe("the list of variables has an owner", () => {
       /\[[\s\S]{0,80}"\{\{/,
     );
 
-    expect(source("lib/variables/previa.ts")).toContain("resolveVariables");
+    expect(source("lib/variables/preview.ts")).toContain("resolveVariables");
     expect(source(FIELD)).toContain("VariablePicker");
   });
 });

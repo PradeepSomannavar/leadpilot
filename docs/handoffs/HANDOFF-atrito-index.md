@@ -34,8 +34,8 @@
 > rmdir supabase/migrations && mv /tmp/mig-off supabase/migrations
 > # extensões (o baseline USA os tipos e não os cria), depois o baseline, depois:
 > npx tsx scripts/seed-e2e-credentials.ts
-> npx tsx scripts/seed-e2e-escalacao.ts
-> npx tsx --env-file=.env.local scripts/seed-e2e-capacidades-ausentes.ts
+> npx tsx scripts/seed-e2e-escalation.ts
+> npx tsx --env-file=.env.local scripts/seed-e2e-capabilities-missing.ts
 > npx tsx scripts/seed-e2e-followup-agent.ts
 > npx tsx scripts/seed-e2e-queue.ts            # NÃO está na lista do CI, e o
 >                                              # queue-assign.spec exige
@@ -511,7 +511,7 @@ largura: 404px   altura: 155px   dentro_da_viewport: true
 jargao:  []      scroll_horizontal: false      erros de console: nenhum
 ```
 
-`tests/sonda-capacidade-radar-tela.ts` · evidence in
+`tests/probe-capability-radar-screen.ts` · evidence in
 `evidence/step4-capability-radar.png` · 6/6, exit 0.
 
 **Two environment traps, both diagnosed and not kicked:** o
@@ -552,7 +552,7 @@ passed, the panel would say "No open demands." forever — the defect that
 rota came to heal, reintroduced by me in a new section. A unit test with
 `apiClient` mockado **doesn't get this**.
 
-`tests/sonda-inbox-demandas-tela.ts` — 15/15, exit 0, with 2 demands seeded in
+`tests/probe-inbox-requests-screen.ts` — 15/15, exit 0, with 2 demands seeded in
 database (one with no next step) and the database count as the reference:
 
 ```
@@ -618,7 +618,7 @@ login de admin nas sondas voltou a funcionar.
 
 ### ⚠️ UNMEASURED — and the cause
 
-`tests/sonda-painel-inbox.ts` (the old panel guard, which I extended to
+`tests/probe-dashboard-inbox.ts` (the old panel guard, which I extended to
 include "No open demands." in the list of phrases that cannot appear under
 fails) **does not run against this database**: its fixture `Ana Souza LGPD E2E` does not exist
 here — measured, **0 contacts**. The extension is written and has not been executed.
@@ -716,7 +716,7 @@ CONTACT panel — and that was exactly what was left on the second line. Measure
 exists and the button is the only door, so it's still there. It's not hiding action; and
 stop repeating it.
 
-### Measured result (`tests/sonda-inbox-cabe-na-tela.ts`, 10/10, exit 0)
+### Measured result (`tests/probe-inbox-fits-in-screen.ts`, 10/10, exit 0)
 
 ```
     vp   fora  painel  thread  hdr_h   acoes  portas  rola(main/doc)
@@ -737,7 +737,7 @@ Versus before: `fora` was 311/225/151/55/0 and `thread` was 707 locked.
 jsdom has no layout engine — a test there would measure zero on everything and pass
 happy. That's why:
 
-- `tests/sonda-inbox-cabe-na-tela.ts` — real measurement, in a browser, in the 5
+- `tests/probe-inbox-fits-in-screen.ts` — real measurement, in a browser, in the 5
 widths. **Does not run on CI.**
 - `tests/unit/inbox-header-nao-trava.test.tsx` — ratchet that rotates on the IC. Look
 CLASS, not pixel, and this is written in its header: gets the regression
@@ -903,7 +903,7 @@ Sabotages: button on every request → 1 → **1**; save without calling PATCH �
 
 ### ✅ The complete cycle, shown on screen (21/21, exit 0)
 
-`tests/sonda-inbox-demandas-tela.ts` — clicar → escrever → salvar →
+`tests/probe-inbox-requests-screen.ts` — clicar → escrever → salvar →
 **check the database** → check the audit:
 
 ```
@@ -984,7 +984,7 @@ The third is the most important: it demonstrates that promoting the function to 
 `/app/kanban` and `/app/metrics`**, and all guilty elements have
 `dentroDoAtrito: false`. It's from the global layout/header, not the new panel.
 
-Control at `tests/sonda-overflow-controle.ts`. **It's worth opening your own issue** —
+Control at `tests/probe-overflow-control.ts`. **It's worth opening your own issue** —
 In a self-host product, a screen that doesn't fit on the cell phone is a bad first impression.
 
 ### Broken instruments that almost turned into measurements (3 times in this session)
@@ -1053,9 +1053,9 @@ SUPABASE_DB_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres \
 PORT=3100 pnpm build && ... pnpm start
 
 # 3. Provar
-npx tsx tests/sonda-atrito-tela.ts       # 4 pares medidos, screenshots
-npx tsx tests/sonda-atrito-detalhe.ts    # as 4 correções de UI
-npx tsx tests/sonda-overflow-controle.ts # controle do overflow pré-existente
+npx tsx tests/probe-atrito-screen.ts       # 4 pares medidos, screenshots
+npx tsx tests/probe-atrito-details.ts    # as 4 correções de UI
+npx tsx tests/probe-overflow-control.ts # controle do overflow pré-existente
 ```
 
 Always confirm, before anything else, that the HTML served references

@@ -40,7 +40,7 @@ inbound and creates an opportunity to send the card independently, preserving th
 
 1. The WAHA entry authenticates the webhook via the configured mechanism and deduplicates the message via
    `organization_id` and `external_id`. The parsers in
-   [`lib/waha/atribuicao-de-anuncio.ts`](../../lib/waha/atribuicao-de-anuncio.ts) and
+   [`lib/waha/ad-attribution.ts`](../../lib/waha/ad-attribution.ts) and
    [`lib/channels/official-ad-attribution.ts`](../../lib/channels/official-ad-attribution.ts)
    distinguish `ctwa_clid` from the ad ID. Ingestion writes anchor `meta_ctwa_message_v1`
    in the message metadata, as

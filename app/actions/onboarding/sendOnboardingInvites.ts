@@ -9,7 +9,7 @@ import { audit, isServiceRoleConfigured } from "@/lib/audit";
 import { issueInvite } from "@/lib/auth/issue-invite";
 import { inviteOnboardingSchema } from "@/lib/schemas/onboarding";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { issueInvitation } from "@/lib/team/convites";
+import { issueInvitation } from "@/lib/team/invitations";
 import { requireOnboardingCtx, patchOnboardingState, OnboardingError } from "./_shared";
 
 type HumanRole = "viewer" | "agent" | "manager" | "admin";

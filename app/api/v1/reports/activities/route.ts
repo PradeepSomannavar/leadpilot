@@ -13,7 +13,7 @@ import {
   type KnownNames,
   type RawReport,
 } from "@/lib/reports/activities";
-import { agentNames } from "@/lib/users/nome-do-atendente";
+import { agentNames } from "@/lib/users/attendant-name";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";

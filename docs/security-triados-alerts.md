@@ -125,7 +125,7 @@ lock depois dos overrides            : 0
 
 ### 3. A living credential in log — fixed
 
-`scripts/observar-escalacao-turno-real.ts:227` printed `webhook_path_token` in clear.
+`scripts/observe-escalation-turn-real.ts:227` printed `webhook_path_token` in clear.
 It is the credential that authenticates the WAHA webhook and resolves the tenant. Strictly worse than
 PII of alert #5, and **invisible to the scanner**: enters as an object property within
 `JSON.stringify`, not as an identifier interpolated in a template.

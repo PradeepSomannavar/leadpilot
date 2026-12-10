@@ -21,7 +21,7 @@ import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { DEFAULT_TIME_ZONE, validTimeZone } from "@/lib/time/fusos";
+import { DEFAULT_TIME_ZONE, validTimeZone } from "@/lib/time/time-zones";
 
 const bodySchema = z.object({
   email: z.string().trim().toLowerCase().email("Invalid email").max(254),

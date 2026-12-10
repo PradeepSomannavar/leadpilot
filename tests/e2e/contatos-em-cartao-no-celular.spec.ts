@@ -4,7 +4,7 @@ import * as path from "node:path";
 
 import { test, type Locator } from "./helpers/test";
 
-import { admin, creds, expect, insertQaRecord, login, type Creds } from "./qa-l12-comum";
+import { admin, creds, expect, insertQaRecord, login, type Creds } from "./qa-l12-common";
 
 const EVIDENCE = path.join(process.cwd(), "evidence", "contatos-em-cartao-no-celular-20261021");
 

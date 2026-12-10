@@ -1,11 +1,11 @@
 
 
-import { catalogVariable, variablesFor } from "@/lib/variables/catalogo";
+import { catalogVariable, variablesFor } from "@/lib/variables/catalog";
 import {
   VARIABLE_MARKUP,
   resolveVariables,
   timeBasedGreeting,
-} from "@/lib/variables/resolvedor";
+} from "@/lib/variables/resolver";
 
 
 export const CAMPAIGN_VARIABLES: readonly string[] = variablesFor("campanha");

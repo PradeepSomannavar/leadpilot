@@ -3,7 +3,7 @@
 import { useT } from "@/hooks/i18n/useT";
 import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useMemo, useState } from "react";
-import { OFFERED_TIME_ZONES, offeredTimeZoneOrDefault } from "@/lib/time/fusos";
+import { OFFERED_TIME_ZONES, offeredTimeZoneOrDefault } from "@/lib/time/time-zones";
 
 import {
   useAttendants,
@@ -68,7 +68,7 @@ import {
   workingHoursSummary,
   DAY_LABELS,
 } from "@/lib/calendar/working-hours-editor";
-import { memberLabel } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/attendant-label";
 
 /**
  * Os rótulos da semana vêm de `lib/calendar/working-hours-editor` — a MESMA fonte do

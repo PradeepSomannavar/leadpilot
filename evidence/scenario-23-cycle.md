@@ -1,6 +1,6 @@
 # Scenario 23 — the entire cycle, in one recording
 
-> Measured on 25/07 with `tests/capture-cenario-23-ciclo.ts`.
+> Measured on 25/07 with `tests/capture-scenario-23-cycle.ts`.
 > Recording: `video-c23/cenario-23-ciclo-5ecb8f.webm`.
 
 The contract promises a complete cycle: the deal cools down, the system proposes resuming

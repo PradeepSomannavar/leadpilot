@@ -5,8 +5,8 @@
 | | |
 |---|---|
 | Stamp | `HEAD=c0e29b1`, seven dependencies declared, **all clean** |
-| Apparatus | `tests/capture-wave-3-cenarios.ts` |
-| Support | `tests/prova-canal-agent-runs.ts` · `scripts/seed-e2e-tenant-b.ts` |
+| Apparatus | `tests/capture-wave-3-scenarios.ts` |
+| Support | `tests/evidence-channel-agent-runs.ts` · `scripts/seed-e2e-tenant-b.ts` |
 
 > The stamp states **which files the proof depends on**. If one is dirty, the
 > evidence is born marked `-ARVORE-SUJA` and accuses itself. The question is not "the HEAD
@@ -83,7 +83,7 @@ append-only and audited is **product decision**, not wave closure convenience.
 
 ## Collateral finding: four dead channels
 
-`tests/prova-canal-agent-runs.ts` converted suspicion into fact, by **A/B in the same
+`tests/evidence-channel-agent-runs.ts` converted suspicion into fact, by **A/B in the same
 loading**: two channels, one session, one socket — what passes through the corrected path goes
 **with** identity, what opens direct connection goes **without**. Real trigger on the watched table,
 zero events, screen still, data restored.

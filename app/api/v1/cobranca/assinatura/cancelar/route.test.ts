@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { args, fakeDb, operation, type FakeDb } from "@/tests/helpers/banco-falso-da-cobranca";
+import { args, fakeDb, operation, type FakeDb } from "@/tests/helpers/database-billing-false";
 
 const h = vi.hoisted(() => ({
   papel: vi.fn(),

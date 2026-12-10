@@ -133,7 +133,7 @@ describe("workflow routing", () => {
       /if: always\(\) && runner\.environment == 'self-hosted'\n\s+run: \|\n\s+ids="\$\(docker ps -aq --filter "label=deskcomm\.worktree=\$GITHUB_WORKSPACE"\)"/,
     );
 
-    for (const script of ["scripts/test-db.sh", "scripts/test-update-com-dados.sh"]) {
+    for (const script of ["scripts/test-db.sh", "scripts/test-update-with-data.sh"]) {
       expect(readFileSync(script, "utf-8"), script).toMatch(/--label "deskcomm\.worktree=\$(ROOT|DONO_WORKTREE)"/);
     }
   });

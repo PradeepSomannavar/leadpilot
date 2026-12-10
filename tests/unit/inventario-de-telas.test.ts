@@ -8,7 +8,7 @@ import {
   readInventory,
   reconcile,
   routesOnDisk,
-} from "../../scripts/inventario-de-telas.leitura";
+} from "../../scripts/screen-inventory.read";
 
 const ROOT = process.cwd();
 const DOC = path.join(ROOT, "docs", "design-system", "screen-flow", "03-screen-inventory.md");
@@ -22,7 +22,7 @@ const routes = routesOnDisk(path.join(ROOT, "app"), (dir) =>
 ).sort();
 const reconciliation = reconcile(inventory, routes);
 
-const COMMAND = "pnpm exec tsx scripts/inventario-de-telas.ts";
+const COMMAND = "pnpm exec tsx scripts/screen-inventory.ts";
 
 function sectionsInFileBruto(text: string): number {
   return (text.match(/^## [A-Z]\./gm) ?? []).length;

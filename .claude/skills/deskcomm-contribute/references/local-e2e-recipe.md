@@ -60,8 +60,8 @@ hence the copy.
 Some specs need fixtures they do not seed themselves (CI runs these three):
 
 ```bash
-pnpm exec tsx scripts/seed-e2e-escalacao.ts
-pnpm exec tsx --env-file=.env.local scripts/seed-e2e-capacidades-ausentes.ts
+pnpm exec tsx scripts/seed-e2e-escalation.ts
+pnpm exec tsx --env-file=.env.local scripts/seed-e2e-capabilities-missing.ts
 pnpm exec tsx scripts/seed-e2e-followup-agent.ts
 ```
 

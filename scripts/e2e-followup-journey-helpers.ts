@@ -11,7 +11,7 @@ import {
   completeTurnForEnrollment,
   type TurnResult,
 } from "@/lib/followup/turn-bridge";
-import { loadEnvLocal } from "../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "./lib/test-env";
 
 const env = loadEnvLocal();
 

@@ -89,7 +89,7 @@ test.describe("QA — the W4 screens that no one opened", () => {
     test.setTimeout(240_000);
     await login(page);
 
-    execFileSync("npx", ["tsx", "scripts/seed-e2e-agente-mcp.ts"], { stdio: "pipe" });
+    execFileSync("npx", ["tsx", "scripts/seed-e2e-agent-mcp.ts"], { stdio: "pipe" });
     const { bearer } = JSON.parse(fs.readFileSync(AGENT_PATH, "utf8")) as { bearer: string };
     const pipelines = await page.request.get(`${APP_URL}/api/v1/pipelines`);
     const pipelineId = ((await pipelines.json()) as { data?: Array<{ id: string }> }).data?.[0]?.id;

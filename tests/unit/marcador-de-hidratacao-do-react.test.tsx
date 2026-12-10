@@ -1,7 +1,7 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { HYDRATION_MARKER } from "../e2e/helpers/agenda-semana-integra";
+import { HYDRATION_MARKER } from "../e2e/helpers/calendar-week-integrates";
 
 describe("the React hydration marker", () => {
   it("exists in the DOM node after React takes over, with the prefix the gate expects", () => {

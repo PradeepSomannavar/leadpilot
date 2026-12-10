@@ -204,7 +204,7 @@ date: 2026-04-28
 ## Resumo
 
 Contados, não estimados. Os `~` saíram: os números abaixo são derivados das tabelas acima
-por `scripts/inventario-de-telas.ts` e vigiados por `tests/unit/inventario-de-telas.test.ts`
+por `scripts/screen-inventory.ts` e vigiados por `tests/unit/inventario-de-telas.test.ts`
 — mexer numa tabela sem mexer aqui reprova o `verify`.
 
 - **Total de telas únicas**: 95 (algumas têm sub-states relevantes mas mesma rota)
@@ -217,7 +217,7 @@ por `scripts/inventario-de-telas.ts` e vigiados por `tests/unit/inventario-de-te
 
 ## Reconciliação com o disco
 
-**Passada de 2026-08-14, `214f47f0`.** Instrumento: `pnpm exec tsx scripts/inventario-de-telas.ts`
+**Passada de 2026-08-14, `214f47f0`.** Instrumento: `pnpm exec tsx scripts/screen-inventory.ts`
 (rotas do disco = `app/**/page.tsx`, com `(grupo)` removido; nome de segmento dinâmico
 ignorado na comparação, porque o plano escreve `[conversationId]` onde o disco tem `[id]`).
 

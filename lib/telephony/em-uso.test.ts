@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { isTelephonyInUse } from "./em-uso";
+import { isTelephonyInUse } from "./in-usage";
 
 type Row = Record<string, unknown>;
 

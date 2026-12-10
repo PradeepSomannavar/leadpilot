@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { errorReason, sql } from "./psql-transporte";
+import { errorReason, sql } from "./psql-transport";
 
 const ORG = "0766aa00-0000-4000-8000-000000000001";
 const ORG_SHORT = "0766aa00-0000-4000-8000-000000000002";

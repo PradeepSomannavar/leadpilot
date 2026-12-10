@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from "node:crypto";
 
 import { expect, test } from "./helpers/test";
-import { openConversation, admin, capture, creds, insertQaRecord, login, recordQaEvidence, type Creds } from "./qa-l12-comum";
+import { openConversation, admin, capture, creds, insertQaRecord, login, recordQaEvidence, type Creds } from "./qa-l12-common";
 
 const SUFFIX = `${Date.now()}`.slice(-7);
 

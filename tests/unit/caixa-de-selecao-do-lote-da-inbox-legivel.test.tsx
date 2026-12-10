@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { exampleConversation } from "@/components/inbox/__fixtures__/conversation";
 import type { ConversationsFilters } from "@/hooks/inbox/useConversationsRealtime";
-import { contrastInTheme, classToken } from "@/tests/setup/contraste-do-utilitario";
+import { contrastInTheme, classToken } from "@/tests/setup/utilitario-contrast";
 
 
 

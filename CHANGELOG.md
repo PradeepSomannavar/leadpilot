@@ -2889,7 +2889,7 @@ If you run DeskcommCRM on a VPS, **read the notes for the version you're upgradi
 
 - **A fila de respostas do agente ganhou um modo econômico opcional, que reduz as consultas ao banco com o sistema parado** Com o sistema parado, o worker consulta a fila de respostas do agente a cada 2 segundos, cerca de 28 vezes por minuto (medido na issue #3688). Quem precisa poupar a cota do banco agora pode ligar `QUEUE_IDLE_MAX_INTERVAL_MS` no `.env` (por exemplo `60000`): com a fila vazia, a espera entre consultas dobra a cada rodada até esse teto, cerca de 1 consulta por minuto, e volta a 2 segundos no primeiro trabalho. Mensagem nova de cliente acorda a fila na hora, então a primeira resposta do agente não espera o teto; a resposta da equipe a um caso da IA e os disparos agendados pelo cron podem esperar até ele. Sem a variável, nada muda: o modo econômico vem desligado. Contribuição de @webtecnica, com a medição de @DPalmercs.
 
-- **Medição do acervo do WhatsApp: memória e disco com histórico grande** Script `scripts/medir-acervo-waha.ts` (`pnpm medir:acervo-waha`) mede, só
+- **Medição do acervo do WhatsApp: memória e disco com histórico grande** Script `scripts/measure-archive-waha.ts` (`pnpm medir:acervo-waha`) mede, só
   lendo, a memória do contêiner do WAHA, o tamanho do diretório do store, o
   número de sessões e de mensagens guardadas, e o crescimento por 1000
   mensagens. Consulta que falha não vira contagem zero: o programa sai com
@@ -7603,7 +7603,7 @@ Esta versão junta 106 mudanças. Cada item é curto para caber na tela de atual
 - **README em inglês volta a acompanhar o português e o CONTRIBUTING ganha versão em inglês** A decisão do mantenedor de 16/09/2026 (#890) manda `README.md` e `CONTRIBUTING.md` serem
   mantidos em inglês ao lado das versões em português, e ela fecha dois buracos medidos:
   `README.en.md` estava atrás do `README.md` em dois lugares — o parágrafo dos guias do
-  assistente de instalação (`scripts/instalar-guias.sh`, `.agents/skills/`) e a seção
+  assistente de instalação (`scripts/install-guides.sh`, `.agents/skills/`) e a seção
   `📁 Estrutura` —, e `CONTRIBUTING.en.md` não existia. Os dois parágrafos foram
   traduzidos para o inglês sem mudar o conteúdo: comandos, caminhos de arquivo e
   identificadores ficaram iguais, e a árvore de diretórios da seção `📁 Structure`

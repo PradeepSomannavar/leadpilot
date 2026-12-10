@@ -11,7 +11,7 @@ const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 
 const workflow = read(".github/workflows/e2e.yml");
 const compose = read("docker-compose.prod.yml");
-const gerador = read("scripts/gerar-env-e2e.sh");
+const gerador = read("scripts/generate-e2e-env.sh");
 
 
 function runStep(name: string): string {

@@ -22,7 +22,7 @@ import type { TemplateVariable } from "@/lib/followup/approved-templates";
 import { ACTION_MODES, options, type ActionMode } from "@/lib/followup/vocabulary";
 import { pipelineFields, fieldsByScope } from "@/lib/leads/pipeline-fields";
 import { Plus, Trash } from "@/lib/ui/icons";
-import { isWildcard, catalogVariable, variablesFor } from "@/lib/variables/catalogo";
+import { isWildcard, catalogVariable, variablesFor } from "@/lib/variables/catalog";
 import { usePipelines } from "@/hooks/webhooks/useWebhookSources";
 import { useMessageTemplates } from "@/hooks/inbox/useMessageTemplates";
 import { useApprovedFlowTemplates } from "@/hooks/followup/useFlowApprovedTemplates";

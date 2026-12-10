@@ -8,7 +8,7 @@ import { useState } from "react";
 
 import { useT } from "@/hooks/i18n/useT";
 import { useIdioma } from "@/lib/i18n/LanguageProvider";
-import { browserTimeZone } from "@/lib/time/fuso-do-navegador";
+import { browserTimeZone } from "@/lib/time/browser-time-zone";
 import {
   signupSchema,
   signupWithInvitationSchema,

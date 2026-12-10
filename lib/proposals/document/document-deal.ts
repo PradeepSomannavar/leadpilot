@@ -7,7 +7,7 @@ import { withoutCurrency, currencyFieldValue } from "@/lib/leads/currency-field"
 import { pipelineFields, fieldsByScope } from "@/lib/leads/pipeline-fields";
 import { formatCents, parseCurrencyToCents } from "@/lib/money";
 import type { CustomFieldDef } from "@/lib/schemas/settings";
-import { agentNamesWith } from "@/lib/users/nome-do-atendente";
+import { agentNamesWith } from "@/lib/users/attendant-name";
 
 import { FIXED_DEAL_KEYS, dealLabels } from "./variables-labels";
 

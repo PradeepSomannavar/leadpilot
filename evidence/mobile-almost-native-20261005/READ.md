@@ -112,7 +112,7 @@ recoverable is to hit your neighbor.
 ## The footer contract, measured on the screen
 
 The tab bar is a fixed part and declares what it occupies
-(`lib/ui/rodape-ocupado.tsx`). Measured in the browser, at 390px:
+(`lib/ui/footer-busy.tsx`). Measured in the browser, at 390px:
 
 ```
 altura 54px · folga até o fundo 0px · 5 vagas

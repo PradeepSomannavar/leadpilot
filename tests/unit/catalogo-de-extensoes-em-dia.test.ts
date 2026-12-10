@@ -54,7 +54,7 @@ describe("extensions catalog", () => {
     });
     expect(
       divergentes.map((c) => c.slice(ROOT.length + 1)),
-      "catálogo fora de dia: rode pnpm tsx scripts/gerar-catalogo-de-extensoes.ts",
+      "catálogo fora de dia: rode pnpm tsx scripts/generate-extensions-catalog.ts",
     ).toEqual([]);
   });
 

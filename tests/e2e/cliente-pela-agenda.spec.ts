@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page, type TestInfo } from "./helpers/test";
 
-import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
-import { chooseRenderedDay, goToNextWeek } from "./helpers/agenda-semana-integra";
+import { testSupabaseCredentials } from "../../scripts/lib/test-env";
+import { chooseRenderedDay, goToNextWeek } from "./helpers/calendar-week-integrates";
 
 const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, { auth: { persistSession: false } });

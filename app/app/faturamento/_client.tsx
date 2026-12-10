@@ -12,7 +12,7 @@ import { contactLabel } from "@/lib/contacts/contact-label";
 import { formatCents } from "@/lib/money";
 
 import { LedgerEntryList, type Account, type LedgerEntry } from "./_entries";
-import { memberLabel } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/attendant-label";
 
 type PaymentMethodSummary = { nome: string; quantidade: number; total_cents: number };
 type AttendantSummary = { attendant_user_id: string | null; itens: number; comissao_cents: number };

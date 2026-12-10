@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_VIEWER, seedGov, sql } from "./gov-helpers";
-import { errorReason } from "./psql-transporte";
+import { errorReason } from "./psql-transport";
 
 const HASH = `'\\x${"ab".repeat(32)}'::bytea`;
 

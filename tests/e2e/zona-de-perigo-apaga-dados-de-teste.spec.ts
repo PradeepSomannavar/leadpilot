@@ -29,7 +29,7 @@ interface Creds {
 }
 
 function seed(): Creds {
-  execFileSync("npx", ["tsx", "scripts/seed-e2e-zona-de-perigo.ts"], {
+  execFileSync("npx", ["tsx", "scripts/seed-e2e-danger-zone.ts"], {
     stdio: "inherit",
     cwd: ROOT,
   });

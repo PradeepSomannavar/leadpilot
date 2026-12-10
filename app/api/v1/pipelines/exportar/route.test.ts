@@ -13,7 +13,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ from: h.f
 
 import { GET } from "@/app/api/v1/pipelines/exportar/route";
 import { BLUEPRINT_ITEM_CAP } from "@/lib/templates/blueprint";
-import { readPipelineBlueprint } from "@/lib/templates/blueprint-de-funis";
+import { readPipelineBlueprint } from "@/lib/templates/pipelines-blueprint";
 
 const ORG = "c7d40000-0000-4000-8000-000000000031";
 const USER = "c7d40000-0000-4000-8000-000000000032";

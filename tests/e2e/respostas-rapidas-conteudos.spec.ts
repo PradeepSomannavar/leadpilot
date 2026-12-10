@@ -6,9 +6,9 @@ import { createClient } from "@supabase/supabase-js";
 import { Pool, type PoolClient } from "pg";
 
 import { test, expect, waitForReveal } from "./helpers/test";
-import { finishProofWithEvidence } from "./helpers/finalizar-prova-com-evidencia";
-import { isLocalTarget } from "../../scripts/lib/env-de-teste";
-import { doesMediaBelongToTemplate, type TemplateMedia } from "../../lib/templates/midias";
+import { finishProofWithEvidence } from "./helpers/finish-evidence-with-evidence";
+import { isLocalTarget } from "../../scripts/lib/test-env";
+import { doesMediaBelongToTemplate, type TemplateMedia } from "../../lib/templates/media";
 import { isMediaPathInOrganization, isMediaPathOwnedBy } from "../../lib/messaging/media/upload-validation";
 
 test.use({ trace: "off", video: "off", viewport: { width: 1280, height: 960 } });

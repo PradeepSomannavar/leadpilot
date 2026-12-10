@@ -10,7 +10,7 @@ import {
 } from "@/lib/calendar/query";
 import { locationLabel } from "@/lib/calendar/locais";
 import { localDayISO } from "@/lib/calendar/time-zone";
-import { localLabel } from "@/lib/time/agora";
+import { localLabel } from "@/lib/time/now";
 import {
   updateAppointmentHandler,
   cancelAppointmentHandler,
@@ -20,7 +20,7 @@ import { ApiError } from "@/lib/api/types";
 import { APPOINTMENT_STATES } from "@/lib/calendar/types";
 import { dealContact } from "@/lib/operations/message-templates";
 import type { McpContext, McpToolDefinition } from "@/lib/mcp/types";
-import { agentNamesWith } from "@/lib/users/nome-do-atendente";
+import { agentNamesWith } from "@/lib/users/attendant-name";
 
 /** Teto do horizonte pedido — espelha o da rota, e o excesso é erro de chamada. */
 const DEFAULT_DAYS = 14;

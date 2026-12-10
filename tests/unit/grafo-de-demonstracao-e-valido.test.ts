@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { flowGraphSchema } from "@/lib/followup/graph-schema";
 import { validateFlowForPublish } from "@/lib/followup/validate-publish";
-import { demoEnrollments } from "../../scripts/lib/followups-de-demonstracao";
-import { DEMO_GRAPH, WAIT_NODE } from "../../scripts/lib/grafo-de-demonstracao";
+import { demoEnrollments } from "../../scripts/lib/demo-followups";
+import { DEMO_GRAPH, WAIT_NODE } from "../../scripts/lib/demo-graph";
 
 describe("follow-up demonstration graph", () => {
   it("passes through the flowGraphSchema that the API uses", () => {

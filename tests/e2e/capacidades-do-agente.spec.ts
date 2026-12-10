@@ -32,7 +32,7 @@ function loadCreds(): Creds {
   }
   if (!c.capacidades) {
     seed("seed-e2e-followup-agent.ts");
-    seed("seed-e2e-capacidades.ts");
+  seed("seed-e2e-capabilities.ts");
     c = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
   }
   return c;
@@ -219,7 +219,7 @@ test.describe("Configure what the agent can do", () => {
     await expect(page.getByTestId("pacote-vender")).toHaveAttribute("data-estado", "ligado");
     expect(await consumption(page)).toBe(consumptionAfterOfCall);
 
-    seed("seed-e2e-capacidades.ts");
+    seed("seed-e2e-capabilities.ts");
     await page.reload();
     await page.getByTestId("tool-picker").waitFor({ state: "visible" });
     await expect(page.getByTestId("consumo-teto")).toHaveText(

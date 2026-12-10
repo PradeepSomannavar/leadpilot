@@ -11,7 +11,7 @@ import {
   workingHoursSummary,
   DAY_LABELS,
 } from "@/lib/calendar/working-hours-editor";
-import { OFFERED_TIME_ZONES, offeredTimeZoneOrDefault } from "@/lib/time/fusos";
+import { OFFERED_TIME_ZONES, offeredTimeZoneOrDefault } from "@/lib/time/time-zones";
 import type { AvailabilitySchedule, ScheduleWindow } from "@/lib/schemas/routing";
 import { Button } from "@/components/ui/button";
 import {

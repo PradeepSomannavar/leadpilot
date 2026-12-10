@@ -4,9 +4,9 @@ import * as path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { test, expect, type Page } from "./helpers/test";
 
-import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/test-env";
 
-import { goToNextWeek } from "./helpers/agenda-semana-integra";
+import { goToNextWeek } from "./helpers/calendar-week-integrates";
 
 const root = path.resolve(__dirname, "../..");
 const TITULOSIGILOSO = "Sessao de terapia QUARTA 15h consultorio";

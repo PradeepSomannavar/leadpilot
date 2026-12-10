@@ -3,7 +3,7 @@ import { test, expect, type Page } from "./helpers/test";
 
 test.describe.configure({ timeout: 60_000 });
 
-import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/test-env";
 import { readCredentials, loginAsAdmin, type E2eCredentials } from "./helpers/login-admin";
 
 import { createClient } from "@supabase/supabase-js";

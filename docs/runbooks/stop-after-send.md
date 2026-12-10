@@ -110,7 +110,7 @@ paid back 402.
 | S4 | My budget is up to 5 thousand reais and I want to close this month | default | grade or stage |
 | S5 | Explain to me in detail how it works, how much it costs and payment methods | `split_messages` false (default) | — (messages per turn) |
 
-The exact texts are at `scripts/lib/avaliacao-parada-apos-envio.ts` (`CENARIOS`).
+The exact texts are at `scripts/lib/evaluation-stop-after-send.ts` (`CENARIOS`).
 
 ### Execution
 
@@ -135,7 +135,7 @@ worker** (the knob is read at boot).
 3. Check the plan (without network):
 
    ```bash
-   pnpm exec tsx --env-file=.env.local scripts/avaliar-parada-apos-envio.ts plano \
+   pnpm exec tsx --env-file=.env.local scripts/evaluate-stop-after-send.ts plano \
      --lote 1 --braco observe --k 20 --cenarios S1-casos-off
    ```
 
@@ -144,7 +144,7 @@ re-attempts included — the re-attempt runs with the version published AT THE T
 and going before it would put the turn in the following scenario or model):
 
    ```bash
-   pnpm exec tsx --env-file=.env.local scripts/avaliar-parada-apos-envio.ts executar \
+   pnpm exec tsx --env-file=.env.local scripts/evaluate-stop-after-send.ts executar \
      --lote 1 --braco observe --k 20 --cenarios S1-casos-off --teto-usd 2
    ```
 
@@ -176,14 +176,14 @@ agent when the table asks for it (or passing `--modelo`).
 6. Cost per execution, from the sum of `llm_calls.cost_cents` for each contact:
 
    ```bash
-   pnpm exec tsx --env-file=.env.local scripts/avaliar-parada-apos-envio.ts custo \
+   pnpm exec tsx --env-file=.env.local scripts/evaluate-stop-after-send.ts custo \
      --desde 2026-11-01T00:00:00Z --lotes 1
    ```
 
 ### Report and verdict
 
 ```bash
-pnpm exec tsx --env-file=.env.local scripts/avaliar-parada-apos-envio.ts relatorio \
+pnpm exec tsx --env-file=.env.local scripts/evaluate-stop-after-send.ts relatorio \
   --desde 2026-11-01T00:00:00Z --lotes 1
 ```
 

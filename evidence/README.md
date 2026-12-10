@@ -50,7 +50,7 @@ treated as evidence. The capturers:
 | `tests/capture-wave-1.ts` | the 4 scenarios of owner-agent + ax + avatar parity |
 | `tests/capture-wave-1-bulk.ts` | mass assignment on agent owner lead |
 | `tests/capture-wave-2.ts` | constant height gate, element budget, ax |
-| `tests/compose-antes-depois.ts` | the before/after side by side (scenario 8) |
+| `tests/compose-before-after.ts` | the before/after side by side (scenario 8) |
 
 `tests/capture-wave-2.ts` has two modes that audit the **instrument itself**:
 

@@ -4,7 +4,7 @@ import * as path from "node:path";
 
 import { test, expect, type Page } from "./helpers/test";
 
-import { chooseFirstFullDay } from "./helpers/agenda-semana-integra";
+import { chooseFirstFullDay } from "./helpers/calendar-week-integrates";
 
 const root = path.resolve(__dirname, "../..");
 
@@ -21,7 +21,7 @@ function readcredentials(): credentials {
   if (!fs.existsSync(p)) throw new Error("`.e2e-creds.json` ausente — rode `scripts/seed-e2e-credentials.ts`");
   let c = JSON.parse(fs.readFileSync(p, "utf8")) as credentials;
   if (!c.agenda) {
-    execFileSync("npx", ["tsx", "scripts/seed-e2e-agenda.ts"], { stdio: "inherit", cwd: root });
+    execFileSync("npx", ["tsx", "scripts/seed-e2e-calendar.ts"], { stdio: "inherit", cwd: root });
     c = JSON.parse(fs.readFileSync(p, "utf8")) as credentials;
   }
   return c;

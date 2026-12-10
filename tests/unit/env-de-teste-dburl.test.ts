@@ -10,7 +10,7 @@ import {
   testSupabaseCredentials,
   isLocalTarget,
   type SupabaseCredentials,
-} from "../../scripts/lib/env-de-teste";
+} from "../../scripts/lib/test-env";
 
 const VARS = [
   "NEXT_PUBLIC_SUPABASE_URL",

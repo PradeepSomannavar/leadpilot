@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import pg from "pg";
 
-import { databaseInstant } from "@/lib/time/agora";
+import { databaseInstant } from "@/lib/time/now";
 import { pendingDerivableMedia } from "@/lib/agent-engine/edge/crm/media-derivavel";
 
 const container = process.env.TEST_DB_CONTAINER;

@@ -12,7 +12,7 @@ import {
   type MaterialType,
 } from '@/lib/materials/materials';
 import type { CopyMaterial } from '@/lib/materials/copy-in-storage';
-import { databaseInstant } from '@/lib/time/agora';
+import { databaseInstant } from '@/lib/time/now';
 
 
 export const MAX_MATERIALS_IN_DESCRIPTION = 20;

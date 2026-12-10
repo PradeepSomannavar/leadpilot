@@ -3,7 +3,7 @@ import * as path from "node:path";
 
 import { createClient } from "@supabase/supabase-js";
 
-import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../../scripts/lib/test-env";
 import { readCredentials, loginAsAdmin } from "./helpers/login-admin";
 import { expect, test, type Page } from "./helpers/test";
 

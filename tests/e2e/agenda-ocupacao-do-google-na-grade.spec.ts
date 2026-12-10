@@ -5,9 +5,9 @@ import * as path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { test, expect, type Page } from "./helpers/test";
 
-import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/test-env";
 
-import { goToNextWeek } from "./helpers/agenda-semana-integra";
+import { goToNextWeek } from "./helpers/calendar-week-integrates";
 
 const blockOfGoogle = (page: Page) => page.locator('[data-origem="google_sync"]');
 
@@ -32,7 +32,7 @@ function readcredentials(): credentials {
     throw new Error("`.e2e-creds.json` ausente — rode `scripts/seed-e2e-credentials.ts`");
   let c = JSON.parse(fs.readFileSync(p, "utf8")) as credentials;
   if (!c.agenda) {
-    execFileSync("npx", ["tsx", "scripts/seed-e2e-agenda.ts"], { stdio: "inherit", cwd: root });
+    execFileSync("npx", ["tsx", "scripts/seed-e2e-calendar.ts"], { stdio: "inherit", cwd: root });
     c = JSON.parse(fs.readFileSync(p, "utf8")) as credentials;
   }
   if (!c.agenda) throw new Error("seed-e2e-agenda não gravou o bloco `agenda`");

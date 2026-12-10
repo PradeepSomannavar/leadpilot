@@ -8,7 +8,7 @@ import {
   seedGov,
   sql,
 } from "./gov-helpers";
-import { errorReason } from "./psql-transporte";
+import { errorReason } from "./psql-transport";
 
 beforeAll(seedGov);
 

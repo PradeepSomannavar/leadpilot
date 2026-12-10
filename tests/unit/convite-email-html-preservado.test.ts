@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import fixture from "@/tests/fixtures/convites-2649-html-main.json";
+import fixture from "@/tests/fixtures/invitations-2649-html-main.json";
 import type { OutputBranding } from "@/lib/branding/exit";
 import { buildAccessTemplate, type AccessTemplate } from "@/lib/email/templates/access-gotrue";
 import { buildInviteEmail } from "@/lib/email/templates/invite";

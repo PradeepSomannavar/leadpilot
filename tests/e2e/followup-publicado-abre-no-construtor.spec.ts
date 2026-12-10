@@ -4,7 +4,7 @@ import * as path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { test, expect, type Page } from "./helpers/test";
 
-import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/test-env";
 
 const ROOT = path.resolve(__dirname, "../..");
 const NAME_OF_FLOW = "Fluxo publicado por fora (QA visual)";

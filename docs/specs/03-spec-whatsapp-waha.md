@@ -596,7 +596,7 @@ create policy "messages_agent_insert_own_conversation"
 | `channel_sessions` | `(last_health_check_at) where status='WORKING'` | Cron `sync-sessions` |
 | `webhook_events_log` | `(status, received_at) where status in ('received','error')` | Cron `webhook-replay` (o `process-pending-webhooks` desta spec) |
 
-> ⚠️ **`error` no longer just means "failed, try again" (issue #290).** Since the contract refusal started to be archived, a line `error` can be a body that **will never** pass: the shape of the thread has changed. The cron that reprocesses exists under another name — `app/api/v1/cron/webhook-replay` — and distinguishes cases by the beginning of `error_message`: it only rereads lines `transitoria:` (database unavailable at ingestion, written by `lib/waha/desfecho-do-webhook.ts`); `contrato_violado:` and `handler:` never return to the queue.
+> ⚠️ **`error` no longer just means "failed, try again" (issue #290).** Since the contract refusal started to be archived, a line `error` can be a body that **will never** pass: the shape of the thread has changed. The cron that reprocesses exists under another name — `app/api/v1/cron/webhook-replay` — and distinguishes cases by the beginning of `error_message`: it only rereads lines `transitoria:` (database unavailable at ingestion, written by `lib/waha/webhook-outcome.ts`); `contrato_violado:` and `handler:` never return to the queue.
 
 ---
 
@@ -1056,7 +1056,7 @@ export async function POST(
       error_message: err instanceof Error ? err.message : String(err),
       attempts: 1,
     }).eq("id", logRow!.id);
-    // ⚠️ Esboço original. O código real (`lib/waha/desfecho-do-webhook.ts`)
+    // ⚠️ Esboço original. O código real (`lib/waha/webhook-outcome.ts`)
     // devolve 503 + Retry-After quando a falha é TRANSITÓRIA (o WAHA reentrega),
     // e 200 só quando tentar de novo não adianta. O cron é `webhook-replay`.
   }

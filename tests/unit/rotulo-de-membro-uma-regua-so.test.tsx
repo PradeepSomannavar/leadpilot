@@ -20,7 +20,7 @@ vi.mock("@/hooks/contacts/useContactPortfolio", () => ({
 import { InternalTaskForm } from "@/app/app/ai/followups/[id]/_components/forms/InternalTaskForm";
 import { ActionConfigForm } from "@/app/app/webhooks/_components/ActionConfigForm";
 import { PortfolioCard } from "@/components/contacts/PortfolioCard";
-import { memberLabel, memberSuffix } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel, memberSuffix } from "@/lib/users/attendant-label";
 
 
 const UUID = "4fa3917a-9c1e-4b6d-8f2a-5d7c1e0b3a44";
@@ -163,7 +163,7 @@ describe("the fence: no screen reassembles the label on its own", () => {
       const source = fs.readFileSync(path.join(ROOT, file), "utf8");
 
 
-      if (file === path.join("lib", "users", "rotulo-do-atendente.ts")) continue;
+      if (file === path.join("lib", "users", "attendant-label.ts")) continue;
       if (ARRANJO_OLD.test(source)) infratores.push(file);
     }
     expect(infratores).toEqual([]);
@@ -185,7 +185,7 @@ describe("the fence: no screen reassembles the label on its own", () => {
       const source = fs.readFileSync(path.join(ROOT, file), "utf8");
 
 
-      return !/rotulo-do-atendente|assignee-identity|identidade-do-responsavel/.test(source);
+      return !/attendant-label|assignee-identity/.test(source);
     });
     expect(withoutHelper).toEqual([]);
   });

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
-import { catalogProvisioners, shapeViolations } from "./molde-de-provisionadora";
+import { catalogProvisioners, shapeViolations } from "./provisionadora-template";
 
 
 const BODY_LIMPO = `

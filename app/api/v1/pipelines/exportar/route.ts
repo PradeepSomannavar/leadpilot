@@ -16,7 +16,7 @@ import {
   pipelineFileName,
   type ExportableStage,
   type ExportablePipeline,
-} from "@/lib/templates/blueprint-de-funis";
+} from "@/lib/templates/pipelines-blueprint";
 
 export const dynamic = "force-dynamic";
 

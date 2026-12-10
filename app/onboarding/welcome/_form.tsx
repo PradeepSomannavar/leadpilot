@@ -15,8 +15,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { DEFAULT_TIME_ZONE, ONBOARDING_TIME_ZONES } from "@/lib/time/fusos";
-import { browserTimeZone } from "@/lib/time/fuso-do-navegador";
+import { DEFAULT_TIME_ZONE, ONBOARDING_TIME_ZONES } from "@/lib/time/time-zones";
+import { browserTimeZone } from "@/lib/time/browser-time-zone";
 
 export function WelcomeForm({ defaultOrgName, orgId }: { defaultOrgName: string; orgId: string }) {
   const t = useT();

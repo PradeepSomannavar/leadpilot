@@ -328,7 +328,7 @@ import { organizationFacts } from './organization-facts';
 import { organizationTimeZone } from './org-time-zone';
 import { holidayBlock, isNationalHolidayInTimeZone, readTurnHoliday } from './holiday-domestic';
 import { localizedBlocks, languageDirective, localizedTools } from './turn-language';
-import { renderNow } from '@/lib/time/agora';
+import { renderNow } from '@/lib/time/now';
 import { decideConversationEligibility } from '@/lib/ai/eligibility/query-pg';
 import {
   noteLastSeenInbound,

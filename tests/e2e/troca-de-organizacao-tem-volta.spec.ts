@@ -18,8 +18,8 @@ function readCreds(): Creds {
   if (!fs.existsSync(p)) throw new Error("`.e2e-creds.json` ausente — rode `scripts/seed-e2e-credentials.ts`");
   let c = JSON.parse(fs.readFileSync(p, "utf8")) as Creds;
   if (!c.funis || !c.duas_orgs) {
-    if (!c.duas_orgs) execFileSync("npx", ["tsx", "scripts/seed-e2e-duas-organizacoes.ts"], { stdio: "inherit" });
-    if (!c.funis) execFileSync("npx", ["tsx", "scripts/seed-e2e-funis.ts"], { stdio: "inherit" });
+    if (!c.duas_orgs) execFileSync("npx", ["tsx", "scripts/seed-e2e-two-organizations.ts"], { stdio: "inherit" });
+    if (!c.funis) execFileSync("npx", ["tsx", "scripts/seed-e2e-pipelines.ts"], { stdio: "inherit" });
     c = JSON.parse(fs.readFileSync(p, "utf8")) as Creds;
   }
   if (!c.funis?.segunda_org_id) throw new Error("o seed de funis não gravou `funis.segunda_org_id`");
@@ -64,7 +64,7 @@ test("switching to an unconfigured organization takes you to the wizard — and 
     throw new Error(
       `troquei para a organização ${withoutOnboarding} e o produto NÃO mandou para o wizard ` +
         `(fiquei em ${page.url()}). O caso precisa de uma organização SEM \`onboarded_at\`, e ` +
-        "quem garante isso é `scripts/seed-e2e-funis.ts` — se aquele seed parou de zerar o " +
+        "quem garante isso é `scripts/seed-e2e-pipelines.ts` — se aquele seed parou de zerar o " +
         `campo na org que reencontra, é aqui que aparece.\n\n${(error as Error).message}`,
     );
   }

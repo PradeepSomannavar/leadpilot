@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { errorReason, sql } from "./psql-transporte";
+import { errorReason, sql } from "./psql-transport";
 
 const ORG = "a0000000-0000-4000-8000-00000000000a";
 const ORG_B = "b0000000-0000-4000-8000-00000000000b";

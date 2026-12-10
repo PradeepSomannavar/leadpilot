@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { dockerBytes, measureDirectory, measureWaha, parseArgs, type Record } from "./medir-acervo-waha";
+import { dockerBytes, measureDirectory, measureWaha, parseArgs, type Record } from "./measure-archive-waha";
 
 const newRecord = (): Record => ({ falhas: [], avisos: [] });
 

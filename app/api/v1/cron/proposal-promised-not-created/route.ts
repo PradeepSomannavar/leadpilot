@@ -12,7 +12,7 @@ import { logger } from "@/lib/logger";
 import { enabledModules } from "@/lib/installation/modules";
 import { enabledCapabilities } from "@/lib/organization/capabilities";
 import { createAdminClient } from "@/lib/supabase/admin";
-import type { TaskSourceKind } from "@/lib/tasks/vocabulario-de-origem";
+import type { TaskSourceKind } from "@/lib/tasks/source-vocabulary";
 
 export const dynamic = "force-dynamic";
 const PROMISED_PROPOSAL: TaskSourceKind = "promised_proposal";

@@ -29,7 +29,7 @@ import {
   useConversationParticipants,
   useRemoveParticipant,
 } from "@/hooks/inbox/useConversationParticipants";
-import { memberLabel } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/attendant-label";
 
 interface Props {
   conversationId: string;

@@ -18,7 +18,7 @@ const numberDiscavel = vi.hoisted(() => ({
     fonte: "cadastro" as "cadastro" | "whatsapp",
   })),
 }));
-vi.mock("@/lib/voice/numero-discavel", () => ({ resolveDialableNumber: numberDiscavel.resolver }));
+vi.mock("@/lib/voice/number-dialable", () => ({ resolveDialableNumber: numberDiscavel.resolver }));
 vi.mock("@/lib/wacalls/client", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getWacallsClient: vi.fn(),

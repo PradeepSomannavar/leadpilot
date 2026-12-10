@@ -27,7 +27,7 @@ import { PLAN_LIMITS } from "@/lib/tasks/plan-limits";
 import type { PlanStep, TaskPlan } from "@/lib/tasks/plan";
 import { explainPlanRejection, stepDueDatePhrase } from "@/lib/tasks/plan-rejection";
 import { TASK_PRIORITIES, type TaskPriority } from "@/lib/tasks/types";
-import { memberLabel } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/attendant-label";
 
 const CHAVE_DA_CONSULTA = ["settings", "task-plans"] as const;
 

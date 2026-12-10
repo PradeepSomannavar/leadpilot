@@ -586,8 +586,8 @@ Test users have emails `e2e-admin@deskcomm.test`, `e2e-manager@…`, `e2e-agent@
 `scripts/seed-e2e-*.ts` rotate. The CI always runs these three:
 
 ```bash
-pnpm exec tsx scripts/seed-e2e-escalacao.ts
-pnpm exec tsx --env-file=.env.local scripts/seed-e2e-capacidades-ausentes.ts
+pnpm exec tsx scripts/seed-e2e-escalation.ts
+pnpm exec tsx --env-file=.env.local scripts/seed-e2e-capabilities-missing.ts
 pnpm exec tsx scripts/seed-e2e-followup-agent.ts
 ```
 

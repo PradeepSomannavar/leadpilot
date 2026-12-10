@@ -81,7 +81,7 @@ export const DEFAULT_LEAD_CAPTURE_RETENTION_DAYS = 365;
  * ⚠️ DIFERENÇA DECLARADA em relação aos dois pisos acima: aqueles moram DENTRO
  * de uma função do banco (`greatest(..., piso)`), o que os faz valer até para
  * um `psql` na mão. Este mora no TypeScript que apaga
- * (`lib/webhooks/retencao-da-captacao.ts`), porque a poda da captação é um
+ * (`lib/webhooks/lead-capture-retention.ts`), porque a poda da captação é um
  * DELETE do admin client, não uma `security definer` — não há função onde
  * enfiá-lo. O alcance é menor e está escrito aqui em vez de presumido.
  */
@@ -375,7 +375,7 @@ export const MIN_CHECKPOINT_RETENTION_DAYS = 30;
  *
  * VIVE DENTRO de `interpretarRetencao`, de propósito: é uma guarda só, no
  * lugar por onde TODOS os chamadores passam — o cron `data-retention`,
- * `lib/webhooks/retencao-da-captacao.ts` e os knobs do #2140 — sem cada
+ * `lib/webhooks/lead-capture-retention.ts` e os knobs do #2140 — sem cada
  * caller precisar se lembrar do teto.
  */
 export const MAX_RETENTION_DAYS = 36500;

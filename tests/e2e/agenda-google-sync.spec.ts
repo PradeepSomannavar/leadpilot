@@ -3,10 +3,10 @@ import { createServer, type Server } from "node:http";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { test, expect, type Page, type TestInfo } from "./helpers/test";
-import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/test-env";
 import { reconcileAppointment } from "../../lib/calendar/google/sync-executor";
 import { googlePushCandidates } from "../../lib/calendar/google/candidates";
-import { goToNextWeek, goToAppointmentWeek } from "./helpers/agenda-semana-integra";
+import { goToNextWeek, goToAppointmentWeek } from "./helpers/calendar-week-integrates";
 import type { GoogleEvent } from "../../lib/calendar/google/event";
 const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, {

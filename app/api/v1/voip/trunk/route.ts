@@ -11,7 +11,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { saveTrunk } from "@/lib/voip/guardar-trunk";
+import { saveTrunk } from "@/lib/voip/store-trunk";
 
 export const dynamic = "force-dynamic";
 

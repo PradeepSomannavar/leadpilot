@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { McpContext } from "@/lib/mcp/types";
 import { crmGetProspectingSiteAudit } from "@/lib/mcp/tools/prospecting-site";
 import { prospectingConversationContext } from "@/lib/prospecting/context";
-import { pgAsSupabase } from "../pg-como-supabase";
+import { pgAsSupabase } from "../pg-as-supabase";
 import {
   NO_WEBSITE_DETAILS, THREE_OFFER_DETAILS, createOfferFixture, clearOfferFixture, changeOffers,
   type OfferFixture,

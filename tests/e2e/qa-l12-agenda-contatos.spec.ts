@@ -11,7 +11,7 @@ import {
   recordQaEvidence,
   pageOverflow,
   type Creds,
-} from "./qa-l12-comum";
+} from "./qa-l12-common";
 
 const S = `${Date.now()}`.slice(-6);
 const HAS_GOOGLE = (process.env.GOOGLE_CALENDAR_CLIENT_ID ?? "").length > 0;

@@ -8,7 +8,7 @@ import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { isLocalTarget } from "../../scripts/lib/env-de-teste";
+import { isLocalTarget } from "../../scripts/lib/test-env";
 
 
 function pdfWithText(text: string): Buffer {

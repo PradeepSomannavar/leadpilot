@@ -5,7 +5,7 @@
 // multipart parser (undici). The same finding is documented in
 // app/api/v1/ai/skills/import/route.test.ts.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { requestWithSize } from "@/tests/helpers/pedido-com-tamanho";
+import { requestWithSize } from "@/tests/helpers/request-with-size";
 import { NextRequest } from "next/server";
 
 import { requireRole } from "@/lib/auth/require-role";

@@ -7,11 +7,11 @@ import {
   createExtensionCatalog,
   type ExtensionActors,
   type ExtensionCatalog,
-} from "./fixtures/catalogo-extensoes";
+} from "./fixtures/catalog-extensions";
 import {
   startInterruptedCatalog,
   type InterruptedCatalog,
-} from "./fixtures/catalogo-interrompido";
+} from "./fixtures/catalog-interrupted";
 
 const expect = expectBase.configure({ timeout: 20_000 });
 

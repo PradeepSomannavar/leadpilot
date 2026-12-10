@@ -27,7 +27,7 @@
 | `lib/leads/lead-creation.ts` | the rule: where the lead is born and when it is **not** born |
 | `lib/waha/ingest.ts` | the connection between STOP and dispatch |
 | `lib/leads/activity-vocabulary.ts` | `lead_created` → "Entered at WhatsApp" |
-| `tests/pg-como-supabase.ts` | adapter that allows running Supabase code against Postgres of `test:db` |
+| `tests/pg-as-supabase.ts` | adapter that allows running Supabase code against Postgres of `test:db` |
 | `tests/invariants/nascimento-do-lead.test.ts` | 12 cases |
 | `tests/invariants/pg-como-supabase.test.ts` | 6 cases — **the instrument measured before measuring** |
 

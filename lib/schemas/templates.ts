@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { MAX_MEDIA } from "@/lib/templates/midias";
+import { MAX_MEDIA } from "@/lib/templates/media";
 
 export const templateMediaSchema = z.object({
   storage_path: z.string().min(1).max(300),

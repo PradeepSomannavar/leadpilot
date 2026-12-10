@@ -5,7 +5,7 @@ import type { ApiError } from "@/lib/api/types";
 import { findContactByPhoneWithName } from "@/lib/channels/contact-by-phone";
 import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
 import { logger } from "@/lib/logger";
-import { creationRejectionReason, recordLeadCapture } from "@/lib/webhooks/captacao";
+import { creationRejectionReason, recordLeadCapture } from "@/lib/webhooks/lead-capture";
 import { createLeadHandler } from "@/app/api/v1/leads/_handler";
 import type { LeadDoFormulario } from "./payload";
 

@@ -30,7 +30,7 @@ PROVEN by the screen, what FAILED and what remained UNMEASURED — and why.
   server announces this at boot: *"No AI key configured... the agent will
   skip every answer with reason='ai_gateway_key_missing'"*. It is the state of a
   first deploy, on purpose.
-- `.env.e2e` handwritten for THIS stack. The `scripts/gerar-env-e2e.sh` does not
+- `.env.e2e` handwritten for THIS stack. The `scripts/generate-e2e-env.sh` does not
   serviria: it records `SUPABASE_DB_URL=…@127.0.0.1:54322`, which is the database
   another session.
 - `pnpm e2e:build` → **exit 0**, with positive control from the script itself:
@@ -565,7 +565,7 @@ to loosen `webServer`'s ceiling and **reverted before commit**.
 
 ## The specs of this session
 
-`tests/e2e/qa-l12-comum.ts` (helpers) and five files:
+`tests/e2e/qa-l12-common.ts` (helpers) and five files:
 
 | file | copper |
 |---|---|

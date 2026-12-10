@@ -9,7 +9,7 @@ import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/arch
 import { CHANNEL_PROVIDER_META } from "@/lib/channels/capabilities";
 import { registerSessionWebhook } from "@/lib/channels/meta/session-webhook";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { metaWebhookPublicBase } from "@/lib/webhooks/url-publica";
+import { metaWebhookPublicBase } from "@/lib/webhooks/public-url";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

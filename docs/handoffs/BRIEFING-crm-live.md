@@ -201,7 +201,7 @@ review rejection.
 **Why Wave 2 comes before features:** creating the place before having anything to put in it. If the
 UI comes later, each feature becomes "another block" and no one can remove it.
 
-**Wave 0 is mandatory and incremental.** `scripts/seed-crm-vivo.ts` is born covering what the
+**Wave 0 is mandatory and incremental.** `scripts/seed-crm-live.ts` is born covering what the
 Today's schema allows it and **gains a block for each wave** that adds a column. Idempotent and
 re-executable from day one. Minimum coverage at the end: 1 lead from human owner · 1 from
 owner agent · 1 awaiting decision · 1 cooling · 1 with high score · 1 with low score ·

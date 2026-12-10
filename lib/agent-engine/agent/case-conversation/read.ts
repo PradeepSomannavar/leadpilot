@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { caseEventLabel } from "@/lib/ai/case-copy";
 import { readHumanContinuity } from "@/lib/escalation/continuity";
-import { databaseInstant } from "@/lib/time/agora";
+import { databaseInstant } from "@/lib/time/now";
 
 import { messageBody, type MessageBodyRow } from "../../edge/crm/get-lead-context";
 import type { ConversationUtterance, CaseEvent, CustomerServiceMemory } from "./context";

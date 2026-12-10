@@ -20,7 +20,7 @@ vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: vi.fn(async () => null),
   resolveActiveOrg: vi.fn(async () => null),
 }));
-vi.mock("@/lib/users/com-nome-do-atendente", () => ({
+vi.mock("@/lib/users/with-attendant-name", () => ({
   withAgentName: vi.fn(async (org_Id: string, rows: unknown[]) => rows),
 }));
 

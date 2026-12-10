@@ -6,7 +6,7 @@ import { expect, test, type Page } from "./helpers/test";
 
 const APP_URL = `http://localhost:${process.env.E2E_PORT ?? "3001"}`;
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
-const RESPONDI_FIXTURE = path.join(process.cwd(), "tests/fixtures/webhooks/respondi-imobiliario.json");
+const RESPONDI_FIXTURE = path.join(process.cwd(), "tests/fixtures/webhooks/respondi-real-estate.json");
 const EVIDENCE = path.join(process.cwd(), "evidence/j20-elegibilidade");
 
 const RESPONDI_PHONE_ALIAS = "Qual é o melhor WhatsApp para falarmos sobre essa análise?";
@@ -31,7 +31,7 @@ function seedBase(): void {
   }
   const current = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
   if (!current.elegibilidade) {
-    execFileSync("npx", ["tsx", "scripts/seed-e2e-elegibilidade.ts"], { stdio: "inherit" });
+    execFileSync("npx", ["tsx", "scripts/seed-e2e-eligibility.ts"], { stdio: "inherit" });
   }
   creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
   if (!creds.elegibilidade) {
@@ -40,7 +40,7 @@ function seedBase(): void {
 }
 
 function helper<T = unknown>(...args: string[]): T {
-  const stdout = execFileSync("npx", ["tsx", "scripts/e2e-elegibilidade-helpers.ts", ...args], {
+  const stdout = execFileSync("npx", ["tsx", "scripts/e2e-eligibility-helpers.ts", ...args], {
     encoding: "utf8",
   });
   const last = stdout.trim().split("\n").filter(Boolean).pop();

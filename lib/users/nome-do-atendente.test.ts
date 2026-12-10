@@ -16,8 +16,8 @@ const m = vi.hoisted(() => ({
 vi.mock("@/lib/audit", () => ({ isServiceRoleConfigured: () => m.servico }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: m.createAdminClient }));
 
-import { withAgentName } from "./com-nome-do-atendente";
-import { agentNames } from "./nome-do-atendente";
+import { withAgentName } from "./with-attendant-name";
+import { agentNames } from "./attendant-name";
 
 const ORG = "org-a";
 const OTHER_ORG = "org-b";

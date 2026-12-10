@@ -13,7 +13,7 @@ import { readTicket, listTickets, type VisibleConversations } from "@/lib/escala
 import { readHumanContinuity } from "@/lib/escalation/continuity";
 import { returnCustomerServiceToAgent } from "@/lib/escalation/resume";
 import type { McpContext, McpToolDefinition } from "../types";
-import { agentNamesWith } from "@/lib/users/nome-do-atendente";
+import { agentNamesWith } from "@/lib/users/attendant-name";
 
 
 function actorAudit(ctx: McpContext): {

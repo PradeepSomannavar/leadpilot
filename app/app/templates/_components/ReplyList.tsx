@@ -20,7 +20,7 @@ import {
 import { PencilSimple, Trash, DragHandle } from "@/lib/ui/icons";
 import type { MessageTemplate, ReplyGroup } from "@/hooks/inbox/useMessageTemplates";
 import { readSavedQuickReply } from "@/lib/inbox/quick-reply";
-import { replySections } from "@/lib/templates/grupos";
+import { replySections } from "@/lib/templates/groups";
 
 /** A LISTA DE RESPOSTAS RÁPIDAS, em duas formas (#3244 + #3245). */
 export interface ListProps {

@@ -1,5 +1,5 @@
 
-import { isAudioMedia, type TemplateMedia } from "@/lib/templates/midias";
+import { isAudioMedia, type TemplateMedia } from "@/lib/templates/media";
 
 
 export const QUICK_REPLY_CONTENTS = ["texto", "imagem", "audio"] as const;

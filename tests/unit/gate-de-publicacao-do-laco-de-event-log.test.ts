@@ -12,7 +12,7 @@ import {
 
 const ROOT = join(__dirname, "..", "..");
 const FLOW = readFileSync(join(ROOT, ".github", "workflows", "publish-image.yml"), "utf8");
-const PROBE = readFileSync(join(ROOT, "scripts", "sonda-do-laco-de-event-log.ts"), "utf8");
+const PROBE = readFileSync(join(ROOT, "scripts", "probe-of-event-log-loop.ts"), "utf8");
 const JOB_OF_BACKGROUND = "imagens-de-fundo-sobem";
 
 
@@ -89,7 +89,7 @@ describe("the background image publishing gate (#604)", () => {
 
   it("requires the loaded loop and the event-log-drain line in crontab — not just standing container", () => {
     const job = blockDoJob(JOB_OF_BACKGROUND);
-    expect(job).toContain("sonda-do-laco-de-event-log.ts");
+    expect(job).toContain("probe-of-event-log-loop.ts");
     expect(job).toContain('"ok":true');
     expect(job).toContain("event_log_drain");
     expect(job).toContain("/healthz");

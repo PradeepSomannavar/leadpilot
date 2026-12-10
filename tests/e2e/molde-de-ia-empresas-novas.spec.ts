@@ -5,7 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./helpers/test";
 
-import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/test-env";
 
 const { url, serviceRole } = testSupabaseCredentials();
 const db = createClient(url, serviceRole, { auth: { autoRefreshToken: false, persistSession: false } });

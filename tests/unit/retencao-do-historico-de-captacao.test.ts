@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { pruneLeadCaptureHistory } from "@/lib/webhooks/retencao-da-captacao";
+import { pruneLeadCaptureHistory } from "@/lib/webhooks/lead-capture-retention";
 import {
   DEFAULT_LEAD_CAPTURE_RETENTION_DAYS,
   MIN_LEAD_CAPTURE_RETENTION_DAYS,

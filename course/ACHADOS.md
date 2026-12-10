@@ -634,7 +634,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 
 - **D205 · code review.** 'Sair' signs out all devices without warning: the menu only says 'Sair' (components/shell/UserMenu.tsx:90-93), but the action performs a global sign-out and disables push notifications on every device (app/actions/auth/signOut.ts:18-23).
 - **D206 · code review.** The personal time zone is saved but unused: Profile saves user_metadata.timezone (app/actions/settings/updateProfile.ts:41), and the only reader is Calendar, which only places it in a data-fuso attribute (app/app/agenda/page.tsx:66; app/app/agenda/_client.tsx:469).
-- **D207 · code review.** The time zone appears as a technical identifier ('America/Sao_Paulo') in Profile (app/app/settings/profile/_form.tsx:27,119-123) and Organization (app/app/settings/tenant/_form.tsx:119-123), although lib/time/fusos.ts:33+ already has a readable name ('São Paulo (Brasil)').
+- **D207 · code review.** The time zone appears as a technical identifier ('America/Sao_Paulo') in Profile (app/app/settings/profile/_form.tsx:27,119-123) and Organization (app/app/settings/tenant/_form.tsx:119-123), although lib/time/time-zones.ts:33+ already has a readable name ('São Paulo (Brasil)').
 - **D208 · hypothesis.** Plausible, unproven: saving Profile only calls revalidatePath('/app/settings/profile') (app/actions/settings/updateProfile.ts:82). Source: `(app/actions/settings/switchLanguage.ts:59`.
 - **D209 · code review.** Incorrect screen copy: the Profile subtitle says 'Informações pessoais. Source: `(app/app/settings/profile/page.tsx:34`.
 

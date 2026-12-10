@@ -9,7 +9,7 @@
 --
 -- Sozinho isso é inerte — quem discrimina é `ai_gate` primeiro, e o canal aberto
 -- segue sendo lido como aberto. O custo aparece na volta: o script CLI
--- `scripts/ativar-gate-elegibilidade-ia.ts` liga o allowlist POR ORIGEM (gate da
+-- `scripts/enable-gate-eligibility-ai.ts` liga o allowlist POR ORIGEM (gate da
 -- 0206) e escrevia só `{ai_gate}`. Com o marcador velho ainda no jsonb, o canal
 -- reaparecia em PRÉ-GO-LIVE, com a lista de testadores antiga, em vez da
 -- autorização por origem que o operador pediu — e o preflight do próprio script

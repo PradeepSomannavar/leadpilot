@@ -21,7 +21,7 @@ import type { CoverageByPipeline } from "./_components/PipelinesAgent";
 import { readEnvironment } from "@/lib/installation/environment";
 import { isModuleEnabled } from "@/lib/installation/modules";
 import { chooseDisplayVersions } from "@/lib/ai/agents/screen-versions";
-import { isUsableTimeZone } from "@/lib/time/fusos";
+import { isUsableTimeZone } from "@/lib/time/time-zones";
 import { availableSkills } from "@/lib/ai/skills/skills-agent";
 
 export const dynamic = "force-dynamic";

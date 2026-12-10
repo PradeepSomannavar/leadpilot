@@ -11,7 +11,7 @@ import {
   serverErrorDigest,
   unrevealedBoxMessage,
   type ServerErrorEvidence,
-} from "../e2e/helpers/revelacao-nas-cargas";
+} from "../e2e/helpers/reveal-in-payloads";
 
 
 class PageFalse {

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { args, fakeDb, operation, filterValue, type FakeDb } from "@/tests/helpers/banco-falso-da-cobranca";
+import { args, fakeDb, operation, filterValue, type FakeDb } from "@/tests/helpers/database-billing-false";
 import { createSubscriptionSignupIntent } from "@/lib/billing/signed-intent";
 
 const h = vi.hoisted(() => ({ banco: undefined as unknown as FakeDb, audit: vi.fn(), warn: vi.fn() }));

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Test of `loop/hooks/guard-hooks-atualizados.sh` in DISPOSABLE git
+# Test of `loop/hooks/guard-hooks-updated.sh` in DISPOSABLE git
 # repositories: each case mounts the state (up to date, late, modified,
 # without remote) and runs the guard. Nothing here touches the clone of the rider.
 #
@@ -13,7 +13,7 @@
 set -uo pipefail
 
 RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"
-GUARD="$RAIZ/loop/hooks/guard-hooks-atualizados.sh"
+GUARD="$RAIZ/loop/hooks/guard-hooks-updated.sh"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 casos=0
 falhas=0
@@ -57,7 +57,7 @@ cenario() { # returns the path of a clone with origin/main set
     git init -q
     mkdir -p loop/hooks
     printf '#!/usr/bin/env bash\nexit 0\n' > loop/hooks/freeze-invariants.sh
-    cp "$GUARD" loop/hooks/guard-hooks-atualizados.sh
+    cp "$GUARD" loop/hooks/guard-hooks-updated.sh
     git add -A
     git commit -qm base
     git remote add origin "$remoto"
@@ -69,7 +69,7 @@ cenario() { # returns the path of a clone with origin/main set
 
 # ── 1. in day: pass ───────────────────────────── ─────────────────────────────
 c="$(cenario)"
-( cd "$c" && bash loop/hooks/guard-hooks-atualizados.sh >/dev/null 2>&1 )
+( cd "$c" && bash loop/hooks/guard-hooks-updated.sh >/dev/null 2>&1 )
 checa "checkout em dia PASSA" 0 $?
 rm -rf "$c"
 
@@ -86,7 +86,7 @@ c="$(cenario)"
   # …and the working branch remains in the old version
   git checkout -q -
 )
-( cd "$c" && bash loop/hooks/guard-hooks-atualizados.sh >/dev/null 2>&1 )
+( cd "$c" && bash loop/hooks/guard-hooks-updated.sh >/dev/null 2>&1 )
 checa "guard ATRASADO em relação à origin/main BLOQUEIA" 1 $?
 rm -rf "$c"
 
@@ -98,7 +98,7 @@ c="$(cenario)"
   printf '#!/usr/bin/env bash\n# mudança DESTA branch, sob revisão\nexit 0\n' > loop/hooks/freeze-invariants.sh
   git commit -qam "mexe no guard de propósito"
 )
-saida="$( cd "$c" && bash loop/hooks/guard-hooks-atualizados.sh 2>&1 )"
+saida="$( cd "$c" && bash loop/hooks/guard-hooks-updated.sh 2>&1 )"
 codigo=$?
 checa "guard MODIFICADO pela branch PASSA" 0 $codigo
 casos=$((casos + 1))
@@ -117,11 +117,11 @@ c="$(mktemp -d "$TMP/sem-origin.XXXXXX")"
   cd "$c" || exit 1
   git init -q
   mkdir -p loop/hooks
-  cp "$GUARD" loop/hooks/guard-hooks-atualizados.sh
+  cp "$GUARD" loop/hooks/guard-hooks-updated.sh
   git add -A
   git commit -qm base
 )
-saida="$( cd "$c" && bash loop/hooks/guard-hooks-atualizados.sh 2>&1 )"
+saida="$( cd "$c" && bash loop/hooks/guard-hooks-updated.sh 2>&1 )"
 codigo=$?
 checa "sem origin/main SEGUE (não medido)" 0 $codigo
 casos=$((casos + 1))
@@ -144,7 +144,7 @@ c="$(cenario)"
   git fetch -q origin main
   git checkout -q -
 )
-( cd "$c" && DESKCOMM_GOV_HOOKS_ATRASADOS_OK=1 bash loop/hooks/guard-hooks-atualizados.sh >/dev/null 2>&1 )
+( cd "$c" && DESKCOMM_GOV_HOOKS_ATRASADOS_OK=1 bash loop/hooks/guard-hooks-updated.sh >/dev/null 2>&1 )
 checa "a válvula libera o atrasado quando declarada" 0 $?
 rm -rf "$c"
 

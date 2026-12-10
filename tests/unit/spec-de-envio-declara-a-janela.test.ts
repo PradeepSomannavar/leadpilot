@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = process.cwd();
 const DIR_AND_2_AND = path.join(ROOT, "tests/e2e");
-const SEED = "scripts/seed-e2e-numero-conectado.ts";
+const SEED = "scripts/seed-e2e-connected-number.ts";
 
 const DISPENSADAS: Record<string, string> = {};
 

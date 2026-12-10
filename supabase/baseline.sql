@@ -7570,7 +7570,7 @@ create policy "message_templates_write" on message_templates
 --
 -- ─── Por que fracionária (numeric) e não inteiro ────────────────────────────
 -- A posição nasce do VIZINHO (`depois_de`), não de um número mandado pela tela:
--- soltar entre duas respostas grava a média entre elas (`lib/templates/ordem.ts`)
+-- soltar entre duas respostas grava a média entre elas (`lib/templates/order.ts`)
 -- e só a linha arrastada é escrita — as vizinhas ficam intactas, e um PATCH de
 -- conteúdo não reescreve a lista. Inteiro exigiria renumerar a lista inteira a
 -- cada arrasto (e renumerar linha que o papel não pode escrever pela RLS).
@@ -15708,7 +15708,7 @@ create table if not exists public.calendar_appointments (
   -- O fuso em que a pessoa MARCOU. Guardado porque "quinta às 14h" é o que foi
   -- combinado; o instante UTC sozinho não sabe dizer isso depois de uma virada
   -- de horário de verão. Sem CHECK: a validação de fuso é do Intl, e o repo já
-  -- tem o lugar dela — `fusoValido` em lib/time/fusos.ts, aplicado no Zod.
+  -- tem o lugar dela — `fusoValido` em lib/time/time-zones.ts, aplicado no Zod.
   time_zone text not null default 'America/Sao_Paulo',
 
   status text not null default 'confirmed',
@@ -17521,7 +17521,7 @@ create trigger trg_platform_google_oauth_updated_at
 --
 -- GET /api/v1/conversations resolvia o nome do atendente via N chamadas ao
 -- GoTrue Admin API (uma por atendente único da página, medido em
--- lib/users/nome-do-atendente.ts: ~1,2s para 50 atendentes). Toda atribuição
+-- lib/users/attendant-name.ts: ~1,2s para 50 atendentes). Toda atribuição
 -- de conversa passa por fn_conversation_assign (claim/release/transfer e o
 -- roteamento automático) — grava o nome ali, uma vez, no mesmo UPDATE que
 -- grava o id, em vez de replicar a resolução em 4 call sites TS.
@@ -21778,7 +21778,7 @@ grant execute on function public.fn_google_counts_for_conflicts(uuid,uuid,text) 
 --
 -- A lista desta guarda anda JUNTA com a do `create or replace` (aqui e na 0261):
 -- coluna nova na view entra nas duas, senão a passada seguinte derruba uma view
--- que já estava certa — e `scripts/test-update-com-dados.sh` fica vermelho nesse
+-- que já estava certa — e `scripts/test-update-with-data.sh` fica vermelho nesse
 -- caso, pelo OID.
 do $$
 begin
@@ -25439,7 +25439,7 @@ notify pgrst, 'reload schema';
 -- 'pre_go_live' em `ai_gate_mode` em toda chamada — abrir o canal ao público
 -- limpava o `ai_gate` e deixava o marcador de teste para trás. Ficava inerte
 -- enquanto o canal estava aberto e virava armadilha na volta: o script CLI
--- (`scripts/ativar-gate-elegibilidade-ia.ts`, allowlist POR ORIGEM) escrevia só
+-- (`scripts/enable-gate-eligibility-ai.ts`, allowlist POR ORIGEM) escrevia só
 -- `{ai_gate}`, e o canal reaparecia em pré-go-live com a lista de testadores
 -- velha — enquanto o preflight do mesmo script prometia `autorizado` e o motor
 -- executava `fora_da_lista_de_teste`. Aqui `ai_gate_mode` recebe o modo REAL
@@ -40689,7 +40689,7 @@ create policy "propostas: leitura por organizacao" on storage.objects
 -- DE ONDE veio, sem exigir que toda `crm_tasks` tenha origem — vocabulário
 -- ABERTO (sem CHECK), mesmo padrão de `crm_lead_activities.type` (CLAUDE.md
 -- doutrina de Migrations, exceção DIRC): o emissor usa a constante
--- compartilhada de `lib/tasks/vocabulario-de-origem.ts`, nunca string solta.
+-- compartilhada de `lib/tasks/source-vocabulary.ts`, nunca string solta.
 alter table public.crm_tasks
   add column if not exists source_kind text;
 comment on column public.crm_tasks.source_kind is
@@ -49791,7 +49791,7 @@ create trigger trg_cobranca_trava_exclusao_com_assinatura_viva
 -- tentativa morre (resposta perdida, processo reiniciado), a memória some: a
 -- lápide guarda os identificadores SEM SEGREDO (`inventario_externo`) e os
 -- membros, e a rota retoma a limpeza a partir dela quando há lápide sem
--- `organization.deletion_completed` (`lib/tenants/exclusao.ts`). Os logins
+-- `organization.deletion_completed` (`lib/tenants/deletion.ts`). Os logins
 -- removíveis são recalculados na hora por `fn_logins_sem_vinculo` — a mesma
 -- régua desta função, porque alguém pode ter ganho vínculo no intervalo.
 --
@@ -74372,7 +74372,7 @@ end $trilha_do_roteador$;
 -- `fn_nomes_dos_membros(p_org, p_ids)` devolve `(user_id, full_name, email)` de
 -- quem tem vínculo com `p_org` em `user_organizations`, inclusive com
 -- `revoked_at` preenchido (o nome segue no histórico de quem saiu) — a MESMA
--- regra de `membrosDaOrganizacao` (lib/users/nome-do-atendente.ts). Id de outra
+-- regra de `membrosDaOrganizacao` (lib/users/attendant-name.ts). Id de outra
 -- organização não tem linha; id repetido na lista não duplica linha. O nome vem
 -- de `auth.users.raw_user_meta_data ->> 'full_name'`, o campo que
 -- `fn_conversation_assign` já copia para `assigned_to_user_name`, sem trim e sem
@@ -83078,7 +83078,7 @@ end $$;
 -- Same rule as the sibling option (`update_existing_lead_on_capture`, 0683): rewriting
 -- an existing card is system-to-system integration, and the option can only be enabled for a source
 -- with a configured signature. The rule is enforced in the source PATCH
--- (`opcaoSemAssinatura`, in `lib/webhooks/assinatura-autorizacao.ts`), not in a
+-- (`opcaoSemAssinatura`, in `lib/webhooks/subscription-authorization.ts`), not in a
 -- CHECK, for the same reason as 0683: a CHECK would prevent REMOVING the secret from a
 -- source with the option enabled, while the screen promises "desligue primeiro".
 --

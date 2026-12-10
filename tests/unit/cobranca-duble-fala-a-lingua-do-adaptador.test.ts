@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { startBillingProvider, type FakeBillingProvider } from "../e2e/fixtures/provedor-de-cobranca";
+import { startBillingProvider, type FakeBillingProvider } from "../e2e/fixtures/billing-provider";
 
 const state = vi.hoisted(() => ({ base: "", chave: ["rk", "test", "contratoDoDuble0123"].join("_") }));
 

@@ -20,7 +20,7 @@ import { describe, expect, it } from "vitest";
 
 import { ApiError } from "@/lib/api/types";
 
-import { REJECTION_REASON_LABEL, creationRejectionReason, type RejectionReason } from "./captacao";
+import { REJECTION_REASON_LABEL, creationRejectionReason, type RejectionReason } from "./lead-capture";
 
 const api = (status: number, code: string) => new ApiError(status, code, undefined, "req-1", code);
 

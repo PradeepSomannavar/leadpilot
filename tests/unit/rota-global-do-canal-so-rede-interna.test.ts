@@ -49,7 +49,7 @@ vi.mock("@/lib/waha/ingest", async (original) => ({
 import { POST as postGlobal } from "@/app/api/v1/webhooks/waha/route";
 import { POST as postPorToken } from "@/app/api/v1/webhooks/waha/[token]/route";
 import { cameThroughEdge } from "@/lib/http/customer-ip";
-import { clearSessionCache } from "@/lib/waha/sessao-do-webhook";
+import { clearSessionCache } from "@/lib/waha/webhook-session";
 
 const EVENT = {
   event: "message",

@@ -7,11 +7,11 @@ import {
   CATEGORIES,
   readRows,
   summarize,
-} from "@/scripts/demandas-derivadas-de-arquivada.leitura";
+} from "@/scripts/requests-archived-derivadas.read";
 
 import { GOV_ORG, GOV_SESSION, seedGov, sql } from "./gov-helpers";
 
-const QUERY = join("supabase", "diagnostico", "demandas-derivadas-de-arquivada.sql");
+const QUERY = join("supabase", "diagnostics", "requests-archived-derivadas.sql");
 
 
 const MARCADOR_START = "-- ---- Índice de Atrito + DEMANDAS";

@@ -7,11 +7,11 @@ import { extractPdfText } from "@/lib/ai/rag/extractors/pdf";
 import { fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
-import { agentNames } from "@/lib/users/nome-do-atendente";
+import { agentNames } from "@/lib/users/attendant-name";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
-vi.mock("@/lib/users/nome-do-atendente", () => ({ agentNames: vi.fn() }));
+vi.mock("@/lib/users/attendant-name", () => ({ agentNames: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(), isServiceRoleConfigured: () => true }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: vi.fn() }));
 vi.mock("@/lib/i18n/dicionario", () => ({ translate: (text: string) => text }));

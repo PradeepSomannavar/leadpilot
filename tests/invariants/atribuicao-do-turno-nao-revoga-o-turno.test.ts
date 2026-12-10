@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { guardServiceEffect, requireCurrentAutonomousTurn, withServiceJob } from "@/lib/customer-service/fronteira-server";
 import type { JobRow } from "@/lib/agent-engine/queue/queue";
-import { errorReason, sql } from "./psql-transporte";
+import { errorReason, sql } from "./psql-transport";
 
 const ORG = "39260001-0000-4000-8000-000000000001";
 const CONTACT = "39260001-0000-4000-8000-000000000002";

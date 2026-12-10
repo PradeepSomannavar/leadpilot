@@ -132,7 +132,7 @@ const TRIGGER_EXPECTED: Record<string, { condicao: string | null; efeito: string
       "needs.e2e-alcance.outputs.e2e == 'sim' && needs.e2e-alcance.outputs.head_velho != 'sim'",
     efeito:
       "São as partes da matriz Playwright. Pulam em PR que não alcança nada que o " +
-      "e2e mede (scripts/pr-alcanca-o-e2e.sh) — único pulo que o agregador `e2e` aceita — " +
+      "e2e mede (scripts/pr-affects-e2e.sh) — único pulo que o agregador `e2e` aceita — " +
       "ou em run de head já superado (#2449), e nesse caso o agregador REPROVA de propósito: " +
       "vigia em e2e-so-aceita-pulo-declarado.test.ts.",
   },

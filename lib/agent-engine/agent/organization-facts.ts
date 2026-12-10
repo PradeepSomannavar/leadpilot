@@ -1,7 +1,7 @@
 
 
 import { IDIOMA_PADRAO, type Idioma } from '@/lib/i18n/idiomas';
-import { DEFAULT_TIME_ZONE, validTimeZone } from '@/lib/time/fusos';
+import { DEFAULT_TIME_ZONE, validTimeZone } from '@/lib/time/time-zones';
 
 import type { Queryable } from '../queue/queue';
 import type { Logger } from '../obs/logger';

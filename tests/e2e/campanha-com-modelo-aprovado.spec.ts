@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { expect, test, type Page } from "./helpers/test";
 import { createClient } from "@supabase/supabase-js";
 
-import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../../scripts/lib/test-env";
 
 const PORT = 3997;
 const URL_OF_DOUBLE = `http://127.0.0.1:${PORT}`;
@@ -718,7 +718,7 @@ test.describe("Campaigns - official number sends approved model", () => {
 test("text campaign prepares the reservation and the data filled by the same screen flow", async ({ page }) => {
   test.setTimeout(150_000);
   const { randomUUID } = await import("node:crypto");
-  const { testSupabaseCredentials: credentialsSupabaseOfTeste } = await import("../../scripts/lib/env-de-teste");
+  const { testSupabaseCredentials: credentialsSupabaseOfTeste } = await import("../../scripts/lib/test-env");
   const { loginAsAdmin: loginHowAdmin, readCredentials: readCreds } = await import("./helpers/login-admin");
   const environment = credentialsSupabaseOfTeste();
   expect(["127.0.0.1", "localhost"]).toContain(new URL(environment.url).hostname);

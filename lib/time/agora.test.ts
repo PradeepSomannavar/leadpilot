@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { localIsoWithOffset } from "./agora";
+import { localIsoWithOffset } from "./now";
 
 describe("isoLocalComOffset", () => {
   it("mensagem de 18:45 UTC vira 15:45 em America/Sao_Paulo, com o offset -03:00", () => {

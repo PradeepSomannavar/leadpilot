@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { sql } from "./psql-transporte";
+import { sql } from "./psql-transport";
 
 describe("field proposals: anonymization of the reason for refusal", () => {
   it.each(["pedido", "ficha"] as const)("%s: writes for both links, preserves decision and spares neighbors", (via) => {

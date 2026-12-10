@@ -3,7 +3,7 @@ import * as path from "node:path";
 
 import { test } from "./helpers/test";
 
-import { admin, capture, creds, expect, recordQaEvidence, type Creds } from "./qa-l12-comum";
+import { admin, capture, creds, expect, recordQaEvidence, type Creds } from "./qa-l12-common";
 import { generateTotp, msUntilNextTotpWindow } from "./utils/totp";
 
 const LABEL = "Ver se o horário está livre e já marcar";

@@ -96,7 +96,7 @@ vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: async () => (
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/customer-service/source", () => ({ observeServiceOrigin: async () => "humano" }));
 vi.mock("@/lib/dev/kick-local-pipeline", () => ({ kickLocalPipeline: async () => undefined }));
-vi.mock("@/lib/webhooks/captacao", async (original) => ({
+vi.mock("@/lib/webhooks/lead-capture", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   recordLeadCapture: h.registrar,
 }));

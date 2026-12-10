@@ -379,7 +379,7 @@ Receita completa, com os motivos e as medições: [`docs/doctrine/migrations.md`
 
 **Guias embutidos neste repositório** (`.claude/skills/`, espelho gerado de `.agents/skills/` — a
 mesma tabela vale para Codex, Cursor, OpenCode e Antigravity; ver `AGENTS.md`). Para tê-los em
-qualquer pasta, `bash scripts/instalar-guias.sh`; editando um guia numa branch, rode com `--fonte .`
+qualquer pasta, `bash scripts/install-guides.sh`; editando um guia numa branch, rode com `--fonte .`
 naquele clone — no Claude Code a skill GLOBAL vence a do projeto com o mesmo nome:
 
 - `deskcomm-install` — instalar, atualizar ou consertar a instalação numa VPS

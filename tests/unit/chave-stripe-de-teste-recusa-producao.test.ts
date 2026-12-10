@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readStripeTestKey } from "../e2e/helpers/chave-stripe-de-teste";
+import { readStripeTestKey } from "../e2e/helpers/key-test-stripe";
 
 const TEST = "sk_test_51AbCdEfGhIjKlMnOp";
 

@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 
-import { announceTarget, testSupabaseCredentials, isLocalTarget } from "./lib/env-de-teste";
+import { announceTarget, testSupabaseCredentials, isLocalTarget } from "./lib/test-env";
 import { E2E_SESSION_NAMES } from "../lib/channels/sessions-e2e";
 
 interface CleanupOptions {

@@ -131,7 +131,7 @@ with owner-agent by **fixture derivative**, coming from manual testing.
 
 **Estava errado, nas duas pontas:**
 
-1. Agent-owners are **intentional seed** — ruler extended `scripts/seed-crm-vivo.ts`
+1. Agent-owners are **intentional seed** — ruler extended `scripts/seed-crm-live.ts`
 with the Wave 1 block, resolving the agent **by name** (not by uuid, to survive
 to a clone).
 2. That seed **already writes the trio** `owner_kind` / `owner_user_id` / `owner_agent_id` on

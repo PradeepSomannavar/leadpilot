@@ -267,7 +267,7 @@ alter default privileges for role postgres in schema public revoke execute on fu
 --
 -- `grant all` reproduz as duas majors: o `m` (MAINTAIN) só existe no pg17.
 --
--- `scripts/test-update-com-dados.sh` extrai este bloco inteiro, então as linhas
+-- `scripts/test-update-with-data.sh` extrai este bloco inteiro, então as linhas
 -- abaixo valem para os dois scripts.
 alter default privileges for role postgres in schema public grant all on tables to anon;
 alter default privileges for role postgres in schema public grant all on tables to authenticated;
@@ -591,10 +591,10 @@ echo "    ✓ update ok (zero erro na re-aplicação)"
 # baseline — that of update.sh of this checkout, that of the last published
 # release (it is the one that runs on the updater's disk) and that of
 # v1.63.0, the last one without filter by table. Why these three:
-# scripts/conferir-isolamento-do-kit.sh header. Without this step, #1578 went
+# scripts/check-kit-isolamento.sh header. Without this step, #1578 went
 # through the five checks and blocked every update from v1.61.0 to v1.63.0 (issue #1909).
 echo "==> conferência de isolamento do update.sh (checkout, última release, v1.63.0)"
-bash "$ROOT/scripts/conferir-isolamento-do-kit.sh" "$CONTAINER" "$TEMPLATE"
+bash "$ROOT/scripts/check-kit-isolamento.sh" "$CONTAINER" "$TEMPLATE"
 
 echo "==> banco \`postgres\` a partir do molde (o setupFile o recria a cada arquivo)"
 # Creating here, IN ADDITION to the reset per file, has two measured reasons:

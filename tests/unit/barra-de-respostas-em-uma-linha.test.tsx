@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { ToolsBar } from "@/components/inbox/composer/FeaturesBar";
 import type { Feature } from "@/lib/inbox/features";
-import type { ReplyGroup } from "@/lib/templates/grupos";
+import type { ReplyGroup } from "@/lib/templates/groups";
 
 const GROUPS: ReplyGroup[] = [
   { id: "g-abordagem", name: "Abordagem", ordem: 1000 },

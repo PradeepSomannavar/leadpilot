@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { END_REASON_DECLINED, declineSipCall } from "./recusar-chamada-sip";
+import { END_REASON_DECLINED, declineSipCall } from "./reject-call-sip";
 
 type Row = Record<string, unknown>;
 let table: Row[] = [];

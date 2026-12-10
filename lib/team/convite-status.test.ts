@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isInvitationOpen, invitationStatus } from "./convite-status";
+import { isInvitationOpen, invitationStatus } from "./invitation-status";
 
 const TIME = 3_600_000;
 const now = Date.parse("2026-09-09T12:00:00.000Z");

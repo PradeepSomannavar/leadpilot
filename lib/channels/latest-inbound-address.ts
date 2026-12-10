@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { lastReceivedChatId } from "@/lib/waha/ultima-recebida";
+import { lastReceivedChatId } from "@/lib/waha/latest-inbound";
 
 export function replyViaLastReceived(provider: string | null | undefined): boolean {
   return provider === "waha";

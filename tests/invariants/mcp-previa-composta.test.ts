@@ -6,7 +6,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.hoisted(() => { process.env.AI_CRED_AES_KEY = "iBc1Z2gYaAH4rEHs1dHQ2dvNQ6t4OfrdE1/Y6OSvtZY="; });
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { pgAsSupabase } from "../pg-como-supabase";
+import { pgAsSupabase } from "../pg-as-supabase";
 import { GOV_AGENT_A, seedGov } from "./gov-helpers";
 import { replyFixture } from "../support/autonomia-fixture";
 import { startPreviewMcp } from "../support/mcp-previa-http";

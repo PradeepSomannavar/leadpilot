@@ -9,7 +9,7 @@ stores old conversations from the number inside the WAHA container
 (#3194). Nobody knew how much this costs on a server with a long history —
 This doc brings the ruler and what it means for compose limits.
 
-The program `scripts/medir-acervo-waha.ts` only reads: does GET on WAHA, reads the disk
+The program `scripts/measure-archive-waha.ts` only reads: does GET on WAHA, reads the disk
 and, if there is `docker` where it runs, call `docker ps`/`docker stats`.
 
 ## How to measure on a VPS kit

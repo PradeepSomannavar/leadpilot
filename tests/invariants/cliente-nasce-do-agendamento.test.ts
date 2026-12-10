@@ -10,7 +10,7 @@ import { CUSTOMER_TAG } from "@/lib/contacts/customer";
 import { entryPipeline, ensureConversationLead } from "@/lib/leads/lead-creation";
 import { EXPECTED_ENTITY_BY_TRIGGER } from "@/lib/schemas/webhooks";
 
-import { pgAsSupabase } from "../pg-como-supabase";
+import { pgAsSupabase } from "../pg-as-supabase";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {

@@ -5,7 +5,7 @@ import { translate } from "@/lib/i18n/dicionario";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { normalizeText } from "@/lib/opt-out/detection";
 import { createInternalTask } from "@/lib/tasks/create-task";
-import { PROSPECTING_DEFERRAL_SOURCE } from "@/lib/tasks/vocabulario-de-origem";
+import { PROSPECTING_DEFERRAL_SOURCE } from "@/lib/tasks/source-vocabulary";
 
 export const LAST_OUTREACH_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 

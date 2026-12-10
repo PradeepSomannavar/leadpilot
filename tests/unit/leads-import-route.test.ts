@@ -2,7 +2,7 @@
 
 
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { requestWithSize } from "@/tests/helpers/pedido-com-tamanho";
+import { requestWithSize } from "@/tests/helpers/request-with-size";
 
 import { ApiError } from "@/lib/api/types";
 import { fail } from "@/lib/api/wrappers";

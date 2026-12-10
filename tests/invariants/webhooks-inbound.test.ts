@@ -285,7 +285,7 @@ const TOKEN_ELEMENTOR = "wh-in-elementor-token-1234";
 
 
 const RESPONDI_FIXTURE = JSON.parse(
-  readFileSync("tests/fixtures/webhooks/respondi-imobiliario.json", "utf8"),
+  readFileSync("tests/fixtures/webhooks/respondi-real-estate.json", "utf8"),
 ) as Record<string, unknown>;
 
 function respondiPayload(

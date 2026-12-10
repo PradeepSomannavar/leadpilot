@@ -63,7 +63,7 @@ afterEach(() => {
 
 describe("PDF without text x infrastructure failure in extraction", () => {
   it("PDF without text does not log infrastructure failure, whatever the error phrase", async () => {
-    servindo(fixture("sample-sem-texto.pdf"));
+    servindo(fixture("sample-without-text.pdf"));
     vi.mocked(extractPdfText).mockRejectedValue(
       new PdfExtractError("o PDF não tem texto selecionável (talvez só imagens)", undefined, "sem_texto"),
     );
@@ -73,12 +73,12 @@ describe("PDF without text x infrastructure failure in extraction", () => {
   });
 
   it("the real image-only PDF is marked as without text and does not log into the infrastructure", async () => {
-    servindo(fixture("sample-sem-texto.pdf"));
+    servindo(fixture("sample-without-text.pdf"));
 
     const original = await vi.importActual<typeof import("@/lib/ai/rag/extractors/pdf")>(
       "@/lib/ai/rag/extractors/pdf",
     );
-    await expect(original.extractPdfText(fixture("sample-sem-texto.pdf"))).rejects.toMatchObject({
+    await expect(original.extractPdfText(fixture("sample-without-text.pdf"))).rejects.toMatchObject({
       motivo: "sem_texto",
     });
 

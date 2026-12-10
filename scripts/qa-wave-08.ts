@@ -7,8 +7,8 @@ import { chromium, type BrowserContext, type APIRequestContext } from "@playwrig
 import { createClient } from "@supabase/supabase-js";
 import * as fs from "fs";
 import * as path from "path";
-import { loadEnvLocal } from "../scripts/lib/env-de-teste";
-// `process.env` vence o `.env.local` (scripts/lib/env-de-teste.ts).
+import { loadEnvLocal } from "./lib/test-env";
+// `process.env` vence o `.env.local` (scripts/lib/test-env.ts).
 loadEnvLocal();
 
 const BASE_URL = "http://localhost:3000";

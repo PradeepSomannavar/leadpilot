@@ -19,7 +19,7 @@ function fixturesOfPublication(): { credential_id: string; channel_session_id: s
       elegibilidade?: { credential_id: string; channel_session_id: string };
     }).elegibilidade;
   if (!read()) {
-    execFileSync("npx", ["tsx", "scripts/seed-e2e-elegibilidade.ts"], { stdio: "inherit" });
+    execFileSync("npx", ["tsx", "scripts/seed-e2e-eligibility.ts"], { stdio: "inherit" });
   }
   const block = read();
   if (!block) throw new Error("bloco `elegibilidade` ausente depois do seed — veja a saída de seed-e2e-elegibilidade.ts");

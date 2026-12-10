@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { enabledModules, type OptionalModule } from "@/lib/installation/modules";
 import { logger } from "@/lib/logger";
-import { isTelephonyInUse } from "@/lib/telephony/em-uso";
+import { isTelephonyInUse } from "@/lib/telephony/in-usage";
 
 /**
  * `telefonia` entrou pela issue #1290: a tela Chamadas (`/app/calls`) aparecia no

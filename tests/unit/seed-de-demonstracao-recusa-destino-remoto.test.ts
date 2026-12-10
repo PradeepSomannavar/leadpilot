@@ -8,7 +8,7 @@ import { afterAll, describe, expect, it } from "vitest";
 const ROOT = join(__dirname, "..", "..");
 
 const TSX_CLI = join(ROOT, "node_modules", "tsx", "dist", "cli.mjs");
-const SEED = join(ROOT, "scripts", "seed-automacoes-e-followups.ts");
+const SEED = join(ROOT, "scripts", "seed-automations-and-followups.ts");
 const EMPTY = mkdtempSync(join(tmpdir(), "seed-demonstracao-"));
 
 afterAll(() => rmSync(EMPTY, { recursive: true, force: true }));

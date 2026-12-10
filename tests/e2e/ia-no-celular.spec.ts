@@ -6,8 +6,8 @@ import { createClient } from "@supabase/supabase-js";
 
 import { test, expect, type Locator, type Page } from "./helpers/test";
 
-import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
-import { scrollAdjustment, boxFullyInsideCrop } from "./helpers/recorte-do-alvo";
+import { testSupabaseCredentials } from "../../scripts/lib/test-env";
+import { scrollAdjustment, boxFullyInsideCrop } from "./helpers/target-slice";
 
 const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, {

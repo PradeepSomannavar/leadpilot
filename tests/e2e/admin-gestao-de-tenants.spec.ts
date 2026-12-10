@@ -5,7 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { Page } from "@playwright/test";
 import { waitForRevealOnLoads, expect, test } from "./helpers/test";
 
-import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/test-env";
 import { readCredentials, loginAsOwner } from "./helpers/login-admin";
 import { assertServerOwner } from "./utils/precondicao";
 

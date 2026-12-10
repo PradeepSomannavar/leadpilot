@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { checkMedia, doesMediaBelongToTemplate, type TemplateMedia } from "@/lib/templates/midias";
+import { checkMedia, doesMediaBelongToTemplate, type TemplateMedia } from "@/lib/templates/media";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const OTHER_ORG = "33333333-3333-4333-8333-333333333333";

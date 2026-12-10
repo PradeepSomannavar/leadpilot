@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { expect, test, type Page } from "./helpers/test";
 
-import { zoomTo } from "./utils/canvas-do-fluxo";
+import { zoomTo } from "./utils/flow-canvas";
 
 const CREDS_PATH = ".e2e-creds.json";
 const ARTIFACTS_DIR = "evidence/followup-live";

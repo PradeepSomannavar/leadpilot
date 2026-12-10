@@ -65,7 +65,7 @@ risks below): it is protection against deception and against outside code, not a
 | hook | when | what do you do |
 |---|---|---|
 | `so-o-que-e-nosso.sh` | before the first step | refuses fork, bot, other repository and event outside the list; rejected, the job does not run |
-| `limpa-depois.sh` | after the job, even when canceled | removes containers with `deskcomm.worktree=$GITHUB_WORKSPACE` (the label that `scripts/test-db.sh` and `scripts/test-update-com-dados.sh` write to), containers that have been stopped for more than 6 hours, unowned volumes, and empties `RUNNER_TEMP` |
+| `limpa-depois.sh` | after the job, even when canceled | removes containers with `deskcomm.worktree=$GITHUB_WORKSPACE` (the label that `scripts/test-db.sh` and `scripts/test-update-with-data.sh` write to), containers that have been stopped for more than 6 hours, unowned volumes, and empties `RUNNER_TEMP` |
 
 Cleaning is by checkout, and not by run/job, because both legs of the matrix have the same
 `GITHUB_RUN_ID` and the same `GITHUB_JOB` and run together, one on each runner: one label per run/job
@@ -86,7 +86,7 @@ accidental path (cache and pnpm written to HOME and read by the next job); is no
 Next steps, **not done**: ephemeral runner (JIT, one per job, like `vaga.sh` here), Docker
 rootless to `gh-runner`, or take these jobs to the container job design
 disposable that this directory already describes.
-- Without `gh` on the VPS, `scripts/conferir-isolamento-do-kit.sh` asks the API for the latest release
+- Without `gh` on the VPS, `scripts/check-kit-isolamento.sh` asks the API for the latest release
 anonymous, with a ceiling of 60 queries/hour per IP, and both runners leave via the same IP. Install the
 binary `gh` does not put a secret on the host: it would use the `GH_TOKEN` that the job itself passes.
 - If both runners fall, the legs routed to them wait in line (up to ~24h) instead of

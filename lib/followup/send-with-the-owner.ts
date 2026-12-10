@@ -4,7 +4,7 @@ import type pg from "pg";
 
 import { isInternalContact, internalContactSql } from "@/lib/contacts/internal-tags";
 import { organizationInternalTags } from "@/lib/schemas/settings";
-import { databaseInstant } from "@/lib/time/agora";
+import { databaseInstant } from "@/lib/time/now";
 
 
 export interface ControlStatus {

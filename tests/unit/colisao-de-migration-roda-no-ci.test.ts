@@ -24,13 +24,13 @@ describe("both layers of collision guard run on the IC", () => {
   it("the alias exists in package.json and points to the script", () => {
 
 
-    expect(PKG.scripts["checar:colisao-de-migration"]).toMatch(/scripts\/checar-colisao-de-migration\.sh/);
+    expect(PKG.scripts["checar:colisao-de-migration"]).toMatch(/scripts\/check-migration-collisions\.sh/);
   });
 
   it("layer 1: verify invokes the guard by ANY of the two names", () => {
     const invoca =
       /pnpm checar:colisao-de-migration/.test(verify) ||
-      /bash scripts\/checar-colisao-de-migration\.sh/.test(verify);
+      /bash scripts\/check-migration-collisions\.sh/.test(verify);
     expect(
       invoca,
       "nenhum passo do verify-parte chama a guarda de colisão, nem pelo alias nem pelo arquivo: a régua volta a ser só o gancho local, que fork nenhum roda",

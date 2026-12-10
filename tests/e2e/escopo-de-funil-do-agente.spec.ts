@@ -22,7 +22,7 @@ test.beforeAll(async ({ browser }: { browser: Browser }) => {
 
   creds = await loginAsAdmin(page, creds);
 
-  execFileSync("npx", ["tsx", "scripts/seed-e2e-capacidades.ts"], { stdio: "inherit" });
+  execFileSync("npx", ["tsx", "scripts/seed-e2e-capabilities.ts"], { stdio: "inherit" });
   creds = readCredentials();
 });
 
@@ -35,7 +35,7 @@ function agentOfTeste(): string {
   if (id === undefined || id === "") {
     throw new Error(
       "`.e2e-creds.json` sem `capacidades.agent_id` — o beforeAll deveria ter semeado. " +
-        "Rode `pnpm exec tsx scripts/seed-e2e-capacidades.ts` com o ambiente do e2e.",
+        "Rode `pnpm exec tsx scripts/seed-e2e-capabilities.ts` com o ambiente do e2e.",
     );
   }
   return id;

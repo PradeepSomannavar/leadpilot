@@ -39,7 +39,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-vi.mock("@/lib/users/nome-do-atendente", () => ({ agentNames: async () => new Map() }));
+vi.mock("@/lib/users/attendant-name", () => ({ agentNames: async () => new Map() }));
 
 import { GET } from "@/app/api/v1/contacts/[id]/crm-summary/route";
 

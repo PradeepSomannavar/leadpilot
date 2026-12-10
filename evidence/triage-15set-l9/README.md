@@ -135,7 +135,7 @@ file and without an AI key (an invalid key would send a request to an external h
 there was no path. The "open warning" used in coexistence was `event_dead`
 generic, not media.
 
-## #875 — demo seed (`scripts/seed-automacoes-e-followups.ts`)
+## #875 — demo seed (`scripts/seed-automations-and-followups.ts`)
 
 **(a) Remote destination:** `875-a-recusa-destino-remoto-sonda-de-rede.txt`. With
 `NEXT_PUBLIC_SUPABASE_URL=https://exemplo-remoto.invalid`, clean environment (`env -i`)
@@ -200,7 +200,7 @@ track through three ports — the tick (`engine.ts`), the send completion (`turn
 reactivity to human service (`reactivity.ts`) —, and manual registration is born **without**
 step none (`enroll.ts`). The demonstration now has just this:
 
-- state and track at `scripts/lib/followups-de-demonstracao.ts`, with `event_type`, the
+- state and track at `scripts/lib/demo-followups.ts`, with `event_type`, the
   payload and the idempotency key (`<nó>:<passos>`) that these ports write to, and
   `started_at`/`updated_at`/`completed_at` coherent with the track;
 - the graph gained the "Wait for response" node (`match_reply`): the engine only writes

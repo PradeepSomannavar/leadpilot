@@ -69,7 +69,7 @@ catches what he misses, but only after the push.
 
 > **Note of 2026-09-19 (PR #983):** the `vps-fresh-onboarding.spec.ts` mentioned above as outside the
 > CI started to run on `SPECS_PARTE_4` of `e2e.yml`. In PR that reaches `e2e` (rule in
-> `scripts/pr-alcanca-o-e2e.sh`), green now covers the fresh installation journey; in PR
+> `scripts/pr-affects-e2e.sh`), green now covers the fresh installation journey; in PR
 > that skips the parts, still not showing any screen. The paragraph above is a snapshot from before
 > and it stays as it is. What is left out today is not read in this document — measure:
 >

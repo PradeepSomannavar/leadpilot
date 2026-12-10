@@ -1,7 +1,7 @@
 # X-ray of silence — what the user sees when real time dies
 
 > Measured on 7/25, commits `c3b6259` (radius) and `f8bcec4` (clock).
-> Probe: `tests/prova-raio-do-silencio.ts`.
+> Probe: `tests/evidence-silence-radius.ts`.
 
 ## The question
 

@@ -15,8 +15,8 @@ import {
   DEMO_POINTER,
   type DemoEnrollment,
   type DemoStep,
-} from "../../scripts/lib/followups-de-demonstracao";
-import { DEMO_GRAPH } from "../../scripts/lib/grafo-de-demonstracao";
+} from "../../scripts/lib/demo-followups";
+import { DEMO_GRAPH } from "../../scripts/lib/demo-graph";
 
 const ROOT = process.cwd();
 const ORG = "87500000-0000-4000-8000-0000000000f1";

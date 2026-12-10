@@ -36,10 +36,10 @@
     "supabase/config.toml",
     "tests/e2e/propostas-de-campos-do-card.spec.ts",
     "tests/e2e/helpers",
-    "tests/pg-como-supabase.ts",
+    "tests/pg-as-supabase.ts",
     "scripts/seed-e2e-credentials.ts",
-    "scripts/seed-e2e-agente-mcp.ts",
-    "scripts/lib/env-de-teste.ts",
+    "scripts/seed-e2e-agent-mcp.ts",
+    "scripts/lib/test-env.ts",
     ".github/workflows/e2e.yml"
   ],
   "cases_passed_log": [

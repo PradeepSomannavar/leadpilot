@@ -89,7 +89,7 @@ vi.mock("@/lib/waha/webhook-auth", () => ({
 let script: Array<"ok" | "transitoria" | "permanente"> = [];
 let despachos = 0;
 vi.mock("@/lib/waha/ingest", async (original) => {
-  const ft = await import("@/lib/waha/falha-transitoria");
+  const ft = await import("@/lib/waha/failure-transient");
   return {
     ...(await original<Record<string, unknown>>()),
     dispatchWahaEvent: async () => {
@@ -108,7 +108,7 @@ vi.mock("@/lib/waha/ingest", async (original) => {
 import { logger } from "@/lib/logger";
 import { POST as postGlobal } from "@/app/api/v1/webhooks/waha/route";
 import { POST as postPorToken } from "@/app/api/v1/webhooks/waha/[token]/route";
-import { clearSessionCache } from "@/lib/waha/sessao-do-webhook";
+import { clearSessionCache } from "@/lib/waha/webhook-session";
 import { MAX_ATTEMPTS, replayWebhookArchive } from "@/lib/channels/reprocess-webhook-file";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { MESSAGE_NOT_RECEIVED } from "@/lib/event-log/dead-letter-event-notice";

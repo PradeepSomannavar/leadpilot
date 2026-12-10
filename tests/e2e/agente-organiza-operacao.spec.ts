@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import * as path from "node:path";
 
 import { test, expect, type Locator, type Page } from "./helpers/test";
-import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../../scripts/lib/test-env";
 
 const APPURL = `http://localhost:${process.env.E2E_PORT ?? "3001"}`;
 const CREDSPATH = path.join(process.cwd(), ".e2e-creds.json");
@@ -30,7 +30,7 @@ function loadcredentials(): credentials {
 }
 
 function tokenDoagent(): TokenDoagent {
-  execFileSync("npx", ["tsx", "scripts/seed-e2e-agente-mcp.ts"], { stdio: "inherit" });
+  execFileSync("npx", ["tsx", "scripts/seed-e2e-agent-mcp.ts"], { stdio: "inherit" });
   return JSON.parse(fs.readFileSync(AGENTEPATH, "utf8")) as TokenDoagent;
 }
 

@@ -82,7 +82,7 @@ The menu and code take precedence over this file; to see subsequent changes, use
 
 - **Guides in AI CLIs** — Five guides load automatically in Codex, Cursor, and similar tools. _(since 1.19.0)_
 
-### Guides: scripts/instalar-guias.sh
+### Guides: scripts/install-guides.sh
 
 - **Guides outside the clone** — One command connects the guides to CLIs; run it again to update them and remove old guides. _(since 1.30.0)_
 

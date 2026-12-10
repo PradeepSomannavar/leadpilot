@@ -95,7 +95,7 @@ describe("every published image is built on PR", () => {
     const background = cropJob(yml, "imagens-de-fundo-sobem").job;
     expect(background).toContain("arch: amd64");
     expect(background).toContain("arch: arm64");
-    expect(background).toContain("bash scripts/sonda-voice-agent-na-imagem.sh deskcomm-voice-agent:pr");
+    expect(background).toContain("bash scripts/probe-voice-agent-in-image.sh deskcomm-voice-agent:pr");
   });
 
   it("each mounted index is checked before promoting stable", () => {
