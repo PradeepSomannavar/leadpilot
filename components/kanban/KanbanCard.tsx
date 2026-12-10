@@ -11,12 +11,12 @@ import { resolveCardState, stageAgeLabel, type CardInput } from "@/lib/kanban/ca
 import { KanbanCardActions } from "./KanbanCardActions";
 import { NextActionSlot } from "./NextActionSlot";
 import { ReactivationSlot } from "./ReactivationSlot";
-import { ConversationSlot } from "./ConversaSlot";
+import { ConversationSlot } from "./ConversationSlot";
 import { ScoreSlot } from "./ScoreSlot";
 import { OwnerBadge } from "./OwnerBadge";
-import { ContactOnCard } from "./ContatoNoCard";
-import { FilesOnCard } from "./ArquivosNoCard";
-import { TasksOnCard } from "./TarefasNoCard";
+import { ContactOnCard } from "./ContactInCard";
+import { FilesOnCard } from "./FilesInCard";
+import { TasksOnCard } from "./TasksInCard";
 
 export type SelectionGesture = "alterna" | "intervalo";
 

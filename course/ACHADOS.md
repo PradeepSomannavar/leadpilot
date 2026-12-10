@@ -98,7 +98,7 @@ Group C: 16 items (final paragraph).
 
 **A10. Tasks: the delete confirmation stays armed indefinitely.**
 - Observation: an agent clicks the trash icon and changes their mind. The "Confirmar" button becomes invisible through opacity but stays armed. The next time the pointer passes over it, a single click deletes the task. This also happens on the deal detail page.
-- Cause: `app/app/tasks/_components/ListaDeTarefas.tsx:178-199` (only the trash button has `onBlur`, and it disappears from view; "Confirmar" has neither `onBlur` nor a timeout). The same list is used in `components/kanban/TarefasDoNegocio.tsx:113`.
+- Cause: `app/app/tasks/_components/TaskList.tsx:178-199` (only the trash button has `onBlur`, and it disappears from view; "Confirmar" has neither `onBlur` nor a timeout). The same list is used in `components/kanban/DealTasks.tsx:113`.
 - Fix: clear the confirmation on `onBlur`/`onMouseLeave` of "Confirmar", or after a few seconds.
 - Verification: confirmed in code.
 
@@ -140,7 +140,7 @@ Group C: 16 items (final paragraph).
 
 **A17. Connections: the Telefone tab lets users register numbers without warning that telephony is an optional module and off by default.**
 - Observation: the number is registered but never rings, and the screen does not explain why. The "Chamada de voz" tab has a warning.
-- Cause: `components/connections/TelefoniaClient.tsx:104-120` has no module warning (telephony depends on `COMPOSE_PROFILES=telefonia` and a SIP trunk, according to `.env.example:156-172`, which was not opened for this check).
+- Cause: `components/connections/TelephonyClient.tsx:104-120` has no module warning (telephony depends on `COMPOSE_PROFILES=telefonia` and a SIP trunk, according to `.env.example:156-172`, which was not opened for this check).
 - Fix: detect when the module is off, show the same warning as `CanalVozClient.tsx:145`, and block registration.
 - Verification: the missing warning was confirmed in code.
 
@@ -164,9 +164,9 @@ Group C: 16 items (final paragraph).
 
 **A23. Pipelines: "Marcar como perdido" directs users to "Configurações › Funis" to create loss reasons, but that path does not exist.** Reasons are under "Etapas do funil" in the CRM group. Cause: `components/kanban/LoseLeadDialog.tsx:212`; the actual label is in `lib/navigation/catalogo.ts:519-520`. Fix: point to "CRM › Etapas do funil" and link to it. Verification: confirmed in code.
 
-**A24. Calendar: "Sincronização Google" reports pending changes on an installation without Google.** Observation: every appointment shows "Há alterações aguardando sincronização.", and its owner sees "Tentar sincronizar novamente". Cause: `app/api/v1/agenda/agendamentos/[id]/route.ts:87` derives `configured` from how the appointment type is published without checking Google configuration or connectivity; see `components/calendar/SincronizacaoDoCompromisso.tsx:66-75` and `:158-160` and unconditional rendering in `DetalheDoCompromisso.tsx:140-147`. Fix: set `configured = false` when there are neither credentials nor an owner connection, so the UI shows "Somente no CRM". Verification: confirmed in code.
+**A24. Calendar: "Sincronização Google" reports pending changes on an installation without Google.** Observation: every appointment shows "Há alterações aguardando sincronização.", and its owner sees "Tentar sincronizar novamente". Cause: `app/api/v1/agenda/agendamentos/[id]/route.ts:87` derives `configured` from how the appointment type is published without checking Google configuration or connectivity; see `components/calendar/AppointmentSync.tsx:66-75` and `:158-160` and unconditional rendering in `DetalheDoCompromisso.tsx:140-147`. Fix: set `configured = false` when there are neither credentials nor an owner connection, so the UI shows "Somente no CRM". Verification: confirmed in code.
 
-**A25. Calendar: the detail panel enables cancellation after 1 character, but the API requires 3.** Observation: entering "ok" and clicking the button returns an error. Cause: `components/calendar/DetalheDoCompromisso.tsx:366` uses `!reason.trim()`, while `app/api/v1/agenda/agendamentos/route.ts:136` uses `min(3)`; the list already requires 3 (`_client.tsx:1051`). Fix: `reason.trim().length < 3`. Verification: confirmed in code.
+**A25. Calendar: the detail panel enables cancellation after 1 character, but the API requires 3.** Observation: entering "ok" and clicking the button returns an error. Cause: `components/calendar/AppointmentDetails.tsx:366` uses `!reason.trim()`, while `app/api/v1/agenda/agendamentos/route.ts:136` uses `min(3)`; the list already requires 3 (`_client.tsx:1051`). Fix: `reason.trim().length < 3`. Verification: confirmed in code.
 
 **A26. Calendar: the arrows in month view move 30 days, not one month.** Observation: starting on 31/01, one click jumps to 02/03 and skips February. Cause: `app/app/agenda/_client.tsx:452` (`passo = 30`, used at `:570` and `:579`). Fix: use `addMonths` in month view. Verification: confirmed in code.
 
@@ -184,13 +184,13 @@ Group C: 16 items (final paragraph).
 
 **A33. Contacts: "Duplicados" and "Juntar" are visible to all roles, but the route requires a manager.** Observation: an agent confirms the merge and receives 403. Cause: `app/app/contacts/_client.tsx:214-217` has no role check, while `app/api/v1/contacts/merge/route.ts:85` does. Fix: hide these actions from roles below manager. Verification: confirmed in the route code.
 
-**A34. Contacts: bulk "Preencher campo personalizado" takes a free-text internal field name, and the server saves any key.** Observation: a typo creates a field that no screen displays, and the action appears to succeed. Cause: `components/contacts/BarraDeContatosEmLote.tsx:290-297` and `app/api/v1/contacts/bulk/route.ts:187-198`. Fix: offer a selector of fields defined in the pipeline and reject unknown keys on the server. Verification: confirmed in code.
+**A34. Contacts: bulk "Preencher campo personalizado" takes a free-text internal field name, and the server saves any key.** Observation: a typo creates a field that no screen displays, and the action appears to succeed. Cause: `components/contacts/BulkContactsBar.tsx:290-297` and `app/api/v1/contacts/bulk/route.ts:187-198`. Fix: offer a selector of fields defined in the pipeline and reject unknown keys on the server. Verification: confirmed in code.
 
 **A35. Contacts: the "selecionar todos" checkbox selects items but does not deselect them.** Cause: `ContactsTable.tsx:222-236` calls `selecionarTodos`, which only adds to the selection (`hooks/contacts/useSelecaoEmLote.ts:32-38`). Fix: toggle the selection, clearing visible items if they are all selected. Verification: confirmed in code.
 
 **A36. Contacts: the delete dialog says only "remove X e a conversa associada".** It does not warn that the customer's deals will be left without a customer (`crm_leads ON DELETE SET NULL`) or that messages disappear with the conversation. Cause: `ContactsTable.tsx:419`. Fix: list what will be deleted and what will be orphaned, as with appointments. Verification: the text was confirmed in code. The effect on `crm_leads` was not checked against the schema.
 
-**A37. Tasks: the Editar and Apagar buttons are invisible on touchscreens.** Cause: `app/app/tasks/_components/ListaDeTarefas.tsx:162` (`opacity-0` + `group-hover`/`focus-within`). Fix: make them visible by default under `@media (hover: none)`. Verification: confirmed in code.
+**A37. Tasks: the Editar and Apagar buttons are invisible on touchscreens.** Cause: `app/app/tasks/_components/TaskList.tsx:162` (`opacity-0` + `group-hover`/`focus-within`). Fix: make them visible by default under `@media (hover: none)`. Verification: confirmed in code.
 
 **A38. Tasks: two rules determine whether a task is overdue.** Observation: a task due today at 8 a.m., viewed at 2 p.m., appears under "Hoje" while counting as "1 atrasada" on the card and detail page. Cause: `lib/tasks/tipos.ts:179-180` groups by the start of the day, while `:113-120`/`:136-148` use the exact time. The comment at `:131-134` says the rules are the same. Fix: use one function for both. Verification: confirmed in code.
 
@@ -216,7 +216,7 @@ Group C: 16 items (final paragraph).
 
 **A49. Connections (likely): closing "Conectar novo WhatsApp" without pairing leaves an orphaned number and shows a red disconnection banner on every screen.** Cause: clicking creates the session (`ConnectionsClient.tsx:274-282`), and `SCAN_QR_CODE` is included in `STATUS_QUE_AVISAM` (`lib/channels/health.ts:53`). Fix: do not warn about sessions that never reached `WORKING`, and clean up abandoned pairings. Verification: session creation on click and the warning status were confirmed; cleanup behavior was not checked.
 
-**A50. Connections (likely): the disconnected-connection banner does not update as users navigate.** It neither appears when the number disconnects nor disappears when it reconnects until the page is reloaded. Cause: `components/app/ConexaoCaidaBanner.tsx:43` receives its list from the server layout (`app/app/layout.tsx:144`, `:321`) and neither queries nor calls `refresh` on its own. Fix: give it a dedicated query with polling or realtime updates. Verification: the lack of refresh was confirmed in code; the effect was not reproduced.
+**A50. Connections (likely): the disconnected-connection banner does not update as users navigate.** It neither appears when the number disconnects nor disappears when it reconnects until the page is reloaded. Cause: `components/app/DownConnectionBanner.tsx:43` receives its list from the server layout (`app/app/layout.tsx:144`, `:321`) and neither queries nor calls `refresh` on its own. Fix: give it a dedicated query with polling or realtime updates. Verification: the lack of refresh was confirmed in code; the effect was not reproduced.
 
 **A51. Webhooks: the "Fonte ativa" toggle reverts after pausing or activating a source.** Observation: "Fonte pausada." appears, but the toggle and the "Ativa" badge stay unchanged until the panel closes. Cause: `app/app/webhooks/_components/SourceDetail.tsx:705` reads the `source.is_active` snapshot, and `onSuccess` (`:711-712`) only shows the notification. Fix: store the PATCH response in local state, as the panel does for other toggles. Verification: confirmed in code.
 
@@ -248,8 +248,8 @@ Group C: 16 items (final paragraph).
 
 | # | Screen | What the user sees | Cause | Fix | Verification |
 |---|---|---|---|---|---|
-| A63 | Calendar | Every list row says "Agendamento", never the type ("Sessão de fisioterapia") | `app/app/agenda/page.tsx:301-321` does not populate `tipo`; `components/calendar/HistoricoDaAgenda.tsx:241` falls back | Include the type name by joining `calendar_event_types` | Confirmed |
-| A64 | Calendar | "Mensagem do cliente usada como evidência" appears on appointments without a customer and is always empty | `components/calendar/DetalheDoCompromisso.tsx:273-293`; the route only fetches messages with `contact_id` (`[id]/route.ts:48`) | Hide the field without `contact_id` and reword the evidence label | Confirmed |
+| A63 | Calendar | Every list row says "Agendamento", never the type ("Sessão de fisioterapia") | `app/app/agenda/page.tsx:301-321` does not populate `tipo`; `components/calendar/CalendarHistory.tsx:241` falls back | Include the type name by joining `calendar_event_types` | Confirmed |
+| A64 | Calendar | "Mensagem do cliente usada como evidência" appears on appointments without a customer and is always empty | `components/calendar/AppointmentDetails.tsx:273-293`; the route only fetches messages with `contact_id` (`[id]/route.ts:48`) | Hide the field without `contact_id` and reword the evidence label | Confirmed |
 | A65 | Calendar | The Google card shows `GOOGLE_CALENDAR_CLIENT_ID/SECRET` and tells all members to "registrar no console" | `lib/calendar/google/config.ts:271-272`; `CartaoDaConexaoGoogle.tsx:96-110`; `page.tsx:272` always passes it through | Show technical details only to admins | Confirmed |
 | A66 | Calendar | Opening an appointment by name drops `?tipo=`, so pressing F5 goes back to the first type | `HistoricoDaAgenda.tsx:236` | Preserve `tipo` in the link | Confirmed |
 | A67 | Calendar | An appointment with no type offers Remarcar and returns "O tipo deste agendamento não existe mais." | `_handler.ts:572-579` | Hide Remarcar when the type is missing or show an accurate message | Confirmed |
@@ -257,9 +257,9 @@ Group C: 16 items (final paragraph).
 | A69 | Quick replies | No audio preview in "Enviar anexo"; it shows `uuid.wav`, "Legenda", and "Remover imagem" | `components/inbox/composer/AttachmentPreviewDialog.tsx:62-66`, `:88` | Add an audio player, a readable name, and a generic label | Confirmed |
 | A70 | Quick replies | In the "/" menu, audio replies have no 🎧 and the row is blank | `TemplateMenu.tsx:44-45` (the toolbar has it: `BarraDeRecursos.tsx:42`) | Use the same indicator as the toolbar | Confirmed |
 | A71 | Inbox | The "Ontem" separator covers the "Por que a IA passou para você" card header | No file cited | Adjust stacking (z-index/sticky) | Seen in screenshot |
-| A72 | Pipelines | The Calendário tab says "não tem campo de data" despite "Fechamento previsto" | `components/kanban/CalendarioDoFunil.tsx:168-174` | Offer expected closing date as a default field | Confirmed |
+| A72 | Pipelines | The Calendário tab says "não tem campo de data" despite "Fechamento previsto" | `components/kanban/PipelineCalendar.tsx:168-174` | Offer expected closing date as a default field | Confirmed |
 | A73 | Pipelines | New organizations start with the "Pedidos" e-commerce pipeline and retail loss reasons | `supabase/baseline.sql:716-729` | Review the default for users who skip the pipeline step in onboarding | Partial: onboarding already offers niche pipelines (`lib/onboarding/pacotes-de-funil.ts`); e-commerce remains the default when skipped |
-| A74 | Contacts | The detail page does not offer "Iniciar conversa" for a contact with a phone number and no conversation | `app/app/contacts/[id]/_client.tsx:362`; `components/kanban/ConversaNoDossie.tsx:37-41` | Pass `contactId`/`phone` | Confirmed |
+| A74 | Contacts | The detail page does not offer "Iniciar conversa" for a contact with a phone number and no conversation | `app/app/contacts/[id]/_client.tsx:362`; `components/kanban/ConversationInDossier.tsx:37-41` | Pass `contactId`/`phone` | Confirmed |
 | A75 | Contacts | Exported CSV uses commas and English headers; Brazilian Portuguese Excel opens it in one column (plausible) | `lib/contacts/exportar.ts:111-113` | Use `;` and Portuguese headers, or make it configurable | Format confirmed; Excel behavior untested |
 | A76 | Tasks | The task badge overlaps "agora em <etapa>" on the card | `components/kanban/KanbanCard.tsx:304-316` | Let the badge shrink or wrap | Structure confirmed; overlap seen in screenshot |
 | A77 | Tasks | Calendar opens "Editar tarefa" for read-only users, and Salvar returns 403 | `CalendarioDeTarefas.tsx:141-144` ignores `podeEditar` | Open read-only when the user lacks permission | Confirmed |
@@ -333,7 +333,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 
 ### admin-cobranca
 
-- **D011 · code review.** components/admin/tenants/CardDeCobranca.tsx:151: the warning 'Suspensa por falta de pagamento. Source: `(app/api/v1/admin/tenants/[id]/assinatura/route.ts:186-187`.
+- **D011 · code review.** components/admin/tenants/BillingCard.tsx:151: the warning 'Suspensa por falta de pagamento. Source: `(app/api/v1/admin/tenants/[id]/assinatura/route.ts:186-187`.
 - **D012 · code review.** app/admin/(protected)/cobranca/_plans.tsx:212: the 'Plano do cadastro' badge remains on an archived plan because it does not check arquivado_em. Source: `(supabase/baseline.sql:47669`.
 - **D013 · code review.** app/admin/(protected)/cobranca/_overview.tsx:101: 'mais de 7 horas: confira se o agendador está rodando.' uses jargon ('agendador', the Compose scheduler service) and gives nontechnical resellers no actionable next step.
 - **D014 · hypothesis.** app/admin/(protected)/cobranca/_connection.tsx:150: the screen says Stripe 'aceita boleto' unconditionally, but Checkout does not specify payment methods (lib/billing/providers/stripe.ts:52).
@@ -371,7 +371,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 - **D034 · code review.** The screen does not say which external service is supported. Source: `(lib/email/resend.ts:71-74`.
 - **D035 · code review.** Saving the 'Serviço externo de envio' card does not update the rest of the screen. salvarConfiguracaoDaInstalacao and voltarConfiguracaoAoPadrao only call revalidatePath('/admin/configuracao') (app/actions/admin/saveInstallationSettings.ts:114,144), and CampoEditavel does not call router.refresh().
 - **D036 · code review.** The custom-server flow requires saving before testing. 'Testar conexão' checks only saved settings (lib/email/smtp.ts:97-99), and saving immediately routes ALL email through the custom server, with no automatic fallback to the external service (lib/email/roteador.ts:14-29, 83-85).
-- **D037 · code review.** The warning banner uses jargon and a URL as its link text: 'Sem SMTP configurado' and 'Configurar em /admin/email' (components/admin/AvisoSemSmtp.tsx:42,51). Source: `(components/admin/AdminSidebar.tsx:72`.
+- **D037 · code review.** The warning banner uses jargon and a URL as its link text: 'Sem SMTP configurado' and 'Configurar em /admin/email' (components/admin/NoticeWithoutSmtp.tsx:42,51). Source: `(components/admin/AdminSidebar.tsx:72`.
 - **D038 · hypothesis.** In the test error, only rejection with code 535 becomes 'recusou o usuário e a senha'. Source: `(lib/email/smtp.ts:104-105`.
 
 ### admin-extensoes
@@ -425,13 +425,13 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 - **D070 · code review.** app/admin/(protected)/marca/_form.tsx:294 and :340: 'Deixe em branco para voltar ao nome padrão' and 'voltar à cor padrão do sistema' are inaccurate. Source: `(hostgator-setup-kit/install.sh:1467`.
 - **D071 · hypothesis.** app/api/v1/marca/logo/route.ts:272 (plausible, not reproduced): uploading only the logo or icon sets seeded_from_env=false for the entire row.
 - **D072 · code review.** lib/branding/css-personalizado.ts:131-161: rejections for custom CSS do not say WHICH rule or property was blocked ('Essa propriedade não é permitida…').
-- **D073 · code review.** components/branding/CampoDoIconeDaAba.tsx:76-83: the favicon does not go through ajustarLogo, which the logo uses (CampoDeLogo.tsx:275).
+- **D073 · code review.** components/branding/FieldOfTabIcon.tsx:76-83: the favicon does not go through ajustarLogo, which the logo uses (CampoDeLogo.tsx:275).
 - **D074 · code review.** app/admin/(protected)/marca/page.tsx:94: the subtitle 'O nome e a cor que este sistema mostra…' omits the logo, icon, and CSS edited on the same screen (cosmetic).
 
 ### admin-meta
 
 - **D075 · code review.** CONFIRMED, minor: the /admin/meta heading (app/admin/(protected)/meta/_form.tsx:124) says 'É com estas duas informações que o sistema confere que cada mensagem recebida... veio mesmo da Meta'.
-- **D076 · hypothesis.** PLAUSIBLE: after 'Gerar novo token', phone numbers registered automatically by the system in Meta may still have the old token saved there (webhook-override.ts:107-115). Source: `(components/connections/CanalOficialClient.tsx:129-148`.
+- **D076 · hypothesis.** PLAUSIBLE: after 'Gerar novo token', phone numbers registered automatically by the system in Meta may still have the old token saved there (webhook-override.ts:107-115). Source: `(components/connections/OfficialChannelClient.tsx:129-148`.
 - **D077 · code review.** CONFIRMED, minor: if encryption fails, the screen shows admins raw technical text: 'cifra indisponível nesta instalação (GUC app.nuvemshop_oauth_key ausente)' (app/actions/settings/updateMetaApp.ts:227, 242, 284, displayed by _form.tsx:85).
 
 ### admin-modulos
@@ -640,9 +640,9 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 
 ### plano-e-cobranca
 
-- **D210 · code review.** The cancellation banner offers a nonexistent action: with an 'active' subscription and cancela_no_fim=true, FaixaDaCobranca shows 'Sua assinatura termina em DD/MM.' with an 'Assinar de novo' link to /app/settings/billing (components/billing/FaixaDaCobranca.tsx:35-47). Source: `(components/billing/AcoesDaAssinatura.tsx:120`.
-- **D211 · hypothesis.** Plan changes during a free trial promise the opposite of what happens: the server applies the change IMMEDIATELY when estado='trial' and trial_ate is in the future (lib/billing/troca.ts:186,370-376,406-407). Source: `(components/billing/AcoesDaAssinatura.tsx:355-366`.
-- **D212 · code review.** 'Números conectados' counts more than connected numbers: lerUsoDaOrganizacao counts every non-archived channel_sessions entry except wacalls (lib/billing/uso.ts:39-44). Source: `(components/billing/PainelDaAssinatura.tsx:64`.
+- **D210 · code review.** The cancellation banner offers a nonexistent action: with an 'active' subscription and cancela_no_fim=true, FaixaDaCobranca shows 'Sua assinatura termina em DD/MM.' with an 'Assinar de novo' link to /app/settings/billing (components/billing/BillingBanner.tsx:35-47). Source: `(components/billing/SubscriptionActions.tsx:120`.
+- **D211 · hypothesis.** Plan changes during a free trial promise the opposite of what happens: the server applies the change IMMEDIATELY when estado='trial' and trial_ate is in the future (lib/billing/troca.ts:186,370-376,406-407). Source: `(components/billing/SubscriptionActions.tsx:355-366`.
+- **D212 · code review.** 'Números conectados' counts more than connected numbers: lerUsoDaOrganizacao counts every non-archived channel_sessions entry except wacalls (lib/billing/uso.ts:39-44). Source: `(components/billing/SubscriptionDashboard.tsx:64`.
 - **D213 · code review.** app/app/settings/billing/page.tsx:71-72: the screen where the support email appears tells end customers "Em breve — Fase 2" and "Billing entra na Fase 2 do roadmap.".
 
 ### propostas
@@ -666,7 +666,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 - **D224 · code review.** On code login, the 'Confiar neste dispositivo por 30 dias' checkbox appears below a field that is already focused and submits automatically after the sixth digit (components/auth/MfaForm.tsx:77-94).
 - **D225 · code review.** The enrollment dialog opened by the 'Ativar' button in Security (motivo='escolha') has no cancel button and does not close with Esc (components/auth/MfaEnrollModal.tsx:88-223).
 - **D226 · code review.** Technical jargon on screen: 'Habilite MFA antes de gerar códigos.' (app/app/settings/security/_client.tsx:106,264).
-- **D227 · code review.** The voice-call panel says 'Ligada. Source: `(components/voice/PainelDeChamadaDeVoz.tsx:152`.
+- **D227 · code review.** The voice-call panel says 'Ligada. Source: `(components/voice/VoiceCallDashboard.tsx:152`.
 - **D228 · code review.** console.warn/console.error in production code: app/actions/auth/useRecoveryCode.ts (warning about missing service role and failure to delete factors).
 
 ### servidor-mcp-externo
@@ -689,10 +689,10 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 - **D238 · code review.** app/api/v1/agenda/tipos/route.ts:353: with `service_draft`, the route forces `default_owner_user_id: null` and silently discards "Quem atende", which the form continues to show prefilled with the creator (_client.tsx:533-555).
 - **D239 · code review.** app/app/settings/tenant/agenda/_client.tsx:556: the draft hint says to open "Serviço e horários", but there is no button with that text.
 - **D240 · code review.** app/app/settings/tenant/agenda/_client.tsx:659-665: the row shows reminder lead times as raw minutes ("1440, 120 min antes"), while the editor uses days/hours (_client.tsx:284-286).
-- **D241 · code review.** components/calendar/DiasBloqueados.tsx:298: the "Reabrir" button also appears on days marked "aberto excepcionalmente".
-- **D242 · code review.** app/app/settings/tenant/agenda/_client.tsx:894 + components/calendar/DiasBloqueados.tsx:176: the close-day form appears only for managers or admins (podeEditar). Source: `(app/api/v1/agenda/excecoes/route.ts:98,114,`.
+- **D241 · code review.** components/calendar/BlockedDays.tsx:298: the "Reabrir" button also appears on days marked "aberto excepcionalmente".
+- **D242 · code review.** app/app/settings/tenant/agenda/_client.tsx:894 + components/calendar/BlockedDays.tsx:176: the close-day form appears only for managers or admins (podeEditar). Source: `(app/api/v1/agenda/excecoes/route.ts:98,114,`.
 - **D243 · code review.** i18n: text not using t(): "Desativar" (_client.tsx:696), "Reativar" (:721), toasts "Tipo desativado."/"Tipo reativado."/"Tipo alterado." (:692,:717,:798), and the edit form's "Nome" label (:805). Source: `(app/api/v1/agenda/tipos/route.ts:360`.
-- **D244 · code review.** components/calendar/MeetComAcessoAberto.tsx:49-50,125: the self-host notice shows technical terms to every manager ("app OAuth", "Meet API do Google Cloud", "escopo meetings.space.created", "tela de consentimento") on a settings screen used by nontechnical users.
+- **D244 · code review.** components/calendar/MeetWithOpenAccess.tsx:49-50,125: the self-host notice shows technical terms to every manager ("app OAuth", "Meet API do Google Cloud", "escopo meetings.space.created", "tela de consentimento") on a settings screen used by nontechnical users.
 
 ### trunk-sip
 

@@ -25,7 +25,7 @@ vi.mock("@/hooks/webhooks/useWebhookSources", () => ({
 }));
 
 import { RuleEditor } from "@/app/app/webhooks/_components/RuleEditor";
-import { AutomationPalette } from "@/app/app/webhooks/automacoes/[id]/_components/PaletaDaAutomacao";
+import { AutomationPalette } from "@/app/app/webhooks/automacoes/[id]/_components/AutomationPalette";
 import type { AutomationRuleRow } from "@/hooks/webhooks/useAutomationRules";
 
 const LABEL = "Set the conversation's department";

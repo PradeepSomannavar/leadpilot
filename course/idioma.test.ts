@@ -9,7 +9,7 @@ import {
   localizedSelector,
   interfaceText,
   targetText,
-} from "./idioma";
+} from "./language";
 
 afterEach(() => vi.unstubAllEnvs());
 describe("language of real photographs", () => {

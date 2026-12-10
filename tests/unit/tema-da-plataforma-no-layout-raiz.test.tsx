@@ -11,7 +11,7 @@ vi.mock("@/lib/extensions/tema-da-plataforma", () => ({
   platformThemeCss: mocks.css,
 }));
 
-import { PlatformThemeStyle } from "@/app/tema-da-plataforma";
+import { PlatformThemeStyle } from "@/app/platform-theme";
 
 const CSS_DO_THEME = `:root:root {
   --color-bg: #f6f6f4;

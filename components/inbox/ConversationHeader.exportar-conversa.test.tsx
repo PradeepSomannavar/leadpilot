@@ -46,20 +46,20 @@ vi.mock("@/hooks/inbox/useEnderecoDaResposta", () => ({
   useReplyAddress: () => ({ data: undefined }),
 }));
 vi.mock("@/components/kanban/OwnerBadge", () => ({ OwnerBadge: () => null }));
-vi.mock("@/components/inbox/FaixaDaCarteira", () => ({ PortfolioBanner: () => null }));
+vi.mock("@/components/inbox/PortfolioBanner", () => ({ PortfolioBanner: () => null }));
 vi.mock("@/components/inbox/ReassignDialog", () => ({ ReassignDialog: () => null }));
-vi.mock("@/components/inbox/JanelaSelo", () => ({ WindowBadge: () => null }));
+vi.mock("@/components/inbox/WindowBadge", () => ({ WindowBadge: () => null }));
 vi.mock("@/components/inbox/ChannelLogo", () => ({ ChannelLogo: () => null }));
 vi.mock("@/components/voice/DialButton", () => ({ DialButton: () => null }));
 vi.mock("@/components/inbox/VideoCallButton", () => ({ VideoCallButton: () => null }));
-vi.mock("@/components/inbox/ParticipantesDaConversa", () => ({
+vi.mock("@/components/inbox/ConversationParticipants", () => ({
   ConversationParticipants: () => null,
   InvitationDialog: () => null,
 }));
 vi.mock("@/components/inbox/SnoozeButton", () => ({
   SnoozeButton: () => <button type="button">Lembrar</button>,
 }));
-vi.mock("@/components/calendar/ReservarServicoNaConversa", () => ({
+vi.mock("@/components/calendar/BookServiceInConversation", () => ({
   BookServiceItem: () => null,
   BookServiceInConversation: () => null,
 }));

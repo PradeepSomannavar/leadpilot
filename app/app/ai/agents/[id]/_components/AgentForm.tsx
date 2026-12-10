@@ -81,7 +81,7 @@ import { callbacksEnabled } from "@/lib/followup/callback-policy";
 import {
   ExistingAppointmentChoice,
   readSendChoice,
-} from "@/components/calendar/EscolhaQuandoHaCompromisso";
+} from "@/components/calendar/AppointmentConflictChoice";
 import type { SendChoice } from "@/lib/calendar/escolha-no-envio";
 
 /**

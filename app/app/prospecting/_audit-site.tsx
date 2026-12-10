@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/hooks/i18n/useT";
-import { SiteAudit } from "@/components/prospecting/AuditoriaDoSite";
+import { SiteAudit } from "@/components/prospecting/SiteAudit";
 import { describeProblem, type SiteClass } from "@/lib/prospecting/site-classify";
 import { effectiveSite } from "@/lib/prospecting/site-efetivo";
 import {

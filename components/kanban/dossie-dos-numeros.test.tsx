@@ -26,11 +26,11 @@ vi.mock("@/hooks/leads/useLeadTimeline", () => ({
     seguranca: { divergencias: 0 },
   }),
 }));
-vi.mock("./ContatoDoNegocio", () => ({ DealContact: () => <div data-peca="contato" /> }));
+vi.mock("./DealContact", () => ({ DealContact: () => <div data-peca="contato" /> }));
 vi.mock("./LeadFieldsForm", () => ({ LeadFieldsForm: () => <div data-peca="campos" /> }));
-vi.mock("./TarefasDoNegocio", () => ({ DealTasks: () => <div data-peca="tarefas" /> }));
-vi.mock("./PropostasDoNegocio", () => ({ DealProposals: () => null }));
-vi.mock("./ConversaNoDossie", () => ({ DossierConversation: () => null }));
+vi.mock("./DealTasks", () => ({ DealTasks: () => <div data-peca="tarefas" /> }));
+vi.mock("./DealProposals", () => ({ DealProposals: () => null }));
+vi.mock("./ConversationInDossier", () => ({ DossierConversation: () => null }));
 vi.mock("./ScoreSlot", () => ({ ScoreSlot: () => null }));
 vi.mock("./OwnerBadge", () => ({ OwnerBadge: () => null }));
 vi.mock("./LeadTimeline", () => ({ LeadTimeline: () => null }));

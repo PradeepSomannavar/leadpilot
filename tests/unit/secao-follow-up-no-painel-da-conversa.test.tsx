@@ -64,7 +64,7 @@ vi.mock("@/hooks/pipelines/useDefaultPipeline", () => ({
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 
-vi.mock("@/components/contacts/CartaoDaCarteira", () => ({ PortfolioCard: () => null }));
+vi.mock("@/components/contacts/PortfolioCard", () => ({ PortfolioCard: () => null }));
 vi.mock("@/hooks/inbox/useConversationTags", () => ({
   useUpdateConversationTags: () => ({ mutate: vi.fn(), isPending: false }),
   useConversationTagVocabulary: () => ({ data: [] }),
@@ -77,7 +77,7 @@ vi.mock("@/hooks/contacts/useUpdateContact", () => ({
 }));
 
 
-vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ RequestTasks: () => null }));
+vi.mock("@/components/inbox/RequestTasks", () => ({ RequestTasks: () => null }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({ user: authUser, activeOrg: { role: authRole } }),
 }));

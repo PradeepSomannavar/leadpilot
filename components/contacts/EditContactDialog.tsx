@@ -39,9 +39,9 @@ import {
 import { useUpdateContact } from "@/hooks/contacts/useUpdateContact";
 import { useContactTagVocabulary } from "@/hooks/contacts/useContactTagVocabulary";
 import { CustomFieldsEditor, type CustomFieldDef } from "@/components/contacts/CustomFieldsEditor";
-import { AddressFields } from "@/components/contacts/CamposDeEndereco";
+import { AddressFields } from "@/components/contacts/AddressFields";
 
-import { ContactTags } from "@/components/contacts/EtiquetasDoContato";
+import { ContactTags } from "@/components/contacts/ContactTags";
 import { useSetTagColor } from "@/hooks/tags/useDefinirCorDaEtiqueta";
 import type { Contact } from "@/lib/types/contacts";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";

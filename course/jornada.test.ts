@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Niche, validateJourneys } from "./jornada";
+import { Niche, validateJourneys } from "./working-hours";
 
 const scene = { id: "chegada", titulo: "Chegada", cliente: "Question", operacao: "Equipe atende", valor: "Contexto disponível", captura: "foto" };
 const story = { id: "consulta", titulo: "Consultation", empresa: "Empresa fictícia", contexto: "Exemplo", resultado: "Support", tipo: "roteiro-demonstrativo", nota: "Dados fictícios", dependencias: "Canal configurado", montagem: [{ modulo: "inbox", licao: "ler", porque: "Ver a conversa" }], cenas: [scene] };
@@ -37,7 +37,7 @@ describe("journey contract", () => {
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { vi } from "vitest";
-import { Module, stepKey } from "./licao";
+import { Module, stepKey } from "./lesson";
 import { recipes, sceneKey } from "./receitas-jornadas";
 
 describe("public journey catalog", () => {

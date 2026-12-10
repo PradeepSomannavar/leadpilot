@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { NAV_CATALOG } from "@/lib/navigation/catalogo";
 
-import { Module, stepKey } from "./licao";
+import { LESSON_FILE_OF_MODULE, Module, stepKey } from "./lesson";
 import { boxInScreenshot } from "./geometria";
 import { adminMenu } from "./menu-do-admin";
 import { requireLocalDatabase, validateExtraOrganizations } from "./seguranca";
@@ -61,7 +61,15 @@ describe("illustrated course lessons", () => {
   it.each(files)("%s follows the contract and teaches a screen from the menu", (file) => {
     const mod = Module.parse(JSON.parse(readFileSync(path.join(DIRECTORY, file), "utf8")));
     expect([...NAV_CATALOG.map((d) => d.href), ...adminMenu().map((i) => i.href)]).toContain(mod.tela);
-    expect(`${mod.id}.json`).toBe(file);
+    expect(`${LESSON_FILE_OF_MODULE[mod.id] ?? mod.id}.json`).toBe(file);
+  });
+
+  it("keeps one English file per renamed module id, without orphan mappings", () => {
+    const idsByFile = new Map(files.map((file) => [file, Module.parse(JSON.parse(readFileSync(path.join(DIRECTORY, file), "utf8"))).id]));
+    for (const [id, nome] of Object.entries(LESSON_FILE_OF_MODULE)) {
+      expect(idsByFile.get(`${nome}.json`)).toBe(id);
+    }
+    expect(new Set(Object.values(LESSON_FILE_OF_MODULE)).size).toBe(Object.keys(LESSON_FILE_OF_MODULE).length);
   });
 
   it("no module photo shares another module's photo name (lesson IDs repeat between modules)", () => {

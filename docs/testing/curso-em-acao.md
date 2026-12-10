@@ -4,7 +4,7 @@ The catalog contains ten niches, thirty stories and four scenes per story. The c
 
 ## What the screenshot demonstrates
 
-**CONFIRMED by pipeline:** each photograph opens a real application screen over a state seeded in the local database. The position of the highlight is measured by the same lesson helper (`course/capturar.ts` / `course/geometria.ts`); the course reuses its SVG renderer. The photos are not generated images nor screenshots of HTML that the application imitates.
+**CONFIRMED by pipeline:** each photograph opens a real application screen over a state seeded in the local database. The position of the highlight is measured by the same lesson helper (`course/capture.ts` / `course/geometria.ts`); the course reuses its SVG renderer. The photos are not generated images nor screenshots of HTML that the application imitates.
 
 **Limit:** seeding a query, task, deal, or case does not prove that the engine created it. All stories remain identified as demonstrative scripts. Public notes distinguish between reconstruction and separate evidence. Staged responses are human; only excerpts copied from the observed pilots receive AI authorship in the reconstruction. No capture calls a model or carries a message off the workbench.
 
@@ -16,7 +16,7 @@ The photographed app may use a different published version of the course checkou
 
 ```bash
 CURSO_URL=http://127.0.0.1:3460 CURSO_VERSAO_FOTOS=1.89.0 \
-  pnpm exec tsx course/capturar-jornadas.ts clinicas-remarcar-sessao
+  pnpm exec tsx course/capture-jornadas.ts clinicas-remarcar-sessao
 ```
 
 The order source has its own helper, without fixed credentials or changing the application schema:
@@ -44,7 +44,7 @@ The schedule uses the `starts_at`, effective time zone and status of the appoint
 
 Before opening the workbench context, authenticating or starting the browser, the capturer saves in `falhas[]` the canonical keys of **all** selected scenes. Each key only leaves this list after measurement, JPEG, and metadata registration are complete. Context, login, selector or measurement failure stops execution and keeps scenes that have not yet been completed pending, even with input and JPEG from a previous round. Previous photos remain on disk; do not prove recapture. Lesson capture/revocation failures and pending issues outside the clipping are preserved. The account, authenticated session and raw error text are not included in the journey log or in the CLI output. Importing helpers does not read accounts, require credentials or open a connection.
 
-When saving a later round of lessons, `course/capturar.ts` retains the outstanding canonical keys of the journeys. Photographing a lesson does not liberate a journey: only recapturing the scene itself does that. The failure count and lesson capturer exit code remain for your round; the assembler also checks inherited issues before publishing.
+When saving a later round of lessons, `course/capture.ts` retains the outstanding canonical keys of the journeys. Photographing a lesson does not liberate a journey: only recapturing the scene itself does that. The failure count and lesson capturer exit code remain for your round; the assembler also checks inherited issues before publishing.
 
 ## Pilots and scope of evidence
 
@@ -64,7 +64,7 @@ In the insurance, accounting, and technical support examples, the External Data 
 ## Checking and assembly
 
 ```bash
-pnpm exec vitest run course/manifesto-jornadas.test.ts course/receitas-jornadas.test.ts course/navegar-agenda.test.ts course/jornada.test.ts course/lessons.test.ts
+pnpm exec vitest run course/manifesto-jornadas.test.ts course/receitas-jornadas.test.ts course/navegar-agenda.test.ts course/working-hours.test.ts course/lessons.test.ts
 CURSO_BASE=/curso/ pnpm exec tsx course/montar.ts
 ```
 

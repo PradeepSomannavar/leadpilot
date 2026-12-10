@@ -1,5 +1,5 @@
 import { TrackableLinks } from "./_linksTrackable";
-import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/SubScreenHeader";
 import { listLinks, linkMetrics } from "@/lib/ad-platforms/tracking/links";
 /**
  * Configurações → Conversões. Onde o dono do tráfego conecta a conta de anúncios

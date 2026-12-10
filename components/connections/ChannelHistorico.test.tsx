@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/types";
 import { toast } from "sonner";
 
-import { ChannelHistory } from "./ChannelHistorico";
+import { ChannelHistory } from "./ChannelHistory";
 
 const get = vi.fn();
 const post = vi.fn();

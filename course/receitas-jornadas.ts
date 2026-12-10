@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
-import { Niche } from "./jornada";
+import { Niche } from "./working-hours";
 import dados from "./receitas-jornadas.json";
 
 const RecipeSchema = z.object({

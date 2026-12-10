@@ -10,7 +10,7 @@ vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
   useAssignableMembers: () => ({ isSuccess: true, data: [] }),
 }));
 
-import { RequestTasks } from "@/components/inbox/TarefasDaDemanda";
+import { RequestTasks } from "@/components/inbox/RequestTasks";
 
 const fetchSpy = vi.fn(async (urlLocal: string) =>
   new Response(JSON.stringify({ data: { tasks: [] } }), {

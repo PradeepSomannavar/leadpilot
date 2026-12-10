@@ -20,10 +20,10 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({ activeOrg: { orgId: "org-1", role: "manager" } }),
 }));
 
-import { TagChip } from "@/components/tags/ChipDeEtiqueta";
-import { TagColorsProvider } from "@/components/tags/CoresDasEtiquetas";
+import { TagChip } from "@/components/tags/TagChip";
+import { TagColorsProvider } from "@/components/tags/TagsColors";
 import { KEYS_WITH_TAG_NAMES, TagsPanel } from "@/app/app/settings/tags/_dashboard";
-import { TagColorPicker } from "@/components/tags/SeletorDeCorDaEtiqueta";
+import { TagColorPicker } from "@/components/tags/TagColorPicker";
 
 const WORK: VocabularyRow = {
   tag: "obra",

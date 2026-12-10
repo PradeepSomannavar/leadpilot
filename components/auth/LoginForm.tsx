@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { signInWithPassword } from "@/app/actions/auth/signInWithPassword";
 import { Eye, EyeSlash } from "@/lib/ui/icons";
-import { NoReplyNotice, useSubmitWithTimeout } from "@/components/auth/teto-da-espera";
+import { NoReplyNotice, useSubmitWithTimeout } from "@/components/auth/wait-cap";
 
 export function LoginForm({ next, email }: { next?: string; email?: string }) {
   const t = useT();

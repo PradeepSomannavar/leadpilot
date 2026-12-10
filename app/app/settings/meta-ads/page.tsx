@@ -4,7 +4,7 @@
  */
 import { redirect } from "next/navigation";
 
-import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/SubScreenHeader";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { translate } from "@/lib/i18n/dicionario";

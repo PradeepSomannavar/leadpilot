@@ -5,7 +5,7 @@ import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { CreateUserForm } from "./_components/CriarUsuarioForm";
+import { CreateUserForm } from "./_components/CreateUserForm";
 
 export const dynamic = "force-dynamic";
 

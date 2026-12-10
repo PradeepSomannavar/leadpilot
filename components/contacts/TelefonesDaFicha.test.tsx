@@ -39,7 +39,7 @@ globalThis.ResizeObserver = class {
   disconnect() {}
 };
 
-import { RecordPhones } from "./TelefonesDaFicha";
+import { RecordPhones } from "./RecordPhones";
 
 function record(withLabel = false): Contact {
   return {

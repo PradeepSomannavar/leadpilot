@@ -38,7 +38,7 @@ import type { ThemePalette } from "@/lib/extensions/tema";
 import type { InstalledExtensionView } from "@/lib/extensions/view";
 import { BookOpen, CircleNotch, Lightbulb, ListChecks } from "@/lib/ui/icons";
 
-import { loseVisibility, activeOrganizations } from "./frases-de-versao";
+import { loseVisibility, activeOrganizations } from "./version-phrases";
 
 const ICONS: Record<ExtensionManifest["display"]["icon"], typeof ListChecks> = {
   ListChecks,

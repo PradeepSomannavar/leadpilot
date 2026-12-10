@@ -5,8 +5,8 @@ import { type User, createClient } from "@supabase/supabase-js";
 import pg from "pg";
 
 import { requireLocalDatabase, requireLocalHttp, validateExtraOrganizations } from "./seguranca";
-import { screenshotCommit, captureLanguage } from "./configuracao";
-import { demoText as demo } from "./espanhol-demonstracao";
+import { screenshotCommit, captureLanguage } from "./settings";
+import { demoText as demo } from "./spanish-demo";
 
 const PASSWORD = process.env.CURSO_SENHA ?? "Curso!Demo2026";
 let db: ReturnType<typeof createDatabase>;

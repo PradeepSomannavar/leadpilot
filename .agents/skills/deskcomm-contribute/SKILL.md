@@ -38,7 +38,7 @@ guides. Paste it as-is from wherever you are:
 ```bash
 r="$(git rev-parse --show-toplevel 2>/dev/null)"; s=""
 for g in ${r:+"$r/.agents/skills"} ~/.claude/skills ~/.agents/skills ~/.gemini/config/skills; do
-  [ -f "$g/deskcomm-contribute/scripts/quem-sou.sh" ] && { s="$g/deskcomm-contribute/scripts/quem-sou.sh"; break; }
+  [ -f "$g/deskcomm-contribute/scripts/who-sou.sh" ] && { s="$g/deskcomm-contribute/scripts/who-sou.sh"; break; }
 done
 if [ -n "$s" ]; then bash "$s"; else
   echo "NÃO MEDIDO — não achei o quem-sou.sh ${r:+no clone $r }nem nas pastas globais dos guias." >&2
@@ -156,7 +156,7 @@ more than once.
 Repository doctrine: `curl` does not prove user experience. Use Playwright to drive the frontend
 against a fresh database from `baseline.sql`, with optional environment variables **absent** (the
 real state of a new installation). The complete local setup, in order and with prerequisites, is
-in `references/receita-e2e-local.md`. If you lack Docker or time, report what you did verify
+in `references/local-e2e-recipe.md`. If you lack Docker or time, report what you did verify
 (unit tests and any manual test, step by step) and say UI proof remains for the maintainer. That is
 the public agreement, not a failure.
 
@@ -231,8 +231,8 @@ not landed yet, not that the path is wrong.
   `git pull --no-rebase`—never `--force`.
 
 What may look like an error after opening the PR—but is not—and how to track CI:
-`references/depois-do-pr.md`. Common contributor mistakes, with the PR numbers where they
-occurred: `references/erros-recorrentes.md`.
+`references/after-the-pr.md`. Common contributor mistakes, with the PR numbers where they
+occurred: `references/errors-recurring.md`.
 
 ## Never do these things
 

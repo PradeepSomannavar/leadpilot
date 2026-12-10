@@ -1,5 +1,5 @@
 import { type Context, requireValue, assertNoError } from "../semear-demonstracao";
-import { demoText as demo } from "../espanhol-demonstracao";
+import { demoText as demo } from "../spanish-demo";
 
 const conversationId = (n: number) => `de100000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const contactId = (n: number) => `de200000-0000-4000-8000-${String(n).padStart(12, "0")}`;

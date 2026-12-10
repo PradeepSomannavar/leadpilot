@@ -25,7 +25,7 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
 }));
 vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useDateLocale: () => undefined }));
 vi.mock("@/components/inbox/NoteCard", () => ({ NoteCard: () => null }));
-vi.mock("@/components/inbox/PassagemCard", () => ({ ConversationHandoffCard: () => null }));
+vi.mock("@/components/inbox/HandoffCard", () => ({ ConversationHandoffCard: () => null }));
 
 import { ChatThread } from "@/components/inbox/ChatThread";
 

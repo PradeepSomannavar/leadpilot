@@ -99,7 +99,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 
-vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ RequestTasks: () => null }));
+vi.mock("@/components/inbox/RequestTasks", () => ({ RequestTasks: () => null }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({
     user: { id: "u-1", role: "admin", support: null, is_platform_admin: false },
@@ -123,9 +123,9 @@ vi.mock("@/components/inbox/ConversationHeader", () => ({ ConversationHeader: ()
 vi.mock("@/components/inbox/RetentionNotice", () => ({ RetentionNotice: () => null }));
 vi.mock("@/components/inbox/InboxKeyboardShortcuts", () => ({ InboxKeyboardShortcuts: () => null }));
 vi.mock("@/components/inbox/ShortcutsHelpDialog", () => ({ ShortcutsHelpDialog: () => null }));
-vi.mock("@/components/inbox/JanelaFechadaAviso", () => ({ ClosedWindowNotice: () => null }));
-vi.mock("@/components/inbox/NumeroForaDoAr", () => ({ OfflineNumber: () => null }));
-vi.mock("@/components/inbox/PainelIniciarConversa", () => ({ StartConversationButton: () => null }));
+vi.mock("@/components/inbox/ClosedWindowNotice", () => ({ ClosedWindowNotice: () => null }));
+vi.mock("@/components/inbox/NumberOffline", () => ({ OfflineNumber: () => null }));
+vi.mock("@/components/inbox/DashboardStartConversation", () => ({ StartConversationButton: () => null }));
 
 vi.mock("@/hooks/pipelines/useDefaultPipeline", () => ({
   useDefaultPipeline: () => ({ data: null, isError: false, isLoading: false }),
@@ -141,7 +141,7 @@ vi.mock("@/hooks/contacts/useContactTagVocabulary", () => ({
 vi.mock("@/hooks/contacts/useUpdateContact", () => ({
   useUpdateContact: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-vi.mock("@/components/contacts/RoteirosDoContato", () => ({ ContactScripts: () => null }));
+vi.mock("@/components/contacts/ContactScripts", () => ({ ContactScripts: () => null }));
 
 import { InboxLayout } from "@/components/inbox/InboxLayout";
 

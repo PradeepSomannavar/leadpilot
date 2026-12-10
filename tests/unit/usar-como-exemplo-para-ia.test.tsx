@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/lib/api/client";
-import { exampleConversation } from "@/components/inbox/__fixtures__/conversa";
+import { exampleConversation } from "@/components/inbox/__fixtures__/conversation";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 import type { ConversationsFilters } from "@/hooks/inbox/useConversationsRealtime";
 

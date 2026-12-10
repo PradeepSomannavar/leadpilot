@@ -11,12 +11,12 @@ vi.mock("sonner", () => ({
   },
 }));
 
-import { NewMaterialDialog } from "@/components/ai/NovoMaterialDialog";
+import { NewMaterialDialog } from "@/components/ai/NewMaterialDialog";
 import { KnowledgeSourceCard } from "@/components/ai/KnowledgeSourceCard";
 import {
   KnowledgeKey,
   type KeyState,
-} from "@/components/ai/ChaveDeConhecimento";
+} from "@/components/ai/KnowledgeKey";
 import type { SourceRow } from "@/hooks/ai/useKnowledgeSources";
 
 const CONTENT = [

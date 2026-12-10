@@ -81,7 +81,7 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 import { RuleEditor } from "@/app/app/webhooks/_components/RuleEditor";
-import { TriggerPanel } from "@/app/app/webhooks/automacoes/[id]/_components/PainelDaCaixa";
+import { TriggerPanel } from "@/app/app/webhooks/automacoes/[id]/_components/InboxDashboard";
 import { POST } from "@/app/api/v1/automation-rules/route";
 import { PATCH } from "@/app/api/v1/automation-rules/[id]/route";
 import type { AutomationRuleRow } from "@/hooks/webhooks/useAutomationRules";

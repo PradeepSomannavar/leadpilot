@@ -83,7 +83,7 @@
     {
       "id": "exportar",
       "lane": "saida",
-      "label": "course/exportar-capturas.ts",
+      "label": "course/export-capturas.ts",
       "sublabel": "Conjunto completo validado e preparado no repositório do site",
       "type": "lib",
       "dot": "blue"

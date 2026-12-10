@@ -23,8 +23,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { TagChip } from "@/components/tags/ChipDeEtiqueta";
-import { TagDot } from "@/components/tags/PontoDaEtiqueta";
+import { TagChip } from "@/components/tags/TagChip";
+import { TagDot } from "@/components/tags/TagPoint";
 import { channelLabel, useChannelSessions } from "@/hooks/channels/useChannelSessions";
 import {
   type LabelMode,
@@ -37,7 +37,7 @@ import { useConversationTagVocabulary } from "@/hooks/inbox/useConversationTags"
 import { useConversationCounts } from "@/hooks/inbox/useConversationCounts";
 import { useAfterMount } from "@/hooks/ui/useDepoisDeMontar";
 import { roleAtLeast, type Role, type VisibilityMode } from "@/lib/auth/types";
-import { AttendantPicker } from "@/components/inbox/SeletorDeAtendente";
+import { AttendantPicker } from "@/components/inbox/AttendantPicker";
 import type { Sector } from "@/hooks/team/useSectors";
 
 export type InboxTab = "unassigned" | "mine" | "all" | "closed" | "archived" | "ai";

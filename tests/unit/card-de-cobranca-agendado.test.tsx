@@ -10,7 +10,7 @@ vi.mock("sonner", () => ({ toast: { success: h.sucesso, error: vi.fn() } }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { post: vi.fn(), patch: h.patch, delete: vi.fn() } }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 
-import { BillingCard } from "@/components/admin/tenants/CardDeCobranca";
+import { BillingCard } from "@/components/admin/tenants/BillingCard";
 
 const ORG = "17171717-0000-4000-8000-000000000001";
 const BASIC = { id: "plano-a", nome: "Básico", arquivado_em: null };

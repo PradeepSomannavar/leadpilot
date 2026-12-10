@@ -15,11 +15,11 @@ vi.mock("@/components/connections/ConnectionHealthDot", () => ({
 }));
 
 
-vi.mock("@/components/shell/ContadorDeCasos", () => ({ CaseCounter: () => null }));
-vi.mock("@/components/shell/ContadorDaFila", () => ({ QueueCounter: () => null }));
+vi.mock("@/components/shell/CasesCounter", () => ({ CaseCounter: () => null }));
+vi.mock("@/components/shell/QueueCounter", () => ({ QueueCounter: () => null }));
 
 
-vi.mock("@/components/shell/ContadorDeTarefas", () => ({ TaskCounter: () => null }));
+vi.mock("@/components/shell/TasksCounter", () => ({ TaskCounter: () => null }));
 vi.mock("@/components/shell/VersionFooter", () => ({ VersionFooter: () => null }));
 
 let brandOfInstallation: Branding = {

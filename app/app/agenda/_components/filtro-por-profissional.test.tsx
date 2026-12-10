@@ -2,8 +2,8 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { PeopleFilter } from "@/components/calendar/FiltroDePessoas";
-import type { Person } from "@/components/calendar/tipos";
+import { PeopleFilter } from "@/components/calendar/PeopleFilter";
+import type { Person } from "@/components/calendar/types";
 import { MIN_PEOPLE_LIST_ROLE } from "@/lib/calendar/lista-de-pessoas";
 import { ROLE_RANK } from "@/lib/auth/types";
 

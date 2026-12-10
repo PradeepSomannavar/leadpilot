@@ -36,8 +36,8 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-import { DealContact } from "@/components/kanban/ContatoDoNegocio";
-import { ContactOnCard } from "@/components/kanban/ContatoNoCard";
+import { DealContact } from "@/components/kanban/DealContact";
+import { ContactOnCard } from "@/components/kanban/ContactInCard";
 
 const ROOT = process.cwd();
 const source = (file: string) => readFileSync(join(ROOT, file), "utf8");

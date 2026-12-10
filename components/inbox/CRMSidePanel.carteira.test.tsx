@@ -16,7 +16,7 @@ const scenario = vi.hoisted(() => ({
   patch: vi.fn(),
 }));
 
-vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ RequestTasks: () => null }));
+vi.mock("@/components/inbox/RequestTasks", () => ({ RequestTasks: () => null }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({
     user: { id: "u-eu", role: scenario.papel, support: null, is_platform_admin: false },
@@ -51,7 +51,7 @@ vi.mock("@/hooks/contacts/useContactTagVocabulary", () => ({
 vi.mock("@/hooks/contacts/useUpdateContact", () => ({
   useUpdateContact: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-vi.mock("@/components/contacts/RoteirosDoContato", () => ({ ContactScripts: () => null }));
+vi.mock("@/components/contacts/ContactScripts", () => ({ ContactScripts: () => null }));
 
 import { CRMSidePanel } from "./CRMSidePanel";
 

@@ -11,7 +11,7 @@ import {
 import { DEFAULT_VISIBILITY_MODE, roleAtLeast, type VisibilityMode } from "@/lib/auth/types";
 import { isCustomerByCalendarEnabled, isCustomerBySaleEnabled } from "@/lib/schemas/settings";
 import { AuthProvider } from "@/hooks/auth/AuthProvider";
-import { TagColorsProvider } from "@/components/tags/CoresDasEtiquetas";
+import { TagColorsProvider } from "@/components/tags/TagsColors";
 import { AppShell } from "./_components/AppShell";
 import { OrganizationBrandingStyle } from "./_components/OrganizationBrandStyle";
 import { ExtensionThemeStyle } from "./_components/ExtensionThemeStyle";
@@ -30,9 +30,9 @@ import { isOperating } from "@/lib/organization/operante";
 import {
   ImpersonateBanner,
 } from "@/components/app/ImpersonateBanner";
-import { ConnectionDownBanner } from "@/components/app/ConexaoCaidaBanner";
-import { BillingBand } from "@/components/billing/FaixaDaCobranca";
-import { TopBanners } from "@/components/shell/FaixasDeCima";
+import { ConnectionDownBanner } from "@/components/app/DownConnectionBanner";
+import { BillingBand } from "@/components/billing/BillingBanner";
+import { TopBanners } from "@/components/shell/TopBanners";
 import { billingBand, type BillingBand as Faixa } from "@/lib/billing/faixa";
 import { logger } from "@/lib/logger";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";

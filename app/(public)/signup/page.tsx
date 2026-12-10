@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { SignInWithGoogle } from "@/components/auth/EntrarComGoogle";
+import { SignInWithGoogle } from "@/components/auth/SignInWithGoogle";
 import { SignupForm } from "@/components/auth/SignupForm";
 import { Button } from "@/components/ui/button";
 import { outputBranding } from "@/lib/branding/saida";

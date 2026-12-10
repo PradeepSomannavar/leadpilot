@@ -19,7 +19,7 @@ vi.stubGlobal("window", new Proxy(realWindow, {
   },
 }));
 
-import { OtherOrganizations } from "@/app/onboarding/_components/OutrasOrganizacoes";
+import { OtherOrganizations } from "@/app/onboarding/_components/OtherOrganizations";
 
 afterEach(cleanup);
 afterAll(() => vi.unstubAllGlobals());

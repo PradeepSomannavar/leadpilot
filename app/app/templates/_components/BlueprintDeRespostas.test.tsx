@@ -15,7 +15,7 @@ vi.mock("@/lib/api/client", () => ({ apiClient: { post: h.post } }));
 vi.mock("sonner", () => ({ toast: { success: h.sucesso, warning: h.aviso, error: h.erro } }));
 
 import { ApiError } from "@/lib/api/types";
-import { ExportRepliesButton, ImportRepliesDialog } from "./BlueprintDeRespostas";
+import { ExportRepliesButton, ImportRepliesDialog } from "./RepliesBlueprint";
 
 function comQuery(no: ReactNode) {
   const qc = new QueryClient({ defaultOptions: { mutations: { retry: false } } });

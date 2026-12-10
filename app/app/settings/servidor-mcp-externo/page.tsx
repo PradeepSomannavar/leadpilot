@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/SubScreenHeader";
 import { requireMfaProof, isMfaOutstandingStrict, requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { translate } from "@/lib/i18n/dicionario";
 import {

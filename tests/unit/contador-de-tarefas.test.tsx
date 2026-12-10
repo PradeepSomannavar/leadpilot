@@ -28,7 +28,7 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
-import { TaskCounter } from "@/components/shell/ContadorDeTarefas";
+import { TaskCounter } from "@/components/shell/TasksCounter";
 import { sidebarGroups } from "@/lib/navigation/registry";
 
 function withStatus(...statuses: Array<Task["status"]>): Array<Pick<Task, "id" | "status">> {

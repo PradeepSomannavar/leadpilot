@@ -7,7 +7,7 @@ import { isModuleEnabled } from "@/lib/installation/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
-import { TasksClient } from "./_components/TarefasClient";
+import { TasksClient } from "./_components/TasksClient";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Tasks" };

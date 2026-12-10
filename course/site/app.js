@@ -28,7 +28,7 @@
   }
   function modulo(id) { return D.modulos.filter(function (m) { return m.id === id; })[0]; }
   function licaoDe(m, id) { return m && m.licoes.filter(function (l) { return l.id === id; })[0]; }
-  // a chave leva o módulo: ids de lição se repetem entre módulos (course/licao.ts, chaveDoPasso)
+  // a chave leva o módulo: ids de lição se repetem entre módulos (course/lesson.ts, chaveDoPasso)
   function captura(m, licao, passo) { return D.capturas[m.id + "--" + licao.id + "--" + passo.id]; }
   function tokenDaTela(href) { return "t." + href.slice(1).split("/").join("~"); }
 

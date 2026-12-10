@@ -9,8 +9,8 @@ vi.mock("@/lib/billing/navegar", () => ({ openInBrowser: h.abrir }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: h.showApiError }));
 
 import { ApiError } from "@/lib/api/types";
-import { SubscriptionActions, type ActionProps } from "@/components/billing/AcoesDaAssinatura";
-import { SubscriptionPanel } from "@/components/billing/PainelDaAssinatura";
+import { SubscriptionActions, type ActionProps } from "@/components/billing/SubscriptionActions";
+import { SubscriptionPanel } from "@/components/billing/SubscriptionDashboard";
 import type { DashboardData } from "@/lib/billing/painel";
 
 const PLAN = { id: "plano-a", nome: "Essencial", preco_cents: 4990, moeda: "BRL", intervalo: "mes", max_assentos: null, max_canais: null, teto_ia_usd_cents: null };

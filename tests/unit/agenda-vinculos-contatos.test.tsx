@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GET } from "@/app/api/v1/agenda/vinculos/route";
-import { BookingLink } from "@/components/calendar/VinculoDaMarcacao";
+import { BookingLink } from "@/components/calendar/BookingLink";
 
 const deps = vi.hoisted(() => ({ role: vi.fn(), from: vi.fn() }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: deps.role }));

@@ -5,9 +5,9 @@
 import { useCallback, useMemo, useState } from "react";
 
 import { LeadDossier } from "@/components/kanban/LeadDossier";
-import { RequiredFieldsDialog } from "@/components/kanban/CamposObrigatoriosDialog";
+import { RequiredFieldsDialog } from "@/components/kanban/RequiredFieldsDialog";
 import { LoseLeadDialog } from "@/components/kanban/LoseLeadDialog";
-import { ResumeAsNewDealDialog } from "@/components/kanban/RetomarComoNovoNegocioDialog";
+import { ResumeAsNewDealDialog } from "@/components/kanban/ResumeAsNewDealDialog";
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import {
   useMoveCard,

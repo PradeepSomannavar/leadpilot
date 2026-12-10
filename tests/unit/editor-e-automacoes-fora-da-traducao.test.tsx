@@ -16,7 +16,7 @@ import { NodePalette } from "@/app/app/ai/followups/[id]/_components/NodePalette
 import { ActionConfigForm, defaultActionConfig } from "@/app/app/webhooks/_components/ActionConfigForm";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
-import { VariablePicker } from "@/components/variables/SeletorDeVariavel";
+import { VariablePicker } from "@/components/variables/VariablePicker";
 import { RESOLVERS } from "@/lib/variables/catalogo";
 
 afterEach(cleanup);

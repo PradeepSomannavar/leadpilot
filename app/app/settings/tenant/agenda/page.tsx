@@ -1,4 +1,4 @@
-import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/SubScreenHeader";
 import { calendarTitle } from "@/lib/calendar/apresentacao";
 import { redirect } from "next/navigation";
 

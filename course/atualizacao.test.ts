@@ -4,7 +4,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { planUpdate } from "./atualizacao";
+import { planUpdate } from "./update";
+import { LESSON_FILE_OF_MODULE } from "./lesson";
 
 const temporary: string[] = [];
 const root = process.cwd();
@@ -26,10 +27,10 @@ function fixture() {
     return git("rev-parse", "HEAD");
   };
   git("init", "-q");
-  for (const mod of ["agenda", "inbox"]) write(`course/lessons/${mod}.json`, JSON.stringify({
+  for (const mod of ["agenda", "inbox"]) write(`course/lessons/${LESSON_FILE_OF_MODULE[mod] ?? mod}.json`, JSON.stringify({
     id: mod, tela: `/app/${mod}`, licoes: ["conhecendo", "operando"].map((id) => ({ id, passos: [{ rota: `/app/${mod}` }] })),
   }));
-  write("course/demos/clinicas.json", JSON.stringify({
+  write("course/demos/clinics.json", JSON.stringify({
     id: "clinicas", jornadas: [
       { id: "consulta", montagem: [{ modulo: "agenda", licao: "operando" }] },
       { id: "duvida", montagem: [{ modulo: "inbox", licao: "conhecendo" }] },

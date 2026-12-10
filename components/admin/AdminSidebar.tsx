@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowRight } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
-import { ProductMark } from "@/components/branding/MarcaDoProduto";
+import { ProductMark } from "@/components/branding/ProductBranding";
 import { isProductBranding } from "@/lib/branding";
 import { useInstallationBranding } from "@/lib/branding/contexto";
 import { useT } from "@/hooks/i18n/useT";

@@ -9,10 +9,10 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
 vi.mock("@/components/shell/Sidebar", () => ({ Sidebar: () => null }));
 vi.mock("@/components/shell/TopBar", () => ({ TopBar: () => null }));
-vi.mock("@/components/shell/BarraDeProgressoNavegacao", () => ({
+vi.mock("@/components/shell/ProgressNavigationBar", () => ({
   NavigationProgressBar: () => null,
 }));
-vi.mock("@/components/shell/BarraInferior", () => ({ BottomBar: () => null }));
+vi.mock("@/components/shell/BottomBar", () => ({ BottomBar: () => null }));
 vi.mock("@/hooks/customer-service/useSinalDePresenca", () => ({ usePresenceSignal: () => {} }));
 vi.mock("@/hooks/notifications/useInboundMessageAlerts", () => ({
   useInboundMessageAlerts: () => {},

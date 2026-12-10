@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { SocialNetworksClient } from "./RedesSociaisClient";
+import { SocialNetworksClient } from "./NetworksSocialClient";
 const h = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), remove: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { get: h.get, post: h.post, delete: h.remove } }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));

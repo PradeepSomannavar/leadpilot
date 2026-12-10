@@ -16,7 +16,7 @@ vi.mock("next/link", () => ({
 }));
 vi.mock("sonner", () => ({ toast: { error: toastError, success: vi.fn(), info: vi.fn() } }));
 
-import { ConversationSlot } from "./ConversaSlot";
+import { ConversationSlot } from "./ConversationSlot";
 
 const fetchMock = vi.fn();
 

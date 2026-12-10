@@ -12,7 +12,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
-import { LanguagePicker } from "@/components/shell/SeletorDeIdioma";
+import { LanguagePicker } from "@/components/shell/LanguagePicker";
 import { VISIBLE_LANGUAGES } from "@/lib/i18n/registro";
 import { useT } from "@/hooks/i18n/useT";
 import Link from "next/link";

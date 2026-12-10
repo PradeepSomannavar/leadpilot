@@ -10,7 +10,7 @@ const LAYOUT = "app/app/layout.tsx";
 
 const PIECES = [
   "components/voice/ActiveCallPanel.tsx",
-  "components/shell/BarraInferior.tsx",
+  "components/shell/BottomBar.tsx",
 ] as const;
 
 

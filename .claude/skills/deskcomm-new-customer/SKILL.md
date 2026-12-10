@@ -17,7 +17,7 @@ user requested exactly this in repository discussion #673.
 ## How to work
 
 - **Conduct intake before configuring anything.** You do not know the user's business; they do.
-  Ask one question at a time, based on what the system requires (`references/triagem.md`).
+  Ask one question at a time, based on what the system requires (`references/triage.md`).
 - **Prepare the package as text, then apply it through the UI.** Some product guardrails are only
   enforced through the UI (audit, validated publishing, knowledge-base indexing). Do not create
   anything with SQL — the engine reads the agent's **published version**, not the table. Direct
@@ -27,7 +27,7 @@ user requested exactly this in repository discussion #673.
   must come from the user or their documents. Turn anything undocumented into a question, not an assumption.
 - **Do not repeat in the prompt what the engine already enforces.** Introducing itself as an
   assistant, not inventing prices, respecting STOP, sending-hour limits, and promises without an
-  open case are all mechanical guardrails (`references/prompt-do-agente.md`). Repeating them in the
+  open case are all mechanical guardrails (`references/prompt-agent.md`). Repeating them in the
   prompt wastes context and leaks internal vocabulary.
 - **Publishing is a human action.** Leave everything as a draft, test with the Testar button
   (which runs the real engine in sandbox mode), and show what the agent would reply. The user clicks
@@ -46,7 +46,7 @@ use the generic package and adapt it during intake.
 
 ## Step 1 — intake
 
-`references/triagem.md` lists everything the system requires and why, grouped by: business (name,
+`references/triage.md` lists everything the system requires and why, grouped by: business (name,
 what it does, time zone), channel (number, service hours), AI (provider, OpenAI key for audio and
 the knowledge base), pipeline (stages with one "won" and one "lost", vocabulary), agents (one or
 more; tone, what they can promise, when to hand off to a human), router (only with two or more
@@ -59,9 +59,9 @@ implementation document and the source for content pasted into the screens.
 
 ## Step 2 — build the niche package
 
-Start with the niche package in `references/nichos.md` (pipeline, vocabulary, prompt template,
+Start with the niche package in `references/niches.md` (pipeline, vocabulary, prompt template,
 router intents, follow-ups, FAQ questions, memory entries, capabilities) and fill it in using the
-intake answers. Follow the structure in `references/prompt-do-agente.md`: identity, what the
+intake answers. Follow the structure in `references/prompt-agent.md`: identity, what the
 business does, diagnosis before offering, qualification, situations and responses, limits, style,
 and when to call a person. Never name a tool or say "send everything you don't know to Manager
 Fulano" — that makes the model stop using the calendar.
@@ -87,7 +87,7 @@ what they do, see `references/pela-tela.md`.
    (bundles; critical ones individually), human handoff keywords, and cases. Save as a draft.
 8. **Testar** — the button runs the real engine in sandbox mode with one message. Review the text,
    attempted actions, and guardrails that blocked the response. A five-message test script for each
-   niche is in `references/nichos.md`.
+   niche is in `references/niches.md`.
 9. **Publicar** — the user clicks. Only afterward, set up **IA › Roteadores** (two or more agents
    on the same number: intents with descriptions and examples, fallback), **IA › Memória** (house
    rules), **IA › Skills** (install `agendamento` and `objecao-preco` for customization),

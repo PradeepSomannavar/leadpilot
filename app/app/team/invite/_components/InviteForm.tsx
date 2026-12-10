@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/select";
 import { ROLES, type Role } from "@/lib/schemas/team";
 import { roleLabel } from "@/lib/auth/types";
-import { describeFailureReason } from "./motivo-da-falha";
+import { describeFailureReason } from "./failure-reason";
 import { ApiError } from "@/lib/api/types";
 
 interface ResultState {

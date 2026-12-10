@@ -25,7 +25,7 @@ vi.mock("@/components/auth/LoginForm", () => ({
   ),
 }));
 vi.mock("@/components/auth/SignupForm", () => ({ SignupForm: () => null }));
-vi.mock("@/components/auth/EntrarComGoogle", () => ({ SignInWithGoogle: () => null }));
+vi.mock("@/components/auth/SignInWithGoogle", () => ({ SignInWithGoogle: () => null }));
 vi.mock("@/app/team/accept-invite/[token]/AcceptInviteForm", () => ({
   AcceptInviteForm: () => null,
 }));

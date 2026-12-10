@@ -106,7 +106,7 @@ quando a classe `connected` existir.
 
 ### 2.2 Screens
 
-**There is (1a):** a panel on the contact card (`components/modules/FichasDoModulo.tsx`, mounted on
+**There is (1a):** a panel on the contact card (`components/modules/ModuleRecords.tsx`, mounted on
 `app/app/contacts/[id]/_client.tsx`), which lists the module records for that contact. He is just
 designed where there is data from the company itself — panel without any form does not appear. The module does not
 declares no screen for this: it's the host who decides.

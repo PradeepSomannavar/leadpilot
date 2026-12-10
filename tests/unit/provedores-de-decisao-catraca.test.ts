@@ -173,7 +173,7 @@ describe("only the KEY surfaces require union", () => {
 
   it("the screens that choose conversation model derive from PROVIDERS", () => {
     for (const path of [
-      "app/onboarding/setup-ai/_inteligencia.tsx",
+      "app/onboarding/setup-ai/_intelligence.tsx",
       "app/app/ai/agents/[id]/_components/AgentForm.tsx",
       "app/actions/onboarding/aiKey.ts",
     ]) {

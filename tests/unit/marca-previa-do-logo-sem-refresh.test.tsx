@@ -6,7 +6,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: refreshMock }) 
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-import { LogoField } from "@/components/branding/CampoDeLogo";
+import { LogoField } from "@/components/branding/LogoField";
 
 const URL_SUBIDA =
   "http://127.0.0.1:54321/storage/v1/object/public/brand-logos/platform/4f9c10de.png";

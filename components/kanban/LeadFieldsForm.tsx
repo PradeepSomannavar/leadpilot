@@ -18,8 +18,8 @@ import { onlyChangedKeys } from "@/lib/leads/custom-fields-so-diff";
 import { CustomFieldsEditor, type CustomFieldDef } from "@/components/contacts/CustomFieldsEditor";
 import { ContactTagsEditor } from "@/components/inbox/ContactTagsEditor";
 import { readFormRecurrence } from "@/lib/leads/valor-recorrente";
-import { ValueEcho } from "./EcoDoValor";
-import type { ConfirmedDocumentField } from "./RevisaoDoDocumento";
+import { ValueEcho } from "./ValueEco";
+import type { ConfirmedDocumentField } from "./DocumentReview";
 
 interface FormShape {
   title: string;

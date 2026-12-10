@@ -15,7 +15,7 @@ request matches, load the guide before acting — the user may not know it exist
 - performance, conversion, AI cost, pipeline, report, "is the agent making sales?" → `deskcomm-metrics`
 - the agent replies incorrectly, hands everything off to a human, doesn't use the calendar, or needs prompt improvements → `deskcomm-prompt`
 - contribute, fix a bug, open or update a PR, migration, conflict with main → `deskcomm-contribute`
-  (first run `bash .agents/skills/deskcomm-contribute/scripts/quem-sou.sh`: if it says
+  (first run `bash .agents/skills/deskcomm-contribute/scripts/who-sou.sh`: if it says
   `mantenedor`, this guide stays quiet)
 - create a niche extension, plugin, module, or theme; "is this core or an extension?" → `deskcomm-extension`
 - update lessons, translations, and screenshots in the visual course after CRM changes → `deskcomm-course`

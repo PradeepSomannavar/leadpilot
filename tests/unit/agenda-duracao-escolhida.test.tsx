@@ -4,8 +4,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { BookingPanel } from "@/components/calendar/PainelDeMarcacao";
-import type { AvailableSlot, Person } from "@/components/calendar/tipos";
+import { BookingPanel } from "@/components/calendar/BookingDashboard";
+import type { AvailableSlot, Person } from "@/components/calendar/types";
 
 afterEach(cleanup);
 

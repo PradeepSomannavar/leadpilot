@@ -111,7 +111,7 @@ vi.mock("@hello-pangea/dnd", () => ({
 import { GET as GET_DA_LISTA } from "@/app/api/v1/message-templates/route";
 import { DELETE, PATCH } from "@/app/api/v1/message-templates/[id]/route";
 import { TemplatesClient } from "@/app/app/templates/_components/TemplatesClient";
-import { ToolsBar } from "@/components/inbox/composer/BarraDeRecursos";
+import { ToolsBar } from "@/components/inbox/composer/FeaturesBar";
 import type { MessageTemplate } from "@/hooks/inbox/useMessageTemplates";
 import { barFeatures, type Feature } from "@/lib/inbox/recursos";
 import { readSavedQuickReply } from "@/lib/inbox/resposta-rapida";

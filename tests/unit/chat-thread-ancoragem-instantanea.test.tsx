@@ -40,7 +40,7 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useDateLocale: () => undefined }));
 vi.mock("@/components/inbox/MessageBubble", () => ({ MessageBubble: () => <div /> }));
 vi.mock("@/components/inbox/NoteCard", () => ({ NoteCard: () => null }));
-vi.mock("@/components/inbox/PassagemCard", () => ({ ConversationHandoffCard: () => null }));
+vi.mock("@/components/inbox/HandoffCard", () => ({ ConversationHandoffCard: () => null }));
 
 import { ChatThread } from "@/components/inbox/ChatThread";
 

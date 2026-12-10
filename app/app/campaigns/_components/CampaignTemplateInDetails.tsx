@@ -3,7 +3,7 @@
  * An official campaign's template details: which template, its category,
  * each variable's source and the preview. Read-only — changes belong in draft editing.
  */
-import { TemplatePreview } from "@/components/channels/PreviaDoModelo";
+import { TemplatePreview } from "@/components/channels/TemplatePreview";
 import { useCampaignTemplates, type CampaignDetails } from "@/hooks/campaigns/useCampanhas";
 import { useT } from "@/hooks/i18n/useT";
 

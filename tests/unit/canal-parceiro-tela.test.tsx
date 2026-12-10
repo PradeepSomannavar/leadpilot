@@ -23,7 +23,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => paramsOfUrl,
 }));
 
-import { PartnerChannelClient } from "@/components/connections/CanalParceiroClient";
+import { PartnerChannelClient } from "@/components/connections/PartnerChannelClient";
 
 const desconectado = {
   data: {

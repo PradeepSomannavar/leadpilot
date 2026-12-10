@@ -94,7 +94,7 @@
   "baseline_scope": "baseline_sha256 identifica somente a execução UI no head0a5238538.",
   "component_ui_blobs_equal_after_integration": [
     {
-      "path": "components/kanban/RevisaoDoDocumento.tsx",
+      "path": "components/kanban/DocumentReview.tsx",
       "ui_source_blob": "acd89f9036c2690802db3ccae54575f05abdc3a4",
       "integrated_index_blob": "acd89f9036c2690802db3ccae54575f05abdc3a4"
     },

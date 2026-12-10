@@ -1,4 +1,4 @@
-import { demoText as demo } from "../espanhol-demonstracao";
+import { demoText as demo } from "../spanish-demo";
 import { type Context, conversationId, timeAgo, assertNoError } from "../semear-demonstracao";
 
 const noticeId = (n: number) => `f1d00001-0000-4000-8000-${String(n).padStart(12, "0")}`;

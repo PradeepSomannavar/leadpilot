@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { apiClient } from "@/lib/api/client";
 
-import type { Appointment } from "@/components/calendar/tipos";
+import type { Appointment } from "@/components/calendar/types";
 
 interface ListedAppointment {
   revision?:number;

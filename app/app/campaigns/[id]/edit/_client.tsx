@@ -18,8 +18,8 @@ import {
 import { channelLabel, useChannelSessions } from "@/hooks/channels/useChannelSessions";
 import { useT } from "@/hooks/i18n/useT";
 import { usePublishedAgents, useStages, usePipelines } from "@/hooks/campaigns/useDestinoDaCampanha";
-import { PreviewWithValues } from "@/components/variables/PreviaComValores";
-import { VariablePicker } from "@/components/variables/SeletorDeVariavel";
+import { PreviewWithValues } from "@/components/variables/PreviewWithValues";
+import { VariablePicker } from "@/components/variables/VariablePicker";
 
 import {
   CampaignTemplate,

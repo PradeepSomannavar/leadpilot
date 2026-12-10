@@ -890,7 +890,7 @@ new roofing over old roofing and this is called repair.
 **Commit BEFORE sabotage.** `git checkout -- <arquivo>` restores to the **HEAD**, not the
 state before the sabotage. If the fix is not yet committed, it comes back together — and the
 symptom is treacherous, because the test **passes** again. It cost to repair
-`components/calendar/GradeDaAgenda.tsx`: sabotage proved exactly what it should (1 red,
+`components/calendar/CalendarGrade.tsx`: sabotage proved exactly what it should (1 red,
 naming `:710`) and the restore undid the work it was validating. The control that
 report at the time is `numstat` before `checkout`:
 

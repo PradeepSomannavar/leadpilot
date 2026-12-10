@@ -21,7 +21,7 @@ vi.mock("@/lib/api/client", () => ({ apiClient: { get: vi.fn(), post: vi.fn() } 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLanguageTag: () => "pt-BR" }));
 
-import { PartnerTemplatesClient } from "@/components/connections/TemplatesParceiroClient";
+import { PartnerTemplatesClient } from "@/components/connections/TemplatesPartnerClient";
 
 describe("partner models: what number are they", () => {
   it("⭐ the partner tab shows the connection number next to the phrase", () => {

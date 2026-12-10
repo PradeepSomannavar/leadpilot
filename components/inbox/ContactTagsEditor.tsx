@@ -1,11 +1,11 @@
 "use client";
 import { useState, Fragment } from "react";
 import { useT } from "@/hooks/i18n/useT";
-import { TagChip } from "@/components/tags/ChipDeEtiqueta";
-import { TagDot } from "@/components/tags/PontoDaEtiqueta";
-import { TagColorPicker } from "@/components/tags/SeletorDeCorDaEtiqueta";
-import { NewTagDialog } from "@/components/tags/DialogoDeNovaEtiqueta";
-import { useTagColors } from "@/components/tags/CoresDasEtiquetas";
+import { TagChip } from "@/components/tags/TagChip";
+import { TagDot } from "@/components/tags/TagPoint";
+import { TagColorPicker } from "@/components/tags/TagColorPicker";
+import { NewTagDialog } from "@/components/tags/NewTagDialog";
+import { useTagColors } from "@/components/tags/TagsColors";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { X, Plus } from "@/lib/ui/icons";

@@ -51,7 +51,7 @@ contracts, or the delivery chain depend on it → it belongs in the core.
 
 More examples for both sides, the "both" destination, and what to do when the criteria point to an
 extension but the tool does not yet exist:
-[`references/decidir-nucleo-ou-extensao.md`](references/decidir-nucleo-ou-extensao.md).
+[`references/decide-nucleo-ou-extension.md`](references/decide-nucleo-ou-extension.md).
 
 ## Step 2 — what an extension can do today
 
@@ -80,7 +80,7 @@ If your idea requires anything in this table, **stop here** and go to Step 6.
 
 ## Step 3 — write the package
 
-Start with the valid example: [`references/pacote-de-exemplo.json`](references/pacote-de-exemplo.json)
+Start with the valid example: [`references/example-package.json`](references/example-package.json)
 — a clinic playbook with two cards that uses **two** entry points (Conversations and Calendar).
 Copy it, replace the text and slugs, then validate.
 
@@ -111,10 +111,10 @@ The three most common reasons a package is rejected:
    Check the host: `grep -n "HOST_API_VERSION =" lib/extensions/manifest.ts`.
 
 For field-by-field requirements, limits, and localized text format, see
-[`references/contrato-do-pacote.md`](references/contrato-do-pacote.md). For an annotated example
+[`references/package-contract.md`](references/package-contract.md). For an annotated example
 explaining what is your choice and what is required, see
-[`references/exemplo-comentado.md`](references/exemplo-comentado.md). If the parser rejects a
-package without explaining why, see [`references/erros-do-pacote.md`](references/erros-do-pacote.md).
+[`references/example-annotated.md`](references/example-annotated.md). If the parser rejects a
+package without explaining why, see [`references/package-errors.md`](references/package-errors.md).
 
 ## Step 4 — validate before submitting
 
@@ -128,7 +128,7 @@ bytes. Exits with 1 when rejected.
 
 Passing this check is the minimum: the schema does not judge whether a card is useful enough to
 install. The next steps — a local test catalog and UI proof — are in
-[`references/testar-local.md`](references/testar-local.md), including the measured caveat about the
+[`references/test-local.md`](references/test-local.md), including the measured caveat about the
 test lab, which carries its own copy of the rules and may lag behind the contract.
 
 ## Step 5 — submit
@@ -144,7 +144,7 @@ opens and why, validator output (command and result, not a conclusion), the decl
 the `deskcomm-contribute` skill; load it before opening the PR.
 
 What review checks, in order, and what happens after publication (no source can silently disable
-an extension on a VPS): [`references/enviar-e-revisao.md`](references/enviar-e-revisao.md).
+an extension on a VPS): [`references/send-and-review.md`](references/send-and-review.md).
 
 **Using it on your own installation requires nobody's permission** — your package, your catalog,
 admitted through the UI. A PR is only needed to join the official catalog.

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
 import { chunkText, computeContentHash } from "../../lib/ai/rag/chunker";
-import { demoText as demo } from "../espanhol-demonstracao";
+import { demoText as demo } from "../spanish-demo";
 import { type Context, timeAgo, assertNoError } from "../semear-demonstracao";
 
 const BUCKET = "ai-policy";

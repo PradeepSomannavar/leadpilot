@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 import type { ConditionRow } from "@/lib/automation/desenho-da-regra";
-import type { DisplayData } from "./CaixaDaAutomacao";
+import type { DisplayData } from "./AutomationInbox";
 
 vi.mock("@xyflow/react", () => ({
   Handle: () => null,
@@ -22,8 +22,8 @@ window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
 window.HTMLElement.prototype.setPointerCapture = vi.fn();
 window.HTMLElement.prototype.releasePointerCapture = vi.fn();
 
-import { AutomationBox } from "./CaixaDaAutomacao";
-import { ConditionsPanel } from "./PainelDaCaixa";
+import { AutomationBox } from "./AutomationInbox";
+import { ConditionsPanel } from "./InboxDashboard";
 
 const EVENTO = "lead.created";
 /** Campo curado do gatilho (`CURATED_FIELDS["lead.created"]`): rótulo conhecido. */

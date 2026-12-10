@@ -26,7 +26,7 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-import { FeaturedProposalNotice } from "./AvisoDePropostaEmDestaque";
+import { FeaturedProposalNotice } from "./NoticeOfProposalInHighlight";
 
 const OLD: AgentInboxItem = {
   id: "antigo-1",

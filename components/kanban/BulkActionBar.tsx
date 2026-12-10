@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { useT } from "@/hooks/i18n/useT";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { TagDot } from "@/components/tags/PontoDaEtiqueta";
+import { TagDot } from "@/components/tags/TagPoint";
 import {
   DropdownMenu,
   DropdownMenuContent,

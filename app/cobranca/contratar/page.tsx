@@ -21,7 +21,7 @@ import { formatCents } from "@/lib/money";
 import { isOperating } from "@/lib/organization/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { BillingProvider } from "@/lib/billing/vocabulario";
-import { ContinuePayment } from "@/components/billing/ContinuarPagamento";
+import { ContinuePayment } from "@/components/billing/ContinuePayment";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Continue subscribing" };

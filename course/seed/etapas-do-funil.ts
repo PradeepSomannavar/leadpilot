@@ -1,5 +1,5 @@
 import { type Context, requireValue, assertNoError } from "../semear-demonstracao";
-import { demoText as demo } from "../espanhol-demonstracao";
+import { demoText as demo } from "../spanish-demo";
 
 const id = (block: string, n: number) => `d111${block}-0000-4000-8000-${String(n).padStart(12, "0")}`;
 export const PILATES_PIPELINE = id("0000", 1);

@@ -26,7 +26,7 @@ vi.mock("@/lib/api/client", () => ({
   },
 }));
 
-import { PauseSchedule, wallTimeToInstant } from "./AgendaDePausa";
+import { PauseSchedule, wallTimeToInstant } from "./PauseSchedule";
 
 const STORE = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const WITHOUT_NAME = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";

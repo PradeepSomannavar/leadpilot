@@ -18,7 +18,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), message: v
 vi.mock("@/app/actions/onboarding/aiKey", () => ({ saveAiKey: vi.fn() }));
 
 import { AgentForm, initialProvider } from "@/app/app/ai/agents/[id]/_components/AgentForm";
-import { AiKeySetup } from "@/app/onboarding/setup-ai/_inteligencia";
+import { AiKeySetup } from "@/app/onboarding/setup-ai/_intelligence";
 import { PROVIDER_IDS, SUBSCRIPTION_PROVIDER } from "@/lib/ai/points/provedores";
 
 const LABEL = "OpenAI through the subscription (ChatGPT)";

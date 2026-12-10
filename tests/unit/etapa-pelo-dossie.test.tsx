@@ -43,7 +43,7 @@ vi.mock("@/components/kanban/LeadDossier", () => ({
   ),
 }));
 
-import { DossierStage } from "@/components/kanban/EtapaNoDossie";
+import { DossierStage } from "@/components/kanban/StageInDossier";
 import { KanbanBoard } from "@/components/kanban/KanbanBoard";
 
 

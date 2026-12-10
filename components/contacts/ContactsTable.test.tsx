@@ -14,7 +14,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useActiveOrg: () => ({ country: "BR", cliente_pela_agenda: false }),
 }));
-vi.mock("@/components/channels/SeletorDeCanalParaConversa", () => ({
+vi.mock("@/components/channels/ChannelPickerForConversation", () => ({
   useNewConversationWithChannelChoice: () => ({
     iniciarConversa: vi.fn(),
     abrindo: false,

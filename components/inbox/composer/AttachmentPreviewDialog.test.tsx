@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
 import { AttachmentPreviewDialog } from "./AttachmentPreviewDialog";
-import { attachmentSupportsCaption, captionIndex } from "@/components/inbox/media/legenda-do-anexo";
+import { attachmentSupportsCaption, captionIndex } from "@/components/inbox/media/attachment-legenda";
 
 const fileLocal = (nameLocal: string, typeLocal: string) =>
   new File([new Uint8Array([1, 2, 3])], nameLocal, { type: typeLocal });

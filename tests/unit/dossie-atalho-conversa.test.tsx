@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { DossierConversation } from "@/components/kanban/ConversaNoDossie";
+import { DossierConversation } from "@/components/kanban/ConversationInDossier";
 
 vi.mock("next/link", () => ({
   default: ({ href, children, ...p }: { href: string; children: React.ReactNode }) => (

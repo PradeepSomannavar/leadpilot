@@ -3,7 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { redirect } from "next/navigation";
-import { SignInWithGoogle } from "@/components/auth/EntrarComGoogle";
+import { SignInWithGoogle } from "@/components/auth/SignInWithGoogle";
 import { audit } from "@/lib/audit";
 import { createGoogleSignInClient } from "@/lib/supabase/server";
 

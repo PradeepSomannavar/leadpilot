@@ -1,5 +1,5 @@
 import { type Context, contactId, requireValue, assertNoError } from "../semear-demonstracao";
-import { demoText as demo } from "../espanhol-demonstracao";
+import { demoText as demo } from "../spanish-demo";
 
 const dealId = (n: number) => `f1000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const newContactId = (n: number) => `f2000000-0000-4000-8000-${String(n).padStart(12, "0")}`;

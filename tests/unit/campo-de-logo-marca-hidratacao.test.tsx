@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
-import { LogoField } from "@/components/branding/CampoDeLogo";
+import { LogoField } from "@/components/branding/LogoField";
 
 describe("the logo field announces that it has hydrated", () => {
   it("After assembling, the wrapper has data-hydrated", () => {

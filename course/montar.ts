@@ -3,10 +3,10 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { FOOTER_GROUP, NAV_CATALOG, NAV_GROUPS } from "../lib/navigation/catalogo";
-import { Module, stepKey } from "./licao";
-import { Niche, validateJourneys } from "./jornada";
+import { Module, stepKey } from "./lesson";
+import { Niche, validateJourneys } from "./working-hours";
 import { adminMenu } from "./menu-do-admin";
-import { outputDirectory } from "./configuracao";
+import { outputDirectory } from "./settings";
 
 const ROOT = path.dirname(new URL(import.meta.url).pathname);
 const OUTPUT = outputDirectory();
@@ -33,7 +33,7 @@ for (const m of modules) {
 
 const captureFile = path.join(OUTPUT, "capturas.json");
 if (!existsSync(captureFile))
-  throw new Error("falta curso/saida/capturas.json — rode course/capturar.ts antes");
+  throw new Error("falta curso/saida/capturas.json — rode course/capture.ts antes");
 const {
   largura: width,
   altura: height,

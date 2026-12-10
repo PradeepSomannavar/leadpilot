@@ -68,7 +68,7 @@ vi.mock("@/lib/channels/templates-fonte", () => ({
   templateRoute: () => "/api/v1/channels/templates",
 }));
 
-import { ClosedWindowNotice } from "./JanelaFechadaAviso";
+import { ClosedWindowNotice } from "./ClosedWindowNotice";
 
 function mount() {
   return render(

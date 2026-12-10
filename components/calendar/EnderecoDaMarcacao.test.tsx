@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { useState, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { BookingLocation } from "./EnderecoDaMarcacao";
+import { BookingLocation } from "./BookingAddress";
 
 const get = vi.fn();
 const post = vi.fn();

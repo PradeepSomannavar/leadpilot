@@ -471,7 +471,7 @@
       "lane": "humano",
       "col": 6,
       "type": "ui",
-      "label": "components/inbox/PassagemCard.tsx",
+      "label": "components/inbox/HandoffCard.tsx",
       "sublabel": "o cartao DENTRO do fio, acima do composer: motivo em portugues, o que a IA tentou, a fala LITERAL do cliente e se ele foi avisado"
     },
     {

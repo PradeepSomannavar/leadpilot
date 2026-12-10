@@ -19,7 +19,7 @@ import { AudioRecorder } from "@/components/inbox/composer/AudioRecorder";
 import { ReplyReviewPanel } from "@/components/inbox/composer/ReplyReviewPanel";
 import { DraftReplyButton } from "@/components/inbox/composer/DraftReplyButton";
 import { EmojiButton } from "@/components/inbox/composer/EmojiButton";
-import { attachmentSupportsCaption, captionIndex } from "@/components/inbox/media/legenda-do-anexo";
+import { attachmentSupportsCaption, captionIndex } from "@/components/inbox/media/attachment-legenda";
 import {
   MentionMenu,
   mentionOptions,
@@ -59,11 +59,11 @@ import {
 } from "@/lib/notifications/mentions";
 import { cn } from "@/lib/utils";
 import { resolveSharedContact } from "@/lib/messaging/contact-card";
-import { ToolsBar } from "@/components/inbox/composer/BarraDeRecursos";
+import { ToolsBar } from "@/components/inbox/composer/FeaturesBar";
 import { type Feature } from "@/lib/inbox/recursos";
 import { readSavedQuickReply } from "@/lib/inbox/resposta-rapida";
 import type { Message } from "@/lib/types/messaging";
-import { ScheduledMessagesButton } from "./MensagensAgendadas";
+import { ScheduledMessagesButton } from "./ScheduledMessages";
 
 export interface ComposerHandle {
   focus: () => void;

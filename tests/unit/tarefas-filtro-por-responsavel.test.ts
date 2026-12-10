@@ -103,7 +103,7 @@ describe("the screen filter → the route parameter", () => {
   });
 
   it("the screen uses the filter and sends it to the route (the wire that disappears without noise)", () => {
-    const screen = readFileSync("app/app/tasks/_components/TarefasClient.tsx", "utf8");
+    const screen = readFileSync("app/app/tasks/_components/TasksClient.tsx", "utf8");
     expect(screen).toMatch(/assigned_to: assigneeFromFilter\(responsavel\)/);
     expect(screen).toMatch(/aria-label=\{t\("Responsável"\)\}/);
     const hook = readFileSync("hooks/tasks/useTasks.ts", "utf8");

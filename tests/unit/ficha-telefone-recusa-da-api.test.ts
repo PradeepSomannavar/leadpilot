@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { errorMessage } from "@/components/contacts/TelefonesDaFicha";
+import { errorMessage } from "@/components/contacts/RecordPhones";
 import { ApiError } from "@/lib/api/types";
 import { translate } from "@/lib/i18n/dicionario";
 import { countryProfile } from "@/lib/legal/perfil-do-pais";

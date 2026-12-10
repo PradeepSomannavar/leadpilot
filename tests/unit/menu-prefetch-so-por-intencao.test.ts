@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 const FILES_MENU = [
   "components/shell/Sidebar.tsx",
-  "components/shell/BarraInferior.tsx",
+  "components/shell/BottomBar.tsx",
 ];
 
 function source(relativo: string): string {

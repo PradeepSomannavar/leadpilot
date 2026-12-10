@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 
 import type { ScheduleClosure } from "@/lib/calendar/fechamentos-na-grade";
 
-import { CalendarGrid } from "./GradeDaAgenda";
-import type { Appointment, Person } from "./tipos";
+import { CalendarGrid } from "./CalendarGrade";
+import type { Appointment, Person } from "./types";
 
 const SP = "America/Sao_Paulo";
 const QUARTA = new Date("2026-11-04T12:00:00-03:00");

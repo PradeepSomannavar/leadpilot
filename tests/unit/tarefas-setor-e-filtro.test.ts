@@ -128,7 +128,7 @@ describe("GET /api/v1/tasks?contact_id= — the conversation panel search (#4630
 
 describe("the Tasks screen respects the module being turned off", () => {
   it("only the Tasks screen asks for sectors, with the module turned on; the roster (agent+) only for those who edit", () => {
-    const screen = readFileSync("app/app/tasks/_components/TarefasClient.tsx", "utf8");
+    const screen = readFileSync("app/app/tasks/_components/TasksClient.tsx", "utf8");
     expect(screen).toMatch(/useSectors\(setoresLigados\)/);
     expect(screen).toMatch(/useAttendants\(setoresLigados && podeEditar\)/);
     expect(screen).toMatch(/setoresLigados = false/);
@@ -137,8 +137,8 @@ describe("the Tasks screen respects the module being turned off", () => {
 
 
     for (const file of [
-      "app/app/tasks/_components/ListaDeTarefas.tsx",
-      "app/app/tasks/_components/QuadroDeTarefas.tsx",
+      "app/app/tasks/_components/TaskList.tsx",
+      "app/app/tasks/_components/TaskBoard.tsx",
     ]) {
       const source = readFileSync(file, "utf8");
       expect(source, file).not.toMatch(/useSectors\(|useAttendants\(/);
@@ -147,7 +147,7 @@ describe("the Tasks screen respects the module being turned off", () => {
   });
 
   it("the screen sends the chosen sector for the route", () => {
-    const screen = readFileSync("app/app/tasks/_components/TarefasClient.tsx", "utf8");
+    const screen = readFileSync("app/app/tasks/_components/TasksClient.tsx", "utf8");
     expect(screen).toMatch(/sector_id: setor === "todos" \? undefined : setor/);
     const hook = readFileSync("hooks/tasks/useTasks.ts", "utf8");
     expect(hook).toMatch(/params\.set\("sector_id", filtros\.sector_id\)/);

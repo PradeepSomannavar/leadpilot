@@ -1,8 +1,8 @@
-// components/kanban/PropostasDoNegocio.test.tsx
+// components/kanban/DealProposals.test.tsx
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { DealProposals } from "./PropostasDoNegocio";
+import { DealProposals } from "./DealProposals";
 import { apiClient } from "@/lib/api/client";
 
 vi.mock("@/lib/api/client");

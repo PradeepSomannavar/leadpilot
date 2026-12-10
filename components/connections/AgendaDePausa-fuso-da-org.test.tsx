@@ -19,7 +19,7 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
 import { makeQueryClient } from "@/lib/query/client";
 
-import { PauseSchedule } from "./AgendaDePausa";
+import { PauseSchedule } from "./PauseSchedule";
 
 beforeAll(() => {
   Element.prototype.hasPointerCapture ??= () => false;

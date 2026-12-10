@@ -27,7 +27,7 @@ vi.mock("@/lib/auth/ir-ao-desafio-de-mfa", () => ({ goToMfaChallenge: vi.fn() })
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/components/auth/RecoveryCodesPanel", () => ({ RecoveryCodesPanel: () => null }));
 vi.mock("@/components/auth/MfaEnrollModal", () => ({ MfaEnrollModal: () => null }));
-vi.mock("@/components/voice/PainelDeChamadaDeVoz", () => ({ VoiceCallPanel: () => null }));
+vi.mock("@/components/voice/VoiceCallDashboard", () => ({ VoiceCallPanel: () => null }));
 
 const semReload = vi.fn();
 

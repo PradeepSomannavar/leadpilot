@@ -49,11 +49,11 @@ vi.mock("@/hooks/inbox/useEnderecoDaResposta", () => ({
     data: response.endereco ? { data: response.endereco } : undefined,
   }),
 }));
-vi.mock("@/components/inbox/FaixaDaCarteira", () => ({ PortfolioBanner: () => null }));
+vi.mock("@/components/inbox/PortfolioBanner", () => ({ PortfolioBanner: () => null }));
 vi.mock("@/components/inbox/ReassignDialog", () => ({ ReassignDialog: () => null }));
 vi.mock("@/components/inbox/SnoozeButton", () => ({ SnoozeButton: () => null }));
-vi.mock("@/components/inbox/JanelaSelo", () => ({ WindowBadge: () => null }));
-vi.mock("@/components/inbox/ParticipantesDaConversa", () => ({
+vi.mock("@/components/inbox/WindowBadge", () => ({ WindowBadge: () => null }));
+vi.mock("@/components/inbox/ConversationParticipants", () => ({
   ConversationParticipants: () => null,
   InvitationDialog: () => null,
 }));

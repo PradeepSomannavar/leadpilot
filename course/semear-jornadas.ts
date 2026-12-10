@@ -11,8 +11,8 @@ import {
   type Story,
   type Recipe,
 } from "./receitas-jornadas";
-import { demoText, demoTranslation } from "./espanhol-demonstracao";
-import { captureLanguage } from "./configuracao";
+import { demoText, demoTranslation } from "./spanish-demo";
+import { captureLanguage } from "./settings";
 
 export async function testBenchContext(): Promise<Context> {
   const url = requireLocalHttp(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");

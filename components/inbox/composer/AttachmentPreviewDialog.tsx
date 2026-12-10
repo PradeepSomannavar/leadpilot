@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Input } from "@/components/ui/input";
 import { FileText, X } from "@/lib/ui/icons";
 import { formatBytes } from "@/components/inbox/media/media-utils";
-import { attachmentSupportsCaption } from "@/components/inbox/media/legenda-do-anexo";
+import { attachmentSupportsCaption } from "@/components/inbox/media/attachment-legenda";
 
 interface Props {
   files: File[];

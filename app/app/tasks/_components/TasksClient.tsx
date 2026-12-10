@@ -1,0 +1,400 @@
+"use client";
+
+import { useMemo, useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useUser } from "@/hooks/auth/AuthProvider";
+import { useT } from "@/hooks/i18n/useT";
+import { ArrowsClockwise, CalendarBlank, Kanban, ListChecks, Plus } from "@/lib/ui/icons";
+import { cn } from "@/lib/utils";
+import { useTasks } from "@/hooks/tasks/useTasks";
+import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
+import { useAttendants } from "@/hooks/team/useAttendants";
+import { useSectors, type Sector } from "@/hooks/team/useSectors";
+import { assigneeFromFilter, type AssigneeFilter } from "@/lib/tasks/filtro-de-responsavel";
+import type { NewTask, TaskStatus, Task } from "@/lib/tasks/tipos";
+
+import { TaskCalendar } from "./TasksCalendar";
+import { TaskForm } from "./TaskForm";
+import { TaskList } from "./TaskList";
+import { TaskBoard } from "./TaskBoard";
+import { memberLabel } from "@/lib/users/rotulo-do-atendente";
+
+/** "aberto" não é uma situação do banco: é o filtro que a tela abre por padrão. */
+type FiltroDeSituacao = "aberto" | TaskStatus;
+
+/** Um funil do seletor. A lista vem da página (servidor): `GET /api/v1/pipelines` exige manager. */
+export interface FilterPipeline {
+  id: string;
+  name: string;
+}
+
+export function TasksClient({
+  podeEditar,
+  minhasDeInicio = false,
+  funis = [],
+  setoresLigados = false,
+}: {
+  podeEditar: boolean;
+  minhasDeInicio?: boolean;
+  funis?: FilterPipeline[];
+  /** Módulo opcional de setores (doc 213), lido no servidor pela página. Ausente = desligado. */
+  setoresLigados?: boolean;
+}) {
+  const t = useT();
+  const usuario = useUser();
+  const [modo, setModo] = useState<"lista" | "calendario" | "quadro">("lista");
+  const [situacao, setSituacao] = useState<FiltroDeSituacao>("aberto");
+  const [responsavel, setResponsavel] = useState<AssigneeFilter>(minhasDeInicio ? "eu" : "todos");
+  // Setor de atendimento (Fiscal, Contábil, DP, TI, etc.). "todos" = sem filtro.
+  const [setor, setSetor] = useState<string>("todos");
+  // Setores é módulo opcional (doc 213): desligado, as rotas respondem 404 e o
+  // pedido nem sai — sem setores, o seletor não aparece.
+  const { data: setoresResp } = useSectors(setoresLigados);
+  const setores = useMemo(() => setoresResp?.data ?? [], [setoresResp]);
+  const { data: atendentesResp } = useAttendants(setoresLigados && podeEditar);
+  const atendentes = useMemo(() => atendentesResp?.data ?? [], [atendentesResp]);
+  // O chip da tarefa mostra o PRIMEIRO setor de quem a tem. Montado aqui, uma
+  // vez, para a lista e o quadro — eles não pedem setores por conta própria.
+  const setorDoResponsavel = useMemo(() => {
+    const porId = new Map(setores.map((s) => [s.id, s]));
+    const mapa = new Map<string, Sector>();
+    for (const a of atendentes) {
+      const setorDele = a.sector_ids?.[0] ? porId.get(a.sector_ids[0]) : undefined;
+      if (setorDele) mapa.set(a.user_id, setorDele);
+    }
+    return mapa;
+  }, [atendentes, setores]);
+
+  // `/team/assignable` exige agent: o viewer tomaria 403 (e um authz.denied no
+  // audit) a cada visita. Ele fica com Todos, Minhas e Sem responsável.
+  const { data: membros } = useAssignableMembers(podeEditar);
+
+  // Se um setor foi filtrado, estreita a lista de responsáveis apenas aos membros daquele setor
+  const membrosDoSetor = useMemo(() => {
+    if (setor === "todos") return membros ?? [];
+    const idsNoSetor = new Set(
+      atendentes
+        .filter((a) => a.sector_ids?.includes(setor))
+        .map((a) => a.user_id),
+    );
+    return (membros ?? []).filter((m) => idsNoSetor.has(m.user_id));
+  }, [membros, atendentes, setor]);
+
+  // "todos" = sem filtro (a tela abre assim). Qualquer outro valor é o id de um funil.
+  const [funil, setFunil] = useState<string>("todos");
+  const [emEdicao, setEmEdicao] = useState<Task | null>(null);
+  const [formAberto, setFormAberto] = useState(false);
+  const [prazoSugerido, setPrazoSugerido] = useState<string | undefined>();
+  // A CHAVE DE REMONTAGEM do formulário. Ele lê o estado inicial das props
+  // (nada de `useEffect` sincronizando), então abrir duas vezes seguidas o …
+  const [aberturas, setAberturas] = useState(0);
+
+  const {
+    tarefas,
+    carregando,
+    falhou,
+    recarregar,
+    criarTarefa,
+    editarTarefa,
+    apagarTarefa,
+    alternarConcluida,
+  } = useTasks(
+    {
+      ...(situacao === "aberto" ? { aberto: true } : { status: situacao }),
+      assigned_to: assigneeFromFilter(responsavel),
+      pipeline_id: funil === "todos" ? undefined : funil,
+      sector_id: setor === "todos" ? undefined : setor,
+    },
+    /*
+     * No QUADRO esta busca fica parada. A visão em quadro faz a SUA própria
+     * consulta, com teto menor (`LIMITE_DO_QUADRO`), e as colunas são as …
+     */
+    { enabled: modo !== "quadro" },
+  );
+
+  function abrirNova(dia?: string) {
+    setEmEdicao(null);
+    setPrazoSugerido(dia);
+    setAberturas((n) => n + 1);
+    setFormAberto(true);
+  }
+
+  function abrirEdicao(tarefa: Task) {
+    setEmEdicao(tarefa);
+    setPrazoSugerido(undefined);
+    setAberturas((n) => n + 1);
+    setFormAberto(true);
+  }
+
+  async function salvar(entrada: NewTask) {
+    if (emEdicao) await editarTarefa(emEdicao.id, entrada);
+    else await criarTarefa(entrada);
+  }
+
+  return (
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 sm:p-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">{t("Tasks")}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {t(
+              "What was agreed on, with a deadline. A task linked to a deal shows up in its timeline.",
+            )}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {/* No QUADRO o filtro de situação não aparece: as colunas SÃO as
+              situações, e filtrar por uma delas deixaria três colunas vazias
+              ao lado da única escolhida. Os outros filtros continuam valendo. */}
+          {modo !== "quadro" && (
+            <Select
+              value={situacao}
+              onValueChange={(v) => setSituacao(v as FiltroDeSituacao)}
+            >
+              <SelectTrigger
+                aria-label={t("Status")}
+                className="h-11 w-[168px] text-xs lg:h-9"
+                data-testid="tarefas-filtro-situacao"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="aberto">{t("Open")}</SelectItem>
+                <SelectItem value="pending">{t("Pending")}</SelectItem>
+                <SelectItem value="in_progress">{t("In progress")}</SelectItem>
+                <SelectItem value="done">{t("Completed")}</SelectItem>
+                <SelectItem value="cancelled">{t("Canceled")}</SelectItem>
+              </SelectContent>
+            </Select>
+          )}
+
+          {setores.length > 0 && (
+            <Select
+              value={setor}
+              onValueChange={(novoSetor) => {
+                setSetor(novoSetor);
+                if (
+                  novoSetor !== "todos" &&
+                  responsavel !== "todos" &&
+                  responsavel !== "eu" &&
+                  responsavel !== "ninguem"
+                ) {
+                  const estaNoSetor = atendentes.some(
+                    (a) => a.user_id === responsavel && a.sector_ids?.includes(novoSetor),
+                  );
+                  if (!estaNoSetor) setResponsavel("todos");
+                }
+              }}
+            >
+              <SelectTrigger
+                aria-label={t("Sector")}
+                className="h-11 w-[168px] text-xs lg:h-9"
+                data-testid="tarefas-filtro-setor"
+              >
+                <SelectValue placeholder={t("All sectors")} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todos">{t("All sectors")}</SelectItem>
+                {setores.map((s) => (
+                  <SelectItem key={s.id} value={s.id}>
+                    {s.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+
+          <Select value={responsavel} onValueChange={(v) => setResponsavel(v as AssigneeFilter)}>
+            <SelectTrigger aria-label={t("Owner")} className="h-11 w-[168px] text-xs lg:h-9" data-testid="tarefas-filtro-responsavel">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="todos">{t("All")}</SelectItem>
+              <SelectItem value="eu">{t("Mine")}</SelectItem>
+              {(membrosDoSetor ?? [])
+                .filter((m) => m.user_id !== usuario.id)
+                .map((m) => (
+                  <SelectItem key={m.user_id} value={m.user_id}>
+                    {memberLabel(m, t)}
+                  </SelectItem>
+                ))}
+              <SelectItem value="ninguem">{t("No owner")}</SelectItem>
+            </SelectContent>
+          </Select>
+
+          {/* Com um funil só não há o que escolher: o seletor aparece quando há dois ou mais. */}
+          {funis.length > 1 && (
+            <Select value={funil} onValueChange={setFunil}>
+              <SelectTrigger aria-label={t("Pipeline")} className="h-11 w-[168px] text-xs lg:h-9" data-testid="tarefas-filtro-funil">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todos">{t("All pipelines")}</SelectItem>
+                {funis.map((f) => (
+                  <SelectItem key={f.id} value={f.id}>
+                    {f.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+
+          {/* O calendário tem 7 colunas e o quadro tem colunas de 320px: a
+              390px nenhum dos dois cabe, e no celular fica a lista. Os três
+              modos entram e saem juntos porque a régua é a MESMA `md` — um
+              botão visível sem a visão correspondente prenderia a tela. */}
+          <div className="hidden items-center gap-0.5 rounded-md border bg-muted p-0.5 md:flex">
+            <button
+              type="button"
+              onClick={() => setModo("lista")}
+              aria-pressed={modo === "lista"}
+              className={cn(
+                "flex min-h-11 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors lg:min-h-0",
+                modo === "lista"
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <ListChecks size={14} aria-hidden />
+              {t("List")}
+            </button>
+            <button
+              type="button"
+              onClick={() => setModo("calendario")}
+              aria-pressed={modo === "calendario"}
+              className={cn(
+                "flex min-h-11 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors lg:min-h-0",
+                modo === "calendario"
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <CalendarBlank size={14} aria-hidden />
+              {t("Calendar")}
+            </button>
+            <button
+              type="button"
+              onClick={() => setModo("quadro")}
+              aria-pressed={modo === "quadro"}
+              data-testid="tarefas-modo-quadro"
+              className={cn(
+                "flex min-h-11 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors lg:min-h-0",
+                modo === "quadro"
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Kanban size={14} aria-hidden />
+              {t("Board")}
+            </button>
+          </div>
+
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5 text-xs md:h-9"
+            onClick={() => recarregar()}
+            disabled={carregando}
+          >
+            <ArrowsClockwise size={14} className={cn(carregando && "animate-spin")} aria-hidden />
+            {t("Refresh")}
+          </Button>
+
+          {podeEditar && (
+            <Button size="sm" className="gap-1.5 text-xs md:h-9" onClick={() => abrirNova()}>
+              <Plus size={14} aria-hidden />
+              {t("New task")}
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {falhou ? (
+        <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-6 text-center">
+          <p className="text-sm font-medium text-destructive">
+            {t("Couldn't load the tasks.")}
+          </p>
+          <Button variant="outline" size="sm" className="mt-3 text-xs" onClick={() => recarregar()}>
+            {t("Try again")}
+          </Button>
+        </div>
+      ) : carregando ? (
+        <div className="space-y-3" aria-busy>
+          {Array.from({ length: 5 }).map((_, i) => (
+            <div key={i} className="h-14 animate-pulse rounded-lg border bg-card" />
+          ))}
+        </div>
+      ) : (
+        <>
+          {/* A MESMA régua `md` que esconde o seletor esconde o calendário:
+              escolhido no tablet deitado e girado para o celular, ele não pode
+              ficar preso na tela sem o botão de voltar para a lista. */}
+          {/* O QUADRO: no celular continua a lista — as colunas têm 320px e a
+              régua é a mesma `md` do seletor. */}
+          {modo === "quadro" && (
+            <div data-testid="tarefas-quadro-wrap" className="hidden md:block">
+              <TaskBoard
+                podeEditar={podeEditar}
+                // A situação NÃO vai: no quadro as colunas são as situações.
+                filtros={{
+                  assigned_to: assigneeFromFilter(responsavel),
+                  pipeline_id: funil === "todos" ? undefined : funil,
+                  sector_id: setor === "todos" ? undefined : setor,
+                }}
+                aoEditar={abrirEdicao}
+                setorDoResponsavel={setorDoResponsavel}
+              />
+            </div>
+          )}
+          {modo === "calendario" && (
+            <div data-testid="tarefas-calendario" className="hidden md:block">
+              <TaskCalendar
+                tarefas={tarefas}
+                podeEditar={podeEditar}
+                aoAbrirTarefa={abrirEdicao}
+                aoClicarNoDia={abrirNova}
+              />
+            </div>
+          )}
+          <div data-testid="tarefas-lista" className={cn(modo !== "lista" && "md:hidden")}>
+            <TaskList
+              tarefas={tarefas}
+              podeEditar={podeEditar}
+              aoAlternarConcluida={alternarConcluida}
+              aoEditar={abrirEdicao}
+              aoApagar={(tarefa) => apagarTarefa(tarefa.id)}
+              setorDoResponsavel={setorDoResponsavel}
+            />
+          </div>
+        </>
+      )}
+
+      <TaskForm
+        key={aberturas}
+        aberto={formAberto}
+        aoMudarAbertura={setFormAberto}
+        tarefa={emEdicao}
+        prazoSugerido={prazoSugerido}
+        // Filtrando por alguém, a tarefa nova nasce DESSA pessoa: a lista que
+        // está na tela filtra por ela, e uma tarefa sem responsável sumiria logo …
+        responsavelPadrao={
+          responsavel === "eu"
+            ? usuario.id
+            : responsavel === "todos" || responsavel === "ninguem"
+              ? undefined
+              : responsavel
+        }
+        aoSalvar={salvar}
+      />
+    </div>
+  );
+}

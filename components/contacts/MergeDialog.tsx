@@ -25,11 +25,11 @@ import { useDismissSimilarContact } from "@/hooks/contacts/useDispensarParecido"
 import { ApiError } from "@/lib/api/types";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import type { DuplicateReason } from "@/lib/contacts/duplicados";
-import { RecordComparison } from "@/components/contacts/ComparacaoDeFichas";
+import { RecordComparison } from "@/components/contacts/RecordComparison";
 import {
   ConfirmMerge,
   notifyMergeResult,
-} from "@/components/contacts/ConfirmarJuncao";
+} from "@/components/contacts/ConfirmMerge";
 
 interface Props {
   open: boolean;

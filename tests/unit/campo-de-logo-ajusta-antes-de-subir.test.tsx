@@ -11,7 +11,7 @@ vi.mock("@/lib/branding/lona-do-navegador", async () => {
 
 import { toast } from "sonner";
 
-import { LogoField } from "@/components/branding/CampoDeLogo";
+import { LogoField } from "@/components/branding/LogoField";
 import { MAX_LOGO_SIZE } from "@/lib/branding/logo";
 import { readPng, buildPng, pureNoise, quantizedNoise } from "../helpers/png-sintetico";
 

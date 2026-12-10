@@ -38,7 +38,7 @@ import {
   MoveToQueueDialog,
   MoveToQueueItem,
   canMoveToQueue,
-} from "@/components/inbox/MoverParaFila";
+} from "@/components/inbox/MoveForQueue";
 import {
   DropdownMenu,
   DropdownMenuContent,

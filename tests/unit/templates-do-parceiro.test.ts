@@ -13,8 +13,8 @@ import {
   buildComponents,
 } from "@/lib/channels/template-conteudo";
 
-const FORM = "components/connections/FormularioDaDefinicao.tsx";
-const CUSTOMER = "components/connections/TemplatesParceiroClient.tsx";
+const FORM = "components/connections/DefinitionForm.tsx";
+const CUSTOMER = "components/connections/TemplatesPartnerClient.tsx";
 const screenTemplate = () => `${readFileSync(CUSTOMER, "utf8")}\n${readFileSync(FORM, "utf8")}`;
 
 
@@ -57,7 +57,7 @@ describe("Where do the definitions come from?", () => {
 
 describe("the links that disappear without noise", () => {
   it("the inbox screen DOES NOT decide on the name of the provider", () => {
-    const source = readFileSync("components/inbox/JanelaFechadaAviso.tsx", "utf8");
+    const source = readFileSync("components/inbox/ClosedWindowNotice.tsx", "utf8");
     expect(source).toMatch(/templateSource/);
     expect(source, "a tela está nomeando provider").not.toMatch(/"zernio"|"meta_cloud"|"waha"/);
   });
@@ -65,19 +65,19 @@ describe("the links that disappear without noise", () => {
   it("the cache is BY SOURCE — otherwise the list from one account leaks to the other", () => {
 
 
-    const source = readFileSync("components/inbox/JanelaFechadaAviso.tsx", "utf8");
+    const source = readFileSync("components/inbox/ClosedWindowNotice.tsx", "utf8");
     expect(source).toMatch(/queryKey: \["templates-da-conversa", fonte\]/);
   });
 
   it("the tab exists within the partner channel", () => {
 
-    const source = readFileSync("components/connections/ConexoesShell.tsx", "utf8");
+    const source = readFileSync("components/connections/ConnectionsShell.tsx", "utf8");
     expect(source).toMatch(/\n\s*<PartnerTemplatesClient \/>/);
     expect(source).toMatch(/Partner templates/);
   });
 
   it("the Graph tab MANAGE model — manage={false} is gone (#1734)", () => {
-    const source = readFileSync("components/connections/ConexoesShell.tsx", "utf8");
+    const source = readFileSync("components/connections/ConnectionsShell.tsx", "utf8");
     expect(source).toContain('<PartnerTemplatesClient rota={templateRoute("graph")} />');
     expect(source, "a aba Graph ainda entrega o cliente com gerenciar desligado").not.toContain(
       "gerenciar={false}",
@@ -350,7 +350,7 @@ describe("Upload the image and see the preview", () => {
   it("preview NOTICE of numbering with hole", () => {
 
 
-    const source = readFileSync("components/connections/PreviaDaDefinicao.tsx", "utf8");
+    const source = readFileSync("components/connections/DefinitionPreview.tsx", "utf8");
     expect(source).toMatch(/faltando/);
     expect(source).toMatch(/Numbering is sequential and the platform rejects it when there's a gap\./);
   });
@@ -358,7 +358,7 @@ describe("Upload the image and see the preview", () => {
   it("variables appear AS variables, not replaced", () => {
 
 
-    const source = readFileSync("components/connections/PreviaDaDefinicao.tsx", "utf8");
+    const source = readFileSync("components/connections/DefinitionPreview.tsx", "utf8");
     expect(source).toMatch(/\{corpo\}/);
     expect(source, "a prévia está substituindo as variáveis").not.toMatch(/replace\(.*\{\{/);
   });

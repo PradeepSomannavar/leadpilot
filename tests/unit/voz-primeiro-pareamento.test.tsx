@@ -6,7 +6,7 @@ vi.mock("@/lib/api/client", () => ({ apiClient: api }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("sonner", () => ({ toast: { error: api.erro, success: vi.fn() } }));
 
-import { VoiceChannelClient } from "@/components/connections/CanalVozClient";
+import { VoiceChannelClient } from "@/components/connections/ChannelVoiceClient";
 
 class Events {
   static abertos: Events[] = [];

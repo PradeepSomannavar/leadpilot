@@ -5,7 +5,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { ConversationListItem } from "@/components/inbox/ConversationListItem";
-import { exampleConversation } from "@/components/inbox/__fixtures__/conversa";
+import { exampleConversation } from "@/components/inbox/__fixtures__/conversation";
 
 const CSS = fs.readFileSync(path.join(process.cwd(), "app/globals.css"), "utf8");
 

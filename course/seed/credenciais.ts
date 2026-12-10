@@ -1,7 +1,7 @@
 import { createCipheriv, randomBytes } from "node:crypto";
 
 import { type Context, timeAgo, assertNoError } from "../semear-demonstracao";
-import { demoText as demo } from "../espanhol-demonstracao";
+import { demoText as demo } from "../spanish-demo";
 
 const credentialId =(n: number) => `d1140000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const DAY = 24 * 60;

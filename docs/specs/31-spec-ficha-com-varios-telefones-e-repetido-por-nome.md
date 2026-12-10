@@ -181,7 +181,7 @@ merger (item B5).
    `lib/voip/resolve-caller.ts`; `lib/agent-engine/edge/crm/session-reconciler.ts`;
    `lib/prospecting/store.ts` (`triarCandidato`); `lib/contacts/agenda-do-celular.ts`;
    `app/api/v1/contacts/import/route.ts`; `app/api/v1/leads/import/route.ts`;
-   `lib/crm-b2b/import-process.ts`; `components/inbox/PainelIniciarConversa.tsx`;
+   `lib/crm-b2b/import-process.ts`; `components/inbox/DashboardStartConversation.tsx`;
    `app/api/v1/cron/task-reminder/route.ts` (which today doesn't even filter `is_merged_into`). And the search for
    telephone at `app/api/v1/contacts/_handler.ts`, `app/api/v1/conversations/_handler.ts` and
    `app/api/v1/ai/followups/queue/route.ts`.

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import type { Capture } from "./capturar";
+import type { Capture } from "./capture";
 
 export type Manifest = {
   largura: number;

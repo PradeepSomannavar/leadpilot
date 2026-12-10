@@ -220,6 +220,6 @@ describe("the chip's unique rendering path", () => {
       const text = readFileSync(join(root, file), "utf8");
       if (text.includes("chipStyle")) importadores.push(file);
     }
-    expect(importadores.sort()).toEqual(["components/tags/ChipDeEtiqueta.tsx"]);
+    expect(importadores.sort()).toEqual(["components/tags/TagChip.tsx"]);
   });
 });

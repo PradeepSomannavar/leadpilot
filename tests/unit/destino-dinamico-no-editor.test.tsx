@@ -10,7 +10,7 @@ vi.mock("@/lib/api/client", () => ({
 import { apiClient } from "@/lib/api/client";
 import { translate } from "@/lib/i18n/dicionario";
 import { ActionConfigForm, type ActionItem } from "@/app/app/webhooks/_components/ActionConfigForm";
-import { AttendantDescription } from "@/app/app/webhooks/automacoes/[id]/_components/CaixaDaAutomacao";
+import { AttendantDescription } from "@/app/app/webhooks/automacoes/[id]/_components/AutomationInbox";
 import type { AssignableMember } from "@/hooks/inbox/useAssignableMembers";
 
 afterEach(() => {

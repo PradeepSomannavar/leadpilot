@@ -9,7 +9,7 @@ vi.mock("@/hooks/contacts/useEscolherNegocioDoRoteiro", () => ({
   useChooseScriptDeal: () => deps.escolher(),
 }));
 
-import { ContactScripts } from "./RoteirosDoContato";
+import { ContactScripts } from "./ContactScripts";
 
 beforeEach(() => {
   vi.clearAllMocks();

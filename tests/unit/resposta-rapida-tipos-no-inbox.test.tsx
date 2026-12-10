@@ -58,7 +58,7 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
 }));
 
 import { Composer } from "@/components/inbox/Composer";
-import { ToolsBar } from "@/components/inbox/composer/BarraDeRecursos";
+import { ToolsBar } from "@/components/inbox/composer/FeaturesBar";
 import { TemplateFormDialog } from "@/app/app/templates/_components/TemplateFormDialog";
 import type { Feature } from "@/lib/inbox/recursos";
 import { QUICK_REPLY_NO_CONTENT_REASON } from "@/lib/inbox/resposta-rapida";

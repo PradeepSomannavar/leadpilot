@@ -34,7 +34,7 @@ vi.mock("@/hooks/inbox/useConversationTags", () => ({
 
 import { ContactTagsEditor } from "@/components/inbox/ContactTagsEditor";
 import { ConversationTagsEditor } from "@/components/inbox/ConversationTagsEditor";
-import { TagColorsProvider } from "@/components/tags/CoresDasEtiquetas";
+import { TagColorsProvider } from "@/components/tags/TagsColors";
 
 const pintado = (el: HTMLElement) => (el.getAttribute("style") ?? "").replace(/\s/g, "");
 const readingsOfColors = () =>

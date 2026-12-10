@@ -3,7 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { AdminCommandPalette } from "@/components/admin/AdminCommandPalette";
-import { AdminSearch } from "@/components/admin/BuscaDoAdmin";
+import { AdminSearch } from "@/components/admin/AdminSearch";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { destinosDoAdmin } from "@/lib/admin/navegacao";
 import { ThemeProvider } from "@/lib/theme";

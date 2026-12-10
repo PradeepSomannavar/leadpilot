@@ -8,8 +8,8 @@ import { useT } from "@/hooks/i18n/useT";
 import { PairingOptions } from "@/components/connections/PairingOptions";
 import { Button } from "@/components/ui/button";
 import { skipWhatsapp, markWhatsappConfigured } from "@/app/actions/onboarding/skipWhatsapp";
-import { OfficialChannelClient } from "@/components/connections/CanalOficialClient";
-import { PartnerChannelClient } from "@/components/connections/CanalParceiroClient";
+import { OfficialChannelClient } from "@/components/connections/OfficialChannelClient";
+import { PartnerChannelClient } from "@/components/connections/PartnerChannelClient";
 
 interface Props {
   wahaConfigured: boolean;

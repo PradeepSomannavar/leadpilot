@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { RequestTasks } from "@/components/inbox/TarefasDaDemanda";
+import { RequestTasks } from "@/components/inbox/RequestTasks";
 import type { Task } from "@/lib/tasks/tipos";
 
 const EU = "u-eu";

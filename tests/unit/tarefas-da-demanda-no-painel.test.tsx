@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CRMSidePanel } from "@/components/inbox/CRMSidePanel";
 import type { Role } from "@/lib/auth/types";
 
-vi.mock("@/components/inbox/TarefasDaDemanda", () => ({
+vi.mock("@/components/inbox/RequestTasks", () => ({
   RequestTasks: ({ demandaId: requestId, podeEditar: canEdit }: { demandaId: string | null; podeEditar: boolean }) =>
     requestId ? (
       <div data-testid="duble-tarefas" data-demanda={requestId} data-pode-editar={String(canEdit)} />
@@ -49,7 +49,7 @@ vi.mock("@/hooks/pipelines/useDefaultPipeline", () => ({
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 
-vi.mock("@/components/contacts/CartaoDaCarteira", () => ({ PortfolioCard: () => null }));
+vi.mock("@/components/contacts/PortfolioCard", () => ({ PortfolioCard: () => null }));
 vi.mock("@/hooks/inbox/useConversationTags", () => ({
   useUpdateConversationTags: () => ({ mutate: vi.fn(), isPending: false }),
   useConversationTagVocabulary: () => ({ data: [] }),

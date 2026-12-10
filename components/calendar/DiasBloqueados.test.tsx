@@ -16,7 +16,7 @@ vi.mock("@/lib/api/client", () => ({
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 
-import { BlockedDays } from "./DiasBloqueados";
+import { BlockedDays } from "./BlockedDays";
 
 function montar() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });

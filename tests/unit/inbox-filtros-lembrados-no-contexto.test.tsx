@@ -67,7 +67,7 @@ vi.mock("@/components/inbox/InboxKeyboardShortcuts", () => ({
   InboxKeyboardShortcuts: () => null,
 }));
 vi.mock("@/components/inbox/ShortcutsHelpDialog", () => ({ ShortcutsHelpDialog: () => null }));
-vi.mock("@/components/inbox/JanelaFechadaAviso", () => ({ ClosedWindowNotice: () => null }));
+vi.mock("@/components/inbox/ClosedWindowNotice", () => ({ ClosedWindowNotice: () => null }));
 
 import { InboxLayout } from "@/components/inbox/InboxLayout";
 

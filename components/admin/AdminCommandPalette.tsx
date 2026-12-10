@@ -1,7 +1,7 @@
 "use client";
 import { useMemo } from "react";
 
-import { DestinationPalette } from "@/components/shell/PaletaDeDestinos";
+import { DestinationPalette } from "@/components/shell/DestinationPalette";
 import { useT } from "@/hooks/i18n/useT";
 import { ADMIN_GROUPS, destinosDoAdmin } from "@/lib/admin/navegacao";
 import type { OptionalModule } from "@/lib/installation/modulos";

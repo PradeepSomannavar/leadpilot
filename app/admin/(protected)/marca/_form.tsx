@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { updateBranding } from "@/app/actions/settings/updateBranding";
-import { LogoField } from "@/components/branding/CampoDeLogo";
-import { FaviconField } from "@/components/branding/CampoDoIconeDaAba";
+import { LogoField } from "@/components/branding/LogoField";
+import { FaviconField } from "@/components/branding/FieldOfTabIcon";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -20,7 +20,7 @@ import { platformBrandingSchema, type PlatformBrandingInput } from "@/lib/schema
 
 import { BrandingState } from "./_state";
 import { brandingNotices, type DistanceToRequestedColor } from "@/lib/branding/linguagem";
-import { ShadeStrip, type LegendItem } from "@/components/branding/TiraDeTons";
+import { ShadeStrip, type LegendItem } from "@/components/branding/ShadeStrip";
 import { useT } from "@/hooks/i18n/useT";
 import { WRITE_REJECTION_MESSAGE } from "@/lib/auth/recusa-de-escrita-de-admin";
 

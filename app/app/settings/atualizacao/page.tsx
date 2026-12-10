@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 
-import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/SubScreenHeader";
 import { requireMfaProof, loadAuthUser, isMfaOutstandingStrict } from "@/lib/auth/server";
 import { UpdatePanel } from "./_components/UpdatePanel";
 

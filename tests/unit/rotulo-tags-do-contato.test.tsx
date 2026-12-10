@@ -34,7 +34,7 @@ vi.mock("@/hooks/contacts/useUpdateContact", () => ({
 }));
 
 
-vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ RequestTasks: () => null }));
+vi.mock("@/components/inbox/RequestTasks", () => ({ RequestTasks: () => null }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({ useAuth: () => ({ user: { support: null } }) }));
 
 beforeEach(() => {

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { CANNOT_RECEIVE_DETAIL, RESTRICTED_SEND_PREFIX } from "@/lib/channels/defeito-do-numero";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 
-import { NumberDefect, defectiveNumber } from "./DefeitoDoNumero";
+import { NumberDefect, defectiveNumber } from "./NumberIssue";
 
 function open(status: string, reason: string | null, locale = "pt-BR") {
   return render(

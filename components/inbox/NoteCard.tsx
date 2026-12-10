@@ -11,7 +11,7 @@ import { DocumentCard } from "@/components/inbox/media/DocumentCard";
 import { ImageMedia } from "@/components/inbox/media/ImageMedia";
 import { MediaUnavailable } from "@/components/inbox/media/MediaUnavailable";
 import { VideoMedia } from "@/components/inbox/media/VideoMedia";
-import { TextWithLinks } from "@/components/inbox/TextoComLinks";
+import { TextWithLinks } from "@/components/inbox/TextWithLinks";
 import { kindFromMime } from "@/lib/messaging/media/upload-validation";
 import { bodyParts } from "@/lib/notifications/mentions";
 

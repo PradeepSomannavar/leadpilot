@@ -152,7 +152,7 @@ that duplicates the hosts rule in SQL.
 ### 3.4 The sheet shows the links
 `app/app/contacts/[id]/_client.tsx`, "Overview" tab, inside `<dl>`, right after the block
 "Phone": a "Links" line that reads `linksParaExibir(contact.custom_fields)`
-(`lib/leads/links-de-contato.ts`). The buttons on the card (`components/kanban/ContatoNoCard.tsx`) are from
+(`lib/leads/links-de-contato.ts`). The buttons on the card (`components/kanban/ContactInCard.tsx`) are from
 card (they receive the lead, do `stopPropagation`): extract from them a presentation-only component of the
 list of links and use in both places, without changing what the card shows. No links → no line
 appears. `GET /api/v1/contacts/{id}` already returns `custom_fields` (`SELECT_COLS`): **without change of

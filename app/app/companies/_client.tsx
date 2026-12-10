@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Buildings, CheckCircle, MagnifyingGlass, Plus } from "@/lib/ui/icons";
-import { PersonWithContactForm } from "@/components/crm-b2b/FormPessoaComContato";
+import { PersonWithContactForm } from "@/components/crm-b2b/FormPersonWithContact";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";

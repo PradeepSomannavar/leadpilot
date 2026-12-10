@@ -11,8 +11,8 @@ import {
   connectOrganizationResendAccount,
   disconnectOrganizationResendAccount,
 } from "@/app/actions/settings/connectAccountOrganizationResend";
-import { LogoField } from "@/components/branding/CampoDeLogo";
-import { ShadeStrip, type LegendItem } from "@/components/branding/TiraDeTons";
+import { LogoField } from "@/components/branding/LogoField";
+import { ShadeStrip, type LegendItem } from "@/components/branding/ShadeStrip";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";

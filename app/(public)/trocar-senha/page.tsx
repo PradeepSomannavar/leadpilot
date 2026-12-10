@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-import { ChangeTemporaryPasswordForm } from "@/components/auth/TrocaSenhaProvisoriaForm";
+import { ChangeTemporaryPasswordForm } from "@/components/auth/SwitchTemporaryPasswordForm";
 import { createClient } from "@/lib/supabase/server";
 import { visitorLanguage } from "@/lib/i18n/idiomaAnonimo";
 import { translate } from "@/lib/i18n/dicionario";

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { linksToDisplay } from "@/lib/leads/links-de-contato";
 
-import { LinksList } from "./ListaDeLinks";
+import { LinksList } from "./LinkList";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 

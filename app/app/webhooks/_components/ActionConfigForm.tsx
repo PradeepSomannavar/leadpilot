@@ -5,8 +5,8 @@ import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { Input } from "@/components/ui/input";
-import { PreviewWithValues } from "@/components/variables/PreviaComValores";
-import { VariablePicker, type VariableShortcut } from "@/components/variables/SeletorDeVariavel";
+import { PreviewWithValues } from "@/components/variables/PreviewWithValues";
+import { VariablePicker, type VariableShortcut } from "@/components/variables/VariablePicker";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -31,7 +31,7 @@ import {
   readSendChoice,
   type SendChoice,
 } from "@/lib/calendar/escolha-no-envio";
-import { ExistingAppointmentChoice } from "@/components/calendar/EscolhaQuandoHaCompromisso";
+import { ExistingAppointmentChoice } from "@/components/calendar/AppointmentConflictChoice";
 import { dealDateFields, pipelineFields } from "@/lib/leads/campos-do-funil";
 import { pipelineReasons, lossReasonOptions } from "@/lib/leads/motivos-de-perda-do-funil";
 import { lossReasonLabel } from "@/lib/schemas/leads";

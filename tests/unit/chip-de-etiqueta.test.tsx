@@ -2,9 +2,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { TagChip } from "@/components/tags/ChipDeEtiqueta";
-import { TagDot } from "@/components/tags/PontoDaEtiqueta";
-import { TagColorsProvider } from "@/components/tags/CoresDasEtiquetas";
+import { TagChip } from "@/components/tags/TagChip";
+import { TagDot } from "@/components/tags/TagPoint";
+import { TagColorsProvider } from "@/components/tags/TagsColors";
 
 const get = vi.fn();
 vi.mock("@/lib/api/client", () => ({

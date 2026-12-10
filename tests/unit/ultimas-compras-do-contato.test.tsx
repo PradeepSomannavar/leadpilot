@@ -3,7 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CRMSidePanel } from "@/components/inbox/CRMSidePanel";
-import { RecentPurchases } from "@/components/contacts/UltimasCompras";
+import { RecentPurchases } from "@/components/contacts/LatestPurchases";
 import {
   pipelineDealFields,
   buildPurchases,
@@ -254,7 +254,7 @@ vi.mock("@/hooks/contacts/useContact", () => ({
 }));
 
 
-vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ RequestTasks: () => null }));
+vi.mock("@/components/inbox/RequestTasks", () => ({ RequestTasks: () => null }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({
     user: { is_platform_admin: false, support: null },
@@ -271,14 +271,14 @@ vi.mock("@/hooks/contacts/useAlwaysHumanContact", () => ({
   useMarkAlwaysHumanContact: () => ({ mutate: vi.fn(), isPending: false }),
   useUnmarkAlwaysHumanContact: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-vi.mock("@/components/contacts/CartaoDaCarteira", () => ({ PortfolioCard: () => null }));
-vi.mock("@/components/contacts/PropostasDeDado", () => ({ DataProposals: () => null }));
-vi.mock("@/components/contacts/RoteirosDoContato", () => ({ ContactScripts: () => null }));
-vi.mock("@/components/kanban/ConversaNoDossie", () => ({ DossierConversation: () => null }));
+vi.mock("@/components/contacts/PortfolioCard", () => ({ PortfolioCard: () => null }));
+vi.mock("@/components/contacts/DataProposals", () => ({ DataProposals: () => null }));
+vi.mock("@/components/contacts/ContactScripts", () => ({ ContactScripts: () => null }));
+vi.mock("@/components/kanban/ConversationInDossier", () => ({ DossierConversation: () => null }));
 vi.mock("@/components/contacts/TimelineView", () => ({ TimelineView: () => null }));
 vi.mock("@/components/contacts/EditContactDialog", () => ({ EditContactDialog: () => null }));
 vi.mock("@/components/contacts/AnonymizeDialog", () => ({ AnonymizeDialog: () => null }));
-vi.mock("@/components/modules/FichasDoModulo", () => ({ ModuleRecords: () => null }));
+vi.mock("@/components/modules/ModuleRecords", () => ({ ModuleRecords: () => null }));
 vi.mock("@/components/voice/DialButton", () => ({ DialButton: () => null }));
 
 const conversation = {

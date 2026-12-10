@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { openRunManifest, type Manifest } from "./manifesto";
-import type { Capture } from "./capturar";
+import type { Capture } from "./capture";
 
 const directories: string[] = [];
 afterEach(() => {

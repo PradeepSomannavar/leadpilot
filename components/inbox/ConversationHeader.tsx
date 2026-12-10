@@ -21,11 +21,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { WindowBadge } from "@/components/inbox/JanelaSelo";
+import { WindowBadge } from "@/components/inbox/WindowBadge";
 import { ChannelLogo } from "@/components/inbox/ChannelLogo";
 import { Phone, MagnifyingGlass, DotsThree, Pause, Archive, EyeSlash, UserCircle, UsersThree, Robot, Check, DownloadSimple, CalendarCheck } from "@/lib/ui/icons";
 import { useAuth } from "@/hooks/auth/AuthProvider";
-import { NewConversationTask } from "@/components/inbox/NovaTarefaDaConversa";
+import { NewConversationTask } from "@/components/inbox/NewTaskOfTheConversation";
 import { useClaimConversation } from "@/hooks/inbox/useClaimConversation";
 import { useReleaseConversation } from "@/hooks/inbox/useReleaseConversation";
 import {
@@ -43,15 +43,15 @@ import { usePauseAiAttendance } from "@/hooks/inbox/usePauseAiAttendance";
 import { useAiWithOwner } from "@/hooks/inbox/useIaComDono";
 import { useAutomationEnabled } from "@/hooks/ai/useAutomaticoAtivo";
 import { OwnerBadge } from "@/components/kanban/OwnerBadge";
-import { PortfolioBanner } from "@/components/inbox/FaixaDaCarteira";
+import { PortfolioBanner } from "@/components/inbox/PortfolioBanner";
 import { conversationControl, REASON_LABEL } from "@/lib/inbox/comando-da-conversa";
 import { ReassignDialog } from "@/components/inbox/ReassignDialog";
 import { SnoozeButton } from "@/components/inbox/SnoozeButton";
-import { InvitationDialog, ConversationParticipants } from "@/components/inbox/ParticipantesDaConversa";
-import { MoveToQueueDialog, MoveToQueueItem } from "@/components/inbox/MoverParaFila";
+import { InvitationDialog, ConversationParticipants } from "@/components/inbox/ConversationParticipants";
+import { MoveToQueueDialog, MoveToQueueItem } from "@/components/inbox/MoveForQueue";
 import { DialButton } from "@/components/voice/DialButton";
 import { VideoCallButton } from "@/components/inbox/VideoCallButton";
-import { BookServiceItem, BookServiceInConversation } from "@/components/calendar/ReservarServicoNaConversa";
+import { BookServiceItem, BookServiceInConversation } from "@/components/calendar/BookServiceInConversation";
 import { contactReason } from "@/lib/inbox/motivo-do-envio-bloqueado";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 import { labelForTeam } from "@/lib/contacts/rotulo-do-contato";

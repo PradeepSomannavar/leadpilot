@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MfaForm } from "./MfaForm";
-import { WAIT_CAP_MS, isServerRedirect } from "./teto-da-espera";
+import { WAIT_CAP_MS, isServerRedirect } from "./wait-cap";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (value: string) => value }));
 vi.mock("@/app/actions/auth/verifyMfa", () => ({ verifyMfa: vi.fn() }));

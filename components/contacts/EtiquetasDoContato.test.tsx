@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { ContactTags } from "./EtiquetasDoContato";
+import { ContactTags } from "./ContactTags";
 
 function renderLocal(props: Partial<Parameters<typeof ContactTags>[0]> = {}) {
   const onChange = vi.fn();

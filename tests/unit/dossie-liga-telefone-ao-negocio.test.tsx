@@ -35,7 +35,7 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-import { DealContact } from "@/components/kanban/ContatoDoNegocio";
+import { DealContact } from "@/components/kanban/DealContact";
 
 function build() {
   return render(

@@ -2,11 +2,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
-import { ConnectedCalendars, type CalendarCatalog } from "@/components/calendar/AgendasConectadas";
+import { ConnectedCalendars, type CalendarCatalog } from "@/components/calendar/ConnectedCalendars";
 import {
   AppointmentSync,
   type SyncDetail,
-} from "@/components/calendar/SincronizacaoDoCompromisso";
+} from "@/components/calendar/AppointmentSync";
 const api = vi.hoisted(() => ({ get: vi.fn(), patch: vi.fn(), post: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({ apiClient: api }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));

@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CalendarClient } from "@/app/app/agenda/_client";
-import type { Appointment, Person } from "@/components/calendar/tipos";
+import type { Appointment, Person } from "@/components/calendar/types";
 
 const state = vi.hoisted(() => ({
   pessoas: [] as Array<{ id: string; nome: string; trilha: number }>,
@@ -135,7 +135,7 @@ vi.mock("@/lib/calendar/vinculo-da-marcacao", () => ({
 }));
 
 /** Panel stub: displays the resolved calendar owner and provides a confirm button. */
-vi.mock("@/components/calendar/PainelDeMarcacao", () => ({
+vi.mock("@/components/calendar/BookingDashboard", () => ({
   BookingPanel: (props: {
     responsavel: Person;
     onConfirmar?: (timestamp: string, duration: number) => Promise<unknown>;

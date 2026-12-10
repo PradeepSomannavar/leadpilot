@@ -43,7 +43,7 @@ vi.mock("@/hooks/realtime/useRefetchDeSeguranca", () => ({
 vi.mock("@/components/kanban/KanbanBoard", () => ({
   KanbanBoard: () => <div data-testid="quadro" />,
 }));
-vi.mock("@/components/kanban/CalendarioDoFunil", () => ({
+vi.mock("@/components/kanban/PipelineCalendar", () => ({
   PipelineCalendar: () => <div data-testid="calendario" />,
 }));
 vi.mock("@/components/kanban/FilterBar", () => ({

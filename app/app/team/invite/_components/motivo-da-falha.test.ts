@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeFailureReason } from "./motivo-da-falha";
+import { describeFailureReason } from "./failure-reason";
 
 describe("descreverMotivoDaFalha", () => {
   it("already_member vira frase, não código cru", () => {

@@ -26406,7 +26406,7 @@ create trigger trg_agendamento_apagado_recalcula_cliente
 -- posta ou tirada à mão, não se mexe em nenhum dos três casos.
 --
 -- ⚠️ RELIGAR TIRA ETIQUETA, e a tela diz isso ANTES de confirmar
--- (components/calendar/ClientePelaAgenda.tsx) — `perderam_etiqueta` existe por isso.
+-- (components/calendar/CustomerFromAppointment.tsx) — `perderam_etiqueta` existe por isso.
 create or replace function public.fn_definir_cliente_pela_agenda(p_org uuid, p_ligado boolean)
 returns jsonb
 language plpgsql
@@ -26486,7 +26486,7 @@ begin
   -- O QUARTO NÚMERO EXISTE PARA A TELA NÃO MENTIR. Medido: numa organização
   -- cujo único contato TEM horário marcado, todos cancelados, o corpo era
   -- `{ganharam: 0, perderam: 0, clientes: 0}` — e a última frase de
-  -- `components/calendar/ClientePelaAgenda.tsx` dizia "Nenhum contato tinha
+  -- `components/calendar/CustomerFromAppointment.tsx` dizia "Nenhum contato tinha
   -- horário marcado ainda". Numa clínica com cancelamentos, que é o nicho que
   -- esta migration cita, essa é a primeira frase depois de ligar. Zero
   -- etiquetas novas tem QUATRO causas, e esta é a única que os outros três
@@ -48857,7 +48857,7 @@ grant execute on function public.fn_push_inscricoes_que_veem_a_conversa(uuid, uu
 -- instalação, porque a linha nunca existe. Então o corte segue o da ADR-0002 D3 ("o corte é por
 -- instalação"). A consequência disso é resolvida na TELA, e não aqui: o painel só aparece onde há
 -- dado da própria empresa — painel sem nenhuma ficha não é desenhado
--- (`components/modules/FichasDoModulo.tsx`, com o caso que o prova em `FichasDoModulo.test.tsx`).
+-- (`components/modules/ModuleRecords.tsx`, com o caso que o prova em `FichasDoModulo.test.tsx`).
 
 -- ── O alvo da referência precisa de chave composta ──────────────────────────────────────────────
 --

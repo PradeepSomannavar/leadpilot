@@ -23,8 +23,8 @@ function formatError(err: unknown, t: (texto: string) => string): string {
   return String(err);
 }
 import { KanbanBoard } from "@/components/kanban/KanbanBoard";
-import { PipelineCalendar } from "@/components/kanban/CalendarioDoFunil";
-import { PipelineList } from "@/components/kanban/ListaDoFunil";
+import { PipelineCalendar } from "@/components/kanban/PipelineCalendar";
+import { PipelineList } from "@/components/kanban/PipelineList";
 import { FilterBar } from "@/components/kanban/FilterBar";
 import { BulkActionBar } from "@/components/kanban/BulkActionBar";
 import { NewLeadDialog } from "@/components/kanban/NewLeadDialog";

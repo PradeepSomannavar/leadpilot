@@ -1,5 +1,5 @@
 import { INVALID_CNPJ_MESSAGE, normalizePersonName } from "../../lib/crm-b2b/normalize";
-import { demoText as demo } from "../espanhol-demonstracao";
+import { demoText as demo } from "../spanish-demo";
 import { type Context, timeAgo, assertNoError } from "../semear-demonstracao";
 
 const id = (type: number, n: number) =>

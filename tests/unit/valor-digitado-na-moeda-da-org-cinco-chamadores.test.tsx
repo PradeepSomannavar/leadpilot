@@ -21,10 +21,10 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: v
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 
-vi.mock("@/components/calendar/AgendasConectadas", () => ({ ConnectedCalendars: () => null }));
-vi.mock("@/components/calendar/PrazosDePresenca", () => ({ AttendanceConfirmationTiming: () => null }));
-vi.mock("@/components/calendar/ClientePelaAgenda", () => ({ CustomerFromAppointment: () => null }));
-vi.mock("@/components/calendar/DiasBloqueados", () => ({ BlockedDays: () => null }));
+vi.mock("@/components/calendar/ConnectedCalendars", () => ({ ConnectedCalendars: () => null }));
+vi.mock("@/components/calendar/PresenceDeadlines", () => ({ AttendanceConfirmationTiming: () => null }));
+vi.mock("@/components/calendar/CustomerFromAppointment", () => ({ CustomerFromAppointment: () => null }));
+vi.mock("@/components/calendar/BlockedDays", () => ({ BlockedDays: () => null }));
 
 const api = vi.hoisted(() => ({
   get: vi.fn(),

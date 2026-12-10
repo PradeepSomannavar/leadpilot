@@ -50,7 +50,7 @@ vi.mock("@/components/ui/select", () => {
 
 import { DEFAULT_CHANNEL_PROVIDER } from "@/lib/channels/capabilities";
 
-import { OfflineNumber } from "./NumeroForaDoAr";
+import { OfflineNumber } from "./NumberOffline";
 
 const session = (id: string, status: string, phone: string | null = `5571${id}`) => ({
   id,

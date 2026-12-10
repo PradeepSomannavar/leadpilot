@@ -8,7 +8,7 @@ vi.mock("@/hooks/contacts/useTelefoneExemplo", () => ({
   useExamplePhone: () => "+595 981 000 000",
 }));
 
-import { DefinitionForm, type TemplateBody } from "./FormularioDaDefinicao";
+import { DefinitionForm, type TemplateBody } from "./DefinitionForm";
 
 function mount() {
   const sentItems: TemplateBody[] = [];

@@ -30,7 +30,7 @@ vi.mock("@/components/inbox/composer/ContactPickerDialog", () => ({
 }));
 vi.mock("@/components/inbox/composer/AudioRecorder", () => ({ AudioRecorder: () => null }));
 vi.mock("@/components/inbox/composer/EmojiButton", () => ({ EmojiButton: () => null }));
-vi.mock("@/components/inbox/composer/BarraDeRecursos", () => ({ ToolsBar: () => null }));
+vi.mock("@/components/inbox/composer/FeaturesBar", () => ({ ToolsBar: () => null }));
 vi.mock("@/hooks/inbox/useSendMessage", () => ({
   useSendMessage: () => ({ mutate: vi.fn(), isPending: false }),
 }));

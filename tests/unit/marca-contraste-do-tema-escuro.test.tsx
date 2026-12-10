@@ -7,8 +7,8 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/app/actions/settings/updateBranding", () => ({ updateBranding: vi.fn() }));
-vi.mock("@/components/branding/CampoDeLogo", () => ({ LogoField: () => null }));
-vi.mock("@/components/branding/CampoDoIconeDaAba", () => ({ FaviconField: () => null }));
+vi.mock("@/components/branding/LogoField", () => ({ LogoField: () => null }));
+vi.mock("@/components/branding/FieldOfTabIcon", () => ({ FaviconField: () => null }));
 
 import { BrandingForm } from "@/app/admin/(protected)/marca/_form";
 import { BrandingState } from "@/app/admin/(protected)/marca/_state";

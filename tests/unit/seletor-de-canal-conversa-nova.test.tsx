@@ -22,7 +22,7 @@ vi.mock("sonner", () => ({
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
 import type { ChannelSession } from "@/hooks/channels/useChannelSessions";
-import { useNewConversationWithChannelChoice } from "@/components/channels/SeletorDeCanalParaConversa";
+import { useNewConversationWithChannelChoice } from "@/components/channels/ChannelPickerForConversation";
 
 const fetchMock = vi.fn();
 

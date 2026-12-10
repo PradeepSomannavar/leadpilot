@@ -26,7 +26,7 @@ import { logger } from "@/lib/logger";
 import { ThemeProvider } from "@/lib/theme";
 import { Providers } from "./providers";
 import { PublicEnvScript } from "./public-env-script";
-import { PlatformThemeStyle } from "./tema-da-plataforma";
+import { PlatformThemeStyle } from "./platform-theme";
 import "./globals.css";
 
 // Fontes versionadas em app/fonts/ (origem e licença no README de lá):
@@ -202,7 +202,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <EstiloDaMarca />
         {/* O tema da plataforma (#3790) entre a marca e o CSS personalizado: a
             marca dá a cor de ação, o tema as superfícies, e o CSS do operador
-            fala por último. Ver `app/tema-da-plataforma.tsx`. */}
+            fala por último. Ver `app/platform-theme.tsx`. */}
         <PlatformThemeStyle />
         <EstiloCssPersonalizado />
         {/* Config pública do Supabase + marca resolvida, em runtime (imagem
@@ -243,7 +243,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             direito para o inferior direito.
 
             `mobileOffset` sobe o aviso acima do que o rodapé já ocupa — a barra
-            de abas do celular (`components/shell/BarraInferior.tsx`) mora
+            de abas do celular (`components/shell/BottomBar.tsx`) mora
             exatamente onde o aviso cairia. O número vem do contrato
             (`--rodape-ocupado`), não de uma constante aqui: é a mesma variável
             que o `<main>` desconta, então os dois nunca discordam. Quando não

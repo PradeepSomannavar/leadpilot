@@ -30,7 +30,7 @@ globalThis.ResizeObserver = class {
   disconnect() {}
 };
 
-import { LeadCaptureDetail } from "@/app/app/webhooks/_components/CapturaDetail";
+import { LeadCaptureDetail } from "@/app/app/webhooks/_components/CaptureDetail";
 
 
 const BREAKS_FORCADA = /(?:\bwrap-anywhere\b|\bbreak-words\b|\bbreak-all\b)/;

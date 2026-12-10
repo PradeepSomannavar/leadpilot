@@ -8,7 +8,7 @@ vi.mock("sonner", () => ({ toast }));
 const router = vi.hoisted(() => ({ refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
-import { FaviconField } from "@/components/branding/CampoDoIconeDaAba";
+import { FaviconField } from "@/components/branding/FieldOfTabIcon";
 
 
 const URL_RECORDED =

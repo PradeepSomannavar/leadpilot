@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
-import { NavigationProgressBar } from "@/components/shell/BarraDeProgressoNavegacao";
+import { NavigationProgressBar } from "@/components/shell/ProgressNavigationBar";
 
 let mockPathname = "/app/inbox";
 vi.mock("next/navigation", () => ({

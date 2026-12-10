@@ -23,7 +23,7 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-import { KnowledgeCollectionSearch } from "@/components/inbox/AcervoSearch";
+import { KnowledgeCollectionSearch } from "@/components/inbox/ArchiveSearch";
 
 const EXCERPT = {
   chunk_id: "chunk-1",

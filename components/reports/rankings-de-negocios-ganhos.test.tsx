@@ -8,7 +8,7 @@ vi.mock("@/hooks/reports/useCommercialReport", () => ({
 import { useCommercialReport } from "@/hooks/reports/useCommercialReport";
 import type { CommercialReportResponse } from "@/lib/reports/builder/comercial";
 
-import { WonDealRankings } from "./rankings-de-negocios-ganhos";
+import { WonDealRankings } from "./deals-wins-rankings";
 
 const WINDOW = {
   de: "2026-09-01",

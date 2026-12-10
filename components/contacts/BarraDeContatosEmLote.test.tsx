@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { contrastInTheme, classToken } from "@/tests/setup/contraste-do-utilitario";
 
-import { BulkContactsBar } from "./BarraDeContatosEmLote";
+import { BulkContactsBar } from "./BulkContactsBar";
 
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
 window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);

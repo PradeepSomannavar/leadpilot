@@ -18,7 +18,7 @@ Those who have already installed it can show a customer how service progresses f
 
 ## Contract and architecture
 
-`course/jornada.ts` validates the content; `course/demos/*.json` stores one file per niche. Niche: `id`, `titulo`, `resumo`, `jornadas`. Journey: `id`, `titulo`, `empresa`, `contexto`, `resultado`, `tipo` (`roteiro-demonstrativo` or `execucao-observada`), `nota`, `dependencias` (text), `montagem` (array of `{modulo, licao, porque}`), `cenas` (array of `{id, titulo, cliente, operacao, valor, captura}`). `captura` is a key from the `curso/saida/capturas.json` manifest, never HTML nor external URL.
+`course/working-hours.ts` validates the content; `course/demos/*.json` stores one file per niche. Niche: `id`, `titulo`, `resumo`, `jornadas`. Journey: `id`, `titulo`, `empresa`, `contexto`, `resultado`, `tipo` (`roteiro-demonstrativo` or `execucao-observada`), `nota`, `dependencias` (text), `montagem` (array of `{modulo, licao, porque}`), `cenas` (array of `{id, titulo, cliente, operacao, valor, captura}`). `captura` is a key from the `curso/saida/capturas.json` manifest, never HTML nor external URL.
 
 The assembler loads and validates niches, references to lessons, unique IDs and existing photos. Includes only the captures referenced by the assembled content. The journey renderer lives in `course/site/demonstracoes.js` and receives course utilities through a small interface; does not duplicate geometry/SVG or change existing routes. New hash routes: `#acao`, `#acao.<nicho>`, `#demo.<nicho>.<jornada>.<cena>` and `#montagem.<nicho>.<jornada>`.
 

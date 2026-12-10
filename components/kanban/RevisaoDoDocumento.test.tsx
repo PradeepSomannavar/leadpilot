@@ -1,9 +1,9 @@
-// components/kanban/RevisaoDoDocumento.test.tsx
+// components/kanban/DocumentReview.test.tsx
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { DocumentReview } from "./RevisaoDoDocumento";
+import { DocumentReview } from "./DocumentReview";
 
 const PROPOSAL = {
   id: "p1",

@@ -1,7 +1,7 @@
 /** Configurações → Automações (issue #2367). */
 import { redirect } from "next/navigation";
 
-import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/SubScreenHeader";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { DEFAULT_AI_DECIDE, CHAVE_DAS_AUTOMACOES } from "@/lib/automation/ai-decide-da-org";

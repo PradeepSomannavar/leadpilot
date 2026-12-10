@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PlugsConnected, Plus } from "@/lib/ui/icons";
-import { AuthorshipBadge } from "@/components/operations/SeloDeAutoria";
+import { AuthorshipBadge } from "@/components/operations/AuthorshipBadge";
 import { useWebhookSources, type WebhookSourceRow } from "@/hooks/webhooks/useWebhookSources";
 import { CreateSourceDialog } from "./CreateSourceDialog";
 import { SourceDetail } from "./SourceDetail";

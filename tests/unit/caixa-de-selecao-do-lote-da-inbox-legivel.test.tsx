@@ -2,7 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { exampleConversation } from "@/components/inbox/__fixtures__/conversa";
+import { exampleConversation } from "@/components/inbox/__fixtures__/conversation";
 import type { ConversationsFilters } from "@/hooks/inbox/useConversationsRealtime";
 import { contrastInTheme, classToken } from "@/tests/setup/contraste-do-utilitario";
 

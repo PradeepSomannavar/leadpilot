@@ -36,16 +36,16 @@ vi.mock("@hello-pangea/dnd", () => ({
 vi.mock("@/components/kanban/KanbanCardActions", () => ({ KanbanCardActions: () => null }));
 vi.mock("@/components/kanban/NextActionSlot", () => ({ NextActionSlot: () => null }));
 vi.mock("@/components/kanban/ReactivationSlot", () => ({ ReactivationSlot: () => null }));
-vi.mock("@/components/kanban/ConversaSlot", () => ({ ConversationSlot: () => null }));
+vi.mock("@/components/kanban/ConversationSlot", () => ({ ConversationSlot: () => null }));
 vi.mock("@/components/kanban/ScoreSlot", () => ({ ScoreSlot: () => null }));
 vi.mock("@/components/kanban/OwnerBadge", () => ({ OwnerBadge: () => null }));
-vi.mock("@/components/kanban/ContatoNoCard", () => ({ ContactOnCard: () => null }));
-vi.mock("@/components/kanban/TarefasNoCard", () => ({ TasksOnCard: () => null }));
+vi.mock("@/components/kanban/ContactInCard", () => ({ ContactOnCard: () => null }));
+vi.mock("@/components/kanban/TasksInCard", () => ({ TasksOnCard: () => null }));
 
 import { createLeadHandler, updateLeadHandler } from "@/app/api/v1/leads/_handler";
 import { KanbanCard } from "@/components/kanban/KanbanCard";
 import { CRMSidePanel } from "@/components/inbox/CRMSidePanel";
-import { RecentPurchases } from "@/components/contacts/UltimasCompras";
+import { RecentPurchases } from "@/components/contacts/LatestPurchases";
 import { buildCardInput } from "@/lib/kanban/card-state";
 import { buildPurchases, type WonLeadRow } from "@/lib/leads/compras-do-contato";
 import {
@@ -486,7 +486,7 @@ describe("the service side panel", () => {
   }));
 
 
-  vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ RequestTasks: () => null }));
+  vi.mock("@/components/inbox/RequestTasks", () => ({ RequestTasks: () => null }));
   vi.mock("@/hooks/auth/AuthProvider", () => ({
     useAuth: () => ({
       user: { is_platform_admin: false, support: null },
@@ -503,14 +503,14 @@ describe("the service side panel", () => {
     useMarkAlwaysHumanContact: () => ({ mutate: vi.fn(), isPending: false }),
     useUnmarkAlwaysHumanContact: () => ({ mutate: vi.fn(), isPending: false }),
   }));
-  vi.mock("@/components/contacts/CartaoDaCarteira", () => ({ PortfolioCard: () => null }));
-  vi.mock("@/components/contacts/PropostasDeDado", () => ({ DataProposals: () => null }));
-  vi.mock("@/components/contacts/RoteirosDoContato", () => ({ ContactScripts: () => null }));
-  vi.mock("@/components/kanban/ConversaNoDossie", () => ({ DossierConversation: () => null }));
+  vi.mock("@/components/contacts/PortfolioCard", () => ({ PortfolioCard: () => null }));
+  vi.mock("@/components/contacts/DataProposals", () => ({ DataProposals: () => null }));
+  vi.mock("@/components/contacts/ContactScripts", () => ({ ContactScripts: () => null }));
+  vi.mock("@/components/kanban/ConversationInDossier", () => ({ DossierConversation: () => null }));
   vi.mock("@/components/contacts/TimelineView", () => ({ TimelineView: () => null }));
   vi.mock("@/components/contacts/EditContactDialog", () => ({ EditContactDialog: () => null }));
   vi.mock("@/components/contacts/AnonymizeDialog", () => ({ AnonymizeDialog: () => null }));
-  vi.mock("@/components/modules/FichasDoModulo", () => ({ ModuleRecords: () => null }));
+  vi.mock("@/components/modules/ModuleRecords", () => ({ ModuleRecords: () => null }));
   vi.mock("@/components/voice/DialButton", () => ({ DialButton: () => null }));
 
   const conversation = {

@@ -9,7 +9,7 @@ import type { ExtensionOperationView } from "@/lib/extensions/view";
 import { isDowngrade as operationIsDowngrade } from "@/lib/extensions/versao";
 import { ArrowsClockwise, X } from "@/lib/ui/icons";
 
-import { organizationsWithExtensionEnabled, disabledOrganizations } from "./frases-de-versao";
+import { organizationsWithExtensionEnabled, disabledOrganizations } from "./version-phrases";
 
 const OPERATION_STATUS: Record<
   ExtensionOperationView["status"],

@@ -1,4 +1,4 @@
-import { demoText as demo } from "../espanhol-demonstracao";
+import { demoText as demo } from "../spanish-demo";
 import { type Context, contactId, requireValue, timeAgo, assertNoError } from "../semear-demonstracao";
 
 const dealId = (n: number) => `f1d00004-0000-4000-8000-${String(n).padStart(12, "0")}`;

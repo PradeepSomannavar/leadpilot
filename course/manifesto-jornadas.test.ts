@@ -4,7 +4,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import type { Capture } from "./capturar";
+import type { Capture } from "./capture";
 
 const root = process.cwd();
 const temporary: string[] = [];
@@ -61,7 +61,7 @@ describe("journey recapture with a previous manifest", () => {
     f.manifesto.falhas = [...lessonFailures, outsideOfSlice];
     f.salvar(f.manifesto);
     const previousPhoto = readFileSync(path.join(f.saida, f.manifesto.capturas[action]!.foto));
-    const result = f.cli("capturar-jornadas.ts", "clinicas");
+    const result = f.cli("capture-jornadas.ts", "clinicas");
     expect(result.error).toBeUndefined();
     expect(result.status).toBe(1);
     const after = readManifest(f.arquivo);
@@ -81,7 +81,7 @@ describe("journey recapture with a previous manifest", () => {
     const before = f.cli("montar.ts");
     expect(before.status).toBe(0);
     const previousIndex = readFileSync(path.join(f.saida, "index.html"));
-    const capture = f.cli("capturar-jornadas.ts", "clinicas-primeira-consulta");
+    const capture = f.cli("capture-jornadas.ts", "clinicas-primeira-consulta");
     expect(capture.status).toBe(1);
     const assembly = f.cli("montar.ts");
     expect(assembly.status).toBe(1);
@@ -135,7 +135,7 @@ describe("journey recapture with a previous manifest", () => {
   it("only releases the completed scene; the next failure blocks assembly until recapture completes", async () => {
     const f = fixture();
     f.manifesto.falhas = [outsideOfSlice]; f.salvar(f.manifesto);
-    const { openRunManifest } = await import("./capturar-jornadas");
+    const { openRunManifest } = await import("./capture-jornadas");
     const register = openRunManifest(f.arquivo, selected);
     const newValue = { ...f.manifesto.capturas[first]!, versao: "2.0.0", capturado_em: "2026-10-26T18:00:00.000Z" };
     await register(first, async () => {
@@ -156,7 +156,7 @@ describe("journey recapture with a previous manifest", () => {
     expect(readFileSync(path.join(f.saida, "index.html"), "utf8")).toBe("índice anterior à falha da segunda cena");
     for (const key of selected.slice(1)) await register(key, async () => ({ ...f.manifesto.capturas[key]!, versao: "2.0.0" }));
     expect(readManifest(f.arquivo).falhas).toEqual([outsideOfSlice]);
-    const clinics = JSON.parse(readFileSync(path.join(f.pasta, "course/demos/clinicas.json"), "utf8"));
+    const clinics = JSON.parse(readFileSync(path.join(f.pasta, "course/demos/clinics.json"), "utf8"));
     const story = clinics.jornadas.find((j: { id: string }) => j.id === "clinicas-primeira-consulta");
     const assembly = f.cli("montar.ts", ...story.montagem.map((r: { modulo: string }) => r.modulo));
     expect(assembly.status).toBe(0);
@@ -169,9 +169,9 @@ describe("journey recapture with a previous manifest", () => {
   it("the lesson writer retains pending journeys without changing its own run's failures", async () => {
     const f = fixture();
     f.manifesto.falhas = [...lessonFailures, outsideOfSlice]; f.salvar(f.manifesto);
-    const { openRunManifest } = await import("./capturar-jornadas");
+    const { openRunManifest } = await import("./capture-jornadas");
     openRunManifest(f.arquivo, selected);
-    const { saveLessonManifest: saveLessonManifest } = await import("./capturar");
+    const { saveLessonManifest: saveLessonManifest } = await import("./capture");
     const runFailures: string[] = [];
     saveLessonManifest(f.arquivo, readManifest(f.arquivo).capturas, runFailures);
     expect(runFailures).toEqual([]);

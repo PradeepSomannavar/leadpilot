@@ -22,7 +22,7 @@ next to each number, and turns measurement into decisions.
 - **Aggregates, never the text.** You read counts, medians, rates, and enums. Never the body of a
   message, a name, a phone number, agent notes, or a free-text loss reason without processing. The
   installation belongs to someone else and LGPD is native: what leaves the database toward the model is only what
-  anonymization preserves (ids, dates, states, values). `references/acesso-e-lgpd.md`.
+  anonymization preserves (ids, dates, states, values). `references/access-and-lgpd.md`.
 - **Definition next to the number.** Every number comes with: a closed period `[de, até)`, time zone, definition
   (which table, which filter), and what was left out (groups, archived items, cost without a price).
 - **`null` is not zero.** "No data" and "zero" are different answers; the product treats them that way and
@@ -39,7 +39,7 @@ There is no database on the VPS: Postgres is Supabase, reached through the `SUPA
 connection string in the installation's `.env` (Session pooler). There is no read-only database role in the product — the
 app's string sees **all** organizations in the installation, so every query filters
 `organization_id`. How to obtain it, what to ask the person, what to do with a multi-organization
-installation, and the MCP alternative: `references/acesso-e-lgpd.md`.
+installation, and the MCP alternative: `references/access-and-lgpd.md`.
 
 ## Step 1 — triaging the request
 
@@ -50,7 +50,7 @@ before running anything.
 
 ## Step 2 — the overview (always, before going deeper)
 
-Run the "panorama" block from `references/consultas.md`: volume of messages received per week and
+Run the "panorama" block from `references/queries.md`: volume of messages received per week and
 by reply origin (AI, person, phone), pipeline by origin with win rate over closed deals and
 days to win, stagnation by stage, handoffs (adding both runtimes), AI cost per purpose with the
 price gap declared, follow-ups by outcome, conversations waiting for a reply right now. Present it in a table per
@@ -69,7 +69,7 @@ block, with the definition below it.
 
 Each finding: the number, the definition, the comparison, the hypothesis, the next step. The pitfalls that
 distort each reading — time zone, `sent_at` × `created_at`, groups, anonymized records, row caps,
-three handoff definitions — are in `references/regua-e-armadilhas.md`. Read it before asserting.
+three handoff definitions — are in `references/dunning-schedule-and-armadilhas.md`. Read it before asserting.
 
 ## Step 4 — the report
 

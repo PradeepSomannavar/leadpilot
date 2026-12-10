@@ -7,7 +7,7 @@ import { notFound, redirect } from "next/navigation";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 
-import { AutomationDesigner } from "./_components/DesignerDeAutomacao";
+import { AutomationDesigner } from "./_components/AutomationDesigner";
 
 export const dynamic = "force-dynamic";
 

@@ -13,7 +13,7 @@ import { MessageBubble } from "./MessageBubble";
 import { splitReactions } from "@/lib/inbox/reacoes-no-fio";
 import { termWithoutAccents } from "@/lib/inbox/termo-de-busca";
 import { NoteCard } from "./NoteCard";
-import { ConversationHandoffCard } from "./PassagemCard";
+import { ConversationHandoffCard } from "./HandoffCard";
 import { useThreadAutoScroll } from "@/hooks/inbox/useThreadAutoScroll";
 import { useMessagesRealtime } from "@/hooks/inbox/useMessagesRealtime";
 import { useConversationNotes } from "@/hooks/inbox/useConversationNotes";

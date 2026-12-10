@@ -1,6 +1,6 @@
 import pg from "pg";
 
-import { demoText as demo } from "../espanhol-demonstracao";
+import { demoText as demo } from "../spanish-demo";
 import { type Context, requireValue, timeAgo, assertNoError } from "../semear-demonstracao";
 import { requireLocalDatabase } from "../seguranca";
 import { seed as semearFinanceiro } from "./financeiro";

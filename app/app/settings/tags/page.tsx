@@ -3,7 +3,7 @@
  * os agentes, o Inbox e o funil já escrevem (issue #852, fatia S4).
  */
 import Link from "next/link";
-import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/SubScreenHeader";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { tagsPageQuerySchema, tagsPageResultSchema } from "@/lib/schemas/tags";

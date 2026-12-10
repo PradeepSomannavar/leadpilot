@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { checkSmtp, updateSmtp } from "@/app/actions/settings/smtp";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { EditableField, type InstallationRow } from "@/components/admin/CampoDaInstalacao";
+import { EditableField, type InstallationRow } from "@/components/admin/InstallationField";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";

@@ -3,7 +3,7 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Appointment } from "@/components/calendar/tipos";
+import type { Appointment } from "@/components/calendar/types";
 import type { ListedAppointment } from "@/lib/calendar/consulta";
 import { ok } from "@/lib/api/wrappers";
 

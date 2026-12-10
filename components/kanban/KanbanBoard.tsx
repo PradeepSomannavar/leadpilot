@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { boardKey, useBoard } from "@/hooks/kanban/useBoard";
 import { useMoveCard, type MoveArgs, type FieldRejection, type PendingResume } from "@/hooks/kanban/useMoveCard";
 import { useRenameStage } from "@/hooks/kanban/useRenameStage";
-import { RequiredFieldsDialog } from "./CamposObrigatoriosDialog";
+import { RequiredFieldsDialog } from "./RequiredFieldsDialog";
 import { LoseLeadDialog } from "./LoseLeadDialog";
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import { useAtRiskLeads } from "@/hooks/leads/useAtRiskLeads";
@@ -22,7 +22,7 @@ import type { Lead } from "@/lib/types/leads";
 import type { BoardData, Pipeline, Stage } from "@/lib/kanban/types";
 import { StageColumn } from "./StageColumn";
 import { LeadDossier } from "./LeadDossier";
-import { ResumeAsNewDealDialog } from "./RetomarComoNovoNegocioDialog";
+import { ResumeAsNewDealDialog } from "./ResumeAsNewDealDialog";
 import { pipelineShortcuts } from "@/lib/leads/atalhos-do-card";
 import { fieldsByScope, pipelineFields } from "@/lib/leads/campos-do-funil";
 

@@ -36,9 +36,9 @@ import { ApiError } from "@/lib/api/types";
 import { resolveSharedContact } from "@/lib/messaging/contact-card";
 import { readMessageAd } from "@/lib/leads/atribuicao-de-anuncio";
 import { deletedMessageMarker, deletedMessageTextAppearsInInbox } from "@/lib/messaging/apagada";
-import { RetainedMessageText } from "@/components/inbox/TextoRetidoDaMensagem";
-import { AdCard } from "@/components/inbox/AnuncioCard";
-import { TextWithLinks } from "@/components/inbox/TextoComLinks";
+import { RetainedMessageText } from "@/components/inbox/WithheldMessageText";
+import { AdCard } from "@/components/inbox/AdCard";
+import { TextWithLinks } from "@/components/inbox/TextWithLinks";
 import {
   extractCitations,
   isAiGeneratedMessage,

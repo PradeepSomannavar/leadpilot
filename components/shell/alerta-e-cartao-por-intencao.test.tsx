@@ -60,7 +60,7 @@ vi.mock("@/hooks/notifications/useSonsDaCentral", () => ({ useCentralSounds: () 
 import Link from "next/link";
 
 import { AlertsBell } from "./AlertsBell";
-import { FeaturedProposalNotice } from "./AvisoDePropostaEmDestaque";
+import { FeaturedProposalNotice } from "./NoticeOfProposalInHighlight";
 
 const CENTER = "/app/ai/inbox";
 

@@ -1,12 +1,12 @@
 "use client";
 
-import { MarkNotInterestedButton } from "@/components/contacts/BotaoMarcarSemInteresse";
-import { PortfolioCard } from "@/components/contacts/CartaoDaCarteira";
-import { ContactScripts } from "@/components/contacts/RoteirosDoContato";
-import { KnowledgeCollectionSearch } from "./AcervoSearch";
+import { MarkNotInterestedButton } from "@/components/contacts/MarkNotInterestedButton";
+import { PortfolioCard } from "@/components/contacts/PortfolioCard";
+import { ContactScripts } from "@/components/contacts/ContactScripts";
+import { KnowledgeCollectionSearch } from "./ArchiveSearch";
 import { LeadEnrichment } from "./LeadEnrichment";
-import { ContactAd, type SourceAd, type MostRecentAd } from "./AnuncioDoContato";
-import { ContactRecentPurchases } from "@/components/contacts/UltimasCompras";
+import { ContactAd, type SourceAd, type MostRecentAd } from "./ContactAd";
+import { ContactRecentPurchases } from "@/components/contacts/LatestPurchases";
 import type { ProspectEnrichment } from "@/lib/prospecting/schema";
 import type { ProspectingPersonalization } from "@/lib/prospecting/personalizar";
 import type { OfferRejectionStatus } from "@/lib/lgpd/sem-interesse";
@@ -19,7 +19,7 @@ import Link from "next/link";
 import { useT } from "@/hooks/i18n/useT";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { format } from "date-fns";
-import { TagChip } from "@/components/tags/ChipDeEtiqueta";
+import { TagChip } from "@/components/tags/TagChip";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -37,10 +37,10 @@ import { readCurrencyField, currencyFieldValue } from "@/lib/leads/campo-de-moed
 import { DEFAULT_CURRENCY, formatDealValue, currencySymbol } from "@/lib/money";
 import { ConversationTagsEditor } from "./ConversationTagsEditor";
 import { ContactTagsEditor } from "./ContactTagsEditor";
-import { RequestTasks } from "./TarefasDaDemanda";
-import { NewConversationTask } from "./NovaTarefaDaConversa";
-import { ContactFollowup } from "./FollowupDoContato";
-import { ModulesDialog } from "./DialogoDosModulos";
+import { RequestTasks } from "./RequestTasks";
+import { NewConversationTask } from "./NewTaskOfTheConversation";
+import { ContactFollowup } from "./ContactFollowup";
+import { ModulesDialog } from "./ModulesDialog";
 import {
   defaultModules,
   type SidebarModuleId,
@@ -58,7 +58,7 @@ import { cn } from "@/lib/utils";
 import { NEW_MESSAGE_NEXT_STEP } from "@/lib/customer-service/proximo-passo-padrao";
 import { labelForTeam } from "@/lib/contacts/rotulo-do-contato";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
-import { DealShortcuts } from "@/components/kanban/AtalhosDoCard";
+import { DealShortcuts } from "@/components/kanban/CardShortcuts";
 import type { CardShortcut } from "@/lib/leads/atalhos-do-card";
 
 interface Props {

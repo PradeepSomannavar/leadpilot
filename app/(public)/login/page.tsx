@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { SignInWithGoogle } from "@/components/auth/EntrarComGoogle";
+import { SignInWithGoogle } from "@/components/auth/SignInWithGoogle";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { verifyInviteToken } from "@/lib/auth/invite-token";
 import { outputBranding } from "@/lib/branding/saida";

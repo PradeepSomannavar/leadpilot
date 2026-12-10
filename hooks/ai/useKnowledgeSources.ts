@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { useT } from "@/hooks/i18n/useT";
-import type { KeyState } from "@/components/ai/ChaveDeConhecimento";
+import type { KeyState } from "@/components/ai/KnowledgeKey";
 
 export interface SourceRow {
   id: string;

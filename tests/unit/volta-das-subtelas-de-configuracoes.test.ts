@@ -48,7 +48,7 @@ describe("back to the Settings subscreens", () => {
     expect(
       withoutHeader,
       `Subtela de Configurações sem caminho de volta ao índice. Use <CabecalhoDaSubTela/> ` +
-        `(components/settings/CabecalhoDaSubTela.tsx) no topo da tela:\n  ${withoutHeader.join("\n  ")}`,
+        `(components/settings/SubScreenHeader.tsx) no topo da tela:\n  ${withoutHeader.join("\n  ")}`,
     ).toEqual([]);
   });
 

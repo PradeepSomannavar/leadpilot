@@ -7,7 +7,7 @@ vi.mock("@/hooks/inbox/useConversationCounts", () => ({
   useConversationCounts: () => ({ data: { ...count, mine: 0, all: 0 } }),
 }));
 
-import { QueueCounter } from "@/components/shell/ContadorDaFila";
+import { QueueCounter } from "@/components/shell/QueueCounter";
 import { sidebarGroups } from "@/lib/navigation/registry";
 
 describe("queue counter in the menu", () => {

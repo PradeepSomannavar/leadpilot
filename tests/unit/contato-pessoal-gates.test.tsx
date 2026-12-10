@@ -53,18 +53,18 @@ vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
 vi.mock("@/components/kanban/OwnerBadge", () => ({ OwnerBadge: () => null }));
 vi.mock("@/components/inbox/ReassignDialog", () => ({ ReassignDialog: () => null }));
 vi.mock("@/components/inbox/SnoozeButton", () => ({ SnoozeButton: () => null }));
-vi.mock("@/components/inbox/JanelaSelo", () => ({ WindowBadge: () => null }));
+vi.mock("@/components/inbox/WindowBadge", () => ({ WindowBadge: () => null }));
 
 vi.mock("@/hooks/inbox/useEnderecoDaResposta", () => ({
   useReplyAddress: () => ({ data: undefined }),
 }));
-vi.mock("@/components/inbox/ParticipantesDaConversa", () => ({
+vi.mock("@/components/inbox/ConversationParticipants", () => ({
   ConversationParticipants: () => null,
   InvitationDialog: () => null,
 }));
 
-vi.mock("@/components/calendar/ReservarServicoNaConversa", () => ({ BookServiceItem: () => null, BookServiceInConversation: () => null }));
-vi.mock("@/components/inbox/ParticipantesDaConversa", () => ({
+vi.mock("@/components/calendar/BookServiceInConversation", () => ({ BookServiceItem: () => null, BookServiceInConversation: () => null }));
+vi.mock("@/components/inbox/ConversationParticipants", () => ({
   ConversationParticipants: () => null,
   InvitationDialog: () => null,
 }));

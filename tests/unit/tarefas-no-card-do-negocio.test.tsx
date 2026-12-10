@@ -2,8 +2,8 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { DealTasks } from "@/components/kanban/TarefasDoNegocio";
-import { TasksOnCard } from "@/components/kanban/TarefasNoCard";
+import { DealTasks } from "@/components/kanban/DealTasks";
+import { TasksOnCard } from "@/components/kanban/TasksInCard";
 import type { Task } from "@/lib/tasks/tipos";
 
 const EU = "u-eu";

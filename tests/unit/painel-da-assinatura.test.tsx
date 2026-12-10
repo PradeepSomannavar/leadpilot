@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { SubscriptionPanel } from "@/components/billing/PainelDaAssinatura";
+import { SubscriptionPanel } from "@/components/billing/SubscriptionDashboard";
 import type { DashboardData } from "@/lib/billing/painel";
 
 afterEach(cleanup);

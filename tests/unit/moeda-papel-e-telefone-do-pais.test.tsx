@@ -25,10 +25,10 @@ vi.mock("@/app/app/settings/tenant/pipelines/_mapping", () => ({
 }));
 
 import { PipelinesClient, type PipelineRow } from "@/app/app/settings/tenant/pipelines/_client";
-import { RegisterField } from "@/app/app/webhooks/_components/CadastrarCampo";
+import { RegisterField } from "@/app/app/webhooks/_components/RegisterField";
 import { PairingOptions } from "@/components/connections/PairingOptions";
 import { CustomFieldsEditor } from "@/components/contacts/CustomFieldsEditor";
-import { RequiredFieldsDialog } from "@/components/kanban/CamposObrigatoriosDialog";
+import { RequiredFieldsDialog } from "@/components/kanban/RequiredFieldsDialog";
 import { useExamplePhone } from "@/hooks/contacts/useTelefoneExemplo";
 import { buildInviteEmail } from "@/lib/email/templates/invite";
 import { currencyFieldExample, readCurrencyField, withoutCurrency, currencyFieldValue } from "@/lib/leads/campo-de-moeda";

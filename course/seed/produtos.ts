@@ -1,7 +1,7 @@
 import { deflateSync } from "node:zlib";
 
 import { type Context, assertNoError } from "../semear-demonstracao";
-import { demoText as demo } from "../espanhol-demonstracao";
+import { demoText as demo } from "../spanish-demo";
 
 const productId = (n: number) => `d1070000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const photoId = (n: number) => `d1070100-0000-4000-8000-${String(n).padStart(12, "0")}`;

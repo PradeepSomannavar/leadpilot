@@ -15,7 +15,7 @@ import { useMarkAsExample } from "@/hooks/inbox/useMarcarComoExemplo";
 
 import { ConversationListItem } from "./ConversationListItem";
 import { EmptyInbox } from "@/components/empty";
-import { EmptyByFilter } from "./EmptyPorFiltro";
+import { EmptyByFilter } from "./EmptyByFilter";
 import { activeAuxiliaryFilters } from "@/lib/inbox/filtros-ativos";
 import { listFailureText } from "@/lib/inbox/falha-da-lista";
 import type {

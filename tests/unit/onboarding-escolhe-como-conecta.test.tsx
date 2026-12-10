@@ -10,10 +10,10 @@ vi.mock("@/app/actions/onboarding/skipWhatsapp", () => ({
   markWhatsappConfigured: vi.fn(),
 }));
 
-vi.mock("@/components/connections/CanalOficialClient", () => ({
+vi.mock("@/components/connections/OfficialChannelClient", () => ({
   OfficialChannelClient: () => <div data-testid="dublê-oficial" />,
 }));
-vi.mock("@/components/connections/CanalParceiroClient", () => ({
+vi.mock("@/components/connections/PartnerChannelClient", () => ({
   PartnerChannelClient: () => <div data-testid="dublê-parceiro" />,
 }));
 

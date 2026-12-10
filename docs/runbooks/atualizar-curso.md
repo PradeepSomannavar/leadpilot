@@ -6,7 +6,7 @@ material, fix selectors, capture the real app and prepare for publication. The p
 app and does not publish. There is no daemon or additional AI charge implied.
 
 **CONFIRMED:** lessons in `course/lessons/*.json`, itineraries in `course/demos/*.json`,
-capturers at `course/capturar.ts` and `course/capturar-jornadas.ts`, assembly at `course/montar.ts`.
+capturers at `course/capture.ts` and `course/capture-jornadas.ts`, assembly at `course/montar.ts`.
 The public site belongs to **melgarafael/deskcomm-site**, in another clone/PR. The canonical source of
 skill lives in `.agents/skills/deskcomm-course/`; `pnpm skills:sync` generates the Claude mirror.
 `scripts/instalar-guias.sh` installs the `deskcomm-*` guides for Claude and Codex.
@@ -140,14 +140,14 @@ equivalent translations on the website. A text in ES cannot describe a button th
 `CURSO_IDIOMA=pt-BR|es` define o idioma real de seed/login/browser. `CURSO_SAIDA` separa manifestos
 and photos; Demo accounts remain private at `curso/saida/contas.json`. Never copy
 boxes measured from PT to ES: word size, line break and menu change geometry.
-Check the actual product dictionary and `course/espanhol-demonstracao.json` catalogs, and when
-present, `course/espanhol-alvos.json`; New fictional phrase also needs explicit translation.
+Check the actual product dictionary and `course/spanish-demo.json` catalogs, and when
+present, `course/spanish-alvos.json`; New fictional phrase also needs explicit translation.
 
 Example of a candidate class, in Spanish, using the existing capturers API:
 
 ```bash
 CURSO_IDIOMA=es pnpm exec tsx --env-file=.env.e2e course/semear-demonstracao.ts agenda
-CURSO_IDIOMA=es CURSO_SAIDA=curso/saida/es CURSO_URL=http://127.0.0.1:3460 CURSO_ANTES_DA_LICAO='pnpm exec tsx --env-file=.env.e2e course/semear-demonstracao.ts agenda' pnpm exec tsx --env-file=.env.e2e course/capturar.ts agenda conhecendo-a-agenda
+CURSO_IDIOMA=es CURSO_SAIDA=curso/saida/es CURSO_URL=http://127.0.0.1:3460 CURSO_ANTES_DA_LICAO='pnpm exec tsx --env-file=.env.e2e course/semear-demonstracao.ts agenda' pnpm exec tsx --env-file=.env.e2e course/capture.ts agenda conhecendo-a-agenda
 ```
 
 Confirm the **real version of the photographed app** and set `CURSO_VERSAO_FOTOS` before capturing;
@@ -172,12 +172,12 @@ helper ownership. The connection must exist in the active organization before ca
 Inoperative registration classes do not replace this integration, nor do they prove a consultation.
 
 ```bash
-CURSO_IDIOMA=es CURSO_SAIDA=curso/saida/es CURSO_URL=http://127.0.0.1:3460 pnpm exec tsx --env-file=.env.e2e course/capturar-jornadas.ts clinicas-primeira-consulta
+CURSO_IDIOMA=es CURSO_SAIDA=curso/saida/es CURSO_URL=http://127.0.0.1:3460 pnpm exec tsx --env-file=.env.e2e course/capture-jornadas.ts clinicas-primeira-consulta
 ```
 
 The argument can select the niche or the journey. Run only confirmed candidates;
 without argument, the round is complete. Do not treat a demonstration script as a service performed
-by AI: preserve contract distinctiveness `course/jornada.ts` and tell when the response was seeded.
+by AI: preserve contract distinctiveness `course/working-hours.ts` and tell when the response was seeded.
 
 ## 4. Resume a failure and validate
 
@@ -198,7 +198,7 @@ After capture, mount each language:
 ```bash
 CURSO_IDIOMA=pt-BR CURSO_SAIDA=curso/saida CURSO_BASE=/curso/ pnpm exec tsx course/montar.ts
 CURSO_IDIOMA=es CURSO_SAIDA=curso/saida/es CURSO_BASE=/es/curso/ pnpm exec tsx course/montar.ts
-pnpm exec vitest run course/atualizacao.test.ts
+pnpm exec vitest run course/update.test.ts
 ```
 
 `montar.ts [modulos]` is used to validate a cut. The complete publication must retain the
@@ -225,8 +225,8 @@ Translation on the website must follow the update of the class in the source.
 After syncing the canonical content and completing **all** required captures, run it in the CRM:
 
 ```bash
-pnpm exec tsx course/exportar-capturas.ts --help
-pnpm exec tsx course/exportar-capturas.ts --idioma es --saida curso/saida/es --site /caminho/do/clone/deskcomm-site
+pnpm exec tsx course/export-capturas.ts --help
+pnpm exec tsx course/export-capturas.ts --idioma es --saida curso/saida/es --site /caminho/do/clone/deskcomm-site
 ```
 
 The exporter reads the IDs of all local modules and journeys, without setting a count. Check the

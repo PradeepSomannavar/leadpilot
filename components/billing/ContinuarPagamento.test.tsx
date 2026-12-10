@@ -8,7 +8,7 @@ vi.mock("@/lib/api/client", () => ({ apiClient: { post: h.post } }));
 vi.mock("@/lib/billing/navegar", () => ({ openInBrowser: h.abrir }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: h.replace, refresh: h.refresh }) }));
 vi.mock("@/lib/i18n/IdiomaProvider", () => ({ useT: () => (s: string) => s }));
-import { ContinuePayment } from "./ContinuarPagamento";
+import { ContinuePayment } from "./ContinuePayment";
 
 const props = {
   temIntencao: true, automatico: true, provedor: "stripe" as const,

@@ -42,8 +42,8 @@ vi.mock("@/hooks/kanban/useBoard", () => ({
 vi.mock("@/components/kanban/FilterBar", () => ({ FilterBar: () => null }));
 vi.mock("@/components/kanban/NewLeadDialog", () => ({ NewLeadDialog: () => null }));
 vi.mock("@/components/kanban/BulkActionBar", () => ({ BulkActionBar: () => null }));
-vi.mock("@/components/kanban/ListaDoFunil", () => ({ PipelineList: () => null }));
-vi.mock("@/components/kanban/CalendarioDoFunil", () => ({ PipelineCalendar: () => null }));
+vi.mock("@/components/kanban/PipelineList", () => ({ PipelineList: () => null }));
+vi.mock("@/components/kanban/PipelineCalendar", () => ({ PipelineCalendar: () => null }));
 vi.mock("@/components/kanban/KanbanBoard", () => ({
   KanbanBoard: (props: { somenteLeitura?: boolean; podeRenomearEtapa?: boolean }) => {
     visa.somenteLeitura = props.somenteLeitura ?? false;

@@ -1,12 +1,12 @@
 import { redirect } from "next/navigation";
 
-import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/SubScreenHeader";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { supportEmail } from "@/lib/branding/saida";
 import { Card } from "@/components/ui/card";
-import { SubscriptionActions } from "@/components/billing/AcoesDaAssinatura";
-import { SubscriptionPanel } from "@/components/billing/PainelDaAssinatura";
+import { SubscriptionActions } from "@/components/billing/SubscriptionActions";
+import { SubscriptionPanel } from "@/components/billing/SubscriptionDashboard";
 import { readSubscriptionDashboard } from "@/lib/billing/painel";
 import { translate } from "@/lib/i18n/dicionario";
 import { isModuleEnabled } from "@/lib/installation/modulos";

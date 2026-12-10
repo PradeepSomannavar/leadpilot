@@ -17,7 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { FieldWithVariables } from "@/components/variables/CampoComVariaveis";
+import { FieldWithVariables } from "@/components/variables/FieldWithVariables";
 import {
   Dialog,
   DialogContent,

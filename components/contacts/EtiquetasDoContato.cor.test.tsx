@@ -5,9 +5,9 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/lib/api/client";
-import { TagColorsProvider } from "@/components/tags/CoresDasEtiquetas";
+import { TagColorsProvider } from "@/components/tags/TagsColors";
 import { EditContactDialog } from "@/components/contacts/EditContactDialog";
-import { ContactTags } from "@/components/contacts/EtiquetasDoContato";
+import { ContactTags } from "@/components/contacts/ContactTags";
 import { NewContactDialog } from "@/components/contacts/NewContactDialog";
 import type { Contact } from "@/lib/types/contacts";
 

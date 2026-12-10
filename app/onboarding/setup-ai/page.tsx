@@ -4,7 +4,7 @@ import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
 import { readInstallationSnapshot } from "@/lib/installation/retrato";
 import { SetupAiForm } from "./_form";
-import { AiKeySetup } from "./_inteligencia";
+import { AiKeySetup } from "./_intelligence";
 import { defaultOnboardingCapabilities } from "@/lib/ai/agents/capacidades-padrao";
 import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";
 import { OUTPUT_CHECKS } from "@/lib/ai/guardrails/lista-de-conferencia";

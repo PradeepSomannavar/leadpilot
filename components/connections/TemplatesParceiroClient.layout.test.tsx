@@ -23,7 +23,7 @@ vi.mock("@/hooks/channels/useTemplates", () => ({
 }));
 
 import { TemplatesClient } from "./TemplatesClient";
-import { PartnerTemplatesClient } from "./TemplatesParceiroClient";
+import { PartnerTemplatesClient } from "./TemplatesPartnerClient";
 
 async function openForm(): Promise<HTMLElement> {
   const { container } = render(<PartnerTemplatesClient />);

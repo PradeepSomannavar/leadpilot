@@ -1,13 +1,13 @@
-import { AgencyCard } from "@/components/admin/tenants/CardDeAgencia";
+import { AgencyCard } from "@/components/admin/tenants/AgencyCard";
 import { requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { z } from "zod";
 
-import { AiTemplateCard, type TemplateAi } from "@/components/admin/tenants/CartaoDaIaDoMolde";
+import { AiTemplateCard, type TemplateAi } from "@/components/admin/tenants/CardOfTemplateAI";
 import {
   BillingCard,
   type CardSubscription,
   type CardPlan,
-} from "@/components/admin/tenants/CardDeCobranca";
+} from "@/components/admin/tenants/BillingCard";
 import { installationProvider } from "@/lib/billing/configuracao";
 import { requiresDocument, signupSuggestion } from "@/lib/billing/documento";
 import type { BillingProvider } from "@/lib/billing/vocabulario";

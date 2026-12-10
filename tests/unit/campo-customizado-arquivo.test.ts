@@ -26,7 +26,7 @@ import {
   type BoardAttachmentRow,
 } from "@/lib/kanban/anexos-no-card";
 import { dealFileFields } from "@/lib/leads/campos-do-funil";
-import { FilesOnCard } from "@/components/kanban/ArquivosNoCard";
+import { FilesOnCard } from "@/components/kanban/FilesInCard";
 import { KanbanCard } from "@/components/kanban/KanbanCard";
 import type { CardInput } from "@/lib/kanban/card-state";
 import type { Lead } from "@/lib/types/leads";

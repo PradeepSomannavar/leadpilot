@@ -45,7 +45,7 @@ vi.mock("next/link", () => ({
 }));
 
 import { ApiError } from "@/lib/api/types";
-import { DealContact } from "@/components/kanban/ContatoDoNegocio";
+import { DealContact } from "@/components/kanban/DealContact";
 
 
 const PEOPLE: Record<string, unknown> = {

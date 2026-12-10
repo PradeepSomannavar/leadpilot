@@ -5,7 +5,7 @@ const copy = vi.fn(async () => true);
 vi.mock("@/lib/clipboard", () => ({ copyToClipboard: () => copy() }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-import { IntegrationTarget } from "@/components/connections/ParaIntegrar";
+import { IntegrationTarget } from "@/components/connections/IntegrationInstructions";
 
 describe("ToIntegrate — non-secret connection data", () => {
   it("shows filled fields and hides empty ones", () => {

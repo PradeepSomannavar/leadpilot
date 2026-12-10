@@ -46,8 +46,8 @@
     "dev:crons": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/dev-crons.ts",
     "flywheel:judge": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/flywheel-judge-live.ts",
     "curso:planejar": "tsx course/planejar-atualizacao.ts",
-    "curso:capturar": "tsx course/capturar.ts",
-    "curso:jornadas": "tsx course/capturar-jornadas.ts",
+    "curso:capturar": "tsx course/capture.ts",
+    "curso:jornadas": "tsx course/capture-jornadas.ts",
     "curso:montar": "tsx course/montar.ts",
     "medir:acervo-waha": "tsx scripts/medir-acervo-waha.ts"
   },

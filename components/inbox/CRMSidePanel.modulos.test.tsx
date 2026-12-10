@@ -42,7 +42,7 @@ const h = vi.hoisted(() => ({
   gravado: null as null | SidebarModule[],
 }));
 
-vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ RequestTasks: () => null }));
+vi.mock("@/components/inbox/RequestTasks", () => ({ RequestTasks: () => null }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({
     user: { id: "u-eu", role: "manager", support: null, is_platform_admin: false },
@@ -73,8 +73,8 @@ vi.mock("@/hooks/inbox/useConversationTags", () => ({
 }));
 vi.mock("@/hooks/contacts/useContactTagVocabulary", () => ({ useContactTagVocabulary: () => ({ data: [] }) }));
 vi.mock("@/hooks/contacts/useUpdateContact", () => ({ useUpdateContact: () => ({ mutate: vi.fn(), isPending: false }) }));
-vi.mock("@/components/contacts/RoteirosDoContato", () => ({ ContactScripts: () => <div data-testid="roteiros" /> }));
-vi.mock("@/components/contacts/CartaoDaCarteira", () => ({
+vi.mock("@/components/contacts/ContactScripts", () => ({ ContactScripts: () => <div data-testid="roteiros" /> }));
+vi.mock("@/components/contacts/PortfolioCard", () => ({
   PortfolioCard: () => <div data-testid="carteira-do-contato" />,
 }));
 

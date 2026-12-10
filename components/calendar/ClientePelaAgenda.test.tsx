@@ -8,7 +8,7 @@ vi.mock("@/app/actions/settings/setCustomerFromAppointment", () => ({
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
-import { CustomerFromAppointment } from "./ClientePelaAgenda";
+import { CustomerFromAppointment } from "./CustomerFromAppointment";
 
 const corpo = (n: {
   ganharam: number;

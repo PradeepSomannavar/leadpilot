@@ -15,8 +15,8 @@ vi.mock("@/hooks/contacts/useCarteiraDoContato", () => ({
 }));
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({ useAssignableMembers: deps.membros }));
 
-import { PortfolioCard } from "@/components/contacts/CartaoDaCarteira";
-import { PortfolioBanner } from "@/components/inbox/FaixaDaCarteira";
+import { PortfolioCard } from "@/components/contacts/PortfolioCard";
+import { PortfolioBanner } from "@/components/inbox/PortfolioBanner";
 import { portfolioState, isPortfolioBannerVisible } from "@/lib/portfolio/tela";
 
 const ANA = { user_id: "u-a", role: "agent", full_name: "Ana Vendas" };

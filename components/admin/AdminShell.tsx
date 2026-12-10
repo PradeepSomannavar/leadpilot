@@ -2,9 +2,9 @@
 import { useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { PlatformModeBanner } from "./PlatformModeBanner";
-import { MissingSmtpNotice } from "./AvisoSemSmtp";
+import { MissingSmtpNotice } from "./NoticeWithoutSmtp";
 import { AdminSidebar } from "./AdminSidebar";
-import { AdminSearch } from "./BuscaDoAdmin";
+import { AdminSearch } from "./AdminSearch";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";

@@ -4,7 +4,7 @@ import { WelcomeForm } from "./_form";
 import { outputBranding } from "@/lib/branding/saida";
 import { createClient } from "@/lib/supabase/server";
 import { readInstallationSnapshot } from "@/lib/installation/retrato";
-import { ReadyToGo } from "../_components/JaEstaPronto";
+import { ReadyToGo } from "../_components/AlreadySetUp";
 import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";

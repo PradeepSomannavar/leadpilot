@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { WindowBadge as JanelaSelo } from "@/components/inbox/JanelaSelo";
+import { WindowBadge as JanelaSelo } from "@/components/inbox/WindowBadge";
 import { windowState, formatElapsed, formatRemaining } from "@/lib/channels/janela";
 
 const NOW = new Date("2026-08-10T18:00:00Z");
@@ -106,7 +106,7 @@ describe("the links that disappear without noise", () => {
   it("the rule lives in SEAM, not on the screen", () => {
 
 
-    const source = readFileSync("components/inbox/JanelaSelo.tsx", "utf8");
+    const source = readFileSync("components/inbox/WindowBadge.tsx", "utf8");
     expect(source).toMatch(/windowState/);
     expect(source, "a tela está decidindo por provider").not.toMatch(/"zernio"|"meta_cloud"|"waha"/);
   });
@@ -157,7 +157,7 @@ describe("the links that disappear without noise", () => {
 
 
     expect(source).toMatch(/\{motivoDaJanela && \(\s*\n\s*<ClosedWindowNotice/);
-    const notice = readFileSync("components/inbox/JanelaFechadaAviso.tsx", "utf8");
+    const notice = readFileSync("components/inbox/ClosedWindowNotice.tsx", "utf8");
     expect(notice).toMatch(/type: "template"/);
     expect(notice).toMatch(/template_name/);
   });

@@ -28,7 +28,7 @@ import {
 } from "@/app/actions/auth/mfaPolicy";
 import { ROLE_LABEL } from "@/lib/auth/types";
 import type { MinimumMfaRole } from "@/lib/auth/politica-mfa";
-import { VoiceCallPanel } from "@/components/voice/PainelDeChamadaDeVoz";
+import { VoiceCallPanel } from "@/components/voice/VoiceCallDashboard";
 import { useT } from "@/hooks/i18n/useT";
 
 export function SecurityClient({

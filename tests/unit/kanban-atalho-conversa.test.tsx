@@ -11,7 +11,7 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-import { ConversationSlot } from "@/components/kanban/ConversaSlot";
+import { ConversationSlot } from "@/components/kanban/ConversationSlot";
 import type { Lead } from "@/lib/types/leads";
 
 const conversation = (over: Partial<NonNullable<Lead["conversa"]>> = {}) =>

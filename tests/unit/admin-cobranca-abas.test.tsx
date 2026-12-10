@@ -11,7 +11,7 @@ vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: h.showApiE
 import { BillingConnection } from "@/app/admin/(protected)/cobranca/_connection";
 import { BillingDunningSchedule } from "@/app/admin/(protected)/cobranca/_dunning-schedule";
 import { TestModeBanner, Overview } from "@/app/admin/(protected)/cobranca/_overview";
-import { CopyPaymentLink } from "@/components/admin/billing/CopiarLinkDePagamento";
+import { CopyPaymentLink } from "@/components/admin/billing/CopyPaymentLink";
 import { ApiError } from "@/lib/api/types";
 import { buildChecklist, type OverviewData } from "@/lib/billing/visao-geral";
 

@@ -23,13 +23,13 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/components/connections/ConnectionHealthDot", () => ({
   ConnectionHealthDot: () => null,
 }));
-vi.mock("@/components/shell/ContadorDeCasos", () => ({
+vi.mock("@/components/shell/CasesCounter", () => ({
   CaseCounter: () => null,
 }));
-vi.mock("@/components/shell/ContadorDaFila", () => ({
+vi.mock("@/components/shell/QueueCounter", () => ({
   QueueCounter: () => null,
 }));
-vi.mock("@/components/shell/ContadorDeTarefas", () => ({
+vi.mock("@/components/shell/TasksCounter", () => ({
   TaskCounter: () => null,
 }));
 vi.mock("@/app/actions/shell/toggleSidebar", () => ({

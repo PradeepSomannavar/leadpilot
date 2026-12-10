@@ -40,20 +40,20 @@ vi.mock("@/hooks/kanban/useMoveCard", () => ({
   useMoveCard: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
-vi.mock("@/components/kanban/ContatoDoNegocio", () => ({
+vi.mock("@/components/kanban/DealContact", () => ({
   DealContact: () => <div data-peca="contato" />,
 }));
 vi.mock("@/components/kanban/LeadFieldsForm", () => ({
   LeadFieldsForm: () => <div data-peca="campos" />,
 }));
-vi.mock("@/components/kanban/RevisaoDoDocumento", () => ({ DocumentReview: () => null }));
-vi.mock("@/components/kanban/TarefasDoNegocio", () => ({
+vi.mock("@/components/kanban/DocumentReview", () => ({ DocumentReview: () => null }));
+vi.mock("@/components/kanban/DealTasks", () => ({
   DealTasks: () => <div data-peca="tarefas" />,
 }));
-vi.mock("@/components/kanban/PropostasDoNegocio", () => ({
+vi.mock("@/components/kanban/DealProposals", () => ({
   DealProposals: () => <div data-peca="propostas" />,
 }));
-vi.mock("@/components/kanban/ConversaNoDossie", () => ({ DossierConversation: () => null }));
+vi.mock("@/components/kanban/ConversationInDossier", () => ({ DossierConversation: () => null }));
 vi.mock("@/components/kanban/ScoreSlot", () => ({ ScoreSlot: () => null }));
 vi.mock("@/components/kanban/OwnerBadge", () => ({ OwnerBadge: () => null }));
 vi.mock("@/components/kanban/LeadTimeline", () => ({

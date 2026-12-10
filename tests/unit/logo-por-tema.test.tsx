@@ -1,7 +1,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { LogoField } from "@/components/branding/CampoDeLogo";
+import { LogoField } from "@/components/branding/LogoField";
 import { resolveLayeredBranding } from "@/lib/branding/resolve";
 import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));

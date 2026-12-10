@@ -43,7 +43,7 @@ const DISPENSADAS: Record<string, string> = {
     "de escrita que o `viewer` não pode ter: `toHaveCount(0)` para quem só lê e `> 0` para " +
     "o atendente, na mesma tela e no mesmo banco. `CamadaDeMarcacao` desenha um `bloco-` " +
     "por célula de `CELULAS` em TODA coluna de dia sempre que `interacao` existe " +
-    "(`components/calendar/GradeDaAgenda.tsx`), e `CELULAS` é constante " +
+    "(`components/calendar/CalendarGrade.tsx`), e `CELULAS` é constante " +
     "(`(ULTIMA_HORA - PRIMEIRA_HORA + 1) * 60 / PASSO_DA_CELULA_MIN`): a disponibilidade " +
     "mora em `data-livre`/`disabled`, não na presença do botão. As duas contagens, " +
     "portanto, não leem a semana desenhada nem a hora — o que o período muda é quantos " +

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { contrastInTheme, classToken } from "@/tests/setup/contraste-do-utilitario";
 
-import { BulkActionsBar } from "./BarraDeAcoesEmLote";
+import { BulkActionsBar } from "./BulkActionsBar";
 
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
   useAssignableMembers: () => ({

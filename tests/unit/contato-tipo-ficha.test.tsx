@@ -21,7 +21,7 @@ vi.mock("@/lib/api/client", () => ({
 }));
 
 
-vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ RequestTasks: () => null }));
+vi.mock("@/components/inbox/RequestTasks", () => ({ RequestTasks: () => null }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
 
   useActiveOrg: () => ({ currency: "BRL", country: null, orgId: "org-1" }),

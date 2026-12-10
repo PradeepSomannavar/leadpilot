@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { ContactTagsEditor } from "@/components/inbox/ContactTagsEditor";
 import { ConversationTagsEditor } from "@/components/inbox/ConversationTagsEditor";
-import { TagColorsProvider } from "@/components/tags/CoresDasEtiquetas";
+import { TagColorsProvider } from "@/components/tags/TagsColors";
 
 const state = vi.hoisted(() => ({ papel: "manager" }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({

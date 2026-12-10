@@ -48,7 +48,7 @@ vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
   useAssignableMembers: () => ({ isSuccess: true, data: [] }),
 }));
 
-import { TasksClient } from "@/app/app/tasks/_components/TarefasClient";
+import { TasksClient } from "@/app/app/tasks/_components/TasksClient";
 
 const LIMIT_BOARD = 200;
 

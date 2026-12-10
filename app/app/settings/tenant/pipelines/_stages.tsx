@@ -31,7 +31,7 @@ import { ApiError } from "@/lib/api/types";
 import { STEP_LABEL } from "@/lib/leads/agent-mapping";
 import type { StageRate } from "@/lib/metrics/taxa-da-etapa";
 import { Archive, CaretDown, CaretUp, Plus, Warning } from "@/lib/ui/icons";
-import { AuthorshipBadge } from "@/components/operations/SeloDeAutoria";
+import { AuthorshipBadge } from "@/components/operations/AuthorshipBadge";
 import { useT } from "@/hooks/i18n/useT";
 
 import { errorMessage } from "./_mapping";

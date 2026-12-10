@@ -111,9 +111,9 @@ vi.mock("@/hooks/contacts/useContactTagVocabulary", () => ({ useContactTagVocabu
 vi.mock("@/hooks/contacts/useUpdateContact", () => ({ useUpdateContact: () => ({ mutate: vi.fn(), isPending: false }) }));
 
 
-vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ RequestTasks: () => null }));
+vi.mock("@/components/inbox/RequestTasks", () => ({ RequestTasks: () => null }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({ useAuth: () => ({ user: { support: null } }) }));
-vi.mock("@/components/contacts/RoteirosDoContato", () => ({ ContactScripts: () => null }));
+vi.mock("@/components/contacts/ContactScripts", () => ({ ContactScripts: () => null }));
 
 const conversation = {
   id: "cv-1",

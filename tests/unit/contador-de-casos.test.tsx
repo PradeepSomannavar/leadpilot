@@ -4,7 +4,7 @@ import { render, screen } from "@testing-library/react";
 const cases: { status: string }[] = [];
 vi.mock("@/hooks/ai/useCases", () => ({ useCases: () => ({ data: { cases: cases, open_count: cases.length } }) }));
 
-import { CaseCounter } from "@/components/shell/ContadorDeCasos";
+import { CaseCounter } from "@/components/shell/CasesCounter";
 import { sidebarGroups } from "@/lib/navigation/registry";
 
 describe("case counter in the menu", () => {

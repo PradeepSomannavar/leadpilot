@@ -1,4 +1,4 @@
-import { demoText as demo } from "../espanhol-demonstracao";
+import { demoText as demo } from "../spanish-demo";
 import { type Context, assertNoError } from "../semear-demonstracao";
 
 const ROUTER = "d1130000-0000-4000-8000-000000000001";

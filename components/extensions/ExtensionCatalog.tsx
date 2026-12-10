@@ -41,7 +41,7 @@ import {
   X,
 } from "@/lib/ui/icons";
 
-import { remainActive, usedBeforeRemoval } from "./frases-de-versao";
+import { remainActive, usedBeforeRemoval } from "./version-phrases";
 
 const CATEGORY_VALUES = ["all", "productivity", "sales", "service"] as const;
 export type CategoryFilter = (typeof CATEGORY_VALUES)[number];

@@ -8,8 +8,8 @@ import { format } from "date-fns";
 import { ShieldCheck, PencilSimple, LockOpen } from "@/lib/ui/icons";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card } from "@/components/ui/card";
-import { ModuleRecords } from "@/components/modules/FichasDoModulo";
-import { TagChip } from "@/components/tags/ChipDeEtiqueta";
+import { ModuleRecords } from "@/components/modules/ModuleRecords";
+import { TagChip } from "@/components/tags/TagChip";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,7 +35,7 @@ import {
   useUnmarkAlwaysHumanContact,
 } from "@/hooks/contacts/useAlwaysHumanContact";
 import { useUndoNotInterested } from "@/hooks/contacts/useSemInteresse";
-import { MarkNotInterestedButton } from "@/components/contacts/BotaoMarcarSemInteresse";
+import { MarkNotInterestedButton } from "@/components/contacts/MarkNotInterestedButton";
 import { recordedRejection } from "@/lib/lgpd/recusa-registrada";
 import { readNotInterestedRejection } from "@/lib/lgpd/sem-interesse";
 import { useAdHierarchy } from "@/hooks/contacts/useHierarquiaDoAnuncio";
@@ -47,24 +47,24 @@ import { canonicalPipelineTags } from "@/lib/contacts/etiquetas";
 import { ROLE_RANK, roleAtLeast } from "@/lib/auth/types";
 import { TimelineView } from "@/components/contacts/TimelineView";
 import { EditContactDialog } from "@/components/contacts/EditContactDialog";
-import { MergeWithAnotherRecord } from "@/components/contacts/JuntarComOutraFicha";
-import { PortfolioCard } from "@/components/contacts/CartaoDaCarteira";
+import { MergeWithAnotherRecord } from "@/components/contacts/MergeWithOtherRecord";
+import { PortfolioCard } from "@/components/contacts/PortfolioCard";
 import { AnonymizeDialog } from "@/components/contacts/AnonymizeDialog";
-import { SourceLevels } from "@/components/contacts/NiveisDaOrigem";
-import { DataProposals } from "@/components/contacts/PropostasDeDado";
-import { ContactScripts } from "@/components/contacts/RoteirosDoContato";
-import { ContactRecentPurchases } from "@/components/contacts/UltimasCompras";
-import { DossierConversation } from "@/components/kanban/ConversaNoDossie";
+import { SourceLevels } from "@/components/contacts/SourceNiveis";
+import { DataProposals } from "@/components/contacts/DataProposals";
+import { ContactScripts } from "@/components/contacts/ContactScripts";
+import { ContactRecentPurchases } from "@/components/contacts/LatestPurchases";
+import { DossierConversation } from "@/components/kanban/ConversationInDossier";
 import { contactName, labelForTeam } from "@/lib/contacts/rotulo-do-contato";
 import { PHONE_ADDRESS_BOOK_SOURCE, contactSource } from "@/lib/leads/origem-do-contato";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
-import { RecordPhones } from "@/components/contacts/TelefonesDaFicha";
+import { RecordPhones } from "@/components/contacts/RecordPhones";
 import { DialButton } from "@/components/voice/DialButton";
-import { LinksList } from "@/components/contacts/ListaDeLinks";
-import { ContactMcpGrants } from "@/components/contacts/AcessosMcpDoContato";
-import { ContactPerson } from "@/components/crm-b2b/PessoaDoContato";
+import { LinksList } from "@/components/contacts/LinkList";
+import { ContactMcpGrants } from "@/components/contacts/ContactMcpAccess";
+import { ContactPerson } from "@/components/crm-b2b/ContactPerson";
 import { linksToDisplay } from "@/lib/leads/links-de-contato";
-import { ContactDiagnostics } from "@/components/contacts/DiagnosticoDoContato";
+import { ContactDiagnostics } from "@/components/contacts/ContactDiagnostics";
 import { canEditDiagnostic } from "@/lib/contacts/diagnostico-do-contato";
 
 interface Props {

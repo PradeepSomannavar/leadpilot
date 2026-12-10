@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { apiClient } from "@/lib/api/client";
-import { invalidateTagColors } from "@/components/tags/CoresDasEtiquetas";
+import { invalidateTagColors } from "@/components/tags/TagsColors";
 import { useT } from "@/hooks/i18n/useT";
 
 const PORTUGUESE_ERROR: Record<string, string> = {

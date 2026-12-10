@@ -66,7 +66,7 @@ describe("the wiring: each screen asks for the right scope (issue #2791)", () =>
   it("the board card, calendar and inbox summary filter by `negocio`", () => {
     for (const file of [
       "components/kanban/KanbanBoard.tsx",
-      "components/kanban/CalendarioDoFunil.tsx",
+      "components/kanban/PipelineCalendar.tsx",
       "app/api/v1/contacts/[id]/crm-summary/route.ts",
     ]) {
       const text = source(file);

@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { ConversationListItem } from "./ConversationListItem";
-import { exampleConversation } from "./__fixtures__/conversa";
+import { exampleConversation } from "./__fixtures__/conversation";
 
 describe("ConversationListItem — mention badge", () => {
   it("A marked conversation shows the badge and full wording in title", () => {

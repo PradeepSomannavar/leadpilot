@@ -79,7 +79,7 @@ And the ten internal screens, before and after the four primitives:
 What remains is deliberate and is written in the code:
 
 - **Schedule (31)** — the half-hour cells of the grid (`230×24`). The density is
-decision recorded in `components/calendar/GradeDaAgenda.tsx`: "seven columns in
+decision recorded in `components/calendar/CalendarGrade.tsx`: "seven columns in
 360px gives ~44px each, and the half hour cell becomes a ~44x24" target.
 - **Funnels (2)** — TEXT links within the list (`246×21`, `151×14`). The ruler of
 44px is for control, not text.

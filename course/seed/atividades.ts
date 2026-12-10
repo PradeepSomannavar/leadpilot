@@ -1,5 +1,5 @@
 import { type Context, contactId, requireValue, timeAgo, assertNoError } from "../semear-demonstracao";
-import { demoText as demo } from "../espanhol-demonstracao";
+import { demoText as demo } from "../spanish-demo";
 
 const id = (prefix: string) => (n: number) => `${prefix}-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const dealId = id("be3c0000");

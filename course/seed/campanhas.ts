@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
 import { type Context, contactId, timeAgo, assertNoError } from "../semear-demonstracao";
-import { demoText as demo } from "../espanhol-demonstracao";
+import { demoText as demo } from "../spanish-demo";
 
 const campaignId = (n: number) => `d1020000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const recipientId = (n: number) => `d1020100-0000-4000-8000-${String(n).padStart(12, "0")}`;

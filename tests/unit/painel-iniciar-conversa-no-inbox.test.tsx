@@ -34,7 +34,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import type { ChannelSession } from "@/hooks/channels/useChannelSessions";
-import { StartConversationButton } from "@/components/inbox/PainelIniciarConversa";
+import { StartConversationButton } from "@/components/inbox/DashboardStartConversation";
 import { ApiError } from "@/lib/api/types";
 
 const fetchMock = vi.fn();

@@ -1,8 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { RepliesList } from "@/app/app/templates/_components/ListaDeRespostas";
-import { ToolsBar } from "@/components/inbox/composer/BarraDeRecursos";
+import { RepliesList } from "@/app/app/templates/_components/ReplyList";
+import { ToolsBar } from "@/components/inbox/composer/FeaturesBar";
 import type { ReplyGroup, MessageTemplate } from "@/hooks/inbox/useMessageTemplates";
 
 const TEMPLATES = [

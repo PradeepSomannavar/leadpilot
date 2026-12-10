@@ -37,7 +37,7 @@ Four questions, one at a time, before any command:
 | **Where are we running?** — inside the VPS (over SSH), on the person's computer, or on the computer of an agency that will install it on a client's VPS | The installer runs **inside the VPS**. Outside it, you only prepare things (domain, Supabase, keys) and assemble the command they will paste on the server |
 | **Do they already have a server?** | No server: `comecar.sh`, on the person's computer, names the plan (2 vCPU / 4 GB, 80 GB, Ubuntu 22.04/24.04, São Paulo datacenter — the 1 vCPU / 2 GB one **cannot** handle WhatsApp) and opens the partner link. It runs from any folder, with no clone — and this guide may have been opened outside one: `curl -fsSL https://raw.githubusercontent.com/melgarafael/DeskcommCRM/main/hostgator-setup-kit/comecar.sh \| bash` (inside a clone, `bash hostgator-setup-kit/comecar.sh`) |
 | **Where will the database live: in the Supabase cloud or on the server itself?** | Decides the installer and the server size. Rule of thumb in step 3; the on-server mode (single-server) is in `references/supabase-local.md` |
-| **Is this for you or for a client?** | For a client, read `references/agencia.md` before asking for any key: the Supabase token is a master key for the **account**, and the free plan allows **2 projects per user** |
+| **Is this for you or for a client?** | For a client, read `references/agency.md` before asking for any key: the Supabase token is a master key for the **account**, and the free plan allows **2 projects per user** |
 
 ## The main path, in order
 
@@ -54,7 +54,7 @@ ss -tlnp | grep sshd     # a porta do SSH: alguns VPS usam uma que não é a 22
   are using**, 80, and 443 — before `ufw enable`. Allowing only 22 on a VPS whose SSH runs on another port
   locks the person out. Also remember the hosting **panel's** firewall.
 - Something already on ports 80/443 (Coolify/Dokploy's Traefik, CloudPanel's Nginx, the
-  Hostinger panel)? Read `references/dominio-e-dns.md`, section "proxy que já existe", **before** running.
+  Hostinger panel)? Read `references/domain-and-dns.md`, section "proxy que já existe", **before** running.
 
 ### 2. Which AI will handle service
 
@@ -112,7 +112,7 @@ In the panel where the person bought the domain: an **A** record pointing the do
 e.g. `crm.empresa.com.br`) to the VPS IP (`curl -s https://api.ipify.org`). It takes minutes to
 take effect; the installer checks and **waits along with you** (Enter re-queries). Cloudflare: **gray cloud**
 ("DNS only") until the padlock appears — with the orange one the installer says the domain does not point
-here. Registrars, step by step: `references/dominio-e-dns.md`.
+here. Registrars, step by step: `references/domain-and-dns.md`.
 
 ### 5. Run the installer — in interactive mode
 
@@ -144,7 +144,7 @@ path. If the person already has the key at hand, great: it is validated immediat
 
 1. Open `https://<domínio>`. "Not secure" in the first 1-2 minutes means the certificate is being issued:
    wait and reload. A `404` with everything "healthy" on a VPS with its own proxy means a lost route — see
-   `references/problemas-e-armadilhas.md`.
+   `references/issues-and-armadilhas.md`.
 2. Sign in with the owner's e-mail and password. **Two-factor verification is optional**: enable it under
    Configurações › Segurança. (Installations older than the next version show a banner asking for it
    on first access — that was the old rule; the banner has been fixed.)
@@ -160,7 +160,7 @@ path. If the person already has the key at hand, great: it is validated immediat
 
 ## When something goes wrong
 
-Open `references/problemas-e-armadilhas.md` — it is the catalog of what has already been seen in real installations,
+Open `references/issues-and-armadilhas.md` — it is the catalog of what has already been seen in real installations,
 with the diagnosis and command for each one. The most frequent:
 
 | symptom | most common cause | first command |

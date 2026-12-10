@@ -44,7 +44,7 @@ Do not duplicate the specialized procedure here; load the guide responsible for 
 
 ## Interface map
 
-Use `references/mapa-da-interface.md` to answer questions such as:
+Use `references/interface-map.md` to answer questions such as:
 - "where do I see conversations?"
 - "where do I change the pipeline?"
 - "where do I configure AI?"
@@ -55,8 +55,8 @@ Use `references/mapa-da-interface.md` to answer questions such as:
 ## Looking things up on the spot
 
 The map above can become outdated; this command checks the menu and CHANGELOG in real time.
-Paths are relative to this skill's directory. Use `bash scripts/buscar.sh --menu` to list the
-current screens, and `bash scripts/buscar.sh <palavra>` to find where something lives (for
+Paths are relative to this skill's directory. Use `bash scripts/search.sh --menu` to list the
+current screens, and `bash scripts/search.sh <palavra>` to find where something lives (for
 example, `buscar.sh pausar`, `buscar.sh videochamada`, `buscar.sh "planos de tarefa"`).
 You can type with or without accents: `prospecao` finds `Prospecção`.
 The command result takes precedence over the files; if they disagree, follow the command and note
@@ -101,7 +101,7 @@ Respond in this order:
 
 Precedence when sources disagree:
 
-1. the search command (`bash scripts/buscar.sh`, relative to the skill directory);
+1. the search command (`bash scripts/search.sh`, relative to the skill directory);
 2. `lib/navigation/catalogo.ts` (screens) and `CHANGELOG.md` (releases);
 3. current repository code and state;
 4. current documentation (`docs/current-state.md`, specs, and runbooks);

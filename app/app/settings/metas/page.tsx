@@ -1,7 +1,7 @@
 /** Configurações → Meta de vendas (issue #3025, fatia 1). */
 import { redirect } from "next/navigation";
 
-import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/SubScreenHeader";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK, canWriteAsPlatformAdmin } from "@/lib/auth/types";
 import { translate } from "@/lib/i18n/dicionario";

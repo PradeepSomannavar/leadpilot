@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
-import { SearchAndSelect, type Option } from "@/components/crm-b2b/BuscarEEscolher";
-import { phoneOrEmail } from "@/components/crm-b2b/telefone-ou-email";
+import { SearchAndSelect, type Option } from "@/components/crm-b2b/SearchAndChoose";
+import { phoneOrEmail } from "@/components/crm-b2b/phone-ou-email";
 
 afterEach(cleanup);
 
@@ -137,7 +137,7 @@ describe("phoneOrEmail — which becomes a new contact", () => {
 
 describe("NovoContato — phone and email in the SAME contact", () => {
   it("⭐ records just one contact, with both of you, and calls the person", async () => {
-    const { NewContact: NewContact } = await import("@/components/crm-b2b/NovoContato");
+    const { NewContact: NewContact } = await import("@/components/crm-b2b/NewContact");
     const calls: Array<{ url: string; corpo: unknown }> = [];
     vi.stubGlobal(
       "fetch",
@@ -179,7 +179,7 @@ describe("NovoContato — phone and email in the SAME contact", () => {
   });
 
   it("invalid phone doesn't record anything and says why", async () => {
-    const { NewContact: NewContact } = await import("@/components/crm-b2b/NovoContato");
+    const { NewContact: NewContact } = await import("@/components/crm-b2b/NewContact");
     const f = vi.fn();
     vi.stubGlobal("fetch", f);
     render(
@@ -199,7 +199,7 @@ describe("NovoContato — phone and email in the SAME contact", () => {
 
 describe("AddEmailToContato — the email from the form goes to the contact on the phone", () => {
   async function buildJoin(candidates: Array<{ id: string; rotulo: string }>) {
-    const { AddEmailToContact: JoinEmailToContact } = await import("@/components/crm-b2b/JuntarEmailAoContato");
+    const { AddEmailToContact: JoinEmailToContact } = await import("@/components/crm-b2b/MergeEmailOnContact");
     const f = vi.fn(async () => new Response(JSON.stringify({ data: {} }), { status: 200 }));
     vi.stubGlobal("fetch", f);
     const onDone = vi.fn();

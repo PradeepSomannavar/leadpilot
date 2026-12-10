@@ -27,8 +27,8 @@ vi.mock("@/hooks/pipelines/useDefaultPipeline", () => ({ useDefaultPipeline: () 
 vi.mock("@/components/contacts/TimelineView", () => ({ TimelineView: () => null }));
 vi.mock("@/components/contacts/EditContactDialog", () => ({ EditContactDialog: () => null }));
 vi.mock("@/components/contacts/AnonymizeDialog", () => ({ AnonymizeDialog: () => null }));
-vi.mock("@/components/contacts/PropostasDeDado", () => ({ DataProposals: () => null }));
-vi.mock("@/components/kanban/ConversaNoDossie", () => ({ DossierConversation: () => null }));
+vi.mock("@/components/contacts/DataProposals", () => ({ DataProposals: () => null }));
+vi.mock("@/components/kanban/ConversationInDossier", () => ({ DossierConversation: () => null }));
 vi.mock("@/components/voice/DialButton", () => ({ DialButton: () => null }));
 vi.mock("@/hooks/contacts/useContactList", () => ({
   useContactList: () => ({

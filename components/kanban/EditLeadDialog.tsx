@@ -22,7 +22,7 @@ import { updateLeadSchema, type UpdateLeadInput } from "@/lib/schemas/leads";
 import { DEFAULT_CURRENCY, parseCurrencyToCents, currencySymbol } from "@/lib/money";
 import { ContactTagsEditor } from "@/components/inbox/ContactTagsEditor";
 import { readFormRecurrence } from "@/lib/leads/valor-recorrente";
-import { ValueEcho } from "./EcoDoValor";
+import { ValueEcho } from "./ValueEco";
 
 interface FormShape {
   title: string;

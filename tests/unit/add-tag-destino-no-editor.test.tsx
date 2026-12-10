@@ -22,7 +22,7 @@ import {
   defaultActionConfig,
   type ActionItem,
 } from "@/app/app/webhooks/_components/ActionConfigForm";
-import { TagDescription } from "@/app/app/webhooks/automacoes/[id]/_components/CaixaDaAutomacao";
+import { TagDescription } from "@/app/app/webhooks/automacoes/[id]/_components/AutomationInbox";
 
 
 function build(initial: ActionItem) {

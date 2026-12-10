@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 
-import { ModulesManager } from "@/components/modules/ModulosManager";
+import { ModulesManager } from "@/components/modules/ModulesManager";
 import { loadAuthUser } from "@/lib/auth/server";
 import { translate } from "@/lib/i18n/dicionario";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";

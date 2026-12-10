@@ -1,8 +1,8 @@
-// components/kanban/AtalhosDoCard.test.tsx
+// components/kanban/CardShortcuts.test.tsx
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { DealShortcuts } from "./AtalhosDoCard";
+import { DealShortcuts } from "./CardShortcuts";
 
 const contact = vi.hoisted(() => ({
   atual: null as Record<string, unknown> | null,

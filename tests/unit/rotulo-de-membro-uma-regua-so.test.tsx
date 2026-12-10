@@ -19,7 +19,7 @@ vi.mock("@/hooks/contacts/useCarteiraDoContato", () => ({
 
 import { InternalTaskForm } from "@/app/app/ai/followups/[id]/_components/forms/InternalTaskForm";
 import { ActionConfigForm } from "@/app/app/webhooks/_components/ActionConfigForm";
-import { PortfolioCard } from "@/components/contacts/CartaoDaCarteira";
+import { PortfolioCard } from "@/components/contacts/PortfolioCard";
 import { memberLabel, memberSuffix } from "@/lib/users/rotulo-do-atendente";
 
 
@@ -173,8 +173,8 @@ describe("the fence: no screen reassembles the label on its own", () => {
     const POINTS = [
       "components/inbox/ReassignDialog.tsx",
       "components/inbox/composer/MentionMenu.tsx",
-      "components/contacts/CartaoDaCarteira.tsx",
-      "components/inbox/ParticipantesDaConversa.tsx",
+      "components/contacts/PortfolioCard.tsx",
+      "components/inbox/ConversationParticipants.tsx",
       "app/app/ai/followups/[id]/_components/forms/InternalTaskForm.tsx",
       "app/app/tasks/planos/_client.tsx",
       "app/app/webhooks/_components/ActionConfigForm.tsx",

@@ -2,9 +2,9 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
-import { CalendarEntry } from "@/components/calendar/EntradaDaAgenda";
-import { BookingLocation } from "@/components/calendar/EnderecoDaMarcacao";
-import { BookingLink } from "@/components/calendar/VinculoDaMarcacao";
+import { CalendarEntry } from "@/components/calendar/CalendarEntry";
+import { BookingLocation } from "@/components/calendar/BookingAddress";
+import { BookingLink } from "@/components/calendar/BookingLink";
 import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 
 import { useT } from "@/hooks/i18n/useT";
@@ -16,12 +16,12 @@ import { GoogleConnectionNotice } from "./_components/ConnectionGoogleNotice";
 import { DealDatesLayer } from "./_components/LayerDealDates";
 import { GoogleConnectionCard } from "./_components/ConnectionGoogleCard";
 
-import { InteractiveCalendar } from "@/components/calendar/AgendaInterativa";
-import { DailyDashboard } from "@/components/calendar/PainelDoDia";
-import { GroupBookings } from "@/components/calendar/ReservasColetivas";
-import { PeopleFilter } from "@/components/calendar/FiltroDePessoas";
-import { CalendarHistory } from "@/components/calendar/HistoricoDaAgenda";
-import type { Appointment, AvailableSlot, CalendarView } from "@/components/calendar/tipos";
+import { InteractiveCalendar } from "@/components/calendar/CalendarInterativa";
+import { DailyDashboard } from "@/components/calendar/DailyDashboard";
+import { GroupBookings } from "@/components/calendar/BookingsGroup";
+import { PeopleFilter } from "@/components/calendar/PeopleFilter";
+import { CalendarHistory } from "@/components/calendar/CalendarHistory";
+import type { Appointment, AvailableSlot, CalendarView } from "@/components/calendar/types";
 import { EmptyCalendar } from "@/components/empty";
 import { locationLabel } from "@/lib/calendar/locais";
 import {
@@ -41,7 +41,7 @@ import { daysInSlice, gridSlice as recorteDaGradeDe } from "@/lib/calendar/recor
 import { resolveDashboardOwner } from "@/lib/calendar/responsavel-do-painel";
 import { useBookingLink } from "@/lib/calendar/vinculo-da-marcacao";
 import { Button } from "@/components/ui/button";
-import { BookingPanel } from "@/components/calendar/PainelDeMarcacao";
+import { BookingPanel } from "@/components/calendar/BookingDashboard";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useAppointments } from "@/hooks/calendar/useAgendamentos";
 import { useCalendarGridClosures } from "@/hooks/calendar/useFechamentosDaGrade";

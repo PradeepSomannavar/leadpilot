@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ContactDiagnostics } from "@/components/contacts/DiagnosticoDoContato";
+import { ContactDiagnostics } from "@/components/contacts/ContactDiagnostics";
 import type { Contact } from "@/lib/types/contacts";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));

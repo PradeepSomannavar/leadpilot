@@ -21,7 +21,7 @@ import { logger } from "@/lib/logger";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
 
-import type { Appointment as AgendamentoDaTela } from "@/components/calendar/tipos";
+import type { Appointment as AgendamentoDaTela } from "@/components/calendar/types";
 
 import { CalendarClient } from "./_client";
 

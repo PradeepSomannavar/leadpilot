@@ -45,8 +45,8 @@ import {
 } from "@/hooks/inbox/useMessageTemplates";
 import { replySections } from "@/lib/templates/grupos";
 import { TemplateFormDialog } from "./TemplateFormDialog";
-import { ExportRepliesButton, ImportRepliesDialog } from "./BlueprintDeRespostas";
-import { RepliesList, sectionKey } from "./ListaDeRespostas";
+import { ExportRepliesButton, ImportRepliesDialog } from "./RepliesBlueprint";
+import { RepliesList, sectionKey } from "./ReplyList";
 
 const TEMPLATES_KEY = MESSAGE_TEMPLATES_KEY;
 

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { act, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { TopBanners, BANNERS_VARIABLE } from "@/components/shell/FaixasDeCima";
+import { TopBanners, BANNERS_VARIABLE } from "@/components/shell/TopBanners";
 
 let height = 0;
 let warn: (() => void) | null = null;

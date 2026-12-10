@@ -72,7 +72,7 @@ the clone; the global skill directory does not contain the course.
    metadata to get the build to pass.
 
 5. Sync the canonical content and translations to `deskcomm-site`. Export the complete
-   set with `pnpm exec tsx course/exportar-capturas.ts --idioma es --saida curso/saida/es --site <clone-do-site>`.
+   set with `pnpm exec tsx course/export-capturas.ts --idioma es --saida curso/saida/es --site <clone-do-site>`.
    The command validates IDs, provenance, dimensions, and JPEGs before swapping files, preserves
    geometry, and does not modify the Portuguese HTML. Unrelated files, an incomplete set, or failures
    block the export. Review the asset and manifest diffs in the site and run its available checks.

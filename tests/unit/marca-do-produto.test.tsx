@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 
 import { Sidebar } from "@/components/shell/Sidebar";
-import { COLOR_CLASSES, ProductLogo, ProductMark } from "@/components/branding/MarcaDoProduto";
+import { COLOR_CLASSES, ProductLogo, ProductMark } from "@/components/branding/ProductBranding";
 import type { ActiveOrg, AuthUser } from "@/lib/auth/types";
 import { DEFAULT_APP_NAME, isProductBranding, type Branding } from "@/lib/branding";
 import { InstallationBrandingProvider } from "@/lib/branding/contexto";
@@ -18,11 +18,11 @@ vi.mock("@/components/connections/ConnectionHealthDot", () => ({
 }));
 
 
-vi.mock("@/components/shell/ContadorDeCasos", () => ({ CaseCounter: () => null }));
-vi.mock("@/components/shell/ContadorDaFila", () => ({ QueueCounter: () => null }));
+vi.mock("@/components/shell/CasesCounter", () => ({ CaseCounter: () => null }));
+vi.mock("@/components/shell/QueueCounter", () => ({ QueueCounter: () => null }));
 
 
-vi.mock("@/components/shell/ContadorDeTarefas", () => ({ TaskCounter: () => null }));
+vi.mock("@/components/shell/TasksCounter", () => ({ TaskCounter: () => null }));
 vi.mock("@/components/shell/VersionFooter", () => ({ VersionFooter: () => null }));
 
 const user = {

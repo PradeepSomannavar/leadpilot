@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { planUpdate, type PlanLanguage } from "./atualizacao";
+import { planUpdate, type PlanLanguage } from "./update";
 
 const HELP = `Planeja a manutenção do curso entre commits, sem abrir o app ou segredos.
 

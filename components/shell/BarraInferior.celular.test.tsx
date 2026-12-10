@@ -20,12 +20,12 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("next/navigation", () => ({ usePathname: () => state.caminho, useRouter: () => ({ prefetch: vi.fn() }) }));
-vi.mock("@/components/shell/ContadorDaFila", () => ({
+vi.mock("@/components/shell/QueueCounter", () => ({
   QueueCounter: ({ compacto: compact }: { compacto: boolean }) => (
     <span data-testid="contador-fila" data-compacto={String(compact)} />
   ),
 }));
-vi.mock("@/components/shell/ContadorDeCasos", () => ({
+vi.mock("@/components/shell/CasesCounter", () => ({
   CaseCounter: () => <span data-testid="contador-casos" />,
 }));
 vi.mock("@/components/shell/MobileSidebar", () => ({
@@ -36,7 +36,7 @@ vi.mock("@/components/shell/MobileSidebar", () => ({
   ),
 }));
 
-import { BOTTOM_BAR, BottomBar } from "./BarraInferior";
+import { BOTTOM_BAR, BottomBar } from "./BottomBar";
 
 function mount() {
   return render(<BottomBar />);
@@ -74,7 +74,7 @@ describe("Mobile tab bar", () => {
 
   it("Declares footer occupation against the edge, not its own `bottom`", () => {
     expect(BOTTOM_BAR.distancia).toBe(0);
-    expect(BOTTOM_BAR.dono).toBe("components/shell/BarraInferior.tsx");
+    expect(BOTTOM_BAR.dono).toBe("components/shell/BottomBar.tsx");
     mount();
     const barLocal = screen.getByRole("navigation", { name: "Quick navigation" });
     expect(barLocal.style.bottom).toBe("0px");

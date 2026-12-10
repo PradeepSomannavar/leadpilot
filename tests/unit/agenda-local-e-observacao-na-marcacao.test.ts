@@ -6,12 +6,12 @@ describe("address and note exist in the appointment and arrive at the appointmen
   const screen = readFileSync("app/app/agenda/_client.tsx", "utf8");
   const handler = readFileSync("app/api/v1/agenda/agendamentos/_handler.ts", "utf8");
   const route = readFileSync("app/api/v1/agenda/agendamentos/route.ts", "utf8");
-  const detalhe = readFileSync("components/calendar/DetalheDoCompromisso.tsx", "utf8");
+  const detalhe = readFileSync("components/calendar/AppointmentDetails.tsx", "utf8");
   const get = readFileSync("app/api/v1/agenda/agendamentos/[id]/route.ts", "utf8");
   const mcp = readFileSync("lib/mcp/tools/agendamento.ts", "utf8");
 
   it("the marking screen has both fields, and only when creating", () => {
-    const field = readFileSync("components/calendar/EnderecoDaMarcacao.tsx", "utf8");
+    const field = readFileSync("components/calendar/BookingAddress.tsx", "utf8");
     expect(field).toContain('data-testid="endereco-do-compromisso"');
     expect(field).toContain('role="combobox"');
     expect(screen).toContain("BookingLocation");

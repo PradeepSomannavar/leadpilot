@@ -1,4 +1,4 @@
-import { ProductLogo } from "@/components/branding/MarcaDoProduto";
+import { ProductLogo } from "@/components/branding/ProductBranding";
 import { isProductBranding } from "@/lib/branding";
 import { outputBranding } from "@/lib/branding/saida";
 import { createClient } from "@/lib/supabase/server";

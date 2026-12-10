@@ -74,8 +74,8 @@ import {
 } from "./labels";
 import { useEnabledCapabilities, useEnabledModules } from "@/hooks/auth/AuthProvider";
 import { ActionConfigForm, defaultActionConfig, type ActionItem } from "./ActionConfigForm";
-import { StageFromAnyPipeline } from "./EtapaDeQualquerFunil";
-import { ContactConditionValue } from "./CondicaoDoContato";
+import { StageFromAnyPipeline } from "./AnyPipelineStage";
+import { ContactConditionValue } from "./ContactCondition";
 import { useT } from "@/hooks/i18n/useT";
 
 interface Props {

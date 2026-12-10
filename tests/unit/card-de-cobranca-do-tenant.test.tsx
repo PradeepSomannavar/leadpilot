@@ -10,7 +10,7 @@ vi.mock("@/lib/api/client", () => ({ apiClient: { post: h.post, patch: h.patch, 
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: h.showApiError }));
 vi.mock("@/lib/clipboard", () => ({ copyToClipboard: h.copiar }));
 
-import { BillingCard, endOfDay } from "@/components/admin/tenants/CardDeCobranca";
+import { BillingCard, endOfDay } from "@/components/admin/tenants/BillingCard";
 import { ApiError } from "@/lib/api/types";
 
 const ORG = "bbbbbbbb-0000-4000-8000-000000000001";

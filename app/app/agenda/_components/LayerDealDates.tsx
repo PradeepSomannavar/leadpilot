@@ -80,7 +80,7 @@ export function DealDatesLayer({ funis: pipelines, janela: dateRange, escolhaIni
 
   /**
    * Derive these values rather than syncing them in an effect, as in the
-   * pipeline calendar (`components/kanban/CalendarioDoFunil.tsx`).
+   * pipeline calendar (`components/kanban/PipelineCalendar.tsx`).
    */
   const pipeline = pipelines.find((f) => f.id === selectedPipelineId) ?? pipelines[0] ?? null;
   const dateField = pipeline && selectedField && pipeline.campos.some((c) => c.key === selectedField)

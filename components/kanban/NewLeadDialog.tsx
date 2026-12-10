@@ -40,10 +40,10 @@ import { CustomFieldsEditor } from "@/components/contacts/CustomFieldsEditor";
 import { DEFAULT_CURRENCY, parseCurrencyToCents, currencySymbol } from "@/lib/money";
 import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import type { Contact } from "@/lib/types/contacts";
-import { OpenConversationAfterSave } from "@/components/channels/AbrirConversaAposSalvar";
-import type { ConversationTarget } from "@/components/channels/SeletorDeCanalParaConversa";
-import { ValueEcho } from "./EcoDoValor";
-import { ContactPicker } from "./SeletorDeContato";
+import { OpenConversationAfterSave } from "@/components/channels/OpenConversationAfterSave";
+import type { ConversationTarget } from "@/components/channels/ChannelPickerForConversation";
+import { ValueEcho } from "./ValueEco";
+import { ContactPicker } from "./ContactPicker";
 
 interface FormShape {
   title: string;

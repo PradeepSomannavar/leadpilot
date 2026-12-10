@@ -16,7 +16,7 @@ vi.mock("@/lib/installation/config", () => ({
   revertToEnvironment: vi.fn(),
 }));
 
-import { PlatformThemeStyle } from "@/app/tema-da-plataforma";
+import { PlatformThemeStyle } from "@/app/platform-theme";
 import { invalidatePlatformTheme } from "@/lib/extensions/tema-da-plataforma";
 
 const INSTALLATION = {

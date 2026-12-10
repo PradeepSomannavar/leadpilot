@@ -4,7 +4,7 @@ import {
   resolveActiveOrg,
   mfaRequirement,
 } from "@/lib/auth/server";
-import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/SubScreenHeader";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { companyRequiresMfa, companyPolicy, type MinimumMfaRole } from "@/lib/auth/politica-mfa";
 import { listTrustedDevices } from "@/lib/auth/dispositivo-confiavel";

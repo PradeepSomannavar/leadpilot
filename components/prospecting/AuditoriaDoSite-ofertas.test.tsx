@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { SiteAudit } from "./AuditoriaDoSite";
+import { SiteAudit } from "./SiteAudit";
 import type { CampaignOffer } from "@/lib/prospecting/schema";
 import { NO_WEBSITE_DETAILS, THREE_OFFER_DETAILS } from "../../tests/support/prospeccao-ofertas-fixture";
 

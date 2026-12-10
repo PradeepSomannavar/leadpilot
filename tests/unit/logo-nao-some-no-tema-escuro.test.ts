@@ -49,7 +49,7 @@ describe("the operator logo does not disappear in the dark theme", () => {
   it("the PREVIEW of the brand screen shows the chip in the box of the dark appearance", () => {
 
 
-    const source = withoutComment(read("components/branding/CampoDeLogo.tsx"));
+    const source = withoutComment(read("components/branding/LogoField.tsx"));
 
     expect(
       source,
@@ -61,7 +61,7 @@ describe("the operator logo does not disappear in the dark theme", () => {
     const SURFACES = [
       "components/shell/Sidebar.tsx",
       "app/(public)/layout.tsx",
-      "components/branding/CampoDeLogo.tsx",
+      "components/branding/LogoField.tsx",
     ];
     for (const file of SURFACES) {
       expect(withoutComment(read(file)), `${file} deixou de desenhar o logo`).toMatch(/<img\b/);

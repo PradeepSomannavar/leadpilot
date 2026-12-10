@@ -25,7 +25,7 @@ vi.mock("@/hooks/contacts/useContactTagVocabulary", () => ({
 vi.mock("@/hooks/inbox/useConversationTags", () => ({
   useConversationTagVocabulary: () => ({ data: [] }),
 }));
-vi.mock("@/components/inbox/SeletorDeAtendente", () => ({
+vi.mock("@/components/inbox/AttendantPicker", () => ({
   AttendantPicker: () => null,
 }));
 

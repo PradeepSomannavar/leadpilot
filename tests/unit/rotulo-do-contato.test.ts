@@ -95,7 +95,7 @@ describe("the seventh copy is not born", () => {
   const READINGS_LEGITIMAS: ReadonlyArray<{ arquivo: string; trecho: string | RegExp; motivo: string }> = [
 
     {
-      arquivo: "components/connections/CanalBotClient.tsx",
+      arquivo: "components/connections/ChannelBotClient.tsx",
       trecho: '{estado?.display_name ?? "—"}',
       motivo:
         "nome do ROBÔ no Telegram (channel_sessions.display_name), não de contato: o cartão do canal mostra com quem a instalação fala, não a quem ela escreve",
@@ -156,12 +156,12 @@ describe("the seventh copy is not born", () => {
       motivo: "a ficha mostra a COLUNA `display_name` com rótulo próprio, logo abaixo de `name`",
     },
     {
-      arquivo: "components/connections/CanalParceiroClient.tsx",
+      arquivo: "components/connections/PartnerChannelClient.tsx",
       trecho: 'estado?.display_name ?? t("Connected number")',
       motivo: "nome do CANAL conectado",
     },
     {
-      arquivo: "components/connections/RedesSociaisClient.tsx",
+      arquivo: "components/connections/NetworksSocialClient.tsx",
       trecho: "{orfao.display_name ?? orfao.account_id}",
       motivo: "rótulo do CANAL órfão (channel_sessions), não de contato",
     },

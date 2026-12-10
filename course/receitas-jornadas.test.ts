@@ -75,7 +75,7 @@ describe("reproducible journey recipes", () => {
     expect(() => requireLocalDatabase("postgres://10.0.2.2/db")).toThrow();
   });
   it("allows importing the capturer and helpers without accounts or connections", async () => {
-    const capturer = await import("./capturar");
+    const capturer = await import("./capture");
     const seed = await import("./semear-demonstracao");
     expect(capturer.measure).toBeTypeOf("function");
     expect(seed.seedBase).toBeTypeOf("function");

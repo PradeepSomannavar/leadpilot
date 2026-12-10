@@ -9,7 +9,7 @@ import { Check, Robot, Sparkle } from "@/lib/ui/icons";
 import { ChannelLogo } from "@/components/inbox/ChannelLogo";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { TagChip } from "@/components/tags/ChipDeEtiqueta";
+import { TagChip } from "@/components/tags/TagChip";
 import { OwnerBadge } from "@/components/kanban/OwnerBadge";
 import {
   conversationControl,

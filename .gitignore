@@ -207,5 +207,5 @@ __pycache__/
 caddy-sites/*
 !caddy-sites/README.caddy
 
-# Curso ilustrado — fotos e site gerados (course/capturar.ts, course/montar.ts)
+# Curso ilustrado — fotos e site gerados (course/capture.ts, course/montar.ts)
 curso/saida/

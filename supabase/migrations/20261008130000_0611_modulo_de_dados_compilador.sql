@@ -33,7 +33,7 @@
 -- instalação, porque a linha nunca existe. Então o corte segue o da ADR-0002 D3 ("o corte é por
 -- instalação"). A consequência disso é resolvida na TELA, e não aqui: o painel só aparece onde há
 -- dado da própria empresa — painel sem nenhuma ficha não é desenhado
--- (`components/modules/FichasDoModulo.tsx`, com o caso que o prova em `FichasDoModulo.test.tsx`).
+-- (`components/modules/ModuleRecords.tsx`, com o caso que o prova em `FichasDoModulo.test.tsx`).
 
 -- ── O alvo da referência precisa de chave composta ──────────────────────────────────────────────
 --

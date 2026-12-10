@@ -547,7 +547,7 @@ connected, and proves routing through the event account.
 | J58.5 | Return forged, expired, from another organization, or account outside the profile | nothing is recorded | **PASS (unit)** — `lib/channels/conexao-um-clique.test.ts`, `tests/unit/parceiro-volta-da-conexao.test.ts` |
 | J58.6 | Plan without number vacancy | refusal BEFORE opening the Meta page (the number is not included on the installation invoice for CRM to refuse at the end) | **PASS (unit)** — `lib/channels/conexao-um-clique.test.ts` |
 | J58.7 | More than 50 companies connected by one click | the installation webhook is UNfiltered (the provider accepts a maximum of 50 profiles), instead of refusing the new connection; the input discards with 200 the event that is not from an active connection | **PASS (unit)** — `lib/channels/zernio/webhook-da-instalacao.test.ts` |
-| J58.8 | The connected number SENDS but does not RECEIVE (the provider's probe shows `inboundWebhookSubscribed: false`) | the status follows `WORKING` (sending is not blocked); the card in Connections changes “Connected” to “Attention” and says “Meta informs you that this number does not receive messages”; the Center opens a critical warning with the name of the connection, in the organization's language, which closes itself when the probe comes back clean | **PASS (unit)** — `tests/unit/numero-de-pe-com-defeito.test.ts`, `tests/unit/vigia-grava-o-defeito-do-numero.test.ts` (the cron route), `components/connections/DefeitoDoNumero.test.tsx`. Probe that does not inform the field (`null`, key missing, body unreadable) does not open or close, defect. **NOT proven by screen** |
+| J58.8 | The connected number SENDS but does not RECEIVE (the provider's probe shows `inboundWebhookSubscribed: false`) | the status follows `WORKING` (sending is not blocked); the card in Connections changes “Connected” to “Attention” and says “Meta informs you that this number does not receive messages”; the Center opens a critical warning with the name of the connection, in the organization's language, which closes itself when the probe comes back clean | **PASS (unit)** — `tests/unit/numero-de-pe-com-defeito.test.ts`, `tests/unit/vigia-grava-o-defeito-do-numero.test.ts` (the cron route), `components/connections/NumberIssue.test.tsx`. Probe that does not inform the field (`null`, key missing, body unreadable) does not open or close, defect. **NOT proven by screen** |
 | J58.9 | The number with restricted sending by the platform (`messagingRestriction` 131042 payment, 131031 blocked account, 368 policy) | the same “Attention” stamp with the code; the warning tells you why and where to resolve it, and it closes by itself when a message is delivered again | **PASS (unit)** — same files. **NOT proven by screen** |
 | J58.10 | The provider asks for calm sending (429 with `Retry-After`, or 131056 with `platformError.code`) | the message from the person or agent does not fail: it remains `queued`, it comes out again IN THE SAME bubble after the requested wait (30 s to 5 min), in the order of the conversation and only once; after 4 attempts, `failed` with the reason. The campaign or automation one follows `failed`, which is what her loop reads | **PASS (unit)** — `tests/unit/envio-desacelerado-sai-de-novo.test.ts`, `tests/unit/envio-desacelerado-nao-e-falha.test.ts`. **NOT proven by screen** |
 | J58.11 | New message arriving via webhook (via connection or installation) | the route responds 200 `accepted` without waiting for ingestion (with ingestion taking 2 s, the response comes out in < 500 ms); the message comes in soon after, just once. Without the webhook file saved and marked, 503 + `Retry-After` — never 200 | **PASS (unit)** — `tests/unit/webhook-responde-antes-de-processar.test.ts`, `tests/unit/contrato-do-webhook-zernio.test.ts` |
@@ -563,7 +563,7 @@ Contexto: issue #1330, slice 4. Official issue only accepts free text within
 the text campaign on an official number failed with each send. Now, in the number
 official, the form offers the approved models of THAT number
 (`GET /api/v1/campaigns/modelos`), the map from which each variable comes
-(`lib/campaigns/modelo.ts`) and the preview (`components/channels/PreviaDoModelo.tsx`,
+(`lib/campaigns/modelo.ts`) and the preview (`components/channels/TemplatePreview.tsx`,
 the same as in inbox). Migration 0710.
 
 Spec: `tests/e2e/campanha-com-modelo-aprovado.spec.ts`, at `SPECS_PARTE_5`. The
@@ -802,7 +802,7 @@ one, so that the assertion can be about the SET OF NAMES and not about the count
 | J13.8 | Synchronize removes the line from the queue, and edit replaces it (the loop between the two clocks) | **PASS** — measured in real Postgres: `true` → `false` with delta `00:00:00` → `true` |
 | J13.9 | Google credential is not served by PostgREST | **PASS** — `anon` receives `42501 permission denied`; `service_role` receives 200 (positive control) |
 | J13.10 | Register the Google credential through the admin screen | **PASS** (issue #370) — `admin-credencial-google.spec.ts`, against the real app. The CI writes the cipher master key to the e2e environment since `.github/workflows/e2e.yml` (which was missing when this line was written "NOT EXERCISED"). Proof: owner registers at `/admin/google`, `client_secret` DOES NOT return to the browser either by reloading or in the served HTML, the Agenda card stops asking for SSH and starts offering "Connect Google", and tenant admin is barred (`redirect` to `/admin/forbidden` before the page runs). Evidence: `evidence/admin-google-credential/1-nao-cadastrada.png`, `evidence/admin-google-credential/2-cadastrada-segredo-nao-volta.png`, `evidence/admin-google-credential/3-cartao-da-agenda-oferece-conectar.png` |
-| J13.11 | Google commitment that starts before the drawn period appears in the grid, sliced at the edge | **NOT COVERED** — measured only per unit on customer double Supabase (`tests/unit/agenda-recorte-do-google-atravessa-o-limite.test.ts`); lack of proof on the screen in an environment with Google connected. ⚠️ The repair bites at the EDGE of the period that the screen draws (turn of the week in the Week view, of the month in the Month view, midnight in the Day view). Within the drawn period, the grid continues to assign the block only to the column of the day on which it STARTS (`components/calendar/GradeDaAgenda.tsx`, `isSameDay(comeca, dia)`) — this half is its own item |
+| J13.11 | Google commitment that starts before the drawn period appears in the grid, sliced at the edge | **NOT COVERED** — measured only per unit on customer double Supabase (`tests/unit/agenda-recorte-do-google-atravessa-o-limite.test.ts`); lack of proof on the screen in an environment with Google connected. ⚠️ The repair bites at the EDGE of the period that the screen draws (turn of the week in the Week view, of the month in the Month view, midnight in the Day view). Within the drawn period, the grid continues to assign the block only to the column of the day on which it STARTS (`components/calendar/CalendarGrade.tsx`, `isSameDay(comeca, dia)`) — this half is its own item |
 | J13.12 | INTERNAL scheduling that crosses midnight appears in the next day's window | **NOT COVERED, and the defect is known** — `listaAgendamentos` cuts by beginning and not by intersection (`lib/calendar/consulta.ts`, `.gte("starts_at", de).lt("starts_at", ate)`), while `coletaOQueOcupa` in the same file already uses intersection: same screen↔engine discordance as #525, on the internal side. Not fixed together because `listaAgendamentos` also feeds the agent's MCP tool (`lib/mcp/tools/agendamento.ts`) — changing the cutout changes what the agent sees, and that is a contract decision
 | J13.13 | ⚠️ **`viewer`/`agent` still don't see the occupation of COLLEAGUE's Google on the grid** | **NOT COVERED, and the defect is known** — the screen is read by the SESSION, with the embed `calendar_connections!inner` (`lib/calendar/ocupacao-externa.ts`), and the RLS `calendar_connections_dono_ou_manager_read` (`supabase/baseline.sql`) only releases `user_id = auth.uid()` or `fn_role_at_least(org,'manager')`. The engine (`fn_agenda_ocupacao_google_do_dono`, migration 0260) is `security definer` and delivers the occupation to EVERY member: for these two roles the screen freely draws all the colleague's appointments while the marking refuses. It's the half of #525 that #915 **doesn't** close — it closes the BORDER of the cutout, not the ROLE of the person looking (residue of #879). `tests/unit/agenda-recorte-do-google-atravessa-o-limite.test.ts`'s stunt double doesn't model paper or RLS, so the suite can't see this. Closing is a product decision about WHO sees it |
 
@@ -1710,8 +1710,8 @@ announcement came. The intake of the three transports now records `metadata.anun
 (title, text, id, link and thumbnail — never click or raw), the bubble of this
 message takes the ad card (image, title, text, «See ad») and the
 panel on the side gains «Origin ad», with the most recent ad when the
-person returned for another (`components/inbox/AnuncioCard.tsx`,
-`components/inbox/AnuncioDoContato.tsx`,
+person returned for another (`components/inbox/AdCard.tsx`,
+`components/inbox/ContactAd.tsx`,
 `app/api/v1/contacts/[id]/crm-summary/route.ts`).
 
 Spec: `tests/e2e/inbox-anuncio-de-origem.spec.ts`.
@@ -1815,7 +1815,7 @@ Contexto: ADR-0006, phase F2 ("Answer by cell phone"), first PR. The attendant
 (paper `agent`), on the phone and with one hand, opens a conversation from the list: it
 occupies the entire screen (layer `fixed` below `md`, at `colunasDoCelular`),
 covers the top and tab bars, respects the WhatsApp disconnected range
-(`components/shell/FaixasDeCima.tsx` publishes `--faixas-de-cima`) and pastes it in the area
+(`components/shell/TopBanners.tsx` publishes `--faixas-de-cima`) and pastes it in the area
 visible when the keyboard opens (`lib/ui/altura-visivel.ts`, `data-teclado-aberto`).
 Rewinding the screen undoes the step (`navegarNoInbox`) instead of stacking. Why
 P0: is the cell phone attendant's working path, and the first impression of
@@ -3252,7 +3252,7 @@ only contact HAS an appointment, all canceled: the RPC body was
 `{ganharam: 0, perderam: 0, clientes: 0}` — three numbers identical to those in a
 empty calendar — and the screen said "No contacts have an appointment yet."
 In a clinic with cancellations, it is the first sentence after calling. Proven and
-stored in `components/calendar/ClientePelaAgenda.test.tsx` (the body now has
+stored in `components/calendar/CustomerFromAppointment.test.tsx` (the body now has
 a fourth number) and in the invariant I38. **The spec does not reach**: it mounts a
 organization with a schedule that COUNTS, and create a cancellation-only agenda
 it would be an entire second organization across the screen.
@@ -3320,7 +3320,7 @@ and the measurements in the README:
    with the machine loaded, less than 1.5 s with it healthy, and **I couldn't
    produce a clientless appointment** when the environment was healthy. What
    is measured is the DISPLAYed state, not an erroneous outcome.
-   `components/calendar/VinculoDaMarcacao.tsx`, untouched by batch.
+   `components/calendar/BookingLink.tsx`, untouched by batch.
 2. Every schedule issues `crm.activity_write_failed` with
    `origem: "agenda (sem negócio aberto para ancorar)"` — contact created directly in
    Calendar has no business anchoring timeline activity. It also appears with

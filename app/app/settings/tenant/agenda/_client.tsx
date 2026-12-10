@@ -1,12 +1,12 @@
 "use client";
-import { CalendarTitle } from "@/components/calendar/TituloDaAgenda";
-import { ConnectedCalendars } from "@/components/calendar/AgendasConectadas";
-import { AttendanceConfirmationTiming } from "@/components/calendar/PrazosDePresenca";
-import { TeammateCalendars } from "@/components/calendar/AgendaDosColegas";
-import { OpenAccessMeet } from "@/components/calendar/MeetComAcessoAberto";
-import { CustomerFromAppointment } from "@/components/calendar/ClientePelaAgenda";
-import { BlockedDays } from "@/components/calendar/DiasBloqueados";
-import { ServiceConfig } from "@/components/calendar/ConfiguracaoDoServico";
+import { CalendarTitle } from "@/components/calendar/CalendarTitle";
+import { ConnectedCalendars } from "@/components/calendar/ConnectedCalendars";
+import { AttendanceConfirmationTiming } from "@/components/calendar/PresenceDeadlines";
+import { TeammateCalendars } from "@/components/calendar/ColleagueCalendars";
+import { OpenAccessMeet } from "@/components/calendar/MeetWithOpenAccess";
+import { CustomerFromAppointment } from "@/components/calendar/CustomerFromAppointment";
+import { BlockedDays } from "@/components/calendar/BlockedDays";
+import { ServiceConfig } from "@/components/calendar/ServiceSettings";
 
 import { useActiveOrgCurrency } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";

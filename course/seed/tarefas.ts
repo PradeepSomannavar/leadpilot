@@ -1,5 +1,5 @@
 import { type Context, contactId, requireValue, assertNoError } from "../semear-demonstracao";
-import { demoText as demo } from "../espanhol-demonstracao";
+import { demoText as demo } from "../spanish-demo";
 
 const taskId = (n: number) => `7a5c0000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 

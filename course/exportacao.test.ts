@@ -5,7 +5,7 @@ import fs from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { exportCaptures, readExpectedIds, type ExportableManifest } from "./exportacao";
+import { exportCaptures, readExpectedIds, type ExportableManifest } from "./export";
 
 const temporary: string[] = [];
 const root = process.cwd();
@@ -272,7 +272,7 @@ describe("exporting real captures to the site", () => {
 
   it("the real CLI provides help without requiring files and rejects unsupported languages", () => {
     const f = fixture();
-    const cli = (...args: string[]) => spawnSync(process.execPath, [path.join(root, "node_modules/tsx/dist/cli.mjs"), path.join(root, "course/exportar-capturas.ts"), ...args], {
+    const cli = (...args: string[]) => spawnSync(process.execPath, [path.join(root, "node_modules/tsx/dist/cli.mjs"), path.join(root, "course/export-capturas.ts"), ...args], {
       cwd: f.pasta, env: { PATH: process.env.PATH, NODE_ENV: "test" }, encoding: "utf8", timeout: 20_000,
     });
     const help = cli("--help"); expect(help.status).toBe(0); expect(help.stdout).toContain("--idioma es");
