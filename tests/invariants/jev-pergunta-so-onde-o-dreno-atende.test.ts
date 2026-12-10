@@ -3,7 +3,7 @@ import pg from "pg";
 
 import { drainTick } from "@/lib/agent-engine/edge/crm/drain";
 import { createLogger } from "@/lib/agent-engine/obs/logger";
-import { hasSessionCoverage, coverageLabels } from "@/lib/ai/agents/quem-atende-a-sessao";
+import { hasSessionCoverage, coverageLabels } from "@/lib/ai/agents/who-serves-to-session";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {

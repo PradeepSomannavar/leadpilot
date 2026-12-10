@@ -34,8 +34,8 @@ import "@/lib/automation/actions/register-all";
 import { GET as varrerDataDoFunil } from "@/app/api/v1/cron/lead-date-field-due/route";
 import { GET as varrerTempo } from "@/app/api/v1/cron/lead-time-triggers/route";
 import { runAutomationForEvent } from "@/lib/automation/engine";
-import { GATILHO_DE_DATA_DO_FUNIL } from "@/lib/automation/gatilho-de-data-do-funil";
-import { GATILHO_ETAPA_PARADA, GATILHO_SILENCIO } from "@/lib/automation/gatilhos-de-tempo";
+import { GATILHO_DE_DATA_DO_FUNIL } from "@/lib/automation/trigger-of-pipeline-date";
+import { GATILHO_ETAPA_PARADA, GATILHO_SILENCIO } from "@/lib/automation/time-triggers";
 import { env } from "@/lib/env";
 
 type Row = Record<string, unknown>;

@@ -10,11 +10,11 @@ vi.mock("@/app/actions/settings/listToolsExternalMcp", () => ({
 // O dicionário de verdade fica de fora: o que se mede é o literal da tela, e a
 // tradução tem guarda própria (`tests/unit/i18n-espanhol-cobre-a-tela.test.ts`).
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
-vi.mock("@/lib/auth/ir-ao-desafio-de-mfa", () => ({ goToMfaChallenge: vi.fn() }));
+vi.mock("@/lib/auth/go-to-mfa-challenge", () => ({ goToMfaChallenge: vi.fn() }));
 
 import { setExternalMcpServer } from "@/app/actions/settings/setServerExternalMcp";
 import { listExternalMcpTools } from "@/app/actions/settings/listToolsExternalMcp";
-import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/go-to-mfa-challenge";
 
 import { ExternalMcpServerRegistration } from "./ServerMcpExternalRegistration";
 

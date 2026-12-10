@@ -35,9 +35,9 @@ import {
   type CredentialStatus,
 } from "@/hooks/ai/useCredentials";
 import { useT } from "@/hooks/i18n/useT";
-import { isDecisionProvider, PROVIDERS_WITH_KEYS } from "@/lib/ai/points/provedores";
-import { SERVICE_PROVIDERS } from "@/lib/ai/points/provedores-de-servico";
-import { describeValidationError } from "@/lib/ai/credentials/erro-de-validacao";
+import { isDecisionProvider, PROVIDERS_WITH_KEYS } from "@/lib/ai/points/providers";
+import { SERVICE_PROVIDERS } from "@/lib/ai/points/service-providers";
+import { describeValidationError } from "@/lib/ai/credentials/validation-error";
 import { WhereTextIsProcessed } from "../../_components/WhereTextIsProcessed";
 import { RotateCredentialDialog } from "./RotateCredentialDialog";
 

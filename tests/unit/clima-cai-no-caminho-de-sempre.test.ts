@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { measureMood } from "@/lib/ai/decision/clima";
+import { measureMood } from "@/lib/ai/decision/mood";
 
 let seq = 0;
 const entry = () => ({ organizationId: `org-fallback-${++seq}`, mensagem: "adorei o atendimento!" });

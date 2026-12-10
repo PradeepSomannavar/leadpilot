@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { expect, test } from "./helpers/test";
 
 import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
-import { AI_POINTS } from "@/lib/ai/points/registro";
+import { AI_POINTS } from "@/lib/ai/points/record";
 import { MODELS_DEV_SOURCE, syncNativeModels } from "@/lib/ai/catalog/models-dev";
 
 import { readCredentials, loginAsAdmin, type E2eCredentials } from "./helpers/login-admin";

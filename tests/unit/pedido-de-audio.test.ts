@@ -4,7 +4,7 @@ import {
   readAudioRequest,
   customerTextsInHistory,
   type HistoryMessage,
-} from "@/lib/agent-engine/agent/pedido-de-audio";
+} from "@/lib/agent-engine/agent/audio-request";
 
 describe("readAudioRequest", () => {
   describe("clear audio request", () => {

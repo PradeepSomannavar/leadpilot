@@ -27,7 +27,7 @@ import {
   SubscriptionModelListError,
   listSubscriptionModels,
   listSubscriptionModelsOrEmpty,
-} from "./modelos-da-assinatura";
+} from "./subscription-templates";
 
 const OFFICIAL_ENDPOINT = "https://api.openai.com/v1/models";
 

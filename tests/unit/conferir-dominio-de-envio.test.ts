@@ -18,12 +18,12 @@ vi.mock("@/lib/auth/server", () => ({
   resolveActiveOrg: vi.fn(),
   isMfaOutstanding: vi.fn(),
 }));
-vi.mock("@/lib/auth/pode-administrar-empresa", () => ({ canManageCompany: vi.fn() }));
+vi.mock("@/lib/auth/can-administer-company", () => ({ canManageCompany: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: vi.fn() }));
 vi.mock("@/lib/logger", () => ({ logger: { error: loggerError } }));
 import { checkSendingDomain } from "@/app/actions/settings/verifySendingDomain";
 import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
-import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
+import { canManageCompany } from "@/lib/auth/can-administer-company";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { officialDomain } from "@/tests/fixtures/email-dominio-oficial";
 const ACCOUNT = { apiKey: "re_fixture_apenas_unit", fromEmail: "contato@lojadaana.com" };

@@ -6,9 +6,9 @@ import {
   JEV_FAILED_AI_TOOK_OVER,
   JEV_FAILED_WITHOUT_FALLBACK,
   JEV_NEXT_STEPS,
-} from "@/lib/ai/decision/textos";
-import { FIELD_CHECK, CUSTOMER_REQUESTS } from "@/lib/ai/decision/tarefas";
-import { POINT_BY_ID } from "@/lib/ai/points/registro";
+} from "@/lib/ai/decision/text";
+import { FIELD_CHECK, CUSTOMER_REQUESTS } from "@/lib/ai/decision/tasks";
+import { POINT_BY_ID } from "@/lib/ai/points/record";
 import { SOURCE_EXPLANATION } from "@/lib/ai/points/resolver";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
@@ -219,7 +219,7 @@ describe("GET /api/v1/ai/runs", () => {
   );
 
   it("Jev's failure in manipulation claims no consequence: the usual AI kept deciding", async () => {
-    // The row `lib/ai/decision/manipulacao.ts` writes when the key is refused
+    // The row `lib/ai/decision/manipulation.ts` writes when the key is refused
     // (the same one `tests/invariants/jev-manipulacao-no-turno.test.ts` reads from the database).
     rows = [
       rowOf({

@@ -422,7 +422,7 @@ alter table public.agent_inbox_items
     -- viu nada, um pedido para falar com uma pessoa ou para parar de receber
     -- mensagens, e a empresa escolheu "Avisar a equipe". Um kind por pedido, e
     -- não `other`: a Central dá rótulo e destino por kind, e o `other` não leva
-    -- a uma conversa (lib/ai/inbox-destino.ts); e o aviso é um por CONVERSA e
+    -- a uma conversa (lib/ai/inbox-destination.ts); e o aviso é um por CONVERSA e
     -- pedido. O Jev só abre o aviso — quem passa a conversa é a regra de hoje
     -- ou uma pessoa, e quem bloqueia é só o STOP do próprio cliente. NESTA
     -- lista pelas razões de sempre (#159; a janela do `midia-nao-lida.test.ts`).

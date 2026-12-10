@@ -8,7 +8,7 @@ import { type NextRequest } from "next/server";
 
 import { ApiError } from "@/lib/api/types";
 import { withRequestId, fail, ok } from "@/lib/api/wrappers";
-import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/body-with-cap";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { contactsOwningExtras } from "@/lib/channels/contato-por-telefone";

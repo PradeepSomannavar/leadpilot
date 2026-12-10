@@ -26,7 +26,7 @@ vi.mock("@/lib/lgpd/pades-signer", () => ({
   signPdfPades: async (b: Buffer) => ({ signed: b, sha256: "abc", signed_pades: false, warning: "pades_key_missing" }),
 }));
 vi.mock("@/lib/lgpd/copia-do-titular", () => ({ dataSubjectFileParts: function* () {} }));
-vi.mock("@/lib/branding/saida", () => ({ outputBranding: async () => ({}) }));
+vi.mock("@/lib/branding/exit", () => ({ outputBranding: async () => ({}) }));
 vi.mock("@/lib/legal/perfil-do-pais", () => ({ organizationProfile: async () => ({ codigo: "BR" }) }));
 vi.mock("@/lib/lgpd/email-delivery", async (original) => {
   const real = await original<typeof EmailDelivery>();

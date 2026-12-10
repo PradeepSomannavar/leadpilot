@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
-import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
+import { canManageCompany } from "@/lib/auth/can-administer-company";
 import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
 import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { supportWriteError } from "@/lib/impersonate/support";

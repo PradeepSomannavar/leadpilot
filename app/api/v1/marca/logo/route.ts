@@ -6,14 +6,14 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import { fail, ok } from "@/lib/api/wrappers";
-import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/body-with-cap";
 import { audit } from "@/lib/audit";
 import { PlatformAdminWriteDenied, requirePlatformAdminWrite } from "@/lib/auth/requirePlatformAdmin";
 import { loadAuthUser, isMfaOutstanding } from "@/lib/auth/server";
 import { apiActiveOrganization } from "@/lib/auth/require-role";
 import { canWriteAsPlatformAdmin, roleAtLeast } from "@/lib/auth/types";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
-import { invalidateInstallationBranding } from "@/lib/branding/instalacao";
+import { invalidateInstallationBranding } from "@/lib/branding/installation";
 import {
   LOGO_BUCKET,
   newLogoPath,
@@ -23,8 +23,8 @@ import {
   publicLogoUrl,
   storageBase,
 } from "@/lib/branding/logo";
-import { extensionOf, sniffType, looksLikeSvg, canDelete } from "@/lib/branding/logo-arquivo";
-import { organizationBrandingFromSettings } from "@/lib/branding/organizacao";
+import { extensionOf, sniffType, looksLikeSvg, canDelete } from "@/lib/branding/logo-file";
+import { organizationBrandingFromSettings } from "@/lib/branding/organization";
 import { translate } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";

@@ -15,7 +15,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
-const invitation = async () => await import("./convite-no-gotrue");
+const invitation = async () => await import("./invitation-in-gotrue");
 
 function respondSettings(body: unknown, ok = true) {
   vi.stubGlobal(

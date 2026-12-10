@@ -6,20 +6,20 @@ import { generateText, stepCountIs, streamText, type ModelMessage, type StopCond
 import type pg from 'pg';
 import { z } from 'zod';
 
-import { SUBSCRIPTION_PROVIDER } from '@/lib/ai/points/provedores';
-import { callWithSingleRetryOn401 } from '@/lib/ai/points/renovacao-da-assinatura';
-import { syncSubscriptionNotice } from '@/lib/ai/credentials/aviso-da-assinatura';
+import { SUBSCRIPTION_PROVIDER } from '@/lib/ai/points/providers';
+import { callWithSingleRetryOn401 } from '@/lib/ai/points/subscription-renewal';
+import { syncSubscriptionNotice } from '@/lib/ai/credentials/subscription-notice';
 import { renewSubscriptionOnTurn, readCodexLogin } from '@/lib/ai/credentials/login-codex';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { POINT_BY_ID } from '@/lib/ai/points/registro';
+import { POINT_BY_ID } from '@/lib/ai/points/record';
 
-import { InvalidProviderModelPairError, validateProviderModelPair } from '@/lib/ai/par-provedor-modelo';
-import { decideProviderFailover, decideModelFallbackFailover } from '@/lib/ai/points/reserva-da-assinatura';
+import { InvalidProviderModelPairError, validateProviderModelPair } from '@/lib/ai/pair-provider-template';
+import { decideProviderFailover, decideModelFallbackFailover } from '@/lib/ai/points/subscription-fallback';
 import { scrubMessage } from '@/lib/sentry/scrub';
-import { identifyBlockedContent } from './conteudo-bloqueado';
+import { identifyBlockedContent } from './blocked-content';
 
 import type { Logger } from '../../obs/logger';
-import { decideForSeam, markFailedEconomyModel } from './binding-do-ponto';
+import { decideForSeam, markFailedEconomyModel } from './point-binding';
 import type { BindingDecision } from '@/lib/ai/points/resolver';
 import {
   resolveOrgLlmConfig,
@@ -44,20 +44,20 @@ import {
   DEFAULT_THRESHOLD_PCT,
   BUDGET_SQL,
   type BudgetKey,
-} from './orcamento';
+} from './budget';
 import { bodyAsObject, costReportedByOpenRouter, terraCostByStep, costCents, oneHourCacheWriteTokens } from './pricing';
-import { modelCostOutsideEngine } from './pricing-do-catalogo';
+import { modelCostOutsideEngine } from './catalog-pricing';
 import { installationBudgetKey } from '../../../installation/comportamento';
 import { isBillingEnabledWithMemo } from '../../../installation/modulos';
 import { createDefaultRegistry, isOfficialOpenRouter, type ProviderRegistry } from './providers';
 import { buildStablePrefix } from './stable-prefix';
-import { callByCatalogName } from './chamada-pelo-nome-do-catalogo';
+import { callByCatalogName } from './call-through-catalog-name';
 import { measureComposition } from './composicao';
 import {
   customEndpointPhase,
   readableDeadline,
   REJECT_FROM,
-} from './prazo-do-endereco-proprio';
+} from './custom-address-deadline';
 
 
 

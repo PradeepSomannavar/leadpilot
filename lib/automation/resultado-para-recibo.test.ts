@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { executionFailureForReceipt, resultForReceipt } from "./resultado-para-recibo";
+import { executionFailureForReceipt, resultForReceipt } from "./result-for-receipt";
 import type { ActionResultDetail } from "./types";
 
 const PERSONAL = "Joana Sintética pessoa.sintetica@example.test +5511999990000";

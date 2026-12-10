@@ -8,7 +8,7 @@ import {
   DEFAULT_SEARCH_THRESHOLD,
   searchKnowledge,
   resolveAgentKnowledgeCollection,
-} from "@/lib/ai/knowledge/busca";
+} from "@/lib/ai/knowledge/search";
 import { isoDateInTimeZone, organizationTimeZone } from "@/lib/proposals/data-no-fuso";
 import type { McpToolDefinition } from "../types";
 

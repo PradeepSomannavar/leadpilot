@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { decideSignupInvitation } from "@/lib/auth/convite-no-signup";
+import { decideSignupInvitation } from "@/lib/auth/invitation-in-signup";
 import { signInviteToken, verifyInviteToken } from "@/lib/auth/invite-token";
 
 const ORG = "22222222-2222-4222-8222-222222222222";

@@ -7,7 +7,7 @@ const deps = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { get: deps.get, post: vi.fn() } }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
-import { vetoReason } from "@/lib/agent-engine/agent/sugestao-de-resposta";
+import { vetoReason } from "@/lib/agent-engine/agent/reply-suggestion";
 import { ReplyReviewPanel } from "./ReplyReviewPanel";
 
 const GENERIC = "Check the agent's settings and try generating again.";

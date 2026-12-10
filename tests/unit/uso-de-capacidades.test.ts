@@ -7,7 +7,7 @@ import {
   summarizeUsage,
   type KnownCapability,
   type UsageRow,
-} from "@/lib/ai/agents/uso-de-capacidades";
+} from "@/lib/ai/agents/capabilities-usage";
 import { COVERED_BY_NATIVE_TOOL } from "@/lib/mcp/tools/ferramentas-do-harness";
 
 const CATALOG: ReadonlyArray<KnownCapability> = [

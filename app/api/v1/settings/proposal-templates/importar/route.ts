@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
-import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/body-with-cap";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
@@ -13,7 +13,7 @@ import { LlmBudgetExceededError, LlmModelNotEnabledError, LlmProviderUnknownErro
 import { getSkillsPool } from "@/lib/ai/skills/db";
 import { PdfExtractError, extractPdfText } from "@/lib/ai/rag/extractors/pdf";
 import { extractMarkdownText } from "@/lib/ai/rag/extractors/markdown";
-import { resolveExtension } from "@/lib/ai/rag/ingest/documento";
+import { resolveExtension } from "@/lib/ai/rag/ingest/document";
 import { translate } from "@/lib/i18n/dicionario";
 import { generateTemplateFromText } from "@/lib/proposals/templates/importar";
 import { validateTemplate } from "@/lib/proposals/templates/validar-modelo";

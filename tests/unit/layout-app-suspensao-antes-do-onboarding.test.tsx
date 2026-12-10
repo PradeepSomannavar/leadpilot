@@ -15,15 +15,15 @@ vi.mock("@/lib/auth/server", () => ({
   requireMfaProof: async () => {},
   requiresMfa: async () => false,
 }));
-vi.mock("@/lib/auth/vinculo-revogado", () => ({ wasAccessRevoked: async () => false }));
+vi.mock("@/lib/auth/revoked-membership", () => ({ wasAccessRevoked: async () => false }));
 vi.mock("next/navigation", () => ({
   redirect: (destination: string) => {
     throw new Error(`redirect:${destination}`);
   },
 }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined, getAll: () => [] }) }));
-vi.mock("@/lib/branding/instalacao", () => ({ installationBranding: async () => ({}) }));
-vi.mock("@/lib/branding/organizacao", () => ({
+vi.mock("@/lib/branding/installation", () => ({ installationBranding: async () => ({}) }));
+vi.mock("@/lib/branding/organization", () => ({
   resolveOrganizationBranding: () => ({
     name: "Deskcomm", logoUrl: null, cor: "#000000",
     origens: { nome: "instalacao", logoUrl: "instalacao", cor: "instalacao" },

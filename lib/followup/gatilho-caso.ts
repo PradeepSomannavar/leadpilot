@@ -1,5 +1,5 @@
 import { parseServiceBoundary, StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
-import { assertServiceBoundarySupabase } from "@/lib/customer-service/origem";
+import { assertServiceBoundarySupabase } from "@/lib/customer-service/source";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 

@@ -6,7 +6,7 @@ import {
   readAiWithOwnerMode,
   metadataWithAiWithOwnerMode,
   doesModeProtectOwner,
-} from "./ia-com-dono";
+} from "./ai-with-owner";
 
 describe("lerModoIaComDono", () => {
   it("only boolean `true` enables", () => {

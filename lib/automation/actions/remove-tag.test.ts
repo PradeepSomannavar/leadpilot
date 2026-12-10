@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { getAction } from "@/lib/automation/actions";
 import "@/lib/automation/actions/register-all";
-import { resultForReceipt } from "@/lib/automation/resultado-para-recibo";
+import { resultForReceipt } from "@/lib/automation/result-for-receipt";
 import { runStatus } from "@/lib/automation/engine";
 import type { ActionCtx } from "@/lib/automation/types";
 

@@ -1,4 +1,4 @@
-import { readServiceBoundarySupabase } from "@/lib/customer-service/origem";
+import { readServiceBoundarySupabase } from "@/lib/customer-service/source";
 import { meetingDeliverySchema, meetingAuthorizationCurrent } from "@/lib/calendar/google/meet";
 import { conflictSchema } from "@/lib/calendar/google/sync-model";
 import { randomUUID } from "node:crypto";

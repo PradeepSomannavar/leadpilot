@@ -104,7 +104,7 @@ work than today.
 
 ## 2. FILE BY FILE
 
-### 2.1 `lib/agent-engine/edge/llm/orcamento.ts` — **NEW**, the heart
+### 2.1 `lib/agent-engine/edge/llm/budget.ts` — **NEW**, the heart
 
 Two exports, both **testable without database**:
 
@@ -908,7 +908,7 @@ by those who have never read SQL.**
 
 ### 4.4 `tests/unit/orcamento-uma-regua-de-gasto.test.ts` — ARTIFACT test
 
-**Guard:** `lib/agent-engine/edge/llm/orcamento.ts` and `lib/ai/budget/check.ts` **do not contain**
+**Guard:** `lib/agent-engine/edge/llm/budget.ts` and `lib/ai/budget/check.ts` **do not contain**
 `sum(cost_cents)`, and both reference `fn_gasto_de_ia_do_mes`. Emptiness: the files were
 read and are non-empty.
 

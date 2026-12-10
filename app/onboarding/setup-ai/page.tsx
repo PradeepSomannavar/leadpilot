@@ -5,9 +5,9 @@ import { createClient } from "@/lib/supabase/server";
 import { readInstallationSnapshot } from "@/lib/installation/retrato";
 import { SetupAiForm } from "./_form";
 import { AiKeySetup } from "./_intelligence";
-import { defaultOnboardingCapabilities } from "@/lib/ai/agents/capacidades-padrao";
+import { defaultOnboardingCapabilities } from "@/lib/ai/agents/capabilities-padrao";
 import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";
-import { OUTPUT_CHECKS } from "@/lib/ai/guardrails/lista-de-conferencia";
+import { OUTPUT_CHECKS } from "@/lib/ai/guardrails/check-list";
 import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";

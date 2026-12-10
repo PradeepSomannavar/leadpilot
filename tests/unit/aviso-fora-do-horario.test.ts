@@ -12,7 +12,7 @@ import {
 import {
   closedPeriodStart,
   type CustomerServiceWindow,
-} from '@/lib/agent-engine/agent/janela-de-atendimento';
+} from '@/lib/agent-engine/agent/customer-service-window';
 import { versionPatchSchema } from '@/lib/ai/agents/validation';
 
 

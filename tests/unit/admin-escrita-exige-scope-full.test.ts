@@ -154,7 +154,7 @@ describe("platform admin writing requires scope full (the CLASS)", () => {
   });
 
   it("the imported shortcut is writtenComoPlatformAdmin (otherwise the name would be saved-conduct)", () => {
-    const file = "lib/auth/pode-administrar-empresa.ts";
+    const file = "lib/auth/can-administer-company.ts";
     const sf = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
     const shortcut = functionsOfTop(sf).get("canManageCompany");
     expect(shortcut, `${file} não exporta mais canManageCompany`).toBeDefined();

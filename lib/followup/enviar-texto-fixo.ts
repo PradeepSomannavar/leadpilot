@@ -5,12 +5,12 @@ import { CalendarDeferredError } from "@/lib/calendar/protection-followup";
 import { CalendarSkipError, MOTIVO_DO_PULO } from "@/lib/calendar/choice-in-send";
 import { flowChoice } from "@/lib/calendar/choice-in-send-read";
 import { parseServiceBoundary, StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
-import { assertServiceBoundarySupabase } from "@/lib/customer-service/origem";
+import { assertServiceBoundarySupabase } from "@/lib/customer-service/source";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import { ApiError } from "@/lib/api/types";
-import { decideConversationEligibilityViaSupabase } from "@/lib/ai/eligibility/consulta-supabase";
+import { decideConversationEligibilityViaSupabase } from "@/lib/ai/eligibility/query-supabase";
 import { commercialRequiresHumanViaSupabase, blocksDueToCommercialRestriction } from "@/lib/escalation/assunto-comercial";
 import { authorizationTtlMs } from "@/lib/ai/eligibility/gate";
 import { createSupabaseAdminClient, type FollowupJobRequest } from "@/lib/followup/engine";

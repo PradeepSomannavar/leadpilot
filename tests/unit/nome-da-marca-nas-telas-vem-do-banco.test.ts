@@ -62,7 +62,7 @@ describe("the text name of public pages comes from the BANK", () => {
       infratoras,
       "página server fora de /app voltou a ler o nome de `branding()`, que só lê o\n" +
         ".env — a marca gravada pela tela não chega a ela. Use `outputBranding(null)`\n" +
-        "(lib/branding/saida): banco acima do .env e nunca lança.",
+        "(lib/branding/exit): banco acima do .env e nunca lança.",
     ).toEqual([]);
   });
 
@@ -77,8 +77,8 @@ describe("the text name of public pages comes from the BANK", () => {
 
     for (const relativo of withResolve) {
       expect(
-        code(relativo).includes(`import { ${RESOLVE} } from "@/lib/branding/saida"`),
-        `${relativo} deve importar ${RESOLVE} de lib/branding/saida para o nome em texto`,
+        code(relativo).includes(`import { ${RESOLVE} } from "@/lib/branding/exit"`),
+        `${relativo} deve importar ${RESOLVE} de lib/branding/exit para o nome em texto`,
       ).toBe(true);
     }
   });
@@ -86,7 +86,7 @@ describe("the text name of public pages comes from the BANK", () => {
   it("/legal's body (`sistema` of `lib/legal/operador.ts`) also comes from the bank", () => {
     const source = code("lib/legal/operador.ts");
     expect(source).not.toMatch(/\bbranding\(\)/);
-    expect(source).toContain(`import { ${RESOLVE} } from "@/lib/branding/saida"`);
+    expect(source).toContain(`import { ${RESOLVE} } from "@/lib/branding/exit"`);
   });
 
   it("onboarding (connect-nuvemshop), which is a client, reads from the bank's CONTEXT", () => {

@@ -9,8 +9,8 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { ApiError } from "@/lib/api/types";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { audit, isServiceRoleConfigured } from "@/lib/audit";
-import { invalidateUser } from "@/lib/auth/cache-curto";
-import { generateTemporaryPassword, canCreateUserWithPassword } from "@/lib/auth/criar-pessoa-com-senha";
+import { invalidateUser } from "@/lib/auth/short-lived-cache";
+import { generateTemporaryPassword, canCreateUserWithPassword } from "@/lib/auth/create-person-with-password";
 import { requireRole } from "@/lib/auth/require-role";
 import {
   readPlanLimit,

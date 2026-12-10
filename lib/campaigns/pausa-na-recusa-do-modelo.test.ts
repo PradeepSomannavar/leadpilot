@@ -17,7 +17,7 @@ vi.mock("@/lib/agent-engine/pacing/store", () => ({
   loadPacingState: async () => ({ lastSentAt: null, sentToday: 0, numberActivatedAt: null }),
   recordSend: async () => undefined,
 }));
-vi.mock("@/lib/customer-service/origem", () => ({
+vi.mock("@/lib/customer-service/source", () => ({
   beginServiceAtOrigin: async (_admin: unknown, _org: string, contact: string) => ({ conversation_id: `conv:${contact}` }),
 }));
 vi.mock("@/app/api/v1/messages/_handler", () => ({

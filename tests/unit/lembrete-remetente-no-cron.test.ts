@@ -15,7 +15,7 @@ vi.mock("@/lib/auth/cron-auth", () => ({ authorizeCron: () => true }));
 vi.mock("@/lib/audit", () => ({ audit: m.audit }));
 vi.mock("@/app/api/v1/messages/_handler", () => ({ sendMessageHandler: m.enviar }));
 vi.mock("@/lib/automation/start-conversation", () => ({ ensureConversation: m.conversa }));
-vi.mock("@/lib/automation/janela-do-canal", () => ({ deferUntilWindowOpens: async () => null }));
+vi.mock("@/lib/automation/channel-window", () => ({ deferUntilWindowOpens: async () => null }));
 vi.mock("@/lib/automation/throttle", () => ({ spaceOutSend: async () => {} }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({

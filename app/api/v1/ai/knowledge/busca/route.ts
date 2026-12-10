@@ -12,7 +12,7 @@ import {
   DEFAULT_SEARCH_THRESHOLD,
   searchKnowledge,
   resolveAgentKnowledgeCollection,
-} from "@/lib/ai/knowledge/busca";
+} from "@/lib/ai/knowledge/search";
 import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 

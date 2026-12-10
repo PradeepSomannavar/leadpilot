@@ -27,7 +27,7 @@ import {
   type ActionData,
   type Diagram,
   type SavedRule,
-} from "./desenho-da-regra";
+} from "./rule-design";
 
 const U = (n: number) => `${String(n).repeat(8).slice(0, 8)}-1111-4111-8111-111111111111`;
 const CHANNEL = U(1);

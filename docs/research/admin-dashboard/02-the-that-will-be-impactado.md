@@ -393,7 +393,7 @@ nothing configured — and the precedence (database first) becomes invisible"*
 
 ### 3.4 Precedence: database > `.env`, and `.env` is NOT deleted
 
-`lib/branding/instalacao.ts:13-21` — the paragraph the entire epic needs
+`lib/branding/installation.ts:13-21` — the paragraph the entire epic needs
 respeitar:
 
 > *"The kit's `agent.sh`, if the update fails, only reverts the IMAGE (`APP_IMAGE`) —
@@ -479,7 +479,7 @@ old.
 
 ### 4.2 `worker` DOES NOT see the invalidation of `app` — the exact line
 
-`lib/branding/instalacao.ts:45-52`:
+`lib/branding/installation.ts:45-52`:
 
 > *"── `worker` is a SECOND process and never sees invalidation ──
 > `Dockerfile.worker` creates its own process. It doesn't render mark today —
@@ -493,10 +493,10 @@ old.
 
 ```console
 $ grep -rn "lib/branding" workers/
-workers/lgpd-export-worker.ts:57:import { marcaDaSaida } from "@/lib/branding/saida";
+workers/lgpd-export-worker.ts:57:import { marcaDaSaida } from "@/lib/branding/exit";
 ```
 
-And `marcaDaSaida` calls `marcaDaInstalacao()` (`lib/branding/saida.ts:52`, `:184`) —
+And `marcaDaSaida` calls `marcaDaInstalacao()` (`lib/branding/exit.ts:52`, `:184`) —
 which is the function WITH a `globalThis` memo and a TTL of 30s. In other words: the case that the
 commentary predicted how the future came, and the rule it prescribed ("read from the database
 upon sending, without memo") **was not applied**. The worker's LGPD PDF may come out with the
@@ -535,7 +535,7 @@ cross-process, there is no signal. Anyone who needs to see a change immediately 
 instant of use.
 
 **(3) `event_log` — exists, but is CLOSED for configuration.**
-`lib/branding/instalacao.ts:54-61` and `app/actions/settings/updateBranding.ts:64-71`
+`lib/branding/installation.ts:54-61` and `app/actions/settings/updateBranding.ts:64-71`
 say the same thing, with the same measurement:
 
 > *"`lib/event-log/register-handlers.ts` registers 12 handlers and none would cover a
@@ -651,7 +651,7 @@ in silence, recorded on `.env`"*.
 ### 5.5 The consequence for "the panel is the source of truth"
 
 Rollback puts **old code on new database, by construction** — that's the phrase
-`lib/branding/instalacao.ts:13-21`, and she is the reason why the brand continues
+`lib/branding/installation.ts:13-21`, and she is the reason why the brand continues
 being written in `.env` as **floor**.
 
 Translated into epic, in three rules:
@@ -711,7 +711,7 @@ UPDATE/DELETE, nor `service_role`) — with the exception of `TRUNCATE`.
 
 ### 6.2 MFA: the two questions, and where each is asked
 
-`lib/auth/politica-mfa.ts` responds **"do I need to REGISTER?"** — `exigeCadastroDeMfa`
+`lib/auth/mfa-policy.ts` responds **"do I need to REGISTER?"** — `exigeCadastroDeMfa`
 (`:67-71`): `isPlatformAdmin && plataformaExige === true`, **or**
 `role === "admin" && empresaExige`. The two origins **add together, never cancel each other out**
 (`:61-65`). The default for both is **not require** (`:76-80`).

@@ -343,7 +343,7 @@
       "lane": "regra",
       "col": 3,
       "type": "lib",
-      "label": "lib/ai/handoff/aviso-ao-lead.ts",
+      "label": "lib/ai/handoff/notice-on-lead.ts",
       "sublabel": "o mesmo texto pelo sendMessageHandler (mundo supabase-js) — só se a IA falou na conversa (ou a passagem veio do MCP externo), um por 24 h sem contar aviso failed"
     },
     {
@@ -608,7 +608,7 @@
       "col": 2,
       "type": "service",
       "label": "inbound-turn: camada anti-manipulação (jailbreak_detect)",
-      "sublabel": "3ª perna do Promise.all do classificador de sempre — só com a camada ligada e fora da prévia; observando vale a IA de sempre, decidindo o maior dos dois, sem a IA de sempre 'none' (lib/ai/decision/manipulacao.ts)"
+      "sublabel": "3ª perna do Promise.all do classificador de sempre — só com a camada ligada e fora da prévia; observando vale a IA de sempre, decidindo o maior dos dois, sem a IA de sempre 'none' (lib/ai/decision/manipulation.ts)"
     },
     {
       "id": "jevObservacoes",
@@ -623,7 +623,7 @@
       "lane": "motor",
       "col": 7,
       "type": "service",
-      "label": "worker de clima: os pedidos do cliente (lib/ai/decision/pedidos.ts + workers/ai-sentiment-worker.pedidos.ts)",
+      "label": "worker de clima: os pedidos do cliente (lib/ai/decision/requests.ts + workers/ai-sentiment-worker.pedidos.ts)",
       "sublabel": "chamada própria, em paralelo à do clima — só onde a regra de hoje (pedido explícito de pessoa, palavras de passagem de quem pode atender, descadastro pedido ou provável) disse não e o turno do agente rodaria (o portão do dreno, hasSessionCoverage); corte 0,9; em 'Avisar a equipe' abre UM aviso por conversa e pedido (índice único), depois de saber o que o clima fez; nunca passa a conversa, bloqueia ou cala"
     },
     {

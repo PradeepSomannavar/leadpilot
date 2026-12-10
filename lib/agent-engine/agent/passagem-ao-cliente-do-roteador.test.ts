@@ -9,7 +9,7 @@ import {
   customerHandoffText,
   type HandoffSendOutcome,
   type AgentChangeRequiringNotice,
-} from '@/lib/agent-engine/agent/passagem-do-roteador';
+} from '@/lib/agent-engine/agent/router-handoff';
 
 const PHRASE = 'Só um instante: agora quem continua o atendimento é o time de suporte.';
 
@@ -96,7 +96,7 @@ describe('automatic handoff message to the CUSTOMER (#4363)', () => {
     }
 
     const sourceFromExplicit = readFileSync(
-      join(process.cwd(), 'lib/agent-engine/agent/transferir-agente.ts'),
+      join(process.cwd(), 'lib/agent-engine/agent/transfer-agent.ts'),
       'utf8',
     );
     expect(sourceFromExplicit).not.toContain('passagem-do-roteador');

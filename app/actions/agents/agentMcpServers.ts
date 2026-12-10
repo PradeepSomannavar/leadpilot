@@ -10,7 +10,7 @@ import { revalidatePath } from "next/cache";
 import { audit } from "@/lib/audit";
 import { loadAuthUser, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { outputBranding } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/exit";
 import type { Tables } from "@/lib/database.types";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { isModuleEnabled } from "@/lib/installation/modulos";

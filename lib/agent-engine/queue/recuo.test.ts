@@ -4,7 +4,7 @@ import {
   pollingIntervalFromEnv,
   nextIdleInterval,
   backoffCapFromEnv,
-} from "@/lib/agent-engine/queue/recuo";
+} from "@/lib/agent-engine/queue/backoff";
 
 const BASE = 2_000;
 const CAP = 60_000;

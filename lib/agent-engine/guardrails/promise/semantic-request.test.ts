@@ -4,7 +4,7 @@ vi.mock("../../edge/llm/run-model-call", () => ({ runModelCall: seam.call }));
 import { classifyPromise } from "./semantic";
 import type pg from "pg";
 import type { LlmEdgeConfig } from "../../edge/llm/run-model-call";
-import type { SchedulingEvidence } from "@/lib/ai/runtime/recibos-de-agendamento";
+import type { SchedulingEvidence } from "@/lib/ai/runtime/appointment-receipts";
 const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 const db = {} as pg.Pool;
 const cfg = {} as LlmEdgeConfig;

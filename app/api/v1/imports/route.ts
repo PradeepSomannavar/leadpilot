@@ -21,7 +21,7 @@ import {
   ifB2bModuleDisabled,
 } from "@/lib/crm-b2b/route-helpers";
 import { createClient } from "@/lib/supabase/server";
-import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/body-with-cap";
 
 export const dynamic = "force-dynamic";
 

@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { isPublicPath, PUBLIC_PATHS } from "@/lib/auth/public-paths";
-import { DRAWN_ICON, tabIcon, iconLetter } from "@/lib/branding/icone";
+import { DRAWN_ICON, tabIcon, iconLetter } from "@/lib/branding/icon";
 
 const ROOT = process.cwd();
 

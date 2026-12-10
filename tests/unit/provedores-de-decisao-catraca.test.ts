@@ -13,7 +13,7 @@ import {
   DECISION_PROVIDER_IDS,
   CONVERSATION_PROVIDERS,
   DECISION_PROVIDERS,
-} from "@/lib/ai/points/provedores";
+} from "@/lib/ai/points/providers";
 import { buildModel } from "@/lib/ai/runtime/agent";
 import { POST as reconciliarAgente } from "@/app/api/v1/ai/agents/[id]/reconcile/route";
 
@@ -111,16 +111,16 @@ describe("only the KEY surfaces require union", () => {
     /\b(PROVIDERS_WITH_KEYS|IDS_WITH_KEYS|DECISION_PROVIDERS|DECISION_PROVIDER_IDS|ProviderWithKey|isDecisionProvider)\b/;
 
   const DECLARED = [
-    "lib/ai/points/provedores.ts",
+    "lib/ai/points/providers.ts",
     "lib/ai/provider-validators.ts",
     "lib/ai/log-invocation.ts",
-    "lib/ai/decision/credencial.ts",
+    "lib/ai/decision/credential.ts",
     "app/api/v1/ai/jev/route.ts",
     "app/app/ai/providers/_components/JevCard.tsx",
     "app/api/v1/ai/credentials/route.ts",
     "hooks/ai/useCredentials.ts",
     "app/api/v1/ai/credentials/[id]/route.ts",
-    "lib/ai/credentials/guardar.ts",
+    "lib/ai/credentials/store.ts",
 
     "lib/ai/credentials.ts",
     "app/app/ai/credentials/_components/AddCredentialDialog.tsx",
@@ -138,7 +138,7 @@ describe("only the KEY surfaces require union", () => {
     .sort();
 
   it("the scan sees the code (positive control)", () => {
-    expect(use).toContain("lib/ai/points/provedores.ts");
+    expect(use).toContain("lib/ai/points/providers.ts");
   });
 
   it("no one outside the declared list uses the union", () => {
@@ -162,7 +162,7 @@ describe("only the KEY surfaces require union", () => {
     }
     expect(APELIDO.test("const provedor = PROVIDERS_WITH_KEYS.find((p) => p.id === x);")).toBe(false);
     const apelidam = use.filter(
-      (c) => c !== "lib/ai/points/provedores.ts" && APELIDO.test(readFileSync(c, "utf8")),
+      (c) => c !== "lib/ai/points/providers.ts" && APELIDO.test(readFileSync(c, "utf8")),
     );
     expect(apelidam, "use o nome da lista (ProviderWithKey), não um apelido").toEqual([]);
   });

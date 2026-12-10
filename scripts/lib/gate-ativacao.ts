@@ -10,7 +10,7 @@ import {
   normalizeForMatching,
   parseCampaigns,
   type WhatsappCampaign,
-} from "../../lib/ai/eligibility/campanha";
+} from "../../lib/ai/eligibility/campaign";
 import {
   decideEligibility,
   readGateMode,
@@ -18,7 +18,7 @@ import {
   type EligibilityDecision,
 } from "../../lib/ai/eligibility/gate";
 import { readAiAccessMode } from "../../lib/ai/eligibility/pre-go-live";
-import { AI_WITH_OWNER_KEY } from "../../lib/ai/eligibility/ia-com-dono";
+import { AI_WITH_OWNER_KEY } from "../../lib/ai/eligibility/ai-with-owner";
 import { OPERATING_STATUS } from "../../lib/organization/operante";
 
 // Tipos
@@ -449,7 +449,7 @@ export async function checkCampaigns(ctx: ActivationContext): Promise<Result> {
       status: "WARN",
       detalhe:
         `${invalid} de ${raw.length} entrada(s) de campanha são inválidas e serão IGNORADAS em runtime — ` +
-        `o operador provavelmente acha que elas funcionam. Corrija o JSON (schema em lib/ai/eligibility/campanha.ts).`,
+        `o operador provavelmente acha que elas funcionam. Corrija o JSON (schema em lib/ai/eligibility/campaign.ts).`,
       linhas: rowsLocal3,
     };
   }

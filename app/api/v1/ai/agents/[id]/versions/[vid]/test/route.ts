@@ -12,16 +12,16 @@ import {
   HISTORY_MESSAGE_LIMIT,
   HISTORY_CHARACTER_LIMIT,
 } from "@/lib/ai/agents/validation";
-import { testQuestion, testReply } from "@/lib/ai/agents/texto-do-teste";
-import { evaluateTestReply } from "@/lib/ai/agents/avaliar-resposta-de-teste";
-import { isDatabaseFailure } from "@/lib/ai/agents/falha-do-banco";
+import { testQuestion, testReply } from "@/lib/ai/agents/test-text";
+import { evaluateTestReply } from "@/lib/ai/agents/evaluate-test-reply";
+import { isDatabaseFailure } from "@/lib/ai/agents/database-failure";
 import { testAgentVersion } from "@/lib/agent-engine/agent/sandbox";
-import { readCode } from "@/lib/agent-engine/agent/recibo-do-traco";
+import { readCode } from "@/lib/agent-engine/agent/trace-receipt";
 import { requestTurnDeps } from "@/lib/agent-engine/agent/request-deps";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { translate } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
-import { LlmContentBlockedError } from "@/lib/agent-engine/edge/llm/conteudo-bloqueado";
+import { LlmContentBlockedError } from "@/lib/agent-engine/edge/llm/blocked-content";
 
 export const dynamic = "force-dynamic";
 

@@ -6,7 +6,7 @@ import {
   TOOL_LIMIT,
   ERROR_LIMIT,
   type TraceInput,
-} from "./traco-do-turno";
+} from "./turn-trace";
 import type { ToolSet } from "../edge/llm/run-model-call";
 
 

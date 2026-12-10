@@ -1,9 +1,9 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { listSubscriptionModelsOrEmpty } from "@/lib/ai/catalog/modelos-da-assinatura";
-import { isSupportedProvider } from "@/lib/ai/points/provedores";
-import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/points/provedores";
+import { listSubscriptionModelsOrEmpty } from "@/lib/ai/catalog/subscription-templates";
+import { isSupportedProvider } from "@/lib/ai/points/providers";
+import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/points/providers";
 
 
 export interface ClassifierModelOption {

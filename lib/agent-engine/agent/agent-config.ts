@@ -7,20 +7,20 @@ import {
   readClosedOnNationalHoliday,
   readCustomerServiceWindow,
   type CustomerServiceWindow,
-} from './janela-de-atendimento';
+} from './customer-service-window';
 import {
   readHolidayAfterHoursNoticeText,
   readAfterHoursNoticeText,
 } from './notice-time-outside';
-import { readKeywordFilter } from './palavra-chave-do-gatilho';
-import { readKnowledgeMode } from './modo-de-conhecimento';
+import { readKeywordFilter } from './word-trigger-key';
+import { readKnowledgeMode } from './knowledge-modo';
 import {
   evaluateAudience,
   loadContactFacts,
   readTriggerAudience,
   type AudienceDecision,
   type AgentAudience,
-} from './publico-do-gatilho';
+} from './trigger-publico';
 
 export interface PublishedAgentConfig {
   operationMode?: 'automatic' | 'assisted';

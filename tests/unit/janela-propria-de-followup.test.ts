@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import {
   enrollmentPublishedFollowUp,
   nextFollowUpOpening,
-} from "@/lib/agent-engine/agent/janela-de-followup";
+} from "@/lib/agent-engine/agent/followup-window";
 import { versionCreateSchema } from "@/lib/ai/agents/validation";
 
 const WINDOW = {

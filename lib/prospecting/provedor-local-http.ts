@@ -1,4 +1,4 @@
-import { destinationRejectionReason } from "@/lib/automation/destinos-internos-autorizados";
+import { destinationRejectionReason } from "@/lib/automation/internal-destinations-authorized";
 
 import { ProspectingError } from "./provider";
 import type { ExecutionData, SearchProvider } from "./provedor";

@@ -19,8 +19,8 @@ import {
   emptyStep,
   removeStep,
   validateSteps,
-} from "@/lib/cadences/arvore";
-import { activationIssues } from "@/lib/cadences/ativacao";
+} from "@/lib/cadences/tree";
+import { activationIssues } from "@/lib/cadences/activation";
 import { Activity } from "./Activity";
 import type { Cadence } from "@/lib/cadences/tipos";
 import { ArrowLeft, Pause, Play } from "@/lib/ui/icons";

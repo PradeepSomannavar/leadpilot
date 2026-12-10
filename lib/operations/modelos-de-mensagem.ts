@@ -1,6 +1,6 @@
 
 import { ApiError } from "@/lib/api/types";
-import { hydratePipelineFields } from "@/lib/automation/campos-do-render";
+import { hydratePipelineFields } from "@/lib/automation/render-fields";
 import { MARKER, crmMarker, renderTemplate } from "@/lib/automation/template";
 import type { OperationsDeps } from "@/lib/operations/entradas-automaticas";
 

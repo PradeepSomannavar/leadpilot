@@ -9,7 +9,7 @@ import { z } from "zod";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { ifDepartmentsDisabled } from "@/lib/customer-service/setores-modulo";
+import { ifDepartmentsDisabled } from "@/lib/customer-service/sectors-module";
 import { requireRole } from "@/lib/auth/require-role";
 import { organizationTimeZone } from "@/lib/automation/cron-de-data";
 import { translate } from "@/lib/i18n/dicionario";

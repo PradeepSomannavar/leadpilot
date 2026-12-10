@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
-import { buildKeyState } from "@/lib/ai/embeddings/estado";
+import { buildKeyState } from "@/lib/ai/embeddings/state";
 
 export const dynamic = "force-dynamic";
 

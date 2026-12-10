@@ -11,7 +11,7 @@ import type { NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { defaultConfig } from "@/lib/cadences/exemplos";
+import { defaultConfig } from "@/lib/cadences/examples";
 import { createCadenceSchema, listCadencesSchema } from "@/lib/cadences/schemas";
 import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";

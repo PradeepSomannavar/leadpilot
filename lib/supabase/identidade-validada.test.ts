@@ -8,7 +8,7 @@ import {
   clearAll,
   invalidateSession,
   cookieSession,
-} from "@/lib/auth/cache-curto";
+} from "@/lib/auth/short-lived-cache";
 import { validateIdentity, type IdentityResponse } from "@/lib/supabase/identidade-validada";
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";

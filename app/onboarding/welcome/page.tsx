@@ -1,7 +1,7 @@
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { redirect } from "next/navigation";
 import { WelcomeForm } from "./_form";
-import { outputBranding } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/exit";
 import { createClient } from "@/lib/supabase/server";
 import { readInstallationSnapshot } from "@/lib/installation/retrato";
 import { ReadyToGo } from "../_components/AlreadySetUp";

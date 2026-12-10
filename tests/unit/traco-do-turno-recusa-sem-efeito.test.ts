@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   createToolTraceCollector,
   wrapToolsWithTracing,
-} from "../../lib/agent-engine/agent/traco-do-turno";
+} from "../../lib/agent-engine/agent/turn-trace";
 import type { ToolSet } from "../../lib/agent-engine/edge/llm/run-model-call";
 
 function tool(execute: (input: unknown, options: unknown) => unknown) {

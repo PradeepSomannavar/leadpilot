@@ -9,7 +9,7 @@ import { relativeWithForwardSlashes } from "./helpers/caminho";
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
 import { Sidebar } from "@/components/shell/Sidebar";
 import type { ActiveOrg, AuthUser } from "@/lib/auth/types";
-import { InstallationBrandingProvider } from "@/lib/branding/contexto";
+import { InstallationBrandingProvider } from "@/lib/branding/context";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/app/ai/agents", useRouter: () => ({ prefetch: vi.fn() }) }));
 vi.mock("@/app/actions/shell/toggleSidebar", () => ({ toggleSidebar: vi.fn() }));
@@ -174,7 +174,7 @@ describe("turnstile: `branding()` is server-only", () => {
       "`branding()` lê `window.__PUBLIC_ENV__` no navegador e `process.env` no\n" +
         "servidor, e as duas fontes divergem desde que o layout raiz passou a\n" +
         "injetar a marca do BANCO. Num client component isso é hydration mismatch\n" +
-        "(React #418). Use `useMarcaDaInstalacao()` de `lib/branding/contexto.tsx`.",
+        "(React #418). Use `useMarcaDaInstalacao()` de `lib/branding/context.tsx`.",
     ).toEqual([]);
   });
 

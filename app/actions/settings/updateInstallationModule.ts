@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
-import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
+import { requireAdminWriteOrReject } from "@/lib/auth/adminOuRejectionWrite";
 import {
   MODULES_NOT_YET_ENABLEABLE,
   OPTIONAL_MODULES_BY_FLAG,

@@ -7,8 +7,8 @@ import {
   wouldRunTurn,
   type RequestId,
   type ObservedRequests,
-} from "@/lib/ai/decision/pedidos";
-import { decideConversationEligibilityViaSupabase } from "@/lib/ai/eligibility/consulta-supabase";
+} from "@/lib/ai/decision/requests";
+import { decideConversationEligibilityViaSupabase } from "@/lib/ai/eligibility/query-supabase";
 import { authorizationTtlMs } from "@/lib/ai/eligibility/gate";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";

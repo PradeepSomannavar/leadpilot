@@ -7,7 +7,7 @@ import { updateLockUntilTakeover } from "@/app/actions/settings/updateCompanyInt
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
-import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/go-to-mfa-challenge";
 import { readInterface } from "@/lib/navigation/interface";
 
 interface Props {

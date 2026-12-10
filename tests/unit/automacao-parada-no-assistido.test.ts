@@ -13,7 +13,7 @@ import {
   assistedModeMarker,
   markerInheritedFromEvent,
   MOTIVO_PARADA_NO_ASSISTIDO,
-} from "@/lib/automation/parada-no-assistido";
+} from "@/lib/automation/assisted-stop";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 
 const ORG = "11111111-1111-4111-8111-111111111111";

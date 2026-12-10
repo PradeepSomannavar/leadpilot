@@ -3,7 +3,7 @@
 import QRCode from "qrcode";
 import { redirect } from "next/navigation";
 
-import { outputBranding } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/exit";
 import { createClient } from "@/lib/supabase/server";
 import { logger } from "@/lib/logger";
 import { sessionAal } from "@/lib/auth/server";

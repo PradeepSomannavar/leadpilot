@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SILENT_TURN_CORRECTION, silentTurnNeedsCorrection } from "@/lib/agent-engine/agent/turno-mudo";
+import { SILENT_TURN_CORRECTION, silentTurnNeedsCorrection } from "@/lib/agent-engine/agent/turn-muted";
 
 const MUDO = {
   tentativasDeEnvio: 0,

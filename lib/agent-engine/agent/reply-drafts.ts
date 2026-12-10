@@ -6,7 +6,7 @@ import { getLeadContext } from "../edge/crm/get-lead-context";
 import { organizationTimeZone } from "./org-time-zone";
 import { latestCheckpoint, runAgentPreview, type InboundTurnDeps } from "./inbound-turn";
 import { newPreviewResult } from "./preview";
-import { hasSuggestionForAttendant } from "./sugestao-de-resposta";
+import { hasSuggestionForAttendant } from "./reply-suggestion";
 import type { ServiceBoundary } from "@/lib/customer-service/fronteira";
 import { parseServiceBoundary, assertCurrentServiceBoundary } from "@/lib/customer-service/fronteira";
 import {

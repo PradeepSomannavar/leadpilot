@@ -4,11 +4,11 @@ import { useQuery } from "@tanstack/react-query";
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 
 import { apiClient } from "@/lib/api/client";
-import { GATILHO_DE_DATA_DO_FUNIL } from "@/lib/automation/gatilho-de-data-do-funil";
-import { GATILHO_ETAPA_PARADA, GATILHO_SILENCIO } from "@/lib/automation/gatilhos-de-tempo";
+import { GATILHO_DE_DATA_DO_FUNIL } from "@/lib/automation/trigger-of-pipeline-date";
+import { GATILHO_ETAPA_PARADA, GATILHO_SILENCIO } from "@/lib/automation/time-triggers";
 import { VALUELESS_OPERATORS, changedFieldLabel } from "@/lib/automation/conditions";
-import { GOOGLE_ADS_LABEL_FIELDS, GOOGLE_ADS_LABEL_FIELD_NAMES } from "@/lib/automation/etiquetas-google-ads";
-import type { BoxData, ScreenExtras, BoxKind } from "@/lib/automation/desenho-da-regra";
+import { GOOGLE_ADS_LABEL_FIELDS, GOOGLE_ADS_LABEL_FIELD_NAMES } from "@/lib/automation/tags-google-ads";
+import type { BoxData, ScreenExtras, BoxKind } from "@/lib/automation/rule-design";
 import { pipelineFields } from "@/lib/leads/campos-do-funil";
 import { cn } from "@/lib/utils";
 import { useT } from "@/hooks/i18n/useT";

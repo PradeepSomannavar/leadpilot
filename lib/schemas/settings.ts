@@ -1,7 +1,7 @@
 /** Zod schemas for /app/settings/* server actions and routes (EPIC-10). */
 import { z } from "zod";
 
-import { isValidHex } from "@/lib/branding/rampa";
+import { isValidHex } from "@/lib/branding/ramp";
 import { normalizeTags } from "@/lib/contacts/tag-normalizada";
 import { IDIOMAS } from "@/lib/i18n/idiomas";
 import { MAX_CUTOFF_DAYS } from "@/lib/kanban/recorte-de-encerrados";

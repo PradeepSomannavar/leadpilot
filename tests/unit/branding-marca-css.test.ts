@@ -8,9 +8,9 @@ import {
   INSTALLATION_SCOPE,
   ORGANIZATION_SCOPE,
 } from "@/lib/branding/css";
-import { deriveBranding } from "@/lib/branding/contraste";
-import { GRADES } from "@/lib/branding/rampa";
-import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
+import { deriveBranding } from "@/lib/branding/contrast";
+import { GRADES } from "@/lib/branding/ramp";
+import { PRODUCT_SCALE } from "@/lib/branding/product-schedule";
 import { environmentLayer, resolveLayeredBranding, type ResolvedColor } from "@/lib/branding/resolve";
 
 const ROOT = process.cwd();

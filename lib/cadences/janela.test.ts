@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { defaultConfig } from "./exemplos";
-import { withinWindow } from "./janela";
+import { defaultConfig } from "./examples";
+import { withinWindow } from "./window";
 describe("janela no fuso da cadência", () => {
   it("respeita abertura inclusiva e fechamento exclusivo em São Paulo", () => {
     const c = defaultConfig();

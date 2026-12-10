@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { canCreateUserWithPassword } from "@/lib/auth/criar-pessoa-com-senha";
+import { canCreateUserWithPassword } from "@/lib/auth/create-person-with-password";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { translate } from "@/lib/i18n/dicionario";
 import { ROLE_RANK } from "@/lib/auth/types";

@@ -3,10 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createDefaultRegistry } from "@/lib/agent-engine/edge/llm/providers";
 import { buildModel } from "@/lib/ai/runtime/agent";
-import { describeValidationError } from "@/lib/ai/credentials/erro-de-validacao";
+import { describeValidationError } from "@/lib/ai/credentials/validation-error";
 import { validateCustomKey, validateProviderKey } from "@/lib/ai/provider-validators";
-import { IDS_WITH_KEYS, CONVERSATION_PROVIDERS, PROVIDER_BY_ID } from "@/lib/ai/points/provedores";
-import { fetchOrganizationDestination } from "@/lib/automation/destinos-internos-autorizados";
+import { IDS_WITH_KEYS, CONVERSATION_PROVIDERS, PROVIDER_BY_ID } from "@/lib/ai/points/providers";
+import { fetchOrganizationDestination } from "@/lib/automation/internal-destinations-authorized";
 
 const dns = vi.hoisted(() => ({
   mapa: { db: "172.18.0.5", "virou-interno.exemplo": "10.0.0.7" } as Record<string, string>,

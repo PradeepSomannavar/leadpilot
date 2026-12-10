@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeError } from './run-model-call';
-import { identifyBlockedContent, LlmContentBlockedError } from './conteudo-bloqueado';
+import { identifyBlockedContent, LlmContentBlockedError } from './blocked-content';
 describe("a provider block is not a JSON, promise or balance error", () => {
   it("recognizes a validation failure with feedback received in HTTP 200", () => {
     const error = Object.assign(new Error('validation; dado que não deve aparecer'), { statusCode: 200, cause: { value: { promptFeedback: { blockReason: 'PROHIBITED_CONTENT' }, usageMetadata: { promptTokenCount: 12 }, secret: 'DADO-PRIVADO' } } });

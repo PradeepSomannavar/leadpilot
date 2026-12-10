@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import { formDataFromContext } from "@/lib/automation/dados-do-formulario";
+import { formDataFromContext } from "@/lib/automation/form-data";
 import type { ActionCtx } from "@/lib/automation/types";
 
 const ORG = "00000000-0000-4000-8000-000000000001";

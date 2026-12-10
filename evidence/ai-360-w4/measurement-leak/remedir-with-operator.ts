@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-import { detectInternalLeak } from '@/lib/agent-engine/guardrails/vazamento-interno';
+import { detectInternalLeak } from '@/lib/agent-engine/guardrails/internal-leak';
 import { allTools } from '@/lib/mcp/tools';
 import { AGENT_TOOL_DEFS } from '@/lib/agent-engine/agent/inbound-turn';
 import { capabilitiesDeliveredToOperator } from '@/lib/agent-engine/agent/capability-delivery';

@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/go-to-mfa-challenge";
 
 import { SecurityClient } from "./_client";
 
@@ -23,7 +23,7 @@ vi.mock("@/app/actions/auth/mfaPolicy", () => ({
   setMfaRequirement: vi.fn(),
   disableAccountMfa: desligarMfa,
 }));
-vi.mock("@/lib/auth/ir-ao-desafio-de-mfa", () => ({ goToMfaChallenge: vi.fn() }));
+vi.mock("@/lib/auth/go-to-mfa-challenge", () => ({ goToMfaChallenge: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/components/auth/RecoveryCodesPanel", () => ({ RecoveryCodesPanel: () => null }));
 vi.mock("@/components/auth/MfaEnrollModal", () => ({ MfaEnrollModal: () => null }));

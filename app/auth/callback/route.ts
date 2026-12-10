@@ -2,16 +2,16 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { createClient } from "@/lib/supabase/server";
 import { ensureTenantForUser, activeLink } from "@/lib/auth/provision";
-import { wasAccessRevoked } from "@/lib/auth/vinculo-revogado";
-import { decideSignupInvitation } from "@/lib/auth/convite-no-signup";
-import { signupMode } from "@/lib/auth/politica-de-cadastro";
-import { applyInvitation } from "@/lib/auth/aplicar-convite";
-import { bridgeResponse } from "@/lib/auth/ponte-de-volta";
+import { wasAccessRevoked } from "@/lib/auth/revoked-membership";
+import { decideSignupInvitation } from "@/lib/auth/invitation-in-signup";
+import { signupMode } from "@/lib/auth/registration-policy";
+import { applyInvitation } from "@/lib/auth/apply-invitation";
+import { bridgeResponse } from "@/lib/auth/return-bridge";
 import { safeNext } from "@/lib/auth/safe-next";
-import { recognizeTrustedDevice } from "@/lib/auth/dispositivo-confiavel";
-import { invalidateUser } from "@/lib/auth/cache-curto";
+import { recognizeTrustedDevice } from "@/lib/auth/device-trusted";
+import { invalidateUser } from "@/lib/auth/short-lived-cache";
 import { audit } from "@/lib/audit";
-import { outputBranding } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/exit";
 import { env } from "@/lib/env";
 
 /** GET /auth/callback — a VOLTA da entrada com Google (issue #1388). */

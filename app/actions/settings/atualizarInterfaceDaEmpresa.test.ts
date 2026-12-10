@@ -15,7 +15,7 @@ vi.mock("@/lib/auth/server", () => ({
   resolveActiveOrg: mocks.resolveActiveOrg,
   isMfaOutstanding: async () => false,
 }));
-vi.mock("@/lib/auth/pode-administrar-empresa", () => ({ canManageCompany: () => true }));
+vi.mock("@/lib/auth/can-administer-company", () => ({ canManageCompany: () => true }));
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: () => null }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.createAdminClient }));
 

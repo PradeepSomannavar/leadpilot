@@ -7,10 +7,10 @@ import {
   installationCustomCss,
   installationCustomDarkCss,
   validateCustomCss,
-} from "@/lib/branding/css-personalizado";
-import { installationBranding } from "@/lib/branding/instalacao";
+} from "@/lib/branding/custom-css";
+import { installationBranding } from "@/lib/branding/installation";
 import { layerLogo } from "@/lib/branding/logo";
-import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
+import { PRODUCT_SCALE } from "@/lib/branding/product-schedule";
 import { installationLayer, environmentLayer, resolveLayeredBranding } from "@/lib/branding/resolve";
 import { env } from "@/lib/env";
 import {

@@ -12,7 +12,7 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { canonicalizeSourceType } from "@/lib/ai/rag/tipos-de-fonte";
+import { canonicalizeSourceType } from "@/lib/ai/rag/source-types";
 
 export const dynamic = "force-dynamic";
 

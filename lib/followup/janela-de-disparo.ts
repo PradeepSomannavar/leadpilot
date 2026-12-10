@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { nextFollowUpOpening } from "@/lib/agent-engine/agent/janela-de-followup";
+import { nextFollowUpOpening } from "@/lib/agent-engine/agent/followup-window";
 import { isSendWindowOpen, nextWindowOpening } from "@/lib/agent-engine/pacing/engine";
-import { channelKnobs } from "@/lib/automation/janela-do-canal";
+import { channelKnobs } from "@/lib/automation/channel-window";
 import { isUsableTimeZone } from "@/lib/time/fusos";
 
 

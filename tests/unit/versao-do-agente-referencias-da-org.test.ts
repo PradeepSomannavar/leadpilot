@@ -23,7 +23,7 @@ vi.mock("@/lib/auth/server", () => ({
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { publishFirstVersion } from "@/lib/ai/agents/first-publication";
-import { scopeMessage, validateVersionScope } from "@/lib/ai/agents/escopo";
+import { scopeMessage, validateVersionScope } from "@/lib/ai/agents/scope";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const OTHER_ORG = "99999999-9999-4999-8999-999999999999";

@@ -4,7 +4,7 @@ import {
   chooseProviderModel,
   chooseModelFromCatalog,
   type CatalogModel,
-} from "@/lib/ai/agents/escolher-modelo";
+} from "@/lib/ai/agents/choose-template";
 
 const withTools = (id: string, input = 100, output = 200): CatalogModel => ({
   model_id: id,

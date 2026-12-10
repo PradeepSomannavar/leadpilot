@@ -21,10 +21,10 @@ import { decryptKey, byteaToBuffer } from "@/lib/crypto/aes_gcm";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
-import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
+import { canManageCompany } from "@/lib/auth/can-administer-company";
 
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: vi.fn(), resolveActiveOrg: vi.fn(), isMfaOutstanding: vi.fn() }));
-vi.mock("@/lib/auth/pode-administrar-empresa", () => ({ canManageCompany: vi.fn() }));
+vi.mock("@/lib/auth/can-administer-company", () => ({ canManageCompany: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: vi.fn(() => false) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));

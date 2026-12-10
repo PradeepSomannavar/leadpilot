@@ -8,7 +8,7 @@ import {
   emptyCasesNotice,
   readCaseAvailability,
   UNKNOWN_CASE_AVAILABILITY,
-} from "@/lib/ai/cases/liberacao-de-casos";
+} from "@/lib/ai/cases/cases-release";
 
 function customerFalse(tables: Record<string, { data: unknown; error: { message: string } | null }>) {
   return {

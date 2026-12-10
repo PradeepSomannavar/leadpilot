@@ -4,28 +4,28 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 import { audit } from "@/lib/audit";
-import { applyInvitation } from "@/lib/auth/aplicar-convite";
-import { decideSignupInvitation } from "@/lib/auth/convite-no-signup";
+import { applyInvitation } from "@/lib/auth/apply-invitation";
+import { decideSignupInvitation } from "@/lib/auth/invitation-in-signup";
 import { ensureTenantForUser, activeLink } from "@/lib/auth/provision";
-import { signupMode } from "@/lib/auth/politica-de-cadastro";
-import { wasAccessRevoked } from "@/lib/auth/vinculo-revogado";
-import { recognizeTrustedDevice } from "@/lib/auth/dispositivo-confiavel";
+import { signupMode } from "@/lib/auth/registration-policy";
+import { wasAccessRevoked } from "@/lib/auth/revoked-membership";
+import { recognizeTrustedDevice } from "@/lib/auth/device-trusted";
 import { createClient } from "@/lib/supabase/server";
 
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
-vi.mock("@/lib/auth/dispositivo-confiavel", () => ({ recognizeTrustedDevice: vi.fn(async () => false) }));
-vi.mock("@/lib/auth/aplicar-convite", () => ({ applyInvitation: vi.fn() }));
-vi.mock("@/lib/auth/convite-no-signup", () => ({ decideSignupInvitation: vi.fn() }));
+vi.mock("@/lib/auth/device-trusted", () => ({ recognizeTrustedDevice: vi.fn(async () => false) }));
+vi.mock("@/lib/auth/apply-invitation", () => ({ applyInvitation: vi.fn() }));
+vi.mock("@/lib/auth/invitation-in-signup", () => ({ decideSignupInvitation: vi.fn() }));
 vi.mock("@/lib/auth/provision", () => ({
   ensureTenantForUser: vi.fn(async () => ({ provisioned: true })),
   activeLink: vi.fn(async () => null),
 }));
-vi.mock("@/lib/auth/politica-de-cadastro", () => ({ signupMode: vi.fn(async () => "aberto") }));
-vi.mock("@/lib/auth/vinculo-revogado", () => ({ wasAccessRevoked: vi.fn(async () => false) }));
+vi.mock("@/lib/auth/registration-policy", () => ({ signupMode: vi.fn(async () => "aberto") }));
+vi.mock("@/lib/auth/revoked-membership", () => ({ wasAccessRevoked: vi.fn(async () => false) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 // A marca da ponte vem do banco (instalação → `.env` → padrão). Aqui é fixa:
 // o caso é da PONTE, e sem o mock cada teste esperava a leitura que não responde.
-vi.mock("@/lib/branding/saida", () => ({
+vi.mock("@/lib/branding/exit", () => ({
   outputBranding: vi.fn(async () => ({ nome: "Central de Teste" })),
 }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_APP_URL: "http://localhost:3000" } }));

@@ -6,7 +6,7 @@ import {
   readKnowledgeMode,
   effectiveKnowledgeMode,
   planTurnKnowledge,
-} from "./modo-de-conhecimento";
+} from "./knowledge-modo";
 
 
 function tools() {

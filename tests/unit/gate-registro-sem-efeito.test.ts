@@ -7,7 +7,7 @@ import {
   createWriteEffect,
   type WriteOutcome,
   type WriteEffect,
-} from "@/lib/ai/runtime/efeito-das-escritas";
+} from "@/lib/ai/runtime/writes-effect";
 
 function baseCtx(overrides: Partial<GateContext> = {}): GateContext {
   return {

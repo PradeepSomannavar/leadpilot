@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
-import { signupMode } from "@/lib/auth/politica-de-cadastro";
+import { signupMode } from "@/lib/auth/registration-policy";
 
 const admin = vi.hoisted(() => ({ createUser: vi.fn(), deleteUser: vi.fn(), from: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({
@@ -15,7 +15,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 vi.mock("next/headers", () => ({ headers: vi.fn() }));
 // Mocked here rather than hitting the database: EVERY sign-up reads the policy,
 // and without the mock each case in this file would try a real connection.
-vi.mock("@/lib/auth/politica-de-cadastro", () => ({
+vi.mock("@/lib/auth/registration-policy", () => ({
   signupMode: vi.fn(async () => "aberto"),
 }));
 vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: vi.fn(async () => false) }));

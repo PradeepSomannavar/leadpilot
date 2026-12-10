@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { detectInternalLeak } from "@/lib/agent-engine/guardrails/vazamento-interno";
+import { detectInternalLeak } from "@/lib/agent-engine/guardrails/internal-leak";
 import { CHANNEL_CAPABILITIES } from "@/lib/channels/capabilities";
 
 const PROVIDERS = Object.keys(CHANNEL_CAPABILITIES);

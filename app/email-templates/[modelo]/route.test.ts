@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-import { outputBranding } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/exit";
 
-vi.mock("@/lib/branding/saida", async () => {
-  const real = await vi.importActual<typeof import("@/lib/branding/saida")>(
-    "@/lib/branding/saida",
+vi.mock("@/lib/branding/exit", async () => {
+  const real = await vi.importActual<typeof import("@/lib/branding/exit")>(
+    "@/lib/branding/exit",
   );
   return { ...real, outputBranding: vi.fn() };
 });

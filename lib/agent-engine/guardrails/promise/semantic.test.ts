@@ -5,7 +5,7 @@ import {
   classifyPromise,
   parsePromiseClassification,
 } from "./semantic";
-import { createTurnCommercialEvidence } from "./evidencias-comerciais";
+import { createTurnCommercialEvidence } from "./evidence-sales";
 import { runModelCall } from "../../edge/llm/run-model-call";
 import { createLogger } from "../../obs/logger";
 

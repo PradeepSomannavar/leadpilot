@@ -125,7 +125,7 @@ assisted, explicit human request (`detectHumanHandoffRequest`) and ambiguous opt
 `!preview && job.kind === 'inbound_turn' && !optedOutThisTurn && moduloLigado(...)`.
 The start by the ROUTER (which in PR ran before the pause check, l.~1901) passes to the
 same point. This closes finding 5 (open itinerary for those who asked to stop) in order,
-not by patch. All the logic lives in a new module, `lib/agent-engine/agent/roteiro-no-turno.ts`;
+not by patch. All the logic lives in a new module, `lib/agent-engine/agent/script-in-turn.ts`;
 the turn gains ~40 lines: a call before the model, a block in the suffix, skills in the union,
 and the "did the question come out?" after shipping.
 
@@ -357,7 +357,7 @@ contact with the key already at `custom_fields` there is no pending question.
 ### Task 5: o validador (`flow_validate`)
 
 **Files:** Create `lib/agent-engine/agent/flow-validate.ts` (+ teste, port); Modify
-`lib/ai/points/registro.ts` (ponto `flow_validate`, papel `entender`).
+`lib/ai/points/record.ts` (ponto `flow_validate`, papel `entender`).
 
 - [ ] Port literal + author test. Call with the shift auxiliary model (`argsAux`).
 - [ ] Our test: none of the module's `log.*` receives the client's text.
@@ -365,7 +365,7 @@ contact with the key already at `custom_fields` there is no pending question.
 
 ### Task 6: the script on shift (`roteiro-no-turno.ts`) + call at `inbound-turn.ts`
 
-**Files:** Create `lib/agent-engine/agent/roteiro-no-turno.ts` (+ teste); Modify
+**Files:** Create `lib/agent-engine/agent/script-in-turn.ts` (+ teste); Modify
 `lib/agent-engine/agent/inbound-turn.ts`, `lib/agent-engine/agent/router-config.ts`,
 `lib/agent-engine/agent/resolve-turn-agent.ts` (`flowPointerId` do membro casado).
 

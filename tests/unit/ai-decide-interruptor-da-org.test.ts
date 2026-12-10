@@ -8,7 +8,7 @@ import { getAction, registerAction } from "@/lib/automation/actions";
 import type { ActionCtx } from "@/lib/automation/types";
 import { decideAction } from "@/lib/agent-engine/agent/action-decision";
 
-import "@/lib/automation/actions/ai-decide";
+import "@/lib/automation/actions/ai-decides";
 
 import { readReasonMap } from "./helpers/motivos-de-parada";
 

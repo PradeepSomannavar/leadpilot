@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 
-import { NO_CSS_HEADER } from "@/lib/branding/sem-css-personalizado";
+import { NO_CSS_HEADER } from "@/lib/branding/without-custom-css";
 
 vi.mock("@/lib/env", () => ({
   env: {

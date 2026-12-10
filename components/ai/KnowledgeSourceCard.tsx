@@ -24,7 +24,7 @@ import {
   SOURCE_TYPE_BY_ID,
   canonicalizeSourceType,
   isQuestionAndAnswer,
-} from "@/lib/ai/rag/tipos-de-fonte";
+} from "@/lib/ai/rag/source-types";
 import type { SourceRow } from "@/hooks/ai/useKnowledgeSources";
 
 const ICON_BY_TYPE: Record<string, typeof HelpCircle> = {

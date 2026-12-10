@@ -7,7 +7,7 @@ vi.mock("@/lib/crypto/aes_gcm", () => ({
   decryptKey: () => "chave-da-empresa",
 }));
 
-import { readableDeadline, REJECT_FROM } from "@/lib/agent-engine/edge/llm/prazo-do-endereco-proprio";
+import { readableDeadline, REJECT_FROM } from "@/lib/agent-engine/edge/llm/custom-address-deadline";
 import {
   LlmEndpointRequiresCompanyKeyError,
   ENDPOINT_WITHOUT_COMPANY_KEY_TITLE,

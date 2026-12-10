@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { casePromiseGate, type GateContext } from "@/lib/agent-engine/guardrails/before-send";
-import { shouldOpenFailsafeCase } from "@/lib/agent-engine/guardrails/failsafe-do-caso";
+import { shouldOpenFailsafeCase } from "@/lib/agent-engine/guardrails/case-failsafe";
 import {
   detectHumanHandoffPromise,
   detectHumanPromise,
 } from "@/lib/agent-engine/guardrails/human-promise";
-import { detectAssistantCallbackPromise } from "@/lib/agent-engine/guardrails/retorno-do-assistente";
+import { detectAssistantCallbackPromise } from "@/lib/agent-engine/guardrails/assistant-return";
 import { agentConfigPatchSchema } from "@/lib/ai/guardrails-schema";
 import { buildCaseSummary } from "@/lib/escalation/resumo-do-caso";
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";

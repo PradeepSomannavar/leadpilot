@@ -11,7 +11,7 @@ import { publishFirstVersion } from "@/lib/ai/agents/first-publication";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { aiAgentDefaultSchema, type PromptTemplate } from "@/lib/schemas/onboarding";
-import { publishOrgMemory } from "@/lib/ai/memoria-da-org";
+import { publishOrgMemory } from "@/lib/ai/organization-memory";
 import {
   requireOnboardingCtx,
   patchOnboardingState,

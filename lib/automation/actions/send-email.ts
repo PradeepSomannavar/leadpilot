@@ -1,8 +1,8 @@
 
 import { registerAction } from "@/lib/automation/actions";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
-import { loadTeamSummary } from "@/lib/automation/resumo-do-evento";
-import { sendInstant } from "@/lib/automation/instante-do-envio";
+import { loadTeamSummary } from "@/lib/automation/event-summary";
+import { sendInstant } from "@/lib/automation/send-instante";
 import { renderTemplate } from "@/lib/automation/template";
 import {
   organizationSenderFromSettings,

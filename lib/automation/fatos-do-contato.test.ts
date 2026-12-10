@@ -15,7 +15,7 @@ import {
   validateContactCondition,
   CONTACT_CONDITION_REJECTIONS,
 } from "./conditions";
-import { loadContactFacts, MAX_TIME_SLOTS, BOOKED_STATUSES } from "./fatos-do-contato";
+import { loadContactFacts, MAX_TIME_SLOTS, BOOKED_STATUSES } from "./contact-facts";
 
 type Call = { metodo: string; args: unknown[] };
 type Query = { tabela: string; chamadas: Call[] };

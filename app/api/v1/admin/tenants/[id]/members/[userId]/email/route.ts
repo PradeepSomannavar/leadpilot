@@ -13,8 +13,8 @@ import {
   requirePlatformAdminWrite,
   type PlatformAdminContext,
 } from "@/lib/auth/requirePlatformAdmin";
-import { invalidateUser } from "@/lib/auth/cache-curto";
-import { outputBranding } from "@/lib/branding/saida";
+import { invalidateUser } from "@/lib/auth/short-lived-cache";
+import { outputBranding } from "@/lib/branding/exit";
 import { sendEmail } from "@/lib/email/roteador";
 import { buildEmailChangeNotice } from "@/lib/email/templates/aviso-de-troca-de-email";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";

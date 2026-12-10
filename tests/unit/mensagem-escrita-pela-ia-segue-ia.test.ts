@@ -24,20 +24,20 @@ vi.mock("@/lib/agent-engine/agent/form-outreach", () => ({
   generateFormOutreach: vi.fn(async () => ({ ok: true, texto: "Oi Thiago, vi seu formulário." })),
 }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => ({}) }));
-vi.mock("@/lib/automation/dados-do-formulario", () => ({
+vi.mock("@/lib/automation/form-data", () => ({
   formDataFromContext: vi.fn(async () => ({ dados: {}, origem: null, origemDaAbordagem: "automacao" })),
 }));
 
 
-vi.mock("@/lib/ai/eligibility/consulta-pre-go-live", () => ({
+vi.mock("@/lib/ai/eligibility/query-pre-go-live", () => ({
   decideChannelPreGoLiveViaSupabase: vi.fn(async () => ({ permite: true })),
 }));
-vi.mock("@/lib/ai/eligibility/autorizacao", () => ({ authorizeContactForAi: vi.fn(async () => {}) }));
-vi.mock("@/lib/customer-service/origem-automacao", () => ({
+vi.mock("@/lib/ai/eligibility/authorization", () => ({ authorizeContactForAi: vi.fn(async () => {}) }));
+vi.mock("@/lib/customer-service/automation-source", () => ({
   serviceForAutomation: vi.fn(async () => BOUNDARY),
 }));
-vi.mock("@/lib/customer-service/origem", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/customer-service/origem")>()),
+vi.mock("@/lib/customer-service/source", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/customer-service/source")>()),
   assertServiceBoundarySupabase: vi.fn(async () => {}),
 }));
 vi.mock("@/lib/calendar/effect", async (importOriginal) => ({
@@ -48,7 +48,7 @@ vi.mock("@/lib/automation/throttle", () => ({
   spaceOutSend: vi.fn(async () => {}),
   checkDailyLimit: vi.fn(async () => ({ allowed: true })),
 }));
-vi.mock("@/lib/automation/desfecho-do-envio", () => ({
+vi.mock("@/lib/automation/send-outcome", () => ({
   reportSend: vi.fn(async (ctx: unknown, type: string) => ({ type, status: "success", detail: {} })),
 }));
 vi.mock("@/lib/supabase/admin", () => ({

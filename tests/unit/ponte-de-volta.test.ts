@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import { describe, expect, it } from "vitest";
 
-import { bridgeResponse } from "@/lib/auth/ponte-de-volta";
+import { bridgeResponse } from "@/lib/auth/return-bridge";
 
 function scriptOf(html: string): string {
   return html.match(/<script>(.*?)<\/script>/)![1]!;

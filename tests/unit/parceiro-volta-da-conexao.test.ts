@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/branding/saida", () => ({ outputBranding: vi.fn(async () => ({ nome: "Branding" })) }));
+vi.mock("@/lib/branding/exit", () => ({ outputBranding: vi.fn(async () => ({ nome: "Branding" })) }));
 
 import { GET } from "@/app/auth/partner-return/[estado]/route";
 import { isPublicPath } from "@/lib/auth/public-paths";

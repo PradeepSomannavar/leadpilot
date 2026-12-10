@@ -8,7 +8,7 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { duplicateAgentWithVersion } from "@/lib/ai/agents/duplicate";
-import { PROVIDER_DISABLED_MESSAGE } from "@/lib/ai/points/provedores-oferecidos";
+import { PROVIDER_DISABLED_MESSAGE } from "@/lib/ai/points/providers-offered";
 import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";

@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { Providers } from "@/app/providers";
-import { setTabOrganization } from "@/lib/auth/org-da-aba";
+import { setTabOrganization } from "@/lib/auth/tab-organization";
 import { endPushOnThisDevice } from "@/lib/notifications/push_client";
 import { createClient, resetRealtimeAuthentication } from "@/lib/supabase/browser";
 import type { AuthUser, ActiveOrg, Role } from "@/lib/auth/types";

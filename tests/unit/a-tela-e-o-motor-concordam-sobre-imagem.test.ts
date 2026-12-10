@@ -4,7 +4,7 @@ import type * as ModuloDeEnv from "@/lib/env";
 
 import { modelCapabilities } from "@/lib/agent-engine/edge/llm/capabilities";
 import { decideBinding } from "@/lib/ai/points/resolver";
-import { supportsImages, effectiveVision } from "@/lib/ai/points/capacidade-em-vigor";
+import { supportsImages, effectiveVision } from "@/lib/ai/points/capability-in-effective";
 import {
   decideTranscription,
   type TranscriptionDecision,
@@ -153,7 +153,7 @@ describe("the screen and engine agree on who HEARS the audio", () => {
       "a rota voltou a anunciar o degrau OpenAI por conta própria, como se fosse o único caminho",
     ).not.toMatch(/activeTranscriptionModel/);
 
-    const record = await read("lib/ai/points/registro.ts");
+    const record = await read("lib/ai/points/record.ts");
     const point = record.slice(
       record.indexOf('id: "transcricao_de_audio"'),
       record.indexOf('id: "visao_de_imagem"'),

@@ -122,7 +122,7 @@
       "lane": "regra",
       "col": 4,
       "type": "service",
-      "label": "lib/api/recusa.ts",
+      "label": "lib/api/rejection.ts",
       "sublabel": "ApiError do domínio → Response; o que não é ApiError sobe"
     },
     {

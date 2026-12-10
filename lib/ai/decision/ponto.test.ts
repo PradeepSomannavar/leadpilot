@@ -48,7 +48,7 @@ vi.mock("@/lib/logger", () => ({
   },
 }));
 
-import { organizationKey, decideAtPoint } from "@/lib/ai/decision/ponto";
+import { organizationKey, decideAtPoint } from "@/lib/ai/decision/point";
 
 
 const ENABLED = {

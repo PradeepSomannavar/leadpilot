@@ -4,7 +4,7 @@ import {
   evaluateMfaPolicy,
   companyPolicy,
   type MfaPolicy,
-} from "@/lib/auth/politica-mfa";
+} from "@/lib/auth/mfa-policy";
 
 
 const BASE: MfaPolicy = {

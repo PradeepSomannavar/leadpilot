@@ -3,7 +3,7 @@
 -- ─── O que faltava, e por que é COLUNA ─────────────────────────────────────
 --
 -- O #4385 já entrega a metade que avisa o AGENTE que herdou a conversa: um
--- bloco derivado do próprio turno (`lib/agent-engine/agent/passagem-do-roteador.ts`),
+-- bloco derivado do próprio turno (`lib/agent-engine/agent/router-handoff.ts`),
 -- sem schema. A outra metade — a frase que o CLIENTE lê quando o roteador troca
 -- quem atende — não tem de onde sair: ela é do dono do roteador, não do modelo.
 -- Hoje o cliente só é avisado se o agente novo resolver se apresentar; nas

@@ -1,4 +1,4 @@
-import { recordStaleCaseReply } from "@/lib/customer-service/aviso-caso-obsoleto";
+import { recordStaleCaseReply } from "@/lib/customer-service/notice-case-obsoleto";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

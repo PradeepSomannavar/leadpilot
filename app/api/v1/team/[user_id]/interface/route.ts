@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { NextRequest } from "next/server";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { invalidateUser } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/short-lived-cache";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { interfaceSettingsSchema, interfaceHasDestination } from "@/lib/navigation/interface";

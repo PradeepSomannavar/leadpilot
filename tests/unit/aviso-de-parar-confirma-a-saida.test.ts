@@ -13,7 +13,7 @@ vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
-import { notifyCrmLead } from "@/lib/ai/handoff/aviso-ao-lead";
+import { notifyCrmLead } from "@/lib/ai/handoff/notice-on-lead";
 import { noticeText } from "@/lib/escalation/aviso-ao-lead";
 
 const ORG = "11111111-1111-4111-8111-111111111111";

@@ -269,7 +269,7 @@ Group C: 16 items (final paragraph).
 | A81 | Agents | "Reverter" appears on the currently published version and creates an identical copy | `VersionHistory.tsx:140-141` | Exclude the current version | Confirmed |
 | A82 | Agents | Two "Estilo de resposta" cards; the second says "Desligada por você" even though no one chose it | `AjustesDeEstilo.tsx:29`, `:45-47` | Rename it and say it is off by default | Confirmed |
 | A83 | Agents | "Fuso horário" is a free-text field that expects `America/Sao_Paulo` | `TriggerEditor.tsx:200-206` | Time zone selector (`Intl.supportedValuesOf`) | Confirmed |
-| A84 | Agents | With unsaved changes to a published agent, the warning says "Sem rascunho para publicar." | `lib/ai/agents/bloqueio-de-publicacao.ts:102-104` (check order) | Check `alteracoesNaoSalvas` first | Confirmed |
+| A84 | Agents | With unsaved changes to a published agent, the warning says "Sem rascunho para publicar." | `lib/ai/agents/publication-block.ts:102-104` (check order) | Check `alteracoesNaoSalvas` first | Confirmed |
 | A85 | Follow-ups | The builder opens an installed template with "Início" and the end off-screen | `lib/followup/templates/escada.ts:44`; `FlowCanvas.tsx:384` has no `minZoom` | Lower `minZoom` or use a multi-row layout | Missing `minZoom` confirmed |
 | A86 | Follow-ups | When the agent editor is scrolled to Follow-up, the left half is blank | No file cited | Investigate the layout | Unconfirmed (seen in screenshot) |
 | A87 | Cases | A long title cannot be read: truncated in the list and absent from the detail page | `CaseList.tsx:134`; `CaseDetail.tsx` does not use `title` | Show the title on the detail page and add `title=` in the list | Confirmed |
@@ -424,7 +424,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 - **D069 · code review.** app/admin/(protected)/marca/_state.tsx:178-182: the small text 'O logo ainda é trocado no arquivo de instalação do servidor…' is outdated.
 - **D070 · code review.** app/admin/(protected)/marca/_form.tsx:294 and :340: 'Deixe em branco para voltar ao nome padrão' and 'voltar à cor padrão do sistema' are inaccurate. Source: `(hostgator-setup-kit/install.sh:1467`.
 - **D071 · hypothesis.** app/api/v1/marca/logo/route.ts:272 (plausible, not reproduced): uploading only the logo or icon sets seeded_from_env=false for the entire row.
-- **D072 · code review.** lib/branding/css-personalizado.ts:131-161: rejections for custom CSS do not say WHICH rule or property was blocked ('Essa propriedade não é permitida…').
+- **D072 · code review.** lib/branding/custom-css.ts:131-161: rejections for custom CSS do not say WHICH rule or property was blocked ('Essa propriedade não é permitida…').
 - **D073 · code review.** components/branding/FieldOfTabIcon.tsx:76-83: the favicon does not go through ajustarLogo, which the logo uses (CampoDeLogo.tsx:275).
 - **D074 · code review.** app/admin/(protected)/marca/page.tsx:94: the subtitle 'O nome e a cor que este sistema mostra…' omits the logo, icon, and CSS edited on the same screen (cosmetic).
 
@@ -582,7 +582,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 
 ### marca
 
-- **D173 · code review.** Three screen messages promise that the original color 'fica no logo' or 'nos destaques', but it does not: lib/branding/linguagem.ts:293 ('A sua cor original continua no logo e nos destaques.'), :121 ('a sua fica reservada ao logo'), :100 ('ela aparece no logo'), and a… Source: `(lib/branding/css.ts:109`.
+- **D173 · code review.** Three screen messages promise that the original color 'fica no logo' or 'nos destaques', but it does not: lib/branding/language.ts:293 ('A sua cor original continua no logo e nos destaques.'), :121 ('a sua fica reservada ao logo'), :100 ('ela aparece no logo'), and a… Source: `(lib/branding/css.ts:109`.
 - **D174 · code review.** The help text 'Aparece no menu lateral, para quem trabalha aqui' (app/app/settings/marca/_form.tsx:333) applies only when there is no logo.
 - **D175 · hypothesis.** When 'Nome de exibição' is blank, the installation name appears as its placeholder (_form.tsx:502, semAOrganizacao.name), but emails are not sent with that name. Source: `(lib/automation/actions/send-email.ts:402`.
 

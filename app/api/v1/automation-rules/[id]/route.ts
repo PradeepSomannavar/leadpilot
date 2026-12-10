@@ -12,13 +12,13 @@ import { requireRole } from "@/lib/auth/require-role";
 import {
   CONTACT_DATE_FIELD_MESSAGE,
   isDateTriggerFieldOnContact,
-} from "@/lib/automation/campo-do-gatilho-de-data";
+} from "@/lib/automation/field-of-date-trigger";
 import {
   LOSS_REASON_FIELD,
   lossActionsWithoutReason,
   readActionStages,
   lostStageWithoutReasonMessage,
-} from "@/lib/automation/motivo-da-perda-na-acao";
+} from "@/lib/automation/loss-reason-in-action";
 import { changeAuthorship } from "@/lib/operations/autoria";
 import type { Conditions } from "@/lib/automation/conditions";
 import { updateAutomationRuleSchema } from "@/lib/schemas";

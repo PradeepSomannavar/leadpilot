@@ -14,7 +14,7 @@ import {
   countAutomaticReplies,
   replyCapSettings,
   replyCapGate,
-} from "@/lib/agent-engine/agent/teto-de-respostas";
+} from "@/lib/agent-engine/agent/replies-cap";
 import { BEFORE_SEND_GATES, runBeforeSend } from "@/lib/agent-engine/guardrails/before-send";
 import type { Logger } from "@/lib/agent-engine/obs/logger";
 

@@ -2,7 +2,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /** POST /api/v1/ai/knowledge/reindex-all */
 import { randomUUID } from "node:crypto";
 
-import { enqueueAllMaterials } from "@/lib/ai/knowledge/reprepara-tudo";
+import { enqueueAllMaterials } from "@/lib/ai/knowledge/reprepara-all";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";

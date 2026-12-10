@@ -31,7 +31,7 @@ vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: h.support }))
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: h.limit }));
-vi.mock("@/lib/branding/saida", () => ({
+vi.mock("@/lib/branding/exit", () => ({
   outputBranding: async () => ({ nome: "Branding", accent: "#206ce8" }),
 }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }));

@@ -7,7 +7,7 @@ import {
   speakableText,
   textToSpeak,
   SPOKEN_CHARACTER_LIMIT,
-} from "@/lib/ai/voice/texto-falavel";
+} from "@/lib/ai/voice/text-falavel";
 
 describe("porExtenso", () => {
   it.each([

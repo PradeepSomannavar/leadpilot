@@ -17,7 +17,7 @@ vi.mock("@/lib/automation/throttle", async () => {
     spaceOutSend: async () => undefined,
   };
 });
-vi.mock("@/lib/customer-service/origem-automacao", () => ({
+vi.mock("@/lib/customer-service/automation-source", () => ({
   serviceForAutomation: async () => ({ conversation_id: "conversa-da-ligacao" }),
 }));
 vi.mock("@/app/api/v1/messages/_handler", () => ({

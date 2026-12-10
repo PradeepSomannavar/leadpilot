@@ -11,7 +11,7 @@
 Logo text is already converted to paths: no file is font dependent.
 
 **These SVGs are the source; the app DOES NOT read them.** The geometry is copied to
-`lib/branding/desenho.ts` and is drawn inline by `components/branding/ProductBranding.tsx`
+`lib/branding/design.ts` and is drawn inline by `components/branding/ProductBranding.tsx`
 (sidebar, entrance facade) and `app/icon.tsx` (tab icon) — and only appears
 when no one has configured their own brand (`marcaEhADoProduto`, at `lib/branding.ts`).
 A `.svg` in `public/` would be served at every dealer's installation, which is the leak

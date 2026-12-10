@@ -1665,7 +1665,7 @@ If you run DeskcommCRM on a VPS, **read the notes for the version you're upgradi
   Crédito: @webtecnica.
 
 - **Excluir uma empresa derruba na hora o acesso de quem era membro dela** Quando a plataforma excluía uma empresa, quem era membro dela seguia com o vínculo guardado no
-  cache curto da autorização (`lib/auth/cache-curto.ts`) por até 30 segundos, e o login que a
+  cache curto da autorização (`lib/auth/short-lived-cache.ts`) por até 30 segundos, e o login que a
   exclusão apagava seguia autenticado pelo mesmo tempo. A exclusão era o único caminho de
   revogação que não chamava a invalidação. Crédito: @FabioMundoDigital.
 
@@ -11215,7 +11215,7 @@ Esta versão junta 106 mudanças. Cada item é curto para caber na tela de atual
   outro (por exemplo, uma dependência nativa ausente na instalação). A
   mensagem específica que `extractPdfText` já produzia para cada causa
   era descartada e trocada por essa frase única em
-  `lib/ai/rag/ingest/documento.ts`, então quem enviava um PDF perfeitamente
+  `lib/ai/rag/ingest/document.ts`, então quem enviava um PDF perfeitamente
   legível recebia uma explicação que apontava para o próprio arquivo como
   culpado. Agora a causa relatada é a causa real — e, no caso que motivou o
   conserto (uma peça nativa do leitor de PDF que ficou de fora da imagem), a

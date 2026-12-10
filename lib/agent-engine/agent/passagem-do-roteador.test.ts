@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import {
   HANDOFF_BLOCK_TITLE,
   buildRouterHandoffBlock,
-} from '@/lib/agent-engine/agent/passagem-do-roteador';
+} from '@/lib/agent-engine/agent/router-handoff';
 import { buildOpeningMessage, ritualBlocks } from '@/lib/agent-engine/agent/opening/ritual';
 
 const context = { contact: { name: 'Client', email: null }, messages: [] } as never;

@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { validateBinding } from "@/lib/ai/points/validar-binding";
+import { validateBinding } from "@/lib/ai/points/validate-binding";
 
 const ROOT = resolve(__dirname, "../..");
 

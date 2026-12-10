@@ -7,7 +7,7 @@ import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { decidePacing } from "@/lib/agent-engine/pacing/engine";
 import { loadChannelKnobs, loadPacingState, recordSend } from "@/lib/agent-engine/pacing/store";
-import { beginServiceAtOrigin } from "@/lib/customer-service/origem";
+import { beginServiceAtOrigin } from "@/lib/customer-service/source";
 import { channelHasBanRisk } from "@/lib/channels/capabilities";
 import {
   platformCode,

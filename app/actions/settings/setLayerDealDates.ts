@@ -1,7 +1,7 @@
 "use server";
 
 /** SAVE THE "DEAL DATES" LAYER PREFERENCE (#4436, item 1). */
-import { invalidateUser } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/short-lived-cache";
 import { loadAuthUser } from "@/lib/auth/server";
 import { CHAVE_DA_CAMADA, type LayerChoice } from "@/lib/calendar/layer-preference";
 import { layerSelectionSchema } from "@/lib/schemas/agenda";

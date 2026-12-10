@@ -5,7 +5,7 @@ import type { NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { PRESENCE_EXPIRY_SECONDS } from "@/lib/customer-service/presenca";
+import { PRESENCE_EXPIRY_SECONDS } from "@/lib/customer-service/presence";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createClient } from "@/lib/supabase/server";
 

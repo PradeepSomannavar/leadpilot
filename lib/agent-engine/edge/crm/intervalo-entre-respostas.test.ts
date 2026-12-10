@@ -6,7 +6,7 @@ import {
   runAfterWithInterval,
   INTER_REPLY_INTERVAL_CAP_MS,
   lastAiReply,
-} from './intervalo-entre-respostas';
+} from './interval-between-replies';
 
 const NOW = Date.parse('2026-11-03T12:00:00Z');
 const inValue = (ms: number) => new Date(NOW + ms);

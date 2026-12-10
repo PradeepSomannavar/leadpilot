@@ -4,7 +4,7 @@ import type pg from 'pg';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { FlowGraph } from '@/lib/followup/graph-schema';
-import { ensureScriptQuestion, canSendScriptQuestion, prepareTurnScript, type TurnScript, type ValidateReply } from './roteiro-no-turno';
+import { ensureScriptQuestion, canSendScriptQuestion, prepareTurnScript, type TurnScript, type ValidateReply } from './script-in-turn';
 
 const GRAPH: FlowGraph = {
   nodes: [

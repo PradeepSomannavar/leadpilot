@@ -1,6 +1,6 @@
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
-import { INBOX_MINIMUM_ROLE } from "@/lib/ai/inbox-destino";
-import { outputBranding } from "@/lib/branding/saida";
+import { INBOX_MINIMUM_ROLE } from "@/lib/ai/inbox-destination";
+import { outputBranding } from "@/lib/branding/exit";
 import { eventChannelDisabled } from "@/lib/channels/desativado";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { NOTIFY_KINDS } from "./kinds";

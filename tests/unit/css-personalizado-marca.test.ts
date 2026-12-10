@@ -4,7 +4,7 @@ import {
   MAX_CUSTOM_CSS_BYTES,
   VISUAL_PROPERTIES,
   validateCustomCss,
-} from "@/lib/branding/css-personalizado";
+} from "@/lib/branding/custom-css";
 
 describe("Installation custom CSS", () => {
   it("accepts cosmetic rules and scopes them to the installation document", () => {

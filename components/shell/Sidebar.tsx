@@ -14,7 +14,7 @@ import { TaskCounter } from "@/components/shell/TasksCounter";
 import { VersionFooter } from "@/components/shell/VersionFooter";
 import { ProductLogo, ProductMark } from "@/components/branding/ProductBranding";
 import { isProductBranding } from "@/lib/branding";
-import { useInstallationBranding } from "@/lib/branding/contexto";
+import { useInstallationBranding } from "@/lib/branding/context";
 import { FOOTER_GROUP, sidebarGroups } from "@/lib/navigation/registry";
 import { groupClass, itemClass } from "@/lib/navigation/classes-estaveis";
 import { usePrefetchOnIntent } from "@/hooks/navigation/prefetchByIntent";

@@ -2,8 +2,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import pg from "pg";
 
 import type * as InboundTurn from "@/lib/agent-engine/agent/inbound-turn";
-import type * as MidiaDerivavel from "@/lib/agent-engine/edge/crm/midia-derivavel";
-import type * as TurnoJaRespondido from "@/lib/agent-engine/agent/turno-ja-respondido";
+import type * as MidiaDerivavel from "@/lib/agent-engine/edge/crm/media-derivavel";
+import type * as TurnoJaRespondido from "@/lib/agent-engine/agent/turn-ja-answered";
 import type * as Drain from "@/lib/agent-engine/edge/crm/drain";
 import type * as Providers from "@/lib/agent-engine/edge/llm/providers";
 import type * as Queue from "@/lib/agent-engine/queue/queue";
@@ -256,9 +256,9 @@ beforeAll(async () => {
   m = {
     createInboundTurnHandler: (await import("@/lib/agent-engine/agent/inbound-turn"))
       .createInboundTurnHandler,
-    midiaDerivavelPendente: (await import("@/lib/agent-engine/edge/crm/midia-derivavel"))
+    midiaDerivavelPendente: (await import("@/lib/agent-engine/edge/crm/media-derivavel"))
       .pendingDerivableMedia,
-    regua: await import("@/lib/agent-engine/agent/turno-ja-respondido"),
+    regua: await import("@/lib/agent-engine/agent/turn-ja-answered"),
     queue: await import("@/lib/agent-engine/queue/queue"),
     drainTick: (await import("@/lib/agent-engine/edge/crm/drain")).drainTick,
     createLogger: (await import("@/lib/agent-engine/obs/logger")).createLogger,

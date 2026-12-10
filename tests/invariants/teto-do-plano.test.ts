@@ -5,7 +5,7 @@ import {
   NOTICE_TITLE,
   BUDGET_SQL,
   PLAN_CAP_SQL,
-} from "@/lib/agent-engine/edge/llm/orcamento";
+} from "@/lib/agent-engine/edge/llm/budget";
 
 import { sql } from "./psql-transporte";
 

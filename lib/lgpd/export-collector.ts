@@ -1,6 +1,6 @@
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { isAgentServing } from "@/lib/ai/agents/no-ar";
+import { isAgentServing } from "@/lib/ai/agents/in-air";
 import {
   controllerArt15,
   type ControllerArt15,

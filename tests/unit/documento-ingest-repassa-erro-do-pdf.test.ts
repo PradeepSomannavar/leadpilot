@@ -73,7 +73,7 @@ describe("extractTextFromFile — where the cause of PDF failure ends up", () =>
     );
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
 
-    const { extractFileText: extractTextDoFile } = await import("@/lib/ai/rag/ingest/documento");
+    const { extractFileText: extractTextDoFile } = await import("@/lib/ai/rag/ingest/document");
 
 
     await expect(extractTextDoFile("org/material.pdf")).rejects.toThrow(/only scanned images/i);
@@ -92,7 +92,7 @@ describe("extractTextFromFile — where the cause of PDF failure ends up", () =>
     withFailureOfPdf(WITHOUT_TEXT, "sem_texto");
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
 
-    const { extractFileText: extractTextDoFile } = await import("@/lib/ai/rag/ingest/documento");
+    const { extractFileText: extractTextDoFile } = await import("@/lib/ai/rag/ingest/document");
 
     await expect(extractTextDoFile("org/material.pdf")).rejects.toThrow(/only scanned images/i);
     expect(log.mock.calls.filter((c) => /extracao-pdf/.test(c.join(" ")))).toHaveLength(0);

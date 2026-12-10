@@ -4,7 +4,7 @@ import {
   OPUS_VOICE_NOTE_MIME,
   ELEVENLABS_OPUS_OUTPUT,
   type VoiceFormat,
-} from "./formato";
+} from "./format";
 
 export interface SynthesizeVoiceInput {
   apiKey: string;
@@ -33,7 +33,7 @@ const DEFAULT_MODEL = "eleven_multilingual_v2";
 
 
 
-import { VoiceProviderError } from "./erro-do-provedor";
+import { VoiceProviderError } from "./provider-error";
 
 export { VoiceProviderError };
 

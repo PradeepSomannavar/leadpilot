@@ -1,7 +1,7 @@
 "use client";
 
 import { useT } from "@/hooks/i18n/useT";
-import { WRITE_REJECTION_MESSAGE, isWriteRejection } from "@/lib/auth/recusa-de-escrita-de-admin";
+import { WRITE_REJECTION_MESSAGE, isWriteRejection } from "@/lib/auth/admin-write-rejection";
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";

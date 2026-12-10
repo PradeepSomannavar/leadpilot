@@ -92,7 +92,7 @@ import {
   closeOutOfCreditNotice,
   waitedForCredit,
   hasNothingLeftToReplyTo,
-} from "@/lib/agent-engine/queue/espera-de-saldo";
+} from "@/lib/agent-engine/queue/credit-wait";
 import {
   claimJobs,
   completeJob,

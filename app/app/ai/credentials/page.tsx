@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { CredentialRow } from "@/hooks/ai/useCredentials";
 import { translate } from "@/lib/i18n/dicionario";
-import { countBlockingUsage, type LinkedVersion } from "@/lib/ai/credentials/uso";
+import { countBlockingUsage, type LinkedVersion } from "@/lib/ai/credentials/usage";
 import { readJevConfig } from "@/lib/ai/decision/config";
 import {
   hasClassifyingWorkflow,
@@ -17,18 +17,18 @@ import {
   isTaskLayerDisabled,
   isTaskMissingWorkflow,
   isTaskMissingRouter,
-} from "@/lib/ai/decision/tarefas";
+} from "@/lib/ai/decision/tasks";
 import { effectiveLayers } from "@/lib/agent-engine/guardrails/camadas-da-org";
 import { DEFAULT_CLASSIFIER_MODEL } from "@/lib/ai/gateway";
 import { resolvePointModel } from "@/lib/ai/gateway-binding";
 import { readEnvironment } from "@/lib/installation/ambiente";
 import { logger } from "@/lib/logger";
-import { createPkceSession, generateSiwcNonce, SIWC_DYNAMIC_CLIENT } from "@/lib/ai/points/pkce-da-assinatura";
+import { createPkceSession, generateSiwcNonce, SIWC_DYNAMIC_CLIENT } from "@/lib/ai/points/subscription-pkce";
 import { readCodexLogin } from "@/lib/ai/credentials/login-codex";
 import { readOrCreateSiwcHostId } from "@/lib/ai/credentials/host-siwc";
 import { issueState } from "@/lib/calendar/google/state";
 import { env } from "@/lib/env";
-import { SUBSCRIPTION_PROVIDER, CONVERSATION_PROVIDERS } from "@/lib/ai/points/provedores";
+import { SUBSCRIPTION_PROVIDER, CONVERSATION_PROVIDERS } from "@/lib/ai/points/providers";
 import { isModuleEnabled } from "@/lib/installation/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { tagDeIdioma } from "@/lib/i18n/datas";

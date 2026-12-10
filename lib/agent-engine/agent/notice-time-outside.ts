@@ -5,7 +5,7 @@ import {
   closedPeriodStart,
   msUntilWindowOpens,
   type CustomerServiceWindow,
-} from './janela-de-atendimento';
+} from './customer-service-window';
 
 
 export const MARCA_DO_AVISO = 'aviso_fora_do_horario';

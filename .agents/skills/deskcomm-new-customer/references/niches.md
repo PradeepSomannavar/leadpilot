@@ -228,7 +228,7 @@ Mensagens curtas, uma pergunta por vez, sem termos jurídicos sem explicação. 
    `checkG4Legal`) that hands the conversation to a human before any LLM, but the only caller is the
    **legacy** worker (`workers/ai-response-worker.ts`). That worker only reaches G4 when the
    organization has no published agent, and in that situation AI already does not reply
-   (`elegivelParaWorkerLegado()` in `lib/ai/agents/no-ar.ts` returns `false` since v1.17.0). The
+   (`elegivelParaWorkerLegado()` in `lib/ai/agents/in-air.ts` returns `false` since v1.17.0). The
    agent you build with this skill is published and runs in the agent-engine, which does not call G4. For
    a law firm, where "advogado", "processo", and "justiça" are the client's normal vocabulary,
    what hands the conversation to a human on the published agent is:

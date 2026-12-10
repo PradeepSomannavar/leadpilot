@@ -92,7 +92,7 @@ everything the catalog and capacity validation needs comes in the same response.
 
 ## Front 0 — AI Points Record ✅
 
-**Delivered:** `lib/ai/points/registro.ts` — the **23 points** that call model,
+**Delivered:** `lib/ai/points/record.ts` — the **23 points** that call model,
 each with a lay label, what it does, paper (for screen grouping),
 required capacity (`tools`/`imagem`/`audio`/`embeddingDims`), issuer file,
 the **symptom the user sees** when it fails, and whether it is fixed-per-architecture with the

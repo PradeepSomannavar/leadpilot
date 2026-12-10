@@ -5,7 +5,7 @@ import {
   notifyWindowClosed,
   resolveWindowNotice,
   REF_KIND_JANELA,
-} from "@/lib/agent-engine/pacing/aviso-de-janela";
+} from "@/lib/agent-engine/pacing/window-notice";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {

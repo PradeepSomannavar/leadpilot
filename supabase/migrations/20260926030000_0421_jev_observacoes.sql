@@ -20,7 +20,7 @@
 create table if not exists public.jev_observacoes (
   id uuid primary key default gen_random_uuid(),
   organization_id uuid not null references public.organizations(id) on delete cascade,
-  -- `TAREFAS_DO_JEV` (lib/ai/decision/tarefas.ts). Vocabulário ABERTO, sem CHECK:
+  -- `TAREFAS_DO_JEV` (lib/ai/decision/tasks.ts). Vocabulário ABERTO, sem CHECK:
   -- cada tarefa nova seria uma migration só para caber aqui.
   tarefa text not null,
   -- O estado da tarefa quando o Jev respondeu. Desligada não pergunta nada.

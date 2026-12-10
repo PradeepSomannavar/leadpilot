@@ -8,7 +8,7 @@ import { routingConfigSchema } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 import { loadChannelRoutingSettings } from "@/lib/routing/channel-policies";
 import { signatureConfig } from "@/lib/messaging/assinatura";
-import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
+import { canManageCompany } from "@/lib/auth/can-administer-company";
 import { customerRules, isPhoneForEmptyRecordEnabled, isProvidedNameEnabled, isDuplicateDetectionByNameEnabled } from "@/lib/schemas/settings";
 import { SignatureForm } from "./_subscription-form";
 import { CustomerFromSale } from "./_customerFromSale";
@@ -23,7 +23,7 @@ import {
   readSatisfactionOption,
   satisfactionSummary,
   type SatisfactionSummary,
-} from "@/lib/customer-service/satisfacao";
+} from "@/lib/customer-service/satisfaction";
 import { translate } from "@/lib/i18n/dicionario";
 import { isModuleEnabled } from "@/lib/installation/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";

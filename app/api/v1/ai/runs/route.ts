@@ -4,16 +4,16 @@ import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { JEV_PROVIDER } from "@/lib/ai/decision/credencial";
-import { FIELD_CHECK, CUSTOMER_REQUESTS, jevCallLabel } from "@/lib/ai/decision/tarefas";
+import { JEV_PROVIDER } from "@/lib/ai/decision/credential";
+import { FIELD_CHECK, CUSTOMER_REQUESTS, jevCallLabel } from "@/lib/ai/decision/tasks";
 import {
   JEV_FAILED_IN_PARALLEL,
   JEV_FAILED_AI_TOOK_OVER,
   JEV_FAILED_WITHOUT_FALLBACK,
   JEV_NEXT_STEPS,
-} from "@/lib/ai/decision/textos";
-import { providerLabel } from "@/lib/ai/points/provedores";
-import { POINT_BY_ID } from "@/lib/ai/points/registro";
+} from "@/lib/ai/decision/text";
+import { providerLabel } from "@/lib/ai/points/providers";
+import { POINT_BY_ID } from "@/lib/ai/points/record";
 import { SOURCE_EXPLANATION, type ChoiceSource } from "@/lib/ai/points/resolver";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";

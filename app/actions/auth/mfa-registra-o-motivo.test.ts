@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("next/headers", () => ({ headers: vi.fn(async () => ({ get: () => null })) }));
-vi.mock("@/lib/branding/saida", () => ({
+vi.mock("@/lib/branding/exit", () => ({
   outputBranding: vi.fn(async () => ({ nome: "Marca de Teste" })),
 }));
 vi.mock("@/lib/audit", () => ({

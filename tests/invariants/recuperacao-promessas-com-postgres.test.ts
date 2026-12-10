@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { beforeAll, afterAll, it, expect } from "vitest";
 import { seedGov } from "./gov-helpers";
 import { replyFixture } from "../support/autonomia-fixture";
-import { createEvidenceRetriever } from "@/lib/agent-engine/guardrails/promise/recuperar-evidencias";
+import { createEvidenceRetriever } from "@/lib/agent-engine/guardrails/promise/recover-evidence";
 import { createLogger } from "@/lib/agent-engine/obs/logger";
 import { loadAgentVersionConfig } from "@/lib/agent-engine/agent/agent-config";
 import { runAgentPreview } from "@/lib/agent-engine/agent/inbound-turn";

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { errorMessage } from "@/lib/automation/actions/erro-legivel";
+import { errorMessage } from "@/lib/automation/actions/error-readable";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
 
 
@@ -86,13 +86,13 @@ const decidePreGoLiveOfChannelViaSupabase = vi.fn();
 const contextFormData = vi.fn();
 const decideAction = vi.fn();
 
-vi.mock("@/lib/automation/guarda-do-contato", () => ({
+vi.mock("@/lib/automation/contact-guard", () => ({
   checkContactGuards: () => ({
     ok: true,
     contact: { id: "contato-1", name: "Fulano", phone_number: "+5511999998888" },
   }),
 }));
-vi.mock("@/lib/ai/eligibility/consulta-pre-go-live", () => ({
+vi.mock("@/lib/ai/eligibility/query-pre-go-live", () => ({
   decideChannelPreGoLiveViaSupabase: (...args: unknown[]) =>
     decidePreGoLiveOfChannelViaSupabase(...args),
 }));
@@ -106,22 +106,22 @@ vi.mock("@/lib/automation/start-conversation", () => ({ ensureConversation: vi.f
 vi.mock("@/lib/agent-engine/agent/form-outreach", () => ({
   generateFormOutreach: vi.fn(),
 }));
-vi.mock("@/lib/automation/dados-do-formulario", () => ({
+vi.mock("@/lib/automation/form-data", () => ({
   formDataFromContext: (...args: unknown[]) => contextFormData(...args),
 }));
-vi.mock("@/lib/customer-service/origem-automacao", () => ({
+vi.mock("@/lib/customer-service/automation-source", () => ({
   serviceForAutomation: (...args: unknown[]) => serviceForAutomation(...args),
   originFromAutomationEvent: vi.fn(async () => null),
 }));
 vi.mock("@/lib/agent-engine/agent/action-decision", () => ({
   decideAction: (...args: unknown[]) => decideAction(...args),
 }));
-vi.mock("@/lib/automation/ai-decide-da-org", () => ({ isAiDecideEnabled: vi.fn(async () => true) }));
+vi.mock("@/lib/automation/ai-org-decides", () => ({ isAiDecideEnabled: vi.fn(async () => true) }));
 
 import { getAction } from "@/lib/automation/actions";
 
 import "@/lib/automation/actions/send-ai-message";
-import "@/lib/automation/actions/ai-decide";
+import "@/lib/automation/actions/ai-decides";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 

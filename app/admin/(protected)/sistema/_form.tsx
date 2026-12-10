@@ -16,7 +16,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/hooks/i18n/useT";
 import { entryPointPath, modulePlacement } from "@/lib/navigation/onde-o-modulo-aparece";
-import { WRITE_REJECTION_MESSAGE, isWriteRejection } from "@/lib/auth/recusa-de-escrita-de-admin";
+import { WRITE_REJECTION_MESSAGE, isWriteRejection } from "@/lib/auth/admin-write-rejection";
 import type {
   InstallationBudgetKey,
   InstallationBehavior,

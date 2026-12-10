@@ -1,5 +1,5 @@
 
-import { normalizeBudgetKey } from "@/lib/agent-engine/edge/llm/orcamento";
+import { normalizeBudgetKey } from "@/lib/agent-engine/edge/llm/budget";
 
 import {
   loadBehavior,

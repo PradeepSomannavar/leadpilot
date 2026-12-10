@@ -22,9 +22,9 @@ import {
   END_REASON_CONTACT_PERSONAL,
 } from "./recusa-bloqueado";
 import { ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
-import { searchKnowledge, resolveAgentKnowledgeCollection } from "@/lib/ai/knowledge/busca";
+import { searchKnowledge, resolveAgentKnowledgeCollection } from "@/lib/ai/knowledge/search";
 import { isOperating } from "@/lib/organization/operante";
-import { recordAiCall } from "@/lib/ai/usage/registrar-chamada";
+import { recordAiCall } from "@/lib/ai/usage/record-call";
 import { logger } from "@/lib/logger";
 import { publishMissedCall } from "@/lib/voip/evento-de-ligacao-perdida";
 import { callRow } from "./uso-da-sessao";

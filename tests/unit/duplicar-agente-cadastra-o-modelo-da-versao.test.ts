@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/ai/points/provedores-oferecidos", () => ({
+vi.mock("@/lib/ai/points/providers-offered", () => ({
   PROVIDER_DISABLED_MESSAGE: "provedor desligado",
   isProviderDisabledForInstallation: async () => false,
 }));

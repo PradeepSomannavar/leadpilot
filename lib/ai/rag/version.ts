@@ -1,7 +1,7 @@
 
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { EMBEDDING_DIMENSIONS } from "@/lib/ai/embeddings/chave";
+import { EMBEDDING_DIMENSIONS } from "@/lib/ai/embeddings/key";
 
 export interface CreateVersionParams {
   organizationId: string;

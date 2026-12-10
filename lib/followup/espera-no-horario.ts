@@ -2,7 +2,7 @@ import {
   readCustomerServiceWindow,
   msUntilWindowOpens,
   type CustomerServiceWindow,
-} from "@/lib/agent-engine/agent/janela-de-atendimento";
+} from "@/lib/agent-engine/agent/customer-service-window";
 import { isUsableTimeZone } from "@/lib/time/fusos";
 
 

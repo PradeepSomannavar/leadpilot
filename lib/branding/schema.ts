@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 
-import { isValidHex, normalizeHex } from "./rampa";
+import { isValidHex, normalizeHex } from "./ramp";
 
 
 export const CURRENT_FORMAT = 1;

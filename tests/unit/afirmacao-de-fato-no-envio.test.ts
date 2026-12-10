@@ -21,13 +21,13 @@ import {
   type GateContext,
 } from "@/lib/agent-engine/guardrails/before-send";
 import { PROMISE_SEMANTIC_INSTRUCTION } from "@/lib/agent-engine/guardrails/promise/semantic";
-import type { CommercialOfferEvidence } from "@/lib/agent-engine/guardrails/promise/evidencias-comerciais";
+import type { CommercialOfferEvidence } from "@/lib/agent-engine/guardrails/promise/evidence-sales";
 import {
   checkClaims,
   createClaimChecker,
   claimQuestions,
-} from "@/lib/ai/decision/afirmacao-de-fato";
-import { FACTUAL_CLAIM_TASK } from "@/lib/ai/decision/tarefas";
+} from "@/lib/ai/decision/fact-claim";
+import { FACTUAL_CLAIM_TASK } from "@/lib/ai/decision/tasks";
 
 const notices = vi.hoisted(() => [] as Array<[string, Record<string, unknown>]>);
 vi.mock("@/lib/logger", () => ({

@@ -563,7 +563,7 @@
         {
           "origem": "cetico--admin-email.json",
           "indice": 0,
-          "texto": "O campo 'Nome que aparece como remetente' (app/admin/(protected)/email/_form.tsx:216) é ignorado em convites, entrega da LGPD e avisos de prazo. Esses envios mandam fromName: marca.nome (lib/auth/issue-invite.ts:77, lib/lgpd/email-delivery.ts:104, lib/lgpd/sla-alarm.ts:288, lib/lgpd/avisos-do-artigo-12.ts:293), e esse nome nunca vem vazio (lib/branding/saida.ts:120). Por isso, em lib/email/smtp.ts:37, o valor da tela é sempre substituído. A tela oferece um campo que não tem efeito nos e-mails que ela própria anuncia."
+          "texto": "O campo 'Nome que aparece como remetente' (app/admin/(protected)/email/_form.tsx:216) é ignorado em convites, entrega da LGPD e avisos de prazo. Esses envios mandam fromName: marca.nome (lib/auth/issue-invite.ts:77, lib/lgpd/email-delivery.ts:104, lib/lgpd/sla-alarm.ts:288, lib/lgpd/avisos-do-artigo-12.ts:293), e esse nome nunca vem vazio (lib/branding/exit.ts:120). Por isso, em lib/email/smtp.ts:37, o valor da tela é sempre substituído. A tela oferece um campo que não tem efeito nos e-mails que ela própria anuncia."
         }
       ],
       "anterior": null,
@@ -572,7 +572,7 @@
       "referencias": [
         "(app/admin/(protected)/email/_form.tsx:216",
         "(lib/auth/issue-invite.ts:77,",
-        "(lib/branding/saida.ts:120",
+        "(lib/branding/exit.ts:120",
         "lib/email/smtp.ts:37,",
         "lib/lgpd/avisos-do-artigo-12.ts:293",
         "lib/lgpd/email-delivery.ts:104,",
@@ -1292,14 +1292,14 @@
         {
           "origem": "cetico--admin-marca.json",
           "indice": 3,
-          "texto": "lib/branding/css-personalizado.ts:131-161: as recusas do CSS personalizado não dizem QUAL regra ou propriedade foi barrada ('Essa propriedade não é permitida…'). Num CSS de 100 regras, quem escreveu não acha a linha. Conserto: incluir o seletor e a propriedade na mensagem."
+          "texto": "lib/branding/custom-css.ts:131-161: as recusas do CSS personalizado não dizem QUAL regra ou propriedade foi barrada ('Essa propriedade não é permitida…'). Num CSS de 100 regras, quem escreveu não acha a linha. Conserto: incluir o seletor e a propriedade na mensagem."
         }
       ],
       "anterior": null,
       "id": "D072",
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
-        "lib/branding/css-personalizado.ts:131-161"
+        "lib/branding/custom-css.ts:131-161"
       ]
     },
     {
@@ -1428,7 +1428,7 @@
         {
           "origem": "cetico--admin-modulos.json",
           "indice": 2,
-          "texto": "A página 'Acesso negado' (app/admin/forbidden/page.tsx:36) diz 'restrita a administradores da plataforma com MFA ativo' e manda 'contate o time de operações'. O MFA é opcional por política (lib/auth/politica-mfa.ts; o padrão é não exigir), e numa instalação self-host não existe time de operações. Além disso, o notFound() de app/admin/(protected)/modulos/page.tsx:23 é código morto, porque o layout já redireciona antes."
+          "texto": "A página 'Acesso negado' (app/admin/forbidden/page.tsx:36) diz 'restrita a administradores da plataforma com MFA ativo' e manda 'contate o time de operações'. O MFA é opcional por política (lib/auth/mfa-policy.ts; o padrão é não exigir), e numa instalação self-host não existe time de operações. Além disso, o notFound() de app/admin/(protected)/modulos/page.tsx:23 é código morto, porque o layout já redireciona antes."
         },
         {
           "origem": "cetico--admin-platform-admins.json",
@@ -1441,7 +1441,7 @@
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
         "(app/admin/forbidden/page.tsx:36",
-        "(lib/auth/politica-mfa.ts",
+        "(lib/auth/mfa-policy.ts",
         "app/admin/(protected)/modulos/page.tsx:23"
       ]
     },
@@ -2202,7 +2202,7 @@
         {
           "origem": "cetico--automacoes.json",
           "indice": 1,
-          "texto": "A frase da tela Configurações › Automações promete mais do que faz: \"Com o interruptor desligado, nenhuma regra consulta o modelo\" (app/app/settings/automacoes/_toggle.tsx:55). A ação \"Mensagem escrita pela IA\" (send_ai_message) continua chamando o modelo, porque só lib/automation/actions/ai-decide.ts:96,122 lê aiDecideLigado. Além disso, \"modelo\" é jargão. Texto sugerido: \"Com o interruptor desligado, nenhum passo A IA decide consulta a IA: ele é pulado e o motivo aparece na aba Atividade. Os outros passos, inclusive a Mensagem escrita pela IA, continuam rodando igual. O padrão é ligado, para não quebrar regra já gravada.\" Atualizar também a chave correspondente em lib/i18n/dicionario.ts:16263."
+          "texto": "A frase da tela Configurações › Automações promete mais do que faz: \"Com o interruptor desligado, nenhuma regra consulta o modelo\" (app/app/settings/automacoes/_toggle.tsx:55). A ação \"Mensagem escrita pela IA\" (send_ai_message) continua chamando o modelo, porque só lib/automation/actions/ai-decides.ts:96,122 lê aiDecideLigado. Além disso, \"modelo\" é jargão. Texto sugerido: \"Com o interruptor desligado, nenhum passo A IA decide consulta a IA: ele é pulado e o motivo aparece na aba Atividade. Os outros passos, inclusive a Mensagem escrita pela IA, continuam rodando igual. O padrão é ligado, para não quebrar regra já gravada.\" Atualizar também a chave correspondente em lib/i18n/dicionario.ts:16263."
         }
       ],
       "anterior": null,
@@ -2210,7 +2210,7 @@
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
         "(app/app/settings/automacoes/_toggle.tsx:55",
-        "lib/automation/actions/ai-decide.ts:96,122",
+        "lib/automation/actions/ai-decides.ts:96,122",
         "lib/i18n/dicionario.ts:16263"
       ]
     },
@@ -3183,7 +3183,7 @@
         {
           "origem": "cetico--marca.json",
           "indice": 0,
-          "texto": "Três frases da tela prometem que a cor original 'fica no logo' ou 'nos destaques', e isso não acontece: lib/branding/linguagem.ts:293 ('A sua cor original continua no logo e nos destaques.'), lib/branding/linguagem.ts:121 ('a sua fica reservada ao logo'), lib/branding/linguagem.ts:100 ('ela aparece no logo') e a nota da escala em app/app/settings/marca/_form.tsx:260 ('fora da escala — fica só no logo'). A cor original vai só para --color-brand (lib/branding/css.ts:109), e nada a lê. A varredura em .css/.tsx/.ts fora de lib/branding achou zero consumidores, e lib/branding/resolve.ts:397 chama a variável de 'inerte'. O logo é uma imagem enviada e não muda de cor. Confirmado no código."
+          "texto": "Três frases da tela prometem que a cor original 'fica no logo' ou 'nos destaques', e isso não acontece: lib/branding/language.ts:293 ('A sua cor original continua no logo e nos destaques.'), lib/branding/language.ts:121 ('a sua fica reservada ao logo'), lib/branding/language.ts:100 ('ela aparece no logo') e a nota da escala em app/app/settings/marca/_form.tsx:260 ('fora da escala — fica só no logo'). A cor original vai só para --color-brand (lib/branding/css.ts:109), e nada a lê. A varredura em .css/.tsx/.ts fora de lib/branding achou zero consumidores, e lib/branding/resolve.ts:397 chama a variável de 'inerte'. O logo é uma imagem enviada e não muda de cor. Confirmado no código."
         }
       ],
       "anterior": null,
@@ -3192,9 +3192,9 @@
       "referencias": [
         "(lib/branding/css.ts:109",
         "app/app/settings/marca/_form.tsx:260",
-        "lib/branding/linguagem.ts:100",
-        "lib/branding/linguagem.ts:121",
-        "lib/branding/linguagem.ts:293",
+        "lib/branding/language.ts:100",
+        "lib/branding/language.ts:121",
+        "lib/branding/language.ts:293",
         "lib/branding/resolve.ts:397"
       ]
     },
@@ -4775,7 +4775,7 @@
           "modulo": "admin-marca",
           "origem": "visual--admin-marca.json",
           "indice": 2,
-          "texto": "A linha amarela \"Sua cor ficou parecida com a que o sistema usa para indicar erro\" aparece tanto com o verde #1f8a70 quanto com o amarelo #f5c518, e não diz por quê (a régua é a simulação de daltonismo em lib/branding/contraste.ts). Falta a palavra que explique ao operador o critério: hoje parece um falso alarme.",
+          "texto": "A linha amarela \"Sua cor ficou parecida com a que o sistema usa para indicar erro\" aparece tanto com o verde #1f8a70 quanto com o amarelo #f5c518, e não diz por quê (a régua é a simulação de daltonismo em lib/branding/contrast.ts). Falta a palavra que explique ao operador o critério: hoje parece um falso alarme.",
           "conferencia": "observacao_visual_relata_pelo_revisor; pendente de triagem/reproducao"
         }
       ]

@@ -6,15 +6,15 @@ import { revalidatePath } from "next/cache";
 
 import { audit } from "@/lib/audit";
 import { loadAuthUser, resolveActiveOrg, sessionAal, isMfaEnrolled, isMfaOutstanding } from "@/lib/auth/server";
-import { forgetTrustedDevices } from "@/lib/auth/dispositivo-confiavel";
-import { invalidateUser } from "@/lib/auth/cache-curto";
+import { forgetTrustedDevices } from "@/lib/auth/device-trusted";
+import { invalidateUser } from "@/lib/auth/short-lived-cache";
 import {
   companyRequiresMfa,
   requiresMfaEnrollment,
   isMinimumRoleValid,
   companyPolicy,
   type MinimumMfaRole,
-} from "@/lib/auth/politica-mfa";
+} from "@/lib/auth/mfa-policy";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 

@@ -1,6 +1,6 @@
 
 import { renderDeclarationForHuman, type TurnDeclaration } from "@/lib/agent-engine/agent/declaration";
-import { unframedCustomerUtterance } from "@/lib/agent-engine/edge/crm/moldura-de-midia";
+import { unframedCustomerUtterance } from "@/lib/agent-engine/edge/crm/media-frame";
 
 import {
   FRASE_DO_MOTIVO,

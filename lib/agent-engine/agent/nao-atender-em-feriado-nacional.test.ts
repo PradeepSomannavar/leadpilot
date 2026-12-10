@@ -19,7 +19,7 @@ import {
   msUntilWindowOpens,
   msUntilWindowOpensSkippingHolidays,
   type CustomerServiceWindow,
-} from "@/lib/agent-engine/agent/janela-de-atendimento";
+} from "@/lib/agent-engine/agent/customer-service-window";
 import { versionPatchSchema } from "@/lib/ai/agents/validation";
 
 const TIME = 60 * 60_000;

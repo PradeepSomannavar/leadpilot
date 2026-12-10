@@ -7,7 +7,7 @@ import { loadActiveRouter } from "@/lib/agent-engine/agent/router-config";
 import { loadPublishedAgentConfig } from "@/lib/agent-engine/agent/agent-config";
 import { createLeadSchema } from "@/lib/schemas/leads";
 import { logger } from "@/lib/logger";
-import { beginServiceAtOrigin } from "@/lib/customer-service/origem";
+import { beginServiceAtOrigin } from "@/lib/customer-service/source";
 import { capabilitiesOf } from "@/lib/channels/capabilities";
 import type { ChannelProvider } from "@/lib/channels/types";
 import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-variants";

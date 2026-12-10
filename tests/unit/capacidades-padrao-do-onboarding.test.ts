@@ -4,7 +4,7 @@ import {
   defaultOnboardingCapabilities,
   catalogWithHandler,
   DEFAULT_ONBOARDING_PACKAGE,
-} from "@/lib/ai/agents/capacidades-padrao";
+} from "@/lib/ai/agents/capabilities-padrao";
 import { BLOCKED_TOOL_IDS } from "@/lib/agent-engine/edge/crm/mcp-tools";
 import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";
 import { TOOLS_PER_AGENT_CAP, packageState } from "@/lib/mcp/tools/selecao-por-pacote";

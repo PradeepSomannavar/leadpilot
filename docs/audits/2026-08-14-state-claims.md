@@ -1008,7 +1008,7 @@ dono do install.sh exige MFA? false
 scripts/bootstrap-owner.ts:215: mfa_required: false,
 ```
 
-**Suggestion:** (pt-br: same correction as README.md, translated.) Ready text: "Open `https://<your-domain>` (the padlock takes ~1 min to appear) and sign in as the admin. **Two-factor authentication is not required by default** — `install.sh` creates the owner with `mfa_required = false`, on purpose: a full-screen blocker right after onboarding was where fresh installs died. Want to enforce it? Turn it on under **Settings › Security** (the rule lives in `lib/auth/politica-mfa.ts`). During onboarding, scan the QR code with your WhatsApp number."
+**Suggestion:** (pt-br: same correction as README.md, translated.) Ready text: "Open `https://<your-domain>` (the padlock takes ~1 min to appear) and sign in as the admin. **Two-factor authentication is not required by default** — `install.sh` creates the owner with `mfa_required = false`, on purpose: a full-screen blocker right after onboarding was where fresh installs died. Want to enforce it? Turn it on under **Settings › Security** (the rule lives in `lib/auth/mfa-policy.ts`). During onboarding, scan the QR code with your WhatsApp number."
 
 **Test:** the same test as README.md, scanning the three files
 
@@ -1273,7 +1273,7 @@ dono do install.sh exige MFA? false
 scripts/bootstrap-owner.ts:215: mfa_required: false,
 ```
 
-**Suggestion:** (pt-br: same correction as README.md, translated.) Ready text: "Abre `https://<tu-dominio>` (el candado tarda ~1 min en aparecer) y entra con el admin. La **verificación en dos pasos no se exige por defecto** — el `install.sh` crea al dueño con `mfa_required = false`, a propósito: un bloqueador de pantalla completa justo después del onboarding era donde moría la instalación nueva. ¿Quieres exigirla? Actívala en **Configuración › Seguridad** (la regla vive en `lib/auth/politica-mfa.ts`). En el onboarding, escanea el código QR con el WhatsApp de tu número."
+**Suggestion:** (pt-br: same correction as README.md, translated.) Ready text: "Abre `https://<tu-dominio>` (el candado tarda ~1 min en aparecer) y entra con el admin. La **verificación en dos pasos no se exige por defecto** — el `install.sh` crea al dueño con `mfa_required = false`, a propósito: un bloqueador de pantalla completa justo después del onboarding era donde moría la instalación nueva. ¿Quieres exigirla? Actívala en **Configuración › Seguridad** (la regla vive en `lib/auth/mfa-policy.ts`). En el onboarding, escanea el código QR con el WhatsApp de tu número."
 
 **Test:** the same test as README.md, scanning the three files
 
@@ -1528,7 +1528,7 @@ tracesSampleRate: community ? 0 : 1 ; replaysSessionSampleRate: community ? 0 : 
 **Measures with:**
 
 ```bash
-cat lib/auth/politica-mfa.ts; sed -n '195,225p' scripts/bootstrap-owner.ts; npx tsx <script que chama exigeCadastroDeMfa({role:'admin', isPlatformAdmin:true, plataformaExige:false, empresaExige:empresaExigeMfa(null)})>
+cat lib/auth/mfa-policy.ts; sed -n '195,225p' scripts/bootstrap-owner.ts; npx tsx <script que chama exigeCadastroDeMfa({role:'admin', isPlatformAdmin:true, plataformaExige:false, empresaExige:empresaExigeMfa(null)})>
 ```
 
 **Deu:**
@@ -1538,11 +1538,11 @@ dono do install.sh exige MFA? false
 
 scripts/bootstrap-owner.ts:215:    mfa_required: false,   (comentario acima: "`mfa_required: false` EXPLICITO, contra o default `true` da coluna ... deixa-la em `true` significaria ... TODA instalacao nova voltaria a receber o bloqueador de tela cheia")
 
-lib/auth/politica-mfa.ts:67 exigeCadastroDeMfa: `if (p.isPlatformAdmin && p.plataformaExige === true) return true; if (p.role === "admin" && p.empresaExige) return true; return false;`
+lib/auth/mfa-policy.ts:67 exigeCadastroDeMfa: `if (p.isPlatformAdmin && p.plataformaExige === true) return true; if (p.role === "admin" && p.empresaExige) return true; return false;`
 lib/auth/server.ts:176 requiresMfa() consulta essa politica.
 ```
 
-**Suggestion:** Open `https://<seu-domínio>` (the padlock takes ~1 min to appear) and log in with admin. **Two-step verification is not required by default** — `install.sh` creates the owner with `mfa_required = false`, on purpose: a full screen blocker right after onboarding is where the fresh install dies. Do you want to demand it? Call **Settings › Security** (the rule lives in `lib/auth/politica-mfa.ts`). Upon onboarding, scan the QR code with the WhatsApp of your number.
+**Suggestion:** Open `https://<seu-domínio>` (the padlock takes ~1 min to appear) and log in with admin. **Two-step verification is not required by default** — `install.sh` creates the owner with `mfa_required = false`, on purpose: a full screen blocker right after onboarding is where the fresh install dies. Do you want to demand it? Call **Settings › Security** (the rule lives in `lib/auth/mfa-policy.ts`). Upon onboarding, scan the QR code with the WhatsApp of your number.
 
 **Vira teste:** tests/unit/readme-x-politica-mfa.test.ts: `expect(readFileSync('README.md','utf8')).not.toMatch(/exige MFA/)` enquanto `exigeCadastroDeMfa({role:'admin',isPlatformAdmin:true,plataformaExige:false,empresaExige:false}) === false`
 
@@ -1817,7 +1817,7 @@ npx tsx <chama exigeCadastroDeMfa com o estado do install.sh> ; grep -n 'mfa_req
 ```
 dono do install.sh exige MFA? false
 scripts/bootstrap-owner.ts:215: mfa_required: false,
-lib/auth/politica-mfa.ts: "o cadastro passa a ser OPCIONAL e ligado numa tela de Configurações"
+lib/auth/mfa-policy.ts: "o cadastro passa a ser OPCIONAL e ligado numa tela de Configurações"
 ```
 
 **Suggestion:** **Foundation & platform** — auth (two-step verification **optional**, required by organization or platform in Settings › Security), multi-tenancy with RLS + isolation test, RBAC 4 roles, audit log append-only, tenant onboarding.
@@ -3398,7 +3398,7 @@ supabase/migrations/20260814090000_0157_marca_por_organizacao.sql
 **Measures with:**
 
 ```bash
-grep -n 'export function' lib/auth/politica-mfa.ts
+grep -n 'export function' lib/auth/mfa-policy.ts
 ```
 
 **Deu:**
@@ -3408,7 +3408,7 @@ grep -n 'export function' lib/auth/politica-mfa.ts
 81:export function empresaExigeMfa(settings: unknown): boolean — a política soma platform_admins.mfa_required e organizations.settings.security.mfa_required, ambas com padrão NÃO exigir
 ```
 
-**Suggestion:** **Foundation & platform** — auth with MFA TOTP **optional and switched on by the administrator** (two independent policies that add up, both with a non-require default; rule at `lib/auth/politica-mfa.ts`), multi-tenancy with RLS + isolation test, RBAC of 4 roles, audit log append-only, tenant onboarding.
+**Suggestion:** **Foundation & platform** — auth with MFA TOTP **optional and switched on by the administrator** (two independent policies that add up, both with a non-require default; rule at `lib/auth/mfa-policy.ts`), multi-tenancy with RLS + isolation test, RBAC of 4 roles, audit log append-only, tenant onboarding.
 
 ### L97 · FALSA · gravidade media · pendencia
 
@@ -4450,13 +4450,13 @@ install.sh:1025 `VERSAO_ALVO="$(ultima_versao_publicada "$REPO_URL")"`; 1330-133
 **Measures with:**
 
 ```bash
-sed -n '1,40p' lib/auth/politica-mfa.ts ; git tag --contains e4963c6e
+sed -n '1,40p' lib/auth/mfa-policy.ts ; git tag --contains e4963c6e
 ```
 
 **Deu:**
 
 ```
-lib/auth/politica-mfa.ts (existe no HEAD, 3896 bytes): "A regra era uma linha sem opção: `isPlatformAdmin || role === \"admin\"` … o cadastro passa a ser OPCIONAL e ligado numa tela de Configurações". Duas políticas independentes que somam (`platform_admins.mfa_required`, `organizations.settings.security.mfa_required`), padrão não-exigir. `git tag --contains e4963c6e` (o commit que fez a troca) devolve VAZIO — a mudança não está em nenhuma release nem no CHANGELOG.
+lib/auth/mfa-policy.ts (existe no HEAD, 3896 bytes): "A regra era uma linha sem opção: `isPlatformAdmin || role === \"admin\"` … o cadastro passa a ser OPCIONAL e ligado numa tela de Configurações". Duas políticas independentes que somam (`platform_admins.mfa_required`, `organizations.settings.security.mfa_required`), padrão não-exigir. `git tag --contains e4963c6e` (o commit que fez a troca) devolve VAZIO — a mudança não está em nenhuma release nem no CHANGELOG.
 ```
 
 **Suggestion:** Do not rewrite the 1.0.0 line — it is the correct record of that version. The fix is the missing entry in `## [Não lançado] → ### Alterado`: - **The administrator's two-step verification becomes a choice, not an imposition.** Until now, every installation forced the owner to register TOTP immediately after onboarding — a seventh step that the assistant never announced. Now registration is turned on by the administrator, in Settings › Security, and the default is not to require it. **Those who already have the second factor continue to prove it when entering** — turning off the requirement does not turn off the factor for those who activated it willingly.
@@ -4477,7 +4477,7 @@ node -e "...conta nome: em CONFERENCIAS_DE_SAIDA..." ; npx vitest run tests/unit
 HEAD: 10 conferências, nesta ordem — stop, lgpd, pacing, messaging_window, spinning, promise, semantic_promise, case_promise, internal_vocabulary, disclosure. O teste que prova que a lista casa com a cadeia real passa: `Test Files 1 passed (1) / Tests 8 passed (8)`. Em v1.0.0 o cabeçalho de before-send.ts já descrevia OITO gates — os 7 citados mais "(6.5) case promise", que a frase omitiu. A tela não repete o número: `PainelDeSeguranca.tsx:142` imprime `{CONFERENCIAS_DE_SAIDA.length}`.
 ```
 
-**Suggestion:** - Chain of deterministic checks before each submission, in a fixed and versioned order — the first one that vetoes interrupts the others. The live list (and number) is at `lib/ai/guardrails/lista-de-conferencia.ts` and is what the agent screen shows; a test fails when the list and the actual string diverge. Each evaluation becomes a durable and auditable record — including those that prevent submission.
+**Suggestion:** - Chain of deterministic checks before each submission, in a fixed and versioned order — the first one that vetoes interrupts the others. The live list (and number) is at `lib/ai/guardrails/check-list.ts` and is what the agent screen shows; a test fails when the list and the actual string diverge. Each evaluation becomes a durable and auditable record — including those that prevent submission.
 
 **It becomes a test:** A new test is not worth it: `tests/unit/seguranca-lista-casa-com-a-cadeia.test.ts` already keeps the chain. The fix is for the prose to stop repeating the number that the code already publishes.
 
@@ -4731,7 +4731,7 @@ grep -n 'mfa_required' scripts/bootstrap-owner.ts; grep -rn 'exigeCadastroDeMfa'
 ```
 scripts/bootstrap-owner.ts:215:    mfa_required: false,
   (comentario na linha 201: "`mfa_required: false` EXPLICITO, contra o default `true` da coluna")
-lib/auth/politica-mfa.ts:67:export function exigeCadastroDeMfa(p) -> if (p.isPlatformAdmin && p.plataformaExige === true) return true; if (p.role === "admin" && p.empresaExige) return true; return false;
+lib/auth/mfa-policy.ts:67:export function exigeCadastroDeMfa(p) -> if (p.isPlatformAdmin && p.plataformaExige === true) return true; if (p.role === "admin" && p.empresaExige) return true; return false;
 app/actions/auth/mfaPolicy.ts:120 e lib/auth/server.ts:205  (os dois call sites reais)
 ```
 
@@ -4743,7 +4743,7 @@ app/actions/auth/mfaPolicy.ts:120 e lib/auth/server.ts:205  (os dois call sites 
 > - **Auth (Supabase Auth + `@supabase/ssr`)**: cookie SameSite=Strict, MFA TOTP forced to admin/super-admin. Always `getUser()` on the server.
 
 ```bash
-sed -n '60,72p' lib/auth/politica-mfa.ts
+sed -n '60,72p' lib/auth/mfa-policy.ts
 ```
 
 ```
@@ -4897,7 +4897,7 @@ sed -n '65p;73p' docs/testing/user-journey-map.md | cut -c1-200
 ```
 
 ```
-linha 65: | J1.33 | A verificacao em duas etapas deixa de ser imposta | ... ambos com padrao nao-exigir - **PASS** (`tests/e2e/mfa-opcional.spec.ts`, `lib/auth/politica-mfa.test.ts`) |
+linha 65: | J1.33 | A verificacao em duas etapas deixa de ser imposta | ... ambos com padrao nao-exigir - **PASS** (`tests/e2e/mfa-opcional.spec.ts`, `lib/auth/mfa-policy.test.ts`) |
 linha 73: > **Achado ABERTO (nao e regressao, e primeira impressao):** ... O MFA obrigatorio para `admin` e decisao de produto e esta correto; o que esta errado e ele aparecer como surpresa ...
 ```
 

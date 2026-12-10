@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { publicationBlock, type PublicationBlockInput } from "./bloqueio-de-publicacao";
+import { publicationBlock, type PublicationBlockInput } from "./publication-block";
 
 
 function ready(over: Partial<PublicationBlockInput> = {}): PublicationBlockInput {

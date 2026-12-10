@@ -15,10 +15,10 @@ import {
 } from "@/lib/agent-engine/edge/llm/providers";
 import { CredentialUnavailableError, loadCredential } from "@/lib/ai/credentials";
 import { readCodexLoginRenewingIfDue } from "@/lib/ai/credentials/login-codex";
-import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/points/provedores";
-import { SUBSCRIPTION_FALLBACK_PROVIDER } from "@/lib/ai/points/reserva-da-assinatura";
-import { fetchOrganizationDestination } from "@/lib/automation/destinos-internos-autorizados";
-import { decideConversationEligibilityViaSupabase } from "@/lib/ai/eligibility/consulta-supabase";
+import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/points/providers";
+import { SUBSCRIPTION_FALLBACK_PROVIDER } from "@/lib/ai/points/subscription-fallback";
+import { fetchOrganizationDestination } from "@/lib/automation/internal-destinations-authorized";
+import { decideConversationEligibilityViaSupabase } from "@/lib/ai/eligibility/query-supabase";
 import { authorizationTtlMs } from "@/lib/ai/eligibility/gate";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { lastReceivedAddress } from "@/lib/channels/endereco-da-ultima-recebida";
@@ -28,7 +28,7 @@ import type { McpContext } from "@/lib/mcp/types";
 import { computeCostCents } from "./cost";
 
 
-import { InvalidProviderModelPairError, validateProviderModelPair } from "@/lib/ai/par-provedor-modelo";
+import { InvalidProviderModelPairError, validateProviderModelPair } from "@/lib/ai/pair-provider-template";
 import { finalizeRun } from "./finalize";
 import { sendFinalResponse } from "./finalize";
 import { finalizeHandoff } from "./handoff";

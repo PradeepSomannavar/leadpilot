@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 const ROOT = process.cwd();
 const MIGRATION = join(ROOT, "supabase", "migrations", "20260814210000_0159_o_teto_que_vincula.sql");
 const BASELINE = join(ROOT, "supabase", "baseline.sql");
-const BUDGET = "lib/agent-engine/edge/llm/orcamento.ts";
+const BUDGET = "lib/agent-engine/edge/llm/budget.ts";
 
 const FUNCTION = "fn_gasto_de_ia_do_mes";
 

@@ -2,7 +2,7 @@
 
 
 
-import type { AiCall } from "@/lib/ai/usage/registrar-chamada";
+import type { AiCall } from "@/lib/ai/usage/record-call";
 
 
 export const VOICE_PURPOSE = "voz_ao_vivo";

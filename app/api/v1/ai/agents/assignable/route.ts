@@ -7,7 +7,7 @@ import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { isAgentServing } from "@/lib/ai/agents/no-ar";
+import { isAgentServing } from "@/lib/ai/agents/in-air";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";

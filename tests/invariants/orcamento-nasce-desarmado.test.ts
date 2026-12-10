@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { BUDGET_SQL, MIN_CAP_CENTS } from "@/lib/agent-engine/edge/llm/orcamento";
+import { BUDGET_SQL, MIN_CAP_CENTS } from "@/lib/agent-engine/edge/llm/budget";
 
 import { sql } from "./psql-transporte";
 

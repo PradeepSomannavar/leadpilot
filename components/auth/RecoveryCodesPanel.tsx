@@ -5,7 +5,7 @@ import { toast } from "sonner";
 
 import { useT } from "@/hooks/i18n/useT";
 import { Button } from "@/components/ui/button";
-import { useInstallationBranding } from "@/lib/branding/contexto";
+import { useInstallationBranding } from "@/lib/branding/context";
 import { copyToClipboard } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
 

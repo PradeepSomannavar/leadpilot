@@ -8,14 +8,14 @@
  * mudo: `media_derived_status` ficava nulo, o drain esperava o teto de 8
  * minutos e o turno rodava com a mensagem vazia.
  *
- * Este módulo é a ESCADA, no formato de `lib/ai/embeddings/chave.ts`: degraus
+ * Este módulo é a ESCADA, no formato de `lib/ai/embeddings/key.ts`: degraus
  * do mais específico ao mais genérico, cada um com a razão escrita, e um
  * `null` legítimo no fim que o chamador grava como `failed` + motivo — nunca
  * silêncio, nunca nulo.
  *
  *  0. **ElevenLabs Scribe escolhido pela organização** — a única escolha que o
  *     painel oferece neste ponto (menu de `transcricao_de_audio` em
- *     `lib/ai/points/registro.ts`; o outro item é "Automático", a escada daqui
+ *     `lib/ai/points/record.ts`; o outro item é "Automático", a escada daqui
  *     para baixo). Vem antes de tudo porque é escolha EXPLÍCITA de quem
  *     administra a organização, para ESTE ponto. Sem chave do ElevenLabs
  *     utilizável o degrau não existe e a escada segue — nunca um áudio mudo
@@ -28,7 +28,7 @@
  *  2. **Padrão OpenAI-compatível** — a chave OpenAI resolvida como sempre
  *     (credencial da organização, senão a da instalação), com `whisper-1` ou
  *     `TRANSCRIPTION_MODEL`. Vem ANTES do modelo da organização pelo motivo
- *     escrito em `lib/ai/embeddings/chave.ts` (degraus 5 e 7): quem já
+ *     escrito em `lib/ai/embeddings/key.ts` (degraus 5 e 7): quem já
  *     transcrevia pela OpenAI não troca de fornecedor — nem de conta que paga —
  *     numa atualização. Vale para nota de voz e para a trilha de áudio do
  *     vídeo, que usa o mesmo transcriber.

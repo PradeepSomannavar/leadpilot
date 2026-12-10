@@ -5,7 +5,7 @@ import {
   readPlanCap,
   EXEMPT_PURPOSES,
   PLAN_CAP_SQL,
-} from "./orcamento";
+} from "./budget";
 
 const EXCEEDED = {
   tetoUsdCents: 1000,

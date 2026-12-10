@@ -5,7 +5,7 @@ import {
   readKeywordFilter,
   turnTriggersOnKeyword,
   turnTriggersOnMessages,
-} from "@/lib/agent-engine/agent/palavra-chave-do-gatilho";
+} from "@/lib/agent-engine/agent/word-trigger-key";
 
 /** Shape that `TriggerEditor` writes (via `lib/ai/agents/validation.ts`). */
 const triggerWith = (keywordRegex: unknown) => ({

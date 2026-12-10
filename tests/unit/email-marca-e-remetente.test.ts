@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { OUTPUT_NEUTRALS, type OutputBranding } from "@/lib/branding/saida";
+import { OUTPUT_NEUTRALS, type OutputBranding } from "@/lib/branding/exit";
 import type { SmtpConfig } from "@/lib/email/config";
 import { buildInviteEmail } from "@/lib/email/templates/invite";
 

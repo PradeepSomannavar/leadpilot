@@ -5,7 +5,7 @@ import {
   AGENT_NAME_INDEX,
   AGENT_NAME_IN_USE,
   isDuplicateAgentName,
-} from "./nome-repetido";
+} from "./name-repeated";
 
 
 const DUPLICATE = {

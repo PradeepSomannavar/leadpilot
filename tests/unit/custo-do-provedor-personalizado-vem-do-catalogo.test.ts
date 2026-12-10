@@ -25,7 +25,7 @@ vi.mock("ai", () => ({
   tool: (t: unknown) => t,
 }));
 
-import { _clearCatalogPricesForTests } from "@/lib/agent-engine/edge/llm/pricing-do-catalogo";
+import { _clearCatalogPricesForTests } from "@/lib/agent-engine/edge/llm/catalog-pricing";
 import { runModelCall } from "@/lib/agent-engine/edge/llm/run-model-call";
 import type { Logger } from "@/lib/agent-engine/obs/logger";
 

@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { loadTeamSummary, leadFromContext } from "../resumo-do-evento";
+import { loadTeamSummary, leadFromContext } from "../event-summary";
 import type { ActionCtx, ActionExecutor, ActionResultDetail } from "../types";
 import { registerAction } from "@/lib/automation/actions";
 import type { NoticeTemplate } from "@/lib/escalation/modelo-do-aviso";

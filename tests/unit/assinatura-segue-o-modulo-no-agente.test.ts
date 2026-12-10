@@ -70,15 +70,15 @@ vi.mock("@/app/actions/onboarding/_shared", () => ({
   requireOnboardingCtx: vi.fn(async () => ({ orgId: ORG, userId: "u1", role: "admin" })),
   OnboardingError: class extends Error {},
 }));
-vi.mock("@/lib/ai/credentials/guardar", async (importOriginal) => ({
+vi.mock("@/lib/ai/credentials/store", async (importOriginal) => ({
   ...((await importOriginal()) as Record<string, unknown>),
   saveCredential: onboarding.guardar,
 }));
-vi.mock("@/lib/ai/points/padrao-da-organizacao", () => ({
+vi.mock("@/lib/ai/points/organization-padrao", () => ({
   setOrganizationAiDefault: onboarding.padrao,
 }));
 
-import { scopeCode, validateVersionScope } from "@/lib/ai/agents/escopo";
+import { scopeCode, validateVersionScope } from "@/lib/ai/agents/scope";
 import { PATCH } from "@/app/api/v1/ai/agents/[id]/versions/[vid]/route";
 import { saveAiKey } from "@/app/actions/onboarding/aiKey";
 

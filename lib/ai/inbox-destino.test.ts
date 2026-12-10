@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { KIND_LABEL } from "./agent-inbox-copy";
-import { NOTICE_POLICIES, NOTICE_REFERENCES, resolveNoticeDestinations } from "./inbox-destino";
+import { NOTICE_POLICIES, NOTICE_REFERENCES, resolveNoticeDestinations } from "./inbox-destination";
 import { logger } from "@/lib/logger";
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn() } }));
 const ORG = "00000000-0000-4000-8000-000000000001";

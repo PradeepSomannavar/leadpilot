@@ -1,5 +1,5 @@
 /** GET /api/v1/cadencias/:id — the sequence, including steps and configuration. */
-import { activationIssues } from "@/lib/cadences/ativacao";
+import { activationIssues } from "@/lib/cadences/activation";
 import type { Cadence } from "@/lib/cadences/tipos";
 import { randomUUID } from "node:crypto";
 import { cadencesOn } from "@/lib/cadences/modulo";
@@ -9,7 +9,7 @@ import type { NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { validateSteps } from "@/lib/cadences/arvore";
+import { validateSteps } from "@/lib/cadences/tree";
 import { editCadenceSchema, changeCadenceStatusSchema } from "@/lib/cadences/schemas";
 import type { Step } from "@/lib/cadences/tipos";
 import { translate } from "@/lib/i18n/dicionario";

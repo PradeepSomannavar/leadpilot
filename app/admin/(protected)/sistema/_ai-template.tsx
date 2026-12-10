@@ -13,9 +13,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useT } from "@/hooks/i18n/useT";
-import type { CompanyForTemplate, TemplateSummary } from "@/lib/ai/molde-de-ia";
-import { providerLabel } from "@/lib/ai/points/provedores";
-import { WRITE_REJECTION_MESSAGE, isWriteRejection } from "@/lib/auth/recusa-de-escrita-de-admin";
+import type { CompanyForTemplate, TemplateSummary } from "@/lib/ai/ai-template";
+import { providerLabel } from "@/lib/ai/points/providers";
+import { WRITE_REJECTION_MESSAGE, isWriteRejection } from "@/lib/auth/admin-write-rejection";
 
 /** Select value for "no template" — Radix does not accept an empty item value. */
 const NONE_VALUE = "nenhuma";

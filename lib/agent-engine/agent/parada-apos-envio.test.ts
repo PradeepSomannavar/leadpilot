@@ -7,7 +7,7 @@ import {
   END_TURN_FIELD,
   createStopAfterFinalSend,
   sendAnnouncesNextAction,
-} from "./parada-apos-envio";
+} from "./stop-after-send";
 
 interface Chamada {
   toolName: string;

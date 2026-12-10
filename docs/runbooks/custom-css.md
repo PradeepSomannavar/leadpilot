@@ -14,7 +14,7 @@ full; the risk is that he locks himself out, not a third party.
 
 Any page opened with `?sem_css=1` in the address comes **without** the sheet, just to
 who asked (`proxy.ts` translates the parameter into a header that `app/layout.tsx`
-reads; see `lib/branding/sem-css-personalizado.ts`).
+reads; see `lib/branding/without-custom-css.ts`).
 
 1. Open `https://SEU-DOMINIO/login?sem_css=1` and enter.
 2. Type in the `https://SEU-DOMINIO/admin/marca?sem_css=1` bar (navigation by

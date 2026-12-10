@@ -17,17 +17,17 @@ import { Card } from "@/components/ui/card";
 import { RecoveryCodesPanel } from "@/components/auth/RecoveryCodesPanel";
 import { MfaEnrollModal } from "@/components/auth/MfaEnrollModal";
 import { regenerateRecoveryCodes } from "@/app/actions/settings/regenerateRecoveryCodes";
-import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/go-to-mfa-challenge";
 import { signOutEverywhere } from "@/app/actions/settings/signOutEverywhere";
 import { forgetTrustedDevices } from "@/app/actions/settings/forgetDevicesTrusted";
-import type { TrustedDevice } from "@/lib/auth/dispositivo-confiavel";
+import type { TrustedDevice } from "@/lib/auth/device-trusted";
 import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import {
   setMfaRequirement,
   disableAccountMfa,
 } from "@/app/actions/auth/mfaPolicy";
 import { ROLE_LABEL } from "@/lib/auth/types";
-import type { MinimumMfaRole } from "@/lib/auth/politica-mfa";
+import type { MinimumMfaRole } from "@/lib/auth/mfa-policy";
 import { VoiceCallPanel } from "@/components/voice/VoiceCallDashboard";
 import { useT } from "@/hooks/i18n/useT";
 

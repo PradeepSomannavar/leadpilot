@@ -2,8 +2,8 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
-import { hasOrganizationCoverage } from "@/lib/ai/agents/quem-atende-a-sessao";
-import { FOLLOWUP_TASK } from "@/lib/ai/decision/tarefas";
+import { hasOrganizationCoverage } from "@/lib/ai/agents/who-serves-to-session";
+import { FOLLOWUP_TASK } from "@/lib/ai/decision/tasks";
 import { resolvePointModel } from "@/lib/ai/gateway-binding";
 import { DEFAULT_SENTIMENT_THRESHOLD } from "@/lib/ai/prompts/sentiment";
 import { fail } from "@/lib/api/wrappers";
@@ -25,7 +25,7 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/ai/gateway-binding", () => ({ resolvePointModel: vi.fn() }));
 // The answering gate speaks `pg`, not supabase-js: the double answers for it.
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: vi.fn(() => ({ query: vi.fn() })) }));
-vi.mock("@/lib/ai/agents/quem-atende-a-sessao", () => ({ hasOrganizationCoverage: vi.fn() }));
+vi.mock("@/lib/ai/agents/who-serves-to-session", () => ({ hasOrganizationCoverage: vi.fn() }));
 // The router's "Does the company have the usual AI?" (decision B, doc 89). Default: it does.
 const { temIaDeSempre: hasMainAi } = vi.hoisted(() => ({ temIaDeSempre: vi.fn(async () => true) }));
 vi.mock("@/lib/agent-engine/edge/llm/credentials", async (original) => ({

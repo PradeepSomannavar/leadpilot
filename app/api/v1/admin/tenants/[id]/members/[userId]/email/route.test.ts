@@ -34,7 +34,7 @@ vi.mock("@/lib/audit", () => ({
   hashEmail: (e: string) => `h${e.length}`,
 }));
 vi.mock("@/lib/email/roteador", () => ({ sendEmail: vi.fn() }));
-vi.mock("@/lib/branding/saida", async (importOriginal) => ({
+vi.mock("@/lib/branding/exit", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   outputBranding: vi.fn(async () => ({
     nome: "Marca X",

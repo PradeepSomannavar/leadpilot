@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { PUBLIC_PATHS } from "@/lib/auth/public-paths";
-import type { OutputBranding } from "@/lib/branding/saida";
+import type { OutputBranding } from "@/lib/branding/exit";
 import {
   ACCESS_TEMPLATES,
   templateSubject,

@@ -18,7 +18,7 @@ import {
   oklchToHex,
   seedRamp,
   rgbToHex,
-} from "@/lib/branding/rampa";
+} from "@/lib/branding/ramp";
 
 const ROOT = process.cwd();
 const CSS = fs.readFileSync(path.join(ROOT, "app/globals.css"), "utf8");

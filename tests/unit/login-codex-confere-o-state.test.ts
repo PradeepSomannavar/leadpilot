@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type * as PkceDaAssinatura from "@/lib/ai/points/pkce-da-assinatura";
+import type * as PkceDaAssinatura from "@/lib/ai/points/subscription-pkce";
 
 const { SEGREDO: SECRET, ORG, PESSOA: PERSON } = vi.hoisted(() => ({
   SEGREDO: "segredo-de-teste-com-mais-de-16-caracteres",
@@ -14,7 +14,7 @@ vi.mock("@/lib/auth/server", () => ({
   resolveActiveOrg: vi.fn(async () => ({ orgId: ORG, role: "admin" })),
   isMfaOutstanding: vi.fn(async () => false),
 }));
-vi.mock("@/lib/auth/pode-administrar-empresa", () => ({ canManageCompany: () => true }));
+vi.mock("@/lib/auth/can-administer-company", () => ({ canManageCompany: () => true }));
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: () => null }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
 
@@ -65,7 +65,7 @@ const switchValue = vi.hoisted(() =>
     expires_at: null,
   })),
 );
-vi.mock("@/lib/ai/points/pkce-da-assinatura", async (importOriginal) => ({
+vi.mock("@/lib/ai/points/subscription-pkce", async (importOriginal) => ({
   ...(await importOriginal<typeof PkceDaAssinatura>()),
   exchangeCodeForTokens: switchValue,
 }));
@@ -74,7 +74,7 @@ import { connectCodexLogin } from "@/app/actions/settings/connectLoginCodex";
 import { audit } from "@/lib/audit";
 import { readCodexLogin } from "@/lib/ai/credentials/login-codex";
 import { issueState } from "@/lib/calendar/google/state";
-import { SIWC_DYNAMIC_CLIENT, readPastedCallback } from "@/lib/ai/points/pkce-da-assinatura";
+import { SIWC_DYNAMIC_CLIENT, readPastedCallback } from "@/lib/ai/points/subscription-pkce";
 
 const VERIFIER = "v".repeat(60);
 

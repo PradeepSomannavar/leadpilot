@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { BUDGET_SQL } from "@/lib/agent-engine/edge/llm/orcamento";
+import { BUDGET_SQL } from "@/lib/agent-engine/edge/llm/budget";
 
 describe("the budget on conflict does not depend on index inference", () => {
   it("the budget statement uses the targetless form", () => {

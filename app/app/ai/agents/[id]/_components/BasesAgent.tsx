@@ -13,7 +13,7 @@ import { apiClient } from "@/lib/api/client";
 import {
   readKnowledgeMode,
   type KnowledgeMode,
-} from "@/lib/agent-engine/agent/modo-de-conhecimento";
+} from "@/lib/agent-engine/agent/knowledge-modo";
 
 export interface CollectionMaterial {
   id: string;

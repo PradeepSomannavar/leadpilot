@@ -15,7 +15,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: deps.createClient }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: deps.pool }));
 vi.mock("@/lib/agent-engine/agent/request-deps", () => ({ requestTurnDeps: () => ({}) }));
 vi.mock("@/lib/agent-engine/agent/reply-drafts", () => ({ generateReplyDraft: vi.fn() }));
-vi.mock("@/lib/agent-engine/agent/sugestoes-da-conversa", () => ({
+vi.mock("@/lib/agent-engine/agent/suggestions-of-the-conversation", () => ({
   listConversationSuggestions: deps.listar,
 }));
 vi.mock("@/lib/logger", () => ({

@@ -12,7 +12,7 @@ import {
   type TurnPreview,
 } from './preview';
 import { tagProductAfterSend } from './tag-after-send';
-import { customerTextsInHistory } from './pedido-de-audio';
+import { customerTextsInHistory } from './audio-request';
 import { claimOfJob } from '../queue/claim';
 import { currentExecutionBoundary, guardServiceEffect } from '@/lib/customer-service/fronteira-server';
 
@@ -32,7 +32,7 @@ import {
   type ToolTraceCollector,
   type TurnOutcome,
   type TurnStatus,
-} from './traco-do-turno';
+} from './turn-trace';
 import {
   messageBody,
   getLeadContext,
@@ -50,8 +50,8 @@ import { WahaChannelAdapter } from '../edge/channel/waha-adapter';
 // applySendOutcome é disposição de FILA (cancel/reschedule + cache de opt-out), não
 // egress de canal — o envio em si vai pelo adapter (ChannelAdapter). Ver F2-25.
 import { applySendOutcome } from '../edge/crm/send-message';
-import { voiceReplyBlock, resolveTurnVoice } from './voz-do-turno';
-import { textToSpeak } from '@/lib/ai/voice/texto-falavel';
+import { voiceReplyBlock, resolveTurnVoice } from './turn-voice';
+import { textToSpeak } from '@/lib/ai/voice/text-falavel';
 import {
   LlmBudgetExceededError,
   runModelCall,
@@ -61,14 +61,14 @@ import {
   type ToolSet,
 } from '../edge/llm/run-model-call';
 import type { ProviderRegistry } from '../edge/llm/providers';
-import { HANDOFF_REASON_ORCAMENTO } from '../edge/llm/orcamento';
-import { bindingOrNull } from '../edge/llm/binding-do-ponto';
+import { HANDOFF_REASON_ORCAMENTO } from '../edge/llm/budget';
+import { bindingOrNull } from '../edge/llm/point-binding';
 import { openMirrorRejectedNotice, mirrorLeadStageToCrm } from '../edge/crm/move-lead-stage';
 import { insertInboxItem } from '../db/repository';
-import { createClaimChecker } from '@/lib/ai/decision/afirmacao-de-fato';
+import { createClaimChecker } from '@/lib/ai/decision/fact-claim';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { moveLeadToHandoffStage } from '@/lib/leads/handoff-stage-move';
-import { detectUrgencySignal } from '../guardrails/sinal-de-urgencia';
+import { detectUrgencySignal } from '../guardrails/urgency-signal';
 import { buildNativeMediaParts } from './media-parts';
 import {
   copyPhotoInStorage,
@@ -83,7 +83,7 @@ import {
   listAgentMaterials,
   prepareCompanyMaterial,
   type MaterialAttachment,
-} from './materiais-da-empresa';
+} from './company-materials';
 import { copyMaterialInStorage } from '@/lib/materials/copiar-no-storage';
 import {
   createImageProvenance,
@@ -105,7 +105,7 @@ import {
   effectiveInterval,
   runAfterWithInterval,
   lastAiReply,
-} from '../edge/crm/intervalo-entre-respostas';
+} from '../edge/crm/interval-between-replies';
 import {
   applyLeadStateUpdate,
   getLeadState,
@@ -131,13 +131,13 @@ import { caseSnapshot } from "./case-conversation/context";
 import { readGroupSender, type GroupSender } from "@/lib/messaging/remetente-de-grupo";
 import { applySaveLeadNote, buildNotesIndexBlock, getLeadNoteBody } from './lead-notes';
 import { buildAppointmentsBlock } from './contact-appointments';
-import { buildKnowledgeIndexBlock, DEFAULT_INDEX_BUDGET } from './indice-de-conhecimento';
-import { readMaterialDocument } from './ler-documento';
+import { buildKnowledgeIndexBlock, DEFAULT_INDEX_BUDGET } from './knowledge-index';
+import { readMaterialDocument } from './read-document';
 import {
   DEFAULT_KNOWLEDGE_MODE,
   applyKnowledgeToolsGate,
   planTurnKnowledge,
-} from './modo-de-conhecimento';
+} from './knowledge-modo';
 import { buildContactSourceBlock } from './opening/contact-source';
 import { calendarAtClose } from './opening/calendar-in-closing';
 import { applyScheduleFollowup, type FollowupWindowKnobs } from './schedule-followup';
@@ -179,14 +179,14 @@ import {
   recordValues,
   type CommercialEvidence,
   type HistoryRow,
-} from '../guardrails/lastro-comercial';
+} from '../guardrails/commercial-evidence';
 import { openPromises } from './declaration';
 import {
   projectContext,
   projectToolResult,
   shouldProjectTurn,
   type ProjectedContext,
-} from './projecao';
+} from './projection';
 import {
   capabilitiesDeliveredToOperator,
   catalogDeliveredToOperator,
@@ -198,19 +198,19 @@ import {
   agentLlmOverride,
   type PublishedAgentConfig,
 } from './agent-config';
-import { versionModelFallback } from './reserva-do-modelo-da-versao';
-import { ensureScriptQuestion, canSendScriptQuestion, prepareTurnScript } from './roteiro-no-turno';
+import { versionModelFallback } from './fallback-of-version-template';
+import { ensureScriptQuestion, canSendScriptQuestion, prepareTurnScript } from './script-in-turn';
 import { validateFlowReply } from './flow-validate';
 import { isModuleEnabledWithMemo } from '@/lib/installation/modulos';
-import { msUntilWindowOpens, msUntilWindowOpensSkippingHolidays } from './janela-de-atendimento';
-import { turnTriggersOnMessages } from './palavra-chave-do-gatilho';
+import { msUntilWindowOpens, msUntilWindowOpensSkippingHolidays } from './customer-service-window';
+import { turnTriggersOnMessages } from './word-trigger-key';
 import { agentHasRepliedInCustomerService } from './agent-ja-replied';
 import { sendAfterHoursNotice, productionPorts } from './notice-time-outside';
 import { sendWithConfigurableOptOut } from "@/lib/prospecting/saida-configuravel";
 import { isSendWindowOpen, nextWindowOpening } from '../pacing/engine';
-import { deferredByWindow } from '../pacing/adiados-da-janela';
+import { deferredByWindow } from '../pacing/window-adiados';
 import { loadChannelKnobs } from '../pacing/store';
-import { notifyWindowClosed, resolveWindowNotice } from '../pacing/aviso-de-janela';
+import { notifyWindowClosed, resolveWindowNotice } from '../pacing/window-notice';
 import { resolveConversationTurn, type TurnAgentResolution } from './resolve-turn-agent';
 import {
   CUSTOMER_HANDOFF_SEQUENCE,
@@ -218,8 +218,8 @@ import {
   turnOrganizationLanguage,
   buildRouterHandoffBlock,
   customerHandoffText,
-} from './passagem-do-roteador';
-import { agentToAgentHandoffTool } from './transferir-agente';
+} from './router-handoff';
+import { agentToAgentHandoffTool } from './transfer-agent';
 import {
   hasOpenCaseForContact,
   caseAwaitingCustomerBlock,
@@ -256,10 +256,10 @@ import {
 } from '../guardrails/before-send';
 
 
-import { createWriteEffect } from '@/lib/ai/runtime/efeito-das-escritas';
-import { readReviewCalendar, type SchedulingEvidence } from '@/lib/ai/runtime/recibos-de-agendamento';
-import { agentRecordTools } from '../guardrails/registro-sem-efeito';
-import { collectToolEvidence } from '../guardrails/horario-da-agenda';
+import { createWriteEffect } from '@/lib/ai/runtime/writes-effect';
+import { readReviewCalendar, type SchedulingEvidence } from '@/lib/ai/runtime/appointment-receipts';
+import { agentRecordTools } from '../guardrails/record-without-effect';
+import { collectToolEvidence } from '../guardrails/calendar-time';
 import { isStatusSendable } from '../../channels/meta/template-binding';
 import { capabilitiesOf } from '@/lib/channels/capabilities';
 import { renderTemplateBody } from '@/lib/channels/meta/render-template';
@@ -273,11 +273,11 @@ import { loadPromiseTable } from '../guardrails/promise/table';
 import {
   loadSourcesSupportingOffer,
   createTurnCommercialEvidence,
-} from '../guardrails/promise/evidencias-comerciais';
-import { createEvidenceRetriever } from '../guardrails/promise/recuperar-evidencias';
+} from '../guardrails/promise/evidence-sales';
+import { createEvidenceRetriever } from '../guardrails/promise/recover-evidence';
 import { classifyPromise, memoizeByCandidate, guardSchedulingReview } from '../guardrails/promise/semantic';
-import { buildReviewContext } from '../guardrails/promise/contexto-da-revisao';
-import { shouldOpenFailsafeCase } from '../guardrails/failsafe-do-caso';
+import { buildReviewContext } from '../guardrails/promise/review-context';
+import { shouldOpenFailsafeCase } from '../guardrails/case-failsafe';
 import { customerServiceExpectation } from '@/lib/escalation/disponibilidade';
 import { buildCaseSummary } from '@/lib/escalation/resumo-do-caso';
 import {
@@ -285,14 +285,14 @@ import {
   type HandoffBriefing,
 } from '@/lib/escalation/briefing-da-passagem';
 import { diffCheckpoint } from '@/lib/leads/checkpoint-diff';
-import { SILENT_TURN_CORRECTION, CORRECTION_STEPS, silentTurnNeedsCorrection } from './turno-mudo';
+import { SILENT_TURN_CORRECTION, CORRECTION_STEPS, silentTurnNeedsCorrection } from './turn-muted';
 
 
 import {
   CODIGO_DO_TETO_DE_RESPOSTAS,
   notifyTeamOfReplyCap,
   replyCapSettings,
-} from './teto-de-respostas';
+} from './replies-cap';
 import {
   noCandidateOutcome,
   previewNeedsSilentTurnCorrection,
@@ -300,10 +300,10 @@ import {
 } from './preview-outcome';
 
 
-import { HUMAN_REQUEST_INSTRUCTION, previewContinuesUntilProposal } from './proposta-sob-pedido';
+import { HUMAN_REQUEST_INSTRUCTION, previewContinuesUntilProposal } from './proposal-under-request';
 import { createDuplicateGuard } from './near-dup';
 import { vetoReason } from '@/lib/leads/veto-activity';
-import { bodiesSentSinceLastInbound } from './memoria-envio';
+import { bodiesSentSinceLastInbound } from './memory-send';
 import { emitAgentActivityForContact } from '@/lib/leads/agent-activity';
 import { resolveActiveLeadForContact, type LeadCandidate } from '@/lib/leads/active-lead';
 import { applyIntentDestination, routerProductPipelines } from './intent-destination';
@@ -321,25 +321,25 @@ import {
   askJevAboutManipulation,
   recordJevManipulation,
   type JevManipulationAssessment,
-} from '@/lib/ai/decision/manipulacao';
-import type { PointDependencies } from '@/lib/ai/decision/ponto';
-import { askJevAboutUrgency, recordJevUrgency } from '@/lib/ai/decision/urgencia';
+} from '@/lib/ai/decision/manipulation';
+import type { PointDependencies } from '@/lib/ai/decision/point';
+import { askJevAboutUrgency, recordJevUrgency } from '@/lib/ai/decision/urgency';
 import { organizationFacts } from './organization-facts';
 import { organizationTimeZone } from './org-time-zone';
 import { holidayBlock, isNationalHolidayInTimeZone, readTurnHoliday } from './holiday-domestic';
 import { localizedBlocks, languageDirective, localizedTools } from './turn-language';
 import { renderNow } from '@/lib/time/agora';
-import { decideConversationEligibility } from '@/lib/ai/eligibility/consulta-pg';
+import { decideConversationEligibility } from '@/lib/ai/eligibility/query-pg';
 import {
   noteLastSeenInbound,
   hasReplyBecomeStale,
   hasRepliedToLastInbound,
-} from './turno-ja-respondido';
+} from './turn-ja-answered';
 import {
   END_TURN_FIELD,
   createStopAfterFinalSend,
   type StopMode,
-} from './parada-apos-envio';
+} from './stop-after-send';
 
 
 export function handoffToolDescription(handoffLegalEnabled: boolean): string {

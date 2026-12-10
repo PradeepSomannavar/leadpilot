@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 
-import { isAllowedValueForm, isTokenName } from "@/lib/branding/formas-de-valor";
+import { isAllowedValueForm, isTokenName } from "@/lib/branding/value-forms";
 
 /**
  * As paletas que uma extensão pode oferecer como tema. São as MESMAS cinco do

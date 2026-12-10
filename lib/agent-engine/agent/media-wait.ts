@@ -4,7 +4,7 @@ import type pg from 'pg';
 import { DERIVATION_WAIT_CAP_MS } from '@/lib/messaging/media/derivable';
 import { wakeEventLogLoop } from '@/lib/event-log/sinal-de-trabalho';
 
-import { pendingDerivableMedia } from '../edge/crm/midia-derivavel';
+import { pendingDerivableMedia } from '../edge/crm/media-derivavel';
 import type { Logger } from '../obs/logger';
 
 

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-import { JEV_NOTICE } from "@/lib/ai/decision/textos";
+import { JEV_NOTICE } from "@/lib/ai/decision/text";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {

@@ -1,7 +1,7 @@
 import { expect, test } from "./helpers/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-import { isAgentServing } from "../../lib/ai/agents/no-ar";
+import { isAgentServing } from "../../lib/ai/agents/in-air";
 import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
 import { readCredentials, loginAsAdmin } from "./helpers/login-admin";
 

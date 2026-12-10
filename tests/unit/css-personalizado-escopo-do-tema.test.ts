@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { validateCustomCss } from "@/lib/branding/css-personalizado";
+import { validateCustomCss } from "@/lib/branding/custom-css";
 
 
 const BASE = ".cartao { color: rgb(0, 0, 0); }";

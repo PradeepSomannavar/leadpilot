@@ -389,7 +389,7 @@ begin
   -- (`lib/ai/handoff/orchestrator.ts:339`) E com `ref_kind='conversation'`
   -- (`lib/agent-engine/agent/inbound-turn.ts:4100`); `case_stale` nasce SEMPRE
   -- com `ref_kind='agent_case'` (a rota do cron acima, e a política em
-  -- `lib/ai/inbox-destino.ts:38`). Um predicado com só os dois primeiros braços
+  -- `lib/ai/inbox-destination.ts:38`). Um predicado com só os dois primeiros braços
   -- casa ZERO avisos de caso parado — e casar zero linha não é erro: é sucesso
   -- com o texto intacto.
   --

@@ -13,7 +13,7 @@ import type { AdminAuditFilters } from "@/hooks/useAdminAuditLog";
 // A lista vem do vocabulário canônico, não de uma cópia local. Havia uma
 // (`./action-codes.ts`), mantida à mão, e ela tinha ficado 120 códigos atrás do …
 import { AUDIT_ACTIONS } from "@/lib/audit/actions";
-import { filterOptions } from "@/lib/audit/filtrar-opcoes";
+import { filterOptions } from "@/lib/audit/filter-options";
 import { useT } from "@/hooks/i18n/useT";
 
 // Types

@@ -2,7 +2,7 @@
 
 
 
-import { sendAnnouncesNextAction } from "@/lib/agent-engine/agent/parada-apos-envio";
+import { sendAnnouncesNextAction } from "@/lib/agent-engine/agent/stop-after-send";
 import type { Database } from "@/lib/database.types";
 
 export type Arm = "off" | "observe";

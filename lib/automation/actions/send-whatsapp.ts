@@ -9,17 +9,17 @@ import {
 } from "@/lib/calendar/choice-in-send";
 import { registerAction } from "@/lib/automation/actions";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
-import { sendInstant } from "@/lib/automation/instante-do-envio";
+import { sendInstant } from "@/lib/automation/send-instante";
 import { renderTemplate } from "@/lib/automation/template";
-import { serviceForAutomation } from "@/lib/customer-service/origem-automacao";
+import { serviceForAutomation } from "@/lib/customer-service/automation-source";
 import { checkDailyLimit, spaceOutSend } from "@/lib/automation/throttle";
-import { deferUntilWindowOpens } from "@/lib/automation/janela-do-canal";
+import { deferUntilWindowOpens } from "@/lib/automation/channel-window";
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
-import { reportSend, type SentMessage } from "@/lib/automation/desfecho-do-envio";
-import { checkContactGuards } from "@/lib/automation/guarda-do-contato";
+import { reportSend, type SentMessage } from "@/lib/automation/send-outcome";
+import { checkContactGuards } from "@/lib/automation/contact-guard";
 import { classifyMediaWithCaption, type MediaTypeWithCaption } from "@/lib/messaging/media/midia-com-legenda";
 import { outOfWindowMediaRejection } from "@/lib/messaging/media/recusa-de-midia-fora-da-janela";
-import { errorMessage } from "@/lib/automation/actions/erro-legivel";
+import { errorMessage } from "@/lib/automation/actions/error-readable";
 
 async function postponeUntil(ctx: ActionCtx, config: Record<string, unknown>): Promise<string | null> {
   const choice = readSendChoice(config);

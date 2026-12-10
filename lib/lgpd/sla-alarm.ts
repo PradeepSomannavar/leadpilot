@@ -2,7 +2,7 @@
 
 import * as Sentry from "@sentry/nextjs";
 
-import { OUTPUT_NEUTRALS, type OutputBranding } from "@/lib/branding/saida";
+import { OUTPUT_NEUTRALS, type OutputBranding } from "@/lib/branding/exit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail } from "@/lib/email/roteador";
 import { audit } from "@/lib/audit";

@@ -485,7 +485,7 @@ of the social reason itself, that is a new field, and the reason will be written
 
 ## Phase 1a — DELIVERED (`e318d1a7`): color derivation
 
-`lib/branding/rampa.ts` + `contraste.ts`, pure functions, zero new dependencies.
+`lib/branding/ramp.ts` + `contraste.ts`, pure functions, zero new dependencies.
 37 tests. **Numbers that I reproduced independently**, I did not pass on:
 
 | measurement | subagent | me |
@@ -565,7 +565,7 @@ written in the commit. Phase 1b wraps this up.
 
 | Archive | What |
 |---|---|
-| `lib/branding/instalacao.ts` | **new** — read, seed, memo with TTL, fallback status |
+| `lib/branding/installation.ts` | **new** — read, seed, memo with TTL, fallback status |
 | `lib/branding/resolve.ts` | `camadaDaInstalacao()` next to `camadaDoAmbiente()` — the resolver was **extended**, not rewritten |
 | `app/layout.tsx` | stack `[banco, env]`; `generateMetadata` became `async` and reads the resolved mark |
 | `app/actions/settings/updateBranding.ts` | **nova** server action (gate `is_platform_admin`) |
@@ -839,7 +839,7 @@ it's assertion by construction, with the source test guarding the selector.
 
 ## Phase 4 — DELIVER (`a6acb9f1`): the brand reaches those who do not have a GIFT
 
-The seam is `lib/branding/saida.ts`: `marcaDaSaida(orgId | null)` returns **a hex and a front
+The seam is `lib/branding/exit.ts`: `marcaDaSaida(orgId | null)` returns **a hex and a front
 readable**, theme **clear always** (email has no theme, and `prefers-color-scheme` inside
 email is unreliable). The floor is **imported** from `regua-do-produto.ts`, never constant
 new — would be the fourth copy of a hex of the product. Contract: **never launches**, because whoever calls
@@ -910,7 +910,7 @@ Ruler: `docs/doctrine/living-system.md`. An answer that does not name a concrete
 
 | # | Question | Answer, with the artifact |
 |---|---|---|
-| 1 | **Who feeds me?** | `hostgator-setup-kit/install.sh:1365-1379` writes the mark to `.env` → `sementeDoAmbiente()` (`lib/branding/instalacao.ts`) sows `public.platform_branding` on the first reading. And the human hand, through two screens: `app/admin/(protected)/marca/_form.tsx` (installation) and `app/app/settings/marca/_form.tsx` (organization) |
+| 1 | **Who feeds me?** | `hostgator-setup-kit/install.sh:1365-1379` writes the mark to `.env` → `sementeDoAmbiente()` (`lib/branding/installation.ts`) sows `public.platform_branding` on the first reading. And the human hand, through two screens: `app/admin/(protected)/marca/_form.tsx` (installation) and `app/app/settings/marca/_form.tsx` (organization) |
 | 2 | **Who do I feed?** | `app/layout.tsx` (`<EstiloDaMarca/>` + `generateMetadata`), `app/app/layout.tsx` (`<EstiloDaMarcaDaOrganizacao/>`), `app/icon.tsx`, and via `marcaDaSaida()`: `lib/email/templates/invite.ts`, `lib/lgpd/email-delivery.ts`, `lib/lgpd/sla-alarm.ts`, `app/actions/auth/enrollMfa.ts` (`issuer`), `lib/email/resend.ts` (sender name). Out of process: `hostgator-setup-kit/brand-emails.sh` → GoTrue |
 | 3 | **What activity/log do I output?** | `audit("platform_branding.updated")` in `app/actions/settings/updateBranding.ts:123` and `audit("org.branding_updated")` in `app/actions/settings/updateOrganizationBranding.ts:155` — both in `api_audit_log`, and **both present in both code lists** (`lib/audit/actions.ts` and `components/admin/audit/action-codes.ts`). Plus `registrarEstadoDaMarca()`, which writes `fallback_at`/`fallback_reason` to the table itself, and `logger.warn` structured when the color is declined. **There is no `event_log` on purpose:** no handler would consume the type (anti-pattern #3 — event without consumer) |
 | 4 | **Where do I appear on screen?** | `/admin/marca` (recorded value + `TiraDeTons` with the derived tones + the gradient state in Portuguese), `/app/settings/marca`, `/admin/audit` (the two actions), the browser tab (title + icon), the sidebar and the body of each email |

@@ -1,4 +1,4 @@
-import { SIWC_HOST_KEY, newSiwcHostId } from "@/lib/ai/points/pkce-da-assinatura";
+import { SIWC_HOST_KEY, newSiwcHostId } from "@/lib/ai/points/subscription-pkce";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
 type Admin = ReturnType<typeof createAdminClient>;

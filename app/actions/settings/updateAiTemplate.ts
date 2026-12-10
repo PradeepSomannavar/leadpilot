@@ -4,10 +4,10 @@ import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import type { TemplateSummary } from "@/lib/ai/molde-de-ia";
+import type { TemplateSummary } from "@/lib/ai/ai-template";
 import { audit } from "@/lib/audit";
-import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
-import type { AdminWriteRejection } from "@/lib/auth/recusa-de-escrita-de-admin";
+import { requireAdminWriteOrReject } from "@/lib/auth/adminOuRejectionWrite";
+import type { AdminWriteRejection } from "@/lib/auth/admin-write-rejection";
 import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { isOperating } from "@/lib/organization/operante";
 import { saveAiTemplate, readAiTemplate, databaseTemplateSummary } from "@/lib/installation/molde-de-ia-servidor";

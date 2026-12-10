@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { detectClinicalClaim, renderClinicalClaimVeto } from './afirmacao-clinica';
+import { detectClinicalClaim, renderClinicalClaimVeto } from './claim-clinic';
 
 const slash: Array<[string, string]> = [
   ['diagnostico', 'Pelo que você descreveu, você tem uma micose de unha.'],

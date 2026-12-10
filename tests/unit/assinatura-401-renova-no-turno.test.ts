@@ -8,8 +8,8 @@ import {
   readCodexLoginRenewingIfDue,
   renewSubscriptionOnTurn,
 } from "@/lib/ai/credentials/login-codex";
-import { callWithSingleRetryOn401 } from "@/lib/ai/points/renovacao-da-assinatura";
-import { syncSubscriptionNotice } from "@/lib/ai/credentials/aviso-da-assinatura";
+import { callWithSingleRetryOn401 } from "@/lib/ai/points/subscription-renewal";
+import { syncSubscriptionNotice } from "@/lib/ai/credentials/subscription-notice";
 
 vi.mock("ai", () => ({
   generateText: vi.fn(),
@@ -19,7 +19,7 @@ vi.mock("ai", () => ({
   tool: (t: unknown) => t,
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({})) }));
-vi.mock("@/lib/ai/credentials/aviso-da-assinatura", () => ({
+vi.mock("@/lib/ai/credentials/subscription-notice", () => ({
   syncSubscriptionNotice: vi.fn(async () => "aberto"),
 }));
 vi.mock("@/lib/ai/credentials/login-codex", () => ({

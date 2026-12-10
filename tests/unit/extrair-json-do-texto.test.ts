@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { parseIntentVerdict } from "@/lib/agent-engine/agent/intent-classifier";
 import type { RouterMember } from "@/lib/agent-engine/agent/router-config";
-import { extractJsonFromText } from "@/lib/agent-engine/text/extrair-json-do-texto";
+import { extractJsonFromText } from "@/lib/agent-engine/text/extract-text-json";
 
 const MEMBERS: RouterMember[] = [
   { intentName: "vendas", intentDescription: "quer comprar", agentId: "a-1", examples: [] },

@@ -6,7 +6,7 @@ import { signOut } from "@/app/actions/auth/signOut";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { requireMfaProof, activeOrganizationWithoutGate, requireAuth } from "@/lib/auth/server";
-import { supportEmail } from "@/lib/branding/saida";
+import { supportEmail } from "@/lib/branding/exit";
 import {
   SUBSCRIPTION_SIGNUP_PATH, readSubscriptionSignupIntent, canContinueSubscriptionSignup, firstPaymentPending,
 } from "@/lib/billing/contratacao";

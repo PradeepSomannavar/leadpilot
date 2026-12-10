@@ -1,4 +1,4 @@
-import { sniffType as farejarLogo, type LogoType } from "@/lib/branding/logo-arquivo";
+import { sniffType as farejarLogo, type LogoType } from "@/lib/branding/logo-file";
 
 export const MEDIA_BUCKET = "whatsapp-media";
 

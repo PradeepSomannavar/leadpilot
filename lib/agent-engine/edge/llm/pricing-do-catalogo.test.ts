@@ -11,7 +11,7 @@ import {
   costWithInstallationPrice,
   modelCostOutsideEngine,
   installationPrice,
-} from "./pricing-do-catalogo";
+} from "./catalog-pricing";
 
 
 const USAGE: TokenUsage = {

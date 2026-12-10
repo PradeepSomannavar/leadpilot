@@ -13,13 +13,13 @@ import {
   buildAuthorizationUrl,
   renewWithRefreshToken,
   exchangeCodeForTokens,
-} from "@/lib/ai/points/pkce-da-assinatura";
+} from "@/lib/ai/points/subscription-pkce";
 import {
   RENEWAL_WINDOW_MS,
   callWithSingleRetryOn401,
   isRenewalDueSoon,
   renewIfDue,
-} from "@/lib/ai/points/renovacao-da-assinatura";
+} from "@/lib/ai/points/subscription-renewal";
 
 
 function answer(status: number, body: unknown): Response {

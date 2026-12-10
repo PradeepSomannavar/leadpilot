@@ -9,8 +9,8 @@ import {
   emptyStep,
   removeStep,
   validateSteps,
-} from "./arvore";
-import { sampleCadence } from "./exemplos";
+} from "./tree";
+import { sampleCadence } from "./examples";
 import type { Step } from "./tipos";
 
 const email = (id: string): Step => ({ id, tipo: "email", assunto: "a", corpo: "b", mesmaConversa: false });

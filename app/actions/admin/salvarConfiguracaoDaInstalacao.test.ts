@@ -4,7 +4,7 @@ const deps = vi.hoisted(() => ({ gravar: vi.fn(), voltar: vi.fn(), audit: vi.fn(
 
 // The action goes through `requireAdminWriteOrReject` (admin-escrita-exige-scope-full guard, rule D:
 // a "use server" file does not call `requirePlatformAdminEscrita` directly).
-vi.mock("@/lib/auth/escritaDeAdminOuRecusa", () => ({
+vi.mock("@/lib/auth/adminOuRejectionWrite", () => ({
   requireAdminWriteOrReject: async () => ({ ok: true, ctx: { user: { id: "dono" } } }),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));

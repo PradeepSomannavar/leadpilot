@@ -11,7 +11,7 @@ const { extrairMock: extractMock, ErroDeExtracaoFalsa: FakeExtractionError } = v
   return { extrairMock: vi.fn(), ErroDeExtracaoFalsa: FakeExtractionError };
 });
 
-vi.mock("@/lib/ai/rag/ingest/documento", () => ({
+vi.mock("@/lib/ai/rag/ingest/document", () => ({
   KNOWLEDGE_BUCKET: "ai-policy",
   ExtractionError: FakeExtractionError,
   extractFileText: extractMock,

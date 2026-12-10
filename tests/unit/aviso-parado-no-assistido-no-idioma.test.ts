@@ -2,7 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { notifyPausedActions, notifyPausedSequence } from "@/lib/automation/parada-no-assistido";
+import { notifyPausedActions, notifyPausedSequence } from "@/lib/automation/assisted-stop";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const inserted: Record<string, unknown>[] = [];

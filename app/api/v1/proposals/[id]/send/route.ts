@@ -5,7 +5,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { deferUntilWindowOpens } from "@/lib/automation/janela-do-canal";
+import { deferUntilWindowOpens } from "@/lib/automation/channel-window";
 import { checkDailyLimit, spaceOutSend } from "@/lib/automation/throttle";
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import { allocateNumber } from "@/lib/proposals/numeracao";

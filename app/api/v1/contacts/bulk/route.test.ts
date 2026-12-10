@@ -191,7 +191,7 @@ vi.mock("@/lib/legal/perfil-do-pais", () => ({
   // Without the constant in the fake, the batch's PATCH fails before writing.
   DEFAULT_COUNTRY: "BR",
 }));
-vi.mock("@/lib/customer-service/origem", () => ({ observeServiceOrigin: vi.fn(async () => null) }));
+vi.mock("@/lib/customer-service/source", () => ({ observeServiceOrigin: vi.fn(async () => null) }));
 
 let state: State;
 

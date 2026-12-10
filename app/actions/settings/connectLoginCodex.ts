@@ -6,11 +6,11 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 import { z } from "zod";
 
 import { disconnectCodexLogin, saveCodexLogin, readCodexLogin } from "@/lib/ai/credentials/login-codex";
-import { closeSubscriptionNotice } from "@/lib/ai/credentials/aviso-da-assinatura";
+import { closeSubscriptionNotice } from "@/lib/ai/credentials/subscription-notice";
 import {
   SubscriptionModelListError,
   listSubscriptionModels,
-} from "@/lib/ai/catalog/modelos-da-assinatura";
+} from "@/lib/ai/catalog/subscription-templates";
 import { logger } from "@/lib/logger";
 import { readOrCreateSiwcHostId } from "@/lib/ai/credentials/host-siwc";
 import {
@@ -18,10 +18,10 @@ import {
   JWKS_ENDPOINT,
   readPastedCallback,
   exchangeCodeForTokens,
-} from "@/lib/ai/points/pkce-da-assinatura";
+} from "@/lib/ai/points/subscription-pkce";
 import { verifyState } from "@/lib/calendar/google/state";
 import { audit } from "@/lib/audit";
-import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
+import { canManageCompany } from "@/lib/auth/can-administer-company";
 import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
 import { env } from "@/lib/env";
 import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";

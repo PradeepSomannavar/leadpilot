@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { organizationBrandingFromSettings } from "@/lib/branding/organizacao";
+import { organizationBrandingFromSettings } from "@/lib/branding/organization";
 import { layerLogo } from "@/lib/branding/logo";
 
 export interface OrganizationBrandForPdf {

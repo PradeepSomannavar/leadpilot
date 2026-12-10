@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasNewCatalogVersion } from "./versao-nova-catalogo";
+import { hasNewCatalogVersion } from "./new-version-catalog";
 
 describe("temVersaoNovaNoCatalogo", () => {
   it("cópia da versão atual do catálogo não é avisada", () => {

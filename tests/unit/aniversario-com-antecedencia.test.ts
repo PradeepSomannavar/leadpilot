@@ -9,7 +9,7 @@ import {
   targetBirthdays,
   birthdayYear,
   birthdayConfig,
-} from "@/lib/automation/aniversario-do-contato";
+} from "@/lib/automation/contact-birthday";
 import { env } from "@/lib/env";
 import { EXPECTED_ENTITY_BY_TRIGGER } from "@/lib/schemas/webhooks";
 

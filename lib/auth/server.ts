@@ -17,12 +17,12 @@ import {
   userTag,
   cookieSession,
   type SessionFromCookies,
-} from "@/lib/auth/cache-curto";
+} from "@/lib/auth/short-lived-cache";
 import { cookies, headers } from "next/headers";
-import { isActingWithPlatformAuthority } from "@/lib/auth/poder-de-plataforma";
+import { isActingWithPlatformAuthority } from "@/lib/auth/platform-power";
 import { redirect } from "next/navigation";
 import { safeNext } from "@/lib/auth/safe-next";
-import { hasPendingTemporaryPassword } from "@/lib/auth/senha-provisoria";
+import { hasPendingTemporaryPassword } from "@/lib/auth/temporary-password";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -32,7 +32,7 @@ import {
   companyPolicy,
   type MfaRequirement,
   type MinimumMfaRole,
-} from "@/lib/auth/politica-mfa";
+} from "@/lib/auth/mfa-policy";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { OPERATING_STATUS, isOperating } from "@/lib/organization/operante";
 import type { AuthUser, Role, UserOrgMembership, ActiveOrg } from "./types";

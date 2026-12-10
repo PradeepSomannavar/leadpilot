@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDollarsPerMillion } from "./preco-do-modelo";
+import { formatDollarsPerMillion } from "./template-price";
 
 
 const plan = (s: string | null) => s?.replace(/ /g, " ") ?? null;

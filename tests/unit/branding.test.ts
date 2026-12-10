@@ -671,12 +671,12 @@ const HOSTS_DECLARED: Record<string, EntryOfHost> = {
   "auth.openai.com": {
     categoria: "FORNECEDOR",
     motivo:
-      "endpoint de autorização OAuth da OpenAI usado pelo login por PKCE da assinatura (`lib/ai/points/pkce-da-assinatura.ts`): é onde o fluxo troca o code pelo token e renova o acesso. É o destino do request, iniciado pelo próprio usuário na tela de Sistema — trocar pelo domínio do revendedor faria o login não chegar a lugar nenhum.",
+      "endpoint de autorização OAuth da OpenAI usado pelo login por PKCE da assinatura (`lib/ai/points/subscription-pkce.ts`): é onde o fluxo troca o code pelo token e renova o acesso. É o destino do request, iniciado pelo próprio usuário na tela de Sistema — trocar pelo domínio do revendedor faria o login não chegar a lugar nenhum.",
   },
   "api.typesafe.ai": {
     categoria: "FORNECEDOR",
     motivo:
-      "endpoint do System One (`lib/ai/decision/cliente.ts`) — o modelo que devolve decisão tipada em vez de texto, usado hoje no medidor de clima da conversa e na validação da chave dele (`GET /v1/models`, em lib/ai/provider-validators.ts). É o destino do request, com a chave da PRÓPRIA organização: trocar pelo domínio do revendedor faria a chamada não chegar a lugar nenhum. Mesma razão das outras entradas de FORNECEDOR, e vale registrar que a allowlist de egress deriva DESTA base (`baseDaApiDoJev()`), então esconder o nome aqui quebraria também a contenção de saída.",
+      "endpoint do System One (`lib/ai/decision/customer.ts`) — o modelo que devolve decisão tipada em vez de texto, usado hoje no medidor de clima da conversa e na validação da chave dele (`GET /v1/models`, em lib/ai/provider-validators.ts). É o destino do request, com a chave da PRÓPRIA organização: trocar pelo domínio do revendedor faria a chamada não chegar a lugar nenhum. Mesma razão das outras entradas de FORNECEDOR, e vale registrar que a allowlist de egress deriva DESTA base (`baseDaApiDoJev()`), então esconder o nome aqui quebraria também a contenção de saída.",
   },
   "api.anthropic.com": {
     categoria: "FORNECEDOR",
@@ -790,27 +790,27 @@ const HOSTS_DECLARED: Record<string, EntryOfHost> = {
   "elevenlabs.io": {
     categoria: "CONSOLE",
     motivo:
-      "painel onde o usuário gera a PRÓPRIA chave do ElevenLabs (`ondePegarAChave` de PROVEDORES_DE_SERVICO em lib/ai/points/provedores-de-servico.ts). Endereço do fornecedor, não nosso.",
+      "painel onde o usuário gera a PRÓPRIA chave do ElevenLabs (`ondePegarAChave` de PROVEDORES_DE_SERVICO em lib/ai/points/service-providers.ts). Endereço do fornecedor, não nosso.",
   },
   "console.typesafe.ai": {
     categoria: "CONSOLE",
     motivo:
-      "painel onde o usuário gera a PRÓPRIA chave do Jev (`ondePegarAChave` de PROVEDORES_DE_DECISAO em lib/ai/points/provedores.ts). Endereço do fornecedor, não nosso.",
+      "painel onde o usuário gera a PRÓPRIA chave do Jev (`ondePegarAChave` de PROVEDORES_DE_DECISAO em lib/ai/points/providers.ts). Endereço do fornecedor, não nosso.",
   },
   "platform.deepseek.com": {
     categoria: "CONSOLE",
     motivo:
-      "painel onde o usuário gera a PRÓPRIA chave da DeepSeek (`ondePegarAChave` em lib/ai/points/provedores.ts). Endereço do fornecedor, não nosso.",
+      "painel onde o usuário gera a PRÓPRIA chave da DeepSeek (`ondePegarAChave` em lib/ai/points/providers.ts). Endereço do fornecedor, não nosso.",
   },
   "cdn.deepseek.com": {
     categoria: "CONSOLE",
     motivo:
-      "documento do fornecedor: é a política de privacidade da DeepSeek que `fonteDoPais` (lib/ai/points/provedores.ts) cita como prova do país de processamento. A tela (`OndeOTextoEProcessado.tsx`) só monta o link com a URL deste catálogo — o produto NUNCA busca o host, quem abre é a pessoa que quer ler a fonte. Endereço do fornecedor, não nosso: trocar pelo domínio do revendedor faria o link não provar nada.",
+      "documento do fornecedor: é a política de privacidade da DeepSeek que `fonteDoPais` (lib/ai/points/providers.ts) cita como prova do país de processamento. A tela (`OndeOTextoEProcessado.tsx`) só monta o link com a URL deste catálogo — o produto NUNCA busca o host, quem abre é a pessoa que quer ler a fonte. Endereço do fornecedor, não nosso: trocar pelo domínio do revendedor faria o link não provar nada.",
   },
   "app.requesty.ai": {
     categoria: "CONSOLE",
     motivo:
-      "painel onde o usuário gera a PRÓPRIA chave da Requesty (`ondePegarAChave` em lib/ai/points/provedores.ts). Endereço do fornecedor, não nosso.",
+      "painel onde o usuário gera a PRÓPRIA chave da Requesty (`ondePegarAChave` em lib/ai/points/providers.ts). Endereço do fornecedor, não nosso.",
   },
   "myaccount.google.com": {
     categoria: "CONSOLE",

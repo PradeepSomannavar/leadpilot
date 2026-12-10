@@ -8,7 +8,7 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { isMfaOutstanding } from "@/lib/auth/server";
-import { outputBranding } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/exit";
 import {
   OneClickConnectionError,
   completeOneClickConnection,

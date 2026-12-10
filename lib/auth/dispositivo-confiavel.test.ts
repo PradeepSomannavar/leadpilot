@@ -48,7 +48,7 @@ import {
   COOKIE_DISPOSITIVO_CONFIAVEL,
   trustThisDevice,
   recognizeTrustedDevice,
-} from "./dispositivo-confiavel";
+} from "./device-trusted";
 
 const jwtWith = (payload: object) => `h.${Buffer.from(JSON.stringify(payload)).toString("base64url")}.s`;
 

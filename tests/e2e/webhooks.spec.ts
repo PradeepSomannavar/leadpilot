@@ -6,7 +6,7 @@ import * as path from "node:path";
 
 import { waitForRevealOnLoads, test, expect, type Page, type Locator } from "./helpers/test";
 import { loadEnvLocal, testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
-import { resultForReceipt } from "../../lib/automation/resultado-para-recibo";
+import { resultForReceipt } from "../../lib/automation/result-for-receipt";
 import { pipelineSlug } from "../../lib/pipelines/pipeline-editing";
 
 const APP_URL = `http://localhost:${process.env.E2E_PORT ?? "3001"}`;

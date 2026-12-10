@@ -6,7 +6,7 @@ import type { ToolSet } from '../edge/llm/run-model-call';
 import type { LeadContext, LeadContextResult } from '../edge/crm/get-lead-context';
 import type { PublishedAgentConfig } from './agent-config';
 import type { LeadCheckpointRow } from './inbound-turn';
-import type { TracedTool } from './traco-do-turno';
+import type { TracedTool } from './turn-trace';
 import { agentCalendarTools, hasCalendarTool } from './inbound-turn';
 import {
   BEFORE_SEND_GATES,
@@ -32,9 +32,9 @@ import { isRemoteRead } from '@/lib/mcp/external-server/leitura-remota';
 import type { Logger } from '../obs/logger';
 import type { Citation } from '@/lib/ai/citations/types';
 import type { PreparedPhotos, PreparedMedia } from './product-photos';
-import type { MaterialAttachment, PreparedMaterial } from './materiais-da-empresa';
+import type { MaterialAttachment, PreparedMaterial } from './company-materials';
 import { urlImageFormat } from './image-by-url';
-import { countPayloadTokens } from '@/lib/ai/estimativa-de-tokens';
+import { countPayloadTokens } from '@/lib/ai/token-estimate';
 import { renderNotesIndexBlock } from './lead-notes';
 
 export interface TurnPreview {

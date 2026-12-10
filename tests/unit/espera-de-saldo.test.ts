@@ -13,7 +13,7 @@ import {
   waitInterval,
   hasNothingLeftToReplyTo,
   isProviderOutOfCredit,
-} from "@/lib/agent-engine/queue/espera-de-saldo";
+} from "@/lib/agent-engine/queue/credit-wait";
 import type { JobRow } from "@/lib/agent-engine/queue/queue";
 
 const ANTHROPIC =

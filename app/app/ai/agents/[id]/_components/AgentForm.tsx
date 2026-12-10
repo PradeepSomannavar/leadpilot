@@ -24,20 +24,20 @@ import { useT } from "@/hooks/i18n/useT";
 import Link from "next/link";
 
 import { TOOLS_PER_AGENT_CAP } from "@/lib/mcp/tools/selecao-por-pacote";
-import { SUBSCRIPTION_PROVIDER, CONVERSATION_PROVIDERS } from "@/lib/ai/points/provedores";
+import { SUBSCRIPTION_PROVIDER, CONVERSATION_PROVIDERS } from "@/lib/ai/points/providers";
 
 import { ModelPicker, useModelMeta } from "./ModelPicker";
 import { INSTALLATION_KEY, CredentialPicker, STATUS_LABEL, findCredential } from "./CredentialPicker";
 import { channelStateLabel } from "@/lib/channels/estado";
-import { decideTestModeNotice } from "@/lib/ai/eligibility/aviso-do-modo-de-teste";
+import { decideTestModeNotice } from "@/lib/ai/eligibility/test-mode-notice";
 import { TestModeNotice } from "./TestModeNotice";
-import { publicationBlock } from "@/lib/ai/agents/bloqueio-de-publicacao";
-import { sameDraft } from "@/lib/ai/agents/mesmo-rascunho";
+import { publicationBlock } from "@/lib/ai/agents/publication-block";
+import { sameDraft } from "@/lib/ai/agents/same-draft";
 import {
   AGENT_NAME_IN_USE_CODE,
   AGENT_NAME_IN_USE,
   DRAFT_SAVED_NAME_UNCHANGED,
-} from "@/lib/ai/agents/nome-repetido";
+} from "@/lib/ai/agents/name-repeated";
 import { ToolPicker, useToolCatalog } from "./ToolPicker";
 import { ArrivalScroll, type ScrollArrival } from "@/lib/ui/rolagem-de-chegada";
 import { TriggerEditor, type TriggerValue } from "./TriggerEditor";
@@ -53,7 +53,7 @@ import { OperatorPanel } from "./OperatorDashboard";
 import { SecurityPanel } from "./SecurityDashboard";
 import { AgentKnowledgeBases, type CollectionMaterial } from "./BasesAgent";
 import { AgentSkills } from "./SkillsAgent";
-import type { AvailableSkill } from "@/lib/ai/skills/skills-do-agente";
+import type { AvailableSkill } from "@/lib/ai/skills/skills-agent";
 import { AgentPipelines, type CoverageByPipeline } from "./PipelinesAgent";
 import { PublishConfirmDialog } from "./PublishConfirmDialog";
 import { MobileCommands } from "./MobileCommands";
@@ -135,7 +135,7 @@ interface EditProps extends BaseProps {
   published: AgentVersionRow | null;
   /**
    * The version used to hydrate the form: current draft > published >
-   * most recent existing version. Decided in `lib/ai/agents/versoes-da-tela.ts`.
+   * most recent existing version. Decided in `lib/ai/agents/screen-versions.ts`.
    */
   base?: AgentVersionRow | null;
   /** Draft older than the published version — shown as a warning, never opened. */

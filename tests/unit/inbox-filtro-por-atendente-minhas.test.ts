@@ -37,7 +37,7 @@ vi.mock("@/lib/auth/require-role", () => ({
   apiActiveOrganization: async () => ({ ok: true, org: { orgId: ORG, role: "manager" } }),
 }));
 vi.mock("@/lib/channels/desativado", () => ({ disabledChannelIds: async () => [] }));
-vi.mock("@/lib/ai/agents/org-tem-automatico", () => ({ orgHasAutomation: async () => false }));
+vi.mock("@/lib/ai/agents/org-automatic-has", () => ({ orgHasAutomation: async () => false }));
 vi.mock("@/app/api/v1/conversations/_handler", () => ({ personalContactIds: async () => [] }));
 
 const { GET } = await import("@/app/api/v1/conversations/counts/route");

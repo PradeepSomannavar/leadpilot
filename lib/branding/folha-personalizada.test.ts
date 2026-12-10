@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({ warn: vi.fn(), validacao: vi.fn(), validacaoEs
 vi.mock("@/lib/logger", () => ({ logger: { warn: mocks.warn } }));
 
 function mock(light: unknown, dark: unknown = { css: null, erro: null }) {
-  vi.doMock("@/lib/branding/css-personalizado", () => ({
+  vi.doMock("@/lib/branding/custom-css", () => ({
     installationCssValidation:
       light instanceof Error
         ? mocks.validacao.mockRejectedValue(light)
@@ -20,14 +20,14 @@ function mock(light: unknown, dark: unknown = { css: null, erro: null }) {
 
 beforeEach(() => {
   vi.resetModules();
-  vi.doUnmock("@/lib/branding/css-personalizado");
+  vi.doUnmock("@/lib/branding/custom-css");
   mocks.warn.mockReset();
   mocks.validacao.mockReset();
   mocks.validacaoEscura.mockReset();
 });
 
 async function stylesheet(disabled = false) {
-  const { installationCustomStylesheet: installationCustomStylesheet } = await import("./folha-personalizada");
+  const { installationCustomStylesheet: installationCustomStylesheet } = await import("./custom-stylesheet");
   return installationCustomStylesheet(disabled);
 }
 
@@ -75,7 +75,7 @@ describe("custom stylesheet in the root layout", () => {
 
 
   it("validator load failure becomes no CSS with a warning, never an exception", async () => {
-    vi.doMock("@/lib/branding/css-personalizado", () => {
+    vi.doMock("@/lib/branding/custom-css", () => {
       throw new Error("Cannot find module 'postcss'");
     });
     expect(await stylesheet()).toBeNull();
@@ -93,7 +93,7 @@ describe("custom stylesheet in the root layout", () => {
 
 
   it("neither root layout nor this module imports the validator statically", () => {
-    for (const file of ["app/layout.tsx", "lib/branding/folha-personalizada.ts"]) {
+    for (const file of ["app/layout.tsx", "lib/branding/custom-stylesheet.ts"]) {
       expect(readFileSync(file, "utf8"), file).not.toMatch(
         /^import[^;]*["'](?:@\/lib\/branding|\.)\/css-personalizado["']/m,
       );

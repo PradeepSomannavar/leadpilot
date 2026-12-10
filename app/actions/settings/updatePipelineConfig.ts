@@ -9,11 +9,11 @@ import { audit } from "@/lib/audit";
 import { operatorResponse } from "@/lib/errors/para-operador";
 import { pipelineConfigPatchSchema, type PipelineConfigPatch } from "@/lib/schemas/settings";
 import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
-import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
+import { canManageCompany } from "@/lib/auth/can-administer-company";
 import {
   rulesLosingFieldMessage,
   dateRulesLosingField,
-} from "@/lib/automation/campo-do-gatilho-de-data";
+} from "@/lib/automation/field-of-date-trigger";
 
 export type UpdatePipelineConfigResult =
   { ok: true } | { ok: false; error: string; details?: unknown };

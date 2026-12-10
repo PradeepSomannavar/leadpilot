@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { wasAccessRevoked } from "@/lib/auth/vinculo-revogado";
+import { wasAccessRevoked } from "@/lib/auth/revoked-membership";
 import { createClient } from "@/lib/supabase/server";
 
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));

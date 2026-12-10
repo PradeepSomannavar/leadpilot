@@ -11,7 +11,7 @@ import type { runBeforeSend } from "@/lib/agent-engine/guardrails/before-send";
 import { deriveLgpdFromContact } from "@/lib/agent-engine/guardrails/lgpd/legal-basis";
 import { isLeadInHandoff } from "@/lib/agent-engine/agent/human-handoff";
 import { loadConversationAgentConfig } from "@/lib/agent-engine/agent/agent-config";
-import { hasReplyBecomeStale } from "@/lib/agent-engine/agent/turno-ja-respondido";
+import { hasReplyBecomeStale } from "@/lib/agent-engine/agent/turn-ja-answered";
 import type { Logger } from "@/lib/agent-engine/obs/logger";
 import { claimOfJob } from "@/lib/agent-engine/queue/claim";
 import { cancelJob, rescheduleJob, type JobRow } from "@/lib/agent-engine/queue/queue";

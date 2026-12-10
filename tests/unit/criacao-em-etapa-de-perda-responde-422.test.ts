@@ -32,7 +32,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({ rpc: async () => ({ error: null }) }),
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-vi.mock("@/lib/customer-service/origem", () => ({ observeServiceOrigin: async () => "humano" }));
+vi.mock("@/lib/customer-service/source", () => ({ observeServiceOrigin: async () => "humano" }));
 
 import { createLeadHandler } from "@/app/api/v1/leads/_handler";
 import { lossReasonRejection } from "@/lib/leads/motivo-da-perda";

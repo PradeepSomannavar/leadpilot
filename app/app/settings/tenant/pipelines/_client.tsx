@@ -66,7 +66,7 @@ import {
   type ShowWhen,
   type VisibilityOperator,
 } from "@/lib/schemas/mostrar-quando";
-import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/go-to-mfa-challenge";
 import { CaretDown, CaretUp, DragHandle, Plus, Trash } from "@/lib/ui/icons";
 import { entradaDoInboxDeclarada } from "@/lib/leads/entrada-do-inbox";
 import { ArrivalScroll, type ScrollArrival } from "@/lib/ui/rolagem-de-chegada";

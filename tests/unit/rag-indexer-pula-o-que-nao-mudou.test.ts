@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { processRagIndexer } from "@/workers/rag-indexer";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { embedTexts } from "@/lib/ai/embed";
-import { UnreadableKnowledgeBaseFamilyError, resolveEmbeddingKey } from "@/lib/ai/embeddings/chave";
+import { UnreadableKnowledgeBaseFamilyError, resolveEmbeddingKey } from "@/lib/ai/embeddings/key";
 import { acquireDebounce } from "@/lib/ai/rag/debounce";
 import { computeContentHash } from "@/lib/ai/rag/chunker";
 import { createKnowledgeVersion } from "@/lib/ai/rag/version";
@@ -12,7 +12,7 @@ vi.mock("@/lib/ai/embed", () => ({
   embedTexts: vi.fn(),
   MissingEmbeddingKeyError: class WithoutKeyOfEmbeddingError extends Error {},
 }));
-vi.mock("@/lib/ai/embeddings/chave", () => ({
+vi.mock("@/lib/ai/embeddings/key", () => ({
   resolveEmbeddingKey: vi.fn(),
   UnreadableKnowledgeBaseFamilyError: class FamilyOfBaseIlegivelError extends Error {},
 
@@ -20,7 +20,7 @@ vi.mock("@/lib/ai/embeddings/chave", () => ({
     provider === "google" ? "google/gemini-embedding-001" : "openai/text-embedding-3-small",
 }));
 vi.mock("@/lib/ai/rag/debounce", () => ({ acquireDebounce: vi.fn() }));
-vi.mock("@/lib/ai/rag/ingest/documento", () => ({
+vi.mock("@/lib/ai/rag/ingest/document", () => ({
   extractFileText: vi.fn(),
   ExtractionError: class ErrorExtraction extends Error {},
 }));

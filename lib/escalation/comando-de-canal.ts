@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { resolveConversationAgent, type AgentCandidate } from "@/lib/ai/agents/agente-da-conversa";
+import { resolveConversationAgent, type AgentCandidate } from "@/lib/ai/agents/agent-of-the-conversation";
 import { logger } from "@/lib/logger";
 
 export type ChannelControl = "on" | "off";

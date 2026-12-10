@@ -11,11 +11,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
-import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/go-to-mfa-challenge";
 import {
   WRITE_REJECTION_MESSAGE,
   isWriteRejection,
-} from "@/lib/auth/recusa-de-escrita-de-admin";
+} from "@/lib/auth/admin-write-rejection";
 
 /**
  * The SIWC panel: sign-in link, paste field, notice, and account status

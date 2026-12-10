@@ -56,7 +56,7 @@ function supabaseFalse(): SupabaseClient {
 }
 
 const { AGENTS_USING_KNOWLEDGE_COLUMNS: COLUMNS_AGENTS_THAT_USE, listAgentsUsingKnowledge: listAgentsThatUse, buildAgentsUsingKnowledge: buildAgentsThatUse } =
-  await import("@/lib/ai/knowledge/agentes-que-usam");
+  await import("@/lib/ai/knowledge/agents-that-use");
 
 beforeEach(() => {
   errors.length = 0;

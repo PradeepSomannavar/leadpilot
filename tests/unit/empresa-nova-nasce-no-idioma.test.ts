@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { newCompanyProfile, signupHintsToStore } from "@/lib/auth/perfil-da-empresa-nova";
-import { googleReturnUrl } from "@/lib/auth/entrada-com-google";
+import { newCompanyProfile, signupHintsToStore } from "@/lib/auth/new-company-profile";
+import { googleReturnUrl } from "@/lib/auth/google-sign-in";
 import { SUPPORTED_CURRENCIES } from "@/lib/money";
 import { OFFERED_TIME_ZONES } from "@/lib/time/fusos";
 

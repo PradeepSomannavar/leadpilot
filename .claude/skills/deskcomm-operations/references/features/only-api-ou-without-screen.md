@@ -11,7 +11,7 @@ The menu and code take precedence over this file; to see subsequent changes, use
 | Maximum retention period of 36,500 days | 1.79.0 | Excessive values for the two webhook-file retention periods in `.env` no longer break cleanup; they are capped, with a log warning. | lib/retention/politica.ts:RETENCAO_TETO_DIAS |
 | AI data retention period | 1.77.0 | Seven AI tables are included in daily cleanup, with a configurable period set by an `.env` variable. | lib/env.ts:AI_TELEMETRY_RETENTION_DAYS |
 | External MCP server support | 1.77.0 | The agent can call tools from a registered external MCP server; there is no UI yet. | app/actions/settings/setServerExternalMcp.ts |
-| AI decision step via API | 1.74.0 | A step that lets the AI choose among rule options; there is no UI yet. | lib/automation/ai-decide-da-org.ts |
+| AI decision step via API | 1.74.0 | A step that lets the AI choose among rule options; there is no UI yet. | lib/automation/ai-org-decides.ts |
 | Configure an agent with a token | 1.74.0 | A new token permission allows editing, testing, publishing, and pausing the agent without opening the screen. (Organização → API Tokens) | /app/settings/api-tokens |
 | Pipeline analytics via API | 1.71.0 | The route returns conversion by stage, days to close, and wins versus losses by source. | app/api/v1/metrics/funil/route.ts |
 | Supabase CA in `.env` | 1.71.0 | You can specify the database CA in `.env`; diagnostics test TLS. | hostgator-setup-kit/healthcheck.sh:SUPABASE_SSL_ROOT_CERT |

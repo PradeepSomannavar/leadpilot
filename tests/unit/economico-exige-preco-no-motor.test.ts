@@ -7,7 +7,7 @@ import {
   type EconomyCatalogModel,
 } from "@/lib/ai/points/resolver";
 import { translate } from "@/lib/i18n/dicionario";
-import { decideForSeam, clearEconomyCatalog } from "@/lib/agent-engine/edge/llm/binding-do-ponto";
+import { decideForSeam, clearEconomyCatalog } from "@/lib/agent-engine/edge/llm/point-binding";
 import { modelPrice, hasEnginePrice } from "@/lib/agent-engine/edge/llm/pricing";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));

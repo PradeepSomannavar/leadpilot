@@ -49,7 +49,7 @@ function adminWithInvitation(row: { revoked_at: string | null } | null) {
 async function apply(row: { revoked_at: string | null } | null) {
   const { createAdminClient } = await import("@/lib/supabase/admin");
   vi.mocked(createAdminClient).mockReturnValue(adminWithInvitation(row) as never);
-  const { applyInvitation: applyInvitation } = await import("@/lib/auth/aplicar-convite");
+  const { applyInvitation: applyInvitation } = await import("@/lib/auth/apply-invitation");
   return applyInvitation({ userId: USER_ID, payload: PAYLOAD });
 }
 
@@ -89,7 +89,7 @@ describe("aplicarConvite queries the ROW, not just the token", () => {
     admin.rpc = vi.fn(async () => ({ data: null, error: { code: "42501" } })) as never;
     vi.mocked(createAdminClient).mockReturnValue(admin as never);
 
-    const { applyInvitation: applyInvitation } = await import("@/lib/auth/aplicar-convite");
+    const { applyInvitation: applyInvitation } = await import("@/lib/auth/apply-invitation");
     expect(await applyInvitation({ userId: USER_ID, payload: PAYLOAD })).toEqual({
       ok: false,
       motivo: "invalid_or_expired",
@@ -105,7 +105,7 @@ describe("aplicarConvite queries the ROW, not just the token", () => {
     })) as never;
     vi.mocked(createAdminClient).mockReturnValue(admin as never);
 
-    const { applyInvitation: applyInvitation } = await import("@/lib/auth/aplicar-convite");
+    const { applyInvitation: applyInvitation } = await import("@/lib/auth/apply-invitation");
     expect(await applyInvitation({ userId: USER_ID, payload: PAYLOAD })).toEqual({
       ok: false,
       motivo: "limite_do_plano",

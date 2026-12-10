@@ -10405,7 +10405,7 @@ alter table public.agent_inbox_items
     -- viu nada, um pedido para falar com uma pessoa ou para parar de receber
     -- mensagens, e a empresa escolheu "Avisar a equipe". Um kind por pedido, e
     -- não `other`: a Central dá rótulo e destino por kind, e o `other` não leva
-    -- a uma conversa (lib/ai/inbox-destino.ts); e o aviso é um por CONVERSA e
+    -- a uma conversa (lib/ai/inbox-destination.ts); e o aviso é um por CONVERSA e
     -- pedido. O Jev só abre o aviso — quem passa a conversa é a regra de hoje
     -- ou uma pessoa, e quem bloqueia é só o STOP do próprio cliente. NESTA
     -- lista pelas razões de sempre (#159; a janela do `midia-nao-lida.test.ts`).
@@ -11501,7 +11501,7 @@ create trigger ai_purpose_bindings_updated_at
   for each row execute function public.fn_set_updated_at();
 
 comment on table public.ai_purpose_bindings is
-  'Migration 0126: qual provedor/credencial/modelo cada ponto do sistema que usa IA deve usar, por organização. O catálogo dos pontos vive em lib/ai/points/registro.ts e o par é vigiado por tests/unit/pontos-de-ia-completude.test.ts.';
+  'Migration 0126: qual provedor/credencial/modelo cada ponto do sistema que usa IA deve usar, por organização. O catálogo dos pontos vive em lib/ai/points/record.ts e o par é vigiado por tests/unit/pontos-de-ia-completude.test.ts.';
 
 
 
@@ -13475,7 +13475,7 @@ as $$
 $$;
 
 comment on function public.fn_gasto_de_ia_do_mes(uuid) is
-  'Gasto de IA da organização no mês corrente, em centavos de DÓLAR (llm_calls.cost_cents vem de pricing.ts, que calcula em USD). É a ÚNICA definição de gasto do produto: o gate a chama dentro de SQL_ORCAMENTO (lib/agent-engine/edge/llm/orcamento.ts), a tela a chama por RPC e o painel de saúde por tenant a chama. O dashboard de plataforma (app/api/v1/admin/dashboard/kpis) AINDA lê ai_budgets.current_month_consumed_cents, um contador acumulado que nada zera, e por isso pode divergir — a divergência está declarada naquele arquivo e o alerta de lá nunca é critical. Query inline de sum(cost_cents) em outro lugar é uma segunda régua, e a segunda régua sempre diverge — vigiado por tests/unit/orcamento-uma-regua-de-gasto.test.ts. security invoker: recebe a organização por argumento e não valida membership, então definer aqui seria leitura cross-tenant.';
+  'Gasto de IA da organização no mês corrente, em centavos de DÓLAR (llm_calls.cost_cents vem de pricing.ts, que calcula em USD). É a ÚNICA definição de gasto do produto: o gate a chama dentro de SQL_ORCAMENTO (lib/agent-engine/edge/llm/budget.ts), a tela a chama por RPC e o painel de saúde por tenant a chama. O dashboard de plataforma (app/api/v1/admin/dashboard/kpis) AINDA lê ai_budgets.current_month_consumed_cents, um contador acumulado que nada zera, e por isso pode divergir — a divergência está declarada naquele arquivo e o alerta de lá nunca é critical. Query inline de sum(cost_cents) em outro lugar é uma segunda régua, e a segunda régua sempre diverge — vigiado por tests/unit/orcamento-uma-regua-de-gasto.test.ts. security invoker: recebe a organização por argumento e não valida membership, então definer aqui seria leitura cross-tenant.';
 
 revoke execute on function public.fn_gasto_de_ia_do_mes(uuid)
   from public, anon, authenticated;
@@ -14921,7 +14921,7 @@ notify pgrst, 'reload schema';
 --   * caminho não-enumerável (`<prefixo>/<uuid v4>.<png|jpg>`);
 --   * `allowed_mime_types` é BACKSTOP, não a defesa — o Storage compara com o
 --     header que QUEM SOBE escolheu. Quem decide é o farejador de bytes em
---     `lib/branding/logo-arquivo.ts`.
+--     `lib/branding/logo-file.ts`.
 --
 -- Registrado em `docs/threat-model.md` ao lado da linha de `whatsapp-media`.
 --
@@ -15100,7 +15100,7 @@ alter table public.ai_budgets
 --
 -- `ai_budgets_enforcement_mode_check` É de vocabulário: um conjunto fechado com
 -- par em TypeScript (`ModoDeOrcamento`, em
--- `lib/agent-engine/edge/llm/orcamento.ts`), lido no caminho quente. Ele ESTÁ em
+-- `lib/agent-engine/edge/llm/budget.ts`), lido no caminho quente. Ele ESTÁ em
 -- `PARES`. Classificá-lo como domínio — o que este comentário e o MANIFEST
 -- fizeram — deixava a coluna fora do único gate que pega a classe: um valor novo
 -- entra num lado só, passa em typecheck/lint/unit, e aparece como 23514 em
@@ -16999,7 +16999,7 @@ update public.ai_knowledge_sources
  where source_type in ('policy', 'conversation', 'nuvemshop_catalog', 'catalog');
 
 comment on column public.ai_knowledge_sources.source_type is
-  'Vocabulário ABERTO (sem CHECK, precedente da 0127). A lista que a tela oferece vive em lib/ai/rag/tipos-de-fonte.ts: faq | documento | conversas | catalogo.';
+  'Vocabulário ABERTO (sem CHECK, precedente da 0127). A lista que a tela oferece vive em lib/ai/rag/source-types.ts: faq | documento | conversas | catalogo.';
 
 -- Nome vira identidade: batizar o que está sem nome e desempatar homônimos
 -- ANTES do índice único, senão o `update.sh` do clone morre aqui.
@@ -29605,7 +29605,7 @@ begin
   -- (`lib/ai/handoff/orchestrator.ts:339`) AND with `ref_kind='conversation'`
   -- (`lib/agent-engine/agent/inbound-turn.ts:4100`); `case_stale` is ALWAYS created
   -- with `ref_kind='agent_case'` (the cron route above, and the policy in
-  -- `lib/ai/inbox-destino.ts:38`). A predicate with only the first two branches
+  -- `lib/ai/inbox-destination.ts:38`). A predicate with only the first two branches
   -- matches ZERO stale-case notices — and matching zero rows is not an error: it is success
   -- with the text intact.
   --
@@ -30146,7 +30146,7 @@ begin
   -- (`lib/ai/handoff/orchestrator.ts:339`) AND with `ref_kind='conversation'`
   -- (`lib/agent-engine/agent/inbound-turn.ts:4100`); `case_stale` is ALWAYS created
   -- with `ref_kind='agent_case'` (the cron route above, and the policy in
-  -- `lib/ai/inbox-destino.ts:38`). A predicate with only the first two branches
+  -- `lib/ai/inbox-destination.ts:38`). A predicate with only the first two branches
   -- matches ZERO stale-case notices — and matching zero rows is not an error: it is success
   -- with the text intact.
   --
@@ -30851,7 +30851,7 @@ begin
   -- (`lib/ai/handoff/orchestrator.ts:339`) AND with `ref_kind='conversation'`
   -- (`lib/agent-engine/agent/inbound-turn.ts:4100`); `case_stale` is ALWAYS created
   -- with `ref_kind='agent_case'` (the cron route above, and the policy in
-  -- `lib/ai/inbox-destino.ts:38`). A predicate with only the first two branches
+  -- `lib/ai/inbox-destination.ts:38`). A predicate with only the first two branches
   -- matches ZERO stale-case notices — and matching zero rows is not an error: it is success
   -- with the text intact.
   --
@@ -31779,7 +31779,7 @@ begin
   -- (`lib/ai/handoff/orchestrator.ts:339`) AND with `ref_kind='conversation'`
   -- (`lib/agent-engine/agent/inbound-turn.ts:4100`); `case_stale` is ALWAYS created
   -- with `ref_kind='agent_case'` (the cron route above, and the policy in
-  -- `lib/ai/inbox-destino.ts:38`). A predicate with only the first two branches
+  -- `lib/ai/inbox-destination.ts:38`). A predicate with only the first two branches
   -- matches ZERO stale-case notices — and matching zero rows is not an error: it is success
   -- with the text intact.
   --
@@ -33373,7 +33373,7 @@ begin
   -- (`lib/ai/handoff/orchestrator.ts:339`) E com `ref_kind='conversation'`
   -- (`lib/agent-engine/agent/inbound-turn.ts:4100`); `case_stale` nasce SEMPRE
   -- com `ref_kind='agent_case'` (a rota do cron acima, e a política em
-  -- `lib/ai/inbox-destino.ts:38`). Um predicado com só os dois primeiros braços
+  -- `lib/ai/inbox-destination.ts:38`). Um predicado com só os dois primeiros braços
   -- casa ZERO avisos de caso parado — e casar zero linha não é erro: é sucesso
   -- com o texto intacto.
   --
@@ -35145,7 +35145,7 @@ begin
   -- (`lib/ai/handoff/orchestrator.ts:339`) E com `ref_kind='conversation'`
   -- (`lib/agent-engine/agent/inbound-turn.ts:4100`); `case_stale` nasce SEMPRE
   -- com `ref_kind='agent_case'` (a rota do cron acima, e a política em
-  -- `lib/ai/inbox-destino.ts:38`). Um predicado com só os dois primeiros braços
+  -- `lib/ai/inbox-destination.ts:38`). Um predicado com só os dois primeiros braços
   -- casa ZERO avisos de caso parado — e casar zero linha não é erro: é sucesso
   -- com o texto intacto.
   --
@@ -36115,7 +36115,7 @@ begin
   -- (`lib/ai/handoff/orchestrator.ts:339`) E com `ref_kind='conversation'`
   -- (`lib/agent-engine/agent/inbound-turn.ts:4100`); `case_stale` nasce SEMPRE
   -- com `ref_kind='agent_case'` (a rota do cron acima, e a política em
-  -- `lib/ai/inbox-destino.ts:38`). Um predicado com só os dois primeiros braços
+  -- `lib/ai/inbox-destination.ts:38`). Um predicado com só os dois primeiros braços
   -- casa ZERO avisos de caso parado — e casar zero linha não é erro: é sucesso
   -- com o texto intacto.
   --
@@ -37191,7 +37191,7 @@ grant all on public.campaign_channel_sessions to service_role;
 -- ═══ `agent_id` — quem atende quem responde ═══
 --
 -- A dívida estava DECLARADA no repo desde antes desta entrega, em
--- `lib/ai/eligibility/campanha.ts`: "encaminhar por campanha exige levar o
+-- `lib/ai/eligibility/campaign.ts`: "encaminhar por campanha exige levar o
 -- agent_id (…) e o resolve-turn-agent respeitá-lo — não feito nesta entrega".
 -- O schema de lá já aceitava `agent_id` e o ignorava.
 --
@@ -39619,7 +39619,7 @@ create trigger trg_apagar_rascunhos_ao_anonimizar
 create table if not exists public.jev_observacoes (
   id uuid primary key default gen_random_uuid(),
   organization_id uuid not null references public.organizations(id) on delete cascade,
-  -- `TAREFAS_DO_JEV` (lib/ai/decision/tarefas.ts). Vocabulário ABERTO, sem CHECK:
+  -- `TAREFAS_DO_JEV` (lib/ai/decision/tasks.ts). Vocabulário ABERTO, sem CHECK:
   -- cada tarefa nova seria uma migration só para caber aqui.
   tarefa text not null,
   -- O estado da tarefa quando o Jev respondeu. Desligada não pergunta nada.
@@ -41538,7 +41538,7 @@ begin
   -- (`lib/ai/handoff/orchestrator.ts:339`) E com `ref_kind='conversation'`
   -- (`lib/agent-engine/agent/inbound-turn.ts:4100`); `case_stale` nasce SEMPRE
   -- com `ref_kind='agent_case'` (a rota do cron acima, e a política em
-  -- `lib/ai/inbox-destino.ts:38`). Um predicado com só os dois primeiros braços
+  -- `lib/ai/inbox-destination.ts:38`). Um predicado com só os dois primeiros braços
   -- casa ZERO avisos de caso parado — e casar zero linha não é erro: é sucesso
   -- com o texto intacto.
   --
@@ -44589,7 +44589,7 @@ begin
     values (p_org, 'org_reativada', 'warn',
             'A conta foi reativada — há conversas para revisar',
             -- Só o fato: o que fazer é a orientação do aviso na tela
-            -- (lib/ai/inbox-destino.ts, org_reativada), que sabe das abas.
+            -- (lib/ai/inbox-destination.ts, org_reativada), que sabe das abas.
             case when v_conversas = 1
               then '1 conversa recebeu mensagem enquanto a conta estava suspensa.'
               else format('%s conversas receberam mensagem enquanto a conta estava suspensa.', v_conversas)
@@ -45513,7 +45513,7 @@ where body = '[mensagem anonimizada]'
 --    precedente é o `agent_inbox_routing_unique` do `routing_unassigned`. Com o
 --    status fora do índice, o "Reabrir" nunca encontra um segundo aberto, e o
 --    pedido novo sobre o mesmo aviso o REABRE em vez de abrir outro (o gravador,
---    lib/ai/decision/pedidos.ts, faz o insert e trata o 23505). A busca antes da
+--    lib/ai/decision/requests.ts, faz o insert e trata o 23505). A busca antes da
 --    escrita, que havia antes, deixava dois drenos simultâneos abrirem dois.
 --    Antes do índice, os repetidos saem (fica o aberto, e o mais novo): só o
 --    banco de quem rodou este PR antes do conserto os tem, mas o `update.sh`
@@ -48538,7 +48538,7 @@ begin
               else 'A conta foi reativada — há agendamentos e follow-ups para revisar'
             end,
             -- Só o fato: o que fazer é a orientação do aviso na tela
-            -- (lib/ai/inbox-destino.ts, org_reativada), que sabe das abas.
+            -- (lib/ai/inbox-destination.ts, org_reativada), que sabe das abas.
             -- 0583: concat_ws pula o nulo; só conversas = o texto da 0501, byte a byte.
             concat_ws(' ',
               case when v_conversas = 1
@@ -53545,7 +53545,7 @@ grant  execute on function public.emit_event(text, text, uuid, jsonb, jsonb, uui
 -- POR QUE UMA FUNÇÃO NOVA E NÃO UM GROUP BY A MAIS NA 0103
 -- -------------------------------------------------------
 -- `fn_agent_tool_usage` alimenta `montarUsoDeCapacidades`
--- (lib/ai/agents/uso-de-capacidades.ts), que junta as linhas num `Map` por
+-- (lib/ai/agents/capabilities-usage.ts), que junta as linhas num `Map` por
 -- `tool_name`. Acrescentar `termo` ao GROUP BY dela produziria VÁRIAS linhas por
 -- tool, e o `Map` guardaria só a última: os totais da tela ficariam MENORES que a
 -- realidade, contando uma fatia de termo como se fosse o uso inteiro. A leitura
@@ -69374,7 +69374,7 @@ comment on column public.ai_agent_versions.reserve_provider is
   'cota (429), servidor (5xx) ou tempo esgotado — qualquer provedor já cadastrado. '
   'NULL (default) = sem reserva, comportamento de antes. Lido em '
   'lib/agent-engine/agent/agent-config.ts e decidido em '
-  'lib/ai/points/reserva-da-assinatura.ts (decidirQuedaDoModeloDeReserva).';
+  'lib/ai/points/subscription-fallback.ts (decidirQuedaDoModeloDeReserva).';
 
 comment on column public.ai_agent_versions.reserve_model is
   'Migration 9368. Modelo do provedor de reserva. Os dois campos são configurados '
@@ -70314,7 +70314,7 @@ grant execute on function public.fn_passar_conversas_do_contato(uuid, uuid, uuid
 -- ─── Onde a régua passa a ser UMA ──────────────────────────────────────────
 --
 -- `fn_org_tem_automatico` é o espelho SQL de `agenteAtende`
--- (lib/ai/agents/no-ar.ts) — a MESMA função que `/api/v1/ai/automatico-ativo` e
+-- (lib/ai/agents/in-air.ts) — a MESMA função que `/api/v1/ai/automatico-ativo` e
 -- `orgTemAutomatico` usam para o fato org-wide — e o wrapper rebaixa `automatico`
 -- para `ninguem` quando ela diz que não. `ninguem` entra no vocabulário do banco
 -- (era renomeação só de TS justamente porque o SQL não sabia responder); o lado
@@ -70335,7 +70335,7 @@ grant execute on function public.fn_passar_conversas_do_contato(uuid, uuid, uuid
 -- ─── LIMITE DECLARADO (a parte 2 da issue, NÃO fechada aqui) ────────────────
 --
 -- Isto responde pelo AGENTE na organização, não pelo NÚMERO da conversa. O
--- portão do dreno (`haQuemAtendaASessao`, lib/ai/agents/quem-atende-a-sessao.ts)
+-- portão do dreno (`haQuemAtendaASessao`, lib/ai/agents/who-serves-to-session.ts)
 -- também pergunta se a versão publicada é DA SESSÃO da conversa e se o canal está
 -- liberado no pré-go-live. Um agente publicado no número A com a conversa no
 -- número B ainda diz `automatico` aqui.
@@ -70365,7 +70365,7 @@ as $fn$
 $fn$;
 
 comment on function public.fn_org_tem_automatico(uuid)
-  is 'A organização tem atendimento automático de pé? Espelho SQL de agenteAtende() (lib/ai/agents/no-ar.ts): arquivado, pausado e agente sem versão publicada não atendem. Único lugar do BANCO que responde o fato org-wide do comando (issue #4012); casado por tests/invariants/comando-da-conversa-com-agente-no-ar.test.ts. Responde pelo AGENTE, não pelo número da conversa (a parte 2 da issue segue aberta).';
+  is 'A organização tem atendimento automático de pé? Espelho SQL de agenteAtende() (lib/ai/agents/in-air.ts): arquivado, pausado e agente sem versão publicada não atendem. Único lugar do BANCO que responde o fato org-wide do comando (issue #4012); casado por tests/invariants/comando-da-conversa-com-agente-no-ar.test.ts. Responde pelo AGENTE, não pelo número da conversa (a parte 2 da issue segue aberta).';
 
 -- O campo calculado: mesma assinatura, mesmo definer, parâmetro sem nome e o
 -- MESMO bit de trava do contato da 0645 — o que muda é só o rebaixamento de
@@ -70771,7 +70771,7 @@ declare
   v_telefone    text;
 begin
   -- (a) HÁ QUEM ATENDA ESTE NÚMERO? Espelho de `haQuemAtendaASessao`
-  -- (lib/ai/agents/quem-atende-a-sessao.ts): agente publicado na sessão, ou
+  -- (lib/ai/agents/who-serves-to-session.ts): agente publicado na sessão, ou
   -- roteador ativo nela cujo fallback/membro pode EXECUTAR (versão publicada,
   -- não arquivado, não pausado). Medir a existência da linha em
   -- `ai_router_members` deixaria o portão aberto para roteador de membros todos
@@ -74296,7 +74296,7 @@ revoke execute on function public.fn_channel_sessions_ligacao_ao_provedor_e_do_s
 -- o classificador trocando o agente. `origem` separa os dois mundos; `motivo` é
 -- vocabulário FECHADO porque a tabela tem contrato de "sem PII" desde a 0085
 -- (o par TypeScript é `MOTIVOS_DA_TRANSFERENCIA_DE_AGENTE`, em
--- `lib/agent-engine/agent/transferir-agente.ts`).
+-- `lib/agent-engine/agent/transfer-agent.ts`).
 --
 -- Idempotente nas duas pontas: `add column if not exists` para a base que já
 -- existe e `drop constraint if exists` + `add` porque o CHECK do dump nasceu sem
@@ -75823,7 +75823,7 @@ begin
 
   -- Doc 301 = B (#4319): a IA no modo ASSISTIDO (ou a regra que rodou por causa
   -- dela) escreve com o cabeçalho `x-actor-operation-mode: assisted`
-  -- (`escritaComMarca`, lib/automation/parada-no-assistido.ts). O evento leva a
+  -- (`escritaComMarca`, lib/automation/assisted-stop.ts). O evento leva a
   -- marca e o motor de automação segura o que fala com o cliente. Forjar o
   -- cabeçalho só deixa a automação mais contida: não abre nada.
   if coalesce(nullif(current_setting('request.headers', true), '')::jsonb
@@ -75987,7 +75987,7 @@ comment on column public.ai_agent_versions.voz_quando is
   '(fala só quando o CLIENTE mandou áudio nesta mensagem — o default), '
   '''sempre'', ou ''quando_pede'' (fala quando o cliente mandou áudio OU pediu '
   'áudio por escrito / avisou que não consegue ler; quem pede texto continua '
-  'recebendo texto). Decidido em lib/agent-engine/agent/voz-do-turno.ts, com a '
+  'recebendo texto). Decidido em lib/agent-engine/agent/turn-voice.ts, com a '
   'leitura do turno em lib/agent-engine/agent/pedido-de-audio.ts.';
 
 -- ---- cobrança do revendedor: plano em real, dólar ou euro (migration 9332) ----
@@ -79791,7 +79791,7 @@ create table if not exists public.platform_settings (
 );
 
 comment on table public.platform_settings is
-  'Configuração da INSTALAÇÃO (não do tenant) — linha única id=1. Hoje a política de cadastro e o COMPORTAMENTO (orçamento de IA, assinatura de webhook, divulgação de pagamento, conferência de promessa). Coluna nula = a instalação não opinou, e quem responde é o arquivo de ambiente. Lida/escrita apenas server-side (service_role); a ausência da linha significa o default. Ver lib/auth/politica-de-cadastro.ts e lib/instalacao/comportamento.ts.';
+  'Configuração da INSTALAÇÃO (não do tenant) — linha única id=1. Hoje a política de cadastro e o COMPORTAMENTO (orçamento de IA, assinatura de webhook, divulgação de pagamento, conferência de promessa). Coluna nula = a instalação não opinou, e quem responde é o arquivo de ambiente. Lida/escrita apenas server-side (service_role); a ausência da linha significa o default. Ver lib/auth/registration-policy.ts e lib/instalacao/comportamento.ts.';
 
 comment on column public.platform_settings.signup_mode is
   'aberto = qualquer pessoa cria conta em /signup (comportamento histórico). so_convite = só quem chega com convite válido; sem convite, /signup recusa com tela e /auth/confirm NÃO provisiona organização.';
@@ -80065,7 +80065,7 @@ notify pgrst, 'reload schema';
 --      credential occupies four fields (ciphertext, iv, tag, last4) — the table
 --      would exceed 150 columns, and every new key would be an ALTER.
 --
---   2. ALL-OR-NOTHING. The header of `lib/branding/instalacao.ts` documents that
+--   2. ALL-OR-NOTHING. The header of `lib/branding/installation.ts` documents that
 --      a new singleton column is all-or-nothing by construction: new code on an
 --      old schema makes PostgREST return `42703` for the ENTIRE ROW, and all
 --      branding falls back to `.env`. In a row-based table that failure mode does not
@@ -80097,7 +80097,7 @@ notify pgrst, 'reload schema';
 -- ── `semeado_do_env` is not provenance decoration ───────────────────────────
 --
 -- It prevents `.env` from undoing a human choice, and the rule comes entirely
--- from `precisaSemear` in `lib/branding/instalacao.ts`: writing through the screen clears the
+-- from `precisaSemear` in `lib/branding/installation.ts`: writing through the screen clears the
 -- field, and a row with `semeado_do_env = false` is NEVER seeded again. Without this,
 -- the old `.env` value would overwrite what the person just entered on the next
 -- boot, and the field would appear not to work.

@@ -6,7 +6,7 @@ import {
   type DecisionInput,
   type EconomyCatalogModel,
 } from "@/lib/ai/points/resolver";
-import { clearEconomyCatalog } from "@/lib/agent-engine/edge/llm/binding-do-ponto";
+import { clearEconomyCatalog } from "@/lib/agent-engine/edge/llm/point-binding";
 import { runModelCall } from "@/lib/agent-engine/edge/llm/run-model-call";
 
 const m = (

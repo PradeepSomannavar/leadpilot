@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 const inbound = read("lib/agent-engine/agent/inbound-turn.ts");
 const followUp = read("lib/agent-engine/agent/followup-turn.ts");
-const memory = read("lib/agent-engine/agent/memoria-envio.ts");
+const memory = read("lib/agent-engine/agent/memory-send.ts");
 
 
 describe("fixed follow-up has no near-dup gate (decision maintained and documented)", () => {

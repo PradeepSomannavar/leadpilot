@@ -59,7 +59,7 @@ vi.mock("@/lib/notifications/web_push", () => ({
   sendPushToUser: async () => ({ sent: 0, gone: 0 }),
 }));
 vi.mock("@/lib/notifications/vapid", () => ({ isVapidReady: () => true }));
-vi.mock("@/lib/branding/saida", () => ({ outputBranding: async () => ({ nome: "Branding" }) }));
+vi.mock("@/lib/branding/exit", () => ({ outputBranding: async () => ({ nome: "Branding" }) }));
 
 
 const applyReactivityEvent = vi.fn(async (dbLocal: unknown, clockLocal: unknown, rowLocal: unknown) => ({

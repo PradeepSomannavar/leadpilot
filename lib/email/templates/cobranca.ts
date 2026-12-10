@@ -1,4 +1,4 @@
-import { OUTPUT_NEUTRALS, type OutputBranding } from "@/lib/branding/saida";
+import { OUTPUT_NEUTRALS, type OutputBranding } from "@/lib/branding/exit";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 export interface BillingEmail {

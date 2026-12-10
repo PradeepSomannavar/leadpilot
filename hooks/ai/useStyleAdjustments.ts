@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
-import type { StyleAdjustment } from "@/lib/agent-engine/guardrails/ajustes-de-estilo-da-org";
+import type { StyleAdjustment } from "@/lib/agent-engine/guardrails/adjustments-of-org-style";
 
 export interface ScreenStyleSetting {
   ajuste: StyleAdjustment;

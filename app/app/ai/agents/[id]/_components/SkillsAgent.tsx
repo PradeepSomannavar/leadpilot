@@ -7,7 +7,7 @@ import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
-import type { AvailableSkill } from "@/lib/ai/skills/skills-do-agente";
+import type { AvailableSkill } from "@/lib/ai/skills/skills-agent";
 
 interface Props {
   skills: AvailableSkill[];

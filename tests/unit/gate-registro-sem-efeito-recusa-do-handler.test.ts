@@ -21,7 +21,7 @@ vi.mock("@/lib/mcp/tools", () => ({
 }));
 
 const { pickToolsFromMcp } = await import("@/lib/ai/runtime/tools");
-const { createWriteEffect: createEffectOfEscrituras } = await import("@/lib/ai/runtime/efeito-das-escritas");
+const { createWriteEffect: createEffectOfEscrituras } = await import("@/lib/ai/runtime/writes-effect");
 
 tool.inputSchema = { pipeline_id: z.string().uuid() };
 

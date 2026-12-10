@@ -6,7 +6,7 @@ import { SecurityPanel } from "@/app/app/ai/agents/[id]/_components/SecurityDash
 import {
   OUTPUT_CHECKS,
   INPUT_CHECK,
-} from "@/lib/ai/guardrails/lista-de-conferencia";
+} from "@/lib/ai/guardrails/check-list";
 
 vi.mock("@/lib/api/client", () => ({
   apiClient: {

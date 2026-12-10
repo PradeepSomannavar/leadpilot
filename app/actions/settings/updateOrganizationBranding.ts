@@ -7,8 +7,8 @@ import { revalidatePath } from "next/cache";
 
 import { audit } from "@/lib/audit";
 import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
-import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
-import { normalizeHex } from "@/lib/branding/rampa";
+import { canManageCompany } from "@/lib/auth/can-administer-company";
+import { normalizeHex } from "@/lib/branding/ramp";
 import {
   organizationBrandingSchema,
   type OrganizationBrandingInput,

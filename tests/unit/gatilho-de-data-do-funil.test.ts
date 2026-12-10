@@ -11,7 +11,7 @@ import {
   MAX_DAYS,
   MIN_DAYS,
   GATILHO_DE_DATA_DO_FUNIL,
-} from "@/lib/automation/gatilho-de-data-do-funil";
+} from "@/lib/automation/trigger-of-pipeline-date";
 
 describe("the funnel date trigger", () => {
   it("is the name that the rest of the product looks for", () => {

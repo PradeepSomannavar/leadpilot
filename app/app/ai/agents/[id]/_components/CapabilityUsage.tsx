@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { apiClient } from "@/lib/api/client";
 import { useT } from "@/hooks/i18n/useT";
-import type { CapabilityWithUsage, UsageSignal } from "@/lib/ai/agents/uso-de-capacidades";
+import type { CapabilityWithUsage, UsageSignal } from "@/lib/ai/agents/capabilities-usage";
 
 interface Props {
   agentId: string;

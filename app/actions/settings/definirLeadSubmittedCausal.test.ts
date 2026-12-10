@@ -19,7 +19,7 @@ vi.mock("@/lib/auth/server", () => ({
   resolveActiveOrg: deps.org,
   isMfaOutstanding: deps.mfa,
 }));
-vi.mock("@/lib/auth/pode-administrar-empresa", () => ({ canManageCompany: deps.pode }));
+vi.mock("@/lib/auth/can-administer-company", () => ({ canManageCompany: deps.pode }));
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: deps.suporte }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ rpc: deps.rpc }) }));
 

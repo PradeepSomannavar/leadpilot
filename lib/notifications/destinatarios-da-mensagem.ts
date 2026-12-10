@@ -4,9 +4,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   bodyHasText,
   readKeywordFilter,
-} from "@/lib/agent-engine/agent/palavra-chave-do-gatilho";
-import { isAgentServing, type AgentFacts } from "@/lib/ai/agents/no-ar";
-import { decideConversationEligibilityViaSupabase } from "@/lib/ai/eligibility/consulta-supabase";
+} from "@/lib/agent-engine/agent/word-trigger-key";
+import { isAgentServing, type AgentFacts } from "@/lib/ai/agents/in-air";
+import { decideConversationEligibilityViaSupabase } from "@/lib/ai/eligibility/query-supabase";
 import { authorizationTtlMs } from "@/lib/ai/eligibility/gate";
 import { conversationControl } from "@/lib/inbox/comando-da-conversa";
 import { resolveRoutingByNumber } from "@/lib/routing/decide";

@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type * as Instalacao from "@/lib/branding/instalacao";
+import type * as Instalacao from "@/lib/branding/installation";
 
 vi.mock("next/font/local", () => ({ default: () => ({ variable: "" }) }));
 vi.mock("next/headers", () => ({ headers: vi.fn() }));
-vi.mock("@/lib/branding/instalacao", async (original) => ({
+vi.mock("@/lib/branding/installation", async (original) => ({
   ...(await original<typeof Instalacao>()),
   installationBranding: vi.fn().mockResolvedValue({ app_name: "Central", favicon_path: "platform/x.png" }),
 }));

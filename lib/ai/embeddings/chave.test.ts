@@ -67,8 +67,8 @@ import {
   embeddingModel,
   resolveEmbeddingKey,
   hasEmbeddingKey,
-} from "@/lib/ai/embeddings/chave";
-import { searchKnowledge } from "@/lib/ai/knowledge/busca";
+} from "@/lib/ai/embeddings/key";
+import { searchKnowledge } from "@/lib/ai/knowledge/search";
 
 function credential(overrides: Record<string, unknown>) {
   return {

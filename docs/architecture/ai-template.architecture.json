@@ -62,7 +62,7 @@
     {
       "id": "regra",
       "lane": "escrita",
-      "label": "lib/ai/molde-de-ia.ts",
+      "label": "lib/ai/ai-template.ts",
       "sublabel": "TEMPLATE_PROVIDERS (anthropic, openai, openrouter) · canCopyBinding · summarizeTemplate",
       "type": "lib",
       "dot": "violet"

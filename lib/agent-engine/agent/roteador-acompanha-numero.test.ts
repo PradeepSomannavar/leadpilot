@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { moveRouterToNumber } from "@/lib/ai/agents/mover-roteador-de-numero";
+import { moveRouterToNumber } from "@/lib/ai/agents/move-number-router";
 
 import type { PublishedAgentConfig } from "./agent-config";
 import { resolveTurnAgent } from "./resolve-turn-agent";

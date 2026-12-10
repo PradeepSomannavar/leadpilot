@@ -10,7 +10,7 @@ import {
   saveCredential,
   saveLoginCredential,
   rotateCredential,
-} from "@/lib/ai/credentials/guardar";
+} from "@/lib/ai/credentials/store";
 import {
   saveCodexLogin,
   readCodexLogin,
@@ -18,11 +18,11 @@ import {
 } from "@/lib/ai/credentials/login-codex";
 import { audit } from "@/lib/audit";
 import { CredentialUnavailableError, loadCredential } from "@/lib/ai/credentials";
-import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/points/provedores";
+import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/points/providers";
 import { resolveOrgLlmConfig } from "@/lib/agent-engine/edge/llm/credentials";
 import { bufToBytea, encryptKey } from "@/lib/crypto/aes_gcm";
 import { validateProviderKey } from "@/lib/ai/provider-validators";
-import type { CodexTokens } from "@/lib/ai/points/pkce-da-assinatura";
+import type { CodexTokens } from "@/lib/ai/points/subscription-pkce";
 
 import { FakeSupabase } from "./helpers/fake-ai-credentials";
 

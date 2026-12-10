@@ -63,12 +63,12 @@ vi.mock("@/lib/ai/agents", () => ({
     apiKey: "k",
   }),
 }));
-vi.mock("@/lib/ai/knowledge/busca", () => ({
+vi.mock("@/lib/ai/knowledge/search", () => ({
   searchKnowledge: async () => ({ trechos: [] }),
   resolveAgentKnowledgeCollection: async () => [],
 }));
 vi.mock("@/lib/organization/operante", () => ({ isOperating: () => true }));
-vi.mock("@/lib/ai/usage/registrar-chamada", () => ({
+vi.mock("@/lib/ai/usage/record-call", () => ({
   recordAiCall: async () => undefined,
 }));
 

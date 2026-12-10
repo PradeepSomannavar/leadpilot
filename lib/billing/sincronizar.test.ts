@@ -6,7 +6,7 @@ import type { BillingAdapter, Status } from "@/lib/billing/providers/contrato";
 
 const h = vi.hoisted(() => ({ audit: vi.fn(), invalidateOrganization: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
-vi.mock("@/lib/auth/cache-curto", () => ({ invalidateOrganization: h.invalidateOrganization }));
+vi.mock("@/lib/auth/short-lived-cache", () => ({ invalidateOrganization: h.invalidateOrganization }));
 vi.mock("@/lib/billing/providers", () => ({
   adapter: () => {
     throw new Error("use deps.adaptador no teste");

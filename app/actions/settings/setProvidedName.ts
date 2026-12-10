@@ -3,7 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { audit } from '@/lib/audit';
 import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from '@/lib/auth/server';
-import { canManageCompany } from '@/lib/auth/pode-administrar-empresa';
+import { canManageCompany } from '@/lib/auth/can-administer-company';
 import { supportWriteError } from '@/lib/impersonate/support';
 import { createAdminClient } from '@/lib/supabase/admin';
 

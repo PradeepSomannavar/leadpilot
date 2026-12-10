@@ -1,7 +1,7 @@
 
 import type { EventHandler, HandlerResult } from "@/lib/event-log/dispatcher";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { notifyPausedSequence } from "@/lib/automation/parada-no-assistido";
+import { notifyPausedSequence } from "@/lib/automation/assisted-stop";
 import { createSupabaseFollowupGateDb } from "@/lib/followup/agent-followup-gate";
 import {
   LEAD_CREATED_EVENT,

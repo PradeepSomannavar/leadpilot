@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
-vi.mock("@/lib/branding/lona-do-navegador", async () => {
+vi.mock("@/lib/branding/browser-lona", async () => {
   const { syntheticPngEngine: engineOfPngSintetico } = await import("../helpers/png-sintetico");
   return { browserCanvas: engineOfPngSintetico };
 });

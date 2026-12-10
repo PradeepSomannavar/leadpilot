@@ -8,8 +8,8 @@ import { isRemoteToolId } from "@/lib/mcp/external-server/ids";
 import { SEND_CHOICES } from "@/lib/calendar/choice-in-send";
 import { VALID_TOOL_IDS } from "@/lib/mcp/tools/catalog";
 import { TOOLS_PER_AGENT_CAP } from "@/lib/mcp/tools/selecao-por-pacote";
-import { AUDIENCE_CAP } from "@/lib/agent-engine/agent/publico-do-gatilho";
-import { PROVIDER_IDS } from "@/lib/ai/points/provedores";
+import { AUDIENCE_CAP } from "@/lib/agent-engine/agent/trigger-publico";
+import { PROVIDER_IDS } from "@/lib/ai/points/providers";
 
 
 export const PROVIDERS = PROVIDER_IDS;

@@ -10,12 +10,12 @@ import { getAction } from "@/lib/automation/actions";
 import "@/lib/automation/actions/send-whatsapp";
 import "@/lib/automation/actions/send-ai-message";
 import type { ActionCtx } from "@/lib/automation/types";
-import { notifyCrmLead } from "@/lib/ai/handoff/aviso-ao-lead";
+import { notifyCrmLead } from "@/lib/ai/handoff/notice-on-lead";
 const generation = vi.hoisted(() => ({ run: async () => ({ ok: true as const, texto: "Resposta gerada" }), authorize: vi.fn(async () => {}) }));
 vi.mock("@/lib/agent-engine/agent/form-outreach", () => ({ generateFormOutreach: () => generation.run() }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => ({}) }));
-vi.mock("@/lib/automation/dados-do-formulario", () => ({ formDataFromContext: async () => ({ dados: {}, origem: "form", origemDaAbordagem: "formulario" }) }));
-vi.mock("@/lib/ai/eligibility/autorizacao", () => ({ authorizeContactForAi: generation.authorize }));
+vi.mock("@/lib/automation/form-data", () => ({ formDataFromContext: async () => ({ dados: {}, origem: "form", origemDaAbordagem: "formulario" }) }));
+vi.mock("@/lib/ai/eligibility/authorization", () => ({ authorizeContactForAi: generation.authorize }));
 const pacing = vi.hoisted(() => ({ run: async () => {} }));
 vi.mock("@/lib/automation/throttle", () => ({ spaceOutSend: () => pacing.run(), checkDailyLimit: vi.fn() }));
 

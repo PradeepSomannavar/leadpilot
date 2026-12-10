@@ -29,8 +29,8 @@ import { closeProspectingFollowups } from "@/lib/followup/encerrar-pela-recusa";
 import { isInternalNumberContact } from "@/lib/escalation/numero-interno-de-aviso";
 import { acelerarFollowupDoInbound, drainInboundEvents } from "@/lib/dev/kick-local-pipeline";
 import { dealSourceFromChannel } from "@/lib/channels/origem-do-negocio";
-import { authorizeContactForAi } from "@/lib/ai/eligibility/autorizacao";
-import { matchCampaign, readCampaigns } from "@/lib/ai/eligibility/campanha";
+import { authorizeContactForAi } from "@/lib/ai/eligibility/authorization";
+import { matchCampaign, readCampaigns } from "@/lib/ai/eligibility/campaign";
 import { readContactPersonalStatus } from "@/lib/contacts/contato-pessoal";
 import { moduleThatHandlesInbound } from "@/lib/modules/desvios-da-entrada";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -38,7 +38,7 @@ import type { EventRow } from "@/lib/event-log/dispatcher";
 import { applyReactivityEvent, createSupabaseReactivityClient } from "@/lib/followup/reactivity";
 import { applyReplyToCampaign } from "@/lib/campaigns/resposta";
 import { markConversationWithMessage } from "@/lib/channels/marcar-conversa";
-import { captureSatisfactionReply } from "@/lib/customer-service/satisfacao";
+import { captureSatisfactionReply } from "@/lib/customer-service/satisfaction";
 
 type Admin = ReturnType<typeof createAdminClient>;
 

@@ -9,7 +9,7 @@ import { isTeamContact } from "@/lib/contacts/tags-da-equipe";
 import { isOperating } from "@/lib/organization/operante";
 import { organizationTeamTags, organizationInternalTags } from "@/lib/schemas/settings";
 
-import { doesHumanOwnerBlockAi, readAiWithOwnerMode } from "./ia-com-dono";
+import { doesHumanOwnerBlockAi, readAiWithOwnerMode } from "./ai-with-owner";
 
 
 export const AI_GATE_MODES = ["open", "allowlist"] as const;

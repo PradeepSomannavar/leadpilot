@@ -24,7 +24,7 @@ import {
   type KeyState,
 } from "@/components/ai/KnowledgeKey";
 import { KnowledgeBaseStatus } from "@/components/ai/StatusDaBase";
-import type { AgentUsingKnowledge } from "@/lib/ai/knowledge/agentes-que-usam";
+import type { AgentUsingKnowledge } from "@/lib/ai/knowledge/agents-that-use";
 
 export type { AgentUsingKnowledge };
 

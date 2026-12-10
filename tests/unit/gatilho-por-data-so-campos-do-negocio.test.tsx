@@ -85,8 +85,8 @@ import { TriggerPanel } from "@/app/app/webhooks/automacoes/[id]/_components/Inb
 import { POST } from "@/app/api/v1/automation-rules/route";
 import { PATCH } from "@/app/api/v1/automation-rules/[id]/route";
 import type { AutomationRuleRow } from "@/hooks/webhooks/useAutomationRules";
-import { GATILHO_DE_DATA_DO_FUNIL } from "@/lib/automation/gatilho-de-data-do-funil";
-import { CONTACT_DATE_FIELD_MESSAGE } from "@/lib/automation/campo-do-gatilho-de-data";
+import { GATILHO_DE_DATA_DO_FUNIL } from "@/lib/automation/trigger-of-pipeline-date";
+import { CONTACT_DATE_FIELD_MESSAGE } from "@/lib/automation/field-of-date-trigger";
 
 const ACTIONS = [{ type: "add_tag", config: { tags: ["aviso"] } }];
 

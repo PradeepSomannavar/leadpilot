@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 
-import { NO_CSS_HEADER } from "@/lib/branding/sem-css-personalizado";
+import { NO_CSS_HEADER } from "@/lib/branding/without-custom-css";
 import { platformThemeCss } from "@/lib/extensions/tema-da-plataforma";
 
 /** O `<style>` do TEMA DA PLATAFORMA no layout raiz (#3790). */

@@ -19,7 +19,7 @@ vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: 
 vi.mock("ai", () => ({ generateObject: vi.fn() }));
 
 const warnLeadCrm = vi.fn(async (..._a: unknown[]) => ({ avisado: true }));
-vi.mock("@/lib/ai/handoff/aviso-ao-lead", () => ({
+vi.mock("@/lib/ai/handoff/notice-on-lead", () => ({
   notifyCrmLead: (...a: unknown[]) => warnLeadCrm(...a),
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(), isServiceRoleConfigured: () => false }));

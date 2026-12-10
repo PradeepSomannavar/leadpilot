@@ -6,7 +6,7 @@ vi.mock("@/lib/auth/server", () => ({
   activeOrganizationWithoutGate: async () => m.org,
 }));
 
-import { isActingWithPlatformAuthority } from "./poder-de-plataforma";
+import { isActingWithPlatformAuthority } from "./platform-power";
 
 const PA = { is_platform_admin: true, support: null };
 

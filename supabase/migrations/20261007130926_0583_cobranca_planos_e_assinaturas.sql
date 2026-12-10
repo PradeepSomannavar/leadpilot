@@ -657,7 +657,7 @@ begin
               else 'A conta foi reativada — há agendamentos e follow-ups para revisar'
             end,
             -- Só o fato: o que fazer é a orientação do aviso na tela
-            -- (lib/ai/inbox-destino.ts, org_reativada), que sabe das abas.
+            -- (lib/ai/inbox-destination.ts, org_reativada), que sabe das abas.
             -- 0583: concat_ws pula o nulo; só conversas = o texto da 0501, byte a byte.
             concat_ws(' ',
               case when v_conversas = 1
@@ -732,7 +732,7 @@ grant execute on function public.fn_cobranca_liberar_suspensoes(uuid) to service
 -- ── G. o aviso do teto do plano não é calado pelo do orçamento ────────────────
 -- A 0540 pôs um índice único parcial em (organization_id, kind) para os dois
 -- kinds de orçamento. O teto do PLANO abre o MESMO kind `budget_exceeded`, com
--- `ref_kind = 'plano'` (lib/agent-engine/edge/llm/orcamento.ts): com aquele
+-- `ref_kind = 'plano'` (lib/agent-engine/edge/llm/budget.ts): com aquele
 -- índice, o aviso do plano e o do orçamento da org se excluíam — quem chegasse
 -- primeiro calava o outro (o insert do engine é `on conflict do nothing`), e a
 -- Central explicava a parada da IA pela causa errada, com o remédio errado.

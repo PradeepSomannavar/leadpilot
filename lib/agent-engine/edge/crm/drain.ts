@@ -6,13 +6,13 @@ import { loadConversationAgentConfig, type PublishedAgentConfig } from '../../ag
 import { insertInboxItem } from '../../db/repository';
 import type { Logger } from '../../obs/logger';
 import { enqueueJob } from '../../queue/queue';
-import { isReplyWindowOpen, releaseWindowDeferredJob } from '../../pacing/adiados-da-janela';
+import { isReplyWindowOpen, releaseWindowDeferredJob } from '../../pacing/window-adiados';
 import { decideBurst, effectiveDebounce } from './debounce';
 import {
   effectiveInterval,
   runAfterWithInterval,
   lastAiReply,
-} from './intervalo-entre-respostas';
+} from './interval-between-replies';
 import { deadEventNotice, AI_DID_NOT_RESPOND } from '@/lib/event-log/aviso-de-evento-morto';
 import { wakeEventLogLoop } from '@/lib/event-log/sinal-de-trabalho';
 import { channelDisabled } from '@/lib/channels/desativado';
@@ -22,9 +22,9 @@ import {
   REOPEN_BATCH_SIZE,
   reopenDeferredRead,
 } from '@/lib/messaging/media/leitura-adiada';
-import { pendingDerivableMedia } from './midia-derivavel';
-import { hasSessionCoverage } from '@/lib/ai/agents/quem-atende-a-sessao';
-import { decideConversationEligibility } from '@/lib/ai/eligibility/consulta-pg';
+import { pendingDerivableMedia } from './media-derivavel';
+import { hasSessionCoverage } from '@/lib/ai/agents/who-serves-to-session';
+import { decideConversationEligibility } from '@/lib/ai/eligibility/query-pg';
 import { shouldYieldTurnToCallback } from '@/lib/followup/ceder-turno-ao-retorno';
 import { groupAllowsAi } from '@/lib/groups/ia-no-grupo';
 import { isOperating } from '@/lib/organization/operante';

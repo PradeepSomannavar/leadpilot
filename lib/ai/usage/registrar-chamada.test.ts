@@ -4,7 +4,7 @@ vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
-import { recordAiCall } from "@/lib/ai/usage/registrar-chamada";
+import { recordAiCall } from "@/lib/ai/usage/record-call";
 import { logger } from "@/lib/logger";
 
 const ORG = "11111111-1111-4111-8111-111111111111";

@@ -5,7 +5,7 @@ import { CONFIGURABLE_LAYERS } from "@/lib/agent-engine/guardrails/camadas-da-or
 import {
   OUTPUT_CHECKS,
   INPUT_CHECK,
-} from "@/lib/ai/guardrails/lista-de-conferencia";
+} from "@/lib/ai/guardrails/check-list";
 
 const inChain = BEFORE_SEND_GATES.map((g) => g.name);
 const inScreen = OUTPUT_CHECKS.map((c) => c.nome);

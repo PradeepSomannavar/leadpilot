@@ -19,7 +19,7 @@ vi.mock("@/lib/leads/escopo-de-funil", () => ({
   rejectionForModel: () => null,
 }));
 import { pickToolsFromMcp } from "./tools";
-import { createWriteEffect } from "./efeito-das-escritas";
+import { createWriteEffect } from "./writes-effect";
 import type { McpContext } from "@/lib/mcp/types";
 import type { McpAuthResult } from "@/lib/mcp/auth";
 

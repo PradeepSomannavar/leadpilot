@@ -5,7 +5,7 @@ import { type NextRequest } from "next/server";
 
 import { audit } from "@/lib/audit";
 import { withRequestId, fail, ok } from "@/lib/api/wrappers";
-import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/body-with-cap";
 import { requireRole } from "@/lib/auth/require-role";
 import { organizationCurrency } from "@/lib/catalog/moeda-da-org";
 import { codeKey, readSpreadsheet, type RowError } from "@/lib/catalog/planilha";

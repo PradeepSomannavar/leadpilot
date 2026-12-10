@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkContactGuards } from "@/lib/automation/guarda-do-contato";
+import { checkContactGuards } from "@/lib/automation/contact-guard";
 import type { ActionCtx } from "@/lib/automation/types";
 
 function ctxWithContact(contact: unknown): ActionCtx {

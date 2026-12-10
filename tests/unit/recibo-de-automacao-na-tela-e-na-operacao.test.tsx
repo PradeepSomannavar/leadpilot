@@ -7,7 +7,7 @@ import type { AutomationRuleRunRow } from "@/hooks/webhooks/useAutomationRules";
 import {
   executionFailureForReceipt,
   resultForReceipt,
-} from "@/lib/automation/resultado-para-recibo";
+} from "@/lib/automation/result-for-receipt";
 import { ruleExecutions } from "@/lib/operations/regras-automaticas";
 
 const state = vi.hoisted(() => ({ runs: [] as AutomationRuleRunRow[] }));

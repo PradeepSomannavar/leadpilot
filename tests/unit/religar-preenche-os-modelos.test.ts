@@ -5,9 +5,9 @@ import { POST } from "@/app/api/v1/ai/credentials/[id]/revalidate/route";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { renewWithDatabaseLock } from "@/lib/ai/credentials/login-codex";
-import { listSubscriptionModels } from "@/lib/ai/catalog/modelos-da-assinatura";
-import { closeSubscriptionNotice } from "@/lib/ai/credentials/aviso-da-assinatura";
-import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/points/provedores";
+import { listSubscriptionModels } from "@/lib/ai/catalog/subscription-templates";
+import { closeSubscriptionNotice } from "@/lib/ai/credentials/subscription-notice";
+import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/points/providers";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
@@ -17,12 +17,12 @@ vi.mock("@/lib/logger", () => ({
   logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 vi.mock("@/lib/ai/provider-validators", () => ({ validateProviderKey: vi.fn() }));
-vi.mock("@/lib/ai/points/pkce-da-assinatura", () => ({ renewWithRefreshToken: vi.fn() }));
+vi.mock("@/lib/ai/points/subscription-pkce", () => ({ renewWithRefreshToken: vi.fn() }));
 vi.mock("@/lib/ai/credentials/login-codex", () => ({ renewWithDatabaseLock: vi.fn() }));
-vi.mock("@/lib/ai/credentials/aviso-da-assinatura", () => ({
+vi.mock("@/lib/ai/credentials/subscription-notice", () => ({
   closeSubscriptionNotice: vi.fn(async () => "resolvido"),
 }));
-vi.mock("@/lib/ai/catalog/modelos-da-assinatura", () => ({
+vi.mock("@/lib/ai/catalog/subscription-templates", () => ({
   SubscriptionModelListError: class FailureToListTemplatesOfSignature extends Error {
     motivo = "http_401";
     status = 401;

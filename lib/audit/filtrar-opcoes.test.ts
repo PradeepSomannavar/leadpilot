@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { filterOptions } from "./filtrar-opcoes";
+import { filterOptions } from "./filter-options";
 
 const OPTIONS = [
   { value: "t1", label: "Clínica Aurora (aurora)" },

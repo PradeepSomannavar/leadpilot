@@ -6,9 +6,9 @@ import type pg from "pg";
 
 import { needsRefresh } from "@/lib/calendar/google/oauth";
 import { snapshotUtterances } from "@/lib/agent-engine/agent/case-conversation/read";
-import { pendingDerivableMedia } from "@/lib/agent-engine/edge/crm/midia-derivavel";
+import { pendingDerivableMedia } from "@/lib/agent-engine/edge/crm/media-derivavel";
 import { normalizeTimestamp } from "@/lib/ai/eligibility/gate";
-import { isPresent } from "@/lib/customer-service/presenca";
+import { isPresent } from "@/lib/customer-service/presence";
 import { scheduleAction } from "@/lib/channels/agenda-de-pausa";
 import { serializeValue } from "@/lib/external-db/montagem";
 import { dayOfValue } from "@/lib/followup/condicao-por-data";
@@ -55,7 +55,7 @@ export function dateSchedules(pool: pg.Pool): DateSchedule[] {
   return [
     {
       nome: "midiaDerivavelPendente",
-      onde: "lib/agent-engine/edge/crm/midia-derivavel.ts:102",
+      onde: "lib/agent-engine/edge/crm/media-derivavel.ts:102",
       entrada: "consulta",
       exercitar: async () => {
         const pending = await pendingDerivableMedia(pool, {
@@ -107,7 +107,7 @@ export function dateSchedules(pool: pg.Pool): DateSchedule[] {
     },
     {
       nome: "estaPresente",
-      onde: "lib/customer-service/presenca.ts:84",
+      onde: "lib/customer-service/presence.ts:84",
 
 
       entrada: "valor",
@@ -175,7 +175,7 @@ export const NOT_LISTED: readonly { arquivo: string; motivo: string }[] = [
       "o `instanceof Date` ali é a régua do `'infinity'` do `run_after` (`Date | 'infinity'`), não teste de transporte: um número é recusado de propósito",
   },
   {
-    arquivo: "lib/auth/politica-mfa.ts",
+    arquivo: "lib/auth/mfa-policy.ts",
     motivo:
       "`dataValida` é helper PRIVADO sobre `organizations.settings` (jsonb escrito pelo app): o valor é string por construção e o `Date` é defensivo — a borda pública não recebe `unknown`",
   },

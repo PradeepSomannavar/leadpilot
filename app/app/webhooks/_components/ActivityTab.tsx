@@ -1,6 +1,6 @@
 "use client";
 
-import { knownTechnicalError, knownErrorKind } from "@/lib/automation/resultado-para-recibo";
+import { knownTechnicalError, knownErrorKind } from "@/lib/automation/result-for-receipt";
 import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 
 import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
@@ -216,7 +216,7 @@ const MOTIVO_DA_PARADA: Record<string, string> = {
   intervalo_por_contato:
     "This automation doesn't repeat for the same contact within the configured interval, and this contact went through it more recently than that. Nothing was sent now; it applies again when the window ends.",
   /* Doc 301 = B — a IA mexeu no modo assistido. Nasce em
-     lib/automation/parada-no-assistido.ts; o aviso na Central tem o botão. */
+     lib/automation/assisted-stop.ts; o aviso na Central tem o botão. */
   parada_no_assistido:
     "This was triggered by the AI in assisted mode, and in assisted mode nothing reaches the customer without approval: this action was held. The notice in the Notification Center has the button to send it.",
   // #1528 — o motor pula atribuir/mover nos gatilhos do trigger (laço).
@@ -251,7 +251,7 @@ const MOTIVO_DA_PARADA: Record<string, string> = {
     "The appointment date wasn't saved: the chosen field is no longer a deal date field in this pipeline. Open the automation and choose the field again.",
   sem_negocio:
     "The appointment date wasn't saved: the deal no longer exists in this organization.",
-  /* #1970 — a ação ai_decide. Estes quatro nascem aqui em lib/automation/actions/ai-decide.ts
+  /* #1970 — a ação ai_decide. Estes quatro nascem aqui em lib/automation/actions/ai-decides.ts
      e chegam ao run por `detail.reason`/`action.error` (mesmo casal de canais da guarda). */
   custo_de_token_nao_registrado:
     "The action didn't run: the rule was saved without declaring the AI spend (custo_de_token). Fix the rule through the API; this step doesn't have a screen yet.",

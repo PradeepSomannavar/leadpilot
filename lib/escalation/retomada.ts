@@ -6,7 +6,7 @@ import { audit } from "@/lib/audit";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
 import { resolveActiveLeadForContact, type LeadCandidate } from "@/lib/leads/active-lead";
 import { logger } from "@/lib/logger";
-import { authorizeContactForAi } from "@/lib/ai/eligibility/autorizacao";
+import { authorizeContactForAi } from "@/lib/ai/eligibility/authorization";
 
 import { readHumanContinuity, type HumanContinuity } from "./continuidade";
 

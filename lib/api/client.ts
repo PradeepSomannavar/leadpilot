@@ -1,10 +1,10 @@
 import type { ZodSchema } from "zod";
 
 import { ApiError, type ApiErrorBody } from "@/lib/api/types";
-import { isRetryableStatus, isWriteRetryableStatus } from "@/lib/api/retentativa";
-import { showOrganizationMismatchNotice } from "@/lib/auth/aviso-org-divergente";
-import { CODIGO_ORG_DIVERGENTE, HEADER_ORG_DA_ABA, tabOrganization } from "@/lib/auth/org-da-aba";
-import { CODIGO_SENHA_PROVISORIA } from "@/lib/auth/senha-provisoria";
+import { isRetryableStatus, isWriteRetryableStatus } from "@/lib/api/retry";
+import { showOrganizationMismatchNotice } from "@/lib/auth/notice-org-mismatched";
+import { CODIGO_ORG_DIVERGENTE, HEADER_ORG_DA_ABA, tabOrganization } from "@/lib/auth/tab-organization";
+import { CODIGO_SENHA_PROVISORIA } from "@/lib/auth/temporary-password";
 import { randomId } from "@/lib/random-id";
 
 type HttpMethod = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";

@@ -18,7 +18,7 @@ import {
   TRACE_COLUMNS,
   MAX_LIMIT,
   traceReceipt,
-} from "@/lib/agent-engine/agent/recibo-do-traco";
+} from "@/lib/agent-engine/agent/trace-receipt";
 
 export const dynamic = "force-dynamic";
 

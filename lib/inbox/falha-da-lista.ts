@@ -1,4 +1,4 @@
-import { failureKind } from "@/lib/api/retentativa";
+import { failureKind } from "@/lib/api/retry";
 
 
 export function listFailureText(err: unknown, t: (text: string) => string): string {

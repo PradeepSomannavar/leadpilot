@@ -17,7 +17,7 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (key: string) => key }));
 
 import { AgentKnowledgeBases } from "@/app/app/ai/agents/[id]/_components/BasesAgent";
 import type { CollectionMaterial } from "@/app/app/ai/agents/[id]/_components/BasesAgent";
-import { readKnowledgeMode } from "@/lib/agent-engine/agent/modo-de-conhecimento";
+import { readKnowledgeMode } from "@/lib/agent-engine/agent/knowledge-modo";
 import { agentConfigPatchSchema } from "@/lib/ai/guardrails-schema";
 
 const AGENT = "77777777-7777-4777-8777-777777777777";

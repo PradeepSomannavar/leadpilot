@@ -22,8 +22,8 @@ vi.mock("@/lib/agent-engine/edge/llm/run-model-call", () => ({
   },
 }));
 
-import { resolveTurnVoice } from "@/lib/agent-engine/agent/voz-do-turno";
-import { customerTextsInHistory, type HistoryMessage } from "@/lib/agent-engine/agent/pedido-de-audio";
+import { resolveTurnVoice } from "@/lib/agent-engine/agent/turn-voice";
+import { customerTextsInHistory, type HistoryMessage } from "@/lib/agent-engine/agent/audio-request";
 import { LlmBudgetExceededError } from "@/lib/agent-engine/edge/llm/run-model-call";
 
 function pool(settings: Record<string, unknown> | null = { voz: { voice_id: "v1" } }) {

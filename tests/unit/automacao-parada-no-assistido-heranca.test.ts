@@ -8,7 +8,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 
 import { getAction } from "@/lib/automation/actions";
 import "@/lib/automation/actions/create-or-move-lead";
-import { CABECALHO_DO_ASSISTIDO } from "@/lib/automation/parada-no-assistido";
+import { CABECALHO_DO_ASSISTIDO } from "@/lib/automation/assisted-stop";
 import type { ActionCtx } from "@/lib/automation/types";
 import { ORG_ID, PIPE, stage, pipelineRow, makeDb, deal } from "@/tests/helpers/stages-db-double";
 

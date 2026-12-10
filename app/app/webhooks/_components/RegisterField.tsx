@@ -15,7 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useT } from "@/hooks/i18n/useT";
-import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/go-to-mfa-challenge";
 import { usePipelines, useWebhookSources } from "@/hooks/webhooks/useWebhookSources";
 import { pipelineFields } from "@/lib/leads/campos-do-funil";
 import { typeLabel } from "@/lib/schemas/rotulos-do-campo";

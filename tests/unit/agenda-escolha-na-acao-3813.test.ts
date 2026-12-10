@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type * as OrigemDeAtendimento from "@/lib/customer-service/origem";
+import type * as OrigemDeAtendimento from "@/lib/customer-service/source";
 import type * as ProtecaoFollowup from "@/lib/calendar/protection-followup";
 
 const sendMessageHandler = vi.fn();
@@ -16,10 +16,10 @@ vi.mock("@/lib/automation/throttle", () => ({
   spaceOutSend: (...a: unknown[]) => spaceSend(...a),
   checkDailyLimit: vi.fn(async () => ({ allowed: true })),
 }));
-vi.mock("@/lib/customer-service/origem-automacao", () => ({
+vi.mock("@/lib/customer-service/automation-source", () => ({
   serviceForAutomation: (...a: unknown[]) => serviceForAutomation(...a),
 }));
-vi.mock("@/lib/customer-service/origem", async (importOriginal) => ({
+vi.mock("@/lib/customer-service/source", async (importOriginal) => ({
   ...(await importOriginal<typeof OrigemDeAtendimento>()),
   assertServiceBoundarySupabase: vi.fn(async () => {}),
 }));
@@ -29,10 +29,10 @@ vi.mock("@/lib/calendar/protection-followup", async (importOriginal) => ({
   ...(await importOriginal<typeof ProtecaoFollowup>()),
   calendarProtectionSupabase: (...a: unknown[]) => protectionCalendarSupabase(...a),
 }));
-vi.mock("@/lib/automation/desfecho-do-envio", () => ({
+vi.mock("@/lib/automation/send-outcome", () => ({
   reportSend: (...a: unknown[]) => reportSend(...a),
 }));
-vi.mock("@/lib/automation/janela-do-canal", () => ({
+vi.mock("@/lib/automation/channel-window", () => ({
   deferUntilWindowOpens: vi.fn(async () => null),
   channelKnobs: vi.fn(async () => null),
 }));
@@ -40,13 +40,13 @@ vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => ({}
 vi.mock("@/lib/agent-engine/agent/form-outreach", () => ({
   generateFormOutreach: vi.fn(async () => ({ ok: true, texto: "Oi, vi seu formulário." })),
 }));
-vi.mock("@/lib/automation/dados-do-formulario", () => ({
+vi.mock("@/lib/automation/form-data", () => ({
   formDataFromContext: vi.fn(async () => ({ dados: {}, origem: null, origemDaAbordagem: "automacao" })),
 }));
-vi.mock("@/lib/ai/eligibility/consulta-pre-go-live", () => ({
+vi.mock("@/lib/ai/eligibility/query-pre-go-live", () => ({
   decideChannelPreGoLiveViaSupabase: vi.fn(async () => ({ permite: true })),
 }));
-vi.mock("@/lib/ai/eligibility/autorizacao", () => ({ authorizeContactForAi: vi.fn(async () => {}) }));
+vi.mock("@/lib/ai/eligibility/authorization", () => ({ authorizeContactForAi: vi.fn(async () => {}) }));
 vi.mock("@/lib/ai/handoff/orchestrator", () => ({ triggerHandoff: vi.fn(async () => {}) }));
 vi.mock("@/lib/escalation/assunto-comercial", () => ({
   commercialRequiresHumanViaSupabase: vi.fn(async () => ({ exige: false })),

@@ -58,12 +58,12 @@ vi.mock("@/lib/ai/agents", () => ({
     return { id: "agente-1", systemPrompt: "x", voice: "marin", voiceSpeed: 1, apiKey: "k" };
   },
 }));
-vi.mock("@/lib/ai/knowledge/busca", () => ({
+vi.mock("@/lib/ai/knowledge/search", () => ({
   searchKnowledge: async () => ({ trechos: [] }),
   resolveAgentKnowledgeCollection: async () => [],
 }));
 vi.mock("@/lib/organization/operante", () => ({ isOperating: () => true }));
-vi.mock("@/lib/ai/usage/registrar-chamada", () => ({ recordAiCall: async () => undefined }));
+vi.mock("@/lib/ai/usage/record-call", () => ({ recordAiCall: async () => undefined }));
 
 import { handleAudioSocketConnection } from "./index";
 

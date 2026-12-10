@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { JobSettledError } from "@/lib/agent-engine/agent/inbound-turn";
-import { traceReceipt } from "@/lib/agent-engine/agent/recibo-do-traco";
+import { traceReceipt } from "@/lib/agent-engine/agent/trace-receipt";
 
 const ID = "b3201000-0000-4000-8000-000000000001";
 

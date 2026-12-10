@@ -17,7 +17,7 @@ vi.mock("@/lib/api/auth-dual", () => ({
   }),
   tokenWriteLimit: async () => null,
 }));
-vi.mock("@/lib/api/corpo-com-teto", () => ({
+vi.mock("@/lib/api/body-with-cap", () => ({
   readSizeLimitedBody: async (req: Request) => ({ ok: true, corpo: req }),
 }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => ({}) }));

@@ -1,4 +1,4 @@
-import { LOGOTYPE, SYMBOL } from "@/lib/branding/desenho";
+import { LOGOTYPE, SYMBOL } from "@/lib/branding/design";
 import { cn } from "@/lib/utils";
 
 

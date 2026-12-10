@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { AddCredentialDialog } from "./AddCredentialDialog";
-import type { ProviderWithKey } from "@/lib/ai/points/provedores";
+import type { ProviderWithKey } from "@/lib/ai/points/providers";
 
 const api = vi.hoisted(() => ({ post: vi.fn() }));
 /** Assert against `toast`, which displays the subscription provider notice (#2952). */

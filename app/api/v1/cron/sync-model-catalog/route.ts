@@ -15,7 +15,7 @@ import {
   SuspectCatalogError,
   planSync,
   type ExistingModel,
-} from "@/lib/ai/catalog/sincronizar";
+} from "@/lib/ai/catalog/sync";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 

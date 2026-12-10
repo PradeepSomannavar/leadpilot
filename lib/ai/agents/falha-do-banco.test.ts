@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isDatabaseFailure } from "./falha-do-banco";
+import { isDatabaseFailure } from "./database-failure";
 
 describe("ehFalhaDoBanco", () => {
   it("recognizes the measured issue: pg query_timeout without `code`", () => {

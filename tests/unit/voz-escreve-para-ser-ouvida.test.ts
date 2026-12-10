@@ -7,7 +7,7 @@ import {
   VOICE_REPLY_BLOCK,
   voiceReplyBlock,
   type ResolvedTurnVoice,
-} from "@/lib/agent-engine/agent/voz-do-turno";
+} from "@/lib/agent-engine/agent/turn-voice";
 
 const VOICE: ResolvedTurnVoice = { apiKey: "sk", voiceId: "v1", formato: "ogg_opus" };
 

@@ -6,7 +6,7 @@ import {
   materialHistory,
   listAgentMaterials,
   prepareCompanyMaterial,
-} from "./materiais-da-empresa";
+} from "./company-materials";
 import {
   isMaterialCompatibleWithChannel,
   materialBelongsToOrganization,

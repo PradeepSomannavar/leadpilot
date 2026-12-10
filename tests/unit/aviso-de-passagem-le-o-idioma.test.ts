@@ -24,7 +24,7 @@ vi.mock("@/lib/logger", () => ({
 }));
 
 import { notifyLeadOfEscalation } from "@/lib/agent-engine/agent/escalation-notice";
-import { notifyCrmLead } from "@/lib/ai/handoff/aviso-ao-lead";
+import { notifyCrmLead } from "@/lib/ai/handoff/notice-on-lead";
 import { noticeReason, noticeText } from "@/lib/escalation/aviso-ao-lead";
 
 const ORG = "11111111-1111-4111-8111-111111111111";

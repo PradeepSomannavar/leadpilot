@@ -15,8 +15,8 @@ import {
   type SignupWithInvitationInput,
 } from "@/lib/auth/schemas";
 import { verifyInviteToken } from "@/lib/auth/invite-token";
-import { createInvitationAccount, readGoTruePublicConfig } from "@/lib/auth/convite-no-gotrue";
-import { signupMode } from "@/lib/auth/politica-de-cadastro";
+import { createInvitationAccount, readGoTruePublicConfig } from "@/lib/auth/invitation-in-gotrue";
+import { signupMode } from "@/lib/auth/registration-policy";
 import { audit, hashEmail } from "@/lib/audit";
 import { authRateLimited, AUTH_LIMITS } from "@/lib/auth/rate-limit";
 import { env } from "@/lib/env";
@@ -24,7 +24,7 @@ import {
   CHAVE_FUSO_DO_CADASTRO,
   CHAVE_IDIOMA_DO_CADASTRO,
   signupHintsToStore,
-} from "@/lib/auth/perfil-da-empresa-nova";
+} from "@/lib/auth/new-company-profile";
 
 /** Sanitized hints under the keys provisioning reads. */
 function hintMetadata(pistas: { idioma?: string; fuso?: string } | undefined): Record<string, string> {

@@ -5,18 +5,18 @@ import { webhookFormFieldsSchema } from "@/lib/webhooks/formulario";
 import { SEND_CHOICES } from "@/lib/calendar/choice-in-send";
 import { fieldConditions, conditionsSchema } from "@/lib/automation/conditions";
 import type { Conditions, RuleCondition } from "@/lib/automation/conditions";
-import { GOOGLE_ADS_LABEL_FIELDS } from "@/lib/automation/etiquetas-google-ads";
-import { birthdayConfig } from "@/lib/automation/aniversario-do-contato";
+import { GOOGLE_ADS_LABEL_FIELDS } from "@/lib/automation/tags-google-ads";
+import { birthdayConfig } from "@/lib/automation/contact-birthday";
 import {
   GATILHO_DE_DATA_DO_FUNIL,
   dateTriggerConfig,
-} from "@/lib/automation/gatilho-de-data-do-funil";
+} from "@/lib/automation/trigger-of-pipeline-date";
 import {
   GATILHO_ETAPA_PARADA,
   GATILHO_SILENCIO,
   staleStageConfig,
   silenceConfig,
-} from "@/lib/automation/gatilhos-de-tempo";
+} from "@/lib/automation/time-triggers";
 
 export const EXPECTED_ENTITY_BY_TRIGGER = {
   "lead.created": "crm_lead",

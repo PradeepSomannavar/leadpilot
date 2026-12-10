@@ -19,7 +19,7 @@ import {
   sendExportEmail,
 } from "@/lib/lgpd/email-delivery";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { outputBranding } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/exit";
 import { organizationProfile } from "@/lib/legal/perfil-do-pais";
 import { dataSubjectFileParts } from "@/lib/lgpd/copia-do-titular";
 

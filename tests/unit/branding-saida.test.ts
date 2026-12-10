@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { bestForegroundOver } from "@/lib/branding/contraste";
-import { stop } from "@/lib/branding/rampa";
-import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
+import { bestForegroundOver } from "@/lib/branding/contrast";
+import { stop } from "@/lib/branding/ramp";
+import { PRODUCT_SCALE } from "@/lib/branding/product-schedule";
 
 
 let answerOfOrganization: { data: unknown; error: unknown } = { data: null, error: null };
@@ -30,7 +30,7 @@ let rowOfInstallation: {
   accent_hex?: string | null;
 } | null = null;
 
-vi.mock("@/lib/branding/instalacao", () => ({
+vi.mock("@/lib/branding/installation", () => ({
   installationBranding: async () => rowOfInstallation,
 }));
 
@@ -42,7 +42,7 @@ const ACCENT_OF_PRODUCT = stop(
 
 async function load() {
   vi.resetModules();
-  return import("@/lib/branding/saida");
+  return import("@/lib/branding/exit");
 }
 
 beforeEach(() => {
@@ -137,7 +137,7 @@ describe("MarcaDaSaida — the theme is CLEAR, always", () => {
 
     const brand = await brandOfOutput(null);
 
-    const { deriveBranding: derivarBrand } = await import("@/lib/branding/contraste");
+    const { deriveBranding: derivarBrand } = await import("@/lib/branding/contrast");
     const derivada = derivarBrand(semente, PRODUCT_SCALE);
     expect(brand.accent).toBe(derivada.claro.accent);
     expect(brand.accent).not.toBe(derivada.escuro.accent);

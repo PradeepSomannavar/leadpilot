@@ -1,0 +1,34 @@
+
+import { safeNext } from "@/lib/auth/safe-next";
+import { signupHintsToStore } from "@/lib/auth/new-company-profile";
+
+
+export const CAMINHO_DO_RETORNO_DO_GOOGLE = "/auth/callback";
+
+export interface GoogleReturnDestination {
+  next?: string | null;
+  convite?: string | null;
+
+  idioma?: string | null;
+  fuso?: string | null;
+}
+
+
+export function googleReturnUrl(
+  appUrl: string,
+  destination: GoogleReturnDestination = {},
+): string {
+  const url = new URL(CAMINHO_DO_RETORNO_DO_GOOGLE, appUrl);
+
+  const next = safeNext(destination.next, "/app");
+  if (next !== "/app") url.searchParams.set("next", next);
+
+  const invitation = destination.convite?.trim();
+  if (invitation) url.searchParams.set("convite", invitation);
+
+  const clues = signupHintsToStore({ idioma: destination.idioma, fuso: destination.fuso });
+  if (clues.idioma) url.searchParams.set("idioma", clues.idioma);
+  if (clues.fuso) url.searchParams.set("fuso", clues.fuso);
+
+  return url.toString();
+}

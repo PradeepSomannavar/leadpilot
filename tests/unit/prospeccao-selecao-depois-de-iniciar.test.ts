@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
-vi.mock("@/lib/customer-service/origem", () => ({
+vi.mock("@/lib/customer-service/source", () => ({
   assertServiceBoundarySupabase: vi.fn(),
   beginServiceAtOrigin: vi.fn(),
 }));

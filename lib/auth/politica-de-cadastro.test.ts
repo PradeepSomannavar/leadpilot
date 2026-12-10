@@ -7,7 +7,7 @@ import {
   saveSignupMode,
   invalidateSignupMode,
   signupMode,
-} from "@/lib/auth/politica-de-cadastro";
+} from "@/lib/auth/registration-policy";
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 

@@ -9,7 +9,7 @@ import { loadAgentVersionConfig } from "@/lib/agent-engine/agent/agent-config";
 import { createInboundTurnHandler, type InboundTurnDeps } from "@/lib/agent-engine/agent/inbound-turn";
 import { crmEdgeConfigFromEnv } from "@/lib/agent-engine/edge/crm/mcp-client";
 import { llmEdgeConfigFromEnv, LlmBudgetExceededError } from "@/lib/agent-engine/edge/llm/run-model-call";
-import { SILENT_TURN_CORRECTION } from "@/lib/agent-engine/agent/turno-mudo";
+import { SILENT_TURN_CORRECTION } from "@/lib/agent-engine/agent/turn-muted";
 import { createFakeRegistry } from "@/lib/agent-engine/edge/llm/providers";
 import { createLogger } from "@/lib/agent-engine/obs/logger";
 import { loadEnv } from "@/lib/agent-engine/env";

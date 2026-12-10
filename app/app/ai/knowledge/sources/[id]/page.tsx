@@ -5,8 +5,8 @@ import { ArrowLeft } from "lucide-react";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { translate } from "@/lib/i18n/dicionario";
-import { readMaterialContent } from "@/lib/ai/knowledge/conteudo-do-material";
-import { SOURCE_TYPE_BY_ID } from "@/lib/ai/rag/tipos-de-fonte";
+import { readMaterialContent } from "@/lib/ai/knowledge/material-content";
+import { SOURCE_TYPE_BY_ID } from "@/lib/ai/rag/source-types";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";

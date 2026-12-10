@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { sendOutcome } from "@/lib/automation/desfecho-do-envio";
+import { sendOutcome } from "@/lib/automation/send-outcome";
 import { channelFailurePhrase } from "@/lib/channels/frases-de-falha";
 
 describe("sendoutcome — the run tells what happened to the message", () => {

@@ -124,7 +124,7 @@ describe("prospecting uses the cold branch — not the automation branch", () =>
   it("the automation path does NOT produce the cold branch", () => {
 
 
-    const source = fs.readFileSync(path.join(ROOT, "lib/automation/dados-do-formulario.ts"), "utf8");
+    const source = fs.readFileSync(path.join(ROOT, "lib/automation/form-data.ts"), "utf8");
     expect(source).not.toMatch(/origemDaAbordagem:\s*"prospeccao_fria"/);
     expect(source).toMatch(/origemDaAbordagem:\s*"formulario"/);
     expect(source).toMatch(/origemDaAbordagem:\s*"automacao"/);

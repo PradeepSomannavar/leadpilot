@@ -1,10 +1,10 @@
 
 import { webhookSignatureEnforcementFloor } from "@/lib/channels/exigencia-de-assinatura";
-import { normalizeBudgetKey } from "@/lib/agent-engine/edge/llm/orcamento";
+import { normalizeBudgetKey } from "@/lib/agent-engine/edge/llm/budget";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { seedInstallationRow } from "@/lib/auth/politica-de-cadastro";
+import { seedInstallationRow } from "@/lib/auth/registration-policy";
 
 import {
   loadBehavior,

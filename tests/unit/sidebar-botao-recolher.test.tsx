@@ -3,7 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { Sidebar } from "@/components/shell/Sidebar";
-import { InstallationBrandingProvider } from "@/lib/branding/contexto";
+import { InstallationBrandingProvider } from "@/lib/branding/context";
 import { toggleSidebar } from "@/app/actions/shell/toggleSidebar";
 import type { ActiveOrg, AuthUser } from "@/lib/auth/types";
 

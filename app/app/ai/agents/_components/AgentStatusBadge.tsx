@@ -1,6 +1,6 @@
 "use client";
 import { Badge } from "@/components/ui/badge";
-import { agentState } from "@/lib/ai/agents/no-ar";
+import { agentState } from "@/lib/ai/agents/in-air";
 import type { AgentRow } from "@/hooks/ai/useAgent";
 import { useT } from "@/hooks/i18n/useT";
 

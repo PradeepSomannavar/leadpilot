@@ -246,7 +246,7 @@ logo (no conversation, export or knowledge base lives in it, so "public" doesn't
 leaks customer history), **zero policy** in `storage.objects` citing the bucket
 (`public = true` opens READING via endpoint `/object/public/...`; INSERT and DELETE
 continue only at `service_role`), **non-enumerable** path (`<prefixo>/<uuid v4>.<ext>`)
-and a ceiling of 512 KB. What goes in is decided by the **bytes** (`lib/branding/logo-arquivo.ts`),
+and a ceiling of 512 KB. What goes in is decided by the **bytes** (`lib/branding/logo-file.ts`),
 never by `Content-Type` — `allowed_mime_types` of the bucket and `file.type` on the route read the
 same string that whoever goes up chooses. **SVG is banned**: this repo does not define CSP (see item
 above about `next.config.ts`), and SVG navigated directly from the image address executes script.

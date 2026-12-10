@@ -19,7 +19,7 @@ import {
 } from "@/app/app/ai/memory/_client";
 import { RECOMMENDED_MEMORY_WEIGHT_LIMIT } from "@/lib/schemas/settings";
 import type { OrgMemoryEntryRow } from "@/hooks/ai/useOrgMemory";
-import { countPayloadTokens } from "@/lib/ai/estimativa-de-tokens";
+import { countPayloadTokens } from "@/lib/ai/token-estimate";
 import { renderOrgMemory } from "@/lib/agent-engine/agent/org-memory";
 
 const TODAY = "2026-10-31";

@@ -1,6 +1,6 @@
 
 import { registerAction } from "@/lib/automation/actions";
-import { writeWithMarker, markerInheritedFromEvent } from "@/lib/automation/parada-no-assistido";
+import { writeWithMarker, markerInheritedFromEvent } from "@/lib/automation/assisted-stop";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
 import type { Actor } from "@/lib/api/handlers/types";
 import {
@@ -9,7 +9,7 @@ import {
   type Discard,
   type ResolvedDestination,
   type DestinationDeal,
-} from "@/lib/automation/destino-do-atribuir";
+} from "@/lib/automation/assign-destination";
 import { resolveOwnerPatch } from "@/lib/leads/owner-patch";
 import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 

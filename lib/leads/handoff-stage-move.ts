@@ -1,5 +1,5 @@
 import { StaleServiceBoundaryError, type ServiceBoundary } from "@/lib/customer-service/fronteira";
-import { assertServiceBoundarySupabase, observeServiceOrigin } from "@/lib/customer-service/origem";
+import { assertServiceBoundarySupabase, observeServiceOrigin } from "@/lib/customer-service/source";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";

@@ -13,7 +13,7 @@ import {
   MAX_WINDOW_HOURS,
   readSatisfactionOption,
   DEFAULT_QUESTION_TEXT,
-} from "@/lib/customer-service/satisfacao";
+} from "@/lib/customer-service/satisfaction";
 
 /**
  * GET/PATCH /api/v1/settings/atendimento — toggles the satisfaction

@@ -4,7 +4,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import {
   listAgentMaterials,
   prepareCompanyMaterial,
-} from "@/lib/agent-engine/agent/materiais-da-empresa";
+} from "@/lib/agent-engine/agent/company-materials";
 
 import { DOCUMENT_MIMES } from "@/lib/messaging/media/upload-validation";
 import { MATERIALS_BUCKET, MAX_MATERIAL_SIZE } from "@/lib/materials/materiais";

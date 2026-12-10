@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { companyRequiresMfa, requiresMfaEnrollment, type MfaPolicy } from "@/lib/auth/politica-mfa";
+import { companyRequiresMfa, requiresMfaEnrollment, type MfaPolicy } from "@/lib/auth/mfa-policy";
 
 const BASE: MfaPolicy = {
   role: "admin",

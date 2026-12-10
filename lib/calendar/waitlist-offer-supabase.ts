@@ -4,12 +4,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import { createChannelPacing } from "@/lib/agent-engine/pacing/ledger-supabase";
-import { beginServiceAtOrigin } from "@/lib/customer-service/origem";
+import { beginServiceAtOrigin } from "@/lib/customer-service/source";
 import { isOutsideBoundary } from "@/lib/customer-service/fronteira-server";
 import { audit } from "@/lib/audit";
-import { sendOutcome, type SentMessage } from "@/lib/automation/desfecho-do-envio";
-import { checkContactGuards } from "@/lib/automation/guarda-do-contato";
-import { deferUntilWindowOpens } from "@/lib/automation/janela-do-canal";
+import { sendOutcome, type SentMessage } from "@/lib/automation/send-outcome";
+import { checkContactGuards } from "@/lib/automation/contact-guard";
+import { deferUntilWindowOpens } from "@/lib/automation/channel-window";
 import { spaceOutSend } from "@/lib/automation/throttle";
 import { isPersonalContact } from "@/lib/contacts/contato-pessoal";
 import { isModuleEnabled, isModuleEnabledWithMemo } from "@/lib/installation/modulos";

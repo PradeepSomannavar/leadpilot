@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { resolveNoticeDestinations } from "@/lib/ai/inbox-destino";
+import { resolveNoticeDestinations } from "@/lib/ai/inbox-destination";
 import { sql, lastLine } from "./gov-helpers";
 const org = randomUUID(), external = randomUUID(), actor = randomUUID(), other = randomUUID();
 const convs = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];

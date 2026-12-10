@@ -5,8 +5,8 @@ import {
   MAX_LOGO_WIDTH,
   MIN_LOGO_WIDTH,
   type Box,
-} from "@/lib/branding/ajuste-de-logo";
-import { browserCanvas } from "@/lib/branding/lona-do-navegador";
+} from "@/lib/branding/logo-adjustment";
+import { browserCanvas } from "@/lib/branding/browser-lona";
 import { MAX_LOGO_SIZE } from "@/lib/branding/logo";
 import {
   readPng,

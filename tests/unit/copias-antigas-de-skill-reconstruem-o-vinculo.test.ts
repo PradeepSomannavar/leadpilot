@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { hasNewCatalogVersion } from "@/lib/ai/skills/versao-nova-catalogo";
+import { hasNewCatalogVersion } from "@/lib/ai/skills/new-version-catalog";
 
 const ROOT = process.cwd();
 const MIGRATION =

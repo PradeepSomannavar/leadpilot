@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { headers } from "next/headers";
 import { audit } from "@/lib/audit";
-import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
+import { requireAdminWriteOrReject } from "@/lib/auth/adminOuRejectionWrite";
 import { checkSmtpConfiguration } from "@/lib/email/smtp";
 import {
   SERVER_ADDRESS_FORMAT,

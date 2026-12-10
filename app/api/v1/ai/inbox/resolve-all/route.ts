@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { isNoticeVisibleTo, INBOX_MINIMUM_ROLE } from "@/lib/ai/inbox-destino";
+import { isNoticeVisibleTo, INBOX_MINIMUM_ROLE } from "@/lib/ai/inbox-destination";
 import { requireRole } from "@/lib/auth/require-role";
 import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";

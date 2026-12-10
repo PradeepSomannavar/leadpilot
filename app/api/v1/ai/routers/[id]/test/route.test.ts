@@ -8,7 +8,7 @@ import { classifyIntent } from "@/lib/agent-engine/agent/intent-classifier";
 import { fail } from "@/lib/api/wrappers";
 import type { AuthUser } from "@/lib/auth/types";
 import type { TaskState } from "@/lib/ai/decision/config";
-import { consultJevInRouter, recordJevRouter, type JevChoice } from "@/lib/ai/decision/roteador";
+import { consultJevInRouter, recordJevRouter, type JevChoice } from "@/lib/ai/decision/router";
 
 import type * as Credenciais from "@/lib/agent-engine/edge/llm/credentials";
 
@@ -25,7 +25,7 @@ vi.mock("@/lib/agent-engine/edge/llm/credentials", async (original) => ({
   ...(await original<typeof Credenciais>()),
   hasUsualAi: hasAlwaysOnAi,
 }));
-vi.mock("@/lib/ai/decision/roteador", () => ({
+vi.mock("@/lib/ai/decision/router", () => ({
   consultJevInRouter: vi.fn(),
   recordJevRouter: vi.fn(async () => undefined),
 }));

@@ -4,7 +4,7 @@ import type { NextRequest } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ok, fail } from "@/lib/api/wrappers";
-import { isPresent } from "@/lib/customer-service/presenca";
+import { isPresent } from "@/lib/customer-service/presence";
 import { isServiceRoleConfigured } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { loadCustomerServiceRoster } from "@/lib/escalation/atendentes";
@@ -83,7 +83,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
         // as the first sector, so existing readers of this field do not lose data.
         sector_id: (sectorsByUser.get(r.user_id) ?? [])[0] ?? null,
         // PRESENCE is derived here, not in the client: the signal timeout lives in
-        // `lib/customer-service/presenca.ts`, and a screen recalculating it …
+        // `lib/customer-service/presence.ts`, and a screen recalculating it …
         present: isPresent(r.last_heartbeat_at, now),
       })),
       { requestId },

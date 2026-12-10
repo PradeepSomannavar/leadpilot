@@ -6,7 +6,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
 import { triggerSlaAlarm } from "@/lib/lgpd/sla-alarm";
-import { outputBranding, type OutputBranding } from "@/lib/branding/saida";
+import { outputBranding, type OutputBranding } from "@/lib/branding/exit";
 import type { LgpdRequest } from "@/lib/lgpd/types";
 import type { AlarmThreshold } from "@/lib/lgpd/sla-alarm";
 import { authorizeCron } from "@/lib/auth/cron-auth";

@@ -37,11 +37,11 @@ export interface LogInvocationInput {
    * `providerDoModelo(model)`, que é palpite.
    *
    * `string` e não `ProviderWithKey`, como no irmão `registrarChamadaDeIa`
-   * (`lib/ai/usage/registrar-chamada.ts`): o valor vem de
+   * (`lib/ai/usage/record-call.ts`): o valor vem de
    * `ai_purpose_bindings.provider`, coluna de texto livre desde a 0127 (o CHECK
    * saiu para a OpenRouter e o provedor personalizado caberem). Estreitar o tipo
    * aqui só obrigaria um `as` em cada chamador — a garantia de que a tela não
-   * oferece provedor inválido mora em `lib/ai/points/provedores.ts`.
+   * oferece provedor inválido mora em `lib/ai/points/providers.ts`.
    */
   provider?: string;
 

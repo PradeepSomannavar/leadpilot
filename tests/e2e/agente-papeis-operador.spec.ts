@@ -5,7 +5,7 @@ import { test, expect, waitForRevealOnLoads, type Browser, type Page } from "./h
 
 import { loginAsAdmin, readCredentials, type E2eCredentials } from "./helpers/login-admin";
 
-import { OUTPUT_CHECKS, INPUT_CHECK } from "@/lib/ai/guardrails/lista-de-conferencia";
+import { OUTPUT_CHECKS, INPUT_CHECK } from "@/lib/ai/guardrails/check-list";
 let credentials: E2eCredentials = readCredentials();
 
 test.use({ locale: "pt-BR" });

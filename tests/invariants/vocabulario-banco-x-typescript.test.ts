@@ -112,7 +112,7 @@ const PAIRS: Array<{
   {
     tabela: "ai_budgets",
     coluna: "enforcement_mode",
-    arquivo: "lib/agent-engine/edge/llm/orcamento.ts",
+    arquivo: "lib/agent-engine/edge/llm/budget.ts",
     simbolo: "BudgetMode",
   },
   {
@@ -179,13 +179,13 @@ const PAIRS: Array<{
   {
     tabela: "agent_case_chat_messages",
     coluna: "author_kind",
-    arquivo: "lib/ai/case-conversation/vocabulario.ts",
+    arquivo: "lib/ai/case-conversation/vocabulary.ts",
     simbolo: "CASE_CHAT_AUTHOR_KINDS",
   },
   {
     tabela: "knowledge_searches",
     coluna: "author_kind",
-    arquivo: "lib/ai/knowledge/busca.ts",
+    arquivo: "lib/ai/knowledge/search.ts",
     simbolo: "KNOWLEDGE_SEARCH_AUTHOR_KINDS",
   },
   {

@@ -62,7 +62,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: async () => customer() }
 import { requireRole } from "@/lib/auth/require-role";
 import { audit } from "@/lib/audit";
 import { registerAction } from "@/lib/automation/actions";
-import { MOTIVO_PARADA_NO_ASSISTIDO } from "@/lib/automation/parada-no-assistido";
+import { MOTIVO_PARADA_NO_ASSISTIDO } from "@/lib/automation/assisted-stop";
 import { POST } from "@/app/api/v1/automation-rules/runs/[runId]/disparar/route";
 
 const ORG = "22222222-2222-4222-8222-222222222222";

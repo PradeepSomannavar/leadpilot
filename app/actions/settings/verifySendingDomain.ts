@@ -1,7 +1,7 @@
 "use server";
 
 import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
-import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
+import { canManageCompany } from "@/lib/auth/can-administer-company";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { checkSendingDomain as conferirNoDns } from "@/lib/email/dominio-de-envio-dns";
 import {

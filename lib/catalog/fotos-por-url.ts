@@ -2,7 +2,7 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 
-import type { LogoType } from "@/lib/branding/logo-arquivo";
+import type { LogoType } from "@/lib/branding/logo-file";
 import {
   PHOTO_BUCKET,
   extensionOf,

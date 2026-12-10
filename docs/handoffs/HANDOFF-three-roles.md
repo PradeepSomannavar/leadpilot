@@ -67,7 +67,7 @@ from main, measured with stash) · `test:db` green (68 files, 462 passed).
 
 ## Step 3 — the projection · this commit
 
-**What changed.** `lib/agent-engine/agent/projecao.ts`: allowlist of what the Chatter sees. Linked in
+**What changed.** `lib/agent-engine/agent/projection.ts`: allowlist of what the Chatter sees. Linked in
 three surfaces — opening of the ritual, rereading via `get_lead_context`, and return of
 `search_knowledge`.
 

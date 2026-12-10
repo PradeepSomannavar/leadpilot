@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { LogoField } from "@/components/branding/LogoField";
 import { resolveLayeredBranding } from "@/lib/branding/resolve";
-import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
+import { PRODUCT_SCALE } from "@/lib/branding/product-schedule";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 afterEach(() => {

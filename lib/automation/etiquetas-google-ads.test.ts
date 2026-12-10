@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { googleAdsLabels, GOOGLE_ADS_LABEL_FIELDS } from "./etiquetas-google-ads";
+import { googleAdsLabels, GOOGLE_ADS_LABEL_FIELDS } from "./tags-google-ads";
 import { actionSchema } from "@/lib/schemas/webhooks";
 
 const metadata = {

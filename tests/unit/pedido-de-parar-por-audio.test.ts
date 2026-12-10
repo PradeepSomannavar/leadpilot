@@ -31,19 +31,19 @@ vi.mock("@/lib/agent-engine/agent/human-handoff", async (orig) => ({
   ...(await orig()),
   isLeadInHandoff: vi.fn(async () => false),
 }));
-vi.mock("@/lib/ai/agents/quem-atende-a-sessao", async (orig) => ({
+vi.mock("@/lib/ai/agents/who-serves-to-session", async (orig) => ({
   ...(await orig()),
   hasSessionCoverage: vi.fn(async () => true),
   coverageLabels: vi.fn(async () => []),
 }));
-vi.mock("@/lib/ai/eligibility/consulta-supabase", () => ({
+vi.mock("@/lib/ai/eligibility/query-supabase", () => ({
   decideConversationEligibilityViaSupabase: vi.fn(async () => ({
     permite: true,
     motivo: "autorizado",
     bloqueioPorAllowlist: false,
   })),
 }));
-vi.mock("@/lib/ai/decision/ponto", async (orig) => ({
+vi.mock("@/lib/ai/decision/point", async (orig) => ({
   ...(await orig()),
   decideAtPoint: decideInPointMock,
 }));

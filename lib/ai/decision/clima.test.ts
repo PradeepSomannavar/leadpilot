@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { measureMood, MOOD_LEVELS } from "@/lib/ai/decision/clima";
-import { recordFailure } from "@/lib/ai/decision/disjuntor";
+import { measureMood, MOOD_LEVELS } from "@/lib/ai/decision/mood";
+import { recordFailure } from "@/lib/ai/decision/circuit-breaker";
 
 function responseWithScore(score: number): Response {
   return new Response(

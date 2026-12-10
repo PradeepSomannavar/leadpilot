@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { createWriteEffect } from "@/lib/ai/runtime/efeito-das-escritas";
+import { createWriteEffect } from "@/lib/ai/runtime/writes-effect";
 
 describe("the effect collector", () => {
   it("starts at `nao_tentada` and only `produziu_efeito` responds to `true`", () => {
@@ -97,7 +97,7 @@ describe("the wiring of the predicate (who answers × who asks)", () => {
   });
 
   it("the register script family is a list, exported", () => {
-    const source = read("lib/agent-engine/guardrails/registro-sem-efeito.ts");
+    const source = read("lib/agent-engine/guardrails/record-without-effect.ts");
     expect(source).toMatch(/export const INTEREST_RECORDING_WRITES: readonly string\[\] = \["crm_create_lead"\]/);
   });
 });

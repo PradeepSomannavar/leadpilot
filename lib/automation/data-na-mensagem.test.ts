@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { renderTemplate } from "@/lib/automation/template";
-import { renderFollowupText } from "@/lib/automation/texto-do-followup";
+import { renderFollowupText } from "@/lib/automation/followup-text";
 
 
 function context(

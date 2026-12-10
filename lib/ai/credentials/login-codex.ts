@@ -1,17 +1,17 @@
 
 import { byteaToBuffer, decryptKey } from "@/lib/crypto/aes_gcm";
-import { saveLoginCredential, rotateCredential } from "@/lib/ai/credentials/guardar";
+import { saveLoginCredential, rotateCredential } from "@/lib/ai/credentials/store";
 import { isModuleEnabled } from "@/lib/installation/modulos";
-import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/points/provedores";
+import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/points/providers";
 import {
   renewalRejectionDetail,
   needsRefresh,
   nextRenewalAt,
   renewIfDue,
-} from "@/lib/ai/points/renovacao-da-assinatura";
+} from "@/lib/ai/points/subscription-renewal";
 import { logger } from "@/lib/logger";
-import { closeSubscriptionNotice } from "@/lib/ai/credentials/aviso-da-assinatura";
-import { renewWithRefreshToken, type CodexTokens } from "@/lib/ai/points/pkce-da-assinatura";
+import { closeSubscriptionNotice } from "@/lib/ai/credentials/subscription-notice";
+import { renewWithRefreshToken, type CodexTokens } from "@/lib/ai/points/subscription-pkce";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
 type Admin = ReturnType<typeof createAdminClient>;

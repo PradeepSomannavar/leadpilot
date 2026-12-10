@@ -12,17 +12,17 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { brandingCss } from "@/lib/branding/css";
-import { isValidHex, K, normalizeHex } from "@/lib/branding/rampa";
-import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
+import { isValidHex, K, normalizeHex } from "@/lib/branding/ramp";
+import { PRODUCT_SCALE } from "@/lib/branding/product-schedule";
 import { resolveLayeredBranding } from "@/lib/branding/resolve";
 import { seedEnvelope } from "@/lib/branding/schema";
 import { platformBrandingSchema, type PlatformBrandingInput } from "@/lib/schemas/settings";
 
 import { BrandingState } from "./_state";
-import { brandingNotices, type DistanceToRequestedColor } from "@/lib/branding/linguagem";
+import { brandingNotices, type DistanceToRequestedColor } from "@/lib/branding/language";
 import { ShadeStrip, type LegendItem } from "@/components/branding/ShadeStrip";
 import { useT } from "@/hooks/i18n/useT";
-import { WRITE_REJECTION_MESSAGE } from "@/lib/auth/recusa-de-escrita-de-admin";
+import { WRITE_REJECTION_MESSAGE } from "@/lib/auth/admin-write-rejection";
 
 export interface SavedBranding {
   readonly app_name: string | null;

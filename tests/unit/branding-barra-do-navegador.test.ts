@@ -5,9 +5,9 @@ import { describe, expect, it } from "vitest";
 import {
   browserBarColors,
   type BarColor,
-} from "@/lib/branding/barra-do-navegador";
-import type { Scale, ScaleTheme } from "@/lib/branding/contraste";
-import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
+} from "@/lib/branding/browser-bar";
+import type { Scale, ScaleTheme } from "@/lib/branding/contrast";
+import { PRODUCT_SCALE } from "@/lib/branding/product-schedule";
 
 const ROOT = process.cwd();
 

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createDefaultRegistry } from "@/lib/agent-engine/edge/llm/providers";
 import { versionCreateSchema } from "@/lib/ai/agents/validation";
-import { isSupportedProvider, PROVIDER_IDS, PROVIDER_BY_ID } from "@/lib/ai/points/provedores";
+import { isSupportedProvider, PROVIDER_IDS, PROVIDER_BY_ID } from "@/lib/ai/points/providers";
 import { validateProviderKey } from "@/lib/ai/provider-validators";
 import { buildModel } from "@/lib/ai/runtime/agent";
 

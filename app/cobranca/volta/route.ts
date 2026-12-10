@@ -1,5 +1,5 @@
-import { bridgeResponse } from "@/lib/auth/ponte-de-volta";
-import { outputBranding } from "@/lib/branding/saida";
+import { bridgeResponse } from "@/lib/auth/return-bridge";
+import { outputBranding } from "@/lib/branding/exit";
 import { callbackDestination } from "@/lib/billing/url";
 
 /**

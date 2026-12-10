@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 
-vi.mock('@/lib/automation/destinos-internos-autorizados', () => ({
+vi.mock('@/lib/automation/internal-destinations-authorized', () => ({
   fetchOrganizationDestination: (internal: typeof fetch) => internal,
 }));
 

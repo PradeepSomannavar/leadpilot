@@ -4,20 +4,20 @@ import { generateObject, type LanguageModel } from "ai";
 import { z } from "zod";
 
 import { costCents } from "@/lib/agent-engine/edge/llm/pricing";
-import { resolveConversationAgent } from "@/lib/ai/agents/agente-da-conversa";
-import { isAgentServing, needsLegacyRecovery } from "@/lib/ai/agents/no-ar";
-import { canSpendOnAi } from "@/lib/ai/budget/pode-gastar";
+import { resolveConversationAgent } from "@/lib/ai/agents/agent-of-the-conversation";
+import { isAgentServing, needsLegacyRecovery } from "@/lib/ai/agents/in-air";
+import { canSpendOnAi } from "@/lib/ai/budget/can-gastar";
 import { computeCost } from "@/lib/ai/cost";
-import { postNoticeToInbox, closeJevNotice } from "@/lib/ai/decision/aviso";
-import { JEV_MODEL } from "@/lib/ai/decision/cliente";
-import { measureMood, type MeasuredMood } from "@/lib/ai/decision/clima";
+import { postNoticeToInbox, closeJevNotice } from "@/lib/ai/decision/notice";
+import { JEV_MODEL } from "@/lib/ai/decision/customer";
+import { measureMood, type MeasuredMood } from "@/lib/ai/decision/mood";
 import { readJevConfig } from "@/lib/ai/decision/config";
-import { consecutiveFailures } from "@/lib/ai/decision/disjuntor";
-import { MOOD_KEYS, type MoodEngine } from "@/lib/ai/decision/metadados-do-clima";
-import { notifyTeam, REQUEST_TASKS, type ObservedRequests } from "@/lib/ai/decision/pedidos";
-import { effectiveTaskState, MOOD_TASK } from "@/lib/ai/decision/tarefas";
-import { jevErrorCode } from "@/lib/ai/decision/textos";
-import { decideConversationEligibilityViaSupabase } from "@/lib/ai/eligibility/consulta-supabase";
+import { consecutiveFailures } from "@/lib/ai/decision/circuit-breaker";
+import { MOOD_KEYS, type MoodEngine } from "@/lib/ai/decision/mood-metadata";
+import { notifyTeam, REQUEST_TASKS, type ObservedRequests } from "@/lib/ai/decision/requests";
+import { effectiveTaskState, MOOD_TASK } from "@/lib/ai/decision/tasks";
+import { jevErrorCode } from "@/lib/ai/decision/text";
+import { decideConversationEligibilityViaSupabase } from "@/lib/ai/eligibility/query-supabase";
 import {
   authorizationTtlMs,
   type ConversationDecision,

@@ -8,15 +8,15 @@ import {
   LOCK_WINDOW_MS,
   readCodexLoginRenewingIfDue,
 } from "@/lib/ai/credentials/login-codex";
-import type { CodexTokens } from "@/lib/ai/points/pkce-da-assinatura";
-import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/points/provedores";
+import type { CodexTokens } from "@/lib/ai/points/subscription-pkce";
+import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/points/providers";
 import {
   LIFETIME_FRACTION_FOR_RENEWAL,
   needsRefresh,
   nextRenewalAt,
-} from "@/lib/ai/points/renovacao-da-assinatura";
+} from "@/lib/ai/points/subscription-renewal";
 import { bufToBytea, byteaToBuffer, decryptKey, encryptKey } from "@/lib/crypto/aes_gcm";
-import { closeSubscriptionNotice } from "@/lib/ai/credentials/aviso-da-assinatura";
+import { closeSubscriptionNotice } from "@/lib/ai/credentials/subscription-notice";
 
 import { FakeSupabase } from "./helpers/fake-ai-credentials";
 
@@ -29,7 +29,7 @@ vi.mock("@/lib/ai/provider-validators", () => ({ validateProviderKey: vi.fn() })
 vi.mock("@/lib/logger", () => ({
   logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
-vi.mock("@/lib/ai/credentials/aviso-da-assinatura", () => ({
+vi.mock("@/lib/ai/credentials/subscription-notice", () => ({
   closeSubscriptionNotice: vi.fn(async () => "resolvido"),
 }));
 

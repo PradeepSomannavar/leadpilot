@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { renderFollowupText } from "@/lib/automation/texto-do-followup";
+import { renderFollowupText } from "@/lib/automation/followup-text";
 import { renderTemplate } from "@/lib/automation/template";
 import { render } from "@/lib/campaigns/renderizador";
 import { interpolateTemplate } from "@/lib/inbox/template-vars";

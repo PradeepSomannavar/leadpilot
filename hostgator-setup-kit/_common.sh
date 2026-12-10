@@ -555,7 +555,7 @@ resend_da_instalacao() {
 # registration due to Supabase's revenue would be reopened in silence.
 #
 # The way the APP sees is in charge, in the same precedence as
-# lib/auth/politica-de-cadastro.ts: the `platform_settings` line (the
+# lib/auth/registration-policy.ts: the `platform_settings` line (the
 # `/admin/cadastro` screen); without line, the `SIGNUP_MODE` floor of the CRM's
 # `.env`; unrecognizable value on the floor is worth `aberto`. `so_convite` →
 # true, others → false. Using `aberto` when the line is missing would leave the

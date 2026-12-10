@@ -3,7 +3,7 @@ import Link from "next/link";
 import { SignInWithGoogle } from "@/components/auth/SignInWithGoogle";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { verifyInviteToken } from "@/lib/auth/invite-token";
-import { outputBranding } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/exit";
 import { createClient } from "@/lib/supabase/server";
 import { visitorLanguage } from "@/lib/i18n/idiomaAnonimo";
 import { translate } from "@/lib/i18n/dicionario";

@@ -9,7 +9,7 @@ import { audit } from "@/lib/audit";
 import { operatorResponse } from "@/lib/errors/para-operador";
 import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { logger } from "@/lib/logger";
-import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
+import { requireAdminWriteOrReject } from "@/lib/auth/adminOuRejectionWrite";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
 

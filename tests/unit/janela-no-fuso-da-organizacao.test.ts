@@ -4,7 +4,7 @@ import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
 import { isSendWindowOpen } from "@/lib/agent-engine/pacing/engine";
 import { windowTimeZone, loadChannelKnobs } from "@/lib/agent-engine/pacing/store";
 import { effectiveKnobs } from "@/lib/ai/pacing-knobs";
-import { deferUntilWindowOpens } from "@/lib/automation/janela-do-canal";
+import { deferUntilWindowOpens } from "@/lib/automation/channel-window";
 
 const NOVE_OF_LISBON = new Date("2026-07-17T08:00:00Z");
 const ORG = "11111111-1111-4111-8111-111111111111";

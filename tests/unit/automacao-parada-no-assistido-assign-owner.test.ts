@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { getAction } from "@/lib/automation/actions";
 import "@/lib/automation/actions/assign-owner";
-import { CABECALHO_DO_ASSISTIDO } from "@/lib/automation/parada-no-assistido";
+import { CABECALHO_DO_ASSISTIDO } from "@/lib/automation/assisted-stop";
 import type { ActionCtx } from "@/lib/automation/types";
 
 const PERSON = "11111111-1111-4111-8111-111111111111";

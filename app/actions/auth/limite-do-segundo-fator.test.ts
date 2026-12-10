@@ -19,7 +19,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("@/lib/audit", () => ({ audit: async () => {} }));
-vi.mock("@/lib/auth/dispositivo-confiavel", () => ({
+vi.mock("@/lib/auth/device-trusted", () => ({
   trustThisDevice: async () => {},
   TRUST_DAYS: 30,
 }));

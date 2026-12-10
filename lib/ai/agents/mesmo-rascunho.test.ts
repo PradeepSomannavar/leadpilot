@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sameDraft, stableText } from "./mesmo-rascunho";
+import { sameDraft, stableText } from "./same-draft";
 
 const screenDraft = {
   system_prompt: "Você é o pré-vendas.",

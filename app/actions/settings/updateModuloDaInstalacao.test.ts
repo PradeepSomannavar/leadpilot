@@ -23,7 +23,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-import { PlatformAdminWriteDenied } from "@/lib/auth/recusa-de-escrita-de-admin";
+import { PlatformAdminWriteDenied } from "@/lib/auth/admin-write-rejection";
 import { updateInstallationModule } from "./updateInstallationModule";
 
 const actions = () => deps.audit.mock.calls.map((c) => (c[0] as { action: string }).action);

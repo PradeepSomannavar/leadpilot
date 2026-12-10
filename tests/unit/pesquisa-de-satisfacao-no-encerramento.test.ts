@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import { ApiError } from "@/lib/api/types";
-import { deferUntilWindowOpens } from "@/lib/automation/janela-do-canal";
+import { deferUntilWindowOpens } from "@/lib/automation/channel-window";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { InactiveOrgError } from "@/lib/organization/operante";
@@ -14,7 +14,7 @@ import {
   readSatisfactionOption,
   requestSatisfactionOnClose,
   satisfactionSummary,
-} from "@/lib/customer-service/satisfacao";
+} from "@/lib/customer-service/satisfaction";
 
 import { fakeDbDouble } from "./_duplo-de-banco-692";
 
@@ -23,7 +23,7 @@ import { GET as metricsDaSatisfacao } from "@/app/api/v1/metrics/satisfacao/rout
 vi.mock("@/app/api/v1/messages/_handler", () => ({ sendMessageHandler: vi.fn() }));
 
 
-vi.mock("@/lib/automation/janela-do-canal", () => ({ deferUntilWindowOpens: vi.fn() }));
+vi.mock("@/lib/automation/channel-window", () => ({ deferUntilWindowOpens: vi.fn() }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/logger", () => ({

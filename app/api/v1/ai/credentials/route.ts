@@ -6,9 +6,9 @@ import { z } from "zod";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { saveCredential, SUBSCRIPTION_LOGIN_ONLY_MESSAGE } from "@/lib/ai/credentials/guardar";
-import { IDS_WITH_KEYS } from "@/lib/ai/points/provedores";
-import { SERVICE_IDS } from "@/lib/ai/points/provedores-de-servico";
+import { saveCredential, SUBSCRIPTION_LOGIN_ONLY_MESSAGE } from "@/lib/ai/credentials/store";
+import { IDS_WITH_KEYS } from "@/lib/ai/points/providers";
+import { SERVICE_IDS } from "@/lib/ai/points/service-providers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
@@ -19,7 +19,7 @@ const SAFE_COLUMNS =
   "id, organization_id, provider, label, api_key_last4, base_url, validated_at, validation_error, models_available, is_active, created_by, created_at, updated_at";
 
 const createSchema = z.object({
-  // Derived from `lib/ai/points/provedores.ts`, the single list since migration
+  // Derived from `lib/ai/points/providers.ts`, the single list since migration
   // 0127.
   provider: z.enum([...IDS_WITH_KEYS, ...SERVICE_IDS]),
   label: z.string().trim().min(1).max(80),
@@ -108,7 +108,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   // The core — encrypt, save, audit and validate in the background — lives in
-  // `lib/ai/credentials/guardar.ts` because the wizard needs exactly the same …
+  // `lib/ai/credentials/store.ts` because the wizard needs exactly the same …
   const stored = await saveCredential({
     admin: createAdminClient(),
     orgId: activeOrg.orgId,

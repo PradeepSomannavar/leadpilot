@@ -12,8 +12,8 @@ import {
   CONVERSATION_PROVIDERS,
   SUBSCRIPTION_PROVIDER,
   isSupportedProvider,
-} from "@/lib/ai/points/provedores";
-import type { CodexTokens } from "@/lib/ai/points/pkce-da-assinatura";
+} from "@/lib/ai/points/providers";
+import type { CodexTokens } from "@/lib/ai/points/subscription-pkce";
 import { validateProviderKey } from "@/lib/ai/provider-validators";
 import { buildModel } from "@/lib/ai/runtime/agent";
 import { audit } from "@/lib/audit";
@@ -47,7 +47,7 @@ vi.mock("@/lib/installation/modulos", async (orig) => ({
   ...((await orig()) as Record<string, unknown>),
   isModuleEnabled: vi.fn(async () => state.modulo),
 }));
-vi.mock("@/lib/ai/points/pkce-da-assinatura", async (orig) => {
+vi.mock("@/lib/ai/points/subscription-pkce", async (orig) => {
   const real = (await orig()) as Record<string, unknown>;
   return {
     ...real,

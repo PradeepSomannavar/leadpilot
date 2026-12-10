@@ -1,7 +1,7 @@
 /** Conversations RAG ingestion (S-06.07, LGPD-critical L-08). */
 
 import { embedText } from "@/lib/ai/embed";
-import { embeddingModel, resolveEmbeddingKey } from "@/lib/ai/embeddings/chave";
+import { embeddingModel, resolveEmbeddingKey } from "@/lib/ai/embeddings/key";
 import { anonymize, detectResidualPii, ingestionPatterns } from "@/lib/ai/anonymize";
 import { organizationProfile } from "@/lib/legal/perfil-do-pais";
 import { chunkText, computeContentHash } from "@/lib/ai/rag/chunker";

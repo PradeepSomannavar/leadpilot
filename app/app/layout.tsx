@@ -18,8 +18,8 @@ import { ExtensionThemeStyle } from "./_components/ExtensionThemeStyle";
 import { MfaEnrollGate } from "@/components/auth/MfaEnrollGate";
 import { brandingCss, ORGANIZATION_SCOPE } from "@/lib/branding/css";
 import { extensionThemeCss, rawThemeRow, applicableTheme } from "@/lib/extensions/tema";
-import { installationBranding } from "@/lib/branding/instalacao";
-import { resolveOrganizationBranding } from "@/lib/branding/organizacao";
+import { installationBranding } from "@/lib/branding/installation";
+import { resolveOrganizationBranding } from "@/lib/branding/organization";
 import { env } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -39,7 +39,7 @@ import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 import { listDisconnectedConnections, type DisconnectedConnection } from "@/lib/channels/health";
 import { VoiceCallProvider } from "@/components/voice/VoiceCallContext";
 import { FooterOccupancyProvider } from "@/lib/ui/rodape-ocupado";
-import { wasAccessRevoked } from "@/lib/auth/vinculo-revogado";
+import { wasAccessRevoked } from "@/lib/auth/revoked-membership";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await loadAuthUser();

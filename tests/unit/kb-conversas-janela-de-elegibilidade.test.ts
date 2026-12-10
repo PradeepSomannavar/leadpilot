@@ -14,7 +14,7 @@ const deps = vi.hoisted(() => ({
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => deps.banco.atual }));
 vi.mock("@/lib/ai/embed", () => ({ embedText: deps.embedText }));
-vi.mock("@/lib/ai/embeddings/chave", () => ({
+vi.mock("@/lib/ai/embeddings/key", () => ({
   resolveEmbeddingKey: deps.resolverChave,
   embeddingModel: () => "text-embedding-3-small",
 }));

@@ -11,7 +11,7 @@ import {
 } from "@/lib/auth/requirePlatformAdmin";
 import type { SuspensionType } from "@/lib/organization/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { invalidateOrganization } from "@/lib/auth/cache-curto";
+import { invalidateOrganization } from "@/lib/auth/short-lived-cache";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 

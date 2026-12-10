@@ -7,8 +7,8 @@ import { Sidebar } from "@/components/shell/Sidebar";
 import { COLOR_CLASSES, ProductLogo, ProductMark } from "@/components/branding/ProductBranding";
 import type { ActiveOrg, AuthUser } from "@/lib/auth/types";
 import { DEFAULT_APP_NAME, isProductBranding, type Branding } from "@/lib/branding";
-import { InstallationBrandingProvider } from "@/lib/branding/contexto";
-import { BRAND_COLORS } from "@/lib/branding/desenho";
+import { InstallationBrandingProvider } from "@/lib/branding/context";
+import { BRAND_COLORS } from "@/lib/branding/design";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/app/inbox", useRouter: () => ({ prefetch: vi.fn() }) }));
 vi.mock("@/app/actions/shell/toggleSidebar", () => ({ toggleSidebar: vi.fn() }));

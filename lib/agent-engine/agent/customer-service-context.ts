@@ -262,7 +262,7 @@ export async function loadCustomerServiceContext(db: Queryable, ids: { tenantId:
   return normalizeCustomerServiceSources(rows[0], ids.tenantId);
 }
 
-export { projectCustomerServiceContext } from '../guardrails/promise/projecao-atendimento';
+export { projectCustomerServiceContext } from '../guardrails/promise/projection-customer-service';
 
 
 export function createTurnSourceTracker(observedIn: string) {

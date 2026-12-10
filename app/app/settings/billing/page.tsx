@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { SubpageHeader } from "@/components/settings/SubScreenHeader";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { supportEmail } from "@/lib/branding/saida";
+import { supportEmail } from "@/lib/branding/exit";
 import { Card } from "@/components/ui/card";
 import { SubscriptionActions } from "@/components/billing/SubscriptionActions";
 import { SubscriptionPanel } from "@/components/billing/SubscriptionDashboard";

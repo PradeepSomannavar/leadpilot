@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { extensionOf, sniffType, looksLikeSvg } from "@/lib/branding/logo-arquivo";
+import { extensionOf, sniffType, looksLikeSvg } from "@/lib/branding/logo-file";
 import { translate } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";

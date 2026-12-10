@@ -40,10 +40,10 @@ import {
 } from "@/lib/webhooks/captacao";
 import { clientIpForInet } from "@/lib/http/ip-do-cliente";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
-import { openCardReusedByLeadCapture } from "@/lib/automation/captacao-reusa-card-aberto";
+import { openCardReusedByLeadCapture } from "@/lib/automation/lead-capture-reuses-open-card";
 import { ApiError } from "@/lib/api/types";
-import { authorizeLeadCaptureForAi, leadCaptureFields } from "@/lib/ai/eligibility/formulario";
-import { authorizeContactForAi } from "@/lib/ai/eligibility/autorizacao";
+import { authorizeLeadCaptureForAi, leadCaptureFields } from "@/lib/ai/eligibility/form";
+import { authorizeContactForAi } from "@/lib/ai/eligibility/authorization";
 import { kickLocalPipeline } from "@/lib/dev/kick-local-pipeline";
 import {
   normalizeNumericFields,

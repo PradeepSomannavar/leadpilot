@@ -30,7 +30,7 @@ const loadRecipientsMock = vi.fn(
 vi.mock("./destinatarios-da-mensagem", () => ({
   loadMessageRecipients: (...args: unknown[]) => loadRecipientsMock(...args),
 }));
-vi.mock("@/lib/branding/saida", () => ({
+vi.mock("@/lib/branding/exit", () => ({
   outputBranding: async () => ({ nome: "Branding" }),
 }));
 vi.mock("./web_push", () => ({

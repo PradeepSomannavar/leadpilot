@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/select";
 import { updateTenant } from "@/app/actions/settings/updateTenant";
 import { useT } from "@/hooks/i18n/useT";
-import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/go-to-mfa-challenge";
 import { VISIBLE_LANGUAGES } from "@/lib/i18n/registro";
 import { SUPPORTED_CURRENCIES, currencySymbol, type SupportedCurrency } from "@/lib/money";
 import { offeredCountries, countryProfile } from "@/lib/legal/perfil-do-pais";

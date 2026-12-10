@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { evaluateTestReply } from "@/lib/ai/agents/avaliar-resposta-de-teste";
+import { evaluateTestReply } from "@/lib/ai/agents/evaluate-test-reply";
 import { BEFORE_SEND_GATES } from "@/lib/agent-engine/guardrails/before-send";
 
 describe("response evaluation on the Test button", () => {

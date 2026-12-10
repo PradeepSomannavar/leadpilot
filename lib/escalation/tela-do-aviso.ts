@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { channelKnobs } from "@/lib/automation/janela-do-canal";
+import { channelKnobs } from "@/lib/automation/channel-window";
 import { listSelectableChannels } from "@/lib/channels/selectable";
 import { readPacingState } from "@/lib/agent-engine/pacing/ledger-supabase";
 import { warmupCapFor } from "@/lib/agent-engine/pacing/engine";

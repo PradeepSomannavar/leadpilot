@@ -30,7 +30,7 @@ vi.mock("next/navigation", () => ({
     throw new Error(`REDIRECT:${destination}`);
   },
 }));
-vi.mock("@/lib/auth/cache-curto", () => ({ invalidateOrganization: () => undefined }));
+vi.mock("@/lib/auth/short-lived-cache", () => ({ invalidateOrganization: () => undefined }));
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined, isServiceRoleConfigured: () => true }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({

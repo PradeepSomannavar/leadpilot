@@ -53,7 +53,7 @@ Playwright 1 · Sentry 11 · WAHA 2026.7.2 (engine NOWEB) · Upstash Redis · Ve
 - **Auth** — Supabase Auth + `@supabase/ssr`, cookie `SameSite=Strict`. Sempre `getUser()` no
   server; **nunca** `getSession()`. MFA TOTP é opcional e ligado por quem administra
   (duas políticas que somam: plataforma e organização), regra pura em
-  `lib/auth/politica-mfa.ts`.
+  `lib/auth/mfa-policy.ts`.
 - **Filas** — event sourcing leve: `event_log` + workers drenados por cron. Trigger Postgres
   **nunca** faz HTTP.
 - **IA** — Vercel AI Gateway (Anthropic primário; embeddings pela OpenAI ou pelo Google, escolha da organização), RAG por tenant,
@@ -272,7 +272,7 @@ Contar no arquivo responde "o arquivo menciona", não "o banco faz".
 `app|components|lib|workers|hooks` e reprova (a allowlist só encolhe). A marca resolve do banco
 (`platform_branding`, `organizations.settings.branding`); `APP_NAME`/`APP_LOGO_URL`/`APP_ACCENT_HEX`
 no `.env` são semente e piso de rollback. Fora do DOM (e-mail, ícone, `issuer` do MFA) use
-`marcaDaSaida()` de `lib/branding/saida.ts`. O resolvedor **nunca lança** — ele roda em
+`marcaDaSaida()` de `lib/branding/exit.ts`. O resolvedor **nunca lança** — ele roda em
 `app/layout.tsx` e um throw ali é 500 em todas as telas. O PDF de LGPD não leva marca: ele nomeia
 o controlador (`organizations.legal_name`) e o DPO.
 
@@ -498,7 +498,7 @@ itens envelhecem em ritmos diferentes, e o cabeçalho passava a mentir por todos
 - Não commite screenshot/dump com dado real de cliente.
 - Descadastro (STOP): quem bloqueia é só a regra de `lib/opt-out/deteccao.ts`, quando o próprio cliente
   manda o STOP (não há bloqueio à mão no produto — `lib/channels/pos-entrada.ts` é o único escritor); o Jev
-  (`lib/ai/decision/pedidos.ts`) só é perguntado onde ela disse não, e nunca bloqueia ninguém — no
+  (`lib/ai/decision/requests.ts`) só é perguntado onde ela disse não, e nunca bloqueia ninguém — no
   máximo abre um aviso na Central ("Avisar a equipe").
 
 ## Packaging — se você tocou `Dockerfile*`, `docker-compose*.yml` ou `hostgator-setup-kit/`

@@ -7,7 +7,7 @@ import {
   mentionedTimes,
   bookedSuccessfully,
   type CalendarTimes,
-} from './horario-da-agenda';
+} from './calendar-time';
 
 const TIMEZONE = 'America/Sao_Paulo';
 

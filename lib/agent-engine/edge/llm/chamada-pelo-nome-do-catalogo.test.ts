@@ -5,7 +5,7 @@ import { generateText, stepCountIs, tool, type ToolSet } from "ai";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { callByCatalogName } from "./chamada-pelo-nome-do-catalogo";
+import { callByCatalogName } from "./call-through-catalog-name";
 import { createFakeRegistry } from "./providers";
 
 const USAGE = {

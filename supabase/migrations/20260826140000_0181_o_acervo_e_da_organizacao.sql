@@ -60,7 +60,7 @@
 -- da 0127 (que derrubou os CHECKs de `provider` pelo mesmo motivo: cada valor
 -- novo virava migration, e o clone com valor legado quebrava no `update.sh`), o
 -- vocabulário vai para constante TypeScript compartilhada
--- (`lib/ai/rag/tipos-de-fonte.ts`) e a coluna fica FORA do invariante
+-- (`lib/ai/rag/source-types.ts`) e a coluna fica FORA do invariante
 -- `vocabulario-banco-x-typescript`, que só cobre colunas que JÁ têm CHECK.
 --
 -- ─── Ordem, que aqui não é detalhe ────────────────────────────────────────
@@ -145,7 +145,7 @@ update public.ai_knowledge_sources
  where source_type in ('policy', 'conversation', 'nuvemshop_catalog', 'catalog');
 
 comment on column public.ai_knowledge_sources.source_type is
-  'Vocabulário ABERTO (sem CHECK, precedente da 0127). A lista que a tela oferece vive em lib/ai/rag/tipos-de-fonte.ts: faq | documento | conversas | catalogo.';
+  'Vocabulário ABERTO (sem CHECK, precedente da 0127). A lista que a tela oferece vive em lib/ai/rag/source-types.ts: faq | documento | conversas | catalogo.';
 
 -- ---------------------------------------------------------------------------
 -- 3. Nome: de campo decorativo a identidade do material

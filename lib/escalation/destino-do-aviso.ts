@@ -7,7 +7,7 @@ import {
   type Discard as DescarteDaCadeia,
   type DestinationLink,
   type DestinationDeal,
-} from "@/lib/automation/destino-do-atribuir";
+} from "@/lib/automation/assign-destination";
 
 
 export const DESTINATION_MODES = ["fixo", "responsavel"] as const;

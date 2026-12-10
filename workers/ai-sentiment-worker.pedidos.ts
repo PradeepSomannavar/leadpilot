@@ -6,14 +6,14 @@ import { matchesHandoffKeyword, handoffKeywords } from "@/lib/agent-engine/agent
 import { detectHumanHandoffRequest, isLeadInHandoff } from "@/lib/agent-engine/agent/human-handoff";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { messageBody, type MessageBodyRow } from "@/lib/agent-engine/edge/crm/get-lead-context";
-import { hasSessionCoverage, coverageLabels } from "@/lib/ai/agents/quem-atende-a-sessao";
+import { hasSessionCoverage, coverageLabels } from "@/lib/ai/agents/who-serves-to-session";
 import type { JevConfig } from "@/lib/ai/decision/config";
 import {
   observeRequests,
   type CurrentConversation,
   type ObservedRequests,
   type RuleMatch,
-} from "@/lib/ai/decision/pedidos";
+} from "@/lib/ai/decision/requests";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
 import { isLikelyOptOut, isOptOutRequest } from "@/lib/opt-out/deteccao";

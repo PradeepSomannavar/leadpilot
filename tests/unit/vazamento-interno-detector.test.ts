@@ -4,7 +4,7 @@ import { AGENT_TOOL_DEFS } from "@/lib/agent-engine/agent/inbound-turn";
 import {
   detectInternalLeak,
   renderLeakVeto,
-} from "@/lib/agent-engine/guardrails/vazamento-interno";
+} from "@/lib/agent-engine/guardrails/internal-leak";
 import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";
 
 const SPEECH_LEGITIMATE: readonly string[] = [

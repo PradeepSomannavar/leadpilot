@@ -6,11 +6,11 @@ import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { invalidateOrganization } from "@/lib/auth/cache-curto";
+import { invalidateOrganization } from "@/lib/auth/short-lived-cache";
 import { audit } from "@/lib/audit";
 import { tenantSchema, type TenantInput } from "@/lib/schemas/settings";
 import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
-import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
+import { canManageCompany } from "@/lib/auth/can-administer-company";
 import { saveRegistrationData } from "@/lib/tenants/dados-cadastrais";
 
 export type UpdateTenantResult =

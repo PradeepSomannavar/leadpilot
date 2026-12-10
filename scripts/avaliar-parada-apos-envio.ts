@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 
 import pg from "pg";
 
-import { defaultOnboardingCapabilities } from "@/lib/ai/agents/capacidades-padrao";
+import { defaultOnboardingCapabilities } from "@/lib/ai/agents/capabilities-padrao";
 
 import { testSupabaseCredentials, isLocalTarget } from "./lib/env-de-teste";
 import {

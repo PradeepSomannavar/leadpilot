@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { termsWithoutResults, type TermRow } from "@/lib/ai/agents/uso-de-capacidades";
+import { termsWithoutResults, type TermRow } from "@/lib/ai/agents/capabilities-usage";
 
 const ROOT = join(__dirname, "..", "..", "supabase");
 const BASELINE = readFileSync(join(ROOT, "baseline.sql"), "utf8");

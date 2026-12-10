@@ -108,7 +108,7 @@ const database = {
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => database }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-vi.mock("@/lib/customer-service/origem", () => ({ observeServiceOrigin: async () => "humano" }));
+vi.mock("@/lib/customer-service/source", () => ({ observeServiceOrigin: async () => "humano" }));
 vi.mock("@/lib/leads/activity-emitter", () => ({
   emitLeadActivity: vi.fn(async () => ({ ok: true })),
   stageChangeReason: () => "movido",

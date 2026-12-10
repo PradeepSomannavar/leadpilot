@@ -34,7 +34,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-vi.mock("@/lib/customer-service/origem", () => ({
+vi.mock("@/lib/customer-service/source", () => ({
   observeServiceOrigin: async () => "humano",
 }));
 

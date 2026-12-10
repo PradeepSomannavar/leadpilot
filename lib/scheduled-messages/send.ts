@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { ApiError } from "@/lib/api/types";
-import { beginServiceAtOrigin } from "@/lib/customer-service/origem";
+import { beginServiceAtOrigin } from "@/lib/customer-service/source";
 import { roleAtLeast } from "@/lib/auth/types";
 import { InactiveOrgError } from "@/lib/organization/operante";
 import type { SendMessageInput } from "@/lib/schemas";

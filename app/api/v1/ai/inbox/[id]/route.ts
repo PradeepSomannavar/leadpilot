@@ -9,7 +9,7 @@ import { z } from "zod";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { isNoticeVisibleTo, INBOX_MINIMUM_ROLE } from "@/lib/ai/inbox-destino";
+import { isNoticeVisibleTo, INBOX_MINIMUM_ROLE } from "@/lib/ai/inbox-destination";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { translate } from "@/lib/i18n/dicionario";

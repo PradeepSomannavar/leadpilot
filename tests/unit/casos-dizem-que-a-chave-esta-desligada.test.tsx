@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import type * as UseCasesModule from "@/hooks/ai/useCases";
 
-import type { EmptyCasesNotice } from "@/lib/ai/cases/liberacao-de-casos";
+import type { EmptyCasesNotice } from "@/lib/ai/cases/cases-release";
 
 const useCasesMock = vi.fn();
 vi.mock("@/hooks/ai/useCases", async () => {

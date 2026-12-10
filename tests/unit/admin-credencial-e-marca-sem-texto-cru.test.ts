@@ -31,7 +31,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
-vi.mock("@/lib/auth/escritaDeAdminOuRecusa", () => ({
+vi.mock("@/lib/auth/adminOuRejectionWrite", () => ({
   requireAdminWriteOrReject: async () => ({
     ok: true,
     ctx: { user: { id: USER }, platformAdmin: { scope: "full" } },
@@ -62,7 +62,7 @@ vi.mock("@/lib/webhooks/secrets", () => ({
 }));
 vi.mock("@/lib/calendar/google/config", () => ({ invalidateGoogleCredential: () => undefined }));
 vi.mock("@/lib/channels/meta/app", () => ({ invalidateMetaApp: () => undefined }));
-vi.mock("@/lib/branding/instalacao", () => ({ invalidateInstallationBranding: () => undefined }));
+vi.mock("@/lib/branding/installation", () => ({ invalidateInstallationBranding: () => undefined }));
 
 
 const VAZAMENTOS = ["error.message", "constraint", "relation", "violates"];

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { createEvidenceRetriever, candidateQuery } from "./recuperar-evidencias";
-import { createTurnCommercialEvidence } from "./evidencias-comerciais";
+import { createEvidenceRetriever, candidateQuery } from "./recover-evidence";
+import { createTurnCommercialEvidence } from "./evidence-sales";
 import { createLogger } from "../../obs/logger";
 
 describe("supplementary retrieval before the reviewer", () => {

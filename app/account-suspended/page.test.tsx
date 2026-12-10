@@ -71,7 +71,7 @@ vi.mock("@/lib/billing/hub", async (original) => ({
   ...await original<typeof Hub>(),
   readHubDashboard: async () => null,
 }));
-vi.mock("@/lib/branding/saida", () => ({ supportEmail: async () => scenario.suporte }));
+vi.mock("@/lib/branding/exit", () => ({ supportEmail: async () => scenario.suporte }));
 vi.mock("@/app/actions/auth/signOut", () => ({ signOut: vi.fn() }));
 vi.mock("@/app/app/lgpd/requests/RequestsTable", () => ({
   RequestsTable: ({ baseDoPedido: requestBase }: { baseDoPedido?: string }) => <p data-testid="lgpd-lista">{requestBase}</p>,

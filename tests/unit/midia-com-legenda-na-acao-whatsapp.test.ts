@@ -15,13 +15,13 @@ vi.mock("@/lib/automation/throttle", () => ({
   spaceOutSend: (...args: unknown[]) => spaceSend(...args),
   checkDailyLimit: vi.fn(async () => ({ allowed: true })),
 }));
-vi.mock("@/lib/customer-service/origem-automacao", () => ({
+vi.mock("@/lib/customer-service/automation-source", () => ({
   serviceForAutomation: (...args: unknown[]) => serviceForAutomation(...args),
 }));
 vi.mock("@/lib/calendar/effect", () => ({
   assertCalendarEffectSupabase: (...args: unknown[]) => assertCalendarEffectSupabase(...args),
 }));
-vi.mock("@/lib/automation/desfecho-do-envio", () => ({
+vi.mock("@/lib/automation/send-outcome", () => ({
   reportSend: (...args: unknown[]) => reportSend(...args),
 }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => ({}) }));

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
-import { legacyBodyToVersion } from "@/lib/ai/agents/legado-para-versao";
+import { legacyBodyToVersion } from "@/lib/ai/agents/legacy-for-version";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";

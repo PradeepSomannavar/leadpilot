@@ -1,7 +1,7 @@
 
 import { env } from "@/lib/env";
 import { installationValue } from "@/lib/installation/config";
-import { outputBranding } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/exit";
 import { loadAuthUser, activeOrganizationWithoutGate } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -11,8 +11,8 @@ import {
   PROVIDERS_WITH_KEYS,
   type HeadquartersCountry,
   type ProviderCountry,
-} from "@/lib/ai/points/provedores";
-import { SERVICE_PROVIDERS } from "@/lib/ai/points/provedores-de-servico";
+} from "@/lib/ai/points/providers";
+import { SERVICE_PROVIDERS } from "@/lib/ai/points/service-providers";
 import { readEnvironment, type EnvironmentSource } from "@/lib/installation/ambiente";
 
 export interface Operador {

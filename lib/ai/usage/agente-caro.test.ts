@@ -5,7 +5,7 @@ import {
   CALL_SHARE_NOTICE_THRESHOLD,
   MIN_MEASURED_CALLS,
   TURN_PURPOSES,
-} from "@/lib/ai/usage/agente-caro";
+} from "@/lib/ai/usage/agent-expensive";
 
 describe("avaliarContextoCaro", () => {
   it("without measurements, no warning and result states not measured", () => {

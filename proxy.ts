@@ -6,7 +6,7 @@ import { serverFetch } from "@/lib/supabase/fetch-do-servidor";
 import { serverSupabaseUrl } from "@/lib/supabase/url-do-servidor";
 import { isPublicPath } from "@/lib/auth/public-paths";
 import { validateIdentity } from "@/lib/supabase/identidade-validada";
-import { NO_CSS_HEADER, NO_CSS_PARAM } from "@/lib/branding/sem-css-personalizado";
+import { NO_CSS_HEADER, NO_CSS_PARAM } from "@/lib/branding/without-custom-css";
 import {
   verifyImpersonateCookieEdge,
   IMPERSONATE_COOKIE_NAME_EDGE,

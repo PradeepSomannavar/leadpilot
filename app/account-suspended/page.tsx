@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { activeOrganizationWithoutGate, requireAuth } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { supportEmail } from "@/lib/branding/saida";
+import { supportEmail } from "@/lib/branding/exit";
 import { readHubDashboard, hubDisplayContent } from "@/lib/billing/hub";
 import { SUBSCRIPTION_SIGNUP_PATH, canContinueSubscriptionSignup, firstPaymentPending } from "@/lib/billing/contratacao";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";

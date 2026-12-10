@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   MAX_TEAM_MESSAGE_LENGTH,
   sanitizeTeamSummary,
-} from "@/lib/automation/sanitizar-resumo-para-a-equipe";
-import { buildTeamSummary } from "@/lib/automation/resumo-para-a-equipe";
+} from "@/lib/automation/sanitize-summary-for-to-team";
+import { buildTeamSummary } from "@/lib/automation/summary-for-to-team";
 
 const BRAND = { marca: "Automatic summary" };
 

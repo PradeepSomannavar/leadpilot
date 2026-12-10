@@ -107,7 +107,7 @@ vi.mock("@/lib/supabase/server", () => ({
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
-const { clearAll: forgetEverything, invalidateUser: invalidarUser } = await import("@/lib/auth/cache-curto");
+const { clearAll: forgetEverything, invalidateUser: invalidarUser } = await import("@/lib/auth/short-lived-cache");
 const { loadAuthUser } = await import("@/lib/auth/server");
 const { requireRole } = await import("@/lib/auth/require-role");
 
@@ -280,7 +280,7 @@ describe("CERCA — whoever writes a bond, role or state of organization invalid
     "app/api/v1/admin/impersonate/end/route.ts",
     "app/actions/auth/signOut.ts",
     "app/actions/settings/signOutEverywhere.ts",
-    "lib/auth/aplicar-convite.ts",
+    "lib/auth/apply-invitation.ts",
     "lib/auth/provision.ts",
 
     "lib/tenants/dados-cadastrais.ts",
@@ -321,7 +321,7 @@ describe("CERCA — whoever writes a bond, role or state of organization invalid
           WRITE.test(source.slice((m.index ?? 0) + m[0].length).trimStart()),
         );
         if (!writesBond) continue;
-        if (!source.includes("@/lib/auth/cache-curto")) {
+        if (!source.includes("@/lib/auth/short-lived-cache")) {
           problematicos.push(path.relative(ROOT, pathLocal));
         }
       }
@@ -355,7 +355,7 @@ describe("CERCA — whoever writes a bond, role or state of organization invalid
         const relativo = path.relative(ROOT, pathLocal);
         seen.push(relativo);
         if (OUT.has(relativo)) continue;
-        if (!source.includes("@/lib/auth/cache-curto") || !/invalidateUser\(/.test(source)) {
+        if (!source.includes("@/lib/auth/short-lived-cache") || !/invalidateUser\(/.test(source)) {
           problematicos.push(relativo);
         }
       }
@@ -384,7 +384,7 @@ describe("CERCA — whoever writes a bond, role or state of organization invalid
         const source = readFileSync(pathLocal, "utf8");
         if (!CHANGES_STATE_OF_ORG.test(source)) continue;
         seen.push(path.relative(ROOT, pathLocal));
-        if (!source.includes("@/lib/auth/cache-curto") || !/invalidateOrganization\(/.test(source)) {
+        if (!source.includes("@/lib/auth/short-lived-cache") || !/invalidateOrganization\(/.test(source)) {
           problematicos.push(path.relative(ROOT, pathLocal));
         }
       }

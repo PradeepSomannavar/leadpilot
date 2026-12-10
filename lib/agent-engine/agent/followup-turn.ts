@@ -43,7 +43,7 @@ import { runBeforeSend } from '../guardrails/before-send';
 import { connectionDefinition } from '@/lib/channels/linha-do-espelho';
 import { windowState } from '@/lib/channels/janela';
 import { renderTemplateBody } from '@/lib/channels/meta/render-template';
-import { contactContext, renderFollowupText } from '@/lib/automation/texto-do-followup';
+import { contactContext, renderFollowupText } from '@/lib/automation/followup-text';
 import { classifyMediaWithCaption, type MediaTypeWithCaption } from '@/lib/messaging/media/midia-com-legenda';
 import { isStatusSendable } from '@/lib/channels/meta/template-binding';
 import { deriveTemplateContract } from '@/lib/channels/meta/template-contract';
@@ -75,7 +75,7 @@ import { organizationTimeZone } from './org-time-zone';
 import {
   enrollmentPublishedFollowUp,
   nextFollowUpOpening,
-} from './janela-de-followup';
+} from './followup-window';
 import type { LeadStateRow } from './lead-state';
 import { loadReentryTemplate, pickReentryVariant } from './reentry-template';
 import {
@@ -88,7 +88,7 @@ import { consultJevInFollowup } from '@/lib/ai/decision/followup';
 import { sendWithConfigurableOptOut } from "@/lib/prospecting/saida-configuravel";
 import { wordingAllowedInWindow } from "@/lib/followup/variacoes-do-passo";
 import { loadRecentCopies, loadSpinningKnobs } from "../spinning/store";
-import { loadDealBlock } from './negocio-do-followup';
+import { loadDealBlock } from './followup-deal';
 
 
 const DAY_MS = 86_400_000;

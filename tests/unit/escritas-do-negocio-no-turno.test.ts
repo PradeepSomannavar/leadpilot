@@ -7,7 +7,7 @@ import {
   dealWriteKey,
   createDealWriteQueue,
   DEAL_WRITE_TIMEOUT_MS,
-} from "@/lib/ai/runtime/escritas-do-negocio";
+} from "@/lib/ai/runtime/deal-writes";
 
 const dublS = vi.hoisted(() => ({ banco: null as unknown, comandoVigente: true }));
 vi.mock("@/lib/customer-service/fronteira-server", async (original) => ({
@@ -17,7 +17,7 @@ vi.mock("@/lib/customer-service/fronteira-server", async (original) => ({
   }),
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => dublS.banco }));
-vi.mock("@/lib/customer-service/origem", () => ({
+vi.mock("@/lib/customer-service/source", () => ({
   observeServiceOrigin: vi.fn().mockResolvedValue({}),
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn().mockResolvedValue(undefined) }));

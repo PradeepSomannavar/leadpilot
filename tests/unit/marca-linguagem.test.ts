@@ -5,7 +5,7 @@ import {
   fallbackReasons,
   TRANSLATIONS,
   type ReadReason,
-} from "@/lib/branding/linguagem";
+} from "@/lib/branding/language";
 
 const JARGAO_PROHIBITED =
   /\boklch\b|\brampa\b|\bstop\b|ΔE|\bwcag\b|\btoken\b|\bcss\b|var\(--|\baccent\b|\bhex\b|allowlist|serializ|acrom[áa]t|dicromac/i;

@@ -7,11 +7,11 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { adjustLogo } from "@/lib/branding/ajuste-de-logo";
-import { bestForegroundOver } from "@/lib/branding/contraste";
-import { browserCanvas } from "@/lib/branding/lona-do-navegador";
+import { adjustLogo } from "@/lib/branding/logo-adjustment";
+import { bestForegroundOver } from "@/lib/branding/contrast";
+import { browserCanvas } from "@/lib/branding/browser-lona";
 import { MAX_LOGO_SIZE } from "@/lib/branding/logo";
-import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
+import { PRODUCT_SCALE } from "@/lib/branding/product-schedule";
 import { useT } from "@/hooks/i18n/useT";
 
 function surface(theme: "claro" | "escuro"): string {

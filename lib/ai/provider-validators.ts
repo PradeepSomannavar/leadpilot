@@ -1,9 +1,9 @@
 
-import { jevApiBaseUrl } from "@/lib/ai/decision/cliente";
-import { verificationPath, DEFAULT_SOURCE, type JevSource } from "@/lib/ai/decision/origem";
-import { SUBSCRIPTION_PROVIDER, type ProviderWithKey } from "@/lib/ai/points/provedores";
-import { SERVICE_PROVIDERS } from "@/lib/ai/points/provedores-de-servico";
-import { destinationRejectionReason } from "@/lib/automation/destinos-internos-autorizados";
+import { jevApiBaseUrl } from "@/lib/ai/decision/customer";
+import { verificationPath, DEFAULT_SOURCE, type JevSource } from "@/lib/ai/decision/source";
+import { SUBSCRIPTION_PROVIDER, type ProviderWithKey } from "@/lib/ai/points/providers";
+import { SERVICE_PROVIDERS } from "@/lib/ai/points/service-providers";
+import { destinationRejectionReason } from "@/lib/automation/internal-destinations-authorized";
 import { env } from "@/lib/env";
 
 export interface ValidationOk {

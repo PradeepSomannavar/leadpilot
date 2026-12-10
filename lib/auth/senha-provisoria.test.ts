@@ -4,7 +4,7 @@ import {
   CODIGO_SENHA_PROVISORIA,
   organizationsWithTemporaryPassword,
   hasPendingTemporaryPassword,
-} from "@/lib/auth/senha-provisoria";
+} from "@/lib/auth/temporary-password";
 import type { AuthUser } from "@/lib/auth/types";
 
 const ORG_A = "11111111-1111-4111-8111-111111111111";

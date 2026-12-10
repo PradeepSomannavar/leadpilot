@@ -9,7 +9,7 @@ import {
   setConversationDepartment,
   recordedOrigin,
   canOverrideManualDepartment,
-} from "@/lib/customer-service/setor-da-conversa";
+} from "@/lib/customer-service/sector-of-the-conversation";
 import { isModuleEnabled } from "@/lib/installation/modulos";
 import { allTools } from "@/lib/mcp/tools";
 import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";

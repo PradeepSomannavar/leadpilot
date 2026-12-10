@@ -9,7 +9,7 @@ import { loadAuthUser } from "@/lib/auth/server";
 import { apiActiveOrganization } from "@/lib/auth/require-role";
 import { translate } from "@/lib/i18n/dicionario";
 import { CONVERSATION_TERMINAL_STATUSES } from "@/lib/schemas";
-import { orgHasAutomation } from "@/lib/ai/agents/org-tem-automatico";
+import { orgHasAutomation } from "@/lib/ai/agents/org-automatic-has";
 import { queueControls, withControlPrefilter } from "@/lib/inbox/comando-da-conversa";
 import { applyMarkers, labelMode } from "@/lib/inbox/marcador-da-conversa";
 import { createClient } from "@/lib/supabase/server";

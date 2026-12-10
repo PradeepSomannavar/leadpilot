@@ -10,7 +10,7 @@ vi.mock("@/lib/auth/server", async (importOriginal) => {
   return { ...real, loadAuthUser: vi.fn(), resolveActiveOrg: vi.fn(), activeOrganizationWithoutGate: vi.fn() };
 });
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
-vi.mock("@/lib/auth/poder-de-plataforma", () => ({ isActingWithPlatformAuthority: vi.fn(async () => false) }));
+vi.mock("@/lib/auth/platform-power", () => ({ isActingWithPlatformAuthority: vi.fn(async () => false) }));
 vi.mock("@/lib/audit", () => ({
   audit: vi.fn(async () => undefined),
   isServiceRoleConfigured: () => false,

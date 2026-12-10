@@ -6,7 +6,7 @@ import { decideRegistrationRequest } from "@/app/actions/registration/decides";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
-import { WRITE_REJECTION_MESSAGE } from "@/lib/auth/recusa-de-escrita-de-admin";
+import { WRITE_REJECTION_MESSAGE } from "@/lib/auth/admin-write-rejection";
 import type { PendingRequest } from "@/lib/auth/registration-requests";
 
 const ERRORS: Record<string, string> = {

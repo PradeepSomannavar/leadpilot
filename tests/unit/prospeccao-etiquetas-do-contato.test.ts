@@ -9,7 +9,7 @@ const m = vi.hoisted(() => ({
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 vi.mock("@/app/api/v1/contacts/_handler", () => ({ createContactHandler: m.contato }));
 vi.mock("@/app/api/v1/leads/_handler", () => ({ createLeadHandler: m.negocio }));
-vi.mock("@/lib/customer-service/origem", () => ({
+vi.mock("@/lib/customer-service/source", () => ({
   beginServiceAtOrigin: m.fronteira,
   assertServiceBoundarySupabase: vi.fn(),
 }));

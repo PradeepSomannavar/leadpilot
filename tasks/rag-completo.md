@@ -51,7 +51,7 @@ category by agent.
 - Backfills: Per-source pointer from existing active versions.
 
 ### O2 — Embedding key per organization
-- `lib/ai/embeddings/chave.ts`: `resolverChaveDeEmbedding(orgId, ponto)` —
+- `lib/ai/embeddings/key.ts`: `resolverChaveDeEmbedding(orgId, ponto)` —
   point binding → credential OpenAI active+validated from org → `AI_GATEWAY_API_KEY` →
   `OPENAI_API_KEY` → null. Returns `origem` to the screen to explain.
 - `embedText` starts using it; `isEmbeddingProviderConfigured(orgId)` async.
@@ -71,7 +71,7 @@ category by agent.
 ### O4 — Multi-source recovery
 - `agent-config.ts`: `knowledgeSourceIds`; `search_knowledge` uses the new RPC;
   fallback to `activeKbVersionId` when the list is empty.
-- `lib/ai/knowledge/busca.ts` and `lib/mcp/tools/evolucao.ts`: same operation, same knobs.
+- `lib/ai/knowledge/search.ts` and `lib/mcp/tools/evolucao.ts`: same operation, same knobs.
 - Threshold: ONE default (0.40, the bank's since 0097) in the three code sites.
 
 ### O5 — Screen

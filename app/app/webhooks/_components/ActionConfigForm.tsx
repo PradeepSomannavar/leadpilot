@@ -48,7 +48,7 @@ import {
   GOOGLE_ADS_LABEL_FIELDS,
   GOOGLE_ADS_LABEL_FIELD_NAMES,
   type GoogleAdsLabelField,
-} from "@/lib/automation/etiquetas-google-ads";
+} from "@/lib/automation/tags-google-ads";
 
 /**
  * #2041 — uma pessoa fixa (a forma de sempre, sem `modo`) ou um rodízio, em que

@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { isActingWithPlatformAuthority } from "@/lib/auth/poder-de-plataforma";
+import { isActingWithPlatformAuthority } from "@/lib/auth/platform-power";
 import { isMfaOutstanding } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
 
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
-vi.mock("@/lib/auth/poder-de-plataforma", () => ({ isActingWithPlatformAuthority: vi.fn() }));
+vi.mock("@/lib/auth/platform-power", () => ({ isActingWithPlatformAuthority: vi.fn() }));
 
 function sessionAal1WithFactorRecognizedByDatabase() {
   return {

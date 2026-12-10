@@ -4,7 +4,7 @@ import { render, screen } from "@testing-library/react";
 import { Sidebar } from "@/components/shell/Sidebar";
 import type { ActiveOrg, AuthUser } from "@/lib/auth/types";
 import type { Branding } from "@/lib/branding";
-import { InstallationBrandingProvider } from "@/lib/branding/contexto";
+import { InstallationBrandingProvider } from "@/lib/branding/context";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/app/inbox", useRouter: () => ({ prefetch: vi.fn() }) }));
 vi.mock("@/app/actions/shell/toggleSidebar", () => ({ toggleSidebar: vi.fn() }));

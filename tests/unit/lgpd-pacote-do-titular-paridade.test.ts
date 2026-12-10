@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import type * as PerfilDoPais from "@/lib/legal/perfil-do-pais";
-import type * as Saida from "@/lib/branding/saida";
+import type * as Saida from "@/lib/branding/exit";
 import type { ExportPayload } from "@/lib/lgpd/export-collector";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -36,7 +36,7 @@ vi.mock("@/lib/lgpd/pades-signer", () => ({
 }));
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
 vi.mock("@/lib/installation/config", () => ({ installationValue: d.instalacao }));
-vi.mock("@/lib/branding/saida", async (importOriginal) => {
+vi.mock("@/lib/branding/exit", async (importOriginal) => {
   const real = await importOriginal<typeof Saida>();
   return { ...real, outputBranding: d.marca };
 });

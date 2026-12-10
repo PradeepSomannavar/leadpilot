@@ -3,7 +3,7 @@ import { usePermission } from "@/hooks/auth/AuthProvider";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import type { AgentInboxSeverity } from "@/lib/ai/agent-inbox-copy";
-import type { NoticeDestination } from "@/lib/ai/inbox-destino";
+import type { NoticeDestination } from "@/lib/ai/inbox-destination";
 
 export interface AgentInboxItem {
   id: string;

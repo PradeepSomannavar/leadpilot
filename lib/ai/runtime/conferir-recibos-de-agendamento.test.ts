@@ -6,8 +6,8 @@ import {
   readContactConfirmedBookings,
   MAX_BOOKINGS_IN_REVIEW,
   type SchedulingReceipt,
-} from "./recibos-de-agendamento";
-import { createWriteEffect } from "./efeito-das-escritas";
+} from "./appointment-receipts";
+import { createWriteEffect } from "./writes-effect";
 import {
   memoizeByCandidate,
   guardSchedulingReview,

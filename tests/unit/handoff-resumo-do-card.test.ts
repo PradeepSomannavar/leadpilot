@@ -96,10 +96,10 @@ function worldDoCrm() {
   };
 }
 
-vi.mock("@/lib/ai/handoff/aviso-ao-lead", () => ({
+vi.mock("@/lib/ai/handoff/notice-on-lead", () => ({
   notifyCrmLead: vi.fn(async () => ({ avisado: true })),
 }));
-vi.mock("@/lib/ai/eligibility/consulta-supabase", () => ({
+vi.mock("@/lib/ai/eligibility/query-supabase", () => ({
   decideConversationEligibilityViaSupabase: vi.fn(async () => ({
     permite: true,
     motivo: "autorizado",

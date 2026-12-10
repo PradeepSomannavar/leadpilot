@@ -25,8 +25,8 @@ vi.mock("@/lib/auth/require-role", () => ({
     org: { orgId: ORG_ID, role: "manager" },
   })),
 }));
-vi.mock("@/lib/ai/embeddings/chave", () => ({ hasEmbeddingKey: vi.fn(async () => true) }));
-vi.mock("@/lib/ai/rag/ingest/documento", async (original) => ({
+vi.mock("@/lib/ai/embeddings/key", () => ({ hasEmbeddingKey: vi.fn(async () => true) }));
+vi.mock("@/lib/ai/rag/ingest/document", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   extractFileText: vi.fn(async () => "texto"),
 }));

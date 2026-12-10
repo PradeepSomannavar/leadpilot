@@ -8,9 +8,9 @@ import {
   isRevokedTokenFailure,
   isRenewalDueSoon,
   renewIfDue,
-} from "@/lib/ai/points/renovacao-da-assinatura";
+} from "@/lib/ai/points/subscription-renewal";
 
-const SOURCE_OF_RENOVATION = path.join(process.cwd(), "lib/ai/points/renovacao-da-assinatura.ts");
+const SOURCE_OF_RENOVATION = path.join(process.cwd(), "lib/ai/points/subscription-renewal.ts");
 const SOURCE_DO_LOGIN = path.join(process.cwd(), "lib/ai/credentials/login-codex.ts");
 const renovation = fs.readFileSync(SOURCE_OF_RENOVATION, "utf8");
 const login = fs.readFileSync(SOURCE_DO_LOGIN, "utf8");

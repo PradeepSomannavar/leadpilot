@@ -10,7 +10,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 
 import { getAction } from "@/lib/automation/actions";
 import "@/lib/automation/actions/create-or-move-lead";
-import { resultForReceipt } from "@/lib/automation/resultado-para-recibo";
+import { resultForReceipt } from "@/lib/automation/result-for-receipt";
 import type { ActionCtx } from "@/lib/automation/types";
 import { ORG_ID, PIPE, stage, pipelineRow, makeDb, deal } from "@/tests/helpers/stages-db-double";
 

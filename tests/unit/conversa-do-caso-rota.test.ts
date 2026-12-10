@@ -14,7 +14,7 @@ import { LlmNotConfiguredError } from "@/lib/agent-engine/edge/llm/run-model-cal
 import { resolveOrgLlmConfig } from "@/lib/agent-engine/edge/llm/credentials";
 import { resolvePersona } from "@/lib/agent-engine/agent/case-conversation/persona";
 import { UNSEEN_IMAGE_MARKER } from "@/lib/agent-engine/edge/crm/get-lead-context";
-import type { SearchResult } from "@/lib/ai/knowledge/busca";
+import type { SearchResult } from "@/lib/ai/knowledge/search";
 import type { Citation } from "@/lib/ai/citations/types";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));

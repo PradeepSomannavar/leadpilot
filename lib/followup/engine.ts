@@ -6,7 +6,7 @@ import { flowChoice } from "@/lib/calendar/choice-in-send-read";
 import { CalendarDeferredError } from "@/lib/calendar/protection-followup";
 import type { ServiceBoundary } from "@/lib/customer-service/fronteira";
 import { isFollowupCasRejected, StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
-import { assertServiceBoundarySupabase } from "@/lib/customer-service/origem";
+import { assertServiceBoundarySupabase } from "@/lib/customer-service/source";
 /**
  * Follow-up flow engine — worker tick (Task 4.1). Orchestrates DB access
  * around the pure decisions in `node-handlers.ts`:
@@ -60,7 +60,7 @@ import { getAction } from "@/lib/automation/actions";
 
 
 import "@/lib/automation/actions/add-tag";
-import { renderFollowupText } from "@/lib/automation/texto-do-followup";
+import { renderFollowupText } from "@/lib/automation/followup-text";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { liveCallbackTime, reassessAfterCallback } from "./retorno-segura-o-fluxo";
 import { triggerConfigSchema } from "./api-schemas";

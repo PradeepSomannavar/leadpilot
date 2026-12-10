@@ -4,9 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SUPABASE_URL: "https://storage.example" } }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn() } }));
 vi.mock("@/lib/branding", () => ({ isProductBranding: () => false }));
-vi.mock("@/lib/branding/saida", () => ({ OUTPUT_NEUTRALS: { fundo: "#ffffff" } }));
+vi.mock("@/lib/branding/exit", () => ({ OUTPUT_NEUTRALS: { fundo: "#ffffff" } }));
 
-import { generateAppIcon, readIconFile } from "@/lib/branding/icone-do-app";
+import { generateAppIcon, readIconFile } from "@/lib/branding/app-icon";
 import { logger } from "@/lib/logger";
 import { MAX_LOGO_SIZE } from "@/lib/branding/logo";
 import { readPng } from "../helpers/png-sintetico";

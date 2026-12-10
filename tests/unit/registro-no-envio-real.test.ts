@@ -5,7 +5,7 @@ import { runBeforeSend } from "@/lib/agent-engine/guardrails/before-send";
 import {
   createWriteEffect,
   type WriteOutcome,
-} from "@/lib/ai/runtime/efeito-das-escritas";
+} from "@/lib/ai/runtime/writes-effect";
 
 const STATEMENT = "Já registrei seu interesse.";
 

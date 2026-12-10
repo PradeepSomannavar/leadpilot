@@ -2,7 +2,7 @@
  * Shared helpers for onboarding Server Actions: resolve auth + active org +
  * admin client (we use service-role here because we do narrow targeted …
  */
-import { invalidateOrganization } from "@/lib/auth/cache-curto";
+import { invalidateOrganization } from "@/lib/auth/short-lived-cache";
 import { permanentAccessError, supportWriteError } from "@/lib/impersonate/support";
 import { loadAuthUser, resolveActiveOrg } from "@/lib/auth/server";
 import { createAdminClient } from "@/lib/supabase/admin";

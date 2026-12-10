@@ -4,7 +4,7 @@ import {
   readCustomerServiceWindow,
   msUntilWindowOpens,
   type CustomerServiceWindow,
-} from "@/lib/agent-engine/agent/janela-de-atendimento";
+} from "@/lib/agent-engine/agent/customer-service-window";
 
 const SALES: CustomerServiceWindow = {
   timezone: "America/Sao_Paulo",

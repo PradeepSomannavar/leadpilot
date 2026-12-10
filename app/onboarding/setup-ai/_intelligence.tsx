@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { saveAiKey } from "@/app/actions/onboarding/aiKey";
-import { SUBSCRIPTION_PROVIDER, CONVERSATION_PROVIDERS } from "@/lib/ai/points/provedores";
+import { SUBSCRIPTION_PROVIDER, CONVERSATION_PROVIDERS } from "@/lib/ai/points/providers";
 import { installerExplanation } from "@/lib/installation/explicacao-da-falha";
 
 /** "O CÉREBRO DELE" — a chave, medida e testada onde ela passa a importar. */

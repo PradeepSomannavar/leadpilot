@@ -7,7 +7,7 @@ import {
   RETORNO_STAGGER_WINDOW_MS_PADRAO,
 } from '@/lib/followup/janela';
 import { openAIReasoningEffort } from '@/lib/agent-engine/edge/llm/providers';
-import { pollingIntervalFromEnv, backoffCapFromEnv } from '@/lib/agent-engine/queue/recuo';
+import { pollingIntervalFromEnv, backoffCapFromEnv } from '@/lib/agent-engine/queue/backoff';
 
 
 const envWarning = (message: string): void => {

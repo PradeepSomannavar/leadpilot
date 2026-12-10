@@ -23,9 +23,9 @@ import {
   type Notice,
   type DistanceToRequestedColor,
   type Tone,
-} from "@/lib/branding/linguagem";
-import { isValidHex, K, normalizeHex } from "@/lib/branding/rampa";
-import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
+} from "@/lib/branding/language";
+import { isValidHex, K, normalizeHex } from "@/lib/branding/ramp";
+import { PRODUCT_SCALE } from "@/lib/branding/product-schedule";
 import {
   installationLayer,
   organizationLayer,
@@ -227,7 +227,7 @@ export function OrganizationBrandingForm({ gravada, contaResend, instalacao, amb
   }, [derivada, derivadaEscura]);
 
   // A distância é medida a partir da COR DA PESSOA, que é a referência de quem
-  // lê. Ver `DistanciaAteSuaCor` em `lib/branding/linguagem.ts`.
+  // lê. Ver `DistanciaAteSuaCor` em `lib/branding/language.ts`.
   const distancia = useMemo<DistanceToRequestedColor>(() => {
     if (!degraus || degraus.suaCor === null) return { claro: null, escuro: null };
     const suaCor = degraus.suaCor;

@@ -10,7 +10,7 @@ vi.mock("@/app/api/v1/leads/_handler", () => ({
   moveLeadHandler: vi.fn(async (_sb: unknown, _ctx: unknown, id: string) => ({ id })),
   createLeadHandler: vi.fn(),
 }));
-vi.mock("@/lib/customer-service/origem-automacao", () => ({ originFromAutomationEvent: vi.fn(async () => null) }));
+vi.mock("@/lib/customer-service/automation-source", () => ({ originFromAutomationEvent: vi.fn(async () => null) }));
 
 import { runAutomationForEvent } from "@/lib/automation/engine";
 import { getAction } from "@/lib/automation/actions";
@@ -23,7 +23,7 @@ import { moveLeadHandler } from "@/app/api/v1/leads/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 
 import "@/lib/automation/actions/add-tag";
-import "@/lib/automation/actions/ai-decide";
+import "@/lib/automation/actions/ai-decides";
 import "@/lib/automation/actions/create-or-move-lead";
 
 const decide = vi.mocked(decideAction);

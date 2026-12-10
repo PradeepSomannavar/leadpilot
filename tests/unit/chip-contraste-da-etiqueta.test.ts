@@ -9,8 +9,8 @@ import {
   simulatedDeltaE,
   bestForegroundOver,
   contrastRatio,
-} from "@/lib/branding/contraste";
-import { deltaEOklab } from "@/lib/branding/rampa";
+} from "@/lib/branding/contrast";
+import { deltaEOklab } from "@/lib/branding/ramp";
 import { SHADE_NAME, TAG_PALETTE, chipStyle } from "@/lib/tags/cor-da-etiqueta";
 
 const root = process.cwd();

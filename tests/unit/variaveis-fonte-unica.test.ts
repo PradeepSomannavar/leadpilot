@@ -37,7 +37,7 @@ const SCREENS: {
   },
   {
     nome: "follow-up de texto",
-    arquivo: "lib/automation/texto-do-followup.ts",
+    arquivo: "lib/automation/followup-text.ts",
     entrada: "renderizarTextoDeFollowup",
     fonteDoCatalogo: "automacao",
   },
@@ -54,7 +54,7 @@ describe("the `{{...}}` marking has an owner", () => {
     const suspeitos = [
       "lib/inbox/template-vars.ts",
       "lib/automation/template.ts",
-      "lib/automation/texto-do-followup.ts",
+      "lib/automation/followup-text.ts",
       "lib/campaigns/renderizador.ts",
       "lib/channels/meta/variaveis-do-fluxo.ts",
     ];

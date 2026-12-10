@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { cookieSecure } from "@/lib/supabase/cookie-secure";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { invalidateSession, invalidateUser, cookieSession } from "@/lib/auth/cache-curto";
+import { invalidateSession, invalidateUser, cookieSession } from "@/lib/auth/short-lived-cache";
 /** Ending the session requires owning it, even after revocation. */
 export async function POST() {
   const requestId = randomUUID();

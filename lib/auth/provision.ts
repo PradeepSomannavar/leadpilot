@@ -3,14 +3,14 @@ import { createHash, randomBytes } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
 import { readSignupIntent } from "@/lib/billing/contratacao";
-import { invalidateUser } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/short-lived-cache";
 import { logger } from "@/lib/logger";
 import {
   CHAVE_FUSO_DO_CADASTRO,
   CHAVE_IDIOMA_DO_CADASTRO,
   newCompanyProfile,
   type SignupHints,
-} from "@/lib/auth/perfil-da-empresa-nova";
+} from "@/lib/auth/new-company-profile";
 
 
 export function slugify(name: string): string {

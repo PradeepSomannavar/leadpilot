@@ -258,7 +258,7 @@
    reprova quando os dois divergem; sem ele a cópia envelhece calada.
 
    Por que a seletor NÃO é `:root, [data-theme="light"]`, que seria a forma
-   óbvia: `extrairRegua` (lib/branding/contraste.ts) acha o bloco claro por
+   óbvia: `extrairRegua` (lib/branding/contrast.ts) acha o bloco claro por
    igualdade exata de seletor (`r.seletor === ":root"`), e a lista o quebraria
    — a régua inteira, e com ela os 37 testes de contraste, deixariam de ser
    extraídos.
@@ -487,7 +487,7 @@
 
    Os três blocos de token acima (`:root`, `[data-theme="light"]`,
    `[data-theme="dark"]`) ficam onde estão, sem layer e sem renomear. Não é
-   preferência: `extrairRegua` (lib/branding/contraste.ts) acha o bloco claro
+   preferência: `extrairRegua` (lib/branding/contrast.ts) acha o bloco claro
    por igualdade EXATA de seletor (`r.seletor === ":root"`), e
    `tests/unit/branding-tema-claro-escopavel.test.ts` compara prop a prop os
    blocos claro e escuro. Mover qualquer um deles para dentro de `@theme`

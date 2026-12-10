@@ -5,7 +5,7 @@ import { type NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { env } from "@/lib/env";
-import { normalizeBudgetKey } from "@/lib/agent-engine/edge/llm/orcamento";
+import { normalizeBudgetKey } from "@/lib/agent-engine/edge/llm/budget";
 import { availableAiBudget } from "@/lib/proposals/orcamento-de-ia-disponivel";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { translate } from "@/lib/i18n/dicionario";

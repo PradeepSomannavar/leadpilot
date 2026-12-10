@@ -11,7 +11,7 @@ import {
   staleStageConfig,
   silenceConfig,
   notTriggeredByTime,
-} from "./gatilhos-de-tempo";
+} from "./time-triggers";
 
 const NOW = new Date("2026-09-25T12:00:00.000Z");
 const days = (n: number) => new Date(NOW.getTime() - n * 86_400_000).toISOString();

@@ -3,7 +3,7 @@ import pg from "pg";
 import { beforeAll, afterAll, it, expect } from "vitest";
 import { seedGov, GOV_AGENT_A, GOV_AGENT_B, GOV_VIEWER } from "./gov-helpers";
 import { createFollowUpOrigin } from "./followup-service-origin";
-import { listConversationSuggestions } from "@/lib/agent-engine/agent/sugestoes-da-conversa";
+import { listConversationSuggestions } from "@/lib/agent-engine/agent/suggestions-of-the-conversation";
 
 const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,

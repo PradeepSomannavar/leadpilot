@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { countryProfile } from "@/lib/legal/perfil-do-pais";
-import type { OutputBranding } from "@/lib/branding/saida";
+import type { OutputBranding } from "@/lib/branding/exit";
 
 const sent = vi.hoisted(() => [] as Array<{ html: string; text: string }>);
 vi.mock("@/lib/email/roteador", () => ({

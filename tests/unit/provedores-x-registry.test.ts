@@ -6,7 +6,7 @@ import {
   PROVIDER_IDS,
   CONVERSATION_PROVIDERS,
   PROVIDER_BY_ID,
-} from "@/lib/ai/points/provedores";
+} from "@/lib/ai/points/providers";
 
 const registry = createDefaultRegistry();
 
@@ -128,7 +128,7 @@ describe("list of providers × WRITE points", () => {
 
     expect(
       sobras,
-      "estes arquivos ainda enumeram os três provedores à mão — derive de lib/ai/points/provedores.ts",
+      "estes arquivos ainda enumeram os três provedores à mão — derive de lib/ai/points/providers.ts",
     ).toEqual([]);
   });
 });

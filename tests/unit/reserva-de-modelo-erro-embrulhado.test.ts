@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { APICallError, RetryError } from "ai";
 
 import { normalizeError } from "@/lib/agent-engine/edge/llm/run-model-call";
-import { decideModelFallbackFailover } from "@/lib/ai/points/reserva-da-assinatura";
+import { decideModelFallbackFailover } from "@/lib/ai/points/subscription-fallback";
 
 const RESERVE = { provider: "deepseek", model: "deepseek-chat" };
 

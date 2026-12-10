@@ -1,10 +1,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { OutputBranding } from "@/lib/branding/saida";
+import type { OutputBranding } from "@/lib/branding/exit";
 
 const brandOfOutput = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/branding/saida", () => ({ outputBranding: brandOfOutput }));
+vi.mock("@/lib/branding/exit", () => ({ outputBranding: brandOfOutput }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn(async () => ({

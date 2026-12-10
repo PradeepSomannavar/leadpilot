@@ -3,11 +3,11 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { FLOORS, extractScale, bestForegroundOver, contrastRatio } from "@/lib/branding/contraste";
-import type { Source, ScaleTheme } from "@/lib/branding/contraste";
+import { FLOORS, extractScale, bestForegroundOver, contrastRatio } from "@/lib/branding/contrast";
+import type { Source, ScaleTheme } from "@/lib/branding/contrast";
 import { brandingCss } from "@/lib/branding/css";
-import { GRADES, compose, normalizeHex, rgbToHex } from "@/lib/branding/rampa";
-import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
+import { GRADES, compose, normalizeHex, rgbToHex } from "@/lib/branding/ramp";
+import { PRODUCT_SCALE } from "@/lib/branding/product-schedule";
 import { environmentLayer, resolveLayeredBranding, type ResolvedColor } from "@/lib/branding/resolve";
 
 const ROOT = process.cwd();

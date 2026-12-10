@@ -1,5 +1,5 @@
-import { chooseForeground } from "@/lib/branding/contraste";
-import { isValidHex, normalizeHex } from "@/lib/branding/rampa";
+import { chooseForeground } from "@/lib/branding/contrast";
+import { isValidHex, normalizeHex } from "@/lib/branding/ramp";
 
 export const TAG_PALETTE: readonly string[] = [
   "#ffe629",

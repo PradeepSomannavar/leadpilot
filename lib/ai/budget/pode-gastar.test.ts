@@ -7,7 +7,7 @@ vi.mock("@/lib/logger", () => ({
 vi.mock("@/lib/ai/budget/check", () => ({ getBudgetStatus: vi.fn() }));
 
 import { getBudgetStatus, type BudgetStatus } from "@/lib/ai/budget/check";
-import { canSpendOnAi } from "@/lib/ai/budget/pode-gastar";
+import { canSpendOnAi } from "@/lib/ai/budget/can-gastar";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const ORG = "11111111-1111-4111-8111-111111111111";

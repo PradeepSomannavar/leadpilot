@@ -34,7 +34,7 @@ vi.mock("@/lib/channels/capabilities", async (original) => {
       provider === OFFICIAL_OF_TEST ? false : real.channelHasBanRisk(provider),
   };
 });
-vi.mock("@/lib/customer-service/origem", () => ({
+vi.mock("@/lib/customer-service/source", () => ({
   beginServiceAtOrigin: async (_admin: unknown, _org: string, contact: string, sessionId: string) => ({
     conversation_id: `conv:${contact}:${sessionId}`,
   }),

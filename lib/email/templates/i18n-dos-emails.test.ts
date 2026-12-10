@@ -4,7 +4,7 @@ import { join } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import type { OutputBranding } from "@/lib/branding/saida";
+import type { OutputBranding } from "@/lib/branding/exit";
 import { idiomaDoEmail } from "@/lib/email/idioma-do-email";
 import type { Idioma } from "@/lib/i18n/idiomas";
 

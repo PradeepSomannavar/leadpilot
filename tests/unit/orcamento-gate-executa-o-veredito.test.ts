@@ -4,7 +4,7 @@ import {
   decideBudget,
   BUDGET_SQL,
   PLAN_CAP_TITLE,
-} from "@/lib/agent-engine/edge/llm/orcamento";
+} from "@/lib/agent-engine/edge/llm/budget";
 
 
 

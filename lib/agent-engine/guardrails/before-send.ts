@@ -35,32 +35,32 @@ import type { DisclosureMode } from './disclosure/template';
 import { escalateLgpdVeto, isLegalBasisValid } from './lgpd/legal-basis';
 import type { LgpdInput } from './lgpd/legal-basis';
 import { detectHumanHandoffPromise, detectHumanPromise } from './human-promise';
-import { detectAssistantCallbackPromise } from './retorno-do-assistente';
-import { detectRecordClaim } from './registro-sem-efeito';
-import type { WriteEffect, EffectRead } from '@/lib/ai/runtime/efeito-das-escritas';
-import { detectInternalLeak, renderLeakVeto } from './vazamento-interno';
-import { detectClinicalClaim, renderClinicalClaimVeto } from './afirmacao-clinica';
+import { detectAssistantCallbackPromise } from './assistant-return';
+import { detectRecordClaim } from './record-without-effect';
+import type { WriteEffect, EffectRead } from '@/lib/ai/runtime/writes-effect';
+import { detectInternalLeak, renderLeakVeto } from './internal-leak';
+import { detectClinicalClaim, renderClinicalClaimVeto } from './claim-clinic';
 
 
 import {
   CODIGO_DO_TETO_DE_RESPOSTAS,
   loadConversationReplies,
   replyCapGate,
-} from '../agent/teto-de-respostas';
-import type { ConversationReplies, ArmedReplyCap } from '../agent/teto-de-respostas';
+} from '../agent/replies-cap';
+import type { ConversationReplies, ArmedReplyCap } from '../agent/replies-cap';
 
 
 import { capabilitiesOf, DEFAULT_CHANNEL_PROVIDER } from '@/lib/channels/capabilities';
 import { isWindowOpen } from './messaging-window';
 import type { ChannelProvider } from '@/lib/channels/capabilities';
-import { applyStyleAdjustments, readOrganizationStyleAdjustments } from './ajustes-de-estilo-da-org';
-import type { StyleAdjustment, AdjustmentReading } from './ajustes-de-estilo-da-org';
+import { applyStyleAdjustments, readOrganizationStyleAdjustments } from './adjustments-of-org-style';
+import type { StyleAdjustment, AdjustmentReading } from './adjustments-of-org-style';
 import { renderClaimVeto, type FactCheck } from './factual-claim';
 
 
 import { internalContactSql } from '@/lib/contacts/tags-internas';
-import { evaluateAppointmentTimes, type CalendarTimes } from './horario-da-agenda';
-import { unsupportedConcessions, renderUnsupportedConcessionVeto, type CommercialEvidence } from './lastro-comercial';
+import { evaluateAppointmentTimes, type CalendarTimes } from './calendar-time';
+import { unsupportedConcessions, renderUnsupportedConcessionVeto, type CommercialEvidence } from './commercial-evidence';
 
 
 export interface GateContext {

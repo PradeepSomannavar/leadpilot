@@ -8,7 +8,7 @@ import {
   closeOutOfCreditNotice,
   waitedForCredit,
   hasNothingLeftToReplyTo,
-} from "@/lib/agent-engine/queue/espera-de-saldo";
+} from "@/lib/agent-engine/queue/credit-wait";
 import { claimJobs, enqueueJob } from "@/lib/agent-engine/queue/queue";
 
 const container = process.env.TEST_DB_CONTAINER;

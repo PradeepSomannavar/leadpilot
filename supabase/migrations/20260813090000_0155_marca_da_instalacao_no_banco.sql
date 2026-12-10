@@ -64,7 +64,7 @@
 --
 -- `fallback_reason` guarda FORMA, nunca IDENTIDADE — nenhum hex de marca entra
 -- aí (mesma disciplina de `lib/branding/resolve.ts`). Quem escreve é
--- `lib/branding/instalacao.ts`, no caminho de render, e quem LIMPA é o mesmo
+-- `lib/branding/installation.ts`, no caminho de render, e quem LIMPA é o mesmo
 -- código quando a resolução volta a passar: alarme que não apaga sozinho ensina
 -- a ignorar alarme.
 --
@@ -79,7 +79,7 @@
 -- "completa" o schema e quebra o gate.
 --
 -- Regex de 6 dígitos e minúsculo de propósito: é a forma que `normalizarHex`
--- (`lib/branding/rampa.ts`) emite. Aceitar `#FFF` aqui criaria duas grafias da
+-- (`lib/branding/ramp.ts`) emite. Aceitar `#FFF` aqui criaria duas grafias da
 -- mesma cor no banco e a comparação "mudou?" passaria a mentir.
 --
 -- ─── RLS LIGADA COM ZERO POLICIES + REVOKE EXPLÍCITO ────────────────────────

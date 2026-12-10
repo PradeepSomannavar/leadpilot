@@ -3,10 +3,10 @@ import type pg from "pg";
 
 import { logger } from "@/lib/logger";
 
-import { JEV_MODEL, type DecisionFailure } from "./cliente";
+import { JEV_MODEL, type DecisionFailure } from "./customer";
 import { readJevConfig, type JevConfig, type TaskState } from "./config";
-import { effectiveTaskState, type JevTask } from "./tarefas";
-import { jevErrorCode } from "./textos";
+import { effectiveTaskState, type JevTask } from "./tasks";
+import { jevErrorCode } from "./text";
 
 /**
  * O estado da tarefa nesta organização. Leitura que falha vale desligada: sem

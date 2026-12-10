@@ -3,9 +3,9 @@ import { z } from "zod";
 
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { fail } from "@/lib/api/wrappers";
-import { generateAppIcon, readIconFile } from "@/lib/branding/icone-do-app";
-import { installationBranding } from "@/lib/branding/instalacao";
-import { outputBranding } from "@/lib/branding/saida";
+import { generateAppIcon, readIconFile } from "@/lib/branding/app-icon";
+import { installationBranding } from "@/lib/branding/installation";
+import { outputBranding } from "@/lib/branding/exit";
 import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 
 export const dynamic = "force-dynamic";

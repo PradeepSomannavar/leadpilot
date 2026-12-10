@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { outputBranding } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/exit";
 import { createClient } from "@/lib/supabase/server";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 import { visitorLanguage } from "@/lib/i18n/idiomaAnonimo";

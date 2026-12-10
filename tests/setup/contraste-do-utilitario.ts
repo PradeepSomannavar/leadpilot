@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { contrastRatio } from "@/lib/branding/contraste";
+import { contrastRatio } from "@/lib/branding/contrast";
 
 const CSS = fs.readFileSync(path.join(process.cwd(), "app/globals.css"), "utf8");
 

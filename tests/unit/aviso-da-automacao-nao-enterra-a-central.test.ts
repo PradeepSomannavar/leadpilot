@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 
-import { notifySendFailure } from "@/lib/automation/desfecho-do-envio";
+import { notifySendFailure } from "@/lib/automation/send-outcome";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ENTRY = { organizationId: ORG, ruleName: "Boas-vindas do formulário", motivo: "O WhatsApp não respondeu." };

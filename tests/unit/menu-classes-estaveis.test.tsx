@@ -2,7 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Sidebar } from "@/components/shell/Sidebar";
-import { validateCustomCss } from "@/lib/branding/css-personalizado";
+import { validateCustomCss } from "@/lib/branding/custom-css";
 import { FOOTER_GROUP, NAV_GROUPS, NAV_CATALOG } from "@/lib/navigation/catalogo";
 import {
   GROUP_CLASSES,

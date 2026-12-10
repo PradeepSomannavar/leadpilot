@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 import { GET } from "@/app/api/v1/ai/turn-traces/route";
-import { TRACE_COLUMNS } from "@/lib/agent-engine/agent/recibo-do-traco";
+import { TRACE_COLUMNS } from "@/lib/agent-engine/agent/trace-receipt";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 

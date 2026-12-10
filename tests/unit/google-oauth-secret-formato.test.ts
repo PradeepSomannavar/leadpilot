@@ -7,7 +7,7 @@ const CLIENT_ID = "399470356836-r0kgrpnv5vutp8fsq263sa4kcafv9b4m.apps.googleuser
 
 const recordings: Record<string, unknown>[] = [];
 
-vi.mock("@/lib/auth/escritaDeAdminOuRecusa", () => ({
+vi.mock("@/lib/auth/adminOuRejectionWrite", () => ({
   requireAdminWriteOrReject: async () => ({ ok: true, ctx: { user: { id: USER } } }),
 }));
 

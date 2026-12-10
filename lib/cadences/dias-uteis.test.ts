@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { advanceBusinessDays, isBrazilianBusinessDay } from "./dias-uteis";
+import { advanceBusinessDays, isBrazilianBusinessDay } from "./business-days";
 
 describe("avancarDiasUteis", () => {
   it.each([

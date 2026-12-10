@@ -3,7 +3,7 @@ import { bufToBytea, byteaToBuffer, decryptKey, encryptKey } from "@/lib/crypto/
 
 /**
  * As colunas cifradas no formato que o PostgREST devolve/lê (`\xHEX` para
- * `bytea`). Mesma divisão de `colunasCifradas`, em `lib/ai/credentials/guardar.ts`.
+ * `bytea`). Mesma divisão de `colunasCifradas`, em `lib/ai/credentials/store.ts`.
  */
 export interface EncryptedSecret {
   mcp_externo_chave_encrypted: string;

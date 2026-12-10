@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { renderFollowupText } from "./texto-do-followup";
+import { renderFollowupText } from "./followup-text";
 
 describe("renderizarTextoDeFollowup: texto de reserva", () => {
   it('sem o dado, a reserva entra no lugar (e o espaço não some)', () => {

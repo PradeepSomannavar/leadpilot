@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { enrollmentPublishedFollowUp } from "@/lib/agent-engine/agent/janela-de-followup";
+import { enrollmentPublishedFollowUp } from "@/lib/agent-engine/agent/followup-window";
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
 import { publishedFollowupSupabase } from "@/lib/followup/janela-de-disparo";
 import { logger } from "@/lib/logger";

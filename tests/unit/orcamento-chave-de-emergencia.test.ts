@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   normalizeBudgetKey,
   normalizeBudgetMode,
-} from "@/lib/agent-engine/edge/llm/orcamento";
+} from "@/lib/agent-engine/edge/llm/budget";
 import { llmEdgeConfigFromEnv } from "@/lib/agent-engine/edge/llm/credentials";
 import { loadEnv } from "@/lib/agent-engine/env";
 

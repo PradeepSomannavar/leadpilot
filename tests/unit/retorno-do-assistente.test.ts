@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { detectAssistantCallbackPromise } from "@/lib/agent-engine/guardrails/retorno-do-assistente";
+import { detectAssistantCallbackPromise } from "@/lib/agent-engine/guardrails/assistant-return";
 
 
 const RETURN_ASSISTANT: readonly string[] = [

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { OutputBranding } from "@/lib/branding/saida";
+import type { OutputBranding } from "@/lib/branding/exit";
 
 import { buildBillingEmail } from "./cobranca";
 

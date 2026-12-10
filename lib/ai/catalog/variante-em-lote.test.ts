@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isBatchVariant } from "./variante-em-lote";
+import { isBatchVariant } from "./variante-bulk";
 
 describe("ehVarianteEmLote — o id que o endpoint de chat recusa", () => {
   it("reconhece o sufixo :batch", () => {

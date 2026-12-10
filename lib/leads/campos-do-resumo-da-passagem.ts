@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { attachPipelineFields, valueWithLabel } from "@/lib/automation/campos-do-render";
+import { attachPipelineFields, valueWithLabel } from "@/lib/automation/render-fields";
 import { currencyFieldValue } from "@/lib/leads/campo-de-moeda";
 import { pipelineFields, fieldScope } from "@/lib/leads/campos-do-funil";
 import type { CustomFieldDef } from "@/lib/schemas/settings";

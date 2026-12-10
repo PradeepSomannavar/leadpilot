@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { brandingCss } from "@/lib/branding/css";
-import { fallbackReason, recordBrandingState } from "@/lib/branding/instalacao";
-import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
+import { fallbackReason, recordBrandingState } from "@/lib/branding/installation";
+import { PRODUCT_SCALE } from "@/lib/branding/product-schedule";
 import { environmentLayer, resolveLayeredBranding } from "@/lib/branding/resolve";
 import { platformBrandingSchema } from "@/lib/schemas/settings";
 

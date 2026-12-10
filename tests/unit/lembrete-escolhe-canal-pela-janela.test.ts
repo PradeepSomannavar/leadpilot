@@ -19,7 +19,7 @@ vi.mock("@/lib/automation/start-conversation", () => ({
     return "conversa-1";
   },
 }));
-vi.mock("@/lib/automation/janela-do-canal", () => ({ deferUntilWindowOpens: async () => null }));
+vi.mock("@/lib/automation/channel-window", () => ({ deferUntilWindowOpens: async () => null }));
 vi.mock("@/lib/automation/throttle", () => ({ spaceOutSend: async () => {} }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({

@@ -3,8 +3,8 @@ import {
   loadSourcesSupportingOffer,
   createTurnCommercialEvidence,
   sourcesSupportingOffer,
-} from "./evidencias-comerciais";
-import { unsupportedConcessions, evidenceFromContext } from "../lastro-comercial";
+} from "./evidence-sales";
+import { unsupportedConcessions, evidenceFromContext } from "../commercial-evidence";
 
 const product = {
   codigo: "PLANO-ANUAL",

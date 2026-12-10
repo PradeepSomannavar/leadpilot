@@ -14,13 +14,13 @@ vi.mock("@/lib/ai/embed", () => ({
   embedTexts: vi.fn(),
   MissingEmbeddingKeyError: class WithoutKeyOfEmbeddingError extends Error {},
 }));
-vi.mock("@/lib/ai/embeddings/chave", () => ({
+vi.mock("@/lib/ai/embeddings/key", () => ({
   resolveEmbeddingKey: vi.fn(),
   embeddingModel: () => "openai/text-embedding-3-small",
 }));
 vi.mock("@/lib/ai/rag/debounce", () => ({ acquireDebounce: vi.fn() }));
 
-vi.mock("@/lib/ai/rag/ingest/documento", () => ({
+vi.mock("@/lib/ai/rag/ingest/document", () => ({
   extractFileText: vi.fn(),
   ExtractionError: class ErrorExtraction extends Error {},
 }));

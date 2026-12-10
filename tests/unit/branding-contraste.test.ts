@@ -21,10 +21,10 @@ import {
   neutralSeparation,
   simulateDichromacy,
   themeSurfaces,
-} from "@/lib/branding/contraste";
-import type { Scale, ScaleTheme } from "@/lib/branding/contraste";
-import { deltaEOklab, hexToOklch, seedRamp } from "@/lib/branding/rampa";
-import type { Ramp } from "@/lib/branding/rampa";
+} from "@/lib/branding/contrast";
+import type { Scale, ScaleTheme } from "@/lib/branding/contrast";
+import { deltaEOklab, hexToOklch, seedRamp } from "@/lib/branding/ramp";
+import type { Ramp } from "@/lib/branding/ramp";
 
 const ROOT = process.cwd();
 const CSS = fs.readFileSync(path.join(ROOT, "app/globals.css"), "utf8");

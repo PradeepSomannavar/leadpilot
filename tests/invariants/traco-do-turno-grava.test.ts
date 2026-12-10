@@ -6,7 +6,7 @@ import {
   buildTurnTrace,
   recordTurnTrace,
   type TraceInput,
-} from "@/lib/agent-engine/agent/traco-do-turno";
+} from "@/lib/agent-engine/agent/turn-trace";
 import type { Logger } from "@/lib/agent-engine/obs/logger";
 
 const pool = new pg.Pool({

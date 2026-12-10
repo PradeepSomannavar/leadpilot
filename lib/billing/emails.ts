@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { outputBranding } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/exit";
 import type { NoticeText } from "@/lib/billing/avisos";
 import { sendEmail } from "@/lib/email/roteador";
 import { buildBillingEmail } from "@/lib/email/templates/cobranca";

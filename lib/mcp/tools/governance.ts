@@ -1,17 +1,17 @@
 /** MCP tools de governança de atendimento (G6-01, spec 13 §6). */
 import { z } from "zod";
 
-import { observeServiceOrigin } from "@/lib/customer-service/origem";
+import { observeServiceOrigin } from "@/lib/customer-service/source";
 import {
   setConversationDepartment,
   type DepartmentRejection,
-} from "@/lib/customer-service/setor-da-conversa";
+} from "@/lib/customer-service/sector-of-the-conversation";
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
 import { normalizeTags } from "@/lib/contacts/tag-normalizada";
 import { conversationTagSchema, conversationTagsSchema } from "@/lib/schemas/messaging";
 import { getQueueStatus } from "@/lib/routing/queue";
-import { assistedModeMarker } from "@/lib/automation/parada-no-assistido";
+import { assistedModeMarker } from "@/lib/automation/assisted-stop";
 import type { McpContext } from "../types";
 import type { McpToolDefinition } from "../types";
 

@@ -12,7 +12,7 @@ import type { Logger } from '@/lib/agent-engine/obs/logger';
 import type { RoleCheck } from '@/lib/auth/require-role';
 import type { AuthUser } from '@/lib/auth/types';
 
-import { recordStaleCaseReply } from '@/lib/customer-service/aviso-caso-obsoleto';
+import { recordStaleCaseReply } from '@/lib/customer-service/notice-case-obsoleto';
 import { channelHealthTick } from '@/lib/agent-engine/health/circuit';
 import { enforceHolds } from '@/lib/agent-engine/edge/crm/session-watchdog';
 import { query } from '@/lib/external-db/conexao';
@@ -75,7 +75,7 @@ vi.mock('@/lib/agent-engine/agent/human-cases', async (importOriginal) => ({
 vi.mock('@/lib/ai/agents/publish', () => ({ publishAgentVersion: vi.fn() }));
 vi.mock('@/lib/ai/agents/create-draft', () => ({ createMcpAgentDraft: vi.fn() }));
 vi.mock('@/lib/ai/runtime/agent', () => ({ platformKey: vi.fn() }));
-vi.mock('@/lib/ai/agents/capacidades-padrao', () => ({
+vi.mock('@/lib/ai/agents/capabilities-padrao', () => ({
   defaultOnboardingCapabilities: () => ['crm_get_lead'],
 }));
 

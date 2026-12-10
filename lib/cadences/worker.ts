@@ -1,8 +1,8 @@
 
-import { restrictedContact } from "./guarda-do-contato";
+import { restrictedContact } from "./contact-guard";
 import { audit } from "@/lib/audit";
-import { withinWindow } from "./janela";
-import { advanceBusinessDays } from "./dias-uteis";
+import { withinWindow } from "./window";
+import { advanceBusinessDays } from "./business-days";
 import { stepToExecute, firstOnSide, nextSibling } from "./proximo-passo";
 import { renderWithLead } from "./renderizar";
 import { signCadenceLink } from "./token";

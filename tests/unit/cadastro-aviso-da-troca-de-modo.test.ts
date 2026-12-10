@@ -19,7 +19,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: vi.fn(async () => ({ id: "usuario-1", is_platform_admin: true, idioma: "pt-BR" })),
 }));
-vi.mock("@/lib/auth/politica-de-cadastro", () => ({
+vi.mock("@/lib/auth/registration-policy", () => ({
   signupMode: vi.fn(async () => scene.modo),
 }));
 vi.mock("@/lib/auth/registration-requests", () => ({
@@ -37,7 +37,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({})) })
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 
 import { updateSignupMode } from "@/app/actions/settings/updateSignupMode";
-import { expectedDisableSignup } from "@/lib/auth/aviso-da-troca-de-modo";
+import { expectedDisableSignup } from "@/lib/auth/mode-switch-notice";
 
 import Page from "@/app/admin/(protected)/cadastro/page";
 

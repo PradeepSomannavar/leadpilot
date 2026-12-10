@@ -4,7 +4,7 @@ import {
   frameMediaBody,
   unframedCustomerUtterance,
   UNSEEN_IMAGE_MARKER,
-} from "@/lib/agent-engine/edge/crm/moldura-de-midia";
+} from "@/lib/agent-engine/edge/crm/media-frame";
 import { buildHandoffBriefing } from "@/lib/escalation/briefing-da-passagem";
 
 const INSTRUCTION = "NUNCA responda";

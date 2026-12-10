@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { INBOX_MINIMUM_ROLE, NOTICE_REFERENCES } from "@/lib/ai/inbox-destino";
+import { INBOX_MINIMUM_ROLE, NOTICE_REFERENCES } from "@/lib/ai/inbox-destination";
 import type { VisibilityMode } from "@/lib/auth/types";
 import { translate } from "@/lib/i18n/dicionario";
 import { normalizeLanguage, type Idioma } from "@/lib/i18n/idiomas";

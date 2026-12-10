@@ -6,7 +6,7 @@ vi.mock("@/lib/mileage-review/modulo", () => ({
 }));
 
 import { scheduleNextReviewFromWorkflow } from "@/lib/mileage-review/pelo-fluxo";
-import { matchesDate } from "@/lib/automation/gatilho-de-data-do-funil";
+import { matchesDate } from "@/lib/automation/trigger-of-pipeline-date";
 
 const FIELDS_OF_PIPELINE = [
   { key: "data_retirada", label: "Data da retirada", type: "date" },

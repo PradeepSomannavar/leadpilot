@@ -6,7 +6,7 @@ import {
   HUMAN_REQUEST_INSTRUCTION,
   previewContinuesUntilProposal,
   type HumanRequestSignals,
-} from "./proposta-sob-pedido";
+} from "./proposal-under-request";
 
 const signals = (over: Partial<HumanRequestSignals> = {}) =>
   previewContinuesUntilProposal({

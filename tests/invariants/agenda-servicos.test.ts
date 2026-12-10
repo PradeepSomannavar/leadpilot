@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadCustomerServiceContext, projectCustomerServiceContext } from "@/lib/agent-engine/agent/customer-service-context";
-import { reviewFactualBundle } from "@/lib/agent-engine/guardrails/promise/contrato-contexto";
+import { reviewFactualBundle } from "@/lib/agent-engine/guardrails/promise/contract-context";
 import { serviceReceipt } from "@/lib/calendar/services/write";
 
 

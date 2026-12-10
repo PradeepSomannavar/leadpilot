@@ -39,7 +39,7 @@ vi.mock("@/lib/audit", () => ({
   audit: async () => undefined,
   isServiceRoleConfigured: () => state.serviceRole,
 }));
-vi.mock("@/lib/branding/saida", () => ({
+vi.mock("@/lib/branding/exit", () => ({
   OUTPUT_NEUTRALS: { texto: "#111111", suave: "#666666", fundo: "#f5f5f5", linha: "#dddddd" },
   outputBranding: async () => ({
     nome: "Branding",
@@ -54,7 +54,7 @@ vi.mock("@/lib/email/roteador", () => ({
     state.emailOk ? { ok: true, via: "smtp" } : { ok: false, error: "not_configured" },
 }));
 vi.mock("@/lib/supabase/cookie-secure", () => ({ cookieSecure: () => false }));
-vi.mock("@/lib/auth/cache-curto", () => ({
+vi.mock("@/lib/auth/short-lived-cache", () => ({
   invalidateOrganization: () => undefined,
   invalidateUser: () => undefined,
 }));
@@ -203,7 +203,7 @@ import { sendOnboardingInvites } from "@/app/actions/onboarding/sendOnboardingIn
 import { GET as listarConvites } from "@/app/api/v1/team/invites/route";
 import { POST as revogarConvite } from "@/app/api/v1/team/invites/[id]/revoke/route";
 import { POST as convidarPelaAbaMembros } from "@/app/api/v1/team/invite/route";
-import { applyInvitation } from "@/lib/auth/aplicar-convite";
+import { applyInvitation } from "@/lib/auth/apply-invitation";
 import { verifyInviteToken } from "@/lib/auth/invite-token";
 
 

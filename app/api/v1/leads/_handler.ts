@@ -1,6 +1,6 @@
-import { writeWithMarker, assistedModeMarker } from "@/lib/automation/parada-no-assistido";
+import { writeWithMarker, assistedModeMarker } from "@/lib/automation/assisted-stop";
 import { guardServiceEffect } from "@/lib/customer-service/fronteira-server";
-import { observeServiceOrigin } from "@/lib/customer-service/origem";
+import { observeServiceOrigin } from "@/lib/customer-service/source";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { scheduleNextReviewOnCard } from "@/lib/mileage-review/no-card";
 import { logger } from "@/lib/logger";

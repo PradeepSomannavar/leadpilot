@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import { detectHumanHandoffRequest } from "@/lib/agent-engine/agent/human-handoff";
 import { readJevConfig } from "@/lib/ai/decision/config";
-import { STOP_REQUEST_TASK } from "@/lib/ai/decision/tarefas";
-import { NOTICE_POLICIES } from "@/lib/ai/inbox-destino";
+import { STOP_REQUEST_TASK } from "@/lib/ai/decision/tasks";
+import { NOTICE_POLICIES } from "@/lib/ai/inbox-destination";
 import {
   RULE_NOTICES,
   REQUEST_NOTICES,
@@ -19,7 +19,7 @@ import {
   type RequestsInput,
   type TurnFacts,
   type RuleMatch,
-} from "@/lib/ai/decision/pedidos";
+} from "@/lib/ai/decision/requests";
 import { isOptOutRequest } from "@/lib/opt-out/deteccao";
 import { applyCurrentRule as regraDoWorker } from "@/workers/ai-sentiment-worker.pedidos";
 

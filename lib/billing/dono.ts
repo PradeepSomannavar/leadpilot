@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { invalidateOrganization } from "@/lib/auth/cache-curto";
+import { invalidateOrganization } from "@/lib/auth/short-lived-cache";
 import { logger } from "@/lib/logger";
 import { isOperating, type SuspensionType } from "@/lib/organization/operante";
 

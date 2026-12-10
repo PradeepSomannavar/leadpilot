@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-import { resolveEffectivePair } from "@/lib/ai/par-provedor-modelo";
+import { resolveEffectivePair } from "@/lib/ai/pair-provider-template";
 
 import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { requireSupportWrite } from "@/lib/impersonate/support";

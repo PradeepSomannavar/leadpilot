@@ -8,8 +8,8 @@ import {
   projectToolResult,
   translateRawError,
   shouldProjectTurn,
-} from "@/lib/agent-engine/agent/projecao";
-import { detectInternalLeak } from "@/lib/agent-engine/guardrails/vazamento-interno";
+} from "@/lib/agent-engine/agent/projection";
+import { detectInternalLeak } from "@/lib/agent-engine/guardrails/internal-leak";
 import type { LeadContext } from "@/lib/agent-engine/edge/crm/get-lead-context";
 
 const DIR_SHIFTS = path.join(

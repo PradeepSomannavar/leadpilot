@@ -20,7 +20,7 @@ import {
   dateTriggerConfig,
   targetDay,
   brazilianDay,
-} from "@/lib/automation/gatilho-de-data-do-funil";
+} from "@/lib/automation/trigger-of-pipeline-date";
 import { authorizeCron } from "@/lib/auth/cron-auth";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { resolveTurnAgent } from '@/lib/agent-engine/agent/resolve-turn-agent';
 import type { NumberChoice, PublishedAgentConfig } from '@/lib/agent-engine/agent/agent-config';
 import type { IntentVerdict } from '@/lib/agent-engine/agent/intent-classifier';
-import type { ContactFacts, AgentAudience } from '@/lib/agent-engine/agent/publico-do-gatilho';
+import type { ContactFacts, AgentAudience } from '@/lib/agent-engine/agent/trigger-publico';
 import type { LoadedRouter, RouterMember } from '@/lib/agent-engine/agent/router-config';
 
 

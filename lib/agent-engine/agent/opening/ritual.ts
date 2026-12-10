@@ -5,7 +5,7 @@ import { senderLabel } from "@/lib/messaging/remetente-de-grupo";
 
 import type { LeadContext, LeadContextMessage } from "../../edge/crm/get-lead-context";
 import type { LeadStateRow } from "../lead-state";
-import { projectContext, type ProjectedMessage } from "../projecao";
+import { projectContext, type ProjectedMessage } from "../projection";
 
 import type { LeadCheckpointRow } from "./checkpoint";
 

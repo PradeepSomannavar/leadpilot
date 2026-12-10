@@ -5,7 +5,7 @@ import { countConditions, type Conditions } from "@/lib/automation/conditions";
 import {
   CONTACT_DATE_FIELD_MESSAGE,
   isDateTriggerFieldOnContact,
-} from "@/lib/automation/campo-do-gatilho-de-data";
+} from "@/lib/automation/field-of-date-trigger";
 import { changeAuthorship } from "@/lib/operations/autoria";
 import type { OperationsDeps } from "@/lib/operations/entradas-automaticas";
 

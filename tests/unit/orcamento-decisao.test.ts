@@ -5,7 +5,7 @@ import {
   MIN_CAP_CENTS,
   EXEMPT_PURPOSES,
   type BudgetInput,
-} from '@/lib/agent-engine/edge/llm/orcamento';
+} from '@/lib/agent-engine/edge/llm/budget';
 
 const NOW = new Date('2026-08-14T12:00:00.000Z');
 const YESTERDAY = new Date('2026-08-13T12:00:00.000Z');

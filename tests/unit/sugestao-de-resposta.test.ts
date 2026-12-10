@@ -8,7 +8,7 @@ import {
   failureReason,
   vetoReason,
   suggestionToShow,
-} from "@/lib/agent-engine/agent/sugestao-de-resposta";
+} from "@/lib/agent-engine/agent/reply-suggestion";
 
 type Suggestion = { id: string; status: string };
 const s = (status: string, id = "d1"): Suggestion => ({ id, status });

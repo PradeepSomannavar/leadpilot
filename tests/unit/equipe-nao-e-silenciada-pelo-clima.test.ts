@@ -12,10 +12,10 @@ const CONTACT = "66666666-6666-4666-8666-666666666666";
 const warnLeadCrm = vi.fn(async (..._a: unknown[]) => ({ avisado: true }));
 const decide = vi.fn();
 
-vi.mock("@/lib/ai/handoff/aviso-ao-lead", () => ({
+vi.mock("@/lib/ai/handoff/notice-on-lead", () => ({
   notifyCrmLead: (...a: unknown[]) => warnLeadCrm(...a),
 }));
-vi.mock("@/lib/ai/eligibility/consulta-supabase", () => ({
+vi.mock("@/lib/ai/eligibility/query-supabase", () => ({
   decideConversationEligibilityViaSupabase: (...a: unknown[]) => decide(...a),
 }));
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
@@ -216,12 +216,12 @@ describe("#3534 · the team ruler", () => {
     const source = (rel: string) =>
       withoutComments(readFileSync(path.join(process.cwd(), rel), "utf8"));
 
-    const pg = source("lib/ai/eligibility/consulta-pg.ts");
+    const pg = source("lib/ai/eligibility/query-pg.ts");
     expect(pg).toMatch(/ct\.tags\s+as contact_tags/);
     expect(pg).toMatch(/contactTags:\s*r\.contact_tags/);
     expect(pg).toMatch(/contatoDaEquipe:\s*estado\.contatoDaEquipe/);
 
-    const sb = source("lib/ai/eligibility/consulta-supabase.ts");
+    const sb = source("lib/ai/eligibility/query-supabase.ts");
     expect(sb).toMatch(/contacts:contact_id\([^)]*\btags\b/);
     expect(sb).toMatch(/contactTags:\s*row\.contacts\?\.tags/);
     expect(sb).toMatch(/contatoDaEquipe:\s*estado\.contatoDaEquipe/);

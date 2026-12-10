@@ -2,16 +2,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { performHumanHandoff } from "@/lib/agent-engine/agent/human-handoff";
 import { buildHandoffBriefing } from "@/lib/escalation/briefing-da-passagem";
-import { notifyCrmLead } from "@/lib/ai/handoff/aviso-ao-lead";
+import { notifyCrmLead } from "@/lib/ai/handoff/notice-on-lead";
 
 const inserted: Array<{ tabela: string; linha: Record<string, unknown> }> = [];
 const updated: Array<{ tabela: string; valores: Record<string, unknown> }> = [];
 const openInCentral: { valor: { id: string; body: string } | null } = { valor: null };
 
-vi.mock("@/lib/ai/handoff/aviso-ao-lead", () => ({
+vi.mock("@/lib/ai/handoff/notice-on-lead", () => ({
   notifyCrmLead: vi.fn(async () => ({ avisado: true })),
 }));
-vi.mock("@/lib/ai/eligibility/consulta-supabase", () => ({
+vi.mock("@/lib/ai/eligibility/query-supabase", () => ({
   decideConversationEligibilityViaSupabase: vi.fn(async () => ({
     permite: true,
     motivo: "autorizado",

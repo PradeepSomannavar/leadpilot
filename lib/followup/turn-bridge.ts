@@ -11,7 +11,7 @@ import { flowGraphSchema } from "./graph-schema";
 import { ACTION_DEFERRED_EVENT, CLASSIFICATION_WAITING_EVENT, classEdgeMatch, selectEdge, type EnrollmentRow } from "./node-handlers";
 import { collectAdaptiveWaits, buildTimingPlan, type WaitProposal } from "./timing-plan";
 import { persistFollowupResponsePg } from "./persistir-resposta";
-import { contactContext } from "@/lib/automation/texto-do-followup";
+import { contactContext } from "@/lib/automation/followup-text";
 
 
 export interface TurnBridgeAdminClient extends AdminClient {

@@ -1,7 +1,7 @@
 
 import { z } from "zod";
 
-import { DEFAULT_SOURCE, JEV_SOURCES } from "./origem";
+import { DEFAULT_SOURCE, JEV_SOURCES } from "./source";
 
 import type { createAdminClient } from "@/lib/supabase/admin";
 

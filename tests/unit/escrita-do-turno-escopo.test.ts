@@ -5,7 +5,7 @@ vi.mock("@/lib/mcp/audit", () => ({ auditMcpToolCall: vi.fn().mockResolvedValue(
 const { pickToolsFromMcp } = await import("@/lib/ai/runtime/tools");
 const { allTools, getToolByName } = await import("@/lib/mcp/tools");
 const { catalogEntry } = await import("@/lib/mcp/tools/catalog");
-const { WRITE_SCOPE: SCOPE_OF_WRITES, isWriteAllowedInTurn: writeFitsInShift } = await import("@/lib/ai/runtime/escopo-das-escritas");
+const { WRITE_SCOPE: SCOPE_OF_WRITES, isWriteAllowedInTurn: writeFitsInShift } = await import("@/lib/ai/runtime/writes-scope");
 const { OPTIONAL_MODULES: MODULES_OPTIONAL } = await import("@/lib/installation/modulos");
 const { ORGANIZATION_CAPABILITIES: CAPABILITIES_OF_ORGANIZATION } = await import("@/lib/organization/capacidades");
 

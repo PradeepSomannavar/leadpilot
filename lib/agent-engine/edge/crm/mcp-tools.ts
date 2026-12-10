@@ -21,7 +21,7 @@ import { filterToolsWithDisabledCallback } from '@/lib/followup/callback-policy'
 import type { Logger } from '../../obs/logger';
 import type { CrmEdgeConfig } from './mcp-client';
 import type { PublishedAgentConfig } from '../../agent/agent-config';
-import type { WriteEffect } from '@/lib/ai/runtime/efeito-das-escritas';
+import type { WriteEffect } from '@/lib/ai/runtime/writes-effect';
 
 
 export const BLOCKED_TOOL_IDS: ReadonlySet<string> = HARNESS_IDS;

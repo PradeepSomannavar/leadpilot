@@ -6,7 +6,7 @@ import {
   _clearCatalogPricesForTests,
   modelCostOutsideEngine,
   installationPrice,
-} from "@/lib/agent-engine/edge/llm/pricing-do-catalogo";
+} from "@/lib/agent-engine/edge/llm/catalog-pricing";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {

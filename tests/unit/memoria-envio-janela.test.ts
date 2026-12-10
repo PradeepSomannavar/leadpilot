@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { bodiesSentSinceLastInbound } from "@/lib/agent-engine/agent/memoria-envio";
+import { bodiesSentSinceLastInbound } from "@/lib/agent-engine/agent/memory-send";
 import { createDuplicateGuard } from "@/lib/agent-engine/agent/near-dup";
 
 type Queryable = Parameters<typeof bodiesSentSinceLastInbound>[0];
@@ -113,7 +113,7 @@ describe("WHERE contract — what `and true` sabotage brings down", () => {
 
   it("MUTATION: changing the cut to `and true` (revision sabotage) is rejected", () => {
     const source = readFileSync(
-      join(process.cwd(), "lib/agent-engine/agent/memoria-envio.ts"),
+      join(process.cwd(), "lib/agent-engine/agent/memory-send.ts"),
       "utf8",
     );
     const sabotada = source.replace(/and m\.created_at > coalesce\(u\.em[^)]*\)/, "and true");

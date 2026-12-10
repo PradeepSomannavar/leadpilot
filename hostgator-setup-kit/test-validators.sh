@@ -1597,7 +1597,7 @@ rm -rf "$ME_TMP"
 # (7) The color VALIDATOR, at install.sh — the other end of the (4)-(6)
 #     cases. `v_hex` is narrow on purpose: it ONLY accepts `#` + 6 digits, which
 #     is the only form that `case` of `brand-emails.sh:125` recognizes. The app's
-#     `ehHexValido` (`lib/branding/rampa.ts:49`) accepts four more (`#abc`, `abc`,
+#     `ehHexValido` (`lib/branding/ramp.ts:49`) accepts four more (`#abc`, `abc`,
 #     `aabbcc`), and letting them pass here would produce the worst outcome: the
 #     color of the dealer on the screen and the green of the product in the first
 #     email — split-brain that no one notices, because each half looks right on its own.

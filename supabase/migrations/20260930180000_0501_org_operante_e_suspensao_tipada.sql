@@ -381,7 +381,7 @@ begin
     values (p_org, 'org_reativada', 'warn',
             'A conta foi reativada — há conversas para revisar',
             -- Só o fato: o que fazer é a orientação do aviso na tela
-            -- (lib/ai/inbox-destino.ts, org_reativada), que sabe das abas.
+            -- (lib/ai/inbox-destination.ts, org_reativada), que sabe das abas.
             case when v_conversas = 1
               then '1 conversa recebeu mensagem enquanto a conta estava suspensa.'
               else format('%s conversas receberam mensagem enquanto a conta estava suspensa.', v_conversas)

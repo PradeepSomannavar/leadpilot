@@ -19,7 +19,7 @@ vi.mock("@/lib/api/auth-dual", () => ({
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: deps.admin }));
 vi.mock("@/lib/audit", () => ({ audit: deps.audit }));
-vi.mock("@/lib/ai/agents/escopo", () => ({
+vi.mock("@/lib/ai/agents/scope", () => ({
   validateVersionScope: deps.escopo,
   scopeCode: () => "validation_failed",
   scopeMessage: () => "Invalid scope.",

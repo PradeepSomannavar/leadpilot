@@ -28,7 +28,7 @@ import { runAutomationForEvent } from "@/lib/automation/engine";
 import {
   GATILHO_DE_DATA_DO_FUNIL,
   triggerKey,
-} from "@/lib/automation/gatilho-de-data-do-funil";
+} from "@/lib/automation/trigger-of-pipeline-date";
 import { env } from "@/lib/env";
 import { EXPECTED_ENTITY_BY_TRIGGER } from "@/lib/schemas/webhooks";
 
@@ -450,7 +450,7 @@ function triggerDoEmissor(): string | null {
   if (referencia[1] !== "GATILHO_DE_DATA_DO_FUNIL") return null;
 
   const mod = new RegExp(
-    'import\\s*\\{([^}]*)\\}\\s*from\\s*"@/lib/automation/gatilho-de-data-do-funil"',
+    'import\\s*\\{([^}]*)\\}\\s*from\\s*"@/lib/automation/trigger-of-pipeline-date"',
   ).exec(source);
   const imported = (mod?.[1] ?? "")
     .split(",")

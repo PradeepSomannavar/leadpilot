@@ -18,7 +18,7 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => undefined, getAll: () => [] }),
 }));
 vi.mock("@/app/actions/auth/signOut", () => ({ signOut: async () => {} }));
-vi.mock("@/lib/branding/saida", () => ({
+vi.mock("@/lib/branding/exit", () => ({
   supportEmail: async () => "suporte@exemplo.com",
   outputBranding: async () => ({
     nome: "Produto",

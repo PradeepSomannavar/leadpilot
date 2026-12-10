@@ -8,7 +8,7 @@ import {
   forgetInternalDestinations,
   internalDestinationsState,
   destinationRejectionReason,
-} from "./destinos-internos-autorizados";
+} from "./internal-destinations-authorized";
 
 
 const minimumOfEnv = vi.hoisted(() => ({ valor: "" }));

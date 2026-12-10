@@ -5,8 +5,8 @@ import {
   needsSeeding,
   environmentSeed,
   type BrandingRow,
-} from "@/lib/branding/instalacao";
-import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
+} from "@/lib/branding/installation";
+import { PRODUCT_SCALE } from "@/lib/branding/product-schedule";
 import {
   installationLayer,
   environmentLayer,

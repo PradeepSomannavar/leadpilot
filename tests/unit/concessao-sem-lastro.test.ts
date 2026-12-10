@@ -21,7 +21,7 @@ import {
   recordValues,
   type CommercialEvidence,
   type HistoryRow,
-} from "@/lib/agent-engine/guardrails/lastro-comercial";
+} from "@/lib/agent-engine/guardrails/commercial-evidence";
 import type { PromiseTable } from "@/lib/agent-engine/guardrails/promise/table";
 import type { Logger } from "@/lib/agent-engine/obs/logger";
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";

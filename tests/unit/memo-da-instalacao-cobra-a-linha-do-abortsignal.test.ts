@@ -34,9 +34,9 @@ interface Sitio {
 const SITIOS: Sitio[] = [
   {
     chave: "marca da instalação",
-    arquivoDaLeitura: "lib/branding/instalacao.ts",
+    arquivoDaLeitura: "lib/branding/installation.ts",
     tabela: "platform_branding",
-    arquivoDoMemo: "lib/branding/instalacao.ts",
+    arquivoDoMemo: "lib/branding/installation.ts",
     marcadorDoMemo: "expiraEm: Date.now() + TTL_MS",
   },
   {
@@ -45,7 +45,7 @@ const SITIOS: Sitio[] = [
     chave: "Custom CSS",
     arquivoDaLeitura: "lib/installation/config.ts",
     tabela: "platform_config",
-    arquivoDoMemo: "lib/branding/css-personalizado.ts",
+    arquivoDoMemo: "lib/branding/custom-css.ts",
     marcadorDoMemo: "expiraEm: Date.now() + TTL_MEMO_MS",
   },
   {
@@ -57,9 +57,9 @@ const SITIOS: Sitio[] = [
   },
   {
     chave: "modo de cadastro",
-    arquivoDaLeitura: "lib/auth/politica-de-cadastro.ts",
+    arquivoDaLeitura: "lib/auth/registration-policy.ts",
     tabela: "platform_settings",
-    arquivoDoMemo: "lib/auth/politica-de-cadastro.ts",
+    arquivoDoMemo: "lib/auth/registration-policy.ts",
     marcadorDoMemo: "expiraEm: Date.now() + TTL_MS",
   },
   {

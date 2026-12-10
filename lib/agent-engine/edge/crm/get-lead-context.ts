@@ -9,11 +9,11 @@ import { readGroupSender } from '@/lib/messaging/remetente-de-grupo';
 
 
 import { senderFirstName } from '@/lib/inbox/nome-no-balao';
-import { frameMediaBody, MEDIA_FRAME_START, UNSEEN_IMAGE_MARKER } from './moldura-de-midia';
+import { frameMediaBody, MEDIA_FRAME_START, UNSEEN_IMAGE_MARKER } from './media-frame';
 
 
-import { countPayloadTokens } from '@/lib/ai/estimativa-de-tokens';
-export { CHARS_PER_TOKEN, countPayloadTokens } from '@/lib/ai/estimativa-de-tokens';
+import { countPayloadTokens } from '@/lib/ai/token-estimate';
+export { CHARS_PER_TOKEN, countPayloadTokens } from '@/lib/ai/token-estimate';
 
 
 export interface LeadContextKnobs {

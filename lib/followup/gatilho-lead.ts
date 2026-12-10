@@ -1,9 +1,9 @@
-import { serviceForEvent } from "@/lib/customer-service/origem";
+import { serviceForEvent } from "@/lib/customer-service/source";
 /** Gatilho LEAD CRIADO (`trigger_config.kind='lead_created'`). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { aiEventInAssistedMode } from "@/lib/automation/parada-no-assistido";
+import { aiEventInAssistedMode } from "@/lib/automation/assisted-stop";
 import { SPREADSHEET_SOURCE } from "@/lib/leads/planilha";
 import { normalizeTag } from "@/lib/contacts/tag-normalizada";
 import { flowGraphSchema } from "./graph-schema";

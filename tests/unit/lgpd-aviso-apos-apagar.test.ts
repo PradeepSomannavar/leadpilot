@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { OutputBranding } from "@/lib/branding/saida";
+import type { OutputBranding } from "@/lib/branding/exit";
 import type { CountryProfile } from "@/lib/legal/perfil-do-pais";
 
 const sent = vi.hoisted(
@@ -17,8 +17,8 @@ vi.mock("@/lib/email/roteador", () => ({
     return router.resposta;
   }),
 }));
-vi.mock("@/lib/branding/saida", async (orig) => ({
-  ...(await orig<typeof import("@/lib/branding/saida")>()),
+vi.mock("@/lib/branding/exit", async (orig) => ({
+  ...(await orig<typeof import("@/lib/branding/exit")>()),
   outputBranding: vi.fn(async (): Promise<OutputBranding> => brandMock as unknown as OutputBranding),
 }));
 vi.mock("@/lib/legal/perfil-do-pais", async (orig) => {

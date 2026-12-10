@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { FLOORS, contrastRatio } from "@/lib/branding/contraste";
+import { FLOORS, contrastRatio } from "@/lib/branding/contrast";
 import { channelBranding, accessibleChannelLabel } from "@/lib/channels/marca-do-canal";
 import { channelBrand } from "@/lib/channels/presentation";
 

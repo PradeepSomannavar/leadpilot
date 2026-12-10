@@ -4,14 +4,14 @@ import { NextRequest } from "next/server";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { validateVersionScope } from "@/lib/ai/agents/escopo";
+import { validateVersionScope } from "@/lib/ai/agents/scope";
 import type { AuthUser } from "@/lib/auth/types";
 
 vi.mock("@/lib/impersonate/support", () => ({
   requireSupportWrite: vi.fn(async () => null),
 }));
-vi.mock("@/lib/ai/agents/escopo", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/ai/agents/escopo")>()),
+vi.mock("@/lib/ai/agents/scope", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/ai/agents/scope")>()),
   validateVersionScope: vi.fn(async () => ({ ok: true as const })),
 }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));

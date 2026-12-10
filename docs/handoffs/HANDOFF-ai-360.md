@@ -1077,7 +1077,7 @@ seen to fail: fixing only the observed instance gives the sisters an alibi.
   `route.ts`. With the agent also organizing the pipeline, two surfaces would write on the same
   table through different paths — Decision 4 of the briefing. The two stage routes were left alone
   with transport; `app/api/v1/pipelines/[id]/stages/_funil.ts` was absorbed and removed.
-- `lib/api/recusa.ts` (new) — `respostaDeRecusa()`: `ApiError` from domain → `Response`. Error
+- `lib/api/rejection.ts` (new) — `respostaDeRecusa()`: `ApiError` from domain → `Response`. Error
   which is not `ApiError` **sobe**: translating it to a polite 500 would erase the stack trace.
 - `lib/operations/autoria.ts` + **migration 0101** — `last_change_actor_kind` (`user|ai|system`,
   with CHECK) and `last_change_at` in `crm_stages`, `webhook_sources`, `automation_rules`.
@@ -2699,7 +2699,7 @@ organization of the operation. Two consequences, and the second is product:
 ## Bug found and fixed — the merge that reverted someone else's fix
 
 **Found** running CI from PR #163: `verify` failed at `lint:channels` pointing
-`lib/agent-engine/guardrails/vazamento-interno.ts`. The file was right.
+`lib/agent-engine/guardrails/internal-leak.ts`. The file was right.
 
 **Root cause.** The `feat/ia-360-w4-organizar` merge took `scripts/lint-channels.ts` back to
 a previous version and **deleted** `scripts/lint-channels.pattern.ts`, silently undoing the

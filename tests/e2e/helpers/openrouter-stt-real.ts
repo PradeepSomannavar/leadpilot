@@ -8,7 +8,7 @@ import { createClient } from "@supabase/supabase-js";
 import { expect, type Page, type TestInfo } from "./test";
 
 import { bufToBytea, encryptKey } from "@/lib/crypto/aes_gcm";
-import { AUDIO_TRANSCRIPTION_POINT } from "@/lib/ai/points/registro";
+import { AUDIO_TRANSCRIPTION_POINT } from "@/lib/ai/points/record";
 import { isMediaPathInOrganization } from "@/lib/messaging/media/upload-validation";
 
 export async function verifyOpenRouterTranscription(page: Page, info: TestInfo): Promise<void> {

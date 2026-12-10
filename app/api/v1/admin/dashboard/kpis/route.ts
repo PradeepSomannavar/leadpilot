@@ -1,5 +1,5 @@
 import { type NextRequest } from "next/server";
-import { normalizeBudgetMode } from "@/lib/agent-engine/edge/llm/orcamento";
+import { normalizeBudgetMode } from "@/lib/agent-engine/edge/llm/budget";
 import { platformAdminWriteFailure, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ok } from "@/lib/api/wrappers";

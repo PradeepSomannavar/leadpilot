@@ -8,9 +8,9 @@ import {
   hasTimedOut,
   fallbackProvider,
   type ModelFailureReason,
-} from "@/lib/ai/points/reserva-da-assinatura";
+} from "@/lib/ai/points/subscription-fallback";
 import { agentLlmOverride, type PublishedAgentConfig } from "@/lib/agent-engine/agent/agent-config";
-import { versionModelFallback } from "@/lib/agent-engine/agent/reserva-do-modelo-da-versao";
+import { versionModelFallback } from "@/lib/agent-engine/agent/fallback-of-version-template";
 
 
 const RESERVE = { provider: "deepseek", model: "deepseek-chat" };

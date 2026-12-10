@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
 import type { AuditAction } from "@/lib/audit/actions";
-import { invalidateOrganization } from "@/lib/auth/cache-curto";
+import { invalidateOrganization } from "@/lib/auth/short-lived-cache";
 import { noticeText, type NoticeText } from "@/lib/billing/avisos";
 import { gracePeriodDays } from "@/lib/billing/configuracao";
 import { firstPaymentPending } from "@/lib/billing/contratacao";

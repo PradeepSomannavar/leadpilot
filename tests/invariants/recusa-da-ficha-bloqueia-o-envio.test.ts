@@ -3,7 +3,7 @@ import pg from "pg";
 
 import { patchContactHandler } from "@/app/api/v1/contacts/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
-import { checkContactGuards } from "@/lib/automation/guarda-do-contato";
+import { checkContactGuards } from "@/lib/automation/contact-guard";
 import { buildContext } from "@/lib/automation/engine";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { buildContactConsentDenial } from "@/lib/webhooks/respondi";

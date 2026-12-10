@@ -21,13 +21,13 @@ import {
   changedFieldLabel,
   fieldDefaultValue,
 } from "@/lib/automation/conditions";
-import { MAX_DAYS, MIN_DAYS, GATILHO_DE_DATA_DO_FUNIL } from "@/lib/automation/gatilho-de-data-do-funil";
+import { MAX_DAYS, MIN_DAYS, GATILHO_DE_DATA_DO_FUNIL } from "@/lib/automation/trigger-of-pipeline-date";
 import {
   SILENCE_DIRECTIONS,
   GATILHO_ETAPA_PARADA,
   GATILHO_SILENCIO,
   type SilenceDirection,
-} from "@/lib/automation/gatilhos-de-tempo";
+} from "@/lib/automation/time-triggers";
 import {
   MAX_CONDITIONS,
   type RuleAction,
@@ -37,7 +37,7 @@ import {
   type Traversal,
   type DiagramIssue,
   type TriggerScreen,
-} from "@/lib/automation/desenho-da-regra";
+} from "@/lib/automation/rule-design";
 import { dealDateFields } from "@/lib/leads/campos-do-funil";
 import { ActionConfigForm, type ActionItem } from "@/app/app/webhooks/_components/ActionConfigForm";
 import {

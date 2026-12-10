@@ -5,12 +5,12 @@ import { costCents } from "@/lib/agent-engine/edge/llm/pricing";
 import { logger } from "@/lib/logger";
 import { scrubMessage } from "@/lib/sentry/scrub";
 
-import type { Question } from "./cliente";
+import type { Question } from "./customer";
 import type { QueryingTaskState } from "./config";
-import { canTry, recordFailure, recordSuccess } from "./disjuntor";
+import { canTry, recordFailure, recordSuccess } from "./circuit-breaker";
 import { taskStateFromPool, recordActionableFailure } from "./pool";
-import { decideAtPoint, type PointDependencies } from "./ponto";
-import { canAskAboutOutputs, FOLLOWUP_TASK } from "./tarefas";
+import { decideAtPoint, type PointDependencies } from "./point";
+import { canAskAboutOutputs, FOLLOWUP_TASK } from "./tasks";
 
 const INSTRUCTION =
   "Which of these follow-up flow outcomes does the customer's reply to the follow-up message fit? It decides where the flow goes next.";

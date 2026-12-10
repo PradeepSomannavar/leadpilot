@@ -158,8 +158,8 @@ APP_NOME="${APP_NAME:-}"
 APP_URL="${NEXT_PUBLIC_APP_URL:-}"
 
 # `#506d48` is the product's light theme accent (ramp grade 600 at
-# lib/branding/regua-do-produto.ts) — the same floor that
-# `lib/branding/saida.ts` uses in emails. It's not a color invented here.
+# lib/branding/product-schedule.ts) — the same floor that
+# `lib/branding/exit.ts` uses in emails. It's not a color invented here.
 #
 # The color comes from `.env`, and from 2026-08-14 the `install.sh` ASKS and
 # writes `APP_ACCENT_HEX` (field in `FIELDS`, validated by `v_hex`, written by
@@ -188,7 +188,7 @@ esac
 # The front of the button: black or white, based on the relative luminance of the background color.
 #
 # This DUPLICATES the decision in `melhorFrenteSobre`
-# (lib/branding/contraste.ts) deliberately: bash cannot import
+# (lib/branding/contrast.ts) deliberately: bash cannot import
 # TypeScript, and the alternative would hardcode `#ffffff`. That is the
 # concrete defect: a reseller's yellow brand produces unreadable white
 # text on yellow in the FIRST email their customer receives. Both

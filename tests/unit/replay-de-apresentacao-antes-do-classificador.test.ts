@@ -15,7 +15,7 @@ vi.mock("@/lib/agent-engine/agent/human-handoff", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   isLeadInHandoff: mocks.handoff,
 }));
-vi.mock("@/lib/ai/eligibility/consulta-pg", () => ({
+vi.mock("@/lib/ai/eligibility/query-pg", () => ({
   decideConversationEligibility: mocks.elegibilidade,
 }));
 vi.mock("@/lib/agent-engine/agent/agent-config", async (importOriginal) => ({

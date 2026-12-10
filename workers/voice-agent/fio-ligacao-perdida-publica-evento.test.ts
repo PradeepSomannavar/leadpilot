@@ -74,7 +74,7 @@ vi.mock("@/lib/leads/nascimento-do-lead", () => ({
   ensureConversationLead: async () => ({ criado: false, motivo: "ja_existe" }),
 }));
 vi.mock("@/lib/ai/agents", () => ({ getActiveVoiceAgent: async () => null }));
-vi.mock("@/lib/ai/knowledge/busca", () => ({
+vi.mock("@/lib/ai/knowledge/search", () => ({
   searchKnowledge: async () => ({ trechos: [] }),
   resolveAgentKnowledgeCollection: async () => [],
 }));

@@ -1,6 +1,6 @@
 
 import type { Logger } from '../obs/logger';
-import { nextIdleInterval } from './recuo';
+import { nextIdleInterval } from './backoff';
 import type { QueueSleep } from './soneca';
 
 export interface QueueIntervals {

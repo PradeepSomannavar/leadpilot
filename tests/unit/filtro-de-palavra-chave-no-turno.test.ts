@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { readKeywordFilter } from "@/lib/agent-engine/agent/palavra-chave-do-gatilho";
+import { readKeywordFilter } from "@/lib/agent-engine/agent/word-trigger-key";
 
 const mocks = vi.hoisted(() => ({
   passagem: vi.fn(),

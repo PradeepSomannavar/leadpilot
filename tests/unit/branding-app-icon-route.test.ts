@@ -7,9 +7,9 @@ const mocks = vi.hoisted(() => ({
   render: vi.fn(),
 }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: mocks.limite }));
-vi.mock("@/lib/branding/saida", () => ({ outputBranding: mocks.marca }));
-vi.mock("@/lib/branding/instalacao", () => ({ installationBranding: mocks.linha }));
-vi.mock("@/lib/branding/icone-do-app", () => ({
+vi.mock("@/lib/branding/exit", () => ({ outputBranding: mocks.marca }));
+vi.mock("@/lib/branding/installation", () => ({ installationBranding: mocks.linha }));
+vi.mock("@/lib/branding/app-icon", () => ({
   readIconFile: mocks.arquivo,
   generateAppIcon: mocks.render,
 }));

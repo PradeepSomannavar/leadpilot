@@ -1,5 +1,5 @@
 import type { Role } from "@/lib/auth/types";
-import { INBOX_MINIMUM_ROLE } from "@/lib/ai/inbox-destino";
+import { INBOX_MINIMUM_ROLE } from "@/lib/ai/inbox-destination";
 import type { OptionalModule } from "@/lib/installation/modulos";
 import type { OrganizationCapability } from "@/lib/organization/capacidades";
 

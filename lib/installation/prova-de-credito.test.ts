@@ -7,7 +7,7 @@ import {
   buildProofRequest,
   verifyCredit,
 } from "@/lib/installation/prova-de-credito";
-import { PROVIDER_IDS, SUBSCRIPTION_PROVIDER } from "@/lib/ai/points/provedores";
+import { PROVIDER_IDS, SUBSCRIPTION_PROVIDER } from "@/lib/ai/points/providers";
 
 describe("montarRequisicaoDeProva", () => {
   it("can bill ALL providers offered by the list", () => {

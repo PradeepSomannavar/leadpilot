@@ -5,7 +5,7 @@ import {
   SuspectCatalogError,
   planSync,
   type ExistingModel,
-} from "@/lib/ai/catalog/sincronizar";
+} from "@/lib/ai/catalog/sync";
 
 const row = (model_id: string): CatalogRow => ({
   provider: "openrouter",

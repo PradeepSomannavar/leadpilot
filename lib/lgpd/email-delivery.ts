@@ -2,7 +2,7 @@
 
 import { createHash } from "node:crypto";
 
-import { OUTPUT_NEUTRALS, type OutputBranding } from "@/lib/branding/saida";
+import { OUTPUT_NEUTRALS, type OutputBranding } from "@/lib/branding/exit";
 import { sendEmail } from "@/lib/email/roteador";
 import { lawCitation, DEFAULT_COUNTRY, type CountryProfile } from "@/lib/legal/perfil-do-pais";
 

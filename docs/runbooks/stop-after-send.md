@@ -36,7 +36,7 @@ the entire shift:
    step 2 marks a neutral message.
 
 The lock uses the detectors in the `before_send` chain
-(`lib/agent-engine/agent/parada-apos-envio.ts`, `envioAnunciaAcaoSeguinte`):
+(`lib/agent-engine/agent/stop-after-send.ts`, `envioAnunciaAcaoSeguinte`):
 
 | The body announces… | Only releases if, this turn… |
 |---|---|

@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { PROVIDER_BY_ID } from "@/lib/ai/points/provedores";
+import { PROVIDER_BY_ID } from "@/lib/ai/points/providers";
 import { readEnvironment, isNameStillPlaceholder, type EnvironmentSource } from "@/lib/installation/ambiente";
 
 export interface InstallationSnapshot {

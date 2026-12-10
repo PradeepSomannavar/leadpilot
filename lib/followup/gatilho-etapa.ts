@@ -1,9 +1,9 @@
-import { serviceForEvent } from "@/lib/customer-service/origem";
+import { serviceForEvent } from "@/lib/customer-service/source";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { aiEventInAssistedMode } from "@/lib/automation/parada-no-assistido";
+import { aiEventInAssistedMode } from "@/lib/automation/assisted-stop";
 import { flowGraphSchema } from "./graph-schema";
 import { triggerConfigSchema } from "./api-schemas";
 import {

@@ -7,7 +7,7 @@ import { z } from "zod";
 import { audit } from "@/lib/audit";
 import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { CHAVE_DAS_AUTOMACOES } from "@/lib/automation/ai-decide-da-org";
+import { CHAVE_DAS_AUTOMACOES } from "@/lib/automation/ai-org-decides";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 

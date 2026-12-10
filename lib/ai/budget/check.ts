@@ -5,8 +5,8 @@ import {
   normalizeBudgetMode,
   type BudgetKey,
   type BudgetMode,
-} from "@/lib/agent-engine/edge/llm/orcamento";
-import { AUDIO_TRANSCRIPTION_POINT } from "@/lib/ai/points/registro";
+} from "@/lib/agent-engine/edge/llm/budget";
+import { AUDIO_TRANSCRIPTION_POINT } from "@/lib/ai/points/record";
 import { TRANSCRIPTION_ORIGINS_BY_SERVICE } from "@/lib/messaging/media/transcription";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";

@@ -4,8 +4,8 @@ import { args, fakeDb, filters, filterValue, type Chain, type Answer } from "@/t
 
 const h = vi.hoisted(() => ({ enviar: vi.fn(), aviso: vi.fn() }));
 vi.mock("@/lib/email/roteador", () => ({ sendEmail: h.enviar }));
-vi.mock("@/lib/branding/saida", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/branding/saida")>()),
+vi.mock("@/lib/branding/exit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/branding/exit")>()),
   outputBranding: async () => ({ nome: "Revenda", logoUrl: null, accent: "#336699", accentFg: "#ffffff", origens: { nome: "padrao", cor: "padrao" } }),
 }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_APP_URL: "https://crm.exemplo.com/" } }));

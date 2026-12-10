@@ -1,6 +1,6 @@
-import { valueWithLabel } from "@/lib/automation/campos-do-render";
+import { valueWithLabel } from "@/lib/automation/render-fields";
 import { CONTACT_CPF_COLUMNS, resolveField } from "@/lib/automation/conditions";
-import { renderOptions } from "@/lib/automation/opcoes-do-render";
+import { renderOptions } from "@/lib/automation/render-options";
 import { hourInTimeZone } from "@/lib/campaigns/relogio";
 import { contactName, type NameableContact } from "@/lib/contacts/rotulo-do-contato";
 import { formatValueWithDateModifier } from "@/lib/i18n/data-na-mensagem";

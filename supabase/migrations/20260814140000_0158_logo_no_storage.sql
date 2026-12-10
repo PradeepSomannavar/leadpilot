@@ -28,7 +28,7 @@
 --     organização não dá o caminho do arquivo dela;
 --   * `allowed_mime_types` é BACKSTOP, não a defesa — o Storage compara com o
 --     header que QUEM SOBE escolheu. Quem decide é o farejador de bytes em
---     `lib/branding/logo-arquivo.ts`.
+--     `lib/branding/logo-file.ts`.
 --
 -- Registrado em `docs/threat-model.md` ao lado da linha de `whatsapp-media`.
 --

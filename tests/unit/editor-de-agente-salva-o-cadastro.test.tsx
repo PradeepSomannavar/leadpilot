@@ -36,7 +36,7 @@ vi.mock("@/lib/auth/server", () => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
-vi.mock("@/lib/ai/agents/escopo", () => ({
+vi.mock("@/lib/ai/agents/scope", () => ({
   validateVersionScope: vi.fn(async () => scene.escopo),
   scopeMessage: () => "Invalid scope.",
   scopeCode: () => "validation_failed",

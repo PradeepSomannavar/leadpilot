@@ -7,7 +7,7 @@ import {
   matchesAudience,
   type ContactFacts,
   type AgentAudience,
-} from './publico-do-gatilho';
+} from './trigger-publico';
 
 const empty: ContactFacts = { etiquetas: [], funisAbertos: [] };
 

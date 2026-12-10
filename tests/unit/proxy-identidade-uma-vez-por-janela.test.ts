@@ -17,7 +17,7 @@ import {
   invalidateSession,
   invalidateUser,
   cookieSession,
-} from "@/lib/auth/cache-curto";
+} from "@/lib/auth/short-lived-cache";
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const clock = { agora: Date.UTC(2026, 10, 11, 12, 0, 0) };

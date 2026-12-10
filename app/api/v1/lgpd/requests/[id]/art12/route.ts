@@ -17,7 +17,7 @@ import {
 } from "@/lib/lgpd/avisos-do-artigo-12";
 import { EmailNotConfigured } from "@/lib/lgpd/email-delivery";
 import { deadlineDay } from "@/lib/lgpd/sla";
-import { outputBranding } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/exit";
 import { organizationProfile, DEFAULT_COUNTRY } from "@/lib/legal/perfil-do-pais";
 import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";

@@ -2,19 +2,19 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { headers } from "next/headers";
 import { Toaster } from "sonner";
-import { browserBarColors } from "@/lib/branding/barra-do-navegador";
-import { InstallationBrandingProvider } from "@/lib/branding/contexto";
+import { browserBarColors } from "@/lib/branding/browser-bar";
+import { InstallationBrandingProvider } from "@/lib/branding/context";
 import { brandingCss } from "@/lib/branding/css";
-import { tabIcon, iconSuffix } from "@/lib/branding/icone";
-import { installationCustomStylesheet } from "@/lib/branding/folha-personalizada";
-import { NO_CSS_HEADER } from "@/lib/branding/sem-css-personalizado";
+import { tabIcon, iconSuffix } from "@/lib/branding/icon";
+import { installationCustomStylesheet } from "@/lib/branding/custom-stylesheet";
+import { NO_CSS_HEADER } from "@/lib/branding/without-custom-css";
 import {
   installationBranding,
   fallbackReason,
   recordBrandingState,
   type BrandingRow,
-} from "@/lib/branding/instalacao";
-import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
+} from "@/lib/branding/installation";
+import { PRODUCT_SCALE } from "@/lib/branding/product-schedule";
 import {
   installationLayer,
   environmentLayer,
@@ -155,7 +155,7 @@ async function EstiloDaMarca() {
 
 /**
  * CSS visual, escopado e validado do administrador da instalação. `?sem_css=1`
- * desliga a folha para quem pediu (ver `lib/branding/sem-css-personalizado.ts`).
+ * desliga a folha para quem pediu (ver `lib/branding/without-custom-css.ts`).
  */
 async function EstiloCssPersonalizado() {
   const desligada = (await headers()).get(NO_CSS_HEADER) === "1";

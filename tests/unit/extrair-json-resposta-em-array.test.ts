@@ -6,7 +6,7 @@ import { parseIntentVerdict } from "../../lib/agent-engine/agent/intent-classifi
 import type { Logger } from "../../lib/agent-engine/obs/logger";
 import { parseJailbreakClassification } from "../../lib/agent-engine/guardrails/jailbreak/classifier";
 import { parsePromiseClassification } from "../../lib/agent-engine/guardrails/promise/semantic";
-import { extractJsonObjectFromText } from "../../lib/agent-engine/text/extrair-json-do-texto";
+import { extractJsonObjectFromText } from "../../lib/agent-engine/text/extract-text-json";
 import { extractJson } from "../../lib/onboarding/sugerir-funil";
 
 const ANSWER_IN_ARRAY = (object: string) => `[${object}]`;

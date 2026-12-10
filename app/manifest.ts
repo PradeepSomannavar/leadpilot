@@ -1,10 +1,10 @@
 import type { MetadataRoute } from "next";
 
-import { browserBarColors } from "@/lib/branding/barra-do-navegador";
-import { iconSuffix } from "@/lib/branding/icone";
-import { installationBranding } from "@/lib/branding/instalacao";
-import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
-import { outputBranding } from "@/lib/branding/saida";
+import { browserBarColors } from "@/lib/branding/browser-bar";
+import { iconSuffix } from "@/lib/branding/icon";
+import { installationBranding } from "@/lib/branding/installation";
+import { PRODUCT_SCALE } from "@/lib/branding/product-schedule";
+import { outputBranding } from "@/lib/branding/exit";
 import { translate } from "@/lib/i18n/dicionario";
 import { visitorLanguage } from "@/lib/i18n/idiomaAnonimo";
 

@@ -9,7 +9,7 @@ import {
   applyStyleAdjustments,
   readOrganizationStyleAdjustments,
   removeEmDash,
-} from "@/lib/agent-engine/guardrails/ajustes-de-estilo-da-org";
+} from "@/lib/agent-engine/guardrails/adjustments-of-org-style";
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
 
 describe("organization style adjustments", () => {

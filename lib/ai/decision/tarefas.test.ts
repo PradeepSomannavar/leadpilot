@@ -24,9 +24,9 @@ import {
   canTaskDecide,
   isTaskMissingWorkflow,
   type JevTask,
-} from "@/lib/ai/decision/tarefas";
-import { INPUT_CHECK, OUTPUT_CHECKS } from "@/lib/ai/guardrails/lista-de-conferencia";
-import { AI_POINTS } from "@/lib/ai/points/registro";
+} from "@/lib/ai/decision/tasks";
+import { INPUT_CHECK, OUTPUT_CHECKS } from "@/lib/ai/guardrails/check-list";
+import { AI_POINTS } from "@/lib/ai/points/record";
 
 const ADMIN = "22222222-2222-4222-8222-222222222222";
 const CONSENT = { em: "2026-09-23T12:00:00.000Z", por: ADMIN };

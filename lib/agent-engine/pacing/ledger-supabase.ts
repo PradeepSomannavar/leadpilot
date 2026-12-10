@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { channelKnobs } from "@/lib/automation/janela-do-canal";
+import { channelKnobs } from "@/lib/automation/channel-window";
 import { logger } from "@/lib/logger";
 
 import { dayStartInTz, warmupCapFor } from "./engine";

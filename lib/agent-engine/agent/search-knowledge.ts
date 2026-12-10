@@ -2,7 +2,7 @@
 import type pg from 'pg';
 
 import { embedText } from '@/lib/ai/embed';
-import { GOOGLE_EMBEDDING_MODEL } from '@/lib/ai/embeddings/chave';
+import { GOOGLE_EMBEDDING_MODEL } from '@/lib/ai/embeddings/key';
 import type { Citation } from '@/lib/ai/citations/types';
 import type { Logger } from '../obs/logger';
 

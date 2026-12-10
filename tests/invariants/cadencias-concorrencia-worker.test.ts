@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { processCadences } from "@/lib/cadences/worker";
 import { POST } from "@/app/api/v1/cadencias/[id]/inscricoes/route";
 import { PATCH } from "@/app/api/v1/cadencias/[id]/route";
-import { defaultConfig } from "@/lib/cadences/exemplos";
+import { defaultConfig } from "@/lib/cadences/examples";
 import { GOV_ORG, GOV_CONTACT_1, GOV_LEAD, GOV_MANAGER, seedGov, sql } from "./gov-helpers";
 import { adminOnConnection, untilCondition, barrier, waitForBarrier, newCadenceConnection, sessionOnConnection, enrollmentRecipientSql } from "../support/cadencias-pg";
 

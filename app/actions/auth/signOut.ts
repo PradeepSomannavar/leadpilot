@@ -8,7 +8,7 @@ import {
   invalidateUser,
   cookieSession,
   type SessionFromCookies,
-} from "@/lib/auth/cache-curto";
+} from "@/lib/auth/short-lived-cache";
 import { audit } from "@/lib/audit";
 import { endPushOnAllDevices } from "@/lib/notifications/encerrar-push-de-todos-os-aparelhos";
 

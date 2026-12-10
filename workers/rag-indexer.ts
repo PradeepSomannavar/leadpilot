@@ -6,11 +6,11 @@ import {
   embeddingModel,
   resolveEmbeddingKey,
   type EmbeddingKey,
-} from "@/lib/ai/embeddings/chave";
+} from "@/lib/ai/embeddings/key";
 import { acquireDebounce } from "@/lib/ai/rag/debounce";
 import { chunkText, computeContentHash } from "@/lib/ai/rag/chunker";
-import { canonicalizeSourceType } from "@/lib/ai/rag/tipos-de-fonte";
-import { extractFileText, ExtractionError } from "@/lib/ai/rag/ingest/documento";
+import { canonicalizeSourceType } from "@/lib/ai/rag/source-types";
+import { extractFileText, ExtractionError } from "@/lib/ai/rag/ingest/document";
 import { estimateTokens } from "@/lib/ai/runtime/history";
 import { formatProductForRag, type NuvemshopProduct } from "@/lib/ai/rag/format-product";
 import {

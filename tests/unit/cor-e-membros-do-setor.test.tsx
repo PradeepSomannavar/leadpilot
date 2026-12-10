@@ -17,7 +17,7 @@ vi.mock("sonner", () => ({
 }));
 
 import { apiClient } from "@/lib/api/client";
-import { chooseForeground } from "@/lib/branding/contraste";
+import { chooseForeground } from "@/lib/branding/contrast";
 import { SectorsClient } from "@/app/app/team/_components/SectorsClient";
 
 const SETOR_SALES = "11111111-1111-4111-8111-111111111111";

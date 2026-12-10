@@ -3,8 +3,8 @@
 import { revalidatePath } from "next/cache";
 
 import { audit } from "@/lib/audit";
-import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
-import { WRITE_REJECTION_MESSAGE } from "@/lib/auth/recusa-de-escrita-de-admin";
+import { requireAdminWriteOrReject } from "@/lib/auth/adminOuRejectionWrite";
+import { WRITE_REJECTION_MESSAGE } from "@/lib/auth/admin-write-rejection";
 import { findKey } from "@/lib/installation/catalogo";
 import { screenState, saveFromScreen, revertToEnvironment, type ScreenState } from "@/lib/installation/config";
 

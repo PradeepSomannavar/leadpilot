@@ -21,7 +21,7 @@ vi.mock("@/lib/agent-engine/edge/llm/run-model-call", () => ({
 }));
 
 import { loadPublishedAgentConfigById } from "@/lib/agent-engine/agent/agent-config";
-import { resolveTurnVoice } from "@/lib/agent-engine/agent/voz-do-turno";
+import { resolveTurnVoice } from "@/lib/agent-engine/agent/turn-voice";
 
 type Settings = Record<string, unknown> | null;
 

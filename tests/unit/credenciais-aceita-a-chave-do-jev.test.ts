@@ -2,12 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 import { POST } from "@/app/api/v1/ai/credentials/route";
-import { saveCredential } from "@/lib/ai/credentials/guardar";
+import { saveCredential } from "@/lib/ai/credentials/store";
 import { requireRole } from "@/lib/auth/require-role";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
-vi.mock("@/lib/ai/credentials/guardar", async (importOriginal) => ({
+vi.mock("@/lib/ai/credentials/store", async (importOriginal) => ({
   ...((await importOriginal()) as Record<string, unknown>),
   saveCredential: vi.fn(async () => ({ ok: true, id: "cred-jev", last4: "c0de" })),
 }));

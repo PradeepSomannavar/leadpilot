@@ -9,7 +9,7 @@ import {
   CODIGO_ORG_DIVERGENTE,
   HEADER_ORG_DA_ABA,
   setTabOrganization,
-} from "@/lib/auth/org-da-aba";
+} from "@/lib/auth/tab-organization";
 import { requireRole } from "@/lib/auth/require-role";
 import { loadAuthUser, activeOrganizationWithoutGate } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";

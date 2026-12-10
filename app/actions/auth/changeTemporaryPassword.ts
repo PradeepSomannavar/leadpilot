@@ -7,10 +7,10 @@ import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resetPasswordSchema, type ResetPasswordInput } from "@/lib/auth/schemas";
-import { invalidateUser } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/short-lived-cache";
 import { loadAuthUser } from "@/lib/auth/server";
 import { permanentAccessError } from "@/lib/impersonate/support";
-import { organizationsWithTemporaryPassword } from "@/lib/auth/senha-provisoria";
+import { organizationsWithTemporaryPassword } from "@/lib/auth/temporary-password";
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
 
@@ -70,7 +70,7 @@ export async function changeTemporaryPassword(
   }
 
   // The service role writes this because ordinary users have no write path for
-  // the column (see the header of `lib/auth/senha-provisoria.ts`).
+  // the column (see the header of `lib/auth/temporary-password.ts`).
   const admin = createAdminClient();
   const { error: clearError } = await admin
     .from("user_organizations")

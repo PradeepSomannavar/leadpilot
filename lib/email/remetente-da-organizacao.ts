@@ -1,4 +1,4 @@
-import { organizationBrandingFromSettings } from "@/lib/branding/organizacao";
+import { organizationBrandingFromSettings } from "@/lib/branding/organization";
 
 export interface OrganizationSender {
   readonly fromName: string | null;

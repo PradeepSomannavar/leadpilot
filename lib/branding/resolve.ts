@@ -2,9 +2,9 @@
 
 import { resolveBranding, type Branding } from "@/lib/branding";
 
-import { deriveBranding, type ReasonCode, type DerivedBranding, type Scale, type Theme } from "./contraste";
+import { deriveBranding, type ReasonCode, type DerivedBranding, type Scale, type Theme } from "./contrast";
 import { layerLogo } from "./logo";
-import { normalizeHex } from "./rampa";
+import { normalizeHex } from "./ramp";
 import {
   CURRENT_ALGORITHM,
   isKnownRole,

@@ -9,8 +9,8 @@ import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
 import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
-import { invalidateOrganization } from "@/lib/auth/cache-curto";
-import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
+import { invalidateOrganization } from "@/lib/auth/short-lived-cache";
+import { canManageCompany } from "@/lib/auth/can-administer-company";
 import {
   interfaceSettingsSchema,
   interfaceHasDestination,

@@ -3,8 +3,8 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { extractScale } from "@/lib/branding/contraste";
-import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
+import { extractScale } from "@/lib/branding/contrast";
+import { PRODUCT_SCALE } from "@/lib/branding/product-schedule";
 
 const ROOT = process.cwd();
 const CSS = fs.readFileSync(path.join(ROOT, "app/globals.css"), "utf8");
@@ -15,7 +15,7 @@ describe("ruler frozen in module", () => {
     expect(
       PRODUCT_SCALE,
       "a régua congelada divergiu do globals.css. Substitua o objeto de " +
-        "lib/branding/regua-do-produto.ts por:\n\n" +
+        "lib/branding/product-schedule.ts por:\n\n" +
         JSON.stringify(ofFile, null, 2),
     ).toEqual(ofFile);
   });

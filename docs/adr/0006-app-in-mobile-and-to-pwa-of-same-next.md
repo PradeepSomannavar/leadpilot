@@ -18,7 +18,7 @@ What already exists, verified at `b89b5a085` (the paths are the source of truth 
 | Component | Location | Status |
 | --- | --- | --- |
 | Installation-branded manifest | `app/manifest.ts` | `display: standalone`, `start_url: /app`, name from `marcaDaSaida()`; dynamic because the image is built without branding |
-| Runtime app icon | `app/app-icon/[size]/route.ts` + `lib/branding/icone-do-app` | 192 and 512 px, rendered from the installation's branding |
+| Runtime app icon | `app/app-icon/[size]/route.ts` + `lib/branding/app-icon` | 192 and 512 px, rendered from the installation's branding |
 | Notification service worker | `public/notify-sw.js`, registered by `lib/notifications/service_worker.ts` | notification tray, click to open the conversation, `push` event |
 | Web Push | `lib/notifications/web_push.ts`, `lib/notifications/vapid.ts`, `app/api/v1/notifications/push/route.ts`, `lib/notifications/push_client.ts` | works when `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` are set in `.env`; the kit leaves the pair **empty** (`hostgator-setup-kit/install.sh`) and `update.sh` does not generate it |
 | Notifications screen | `app/app/settings/notifications/page.tsx` | accurately reports whether push is available (`vapidPronto()`) |

@@ -19,7 +19,7 @@ import {
   OUTPUT_CHECKS,
   INPUT_CHECK,
   type OutputCheck,
-} from "@/lib/ai/guardrails/lista-de-conferencia";
+} from "@/lib/ai/guardrails/check-list";
 import { StyleSettings } from "./StyleAdjustments";
 
 function CheckItem({

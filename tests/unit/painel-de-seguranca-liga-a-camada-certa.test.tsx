@@ -19,7 +19,7 @@ vi.mock("@/hooks/ai/useGuardrailLayers", () => ({
 }));
 
 import { SecurityPanel } from "@/app/app/ai/agents/[id]/_components/SecurityDashboard";
-import { INPUT_CHECK, OUTPUT_CHECKS } from "@/lib/ai/guardrails/lista-de-conferencia";
+import { INPUT_CHECK, OUTPUT_CHECKS } from "@/lib/ai/guardrails/check-list";
 
 function build() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });

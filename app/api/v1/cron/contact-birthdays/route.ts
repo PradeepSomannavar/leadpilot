@@ -10,7 +10,7 @@ import {
   birthdayYear,
   targetBirthdays,
   birthdayConfig,
-} from "@/lib/automation/aniversario-do-contato";
+} from "@/lib/automation/contact-birthday";
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";

@@ -76,7 +76,7 @@ worse than no verdict — it's the rule written in the module itself.
             ▼
 ┌──────────────────────────────────────────────────────────────────────────┐
 │  lib/ai/agents/duplicate.ts  → generalizar para origem em OUTRA org       │
-│  lib/ai/agents/avaliar-resposta-de-teste.ts → avalia texto, e diz o resto │
+│  lib/ai/agents/evaluate-test-reply.ts → avalia texto, e diz o resto │
 │  lib/ai/budget/check.ts · llm_calls.cost_cents · ai_budgets → custo/teto  │
 └──────────────────────────────────────────────────────────────────────────┘
 ```

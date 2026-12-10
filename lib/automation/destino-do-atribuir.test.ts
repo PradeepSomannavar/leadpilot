@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   resolveAssignmentDestination,
   type ResolvedDestination,
-} from "@/lib/automation/destino-do-atribuir";
+} from "@/lib/automation/assign-destination";
 
 
 const X = "11111111-1111-4111-8111-111111111111";

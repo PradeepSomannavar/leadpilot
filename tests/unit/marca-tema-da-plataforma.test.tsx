@@ -17,12 +17,12 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: mocks.loadAuthUser }));
-vi.mock("@/lib/branding/instalacao", () => ({
+vi.mock("@/lib/branding/installation", () => ({
   installationBranding: mocks.marcaDaInstalacao,
   recordBrandingState: vi.fn(),
   fallbackReason: () => [],
 }));
-vi.mock("@/lib/branding/css-personalizado", () => ({
+vi.mock("@/lib/branding/custom-css", () => ({
   installationCustomCss: mocks.cssPersonalizadoDaInstalacao,
 
 

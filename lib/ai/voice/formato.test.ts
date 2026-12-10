@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isOggContainer, formatExtension, voiceFormatForChannel, mimeFromVoicePath } from "./formato";
+import { isOggContainer, formatExtension, voiceFormatForChannel, mimeFromVoicePath } from "./format";
 
 describe("formato da nota de voz do agente", () => {
   it("o canal que converte recebe mp3; o oficial (opus-only), ogg/opus", () => {

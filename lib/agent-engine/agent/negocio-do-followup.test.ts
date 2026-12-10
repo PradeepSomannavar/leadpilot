@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { buildFlowStepOpeningMessage } from './followup-turn';
-import { DESCRIPTION_CAP, dealBlock, loadDealBlock, type FollowUpDeal } from './negocio-do-followup';
+import { DESCRIPTION_CAP, dealBlock, loadDealBlock, type FollowUpDeal } from './followup-deal';
 
 
 

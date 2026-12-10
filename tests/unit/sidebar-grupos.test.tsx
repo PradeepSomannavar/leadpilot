@@ -3,7 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 
 import { Sidebar } from "@/components/shell/Sidebar";
 import type { ActiveOrg, AuthUser } from "@/lib/auth/types";
-import { validateCustomCss } from "@/lib/branding/css-personalizado";
+import { validateCustomCss } from "@/lib/branding/custom-css";
 import { NAV_GROUPS } from "@/lib/navigation/catalogo";
 
 const authRef: { user: Pick<AuthUser, "is_platform_admin">; activeOrg: ActiveOrg | null } = {

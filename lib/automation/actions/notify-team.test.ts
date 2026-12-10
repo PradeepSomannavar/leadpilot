@@ -26,7 +26,7 @@ import { getAction } from "@/lib/automation/actions";
 
 
 import "@/lib/automation/actions/notify-team";
-import { buildTeamSummary } from "@/lib/automation/resumo-para-a-equipe";
+import { buildTeamSummary } from "@/lib/automation/summary-for-to-team";
 import { formatCurrency } from "@/lib/proposals/moeda";
 import { actionSchema } from "@/lib/schemas/webhooks";
 import type { ActionCtx } from "@/lib/automation/types";

@@ -16,14 +16,14 @@ import {
 } from "@/lib/agent-engine/agent/preview";
 import type { FactCheck } from "@/lib/agent-engine/guardrails/factual-claim";
 import type { GateContext } from "@/lib/agent-engine/guardrails/before-send";
-import type { CommercialOfferEvidence } from "@/lib/agent-engine/guardrails/promise/evidencias-comerciais";
+import type { CommercialOfferEvidence } from "@/lib/agent-engine/guardrails/promise/evidence-sales";
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
 import { SPINNING_DEFAULTS } from "@/lib/agent-engine/spinning/defaults";
 import {
   createClaimChecker,
   recordApprovedReplySent,
-} from "@/lib/ai/decision/afirmacao-de-fato";
-import { FACTUAL_CLAIM_TASK } from "@/lib/ai/decision/tarefas";
+} from "@/lib/ai/decision/fact-claim";
+import { FACTUAL_CLAIM_TASK } from "@/lib/ai/decision/tasks";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ACEITANTE = "22222222-2222-4222-8222-222222222222";

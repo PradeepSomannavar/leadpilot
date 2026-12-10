@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { resultForReceipt } from "@/lib/automation/resultado-para-recibo";
+import { resultForReceipt } from "@/lib/automation/result-for-receipt";
 import type { ActionResultDetail } from "@/lib/automation/types";
 import { sql } from "./gov-helpers";
 

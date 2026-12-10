@@ -8,7 +8,7 @@ import { expect, test, type Page } from "./helpers/test";
 import pg from "pg";
 
 import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
-import { ensureScriptQuestion, prepareTurnScript } from "../../lib/agent-engine/agent/roteiro-no-turno";
+import { ensureScriptQuestion, prepareTurnScript } from "../../lib/agent-engine/agent/script-in-turn";
 import { isModuleEnabled } from "../../lib/installation/modulos";
 import { readCredentials, loginAsOwner } from "./helpers/login-admin";
 import { zoomTo } from "./utils/canvas-do-fluxo";

@@ -3,9 +3,9 @@
 import { headers } from "next/headers";
 
 import { audit } from "@/lib/audit";
-import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
-import { invalidateInstallationBranding } from "@/lib/branding/instalacao";
-import { normalizeHex } from "@/lib/branding/rampa";
+import { requireAdminWriteOrReject } from "@/lib/auth/adminOuRejectionWrite";
+import { invalidateInstallationBranding } from "@/lib/branding/installation";
+import { normalizeHex } from "@/lib/branding/ramp";
 import { operatorResponse } from "@/lib/errors/para-operador";
 import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { platformBrandingSchema, type PlatformBrandingInput } from "@/lib/schemas/settings";

@@ -2,10 +2,10 @@
 
 /** The STATUS block — satisfying Sistema Vivo invariant 6. */
 
-import type { DerivedBranding, ThemeTokens } from "@/lib/branding/contraste";
+import type { DerivedBranding, ThemeTokens } from "@/lib/branding/contrast";
 import { Card } from "@/components/ui/card";
 
-import { fallbackReasons, type Notice, type Tone } from "@/lib/branding/linguagem";
+import { fallbackReasons, type Notice, type Tone } from "@/lib/branding/language";
 import { useT } from "@/hooks/i18n/useT";
 
 const TONE_CLASS: Record<Tone, string> = {

@@ -5,9 +5,9 @@
 import type pg from 'pg';
 
 import { readCodexLoginRenewingIfDue } from '@/lib/ai/credentials/login-codex';
-import { SUBSCRIPTION_PROVIDER } from '@/lib/ai/points/provedores';
-import { SUBSCRIPTION_FALLBACK_PROVIDER } from '@/lib/ai/points/reserva-da-assinatura';
-import type { CodexTokens } from '@/lib/ai/points/pkce-da-assinatura';
+import { SUBSCRIPTION_PROVIDER } from '@/lib/ai/points/providers';
+import { SUBSCRIPTION_FALLBACK_PROVIDER } from '@/lib/ai/points/subscription-fallback';
+import type { CodexTokens } from '@/lib/ai/points/subscription-pkce';
 import { z } from 'zod';
 
 import { byteaToBuffer, decryptKey } from '@/lib/crypto/aes_gcm';
@@ -18,7 +18,7 @@ import {
   normalizeBudgetMode,
   type BudgetKey,
   type BudgetMode,
-} from './orcamento';
+} from './budget';
 import type { DeepSeekReasoning } from './providers';
 import { DEFAULT_SCHEMA_WITHOUT_DEFAULTS, type CacheTtl } from './stable-prefix';
 

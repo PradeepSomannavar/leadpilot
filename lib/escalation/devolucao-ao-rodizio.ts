@@ -1,5 +1,5 @@
 
-import { doesModeProtectOwner } from "@/lib/ai/eligibility/ia-com-dono";
+import { doesModeProtectOwner } from "@/lib/ai/eligibility/ai-with-owner";
 import { MAX_DEADLINE_MINUTES, MIN_DEADLINE_MINUTES } from "@/lib/escalation/devolucao-automatica";
 
 

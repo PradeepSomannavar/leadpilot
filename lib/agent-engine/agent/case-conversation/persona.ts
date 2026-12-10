@@ -1,7 +1,7 @@
 
 import type pg from "pg";
 
-import { agentState } from "@/lib/ai/agents/no-ar";
+import { agentState } from "@/lib/ai/agents/in-air";
 
 import { loadPublishedAgentConfigById, type PublishedAgentConfig } from "../agent-config";
 

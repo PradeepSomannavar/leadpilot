@@ -10,7 +10,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { audit, isServiceRoleConfigured } from "@/lib/audit";
 import { generateRecoveryCodes, hashRecoveryCode } from "@/lib/auth/recovery-codes";
 import { sessionAal } from "@/lib/auth/server";
-import { invalidateUser } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/short-lived-cache";
 
 export type ConfirmMfaEnrollResult =
   | { ok: true; recovery_codes: string[] }

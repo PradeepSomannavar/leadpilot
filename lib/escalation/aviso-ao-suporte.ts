@@ -906,7 +906,7 @@ export function createSupabaseNoticeDb(admin: SupabaseClient): NoticeDb {
 
     async marcaDaOrganizacao(orgId) {
       const [{ outputBranding: markFromOutput }, { normalizeLanguage: normalizeLanguage }] = await Promise.all([
-        import("@/lib/branding/saida"),
+        import("@/lib/branding/exit"),
         import("@/lib/i18n/idiomas"),
       ]);
       const markLocal = await markFromOutput(orgId, { semMemo: true });

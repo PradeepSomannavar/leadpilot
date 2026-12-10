@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { activationIssues } from "./ativacao";
-import { defaultConfig } from "./exemplos";
+import { activationIssues } from "./activation";
+import { defaultConfig } from "./examples";
 import { editCadenceSchema } from "./schemas";
 import type { Step } from "./tipos";
 const email: Step = { id: "email", tipo: "email", assunto: "Subject", corpo: "Corpo", mesmaConversa: false };

@@ -4,7 +4,7 @@ import {
   InvalidProviderModelPairError,
   nativeModelProvider,
   validateProviderModelPair,
-} from "@/lib/ai/par-provedor-modelo";
+} from "@/lib/ai/pair-provider-template";
 
 function reasonOf(provider: string, model: string): string {
   const r = validateProviderModelPair(provider, model);

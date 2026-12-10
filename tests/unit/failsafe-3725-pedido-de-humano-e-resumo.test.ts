@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { detectHumanHandoffRequest } from "@/lib/agent-engine/agent/human-handoff";
-import { shouldOpenFailsafeCase } from "@/lib/agent-engine/guardrails/failsafe-do-caso";
+import { shouldOpenFailsafeCase } from "@/lib/agent-engine/guardrails/case-failsafe";
 import {
   detectHumanHandoffPromise,
   detectHumanPromise,

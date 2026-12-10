@@ -9,7 +9,7 @@ export const MAX_PHOTOS = 5;
 export const MAX_PHOTO_SIZE = 5 * 1024 * 1024;
 
 
-export { extensionOf, sniffType } from "@/lib/branding/logo-arquivo";
+export { extensionOf, sniffType } from "@/lib/branding/logo-file";
 
 const FILE_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png)$/;
 

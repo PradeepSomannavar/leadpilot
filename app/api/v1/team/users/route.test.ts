@@ -36,7 +36,7 @@ vi.mock("@/lib/billing/limites", () => ({
   limitMessage: (resource: string, limit: number) => `Limite de ${resource} (${limit}) atingido.`,
   translatePlanLimit: h.traduzirLimite,
 }));
-vi.mock("@/lib/auth/cache-curto", () => ({ invalidateUser: vi.fn() }));
+vi.mock("@/lib/auth/short-lived-cache", () => ({ invalidateUser: vi.fn() }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: h.rate }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: h.createSessionClient }));
 vi.mock("@/lib/logger", () => ({

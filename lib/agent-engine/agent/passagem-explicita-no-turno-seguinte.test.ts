@@ -7,7 +7,7 @@ import { verdictDestination, pendingExplicitHandoff, resolveConversationTurn } f
 import { loadPublishedAgentConfigById, type PublishedAgentConfig } from './agent-config';
 import { conversationCampaignAgent } from './campaign-agent';
 import { loadActiveRouter, type LoadedRouter } from './router-config';
-import { transferConversationAgent } from './transferir-agente';
+import { transferConversationAgent } from './transfer-agent';
 
 vi.mock('./router-config', () => ({ loadActiveRouter: vi.fn() }));
 vi.mock('./campaign-agent', () => ({ conversationCampaignAgent: vi.fn() }));

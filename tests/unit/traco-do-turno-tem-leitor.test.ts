@@ -10,7 +10,7 @@ vi.mock("@/lib/env", () => ({ env: { AI_TELEMETRY_RETENTION_DAYS: undefined } })
 
 const { GET } = await import("@/app/api/v1/ai/turn-traces/route");
 const { TRACE_COLUMNS: COLUMNS_TRACO, MAX_LIMIT: LIMIT_MAXIMUM } =
-  await import("@/lib/agent-engine/agent/recibo-do-traco");
+  await import("@/lib/agent-engine/agent/trace-receipt");
 const { DEFAULT_WINDOW_DAYS: WINDOW_PATTERN_DAYS, readWindow: windowOfReading } = await import("@/lib/retention/janela-do-traco");
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";

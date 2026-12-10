@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applicationPort } from "@/lib/db";
 import type { createAdminClient } from "@/lib/supabase/admin";
-import { defaultConfig } from "./exemplos";
+import { defaultConfig } from "./examples";
 import { verifyCadenceLink } from "./token";
 import { processCadences } from "./worker";
 import type { Step } from "./tipos";

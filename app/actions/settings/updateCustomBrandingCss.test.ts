@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("next/headers", () => ({ headers: mocks.headers }));
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
-vi.mock("@/lib/auth/escritaDeAdminOuRecusa", () => ({
+vi.mock("@/lib/auth/adminOuRejectionWrite", () => ({
   requireAdminWriteOrReject: mocks.requireAdminWriteOrReject,
 }));
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: mocks.loadAuthUser }));

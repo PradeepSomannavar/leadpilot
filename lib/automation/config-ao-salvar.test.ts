@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { configWhenSavingFromScreen } from "./config-ao-salvar";
-import { GATILHO_ETAPA_PARADA, GATILHO_SILENCIO } from "./gatilhos-de-tempo";
-import { GATILHO_DE_DATA_DO_FUNIL } from "./gatilho-de-data-do-funil";
+import { configWhenSavingFromScreen } from "./config-on-save";
+import { GATILHO_ETAPA_PARADA, GATILHO_SILENCIO } from "./time-triggers";
+import { GATILHO_DE_DATA_DO_FUNIL } from "./trigger-of-pipeline-date";
 
 
 const SAVED_OF_STAGE = {

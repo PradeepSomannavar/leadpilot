@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { drainTick } from "@/lib/agent-engine/edge/crm/drain";
 import { createLogger } from "@/lib/agent-engine/obs/logger";
-import { hasSessionCoverage } from "@/lib/ai/agents/quem-atende-a-sessao";
+import { hasSessionCoverage } from "@/lib/ai/agents/who-serves-to-session";
 import {
   ISO_8601_ANCHOR,
   hasDescriptionReader,

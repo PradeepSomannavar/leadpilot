@@ -1,15 +1,15 @@
 
 import { describe, expect, it } from "vitest";
 
-import { deriveBranding } from "@/lib/branding/contraste";
-import { brandingNotices } from "@/lib/branding/linguagem";
+import { deriveBranding } from "@/lib/branding/contrast";
+import { brandingNotices } from "@/lib/branding/language";
 import {
   brandingCss,
   INSTALLATION_SCOPE,
   ORGANIZATION_SCOPE,
   type BrandingScope,
 } from "@/lib/branding/css";
-import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
+import { PRODUCT_SCALE } from "@/lib/branding/product-schedule";
 import {
   installationLayer,
   organizationLayer,

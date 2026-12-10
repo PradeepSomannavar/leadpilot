@@ -1,19 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { processRagIndexer } from "@/workers/rag-indexer";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { resolveEmbeddingKey } from "@/lib/ai/embeddings/chave";
+import { resolveEmbeddingKey } from "@/lib/ai/embeddings/key";
 import { acquireDebounce } from "@/lib/ai/rag/debounce";
-import { extractFileText } from "@/lib/ai/rag/ingest/documento";
+import { extractFileText } from "@/lib/ai/rag/ingest/document";
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/ai/embed", () => ({
   embedTexts: vi.fn(),
   MissingEmbeddingKeyError: class WithoutKeyOfEmbeddingError extends Error {},
 }));
-vi.mock("@/lib/ai/embeddings/chave", () => ({ resolveEmbeddingKey: vi.fn() }));
+vi.mock("@/lib/ai/embeddings/key", () => ({ resolveEmbeddingKey: vi.fn() }));
 vi.mock("@/lib/ai/rag/debounce", () => ({ acquireDebounce: vi.fn() }));
-vi.mock("@/lib/ai/rag/ingest/documento", async (importOriginal) => {
-  const real = await importOriginal<typeof import("@/lib/ai/rag/ingest/documento")>();
+vi.mock("@/lib/ai/rag/ingest/document", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/ai/rag/ingest/document")>();
   return { ...real, extractFileText: vi.fn() };
 });
 vi.mock("@/lib/ai/rag/version", () => ({
@@ -92,7 +92,7 @@ beforeEach(async () => {
   vi.mocked(acquireDebounce).mockResolvedValue(true as never);
   vi.mocked(resolveEmbeddingKey).mockResolvedValue({ origem: "org" } as never);
 
-  const { ExtractionError: ErrorExtraction } = await import("@/lib/ai/rag/ingest/documento");
+  const { ExtractionError: ErrorExtraction } = await import("@/lib/ai/rag/ingest/document");
   vi.mocked(extractFileText).mockRejectedValue(
     new ErrorExtraction(
       "The file is no longer stored. Send it again.",

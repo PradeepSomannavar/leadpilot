@@ -9,8 +9,8 @@ import {
   knowledgeBaseFamily,
   knowledgeBaseProvider,
   resolveEmbeddingKey,
-} from "@/lib/ai/embeddings/chave";
-import { enqueueAllMaterials } from "@/lib/ai/knowledge/reprepara-tudo";
+} from "@/lib/ai/embeddings/key";
+import { enqueueAllMaterials } from "@/lib/ai/knowledge/reprepara-all";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";

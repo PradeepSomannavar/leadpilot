@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { deriveBranding } from "@/lib/branding/contraste";
+import { deriveBranding } from "@/lib/branding/contrast";
 import {
   organizationBrandingFromSettings,
   resolveOrganizationBranding,
-} from "@/lib/branding/organizacao";
-import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
+} from "@/lib/branding/organization";
+import { PRODUCT_SCALE } from "@/lib/branding/product-schedule";
 import { organizationLayer, resolveLayeredBranding } from "@/lib/branding/resolve";
 
 

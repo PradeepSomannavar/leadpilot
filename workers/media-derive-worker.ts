@@ -7,10 +7,10 @@ import type pg from "pg";
 
 import { extractPdfText } from "@/lib/ai/rag/extractors/pdf";
 import { callProvider } from "@/lib/ai/log-invocation";
-import { effectiveVision } from "@/lib/ai/points/capacidade-em-vigor";
-import { AUDIO_TRANSCRIPTION_POINT, IMAGE_VISION_POINT } from "@/lib/ai/points/registro";
+import { effectiveVision } from "@/lib/ai/points/capability-in-effective";
+import { AUDIO_TRANSCRIPTION_POINT, IMAGE_VISION_POINT } from "@/lib/ai/points/record";
 import { costCents, type TokenUsage } from "@/lib/agent-engine/edge/llm/pricing";
-import { modelCostOutsideEngine } from "@/lib/agent-engine/edge/llm/pricing-do-catalogo";
+import { modelCostOutsideEngine } from "@/lib/agent-engine/edge/llm/catalog-pricing";
 import {
   applyBudget,
   LlmBudgetExceededError,
@@ -18,7 +18,7 @@ import {
   outputCap,
   organizationOutputCap,
 } from "@/lib/agent-engine/edge/llm/run-model-call";
-import { normalizeBudgetKey } from "@/lib/agent-engine/edge/llm/orcamento";
+import { normalizeBudgetKey } from "@/lib/agent-engine/edge/llm/budget";
 import { installationBudgetKey } from "@/lib/installation/comportamento";
 import {
   resolveOrgLlmConfig,
@@ -40,10 +40,10 @@ import {
 } from "@/lib/messaging/media/escada-de-transcricao";
 import { TranscriptionTooLargeError, type TranscriptionProvider } from "@/lib/messaging/media/transcription";
 import { logger } from "@/lib/logger";
-import { validateProviderModelPair } from "@/lib/ai/par-provedor-modelo";
+import { validateProviderModelPair } from "@/lib/ai/pair-provider-template";
 import { reactToReferralCompletion } from "@/lib/escalation/handoff-tecnico";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { destinationRejectionReason } from "@/lib/automation/destinos-internos-autorizados";
+import { destinationRejectionReason } from "@/lib/automation/internal-destinations-authorized";
 import { TECHNICAL_DETAIL } from "@/lib/event-log/aviso-de-evento-morto";
 import { REDACTED_MESSAGE } from "@/lib/lgpd/cascata";
 import { readConversationPersonalStatus } from "@/lib/contacts/contato-pessoal";

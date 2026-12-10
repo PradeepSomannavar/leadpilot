@@ -28,7 +28,7 @@ vi.mock("@/lib/auth/server", () => ({
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: () => null }));
 vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: async () => true }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => database.cliente }));
-vi.mock("@/lib/branding/saida", () => ({ outputBranding: async () => ({ nome: "Branding" }) }));
+vi.mock("@/lib/branding/exit", () => ({ outputBranding: async () => ({ nome: "Branding" }) }));
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 vi.mock("@/lib/mcp/external-server/agent/revogacao", () => ({

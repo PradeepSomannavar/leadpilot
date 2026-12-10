@@ -1,17 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { invalidateInstallationBranding, installationBranding } from "@/lib/branding/instalacao";
+import { invalidateInstallationBranding, installationBranding } from "@/lib/branding/installation";
 import {
   installationCustomCss,
   invalidateInstallationCustomCss,
-} from "@/lib/branding/css-personalizado";
+} from "@/lib/branding/custom-css";
 import { loadInstallationBehavior } from "@/lib/installation/comportamento-servidor";
 import { forgetBehavior, invalidateBehavior } from "@/lib/installation/comportamento";
 import {
   forgetSignupMode,
   invalidateSignupMode,
   signupMode,
-} from "@/lib/auth/politica-de-cadastro";
+} from "@/lib/auth/registration-policy";
 import { googleConfig, invalidateGoogleCredential } from "@/lib/calendar/google/config";
 import { metaApp, invalidateMetaApp } from "@/lib/channels/meta/app";
 
@@ -83,7 +83,7 @@ interface Memo {
 
 const MEMOS: Memo[] = [
   {
-    nome: "marca da instalação (lib/branding/instalacao.ts)",
+    nome: "marca da instalação (lib/branding/installation.ts)",
     tabela: "platform_branding",
     antes: ROW_OF_BRAND,
     depois: { ...ROW_OF_BRAND, logo_path: "platform/logo-novo.png" },
@@ -92,7 +92,7 @@ const MEMOS: Memo[] = [
     esperado: "platform/logo-novo.png",
   },
   {
-    nome: "CSS personalizado (lib/branding/css-personalizado.ts, lido por lib/installation/config.ts)",
+    nome: "CSS personalizado (lib/branding/custom-css.ts, lido por lib/installation/config.ts)",
     tabela: "platform_config:APP_CUSTOM_CSS",
     antes: {
       chave: "APP_CUSTOM_CSS",
@@ -120,7 +120,7 @@ const MEMOS: Memo[] = [
     esperado: true,
   },
   {
-    nome: "modo de cadastro (lib/auth/politica-de-cadastro.ts)",
+    nome: "modo de cadastro (lib/auth/registration-policy.ts)",
     tabela: "platform_settings",
     antes: { signup_mode: "aberto" },
     depois: { signup_mode: "so_convite" },

@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { ASSISTED_SILENCE_SCENARIO, previewFixtureRegistry } from "./preview-fixture";
 import { createFakeRegistry } from "../edge/llm/providers";
-import { HUMAN_REQUEST_INSTRUCTION, previewContinuesUntilProposal } from "./proposta-sob-pedido";
+import { HUMAN_REQUEST_INSTRUCTION, previewContinuesUntilProposal } from "./proposal-under-request";
 
 
 type TerminoDoProvider = Exclude<FinishReason, "interrupted">;

@@ -6,8 +6,8 @@ import {
   SUBSCRIPTION_DISCONNECTED_KIND,
   SUBSCRIPTION_NOTICE_TITLE,
   type OpenSubscriptionItem,
-} from "@/lib/ai/credentials/assinatura-desconectada";
-import { syncSubscriptionNotice } from "@/lib/ai/credentials/aviso-da-assinatura";
+} from "@/lib/ai/credentials/subscription-disconnected";
+import { syncSubscriptionNotice } from "@/lib/ai/credentials/subscription-notice";
 
 import { FakeSupabase } from "./helpers/fake-ai-credentials";
 

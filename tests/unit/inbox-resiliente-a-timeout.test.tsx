@@ -8,7 +8,7 @@ import {
   isRetryableStatus,
   isWriteRetryableStatus,
   failureKind,
-} from "@/lib/api/retentativa";
+} from "@/lib/api/retry";
 import { listFailureText } from "@/lib/inbox/falha-da-lista";
 import type { ConversationsFilters } from "@/hooks/inbox/useConversationsRealtime";
 

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 vi.mock("@/app/api/v1/contacts/_handler", () => ({ createContactHandler: vi.fn() }));
 vi.mock("@/app/api/v1/leads/_handler", () => ({ createLeadHandler: vi.fn() }));
-vi.mock("@/lib/customer-service/origem", () => ({
+vi.mock("@/lib/customer-service/source", () => ({
   beginServiceAtOrigin: vi.fn(),
   assertServiceBoundarySupabase: vi.fn(),
 }));

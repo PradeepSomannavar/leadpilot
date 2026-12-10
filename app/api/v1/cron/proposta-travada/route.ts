@@ -90,7 +90,7 @@ export async function recoverStuckProposals(
       title: n === 1 ? "A proposal didn't confirm it was sent" : `${n} proposals didn't confirm they were sent`,
       body:
         `They stayed more than ${STUCK_AFTER_MS / 60000} minutes in sending and went back to draft, with the number kept. Check the WhatsApp connection and resend manually — nothing was resent automatically.`,
-      // "proposal" is the key of `REFERENCIAS_DE_AVISO` (lib/ai/inbox-destino.ts)
+      // "proposal" is the key of `REFERENCIAS_DE_AVISO` (lib/ai/inbox-destination.ts)
       // — not the table name.
       ref_kind: "proposal",
       ref_id: orgProposals[0]?.id ?? null,

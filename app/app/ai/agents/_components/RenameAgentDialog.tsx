@@ -18,7 +18,7 @@ import { renameAgentAction } from "../_actions";
 import {
   AGENT_NAME_IN_USE_CODE,
   AGENT_NAME_IN_USE,
-} from "@/lib/ai/agents/nome-repetido";
+} from "@/lib/ai/agents/name-repeated";
 import type { AgentRow } from "@/hooks/ai/useAgent";
 import { useReloadAgentList } from "@/hooks/ai/useAgents";
 

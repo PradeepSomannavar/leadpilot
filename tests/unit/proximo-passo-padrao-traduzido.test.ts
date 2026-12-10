@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { NEW_MESSAGE_NEXT_STEP } from "@/lib/customer-service/proximo-passo-padrao";
+import { NEW_MESSAGE_NEXT_STEP } from "@/lib/customer-service/next-step-padrao";
 import { translate } from "@/lib/i18n/dicionario";
 
 const BASELINE = readFileSync("supabase/baseline.sql", "utf8");

@@ -7,8 +7,8 @@ import {
   type TemplateBinding,
   type TemplateLlm,
   type TemplateSummary,
-} from "@/lib/ai/molde-de-ia";
-import { seedInstallationRow } from "@/lib/auth/politica-de-cadastro";
+} from "@/lib/ai/ai-template";
+import { seedInstallationRow } from "@/lib/auth/registration-policy";
 import { logger } from "@/lib/logger";
 import { isOperating, OPERATING_STATUS } from "@/lib/organization/operante";
 

@@ -22,7 +22,7 @@ vi.mock("@/lib/logger", () => ({
 }));
 
 import { notifyLeadOfEscalation } from "@/lib/agent-engine/agent/escalation-notice";
-import { notifyCrmLead } from "@/lib/ai/handoff/aviso-ao-lead";
+import { notifyCrmLead } from "@/lib/ai/handoff/notice-on-lead";
 
 const PHRASE = "Já chamei o time, pode ficar tranquilo!";
 const FECHO_OF_OPT_OUT = "I forwarded your request to a person from the team to confirm.";

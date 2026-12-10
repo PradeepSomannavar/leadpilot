@@ -1,8 +1,8 @@
 /** A PORTA DA CONFERÊNCIA (#2234) — onde `crm_update_lead` e `crm_create_lead` decidem se conferem. */
-import { checkDealFields, type CustomField, type RejectedField } from "@/lib/ai/decision/campo-do-negocio";
+import { checkDealFields, type CustomField, type RejectedField } from "@/lib/ai/decision/deal-field";
 import { readJevConfig } from "@/lib/ai/decision/config";
-import { effectiveTaskState, FIELD_CHECK_TASK } from "@/lib/ai/decision/tarefas";
-import type { PointDependencies } from "@/lib/ai/decision/ponto";
+import { effectiveTaskState, FIELD_CHECK_TASK } from "@/lib/ai/decision/tasks";
+import type { PointDependencies } from "@/lib/ai/decision/point";
 import { pipelineSettings } from "@/lib/leads/campos-exigidos";
 import {
   pipelinePatternDefs,

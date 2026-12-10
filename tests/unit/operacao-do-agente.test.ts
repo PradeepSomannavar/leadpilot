@@ -20,7 +20,7 @@ import {
   ruleExecutions,
   listAutomaticRules,
 } from "@/lib/operations/regras-automaticas";
-import { CONTACT_DATE_FIELD_MESSAGE } from "@/lib/automation/campo-do-gatilho-de-data";
+import { CONTACT_DATE_FIELD_MESSAGE } from "@/lib/automation/field-of-date-trigger";
 import { ORG_ID, OTHER_ORG, PIPE, USER_ID, stage, pipelineRow, makeDb } from "@/tests/helpers/stages-db-double";
 
 const AGENT: Actor = { type: "ai_agent", id: "aa11", role: "agent" };

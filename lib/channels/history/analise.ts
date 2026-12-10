@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { extractJsonFromText } from "@/lib/agent-engine/text/extrair-json-do-texto";
+import { extractJsonFromText } from "@/lib/agent-engine/text/extract-text-json";
 
 export const MAX_ANALYSIS_MESSAGES = 160;
 export const MAX_ANALYSIS_CHARACTERS = 48_000;

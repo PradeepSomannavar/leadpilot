@@ -32,13 +32,13 @@ vi.mock("@/lib/proposals/porta", () => ({ ifProposalsDisabled: vi.fn(async () =>
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: mocks.requireRole }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: mocks.requireSupportWrite }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.createAdminClient }));
-vi.mock("@/lib/automation/janela-do-canal", () => ({ deferUntilWindowOpens: mocks.deferUntilWindowOpens }));
+vi.mock("@/lib/automation/channel-window", () => ({ deferUntilWindowOpens: mocks.deferUntilWindowOpens }));
 vi.mock("@/lib/automation/throttle", () => ({ checkDailyLimit: mocks.checkDailyLimit, spaceOutSend: mocks.spaceOutSend }));
 vi.mock("@/lib/proposals/numeracao", () => ({ allocateNumber: mocks.alocarNumero }));
 vi.mock("@/lib/proposals/versao", () => ({ decideVersion: mocks.decidirVersao }));
 vi.mock("@/lib/proposals/document/pdf-do-documento", () => ({ renderPdfDocument: mocks.renderDocumentoPdf }));
 vi.mock("@/lib/proposals/storage", () => ({ saveProposalPdf: mocks.salvarPdfDaProposta }));
-vi.mock("@/lib/branding/saida", () => ({ outputBranding: mocks.marcaDaSaida }));
+vi.mock("@/lib/branding/exit", () => ({ outputBranding: mocks.marcaDaSaida }));
 vi.mock("@/lib/proposals/marca-da-organizacao-para-pdf", () => ({ organizationBrandForPdf: mocks.marcaDaOrganizacaoParaPdf }));
 vi.mock("@/lib/leads/activity-emitter", () => ({ emitLeadActivity: mocks.emitLeadActivity }));
 vi.mock("@/app/api/v1/messages/_handler", () => ({ sendMessageHandler: mocks.sendMessageHandler }));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeValidationError } from "./erro-de-validacao";
+import { describeValidationError } from "./validation-error";
 
 describe("descreverErroDeValidacao", () => {
   it("401/403 means a rejected key and points to obtaining another", () => {

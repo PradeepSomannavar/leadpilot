@@ -1,8 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { CONVERSATION_PROVIDERS, DECISION_PROVIDERS } from "@/lib/ai/points/provedores";
-import { SERVICE_PROVIDERS } from "@/lib/ai/points/provedores-de-servico";
+import { CONVERSATION_PROVIDERS, DECISION_PROVIDERS } from "@/lib/ai/points/providers";
+import { SERVICE_PROVIDERS } from "@/lib/ai/points/service-providers";
 
 import { WhereTextIsProcessed } from "./WhereTextIsProcessed";
 

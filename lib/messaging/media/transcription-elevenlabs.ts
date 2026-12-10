@@ -1,6 +1,6 @@
 /**
  * Transcrição via ElevenLabs Scribe — a segunda opção do menu de
- * `transcricao_de_audio` (ver `lib/ai/points/registro.ts`).
+ * `transcricao_de_audio` (ver `lib/ai/points/record.ts`).
  */
 import { extFor, type TranscriptionProvider } from "./transcription";
 

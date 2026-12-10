@@ -3,7 +3,7 @@ import {
   sessionTag,
   userTag,
   cookieSession,
-} from "@/lib/auth/cache-curto";
+} from "@/lib/auth/short-lived-cache";
 
 export const AUTH_JS_REFRESH_MARGIN_MS = 90_000;
 

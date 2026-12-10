@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-import { hasSessionCoverage } from "@/lib/ai/agents/quem-atende-a-sessao";
+import { hasSessionCoverage } from "@/lib/ai/agents/who-serves-to-session";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {

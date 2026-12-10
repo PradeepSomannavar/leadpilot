@@ -46,7 +46,7 @@
 --
 -- `accent_hex` dentro de jsonb não aceita CHECK de coluna, então a validação de
 -- forma vive na função, com a MESMA regex de `platform_branding_accent_hex`:
--- `^#[0-9a-f]{6}$`, que é o que `normalizarHex` (lib/branding/rampa.ts) emite.
+-- `^#[0-9a-f]{6}$`, que é o que `normalizarHex` (lib/branding/ramp.ts) emite.
 -- Aceitar `#FFF` criaria duas grafias da mesma cor e a pergunta "mudou?"
 -- passaria a mentir.
 --

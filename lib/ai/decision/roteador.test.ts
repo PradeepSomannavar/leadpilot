@@ -6,16 +6,16 @@ import {
   evaluateAgentByAudience,
   AudienceReadError,
   filterMembersByAudience,
-} from "@/lib/agent-engine/agent/publico-no-roteador";
-import type { ContactFacts, AgentAudience } from "@/lib/agent-engine/agent/publico-do-gatilho";
-import { recordFailure } from "@/lib/ai/decision/disjuntor";
+} from "@/lib/agent-engine/agent/publico-in-router";
+import type { ContactFacts, AgentAudience } from "@/lib/agent-engine/agent/trigger-publico";
+import { recordFailure } from "@/lib/ai/decision/circuit-breaker";
 import {
   consultJevInRouter,
   MAX_MEMBERS,
   routerQuestion,
   recordJevRouter,
   type JevChoice,
-} from "@/lib/ai/decision/roteador";
+} from "@/lib/ai/decision/router";
 
 const ADMIN = "22222222-2222-4222-8222-222222222222";
 const ENABLED = { jev: { ligado: true, aceite: { em: "2026-09-23T12:00:00.000Z", por: ADMIN } } };

@@ -26,7 +26,7 @@ vi.mock("./connect", () => ({
   currentWebhookSecret: h.segredoAtual,
   registerWithInstallationWebhook: h.registrar,
 }));
-vi.mock("@/lib/branding/saida", () => ({ outputBranding: h.marca }));
+vi.mock("@/lib/branding/exit", () => ({ outputBranding: h.marca }));
 vi.mock("./zernio/conexao-pela-instalacao", async (original) => ({
   ...(await original<typeof ConexaoPelaInstalacao>()),
   ensureProfile: h.garantirPerfil,

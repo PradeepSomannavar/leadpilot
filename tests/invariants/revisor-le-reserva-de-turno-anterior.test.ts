@@ -18,7 +18,7 @@ import { turnKnobsFromEnv } from "@/lib/agent-engine/agent/turn-knobs";
 import {
   readContactConfirmedBookings,
   MAX_BOOKINGS_IN_REVIEW,
-} from "@/lib/ai/runtime/recibos-de-agendamento";
+} from "@/lib/ai/runtime/appointment-receipts";
 
 const pool = new pg.Pool({
   host: "127.0.0.1",

@@ -9,8 +9,8 @@ import {
   JEV_FAILED_AI_TOOK_OVER,
   JEV_FAILED_WITHOUT_FALLBACK,
   JEV_NEXT_STEPS,
-} from "@/lib/ai/decision/textos";
-import { MOOD_TASK, ROUTER_TASK } from "@/lib/ai/decision/tarefas";
+} from "@/lib/ai/decision/text";
+import { MOOD_TASK, ROUTER_TASK } from "@/lib/ai/decision/tasks";
 import { SOURCE_EXPLANATION } from "@/lib/ai/points/resolver";
 import { translate } from "@/lib/i18n/dicionario";
 

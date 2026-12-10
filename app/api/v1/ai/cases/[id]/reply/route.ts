@@ -1,6 +1,6 @@
 import { withServiceBoundary } from "@/lib/customer-service/fronteira-server";
 import { parseServiceBoundary, StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
-import { recordStaleCaseReply } from "@/lib/customer-service/aviso-caso-obsoleto";
+import { recordStaleCaseReply } from "@/lib/customer-service/notice-case-obsoleto";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * POST /api/v1/ai/cases/:id/reply — a human's action on an open case
@@ -16,7 +16,7 @@ import {
   escalateCase,
 } from "@/lib/agent-engine/agent/human-cases";
 import { performHumanHandoff } from "@/lib/agent-engine/agent/human-handoff";
-import { notifyCrmLead } from "@/lib/ai/handoff/aviso-ao-lead";
+import { notifyCrmLead } from "@/lib/ai/handoff/notice-on-lead";
 import {
   checkpointFromDatabase,
   buildHandoffBriefing,

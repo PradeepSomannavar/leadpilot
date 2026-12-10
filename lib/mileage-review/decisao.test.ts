@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { scheduleNextReview, mileageChanged } from "@/lib/mileage-review/decisao";
-import { matchesDate } from "@/lib/automation/gatilho-de-data-do-funil";
+import { matchesDate } from "@/lib/automation/trigger-of-pipeline-date";
 import { mileageReviewConfiguration, addDays } from "@/lib/mileage-review/conta";
 
 const FIELDS_OF_PIPELINE = [

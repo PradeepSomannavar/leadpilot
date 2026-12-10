@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { SERVICE_IDS } from "@/lib/ai/points/provedores-de-servico";
+import { SERVICE_IDS } from "@/lib/ai/points/service-providers";
 import { validateProviderKey } from "@/lib/ai/provider-validators";
 
 afterEach(() => {

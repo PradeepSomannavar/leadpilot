@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countBlockingUsage, blockingVersions, type LinkedVersion } from "./uso";
+import { countBlockingUsage, blockingVersions, type LinkedVersion } from "./usage";
 
 const row = (
   over: Partial<LinkedVersion> & {

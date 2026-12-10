@@ -10,7 +10,7 @@ import { createFakeRegistry } from "@/lib/agent-engine/edge/llm/providers";
 import { LlmBudgetExceededError } from "@/lib/agent-engine/edge/llm/run-model-call";
 import type { Logger } from "@/lib/agent-engine/obs/logger";
 import { claimJobs, completeJob, enqueueJob, failJob } from "@/lib/agent-engine/queue/queue";
-import { recordJevManipulation } from "@/lib/ai/decision/manipulacao";
+import { recordJevManipulation } from "@/lib/ai/decision/manipulation";
 
 import { replyFixture } from "../support/autonomia-fixture";
 import { seedGov } from "./gov-helpers";

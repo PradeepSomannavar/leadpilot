@@ -9,7 +9,7 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { scopeMessage, validateVersionScope } from "@/lib/ai/agents/escopo";
+import { scopeMessage, validateVersionScope } from "@/lib/ai/agents/scope";
 import { versionCreateSchema, versionPatchSchema } from "@/lib/ai/agents/validation";
 import { createMcpAgentDraft } from "@/lib/ai/agents/create-draft";
 

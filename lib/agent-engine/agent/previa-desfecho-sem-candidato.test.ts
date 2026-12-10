@@ -8,7 +8,7 @@ import {
   previewNeedsSilentTurnCorrection,
   stepCapReached,
 } from "./preview-outcome";
-import { vetoReason, hasSuggestionForAttendant } from "./sugestao-de-resposta";
+import { vetoReason, hasSuggestionForAttendant } from "./reply-suggestion";
 
 const withoutCandidate = (over: Partial<Parameters<typeof noCandidateOutcome>[0]> = {}) =>
   noCandidateOutcome({

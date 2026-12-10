@@ -2,7 +2,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { knownTechnicalError } from "@/lib/automation/resultado-para-recibo";
+import { knownTechnicalError } from "@/lib/automation/result-for-receipt";
 
 import {
   requirePhrases,
@@ -33,14 +33,14 @@ const ORIGENS: SourceDeclaration[] = [
     expressao: "guarda.reason",
     porque:
       "o veredito do guarda-do-contato é devolvido como `reason` do resultado; os códigos possíveis são varridos no produtor declarado ao lado",
-    produtor: { arquivo: "lib/automation/guarda-do-contato.ts" },
+    produtor: { arquivo: "lib/automation/contact-guard.ts" },
   },
   {
     arquivo: "lib/automation/actions/send-whatsapp.ts",
     expressao: "guarda.reason",
     porque:
       "mesma guarda compartilhada da ação de IA: o código do bloqueio chega pelo `reason` do resultado, e o produtor é o mesmo arquivo",
-    produtor: { arquivo: "lib/automation/guarda-do-contato.ts" },
+    produtor: { arquivo: "lib/automation/contact-guard.ts" },
   },
   {
     arquivo: "lib/automation/actions/send-whatsapp.ts",
@@ -68,7 +68,7 @@ const ORIGENS: SourceDeclaration[] = [
     expressao: "acesso.motivo",
     porque:
       "o pré-go-live do canal devolve `motivo` quando o número não pode ser testado; os códigos possíveis vêm do produtor declarado ao lado",
-    produtor: { arquivo: "lib/ai/eligibility/consulta-pre-go-live.ts" },
+    produtor: { arquivo: "lib/ai/eligibility/query-pre-go-live.ts" },
   },
   {
     arquivo: "lib/automation/actions/send-ai-message.ts",
@@ -95,8 +95,8 @@ const ORIGENS: SourceDeclaration[] = [
     arquivo: "lib/automation/actions/define-sector.ts",
     expressao: "resultado.motivo",
     porque:
-      "#3881 — a recusa da régua do setor (conversa encerrada, setor de outra organização, setor escolhido por uma pessoa) chega à tela pelo `error` do resultado; os códigos possíveis estão escritos no tipo RecusaDoSetor, em lib/customer-service/setor-da-conversa.ts, e a frase que o operador lê é a do mapa MOTIVO_DA_PARADA — o detalhe da recusa não leva `explicacao`, que venceria a tradução",
-    produtor: { arquivo: "lib/customer-service/setor-da-conversa.ts" },
+      "#3881 — a recusa da régua do setor (conversa encerrada, setor de outra organização, setor escolhido por uma pessoa) chega à tela pelo `error` do resultado; os códigos possíveis estão escritos no tipo RecusaDoSetor, em lib/customer-service/sector-of-the-conversation.ts, e a frase que o operador lê é a do mapa MOTIVO_DA_PARADA — o detalhe da recusa não leva `explicacao`, que venceria a tradução",
+    produtor: { arquivo: "lib/customer-service/sector-of-the-conversation.ts" },
   },
   {
     arquivo: "lib/automation/actions/apply-task-plan.ts",
@@ -106,7 +106,7 @@ const ORIGENS: SourceDeclaration[] = [
     produtor: { arquivo: "lib/tasks/plano.ts" },
   },
   {
-    arquivo: "lib/automation/actions/ai-decide.ts",
+    arquivo: "lib/automation/actions/ai-decides.ts",
     expressao: "decisao.motivo",
     porque:
       "a resposta da IA que não virou escolha (JSON vazio, sem JSON, escolha ausente ou fora do conjunto) chega aos dois canais pelo `reason` da decisão; os códigos possíveis são escritos no tipo MotivoDaDecisao, no produtor declarado ao lado",

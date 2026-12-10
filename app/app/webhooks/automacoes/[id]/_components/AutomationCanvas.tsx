@@ -64,7 +64,7 @@ import {
   type Diagram,
   type DiagramIssue,
   type SavedRule,
-} from "@/lib/automation/desenho-da-regra";
+} from "@/lib/automation/rule-design";
 import { defaultActionConfig } from "@/app/app/webhooks/_components/ActionConfigForm";
 import { ACTION_LABELS, type ActionType } from "@/app/app/webhooks/_components/labels";
 

@@ -7,7 +7,7 @@ import {
   LlmProviderUnknownError,
 } from "@/lib/agent-engine/edge/llm/run-model-call";
 
-import { caseConversationReason } from "./motivo";
+import { caseConversationReason } from "./reason";
 
 describe("motivoDaConversaDoCaso", () => {
   it("without an AI provider, code and phrase explain WHERE to configure it", () => {

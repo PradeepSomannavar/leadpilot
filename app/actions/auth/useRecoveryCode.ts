@@ -10,7 +10,7 @@ import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit, isServiceRoleConfigured } from "@/lib/audit";
 import { hashRecoveryCode, normalizeRecoveryCode } from "@/lib/auth/recovery-codes";
-import { forgetTrustedDevices } from "@/lib/auth/dispositivo-confiavel";
+import { forgetTrustedDevices } from "@/lib/auth/device-trusted";
 
 export type UseRecoveryCodeResult =
   | { ok: false; error: "invalid_or_used" }

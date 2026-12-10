@@ -1,4 +1,4 @@
-import { OUTPUT_NEUTRALS, type OutputBranding } from "@/lib/branding/saida";
+import { OUTPUT_NEUTRALS, type OutputBranding } from "@/lib/branding/exit";
 import { IDIOMA_PADRAO, type Idioma } from "@/lib/i18n/idiomas";
 
 function escapeHtml(value: string): string {

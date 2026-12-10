@@ -59,15 +59,15 @@ vi.mock("next/navigation", () => ({
 }));
 
 
-vi.mock("@/lib/auth/poder-de-plataforma", () => ({ isActingWithPlatformAuthority: async () => false }));
+vi.mock("@/lib/auth/platform-power", () => ({ isActingWithPlatformAuthority: async () => false }));
 vi.mock("@/lib/channels/health", () => ({ listDisconnectedConnections: async () => [] }));
 vi.mock("@/lib/installation/modulos", () => ({ enabledModules: async () => [] }));
-vi.mock("@/lib/auth/vinculo-revogado", () => ({ wasAccessRevoked: async () => false }));
-vi.mock("@/lib/branding/instalacao", () => ({ installationBranding: async () => null }));
-vi.mock("@/lib/branding/saida", () => ({
+vi.mock("@/lib/auth/revoked-membership", () => ({ wasAccessRevoked: async () => false }));
+vi.mock("@/lib/branding/installation", () => ({ installationBranding: async () => null }));
+vi.mock("@/lib/branding/exit", () => ({
   outputBranding: async () => ({ nome: "Deskcomm", logoUrl: null }),
 }));
-vi.mock("@/lib/branding/organizacao", () => ({
+vi.mock("@/lib/branding/organization", () => ({
   resolveOrganizationBranding: () => ({
     name: "x",
     logoUrl: null,

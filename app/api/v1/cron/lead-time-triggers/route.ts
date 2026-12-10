@@ -17,7 +17,7 @@ import {
   staleStageConfig,
   silenceConfig,
   notTriggeredByTime,
-} from "@/lib/automation/gatilhos-de-tempo";
+} from "@/lib/automation/time-triggers";
 import { authorizeCron } from "@/lib/auth/cron-auth";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";

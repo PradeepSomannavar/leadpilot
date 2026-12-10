@@ -8,7 +8,7 @@ import { Robot, Plus } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
 import { useAgentsList } from "@/hooks/ai/useAgents";
 import type { AgentRow } from "@/hooks/ai/useAgent";
-import { filterAgents } from "@/lib/ai/agents/filtrar-agentes";
+import { filterAgents } from "@/lib/ai/agents/filter-agents";
 import { AgentCard } from "./AgentCard";
 import { AgentsListFilters, type StatusFilter } from "./AgentsListFilters";
 import { deriveAgentStatus } from "./AgentStatusBadge";
@@ -28,7 +28,7 @@ export function AgentsList({ initialData, canWrite }: Props) {
   const agents = data ?? [];
 
   const filtered = useMemo(() => {
-// #4165: term matching lives in `lib/ai/agents/filtrar-agentes.ts`, outside
+// #4165: term matching lives in `lib/ai/agents/filter-agents.ts`, outside
 // the component and testable without a DOM.
     const byStatus = agents.filter((a) => {
       const s = deriveAgentStatus(a);

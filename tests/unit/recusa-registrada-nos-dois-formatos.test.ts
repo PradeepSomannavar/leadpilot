@@ -3,14 +3,14 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { checkContactGuards } from "@/lib/automation/guarda-do-contato";
+import { checkContactGuards } from "@/lib/automation/contact-guard";
 import { optedOutOfMarketing } from "@/lib/campaigns/elegibilidade";
 import { recordedRejection } from "@/lib/lgpd/recusa-registrada";
 import { contactMayBeProspected } from "@/lib/prospecting/guard";
 
 const ROOT = process.cwd();
 const LEITORES = [
-  "lib/automation/guarda-do-contato.ts",
+  "lib/automation/contact-guard.ts",
   "lib/automation/actions/send-email.ts",
   "lib/campaigns/elegibilidade.ts",
   "lib/prospecting/guard.ts",

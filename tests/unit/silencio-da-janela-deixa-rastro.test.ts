@@ -7,7 +7,7 @@ import {
   notifyWindowClosed,
   resolveWindowNotice,
   REF_KIND_JANELA,
-} from "@/lib/agent-engine/pacing/aviso-de-janela";
+} from "@/lib/agent-engine/pacing/window-notice";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const CHANNEL = "66666666-6666-4666-8666-666666666666";
@@ -58,7 +58,7 @@ describe("window closed warning", () => {
 
   it("severity is in the vocabulary that the bank accepts", () => {
     const source = readFileSync(
-      join(process.cwd(), "lib/agent-engine/pacing/aviso-de-janela.ts"),
+      join(process.cwd(), "lib/agent-engine/pacing/window-notice.ts"),
       "utf8",
     );
     const rowSelect = /select \$1, '[^']+', '([^']+)', \$2/.exec(source);

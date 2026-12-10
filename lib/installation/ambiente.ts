@@ -1,5 +1,5 @@
 
-import { PROVIDER_IDS } from "@/lib/ai/points/provedores";
+import { PROVIDER_IDS } from "@/lib/ai/points/providers";
 import { readWhatsAppTransport, type WhatsAppTransport } from "@/lib/channels/transporte";
 
 

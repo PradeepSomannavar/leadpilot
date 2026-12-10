@@ -21,7 +21,7 @@
 -- POR QUE UMA FUNÇÃO NOVA E NÃO UM GROUP BY A MAIS NA 0103
 -- -------------------------------------------------------
 -- `fn_agent_tool_usage` alimenta `montarUsoDeCapacidades`
--- (lib/ai/agents/uso-de-capacidades.ts), que junta as linhas num `Map` por
+-- (lib/ai/agents/capabilities-usage.ts), que junta as linhas num `Map` por
 -- `tool_name`. Acrescentar `termo` ao GROUP BY dela produziria VÁRIAS linhas por
 -- tool, e o `Map` guardaria só a última: os totais da tela ficariam MENORES que
 -- a realidade, contando uma fatia de termo como se fosse o uso inteiro. É o

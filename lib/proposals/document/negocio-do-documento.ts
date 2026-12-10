@@ -2,7 +2,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { attachPipelineFields, valueWithLabel } from "@/lib/automation/campos-do-render";
+import { attachPipelineFields, valueWithLabel } from "@/lib/automation/render-fields";
 import { withoutCurrency, currencyFieldValue } from "@/lib/leads/campo-de-moeda";
 import { pipelineFields, fieldsByScope } from "@/lib/leads/campos-do-funil";
 import { formatCents, parseCurrencyToCents } from "@/lib/money";

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { limitFields } from "@/lib/webhooks/captacao";
 import { authorizationTtlMs } from "./gate";
-import { authorizeLeadCaptureForAi, leadCaptureFields, formAuthorizationFields } from "./formulario";
+import { authorizeLeadCaptureForAi, leadCaptureFields, formAuthorizationFields } from "./form";
 const input = {
   organizationId: "org",
   sourceId: "source",

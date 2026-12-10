@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 
 const ROOT = process.cwd();
-const DOCUMENT = join(ROOT, "lib/ai/rag/ingest/documento.ts");
+const DOCUMENT = join(ROOT, "lib/ai/rag/ingest/document.ts");
 const WORKER_INDEXADOR = join(ROOT, "workers/rag-indexer.ts");
 const ROUTE_UPLOAD = join(ROOT, "app/api/v1/ai/knowledge/sources/upload/route.ts");
 

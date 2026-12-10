@@ -9,7 +9,7 @@ import { registerAction } from "@/lib/automation/actions";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
 import { assertSafeResolvedDestination } from "@/lib/automation/outbound-ip";
 import { assertSafeOutboundUrl } from "@/lib/automation/outbound-url";
-import { errorMessage } from "@/lib/automation/actions/erro-legivel";
+import { errorMessage } from "@/lib/automation/actions/error-readable";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
 import { agentNamesWith } from "@/lib/users/nome-do-atendente";
 

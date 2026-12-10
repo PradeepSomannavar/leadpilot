@@ -5,7 +5,7 @@ import {
   listProviderVoices,
   buildVoiceCatalog,
   ELEVENLABS_VOICES_URL,
-} from "./catalogo-do-provedor";
+} from "./provider-catalog";
 
 describe("lerVozesDaResposta", () => {
   it("includes name and language when declared by the provider", () => {

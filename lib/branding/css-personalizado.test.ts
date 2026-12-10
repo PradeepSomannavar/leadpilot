@@ -8,7 +8,7 @@ import {
   installationCustomCss,
   invalidateInstallationCustomCss,
   installationCssValidation,
-} from "./css-personalizado";
+} from "./custom-css";
 
 type MemoState = typeof globalThis & {
   __cssPersonalizadoDaInstalacao?: unknown;

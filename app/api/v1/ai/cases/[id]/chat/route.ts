@@ -38,13 +38,13 @@ import {
   searchKnowledge,
   resolveAgentKnowledgeCollection,
   type SearchHit,
-} from "@/lib/ai/knowledge/busca";
+} from "@/lib/ai/knowledge/search";
 import type { Citation } from "@/lib/ai/citations/types";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { parseServiceBoundary, assertCurrentServiceBoundary } from "@/lib/customer-service/fronteira";
 import { readCurrentServiceBoundary } from "@/lib/customer-service/fronteira-server";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
-import { caseConversationReason } from "@/lib/ai/case-conversation/motivo";
+import { caseConversationReason } from "@/lib/ai/case-conversation/reason";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";

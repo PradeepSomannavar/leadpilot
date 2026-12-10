@@ -12,7 +12,7 @@ import {
   NO_LANGUAGE_PREFERENCE,
   type ProfileInput,
 } from "@/lib/schemas/settings";
-import { invalidateUser } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/short-lived-cache";
 import { resolveActiveOrg, loadAuthUser } from "@/lib/auth/server";
 
 export type UpdateProfileResult =

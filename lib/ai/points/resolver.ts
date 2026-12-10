@@ -1,7 +1,7 @@
 
-import { CONVERSATION_PROVIDERS } from "./provedores";
+import { CONVERSATION_PROVIDERS } from "./providers";
 import type { TranscriptionDecision } from "@/lib/messaging/media/escada-de-transcricao";
-import { POINT_BY_ID, type AiPoint } from "./registro";
+import { POINT_BY_ID, type AiPoint } from "./record";
 
 
 export type ChoiceSource =
@@ -46,7 +46,7 @@ export type ChoiceSource =
   | "jev_teste"
   /**
    * O Jev estava ligado e não respondeu: a IA de sempre mediu no lugar dele. No
-   * roteador decidindo, é a linha de ERRO do Jev que a leva (`lib/ai/decision/roteador.ts`).
+   * roteador decidindo, é a linha de ERRO do Jev que a leva (`lib/ai/decision/router.ts`).
    */
   | "reserva_do_jev"
   /** Observação: a IA de sempre falhou, e a nota do Jev, já medida, decidiu. */

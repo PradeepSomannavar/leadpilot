@@ -25,7 +25,7 @@ import {
   isQuestionAndAnswer,
   isPopulatedByRoutine,
   type SourceTypeId,
-} from "@/lib/ai/rag/tipos-de-fonte";
+} from "@/lib/ai/rag/source-types";
 
 // Os DOIS exemplos ficam em português de propósito. O de FAQ é obrigação:
 const EXAMPLE_FAQ = `## Question: What's the delivery time?

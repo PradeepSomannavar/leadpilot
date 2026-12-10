@@ -4,14 +4,14 @@ import { headers } from "next/headers";
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
-import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
+import { requireAdminWriteOrReject } from "@/lib/auth/adminOuRejectionWrite";
 import { loadAuthUser } from "@/lib/auth/server";
 import {
   CUSTOM_CSS_KEY,
   CUSTOM_DARK_CSS_KEY,
   invalidateInstallationCustomCss,
   validateCustomCss,
-} from "@/lib/branding/css-personalizado";
+} from "@/lib/branding/custom-css";
 import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { saveFromScreen } from "@/lib/installation/config";
 

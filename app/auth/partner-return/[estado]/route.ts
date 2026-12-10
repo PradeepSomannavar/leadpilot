@@ -1,5 +1,5 @@
-import { bridgeResponse } from "@/lib/auth/ponte-de-volta";
-import { outputBranding } from "@/lib/branding/saida";
+import { bridgeResponse } from "@/lib/auth/return-bridge";
+import { outputBranding } from "@/lib/branding/exit";
 import { STATE_FORMAT } from "@/lib/channels/estado-da-volta";
 
 /** A VOLTA da página de cadastro do provedor parceiro (conexão por um clique). */

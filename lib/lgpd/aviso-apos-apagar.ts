@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { outputBranding } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/exit";
 import { organizationProfile } from "@/lib/legal/perfil-do-pais";
 import { logger } from "@/lib/logger";
 import { EmailNotConfigured } from "@/lib/lgpd/email-delivery";

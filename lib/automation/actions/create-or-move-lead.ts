@@ -1,8 +1,8 @@
-import { originFromAutomationEvent } from "@/lib/customer-service/origem-automacao";
+import { originFromAutomationEvent } from "@/lib/customer-service/automation-source";
 
 import { registerAction } from "@/lib/automation/actions";
-import { markerInheritedFromEvent } from "@/lib/automation/parada-no-assistido";
-import { errorMessage } from "@/lib/automation/actions/erro-legivel";
+import { markerInheritedFromEvent } from "@/lib/automation/assisted-stop";
+import { errorMessage } from "@/lib/automation/actions/error-readable";
 import { ApiError } from "@/lib/api/types";
 import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";

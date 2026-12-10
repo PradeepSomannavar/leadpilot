@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
-import type { ConditionRow } from "@/lib/automation/desenho-da-regra";
+import type { ConditionRow } from "@/lib/automation/rule-design";
 import type { DisplayData } from "./AutomationInbox";
 
 vi.mock("@xyflow/react", () => ({

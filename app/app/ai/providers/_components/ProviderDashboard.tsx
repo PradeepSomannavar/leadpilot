@@ -680,7 +680,7 @@ function PointCard({
   const providerModels = data.modelos.filter((m) => m.provider === provider);
   const credsDoProvider = data.credenciais.filter((c) => c.provider === provider);
   // A custom endpoint only makes sense for an OpenAI-compatible provider,
-  // matching the condition in `lib/ai/points/provedores.ts` and ...
+  // matching the condition in `lib/ai/points/providers.ts` and ...
   const pointProvider = data.provedores.find((p) => p.id === provider);
   const supportsCustomEndpoint = pointProvider?.aceitaEndpointProprio === true;
 

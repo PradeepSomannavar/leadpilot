@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { AI_POINTS } from "@/lib/ai/points/registro";
+import { AI_POINTS } from "@/lib/ai/points/record";
 
 import { sourceFiles, relativePath } from "./helpers/varrer-codigo";
 
@@ -109,7 +109,7 @@ describe("quick decision: registration × Jev's caller", () => {
 
   const raizes = sourceFiles(["app", "lib", "workers", "components", "hooks"])
     .map(relativePath)
-    .filter((c) => c !== "lib/ai/decision/ponto.ts")
+    .filter((c) => c !== "lib/ai/decision/point.ts")
     .map((c) => ({ arquivo: c, chamadas: pointsOfCalls(readFileSync(c, "utf8")) }))
     .filter((c) => c.chamadas.length > 0);
 
@@ -124,7 +124,7 @@ describe("quick decision: registration × Jev's caller", () => {
 
   it("the module that calls without a period has people using it outside of lib/ai/decision", () => {
     const withoutPoint = raizes.filter((r) => r.chamadas.includes(null)).map((r) => r.arquivo);
-    expect(withoutPoint, "a chamada sem ponto dos pedidos do cliente (controle positivo)").toContain("lib/ai/decision/pedidos.ts");
+    expect(withoutPoint, "a chamada sem ponto dos pedidos do cliente (controle positivo)").toContain("lib/ai/decision/requests.ts");
     const out = sourceFiles(["app", "lib", "workers", "components", "hooks"])
       .map(relativePath)
       .filter((c) => !c.startsWith("lib/ai/decision/"))

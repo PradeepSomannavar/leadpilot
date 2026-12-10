@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 import { DELETE } from "@/app/api/v1/ai/credentials/[id]/route";
-import { frozenVersions, type BlockingVersion } from "@/lib/ai/credentials/uso";
+import { frozenVersions, type BlockingVersion } from "@/lib/ai/credentials/usage";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";

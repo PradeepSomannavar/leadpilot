@@ -27,7 +27,7 @@ vi.mock("@/lib/auth/server", () => ({
   requireMfaProof: async () => {},
   requiresMfa: async () => false,
 }));
-vi.mock("@/lib/auth/vinculo-revogado", () => ({ wasAccessRevoked: async () => false }));
+vi.mock("@/lib/auth/revoked-membership", () => ({ wasAccessRevoked: async () => false }));
 vi.mock("next/navigation", () => ({
   redirect: (destination: string) => {
     throw new Error(`redirect inesperado para ${destination}`);
@@ -36,8 +36,8 @@ vi.mock("next/navigation", () => ({
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => undefined }),
 }));
-vi.mock("@/lib/branding/instalacao", () => ({ installationBranding: async () => ({}) }));
-vi.mock("@/lib/branding/organizacao", () => ({
+vi.mock("@/lib/branding/installation", () => ({ installationBranding: async () => ({}) }));
+vi.mock("@/lib/branding/organization", () => ({
   resolveOrganizationBranding: () => ({
     name: "Deskcomm",
     logoUrl: null,

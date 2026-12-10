@@ -22,8 +22,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
-import type { KnowledgeBaseProvider } from "@/lib/ai/embeddings/chave";
-import type { KeyState } from "@/lib/ai/embeddings/estado";
+import type { KnowledgeBaseProvider } from "@/lib/ai/embeddings/key";
+import type { KeyState } from "@/lib/ai/embeddings/state";
 
 export type { KeyState };
 

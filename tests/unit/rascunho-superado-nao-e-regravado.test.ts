@@ -3,7 +3,7 @@ import { join, relative } from "node:path";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { chooseDisplayVersions } from "@/lib/ai/agents/versoes-da-tela";
+import { chooseDisplayVersions } from "@/lib/ai/agents/screen-versions";
 
 const ORG = "33333333-3333-4333-8333-333333333333";
 const AGENT = "44444444-4444-4444-8444-444444444444";
@@ -17,7 +17,7 @@ vi.mock("@/lib/auth/server", () => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
-vi.mock("@/lib/ai/agents/escopo", () => ({
+vi.mock("@/lib/ai/agents/scope", () => ({
   validateVersionScope: vi.fn(async () => ({ ok: true })),
   scopeMessage: () => "Escopo inválido.",
 }));
@@ -329,7 +329,7 @@ describe("no production caller decides the published by guess", () => {
     .flatMap((d) => sourcesOf(root, d))
     .filter(
       (p) =>
-        p !== "lib/ai/agents/versoes-da-tela.ts" &&
+        p !== "lib/ai/agents/screen-versions.ts" &&
         readFileSync(join(root, p), "utf8").includes("chooseDisplayVersions("),
     )
     .map((p) => relative(".", p));

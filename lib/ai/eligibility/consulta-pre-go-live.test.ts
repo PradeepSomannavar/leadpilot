@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { decideChannelPreGoLiveViaSupabase } from "./consulta-pre-go-live";
+import { decideChannelPreGoLiveViaSupabase } from "./query-pre-go-live";
 
 function adminStub(response: { data: unknown; error: { message: string } | null }) {
   const chain = {

@@ -29,15 +29,15 @@ import { resultSizeBytes } from "@/lib/mcp/resultado-bytes";
 import type { McpContext, McpToolDefinition } from "@/lib/mcp/types";
 import { resolveActiveLeadForContact, type LeadCandidate } from "@/lib/leads/active-lead";
 import { canCallTool, rejectionForModel } from "@/lib/leads/escopo-de-funil";
-import { isWriteAllowedInTurn } from "./escopo-das-escritas";
-import type { WriteOutcome, WriteEffect } from "./efeito-das-escritas";
-import { SCHEDULING_WRITES } from "./recibos-de-agendamento";
+import { isWriteAllowedInTurn } from "./writes-scope";
+import type { WriteOutcome, WriteEffect } from "./writes-effect";
+import { SCHEDULING_WRITES } from "./appointment-receipts";
 import {
   dealWriteKey,
   createDealWriteQueue,
   UnresolvedDealWriteError,
   DEAL_WRITE_TIMEOUT_MS,
-} from "./escritas-do-negocio";
+} from "./deal-writes";
 import { guardServiceEffect } from "@/lib/customer-service/fronteira-server";
 
 export interface RuntimeHandoffSignal {

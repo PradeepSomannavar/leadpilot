@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { isPublicPath } from "@/lib/auth/public-paths";
-import { CAMINHO_DO_RETORNO_DO_GOOGLE, googleReturnUrl } from "@/lib/auth/entrada-com-google";
+import { CAMINHO_DO_RETORNO_DO_GOOGLE, googleReturnUrl } from "@/lib/auth/google-sign-in";
 
 const SOURCE_CUSTOMER = readFileSync("lib/supabase/server.ts", "utf8");
 const SOURCE_OF_ACTION = readFileSync("app/actions/auth/signInWithGoogle.ts", "utf8");

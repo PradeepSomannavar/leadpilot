@@ -9,7 +9,7 @@ import type { NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { ApiError } from "@/lib/api/types";
 import { audit } from "@/lib/audit";
-import { ifDepartmentsDisabled } from "@/lib/customer-service/setores-modulo";
+import { ifDepartmentsDisabled } from "@/lib/customer-service/sectors-module";
 import { requireRole } from "@/lib/auth/require-role";
 import { sectorAssignmentSchema, validateRequest } from "@/lib/schemas";
 import { createAdminClient } from "@/lib/supabase/admin";

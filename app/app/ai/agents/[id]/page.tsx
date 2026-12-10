@@ -5,7 +5,7 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { listSelectableChannels } from "@/lib/channels/selectable";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { offeredProviderIds } from "@/lib/ai/points/provedores-oferecidos";
+import { offeredProviderIds } from "@/lib/ai/points/providers-offered";
 import type { AgentRow } from "@/hooks/ai/useAgent";
 import type { AgentVersionRow } from "@/hooks/ai/useAgentVersions";
 import type { CredentialRow } from "@/hooks/ai/useCredentials";
@@ -20,9 +20,9 @@ import { pipelineCoverage, type MappingStage } from "@/lib/leads/agent-mapping";
 import type { CoverageByPipeline } from "./_components/PipelinesAgent";
 import { readEnvironment } from "@/lib/installation/ambiente";
 import { isModuleEnabled } from "@/lib/installation/modulos";
-import { chooseDisplayVersions } from "@/lib/ai/agents/versoes-da-tela";
+import { chooseDisplayVersions } from "@/lib/ai/agents/screen-versions";
 import { isUsableTimeZone } from "@/lib/time/fusos";
-import { availableSkills } from "@/lib/ai/skills/skills-do-agente";
+import { availableSkills } from "@/lib/ai/skills/skills-agent";
 
 export const dynamic = "force-dynamic";
 
@@ -158,7 +158,7 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
       }
     : null;
 
-  // The rule lives in `lib/ai/agents/versoes-da-tela.ts` (pure and tested): draft
+  // The rule lives in `lib/ai/agents/screen-versions.ts` (pure and tested): draft
   // CURRENT > published > latest existing version.
   const { draft, published, base, draftObsoleto } = chooseDisplayVersions(
     versions,

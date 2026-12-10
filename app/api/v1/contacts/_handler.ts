@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { revokeContactAccess } from "@/lib/mcp/external-server/agent/revogacao";
 import { logger } from "@/lib/logger";
-import { observeServiceOrigin } from "@/lib/customer-service/origem";
+import { observeServiceOrigin } from "@/lib/customer-service/source";
 import { ApiError } from "@/lib/api/types";
 import type { Actor, HandlerCtx } from "@/lib/api/handlers/types";
 import { audit } from "@/lib/audit";

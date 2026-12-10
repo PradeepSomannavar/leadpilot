@@ -28,7 +28,7 @@ vi.mock("ai", async (importOriginal) => ({
 
 import { jsonSchema, tool, type ToolSet } from "ai";
 
-import { _clearCatalogPricesForTests } from "@/lib/agent-engine/edge/llm/pricing-do-catalogo";
+import { _clearCatalogPricesForTests } from "@/lib/agent-engine/edge/llm/catalog-pricing";
 import { costCents } from "@/lib/agent-engine/edge/llm/pricing";
 import { runModelCall } from "@/lib/agent-engine/edge/llm/run-model-call";
 import { stablePrefixHash } from "@/lib/agent-engine/edge/llm/stable-prefix";

@@ -6,7 +6,7 @@ import {
   currentExecutionBoundary,
   guardServiceEffect,
 } from "@/lib/customer-service/fronteira-server";
-import { extractJsonFromText } from "@/lib/agent-engine/text/extrair-json-do-texto";
+import { extractJsonFromText } from "@/lib/agent-engine/text/extract-text-json";
 
 import type { Queryable } from "../../queue/queue";
 import {

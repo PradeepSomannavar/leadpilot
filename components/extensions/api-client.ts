@@ -1,4 +1,4 @@
-import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/go-to-mfa-challenge";
 
 export type ExtensionApiError = { code: string; message: string };
 

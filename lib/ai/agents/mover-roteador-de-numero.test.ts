@@ -4,7 +4,7 @@ import { audit } from "@/lib/audit";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
-import { moveRouterToNumber } from "./mover-roteador-de-numero";
+import { moveRouterToNumber } from "./move-number-router";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ROUTER = "22222222-2222-4222-8222-222222222222";

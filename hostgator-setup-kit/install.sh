@@ -287,7 +287,7 @@ v_email() {
 # The brand color. It ONLY accepts `#` + 6 hex digits, and this narrowness is measured, I
 # don't like it: `brand-emails.sh:125` recognizes exactly this shape and falls silent into the
 # green of the product in any other (`case "$ACCENT" in \#[0-9a-fA-F]x6`),
-# while `ehHexValido` of `lib/branding/rampa.ts:49` accepts four more shapes
+# while `ehHexValido` of `lib/branding/ramp.ts:49` accepts four more shapes
 # (`#abc`, `abc`, `aabbcc` in addition to `#aabbcc`) and paints the screen with
 # them. A loose validator would produce the worst possible outcome: the dealer's
 # color on the SCREEN and the product's green in the FIRST email his customer receives
@@ -2404,7 +2404,7 @@ begin
     --   -> true
     --
     -- Como o INSERT abaixo não informava a coluna, TODA instalação nascia
-    -- exigindo TOTP do dono. lib/auth/politica-mfa.ts passou a LER essa coluna
+    -- exigindo TOTP do dono. lib/auth/mfa-policy.ts passou a LER essa coluna
     -- (antes o gate olhava só is_platform_admin), e o cabeçalho dele registra
     -- que o cadastro virou opcional exatamente para acabar com o bloqueador de
     -- tela cheia logo depois do onboarding — "segurança que expulsa o usuário na

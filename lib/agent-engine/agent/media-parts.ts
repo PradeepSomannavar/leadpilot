@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { LeadContextMessage } from "@/lib/agent-engine/edge/crm/get-lead-context";
 import { modelCapabilities } from "@/lib/agent-engine/edge/llm/capabilities";
-import { effectiveVision } from "@/lib/ai/points/capacidade-em-vigor";
+import { effectiveVision } from "@/lib/ai/points/capability-in-effective";
 
 
 

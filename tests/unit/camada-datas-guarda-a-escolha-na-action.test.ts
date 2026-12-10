@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { updateUserMock } = vi.hoisted(() => ({ updateUserMock: vi.fn() }));
 
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: vi.fn() }));
-vi.mock("@/lib/auth/cache-curto", () => ({ invalidateUser: vi.fn() }));
+vi.mock("@/lib/auth/short-lived-cache", () => ({ invalidateUser: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: vi.fn(() => null) }));
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/supabase/server", () => ({
@@ -12,7 +12,7 @@ vi.mock("@/lib/supabase/server", () => ({
 
 import { setDealDatesLayer } from "@/app/actions/settings/setLayerDealDates";
 import { CHAVE_DA_CAMADA } from "@/lib/calendar/layer-preference";
-import { invalidateUser } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/short-lived-cache";
 import { loadAuthUser } from "@/lib/auth/server";
 import { supportWriteError } from "@/lib/impersonate/support";
 

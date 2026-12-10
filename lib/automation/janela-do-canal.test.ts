@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 
-import { channelKnobs, deferUntilWindowOpens } from "@/lib/automation/janela-do-canal";
+import { channelKnobs, deferUntilWindowOpens } from "@/lib/automation/channel-window";
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
 
 

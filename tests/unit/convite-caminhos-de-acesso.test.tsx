@@ -7,7 +7,7 @@ beforeEach(() => {
   visitor.idioma = "pt-BR";
 });
 
-vi.mock("@/lib/branding/saida", () => ({
+vi.mock("@/lib/branding/exit", () => ({
   outputBranding: async () => ({ nome: "Marca sintética" }),
 }));
 vi.mock("@/lib/supabase/server", () => ({
@@ -18,7 +18,7 @@ vi.mock("@/lib/auth/rate-limit", () => ({
   AUTH_LIMITS: { invite_accept: {} },
 }));
 vi.mock("@/lib/i18n/idiomaAnonimo", () => ({ visitorLanguage: async () => visitor.idioma }));
-vi.mock("@/lib/auth/politica-de-cadastro", () => ({ signupMode: async () => "aberto" }));
+vi.mock("@/lib/auth/registration-policy", () => ({ signupMode: async () => "aberto" }));
 vi.mock("@/components/auth/LoginForm", () => ({
   LoginForm: ({ email, next }: { email?: string; next?: string }) => (
     <input data-next={next} defaultValue={email} />

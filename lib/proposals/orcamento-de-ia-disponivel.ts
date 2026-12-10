@@ -6,7 +6,7 @@ import {
   normalizeBudgetMode,
   DEFAULT_THRESHOLD_PCT,
   type BudgetKey,
-} from "@/lib/agent-engine/edge/llm/orcamento";
+} from "@/lib/agent-engine/edge/llm/budget";
 
 export interface AvailableAiBudget {
   disponivel: boolean;

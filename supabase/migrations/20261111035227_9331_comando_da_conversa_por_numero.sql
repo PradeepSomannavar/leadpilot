@@ -20,7 +20,7 @@
 -- turno — ninguém a vê e ninguém responde.
 --
 -- A régua NÃO é nova: é a MESMA que o dreno já aplica antes de gastar
--- (`lib/ai/agents/quem-atende-a-sessao.ts`, `haQuemAtendaASessao`) mais o
+-- (`lib/ai/agents/who-serves-to-session.ts`, `haQuemAtendaASessao`) mais o
 -- portão de pré-go-live (`lib/ai/eligibility/pre-go-live.ts`,
 -- `numeroPodeTestar`). O que muda é quem pode perguntá-la: até aqui só o
 -- TypeScript do worker, porque a resposta exigia ler `ai_agents`,
@@ -32,7 +32,7 @@
 -- versão segue publicada, mas o turno sai na pausa antes de rodar
 -- (`inbound-turn.ts`). Agente pausado não responde, e prometer que responde é a
 -- mentira que esta migration fecha. É a mesma régua de `agenteAtende`
--- (`lib/ai/agents/no-ar.ts`), que `orgTemAutomatico` usa.
+-- (`lib/ai/agents/in-air.ts`), que `orgTemAutomatico` usa.
 --
 -- Custo: o wrapper passou a rodar 3 EXISTS + 1 leitura de metadata por linha
 -- `automatico`. Só as linhas que SERIAM `automatico` pagam (o `case` é o
@@ -61,7 +61,7 @@ declare
   v_telefone    text;
 begin
   -- (a) HÁ QUEM ATENDA ESTE NÚMERO? Espelho de `haQuemAtendaASessao`
-  -- (lib/ai/agents/quem-atende-a-sessao.ts): agente publicado na sessão, ou
+  -- (lib/ai/agents/who-serves-to-session.ts): agente publicado na sessão, ou
   -- roteador ativo nela cujo fallback/membro pode EXECUTAR (versão publicada,
   -- não arquivado, não pausado). Medir a existência da linha em
   -- `ai_router_members` deixaria o portão aberto para roteador de membros todos

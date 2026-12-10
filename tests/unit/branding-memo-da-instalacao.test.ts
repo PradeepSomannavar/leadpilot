@@ -56,7 +56,7 @@ const WITH_LOGO = { ...WITHOUT_LOGO, logo_path: PATH_SUBIDO };
 
 async function instancia() {
   vi.resetModules();
-  return import("@/lib/branding/instalacao");
+  return import("@/lib/branding/installation");
 }
 
 describe("Installation tag memo crosses module instances", () => {

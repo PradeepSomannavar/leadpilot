@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 import { useT } from "@/hooks/i18n/useT";
-import { roleHelp } from "@/lib/help/papel";
+import { roleHelp } from "@/lib/help/role";
 
 /** "WHAT YOUR ROLE CAN DO" (issue #3567, slice F2). */
 export function RoleBlock({

@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-import { detectInternalLeak } from '@/lib/agent-engine/guardrails/vazamento-interno';
+import { detectInternalLeak } from '@/lib/agent-engine/guardrails/internal-leak';
 
 const SHIFTS = path.join(process.cwd(), 'evidence', 'ai-360-w4', 'measurement-leak', 'turns');
 

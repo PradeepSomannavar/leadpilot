@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { detectUrgencySignal } from "@/lib/agent-engine/guardrails/sinal-de-urgencia";
+import { detectUrgencySignal } from "@/lib/agent-engine/guardrails/urgency-signal";
 
 const URGENT: readonly string[] = [
   "This is urgent, I need help",

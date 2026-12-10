@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
-import { invalidateOrganization, invalidateUser } from "@/lib/auth/cache-curto";
+import { invalidateOrganization, invalidateUser } from "@/lib/auth/short-lived-cache";
 import { isSuspended } from "@/lib/organization/operante";
 import {
   disconnectInventoriedChannels,

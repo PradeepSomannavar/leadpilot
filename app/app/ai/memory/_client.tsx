@@ -34,7 +34,7 @@ import {
   type MemorySource,
 } from "@/hooks/ai/useOrgMemory";
 import { useT } from "@/hooks/i18n/useT";
-import { countPayloadTokens } from "@/lib/ai/estimativa-de-tokens";
+import { countPayloadTokens } from "@/lib/ai/token-estimate";
 import { activeEntries, renderOrgMemory } from "@/lib/agent-engine/agent/org-memory";
 import {
   setMemoryWeightLimit,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { sampleCadence, defaultConfig } from "./exemplos";
+import { sampleCadence, defaultConfig } from "./examples";
 import {
   cadenceConfigSchema,
   createCadenceSchema,

@@ -14,7 +14,7 @@ import {
   AgentTransferRejected,
   agentToAgentHandoffTool,
   transferConversationAgent,
-} from './transferir-agente';
+} from './transfer-agent';
 
 vi.mock('./intent-classifier', () => ({ classifyIntent: vi.fn() }));
 
@@ -290,7 +290,7 @@ describe('transferirAgenteDaConversa — handoff independent of classifier', () 
 
     expect(classifyIntent).not.toHaveBeenCalled();
     const source = readFileSync(
-      path.join(process.cwd(), 'lib/agent-engine/agent/transferir-agente.ts'),
+      path.join(process.cwd(), 'lib/agent-engine/agent/transfer-agent.ts'),
       'utf8',
     );
     expect(source).not.toMatch(/from '[^']*intent-classifier'/);

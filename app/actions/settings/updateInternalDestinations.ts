@@ -5,13 +5,13 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
-import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
-import type { AdminWriteRejection } from "@/lib/auth/recusa-de-escrita-de-admin";
+import { requireAdminWriteOrReject } from "@/lib/auth/adminOuRejectionWrite";
+import type { AdminWriteRejection } from "@/lib/auth/admin-write-rejection";
 import {
   isDestinationEntryValid,
   internalDestinationsState,
   saveInternalDestinations,
-} from "@/lib/automation/destinos-internos-autorizados";
+} from "@/lib/automation/internal-destinations-authorized";
 import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 
 export type UpdateInternalDestinationsResult =

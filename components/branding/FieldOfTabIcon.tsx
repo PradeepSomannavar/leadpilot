@@ -7,7 +7,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { DRAWN_ICON } from "@/lib/branding/icone";
+import { DRAWN_ICON } from "@/lib/branding/icon";
 import { MAX_LOGO_SIZE } from "@/lib/branding/logo";
 import { useT } from "@/hooks/i18n/useT";
 

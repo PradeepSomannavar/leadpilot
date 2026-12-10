@@ -22,7 +22,7 @@ import type { SelectableChannel as ChannelSessionLite } from "@/lib/channels/sel
 import {
   isChannelInTestMode,
   decideTestModeNotice,
-} from "@/lib/ai/eligibility/aviso-do-modo-de-teste";
+} from "@/lib/ai/eligibility/test-mode-notice";
 import { useChannelAiAccess } from "@/hooks/channels/useAccessOfChannelAi";
 
 import { TestModeNotice } from "./TestModeNotice";

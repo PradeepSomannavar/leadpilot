@@ -16,7 +16,7 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 vi.mock("@/lib/i18n/idiomaAnonimo", () => ({ visitorLanguage: async () => "pt-BR" }));
-vi.mock("@/lib/branding/saida", () => ({ outputBranding: async () => ({ nome: "Marca da Revenda" }) }));
+vi.mock("@/lib/branding/exit", () => ({ outputBranding: async () => ({ nome: "Marca da Revenda" }) }));
 
 import HomePage from "./page";
 

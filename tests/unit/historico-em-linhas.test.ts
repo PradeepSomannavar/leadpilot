@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { contextBlock, buildOpeningMessage, ritualBlocks } from "@/lib/agent-engine/agent/opening/ritual";
-import { projectContext } from "@/lib/agent-engine/agent/projecao";
+import { projectContext } from "@/lib/agent-engine/agent/projection";
 import { turnKnobsFromEnv } from "@/lib/agent-engine/agent/turn-knobs";
 import { loadEnv } from "@/lib/agent-engine/env";
 import type { LeadContext } from "@/lib/agent-engine/edge/crm/get-lead-context";

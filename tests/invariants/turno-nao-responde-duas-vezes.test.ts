@@ -2,7 +2,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import pg from "pg";
 
 import type * as InboundTurn from "@/lib/agent-engine/agent/inbound-turn";
-import type * as TurnoJaRespondido from "@/lib/agent-engine/agent/turno-ja-respondido";
+import type * as TurnoJaRespondido from "@/lib/agent-engine/agent/turn-ja-answered";
 import type * as Providers from "@/lib/agent-engine/edge/llm/providers";
 import type * as Queue from "@/lib/agent-engine/queue/queue";
 import type * as ObsLogger from "@/lib/agent-engine/obs/logger";
@@ -183,7 +183,7 @@ beforeAll(async () => {
   m = {
     createInboundTurnHandler: (await import("@/lib/agent-engine/agent/inbound-turn"))
       .createInboundTurnHandler,
-    regua: await import("@/lib/agent-engine/agent/turno-ja-respondido"),
+    regua: await import("@/lib/agent-engine/agent/turn-ja-answered"),
     queue: await import("@/lib/agent-engine/queue/queue"),
     createLogger: (await import("@/lib/agent-engine/obs/logger")).createLogger,
     createFakeRegistry: (await import("@/lib/agent-engine/edge/llm/providers")).createFakeRegistry,

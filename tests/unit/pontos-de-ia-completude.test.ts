@@ -9,12 +9,12 @@ import {
   CUSTOMER_REQUESTS,
   jevCallLabel,
   URGENCY_SIGNAL,
-} from "@/lib/ai/decision/tarefas";
+} from "@/lib/ai/decision/tasks";
 import {
   AI_POINTS,
   pointsByRole,
   type AiPoint,
-} from "@/lib/ai/points/registro";
+} from "@/lib/ai/points/record";
 
 import { sourceFiles, REPO_ROOT } from "./helpers/varrer-codigo";
 

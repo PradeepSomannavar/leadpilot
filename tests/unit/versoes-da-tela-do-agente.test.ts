@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chooseDisplayVersions } from "@/lib/ai/agents/versoes-da-tela";
+import { chooseDisplayVersions } from "@/lib/ai/agents/screen-versions";
 
 const v = (version_number: number, status: string) => ({
   id: `v${version_number}`,

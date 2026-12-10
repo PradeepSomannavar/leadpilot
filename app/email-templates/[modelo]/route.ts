@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { outputBranding } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/exit";
 import { installationLanguage } from "@/lib/email/idioma-do-email";
 import {
   ACCESS_TEMPLATES,

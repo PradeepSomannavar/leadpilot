@@ -6,7 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ApiErrorCode } from "@/lib/api/errors";
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
-import { beginServiceAtOrigin } from "@/lib/customer-service/origem";
+import { beginServiceAtOrigin } from "@/lib/customer-service/source";
 
 import { campaignBubbles, sendInBubbles, pauseBetweenBubbles } from "./baloes";
 import { validLegalBasis, exclusionReason, optedOutOfMarketing } from "./elegibilidade";

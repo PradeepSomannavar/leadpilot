@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { detectInternalLeak } from "@/lib/agent-engine/guardrails/vazamento-interno";
+import { detectInternalLeak } from "@/lib/agent-engine/guardrails/internal-leak";
 
 describe("port 1 — opaque identifier is form, not word", () => {
   it.each([

@@ -11,7 +11,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
-import { POINT_BY_ID } from "@/lib/ai/points/registro";
+import { POINT_BY_ID } from "@/lib/ai/points/record";
 
 export interface UsageFiltersAgent {
   id: string;

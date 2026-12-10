@@ -45,7 +45,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { ExtractionError, extractFileText } from "@/lib/ai/rag/ingest/documento";
+import { ExtractionError, extractFileText } from "@/lib/ai/rag/ingest/document";
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 

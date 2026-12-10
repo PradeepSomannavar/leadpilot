@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { CORRECTION_STEPS } from "@/lib/agent-engine/agent/turno-mudo";
+import { CORRECTION_STEPS } from "@/lib/agent-engine/agent/turn-muted";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 const shift = read("lib/agent-engine/agent/inbound-turn.ts");

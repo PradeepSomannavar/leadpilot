@@ -5,7 +5,7 @@ import {
   isPresent,
   SIGNAL_INTERVAL_SECONDS,
   PRESENCE_EXPIRY_SECONDS,
-} from "@/lib/customer-service/presenca";
+} from "@/lib/customer-service/presence";
 import { isOnDuty } from "@/lib/routing/eligibility";
 import { canTakeOverNow } from "@/lib/escalation/atendentes";
 

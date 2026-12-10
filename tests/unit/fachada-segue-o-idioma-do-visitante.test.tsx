@@ -16,7 +16,7 @@ vi.mock("@/lib/supabase/server", () => ({
     },
   })),
 }));
-vi.mock("@/lib/branding/saida", () => ({
+vi.mock("@/lib/branding/exit", () => ({
   outputBranding: vi.fn(async () => ({
     nome: "Vendas Turbo", logoUrl: null, accent: "#2f6f4e", accentFg: "#ffffff", origens: { nome: "banco", cor: "banco" },
   })),

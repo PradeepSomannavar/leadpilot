@@ -2,7 +2,7 @@
 
 import { promotionalCostCents } from "@/lib/agent-engine/edge/llm/pricing";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { tierMultiplier } from "@/lib/ai/custo-escalonado";
+import { tierMultiplier } from "@/lib/ai/cost-escalonado";
 
 interface PricingRow {
   model: string;

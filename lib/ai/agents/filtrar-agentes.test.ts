@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { filterAgents } from "./filtrar-agentes";
+import { filterAgents } from "./filter-agents";
 
 const AGENTS = [
   { name: "Atendimento Pós-venda" },

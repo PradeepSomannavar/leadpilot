@@ -2880,7 +2880,7 @@ issue #850 ("App Secret and verify token **on the screen**") with table, action 
     Batch 9 (#893) fell at `logo-moldura-no-tema-escuro` in both attempts, without any
     tag, cache or layout in the diff. The trace showed `POST /api/v1/marca/logo` 200 and the sidebar
     still with the product brand 15 s later — the symptom of a rush that the product itself
-    `lib/branding/instalacao.ts` documents. Re-run on the same SHA: green. **The order is: batch diff ×
+    `lib/branding/installation.ts` documents. Re-run on the same SHA: green. **The order is: batch diff ×
     spec area; fault trace; re-run on the same SHA; and only then complete.** The flashing light turns
     issue with trace (#895), I can't fix it within the batch.
 

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { readSizeLimitedBody } from "./corpo-com-teto";
+import { readSizeLimitedBody } from "./body-with-cap";
 
 const URL_ = "http://localhost/api/v1/qualquer";
 

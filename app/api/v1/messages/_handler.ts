@@ -12,7 +12,7 @@ import { CalendarSkipError, MOTIVO_DO_PULO } from "@/lib/calendar/choice-in-send
 import { assertCalendarEffectSupabase, guardCalendarEffect } from "@/lib/calendar/effect";
 import { JUMP_KEY, jumpSnapshot } from "@/lib/inbox/pulo-da-agenda";
 import { hasSameBoundary, StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
-import { assertServiceBoundarySupabase } from "@/lib/customer-service/origem";
+import { assertServiceBoundarySupabase } from "@/lib/customer-service/source";
 import {
   currentExecutionAgentOperation,
   currentExecutionBoundary,
@@ -23,7 +23,7 @@ import { logger } from "@/lib/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ApiError } from "@/lib/api/types";
-import { decideChannelPreGoLiveViaSupabase } from "@/lib/ai/eligibility/consulta-pre-go-live";
+import { decideChannelPreGoLiveViaSupabase } from "@/lib/ai/eligibility/query-pre-go-live";
 import type { Actor, HandlerCtx } from "@/lib/api/handlers/types";
 import { audit, isServiceRoleConfigured } from "@/lib/audit";
 import { translate } from "@/lib/i18n/dicionario";

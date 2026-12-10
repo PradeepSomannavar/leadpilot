@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { strongPasswordSchema } from "@/lib/auth/schemas";
-import { generateTemporaryPassword, canCreateUserWithPassword } from "@/lib/auth/criar-pessoa-com-senha";
+import { generateTemporaryPassword, canCreateUserWithPassword } from "@/lib/auth/create-person-with-password";
 
 type Admin = Parameters<typeof canCreateUserWithPassword>[1];
 

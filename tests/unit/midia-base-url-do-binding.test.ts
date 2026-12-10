@@ -117,7 +117,7 @@ vi.mock("@/lib/agent-engine/edge/llm/providers", () => ({
   openRouterAttributionHeaders: () => undefined,
 }));
 
-vi.mock("@/lib/ai/points/capacidade-em-vigor", () => ({
+vi.mock("@/lib/ai/points/capability-in-effective", () => ({
   effectiveVision: vi.fn(async () => ({ enxerga: true, sabemos: true })),
 }));
 
@@ -165,7 +165,7 @@ function withTranscriptionInEnv(t: Partial<typeof transcriptionDoEnv> = {}): voi
 }
 
 import { deriveMessageMedia } from "@/workers/media-derive-worker";
-import { forgetInternalDestinations } from "@/lib/automation/destinos-internos-autorizados";
+import { forgetInternalDestinations } from "@/lib/automation/internal-destinations-authorized";
 import { deriveMediaText, type DeriveDeps } from "@/lib/messaging/media/derive";
 import type { Env } from "@/lib/env";
 

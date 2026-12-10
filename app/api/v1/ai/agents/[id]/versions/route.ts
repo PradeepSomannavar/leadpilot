@@ -10,7 +10,7 @@ import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { scopeCode, scopeMessage, validateVersionScope } from "@/lib/ai/agents/escopo";
+import { scopeCode, scopeMessage, validateVersionScope } from "@/lib/ai/agents/scope";
 import { versionCreateSchema } from "@/lib/ai/agents/validation";
 import { readEnvironment } from "@/lib/installation/ambiente";
 import { translate } from "@/lib/i18n/dicionario";

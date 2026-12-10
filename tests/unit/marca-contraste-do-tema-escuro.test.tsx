@@ -12,8 +12,8 @@ vi.mock("@/components/branding/FieldOfTabIcon", () => ({ FaviconField: () => nul
 
 import { BrandingForm } from "@/app/admin/(protected)/marca/_form";
 import { BrandingState } from "@/app/admin/(protected)/marca/_state";
-import { deriveBranding, type ThemeTokens } from "@/lib/branding/contraste";
-import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
+import { deriveBranding, type ThemeTokens } from "@/lib/branding/contrast";
+import { PRODUCT_SCALE } from "@/lib/branding/product-schedule";
 
 afterEach(cleanup);
 

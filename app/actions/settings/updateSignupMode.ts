@@ -5,13 +5,13 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
-import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
+import { requireAdminWriteOrReject } from "@/lib/auth/adminOuRejectionWrite";
 import {
   SIGNUP_MODES,
   saveSignupMode,
   signupMode,
   type SignupMode,
-} from "@/lib/auth/politica-de-cadastro";
+} from "@/lib/auth/registration-policy";
 import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 
 export type UpdateSignupModeResult = { ok: true } | { ok: false; error: string };

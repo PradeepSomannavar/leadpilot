@@ -1,5 +1,5 @@
 
-import { bestForegroundOver } from "@/lib/branding/contraste";
+import { bestForegroundOver } from "@/lib/branding/contrast";
 
 export type LegendItem = {
   readonly rotulo: string;

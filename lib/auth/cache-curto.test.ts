@@ -12,7 +12,7 @@ import {
   cookieSession,
   shortCacheSize,
   SHORT_TTL_MS,
-} from "./cache-curto";
+} from "./short-lived-cache";
 
 const clock = { agora: Date.UTC(2026, 9, 29, 12, 0, 0) };
 
@@ -293,9 +293,9 @@ describe("sessaoDosCookies — cache identity, never authorization", () => {
 describe("invalidation reaches the real reader", () => {
   it("ROUTE invalidation clears PAGE storage (two module instances)", async () => {
     vi.resetModules();
-    const page = await import("./cache-curto");
+    const page = await import("./short-lived-cache");
     vi.resetModules();
-    const route = await import("./cache-curto");
+    const route = await import("./short-lived-cache");
     expect(route).not.toBe(page);
 
     const load = vi.fn(async () => ({ interface: "velha" }));

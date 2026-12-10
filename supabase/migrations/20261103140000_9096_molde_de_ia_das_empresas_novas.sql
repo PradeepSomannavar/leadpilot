@@ -30,7 +30,7 @@
 -- `base_url` (o endereço é do molde), provedor sem chave da instalação — a
 -- lista é de ENTRADA: anthropic, openai, openrouter, a mesma de
 -- `VARIAVEL_DA_CHAVE` em `lib/installation/ambiente.ts` e de
--- `PROVEDORES_DO_MOLDE` em `lib/ai/molde-de-ia.ts` —, credenciais, Jev,
+-- `PROVEDORES_DO_MOLDE` em `lib/ai/ai-template.ts` —, credenciais, Jev,
 -- agentes e base de conhecimento.
 --
 -- Molde apagado: a FK zera a coluna (`on delete set null`) e a próxima empresa

@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { orgHasAutomation } from "@/lib/ai/agents/org-tem-automatico";
+import { orgHasAutomation } from "@/lib/ai/agents/org-automatic-has";
 import { WAIT_ORDER, queueControls } from "@/lib/inbox/comando-da-conversa";
 
 import { loadEligibleAttendants } from "./eligibles";

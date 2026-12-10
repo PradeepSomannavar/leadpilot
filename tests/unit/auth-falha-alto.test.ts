@@ -52,7 +52,7 @@ vi.mock("@/lib/supabase/server", () => ({
 const { loadAuthUser, resolveActiveOrg: resolvesActiveOrg } = await import("@/lib/auth/server");
 
 
-const { clearAll: forgetEverything } = await import("@/lib/auth/cache-curto");
+const { clearAll: forgetEverything } = await import("@/lib/auth/short-lived-cache");
 
 beforeEach(() => {
   forgetEverything();

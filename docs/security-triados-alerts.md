@@ -140,7 +140,7 @@ pontos **e** entrada externa verificada lendo o call site:
 |---|---|---|
 | `lib/ai/anonymize/index.ts:26,59` | ~3.3 s | **The worst.** `anonymize(transcript)` runs on the concatenation of the `messages.body` of the conversation — message body of WhatsApp, with no size ceiling before |
 | `lib/sentry/scrub.ts:56` | ~3,2 s | Indireta (dado de evento Sentry) |
-| `lib/agent-engine/guardrails/vazamento-interno.ts:398` | ~4.5 s | Partial — by LLM exit token; actual ceiling of `max_tokens` **not measured** |
+| `lib/agent-engine/guardrails/internal-leak.ts:398` | ~4.5 s | Partial — by LLM exit token; actual ceiling of `max_tokens` **not measured** |
 | `lib/ai/skills/package.ts:84,85` | ~2.9 s | Authenticated (`requireRole("manager")`), but SKILL.md comes unzipped — zip-bomb of spaces gives large N with small upload |
 | `lib/mcp/auth.ts:72` (the other occurrence, at `app/api/internal/agents/run/route.ts`, left with the route) | ~160ms | **Not authenticated** — is the auth check itself, and `/api/mcp` is a public route. Limited by Node's 16 KB header ceiling, but ~6 req/s saturates a core |
 | `app/api/v1/channels/partner/route.ts:78` | ~166ms | Header `origin`, controlled by the client; behind `adminGate` |

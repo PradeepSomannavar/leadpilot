@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildReviewContext } from "./contexto-da-revisao";
+import { buildReviewContext } from "./review-context";
 
 describe("contexto de elegibilidade do revisor", () => {
   it("conserva quem declarou requisito e pergunta seguinte, sem misturar regra/perfil", () => {

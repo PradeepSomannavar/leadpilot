@@ -4,13 +4,13 @@
 import { revalidatePath } from "next/cache";
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { saveCredential, SUBSCRIPTION_LOGIN_ONLY_MESSAGE } from "@/lib/ai/credentials/guardar";
-import { setOrganizationAiDefault } from "@/lib/ai/points/padrao-da-organizacao";
-import { PROVIDER_IDS } from "@/lib/ai/points/provedores";
+import { saveCredential, SUBSCRIPTION_LOGIN_ONLY_MESSAGE } from "@/lib/ai/credentials/store";
+import { setOrganizationAiDefault } from "@/lib/ai/points/organization-padrao";
+import { PROVIDER_IDS } from "@/lib/ai/points/providers";
 import {
   PROVIDER_DISABLED_MESSAGE,
   isProviderDisabledForInstallation,
-} from "@/lib/ai/points/provedores-oferecidos";
+} from "@/lib/ai/points/providers-offered";
 import { requireOnboardingCtx, OnboardingError } from "./_shared";
 
 export type KeyResult =
