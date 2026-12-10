@@ -395,7 +395,20 @@ patches accordingly; do not apply the older path-only versions.
     match `baseline-index.json`: seven email-language assertions and
     the Windows address-book path comparison. Do not call the full
     suite green; it has not run for this ticket yet.
-- Next: chunk 034 (250 file moves across escalation, event-log,
-  extensions, external-db, finance, followup, inbox, leads and others).
-  Scan full paths, bare filenames and source-reading regexes after the
-  moves; preserve runtime strings.
+- Chunk 034 pushed at `1ea63e00aa` (250 file moves across escalation,
+  event-log, extensions, external-db, finance, followup, inbox, leads
+  and others). Latest typecheck exit 0; targeted unit tests 156/156
+  across 12 files pass. All destinations verified.
+  - Preservation: 1,363 changed code files, zero non-literal changes.
+    Raw audit exit 1 is a reviewed false positive: a test title starts
+    with `/legal` and embeds `lib/legal/operator.ts` instead of
+    `operador.ts`. `/legal` itself and all external URLs are unchanged.
+    The raw flagged-file evidence remains recorded; the ledger
+    records both raw exit 1 and reviewed acceptance exit 0.
+  - Repairs cover caller/reader/random-id maps, followup scheduling
+    filename keys, split source-reading paths, import regexes and a
+    negative import guard. No runtime contract strings translated.
+- Next: chunk 035. Do not rerun chunk 034 dry/apply. Continue in map
+  order, scan full paths/bare filenames/source regexes, then typecheck
+  and preservation review. Full lint/unit/build/shell and relative
+  docs/evidence-link repair remain for the end of W3-02.

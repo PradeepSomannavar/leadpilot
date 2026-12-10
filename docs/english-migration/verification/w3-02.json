@@ -653,6 +653,26 @@
       "physicalDestinationCheck": "All destinations present and old roots absent.",
       "commit": "1d4ca4381f0ebc69e61f22f91cd098b651770ec9",
       "note": "Initial typecheck caught the stale lib/campaigns/rodada.ts key in empresas-paradas-sem-lista-de-ids; repaired it to round.ts. Also repaired caller/reader/random-id/phone-address-book path maps, email template filename, session-name and support-notice source readers, campaign reply split path. Final typecheck exit 0; preservation exit 0 (973 code files, zero non-literal changes, zero URL/route changes); all 250 destinations verified. Targeted unit: 71 passed, 8 failed; all 8 failure titles match baseline-index.json (7 email language assertions and 1 Windows phone-address-book path comparison). No runtime strings or fixtures translated."
+    },
+    {
+      "id": "034",
+      "entries": [
+        2731,
+        2980
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 1988,
+      "physicalPathEdits": 451,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 1363,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 1
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "1ea63e00aac1bd60a640e0112d34a28053a7acc5",
+      "note": "Final typecheck exit 0; 12 targeted files, 156/156 tests pass. Preservation: 1363 changed code files, zero non-literal changes; raw audit exit 1 solely because the test title beginning /legal embeds lib/legal/operator.ts instead of operador.ts. Reviewed exact diff: /legal itself is unchanged and no external URL or route changed. Retained raw audit and flagged-file evidence. Repaired caller/reader/random-id maps, followup scheduling filename keys, split source-reader filenames, delete-of-graph/country-profile import regexes, and automatic-entry-in-pipeline negative guard. Runtime contract strings and fixtures unchanged. Full lint/unit/build/shell deferred to W3-02 end."
     }
   ],
   "driverRegressionTests": {
@@ -660,7 +680,7 @@
     "failed": 0
   },
   "driverLint": "Repository ESLint ignores these tool files; warnings disclosed, not counted as a lint pass.",
-  "nextChunk": 34,
+  "nextChunk": 35,
   "skillIdAuthorization": "User explicitly selected 'Rename IDs too (Recommended)' on 2026-12-09: migrate corresponding skill invocation IDs and all activation references with folders, regenerate mirrors, and keep loader checks strict.",
   "finalGates": "Lint, full unit, build and packaging shell gate deferred until ordered moves finish; no completed broad test suite repeated. Docker Linux engine currently unavailable; four changed shell files passed syntax parsing only.",
   "evidence": "Ignored test-results/english-migration/w3-02 contains chunk manifests, per-stage exits and raw logs.",
