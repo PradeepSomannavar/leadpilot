@@ -42,7 +42,7 @@
       "tests_failed": 2,
       "documentary_fix": "Índice com caminho completo e finalidade de cada captura, preservando os limites das tentativas antigas.",
       "directed_verification": {
-        "command": "pnpm exec vitest run tests/unit/evidencia-citada.test.ts --maxWorkers=1",
+        "command": "pnpm exec vitest run tests/unit/evidence-referenced.test.ts --maxWorkers=1",
         "before": {"exit_code": 1, "passed": 68, "failed": 2},
         "after": {"exit_code": 0, "passed": 70, "failed": 0},
         "tests_or_allowlists_modified": false

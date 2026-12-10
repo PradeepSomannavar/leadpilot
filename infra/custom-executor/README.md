@@ -112,4 +112,4 @@ sudo bash /opt/deskcomm-executor/instalar.sh atualizar    # reconstrói a imagem
 systemctl list-timers deskcomm-executor-atualizar.timer   # próxima atualização automática
 ```
 
-Watched by `tests/unit/executor-proprio-so-roda-o-que-e-nosso.test.ts`.
+Watched by `tests/unit/custom-executor-only-runs-the-that-and-our.test.ts`.

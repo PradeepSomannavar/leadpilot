@@ -374,7 +374,7 @@ or a provider **is not reached by this lint** — the lint scans the repo, not t
 third party package. The doctrine would have a hole with the same radius as the window.
 4. **Where the loop would close.** There is a chain of exit guards —
 `lib/agent-engine/guardrails/before-send.ts`, with `internalVocabularyGate` and the
-leakage measured at `tests/unit/gate-vazamento-interno.test.ts`. **INFERRED:** this chain
+leakage measured at `tests/unit/gate-internal-leak.test.ts`. **INFERRED:** this chain
 evaluates the OUTPUT TEXT, not the source of the instruction; she would catch vocabulary leak
 internal caused by a malicious package, but I wouldn't pick up a package that only changes the *tone* or
 *suppresses the lineup*. A package with instructions needs its own loopback

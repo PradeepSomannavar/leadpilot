@@ -8,9 +8,9 @@ const THIS_FILE = "tests/unit/teste-nao-fixa-fragmento-de-release.test.ts";
 const QUOTE_FRAGMENT = /\.changes(?:\/|["'`]\s*,\s*["'`])[\w.-]+\.md\b/;
 
 const ALLOWED: Record<string, string> = {
-  "tests/unit/guarda-da-release-confere-identidade.test.ts":
+  "tests/unit/release-verifies-identity-guard.test.ts":
     "cria e apaga fragmentos num repositório git TEMPORÁRIO (mkdtemp) para exercitar a guarda da release",
-  "tests/unit/guarda-da-release-reconhece-o-corte.test.ts":
+  "tests/unit/guard-of-release-recognizes-the-cutoff.test.ts":
     "cria e apaga fragmentos num repositório git TEMPORÁRIO (mkdtemp) para exercitar o reconhecimento do corte",
   "tests/unit/pr-alcanca-o-e2e.test.ts":
     "o nome é só uma string numa lista de caminhos alterados, entrada da função pura que decide o e2e",

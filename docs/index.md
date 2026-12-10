@@ -177,7 +177,7 @@ by [`handoffs/README.md`](handoffs/README.md) — closed or not. Until
 September 2026 was worth "epic **alive** keeps HANDOFF at **root**", and the rule
 did not hold: 12 files accumulated in the root and four carried identifier
 production in a public repository (#638). The gate that prevents the return is
-`tests/unit/handoff-na-raiz-nao-volta.test.ts`.
+`tests/unit/handoff-in-root-not-return.test.ts`.
 
 - [`handoffs/`](handoffs/) — **the entire** handoff file, with the index and convention in [`handoffs/README.md`](handoffs/README.md). How many: `git ls-files 'docs/handoffs/HANDOFF*.md' | wc -l` (20 on 2026-09-26), plus briefing, contract and `waves/`
 - [`stories/`](stories/) — epics and stories (`epics/MASTER.md` = plan per epic/wave)

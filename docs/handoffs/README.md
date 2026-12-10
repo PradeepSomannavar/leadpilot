@@ -17,7 +17,7 @@ epic closed at the root becomes product documentation without review — the roo
 directory that the world reads first.
 
 The gate that prevents the return is
-[`tests/unit/handoff-na-raiz-nao-volta.test.ts`](../../tests/unit/handoff-na-raiz-nao-volta.test.ts):
+[`tests/unit/handoff-in-root-not-return.test.ts`](../../tests/unit/handoff-in-root-not-return.test.ts):
 it fails `HANDOFF*` in the root **and** fails production identifier in the
 files in this folder. Being in this folder does not make the file safe — the contents
 continues to be read.

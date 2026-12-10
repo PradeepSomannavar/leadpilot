@@ -76,7 +76,7 @@ const QUARENTENA = new Set([
   "tests/e2e/capabilities-agent.spec.ts",
   "tests/e2e/organization-currency.spec.ts",
 
-  "tests/unit/evidencia-no-caminho-versionado.test.ts",
+  "tests/unit/evidence-in-path-versionado.test.ts",
   "docs/testing/user-journey-map.md",
   "docs/interface-by-link.md",
   "triage/TRIAGE.md",
@@ -110,7 +110,7 @@ describe("the visual evidence goes to the path that git delivers", () => {
   });
 
   it("the scan sees the path where he is — otherwise silence is worthless", () => {
-    expect(filesWithMention()).toContain("tests/unit/evidencia-no-caminho-versionado.test.ts");
+    expect(filesWithMention()).toContain("tests/unit/evidence-in-path-versionado.test.ts");
   });
 
   it("no surface of doctrine or writing points to the ignored path", () => {

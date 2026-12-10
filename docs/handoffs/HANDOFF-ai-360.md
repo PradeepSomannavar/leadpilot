@@ -492,7 +492,7 @@ E2E             → 1 passed (tests/e2e/escalation-cycle.spec.ts)
 ```
 
 New tests (110 assertions in the 4 wave files):
-`tests/unit/escalacao-retomada.test.ts` (14),
+`tests/unit/escalation-resume.test.ts` (14),
 `tests/unit/mcp-escalacao-tools.test.ts` (20),
 `tests/unit/attendants-availability-route.test.ts` (4),
 `tests/invariants/escalation-human-cycle.test.ts` (16),
@@ -1391,7 +1391,7 @@ and wrong reason in the repo is worse than missing reason — the next person to
 
 ### The fourth gate, and what it revealed about my own measurement
 
-`tests/unit/evidencia-citada.test.ts` recusou o HANDOFF por citar capturas em
+`tests/unit/evidence-referenced.test.ts` recusou o HANDOFF por citar capturas em
 `.superpowers/evidence/`, which is a work folder and does not go into `git ls-files`. In a project
 open, evidence cited and not delivered is an unsupported statement for those who clone. The three captures
 went to `evidence/ai-360-w4/` (versioned) and **the spec started writing directly there** — delete

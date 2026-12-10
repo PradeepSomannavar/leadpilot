@@ -23,7 +23,7 @@
 --   toda instalação existente, e reescrever migration aplicada é proibido).
 --
 -- Nada mais muda: a lista continua idêntica à da 9212, com este tipo só.
--- `tests/unit/evento-de-fato-nao-fica-pendente.test.ts` é quem cobra o par
+-- `tests/unit/event-of-fact-not-stays-pending.test.ts` é quem cobra o par
 -- (tipo com consumidor NÃO pode estar na lista) e a igualdade com o baseline;
 -- `tests/invariants/lead-updated-triggers-automation.test.ts` prova o caminho
 -- inteiro contra Postgres: a edição emite, a linha NASCE `pending`, o dreno a

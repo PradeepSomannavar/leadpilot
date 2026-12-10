@@ -279,7 +279,7 @@ evidence lives in `evidence/` (85, counting subfolders), `docs/evidence/` (18), 
 `loop/checkpoints/evidence/` (13) — **116** no total.
 Since #638 no HANDOFF is at the root: `git ls-files "HANDOFF*.md" | wc -l` returns 0,
 and they all live in `docs/handoffs/`, with an index at `docs/handoffs/README.md`. A test
-(`tests/unit/handoff-na-raiz-nao-volta.test.ts`) reprova a volta.
+(`tests/unit/handoff-in-root-not-return.test.ts`) reprova a volta.
 
 ### 4.9 State divergences in HANDOFFs 🟡
 

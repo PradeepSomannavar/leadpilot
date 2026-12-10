@@ -62,7 +62,7 @@ The call-site contract is measured in testing, not in prose:
 `app/app/ai/followups/[id]/_components/PublishBar.test.tsx` fixes that nothing is deleted before
 confirmation, that cancel does not delete, that confirm deletes once, and that the dialog names the
 target according to selection. On the canvas side,
-`tests/unit/followup-excluir-no-leva-as-arestas.test.ts` guarantees that deleting the node continues to take
+`tests/unit/followup-delete-in-carries-the-edges.test.ts` guarantees that deleting the node continues to take
 the edges connected — the phrase that confirmation promises.
 
 There is no scanning gate: the rule applies to the review of whoever adds the next button

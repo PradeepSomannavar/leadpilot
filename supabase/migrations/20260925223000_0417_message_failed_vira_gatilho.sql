@@ -19,7 +19,7 @@
 --   "a regra aparece na tela, o operador salva, o evento acontece e nada roda".
 --
 -- Nada mais muda: a lista continua idêntica à da 0239, com este tipo só.
--- `tests/unit/evento-de-fato-nao-fica-pendente.test.ts` é quem cobra o par
+-- `tests/unit/event-of-fact-not-stays-pending.test.ts` é quem cobra o par
 -- (tipo com consumidor NÃO pode estar na lista), e ele lê a ÚLTIMA definição —
 -- esta — porque é ela que o banco usa.
 create or replace function public.fn_event_log_e_registro(p_event_type text)

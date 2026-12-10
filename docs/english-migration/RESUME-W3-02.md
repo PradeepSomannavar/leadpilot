@@ -522,8 +522,13 @@ patches accordingly; do not apply the older path-only versions.
   scan found nonblocking prose/diagnostic citations only. Typecheck
   and preservation exit 0: nine changed code files, zero non-literal
   or URL/route changes. No test suites run.
-- Next: chunk 047.
-- Five path-move chunks remain to accept (047–051), followed by
+- Chunk 047 accepted: 250 unit-test filename moves verified. Repaired
+  two filename exemption keys in the release-fragment guard test;
+  static scan is clean afterward. Typecheck/preservation exit 0:
+  seven changed code files, zero non-literal or URL/route changes.
+  No test suites run.
+- Next: chunk 048.
+- Four path-move chunks remain to accept (048–051), followed by
   final link cleanup and the W3-02 full verification gate.
 - The batch helper supports `W3_REVIEW_BEFORE_COMMIT=1`:
   it pauses after typecheck/audit/destination verification so reference

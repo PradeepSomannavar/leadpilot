@@ -113,7 +113,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     .insert({
       organization_id: organizationId,
       event_type: "ai_agent.published",
-      // NOT NULL with no default — see `tests/unit/evento-de-publicacao-tem-dono.test.ts`.
+      // NOT NULL with no default — see `tests/unit/publication-has-owner-event.test.ts`.
       entity_kind: "ai_agent",
       payload: {
         agent_id: result.agent_id,

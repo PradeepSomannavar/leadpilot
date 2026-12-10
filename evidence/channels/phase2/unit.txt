@@ -5,12 +5,12 @@
 
  RUN  v4.1.10 /Users/rafaelmelgaco/DeskcommCRM-canais
 
- ❯ tests/unit/evidencia-citada.test.ts (30 tests | 1 failed) 1885ms
+ ❯ tests/unit/evidence-referenced.test.ts (30 tests | 1 failed) 1885ms
      × docs/growth/lp-prompts-images.md não cita imagem fora do versionamento 85ms
 
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
 
- FAIL  tests/unit/evidencia-citada.test.ts > evidência citada > docs/growth/lp-prompts-images.md não cita imagem fora do versionamento
+ FAIL  tests/unit/evidence-referenced.test.ts > evidência citada > docs/growth/lp-prompts-images.md não cita imagem fora do versionamento
 AssertionError: docs/growth/lp-prompts-images.md aponta para arquivo que não está em git ls-files — quem clonar acha o vazio:
   docs/growth/mesa-01-a-tampo.png
   docs/growth/mesa-01-b-trilhas.png
@@ -42,7 +42,7 @@ AssertionError: docs/growth/lp-prompts-images.md aponta para arquivo que não es
 +   "docs/growth/cena-07-followup.png",
 + ]
 
- ❯ tests/unit/evidencia-citada.test.ts:268:9
+ ❯ tests/unit/evidence-referenced.test.ts:268:9
     266|         `${doc} aponta para arquivo que não está em git ls-files — que…
     267|           mortas.map((m) => `  ${m}`).join("\n"),
     268|       ).toEqual([]);

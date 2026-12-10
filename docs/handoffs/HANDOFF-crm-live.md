@@ -3022,7 +3022,7 @@ remedir — **templates and globs**: `evidence/wave-<n>-<cenario>.png` and `.../
 **default**, not a file.
 
 **Fixed with empty quarantine:** list lives at `LEGADO`, at
-`tests/unit/evidencia-citada.test.ts` — **and it is not copied here on purpose.**
+`tests/unit/evidence-referenced.test.ts` — **and it is not copied here on purpose.**
 
 The number was once 15, then 9, then 8, and changed with each tightening of the extractor. Three times the same
 bit mechanism: measure, write the number on the document, tighten the instrument, and the document
@@ -3034,7 +3034,7 @@ stay behind — **with the authority that document has.**
 > when someone looked.
 
 No items are from this delivery. To find out how many there are now:
-`npx vitest run tests/unit/evidencia-citada.test.ts`.
+`npx vitest run tests/unit/evidence-referenced.test.ts`.
 
 #### And quarantine gained the missing protection against decay: the REVERSE
 

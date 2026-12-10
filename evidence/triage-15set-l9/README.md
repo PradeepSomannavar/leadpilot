@@ -206,7 +206,7 @@ step none (`enroll.ts`). The demonstration now has just this:
 - the graph gained the "Wait for response" node (`match_reply`): the engine only writes
   `waiting_reply` in a node that waits for the client, then in a flow that ends in the message
   "Waiting for response" is an unreachable state;
-- `tests/unit/followups-de-demonstracao-sao-possiveis.test.ts` reenacts each track with
+- `tests/unit/demo-are-possible-followups.test.ts` reenacts each track with
   `runFollowupTick`, `completeTurnForEnrollment` and `applyReactivityEvent` on a bench
   in memory and requires the same steps and the same final state; checks that all code is
   literal of a module that inserts into `followup_enrollment_events` (found in the code) and

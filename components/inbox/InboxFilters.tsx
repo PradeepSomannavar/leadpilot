@@ -266,8 +266,8 @@ export function InboxFilters({ value, onChange, filas: queuesOfOrganization }: P
    * impede a desmontagem. Ele não força abertura nenhuma — só não destrói o que
    * já está aberto.
    *
-   * Medido em `tests/unit/inbox-filtro-de-tag-tres-estados.test.tsx` e
-   * `tests/unit/inbox-filtro-de-tag-nao-desmonta.test.tsx`.
+   * Medido em `tests/unit/inbox-filter-of-tag-three-states.test.tsx` e
+   * `tests/unit/inbox-filter-of-tag-not-desmonta.test.tsx`.
    */
   const [lastVocabulary, setLastVocabulary] = useState<string[]>([]);
   if (tagVocabulary != null && tagVocabulary.length > 0 && tagVocabulary !== lastVocabulary) {

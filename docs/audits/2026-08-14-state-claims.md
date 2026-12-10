@@ -3115,7 +3115,7 @@ nenhuma issue com WAHA/resíduo/pin no título; as 5 issues criadas desde 2026-0
 
 **Suggestion:** It remains unrepaired because the decision is made by the operator. **There is no open issue on this** — whoever decides opens one first, with the two options (rewrite `WAHA_IMAGE` in `.env` legacy × leave as is) and the measured cost of each one, and replace this sentence with its number.
 
-**Becomes test:** tests/unit/evidencia-citada.test.ts (same template): scan `docs/**/*.md` for references to issue without number ("a issue do …", "na issue de …") and fail — pointer without nameable target is not a pointer.
+**Becomes test:** tests/unit/evidence-referenced.test.ts (same template): scan `docs/**/*.md` for references to issue without number ("a issue do …", "na issue de …") and fail — pointer without nameable target is not a pointer.
 
 ### L460 · FRAGIL · gravidade media · sobre-o-codigo
 
@@ -5051,7 +5051,7 @@ baseline.sql:2544:CREATE INDEX "lgpd_requests_emergency_idx" ON "public"."lgpd_r
 > Evidence: [happy path]\(passo4-inbox-demandas.png\) · [under failure]\(passo4-inbox-demandas-falha.png\).
 
 ```bash
-python3 checklinks.py  (resolve todo link markdown relativo de `git ls-files '*.md'` contra o diretorio do arquivo); find . -name passo4-inbox-demandas.png; sed -n '188p' tests/unit/evidencia-citada.test.ts
+python3 checklinks.py  (resolve todo link markdown relativo de `git ls-files '*.md'` contra o diretorio do arquivo); find . -name passo4-inbox-demandas.png; sed -n '188p' tests/unit/evidence-referenced.test.ts
 ```
 
 ```
@@ -5059,8 +5059,8 @@ docs/handoffs/HANDOFF-atrito-index.md:571,572,637,638,731,732,918  ->  7 links .
 resolvem para docs/handoffs/<nome>.png  ->  NAO EXISTEM
 os arquivos existem em ./evidence/<nome>.png
 --- guarda ---
-tests/unit/evidencia-citada.test.ts:188:  if (!limpa.includes("/")) return path.posix.join(base, limpa);   // base = "evidence"
+tests/unit/evidence-referenced.test.ts:188:  if (!limpa.includes("/")) return path.posix.join(base, limpa);   // base = "evidence"
 --- varredura completa: 18 links relativos quebrados no repo ---
 ```
 
-**Suggestion:** Guard's blind spot, not absence of guard: tests/unit/evidencia-citada.test.ts resolves name without slash as evidence/<nome> and therefore considers the 7 links valid. It proves that the FILE exists, never that the LINK resolves. Rendered in GitHub, each points to docs/handoffs/<nome>.png and gives 404 to anyone who clicks on 'Evidence'. Total scan across the entire repo: 18 broken relative links — 2 are false positives MY (docs/handoffs/BRIEFING-crm-live.md:1293 and HANDOFF-crm-vivo.md:3019 use the word 'path' as a placeholder when EXPLAINING link syntax), 7 are these, 8 are .md inside evidence/ which write the path from the root of the repo already being in evidence/ (the targets exist; the resolution is what makes the mistake), and 1 is absence real: evidence/ai-360-w4/measurement-leak/REPORT.md:126 a
+**Suggestion:** Guard's blind spot, not absence of guard: tests/unit/evidence-referenced.test.ts resolves name without slash as evidence/<nome> and therefore considers the 7 links valid. It proves that the FILE exists, never that the LINK resolves. Rendered in GitHub, each points to docs/handoffs/<nome>.png and gives 404 to anyone who clicks on 'Evidence'. Total scan across the entire repo: 18 broken relative links — 2 are false positives MY (docs/handoffs/BRIEFING-crm-live.md:1293 and HANDOFF-crm-vivo.md:3019 use the word 'path' as a placeholder when EXPLAINING link syntax), 7 are these, 8 are .md inside evidence/ which write the path from the root of the repo already being in evidence/ (the targets exist; the resolution is what makes the mistake), and 1 is absence real: evidence/ai-360-w4/measurement-leak/REPORT.md:126 a

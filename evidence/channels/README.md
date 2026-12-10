@@ -8,7 +8,7 @@ Index of artifacts from branch `feat/canais-oficial`. Plan:
 `.superpowers/evidence/`, which `.gitignore` ignores (lines 84 and 92) — the proof existed
 on the disk of a single machine, and no clone received it. `evidence/` in the root is the convention
 version of the repo (this is where the CRM Vivo waves record), and it keeps
-`tests/unit/evidencia-citada.test.ts` only knows how to charge file citations that `git`
+`tests/unit/evidence-referenced.test.ts` only knows how to charge file citations that `git`
 delivery. Proof outside `git` is an affirmation, not support.
 
 ---

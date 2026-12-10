@@ -215,7 +215,7 @@ acelera a fila.
 The indentation count is a pure and tested function (`lib/agent-engine/queue/backoff.ts`):
 with an empty queue, the wait **doubles** on each pass (2 s, 4 s, 8 s, 16 s, 32 s, ceiling)
 and returns to the floor **in the first pass with work** — the floor is the maximum delay
-that a new job pays, and that's what `tests/unit/fila-recuo-simulado.test.ts` proves
+that a new job pays, and that's what `tests/unit/queue-backoff-mock.test.ts` proves
 with dubbed clock.
 
 After editing `.env`:

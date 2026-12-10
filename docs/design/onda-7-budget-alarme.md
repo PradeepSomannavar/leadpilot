@@ -213,7 +213,7 @@ copied inline in all, in 3 syntactic variants. The env vars are
 
 `ai.budget_warning`, `ai.budget_throttled` and `ai.budget_reset` **do not have any
 reader** outside `scripts/qa-wave-11.ts`. This does *not* fail the gate:
-`tests/unit/evento-comando-tem-consumidor.test.ts:20-30` only requires consumer to
+`tests/unit/event-command-has-consumer.test.ts:20-30` only requires consumer to
 the `*_requested` family (commands); these are facts. But by the doctrine of the System
 Alive (invariant 3), a fact that no one reads and that doesn't reach the screen is dead stock —
 treated in the drawing.
@@ -544,7 +544,7 @@ by `getBudgetStatus` (`lib/ai/budget/check.ts:64`) → rendered by
 
 **3. What registration do I issue?**
 `event_log`: `ai.budget_warning` e `ai.budget_recovered` (fatos — isentos do gate
-from `tests/unit/evento-comando-tem-consumidor.test.ts:20-30`, which only charges
+from `tests/unit/event-command-has-consumer.test.ts:20-30`, which only charges
 consumer of `*_requested`). `logger.warn`/`logger.error` with `requestId`, in
 default to `risk-watcher/route.ts:102-106`. And the counters on `ok()`'s body
 (c.7), which is what the operator reads in the scheduler log.

@@ -74,7 +74,7 @@ automatically. Other businesses, organizations and reading remain free.
 An effect that has already started may complete late. The registry does not coordinate processes
 distinct or written outside the bridge; a handler that never seats keeps the
 impediment until recovery/restart of the process. There is no automatic retry.
-Regression: `tests/unit/escritas-do-negocio-no-turno.test.ts` reproduces the collision
+Regression: `tests/unit/writes-of-deal-in-turn.test.ts` reproduces the collision
 with native handlers and in-memory adapter, without external database or model.
 
 ### 2.1 Endpoint

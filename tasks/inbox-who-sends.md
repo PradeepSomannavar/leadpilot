@@ -83,7 +83,7 @@ of `messages_select`, and wins case in `gov-5-visibility-scope.test.ts`.
 
 ## Lexicon
 The status word is **"automatic"**, not "IA" — it is already a contract in 4 files and is locked by
-`tests/unit/handoff-por-orcamento.test.ts`, whose NEGATIVE control literally uses "Voltar para a IA"
+`tests/unit/handoff-by-budget.test.ts`, whose NEGATIVE control literally uses "Voltar para a IA"
 like sabotage that must be disapproved. New labels: "Took over the conversation", "Transferred the conversation",
 "Allowed the conversation", "Paused the automatic". No bare verb, none ends in a preposition.
 Every new label passed by `t()` is added to `lib/i18n/dicionario.ts` in the same commit.

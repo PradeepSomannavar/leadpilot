@@ -932,7 +932,7 @@ mutation emits the audit line.
 **Sabotage 2:** return Zod to `min(1).max(100)`. **Forecast: 1 failure** (the case
 30 passaria a 500).
 
-### 4.6 `tests/unit/handoff-por-orcamento.test.ts`
+### 4.6 `tests/unit/handoff-by-budget.test.ts`
 
 **Guard:** `inbound-turn` calls `performHumanHandoff` with the correct triad when capturing
 `LlmBudgetExceededError` and **relaunch**; `workers/agent-worker/main.ts` routes this class to
@@ -1005,7 +1005,7 @@ Regra: response that does not **name the concrete artifact** does not count.
 >  With the ceiling blown, the error came up from the classifier, `performHumanHandoff` NEVER ran, and
 >  the worker canceled the job with the lead in a vacuum. Escort now involves the ENTIRE SHIFT, in
 >  `runAgentTurn` (`lib/agent-engine/agent/inbound-turn.ts`), which is the only point where
->  three kinds of shift pass. Guard: `tests/unit/handoff-por-orcamento.test.ts` counts the
+>  three kinds of shift pass. Guard: `tests/unit/handoff-by-budget.test.ts` counts the
 >  call sites from `executarTurnoDoAgente` (not exported) and checks that the helpers live
 >  INSIDE it — the previous version had `runModelCall(` in the text and had a blind spot
 >  exactly in the defect.
@@ -1027,7 +1027,7 @@ Regra: response that does not **name the concrete artifact** does not count.
 >  called "Auto Resume" — which **doesn't exist**: the actual label, measured in
 >  `components/inbox/ConversationHeader.tsx`, it is **"Return to automatic"**. Guards:
 >  `tests/unit/budget-card-promises.test.tsx` and the label contract block in
->  `tests/unit/handoff-por-orcamento.test.ts` (which READS the component label, never a
+>  `tests/unit/handoff-by-budget.test.ts` (which READS the component label, never a
 >  copy).
 >
 > **The live map (invariant 10) is `docs/architecture/budget-cap.architecture.json`:** 26

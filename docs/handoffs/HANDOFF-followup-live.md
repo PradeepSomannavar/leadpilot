@@ -252,7 +252,7 @@ with the window from 10 to 360 min and the written guidance, which is what the o
 showing the shot at the ceiling, which is what the engine did.
 
 > Quoted here by the path, and not by the folder, because
-> `tests/unit/evidencia-citada.test.ts` rejects versioned images that no
+> `tests/unit/evidence-referenced.test.ts` rejects versioned images that no
 > document names — and it did: the previous sentence pointed only to the directory,
 > which left `verify` red until W2-LANGUAGE came across it.
 >
@@ -602,7 +602,7 @@ fixed later) · `test:unit` **3,578 / 3,580**.
 
 ## 8. Visual evidence—each image, and what it proves
 
-The gate `tests/unit/evidencia-citada.test.ts` disapproves versioned image that document
+The gate `tests/unit/evidence-referenced.test.ts` disapproves versioned image that document
 none names. The rule exists because orphan evidence is indistinguishable: whoever
 When it arrives later, you don't know if it proves something or if it was forgotten.
 

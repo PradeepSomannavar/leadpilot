@@ -364,7 +364,7 @@ export function ConversationHeader({
             "archived"`, o gate de `podeMarcarPessoal`, o `null` que o
             `VideoCallButton` devolve sem servidor) — nada aqui é recalculado
             pela barra, senão a regra viveria em dois lugares e divergiria na
-            primeira mudança. `tests/unit/inbox-barra-enxuta-3003.test.tsx`
+            primeira mudança. `tests/unit/inbox-bar-enxuta-3003.test.tsx`
             falha se uma ação sair da tela sem estar aqui, e falha de novo se
             sair daqui sem estar na tela.
 

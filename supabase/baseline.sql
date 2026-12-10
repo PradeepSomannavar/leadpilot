@@ -25018,7 +25018,7 @@ notify pgrst, 'reload schema';
 --
 -- A lista mora no BANCO porque é o banco que escreve o status: quem emitir um
 -- tipo novo sem consumidor cai em
--- `tests/unit/evento-de-fato-nao-fica-pendente.test.ts`, que lê a lista daqui e
+-- `tests/unit/event-of-fact-not-stays-pending.test.ts`, que lê a lista daqui e
 -- a cobra exaustiva em relação ao que o código emite.
 create or replace function public.fn_event_log_e_registro(p_event_type text)
 returns boolean

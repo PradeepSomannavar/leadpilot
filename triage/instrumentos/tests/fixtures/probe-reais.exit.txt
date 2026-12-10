@@ -29,9 +29,9 @@
 #988  reportados=5/5 concluídos=5/5  VERMELHO · MERGEABLE/BLOCKED · head 4e020d760
    obrigatórios vermelhos: verify  [4e020d760]
    verify                 = FAILURE   → classe=real  [4e020d760]
-                            o arquivo que falhou está no diff: tests/unit/funil-arquivado-caminho-de-volta.test.ts
-                            falha fora dos testes: tests/unit/funil-arquivado-caminho-de-volta.test.ts(68,17): error TS2339: Property 'arquivados' does not exist on type '{ pipelines: { id: s
-                            tests/unit/funil-arquivado-caminho-de-volta.test.ts ESTÁ no diff deste PR
+                            o arquivo que falhou está no diff: tests/unit/archived-pipeline-return-path.test.ts
+                            falha fora dos testes: tests/unit/archived-pipeline-return-path.test.ts(68,17): error TS2339: Property 'arquivados' does not exist on type '{ pipelines: { id: s
+                            tests/unit/archived-pipeline-return-path.test.ts ESTÁ no diff deste PR
    régua: branch protection · controle: main d86fcea95: checks=14 runs=6
 #796  reportados=5/5 concluídos=5/5  VERMELHO · CONFLICTING/DIRTY · head 5130f95c2
    obrigatórios vermelhos: invariants  [5130f95c2]

@@ -71,9 +71,9 @@ guarantee; disarming is. Frozen at `tests/unit/notice-on-lead.test.ts`.
 - Sabotage (reverse order) → **4 of 8 reds**, including
   `expected [] to have a length of 1` — the original defect reproduced.
 - `tests/unit/notice-on-lead.test.ts` 14/14; sabotaged (collapse variants) → red.
-- `tests/unit/handoff-avisa-o-lead.test.ts` 11/11 (AST scan of the 2 engines);
+- `tests/unit/handoff-notifies-the-lead.test.ts` 11/11 (AST scan of the 2 engines);
   3 different sabotages → 3 reds.
-- `tests/unit/handoff-por-orcamento.test.ts` 24/24 (3 new cases).
+- `tests/unit/handoff-by-budget.test.ts` 24/24 (3 new cases).
 - `pnpm typecheck` 0, `pnpm lint:channels` ok.
 
 ## The release cutoff — the work does NOT end at the merge

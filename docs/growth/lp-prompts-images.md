@@ -11,7 +11,7 @@
 > does not appear on purpose — not even here in the explanation.
 > None of these images exist in the repository yet — this document is the specification
 > to generate them. Written with the length, they would be read as evidence already delivered by the
-> guard `tests/unit/evidencia-citada.test.ts`, which charges: quoted image is versioned image.
+> guard `tests/unit/evidence-referenced.test.ts`, which charges: quoted image is versioned image.
 
 
 1. Open **a** new conversation on ChatGPT and paste the **Style Block** below as the first message, alone.

@@ -1164,7 +1164,7 @@
   "supabase/migrations/20260916220000_0263_google_ads_conversao.sql",
   "supabase/migrations/MANIFEST.md",
   "tests/unit/ad-conversions.test.ts",
-  "tests/unit/google-ads-conversoes.test.ts"
+  "tests/unit/google-ads-conversions.test.ts"
  ],
  "pr:1056": {
   "author": {
@@ -1602,7 +1602,7 @@
  ],
  "job_log:104822364542": "##[error]tests/unit/funil-arquivado-caminho-de-volta.test.ts(68,17): error TS2339: Property 'arquivados' does not exist on type '{ pipelines: { id: string; name: string; slug: string; description: string | null; position: number; is_default: boolean; is_client_pipeline: boolean; }[]; }'.\n##[error]tests/unit/funil-arquivado-caminho-de-volta.test.ts(68,33): error TS7006: Parameter 'p' implicitly has an 'any' type.\n##[error]tests/unit/funil-arquivado-caminho-de-volta.test.ts(69,17): error TS2339: Property 'arquivados' does not exist on type '{ pipelines: { id: string; name: string; slug: string; description: string | null; position: number; is_default: boolean; is_client_pipeline: boolean; }[]; }'.\n##[error]Process completed with exit code 2.",
  "arquivos:988": [
-  "tests/unit/funil-arquivado-caminho-de-volta.test.ts"
+  "tests/unit/archived-pipeline-return-path.test.ts"
  ],
  "pr:796": {
   "author": {

@@ -184,7 +184,7 @@ security — and relaxing your guard is.
 - **Image that the park installs is never built on our machine.** `build-and-push` and
 `promover-stable` are at `ubuntu-latest`; jobs `*-sobe` only go to the machine in PR.
 
-Watched by `tests/unit/executor-proprio-so-roda-o-que-e-nosso.test.ts`. Emergency button:
+Watched by `tests/unit/custom-executor-only-runs-the-that-and-our.test.ts`. Emergency button:
 delete the variable `EXECUTOR_PROPRIO` — new jobs are immediately returned to GitHub. **The merge queue
 (merge queue) from GitHub is not available** in this repository (personal account; measured on 09/18/2026:
 the rule is rejected with 422 and a common rule in the same format is accepted) — batch integration of the
