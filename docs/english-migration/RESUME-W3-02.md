@@ -564,8 +564,10 @@ patches accordingly; do not apply the older path-only versions.
     all in ignored local migration helpers, none in tracked source.
     No repository lint configuration was changed.
   - Standard shell run reached update-guard and stopped on two Unix
-    permission-600 assertions. Baseline update-guard comparison is
-    running in an isolated archived-source fixture; the other 61
+    permission-600 assertions. Isolated archived-source baseline
+    `cb207580735c481bc522f29a549f524424799e65` reproduced both exact
+    failures (exit 1): these are pre-existing in this Windows environment.
+    Baseline log: `final-shell-baseline-update-guard.log`. The other 61
     commands run independently with per-file exit records in
     `final-shell-remaining.json`. Do not call the whole suite passed.
     Await completion notifications; do

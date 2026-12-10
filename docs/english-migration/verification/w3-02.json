@@ -1038,7 +1038,7 @@
     "unit": "running, full suite with two workers and saved JSON results",
     "build": "standard Turbopack build failed on existing external node_modules junction",
     "webpack": "running fallback; not a successful standard-build claim",
-    "shell": "standard fail-fast run exit 1 on two update-guard permission-600 assertions; baseline comparison and remaining 61 shell commands running independently after test-only python3 launcher",
+    "shell": "standard fail-fast run exit 1 on two update-guard permission-600 assertions; isolated baseline cb207580735c481bc522f29a549f524424799e65 reproduced both identical failures, exit 1. Remaining 61 shell commands running independently after test-only python3 launcher",
     "e2eAndDatabase": "not run in this file-move phase"
   },
   "evidence": "Ignored test-results/english-migration/w3-02 contains chunk manifests, per-stage exits and raw logs.",
