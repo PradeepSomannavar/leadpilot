@@ -1050,7 +1050,11 @@
     "driverAndReferenceTests": "13 passed, zero failed",
     "targetedLint": "pass with --no-ignore on new migration test",
     "hookShellSyntax": "pass for both repaired dispatchers",
-    "affectedShellReruns": "running"
+    "affectedShellReruns": {
+      "mergeAutoCommit": "pass, 19/19 cases; previously 8 failed",
+      "hooksDoNotFlagMain": "54/58 passed; previously 38/58. Four remaining failures correspond to missing jq in protected-path/feature validation; baseline comparison pending",
+      "contributor": "111/112 passed; same maintainer-silence assertion remains failing. Missing notify-identity executable errors eliminated; baseline comparison pending"
+    }
   },
   "readiness": "All 51 move chunks complete. Final verification pending; not a W3-02 acceptance or shipping-readiness claim."
 }

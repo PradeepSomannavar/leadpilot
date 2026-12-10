@@ -591,8 +591,13 @@ patches accordingly; do not apply the older path-only versions.
   isolated old snapshots fail exactly 3/3, proving regression coverage.
   Combined driver/reference tests pass 13/13; targeted ESLint with
   --no-ignore and both dispatcher bash syntax checks pass.
-  Affected hook shell reruns are running with `final-hooks-repaired-*`
-  logs and `final-hooks-repaired.json`; do not duplicate them.
+  Affected hook shell reruns completed (`final-hooks-repaired-*` logs):
+  - merge-auto-commit: 19/19 pass (previously eight failures).
+  - hooks-do-not-flag-main: 54/58 pass (previously 38/58); remaining
+    four cases require missing jq (guard-protected-paths and
+    validate-features). Baseline comparison remains pending.
+  - contributor: 111/112 pass, maintainer-silence still fails; missing
+    notify-identity executable errors are eliminated. Baseline pending.
 - Agent quota was exhausted; do not assume parallel subagent reports
   completed. Static checks can still run in parallel via tools.
 - The batch helper supports `W3_REVIEW_BEFORE_COMMIT=1`:
