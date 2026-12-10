@@ -279,7 +279,7 @@ echo ""
 echo "== O que a skill já documenta =="
 SKILL_DIR="$(dirname "$0")/.."
 MAPA="$SKILL_DIR/references/mapa-da-interface.md"
-FUNC_DIR="$SKILL_DIR/references/funcionalidades"
+FUNC_DIR="$SKILL_DIR/references/features"
 filtra() {
   # reads from standard input, requires all words (logical AND, with or without accent)
   exige_todas

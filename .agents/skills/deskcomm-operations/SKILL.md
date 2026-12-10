@@ -64,7 +64,7 @@ that the file is out of date.
 
 ## Feature map
 
-Details by area are in `references/funcionalidades/` (each file summarizes what is available):
+Details by area are in `references/features/` (each file summarizes what is available):
 - `atendimento.md`: the conversation screen, calendar, radar, and alerts that reach service staff.
 - `crm.md`: pipeline, contacts, companies, tasks, campaigns, products, proposals, and calls.
 - `ia.md`: agents, follow-ups, workflows, routers, knowledge, and supervision.

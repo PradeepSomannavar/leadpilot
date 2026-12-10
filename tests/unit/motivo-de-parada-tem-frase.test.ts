@@ -211,7 +211,7 @@ describe("ratchet tooth: the fixture tests both sides", () => {
   it("GREEN fixture passes: motif with phrase on the map and ending that brings the phrase itself", () => {
     const scan = scanStopReasons({
       raizDoProjeto: ROOT,
-      raizes: [`${ROOT_OF_FIXTURES}/verde`],
+      raizes: [`${ROOT_OF_FIXTURES}/passing`],
     });
     expect(
       scan.arquivosVarridos,
@@ -227,7 +227,7 @@ describe("ratchet tooth: the fixture tests both sides", () => {
   it("RED fixture fails new motif without phrase, with file:line", () => {
     const scan = scanStopReasons({
       raizDoProjeto: ROOT,
-      raizes: [`${ROOT_OF_FIXTURES}/vermelha`],
+      raizes: [`${ROOT_OF_FIXTURES}/failing`],
     });
     const missing = requirePhrases(scan, map, [], ROOT).faltando;
     expect(missing.map((o) => o.motivo).sort()).toEqual([
@@ -235,7 +235,7 @@ describe("ratchet tooth: the fixture tests both sides", () => {
       "outro_motivo_sem_frase",
     ]);
     for (const incident of missing) {
-      expect(incident.arquivo).toBe(`${ROOT_OF_FIXTURES}/vermelha/acao.ts`);
+      expect(incident.arquivo).toBe(`${ROOT_OF_FIXTURES}/failing/acao.ts`);
       expect(incident.linha, "a linha do motivo tem de apontar para o arquivo da fixture").toBeGreaterThan(
         0,
       );
