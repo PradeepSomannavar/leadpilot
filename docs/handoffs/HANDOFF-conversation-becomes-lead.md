@@ -96,7 +96,7 @@ about the origin and would only prove that the screen draws a line that someone 
 | 2 | the timeline says **"Joined at WhatsApp"** |
 | 3 | the second message from the same contact **doesn't** open a second card |
 
-Evidence: [`evidence/spec-17/card-nascido-da-conversa.png`](evidence/spec-17/card-nascido-da-conversa.png).
+Evidence: [`evidence/spec-17/card-nascido-of-the-conversation.png`](evidence/spec-17/card-nascido-of-the-conversation.png).
 Recorded in the CI (`e2e.yml`, part 1) and on the journey map (J4.22–J4.25).
 
 Ambiente: Supabase location (`.env.e2e`, 127.0.0.1:54321) + `next build` + `next start`. **Without

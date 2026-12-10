@@ -1,5 +1,5 @@
 // Prova pela tela: banner fantasma de ligação presa aparece, o cron roda, e ele some.
-// Uso, da raiz do repositório: OWNER_PASSWORD=... node evidence/call-stuck-ringing/prova-ligacao-presa.mjs <outdir>
+// Uso, da raiz do repositório: OWNER_PASSWORD=... node evidence/call-stuck-ringing/evidence-call-stuck.mjs <outdir>
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";

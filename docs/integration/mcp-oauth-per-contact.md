@@ -106,8 +106,8 @@ no action, as a server shared by all agents.
 
 The test on the screen, on a fresh installation against a real MCP server with OAuth:
 
-- `evidence/per-agent-mcp-oauth/01-descoberta-oauth-staging-beyond.png`: the registration with the discovery result (authorization server, automatic registration, revocation, hosts and scopes)
-- `evidence/per-agent-mcp-oauth/02-acesso-na-ficha-do-contato.png`: authorized access on the contact file, with the Revoke button
+- `evidence/per-agent-mcp-oauth/01-discovery-oauth-staging-beyond.png`: the registration with the discovery result (authorization server, automatic registration, revocation, hosts and scopes)
+- `evidence/per-agent-mcp-oauth/02-access-in-record-of-contact.png`: authorized access on the contact file, with the Revoke button
 
 ## For VPS operators
 

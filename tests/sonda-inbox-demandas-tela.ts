@@ -120,7 +120,7 @@ async function main(): Promise<void> {
   const statusFeliz = statusSummary;
   const errorsFeliz = [...errors];
   console.log(JSON.stringify({ ...m, statusSummary: statusFeliz, noBanco: inDatabase, erros: errorsFeliz }, null, 2));
-  await p.screenshot({ path: "evidence/passo4-inbox-demandas.png", fullPage: false });
+  await p.screenshot({ path: "evidence/step4-inbox-requests.png", fullPage: false });
 
   const STEP = "Enviar a segunda via do boleto";
   let statusPatch = 0;
@@ -157,7 +157,7 @@ async function main(): Promise<void> {
     "CICLO:",
     JSON.stringify({ statusPatch, noBancoDepois: inDatabaseAfter, aindaSemPasso: stillWithoutStep, naTelaDepois: inScreenAfter, audit }),
   );
-  await p.screenshot({ path: "evidence/passo4-inbox-proximo-passo.png", fullPage: false });
+  await p.screenshot({ path: "evidence/step4-inbox-next-step.png", fullPage: false });
 
   await p.route("**/crm-summary", (r) =>
     r.fulfill({ status: 500, contentType: "application/json", body: '{"error":{"code":"boom"}}' }),
@@ -176,7 +176,7 @@ async function main(): Promise<void> {
     };
   })()`)) as Record<string, unknown>;
   console.log("SOB FALHA:", JSON.stringify(failure));
-  await p.screenshot({ path: "evidence/passo4-inbox-demandas-falha.png", fullPage: false });
+  await p.screenshot({ path: "evidence/step4-inbox-requests-failure.png", fullPage: false });
 
   await b.close();
   psql(clean);

@@ -39,7 +39,7 @@ source only (`lib/onboarding/passos.ts`) — there were three lists that disagre
 | J1.1 | Login with bootstrap credentials | enters and is redirected to `/onboarding` (org without `onboarded_at`) |
 | J1.2 | Login with wrong password | clear message "Incorrect email or password", no stack |
 | J1.3 | Welcome: terms not accepted | advance button disabled |
-| J1.4 | Welcome: org name + saved timezone | writes `display_name`/`timezone`, advances to WhatsApp; the selector continues to work if the browser translation replaces the selected text (`components/ui/select.test.tsx`, `tests/e2e/vps-fresh-onboarding.spec.ts`). Local evidence with simulated translation and synthetic data: `evidence/select-browser-translation/localizacao-selecionada.png` |
+| J1.4 | Welcome: org name + saved timezone | writes `display_name`/`timezone`, advances to WhatsApp; the selector continues to work if the browser translation replaces the selected text (`components/ui/select.test.tsx`, `tests/e2e/vps-fresh-onboarding.spec.ts`). Local evidence with simulated translation and synthetic data: `evidence/select-browser-translation/selected-location.png` |
 | J1.5 | Connect WhatsApp: WAHA active → QR appears | session created, QR renders via proxy, status poll runs |
 | J1.6 | Connect WhatsApp: "Skip for now" | advances to the correct step (setup-ai when Nuvemshop off) |
 | J1.7 | IA Setup: create default agent | `ai_agents` created **and the published version points to the provider the installation chose**, with the model curated FROM THAT provider; advances. **No AI key** (`install.sh` lets it skip, and is the fresh VPS environment in CI): the agent is born draft, without version, the notice names the provider and "Continue without publishing" advances to "Where it organizes" (`tests/e2e/vps-fresh-onboarding.spec.ts`) |
@@ -417,7 +417,7 @@ question from the AI itself into the void.
 
 **The order is mandatory:** `performHumanHandoff` writes `force_human`, and gate 1
 of the sending chain the relay with each attempt — warning later is warning no one.
-Proven by sabotage at `evidence/handoff-advance-notice/sabotagem-ordem-invertida.txt`.
+Proven by sabotage at `evidence/handoff-advance-notice/sabotage-order-invertida.txt`.
 
 Guardas: `tests/invariants/handoff-avisa-o-lead.test.ts` (turno real contra
 Postgres do baseline), `tests/unit/handoff-avisa-o-lead.test.ts` (varredura AST
@@ -540,7 +540,7 @@ connected, and proves routing through the event account.
 
 | # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J58.1 | Installation with the key, company without connection | the one-click button, with the choice “already use the WhatsApp Business app” / “new number”; own key field only on request | **SCREEN PASS (location, 2026-10-21)** — `evidence/official-number-one-click/01-botao-de-um-clique.png` |
+| J58.1 | Installation with the key, company without connection | the one-click button, with the choice “already use the WhatsApp Business app” / “new number”; own key field only on request | **SCREEN PASS (location, 2026-10-21)** — `evidence/official-number-one-click/01-one-click-button.png` |
 | J58.2 | Click, complete with the provider and return | «Connected» with the number; “automatically configured” webhook; the session points to the installation key (no copy of it); A subscription to the provider, at the entrance to the installation, filtered to the profiles of the two companies; the profile ends with the beginning of the organization's ID (and has the facility's brand at the front, when there is its own brand) | **PASS through screen (local, 2026-10-21)** — same spec; the second capture of the spec (the screen already connected) is re-recorded in the next local round |
 | J58.3 | Message from each account, signed with the installation webhook secret | falls into HER organization and no other; nobody's account → 200 without recording; wrong secret → 401 | **PASS (local, 2026-10-21)** — same spec; **PASS (unit)** — `app/api/v1/webhooks/canal-da-instalacao/route.test.ts`, `lib/channels/entrada-da-instalacao.test.ts` |
 | J58.4 | Delete the connection | disconnects the account number from the installation; the signature is NOT deleted — the filter remains only with the other company, which continues to receive | **PASS (local, 2026-10-21)** — same spec; **PASS (unit)** — `lib/channels/connect-credencial-e-webhook.test.ts` |
@@ -616,13 +616,13 @@ setup publishes a flow, creates the enrollment via the API and calls cron
 | J9.12 | The history of planning in Portuguese | "Agent decided how long to wait at each step" and "Asked agent to plan wait times" — no `timing_plan_decidido` on screen | FAIL → PASS |
 
 Evidence (one per step, in journey order):
-`evidence/followup-dossier/01-dossie-timeline.png` ·
-`evidence/followup-dossier/02-pausado.png` ·
-`evidence/followup-dossier/03-adiado.png` ·
-`evidence/followup-dossier/04-pulado.png` ·
-`evidence/followup-dossier/05-timeline-do-negocio.png` ·
-`evidence/followup-dossier/06-viewer-so-leitura.png` ·
-`evidence/followup-dossier/07-plano-de-tempo.png`.
+`evidence/followup-dossier/01-dossier-timeline.png` ·
+`evidence/followup-dossier/02-paused.png` ·
+`evidence/followup-dossier/03-deferred.png` ·
+`evidence/followup-dossier/04-skipped.png` ·
+`evidence/followup-dossier/05-deal-timeline.png` ·
+`evidence/followup-dossier/06-viewer-read-only.png` ·
+`evidence/followup-dossier/07-timing-plan.png`.
 
 **J9.11/J9.12 use REAL plan, not `INSERT` by hand:** the model "responds" for
 seam `completeTurnForEnrollment` — the same function that the worker calls after the
@@ -1126,7 +1126,7 @@ This journey is captivating.
 |---|---|---|
 | J17.1 | Switching to an unconfigured organization leads to the wizard — the target is correct, the organization was not configured anyway | **PASS** — `troca-de-organizacao-tem-volta.spec.ts` |
 | J17.2 | The organization selector **doesn't** survive redirect (which is why the wizard needs its own output) | **PASS** — same spec, `toHaveCount(0)` |
-| J17.3 | The wizard offers the way back, and going back brings you to the BEFORE organization (checked by name, not by "left there") | **PASS** — same spec. Evidence: `evidence/onboarding/troca-de-org-tem-volta.png` |
+| J17.3 | The wizard offers the way back, and going back brings you to the BEFORE organization (checked by name, not by "left there") | **PASS** — same spec. Evidence: `evidence/onboarding/org-has-return-switch.png` |
 | J17.4 | Without another organization, control does not exist — promising empty action is decorative control | **PASS** — `tests/unit/onboarding-tem-saida.test.tsx` |
 | J17.5 | Swap **navigation**: `setActiveOrg` revalidates `/app`, not `/onboarding`, and without `replace` the click would appear to do nothing | **PASS** — same unit |
 | J17.6 | Two seeds do not create the same organization (the class, not the instance) | **PASS** — `tests/unit/seeds-nao-disputam-organizacao.test.ts`, with positive control against blind regex |
@@ -1718,7 +1718,7 @@ Spec: `tests/e2e/inbox-anuncio-de-origem.spec.ts`.
 
 | # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J46.1 | Open the conversation of those who came from one ad and returned for another | each click bubble has YOUR ad card, with the uploaded image (`naturalWidth > 0`) and the link; the panel shows the original ad and «Returned by another ad» with the second; cards fit in column (`boundingBox`) | **PASS screen** — Evidence: `evidence/inbox-source-ad/01-anuncio-na-bolha-e-no-painel.png` |
+| J46.1 | Open the conversation of those who came from one ad and returned for another | each click bubble has YOUR ad card, with the uploaded image (`naturalWidth > 0`) and the link; the panel shows the original ad and «Returned by another ad» with the second; cards fit in column (`boundingBox`) | **PASS screen** — Evidence: `evidence/inbox-source-ad/01-ad-in-bubble-and-in-dashboard.png` |
 | J46.2 | Message received with one click, in the three transports (intermediate, direct official, QR) | `metadata.anuncio` with title, text, id, link and thumbnail; no `ctwa_clid` nor raw payload; without an ad, the key doesn't even appear; the first touch of contact remains stamped as before | **PASS (unit)** — `tests/unit/mensagem-guarda-o-seu-anuncio.test.ts` |
 | J46.3 | Ad address that is not `https:` (`javascript:`, `data:`, `http:`) | does not reach `href` nor `src` | **PASS (unit)** — `tests/unit/anuncio-visivel-na-inbox.test.tsx` |
 
@@ -1755,9 +1755,9 @@ Spec: `tests/e2e/inbox-selecionada-no-escuro.spec.ts`.
 
 | # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J47.1 | Dark theme, open conversation by list | contact name in selected line has contrast ≥ 4.5 against EFFECTIVE background (computed color, composite translucent layers) | **PASS screen** — Evidence: `evidence/inbox-selection-in-dark-mode/01-selecionada-no-escuro.png` |
+| J47.1 | Dark theme, open conversation by list | contact name in selected line has contrast ≥ 4.5 against EFFECTIVE background (computed color, composite translucent layers) | **PASS screen** — Evidence: `evidence/inbox-selection-in-dark-mode/01-selected-in-dark.png` |
 | J47.2 | The class of the selected | `bg-accent-soft`, no fixed steps `bg-accent-50…950`; the one not selected does not win the fund | **PASS (unit)** — `tests/unit/selecionada-legivel-no-escuro.test.tsx` |
-| J47.3 | Dark theme, open conversation AND marked in batch, with mouse or keyboard focus | the line remains in a single tone (the button does not paint over the background of the line), the focus appears as a ring, and the name and preview continue with contrast ≥ 4.5 against the effective background | **PASS screen** — Evidence: `evidence/inbox-selection-in-dark-mode/02-aberta-e-marcada-com-foco.png` |
+| J47.3 | Dark theme, open conversation AND marked in batch, with mouse or keyboard focus | the line remains in a single tone (the button does not paint over the background of the line), the focus appears as a ring, and the name and preview continue with contrast ≥ 4.5 against the effective background | **PASS screen** — Evidence: `evidence/inbox-selection-in-dark-mode/02-open-and-marked-with-focus.png` |
 
 ## J51 — View contacts on cell phone `[P1]` (2026-10-21)
 
@@ -2224,8 +2224,8 @@ software he didn't hire. There is no average gravity in this.
 | `M3` `[P0]` | **Team invitation**: subject and body with the brand; without `RESEND_*`, the screen shows `accept_url` instead of failing silently | **COVERED BY TESTING, NOT PROVEN ON SCREEN.** `tests/unit/email-marca-e-remetente.test.ts` and `tests/unit/branding-saida.test.ts` store the resolution and sender; Empty `RESEND_FROM_EMAIL` now means `not_configured`, which falls into the path that already existed (`accept_url` on the screen, `pending_review` on LGPD's worker). It remains to run the browser in a cool environment **sem** `RESEND_API_KEY` |
 | `M4` `[P1]` | **MFA registration**: the authenticator app registers the installation brand | **DELIVERED, PROOF AGAINST REAL GoTrue NOT LOCATED.** `app/actions/auth/enrollMfa.ts:59` passes `issuer: marca.nome` — the field that actually writes to the cell phone (`friendlyName` **does not** go into URI `otpauth://`, measured against GoTrue v2.188.1). The plan required repeating the actual enroll rig before closing; I found no record of this execution. **Only valid for those who do it later: changing the `issuer` does not rewrite the already registered factor** |
 | `M5` `[P1]` | **Export from LGPD**: PDF names **controller** (`legal_name`) and DPO — **never** reseller brand | **COVERED BY TESTING.** The test isolates the footer and requires that the text between `Controlador:` and `· Relatório LGPD` is **exactly** the `legal_name` (the first version only checked `/deskcomm/i` and would have missed a reseller's mark). Also monitored in the architecture map, which disapproves anyone who links the PDF to the brand resolver. **Living trap:** `legal_name` is born the same as the fantasy name — the bad case is the plausible and wrong value, and the solver is the screen `/app/settings/tenant` |
-| `M6` `[P1]` | **Brand by organization**: the org's color paints `/app` and **doesn't** leak into `/login` | **PASS on screen** (2026-08-13), with PURE tenant admin — precondition failed first and was the predicted trap (`e2e-admin` **was** `platform_admin`; measured `count=1`, revoked, reasserted `count=0`, only then tested). `#b3261e` in light, `#f16051` in dark, persisted on reload, and **absent** in `/login` without session. Evidence: `evidence/org-1-tela.png`, `evidence/org-2-digitado.png`, `evidence/org-3-salvo.png`, `evidence/org-4-recarregado.png`, `evidence/org-5-login.png` |
-| `M7` `[P2]` | Invalid color: drops to default, the status is saved and the screen **shows** why | **SCREEN PASS** for refusal (invalid hex → **Save disabled**, evidence `evidence/marca-3-invalido.png`). `fallback_at`/`fallback_reason` are written by `registrarEstadoDaMarca()` and read by `/admin/marca`. **Corrected on 2026-08-14 (`214f47f0`) what this cell said:** it stated that the state "only appears for those who edit the bank by hand or come from a clone with a legacy value" — and neither is possible, because CHECK `^#[0-9a-f]{6}$` entered `create table` of migration 0155 and the column never existed without it. The path that **exists** is `.env`: `lib/env.ts:201` does not validate format (`z.string().optional().default("")`, and the docblock explains why), so `APP_ACCENT_HEX=verde` lights up `semente_invalida`. Covered by `tests/unit/branding-fallback-alcancavel.test.ts`. **NOT measured by screen:** forcing this path in the browser would require raising the stack with hostile `.env` — the test runs the actual resolution code, not the render |
+| `M6` `[P1]` | **Brand by organization**: the org's color paints `/app` and **doesn't** leak into `/login` | **PASS on screen** (2026-08-13), with PURE tenant admin — precondition failed first and was the predicted trap (`e2e-admin` **was** `platform_admin`; measured `count=1`, revoked, reasserted `count=0`, only then tested). `#b3261e` in light, `#f16051` in dark, persisted on reload, and **absent** in `/login` without session. Evidence: `evidence/org-1-screen.png`, `evidence/org-2-typed.png`, `evidence/org-3-saved.png`, `evidence/org-4-recarregado.png`, `evidence/org-5-login.png` |
+| `M7` `[P2]` | Invalid color: drops to default, the status is saved and the screen **shows** why | **SCREEN PASS** for refusal (invalid hex → **Save disabled**, evidence `evidence/branding-3-invalido.png`). `fallback_at`/`fallback_reason` are written by `registrarEstadoDaMarca()` and read by `/admin/marca`. **Corrected on 2026-08-14 (`214f47f0`) what this cell said:** it stated that the state "only appears for those who edit the bank by hand or come from a clone with a legacy value" — and neither is possible, because CHECK `^#[0-9a-f]{6}$` entered `create table` of migration 0155 and the column never existed without it. The path that **exists** is `.env`: `lib/env.ts:201` does not validate format (`z.string().optional().default("")`, and the docblock explains why), so `APP_ACCENT_HEX=verde` lights up `semente_invalida`. Covered by `tests/unit/branding-fallback-alcancavel.test.ts`. **NOT measured by screen:** forcing this path in the browser would require raising the stack with hostile `.env` — the test runs the actual resolution code, not the render |
 | `M8` `[P0]` | The reseller **discovers** that you can change the brand | **Structural PASS.** `/app/settings/marca` is declared in `lib/navigation/registry.ts` (Settings group, `sidebar:false` — one-time task, hub and ⌘K guarantee discovery), and `tests/unit/navegacao-completude.test.ts` fails screen without port. `/admin/marca` is from platform admin and is excluded from this scan by construction |
 | `M9` `[P0]` | **Logo per file**: the server owner uploads a PNG and it appears in the sidebar AND in `/login` **logged out**; the company raises its profile and the facade does NOT change; Renamed SVG is refused with reason; remove returns the logo from the bottom layer | **WRITTEN SPEC, PENDING EXECUTION BY INFRA.** `tests/e2e/marca-logo.spec.ts` on disk and entered at `SPECS_PARTE_2` (`.github/workflows/e2e.yml:148`, as LAST on the list — if its restoration fails, the contamination range is zero spec), with the 6 cases and measurements per tool (`src` + `naturalWidth`). ⚠️ **The ruler of this line was once wrong:** it said `getBoundingClientRect().height`, "because `src` right with height 0 is the symptom of private bucket". It's false — the branded `<img>` have height fixed by CSS (`h-7`, `h-10`), and the one measured in chromium is `boa={"nat":1,"altura":28}` against `quebrada={"nat":0,"altura":28}`: the height passes through both. The person who proves the download is `naturalWidth`. **NOT MEASURED: no spec execution.** The Docker daemon is down in this window (`docker info` hangs >60s), and without it there is no local Supabase, no `pnpm test:db`, no Playwright against a fresh bench. Proof pending below **is not proof given**. What IS measured is the unit side (`tests/unit/branding-logo-arquivo.test.ts`, 19 cases, with 3 expected count sabotages) and the bank structure (`tests/invariants/marca-logo.test.ts`, written and **not executed**) |
 
@@ -2651,7 +2651,7 @@ It's from this PR.
 restart is only in the #327 branch and not in `main`, every new real-time spec is born
 broken in the IC for the above reason — and whoever writes it will lose the same hours.
 
-**Visual evidence:** `evidence/inbox-realtime/mensagem-sem-reload.png` — a
+**Visual evidence:** `evidence/inbox-realtime/message-without-reload.png` — a
 open conversation with round messages, each delivered without reloading.
 
 ## The missing CHANGELOG gate — combined design (2026-08-25)
@@ -2708,8 +2708,8 @@ read by no one**.
 `install.sh` applies, not the migration chain, which does not go up from scratch), `next
 build` + `next start`, login with real test account, five screens
 scrolled through by the browser. Spec: `tests/e2e/i18n-espanhol-na-tela.spec.ts`.
-Evidence: `evidence/i18n-es/01-inbox-em-espanhol.png` and
-`evidence/i18n-es/02-inbox-de-volta-em-portugues.png`.
+Evidence: `evidence/i18n-es/01-inbox-in-spanish.png` and
+`evidence/i18n-es/02-inbox-of-return-in-portuguese.png`.
 
 **Founds, all repaired in this same pass:**
 
@@ -2918,8 +2918,8 @@ Real Chromium, real MFA login.
 
 | Case | Priority | Result |
 |---|---|---|
-| Switch to Mexican Peso in Settings › Organization and RELOAD the page | `[P0]` | **PASS.** `#currency` shows `MXN` after `page.reload()` — not just after saving. Evidence: `evidence/organization-currency/moeda-01-antes.png`, `evidence/organization-currency/moeda-02-mxn-salvo.png`, `evidence/organization-currency/moeda-03-mxn-apos-reload.png` |
-| Product registered with the organization in MXN shows the price at the Mexican convention | `[P0]` | **PASS.** `$249.90` — decimal point, dollar sign in front. **No** `MXN 249,90`, which was what `comoMoeda()` (removed in this PR) showed: the assertion explicitly denies this text, because a spec that only checked "the price appeared" would have passed green with the old defect. Evidence: `evidence/organization-currency/moeda-04-produto-mxn.png` |
+| Switch to Mexican Peso in Settings › Organization and RELOAD the page | `[P0]` | **PASS.** `#currency` shows `MXN` after `page.reload()` — not just after saving. Evidence: `evidence/organization-currency/currency-01-before.png`, `evidence/organization-currency/currency-02-mxn-saved.png`, `evidence/organization-currency/currency-03-mxn-after-reload.png` |
+| Product registered with the organization in MXN shows the price at the Mexican convention | `[P0]` | **PASS.** `$249.90` — decimal point, dollar sign in front. **No** `MXN 249,90`, which was what `comoMoeda()` (removed in this PR) showed: the assertion explicitly denies this text, because a spec that only checked "the price appeared" would have passed green with the old defect. Evidence: `evidence/organization-currency/currency-04-product-mxn.png` |
 
 **Infrastructure finding, not this feature:** `pnpm e2e:build` failed
 first try with `Cannot find module '@tailwindcss/postcss'` — the merge of
@@ -3145,9 +3145,9 @@ test dead due to lack of memory.
 | Update to 1.1.0 | P0 | The dialog says "1 organization has this extension active and continues to have it active" (`evidence/extensions/version/1-confirm-update.png`); bank in 1.1.0, revision 2, with previous; A's link remains active and with the same review; A's guide shows the new card from 1.1.0 and the stable card (`evidence/extensions/version/2-guide-in-1.1.0.png`) |
 | Undo with catalog turned off | P0 | The catalog process ends early; the dialog names the target version and count; bank returns to 1.0.0, revision 3, without any downloads |
 | Old flap refused | P0 | Another session opened before the undo still shows "go back to 1.0.0"; when confirming, you receive "The extension changed in another session" and reload to "go back to 1.1.0" (`evidence/extensions/version/3-tab-old-rejected.png`); the bank continues in review 3 |
-| Remove | P0 | The dialogue says "1 organization with it active stops seeing the guides now" (`evidence/extensions/version/4-confirm-removal.png`); bank with `removed_at`, A link disconnected with removal mark; A's open guide says "removed this extension from all organizations", without "disabled in this organization" and without "Try again" (`evidence/extensions/version/5-guide-removed.png`); the management of the show "Removed"; A's audit has exactly one `extension.deactivated_by_removal` with `reason = installation_removed`, visible at `/app/audit` (`evidence/extensions/version/6-auditoria-da-organizacao.png`) |
-| Reconnect the catalog, reinstall and reactivate in A | P0 | The catalog offers "Reinstall version 1.0.0"; the dialogue says "1 organization used her and won't see her alone again"; seat without removal and without previous, revision 5, in the SAME installation; A's card says "It was active until removed… Activate again" (`evidence/extensions/version/7-reinstalada-por-ativar.png`); activating erases the mark |
-| Update failing to download | P0 | With the catalog turned off, the receipt for this identity reads "Update · Failed" with the reason (`evidence/extensions/version/8-atualizacao-falhou.png`); bench with `extension_download_failed` and installation intact; a `dispatched` from the core updater is then accepted and closed immediately |
+| Remove | P0 | The dialogue says "1 organization with it active stops seeing the guides now" (`evidence/extensions/version/4-confirm-removal.png`); bank with `removed_at`, A link disconnected with removal mark; A's open guide says "removed this extension from all organizations", without "disabled in this organization" and without "Try again" (`evidence/extensions/version/5-guide-removed.png`); the management of the show "Removed"; A's audit has exactly one `extension.deactivated_by_removal` with `reason = installation_removed`, visible at `/app/audit` (`evidence/extensions/version/6-organization-audit.png`) |
+| Reconnect the catalog, reinstall and reactivate in A | P0 | The catalog offers "Reinstall version 1.0.0"; the dialogue says "1 organization used her and won't see her alone again"; seat without removal and without previous, revision 5, in the SAME installation; A's card says "It was active until removed… Activate again" (`evidence/extensions/version/7-reinstalled-by-enable.png`); activating erases the mark |
+| Update failing to download | P0 | With the catalog turned off, the receipt for this identity reads "Update · Failed" with the reason (`evidence/extensions/version/8-update-falhou.png`); bench with `extension_download_failed` and installation intact; a `dispatched` from the core updater is then accepted and closed immediately |
 
 Defects in the test itself, measured before moving:
 
@@ -3479,9 +3479,9 @@ a first deployment. Cron drained by the endpoint, as in production.
 | J27.10 | A loose knot does not accuse itself before publishing | — | **NOT FIXED** — separate item: warning exists, but only after clicking Publish |
 | J27.11 | The 422 of the publish shows internal id and jargon inside the card | `Nó "ai_classify-2" não tem edge class_match…` | **NOT FIXED** — prior to this work; it's worth its own item, because it's the card speaking the bank's language |
 
-Evidence: `evidence/followup-cards/cartoes-01-regra-de-etapa-pelo-nome.png` ·
-`evidence/followup-cards/cartoes-02-regra-sem-valor-nao-publica.png` ·
-`evidence/followup-cards/cartoes-03-dois-leads-duas-saidas.png`.
+Evidence: `evidence/followup-cards/cards-01-rule-of-stage-through-name.png` ·
+`evidence/followup-cards/cards-02-rule-without-value-not-publishes.png` ·
+`evidence/followup-cards/cards-03-two-leads-two-saidas.png`.
 
 **Environment caveat, measured:** with the machine at load 60+ (other sessions), the
 RPC `fn_support_context` failed and dropped `/api/v1/pipelines` with 500 — and was
@@ -3547,7 +3547,7 @@ Cobertura: inbox-enrichment-route.test.ts and inbox-demandas-abertas.test.tsx.
 
 ### Queued site audit (spec 24) `[P1]`
 
-Candidates with `data.site` display verdict, X-ray, strategy and score in the Prospecting queue and on the Inbox panel; the queue orders by score; reanalysis and preview per candidate. Coverage: `tests/e2e/prospeccao-auditoria-do-site.spec.ts` (exact values: verdict, reason, average KPI, reordering) + classification/strategy/score unit with sabotage. Reanalysis (real fetch) and preview (LLM) outside of e2e on purpose. Evidence: `evidence/prospecting-site-audit/fila-com-auditoria.png`.
+Candidates with `data.site` display verdict, X-ray, strategy and score in the Prospecting queue and on the Inbox panel; the queue orders by score; reanalysis and preview per candidate. Coverage: `tests/e2e/prospeccao-auditoria-do-site.spec.ts` (exact values: verdict, reason, average KPI, reordering) + classification/strategy/score unit with sabotage. Reanalysis (real fetch) and preview (LLM) outside of e2e on purpose. Evidence: `evidence/prospecting-site-audit/queue-with-audit.png`.
 
 ### Prospecting from the spreadsheet itself (spec 30) `[P1]`
 
@@ -3752,7 +3752,7 @@ yes. Fixed by order: publish first, decide port later.
 
 ### Step rules for Meta without direct connection (06/10/2026)
 
-- [P1] `tests/e2e/conversoes-reprocessamento.spec.ts`: organization WITHOUT direct connection to Meta. With the "Send sales via conversation channel" switch turned off, the section "What each stage of the pipeline tells Meta" does not appear; On, it appears with the pipeline steps to edit. Evidence: `evidence/meta-rules-through-channel/01-regras-visiveis-sem-conexao-direta.png`. It does not prove sending to the provider (covered by `tests/unit/conversao-pelo-canal.test.ts`).
+- [P1] `tests/e2e/conversoes-reprocessamento.spec.ts`: organization WITHOUT direct connection to Meta. With the "Send sales via conversation channel" switch turned off, the section "What each stage of the pipeline tells Meta" does not appear; On, it appears with the pipeline steps to edit. Evidence: `evidence/meta-rules-through-channel/01-rules-visible-without-connection-direct.png`. It does not prove sending to the provider (covered by `tests/unit/conversao-pelo-canal.test.ts`).
 
 ### Conversions Google: capture and qualification
 
@@ -3807,7 +3807,7 @@ Migration 0441. Spec: `tests/e2e/sons-dos-avisos.spec.ts` (job e2e, part 1). The
 
 **NOT covered by this spec:** the sound coming from a real speaker, and the browser that refuses audio before the person interacts (the hook drops to the beep and, if not, the warning remains visible).
 
-Evidence: `evidence/notice-sounds/01-som-personalizado.png` (the manager with the sound chosen for “Need a person”) and `evidence/notice-sounds/02-visualizadora.png` (the viewer, without the change button).
+Evidence: `evidence/notice-sounds/01-custom-sound.png` (the manager with the sound chosen for “Need a person”) and `evidence/notice-sounds/02-visualizadora.png` (the viewer, without the change button).
 
 ### The push of notices on your cell phone `[P1]` (2026-09-27)
 
@@ -3877,7 +3877,7 @@ found three sister defects, fixed in the same branch:
 | J38.4 | The response arrives between submission and the 1st entry in the classify | the 1st job already ranks | PASS no `test:db` (case E) |
 | J38.5 | No one responds until the deadline passes | the engine exits with "No response" without calling the model and records the outcome `no_reply` | PASS in `test:db` (case B; control 2 of sibling file) |
 | J38.6 | "Outcome of previous step" condition after "No response" | `last_outcome = no_reply`; with the "don't want" class, the same condition goes to the other branch | PASS in `test:db` (complete cycle, `describe` of #527) and in unit (`followup-desfecho-do-passo-anterior.test.ts`) |
-| J38.7 | The enrollment dossier by TELA | the two new lines appear in Portuguese | **PASS** on screen — the two green specs against `pnpm e2e:build` on a fresh bench with the CI seeds (26/09, `5 passed`; captures `evidence/followup-dossier/08-classificar-sem-resposta.png` and `e2e-artifacts/followup-8.3-035-dossie-esperando-resposta.png`): "Waiting for customer response" in journey (`followup-journey.spec.ts`, step 6 — `awaiting_reply` injected by seam `complete-turn`, dossier opened by queue) and the two sentences in `followup-dossie.spec.ts` (classify no response → grace period expired by cron). Until it runs, the test is the same `descreveEvento` that the screen calls, on the REAL bank line (case D/B), and `lib/followup/eventos-legiveis.test.ts` |
+| J38.7 | The enrollment dossier by TELA | the two new lines appear in Portuguese | **PASS** on screen — the two green specs against `pnpm e2e:build` on a fresh bench with the CI seeds (26/09, `5 passed`; captures `evidence/followup-dossier/08-classify-without-reply.png` and `e2e-artifacts/followup-8.3-035-dossie-esperando-resposta.png`): "Waiting for customer response" in journey (`followup-journey.spec.ts`, step 6 — `awaiting_reply` injected by seam `complete-turn`, dossier opened by queue) and the two sentences in `followup-dossie.spec.ts` (classify no response → grace period expired by cron). Until it runs, the test is the same `descreveEvento` that the screen calls, on the REAL bank line (case D/B), and `lib/followup/eventos-legiveis.test.ts` |
 | J38.8 | Two submissions and two classification: no response to the 2nd offer | the 2nd sort waits — the response to the 1st offer is NOT sorted again; with an answer to the 2nd, it is read | PASS on `test:db` (`followup-classificar-le-o-envio-mais-recente.test.ts`); sabotaged `max` → `min` in `envioDoFluxoFechadoEm`, unanswered case fails (`e_nao`) |
 
 Measured sabotages (each repair undone, the test turns red, restored with
@@ -4463,9 +4463,9 @@ photo was not downloadable anywhere. Spec: `tests/e2e/inbox-baixar-midia-e-ordem
 | Download photo | thumbnail, enlarged photo and «Download» menu trigger download with `foto-AAAA-MM-DD-HHhMM-<id>.png` and the same bytes | E2E (Download Event) |
 | Download the PDF through the menu | «Download» in the menu saves with the original name | E2E (Download Event) |
 
-Test captures: `evidence/inbox-media-download-and-order/01-ordem-das-fotos.png`,
-`evidence/inbox-media-download-and-order/02-ordem-dos-pdfs.png`,
-`evidence/inbox-media-download-and-order/03-miniatura-com-baixar.png`,
-`evidence/inbox-media-download-and-order/04-foto-ampliada-com-baixar.png`,
-`evidence/inbox-media-download-and-order/05-menu-da-foto-com-baixar.png`,
-`evidence/inbox-media-download-and-order/06-menu-do-pdf-com-baixar.png`.
+Test captures: `evidence/inbox-media-download-and-order/01-photos-order.png`,
+`evidence/inbox-media-download-and-order/02-pdfs-order.png`,
+`evidence/inbox-media-download-and-order/03-miniatura-with-download.png`,
+`evidence/inbox-media-download-and-order/04-photo-ampliada-with-download.png`,
+`evidence/inbox-media-download-and-order/05-menu-of-photo-with-download.png`,
+`evidence/inbox-media-download-and-order/06-menu-of-pdf-with-download.png`.

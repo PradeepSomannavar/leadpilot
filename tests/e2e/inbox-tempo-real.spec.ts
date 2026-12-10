@@ -250,7 +250,7 @@ test.describe("inbox in real time", () => {
     );
 
     await page.screenshot({
-      path: "evidence/inbox-realtime/mensagem-sem-reload.png",
+      path: "evidence/inbox-realtime/message-without-reload.png",
       fullPage: true,
     });
 

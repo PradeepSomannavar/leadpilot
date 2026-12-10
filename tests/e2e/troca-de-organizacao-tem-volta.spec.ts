@@ -94,5 +94,5 @@ test("switching to an unconfigured organization takes you to the wizard — and 
     `a volta não trouxe para "${nameOfOrg}" — trocou de lugar, não desfez a troca`,
   ).toContainText(nameOfOrg, { timeout: 20_000 });
 
-  await page.screenshot({ path: "evidence/onboarding/troca-de-org-tem-volta.png" });
+  await page.screenshot({ path: "evidence/onboarding/org-has-return-switch.png" });
 });

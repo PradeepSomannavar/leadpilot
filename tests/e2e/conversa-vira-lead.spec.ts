@@ -76,7 +76,7 @@ test.describe("the conversation becomes a lead", () => {
 
     await expect(page.getByText(/@c\.us|@lid/)).toHaveCount(0);
 
-    await page.screenshot({ path: "evidence/spec-17/card-nascido-da-conversa.png", fullPage: true });
+    await page.screenshot({ path: "evidence/spec-17/card-nascido-of-the-conversation.png", fullPage: true });
   });
 
   test("the timeline explains where the card came from", async ({ page }) => {

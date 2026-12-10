@@ -52,19 +52,19 @@
   ],
   "screenshots": [
     {
-      "path": "evidence/proposals-3476/01-revisao-sintetica.png",
+      "path": "evidence/proposals-3476/01-review-sintetica.png",
       "sha256": "8cf39e0c7dc8b0180a546ad049a9213e1835093291211ab6ca810cefe1072be5",
       "width": 1280,
       "height": 720
     },
     {
-      "path": "evidence/proposals-3476/02-decidida-sintetica.png",
+      "path": "evidence/proposals-3476/02-decided-sintetica.png",
       "sha256": "42aecfe89dceeb0c36d06d191d09346763810d95c753fad62e4191d8d683ceb6",
       "width": 1280,
       "height": 720
     },
     {
-      "path": "evidence/proposals-3476/03-leitura-sintetica.png",
+      "path": "evidence/proposals-3476/03-read-sintetica.png",
       "sha256": "20e53790eb112c38281b63a181d8f43ce4d7293aa34b793065bc08c4d800f64a",
       "width": 1280,
       "height": 720

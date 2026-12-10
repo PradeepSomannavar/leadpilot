@@ -432,6 +432,6 @@ test.describe("QA — does the agent use the hands that W4 provided?", () => {
         `Modelo real, dry-run, pelo endpoint do botão "Executar teste".\n\n` +
         report.join("\n\n---\n\n"),
     );
-    console.info("[QA] relatório salvo em evidence/ai-360-w4/qa-turnos-do-agente.md");
+    console.info("[QA] relatório salvo em evidence/ai-360-w4/qa-turns-agent.md");
   });
 });

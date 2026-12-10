@@ -7,7 +7,7 @@
   "job_conclusao": "success",
   "artefato": 12733912254,
   "nome_artefato": "evidencia-parte-1",
-  "arquivo_no_artefato": "evidence/send-time-record/linha-fixa.png",
+  "arquivo_no_artefato": "evidence/send-time-record/pins-row.png",
   "caso": "agente-papeis-operador.spec.ts:116 — o papel que confere mostra a lista inteira, aberta, e sem interruptor decorativo",
   "resultado_caso": "PASS",
   "duracao_caso_segundos": 1.9,

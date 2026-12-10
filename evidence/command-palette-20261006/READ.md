@@ -31,7 +31,7 @@ instead of imposing one's own position and breaking into silence.
 
 ## Measured, not looked at
 
-![The command palette open and centered in the window](evidence/command-palette-20261006/paleta-centralizada.png)
+![The command palette open and centered in the window](evidence/command-palette-20261006/palette-centralizada.png)
 
 `getBoundingClientRect()` in a 900px tall window:
 

@@ -162,10 +162,10 @@ the rounds. **I do not claim 100% green suite on this machine**; I say that red
 it is for load and not for this wave, and the CI (dedicated machine) is the one who gives the word.
 
 Visual evidence versioned in `evidence/ai-360-w1/`:
-![capacidades por jornada](evidence/ai-360-w1/w1-capacidades-por-jornada.png)
-![package linked without shipping](evidence/ai-360-w1/w1-pacote-ligado-sem-envio.png)
-![advanced mode](evidence/ai-360-w1/w1-modo-avancado.png)
-![uso das capacidades](evidence/ai-360-w1/w1-uso-das-capacidades.png)
+![capacidades por jornada](evidence/ai-360-w1/w1-capabilities-by-working-hours.png)
+![package linked without shipping](evidence/ai-360-w1/w1-package-enabled-without-send.png)
+![advanced mode](evidence/ai-360-w1/w1-modo-advanced.png)
+![uso das capacidades](evidence/ai-360-w1/w1-capability-usage.png)
 
 #### Sabotage (first green doesn't prove anything)
 
@@ -232,7 +232,7 @@ The fix was on `components/ui/tabs.tsx` and `AppShell`, not on my screen, so
 purpose: **all** `TabsList` of the app had the same fragility, and only fix where
 I bumped into would leave the sisters broken with a "it's been dealt with" alibi.
 
-**I found it NOT to be mine and I didn't fix it** (`evidence/ai-360-w1/w1-achado-390px-sidebar-fixo.png`):
+**I found it NOT to be mine and I didn't fix it** (`evidence/ai-360-w1/w1-finding-390px-fixed-sidebar.png`):
 at 390px the app is unusable — the sidebar is fixed at **240px** and does not collapse, leaving
 ~150px of content, with one-letter-per-line form fields. Valid for all
 product screen, not just this one. Measured breakpoint: **768px is the smallest usable size**
@@ -260,7 +260,7 @@ o painel da W1 mostrou as duas, marcadas "só em teste" (o run era dry-run)
 ```
 
 This is the closure of the handle that the wave exists to do: **I configured it on the screen → the AI
-real decided to use → I see what she used**. Evidence: `evidence/ai-360-w1/w1-ia-real-uso-no-painel.png`.
+real decided to use → I see what she used**. Evidence: `evidence/ai-360-w1/w1-ai-real-usage-in-dashboard.png`.
 
 **A flaw of mine that only the real AI revealed.** Two minutes after creating the agent, the
 panel said *"7 capabilities ask for your decision"* and recommended **turning off** what the
@@ -283,7 +283,7 @@ talk to engineer — *"Max steps"*, *"Token budget"*, *"Max cost (cents)"*, *"Pr
 regex"* with the example `(?i)\b(pedido|status)\b`, *"Higher priority = evaluated first
 by the dispatcher"*, *"Allow handoff via tool"*, and the title *"New agent"*. Pillar 3
 it was applied to a block and not to the screen. I didn't correct it: it is product scope and touches fields of
-other waves — **item for the Maestro**, with the capture `evidence/ai-360-w1/w1-nova-01-tela-de-criar.png`.
+other waves — **item for the Maestro**, with the capture `evidence/ai-360-w1/w1-new-01-screen-of-create.png`.
 
 **What this spec DOES NOT achieve, stated:** the status "I installed it now and I don't have
 credential nor number". The first version tried to assemble it by intercepting the listings in the
@@ -337,7 +337,7 @@ Final jargon scan on visible text (`TreeWalker` over text nodes, skipping
 `ai/credentials`: **clear** on all three. The only remaining marriage is the name of a
 credential created by the test seed — data, not interface.
 
-Proof: `evidence/ai-360-w1/w1-pt-01-criar-agente.png`, `evidence/ai-360-w1/w1-pt-02-uso-de-ia.png`, `evidence/ai-360-w1/w1-pt-03-chaves.png`.
+Proof: `evidence/ai-360-w1/w1-pt-01-create-agent.png`, `evidence/ai-360-w1/w1-pt-02-usage-of-ai.png`, `evidence/ai-360-w1/w1-pt-03-keys.png`.
 `pnpm typecheck` clean · `pnpm lint` 0 errors · E2E of both screens **10 passed**.
 
 **And the E2E login now recovers on its own** (`tests/e2e/helpers/login-admin.ts`):
@@ -1198,16 +1198,16 @@ What was proven, in order:
 1. **The agent creates a step** → it appears at `/app/settings/tenant/pipelines` in position 9 of the
 pipeline, and the `data-autoria="ai"` field shows **"changed by wizard 2 seconds ago"**. To the
 eight factory steps appear **unsealed** — honest silence for what no one measured.
-Evidence: `evidence/ai-360-w4/w4-etapa-criada-pelo-agente.png`.
+Evidence: `evidence/ai-360-w4/w4-created-stage-through-agent.png`.
 2. **The agent turns on a rule written by a human** → `/app/webhooks` shows the card with the
 badge **"Active"** and, below, **"changed by the wizard 3 seconds ago"**. Evidence:
-`evidence/ai-360-w4/w4-regra-ligada-pelo-agente.png`.
+`evidence/ai-360-w4/w4-rule-enabled-through-agent.png`.
 3. **The rule linked by the agent fires and the egress remains blocked.** An HTTP receiver of
 truth rises at `127.0.0.1:<porta efêmera>`; the rule points to it; a lead enters via the URL
 capture; the `event_log` is drained. The receiver registered **zero** requests
 (`assertSafeOutboundUrl` refuses private host before `fetch`) **and** the Activity tab shows the
 failed execution — barring silently would make the owner think the other system received it.
-Evidence: `evidence/ai-360-w4/w4-egress-barrado-com-registro.png`.
+Evidence: `evidence/ai-360-w4/w4-egress-denied-with-record.png`.
 
 **E2E Sabotage** (the only property that the dispatch charges by name):
 
@@ -1634,8 +1634,8 @@ what matters is the same.
 Second defect in the same place: the seal responded *"why do I see this"* and did not
 *"what do I do next"* — half of invariant 5.
 
-Evidence: `evidence/ai-360-w4/qa-selo-no-funil-usado.png` and
-`evidence/ai-360-w4/qa-tela-de-escolha-de-capacidades.png`.
+Evidence: `evidence/ai-360-w4/qa-badge-in-pipeline-used.png` and
+`evidence/ai-360-w4/qa-screen-of-choice-of-capabilities.png`.
 
 ### The tab queue pushed the entire page (W1)
 
@@ -1651,7 +1651,7 @@ remaining were measured as **not from this screen** (agent list overflows
 the same).
 
 Evidence: `evidence/ai-360-w1/w1-tablet-768px.png` (usable width) and
-`evidence/ai-360-w1/w1-tema-escuro.png`.
+`evidence/ai-360-w1/w1-dark-theme.png`.
 
 ### Found of product NOT repaired, with the number attached
 
@@ -1687,32 +1687,32 @@ same family of defects in the epic, in the layer of the measuring tool.
 created BY FORM, complete shift in 6.7s — and the AI chose alone
 `crm_list_pipelines` and `crm_list_leads`. Step by step:
 
-- `evidence/ai-360-w1/w1-ia-01-credencial.png`
-- `evidence/ai-360-w1/w1-ia-02-credencial-validada.png`
-- `evidence/ai-360-w1/w1-ia-03-agente-preenchido.png`
-- `evidence/ai-360-w1/w1-ia-04-teste-antes.png`
-- `evidence/ai-360-w1/w1-ia-05-teste-resultado.png`
-- `evidence/ai-360-w1/w1-ia-06-uso-real.png`
-- `evidence/ai-360-w1/w1-ia-real-uso-no-painel.png`
-- `evidence/ai-360-w1/w1-nova-01-tela-de-criar.png`
-- `evidence/ai-360-w1/w1-nova-02-preenchido.png`
-- `evidence/ai-360-w1/w1-nova-03-agente-criado.png`
-- `evidence/ai-360-w1/w1-nova-03-preenchido.png`
-- `evidence/ai-360-w1/w1-nova-04-sem-recursos.png`
-- `evidence/ai-360-w1/w1-uso-01-tela.png`
-- `evidence/ai-360-w1/w1-uso-02-periodo-vazio.png`
+- `evidence/ai-360-w1/w1-ai-01-credential.png`
+- `evidence/ai-360-w1/w1-ai-02-credential-validated.png`
+- `evidence/ai-360-w1/w1-ai-03-agent-filled.png`
+- `evidence/ai-360-w1/w1-ai-04-test-before.png`
+- `evidence/ai-360-w1/w1-ai-05-test-result.png`
+- `evidence/ai-360-w1/w1-ai-06-usage-real.png`
+- `evidence/ai-360-w1/w1-ai-real-usage-in-dashboard.png`
+- `evidence/ai-360-w1/w1-new-01-screen-of-create.png`
+- `evidence/ai-360-w1/new-w1-02-filled.png`
+- `evidence/ai-360-w1/new-w1-03-created-agent.png`
+- `evidence/ai-360-w1/new-w1-03-filled.png`
+- `evidence/ai-360-w1/new-w1-04-without-features.png`
+- `evidence/ai-360-w1/w1-usage-01-screen.png`
+- `evidence/ai-360-w1/w1-usage-02-empty-period.png`
 
 **The seven screens of the epic that had no coverage at all**, opened with real login and
 MFA: all with content, none with console error. Proven sound screen is also
 result — and until then no one had opened them.
 
-- `evidence/ai-360-w5/tela-acervo-de-conhecimento.png`
-- `evidence/ai-360-w5/tela-caixa-do-humano.png`
-- `evidence/ai-360-w5/tela-consumo.png`
-- `evidence/ai-360-w5/tela-criar-agente.png`
-- `evidence/ai-360-w5/tela-habilidades.png`
-- `evidence/ai-360-w5/tela-memoria-da-organizacao.png`
-- `evidence/ai-360-w5/tela-roteadores.png`
+- `evidence/ai-360-w5/screen-knowledge-collection.png`
+- `evidence/ai-360-w5/screen-human-inbox.png`
+- `evidence/ai-360-w5/screen-usage.png`
+- `evidence/ai-360-w5/screen-create-agent.png`
+- `evidence/ai-360-w5/screen-skills.png`
+- `evidence/ai-360-w5/screen-organization-memory.png`
+- `evidence/ai-360-w5/screen-routers.png`
 
 **Other tests from this round:**
 
@@ -1746,18 +1746,18 @@ result — and until then no one had opened them.
 - `evidence/channels/task5/gates.csv`
 - `evidence/channels/task6/gates.csv`
 - `evidence/scenario-23-cycle.md`
-- `evidence/f4-painel-com-dado.png`
-- `evidence/f4-painel-sem-dado.png`
-- `evidence/f4-prova-real-whatsapp.png`
-- `evidence/ai-360-w4/qa-turnos-do-agente.md`
+- `evidence/f4-dashboard-with-data.png`
+- `evidence/f4-dashboard-without-data.png`
+- `evidence/f4-evidence-real-whatsapp.png`
+- `evidence/ai-360-w4/qa-turns-agent.md`
 - `evidence/lgpd.md`
-- `evidence/raio-board-MORTO.png`
-- `evidence/raio-board-controle.png`
-- `evidence/raio-dossie-MORTO.png`
-- `evidence/raio-dossie-controle.png`
-- `evidence/raio-inbox-MORTO.png`
-- `evidence/raio-inbox-controle.png`
-- `evidence/raio-x-realtime.md`
+- `evidence/radius-board-MORTO.png`
+- `evidence/radius-board-control.png`
+- `evidence/radius-dossier-MORTO.png`
+- `evidence/radius-dossier-control.png`
+- `evidence/radius-inbox-MORTO.png`
+- `evidence/radius-inbox-control.png`
+- `evidence/radius-x-realtime.md`
 - `evidence/video-c23/cenario-23-ciclo-5ecb8f.webm`
 - `evidence/wave-0-board-antes-full.png`
 - `evidence/wave-0.md`
@@ -1861,9 +1861,9 @@ before the person types.
 - `evidence/channels/task5/gates.csv`
 - `evidence/channels/task6/gates.csv`
 - `evidence/scenario-23-cycle.md`
-- `evidence/ai-360-w4/qa-turnos-do-agente.md`
+- `evidence/ai-360-w4/qa-turns-agent.md`
 - `evidence/lgpd.md`
-- `evidence/raio-x-realtime.md`
+- `evidence/radius-x-realtime.md`
 - `evidence/video-c23/cenario-23-ciclo-5ecb8f.webm`
 - `evidence/wave-0.md`
 - `evidence/wave-1.md`
@@ -2349,7 +2349,7 @@ The owner reads `crm_list_stages` and wrote the description **for the model**. W
 it never fires**, which is literally the defect the field was created to prevent. The field exists
 in the data and does not reach the screen. **It's W1, but the hole is from now** — while it doesn't come out, connect one
 configurability is a promise that the product does not fulfill and does not warn about. The screen as the owner
-see it is at `evidence/ai-360-w4/qa-tela-de-escolha-de-capacidades.png`.
+see it is at `evidence/ai-360-w4/qa-screen-of-choice-of-capabilities.png`.
 
 ### A2 · Two packages occupy the agent's entire roof · CONFIRMED
 
@@ -2383,7 +2383,7 @@ Seven lines telling the owner that he was the one who messed with it, drowning o
 resulting is innocuous — without a seal it means "it was a person" **or** "it is before 0101", and
 In both cases the answer to the question that matters is the same. Saved in
 `tests/e2e/qa-selo-no-funil-usado.spec.ts`, which fails if the noise returns. The final state is in
-`evidence/ai-360-w4/qa-selo-no-funil-usado.png` — seven steps moved per person, silent, and only
+`evidence/ai-360-w4/qa-badge-in-pipeline-used.png` — seven steps moved per person, silent, and only
 the assistant speaking.
 
 ### A4 · The seal was a dead end scare · CORRECTED
@@ -2431,9 +2431,9 @@ Spec: `tests/e2e/qa-telas-descobertas-w4.spec.ts`.
 The layman's path works entirely: the screen has "New template", the fields are found by
 label that the user reads (not by `data-testid`), and after saving **the answer appears in the
 list** — the proof is the list, not the toast disappearing. Evidence: the empty screen
-(`evidence/ai-360-w4/qa-tela-templates.png`), the completed form
-(`evidence/ai-360-w4/qa-tela-templates-criando.png`) and the answer already in the list
-(`evidence/ai-360-w4/qa-tela-templates-criada.png`).
+(`evidence/ai-360-w4/qa-screen-templates.png`), the completed form
+(`evidence/ai-360-w4/qa-screen-templates-creating.png`) and the answer already in the list
+(`evidence/ai-360-w4/qa-screen-created-templates.png`).
 
 Proven sound screen is also a result.
 
@@ -2445,7 +2445,7 @@ manager falls into an honest **403**. The file exists on purpose, so that the sa
 **Possible repair, recorded without inflating:** 403 says "You do not have access to this area" without saying
 WHICH area or why. Anyone who clicked on a template favorite does not understand why the
 ready-made answers (which he accesses) became prohibited. It's UX, not bug.
-Evidence: `evidence/ai-360-w4/qa-tela-settings-templates.png`.
+Evidence: `evidence/ai-360-w4/qa-screen-settings-templates.png`.
 
 ### T3 · Funnels route mixed organizations · FIXED
 
@@ -2482,7 +2482,7 @@ HTTP 200 is not success.
 
 `SeloDeAutoria` started saying "see what changed" pointing to this screen, and I never had it
 open. The screen **exists and loads** (`h1 = "Audit Log"`, "Export CSV" button —
-`evidence/ai-360-w4/qa-tela-audit.png`).
+`evidence/ai-360-w4/qa-screen-audit.png`).
 
 **Clean measurement, after corrected T3:** the step WAS created (`last_change_actor_kind = ai`) and the
 record WAS recorded (`pipeline.stage_created`, actor `ai_agent`, correct name, 16:17:56). And the screen
@@ -2528,7 +2528,7 @@ file, because versioned spec is permanent leak.
 | create step | try `create_stage` | `crm_list_pipelines → crm_list_stages` | **better than expected** |
 
 All `completed`, 4–8s each. Report with raw calls and responses:
-`evidence/ai-360-w4/qa-turnos-do-agente.md`.
+`evidence/ai-360-w4/qa-turns-agent.md`.
 
 ### The fourth scenario answered a question I hadn't asked
 

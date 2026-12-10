@@ -512,7 +512,7 @@ jargao:  []      scroll_horizontal: false      erros de console: nenhum
 ```
 
 `tests/sonda-capacidade-radar-tela.ts` · evidence in
-`evidence/passo4-capacidade-radar.png` · 6/6, exit 0.
+`evidence/step4-capability-radar.png` · 6/6, exit 0.
 
 **Two environment traps, both diagnosed and not kicked:** o
 `e2e-admin` has forced MFA (doctrine) and crashes probe login — use
@@ -791,7 +791,7 @@ reading. Proof stronger than any grep.
 ### What typecheck found — the debt was not theoretical
 
 A reader, and the worst possible:
-`evidence/ai-360-w4/measurement-leak/remedir-com-operador.ts`, the script that
+`evidence/ai-360-w4/measurement-leak/remedir-with-operator.ts`, the script that
 measures agent vocabulary leakage. His function is called
 `descreverFerramentas` and the comment says **"The tool as the model sees it:
 name + description, which is what can leak"** — and he read

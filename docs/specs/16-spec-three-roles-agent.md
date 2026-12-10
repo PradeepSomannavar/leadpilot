@@ -18,7 +18,7 @@ has prompt output. The cycle is known and reproducible:
 
 **This is no longer a hypothesis on 2026-08-05.** 18 shifts with `gpt-5.6-terra`, one per race,
 gate disarmed (raw leak), report in
-[`evidence/ai-360-w4/measurement-leak/RELATORIO.md`](../../evidence/ai-360-w4/measurement-leak/RELATORIO.md):
+[`evidence/ai-360-w4/measurement-leak/REPORT.md`](../../evidence/ai-360-w4/measurement-leak/REPORT.md):
 
 | prompt | shifts | leaky | rate |
 |---|---:|---:|---:|

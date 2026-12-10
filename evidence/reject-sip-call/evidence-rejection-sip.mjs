@@ -1,5 +1,5 @@
 // Prova pela tela: recusar uma ligação SIP tocando.
-// Uso, da raiz do repositório: OWNER_PASSWORD=... node evidence/reject-sip-call/prova-recusa-sip.mjs <outdir> <rotulo>
+// Uso, da raiz do repositório: OWNER_PASSWORD=... node evidence/reject-sip-call/evidence-rejection-sip.mjs <outdir> <rotulo>
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";

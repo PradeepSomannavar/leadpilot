@@ -3064,7 +3064,7 @@ handoff describes; the handoff point was missing.
 | `evidence/wave-3-c11-veto-na-tela.png` | *"Sending blocked · E2E Standard Bot — Did not send: sending rate limit reached"* |
 | `evidence/wave-3-2.8-painel-ok.png` | the inbox panel showing lead and activity, with a human motif |
 | `evidence/wave-3-2.8-painel-falha.png` | the three sections saying *"I was unable to read this data"* with "Try again" |
-| `evidence/sonda-pulso-durante.png` · `evidence/sonda-pulso-depois.png` | the pair that tasted the pulse **at the pixel**, and the byte-by-byte return to rest |
+| `evidence/probe-pulse-during.png` · `evidence/probe-pulse-after.png` | the pair that tasted the pulse **at the pixel**, and the byte-by-byte return to rest |
 | `wave3-pulso/pulso-claro-2-durante.png` · `wave3-pulso/pulso-claro-3-cessou.png` | the pulse in the clear theme: appears and ceases |
 | `wave3-pulso/pulso-escuro-1-antes.png` · `wave3-pulso/pulso-escuro-2-durante.png` | same in dark theme |
 | `wave3-pulso/pulso-reduce-1-antes.png` · `wave3-pulso/pulso-reduce-2-durante.png` | reduced movement: no animation, still readable status |
@@ -3116,8 +3116,8 @@ to follow an agent working via a stopped list and concluded that nothing was hap
 while the agent ran.
 
 Proof of the cured state at `evidence/channel-curated-before.png` and `evidence/channel-curated-after.png`.
-The **dead** state pair (`evidence/prova-canal-agent-runs-antes.png` and
-`evidence/prova-canal-agent-runs-depois.png`) remains intact — it is the only copy of the "before", and without it
+The **dead** state pair (`evidence/evidence-channel-agent-runs-before.png` and
+`evidence/evidence-channel-agent-runs-after.png`) remains intact — it is the only copy of the "before", and without it
 the pair loses its meaning.
 
 ### And evidence storage became mechanical

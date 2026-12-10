@@ -58,7 +58,7 @@ async function main(): Promise<void> {
 
   console.log(JSON.stringify({ ...m, erros_de_console: errors }, null, 2));
 
-  await p.screenshot({ path: "evidence/passo4-capacidade-radar.png", fullPage: false });
+  await p.screenshot({ path: "evidence/step4-capability-radar.png", fullPage: false });
   await b.close();
 
   const text = String(m.texto ?? "");

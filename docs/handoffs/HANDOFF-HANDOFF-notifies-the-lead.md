@@ -26,7 +26,7 @@ pending | infinity           | low_sentiment       | f            <- screenshot 
 | 2 — "I need to speak to an attendant" | `performHumanHandoff` (`pg`) | deterministic regex | `lib/agent-engine/agent/inbound-turn.ts` — `return` with "bot silences: no template, no submission" |
 | 1 — could not access the course | `triggerHandoff` (`supabase-js`) | FEELING worker | `workers/ai-handoff-from-sentiment.handler.ts` → `lib/ai/handoff/orchestrator.ts` |
 
-VPS log (`evidence/handoff-advance-notice/producao-2026-08-26.txt`) — worst case
+VPS log (`evidence/handoff-advance-notice/production-2026-08-26.txt`) — worst case
 it's Dennis: at 14:50:32 the agent ASKED for his email; at 14:51:01 o
 feeling triggered the handoff; at 14:51:27 the email arrived and the shift was skipped.
 He answered a question from the AI itself into the void.
@@ -40,7 +40,7 @@ fix screenshot 2 and leave 1 exactly as it is.
 sending (`stopGate`, `before-send.ts`) direct relay `(is_blocked or force_human)`
 from the source on each attempt. **Warning later is warning no one.** Measured: reversing
 the order, the shift registers `gate: stop → veto → contato_bloqueado`
-(`evidence/handoff-advance-notice/sabotagem-ordem-invertida.txt`).
+(`evidence/handoff-advance-notice/sabotage-order-invertida.txt`).
 
 ## What was done
 
@@ -66,7 +66,7 @@ guarantee; disarming is. Frozen at `tests/unit/aviso-ao-lead.test.ts`.
 
 - `pnpm test:db tests/invariants/handoff-avisa-o-lead.test.ts` → **8/8**, shift
   REAL against Postgres of `baseline.sql`. Log in
-  `evidence/handoff-advance-notice/ordem-no-turno-real.txt`: 10 gates → `spinning:
+  `evidence/handoff-advance-notice/order-in-turn-real.txt`: 10 gates → `spinning:
   skipped` → "lead warned" → **only then** "human handoff applied".
 - Sabotage (reverse order) → **4 of 8 reds**, including
   `expected [] to have a length of 1` — the original defect reproduced.
@@ -126,7 +126,7 @@ The second sentence is the REAL state of the team at 9:46 pm. Log, in order:
 `spinning=skipped/not_applicable` → `lead avisado` (21:46:36) → `handoff aplicado`
 (21:46:38). Central: *"The client HAS ALREADY BEEN notified that someone will take over."*
 
-Evidence at `evidence/handoff-advance-notice/vps-v1.6.0-turno-real.txt`. Contact
+Evidence at `evidence/handoff-advance-notice/vps-v1.6.0-turn-real.txt`. Contact
 test removed from production after proof.
 
 ## What has NOT been proven yet

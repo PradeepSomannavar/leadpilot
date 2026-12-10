@@ -86,10 +86,10 @@ async function main(): Promise<void> {
       })()`)) as Record<string, unknown>,
     );
   }
-  await p.screenshot({ path: "evidence/inbox-cabe-1920.png" });
+  await p.screenshot({ path: "evidence/inbox-fits-1920.png" });
   await p.setViewportSize({ width: 1280, height: 900 });
   await p.waitForTimeout(500);
-  await p.screenshot({ path: "evidence/inbox-cabe-1280.png" });
+  await p.screenshot({ path: "evidence/inbox-fits-1280.png" });
   await b.close();
 
   console.log(

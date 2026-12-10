@@ -687,11 +687,11 @@ Each image below supports a statement in this section:
 
 | evidence | what does it prove |
 |---|---|
-| `evidence/marca-1-inicial.png` | initial state: no color defined, the strip **doesn't** appear and "Where does everything come from" says "system default" on the three lines |
-| `evidence/marca-2-digitado.png` | when typing `#7a5cd6` the strip lights up with the three markings and the contrasts 6.9:1 / 7.8:1 |
-| `evidence/marca-3-invalido.png` | Invalid hex: error border and **Save disabled** |
-| `evidence/marca-4-salvo.png` | the run that **failed**: `Could not find the table 'public.platform_branding' in the schema cache` — the local database lacked the migration |
-| `evidence/marca-5-recarregado.png` | after applying 0155: purple sidebar and button, "Color → set on this screen", color persisted on reload |
+| `evidence/branding-1-initial.png` | initial state: no color defined, the strip **doesn't** appear and "Where does everything come from" says "system default" on the three lines |
+| `evidence/branding-2-typed.png` | when typing `#7a5cd6` the strip lights up with the three markings and the contrasts 6.9:1 / 7.8:1 |
+| `evidence/branding-3-invalido.png` | Invalid hex: error border and **Save disabled** |
+| `evidence/branding-4-saved.png` | the run that **failed**: `Could not find the table 'public.platform_branding' in the schema cache` — the local database lacked the migration |
+| `evidence/branding-5-recarregado.png` | after applying 0155: purple sidebar and button, "Color → set on this screen", color persisted on reload |
 
 ### The first run FAILED, and the error appeared on the screen
 
@@ -775,8 +775,8 @@ green past measuring the wrong product.
 really under an admin that is not a platform admin. The **style block only exists when the
 org has its own brand**, and in the dark the value is different (the light does not survive through inheritance).
 
-Evidence: `evidence/org-1-tela.png` (the screen), `evidence/org-2-digitado.png` (the strip
-reagindo), `evidence/org-3-salvo.png` (o salvamento), `evidence/org-4-recarregado.png`
+Evidence: `evidence/org-1-screen.png` (the screen), `evidence/org-2-typed.png` (the strip
+reagindo), `evidence/org-3-saved.png` (o salvamento), `evidence/org-4-recarregado.png`
 (the persistence), `evidence/org-5-login.png` (the back case, no session).
 
 ### The shared environment has saturated in the middle, and this is an honest record
