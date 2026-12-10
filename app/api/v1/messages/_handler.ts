@@ -37,10 +37,10 @@ import {
 } from "@/lib/channels";
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/archived";
 import { channelDisabled } from "@/lib/channels/desativado";
-import { definitionButtons } from "@/lib/channels/botoes-da-definicao";
-import { verifyDefinition } from "@/lib/channels/conferir-definicao";
+import { definitionButtons } from "@/lib/channels/definition-buttons";
+import { verifyDefinition } from "@/lib/channels/check-definition";
 import { TEMPLATE_BUTTONS_KEY } from "@/lib/messaging/botoes-do-modelo";
-import { windowState } from "@/lib/channels/janela";
+import { windowState } from "@/lib/channels/window";
 import {
   METADATA_NAME_KEY,
   cleanFilename,
@@ -68,18 +68,18 @@ import {
   continuationMessage,
   numberOverview,
   numberVerdict,
-} from "@/lib/channels/numero-do-atendente";
+} from "@/lib/channels/attendant-number";
 import { emitDeliveryFailure } from "@/lib/messaging/falha-de-entrega";
 import { messagePreview } from "@/lib/messaging/previa-da-mensagem";
 import { maskRetainedText, retainedTextRoles } from "@/lib/messaging/texto-retido";
 import { requestThrottledRetry, throttledRetryApplies } from "@/lib/messaging/reenvio-desacelerado";
-import { channelRequestedWait } from "@/lib/channels/erro-da-plataforma";
+import { channelRequestedWait } from "@/lib/channels/platform-error";
 import { applySignature, signatureConfig, signatureLine } from "@/lib/messaging/assinatura";
 import { aiAgentName } from "@/lib/messaging/nome-do-agente-de-ia";
-import { contactName } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/contact-label";
 import { agentNames } from "@/lib/users/nome-do-atendente";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { lastReceivedAddress } from "@/lib/channels/endereco-da-ultima-recebida";
+import { lastReceivedAddress } from "@/lib/channels/latest-inbound-address";
 import type { Message } from "@/lib/types/messaging";
 
 type SB = SupabaseClient;

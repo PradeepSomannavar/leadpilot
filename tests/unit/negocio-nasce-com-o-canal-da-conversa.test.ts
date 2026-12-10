@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { WHATSAPP_SOURCE, dealSourceFromChannel } from "@/lib/channels/origem-do-negocio";
+import { WHATSAPP_SOURCE, dealSourceFromChannel } from "@/lib/channels/deal-source";
 import { SOCIAL_NETWORKS } from "@/lib/channels/social/catalog";
 import type { SocialMessage } from "@/lib/channels/social/parser";
 
@@ -66,10 +66,10 @@ describe("the reason for birth has a translation", () => {
 
 
 const applyEffectsPostEntry = vi.fn(async () => {});
-vi.mock("@/lib/channels/pos-entrada", () => ({
+vi.mock("@/lib/channels/post-entry", () => ({
   applyPostInboundEffects: (...a: unknown[]) => applyEffectsPostEntry(...(a as [])),
 }));
-vi.mock("@/lib/channels/marcar-conversa", () => ({
+vi.mock("@/lib/channels/mark-conversation", () => ({
   markConversationWithMessage: vi.fn(async () => {}),
 }));
 vi.mock("@/lib/leads/atribuicao-de-anuncio", async (importOriginal) => ({
@@ -79,7 +79,7 @@ vi.mock("@/lib/leads/atribuicao-de-anuncio", async (importOriginal) => ({
 vi.mock("@/lib/ad-platforms/google/atribuicao", () => ({
   extractAndStampGoogleAttribution: vi.fn(async () => {}),
 }));
-vi.mock("@/lib/escalation/atendimento-manual", () => ({
+vi.mock("@/lib/escalation/customer-service-manual", () => ({
   pauseAiForManualCustomerService: vi.fn(async () => {}),
 }));
 

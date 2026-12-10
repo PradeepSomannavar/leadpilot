@@ -54,10 +54,10 @@ import { VideoCallButton } from "@/components/inbox/VideoCallButton";
 import { BookServiceItem, BookServiceInConversation } from "@/components/calendar/BookServiceInConversation";
 import { contactReason } from "@/lib/inbox/motivo-do-envio-bloqueado";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
-import { labelForTeam } from "@/lib/contacts/rotulo-do-contato";
+import { labelForTeam } from "@/lib/contacts/contact-label";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 import { useReplyAddress } from "@/hooks/inbox/useReplyAddress";
-import { conversationChannelLabel } from "@/lib/channels/estado";
+import { conversationChannelLabel } from "@/lib/channels/state";
 
 interface Props {
   conversation: ConversationWithContact;

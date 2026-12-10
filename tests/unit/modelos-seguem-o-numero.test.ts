@@ -4,7 +4,7 @@ const log = vi.hoisted(() => ({ warn: vi.fn() }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: log.warn, info: vi.fn(), error: vi.fn() } }));
 
 import { savePartnerSession } from "@/lib/channels/connect";
-import { TEMPLATES_RETAINED_NOTICE, TEMPLATES_REMOVED_NOTICE } from "@/lib/channels/modelos-de-outra-conta";
+import { TEMPLATES_RETAINED_NOTICE, TEMPLATES_REMOVED_NOTICE } from "@/lib/channels/other-account-templates";
 
 interface Call {
   tabela: string;

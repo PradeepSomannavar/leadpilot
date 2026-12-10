@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { containsCommercialSubjectInOutput, containsRestrictedCommercialSubject, commercialRequiresHuman, blocksDueToCommercialRestriction } from "./assunto-comercial";
+import { containsCommercialSubjectInOutput, containsRestrictedCommercialSubject, commercialRequiresHuman, blocksDueToCommercialRestriction } from "./commercial-subject";
 
 describe("human-only pricing and negotiation", () => {
   it.each(["Quanto custa?", "Qual o preço dos óculos?", "Tem desconto?", "Pode parcelar?",

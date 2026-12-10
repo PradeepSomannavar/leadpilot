@@ -41,12 +41,12 @@ import {
 import { TranscriptionTooLargeError, type TranscriptionProvider } from "@/lib/messaging/media/transcription";
 import { logger } from "@/lib/logger";
 import { validateProviderModelPair } from "@/lib/ai/pair-provider-template";
-import { reactToReferralCompletion } from "@/lib/escalation/handoff-tecnico";
+import { reactToReferralCompletion } from "@/lib/escalation/technical-handoff";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { destinationRejectionReason } from "@/lib/automation/internal-destinations-authorized";
 import { TECHNICAL_DETAIL } from "@/lib/event-log/aviso-de-evento-morto";
 import { REDACTED_MESSAGE } from "@/lib/lgpd/cascata";
-import { readConversationPersonalStatus } from "@/lib/contacts/contato-pessoal";
+import { readConversationPersonalStatus } from "@/lib/contacts/personal-contact";
 import { evaluateSpokenRequests } from "@/workers/media-derive-worker.pedidos";
 
 export const MEDIA_DERIVE_CONSUMER_KEY = "media_derive_v1";

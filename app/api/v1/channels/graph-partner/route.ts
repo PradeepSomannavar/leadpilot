@@ -16,7 +16,7 @@ import {
 import { validateGraphPartnerCredentials } from "@/lib/channels/partner-graph/validate-credentials";
 import { SECRET_PREFIX } from "@/lib/channels/partner-graph/webhook";
 import { translate } from "@/lib/i18n/dicionario";
-import { translatePlanLimit } from "@/lib/billing/limites";
+import { translatePlanLimit } from "@/lib/billing/limits";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { decryptWebhookSecret, encryptWebhookSecret } from "@/lib/webhooks/secrets";
 import { installationPublicBase } from "@/lib/webhooks/url-publica";

@@ -6,7 +6,7 @@ import { getAdapter } from "@/lib/channels";
 import { CHANNEL_PROVIDER_DATAFY, capabilitiesOf, carriesMessages } from "@/lib/channels/capabilities";
 import { channelBrand } from "@/lib/channels/presentation";
 import { CHANNEL_SESSION_REF_COLUMNS, resolveSessionRef } from "@/lib/channels/session-ref";
-import { templateSource } from "@/lib/channels/templates-fonte";
+import { templateSource } from "@/lib/channels/templates-source";
 
 const DATAFY = "datafy" as const;
 const MIGRATION = "supabase/migrations/20260922164700_0387_canal_datafy.sql";

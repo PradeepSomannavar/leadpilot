@@ -27,7 +27,7 @@ import {
   diagnosticTexts,
   type TextField,
   type DiagnosticTexts,
-} from "@/lib/contacts/diagnostico-do-contato";
+} from "@/lib/contacts/contact-diagnostics";
 import {
   EXEMPLO_DE_LINK,
   readLinks,

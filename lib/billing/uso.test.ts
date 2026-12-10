@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { PROVIDER_WHERE_NUMBER_IS_CONNECTION as QR } from "@/lib/channels/capabilities";
 import { fakeDb, filters } from "@/tests/helpers/banco-falso-da-cobranca";
 
-import { planOverage, readOrganizationUsage } from "./uso";
+import { planOverage, readOrganizationUsage } from "./usage";
 
 describe("excedenteDoPlano — required removals to fit (D-4)", () => {
   it.each([

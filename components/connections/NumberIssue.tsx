@@ -1,6 +1,6 @@
 "use client";
 
-import { numberDefect } from "@/lib/channels/defeito-do-numero";
+import { numberDefect } from "@/lib/channels/number-issue";
 import { useT } from "@/hooks/i18n/useT";
 
 export function defectiveNumber(status: string | null | undefined, reason: string | null | undefined): boolean {

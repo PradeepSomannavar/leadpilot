@@ -11,7 +11,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { isNoticeVisibleTo, INBOX_MINIMUM_ROLE, resolveNoticeDestinations } from "@/lib/ai/inbox-destination";
-import { attachPaymentLink } from "@/lib/billing/central";
+import { attachPaymentLink } from "@/lib/billing/notification-center";
 import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";

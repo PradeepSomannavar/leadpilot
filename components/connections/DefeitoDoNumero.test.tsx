@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { CANNOT_RECEIVE_DETAIL, RESTRICTED_SEND_PREFIX } from "@/lib/channels/defeito-do-numero";
+import { CANNOT_RECEIVE_DETAIL, RESTRICTED_SEND_PREFIX } from "@/lib/channels/number-issue";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 
 import { NumberDefect, defectiveNumber } from "./NumberIssue";

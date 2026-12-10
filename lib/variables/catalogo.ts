@@ -9,7 +9,7 @@ export const RESOLVER_FILES: Readonly<Record<Resolver, string>> = {
   inbox: "lib/inbox/template-vars.ts",
   campanha: "lib/campaigns/renderizador.ts",
   automacao: "lib/automation/template.ts",
-  fluxo: "lib/channels/meta/variaveis-do-fluxo.ts",
+  fluxo: "lib/channels/meta/flow-variables.ts",
 };
 
 export interface DataSource {

@@ -11,7 +11,7 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
 import { resolveProposalItems } from "@/lib/proposals/itens";
-import { organizationCurrency } from "@/lib/catalog/moeda-da-org";
+import { organizationCurrency } from "@/lib/catalog/org-currency";
 import { resolveProposalDefaults } from "@/lib/proposals/padroes-da-organizacao";
 import { proposalCreateSchema } from "@/lib/schemas/propostas";
 import { createAdminClient } from "@/lib/supabase/admin";

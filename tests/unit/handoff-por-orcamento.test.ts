@@ -13,7 +13,7 @@ import {
 import type { NoticeOutcome } from "@/lib/agent-engine/agent/escalation-notice";
 import { blockBody } from "@/lib/agent-engine/edge/llm/budget";
 import { LlmBudgetExceededError } from "@/lib/agent-engine/edge/llm/run-model-call";
-import { buildHandoffBriefing } from "@/lib/escalation/briefing-da-passagem";
+import { buildHandoffBriefing } from "@/lib/escalation/handoff-briefing";
 
 const ROOT = process.cwd();
 const INBOUND = join(ROOT, "lib/agent-engine/agent/inbound-turn.ts");

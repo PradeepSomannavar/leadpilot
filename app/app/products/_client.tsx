@@ -8,8 +8,8 @@ import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { useT } from "@/hooks/i18n/useT";
 import { Button } from "@/components/ui/button";
 import { apiClient } from "@/lib/api/client";
-import { viewQuery } from "@/lib/catalog/busca-da-tela";
-import { MAX_PHOTOS } from "@/lib/catalog/fotos";
+import { viewQuery } from "@/lib/catalog/screen-search";
+import { MAX_PHOTOS } from "@/lib/catalog/photos";
 import { formatCents } from "@/lib/money";
 import { priceToCents, type Product } from "@/lib/schemas/produtos";
 
@@ -228,7 +228,7 @@ export function ProductsClient({
   fonteDoFeed = null,
   textos,
 }: {
-  /** A página atual, já filtrada no servidor (ver `lib/catalog/busca-da-tela.ts`). */
+  /** A página atual, já filtrada no servidor (ver `lib/catalog/screen-search.ts`). */
   inicial: Product[];
   /** Quantos produtos casam com a busca no catálogo INTEIRO, não só nesta página. */
   total: number;

@@ -24,7 +24,7 @@ describe("transportationEmVigor — who actually delivers", () => {
   it("freshly uploaded installation, without SMTP and without Resend: 'none', never 'resend'", async () => {
 
 
-    const { currentTransport: transportInEffective } = await import("@/lib/email/roteador");
+    const { currentTransport: transportInEffective } = await import("@/lib/email/router");
     expect(await transportInEffective()).toBe("nenhum");
   });
 
@@ -32,14 +32,14 @@ describe("transportationEmVigor — who actually delivers", () => {
 
 
     state.resend = true;
-    const { currentTransport: transportInEffective } = await import("@/lib/email/roteador");
+    const { currentTransport: transportInEffective } = await import("@/lib/email/router");
     expect(await transportInEffective()).toBe("resend");
   });
 
   it("with SMTP: 'smtp', even with Resend configured", async () => {
     state.smtp = true;
     state.resend = true;
-    const { currentTransport: transportInEffective } = await import("@/lib/email/roteador");
+    const { currentTransport: transportInEffective } = await import("@/lib/email/router");
     expect(await transportInEffective()).toBe("smtp");
   });
 });
@@ -51,13 +51,13 @@ describe("emailConfigurado — is there a way?", () => {
   });
 
   it("with nothing configured: false", async () => {
-    const { emailConfigured: emailConfigured } = await import("@/lib/email/roteador");
+    const { emailConfigured: emailConfigured } = await import("@/lib/email/router");
     expect(await emailConfigured()).toBe(false);
   });
 
   it("only with Resend: true", async () => {
     state.resend = true;
-    const { emailConfigured: emailConfigured } = await import("@/lib/email/roteador");
+    const { emailConfigured: emailConfigured } = await import("@/lib/email/router");
     expect(await emailConfigured()).toBe(true);
   });
 });

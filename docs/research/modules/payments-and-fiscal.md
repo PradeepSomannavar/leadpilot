@@ -67,7 +67,7 @@ in the user's face instead of pretending.
 of credentials, N warning formats and N state vocabularies. It is the definition of an extension point —
 and it is the same format that the product has already solved **three** times: in the message channel (`ChannelAdapter`),
 in ad conversion transport and — closest to this case — in the **advertisement provider agreement
-charge** of axis 3 (`lib/billing/providers/contrato.ts`, with Stripe and Asaas). Before drawing a
+charge** of axis 3 (`lib/billing/providers/contract.ts`, with Stripe and Asaas). Before drawing a
 new contract, it's worth evaluating reusing that one: it already has `Situacao` reread in the API, `SinalDoWebhook`
 and `ErroDoProvedor` without leaking provider body to log.
 

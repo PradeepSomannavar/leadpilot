@@ -47,7 +47,7 @@ vi.mock("@/lib/legal/perfil-do-pais", async (importOriginal) => {
 
 
 const sent = vi.hoisted(() => [] as Array<{ to: string; subject: string; html: string; text: string }>);
-vi.mock("@/lib/email/roteador", () => ({
+vi.mock("@/lib/email/router", () => ({
   sendEmail: async (msg: { to: string; subject: string; html: string; text: string }) => {
     sent.push(msg);
     return { ok: true, id: "msg-do-teste" };

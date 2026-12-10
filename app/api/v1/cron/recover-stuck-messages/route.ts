@@ -13,7 +13,7 @@ import {
 import { MAX_RETRIES, QUEUE_WAIT_CAP_MS } from "@/lib/messaging/reenvio-desacelerado";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authorizeCron } from "@/lib/auth/cron-auth";
-import { idleResource } from "@/lib/cron/piso-ocioso";
+import { idleResource } from "@/lib/cron/floor-idle";
 
 export const dynamic = "force-dynamic";
 

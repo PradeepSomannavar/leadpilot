@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { progress, campaignRates, type CampaignCount } from "./metricas";
+import { progress, campaignRates, type CampaignCount } from "./metrics";
 
 const ZERO: CampaignCount = {
   total: 0,

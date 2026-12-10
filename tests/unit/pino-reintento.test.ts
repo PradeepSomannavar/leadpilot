@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resolveZernioCreds } from "@/lib/channels/zernio/credentials";
-import { PIN_REFETCH_EVENT } from "@/lib/channels/zernio/localizacao";
+import { PIN_REFETCH_EVENT } from "@/lib/channels/zernio/location";
 import {
   GIVE_UP_AFTER_MS,
   INITIAL_WAIT_MS,
   INTERVAL_MS,
   pinRetryHandler,
   handlePinRefetch,
-} from "@/lib/channels/zernio/pino-reintento.handler";
+} from "@/lib/channels/zernio/pin-reintento.handler";
 import { getRegisteredHandlers, type EventRow } from "@/lib/event-log/dispatcher";
 import { ensureHandlersRegistered } from "@/lib/event-log/register-handlers";
 

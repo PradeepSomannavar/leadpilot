@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { pruneWebhookArchive } from "@/lib/channels/retencao-do-arquivo";
+import { pruneWebhookArchive } from "@/lib/channels/file-retention";
 
 interface Call {
   tabela: string;

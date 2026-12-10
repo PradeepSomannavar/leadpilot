@@ -6,7 +6,7 @@ import type { NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { authorizeCron } from "@/lib/auth/cron-auth";
-import { billingRound } from "@/lib/billing/rodada";
+import { billingRound } from "@/lib/billing/round";
 import { isModuleEnabled } from "@/lib/installation/modulos";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";

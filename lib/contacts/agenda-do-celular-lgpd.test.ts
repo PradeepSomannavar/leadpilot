@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { DeviceContact } from "@/lib/channels";
 import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
 
-import { synchronizePhoneAddressBook, type AddressBookDependencies } from "./agenda-do-celular";
+import { synchronizePhoneAddressBook, type AddressBookDependencies } from "./phone-address-book";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const USER = "11111111-1111-4111-8111-111111111111";

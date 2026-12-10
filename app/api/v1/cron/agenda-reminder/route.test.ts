@@ -9,7 +9,7 @@ import {
   DEFAULT_CHANNEL_PROVIDER,
   MESSAGE_PROVIDERS,
 } from "@/lib/channels/capabilities";
-import { channelAcceptsFreeTextNow } from "@/lib/channels/janela";
+import { channelAcceptsFreeTextNow } from "@/lib/channels/window";
 
 import { decideReminderSender } from "@/lib/calendar/reminder-sender";
 import { pendingReminderOffsets, isDue, buildReminder } from "./route";

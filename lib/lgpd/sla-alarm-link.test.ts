@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const sent = vi.hoisted(() => ({ html: "", text: "" }));
 vi.mock("@sentry/nextjs", () => ({ captureMessage: vi.fn() }));
-vi.mock("@/lib/email/roteador", () => ({
+vi.mock("@/lib/email/router", () => ({
   sendEmail: vi.fn(async (e: { html: string; text: string }) => {
     sent.html = e.html;
     sent.text = e.text;

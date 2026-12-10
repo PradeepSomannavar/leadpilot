@@ -6,7 +6,7 @@ import {
   MAX_EVENT_AGE_MS,
   applyCaseNotice,
   type NoticeDeps,
-} from "@/lib/escalation/aviso-ao-suporte";
+} from "@/lib/escalation/notice-on-support";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 
 const NOW = new Date("2026-09-18T02:30:00.000Z");

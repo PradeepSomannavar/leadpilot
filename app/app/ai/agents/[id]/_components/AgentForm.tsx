@@ -28,7 +28,7 @@ import { SUBSCRIPTION_PROVIDER, CONVERSATION_PROVIDERS } from "@/lib/ai/points/p
 
 import { ModelPicker, useModelMeta } from "./ModelPicker";
 import { INSTALLATION_KEY, CredentialPicker, STATUS_LABEL, findCredential } from "./CredentialPicker";
-import { channelStateLabel } from "@/lib/channels/estado";
+import { channelStateLabel } from "@/lib/channels/state";
 import { decideTestModeNotice } from "@/lib/ai/eligibility/test-mode-notice";
 import { TestModeNotice } from "./TestModeNotice";
 import { publicationBlock } from "@/lib/ai/agents/publication-block";

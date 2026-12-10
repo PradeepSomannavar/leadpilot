@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-import { dismissContactPair } from "@/lib/contacts/dispensar-par";
+import { dismissContactPair } from "@/lib/contacts/dismiss-pair";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {

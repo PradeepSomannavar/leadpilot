@@ -7,7 +7,7 @@ import {
   officialSendingRecords,
   recordTexts,
   type DnsResponses,
-} from "./dominio-de-envio";
+} from "./sending-domain";
 import {
   DOMAIN,
   SPF,

@@ -5,7 +5,7 @@ const send = vi.fn();
 vi.mock("@/app/api/v1/messages/_handler", () => ({
   sendMessageHandler: (...args: unknown[]) => send(...args),
 }));
-vi.mock("@/lib/escalation/atendentes", () => ({
+vi.mock("@/lib/escalation/attendants", () => ({
   loadCustomerServiceRoster: vi.fn(async () => []),
   canTakeOverNow: vi.fn(() => false),
 }));
@@ -14,7 +14,7 @@ vi.mock("@/lib/logger", () => ({
 }));
 
 import { notifyCrmLead } from "@/lib/ai/handoff/notice-on-lead";
-import { noticeText } from "@/lib/escalation/aviso-ao-lead";
+import { noticeText } from "@/lib/escalation/notice-on-lead";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CONVERSATION = "33333333-3333-4333-8333-333333333333";

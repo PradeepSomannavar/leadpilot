@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { SubpageHeader } from "@/components/settings/SubScreenHeader";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { cadencesEnabled } from "@/lib/cadences/modulo";
+import { cadencesEnabled } from "@/lib/cadences/module";
 import { isModuleEnabled } from "@/lib/installation/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { Configuration } from "./Settings";

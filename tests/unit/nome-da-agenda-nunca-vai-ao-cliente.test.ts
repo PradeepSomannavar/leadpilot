@@ -6,8 +6,8 @@ import { describe, expect, it } from "vitest";
 import { renderTemplate } from "@/lib/automation/template";
 import { renderFollowupText } from "@/lib/automation/followup-text";
 import { render } from "@/lib/campaigns/renderizador";
-import { namePatch } from "@/lib/contacts/nome-da-agenda";
-import { contactName, contactLabel, labelForTeam } from "@/lib/contacts/rotulo-do-contato";
+import { namePatch } from "@/lib/contacts/calendar-name";
+import { contactName, contactLabel, labelForTeam } from "@/lib/contacts/contact-label";
 import { interpolateTemplate } from "@/lib/inbox/template-vars";
 
 const APELIDO = "Maria caloteira";
@@ -79,10 +79,10 @@ describe("control: the team sees the name", () => {
 const WHO_READS_CALENDAR: Record<string, string> = {
   "app/api/v1/cron/contact-names/route.ts": "a varredura que ESCREVE o campo",
   "lib/channels/meta/ingest.ts": "o app WhatsApp Business (coexistência) que ESCREVE o campo",
-  "lib/contacts/nome-da-agenda.ts": "decide o que a varredura grava",
-  "lib/contacts/agenda-do-celular.ts":
+  "lib/contacts/calendar-name.ts": "decide o que a varredura grava",
+  "lib/contacts/phone-address-book.ts":
     "o 'Sincronizar agenda' (#2776) que ESCREVE o campo no contato que acabou de nascer; não lê nem monta mensagem",
-  "lib/contacts/rotulo-do-contato.ts": "rotuloParaAEquipe, o rótulo das telas da equipe",
+  "lib/contacts/contact-label.ts": "rotuloParaAEquipe, o rótulo das telas da equipe",
   "lib/variables/resolvedor.ts": "a guarda que recusa {{contact.address_book_name}}",
   "lib/database.types.ts": "tipos gerados do banco",
   "lib/audit/actions.ts": "só o NOME da ação de auditoria (contact.address_book_name_filled); não lê a coluna",
@@ -94,7 +94,7 @@ const WHO_READS_CALENDAR: Record<string, string> = {
   "lib/lgpd/export-collector.ts":
     "o acesso do TITULAR (LGPD Art. 18 II, data.json): é dado pessoal dele, apagado na anonimização — não é mensagem, é o que ele pediu",
   "app/api/v1/lgpd/requests/[id]/preview/route.ts": "a prévia do export que a equipe confere antes de entregar",
-  "lib/contacts/duplicados.ts":
+  "lib/contacts/duplicates.ts":
     "a varredura de duplicados lê o nome da agenda para sugerir fichas parecidas (Spec 31); não monta mensagem",
   "app/api/v1/contacts/duplicates/route.ts": "select da tela Duplicados (tela da equipe)",
   "app/api/v1/contacts/compare/route.ts": "a comparação lado a lado da tela Duplicados (tela da equipe)",

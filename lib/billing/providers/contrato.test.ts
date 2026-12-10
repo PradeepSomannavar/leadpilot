@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { BILLING_PROVIDERS as DO_VOCABULARIO } from "@/lib/billing/vocabulario";
+import { BILLING_PROVIDERS as DO_VOCABULARIO } from "@/lib/billing/vocabulary";
 
-import { ProviderError, toReadError, BILLING_PROVIDERS } from "./contrato";
+import { ProviderError, toReadError, BILLING_PROVIDERS } from "./contract";
 
 describe("Billing provider contract", () => {
   it("Provider list comes from vocabulary through reexport, not redeclaration", () => {

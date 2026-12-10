@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { searchWithRelaxation, sortByRelevance, score, tokenize } from "@/lib/catalog/busca";
+import { searchWithRelaxation, sortByRelevance, score, tokenize } from "@/lib/catalog/search";
 
 const CATALOG = [
   { codigo: "IP15-128-PRE", nome: "iPhone 15 128GB Preto", marca: "Apple", categoria: "Mobile" },

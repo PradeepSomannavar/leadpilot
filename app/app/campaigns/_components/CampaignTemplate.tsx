@@ -15,9 +15,9 @@ import {
   type TemplateVariable,
 } from "@/hooks/campaigns/useCampaigns";
 import { useT } from "@/hooks/i18n/useT";
-import type { CampaignSource } from "@/lib/campaigns/modelo";
+import type { CampaignSource } from "@/lib/campaigns/template";
 import { renderTemplatePreview, type MessagePreview } from "@/lib/channels/meta/render-template";
-import { templateSource, templatesView } from "@/lib/channels/templates-fonte";
+import { templateSource, templatesView } from "@/lib/channels/templates-source";
 
 export interface TemplateChoice {
   name: string;

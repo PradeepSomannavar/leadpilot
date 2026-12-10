@@ -1,4 +1,4 @@
-import type { TemplateVariables } from "@/lib/channels/meta/variaveis-do-fluxo";
+import type { TemplateVariables } from "@/lib/channels/meta/flow-variables";
 import type { JobClaim } from "@/lib/agent-engine/queue/claim";
 import { assertCalendarEffectSupabase } from "@/lib/calendar/effect";
 import { CalendarSkipError } from "@/lib/calendar/choice-in-send";
@@ -13,7 +13,7 @@ import { assertServiceBoundarySupabase } from "@/lib/customer-service/source";
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { contactAndTwinIds } from "@/lib/channels/contato-por-telefone";
+import { contactAndTwinIds } from "@/lib/channels/contact-by-phone";
 import { applicationPort } from "@/lib/db";
 import { logger } from "@/lib/logger";
 

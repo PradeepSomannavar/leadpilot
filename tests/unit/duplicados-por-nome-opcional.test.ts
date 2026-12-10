@@ -5,7 +5,7 @@ import {
   findSimilarByName,
   strongIdentityConflicts,
   type ContactForDeduplication,
-} from "@/lib/contacts/duplicados";
+} from "@/lib/contacts/duplicates";
 import { isDuplicateDetectionByNameEnabled } from "@/lib/schemas/settings";
 
 function contact(id: string, fields: Partial<ContactForDeduplication> = {}): ContactForDeduplication {

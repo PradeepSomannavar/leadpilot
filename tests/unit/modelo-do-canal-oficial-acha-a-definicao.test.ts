@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { mirrorRow } from "@/lib/channels/linha-do-espelho";
+import { mirrorRow } from "@/lib/channels/espelho-row";
 
 const ORG = "org-1";
 const OFFICIAL = "sessao-oficial";

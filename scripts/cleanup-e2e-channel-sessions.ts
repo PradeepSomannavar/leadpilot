@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 
 import { announceTarget, testSupabaseCredentials, isLocalTarget } from "./lib/env-de-teste";
-import { E2E_SESSION_NAMES } from "../lib/channels/sessoes-e2e";
+import { E2E_SESSION_NAMES } from "../lib/channels/sessions-e2e";
 
 interface CleanupOptions {
   allowRemote?: boolean;

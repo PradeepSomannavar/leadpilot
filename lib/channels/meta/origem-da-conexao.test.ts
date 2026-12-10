@@ -9,7 +9,7 @@ import {
   recordedOrigin,
   sourcePatch,
   recordConnectionSource,
-} from "@/lib/channels/meta/origem-da-conexao";
+} from "@/lib/channels/meta/connection-source";
 
 vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },

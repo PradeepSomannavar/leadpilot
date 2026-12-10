@@ -12,7 +12,7 @@ import { spaceOutSend } from "@/lib/automation/throttle";
 import { tagDeIdioma } from "@/lib/i18n/datas";
 import { translate } from "@/lib/i18n/dicionario";
 import { IDIOMA_PADRAO, normalizeLanguage, type Idioma } from "@/lib/i18n/idiomas";
-import { contactName } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/contact-label";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resolveReminderSender, type ReminderChannel } from "@/lib/calendar/reminder-sender";
@@ -31,7 +31,7 @@ import {
   type MeetingLink,
 } from "@/lib/calendar/reminder-steps";
 import { authorizeCron } from "@/lib/auth/cron-auth";
-import { idleResource } from "@/lib/cron/piso-ocioso";
+import { idleResource } from "@/lib/cron/floor-idle";
 import {
   InactiveOrgError,
   OPERATING_STATUS,

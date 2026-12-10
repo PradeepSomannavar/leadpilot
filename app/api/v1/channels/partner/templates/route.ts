@@ -20,8 +20,8 @@ import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { deleteActionSchema, editActionSchema, executeManagement } from "@/lib/channels/gestao-de-modelos";
-import { clearOtherAccountTemplates } from "@/lib/channels/modelos-de-outra-conta";
+import { deleteActionSchema, editActionSchema, executeManagement } from "@/lib/channels/template-management";
+import { clearOtherAccountTemplates } from "@/lib/channels/other-account-templates";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +38,7 @@ const bodySchema = z.discriminatedUnion("acao", [
     category: z.enum(["AUTHENTICATION", "MARKETING", "UTILITY"]).default("UTILITY"),
     components: z.array(z.record(z.string(), z.unknown())).min(1).max(10),
   }),
-  // Edit and delete through the screen (see lib/channels/gestao-de-modelos.ts).
+  // Edit and delete through the screen (see lib/channels/template-management.ts).
   editActionSchema,
   deleteActionSchema,
 ]);

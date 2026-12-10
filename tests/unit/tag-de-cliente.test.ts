@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { CUSTOMER_TAG } from "@/lib/contacts/cliente";
+import { CUSTOMER_TAG } from "@/lib/contacts/customer";
 
 const MIGRATION = join(process.cwd(), "supabase/migrations/20260915180000_0262_cliente_pela_agenda.sql");
 const BASELINE = join(process.cwd(), "supabase/baseline.sql");

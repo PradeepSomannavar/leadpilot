@@ -9,7 +9,7 @@ import type { DeviceContact } from "@/lib/channels";
 import { ingestMetaAppContactSync } from "@/lib/channels/meta/ingest";
 import type { AppContactSyncEvent } from "@/lib/channels/meta/webhook";
 import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-variants";
-import { createAddressBookDependencies, synchronizePhoneAddressBook } from "@/lib/contacts/agenda-do-celular";
+import { createAddressBookDependencies, synchronizePhoneAddressBook } from "@/lib/contacts/phone-address-book";
 import { meetPgSupabase } from "../support/meet-pg-supabase";
 
 const pool = new pg.Pool({

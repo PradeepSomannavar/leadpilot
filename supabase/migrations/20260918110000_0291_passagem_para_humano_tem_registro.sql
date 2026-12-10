@@ -125,7 +125,7 @@ create table if not exists public.passagens_de_atendimento (
   title            text,
   -- `not null` porque é o que a tela mostra: um cartão sem corpo afirma que não
   -- há contexto, quando o que houve foi a montagem não ter recebido nada. O piso
-  -- mora em `lib/escalation/briefing-da-passagem.ts` (`PISO_DO_BRIEFING`).
+  -- mora em `lib/escalation/handoff-briefing.ts` (`PISO_DO_BRIEFING`).
   body             text not null,
   notes            text,
   content          text,

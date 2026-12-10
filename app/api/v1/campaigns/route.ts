@@ -9,15 +9,15 @@ import type { NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { EMPTY_FILTER } from "@/lib/campaigns/audiencia";
+import { EMPTY_FILTER } from "@/lib/campaigns/audience";
 import {
   writeFields,
   decideContent,
   decideSpeed,
   rejectionPhrase,
   readChannelMode,
-} from "@/lib/campaigns/conteudo-do-canal";
-import { writePool } from "@/lib/campaigns/pool-de-numeros";
+} from "@/lib/campaigns/channel-content";
+import { writePool } from "@/lib/campaigns/number-pool";
 import {
   encodeCursor,
   createCampaignSchema,

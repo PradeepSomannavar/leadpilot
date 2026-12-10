@@ -7,7 +7,7 @@ import {
   requestedPage,
   viewQuery,
   lastPage,
-} from "@/lib/catalog/busca-da-tela";
+} from "@/lib/catalog/screen-search";
 
 
 const conditions = (f: string | null) => (f ?? "").split(",");

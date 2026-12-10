@@ -21,7 +21,7 @@ Anyone who uses the same number for sales and for life — family, supplier, fri
 | the count **ignores the search for purpose** | `app/api/v1/conversations/counts/route.ts` (repeating the search there would create a second ruler that diverges) |
 | the board lists the least archived businesses in the pipeline | `app/api/v1/pipelines/[id]/board/route.ts` (reading of `crm_leads` by `pipeline_id`) |
 | the AI already knows how to refuse blocked, human-forced and silenced — people it doesn't know | function `checkGuards` in `workers/ai-response-worker.ts` (skips `is_blocked` and `force_human`; skips post-handoff silence) |
-| input path writes block BEFORE lead, in that order on purpose | function `aplicarEfeitosPosEntrada` in `lib/channels/pos-entrada.ts` (inverting turns the person who asked to leave into an opportunity) |
+| input path writes block BEFORE lead, in that order on purpose | function `aplicarEfeitosPosEntrada` in `lib/channels/post-entry.ts` (inverting turns the person who asked to leave into an opportunity) |
 | RAG only ingests resolved and marked conversations, anonymized and leak protected | `lib/ai/rag/ingest/conversations.ts` (filter `usable_for_rag` + `resolved`, anonymization, isolation by organization) |
 | lead context reads lock directly from source, no cache | `lib/agent-engine/edge/crm/get-lead-context.ts` |
 | sensitive writing in contact already requires manager | `app/api/v1/contacts/merge/route.ts` uses `requireRole("manager")` |

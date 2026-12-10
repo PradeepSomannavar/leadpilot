@@ -7,7 +7,7 @@ import {
   wholeSendFailure,
   failurePhrase,
   templateSendRejection,
-} from "./erro-da-plataforma";
+} from "./platform-error";
 
 describe("Platform code", () => {
   it("Direct official channel: the number comes in error_code", () => {

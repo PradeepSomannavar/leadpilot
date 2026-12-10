@@ -1,6 +1,6 @@
 
 import { PROVIDER_IDS } from "@/lib/ai/points/providers";
-import { readWhatsAppTransport, type WhatsAppTransport } from "@/lib/channels/transporte";
+import { readWhatsAppTransport, type WhatsAppTransport } from "@/lib/channels/transport";
 
 
 export type EnvironmentSource = Record<string, string | undefined>;

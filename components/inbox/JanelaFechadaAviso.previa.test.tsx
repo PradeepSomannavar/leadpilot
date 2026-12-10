@@ -63,7 +63,7 @@ vi.mock("@/hooks/inbox/useSendMessage", () => ({
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-vi.mock("@/lib/channels/templates-fonte", () => ({
+vi.mock("@/lib/channels/templates-source", () => ({
   templateSource: () => "oficial",
   templateRoute: () => "/api/v1/channels/templates",
 }));

@@ -7,7 +7,7 @@ import { useSectors } from "@/hooks/team/useSectors";
 import { roleAtLeast } from "@/lib/auth/types";
 import { useBulkConversations, type BulkAction } from "@/hooks/inbox/useBulkConversations";
 import { useBulkSelection } from "@/hooks/inbox/useBulkSelection";
-import { windowState } from "@/lib/channels/janela";
+import { windowState } from "@/lib/channels/window";
 import { rejectsVoiceNote } from "@/lib/channels/capabilities";
 import { closedWindowReason, contactReason } from "@/lib/inbox/motivo-do-envio-bloqueado";
 import { composerLockedUntilTakeover } from "@/lib/inbox/bloqueio-ate-assumir";

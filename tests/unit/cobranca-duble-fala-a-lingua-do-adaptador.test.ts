@@ -13,7 +13,7 @@ vi.mock("@/lib/installation/config", async (importOriginal) => ({
   installationValue: async (key: string) =>
     key === "STRIPE_SECRET_KEY" ? { valor: state.chave, fonte: "banco" as const } : { valor: null, fonte: "ausente" as const },
 }));
-vi.mock("@/lib/billing/providers/base-de-teste", () => ({
+vi.mock("@/lib/billing/providers/test-base", () => ({
   billingTestBase: () => state.base,
   resolveTestBase: () => state.base,
 }));

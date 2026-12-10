@@ -1,10 +1,10 @@
 
 import { z } from "zod";
 
-import { audienceFilterSchema } from "./audiencia";
-import { EMAIL_SUBJECT_LIMIT, EMAIL_BODY_LIMIT } from "./conteudo-de-email";
-import { campaignVariablesSchema } from "./modelo";
-import { MESSAGE_MODES, CAMPAIGN_SPEEDS } from "./tipos";
+import { audienceFilterSchema } from "./audience";
+import { EMAIL_SUBJECT_LIMIT, EMAIL_BODY_LIMIT } from "./email-content";
+import { campaignVariablesSchema } from "./template";
+import { MESSAGE_MODES, CAMPAIGN_SPEEDS } from "./types";
 
 
 export const WHATSAPP_TEXT_LIMIT = 4096;

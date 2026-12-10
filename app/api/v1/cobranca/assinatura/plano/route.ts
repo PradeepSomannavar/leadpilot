@@ -1,6 +1,6 @@
 /**
  * POST /api/v1/cobranca/assinatura/plano — the company changes plans (spec §7e):
- * the SAME path as the owner's card (`lib/billing/troca.ts`).
+ * the SAME path as the owner's card (`lib/billing/switch.ts`).
  */
 import { randomUUID } from "node:crypto";
 
@@ -10,8 +10,8 @@ import { z } from "zod";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { providerLimitPerOrg } from "@/lib/billing/falhas";
-import { switchOrganizationPlan } from "@/lib/billing/troca";
+import { providerLimitPerOrg } from "@/lib/billing/failures";
+import { switchOrganizationPlan } from "@/lib/billing/switch";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { isModuleEnabled } from "@/lib/installation/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";

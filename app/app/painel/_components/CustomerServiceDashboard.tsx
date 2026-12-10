@@ -8,7 +8,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { channelLabel, useChannelSessions } from "@/hooks/channels/useChannelSessions";
 import { apiClient } from "@/lib/api/client";
-import { contactLabel, type NameableContact } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel, type NameableContact } from "@/lib/contacts/contact-label";
 import { automationInControl, dashboardQueries, howLongAgo, buildColumns, type DashboardConversation } from "@/lib/inbox/painel-de-atendimento";
 import { Robot } from "@/lib/ui/icons";
 

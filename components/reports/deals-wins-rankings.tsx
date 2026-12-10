@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/table";
 import { useT } from "@/hooks/i18n/useT";
 import { useCommercialReport } from "@/hooks/reports/useCommercialReport";
-import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/contact-label";
 import { formatCents } from "@/lib/money";
 
 const CELL_OF_NUMBER = "text-right tabular-nums";

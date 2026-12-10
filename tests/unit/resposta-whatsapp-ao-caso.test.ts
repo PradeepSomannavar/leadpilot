@@ -24,7 +24,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
 
-vi.mock("@/lib/escalation/aviso-ao-suporte.handler", () => ({
+vi.mock("@/lib/escalation/notice-on-support.handler", () => ({
   createNoticeTransport: async () => ({
     configurado: mocks.config,
     resolveDestino: mocks.resolve,

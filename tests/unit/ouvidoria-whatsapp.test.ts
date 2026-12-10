@@ -46,7 +46,7 @@ vi.mock("@/app/api/v1/messages/_handler", () => ({
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { applyPostInboundEffects, type MessageInbound } from "@/lib/channels/pos-entrada";
+import { applyPostInboundEffects, type MessageInbound } from "@/lib/channels/post-entry";
 import {
   METADATA_KEY,
   SUMMARY_CAP,
@@ -543,7 +543,7 @@ describe("intake deviation (#3611, slice 2)", () => {
   });
 
   it("the ingestion core does not name a module: the deviation enters through the list of modules", () => {
-    const source = readFileSync(resolve(__dirname, "../../lib/channels/pos-entrada.ts"), "utf8");
+    const source = readFileSync(resolve(__dirname, "../../lib/channels/post-entry.ts"), "utf8");
     expect(source).not.toMatch(/Ombudsman/i);
     expect(INBOUND_DIVERSIONS.map((d) => d.modulo)).toContain("ouvidoria");
   });

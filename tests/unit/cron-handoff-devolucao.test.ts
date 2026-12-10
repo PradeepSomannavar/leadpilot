@@ -129,7 +129,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 
 import { GET } from "@/app/api/v1/cron/handoff-devolucao/route";
-import { readReturnDeadlineMinutes } from "@/lib/escalation/devolucao-automatica";
+import { readReturnDeadlineMinutes } from "@/lib/escalation/automatic-return";
 
 function call(secret = SECRET): Promise<Response> {
   return GET(

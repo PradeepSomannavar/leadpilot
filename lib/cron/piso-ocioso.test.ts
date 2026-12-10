@@ -13,7 +13,7 @@ import {
   idleResource,
   resourceHasWork,
   SNAPSHOT_TTL_MS,
-} from "./piso-ocioso";
+} from "./floor-idle";
 
 type QueryDubbed = (sql: string) => Promise<{ rows: unknown[]; rowCount: number }>;
 

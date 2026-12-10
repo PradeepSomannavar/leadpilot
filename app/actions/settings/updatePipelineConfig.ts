@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 
 import { createClient } from "@/lib/supabase/server";
 import { audit } from "@/lib/audit";
-import { operatorResponse } from "@/lib/errors/para-operador";
+import { operatorResponse } from "@/lib/errors/for-operator";
 import { pipelineConfigPatchSchema, type PipelineConfigPatch } from "@/lib/schemas/settings";
 import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
 import { canManageCompany } from "@/lib/auth/can-administer-company";

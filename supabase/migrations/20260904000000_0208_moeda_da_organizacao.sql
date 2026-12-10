@@ -7,7 +7,7 @@
 -- nasce com `default 'BRL'`, e medido no fonte: NINGUÉM manda outra coisa.
 -- O formulário de "Novo produto" (`app/app/products/_client.tsx`) não tem o
 -- campo — o `Rascunho` não o declara e o `doRascunho()` não o envia —, e o
--- import por planilha (`lib/catalog/planilha.ts`) não mapeia coluna de moeda.
+-- import por planilha (`lib/catalog/spreadsheet.ts`) não mapeia coluna de moeda.
 -- Só a rota aceita `moeda` no corpo, o que é pior que não aceitar: nenhuma
 -- tela oferece, então o único jeito de um produto não ser BRL é chamar a API
 -- por fora do produto.

@@ -47,7 +47,7 @@ beforeEach(() => {
 
 describe("the raw body archive", () => {
   async function open(rawBody: string, headers: Headers) {
-    const { openWebhookArchive: openFileDoWebhook } = await import("@/lib/channels/arquivo-de-webhook");
+    const { openWebhookArchive: openFileDoWebhook } = await import("@/lib/channels/webhook-file");
     return openFileDoWebhook(admin, {
       organizationId: "org-1",
       channelSessionId: "sessao-1",
@@ -107,7 +107,7 @@ describe("the raw body archive", () => {
   });
 
   it("close without id is no-op, not exception", async () => {
-    const { closeWebhookArchive: closeFileDoWebhook } = await import("@/lib/channels/arquivo-de-webhook");
+    const { closeWebhookArchive: closeFileDoWebhook } = await import("@/lib/channels/webhook-file");
     await expect(
       closeFileDoWebhook(admin, null, { status: "processed", validSignature: true }),
     ).resolves.toBeUndefined();
@@ -115,7 +115,7 @@ describe("the raw body archive", () => {
   });
 
   it("the outcome closes the line", async () => {
-    const { closeWebhookArchive: closeFileDoWebhook } = await import("@/lib/channels/arquivo-de-webhook");
+    const { closeWebhookArchive: closeFileDoWebhook } = await import("@/lib/channels/webhook-file");
     await closeFileDoWebhook(admin, "log-1", {
       status: "error",
       validSignature: false,
@@ -147,7 +147,7 @@ describe("the route calls the file on both sides", () => {
 
 describe("the pre-flight of the definition", () => {
   async function check(values: Record<string, string> = {}) {
-    const { verifyDefinition: checkDefinition } = await import("@/lib/channels/conferir-definicao");
+    const { verifyDefinition: checkDefinition } = await import("@/lib/channels/check-definition");
     return checkDefinition(admin, {
       organizationId: "org-1",
       channelSessionId: "sessao-1",
@@ -207,7 +207,7 @@ describe("the pre-flight of the definition", () => {
   });
 
   it("requires name and language", async () => {
-    const { verifyDefinition: checkDefinition } = await import("@/lib/channels/conferir-definicao");
+    const { verifyDefinition: checkDefinition } = await import("@/lib/channels/check-definition");
     await expect(
       checkDefinition(admin, {
         organizationId: "org-1",

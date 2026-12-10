@@ -9,7 +9,7 @@ vi.mock("@/lib/logger", () => ({
   },
 }));
 
-import { recordSendException, runCampaignRound } from "@/lib/campaigns/rodada";
+import { recordSendException, runCampaignRound } from "@/lib/campaigns/round";
 import { InactiveOrgError } from "@/lib/organization/operante";
 
 type Row = Record<string, unknown>;

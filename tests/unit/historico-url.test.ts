@@ -25,8 +25,8 @@ vi.mock("@/lib/waha/client", () => ({
   }),
 }));
 
-import { externalIdCandidates } from "@/lib/channels/history/mapear";
-import { runRound } from "@/lib/channels/history/rodada";
+import { externalIdCandidates } from "@/lib/channels/history/map";
+import { runRound } from "@/lib/channels/history/round";
 import type { WahaPayload } from "@/lib/waha/ingest";
 
 

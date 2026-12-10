@@ -23,7 +23,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: async () => customerOfSg
 
 import { POST as criarFunil } from "@/app/api/v1/cold-call/route";
 import { POST as registrarResultado } from "@/app/api/v1/cold-call/resultado/route";
-import { COLD_CALL_STAGES, COLD_CALL_LOSS_REASONS, OUTCOMES } from "@/lib/cold-call/regras";
+import { COLD_CALL_STAGES, COLD_CALL_LOSS_REASONS, OUTCOMES } from "@/lib/cold-call/rules";
 
 const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,

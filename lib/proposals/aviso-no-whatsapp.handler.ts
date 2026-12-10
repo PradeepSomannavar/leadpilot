@@ -3,10 +3,10 @@
 import type { EventHandler, HandlerResult } from "@/lib/event-log/dispatcher";
 import { audit } from "@/lib/audit";
 import { createChannelPacing } from "@/lib/agent-engine/pacing/ledger-supabase";
-import { contactName } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/contact-label";
 import { env } from "@/lib/env";
-import { createSupabaseNoticeDb } from "@/lib/escalation/aviso-ao-suporte";
-import { createNoticeTransport } from "@/lib/escalation/aviso-ao-suporte.handler";
+import { createSupabaseNoticeDb } from "@/lib/escalation/notice-on-support";
+import { createNoticeTransport } from "@/lib/escalation/notice-on-support.handler";
 import { origemDoDreno } from "@/lib/event-log/origem-do-dreno";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { PROPOSAL_READY_EVENT, proposalNoticeApplies } from "./aviso-no-whatsapp";

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 
-import { forgetSnapshot, resourceHasWork } from "@/lib/cron/piso-ocioso";
+import { forgetSnapshot, resourceHasWork } from "@/lib/cron/floor-idle";
 
 import { enrollFollowupFlow } from "./enroll";
 import { flowGraphSchema } from "./graph-schema";

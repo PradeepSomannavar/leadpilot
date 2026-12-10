@@ -3,10 +3,10 @@ import { notFound } from "next/navigation";
 
 import { CopyPaymentLink } from "@/components/admin/billing/CopyPaymentLink";
 import { requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
-import { gracePeriodDays } from "@/lib/billing/configuracao";
-import { ERROR_LABEL, STATE_LABEL } from "@/lib/billing/rotulos";
-import { delayedReading, readOverview, buildChecklist } from "@/lib/billing/visao-geral";
-import type { ReadError, SubscriptionState } from "@/lib/billing/vocabulario";
+import { gracePeriodDays } from "@/lib/billing/settings";
+import { ERROR_LABEL, STATE_LABEL } from "@/lib/billing/labels";
+import { delayedReading, readOverview, buildChecklist } from "@/lib/billing/overview";
+import type { ReadError, SubscriptionState } from "@/lib/billing/vocabulary";
 import { translate } from "@/lib/i18n/dicionario";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { isModuleEnabled } from "@/lib/installation/modulos";

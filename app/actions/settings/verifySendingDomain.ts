@@ -3,12 +3,12 @@
 import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
 import { canManageCompany } from "@/lib/auth/can-administer-company";
 import { supportWriteError } from "@/lib/impersonate/support";
-import { checkSendingDomain as conferirNoDns } from "@/lib/email/dominio-de-envio-dns";
+import { checkSendingDomain as conferirNoDns } from "@/lib/email/sending-domain-dns";
 import {
   loadResendAccount,
   officialResendAccountDomain,
-} from "@/lib/email/resend-da-organizacao";
-import type { SendingDomainDiagnosis } from "@/lib/email/dominio-de-envio";
+} from "@/lib/email/organization-resend";
+import type { SendingDomainDiagnosis } from "@/lib/email/sending-domain";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
 

@@ -19,7 +19,7 @@ const state = vi.hoisted(() => ({
   gravacoesDeContato: [] as Array<{ payload: Record<string, unknown>; filtros: Array<[string, unknown]> }>,
 }));
 
-vi.mock("@/lib/channels/contato-por-telefone", () => ({
+vi.mock("@/lib/channels/contact-by-phone", () => ({
   findContactByPhone: async () => state.contatoExistente,
   findContactByPhoneWithAnonymization: async () => state.contatoExistente,
 }));
@@ -27,12 +27,12 @@ vi.mock("@/lib/escalation/numero-interno-de-aviso", () => ({
   isInternalNoticeNumber: async () => state.numeroInterno,
   recordIgnoredMessage: async () => undefined,
 }));
-vi.mock("@/lib/channels/marcar-conversa", () => ({
+vi.mock("@/lib/channels/mark-conversation", () => ({
   markConversationWithMessage: async (_a: unknown, args: Record<string, unknown>) => {
     state.marcacoes.push(args);
   },
 }));
-vi.mock("@/lib/escalation/atendimento-manual", () => ({
+vi.mock("@/lib/escalation/customer-service-manual", () => ({
   pauseAiForManualCustomerService: async (_a: unknown, input: Record<string, unknown>) => {
     state.pausas.push(input);
     return true;
@@ -287,7 +287,7 @@ describe("official webhook route delivers contact from app to ingestion", () => 
       metaApp: async () => ({ appSecret: secret, verifyToken: null }),
     }));
     vi.doMock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
-    vi.doMock("@/lib/channels/meta/titular-apagado", () => ({
+    vi.doMock("@/lib/channels/meta/titular-deleted", () => ({
       askDeletedBatchDataSubjects: async () => ({ apagados: new Set<string>() }),
       DELETED_DATA_SUBJECT_REASON: "titular_apagado_a_pedido",
       ANONYMIZED_CONTACT_REASON: "contato_anonimizado",
@@ -357,7 +357,7 @@ describe("contact from the app without a valid signature does not reach the inge
         metaApp: async () => ({ appSecret: secret, verifyToken: null }),
       }));
       vi.doMock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
-      vi.doMock("@/lib/channels/meta/titular-apagado", () => ({
+      vi.doMock("@/lib/channels/meta/titular-deleted", () => ({
         askDeletedBatchDataSubjects: async () => ({ apagados: new Set<string>() }),
         DELETED_DATA_SUBJECT_REASON: "titular_apagado_a_pedido",
         ANONYMIZED_CONTACT_REASON: "contato_anonimizado",
@@ -400,7 +400,7 @@ describe("partner channel: app contact from ANOTHER number does not leak", () =>
     vi.doMock("@/lib/channels/partner-graph/session", () => ({
       sessionGraphPartnerRefs: async () => ({ phoneNumberId: "phone-1", wabaId: "waba-1" }),
     }));
-    vi.doMock("@/lib/channels/meta/titular-apagado", () => ({
+    vi.doMock("@/lib/channels/meta/titular-deleted", () => ({
       askDeletedBatchDataSubjects: async () => ({ apagados: new Set<string>() }),
       DELETED_DATA_SUBJECT_REASON: "titular_apagado_a_pedido",
       ANONYMIZED_CONTACT_REASON: "contato_anonimizado",

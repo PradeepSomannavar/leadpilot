@@ -7,11 +7,11 @@ import {
   getContactHandler,
 } from "@/app/api/v1/contacts/_handler";
 import type { McpToolDefinition } from "../types";
-import { PROPOSABLE_FIELDS, proposeContactData } from "@/lib/contacts/proposta-de-dado";
-import { contactName } from "@/lib/contacts/rotulo-do-contato";
+import { PROPOSABLE_FIELDS, proposeContactData } from "@/lib/contacts/data-proposal";
+import { contactName } from "@/lib/contacts/contact-label";
 import { audit } from "@/lib/audit";
-import { trustedNameSource, recordStatedName } from "@/lib/contacts/nome-informado";
-import { recordAppliedNameOnTimeline } from "@/lib/contacts/telefone-aplicado";
+import { trustedNameSource, recordStatedName } from "@/lib/contacts/provided-name";
+import { recordAppliedNameOnTimeline } from "@/lib/contacts/phone-aplicado";
 import { currentExecutionJob, currentExecutionBoundary, guardServiceEffect } from "@/lib/customer-service/fronteira-server";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 

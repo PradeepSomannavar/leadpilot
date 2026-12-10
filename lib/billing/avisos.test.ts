@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { dayAndMonth, noticeText } from "./avisos";
+import { dayAndMonth, noticeText } from "./notices";
 
 const AT_0230_UTC = new Date("2026-10-06T02:30:00Z");
 const SP = "America/Sao_Paulo";

@@ -4,11 +4,11 @@ import { describe, expect, it } from "vitest";
 import {
   WAHA_SESSION_NAME_LIMIT, shortSessionName, sessionNameFitsWaha,
   newSessionName, canRenameWahaSession,
-} from "@/lib/channels/nome-da-sessao";
+} from "@/lib/channels/session-name";
 
 const ROOT = process.cwd();
 const ORG = "20000000-0000-4000-8000-000000000001";
-const AJUDANTE = join("lib", "channels", "nome-da-sessao.ts");
+const AJUDANTE = join("lib", "channels", "session-name.ts");
 
 const ASSEMBLY_HAND = /`org_\$\{[^}]*slice\(\s*0\s*,\s*8\s*\)/;
 

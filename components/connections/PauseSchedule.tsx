@@ -25,7 +25,7 @@ import {
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import { instantFor } from "@/lib/calendar/time-zone";
-import { channelName } from "@/lib/channels/estado";
+import { channelName } from "@/lib/channels/state";
 import { useT } from "@/hooks/i18n/useT";
 import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 

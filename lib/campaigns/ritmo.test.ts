@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { horaLocal, canSendNow, nextAttempt, type CampaignPacing } from "./ritmo";
+import { horaLocal, canSendNow, nextAttempt, type CampaignPacing } from "./pace";
 
 const TIMEZONE = "America/Sao_Paulo";
 

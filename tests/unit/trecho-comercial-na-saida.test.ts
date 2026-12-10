@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { containsCommercialSubjectInOutput, commercialExcerptInOutput } from "@/lib/escalation/assunto-comercial";
+import { containsCommercialSubjectInOutput, commercialExcerptInOutput } from "@/lib/escalation/commercial-subject";
 
 describe("trechoComercialNaSaida", () => {
   it.each([

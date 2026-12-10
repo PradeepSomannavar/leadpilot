@@ -1,9 +1,9 @@
-import type { EmailDeliveryError } from "@/lib/email/roteador";
+import type { EmailDeliveryError } from "@/lib/email/router";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { issueInvite } from "@/lib/auth/issue-invite";
 import { issueInvitation } from "@/lib/team/convites";
 import { isServiceRoleConfigured } from "@/lib/audit";
-import { readPlanLimit, limitMessage } from "@/lib/billing/limites";
+import { readPlanLimit, limitMessage } from "@/lib/billing/limits";
 import { logger } from "@/lib/logger";
 /** POST /api/v1/team/invite — bulk-invite up to 20 emails. */
 import { randomUUID } from "node:crypto";
@@ -23,7 +23,7 @@ interface SentItem {
   invite_id: string;
   expires_at: string;
   email_dispatched: boolean;
-  /** Why it did not go out, when it did not. Vocabulary from `lib/email/roteador.ts`. */
+  /** Why it did not go out, when it did not. Vocabulary from `lib/email/router.ts`. */
   email_error?: EmailDeliveryError;
   accept_url: string;
 }

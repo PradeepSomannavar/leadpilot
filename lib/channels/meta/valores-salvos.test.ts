@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { deriveTemplateContract } from "./template-contract";
-import { mergeSavedValues } from "./valores-salvos";
+import { mergeSavedValues } from "./values-saved";
 
 const contract = deriveTemplateContract({
   name: "aviso_debriefing_adv",

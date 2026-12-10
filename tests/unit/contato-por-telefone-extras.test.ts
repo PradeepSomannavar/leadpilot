@@ -6,7 +6,7 @@ import {
   findContactByPhoneWithBlock,
   findContactByPhoneWithName,
   contactAndTwinIds,
-} from "@/lib/channels/contato-por-telefone";
+} from "@/lib/channels/contact-by-phone";
 
 const ORG = "aaaaaaaa-0000-4000-8000-000000000001";
 const ORG_B = "aaaaaaaa-0000-4000-8000-000000000002";

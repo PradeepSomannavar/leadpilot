@@ -8,9 +8,9 @@ import {
   type CardSubscription,
   type CardPlan,
 } from "@/components/admin/tenants/BillingCard";
-import { installationProvider } from "@/lib/billing/configuracao";
-import { requiresDocument, signupSuggestion } from "@/lib/billing/documento";
-import type { BillingProvider } from "@/lib/billing/vocabulario";
+import { installationProvider } from "@/lib/billing/settings";
+import { requiresDocument, signupSuggestion } from "@/lib/billing/document";
+import type { BillingProvider } from "@/lib/billing/vocabulary";
 import { loadAuthUser } from "@/lib/auth/server";
 import { tagDeIdioma } from "@/lib/i18n/datas";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";

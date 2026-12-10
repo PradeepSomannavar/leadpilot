@@ -3,7 +3,7 @@ import pg from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { REPLY_FIRST_CHANNELS } from "@/lib/channels/capabilities";
-import { forgetSnapshot, resourceHasWork, type CronResource } from "@/lib/cron/piso-ocioso";
+import { forgetSnapshot, resourceHasWork, type CronResource } from "@/lib/cron/floor-idle";
 
 const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,

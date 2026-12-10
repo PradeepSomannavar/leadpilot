@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type * as Limites from "@/lib/billing/limites";
+import type * as Limites from "@/lib/billing/limits";
 
-import type * as ConexaoPelaInstalacao from "./zernio/conexao-pela-instalacao";
+import type * as ConexaoPelaInstalacao from "./zernio/connection-through-installation";
 
 const h = vi.hoisted(() => ({
   chave: vi.fn(),
@@ -27,14 +27,14 @@ vi.mock("./connect", () => ({
   registerWithInstallationWebhook: h.registrar,
 }));
 vi.mock("@/lib/branding/exit", () => ({ outputBranding: h.marca }));
-vi.mock("./zernio/conexao-pela-instalacao", async (original) => ({
+vi.mock("./zernio/connection-through-installation", async (original) => ({
   ...(await original<typeof ConexaoPelaInstalacao>()),
   ensureProfile: h.garantirPerfil,
   profileWhatsApp: h.whatsappDoPerfil,
   connectionPageUrl: h.urlDaPagina,
   connectedAccountInProfile: h.contaNoPerfil,
 }));
-vi.mock("@/lib/billing/limites", async (original) => ({
+vi.mock("@/lib/billing/limits", async (original) => ({
   ...(await original<typeof Limites>()),
   readPlanLimit: h.limite,
 }));
@@ -47,8 +47,8 @@ import {
   completeOneClickConnection,
   startOneClickConnection,
   type ConnectionContext,
-} from "./conexao-um-clique";
-import { issueCallbackState, verifyCallbackState } from "./estado-da-volta";
+} from "./one-click-connection";
+import { issueCallbackState, verifyCallbackState } from "./return-state";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const PROFILE = "a".repeat(24);

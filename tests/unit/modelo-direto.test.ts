@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const checkDefinition = vi.hoisted(() => vi.fn(async () => ({ name: "aviso", slots: [] })));
-vi.mock("@/lib/channels/conferir-definicao", () => ({ verifyDefinition: checkDefinition }));
+vi.mock("@/lib/channels/check-definition", () => ({ verifyDefinition: checkDefinition }));
 const getAdapter = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/channels/index", () => ({ getAdapter }));
 const sendTemplateForSession = vi.hoisted(() => vi.fn(async () => "direto-1"));
 vi.mock("@/lib/channels/meta/send-template-for-session", () => ({ sendTemplateForSession }));
 
-import { sendTemplateDirectly } from "@/lib/channels/modelo-direto";
+import { sendTemplateDirectly } from "@/lib/channels/direct-template";
 
 const SEND = {
   organizationId: "11111111-1111-4111-8111-111111111111",

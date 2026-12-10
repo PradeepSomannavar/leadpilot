@@ -1,5 +1,5 @@
 import { ApiErrorCodes } from "@/lib/api/errors";
-import { FAILURE_PHRASES } from "@/lib/channels/frases-de-falha";
+import { FAILURE_PHRASES } from "@/lib/channels/failure-phrases";
 import type { ActionResultDetail } from "./types";
 
 

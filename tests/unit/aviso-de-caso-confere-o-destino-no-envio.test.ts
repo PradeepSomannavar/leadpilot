@@ -76,7 +76,7 @@ describe("the shipping refusal code, in closed vocabulary", () => {
 describe("refusal is not silence — the record of the outcome", () => {
   it("the engine condemns delivery with this code, and not with a generic one", () => {
     const engine = readFileSync(
-      join(process.cwd(), "lib", "escalation", "aviso-ao-suporte.ts"),
+      join(process.cwd(), "lib", "escalation", "notice-on-support.ts"),
       "utf8",
     );
     const i = engine.indexOf("destinoEhDaPropriaOrganizacao(orgId, ");

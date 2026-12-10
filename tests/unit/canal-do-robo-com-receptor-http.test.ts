@@ -91,7 +91,7 @@ const { telegramAdapter } = await import("@/lib/channels/adapters/telegram");
 const { handleInboundWebhook } = await import("@/lib/channels/inbound");
 const { readTelegramUpdate } = await import("@/lib/channels/bot/webhook");
 const { channelCampaignMode: modoOfCampaignOfChannel } = await import("@/lib/channels/capabilities");
-const { decideContent: decideContent, readChannelMode: readModoOfChannel } = await import("@/lib/campaigns/conteudo-do-canal");
+const { decideContent: decideContent, readChannelMode: readModoOfChannel } = await import("@/lib/campaigns/channel-content");
 
 
 async function connectECapturarSecret(): Promise<string> {

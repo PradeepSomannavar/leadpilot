@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-import { forgetSnapshot, CRON_RESOURCES, type CronResource, seedSnapshot } from "@/lib/cron/piso-ocioso";
+import { forgetSnapshot, CRON_RESOURCES, type CronResource, seedSnapshot } from "@/lib/cron/floor-idle";
 
 const state = vi.hoisted(() => ({
 
@@ -36,7 +36,7 @@ const customerFalse = {
 
 vi.mock("@/lib/auth/cron-auth", () => ({ authorizeCron: () => true }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => customerFalse }));
-vi.mock("@/lib/channels/reprocessar-arquivo-de-webhook", () => ({
+vi.mock("@/lib/channels/reprocess-webhook-file", () => ({
   replayWebhookArchive: async () => {
     state.rodada += 1;
     return { lidas: 0, processadas: 0, ainda_falhando: 0, desistidas: 0 };
@@ -63,8 +63,8 @@ vi.mock("@/lib/followup/enviar-texto-fixo", () => ({
   },
 }));
 vi.mock("@/lib/followup/atendimento", () => ({ closeExpiredScripts: async () => 0 }));
-vi.mock("@/lib/channels/aviso-do-agendador", () => ({ synchronizeSchedulerNotice: async () => undefined }));
-vi.mock("@/lib/channels/central-de-pausa", () => ({ synchronizePauseNotice: async () => undefined }));
+vi.mock("@/lib/channels/scheduler-notice", () => ({ synchronizeSchedulerNotice: async () => undefined }));
+vi.mock("@/lib/channels/pause-center", () => ({ synchronizePauseNotice: async () => undefined }));
 
 import { GET as webhookReplay } from "@/app/api/v1/cron/webhook-replay/route";
 import { GET as followupFlowWorker } from "@/app/api/v1/cron/followup-flow-worker/route";

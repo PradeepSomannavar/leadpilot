@@ -1,4 +1,4 @@
-import { commercialRequiresHuman, containsCommercialSubjectInOutput, blocksDueToCommercialRestriction, commercialExcerptInOutput } from '@/lib/escalation/assunto-comercial';
+import { commercialRequiresHuman, containsCommercialSubjectInOutput, blocksDueToCommercialRestriction, commercialExcerptInOutput } from '@/lib/escalation/commercial-subject';
 import { assertAgentOperationPg, type AgentOperationContext } from '@/lib/ai/agents/operation';
 import { assertApprovedReplyPg, type ApprovedReplyContext } from '@/lib/ai/replies/delivery';
 import { assertMeetingDeliveryPg, type MeetingDeliveryContext } from '@/lib/calendar/meet-delivery';
@@ -58,7 +58,7 @@ import type { StyleAdjustment, AdjustmentReading } from './adjustments-of-org-st
 import { renderClaimVeto, type FactCheck } from './factual-claim';
 
 
-import { internalContactSql } from '@/lib/contacts/tags-internas';
+import { internalContactSql } from '@/lib/contacts/internal-tags';
 import { evaluateAppointmentTimes, type CalendarTimes } from './calendar-time';
 import { unsupportedConcessions, renderUnsupportedConcessionVeto, type CommercialEvidence } from './commercial-evidence';
 

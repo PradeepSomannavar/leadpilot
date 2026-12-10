@@ -16,7 +16,7 @@ vi.mock("@/lib/billing/providers", () => ({ adapter: () => ({ urlDeGerenciar: h.
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.banco.cliente }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
 
-import { ProviderError } from "@/lib/billing/providers/contrato";
+import { ProviderError } from "@/lib/billing/providers/contract";
 
 import { POST } from "./route";
 

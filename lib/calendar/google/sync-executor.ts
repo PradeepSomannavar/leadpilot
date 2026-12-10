@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { observeMeeting, type MeetingObservation } from "./meet";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { contactName } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/contact-label";
 import {
   toGoogleEvent,
   appointmentAttendees,

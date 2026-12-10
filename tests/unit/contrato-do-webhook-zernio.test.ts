@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import type * as NextServer from "next/server";
-import type * as EntradaAceita from "@/lib/channels/entrada-aceita";
+import type * as EntradaAceita from "@/lib/channels/accepted-entry";
 
 const SESSION = {
   id: "sess-1",
@@ -31,7 +31,7 @@ vi.mock("@/lib/channels/archived", () => ({
 
 vi.mock("@/lib/webhooks/secrets", () => ({ decryptWebhookSecret: async () => SECRET }));
 
-vi.mock("@/lib/channels/arquivo-de-webhook", () => ({
+vi.mock("@/lib/channels/webhook-file", () => ({
   openWebhookArchive: async () => "arquivo-1",
   closeWebhookArchive: async (_a: unknown, id: unknown, outcome: (typeof fileClosed)[number]) => {
     fileClosed.push(outcome);
@@ -55,7 +55,7 @@ vi.mock("next/server", async (orig) => ({
     after.tarefas.push(task);
   },
 }));
-vi.mock("@/lib/channels/entrada-aceita", async (orig) => ({
+vi.mock("@/lib/channels/accepted-entry", async (orig) => ({
   ...(await orig<typeof EntradaAceita>()),
   acceptInbound: async () => true,
 }));

@@ -6,7 +6,7 @@ import pg from "pg";
 import { BUSY_STATUSES } from "@/lib/calendar/busy";
 import { APPOINTMENT_STATES } from "@/lib/calendar/types";
 import { evaluateConditions } from "@/lib/automation/conditions";
-import { CUSTOMER_TAG } from "@/lib/contacts/cliente";
+import { CUSTOMER_TAG } from "@/lib/contacts/customer";
 import { entryPipeline, ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
 import { EXPECTED_ENTITY_BY_TRIGGER } from "@/lib/schemas/webhooks";
 

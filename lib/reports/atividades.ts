@@ -1,4 +1,4 @@
-import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/contact-label";
 import type { PipelineVocabulary } from "@/lib/kanban/types";
 import { resolveVocabulary } from "@/lib/kanban/vocabulary";
 import {

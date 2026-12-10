@@ -48,7 +48,7 @@ import {
 } from "@/lib/inbox/rascunho-sugerido";
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
-import { continuationNotice } from "@/lib/channels/numero-do-atendente";
+import { continuationNotice } from "@/lib/channels/attendant-number";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { mediaMime, type TemplateMedia } from "@/lib/templates/midias";
 import {

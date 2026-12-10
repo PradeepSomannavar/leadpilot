@@ -3,10 +3,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
-import type { ScreenNotice, NoticeConnection, ScreenNoticeMember } from "@/lib/escalation/estado-do-aviso";
-import type { MotivoDoTeste } from "@/lib/escalation/aviso-de-teste";
+import type { ScreenNotice, NoticeConnection, ScreenNoticeMember } from "@/lib/escalation/notice-state";
+import type { MotivoDoTeste } from "@/lib/escalation/test-notice";
 import type { ScreenDelivery } from "@/lib/escalation/tela-do-aviso";
-import type { NoticeLoop } from "@/lib/escalation/laco-do-aviso";
+import type { NoticeLoop } from "@/lib/escalation/notice-loop";
 
 export const NOTICE_KEY = ["ai-aviso-de-caso"] as const;
 

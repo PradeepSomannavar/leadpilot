@@ -1,4 +1,4 @@
-import { MAX_PHOTOS } from "@/lib/catalog/fotos";
+import { MAX_PHOTOS } from "@/lib/catalog/photos";
 import { parseCsv } from "@/lib/contacts/csv";
 import { priceToCents } from "@/lib/schemas/produtos";
 

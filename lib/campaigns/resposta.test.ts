@@ -4,7 +4,7 @@ import {
   recipientMatchedByReply,
   ATTRIBUTION_WINDOW_MS,
   type CandidateRecipient,
-} from "./resposta";
+} from "./reply";
 
 const NOW = new Date("2026-09-18T12:00:00.000Z");
 

@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createSubscriptionSignupIntent } from "./intencao-assinada";
+import { createSubscriptionSignupIntent } from "./signed-intent";
 import { fakeDb, filters } from "@/tests/helpers/banco-falso-da-cobranca";
 import { readSubscriptionSignupIntent, firstPaymentPending, INTENT_VALIDITY_MS } from "./contratacao";
 

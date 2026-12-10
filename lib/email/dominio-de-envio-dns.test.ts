@@ -3,8 +3,8 @@ import {
   checkSendingDomain,
   domainDnsResponses,
   type DnsResolver,
-} from "./dominio-de-envio-dns";
-import { diagnoseSendingDomain } from "./dominio-de-envio";
+} from "./sending-domain-dns";
+import { diagnoseSendingDomain } from "./sending-domain";
 import { DOMAIN, DKIM, SPF, MX, officialDomain } from "@/tests/fixtures/email-dominio-oficial";
 const NOW = () => new Date("2026-10-26T12:00:00.000Z");
 

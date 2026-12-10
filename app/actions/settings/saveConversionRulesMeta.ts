@@ -11,7 +11,7 @@ import { audit } from "@/lib/audit";
 import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
 import { canManageCompany } from "@/lib/auth/can-administer-company";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { metaStageEvent, META_EVENT_VALUES } from "@/lib/conversions/regras-meta";
+import { metaStageEvent, META_EVENT_VALUES } from "@/lib/conversions/meta-rules";
 
 export type SaveMetaRulesResult =
   | { ok: true }

@@ -8,10 +8,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
-import { payerDocument, requiresDocument } from "@/lib/billing/documento";
+import { payerDocument, requiresDocument } from "@/lib/billing/document";
 import { safePaymentLink } from "@/lib/billing/link";
-import { openInBrowser } from "@/lib/billing/navegar";
-import type { BillingProvider } from "@/lib/billing/vocabulario";
+import { openInBrowser } from "@/lib/billing/navigate";
+import type { BillingProvider } from "@/lib/billing/vocabulary";
 import { useT } from "@/lib/i18n/IdiomaProvider";
 
 const BASE = "/api/v1/cobranca/assinatura";

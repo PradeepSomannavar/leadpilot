@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type pg from "pg";
 
 import { reconcileSessions } from "@/lib/agent-engine/edge/crm/session-reconciler";
-import { synchronizeSchedulerNotice } from "@/lib/channels/aviso-do-agendador";
+import { synchronizeSchedulerNotice } from "@/lib/channels/scheduler-notice";
 
 const logFake = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 

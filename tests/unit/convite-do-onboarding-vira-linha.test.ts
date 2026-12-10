@@ -49,7 +49,7 @@ vi.mock("@/lib/branding/exit", () => ({
     origens: { nome: "padrao", cor: "padrao" },
   }),
 }));
-vi.mock("@/lib/email/roteador", () => ({
+vi.mock("@/lib/email/router", () => ({
   sendEmail: async () =>
     state.emailOk ? { ok: true, via: "smtp" } : { ok: false, error: "not_configured" },
 }));

@@ -12,10 +12,10 @@ import {
   channelEligibleForResume,
   windowInheritingPause,
   type PauseSchedule,
-} from "@/lib/channels/agenda-de-pausa";
-import { synchronizeSchedulerNotice } from "@/lib/channels/aviso-do-agendador";
-import { synchronizePauseNotice } from "@/lib/channels/central-de-pausa";
-import { idleResource } from "@/lib/cron/piso-ocioso";
+} from "@/lib/channels/pause-schedule";
+import { synchronizeSchedulerNotice } from "@/lib/channels/scheduler-notice";
+import { synchronizePauseNotice } from "@/lib/channels/pause-center";
+import { idleResource } from "@/lib/cron/floor-idle";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authorizeCron } from "@/lib/auth/cron-auth";

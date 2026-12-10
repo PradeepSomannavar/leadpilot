@@ -105,7 +105,7 @@ vi.mock("@/lib/channels/meta/app", () => ({
   metaApp: vi.fn(async () => ({ appSecret: null, verifyToken: null })),
   environmentMetaApp: vi.fn(() => ({ appSecret: null, verifyToken: null })),
 }));
-vi.mock("@/lib/channels/meta/webhook-da-sessao", () => ({
+vi.mock("@/lib/channels/meta/session-webhook", () => ({
   registerSessionWebhook: vi.fn(async () => null),
   WEBHOOK_OUTCOME_COLUMNS: "meta_webhook_override_uri",
 }));

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { GET } from "@/app/api/v1/cron/channel-health/route";
 import { listDisconnectedConnections } from "@/lib/channels/health";
-import { E2E_SESSION_NAMES } from "@/lib/channels/sessoes-e2e";
+import { E2E_SESSION_NAMES } from "@/lib/channels/sessions-e2e";
 
 const double = vi.hoisted(() => {
   type Row = Record<string, unknown>;

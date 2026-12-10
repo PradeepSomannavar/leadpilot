@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { shortSessionName } from "@/lib/channels/nome-da-sessao";
+import { shortSessionName } from "@/lib/channels/session-name";
 export async function loadOnboardingChannel(db: SupabaseClient, organizationId: string) {
   const { data, error } = await db.from("channel_sessions")
     .select("id, organization_id, waha_session_name, status, archived_at")

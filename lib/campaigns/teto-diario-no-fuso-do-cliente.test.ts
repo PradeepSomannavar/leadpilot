@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { dayStartInTz } from "@/lib/agent-engine/pacing/engine";
 
-import { sendState } from "./estado-de-envio";
+import { sendState } from "./send-status";
 
 describe("daily limit counts in the customer's timezone", () => {
   const TIMEZONE = "America/Sao_Paulo";

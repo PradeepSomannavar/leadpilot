@@ -48,17 +48,17 @@ the 26 messages from 6 conversations, not the 225 conversations from the entire 
 
 | # | Fact | Where |
 |---|---|---|
-| C1 | The import has the states `previa → rodando → concluida \| erro \| cancelada`; the route only changes state and cron runs one round per minute | `app/api/v1/channel-sessions/[id]/historico/route.ts`; `app/api/v1/cron/historico-import/route.ts`; `lib/channels/history/rodada.ts` |
+| C1 | The import has the states `previa → rodando → concluida \| erro \| cancelada`; the route only changes state and cron runs one round per minute | `app/api/v1/channel-sessions/[id]/historico/route.ts`; `app/api/v1/cron/historico-import/route.ts`; `lib/channels/history/round.ts` |
 | C2 | The request only accepts `dias ∈ {30, 90, 180, 365}`. The window is "from `desde` until now": there is no end (`até`) and no filter for who enters. The database repeats the rule in CHECK `dias in (30, 90, 180, 365)` | Zod `corpo` on route; `importacoes_de_historico` at `supabase/baseline.sql`; `rodada.ts` (`desde: ... - imp.dias * SEGUNDOS_POR_DIA`) |
 | C3 | For each chat, the round calls `fn_upsert_wa_contact`, who finds the form by `wa_lid` and then by phone (with and without the ninth digit) and, **if he doesn't find it, creates** the form (`source = 'whatsapp'`) | `rodada.ts`, `garantirContatoEConversa` |
 | C4 | Before recording, the round asks `fn_titular_apagado_a_pedido` and skips the conversation of those who requested deletion | `rodada.ts` |
-| C5 | Imported message takes `metadata.historico_importado = 'true'`, and migration 0760 cuts using this key: does not reopen conversation, does not open demand, does not issue `message.received`/`message.sent`/`message.outbound`, does not call IA | `lib/channels/history/mapear.ts`; 0760 block at `baseline.sql`; fence `tests/invariants/historico-importado-nao-dispara.test.ts` |
+| C5 | Imported message takes `metadata.historico_importado = 'true'`, and migration 0760 cuts using this key: does not reopen conversation, does not open demand, does not issue `message.received`/`message.sent`/`message.outbound`, does not call IA | `lib/channels/history/map.ts`; 0760 block at `baseline.sql`; fence `tests/invariants/historico-importado-nao-dispara.test.ts` |
 | C6 | Repeated message is not entered twice: the round consults before recording the candidate spellings of `external_id` (see C19), and `messages_org_external_id_unique (organization_id, external_id)` takes the race | `mapear.ts`; `supabase/baseline.sql` |
 | C7 | Only one import `rodando` per connection: partial unique index `importacoes_de_historico_uma_rodando_idx` | `supabase/baseline.sql` |
 | C8 | The status switch writes `channel_sessions.status` and the trigger outputs `channel_session.status_changed` with `from_status`/`to_status`. **No code consumes this event**: it is born `done`, in the "registration" list | `lib/waha/ingest.ts` (`handleSessionStatus`); `fn_emit_channel_session_status_changed`, `fn_event_log_e_registro` in baseline; `git grep -n "channel_session.status_changed" origin/main -- lib app workers docker` returns nothing |
 | C9 | Anyone who reacts to the number today does not search for a message: close the Central notice (`sincronizarSaudeDaConexao`), resend departures `queued` (`session-reconciler.ts`) | `lib/channels/health.ts`; `lib/agent-engine/edge/crm/session-reconciler.ts` |
 | C10 | `last_status_change_at` is rewritten via multiple routes (reconnect, health scan). It's not useful to know "since when" | `app/api/v1/cron/channel-health/route.ts`, `channel-sessions` routes |
-| C11 | Find the form over the phone **without creating**: `encontrarContatoPorTelefone` (variants, `is_merged_into is null`; see C16). For chat `@lid` without a phone, the round already has `resolvePhoneForLid` | `lib/channels/contato-por-telefone.ts`; `rodada.ts` |
+| C11 | Find the form over the phone **without creating**: `encontrarContatoPorTelefone` (variants, `is_merged_into is null`; see C16). For chat `@lid` without a phone, the round already has `resolvePhoneForLid` | `lib/channels/contact-by-phone.ts`; `rodada.ts` |
 | C12 | Central notices have `kind` in a single CHECK (`agent_inbox_items_kind_check`) | `supabase/baseline.sql` |
 
 ### Review code findings (checked)
@@ -66,14 +66,14 @@ the 26 messages from 6 conversations, not the 225 conversations from the entire 
 | # | Fact | Where |
 |---|---|---|
 | C13 | Status CHECK only accepts `previa \| rodando \| concluida \| erro \| cancelada`; the unique index only covers `rodando`; cron only runs lines `rodando`; the screen's GET only reads the most recent import from the connection | `supabase/baseline.sql` (`importacoes_de_historico`, `importacoes_de_historico_uma_rodando_idx`); `app/api/v1/cron/historico-import/route.ts`; `historico/route.ts` (GET) |
-| C14 | Cutting 0760 also removes the `message.received` that feeds the silent follow-up and campaign response; the "STOP" detection lives in the post-entry (`lib/channels/pos-entrada.ts`), which the round does not call | comment from block 0760 in the baseline; `lib/channels/history/rodada.ts` (header) |
+| C14 | Cutting 0760 also removes the `message.received` that feeds the silent follow-up and campaign response; the "STOP" detection lives in the post-entry (`lib/channels/post-entry.ts`), which the round does not call | comment from block 0760 in the baseline; `lib/channels/history/round.ts` (header) |
 | C15 | `fn_upsert_wa_conversation_importada` returns the existing conversation **untouched**: neither `last_message_at`, nor unread, nor owned | `supabase/baseline.sql` |
-| C16 | `encontrarContatoPorTelefone` ignores the query error (error becomes "no record") and does not filter `is_anonymized`; round LGPD lock fails closed | `lib/channels/contato-por-telefone.ts`; `rodada.ts` |
+| C16 | `encontrarContatoPorTelefone` ignores the query error (error becomes "no record") and does not filter `is_anonymized`; round LGPD lock fails closed | `lib/channels/contact-by-phone.ts`; `rodada.ts` |
 | C17 | Immediately after a new pairing, `resolvePhoneForLid` returns `null` (the channel's `@lid` table is populated by activity) | `lib/waha/client.ts` |
 | C18 | The health scan also records `status` (every 5 min), and the trigger emits the event at that time. Other writers (social media, voice) broadcast the same event | `app/api/v1/cron/channel-health/route.ts`; `docker/scheduler/entrypoint.sh`; `lib/channels/social/store.ts`; `app/api/v1/voice/sessions/pair/route.ts` |
 | C19 | The `external_id` of the collection is not identical to that of the webhook (the suffix changes). What avoids repetition is the consultation by candidates before recording; the unique index is `DEFERRABLE` and only gets the race | `mapear.ts`; `rodada.ts` (`gravarMensagens`) |
 | C20 | Central Warnings: `kind` in a single CHECK reconstructed by migration (about `tests/unit/kind-check-migration-x-baseline.test.ts`), policy by kind in `POLITICAS_DE_AVISO` (completeness charged at compilation), text in `lib/ai/agent-inbox-copy.ts`; deduplication is **not** general: only some kinds have their own unique partial index (e.g.: `agent_inbox_canal_pausado_aberto_unico`); the others depend on `not exists` of `insertInboxItem` (`lib/agent-engine/db/repository.ts`), which is running and does not update; the destination comes from `ref_kind` (connection leads to the Connections screen, admin only) | `lib/ai/inbox-destination.ts`; `supabase/baseline.sql` |
-| C21 | `message.received` is consumed by the AI response worker, the sentiment worker, the push worker, the automations, the notification to the wallet owner, the ad conversion, the campaign response and the follow-up. The 0760 cut at `fn_emit_message_event` is all or nothing | `workers/ai-response-worker.handler.ts`, `workers/ai-sentiment-worker.handler.ts`, `lib/notifications/push.handler.ts`, `lib/automation/engine.handler.ts`, `lib/portfolio/aviso-ao-dono.ts`, `lib/conversions/clique-meta.handler.ts`, `lib/campaigns/resposta.handler.ts`, `lib/followup/reactivity.handler.ts` |
+| C21 | `message.received` is consumed by the AI response worker, the sentiment worker, the push worker, the automations, the notification to the wallet owner, the ad conversion, the campaign response and the follow-up. The 0760 cut at `fn_emit_message_event` is all or nothing | `workers/ai-response-worker.handler.ts`, `workers/ai-sentiment-worker.handler.ts`, `lib/notifications/push.handler.ts`, `lib/automation/engine.handler.ts`, `lib/portfolio/notice-on-owner.ts`, `lib/conversions/click-meta.handler.ts`, `lib/campaigns/reply.handler.ts`, `lib/followup/reactivity.handler.ts` |
 | C22 | At `23505` (message already recorded), the webhook only reaccelerates the pipeline and returns: does not apply opt-out, does not mark the conversation, does not dispatch the agent | `lib/waha/ingest.ts`, block "inbound already ingested" |
 | C23 | `channel_sessions.phone_number` is only recorded by GET of the connection (opening the Connections screen); `handleSessionStatus` and health scan don't record | `app/api/v1/channel-sessions/[id]/route.ts`; `lib/waha/ingest.ts`; `app/api/v1/cron/channel-health/route.ts` |
 | C24 | `importacoes_de_historico.dias` is `not null`, and the CHECKs of `dias` and `status` are inline and unnamed | `supabase/baseline.sql`, `create table if not exists public.importacoes_de_historico` |
@@ -141,7 +141,7 @@ the 26 messages from 6 conversations, not the 225 conversations from the entire 
 - **The number needs to be the same.** The `phone_number` of the events **doesn't** prove this: the webhook and the
   health scan does not record the number; who records is the opening of the Connections screen. That's why the
   drop import starts with the connection number at that moment, and **before starting** the cron
-  reads the number live (`getVerifiedSession` + `numeroObservadoDaSessao`, `lib/channels/numero-observado.ts`)
+  reads the number live (`getVerifiedSession` + `numeroObservadoDaSessao`, `lib/channels/number-observado.ts`)
   and compares with the ninth digit variants:
   - equal → follows;
   - different → the import becomes `cancelada` with the reason "the connection number has changed", and opens the
@@ -182,10 +182,10 @@ effects of "the customer responded":
 
 | Effect | In recovery from the fall | Who does (the same as ingestion) |
 |---|---|---|
-| Detection of "STOP" (`lib/opt-out/deteccao.ts`), with the blocking and closing of businesses and demands from those who asked to stop | **wheel** | `aplicarOptOut` in `lib/channels/pos-entrada.ts` (today private: export an entry with only the allowed effects) |
-| Campaign response | **wheel** | `avaliarCampanha` (`pos-entrada.ts`) and `aplicarRespostaNaCampanha` (`lib/campaigns/resposta.ts`) |
+| Detection of "STOP" (`lib/opt-out/deteccao.ts`), with the blocking and closing of businesses and demands from those who asked to stop | **wheel** | `aplicarOptOut` in `lib/channels/post-entry.ts` (today private: export an entry with only the allowed effects) |
+| Campaign response | **wheel** | `avaliarCampanha` (`pos-entrada.ts`) and `aplicarRespostaNaCampanha` (`lib/campaigns/reply.ts`) |
 | Silence follow-up stops, because the customer responded | **wheel** | `applyReactivityEvent` (`lib/followup/reactivity.ts`) with the event line mounted in memory, without writing to `event_log`, and `aplicarTextoNosFollowups` |
-| The conversation goes up in the box: `last_message_at` (with `greatest`, so an older message does not go down the conversation), preview and unread (+1 per received received) | **wheel** | `marcarConversaComMensagem` (`lib/channels/marcar-conversa.ts`) |
+| The conversation goes up in the box: `last_message_at` (with `greatest`, so an older message does not go down the conversation), preview and unread (+1 per received received) | **wheel** | `marcarConversaComMensagem` (`lib/channels/mark-conversation.ts`) |
 | AI responds, agent dispatch, router, sentiment, new demand, automations, outbound webhook, push, notice to owner, conversion | **no** | `message.received` is not output; `pedirDespachoDoAgente`, `abrirDemanda` and `drenarEventosDoInbound` are not called |
 
 Rules of the same effects on ingestion, which recovery repeats:

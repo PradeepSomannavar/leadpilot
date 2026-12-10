@@ -5,7 +5,7 @@ import {
   idsForAddressBookLookup,
   writableName,
   namePatch,
-} from "./nome-da-agenda";
+} from "./calendar-name";
 
 describe("Writable name", () => {
   it("Accepts an address-book name", () => {

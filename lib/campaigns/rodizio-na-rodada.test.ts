@@ -51,7 +51,7 @@ vi.mock("@/app/api/v1/messages/_handler", () => ({
   },
 }));
 
-import { NUMBERS_PER_ROUND, runCampaignRound } from "@/lib/campaigns/rodada";
+import { NUMBERS_PER_ROUND, runCampaignRound } from "@/lib/campaigns/round";
 
 type Row = Record<string, unknown>;
 

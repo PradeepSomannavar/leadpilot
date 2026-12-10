@@ -13,14 +13,14 @@ const mocks = vi.hoisted(() => ({
   credencial: vi.fn(),
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.admin }));
-vi.mock("@/lib/conversions/leitura-da-atribuicao", () => ({ readAttribution: mocks.atribuicao }));
+vi.mock("@/lib/conversions/attribution-read", () => ({ readAttribution: mocks.atribuicao }));
 vi.mock("@/lib/ad-platforms/credenciais", () => ({ readCredential: mocks.credencial }));
 vi.mock("@/lib/ad-platforms/registry", () => ({
   isKnownPlatform: (p: string) => ["google_ads", "meta_ads"].includes(p),
   transportFor: () => ({ enviar: mocks.enviar }),
 }));
 
-const { saleConversionHandler: conversionOfSaleHandler } = await import("@/lib/conversions/envio.handler");
+const { saleConversionHandler: conversionOfSaleHandler } = await import("@/lib/conversions/send.handler");
 
 let lead: Record<string, unknown>;
 let records: Record<string, Record<string, unknown>>;

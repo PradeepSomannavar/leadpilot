@@ -14,7 +14,7 @@ import {
   profileName,
   connectionPageUrl,
   profileWhatsApp,
-} from "./conexao-pela-instalacao";
+} from "./connection-through-installation";
 
 interface Call {
   metodo: string;

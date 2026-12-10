@@ -6,10 +6,10 @@ import { randomUUID } from "node:crypto";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { providerLimitPerOrg, providerRejection } from "@/lib/billing/falhas";
+import { providerLimitPerOrg, providerRejection } from "@/lib/billing/failures";
 import { adapter } from "@/lib/billing/providers";
 import { companyDashboardUrl } from "@/lib/billing/url";
-import type { BillingProvider } from "@/lib/billing/vocabulario";
+import type { BillingProvider } from "@/lib/billing/vocabulary";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { isModuleEnabled } from "@/lib/installation/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";

@@ -15,7 +15,7 @@ import {
   NUMBERS_PER_ROUND,
   PAGES_PER_ROUND,
   runCampaignRound,
-} from "@/lib/campaigns/rodada";
+} from "@/lib/campaigns/round";
 
 type Row = Record<string, unknown>;
 

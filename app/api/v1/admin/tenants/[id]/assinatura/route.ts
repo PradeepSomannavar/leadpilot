@@ -14,10 +14,10 @@ import {
   requirePlatformAdminWrite,
   type PlatformAdminContext,
 } from "@/lib/auth/requirePlatformAdmin";
-import { readTenantOrganization, readPlan, reactivateIfSuspendedForBilling } from "@/lib/billing/dono";
+import { readTenantOrganization, readPlan, reactivateIfSuspendedForBilling } from "@/lib/billing/owner";
 import { adapter } from "@/lib/billing/providers";
-import { switchOrganizationPlan } from "@/lib/billing/troca";
-import type { SubscriptionState, BillingProvider } from "@/lib/billing/vocabulario";
+import { switchOrganizationPlan } from "@/lib/billing/switch";
+import type { SubscriptionState, BillingProvider } from "@/lib/billing/vocabulary";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { isModuleEnabled } from "@/lib/installation/modulos";
 import { logger } from "@/lib/logger";

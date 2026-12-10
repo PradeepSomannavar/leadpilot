@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb, filters, type FakeDb } from "@/tests/helpers/banco-falso-da-cobranca";
-import { createSubscriptionSignupIntent } from "@/lib/billing/intencao-assinada";
+import { createSubscriptionSignupIntent } from "@/lib/billing/signed-intent";
 
 const h = vi.hoisted(() => ({ banco: undefined as unknown as FakeDb, role: "admin", support: null as unknown,
   status: "suspended", kind: "cobranca", first: true, paid: false, cancelada: false, intent: true, platformAdmin: false, scope: "full", mfa: vi.fn(), continuation: vi.fn(),
@@ -14,7 +14,7 @@ vi.mock("@/lib/auth/server", () => ({ requireAuth: async () => ({ id: USER, idio
   activeOrganizationWithoutGate: async () => ({ orgId: ORG, role: h.role, name: "Empresa de teste" }), requireMfaProof: h.mfa }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.banco.cliente }));
 vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: async () => true }));
-vi.mock("@/lib/billing/configuracao", () => ({ installationProvider: async () => "asaas" }));
+vi.mock("@/lib/billing/settings", () => ({ installationProvider: async () => "asaas" }));
 vi.mock("@/app/actions/auth/signOut", () => ({ signOut: vi.fn() }));
 vi.mock("@/lib/branding/exit", () => ({ supportEmail: async () => "suporte@revenda.test" }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: h.warn, error: vi.fn(), info: vi.fn(), debug: vi.fn() } }));

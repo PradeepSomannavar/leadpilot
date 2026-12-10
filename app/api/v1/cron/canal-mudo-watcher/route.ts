@@ -11,7 +11,7 @@ import {
   MUTED_CHANNEL_KIND,
   type ChannelForEvaluation,
   type ResolutionReason,
-} from "@/lib/channels/canal-mudo";
+} from "@/lib/channels/muted-channel";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authorizeCron } from "@/lib/auth/cron-auth";

@@ -17,7 +17,7 @@ import {
   useConversationTagVocabulary,
 } from "@/hooks/inbox/useConversationTags";
 import { useSetTagColor } from "@/hooks/tags/useSetTagColor";
-import { tagSuggestions, tagToWrite, createOption } from "@/lib/contacts/etiquetas";
+import { tagSuggestions, tagToWrite, createOption } from "@/lib/contacts/tags";
 
 interface Props {
   conversationId: string;

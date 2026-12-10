@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { performHumanHandoff } from "@/lib/agent-engine/agent/human-handoff";
-import { buildHandoffBriefing } from "@/lib/escalation/briefing-da-passagem";
+import { buildHandoffBriefing } from "@/lib/escalation/handoff-briefing";
 import { notifyCrmLead } from "@/lib/ai/handoff/notice-on-lead";
 
 const inserted: Array<{ tabela: string; linha: Record<string, unknown> }> = [];

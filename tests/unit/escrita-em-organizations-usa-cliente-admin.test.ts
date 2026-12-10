@@ -141,7 +141,7 @@ describe("all writing to `organizations` goes through the admin client", () => {
           '{ await admin.from("organizations").update({ settings }).eq("id", orgId); }',
       },
       {
-        forma: "parâmetro por `type` local (a forma de `lib/channels/pos-entrada.ts`)",
+        forma: "parâmetro por `type` local (a forma de `lib/channels/post-entry.ts`)",
         codigo:
           MATTERS_FACTORY +
           "type Admin = ReturnType<typeof createAdminClient>;\n" +

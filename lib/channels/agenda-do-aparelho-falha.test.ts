@@ -5,7 +5,7 @@ import {
   classifyScheduleFailure,
   DeviceScheduleFailure,
   type ScheduleFailureReason,
-} from "./agenda-do-aparelho-falha";
+} from "./device-failure-calendar";
 
 function reason(cause: string): ScheduleFailureReason {
   return classifyScheduleFailure(new Error(cause)).motivo;

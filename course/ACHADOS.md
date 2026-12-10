@@ -260,7 +260,7 @@ Group C: 16 items (final paragraph).
 | A72 | Pipelines | The Calendário tab says "não tem campo de data" despite "Fechamento previsto" | `components/kanban/PipelineCalendar.tsx:168-174` | Offer expected closing date as a default field | Confirmed |
 | A73 | Pipelines | New organizations start with the "Pedidos" e-commerce pipeline and retail loss reasons | `supabase/baseline.sql:716-729` | Review the default for users who skip the pipeline step in onboarding | Partial: onboarding already offers niche pipelines (`lib/onboarding/pacotes-de-funil.ts`); e-commerce remains the default when skipped |
 | A74 | Contacts | The detail page does not offer "Iniciar conversa" for a contact with a phone number and no conversation | `app/app/contacts/[id]/_client.tsx:362`; `components/kanban/ConversationInDossier.tsx:37-41` | Pass `contactId`/`phone` | Confirmed |
-| A75 | Contacts | Exported CSV uses commas and English headers; Brazilian Portuguese Excel opens it in one column (plausible) | `lib/contacts/exportar.ts:111-113` | Use `;` and Portuguese headers, or make it configurable | Format confirmed; Excel behavior untested |
+| A75 | Contacts | Exported CSV uses commas and English headers; Brazilian Portuguese Excel opens it in one column (plausible) | `lib/contacts/export.ts:111-113` | Use `;` and Portuguese headers, or make it configurable | Format confirmed; Excel behavior untested |
 | A76 | Tasks | The task badge overlaps "agora em <etapa>" on the card | `components/kanban/KanbanCard.tsx:304-316` | Let the badge shrink or wrap | Structure confirmed; overlap seen in screenshot |
 | A77 | Tasks | Calendar opens "Editar tarefa" for read-only users, and Salvar returns 403 | `CalendarioDeTarefas.tsx:141-144` ignores `podeEditar` | Open read-only when the user lacks permission | Confirmed |
 | A78 | Tasks | "+N mais" in the calendar is not clickable | `CalendarioDeTarefas.tsx:159-163` | Open the day's list | Confirmed |
@@ -370,7 +370,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 - **D033 · code review.** The explanation for 'Chave do serviço de e-mail' (lib/installation/catalogo.ts:126-127) says 'Sem ela o sistema não consegue enviar e-mail nenhum — nem convite para a equipe, nem recuperação de senha'.
 - **D034 · code review.** The screen does not say which external service is supported. Source: `(lib/email/resend.ts:71-74`.
 - **D035 · code review.** Saving the 'Serviço externo de envio' card does not update the rest of the screen. salvarConfiguracaoDaInstalacao and voltarConfiguracaoAoPadrao only call revalidatePath('/admin/configuracao') (app/actions/admin/saveInstallationSettings.ts:114,144), and CampoEditavel does not call router.refresh().
-- **D036 · code review.** The custom-server flow requires saving before testing. 'Testar conexão' checks only saved settings (lib/email/smtp.ts:97-99), and saving immediately routes ALL email through the custom server, with no automatic fallback to the external service (lib/email/roteador.ts:14-29, 83-85).
+- **D036 · code review.** The custom-server flow requires saving before testing. 'Testar conexão' checks only saved settings (lib/email/smtp.ts:97-99), and saving immediately routes ALL email through the custom server, with no automatic fallback to the external service (lib/email/router.ts:14-29, 83-85).
 - **D037 · code review.** The warning banner uses jargon and a URL as its link text: 'Sem SMTP configurado' and 'Configurar em /admin/email' (components/admin/NoticeWithoutSmtp.tsx:42,51). Source: `(components/admin/AdminSidebar.tsx:72`.
 - **D038 · hypothesis.** In the test error, only rejection with code 535 becomes 'recusou o usuário e a senha'. Source: `(lib/email/smtp.ts:104-105`.
 
@@ -518,10 +518,10 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 
 - **D128 · code review.** The Meta connection card has no title (app/app/settings/conversoes/_form.tsx:101-104).
 - **D129 · hypothesis.** Help for the 'Identificador do destino de conversões' field says to look 'no gerenciador de anúncios' (_form.tsx:113).
-- **D130 · code review.** 'Enviar vendas pelo canal da conversa' is always shown (page.tsx:340), but only the Zernio partner-channel adapter implements reportConversion (lib/channels/conversao-pelo-canal.ts:80-82; lib/channels/adapters/zernio.ts).
+- **D130 · code review.** 'Enviar vendas pelo canal da conversa' is always shown (page.tsx:340), but only the Zernio partner-channel adapter implements reportConversion (lib/channels/channel-conversion.ts:80-82; lib/channels/adapters/zernio.ts).
 - **D131 · hypothesis.** PLAUSIBLE: archived stages appear in Meta and Google stage-based rules. Source: `(app/actions/settings/saveConversionRulesMeta.ts:80-85`.
-- **D132 · code review.** The 'Conversões que não foram reportadas' list is truncated to the 20 most recent entries (lib/conversions/estado-da-conexao.ts:85,95), with no warning or link to view the rest.
-- **D133 · code review.** Diagnostics show environment variable names to nontechnical administrators: 'GOOGLE_ADS_OAUTH_CLIENT_ID e GOOGLE_ADS_OAUTH_CLIENT_SECRET' (lib/conversions/historico.ts:275).
+- **D132 · code review.** The 'Conversões que não foram reportadas' list is truncated to the 20 most recent entries (lib/conversions/connection-state.ts:85,95), with no warning or link to view the rest.
+- **D133 · code review.** Diagnostics show environment variable names to nontechnical administrators: 'GOOGLE_ADS_OAUTH_CLIENT_ID e GOOGLE_ADS_OAUTH_CLIENT_SECRET' (lib/conversions/history.ts:275).
 - **D134 · code review.** The 'Evento enviado à Meta' selector shows the technical English name in parentheses, for example 'Lead enviado (LeadSubmitted)' (_regrasMeta.tsx:170).
 - **D135 · code review.** The pending list includes submissions already received by the platform and awaiting confirmation ('aguardando_processamento') under the title 'Conversões que não foram reportadas' (estado-da-conexao.ts:93; page.tsx:394).
 
@@ -641,8 +641,8 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 ### plano-e-cobranca
 
 - **D210 · code review.** The cancellation banner offers a nonexistent action: with an 'active' subscription and cancela_no_fim=true, FaixaDaCobranca shows 'Sua assinatura termina em DD/MM.' with an 'Assinar de novo' link to /app/settings/billing (components/billing/BillingBanner.tsx:35-47). Source: `(components/billing/SubscriptionActions.tsx:120`.
-- **D211 · hypothesis.** Plan changes during a free trial promise the opposite of what happens: the server applies the change IMMEDIATELY when estado='trial' and trial_ate is in the future (lib/billing/troca.ts:186,370-376,406-407). Source: `(components/billing/SubscriptionActions.tsx:355-366`.
-- **D212 · code review.** 'Números conectados' counts more than connected numbers: lerUsoDaOrganizacao counts every non-archived channel_sessions entry except wacalls (lib/billing/uso.ts:39-44). Source: `(components/billing/SubscriptionDashboard.tsx:64`.
+- **D211 · hypothesis.** Plan changes during a free trial promise the opposite of what happens: the server applies the change IMMEDIATELY when estado='trial' and trial_ate is in the future (lib/billing/switch.ts:186,370-376,406-407). Source: `(components/billing/SubscriptionActions.tsx:355-366`.
+- **D212 · code review.** 'Números conectados' counts more than connected numbers: lerUsoDaOrganizacao counts every non-archived channel_sessions entry except wacalls (lib/billing/usage.ts:39-44). Source: `(components/billing/SubscriptionDashboard.tsx:64`.
 - **D213 · code review.** app/app/settings/billing/page.tsx:71-72: the screen where the support email appears tells end customers "Em breve — Fase 2" and "Billing entra na Fase 2 do roadmap.".
 
 ### propostas
@@ -720,7 +720,7 @@ These items came from reviewer screenshots. They remain observations or hypothes
 - **V015 · admin-users.** Possible duplicate audit entries: Helena's record shows two organization.deleted entries in the same second (24/10 09:31:20) with the same code prefix (organization · a9166666…).
 - **V016 · api-tokens.** The "Expira em (dias)" field uses placeholder="365".
 - **V017 · automacoes.** Product copy on the Automations screen and Activity tab card: 'o passo a IA decide é pulado' and 'desligou todos os passos a IA decide' use the step name without quotation marks, making the sentence hard to read.
-- **V018 · conversoes.** lib/conversions/estado-da-conexao.ts:160: the 'venda sem valor' message is the same for both platforms.
+- **V018 · conversoes.** lib/conversions/connection-state.ts:160: the 'venda sem valor' message is the same for both platforms.
 - **V019 · conversoes.** Numeric placeholders that look like real values ('123456789012345', '104987654321098', 'TEST12345', '+5511999998888') in _form.tsx, _identidadeDaMeta.tsx, and _linksRastreaveis.tsx.
 - **V020 · dados-externos.** In the "Remover esta conexão?" confirmation, the "Remover" button is green like ordinary action buttons, although it should be red for a destructive action.
 - **V021 · dados-externos.** In the MySQL 'Como criar um acesso só de leitura' guide, commands are clipped on the right ('TROQUE_POR_U…', "TO '") and require horizontal scrolling.

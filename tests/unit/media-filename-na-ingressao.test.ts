@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
-vi.mock("@/lib/channels/pos-entrada", () => ({
+vi.mock("@/lib/channels/post-entry", () => ({
   applyPostInboundEffects: async () => undefined,
 }));
-vi.mock("@/lib/channels/contato-por-telefone", () => ({
+vi.mock("@/lib/channels/contact-by-phone", () => ({
   findContactByPhone: async () => null,
 }));
 

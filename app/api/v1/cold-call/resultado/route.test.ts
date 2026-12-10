@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 
 import { moveLeadHandler } from "@/app/api/v1/leads/_handler";
 import { requireRole } from "@/lib/auth/require-role";
-import { COLD_CALL_LOSS_REASONS } from "@/lib/cold-call/regras";
+import { COLD_CALL_LOSS_REASONS } from "@/lib/cold-call/rules";
 import { isModuleEnabled } from "@/lib/installation/modulos";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
 import { closeRequest } from "@/lib/leads/encerramento";

@@ -4,8 +4,8 @@ import Link from "next/link";
 
 import { FreeTrialBanner } from "@/components/billing/FreeTrialBanner";
 import { useT } from "@/hooks/i18n/useT";
-import type { BillingBand as Faixa } from "@/lib/billing/faixa";
-import { dateFormatter } from "@/lib/billing/fuso";
+import type { BillingBand as Faixa } from "@/lib/billing/banner";
+import { dateFormatter } from "@/lib/billing/time-zone";
 import { safePaymentLink } from "@/lib/billing/link";
 import { useIdioma } from "@/lib/i18n/IdiomaProvider";
 

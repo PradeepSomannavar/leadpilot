@@ -106,6 +106,6 @@ The code travels in the text, and the customer can delete it when editing the me
 | Par token↔gclid (Google Ads) | `lib/ad-platforms/google/captura-de-clique.ts` |
 | UTM capture address | `app/api/v1/anuncios/meta/[org]/route.ts` |
 | gclid capture address | `app/api/v1/anuncios/google/[org]/route.ts` |
-| Consumption at intake | `lib/channels/pos-entrada.ts` (`guardarOrigemDaPagina`) |
+| Consumption at intake | `lib/channels/post-entry.ts` (`guardarOrigemDaPagina`) |
 | Deduction for click time | `lib/leads/origem-por-horario.ts` |
 | Screen | `app/app/settings/conversoes/` |

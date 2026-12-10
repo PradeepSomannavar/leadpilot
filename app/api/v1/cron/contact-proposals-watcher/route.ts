@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
-import { expireDataProposals } from "@/lib/contacts/proposta-de-dado";
+import { expireDataProposals } from "@/lib/contacts/data-proposal";
 import { expireFieldProposals } from "@/lib/leads/proposta-de-campos-por-documento";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";

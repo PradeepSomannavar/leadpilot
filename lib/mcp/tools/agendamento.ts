@@ -403,7 +403,7 @@ export const crmListAppointments: McpToolDefinition<typeof listShape> = {
         meet_state: a.meetingState,
         meeting_url: a.meetingState === "ready" ? a.meetingUrl : null,
         // O RÓTULO DO CONTATO nunca é montado aqui: vem de `nomeDoContato` por
-        // `contatoDoEmbed` (`lib/contacts/rotulo-do-contato.ts`), a mesma decisão …
+        // `contatoDoEmbed` (`lib/contacts/contact-label.ts`), a mesma decisão …
         contato_id: a.contatoId,
         atendente_id: a.donoId,
         contato: { id: a.contatoId, nome: a.contatoNome },

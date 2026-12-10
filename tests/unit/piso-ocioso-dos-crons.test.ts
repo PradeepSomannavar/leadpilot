@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { forgetSnapshot, CRON_RESOURCES, type CronResource, seedSnapshot } from "@/lib/cron/piso-ocioso";
+import { forgetSnapshot, CRON_RESOURCES, type CronResource, seedSnapshot } from "@/lib/cron/floor-idle";
 
 const h = vi.hoisted(() => ({
   reqs: [] as string[],
@@ -34,8 +34,8 @@ vi.mock("@/lib/logger", () => ({
 }));
 vi.mock("@/lib/prospecting/worker", () => ({ tickProspecting: h.tickProspecting }));
 vi.mock("@/lib/routing/worker", () => ({ runRoutingWorker: h.routing }));
-vi.mock("@/lib/campaigns/rodada", () => ({ runCampaignRound: h.rodadaDeCampanha }));
-vi.mock("@/lib/channels/history/rodada", () => ({
+vi.mock("@/lib/campaigns/round", () => ({ runCampaignRound: h.rodadaDeCampanha }));
+vi.mock("@/lib/channels/history/round", () => ({
   runRound: h.rodadaDeHistorico,
   DEFAULT_LIMIT: {},
 }));

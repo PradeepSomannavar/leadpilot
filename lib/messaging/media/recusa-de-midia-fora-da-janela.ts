@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { channelAcceptsFreeTextNow } from "@/lib/channels/janela";
+import { channelAcceptsFreeTextNow } from "@/lib/channels/window";
 
 
 export async function outOfWindowMediaRejection(

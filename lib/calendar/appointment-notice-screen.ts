@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { listSelectableChannels } from "@/lib/channels/selectable";
-import { mask } from "@/lib/escalation/aviso-ao-suporte";
+import { mask } from "@/lib/escalation/notice-on-support";
 import { logger } from "@/lib/logger";
 
 const DELIVERIES_IN_LIST = 20;

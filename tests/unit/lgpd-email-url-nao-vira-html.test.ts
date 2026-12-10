@@ -3,7 +3,7 @@ import { countryProfile } from "@/lib/legal/perfil-do-pais";
 import type { OutputBranding } from "@/lib/branding/exit";
 
 const sent = vi.hoisted(() => [] as Array<{ html: string; text: string }>);
-vi.mock("@/lib/email/roteador", () => ({
+vi.mock("@/lib/email/router", () => ({
   sendEmail: async (message: { html: string; text: string }) => {
     sent.push(message);
     return { ok: true, id: "email-sintetico" };

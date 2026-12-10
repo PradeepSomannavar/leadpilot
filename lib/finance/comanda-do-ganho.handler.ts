@@ -1,6 +1,6 @@
 
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
-import { organizationCurrency } from "@/lib/catalog/moeda-da-org";
+import { organizationCurrency } from "@/lib/catalog/org-currency";
 import { audit } from "@/lib/audit";
 import { isModuleEnabled } from "@/lib/installation/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";

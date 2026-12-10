@@ -8,7 +8,7 @@ import { WonDealRankings } from "@/components/reports/deals-wins-rankings";
 import { useT } from "@/hooks/i18n/useT";
 import { localDateToday } from "@/lib/ai/pacing-knobs";
 import { apiClient } from "@/lib/api/client";
-import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/contact-label";
 import { formatCents } from "@/lib/money";
 
 import { LedgerEntryList, type Account, type LedgerEntry } from "./_entries";

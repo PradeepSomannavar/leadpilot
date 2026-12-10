@@ -38,13 +38,13 @@ vi.mock("@/lib/followup/aplicar-inbound", () => ({
   inboundPayloadText: (p: Record<string, unknown> | null | undefined) =>
     typeof p?.body_preview === "string" ? p.body_preview : "",
 }));
-vi.mock("@/lib/campaigns/resposta", () => ({ applyReplyToCampaign: sp.respostaCampanha }));
-vi.mock("@/lib/channels/marcar-conversa", () => ({ markConversationWithMessage: sp.marcarConversa }));
+vi.mock("@/lib/campaigns/reply", () => ({ applyReplyToCampaign: sp.respostaCampanha }));
+vi.mock("@/lib/channels/mark-conversation", () => ({ markConversationWithMessage: sp.marcarConversa }));
 vi.mock("@/lib/channels/desativado", () => ({ disabledChannelIds: sp.desativados }));
-vi.mock("@/lib/contacts/contato-pessoal", () => ({ readContactPersonalStatus: sp.pessoal }));
+vi.mock("@/lib/contacts/personal-contact", () => ({ readContactPersonalStatus: sp.pessoal }));
 vi.mock("@/lib/escalation/numero-interno-de-aviso", () => ({ isInternalNumberContact: sp.numeroInterno }));
 
-import { applyRecoveryEffects, type RecoveryInbound } from "@/lib/channels/pos-entrada";
+import { applyRecoveryEffects, type RecoveryInbound } from "@/lib/channels/post-entry";
 
 const ORG = "org-1";
 const SESSION = "sess-1";

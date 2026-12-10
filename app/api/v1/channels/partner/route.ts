@@ -10,7 +10,7 @@ import { z } from "zod";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { audit } from "@/lib/audit";
-import { oneClickAvailable } from "@/lib/channels/conexao-um-clique";
+import { oneClickAvailable } from "@/lib/channels/one-click-connection";
 import {
   PARTNER_CHANNEL_LABEL,
   findPartnerSession,
@@ -24,7 +24,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
 import { installationPublicBase } from "@/lib/webhooks/url-publica";
 import { translate } from "@/lib/i18n/dicionario";
-import { translatePlanLimit } from "@/lib/billing/limites";
+import { translatePlanLimit } from "@/lib/billing/limits";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

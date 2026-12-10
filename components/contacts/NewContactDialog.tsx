@@ -34,7 +34,7 @@ import {
   ADDRESS_FIELDS,
   EMPTY_ADDRESS,
   type ContactAddress,
-} from "@/lib/contacts/endereco-por-cep";
+} from "@/lib/contacts/address-by-cep";
 
 
 interface FormShape {

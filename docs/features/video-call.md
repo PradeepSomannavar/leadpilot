@@ -93,7 +93,7 @@ composer with the **same** checks.
    link would be sent as free text: the route responds `201` and the platform later refuses
    delivery with `131047` — the silent failure of #1614. That is why the button
    reads `estadoDaJanela(provider, last_inbound_at, agora)` from
-   `lib/channels/janela.ts`, the same composer code, and disables sending.
+   `lib/channels/window.ts`, the same composer code, and disables sending.
    **The reason is visible** (`data-testid="video-bloqueio"`): the rule cannot be
    be left for the operator to discover through a platform error.
 2. **Blocked/anonymized contact and closed conversation.** Messages come from the

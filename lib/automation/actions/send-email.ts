@@ -8,12 +8,12 @@ import {
   organizationSenderFromSettings,
   NO_ORGANIZATION_SENDER,
   type OrganizationSender,
-} from "@/lib/email/remetente-da-organizacao";
+} from "@/lib/email/organization-sender";
 import {
   loadResendAccount,
   sendThroughOrganizationAccount,
-} from "@/lib/email/resend-da-organizacao";
-import { sendEmail, type EmailDeliveryError } from "@/lib/email/roteador";
+} from "@/lib/email/organization-resend";
+import { sendEmail, type EmailDeliveryError } from "@/lib/email/router";
 import { logger } from "@/lib/logger";
 import { recordedRejection } from "@/lib/lgpd/recusa-registrada";
 import { checkRateLimit, peekRateLimit } from "@/lib/ai/dispatcher/rate-limit";

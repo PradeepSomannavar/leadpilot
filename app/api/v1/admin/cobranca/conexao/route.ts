@@ -15,14 +15,14 @@ import {
   requirePlatformAdminWrite,
   type PlatformAdminContext,
 } from "@/lib/auth/requirePlatformAdmin";
-import { providerKey, installationProvider, webhookSecret } from "@/lib/billing/configuracao";
+import { providerKey, installationProvider, webhookSecret } from "@/lib/billing/settings";
 import { notifyKeyChange } from "@/lib/billing/emails";
 import { adapter, providerMode } from "@/lib/billing/providers";
-import { billingTestBase } from "@/lib/billing/providers/base-de-teste";
-import { ProviderError } from "@/lib/billing/providers/contrato";
-import { applyDunning } from "@/lib/billing/sincronizar";
+import { billingTestBase } from "@/lib/billing/providers/test-base";
+import { ProviderError } from "@/lib/billing/providers/contract";
+import { applyDunning } from "@/lib/billing/sync";
 import { billingWebhookUrl } from "@/lib/billing/url";
-import { BILLING_PROVIDERS, type BillingProvider } from "@/lib/billing/vocabulario";
+import { BILLING_PROVIDERS, type BillingProvider } from "@/lib/billing/vocabulary";
 import { encryptKey } from "@/lib/crypto/aes_gcm";
 import { env } from "@/lib/env";
 import { requireSupportWrite } from "@/lib/impersonate/support";

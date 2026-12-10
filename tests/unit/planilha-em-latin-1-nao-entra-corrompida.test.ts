@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { readSpreadsheet } from "@/lib/catalog/planilha";
+import { readSpreadsheet } from "@/lib/catalog/spreadsheet";
 import { decodeCsv } from "@/lib/contacts/csv";
 
 const cp1252 = (text: string) => Buffer.from(text, "latin1");

@@ -9,7 +9,7 @@ import {
   phraseMatches,
   categoryLabel,
 } from "@/lib/proposals/briefing-universal";
-import { organizationCurrency } from "@/lib/catalog/moeda-da-org";
+import { organizationCurrency } from "@/lib/catalog/org-currency";
 import { organizationTimeZone, addDaysInTimeZone } from "@/lib/proposals/data-no-fuso";
 import { variableLabel } from "@/lib/proposals/document/rotulos-das-variaveis";
 import { extractVariables } from "@/lib/proposals/document/variaveis";

@@ -67,7 +67,7 @@ window.matchMedia = vi.fn().mockImplementation((query: string) => ({
 })) as unknown as typeof window.matchMedia;
 
 import { AdminShell } from "@/components/admin/AdminShell";
-import { installationWithoutSmtp } from "@/lib/email/estado";
+import { installationWithoutSmtp } from "@/lib/email/state";
 import { ThemeProvider } from "@/lib/theme";
 
 

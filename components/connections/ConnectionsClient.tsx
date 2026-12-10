@@ -56,8 +56,8 @@ import {
   Warning,
 } from "@/lib/ui/icons";
 import { channelDisabled } from "@/lib/channels/desativado";
-import { readChannelState } from "@/lib/channels/estado";
-import { templateSource } from "@/lib/channels/templates-fonte";
+import { readChannelState } from "@/lib/channels/state";
+import { templateSource } from "@/lib/channels/templates-source";
 import { useT } from "@/hooks/i18n/useT";
 import { PauseSchedule } from "@/components/connections/PauseSchedule";
 import { RenameConnection } from "./RenameConnection";

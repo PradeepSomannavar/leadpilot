@@ -6,7 +6,7 @@ import { audit } from "@/lib/audit";
 import { requireAdminWriteOrReject } from "@/lib/auth/adminOuRejectionWrite";
 import { invalidateInstallationBranding } from "@/lib/branding/installation";
 import { normalizeHex } from "@/lib/branding/ramp";
-import { operatorResponse } from "@/lib/errors/para-operador";
+import { operatorResponse } from "@/lib/errors/for-operator";
 import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { platformBrandingSchema, type PlatformBrandingInput } from "@/lib/schemas/settings";
 import { createAdminClient } from "@/lib/supabase/admin";

@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { RECIPIENT_STATUSES, TERMINAL_DISPATCH_STATES, EXCLUSION_REASONS } from "@/lib/campaigns/tipos";
+import { RECIPIENT_STATUSES, TERMINAL_DISPATCH_STATES, EXCLUSION_REASONS } from "@/lib/campaigns/types";
 
 const ROOT = process.cwd();
 const source = (...parts: string[]) => fs.readFileSync(path.join(ROOT, ...parts), "utf8");

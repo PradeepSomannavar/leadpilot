@@ -5,7 +5,7 @@ import { format } from "date-fns";
 
 import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
-import type { ScreenNotice, NoticeStatusCode } from "@/lib/escalation/estado-do-aviso";
+import type { ScreenNotice, NoticeStatusCode } from "@/lib/escalation/notice-state";
 import { ArrowSquareOut, Info, Warning, WarningOctagon } from "@/lib/ui/icons";
 
 const STATE_TITLE = {

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { apiClient } from "@/lib/api/client";
-import type { CampaignConfig } from "@/lib/campaigns/configuracao";
+import type { CampaignConfig } from "@/lib/campaigns/settings";
 
 export interface SavedText {
   id: string;

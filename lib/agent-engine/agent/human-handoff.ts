@@ -3,19 +3,19 @@ import { guardServiceEffect } from "@/lib/customer-service/fronteira-server";
 import { z } from 'zod';
 import type pg from 'pg';
 
-import { customerServiceExpectation } from '@/lib/escalation/disponibilidade';
+import { customerServiceExpectation } from '@/lib/escalation/availability';
 import { contactCardFieldsInDatabase } from '@/lib/leads/campos-do-resumo-da-passagem';
-import { HANDOFF_NOTICE_EVENT, HANDOFF_EPISODE_MARKER, HANDOFF_REQUEST_MARKER } from '@/lib/escalation/aviso-de-handoff';
+import { HANDOFF_NOTICE_EVENT, HANDOFF_EPISODE_MARKER, HANDOFF_REQUEST_MARKER } from '@/lib/escalation/handoff-notice';
 import {
   TECHNICAL_HANDOFF_KEY,
   pendingTriggerReferral,
   turnWithoutCustomerInput,
-} from '@/lib/escalation/handoff-tecnico';
+} from '@/lib/escalation/technical-handoff';
 import {
   buildHandoffBriefing,
   type HandoffBriefing,
   type BriefingCheckpoint,
-} from '@/lib/escalation/briefing-da-passagem';
+} from '@/lib/escalation/handoff-briefing';
 import {
   shortNoticeBody,
   customerNoticeLine,
@@ -26,7 +26,7 @@ import {
 } from '@/lib/escalation/passagem';
 import { translate } from '@/lib/i18n/dicionario';
 import { normalizeLanguage, type Idioma } from '@/lib/i18n/idiomas';
-import { internalContactSql } from '@/lib/contacts/tags-internas';
+import { internalContactSql } from '@/lib/contacts/internal-tags';
 import { CONVERSATION_TERMINAL_STATUSES } from '@/lib/schemas';
 import { isLikelyOptOut } from '@/lib/opt-out/deteccao';
 import { emitAgentActivityForContact } from '@/lib/leads/agent-activity';

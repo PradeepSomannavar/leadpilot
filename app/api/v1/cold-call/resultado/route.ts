@@ -14,8 +14,8 @@ import {
   doNotCallReason,
   OUTCOMES,
   outcomeSchema,
-} from "@/lib/cold-call/regras";
-import { ifColdCallDisabled } from "@/lib/cold-call/modulo";
+} from "@/lib/cold-call/rules";
+import { ifColdCallDisabled } from "@/lib/cold-call/module";
 import { translate } from "@/lib/i18n/dicionario";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
 import { closeRequest } from "@/lib/leads/encerramento";

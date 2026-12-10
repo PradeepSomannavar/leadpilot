@@ -1,13 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
-import { installationProvider } from "@/lib/billing/configuracao";
-import { payerDocument, requiresDocument } from "@/lib/billing/documento";
-import { providerLimitPerOrg, providerRejection } from "@/lib/billing/falhas";
+import { installationProvider } from "@/lib/billing/settings";
+import { payerDocument, requiresDocument } from "@/lib/billing/document";
+import { providerLimitPerOrg, providerRejection } from "@/lib/billing/failures";
 import { adapter, providerMode } from "@/lib/billing/providers";
-import { ProviderError } from "@/lib/billing/providers/contrato";
-import { abandonProration } from "@/lib/billing/troca";
-import type { SubscriptionState, Interval, Currency, BillingProvider } from "@/lib/billing/vocabulario";
+import { ProviderError } from "@/lib/billing/providers/contract";
+import { abandonProration } from "@/lib/billing/switch";
+import type { SubscriptionState, Interval, Currency, BillingProvider } from "@/lib/billing/vocabulary";
 import { logger } from "@/lib/logger";
 
 const RESERVATION_MS = 2 * 60_000;

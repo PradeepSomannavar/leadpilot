@@ -6,7 +6,7 @@ import {
   inTestMode,
   authorizedNumbers,
   type ChannelForEvaluation,
-} from "@/lib/channels/canal-mudo";
+} from "@/lib/channels/muted-channel";
 
 const NOW = new Date("2026-09-19T12:00:00.000Z");
 const agoDays = (n: number): string =>

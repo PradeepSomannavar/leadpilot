@@ -10,7 +10,7 @@ import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/ser
 import { canManageCompany } from "@/lib/auth/can-administer-company";
 import { bufToBytea, encryptKey } from "@/lib/crypto/aes_gcm";
 import { logger } from "@/lib/logger";
-import { verifyDomainInResend } from "@/lib/email/resend-da-organizacao";
+import { verifyDomainInResend } from "@/lib/email/organization-resend";
 import {
   organizationResendAccountSchema,
   type OrganizationResendAccountInput,

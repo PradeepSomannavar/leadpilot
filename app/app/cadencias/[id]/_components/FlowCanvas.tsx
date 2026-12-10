@@ -13,7 +13,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useT } from "@/hooks/i18n/useT";
 import type { ListId, InsertionPoint } from "@/lib/cadences/tree";
-import type { CadenceConfig, Step, StepType } from "@/lib/cadences/tipos";
+import type { CadenceConfig, Step, StepType } from "@/lib/cadences/types";
 import {
   ArrowsOutSimple,
   CaretDown,

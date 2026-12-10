@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { graphVersion } from "@/lib/graph-version";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { mirrorRow } from "../linha-do-espelho";
+import { mirrorRow } from "../espelho-row";
 
 import { resolveMetaCreds } from "./credentials";
 import { sendTemplate } from "./send-template";

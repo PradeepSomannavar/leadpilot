@@ -48,7 +48,7 @@ vi.mock("@/lib/ai/eligibility/query-pre-go-live", () => ({
 }));
 vi.mock("@/lib/ai/eligibility/authorization", () => ({ authorizeContactForAi: vi.fn(async () => {}) }));
 vi.mock("@/lib/ai/handoff/orchestrator", () => ({ triggerHandoff: vi.fn(async () => {}) }));
-vi.mock("@/lib/escalation/assunto-comercial", () => ({
+vi.mock("@/lib/escalation/commercial-subject", () => ({
   commercialRequiresHumanViaSupabase: vi.fn(async () => ({ exige: false })),
   blocksDueToCommercialRestriction: vi.fn(() => false),
 }));

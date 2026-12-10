@@ -8,7 +8,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { channelDisabled } from "@/lib/channels/desativado";
-import { synchronizePauseNotice } from "@/lib/channels/central-de-pausa";
+import { synchronizePauseNotice } from "@/lib/channels/pause-center";
 
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ id: string }> };

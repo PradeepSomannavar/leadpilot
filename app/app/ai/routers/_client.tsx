@@ -29,7 +29,7 @@ import { Signpost, Plus, Warning } from "@/lib/ui/icons";
 import { usePermission } from "@/hooks/auth/AuthProvider";
 import { useRouters, useCreateRouter, type RouterListItem } from "@/hooks/ai/useRouters";
 import type { ChannelSessionLite } from "../agents/[id]/_components/AgentForm";
-import { channelStateLabel } from "@/lib/channels/estado";
+import { channelStateLabel } from "@/lib/channels/state";
 import { useT } from "@/hooks/i18n/useT";
 import type { NumberWithoutRouter } from "./numbers-state";
 

@@ -13,21 +13,21 @@ import type { Idioma } from "@/lib/i18n/idiomas";
 import { roleAtLeast } from "@/lib/auth/types";
 import { isNotInterestedRejection } from "@/lib/lgpd/sem-interesse";
 import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-variants";
-import { findContactByPhone } from "@/lib/channels/contato-por-telefone";
+import { findContactByPhone } from "@/lib/channels/contact-by-phone";
 import {
   CPF_INDEX,
   EMAIL_INDEX,
   findContactByCpfHash,
   findContactByEmail,
   uniqueIndexName,
-} from "@/lib/contacts/conflito-unico";
+} from "@/lib/contacts/unique-conflict";
 import { cpfFieldsToWrite, hashCpf } from "@/lib/contacts/cpf";
 import type { Contact } from "@/lib/types/contacts";
-import { openNewContactConversation, type ContactCreationPort } from "@/lib/contacts/conversa-ao-criar";
+import { openNewContactConversation, type ContactCreationPort } from "@/lib/contacts/conversation-on-create";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
 import { readableList } from "@/lib/leads/activity-vocabulary";
 import { recordActivityFailure } from "@/lib/leads/activity-write-failure";
-import { assignSignupConversationToCreator } from "@/lib/contacts/conversa-do-criador";
+import { assignSignupConversationToCreator } from "@/lib/contacts/creator-conversation";
 import type {
   ContactCreate,
   ContactPatch,
@@ -174,7 +174,7 @@ export async function listContactsHandler(
     // and to record the merge, but it is no longer a person in the database.
     // The rest of the product already treats it that way: `contacts/duplicates`,
     // the capture webhook (`webhooks/in/[token]`), and both reads in
-    // `lib/channels/contato-por-telefone` filter on `is_merged_into is null`.
+    // `lib/channels/contact-by-phone` filter on `is_merged_into is null`.
     // This list was the ONLY place that did not filter it.
     //
     // Without this line, merges appear not to happen. In the UI on 2026-09-04,
@@ -534,7 +534,7 @@ export interface CreateContactResult {
 export interface CreateContactOptions {
   /**
    * Who is creating the contact, for the rule that creation opens a conversation
-   * (`lib/contacts/conversa-ao-criar.ts`). Defaults to `manual`:
+   * (`lib/contacts/conversation-on-create.ts`). Defaults to `manual`:
    */
   porta?: Extract<ContactCreationPort, "manual" | "prospeccao">;
 }
@@ -615,7 +615,7 @@ export async function createContactHandler(
   // The business function already returns the record with `cpf_available` and no CPF column.
   const contact = linkedLeadId ? (created as Contact) : mapContactResponse(created as ContactRow);
   // One source of truth for the rule that this entry point opens a conversation but CSV import does not:
-  // `lib/contacts/conversa-ao-criar.ts`.
+  // `lib/contacts/conversation-on-create.ts`.
   const conversation = await openNewContactConversation(createAdminClient(), {
     porta: options.porta ?? "manual",
     organizationId: ctx.organization_id,

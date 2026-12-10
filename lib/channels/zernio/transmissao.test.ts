@@ -10,8 +10,8 @@ vi.mock("./credentials", async (orig) => ({
   })),
 }));
 
-import { BroadcastError } from "../transmissao-tipos";
-import { partnerRecipient, partnerBroadcast } from "./transmissao";
+import { BroadcastError } from "../broadcast-types";
+import { partnerRecipient, partnerBroadcast } from "./broadcast";
 
 const admin = {
   from: () => {

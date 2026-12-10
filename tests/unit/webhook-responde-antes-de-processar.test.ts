@@ -128,7 +128,7 @@ vi.mock("@/lib/followup/reactivity", () => ({
     return { matched: false, reacted: 0 };
   },
 }));
-vi.mock("@/lib/campaigns/resposta", () => ({
+vi.mock("@/lib/campaigns/reply", () => ({
   applyReplyToCampaign: async () => ({ atribuiu: false, optOut: 0 }),
 }));
 
@@ -180,14 +180,14 @@ import {
   INBOUND_WAIT_MS,
   INBOUND_WINDOW_MS,
   replayAcceptedInbounds,
-} from "@/lib/channels/reprocessar-entradas-aceitas";
-import { MAX_ATTEMPTS } from "@/lib/channels/reprocessar-arquivo-de-webhook";
+} from "@/lib/channels/reprocess-entries-accepted";
+import { MAX_ATTEMPTS } from "@/lib/channels/reprocess-webhook-file";
 import {
   OFFICIAL_NUMBER_MESSAGE_NOT_RECEIVED,
   OFFICIAL_NUMBER_MESSAGE_UNHANDLED,
 } from "@/lib/event-log/aviso-de-evento-morto";
 import { notifyDeadEvent } from "@/lib/event-log/drain";
-import { forgetSnapshot, CRON_RESOURCES, seedSnapshot, type CronResource } from "@/lib/cron/piso-ocioso";
+import { forgetSnapshot, CRON_RESOURCES, seedSnapshot, type CronResource } from "@/lib/cron/floor-idle";
 
 const SECRET = "segredo-da-sessao-longo-o-bastante";
 const ACCOUNT = "acc_sintetica_desta_sessao";

@@ -43,7 +43,7 @@ import { useContactTagVocabulary } from "@/hooks/contacts/useContactTagVocabular
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useDefaultPipeline } from "@/hooks/pipelines/useDefaultPipeline";
 import { pipelineFields, fieldsByScope } from "@/lib/leads/campos-do-funil";
-import { canonicalPipelineTags } from "@/lib/contacts/etiquetas";
+import { canonicalPipelineTags } from "@/lib/contacts/tags";
 import { ROLE_RANK, roleAtLeast } from "@/lib/auth/types";
 import { TimelineView } from "@/components/contacts/TimelineView";
 import { EditContactDialog } from "@/components/contacts/EditContactDialog";
@@ -55,7 +55,7 @@ import { DataProposals } from "@/components/contacts/DataProposals";
 import { ContactScripts } from "@/components/contacts/ContactScripts";
 import { ContactRecentPurchases } from "@/components/contacts/LatestPurchases";
 import { DossierConversation } from "@/components/kanban/ConversationInDossier";
-import { contactName, labelForTeam } from "@/lib/contacts/rotulo-do-contato";
+import { contactName, labelForTeam } from "@/lib/contacts/contact-label";
 import { PHONE_ADDRESS_BOOK_SOURCE, contactSource } from "@/lib/leads/origem-do-contato";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 import { RecordPhones } from "@/components/contacts/RecordPhones";
@@ -65,7 +65,7 @@ import { ContactMcpGrants } from "@/components/contacts/ContactMcpAccess";
 import { ContactPerson } from "@/components/crm-b2b/ContactPerson";
 import { linksToDisplay } from "@/lib/leads/links-de-contato";
 import { ContactDiagnostics } from "@/components/contacts/ContactDiagnostics";
-import { canEditDiagnostic } from "@/lib/contacts/diagnostico-do-contato";
+import { canEditDiagnostic } from "@/lib/contacts/contact-diagnostics";
 
 interface Props {
   contactId: string;
@@ -152,7 +152,7 @@ export function ContactDetailClient({
     (user.is_platform_admin && !user.support) ||
     (activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager);
 
-  // One decision, one place (lib/contacts/rotulo-do-contato.ts). This screen was
+  // One decision, one place (lib/contacts/contact-label.ts). This screen was
   // one of TWO that ignored the phone number:
   const displayName = labelForTeam(contact, t);
 
@@ -239,7 +239,7 @@ export function ContactDetailClient({
                 and the person clicking is accountable for the decision. */}
             {/* Confirmation before clicking: no product path manually blocks
                 again (the only writer of is_blocked=true is the customer's own STOP,
-                in lib/channels/pos-entrada.ts), so a mistaken click
+                in lib/channels/post-entry.ts), so a mistaken click
                 beside "Editar" would reopen a channel only the customer
                 can close again. */}
             {contact.is_blocked && isAdmin && (

@@ -2,8 +2,8 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as Canais from "@/lib/channels";
-import { executeManagement, templateUsage } from "@/lib/channels/gestao-de-modelos";
-import { readContent, buildComponents, toForm } from "@/lib/channels/template-conteudo";
+import { executeManagement, templateUsage } from "@/lib/channels/template-management";
+import { readContent, buildComponents, toForm } from "@/lib/channels/template-content";
 
 
 function databaseFalse(tables: Record<string, unknown[]>) {

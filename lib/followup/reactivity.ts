@@ -12,7 +12,7 @@ import type { EnrollmentPatch } from "./engine";
 import { triggerConfigSchema } from "./api-schemas";
 import { actorFromSameFlow } from "./saida-da-etapa";
 import type { EnrollmentOutcome, EnrollmentStatus } from "./node-handlers";
-import { contactAndTwinIds } from "@/lib/channels/contato-por-telefone";
+import { contactAndTwinIds } from "@/lib/channels/contact-by-phone";
 
 
 export const RESUME_GRACE_MS = 30 * 60_000;

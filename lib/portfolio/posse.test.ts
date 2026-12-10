@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { decideOwnership } from "./posse";
+import { decideOwnership } from "./ownership";
 
 function decision(role: string | null, ownerOfConversation: boolean, contactInPortfolio: boolean) {
   return decideOwnership({ papel: role, acao: "carteira", donoDaConversa: ownerOfConversation, contatoNaCarteira: contactInPortfolio, carteiraDeOutro: false });

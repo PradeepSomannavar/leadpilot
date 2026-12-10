@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import {
   sendTestNotice,
   type TestNoticeDeps,
-} from "@/lib/escalation/aviso-de-teste";
-import type { NoticeChannel } from "@/lib/escalation/aviso-ao-suporte";
+} from "@/lib/escalation/test-notice";
+import type { NoticeChannel } from "@/lib/escalation/notice-on-support";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CHANNEL = "22222222-2222-4222-8222-222222222222";

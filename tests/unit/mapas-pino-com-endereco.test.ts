@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { completeLocation } from "@/lib/channels/zernio/localizacao";
+import { completeLocation } from "@/lib/channels/zernio/location";
 import type { ZernioInboundMessage } from "@/lib/channels/zernio/webhook";
 import {
   reverseGeocode,

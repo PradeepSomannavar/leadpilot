@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { E2E_SESSION_NAMES, isE2ESessionName } from "@/lib/channels/sessoes-e2e";
+import { E2E_SESSION_NAMES, isE2ESessionName } from "@/lib/channels/sessions-e2e";
 
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");

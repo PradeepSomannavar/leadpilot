@@ -12,7 +12,7 @@
 -- avisado de nada.
 --
 -- Esta migration é o SCHEMA e as RPCs desse aviso. A tela que o liga é a onda
--- seguinte; o motor que o envia (`lib/escalation/aviso-ao-suporte.ts`) entra no
+-- seguinte; o motor que o envia (`lib/escalation/notice-on-support.ts`) entra no
 -- MESMO commit que este arquivo.
 --
 -- ─── DOUTRINA DIRC, respondida ────────────────────────────────────────────

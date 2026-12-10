@@ -11,7 +11,7 @@ import { withRequestId, fail, ok } from "@/lib/api/wrappers";
 import { readSizeLimitedBody } from "@/lib/api/body-with-cap";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { contactsOwningExtras } from "@/lib/channels/contato-por-telefone";
+import { contactsOwningExtras } from "@/lib/channels/contact-by-phone";
 import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-variants";
 import { CSV_MAX_BYTES, CSV_MAX_DATA_ROWS, decodeCsv } from "@/lib/contacts/csv";
 import { translate } from "@/lib/i18n/dicionario";

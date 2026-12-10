@@ -18,19 +18,19 @@ import {
   SOURCE_LABELS,
   readConnectionSource,
   recordConnectionSource,
-} from "@/lib/channels/meta/origem-da-conexao";
+} from "@/lib/channels/meta/connection-source";
 import { validateMetaCredentials } from "@/lib/channels/meta/validate-credentials";
 import {
   WEBHOOK_OUTCOME_COLUMNS,
   registerSessionWebhook,
-} from "@/lib/channels/meta/webhook-da-sessao";
+} from "@/lib/channels/meta/session-webhook";
 import { reactivateChannelSession } from "@/lib/channels/reactivate";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { initialChannelMetadata } from "@/lib/ai/eligibility/pre-go-live";
 import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
 import { metaWebhookPublicBase } from "@/lib/webhooks/url-publica";
 import { translate } from "@/lib/i18n/dicionario";
-import { translatePlanLimit } from "@/lib/billing/limites";
+import { translatePlanLimit } from "@/lib/billing/limits";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

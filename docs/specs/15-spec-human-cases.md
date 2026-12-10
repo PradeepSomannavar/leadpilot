@@ -173,7 +173,7 @@ continues to be the justification in text, with `reason` as the legacy synonym.
 Other codes are rejected by the runtime with a teaching error; the reasons for
 budget, opt-out and escalated cases continue with their own issuers.
 
-What the case escalation passes to it changed with migration 0291/0293: in addition to `reason` (the human's text), it sets up the **briefing of the passage** (`lib/escalation/briefing-da-passagem.ts`) with the case **plus the durable checkpoint of the conversation**, and declares `passagem: { origem: 'caso_escalado', motivoCodigo: 'caso_escalado', casoId }`. This section ordered to use `buildHandoffSummary(previous)` and the code never did so — anyone who received the passage of an escalated case saw the title, summary and block of the case, and nothing from the conversation.
+What the case escalation passes to it changed with migration 0291/0293: in addition to `reason` (the human's text), it sets up the **briefing of the passage** (`lib/escalation/handoff-briefing.ts`) with the case **plus the durable checkpoint of the conversation**, and declares `passagem: { origem: 'caso_escalado', motivoCodigo: 'caso_escalado', casoId }`. This section ordered to use `buildHandoffSummary(previous)` and the code never did so — anyone who received the passage of an escalated case saw the title, summary and block of the case, and nothing from the conversation.
 
 To see the call in effect without believing this prose (command does not age):
 

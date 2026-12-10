@@ -7,7 +7,7 @@ import {
   canEnableNotice,
   validNoticePhone,
   type NoticeScreenFacts,
-} from "@/lib/escalation/estado-do-aviso";
+} from "@/lib/escalation/notice-state";
 
 const NOW = new Date("2026-09-18T12:00:00.000Z");
 const CHANNEL_QR = "11111111-1111-4111-8111-111111111111";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { outcomeForBurst, runInBurst, type SingleOutcome } from "./rajada";
+import { outcomeForBurst, runInBurst, type SingleOutcome } from "./burst";
 
 const CONFIG = { concorrencia: 4, intervaloEntreIniciosMs: 167, tamanhoDoLote: 24, prazoMs: 38_000 };
 

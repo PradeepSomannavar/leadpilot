@@ -33,7 +33,7 @@ vi.mock("@/lib/audit", () => ({
   audit: vi.fn(async () => undefined),
   hashEmail: (e: string) => `h${e.length}`,
 }));
-vi.mock("@/lib/email/roteador", () => ({ sendEmail: vi.fn() }));
+vi.mock("@/lib/email/router", () => ({ sendEmail: vi.fn() }));
 vi.mock("@/lib/branding/exit", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   outputBranding: vi.fn(async () => ({
@@ -47,7 +47,7 @@ vi.mock("@/lib/branding/exit", async (importOriginal) => ({
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
 import { audit } from "@/lib/audit";
-import { sendEmail } from "@/lib/email/roteador";
+import { sendEmail } from "@/lib/email/router";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { PATCH } from "./route";

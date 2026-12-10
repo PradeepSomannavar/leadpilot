@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { args, fakeDb, filters, filterValue, type Chain, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
 
 const h = vi.hoisted(() => ({ enviar: vi.fn(), aviso: vi.fn() }));
-vi.mock("@/lib/email/roteador", () => ({ sendEmail: h.enviar }));
+vi.mock("@/lib/email/router", () => ({ sendEmail: h.enviar }));
 vi.mock("@/lib/branding/exit", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/branding/exit")>()),
   outputBranding: async () => ({ nome: "Revenda", logoUrl: null, accent: "#336699", accentFg: "#ffffff", origens: { nome: "padrao", cor: "padrao" } }),

@@ -27,7 +27,7 @@ import {
   isRateLimit,
   channelRequestedWait,
   retryAfterSeconds,
-} from "@/lib/channels/erro-da-plataforma";
+} from "@/lib/channels/platform-error";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { ApiError } from "@/lib/api/types";
 import { getRegisteredHandlers } from "@/lib/event-log/dispatcher";

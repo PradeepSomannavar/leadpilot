@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { readSubscriptionDashboard, type DashboardData } from "@/lib/billing/painel";
+import { readSubscriptionDashboard, type DashboardData } from "@/lib/billing/dashboard";
 import { logger } from "@/lib/logger";
 import type { SuspensionType } from "@/lib/organization/operante";
 

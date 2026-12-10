@@ -1,14 +1,14 @@
 import { test } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { EventRow } from '@/lib/event-log/dispatcher';
-import type { NoticeChannel, NoticeConfig, NoticePacing, NoticeTransport } from './aviso-ao-suporte';
-import type { HandoffNoticeDeps, HandoffSendStatus } from './aviso-de-handoff';
+import type { NoticeChannel, NoticeConfig, NoticePacing, NoticeTransport } from './notice-on-support';
+import type { HandoffNoticeDeps, HandoffSendStatus } from './handoff-notice';
 import assert from 'node:assert/strict';
 import {
   applyHandoffNotice, createHandoffNoticePersistence, handoffNoticeText,
   bodyWithHandoffResult, HANDOFF_NOTICE_EVENT, HANDOFF_SEND_MARKER,
   HANDOFF_EPISODE_MARKER,
-} from './aviso-de-handoff';
+} from './handoff-notice';
 
 const ORG = '10000000-0000-4000-8000-000000000001';
 const CONV = '20000000-0000-4000-8000-000000000002';

@@ -8,7 +8,7 @@ import {
   formatCep,
   normalizeCep,
   hasAddress,
-} from "@/lib/contacts/endereco-por-cep";
+} from "@/lib/contacts/address-by-cep";
 
 describe("Normalize CEP", () => {
   it("Accepts the three Brazilian CEP spellings", () => {

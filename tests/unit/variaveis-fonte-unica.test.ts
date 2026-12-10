@@ -56,7 +56,7 @@ describe("the `{{...}}` marking has an owner", () => {
       "lib/automation/template.ts",
       "lib/automation/followup-text.ts",
       "lib/campaigns/renderizador.ts",
-      "lib/channels/meta/variaveis-do-fluxo.ts",
+      "lib/channels/meta/flow-variables.ts",
     ];
     for (const file of suspeitos) {
       const text = source(file);

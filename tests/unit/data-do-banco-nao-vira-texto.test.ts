@@ -27,13 +27,13 @@ const DUE: readonly Devida[] = [
       "o histórico chega pelo contrato `MensagemDoHistorico` (sent_at?: string) e é normalizado na LEITURA do contexto (`get-lead-context.ts`, isoLocalComOffset) — o `typeof` é defensivo contra fixture sem relógio, não decisão sobre o transporte",
   },
   {
-    arquivo: "lib/escalation/handoff-tecnico.ts",
+    arquivo: "lib/escalation/technical-handoff.ts",
     nome: "marcado_em",
     motivo:
       "`conversations.metadata` é jsonb escrito por `JSON.stringify` neste processo: a data É string por construção, e o campo ausente é o caso normal (marca antiga)",
   },
   {
-    arquivo: "lib/escalation/handoff-tecnico.ts",
+    arquivo: "lib/escalation/technical-handoff.ts",
     nome: "resolvido_em",
     motivo:
       "mesma coluna jsonb do irmão acima; `typeof === 'string'` é a régua de presença da marca, não de transporte",

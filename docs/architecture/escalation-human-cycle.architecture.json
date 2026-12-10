@@ -119,7 +119,7 @@
       "lane": "regra",
       "col": 3,
       "type": "service",
-      "label": "lib/escalation/continuidade.ts",
+      "label": "lib/escalation/continuity.ts",
       "sublabel": "o que a pessoa fez, em texto que o modelo lê"
     },
     {
@@ -127,7 +127,7 @@
       "lane": "regra",
       "col": 1,
       "type": "service",
-      "label": "lib/escalation/chamados.ts",
+      "label": "lib/escalation/tickets.ts",
       "sublabel": "listTickets · readTicket"
     },
     {
@@ -135,7 +135,7 @@
       "lane": "regra",
       "col": 4,
       "type": "service",
-      "label": "lib/escalation/atendentes.ts",
+      "label": "lib/escalation/attendants.ts",
       "sublabel": "roster + canTakeOverNow"
     },
     {
@@ -327,7 +327,7 @@
       "lane": "regra",
       "col": 2,
       "type": "lib",
-      "label": "lib/escalation/aviso-ao-lead.ts",
+      "label": "lib/escalation/notice-on-lead.ts",
       "sublabel": "O QUE O CLIENTE LÊ — puro, um só para os dois motores"
     },
     {
@@ -383,7 +383,7 @@
       "lane": "regra",
       "col": 4,
       "type": "service",
-      "label": "lib/escalation/atendimento-manual.ts",
+      "label": "lib/escalation/customer-service-manual.ts",
       "sublabel": "pauseAiForManualCustomerService — pessoa respondeu por fora do CRM (pausa COM PRAZO)"
     },
     {
@@ -391,7 +391,7 @@
       "lane": "motor",
       "col": 4,
       "type": "lib",
-      "label": "lib/escalation/aviso-ao-suporte.ts",
+      "label": "lib/escalation/notice-on-support.ts",
       "sublabel": "consome ai.case_opened/closed — nunca devolve error, nunca dorme"
     },
     {
@@ -399,7 +399,7 @@
       "lane": "motor",
       "col": 5,
       "type": "lib",
-      "label": "lib/escalation/caso-na-central.handler.ts",
+      "label": "lib/escalation/case-in-notification-center.handler.ts",
       "sublabel": "o caso que espera uma pessoa entra no sino na abertura; sai quando fecha"
     },
     {
@@ -447,7 +447,7 @@
       "lane": "regra",
       "col": 3,
       "type": "lib",
-      "label": "lib/escalation/briefing-da-passagem.ts",
+      "label": "lib/escalation/handoff-briefing.ts",
       "sublabel": "um texto, dois motores: o porquê, o que a IA tentou e a fala LITERAL do cliente (entre aspas, rotulada)"
     },
     {
@@ -663,7 +663,7 @@
       "lane": "regra",
       "col": 5,
       "type": "lib",
-      "label": "lib/escalation/modelo-do-aviso.ts",
+      "label": "lib/escalation/notice-template.ts",
       "sublabel": "o modelo aprovado que leva o aviso pelo número oficial (9094) — uma variável só, o texto numa linha"
     }
   ],

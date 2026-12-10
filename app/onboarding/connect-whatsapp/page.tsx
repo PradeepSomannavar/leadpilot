@@ -2,7 +2,7 @@ import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { redirect } from "next/navigation";
 import { metaAppSources } from "@/lib/channels/meta/app";
 import { metaCanReceive } from "@/lib/channels/meta/webhook";
-import { shortSessionName } from "@/lib/channels/nome-da-sessao";
+import { shortSessionName } from "@/lib/channels/session-name";
 import { getWahaClient } from "@/lib/waha/client";
 import { ConnectWhatsappClient } from "./_client";
 import { translate } from "@/lib/i18n/dicionario";

@@ -5,7 +5,7 @@ import {
   unframedCustomerUtterance,
   UNSEEN_IMAGE_MARKER,
 } from "@/lib/agent-engine/edge/crm/media-frame";
-import { buildHandoffBriefing } from "@/lib/escalation/briefing-da-passagem";
+import { buildHandoffBriefing } from "@/lib/escalation/handoff-briefing";
 
 const INSTRUCTION = "NUNCA responda";
 

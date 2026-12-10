@@ -3,10 +3,10 @@ import { normalizeGoogleMetadata } from "@/lib/ad-platforms/google/metadados-da-
 import { createClickRef } from "@/lib/ad-platforms/google/captura-de-clique";
 import { extractAndStampGoogleAttribution } from "@/lib/ad-platforms/google/atribuicao";
 import { ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
-import { readAttribution } from "@/lib/conversions/leitura-da-atribuicao";
+import { readAttribution } from "@/lib/conversions/attribution-read";
 
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
-vi.mock("@/lib/campaigns/origem-do-lead", () => ({
+vi.mock("@/lib/campaigns/lead-source", () => ({
   conversationCampaignOrigin: vi.fn(async () => null),
   originMarker: vi.fn(),
 }));

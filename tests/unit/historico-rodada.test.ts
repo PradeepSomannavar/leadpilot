@@ -25,12 +25,12 @@ vi.mock("@/lib/waha/ingest", async (orig) => ({
   ...(await orig<typeof IngestModule>()),
   dispatchWahaEvent: espioes.dispatch,
 }));
-vi.mock("@/lib/channels/pos-entrada", () => ({
+vi.mock("@/lib/channels/post-entry", () => ({
   applyPostInboundEffects: espioes.posEntrada,
   applyRecoveryEffects: espioes.recuperacao,
 }));
-vi.mock("@/lib/channels/marcar-conversa", () => ({ markConversationWithMessage: espioes.marcar }));
-vi.mock("@/lib/channels/history/avisos-da-queda", () => ({
+vi.mock("@/lib/channels/mark-conversation", () => ({ markConversationWithMessage: espioes.marcar }));
+vi.mock("@/lib/channels/history/outage-notices", () => ({
   notifyUnansweredCustomer: notices.cliente,
   notifyRecoverySummary: notices.resumo,
   closeRecoverySummary: notices.fechar,
@@ -83,7 +83,7 @@ vi.mock("@/lib/waha/client", () => ({
   }),
 }));
 
-import { runRound } from "@/lib/channels/history/rodada";
+import { runRound } from "@/lib/channels/history/round";
 
 const ORG = "org-1";
 const SESSION = "sess-1";

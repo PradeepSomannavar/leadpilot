@@ -4,7 +4,7 @@ import { type NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createBrasilApiClient } from "@/lib/brasil-api/client";
-import { formatCep, normalizeCep, type CepLookup } from "@/lib/contacts/endereco-por-cep";
+import { formatCep, normalizeCep, type CepLookup } from "@/lib/contacts/address-by-cep";
 
 import { translate } from "@/lib/i18n/dicionario";
 

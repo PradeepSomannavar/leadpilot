@@ -14,7 +14,7 @@ import {
   tagToWrite,
   knownTags,
   tagSuggestions,
-} from "@/lib/contacts/etiquetas";
+} from "@/lib/contacts/tags";
 import { tagKey } from "@/lib/tags/cor-da-etiqueta";
 import { cn } from "@/lib/utils";
 import { Plus, X } from "@/lib/ui/icons";

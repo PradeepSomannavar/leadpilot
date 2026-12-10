@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { test, expect } from "./helpers/test";
 import { createClient } from "@supabase/supabase-js";
 import { initialChannelMetadata } from "../../lib/ai/eligibility/pre-go-live";
-import { sessionNameFitsWaha, newSessionName } from "../../lib/channels/nome-da-sessao";
+import { sessionNameFitsWaha, newSessionName } from "../../lib/channels/session-name";
 
 test.use({ locale: "pt-BR" });
 test("admin configures tests, removes number, confirms opening and restricts again", async ({ page }, testInfo) => {

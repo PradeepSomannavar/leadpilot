@@ -24,7 +24,7 @@ import {
   templateStatusNotice,
   noticeOutcome,
   readableReason,
-} from "@/lib/channels/meta/aviso-do-modelo";
+} from "@/lib/channels/meta/template-notice";
 
 interface RowOfNotice {
   organization_id: string;

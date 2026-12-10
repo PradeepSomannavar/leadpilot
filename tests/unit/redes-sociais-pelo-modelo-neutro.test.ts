@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { capabilitiesOf, MESSAGE_PROVIDERS } from "@/lib/channels/capabilities";
-import { CONVERSATION_CHANNELS } from "@/lib/channels/canais-de-conversa";
+import { CONVERSATION_CHANNELS } from "@/lib/channels/conversation-channels";
 import type { ChannelAdapter, OutboundEnvelope } from "@/lib/channels/types";
 import {
   portAdapter,
   PortWithoutCredentialError,
   PortWithoutTransportError,
-} from "@/lib/channels/social/adaptador-da-porta";
+} from "@/lib/channels/social/entry-point-adaptador";
 import { inboxSupported, SOCIAL_NETWORKS, SOCIAL_PROVIDER } from "@/lib/channels/social/catalog";
 import {
   missingRequirements,
@@ -15,7 +15,7 @@ import {
   networkPort,
   portAvailable,
   networkPorts,
-} from "@/lib/channels/social/porta";
+} from "@/lib/channels/social/entry-point";
 
 import { namesProvider } from "../../scripts/lint-channels.pattern";
 

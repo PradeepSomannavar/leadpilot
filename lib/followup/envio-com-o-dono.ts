@@ -2,7 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type pg from "pg";
 
-import { isInternalContact, internalContactSql } from "@/lib/contacts/tags-internas";
+import { isInternalContact, internalContactSql } from "@/lib/contacts/internal-tags";
 import { organizationInternalTags } from "@/lib/schemas/settings";
 import { databaseInstant } from "@/lib/time/agora";
 

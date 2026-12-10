@@ -10,8 +10,8 @@ import { supportEmail } from "@/lib/branding/exit";
 import {
   SUBSCRIPTION_SIGNUP_PATH, readSubscriptionSignupIntent, canContinueSubscriptionSignup, firstPaymentPending,
 } from "@/lib/billing/contratacao";
-import { installationProvider } from "@/lib/billing/configuracao";
-import { signupSuggestion } from "@/lib/billing/documento";
+import { installationProvider } from "@/lib/billing/settings";
+import { signupSuggestion } from "@/lib/billing/document";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
@@ -20,7 +20,7 @@ import { logger } from "@/lib/logger";
 import { formatCents } from "@/lib/money";
 import { isOperating } from "@/lib/organization/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
-import type { BillingProvider } from "@/lib/billing/vocabulario";
+import type { BillingProvider } from "@/lib/billing/vocabulary";
 import { ContinuePayment } from "@/components/billing/ContinuePayment";
 
 export const dynamic = "force-dynamic";

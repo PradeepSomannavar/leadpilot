@@ -3,14 +3,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
-vi.mock("@/lib/campaigns/origem-do-lead", () => ({
+vi.mock("@/lib/campaigns/lead-source", () => ({
   conversationCampaignOrigin: vi.fn(async () => null),
   originMarker: vi.fn(() => ({ source: "campanha", source_metadata: {} })),
 }));
 vi.mock("@/lib/leads/activity-emitter", () => ({
   emitLeadActivity: vi.fn(async () => ({ ok: true })),
 }));
-vi.mock("@/lib/contacts/cliente-pela-agenda", () => ({
+vi.mock("@/lib/contacts/customer-from-appointment", () => ({
   readCustomerFromAddressBook: vi.fn(async () => false),
 }));
 

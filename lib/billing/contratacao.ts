@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isSuspended } from "@/lib/organization/operante";
 import { roleAtLeast, type AuthUser, type Role } from "@/lib/auth/types";
-import { verifySubscriptionSignupIntent, INTENT_VALIDITY_MS } from "./intencao-assinada";
-export { INTENT_VALIDITY_MS } from "./intencao-assinada";
+import { verifySubscriptionSignupIntent, INTENT_VALIDITY_MS } from "./signed-intent";
+export { INTENT_VALIDITY_MS } from "./signed-intent";
 
 export const SUBSCRIPTION_SIGNUP_PATH = "/cobranca/contratar";
 

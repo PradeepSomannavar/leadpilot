@@ -5,7 +5,7 @@ const h = vi.hoisted(() => ({ papel: vi.fn(), trocar: vi.fn(), audit: vi.fn(), t
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: h.papel }));
 vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: async () => true }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: async () => ({ allowed: h.taxaOk }) }));
-vi.mock("@/lib/billing/troca", () => ({ switchOrganizationPlan: h.trocar }));
+vi.mock("@/lib/billing/switch", () => ({ switchOrganizationPlan: h.trocar }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));

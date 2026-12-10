@@ -1,6 +1,6 @@
 import type { ComponentType } from "react";
 
-import type { BranchCondition, Step, StepType } from "@/lib/cadences/tipos";
+import type { BranchCondition, Step, StepType } from "@/lib/cadences/types";
 import {
   CheckSquare,
   EnvelopeSimple,

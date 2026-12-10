@@ -18,7 +18,7 @@ import { Switch } from "@/components/ui/switch";
 import { useUpdatePacingKnobs, type PacingKnobsItem } from "@/hooks/channels/usePacingKnobs";
 import { localDateToday, overrideValue } from "@/lib/ai/pacing-knobs";
 import { ApiError } from "@/lib/api/types";
-import { channelName } from "@/lib/channels/estado";
+import { channelName } from "@/lib/channels/state";
 import { useT } from "@/hooks/i18n/useT";
 
 interface Props {

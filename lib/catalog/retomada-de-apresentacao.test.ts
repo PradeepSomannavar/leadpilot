@@ -6,19 +6,19 @@ import type { ChannelAdapter, ChannelSendInput } from "@/lib/agent-engine/channe
 import type { runBeforeSend } from "@/lib/agent-engine/guardrails/before-send";
 import type { reconcileAcceptedSend } from "@/lib/agent-engine/edge/crm/send-ledger";
 import type { JobRow } from "@/lib/agent-engine/queue/queue";
-import { planCatalogPresentation } from "@/lib/catalog/plano-de-apresentacao";
-import { prepareCatalogPresentationPayloads } from "@/lib/catalog/preparo-de-apresentacao";
+import { planCatalogPresentation } from "@/lib/catalog/presentation-plan";
+import { prepareCatalogPresentationPayloads } from "@/lib/catalog/presentation-preparation";
 import {
   CONVERSATION_MEDIA_BUCKET,
   materializeCatalogPresentationSnapshotMedia,
   type CatalogPresentationStorage,
-} from "@/lib/catalog/materializacao-de-apresentacao";
+} from "@/lib/catalog/presentation-materializacao";
 import {
   CatalogPresentationResumeError,
   PRESENTATION_MEDIA_UNAVAILABLE_CODE,
   presentationVetoResponse,
   resumePersistedCatalogPresentation,
-} from "@/lib/catalog/retomada-de-apresentacao";
+} from "@/lib/catalog/presentation-resume";
 
 const ORG = "aaaaaaaa-0000-4000-8000-000000000001";
 const CONTACT = "bbbbbbbb-0000-4000-8000-000000000001";

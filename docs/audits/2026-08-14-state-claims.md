@@ -671,10 +671,10 @@ cd "$(git rev-parse --show-toplevel)" && grep -rn 'UNSUBSCRIBE' --include='*.ts'
 **Deu:**
 
 ```
-lib/channels/pos-entrada.ts:73 — `export const STOP_RX = /(?<![\p{L}\p{N}])(STOP|PARAR|SAIR|UNSUBSCRIBE)(?![\p{L}\p{N}])/iu;`. A regex real tem lookarounds de borda unicode que a do doc não tem: a do doc casa dentro de palavra ("PARARIA", "SAIRAM", "desistop") e bloquearia o contato por engano.
+lib/channels/post-entry.ts:73 — `export const STOP_RX = /(?<![\p{L}\p{N}])(STOP|PARAR|SAIR|UNSUBSCRIBE)(?![\p{L}\p{N}])/iu;`. A regex real tem lookarounds de borda unicode que a do doc não tem: a do doc casa dentro de palavra ("PARARIA", "SAIRAM", "desistop") e bloquearia o contato por engano.
 ```
 
-**Suggestion:** - STOP detection: `STOP_RX` in `lib/channels/pos-entrada.ts` — the words STOP/STOP/EXIT/UNSUBSCRIBE **with unicode word border** (`(?<![\p{L}\p{N}])…(?![\p{L}\p{N}])`), otherwise "PARARIA" and "SAIRAM" block the contact. Import the constant; **never** retype the regex.
+**Suggestion:** - STOP detection: `STOP_RX` in `lib/channels/post-entry.ts` — the words STOP/STOP/EXIT/UNSUBSCRIBE **with unicode word border** (`(?<![\p{L}\p{N}])…(?![\p{L}\p{N}])`), otherwise "PARARIA" and "SAIRAM" block the contact. Import the constant; **never** retype the regex.
 
 **Becomes a test:** tests/unit/pos-entrada.test.ts: assert that STOP_RX DOES NOT match 'PARARIA'/'SAIRAM'/'desistop' and matches 'PARAR'/'stop'.
 

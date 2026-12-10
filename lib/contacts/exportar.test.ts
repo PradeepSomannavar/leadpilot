@@ -11,7 +11,7 @@ import {
   contactVcard,
   contactsVcards,
   type ContactForExport,
-} from "@/lib/contacts/exportar";
+} from "@/lib/contacts/export";
 import { parseVcard } from "@/lib/messaging/contact-card";
 
 const CPF_VALID = "52998224725";

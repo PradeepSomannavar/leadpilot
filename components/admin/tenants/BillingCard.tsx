@@ -14,9 +14,9 @@ import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
-import { payerDocument } from "@/lib/billing/documento";
-import { STATE_LABEL } from "@/lib/billing/rotulos";
-import type { SubscriptionState } from "@/lib/billing/vocabulario";
+import { payerDocument } from "@/lib/billing/document";
+import { STATE_LABEL } from "@/lib/billing/labels";
+import type { SubscriptionState } from "@/lib/billing/vocabulary";
 import { useIdioma } from "@/lib/i18n/IdiomaProvider";
 
 export interface CardPlan {

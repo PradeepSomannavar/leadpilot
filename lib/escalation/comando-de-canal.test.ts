@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { agentAcceptsMobileCommand, readControlCommand } from "./comando-de-canal";
+import { agentAcceptsMobileCommand, readControlCommand } from "./channel-command";
 
 describe("lerComandoDeControle — recognizes #on/#off only as the ENTIRE message", () => {
   it.each([

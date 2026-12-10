@@ -7,7 +7,7 @@ vi.mock("@/lib/installation/config", () => ({
   installationValue: async (key: string) => values.get(key) ?? { valor: null, fonte: "ausente" },
 }));
 
-import { providerKey, installationProvider, webhookSecret, gracePeriodDays } from "./configuracao";
+import { providerKey, installationProvider, webhookSecret, gracePeriodDays } from "./settings";
 
 const ofDatabase = (value: string) => ({ valor: value, fonte: "banco" as const });
 const ofEnv = (valueLocal: string) => ({ valor: valueLocal, fonte: "ambiente" as const });

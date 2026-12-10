@@ -15,8 +15,8 @@ import {
 } from "@/lib/auth/requirePlatformAdmin";
 import { invalidateUser } from "@/lib/auth/short-lived-cache";
 import { outputBranding } from "@/lib/branding/exit";
-import { sendEmail } from "@/lib/email/roteador";
-import { buildEmailChangeNotice } from "@/lib/email/templates/aviso-de-troca-de-email";
+import { sendEmail } from "@/lib/email/router";
+import { buildEmailChangeNotice } from "@/lib/email/templates/notice-of-email-switch";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";

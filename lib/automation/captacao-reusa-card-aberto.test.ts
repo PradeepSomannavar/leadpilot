@@ -146,7 +146,7 @@ vi.mock("@/app/api/v1/leads/_handler", () => ({
 vi.mock("@/lib/dev/kick-local-pipeline", () => ({ kickLocalPipeline: async () => undefined }));
 
 
-vi.mock("@/lib/channels/contato-por-telefone", () => ({
+vi.mock("@/lib/channels/contact-by-phone", () => ({
   findContactByPhoneWithName: h.acharContato,
 }));
 

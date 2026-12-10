@@ -8,7 +8,7 @@ import {
   readExceededLimit,
   limitMessage,
   translatePlanLimit,
-} from "./limites";
+} from "./limits";
 
 describe("Translate plan limit", () => {
   it("⭐ Channel-trigger PT402 becomes 409 plan_limit_reached with the limit", () => {

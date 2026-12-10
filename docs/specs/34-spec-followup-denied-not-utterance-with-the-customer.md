@@ -68,7 +68,7 @@ it happened.
 | C19 | Anonymizing LGPD resets `payload`, `metadata` and `reason` from the `crm_lead_activities` lines of the contact | `supabase/baseline.sql:432–445` |
 | C20 | The Activity report shows `reason` as the reason | `lib/reports/atividades.ts:282` |
 | C21 | `vetoReason` has no phrase for `commercial_restriction` (falls into the generic with the technical name) and is used for the gate `stop` always "the contact asked to stop receiving messages", also when the code is `atendimento_com_humano` | `lib/leads/veto-activity.ts` (`vetoReason`); B10 |
-| C22 | The exit's commercial lock only answers yes or no: `contemAssuntoComercialNaSaida(texto): boolean`, over a long list that includes single words such as "value", "cost", "offer", "investment", "free", "pay" and "budget". The veto records only `restricted_kind: 'commercial'`, without the section | `lib/escalation/assunto-comercial.ts:15–27`, `:46–68`; `lib/agent-engine/guardrails/before-send.ts:735` |
+| C22 | The exit's commercial lock only answers yes or no: `contemAssuntoComercialNaSaida(texto): boolean`, over a long list that includes single words such as "value", "cost", "offer", "investment", "free", "pay" and "budget". The veto records only `restricted_kind: 'commercial'`, without the section | `lib/escalation/commercial-subject.ts:15–27`, `:46–68`; `lib/agent-engine/guardrails/before-send.ts:735` |
 | C17 | The text "Commercial response barred…" with the code `low_confidence` comes from 3 places: the veto on shift, the passage before the model (only when the customer asked) and the automation | `inbound-turn.ts:3271–3282`; `escalarComercialAntesDoModelo`, `:2455–2466`; `send-ai-message.ts:235–246` |
 
 ### PRs open looks (09/11/2026)

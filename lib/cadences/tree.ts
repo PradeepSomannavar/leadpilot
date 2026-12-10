@@ -1,7 +1,7 @@
 
 import { randomId } from "@/lib/random-id";
-import { unknownVariables } from "./variaveis";
-import type { Step, BranchStep, StepType } from "./tipos";
+import { unknownVariables } from "./variables";
+import type { Step, BranchStep, StepType } from "./types";
 
 
 export type ListId = "raiz" | `${string}:sim` | `${string}:nao`;

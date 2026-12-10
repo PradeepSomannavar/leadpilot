@@ -492,7 +492,7 @@ sincronizar_smtp_do_gotrue() {
     senha="${SMTP_PASSWORD:-}"; remetente="${SMTP_FROM_EMAIL:-}"; nome="${SMTP_FROM_NAME:-}"
   fi
   if [ -z "$host" ] || [ -z "$remetente" ]; then
-    # Without SMTP, the app sends via Resend (lib/email/roteador.ts) — and GoTrue can do it too.
+    # Without SMTP, the app sends via Resend (lib/email/router.ts) — and GoTrue can do it too.
     linha="$(resend_da_instalacao)" || return 1
     IFS="$sep" read -r senha remetente <<<"$linha"
     host=smtp.resend.com; porta=465; usuario=resend
@@ -651,7 +651,7 @@ gravar_modelos_do_gotrue() {  # gravar_modelos_do_gotrue <.env of Supabase> <htt
   # yet exist when the installer comes by, and it's just the seed — a
   # reseller's brand lives in the database (`platform_branding`). A subject
   # with the product name would leak in his emails. The text is the pattern
-  # title (`lib/email/templates/acesso-gotrue.ts`). Value already present
+  # title (`lib/email/templates/access-gotrue.ts`). Value already present
   # dictates, as in the template: the subject that the operator wrote remains.
   for chave in GOTRUE_MAILER_SUBJECTS_CONFIRMATION GOTRUE_MAILER_SUBJECTS_RECOVERY; do
     [ -z "$(valor_do_env "$env_sb" "$chave")" ] || continue

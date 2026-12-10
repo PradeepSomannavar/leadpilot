@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
 import type { ActionResultDetail } from "@/lib/automation/types";
-import { channelFailurePhrase } from "@/lib/channels/frases-de-falha";
+import { channelFailurePhrase } from "@/lib/channels/failure-phrases";
 
 
 export interface SentMessage {

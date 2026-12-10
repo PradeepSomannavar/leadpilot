@@ -38,7 +38,7 @@ import { fieldsRequiredAtDestination, validateRequiredFields } from "@/lib/leads
 import { readFormRecurrence } from "@/lib/leads/valor-recorrente";
 import { CustomFieldsEditor } from "@/components/contacts/CustomFieldsEditor";
 import { DEFAULT_CURRENCY, parseCurrencyToCents, currencySymbol } from "@/lib/money";
-import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/contact-label";
 import type { Contact } from "@/lib/types/contacts";
 import { OpenConversationAfterSave } from "@/components/channels/OpenConversationAfterSave";
 import type { ConversationTarget } from "@/components/channels/ChannelPickerForConversation";

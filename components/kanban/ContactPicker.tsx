@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { NewContactDialog } from "@/components/contacts/NewContactDialog";
 import { useContactList } from "@/hooks/contacts/useContactList";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
-import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/contact-label";
 import { X } from "@/lib/ui/icons";
 import type { Contact } from "@/lib/types/contacts";
 

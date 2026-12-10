@@ -18,7 +18,7 @@ describe("groups: those who listen and those who don’t listen", () => {
   });
 
   it("contact listing and campaign audience exclude group contact", () => {
-    for (const file of ["app/api/v1/contacts/_handler.ts", "lib/campaigns/consulta-de-audiencia.ts"]) {
+    for (const file of ["app/api/v1/contacts/_handler.ts", "lib/campaigns/audience-query.ts"]) {
       expect(readFileSync(file, "utf8"), file).toMatch(/\.eq\(\s*["']kind["']\s*,\s*["']person["']\s*\)/);
     }
   });

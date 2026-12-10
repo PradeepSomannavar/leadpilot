@@ -5,8 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 
 const root = path.resolve(__dirname, "..", "..");
 
-const MODULE_NOTICE = "@/lib/portfolio/aviso-ao-dono";
-const MODULE_DEAL = "@/lib/portfolio/negocio-novo";
+const MODULE_NOTICE = "@/lib/portfolio/notice-on-owner";
+const MODULE_DEAL = "@/lib/portfolio/new-deal";
 
 function file(relativo: string): string {
   return readFileSync(path.join(root, relativo), "utf8");

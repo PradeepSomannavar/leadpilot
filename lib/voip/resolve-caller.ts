@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { findContactByPhoneWithBlock } from "@/lib/channels/contato-por-telefone";
+import { findContactByPhoneWithBlock } from "@/lib/channels/contact-by-phone";
 import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
 
 export interface CallContact {

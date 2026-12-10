@@ -18,7 +18,7 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn(async () => ({ ok
 vi.mock("@/lib/audit", () => ({ audit }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
 vi.mock("@/lib/channels", () => ({ CHANNEL_SESSION_REF_COLUMNS: "id,provider", carriesMessages: () => true, resolveSessionRef: () => "default", getAdapter: () => ({ sendReaction, isConfigured: () => true, resolveRecipient }) }));
-vi.mock("@/lib/channels/endereco-da-ultima-recebida", () => ({ lastReceivedAddress: async () => null }));
+vi.mock("@/lib/channels/latest-inbound-address", () => ({ lastReceivedAddress: async () => null }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ from: (table: string) => {
   const q: Record<string, unknown> = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: table === "messages" ? message : table === "conversations" ? conversation : table === "channel_sessions" ? { id: session, provider, archived_at: null } : contact, error: null }), insert: async (payload: unknown) => { writes.push(payload); return { error: null }; } }; return q;
 } }) }));

@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 
 import { loadAuthUser } from "@/lib/auth/server";
 import { getSmtpConfig } from "@/lib/email/config";
-import { currentTransport } from "@/lib/email/roteador";
+import { currentTransport } from "@/lib/email/router";
 import { INSTALLATION_CATALOG } from "@/lib/installation/catalogo";
 import { screenState } from "@/lib/installation/config";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const sent = vi.hoisted(() => [] as Array<{ subject: string; html: string; text: string }>);
 const database = vi.hoisted(() => ({ org: {} as Record<string, unknown> }));
 vi.mock("@sentry/nextjs", () => ({ captureMessage: vi.fn() }));
-vi.mock("@/lib/email/roteador", () => ({
+vi.mock("@/lib/email/router", () => ({
   sendEmail: vi.fn(async (e: { subject: string; html: string; text: string }) => {
     sent.push(e);
     return { ok: true, id: "m1" };

@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 
 import { audit } from "@/lib/audit";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
-import { sendTestNotice } from "@/lib/escalation/aviso-de-teste";
+import { sendTestNotice } from "@/lib/escalation/test-notice";
 import { fail } from "@/lib/api/wrappers";
 import { readNoticeScreenStatus } from "@/lib/escalation/tela-do-aviso";
 import { requireRole } from "@/lib/auth/require-role";
@@ -17,8 +17,8 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({})) })
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: vi.fn() }));
 vi.mock("@/lib/escalation/tela-do-aviso", () => ({ readNoticeScreenStatus: vi.fn() }));
-vi.mock("@/lib/escalation/aviso-de-teste", () => ({ sendTestNotice: vi.fn() }));
-vi.mock("@/lib/escalation/aviso-ao-suporte.handler", () => ({
+vi.mock("@/lib/escalation/test-notice", () => ({ sendTestNotice: vi.fn() }));
+vi.mock("@/lib/escalation/notice-on-support.handler", () => ({
   createNoticeTransport: vi.fn(async () => ({})),
 }));
 vi.mock("@/lib/agent-engine/pacing/ledger-supabase", () => ({

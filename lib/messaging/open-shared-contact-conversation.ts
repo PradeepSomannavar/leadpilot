@@ -5,9 +5,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ensureConversation, chooseSessionForSend } from "@/lib/automation/start-conversation";
-import { findContactByPhone } from "@/lib/channels/contato-por-telefone";
+import { findContactByPhone } from "@/lib/channels/contact-by-phone";
 import { channelDisabled } from "@/lib/channels/desativado";
-import { readChannelState } from "@/lib/channels/estado";
+import { readChannelState } from "@/lib/channels/state";
 import { phoneLookupVariants, canonicalPhoneBR } from "@/lib/channels/phone-variants";
 import { parseDialablePhone } from "@/lib/messaging/contact-card";
 

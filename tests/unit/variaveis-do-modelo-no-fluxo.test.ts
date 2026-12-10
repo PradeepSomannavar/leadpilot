@@ -4,7 +4,7 @@ import type { TemplateContract } from "@/lib/channels/meta/template-contract";
 import {
   resolveTemplateVariables,
   type VariableData,
-} from "@/lib/channels/meta/variaveis-do-fluxo";
+} from "@/lib/channels/meta/flow-variables";
 import { advanceActiveEnrollment, type AdminClient, type TickDeps } from "@/lib/followup/engine";
 import { actionConfigSchema, type FlowGraph } from "@/lib/followup/graph-schema";
 import type { EnrollmentRow } from "@/lib/followup/node-handlers";

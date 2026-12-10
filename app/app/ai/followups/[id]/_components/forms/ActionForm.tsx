@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { FieldWithVariables } from "@/components/variables/FieldWithVariables";
-import type { VariableSource, TemplateVariables } from "@/lib/channels/meta/variaveis-do-fluxo";
+import type { VariableSource, TemplateVariables } from "@/lib/channels/meta/flow-variables";
 import { actionConfigSchema, MAX_STEP_VARIATIONS } from "@/lib/followup/graph-schema";
 import type { TemplateVariable } from "@/lib/followup/modelos-aprovados";
 import { ACTION_MODES, options, type ActionMode } from "@/lib/followup/vocabulario";

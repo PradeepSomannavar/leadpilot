@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { expect, it, vi } from "vitest";
 
-import { sendThroughOrganizationAccount, verifyDomainInResend } from "./resend-da-organizacao";
+import { sendThroughOrganizationAccount, verifyDomainInResend } from "./organization-resend";
 
 it("SDK delivers each account's sender and key to the receiver without mixing organizations", async () => {
   const receivedItems: { metodo: string; caminho: string; authHash: string; corpo: unknown }[] = [];

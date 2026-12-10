@@ -8,7 +8,7 @@ import { resolveActiveLeadForContact, type LeadCandidate } from "@/lib/leads/act
 import { logger } from "@/lib/logger";
 import { authorizeContactForAi } from "@/lib/ai/eligibility/authorization";
 
-import { readHumanContinuity, type HumanContinuity } from "./continuidade";
+import { readHumanContinuity, type HumanContinuity } from "./continuity";
 
 export interface RetomadaDeps {
   /** Admin client (service role) OU client do request — os dois filtram org aqui. */

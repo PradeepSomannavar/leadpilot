@@ -4,7 +4,7 @@ import * as Sentry from "@sentry/nextjs";
 
 import { OUTPUT_NEUTRALS, type OutputBranding } from "@/lib/branding/exit";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { sendEmail } from "@/lib/email/roteador";
+import { sendEmail } from "@/lib/email/router";
 import { audit } from "@/lib/audit";
 import { env } from "@/lib/env";
 import { installationValue } from "@/lib/installation/config";

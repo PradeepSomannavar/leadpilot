@@ -8,9 +8,9 @@ vi.mock("@/lib/billing/providers", () => ({
   },
 }));
 
-import { ProviderError, type BillingAdapter } from "@/lib/billing/providers/contrato";
+import { ProviderError, type BillingAdapter } from "@/lib/billing/providers/contract";
 
-import { switchOrganizationPlan } from "./troca";
+import { switchOrganizationPlan } from "./switch";
 
 const ORG = "eeeeeeee-0000-4000-8000-000000000001";
 const NOW = new Date("2026-10-10T12:00:00Z");

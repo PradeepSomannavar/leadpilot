@@ -3,8 +3,8 @@ import { test } from 'vitest';
 import type { QueryResult, QueryResultRow } from 'pg';
 import type { JobKind, JobRow } from '@/lib/agent-engine/queue/queue';
 import type { ServiceBoundary } from '@/lib/customer-service/fronteira';
-import type { TurnNameIds } from './nome-informado';
-import { nameMatchesMessage, trustedNameSource, recordStatedName } from './nome-informado';
+import type { TurnNameIds } from './provided-name';
+import { nameMatchesMessage, trustedNameSource, recordStatedName } from './provided-name';
 
 const boundary: ServiceBoundary = { organization_id: 'org-a', contact_id: 'contato-a', conversation_id: 'conversa-a',
   service_revision: 3, demanda_id: null, demanda_revision: null };

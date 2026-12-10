@@ -6,8 +6,8 @@ import {
   noticeReason,
   noticeText,
   type NoticeReason,
-} from "@/lib/escalation/aviso-ao-lead";
-import type { EligibleAgent } from "@/lib/escalation/disponibilidade";
+} from "@/lib/escalation/notice-on-lead";
+import type { EligibleAgent } from "@/lib/escalation/availability";
 import {
   decideSpinning,
   hashNormalized,

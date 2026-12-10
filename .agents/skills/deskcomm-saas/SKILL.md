@@ -104,5 +104,5 @@ mistakes:
 - Deployed version: `curl -s https://SEU_DOMINIO/api/v1/health` (`"version"` field).
 - CRM availability: `curl -sSI https://SEU_DOMINIO/app | head -1` returns `HTTP/2 307`. The root
   returns `200` because it is a public page.
-- Plan-change rules: top comment in `lib/billing/troca.ts`.
+- Plan-change rules: top comment in `lib/billing/switch.ts`.
 - Billing providers: `lib/billing/providers/`.

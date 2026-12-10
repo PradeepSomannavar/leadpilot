@@ -3,7 +3,7 @@ import { fetchInBatches } from "@/lib/supabase/em-lotes";
 import type { Role } from "@/lib/auth/types";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { contactName, type NameableContact } from "@/lib/contacts/rotulo-do-contato";
+import { contactName, type NameableContact } from "@/lib/contacts/contact-label";
 
 import {
   classifyRisk,

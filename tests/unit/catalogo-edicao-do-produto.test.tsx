@@ -16,7 +16,7 @@ import {
   editBody,
   editDraft,
   syncedFromSource,
-} from "@/lib/catalog/edicao-do-produto";
+} from "@/lib/catalog/product-editing";
 import type { Product } from "@/lib/schemas/produtos";
 import { toast } from "sonner";
 

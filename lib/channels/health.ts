@@ -9,8 +9,8 @@ import {
   RESTRICTED_SEND_PREFIX,
   numberDefect,
   type NumberDefect,
-} from "./defeito-do-numero";
-import { isE2ESessionName } from "./sessoes-e2e";
+} from "./number-issue";
+import { isE2ESessionName } from "./sessions-e2e";
 
 export const HEALTHY_STATUS = "WORKING";
 

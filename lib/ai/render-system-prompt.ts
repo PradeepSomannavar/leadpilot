@@ -1,7 +1,7 @@
 /** Renders the system prompt for the bot agent. */
 
 import type { BotContext } from "@/lib/ai/types";
-import { contactName } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/contact-label";
 
 const PLACEHOLDER_RX = /\{\{\s*([a-zA-Z0-9_.]+)\s*\}\}/g;
 

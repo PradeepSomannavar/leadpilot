@@ -11,7 +11,7 @@ const CALLERS: Record<string, string> = {
   "app/api/v1/cron/task-reminder/route.ts": HANDLES, // app/api/v1/cron/task-reminder/route.test.ts (OrgNaoOperanteError in the WhatsApp catch)
   "lib/calendar/waitlist-offer-supabase.ts":
     "configDaEspera já nega a org parada antes de oferecer; se a suspensão chegar no meio, o aviso devolve false e a vaga é solta, sem nada gravado como enviado",
-  "lib/campaigns/rodada.ts": HANDLES,
+  "lib/campaigns/round.ts": HANDLES,
   "lib/prospecting/worker.ts": HANDLES, // tests/unit/prospecting-worker.test.ts
   "lib/followup/enviar-texto-fixo.ts": HANDLES, // lib/followup/enviar-texto-fixo.test.ts
   "lib/scheduled-messages/send.ts": HANDLES,
@@ -28,7 +28,7 @@ const CALLERS: Record<string, string> = {
   "lib/ai/runtime/finalize.ts": "devolve null ao turno; o gate já nega a org parada antes de existir turno",
   "lib/automation/actions/send-ai-message.ts": "o desfecho vira failed na execução da regra; registro do instante, sem retentativa",
   "lib/automation/actions/send-whatsapp.ts": "o desfecho vira failed na execução da regra; registro do instante, sem retentativa",
-  "lib/campaigns/acoes.ts": "ação disparada da tela: o erro sobe para quem clicou, sem estado gravado",
+  "lib/campaigns/actions.ts": "ação disparada da tela: o erro sobe para quem clicou, sem estado gravado",
   "lib/mcp/tools/messages.ts": "ferramenta MCP: o erro sobe ao cliente; o token da org parada já é recusado antes",
   "lib/mcp/tools/start-conversation.ts": "ferramenta MCP: o erro sobe ao cliente; o token da org parada já é recusado antes",
   "lib/customer-service/satisfaction.ts": HANDLES, // tests/unit/pesquisa-de-satisfacao-no-encerramento.test.ts (OrgNaoOperanteError => pedida:false, request closed without a score, closing intact)
@@ -49,7 +49,7 @@ const WHO_CALLS = SOURCES.filter(({ arquivo: file, fonte: source }) => file !== 
 
 describe("callers of sendMessageHandler × organization stopped", () => {
   it("the instrument sees callers (positive control)", () => {
-    expect(WHO_CALLS).toContain("lib/campaigns/rodada.ts");
+    expect(WHO_CALLS).toContain("lib/campaigns/round.ts");
     expect(WHO_CALLS.length).toBeGreaterThanOrEqual(10);
   });
 

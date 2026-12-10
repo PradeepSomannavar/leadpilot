@@ -11,7 +11,7 @@ import { readAppointmentNoticeScreenState } from "@/lib/calendar/appointment-not
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { mask } from "@/lib/escalation/aviso-ao-suporte";
+import { mask } from "@/lib/escalation/notice-on-support";
 import { clearInternalNumberCache } from "@/lib/escalation/numero-interno-de-aviso";
 import { createGroupDeps } from "@/lib/groups/servico";
 import { translate } from "@/lib/i18n/dicionario";

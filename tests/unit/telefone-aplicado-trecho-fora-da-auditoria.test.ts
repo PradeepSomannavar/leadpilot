@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type * as PropostaDeDado from "@/lib/contacts/proposta-de-dado";
+import type * as PropostaDeDado from "@/lib/contacts/data-proposal";
 
 const { audit, proporDadoDoContato: proporDataContact } = vi.hoisted(() => ({
   audit: vi.fn(async (entry: unknown) => undefined),
   proporDadoDoContato: vi.fn(),
 }));
 vi.mock("@/lib/audit", () => ({ audit }));
-vi.mock("@/lib/contacts/proposta-de-dado", async (original) => ({
+vi.mock("@/lib/contacts/data-proposal", async (original) => ({
   ...(await original<typeof PropostaDeDado>()),
   proposeContactData: proporDataContact,
 }));

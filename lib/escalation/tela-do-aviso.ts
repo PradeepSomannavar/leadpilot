@@ -9,9 +9,9 @@ import { logger } from "@/lib/logger";
 
 import { agentNames } from "@/lib/users/nome-do-atendente";
 
-import { mask } from "./aviso-ao-suporte";
-import { noticeDestinationMode } from "./destino-do-aviso";
-import { connectionNoticeTemplates } from "./modelo-do-aviso";
+import { mask } from "./notice-on-support";
+import { noticeDestinationMode } from "./notice-destination";
+import { connectionNoticeTemplates } from "./notice-template";
 import {
   screenNotices,
   canEnableNotice,
@@ -22,8 +22,8 @@ import {
   type NoticeScreenFacts,
   type ScreenNoticeMember,
   type ScreenDestinationMode,
-} from "./estado-do-aviso";
-import { measureNoticeLoop, type LoopCase, type NoticeLoop } from "./laco-do-aviso";
+} from "./notice-state";
+import { measureNoticeLoop, type LoopCase, type NoticeLoop } from "./notice-loop";
 import { usablePublicUrl } from "./url-publica";
 
 

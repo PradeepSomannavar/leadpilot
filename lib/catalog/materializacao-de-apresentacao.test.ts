@@ -1,17 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { PRESENTATION_AUDIO_MIME } from "@/lib/catalog/apresentacao";
+import { PRESENTATION_AUDIO_MIME } from "@/lib/catalog/presentation";
 import {
   CONVERSATION_MEDIA_BUCKET,
   materializeCatalogPresentationSnapshotMedia,
   type CatalogPresentationStorage,
-} from "@/lib/catalog/materializacao-de-apresentacao";
+} from "@/lib/catalog/presentation-materializacao";
 import {
   planCatalogPresentation,
   type ResolvedCatalogPresentation,
-} from "@/lib/catalog/plano-de-apresentacao";
-import { prepareCatalogPresentationPayloads } from "@/lib/catalog/preparo-de-apresentacao";
-import type { CatalogPresentationSnapshotResult } from "@/lib/catalog/snapshot-de-apresentacao";
+} from "@/lib/catalog/presentation-plan";
+import { prepareCatalogPresentationPayloads } from "@/lib/catalog/presentation-preparation";
+import type { CatalogPresentationSnapshotResult } from "@/lib/catalog/presentation-snapshot";
 
 const ORG = "aaaaaaaa-0000-4000-8000-000000000001";
 const OTHER_ORG = "aaaaaaaa-0000-4000-8000-000000000002";

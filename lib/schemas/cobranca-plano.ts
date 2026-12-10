@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { INTERVALS, CURRENCIES, RESOURCES, PLAN_RESOURCES, type PlanResource } from "@/lib/billing/vocabulario";
+import { INTERVALS, CURRENCIES, RESOURCES, PLAN_RESOURCES, type PlanResource } from "@/lib/billing/vocabulary";
 
 const INT4_MAX = 2_147_483_647;
 

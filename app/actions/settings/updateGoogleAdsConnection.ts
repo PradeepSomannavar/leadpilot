@@ -10,7 +10,7 @@ import { audit } from "@/lib/audit";
 import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
 import { canManageCompany } from "@/lib/auth/can-administer-company";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { SALE_VALUE_MODES, CATEGORY_VALUES } from "@/lib/conversions/regras-google";
+import { SALE_VALUE_MODES, CATEGORY_VALUES } from "@/lib/conversions/google-rules";
 
 /** Saves WHERE Google Ads reports — the account and conversion action. */
 export type UpdateGoogleAdsConnectionResult =

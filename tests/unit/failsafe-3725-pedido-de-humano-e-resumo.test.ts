@@ -6,8 +6,8 @@ import {
   detectHumanHandoffPromise,
   detectHumanPromise,
 } from "@/lib/agent-engine/guardrails/human-promise";
-import { noticeText, type NoticeReason } from "@/lib/escalation/aviso-ao-lead";
-import { readConfiguredNoticePhrase } from "@/lib/escalation/frase-do-aviso-configurada";
+import { noticeText, type NoticeReason } from "@/lib/escalation/notice-on-lead";
+import { readConfiguredNoticePhrase } from "@/lib/escalation/notice-configured-phrase";
 import { MESSAGES_IN_SUMMARY, buildCaseSummary } from "@/lib/escalation/resumo-do-caso";
 
 const CONVERSATION_NOT = [

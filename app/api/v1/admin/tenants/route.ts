@@ -8,7 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createHash, randomUUID } from "node:crypto";
-import { readPlan } from "@/lib/billing/dono";
+import { readPlan } from "@/lib/billing/owner";
 import { isModuleEnabled } from "@/lib/installation/modulos";
 import { querySchema, listTenants } from "./_list";
 

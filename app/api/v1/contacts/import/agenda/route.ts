@@ -13,14 +13,14 @@ import {
   type ChannelProvider,
   type ChannelSessionRef,
 } from "@/lib/channels";
-import { createAddressBookDependencies, synchronizePhoneAddressBook } from "@/lib/contacts/agenda-do-celular";
+import { createAddressBookDependencies, synchronizePhoneAddressBook } from "@/lib/contacts/phone-address-book";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   classifyScheduleFailure,
   type ScheduleFailureReason,
-} from "@/lib/channels/agenda-do-aparelho-falha";
+} from "@/lib/channels/device-failure-calendar";
 
 export const dynamic = "force-dynamic";
 

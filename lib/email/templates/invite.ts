@@ -3,8 +3,8 @@ import { OUTPUT_NEUTRALS, type OutputBranding } from "@/lib/branding/exit";
 import { translate } from "@/lib/i18n/dicionario";
 import { IDIOMA_PADRAO, type Idioma } from "@/lib/i18n/idiomas";
 
-import { emailStructure } from "./estrutura";
-import { fill } from "./texto";
+import { emailStructure } from "./structure";
+import { fill } from "./text";
 
 export interface InviteEmailOptions {
   inviterName: string;

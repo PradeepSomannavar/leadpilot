@@ -8,12 +8,12 @@ import type { JobRow } from "@/lib/agent-engine/queue/queue";
 import { WahaChannelAdapter } from "@/lib/agent-engine/edge/channel/waha-adapter";
 import { runBeforeSend } from "@/lib/agent-engine/guardrails/before-send";
 import { StaleServiceBoundaryError, type ServiceBoundary } from "@/lib/customer-service/fronteira";
-import { planCatalogPresentation } from "@/lib/catalog/plano-de-apresentacao";
-import { prepareCatalogPresentationPayloads } from "@/lib/catalog/preparo-de-apresentacao";
-import { resumePersistedCatalogPresentation, type CatalogPresentationResumeDeps } from "@/lib/catalog/retomada-de-apresentacao";
-import { PRESENTATION_SNAPSHOT_KEY } from "@/lib/catalog/snapshot-de-apresentacao";
+import { planCatalogPresentation } from "@/lib/catalog/presentation-plan";
+import { prepareCatalogPresentationPayloads } from "@/lib/catalog/presentation-preparation";
+import { resumePersistedCatalogPresentation, type CatalogPresentationResumeDeps } from "@/lib/catalog/presentation-resume";
+import { PRESENTATION_SNAPSHOT_KEY } from "@/lib/catalog/presentation-snapshot";
 import { createHandlerDouble } from "@/tests/helpers/duble-do-handler";
-import { endTurnWithPresentation, presentationEndsTurn } from "@/lib/catalog/terminalidade-de-apresentacao";
+import { endTurnWithPresentation, presentationEndsTurn } from "@/lib/catalog/presentation-terminal-state";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ storage: { from: () => ({ createSignedUrl: vi.fn() }) } }) }));

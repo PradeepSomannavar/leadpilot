@@ -1,4 +1,4 @@
-import { containsCommercialSubjectInOutput, containsRestrictedCommercialSubject, commercialRequiresHuman } from '@/lib/escalation/assunto-comercial';
+import { containsCommercialSubjectInOutput, containsRestrictedCommercialSubject, commercialRequiresHuman } from '@/lib/escalation/commercial-subject';
 import { prospectingConversationContext } from "@/lib/prospecting/context";
 import { setExecutionAgentOperation } from '@/lib/customer-service/fronteira-server';
 import { CASE_TYPES, AI_CASE_TYPES } from "@/lib/ai/case-copy";
@@ -92,15 +92,15 @@ import {
 } from './image-by-url';
 import { downloadImageSafely, storeImageInConversation } from './download-image-holds';
 import { enqueueJob, rescheduleJob, type JobRow, type Queryable } from '../queue/queue';
-import { presentationOfferedInTurn } from '@/lib/catalog/apresentacao-ligada';
+import { presentationOfferedInTurn } from '@/lib/catalog/presentation-enabled';
 import {
   presentationVetoResponse,
   resumePersistedCatalogPresentation,
-} from '@/lib/catalog/retomada-de-apresentacao';
-import { readCatalogPresentationSnapshot, resolveAndSnapshotCatalogPresentation } from '@/lib/catalog/snapshot-de-apresentacao';
+} from '@/lib/catalog/presentation-resume';
+import { readCatalogPresentationSnapshot, resolveAndSnapshotCatalogPresentation } from '@/lib/catalog/presentation-snapshot';
 import { StaleServiceBoundaryError } from '@/lib/customer-service/fronteira';
-import { catalogPresentationSelectionSchema } from '@/lib/catalog/plano-de-apresentacao';
-import { presentationEndsTurn, endTurnWithPresentation } from '@/lib/catalog/terminalidade-de-apresentacao';
+import { catalogPresentationSelectionSchema } from '@/lib/catalog/presentation-plan';
+import { presentationEndsTurn, endTurnWithPresentation } from '@/lib/catalog/presentation-terminal-state';
 import {
   effectiveInterval,
   runAfterWithInterval,
@@ -230,7 +230,7 @@ import {
   provideCaseUpdateInputSchema,
 } from './human-cases';
 import { buildMcpTurnTools, catalogIdsForProjection } from '../edge/crm/mcp-tools';
-import { connectionDefinition } from '@/lib/channels/linha-do-espelho';
+import { connectionDefinition } from '@/lib/channels/espelho-row';
 import { cancelPendingCronsForLead } from '../cron/scheduler';
 import {
   activationTrigger,
@@ -278,12 +278,12 @@ import { createEvidenceRetriever } from '../guardrails/promise/recover-evidence'
 import { classifyPromise, memoizeByCandidate, guardSchedulingReview } from '../guardrails/promise/semantic';
 import { buildReviewContext } from '../guardrails/promise/review-context';
 import { shouldOpenFailsafeCase } from '../guardrails/case-failsafe';
-import { customerServiceExpectation } from '@/lib/escalation/disponibilidade';
+import { customerServiceExpectation } from '@/lib/escalation/availability';
 import { buildCaseSummary } from '@/lib/escalation/resumo-do-caso';
 import {
   buildHandoffBriefing,
   type HandoffBriefing,
-} from '@/lib/escalation/briefing-da-passagem';
+} from '@/lib/escalation/handoff-briefing';
 import { diffCheckpoint } from '@/lib/leads/checkpoint-diff';
 import { SILENT_TURN_CORRECTION, CORRECTION_STEPS, silentTurnNeedsCorrection } from './turn-muted';
 

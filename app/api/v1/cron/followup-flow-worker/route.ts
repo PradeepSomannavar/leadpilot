@@ -7,7 +7,7 @@ import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { invalidateSnapshot, resourceHasWork } from "@/lib/cron/piso-ocioso";
+import { invalidateSnapshot, resourceHasWork } from "@/lib/cron/floor-idle";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseAdminClient, runFollowupTick, type FollowupJobRequest, type TickSummary } from "@/lib/followup/engine";

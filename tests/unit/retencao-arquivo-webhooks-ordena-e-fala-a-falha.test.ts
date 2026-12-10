@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { OldRowDeletionError, pruneWebhookArchive } from "@/lib/channels/retencao-do-arquivo";
+import { OldRowDeletionError, pruneWebhookArchive } from "@/lib/channels/file-retention";
 
 vi.mock("@/lib/env", () => ({
   env: {

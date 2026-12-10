@@ -10,8 +10,8 @@ import {
   decodeCursor,
   listRecipientsSchema,
 } from "@/lib/campaigns/schemas";
-import { platformCode, failurePhrase } from "@/lib/channels/erro-da-plataforma";
-import { EXCLUSION_TEXT } from "@/lib/campaigns/tipos";
+import { platformCode, failurePhrase } from "@/lib/channels/platform-error";
+import { EXCLUSION_TEXT } from "@/lib/campaigns/types";
 import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 

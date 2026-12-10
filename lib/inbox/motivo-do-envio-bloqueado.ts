@@ -1,6 +1,6 @@
 
-import { formatElapsed, type WindowState } from "@/lib/channels/janela";
-import { templateSource } from "@/lib/channels/templates-fonte";
+import { formatElapsed, type WindowState } from "@/lib/channels/window";
+import { templateSource } from "@/lib/channels/templates-source";
 
 type Translate = (text: string) => string;
 

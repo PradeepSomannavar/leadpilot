@@ -20,7 +20,7 @@ import {
   metaEventLabel,
   type MetaEvent,
   type MetaConversionRule,
-} from "@/lib/conversions/regras-meta";
+} from "@/lib/conversions/meta-rules";
 
 const STAGE: OpenStage = {
   id: "et1",

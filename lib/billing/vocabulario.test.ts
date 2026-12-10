@@ -11,8 +11,8 @@ import {
   planLimit,
   planResources,
   ResourceOutsideVocabulary,
-} from "./planos";
-import { RESOURCES, PLAN_RESOURCES, type PlanResource } from "./vocabulario";
+} from "./plans";
+import { RESOURCES, PLAN_RESOURCES, type PlanResource } from "./vocabulary";
 
 const baseline = readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8");
 

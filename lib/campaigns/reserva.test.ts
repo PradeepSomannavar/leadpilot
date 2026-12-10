@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { reserveRecipient } from "./rodada";
+import { reserveRecipient } from "./round";
 
 vi.mock("@/lib/logger", () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },

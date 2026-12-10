@@ -117,7 +117,7 @@ create unique index if not exists agent_inbox_jev_pedido_unico
 --    assuma E peça ao cliente o PARAR, e fechá-lo no primeiro passo sumiria
 --    com o lembrete de um pedido de descadastro antes do passo que o atende.
 --    No contato: bloqueado (`is_blocked` passa a true — o único escritor é o
---    STOP do próprio cliente, na entrada da mensagem, lib/channels/pos-entrada.ts;
+--    STOP do próprio cliente, na entrada da mensagem, lib/channels/post-entry.ts;
 --    ninguém da equipe bloqueia à mão), fecha o de parar de receber de todas
 --    as conversas dele.
 --    Gatilhos próprios, e não o de atribuição da 0228: aquele só dispara em

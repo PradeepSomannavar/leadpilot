@@ -40,8 +40,8 @@ import {
 import { WahaChannelAdapter } from '../edge/channel/waha-adapter';
 import { applySendOutcome } from '../edge/crm/send-message';
 import { runBeforeSend } from '../guardrails/before-send';
-import { connectionDefinition } from '@/lib/channels/linha-do-espelho';
-import { windowState } from '@/lib/channels/janela';
+import { connectionDefinition } from '@/lib/channels/espelho-row';
+import { windowState } from '@/lib/channels/window';
 import { renderTemplateBody } from '@/lib/channels/meta/render-template';
 import { contactContext, renderFollowupText } from '@/lib/automation/followup-text';
 import { classifyMediaWithCaption, type MediaTypeWithCaption } from '@/lib/messaging/media/midia-com-legenda';
@@ -51,8 +51,8 @@ import {
   resolveTemplateVariables,
   templateVariablesSchema,
   type TemplateVariables,
-} from '@/lib/channels/meta/variaveis-do-fluxo';
-import { contactName } from '@/lib/contacts/rotulo-do-contato';
+} from '@/lib/channels/meta/flow-variables';
+import { contactName } from '@/lib/contacts/contact-label';
 import { isLayerEnabled, readOrganizationLayers } from '../guardrails/camadas-da-org';
 import { classifyPromise } from '../guardrails/promise/semantic';
 import { scheduleCronJob } from '../cron/scheduler';

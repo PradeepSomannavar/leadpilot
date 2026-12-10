@@ -18,7 +18,7 @@ vi.mock("@/lib/auth/require-role", () => ({
   requireRole: async () => ({ ok: true, user: { id: "usuario-1", idioma: "pt-BR" }, org: { orgId: "org-1" } }),
 }));
 vi.mock("@/lib/audit", () => ({ audit: state.audit }));
-vi.mock("@/lib/channels/endereco-da-ultima-recebida", () => ({
+vi.mock("@/lib/channels/latest-inbound-address", () => ({
   lastReceivedAddress: async () => state.chat,
 }));
 vi.mock("@/lib/channels", async (importOriginal) => ({

@@ -3,7 +3,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
-import { contactName } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/contact-label";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
@@ -14,8 +14,8 @@ import {
   doNotCallReason,
   defaultScript,
   scriptSchema,
-} from "@/lib/cold-call/regras";
-import { ifColdCallDisabled } from "@/lib/cold-call/modulo";
+} from "@/lib/cold-call/rules";
+import { ifColdCallDisabled } from "@/lib/cold-call/module";
 import { idBatches } from "@/lib/kanban/selecao";
 import { translate } from "@/lib/i18n/dicionario";
 import { posicaoEntre, pipelineSlug } from "@/lib/pipelines/pipeline-editing";

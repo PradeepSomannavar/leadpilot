@@ -1,6 +1,6 @@
 
 
-import { INSTALLATION_CHANNEL_KEYS } from "@/lib/channels/chaves-da-instalacao";
+import { INSTALLATION_CHANNEL_KEYS } from "@/lib/channels/installation-keys";
 
 export type InstallationGroup =
   | "email"

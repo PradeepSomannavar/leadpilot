@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { organizationCurrency } from "@/lib/catalog/moeda-da-org";
+import { organizationCurrency } from "@/lib/catalog/org-currency";
 
 import { itemPercentage } from "./comissao-do-item";
 

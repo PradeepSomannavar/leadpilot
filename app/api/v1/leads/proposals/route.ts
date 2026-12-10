@@ -8,7 +8,7 @@ import { routeNextActions, type ContactStatus } from "@/lib/leads/next-action";
 import { createClient } from "@/lib/supabase/server";
 import { requireAuth } from "@/lib/auth/server";
 import { apiActiveOrganization } from "@/lib/auth/require-role";
-import { contactName } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/contact-label";
 import { translate } from "@/lib/i18n/dicionario";
 import { agentNames } from "@/lib/users/nome-do-atendente";
 

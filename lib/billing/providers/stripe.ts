@@ -3,7 +3,7 @@ import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto
 
 import { z } from "zod";
 
-import type { Currency } from "@/lib/billing/vocabulario";
+import type { Currency } from "@/lib/billing/vocabulary";
 import { logger } from "@/lib/logger";
 
 import {
@@ -14,7 +14,7 @@ import {
   type WebhookSignal,
   type Status,
   type PreparedWebhook,
-} from "./contrato";
+} from "./contract";
 
 export const STRIPE_API_BASE = "https://api.stripe.com/v1";
 

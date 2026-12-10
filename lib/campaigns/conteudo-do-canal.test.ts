@@ -9,8 +9,8 @@ import {
   decideSpeed,
   rejectionPhrase,
   readChannelMode,
-} from "./conteudo-do-canal";
-import { EMAIL_SUBJECT_LIMIT, EMAIL_BODY_LIMIT } from "./conteudo-de-email";
+} from "./channel-content";
+import { EMAIL_SUBJECT_LIMIT, EMAIL_BODY_LIMIT } from "./email-content";
 
 
 

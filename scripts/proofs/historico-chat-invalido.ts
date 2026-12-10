@@ -10,7 +10,7 @@ import { createServer } from "node:http";
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-import { runRound } from "../../lib/channels/history/rodada";
+import { runRound } from "../../lib/channels/history/round";
 import { WahaClient } from "../../lib/waha/client";
 import { testSupabaseCredentials, isLocalTarget } from "../lib/env-de-teste";
 

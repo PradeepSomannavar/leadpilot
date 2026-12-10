@@ -2,8 +2,8 @@ import {
   platformCode,
   PLATFORM_PHRASES,
   templateSendRejection,
-} from "@/lib/channels/erro-da-plataforma";
-import { FAILURE_PHRASES, channelFailurePhrase } from "@/lib/channels/frases-de-falha";
+} from "@/lib/channels/platform-error";
+import { FAILURE_PHRASES, channelFailurePhrase } from "@/lib/channels/failure-phrases";
 import type { Message } from "@/lib/types/messaging";
 
 

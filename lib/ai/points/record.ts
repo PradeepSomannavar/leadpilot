@@ -333,7 +333,7 @@ export const AI_POINTS: readonly AiPoint[] = [
       "When a deal that came from a Meta ad is won with no value filled in, reads the conversation and finds the value and the product sold, so the purchase can be reported to Meta. Only accepts a value that appears written in the conversation.",
     papel: "entender",
     exige: { tools: true },
-    emissor: "lib/conversions/valor-da-conversa.ts",
+    emissor: "lib/conversions/conversation-value.ts",
     sintomaDeFalha:
       "The sale that came from an ad stays pending as 'no value' in Settings › Conversions, and Meta does not receive the purchase until someone fills in the deal value.",
     registraEm: "llm_calls",

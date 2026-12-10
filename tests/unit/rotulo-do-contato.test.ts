@@ -4,7 +4,7 @@ import * as path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { isTechnicalIdentifier, contactName, contactLabel, NO_NAME } from "@/lib/contacts/rotulo-do-contato";
+import { isTechnicalIdentifier, contactName, contactLabel, NO_NAME } from "@/lib/contacts/contact-label";
 
 describe("ehIdentificadorTecnico", () => {
   it("recognizes WhatsApp addressing suffixes", () => {
@@ -171,7 +171,7 @@ describe("the seventh copy is not born", () => {
       motivo: "nome de MODELO de IA",
     },
     {
-      arquivo: "lib/channels/estado.ts",
+      arquivo: "lib/channels/state.ts",
       trecho: '(c.display_name ?? "").trim()',
       motivo: "`nomeDoCanal` — a função central do rótulo de canal",
     },
@@ -193,7 +193,7 @@ describe("the seventh copy is not born", () => {
     return execFileSync("git", DIRETORIOS, { encoding: "utf8" })
       .split("\n")
       .filter((f) => /\.(ts|tsx)$/.test(f) && !/\.test\.tsx?$/.test(f))
-      .filter((f) => f !== "lib/contacts/rotulo-do-contato.ts");
+      .filter((f) => f !== "lib/contacts/contact-label.ts");
   }
 
 

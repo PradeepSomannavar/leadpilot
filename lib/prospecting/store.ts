@@ -37,7 +37,7 @@ import { audit } from "@/lib/audit";
 import { pureVerdict } from "./site-classify";
 import { candidateLinks } from "./links-do-candidato";
 import { applyLinks } from "@/lib/leads/links-de-contato";
-import { newContactSegment } from "@/lib/contacts/diagnostico-do-contato";
+import { newContactSegment } from "@/lib/contacts/contact-diagnostics";
 import { defsDoPadraoDaOrg } from "@/lib/leads/padrao-do-campo";
 import { prospectingRequest } from "./pedido-da-prospeccao";
 import { noWhatsappReason } from "./whatsapp";

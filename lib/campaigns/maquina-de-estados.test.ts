@@ -6,8 +6,8 @@ import {
   isCampaignStatus,
   isTerminal,
   canTransition,
-} from "./maquina-de-estados";
-import { CAMPAIGN_STATUSES, type CampaignStatus } from "./tipos";
+} from "./state-machine";
+import { CAMPAIGN_STATUSES, type CampaignStatus } from "./types";
 
 describe("campaign state machine", () => {
   it("covers ALL vocabulary states: a missing transition-table row would crash production", () => {

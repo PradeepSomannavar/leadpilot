@@ -5,7 +5,7 @@ import { tool } from "ai";
 import {
   presentationEndsTurn,
   endTurnWithPresentation,
-} from "./terminalidade-de-apresentacao";
+} from "./presentation-terminal-state";
 
 function executeLocal(tools: ReturnType<typeof endTurnWithPresentation>, name: string) {
   const execute = tools[name]?.execute;

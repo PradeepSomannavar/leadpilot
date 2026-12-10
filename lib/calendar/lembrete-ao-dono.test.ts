@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import type { NoticeChannel, DecisaoDePacing } from "@/lib/escalation/aviso-ao-suporte";
+import type { NoticeChannel, DecisaoDePacing } from "@/lib/escalation/notice-on-support";
 
 import type { AppointmentNoticeDb, AppointmentNoticeDeps, AppointmentNoticeConfig, AppointmentDelivery } from "./appointment-notice";
 import { applyOwnerReminders, type ReminderAppointment, type OwnerReminderDb } from "./owner-reminder";

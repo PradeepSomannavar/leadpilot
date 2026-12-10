@@ -1,4 +1,4 @@
-import { commercialRequiresHuman } from '@/lib/escalation/assunto-comercial';
+import { commercialRequiresHuman } from '@/lib/escalation/commercial-subject';
 /** Preview is an execution policy of the real turn, never a simulated queue job. */
 import type pg from 'pg';
 import { hasOpenCaseForContact, openHumanCaseInputSchema } from './human-cases';

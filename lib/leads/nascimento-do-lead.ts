@@ -1,20 +1,20 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { originMarker, conversationCampaignOrigin } from "@/lib/campaigns/origem-do-lead";
+import { originMarker, conversationCampaignOrigin } from "@/lib/campaigns/lead-source";
 import { entradaDoInboxDeclarada } from "@/lib/leads/entrada-do-inbox";
 
 import { logger } from "@/lib/logger";
-import { WHATSAPP_SOURCE } from "@/lib/channels/origem-do-negocio";
+import { WHATSAPP_SOURCE } from "@/lib/channels/deal-source";
 
-import { readCustomerRules } from "@/lib/contacts/regras-de-cliente";
-import { isInternalContact, readInternalTags } from "@/lib/contacts/tags-internas";
-import { isTeamContact, readTeamTags } from "@/lib/contacts/tags-da-equipe";
+import { readCustomerRules } from "@/lib/contacts/customer-rules";
+import { isInternalContact, readInternalTags } from "@/lib/contacts/internal-tags";
+import { isTeamContact, readTeamTags } from "@/lib/contacts/team-tags";
 import { conversationProspectingCampaign, recentNotInterestedRejection } from "@/lib/lgpd/sem-interesse";
 import {
   isTechnicalIdentifier,
   contactLabel,
   NO_NAME,
-} from "@/lib/contacts/rotulo-do-contato";
+} from "@/lib/contacts/contact-label";
 
 import { decideBasedOnSale, readPreviousSale } from "./cliente-pela-venda";
 import { reopenRecentlyLostDeal } from "./reabrir-perdido";

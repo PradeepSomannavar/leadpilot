@@ -128,7 +128,7 @@ as $$
           'lead_title', i.lead_title,
           'contact_id', i.contact_id,
           -- Os TRÊS campos crus, não um rótulo pronto: como esta pessoa se chama
-          -- na tela é decisão de `lib/contacts/rotulo-do-contato.ts`, e a cadeia
+          -- na tela é decisão de `lib/contacts/contact-label.ts`, e a cadeia
           -- já divergiu em seis arquivos uma vez.
           'contact_display_name', i.contact_display_name,
           'contact_name', i.contact_name,

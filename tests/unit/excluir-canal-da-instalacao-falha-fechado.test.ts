@@ -22,7 +22,7 @@ vi.mock("@/lib/auth/require-role", () => ({
 vi.mock("@/lib/auth/server", () => ({ isMfaOutstanding: vi.fn(async () => false), loadAuthUser: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/channels/health", () => ({ resolveRemovedConnectionHealth: vi.fn(async () => "sem_mudanca") }));
-vi.mock("@/lib/channels/central-de-pausa", () => ({ synchronizePauseNotice: vi.fn(async () => undefined) }));
+vi.mock("@/lib/channels/pause-center", () => ({ synchronizePauseNotice: vi.fn(async () => undefined) }));
 vi.mock("@/lib/channels/connect", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   undoAtProvider: h.desfazer,

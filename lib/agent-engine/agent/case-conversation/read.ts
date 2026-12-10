@@ -3,7 +3,7 @@ import type pg from "pg";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { caseEventLabel } from "@/lib/ai/case-copy";
-import { readHumanContinuity } from "@/lib/escalation/continuidade";
+import { readHumanContinuity } from "@/lib/escalation/continuity";
 import { databaseInstant } from "@/lib/time/agora";
 
 import { messageBody, type MessageBodyRow } from "../../edge/crm/get-lead-context";

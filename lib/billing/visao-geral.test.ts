@@ -3,18 +3,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb, filterValue, type Chain, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
 
 const h = vi.hoisted(() => ({ provedor: "stripe" as string | null, lidas: [] as string[] }));
-vi.mock("@/lib/billing/configuracao", () => ({ installationProvider: async () => h.provedor }));
+vi.mock("@/lib/billing/settings", () => ({ installationProvider: async () => h.provedor }));
 vi.mock("@/lib/billing/providers", () => ({ providerMode: async () => "teste" }));
-vi.mock("@/lib/billing/providers/base-de-teste", () => ({ billingTestBase: () => null }));
+vi.mock("@/lib/billing/providers/test-base", () => ({ billingTestBase: () => null }));
 vi.mock("@/lib/installation/config", () => ({
   screenState: async (key: string) => {
     h.lidas.push(key);
     return { last4: "4242" };
   },
 }));
-vi.mock("@/lib/email/roteador", () => ({ emailConfigured: async () => false }));
+vi.mock("@/lib/email/router", () => ({ emailConfigured: async () => false }));
 
-import { delayedReading, readOverview, buildChecklist, type OverviewData } from "./visao-geral";
+import { delayedReading, readOverview, buildChecklist, type OverviewData } from "./overview";
 
 const EMPTY: OverviewData = {
   provedor: null, modo: null, chaveLast4: null, urlDoWebhook: "https://crm.exemplo.com/api/v1/webhooks/cobranca/stripe",

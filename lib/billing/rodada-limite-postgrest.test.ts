@@ -2,10 +2,10 @@ import { createClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({ sincronizar: vi.fn(), aplicarRegua: vi.fn() }));
-vi.mock("./sincronizar", () => ({ synchronize: h.sincronizar, applyDunning: h.aplicarRegua }));
+vi.mock("./sync", () => ({ synchronize: h.sincronizar, applyDunning: h.aplicarRegua }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
-import { billingRound } from "./rodada";
+import { billingRound } from "./round";
 
 type Row = { organization_id: string; relida_em: string | null; precisa_reler: boolean };
 const never: Row = { organization_id: "nunca-lida", relida_em: null, precisa_reler: true };

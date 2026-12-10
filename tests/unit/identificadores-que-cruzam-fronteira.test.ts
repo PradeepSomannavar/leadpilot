@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { STORAGE_NAME_ALPHABET } from "@/lib/ai/skills/package";
-import { WAHA_SESSION_NAME_LIMIT, shortSessionName, newSessionName } from "@/lib/channels/nome-da-sessao";
+import { WAHA_SESSION_NAME_LIMIT, shortSessionName, newSessionName } from "@/lib/channels/session-name";
 import { randomId } from "@/lib/random-id";
 import { voiceSessionName } from "@/lib/wacalls/nome-da-sessao";
 
@@ -38,7 +38,7 @@ const FRONTEIRAS: Boundary[] = [
     teto: WAHA_SESSION_NAME_LIMIT,
     forma: /^[a-zA-Z0-9_-]+$/,
     fonte:
-      "lib/channels/nome-da-sessao.ts:27-34 — o @MaxLength(54) e o @Matches do DTO do WAHA; o mesmo 54 é o do teste de banco",
+      "lib/channels/session-name.ts:27-34 — o @MaxLength(54) e o @Matches do DTO do WAHA; o mesmo 54 é o do teste de banco",
     medir: () => [shortSessionName(ORG), newSessionName(ORG, VERSION)],
   },
   {
@@ -142,7 +142,7 @@ const WEBSITES: { arquivo: string; fronteira: string; papel?: "gerador" | "valid
   { arquivo: "app/api/v1/message-templates/[id]/midias/route.ts", fronteira: "storage.chave-de-objeto" },
   { arquivo: "app/api/v1/products/[id]/ai-presentation/audio/route.ts", fronteira: "storage.chave-de-objeto" },
   { arquivo: "app/api/v1/cron/contact-avatars/route.ts", fronteira: "storage.chave-de-objeto" },
-  { arquivo: "lib/channels/templates-midia.ts", fronteira: "storage.chave-de-objeto" },
+  { arquivo: "lib/channels/templates-media.ts", fronteira: "storage.chave-de-objeto" },
   { arquivo: "lib/agent-engine/agent/inbound-turn.ts", fronteira: "storage.chave-de-objeto" },
   { arquivo: "app/api/v1/settings/sons/route.ts", fronteira: "storage.chave-de-objeto" },
   { arquivo: "app/api/v1/marca/logo/route.ts", fronteira: "storage.chave-de-objeto" },
@@ -156,7 +156,7 @@ const WEBSITES: { arquivo: string; fronteira: string; papel?: "gerador" | "valid
   { arquivo: "app/api/v1/ai/knowledge/sources/route.ts", fronteira: "storage.chave-de-objeto" },
 
   { arquivo: "lib/proposals/storage.ts", fronteira: "storage.chave-de-objeto" },
-  { arquivo: "lib/catalog/fotos-por-url.ts", fronteira: "storage.chave-de-objeto" },
+  { arquivo: "lib/catalog/photos-by-url.ts", fronteira: "storage.chave-de-objeto" },
 
   { arquivo: "app/onboarding/connect-whatsapp/_client.tsx", fronteira: "api.idempotency-key", papel: "gerador" },
   { arquivo: "components/extensions/ExtensionsManager.tsx", fronteira: "api.idempotency-key", papel: "gerador" },

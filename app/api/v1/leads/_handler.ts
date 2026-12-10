@@ -53,7 +53,7 @@ import {
 } from "@/lib/leads/campos-exigidos";
 import { SPREADSHEET_SOURCE } from "@/lib/leads/planilha";
 import { recordActivityFailure } from "@/lib/leads/activity-write-failure";
-import { organizationCurrency } from "@/lib/catalog/moeda-da-org";
+import { organizationCurrency } from "@/lib/catalog/org-currency";
 import {
   deactivateDealRecurrence,
   dealRecurrence,

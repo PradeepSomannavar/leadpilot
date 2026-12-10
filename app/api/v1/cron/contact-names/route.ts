@@ -16,7 +16,7 @@ import {
   type ChannelProvider,
   type ChannelSessionRef,
 } from "@/lib/channels";
-import { namePatch, NAME_REVISIT_MS } from "@/lib/contacts/nome-da-agenda";
+import { namePatch, NAME_REVISIT_MS } from "@/lib/contacts/calendar-name";
 import { logger } from "@/lib/logger";
 import { OPERATING_STATUS, isOperating, embeddedOrgStatus } from "@/lib/organization/operante";
 import { createAdminClient } from "@/lib/supabase/admin";

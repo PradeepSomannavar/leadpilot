@@ -5,7 +5,7 @@ import {
   proposeContactData,
   acceptableValue,
   expireDataProposals,
-} from "@/lib/contacts/proposta-de-dado";
+} from "@/lib/contacts/data-proposal";
 
 import { pgAsSupabase } from "../pg-como-supabase";
 

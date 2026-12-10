@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { saleConversionHandler } from "@/lib/conversions/envio.handler";
+import { saleConversionHandler } from "@/lib/conversions/send.handler";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { INTERNALS, metaTransport } from "@/lib/ad-platforms/meta/conversions";
 import {

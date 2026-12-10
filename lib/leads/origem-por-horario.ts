@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { WHATSAPP_SOURCE } from "@/lib/channels/origem-do-negocio";
+import { WHATSAPP_SOURCE } from "@/lib/channels/deal-source";
 import { logger } from "@/lib/logger";
 import type { createAdminClient } from "@/lib/supabase/admin";
 

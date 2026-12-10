@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { templateSource, templateRoute } from "@/lib/channels/templates-fonte";
+import { templateSource, templateRoute } from "@/lib/channels/templates-source";
 import {
   countVariables,
   DEFINITION_LANGUAGES,
@@ -11,14 +11,14 @@ import {
   BODY_LIMIT,
   FOOTER_LIMIT,
   buildComponents,
-} from "@/lib/channels/template-conteudo";
+} from "@/lib/channels/template-content";
 
 const FORM = "components/connections/DefinitionForm.tsx";
 const CUSTOMER = "components/connections/TemplatesPartnerClient.tsx";
 const screenTemplate = () => `${readFileSync(CUSTOMER, "utf8")}\n${readFileSync(FORM, "utf8")}`;
 
 
-const MEDIA = "lib/channels/templates-midia.ts";
+const MEDIA = "lib/channels/templates-media.ts";
 
 describe("Where do the definitions come from?", () => {
   it("intermediated channel searches the partner route", () => {

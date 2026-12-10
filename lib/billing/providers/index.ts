@@ -1,9 +1,9 @@
-import { providerKey } from "@/lib/billing/configuracao";
+import { providerKey } from "@/lib/billing/settings";
 import { env } from "@/lib/env";
 
 import { createAsaasAdapter, asaasKeyMode } from "./asaas";
-import { billingTestBase } from "./base-de-teste";
-import type { BillingAdapter, Mode, BillingProvider } from "./contrato";
+import { billingTestBase } from "./test-base";
+import type { BillingAdapter, Mode, BillingProvider } from "./contract";
 import { createStripeAdapter, installationBranding, stripeKeyMode } from "./stripe";
 
 export interface AdapterOptions {

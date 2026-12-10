@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { activationIssues } from "./activation";
 import { defaultConfig } from "./examples";
 import { editCadenceSchema } from "./schemas";
-import type { Step } from "./tipos";
+import type { Step } from "./types";
 const email: Step = { id: "email", tipo: "email", assunto: "Subject", corpo: "Corpo", mesmaConversa: false };
 describe("activation supports only real consumers", () => {
   it("accepts email and rejects WhatsApp, clicks and impossible windows", () => {

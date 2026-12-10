@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { Status } from "@/lib/billing/providers/contrato";
+import type { Status } from "@/lib/billing/providers/contract";
 
-import { applyReading, translateStatus, type CurrentSubscription } from "./estado";
+import { applyReading, translateStatus, type CurrentSubscription } from "./state";
 
 const NOW = new Date("2026-10-10T12:00:00Z");
 const DAY_BEFORE_YESTERDAY = new Date("2026-10-08T12:00:00Z");

@@ -6,7 +6,7 @@ import { withRequestId, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authorizeCron } from "@/lib/auth/cron-auth";
-import { idleResource } from "@/lib/cron/piso-ocioso";
+import { idleResource } from "@/lib/cron/floor-idle";
 export const dynamic = "force-dynamic";
 
 /** WHAT RUNS AFTER THE IDLE-FLOOR GATE (#3773), in file order. */

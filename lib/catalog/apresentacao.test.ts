@@ -6,7 +6,7 @@ import {
   catalogProductPresentationPreview,
   isOggOpus,
   MAX_PHYSICAL_MESSAGES_PER_ITEM,
-} from "@/lib/catalog/apresentacao";
+} from "@/lib/catalog/presentation";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const PRODUCT = "22222222-2222-4222-8222-222222222222";

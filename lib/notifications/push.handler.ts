@@ -25,7 +25,7 @@ import {
 } from "./push-de-venda";
 import { translate } from "@/lib/i18n/dicionario";
 import type { PushPayload } from "./push_payload";
-import { contactLabel, NO_NAME } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel, NO_NAME } from "@/lib/contacts/contact-label";
 
 export const WEB_PUSH_INBOUND_KEY = "web-push-inbound.v1";
 

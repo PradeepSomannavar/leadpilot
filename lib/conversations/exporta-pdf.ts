@@ -3,7 +3,7 @@ import { Document, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import React from "react";
 
-import { contactLabel, type NameableContact } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel, type NameableContact } from "@/lib/contacts/contact-label";
 import { logger } from "@/lib/logger";
 import { readGroupSender, senderLabel } from "@/lib/messaging/remetente-de-grupo";
 import { tagDeIdioma } from "@/lib/i18n/datas";

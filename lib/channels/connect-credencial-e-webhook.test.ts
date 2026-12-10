@@ -9,12 +9,12 @@ const h = vi.hoisted(() => ({
   sincronizar: vi.fn(),
   idCompartilhado: vi.fn(),
 }));
-vi.mock("./zernio/webhook-da-instalacao", () => ({
+vi.mock("./zernio/installation-webhook", () => ({
   INSTALLATION_INBOUND_PATH: "/api/v1/webhooks/canal-da-instalacao",
   synchronizeInstallationWebhook: h.sincronizar,
   installationWebhookId: h.idCompartilhado,
 }));
-vi.mock("./zernio/conexao-pela-instalacao", () => ({
+vi.mock("./zernio/connection-through-installation", () => ({
   ensureWebhook: h.garantirWebhook,
   deleteWebhook: h.apagarWebhook,
   disconnectAccount: h.desconectarConta,

@@ -1,4 +1,4 @@
-import type { BillingProvider } from "@/lib/billing/vocabulario";
+import type { BillingProvider } from "@/lib/billing/vocabulary";
 import { env } from "@/lib/env";
 import { usablePublicUrl } from "@/lib/escalation/url-publica";
 

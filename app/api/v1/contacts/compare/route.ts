@@ -6,7 +6,7 @@ import { z } from "zod";
 import { ok, fail } from "@/lib/api/wrappers";
 import { loadAuthUser } from "@/lib/auth/server";
 import { apiActiveOrganization } from "@/lib/auth/require-role";
-import { comparableContactName } from "@/lib/contacts/duplicados";
+import { comparableContactName } from "@/lib/contacts/duplicates";
 import { linksToDisplay } from "@/lib/leads/links-de-contato";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";

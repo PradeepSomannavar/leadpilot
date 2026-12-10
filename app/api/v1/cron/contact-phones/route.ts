@@ -14,7 +14,7 @@ import {
 import { logger } from "@/lib/logger";
 import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { emitPhoneAcquired } from "@/lib/contacts/telefone-ganho";
+import { emitPhoneAcquired } from "@/lib/contacts/phone-win";
 import { authorizeCron } from "@/lib/auth/cron-auth";
 
 export const dynamic = "force-dynamic";

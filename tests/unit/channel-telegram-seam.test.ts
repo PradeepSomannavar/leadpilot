@@ -7,8 +7,8 @@ import {
   PHONE_PROVIDERS,
   carriesMessages,
 } from "@/lib/channels/capabilities";
-import { CONVERSATION_CHANNELS } from "@/lib/channels/canais-de-conversa";
-import { dealSourceFromChannel } from "@/lib/channels/origem-do-negocio";
+import { CONVERSATION_CHANNELS } from "@/lib/channels/conversation-channels";
+import { dealSourceFromChannel } from "@/lib/channels/deal-source";
 import { getAdapter } from "@/lib/channels";
 import { TELEGRAM_SECRET_HEADER } from "@/lib/channels/bot/webhook";
 

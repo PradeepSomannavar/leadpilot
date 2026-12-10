@@ -1,9 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { outputBranding } from "@/lib/branding/exit";
-import type { NoticeText } from "@/lib/billing/avisos";
-import { sendEmail } from "@/lib/email/roteador";
-import { buildBillingEmail } from "@/lib/email/templates/cobranca";
+import type { NoticeText } from "@/lib/billing/notices";
+import { sendEmail } from "@/lib/email/router";
+import { buildBillingEmail } from "@/lib/email/templates/billing";
 import { env } from "@/lib/env";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";

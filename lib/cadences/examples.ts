@@ -1,5 +1,5 @@
 
-import type { Cadence, CadenceConfig } from "./tipos";
+import type { Cadence, CadenceConfig } from "./types";
 
 export function defaultConfig(): CadenceConfig {
   return {

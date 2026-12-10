@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
 
-vi.mock("@/lib/channels/pos-entrada", () => ({ applyPostInboundEffects: vi.fn() }));
+vi.mock("@/lib/channels/post-entry", () => ({ applyPostInboundEffects: vi.fn() }));
 
 import { ingestMetaInbound } from "@/lib/channels/meta/ingest";
 import type { InboundMessageEvent } from "@/lib/channels/meta/webhook";

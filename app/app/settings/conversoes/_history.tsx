@@ -8,9 +8,9 @@ import {
   type HistoryFilters,
   type HistoryRow,
   type Status,
-} from "@/lib/conversions/historico";
-import { READABLE_REASON } from "@/lib/conversions/estado-da-conexao";
-import type { GoogleConversionRule } from "@/lib/conversions/regras-google";
+} from "@/lib/conversions/history";
+import { READABLE_REASON } from "@/lib/conversions/connection-state";
+import type { GoogleConversionRule } from "@/lib/conversions/google-rules";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 

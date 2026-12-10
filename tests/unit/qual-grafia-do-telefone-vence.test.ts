@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   chooseCanonicalContact,
   type CandidateContact,
-} from "@/lib/channels/contato-por-telefone";
+} from "@/lib/channels/contact-by-phone";
 import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-variants";
 
 const WITHOUT_NONO = "+553284793302";

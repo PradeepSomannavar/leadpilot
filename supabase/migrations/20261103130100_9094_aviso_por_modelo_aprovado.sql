@@ -31,7 +31,7 @@
 --
 -- Que o modelo é desta CONEXÃO é pergunta da função (a FK não sabe de conexão);
 -- que está APROVADO e tem uma variável só é pergunta da rota e do envio
--- (`lib/escalation/modelo-do-aviso.ts`), porque o status muda na plataforma sem
+-- (`lib/escalation/notice-template.ts`), porque o status muda na plataforma sem
 -- passar por aqui.
 --
 -- Idempotente, psql puro, sem BEGIN/COMMIT. Espelho no apêndice do
@@ -155,12 +155,12 @@ begin
   end if;
 
   -- O MODELO APROVADO é DESTA organização e DESTA conexão (migration 9094). A
-  -- mesma regra de `lib/channels/linha-do-espelho.ts`: a linha gravada para a
+  -- mesma regra de `lib/channels/espelho-row.ts`: a linha gravada para a
   -- conexão, ou a linha sem conexão da conta oficial dela. A FK composta já
   -- recusa o modelo de outro tenant, mas não sabe de conexão: sem isto, o
   -- envio sairia com uma definição que este número não tem. Se ele está
   -- APROVADO e tem uma variável só é pergunta da rota
-  -- (`lib/escalation/modelo-do-aviso.ts`), e de novo do envio: o status muda
+  -- (`lib/escalation/notice-template.ts`), e de novo do envio: o status muda
   -- na plataforma sem passar por aqui.
   if p_modelo is not null then
     if p_channel is null or not exists (

@@ -2,13 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createContactHandler } from "./_handler";
 import { audit } from "@/lib/audit";
 import { ensureConversation, isSessionReadyToSend } from "@/lib/automation/start-conversation";
-import { findContactByPhone } from "@/lib/channels/contato-por-telefone";
+import { findContactByPhone } from "@/lib/channels/contact-by-phone";
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 vi.mock("@/lib/automation/start-conversation", () => ({
   ensureConversation: vi.fn(),
   isSessionReadyToSend: vi.fn(),
 }));
-vi.mock("@/lib/channels/contato-por-telefone", () => ({ findContactByPhone: vi.fn() }));
+vi.mock("@/lib/channels/contact-by-phone", () => ({ findContactByPhone: vi.fn() }));
 const context = {
   organization_id: "org-a",
   actor: { type: "user" as const, id: "user-a" },
@@ -64,7 +64,7 @@ describe("create contact from a card", () => {
         payload: { fields: ["contact_id"] },
       }),
     );
-    // The single rule in `lib/contacts/conversa-ao-criar.ts`: a manual record opens a conversation.
+    // The single rule in `lib/contacts/conversation-on-create.ts`: a manual record opens a conversation.
     expect(ensureConversation).toHaveBeenCalledWith(
       expect.anything(),
       "org-a",

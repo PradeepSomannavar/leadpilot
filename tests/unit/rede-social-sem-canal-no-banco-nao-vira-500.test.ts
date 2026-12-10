@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 
-import { CONVERSATION_CHANNELS, isConversationChannel } from "@/lib/channels/canais-de-conversa";
+import { CONVERSATION_CHANNELS, isConversationChannel } from "@/lib/channels/conversation-channels";
 import { SOCIAL_NETWORKS } from "@/lib/channels/social/catalog";
 
 const ROOT = path.resolve(__dirname, "../..");
@@ -43,7 +43,7 @@ describe("channel vocabulary is derived, not copied", () => {
   it("the list is DERIVED from the catalogue, not handwritten", () => {
 
 
-    const source = fs.readFileSync(path.join(ROOT, "lib/channels/canais-de-conversa.ts"), "utf8");
+    const source = fs.readFileSync(path.join(ROOT, "lib/channels/conversation-channels.ts"), "utf8");
     expect(withoutComments(source)).toMatch(/SOCIAL_NETWORKS\.filter\(/);
     expect(
       /"instagram"|"facebook"/.test(withoutComments(source)),

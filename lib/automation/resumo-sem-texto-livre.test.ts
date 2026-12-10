@@ -9,7 +9,7 @@ const transport = vi.hoisted(() => {
     envia: vi.fn(async () => ({ externalId: "wamid.PROPRIEDADE" })),
   };
 });
-vi.mock("@/lib/escalation/aviso-ao-suporte.handler", () => ({
+vi.mock("@/lib/escalation/notice-on-support.handler", () => ({
   createNoticeTransport: vi.fn(async () => transport),
 }));
 vi.mock("@/lib/agent-engine/pacing/ledger-supabase", () => ({
@@ -21,13 +21,13 @@ vi.mock("@/lib/agent-engine/pacing/ledger-supabase", () => ({
 vi.mock("@/lib/channels/capabilities", () => ({
   capabilitiesOf: vi.fn(() => ({ freeformOutsideWindow: true })),
 }));
-vi.mock("@/lib/email/roteador", () => ({ sendEmail: vi.fn() }));
+vi.mock("@/lib/email/router", () => ({ sendEmail: vi.fn() }));
 
 import { getAction } from "@/lib/automation/actions";
 import "@/lib/automation/actions/notify-team";
 import "@/lib/automation/actions/send-email";
 import type { ActionCtx } from "@/lib/automation/types";
-import { sendEmail } from "@/lib/email/roteador";
+import { sendEmail } from "@/lib/email/router";
 import { formatCurrency } from "@/lib/proposals/moeda";
 
 const ORG = "11111111-1111-4111-8111-111111111111";

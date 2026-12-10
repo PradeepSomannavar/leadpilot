@@ -21,7 +21,7 @@
 --
 -- Este arquivo NÃO muda o motor: ele acrescenta ao vocabulário FECHADO
 -- `entregas_de_aviso_de_caso.erro_codigo` o código com que a recusa fica
--- registrada. A guarda em si mora em `lib/escalation/aviso-ao-suporte.ts`, no
+-- registrada. A guarda em si mora em `lib/escalation/notice-on-support.ts`, no
 -- passo do destino, e ela CONDEMA a entrega com este código em vez de enviar —
 -- o que grava a linha em `entregas_de_aviso_de_caso`, abre o item na Central
 -- (`agent_inbox_items`, kind `aviso_de_caso_nao_entregue`) e audita

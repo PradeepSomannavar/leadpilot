@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { firstOnSide, nextSibling } from "./proximo-passo";
-import type { Step } from "./tipos";
+import { firstOnSide, nextSibling } from "./next-step";
+import type { Step } from "./types";
 
 const email = (id: string): Step => ({ id, tipo: "email", assunto: "a", corpo: "b", mesmaConversa: false });
 const wait = (id: string): Step => ({ id, tipo: "espera", diasUteis: 2 });

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const h = vi.hoisted(() => ({ ligado: vi.fn(async () => true) }));
 vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: h.ligado }));
 
-import { readSignupView, initialSelectorPlan, plansInLinkCurrency, type SignupPlan } from "./cadastro";
+import { readSignupView, initialSelectorPlan, plansInLinkCurrency, type SignupPlan } from "./registration";
 
 const plan = (id: string): SignupPlan => ({ id, nome: id, preco_cents: 4990, moeda: "BRL", intervalo: "mes", trial_dias: 7 });
 

@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({ ler: vi.fn(), logError: vi.fn() }));
-vi.mock("@/lib/billing/painel", () => ({ readSubscriptionDashboard: h.ler }));
+vi.mock("@/lib/billing/dashboard", () => ({ readSubscriptionDashboard: h.ler }));
 vi.mock("@/lib/logger", () => ({ logger: { error: h.logError } }));
 
 import { readHubDashboard, hubDisplayContent } from "./hub";

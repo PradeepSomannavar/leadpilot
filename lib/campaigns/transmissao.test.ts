@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { BroadcastRecipient } from "@/lib/channels/transmissao";
+import type { BroadcastRecipient } from "@/lib/channels/broadcast";
 
-import { broadcastOutcome } from "./transmissao";
+import { broadcastOutcome } from "./broadcast";
 
 const item = (x: Partial<BroadcastRecipient>): BroadcastRecipient => ({
   telefone: "5511987654321",

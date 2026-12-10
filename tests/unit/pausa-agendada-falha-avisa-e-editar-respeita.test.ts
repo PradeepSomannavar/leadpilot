@@ -6,7 +6,7 @@ vi.mock("@/lib/env", () => ({
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
-vi.mock("@/lib/channels/central-de-pausa", () => ({
+vi.mock("@/lib/channels/pause-center", () => ({
   synchronizePauseNotice: vi.fn(async () => "aberto"),
 }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
@@ -20,7 +20,7 @@ import {
   SCHEDULER_NOTICE_BODY,
   synchronizeSchedulerNotice,
   SCHEDULER_NOTICE_TITLE,
-} from "@/lib/channels/aviso-do-agendador";
+} from "@/lib/channels/scheduler-notice";
 import { applySchedules, applySchedulesAndNotify } from "@/app/api/v1/cron/channel-pause-scheduler/route";
 import { PATCH } from "@/app/api/v1/channel-schedules/[id]/route";
 

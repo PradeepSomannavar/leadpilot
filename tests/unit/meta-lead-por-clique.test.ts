@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { metaClickConversionHandler } from "@/lib/conversions/clique-meta.handler";
+import { metaClickConversionHandler } from "@/lib/conversions/click-meta.handler";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { readCredential } from "@/lib/ad-platforms/credenciais";
 import { transportFor } from "@/lib/ad-platforms/registry";

@@ -7,7 +7,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { invalidateUser } from "@/lib/auth/short-lived-cache";
 import { requireRole } from "@/lib/auth/require-role";
-import { translatePlanLimit } from "@/lib/billing/limites";
+import { translatePlanLimit } from "@/lib/billing/limits";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
 

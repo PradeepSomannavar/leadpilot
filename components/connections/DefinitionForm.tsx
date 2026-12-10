@@ -16,7 +16,7 @@ import {
   buildComponents,
   toForm,
   type DefinitionButton,
-} from "@/lib/channels/template-conteudo";
+} from "@/lib/channels/template-content";
 import { cn } from "@/lib/utils";
 import {
   TEMPLATE_LIMITS,
@@ -24,7 +24,7 @@ import {
   issueText,
   type TemplateField,
   type TemplateIssue,
-} from "@/lib/channels/limites-do-modelo";
+} from "@/lib/channels/template-limits";
 import { useT } from "@/hooks/i18n/useT";
 import { useActiveOrgLocale } from "@/hooks/auth/AuthProvider";
 import { useExamplePhone } from "@/hooks/contacts/usePhoneExample";

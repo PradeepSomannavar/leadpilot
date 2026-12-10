@@ -9,7 +9,7 @@ import {
   closeAnsweredCustomerNotices,
   closeRecoverySummary,
   type SummaryReason,
-} from "./avisos-da-queda";
+} from "./outage-notices";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const OTHER_ORG = "99999999-9999-4999-8999-999999999999";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { resolveTestBase } from "./base-de-teste";
+import { resolveTestBase } from "./test-base";
 
 const APP_LOCAL = "http://localhost:3001";
 

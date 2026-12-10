@@ -45,7 +45,7 @@ edit code.
 ## 2. What doesn't change in any way
 
 1. **Blocking by "STOP" is valid from the first message, in all three modes — including
-off.** It does not depend on the footer: intake (`lib/channels/pos-entrada.ts`,
+off.** It does not depend on the footer: intake (`lib/channels/post-entry.ts`,
 `ehPedidoDeOptOut` of `lib/opt-out/deteccao.ts`) runs on **every** message received. Who
 Replying "STOP" or "stop messaging me" is blocked just like today. What is chosen is
 **if and when the product offers the word**, never if it works.
@@ -123,7 +123,7 @@ model (the two reasons are in the header of `rodape-de-saida.ts` and are still v
 // QUANDO a saída ("responda PARAR") é oferecida — depende da estratégia de abordagem.
 // `first_message`: na abertura (o padrão, o de sempre). `second_message`/`third_message`: as
 // mensagens antes dela não fazem oferta. `off`: nunca — só com o aceite de risco abaixo.
-// Em TODOS os modos a palavra continua bloqueando (lib/channels/pos-entrada.ts).
+// Em TODOS os modos a palavra continua bloqueando (lib/channels/post-entry.ts).
 exit_offer: z.enum(["first_message", "second_message", "third_message", "off"]).default("first_message"),
 // Obrigatório e `true` quando `exit_offer = "off"`; proibido nos outros (refine).
 exit_offer_risk_accepted: z.literal(true).optional(),

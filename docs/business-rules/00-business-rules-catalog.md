@@ -182,7 +182,7 @@ The old sentence mixed two things that needed to be separated: the unambiguous v
 
 The number leaves here on purpose — number gets old, command doesn’t:
 `grep -cE 'deja de|dejen de|no quiero|dame de baja' tests/unit/opt-out-deteccao.test.ts` counts the Spanish phrases under test.
-- **Enforcement**: Webhook worker (after message persist), via `lib/channels/pos-entrada.ts`.
+- **Enforcement**: Webhook worker (after message persist), via `lib/channels/post-entry.ts`.
 - **Override**: Tenant admin can manually unlock; audited action.
 
 ### W-03 — Blocked contact never receives automated outbound

@@ -17811,7 +17811,7 @@ create index if not exists catalog_products_org_ativos_idx
 -- O cliente escreve "ifone 15 pro 256", e o catálogo diz "iPhone 15 Pro 256GB".
 -- Medido em 20 mil títulos: `ilike '%ifone 15%'` devolve ZERO linhas, e a
 -- similaridade da frase inteira não separa 128GB de 256GB — que é exatamente
--- onde o preço erra. A busca é por TOKEN (ver `lib/catalog/busca.ts`), e o
+-- onde o preço erra. A busca é por TOKEN (ver `lib/catalog/search.ts`), e o
 -- trigrama serve a parte difusa dela.
 create index if not exists catalog_products_nome_trgm
   on public.catalog_products using gin (nome public.gin_trgm_ops);
@@ -18707,7 +18707,7 @@ as $$
           'lead_title', i.lead_title,
           'contact_id', i.contact_id,
           -- Os TRÊS campos crus, não um rótulo pronto: como esta pessoa se chama
-          -- na tela é decisão de `lib/contacts/rotulo-do-contato.ts`, e a cadeia
+          -- na tela é decisão de `lib/contacts/contact-label.ts`, e a cadeia
           -- já divergiu em seis arquivos uma vez.
           'contact_display_name', i.contact_display_name,
           'contact_name', i.contact_name,
@@ -28005,7 +28005,7 @@ comment on column public.organizations.country is
   'validação do documento do contato, a lei citada no PDF de acesso ao titular, o calendário de dias '
   'úteis do prazo desse direito e os padrões de dado pessoal que o anonimizador redige antes de a '
   'conversa ir para o modelo. Resolvido por lib/legal/perfil-do-pais.ts — nenhuma rota lê esta coluna '
-  'inline, pela mesma razão escrita em lib/catalog/moeda-da-org.ts: duas leituras divergem no dia em '
+  'inline, pela mesma razão escrita em lib/catalog/org-currency.ts: duas leituras divergem no dia em '
   'que uma ganhar fallback e a outra não, e aqui a divergência prometeria a lei de um país com o prazo '
   'de outro. Sem default e sem backfill: null é o perfil brasileiro, o comportamento de antes da 0277. '
   'País só é oferecido no seletor quando a citação da lei dele já foi revisada por quem pode revisar.';
@@ -30364,7 +30364,7 @@ create table if not exists public.passagens_de_atendimento (
   title            text,
   -- `not null` because this is what the screen displays: a card without a body claims there
   -- is no context, when actually the assembly received nothing. The floor
-  -- lives in `lib/escalation/briefing-da-passagem.ts` (`PISO_DO_BRIEFING`).
+  -- lives in `lib/escalation/handoff-briefing.ts` (`PISO_DO_BRIEFING`).
   body             text not null,
   notes            text,
   content          text,
@@ -30988,7 +30988,7 @@ notify pgrst, 'reload schema';
 -- notified of anything.
 --
 -- This migration is the SCHEMA and RPCs for that notification. The screen enabling it is the next
--- wave; the engine sending it (`lib/escalation/aviso-ao-suporte.ts`) lands in the
+-- wave; the engine sending it (`lib/escalation/notice-on-support.ts`) lands in the
 -- SAME commit as this file.
 --
 -- ─── DIRC DOCTRINE, answered ────────────────────────────────────────────
@@ -32843,7 +32843,7 @@ notify pgrst, 'reload schema';
 --
 -- Singleton de escopo de INSTALAÇÃO, no mesmo desenho de `platform_meta_app`
 -- (0257) e `platform_google_oauth` (0201): um servidor SMTP atende os e-mails de
--- todas as empresas desta VPS. A Resend NÃO sai — `lib/email/roteador.ts` usa
+-- todas as empresas desta VPS. A Resend NÃO sai — `lib/email/router.ts` usa
 -- SMTP quando há SMTP e Resend quando não há, e as sete `SMTP_*` do `.env`
 -- seguem valendo como piso de rollback.
 --
@@ -36500,7 +36500,7 @@ create table if not exists public.campaigns (
   description text,
 
   -- Os nove estados da Spec 12 §7.1. As transições válidas vivem em
-  -- `lib/campaigns/maquina-de-estados.ts` — CHECK aqui guarda o VOCABULÁRIO, não a
+  -- `lib/campaigns/state-machine.ts` — CHECK aqui guarda o VOCABULÁRIO, não a
   -- ordem: uma matriz de transição em SQL exigiria trigger, e trigger que decide
   -- fluxo é lógica de produto fora do lugar onde ela é testável.
   status text not null default 'draft',
@@ -36958,7 +36958,7 @@ create table if not exists public.campaign_suppressions (
 comment on table public.campaign_suppressions is
   'Lista de exclusão da OPERAÇÃO: não mandar campanha para este endereço. Diferente do opt-out, que é do titular e vive em contacts.is_blocked — aqui não se mexe no cadastro nem no que o agente responde a quem escreve. Guarda hash, nunca o telefone.';
 comment on column public.campaign_suppressions.recipient_address_hash is
-  'SHA-256 do telefone normalizado (E.164). O mesmo cálculo mora em lib/campaigns/exclusoes.ts — mudar um lado sem o outro faz a lista parar de casar, em silêncio.';
+  'SHA-256 do telefone normalizado (E.164). O mesmo cálculo mora em lib/campaigns/deletions.ts — mudar um lado sem o outro faz a lista parar de casar, em silêncio.';
 
 create index if not exists idx_campaign_suppressions_org
   on public.campaign_suppressions (organization_id, created_at desc);
@@ -45543,7 +45543,7 @@ create unique index if not exists agent_inbox_jev_pedido_unico
 --    assuma E peça ao cliente o PARAR, e fechá-lo no primeiro passo sumiria
 --    com o lembrete de um pedido de descadastro antes do passo que o atende.
 --    No contato: bloqueado (`is_blocked` passa a true — o único escritor é o
---    STOP do próprio cliente, na entrada da mensagem, lib/channels/pos-entrada.ts;
+--    STOP do próprio cliente, na entrada da mensagem, lib/channels/post-entry.ts;
 --    ninguém da equipe bloqueia à mão), fecha o de parar de receber de todas
 --    as conversas dele.
 --    Gatilhos próprios, e não o de atribuição da 0228: aquele só dispara em
@@ -48022,7 +48022,7 @@ grant execute on function public.fn_cobranca_ligada() to service_role;
 -- O limite do plano para um recurso. NULL = sem limite: chave desligada, org sem
 -- assinatura (isenta) ou plano sem teto. O recurso é conferido ANTES da chave,
 -- para um literal errado estourar em qualquer instalação. Vale o plano_id, nunca
--- o agendado (D-3). Os literais são RECURSOS_DO_PLANO (lib/billing/vocabulario.ts).
+-- o agendado (D-3). Os literais são RECURSOS_DO_PLANO (lib/billing/vocabulary.ts).
 create or replace function public.fn_limite_do_plano(p_org uuid, p_recurso text)
 returns integer
 language plpgsql
@@ -48113,7 +48113,7 @@ create trigger trg_membro_provisorio_so_pelo_servidor
 -- revoked_at que volta a nulo, provisório que vira definitivo, troca de org de um
 -- ativo. A trava consultiva faz duas entradas simultâneas não verem o mesmo
 -- "cabe mais um". PT402; a MENSAGEM `limite_do_plano:assentos:<teto>` é o
--- contrato com lib/billing/limites.ts; DETAIL {recurso, limite, em_uso}.
+-- contrato com lib/billing/limits.ts; DETAIL {recurso, limite, em_uso}.
 create or replace function public.fn_trava_assentos_do_plano()
 returns trigger
 language plpgsql
@@ -55218,7 +55218,7 @@ grant execute on function public.fn_service_inbound(uuid) to service_role;
 --     já a honrava e a RLS recusava o que o RPC permitia.
 --   · Quem escreve por `service_role` NÃO muda nada: o motor de follow-up
 --     (`lib/followup/engine.ts`), a ação de automação `create_task`
---     (`ctx.admin`), o aviso ao dono (`lib/portfolio/aviso-ao-dono.ts`) e a
+--     (`ctx.admin`), o aviso ao dono (`lib/portfolio/notice-on-owner.ts`) e a
 --     exportação LGPD (`lib/lgpd/export-collector.ts`) passam por
 --     `createAdminClient()` e BYPASSAM RLS.
 --   · ⚠️ COLISÃO DECLARADA — `fn_colegas_podem_mexer_na_agenda` (#978) — E
@@ -57427,7 +57427,7 @@ notify pgrst, 'reload schema';
 -- ---- estado da importação do histórico do WhatsApp (migration 0761, #999) ----
 --
 -- A importação traz do celular as conversas anteriores à conexão do número, em
--- RODADAS curtas que retomam de onde pararam (`lib/channels/history/rodada.ts`).
+-- RODADAS curtas que retomam de onde pararam (`lib/channels/history/round.ts`).
 -- O cursor e os contadores precisam sobreviver entre uma rodada e outra, e a
 -- tela precisa ler o andamento: daí a tabela.
 --
@@ -63225,7 +63225,7 @@ revoke execute on function public.fn_trava_canais_do_plano() from public, anon, 
 -- com a régua da 0809 e, havendo vaga, já TOMA a vaga (status `STARTING`) sob a
 -- mesma trava: conferir e tomar são um passo só.
 -- Sem vaga: PT402 `limite_do_plano:canais:<teto>`, o contrato que
--- `lib/billing/limites.ts` traduz para 409 `plan_limit_reached`.
+-- `lib/billing/limits.ts` traduz para 409 `plan_limit_reached`.
 --
 -- O que NÃO muda: número pareado (`FAILED` inclusive) e conexão em curso não
 -- passam pela conferência — reconectar um número que já é da empresa nunca é
@@ -66411,7 +66411,7 @@ grant execute on function public.fn_importar_blueprint_de_respostas_rapidas(uuid
 notify pgrst, 'reload schema';
 
 -- ---- juntar fichas não herda o nome da absorvida (migration 9049, issue #3721) ----
--- manifest: **Ao juntar duas fichas, a que FICA não herda mais o nome da absorvida (#3721).** `fn_mesclar_contatos` fazia `name = coalesce(name, v_nome)` com o `name` dos perdedores, e `name` é o TÍTULO da ficha (`nomeDoContato`, lib/contacts/rotulo-do-contato.ts:105 — `name`, depois `display_name`, depois o número) e o que o `{{nome}}` das automações e das campanhas lê (lib/contacts/nome-da-agenda.ts:92-99). Medido na tela: A "Ana Cliente WhatsApp" (só `display_name`, veio da ingestão do WhatsApp) fica, B "Bruno Escritório Fixo" é absorvida, e o título de A vira "Bruno". Agora `name` não é herdado em caso nenhum — a identidade é de quem o operador escolheu para ficar — e o nome do perdedor vira histórico em `source_metadata.nomes_absorvidos` (`[{contato_id, name}]`, em `created_at, id`) e no jsonb de retorno da função, que a rota `/api/v1/contacts/merge` devolve na resposta (a auditoria `contact.merged` grava os ids, não o nome); o `name` original continua também na lápide. `display_name` (o rótulo do canal, não o nome digitado) segue herdado SÓ quando o vencedor já tem `name`: com `name` nulo o rótulo herdado viraria o título e o defeito voltaria pela outra porta. É a régua que a 0407 já aplicava a CPF e `consent` (:279-283) — campo que IDENTIFICA a pessoa não se herda. `social_identity`, `waha_lid`, `email`, `phone_number`, `birthdate`, `tags`, `custom_fields` e o telefone extra por absorvida (9043) ficam como estão; assinatura, `search_path`, `security definer` e grants INALTERADOS (`create or replace` preserva a ACL). Idempotente; espelho idêntico no apêndice do `supabase/baseline.sql`, antes da VARREDURA anon (0116). Prova em `tests/invariants/juntar-fichas-nao-herda-o-nome.test.ts`.
+-- manifest: **Ao juntar duas fichas, a que FICA não herda mais o nome da absorvida (#3721).** `fn_mesclar_contatos` fazia `name = coalesce(name, v_nome)` com o `name` dos perdedores, e `name` é o TÍTULO da ficha (`nomeDoContato`, lib/contacts/contact-label.ts:105 — `name`, depois `display_name`, depois o número) e o que o `{{nome}}` das automações e das campanhas lê (lib/contacts/calendar-name.ts:92-99). Medido na tela: A "Ana Cliente WhatsApp" (só `display_name`, veio da ingestão do WhatsApp) fica, B "Bruno Escritório Fixo" é absorvida, e o título de A vira "Bruno". Agora `name` não é herdado em caso nenhum — a identidade é de quem o operador escolheu para ficar — e o nome do perdedor vira histórico em `source_metadata.nomes_absorvidos` (`[{contato_id, name}]`, em `created_at, id`) e no jsonb de retorno da função, que a rota `/api/v1/contacts/merge` devolve na resposta (a auditoria `contact.merged` grava os ids, não o nome); o `name` original continua também na lápide. `display_name` (o rótulo do canal, não o nome digitado) segue herdado SÓ quando o vencedor já tem `name`: com `name` nulo o rótulo herdado viraria o título e o defeito voltaria pela outra porta. É a régua que a 0407 já aplicava a CPF e `consent` (:279-283) — campo que IDENTIFICA a pessoa não se herda. `social_identity`, `waha_lid`, `email`, `phone_number`, `birthdate`, `tags`, `custom_fields` e o telefone extra por absorvida (9043) ficam como estão; assinatura, `search_path`, `security definer` e grants INALTERADOS (`create or replace` preserva a ACL). Idempotente; espelho idêntico no apêndice do `supabase/baseline.sql`, antes da VARREDURA anon (0116). Prova em `tests/invariants/juntar-fichas-nao-herda-o-nome.test.ts`.
 -- 9049 — ao juntar fichas, o nome do PERDEDOR não vira o título da que fica
 -- (issue #3721).
 --
@@ -66419,9 +66419,9 @@ notify pgrst, 'reload schema';
 --
 -- `fn_mesclar_contatos` herdava do perdedor tudo o que o vencedor não tinha, e
 -- `name` estava nessa lista. `name` não é um campo qualquer: é o TÍTULO da
--- ficha (`nomeDoContato` em lib/contacts/rotulo-do-contato.ts:105 — `name`,
+-- ficha (`nomeDoContato` em lib/contacts/contact-label.ts:105 — `name`,
 -- depois `display_name`, depois o número) e é o que o `{{nome}}` das automações
--- e das campanhas lê (lib/contacts/nome-da-agenda.ts:92-99). Medido pelo
+-- e das campanhas lê (lib/contacts/calendar-name.ts:92-99). Medido pelo
 -- mantenedor na tela do #3671: a ficha A "Ana Cliente WhatsApp" (só
 -- `display_name`, chegou pela ingestão do WhatsApp) fica, a B "Bruno Escritório
 -- Fixo" é absorvida — e o título de A passa a ser "Bruno".
@@ -67409,12 +67409,12 @@ begin
   end if;
 
   -- O MODELO APROVADO é DESTA organização e DESTA conexão (migration 9094). A
-  -- mesma regra de `lib/channels/linha-do-espelho.ts`: a linha gravada para a
+  -- mesma regra de `lib/channels/espelho-row.ts`: a linha gravada para a
   -- conexão, ou a linha sem conexão da conta oficial dela. A FK composta já
   -- recusa o modelo de outro tenant, mas não sabe de conexão: sem isto, o
   -- envio sairia com uma definição que este número não tem. Se ele está
   -- APROVADO e tem uma variável só é pergunta da rota
-  -- (`lib/escalation/modelo-do-aviso.ts`), e de novo do envio: o status muda
+  -- (`lib/escalation/notice-template.ts`), e de novo do envio: o status muda
   -- na plataforma sem passar por aqui.
   if p_modelo is not null then
     if p_channel is null or not exists (
@@ -67650,12 +67650,12 @@ begin
   end if;
 
   -- O MODELO APROVADO é DESTA organização e DESTA conexão (migration 9094). A
-  -- mesma regra de `lib/channels/linha-do-espelho.ts`: a linha gravada para a
+  -- mesma regra de `lib/channels/espelho-row.ts`: a linha gravada para a
   -- conexão, ou a linha sem conexão da conta oficial dela. A FK composta já
   -- recusa o modelo de outro tenant, mas não sabe de conexão: sem isto, o
   -- envio sairia com uma definição que este número não tem. Se ele está
   -- APROVADO e tem uma variável só é pergunta da rota
-  -- (`lib/escalation/modelo-do-aviso.ts`), e de novo do envio: o status muda
+  -- (`lib/escalation/notice-template.ts`), e de novo do envio: o status muda
   -- na plataforma sem passar por aqui.
   if p_modelo is not null then
     if p_channel is null or not exists (
@@ -67941,12 +67941,12 @@ begin
   end if;
 
   -- O MODELO APROVADO é DESTA organização e DESTA conexão (migration 9094). A
-  -- mesma regra de `lib/channels/linha-do-espelho.ts`: a linha gravada para a
+  -- mesma regra de `lib/channels/espelho-row.ts`: a linha gravada para a
   -- conexão, ou a linha sem conexão da conta oficial dela. A FK composta já
   -- recusa o modelo de outro tenant, mas não sabe de conexão: sem isto, o
   -- envio sairia com uma definição que este número não tem. Se ele está
   -- APROVADO e tem uma variável só é pergunta da rota
-  -- (`lib/escalation/modelo-do-aviso.ts`), e de novo do envio: o status muda
+  -- (`lib/escalation/notice-template.ts`), e de novo do envio: o status muda
   -- na plataforma sem passar por aqui.
   if p_modelo is not null then
     if p_channel is null or not exists (
@@ -74213,7 +74213,7 @@ end $reaplicar$;
 -- `app_id`/`config_id`, que a issue ainda vai decidir onde guardar.
 --
 -- Nula, e NÃO backfill para 'token_manual': seria verdade INFERIDA, e a leitura
--- (`lib/channels/meta/origem-da-conexao.ts`) já a marca como `inferida: true`.
+-- (`lib/channels/meta/connection-source.ts`) já a marca como `inferida: true`.
 -- Backfill transformaria inferência em registro.
 --
 -- A coluna entra no gatilho da 9104 pelo mesmo motivo das outras: o admin da
@@ -82234,7 +82234,7 @@ create index if not exists event_log_processing_por_tipo_idx
 -- ---- paused-channel alert deduplication: partial unique index (migration 0589) ----
 -- One paused channel = one open alert, guaranteed by the database: two simultaneous
 -- pauses would read "none open" and insert two. The second INSERT
--- receives 23505 and `lib/channels/central-de-pausa.ts` treats it as "the other
+-- receives 23505 and `lib/channels/pause-center.ts` treats it as "the other
 -- round already opened one". The kind was added to the SINGLE
 -- `agent_inbox_items_kind_check` block; see the 0589 header for the full rationale.
 with repetidas as (
@@ -83203,7 +83203,7 @@ notify pgrst, 'reload schema';
 -- CLOSED vocabulary: only what dispatch knows how to send exists. There are no legacy
 -- rows (the column is created here with default `text`, which every previous campaign
 -- uses). Monitored by `tests/invariants/vocabulario-banco-x-typescript.test.ts`
--- against `MODOS_DA_MENSAGEM` in `lib/campaigns/tipos.ts`.
+-- against `MODOS_DA_MENSAGEM` in `lib/campaigns/types.ts`.
 --
 -- Idempotent: `add column if not exists`, constraints recreated by name.
 

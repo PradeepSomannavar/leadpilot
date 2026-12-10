@@ -1,16 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
-vi.mock("@/lib/channels/pos-entrada", () => ({ applyPostInboundEffects: vi.fn() }));
+vi.mock("@/lib/channels/post-entry", () => ({ applyPostInboundEffects: vi.fn() }));
 vi.mock("@/lib/dev/kick-local-pipeline", () => ({ accelerateEventPipeline: vi.fn() }));
-vi.mock("@/lib/escalation/atendimento-manual", () => ({ pauseAiForManualCustomerService: vi.fn() }));
+vi.mock("@/lib/escalation/customer-service-manual", () => ({ pauseAiForManualCustomerService: vi.fn() }));
 vi.mock("@/lib/leads/atribuicao-de-anuncio", () => ({ stampContactAttribution: vi.fn() }));
 vi.mock("@/lib/ad-platforms/google/atribuicao", () => ({ extractAndStampGoogleAttribution: vi.fn() }));
 
 import { audit } from "@/lib/audit";
-import { applyPostInboundEffects } from "@/lib/channels/pos-entrada";
+import { applyPostInboundEffects } from "@/lib/channels/post-entry";
 import { accelerateEventPipeline } from "@/lib/dev/kick-local-pipeline";
-import { pauseAiForManualCustomerService } from "@/lib/escalation/atendimento-manual";
+import { pauseAiForManualCustomerService } from "@/lib/escalation/customer-service-manual";
 import { stampContactAttribution } from "@/lib/leads/atribuicao-de-anuncio";
 import { extractAndStampGoogleAttribution } from "@/lib/ad-platforms/google/atribuicao";
 import {

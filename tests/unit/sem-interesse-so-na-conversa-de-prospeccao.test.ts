@@ -1,8 +1,8 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { RecoveryInbound, MessageInbound } from "@/lib/channels/pos-entrada";
+import type { RecoveryInbound, MessageInbound } from "@/lib/channels/post-entry";
 import { contactMayBeProspected } from "@/lib/prospecting/guard";
-import { optedOutOfMarketing } from "@/lib/campaigns/elegibilidade";
+import { optedOutOfMarketing } from "@/lib/campaigns/eligibility";
 import { PROSPECTING_DEFERRAL_SOURCE } from "@/lib/tasks/vocabulario-de-origem";
 
 const audit = vi.fn(async (..._a: unknown[]) => {});
@@ -152,7 +152,7 @@ const ENTRY: MessageInbound = {
 };
 
 async function run(over: Partial<MessageInbound> = {}) {
-  const { applyPostInboundEffects: applyEffectsPostEntry } = await import("@/lib/channels/pos-entrada");
+  const { applyPostInboundEffects: applyEffectsPostEntry } = await import("@/lib/channels/post-entry");
   await applyEffectsPostEntry(admin, { ...ENTRY, ...over });
 }
 
@@ -165,7 +165,7 @@ const CONTACT_OF_STORES = {
 
 
 beforeAll(async () => {
-  await import("@/lib/channels/pos-entrada");
+  await import("@/lib/channels/post-entry");
 }, 120_000);
 
 beforeEach(() => {
@@ -359,7 +359,7 @@ describe("STOP remains another rule", () => {
 
 describe("the message recovered from a crash (applyEfeitosDaRecuperacao)", () => {
   async function recover(over: Partial<RecoveryInbound> = {}) {
-    const { applyRecoveryEffects: applyEffectsOfRecovery } = await import("@/lib/channels/pos-entrada");
+    const { applyRecoveryEffects: applyEffectsOfRecovery } = await import("@/lib/channels/post-entry");
     await applyEffectsOfRecovery(admin, {
       ...ENTRY,
       enviadaEm: "2026-11-14T10:00:00.000Z",

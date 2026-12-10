@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chooseNumber, campaignPool, type AvailableNumber } from "./rodizio";
+import { chooseNumber, campaignPool, type AvailableNumber } from "./round-robin";
 
 function number(over: Partial<AvailableNumber> & { sessionId: string }): AvailableNumber {
   return {

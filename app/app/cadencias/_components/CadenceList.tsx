@@ -32,7 +32,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useCadences } from "@/hooks/cadences/useCadences";
 import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
-import type { Cadence, CadenceStatus } from "@/lib/cadences/tipos";
+import type { Cadence, CadenceStatus } from "@/lib/cadences/types";
 import { EnvelopeSimple, Info, Plus, Trash } from "@/lib/ui/icons";
 
 const VARIANTE: Record<CadenceStatus, "success" | "warning" | "neutral"> = {

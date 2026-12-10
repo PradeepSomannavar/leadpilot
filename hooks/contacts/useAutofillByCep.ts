@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
-import { normalizeCep, type CepLookup } from "@/lib/contacts/endereco-por-cep";
+import { normalizeCep, type CepLookup } from "@/lib/contacts/address-by-cep";
 
 export type CepLookupState =
   "parado" | "buscando" | "preenchido" | "invalido" | "nao_encontrado" | "falhou";

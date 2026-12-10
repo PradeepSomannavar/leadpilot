@@ -4,14 +4,14 @@ import type { createAdminClient } from "@/lib/supabase/admin";
 import { defaultConfig } from "./examples";
 import { verifyCadenceLink } from "./token";
 import { processCadences } from "./worker";
-import type { Step } from "./tipos";
+import type { Step } from "./types";
 
 const mocks = vi.hoisted(() => ({ modulo: vi.fn(), empresa: vi.fn(), enviar: vi.fn(), atividade: vi.fn() }));
 vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: mocks.modulo }));
-vi.mock("./modulo", () => ({ cadencesOn: mocks.empresa }));
+vi.mock("./module", () => ({ cadencesOn: mocks.empresa }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 vi.mock("@/lib/tasks/atividade", () => ({ recordTaskActivity: mocks.atividade }));
-vi.mock("@/lib/email/roteador", () => ({ sendEmail: mocks.enviar }));
+vi.mock("@/lib/email/router", () => ({ sendEmail: mocks.enviar }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: async () => ({ allowed: true, count: 1 }) }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_APP_URL: "https://cadencias.test", CADENCIA_LIMITE_EMAILS_POR_DIA: 60 } }));
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));

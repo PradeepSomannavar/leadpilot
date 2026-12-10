@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useVoiceCall } from "@/components/voice/VoiceCallContext";
 import { useFooterElement, type FooterElement } from "@/lib/ui/rodape-ocupado";
 import { useContact } from "@/hooks/contacts/useContact";
-import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/contact-label";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";

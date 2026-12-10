@@ -25,7 +25,7 @@ vi.mock("@/lib/logger", () => ({
 vi.mock("@/lib/channels/health", () => ({ synchronizeConnectionHealth: vi.fn(async () => {}) }));
 
 import { logger } from "@/lib/logger";
-import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/contact-label";
 import { dispatchWahaEvent } from "@/lib/waha/ingest";
 
 const ORG = "org-1";
@@ -314,7 +314,7 @@ describe("#2448 · RECEIVED path does not change", () => {
   });
 
   it("the birth of inbound continues to emerge from post-inbound, as before", () => {
-    const postEntry = readFileSync(resolve(__dirname, "../../lib/channels/pos-entrada.ts"), "utf-8");
+    const postEntry = readFileSync(resolve(__dirname, "../../lib/channels/post-entry.ts"), "utf-8");
     expect(postEntry).toContain("await ensureConversationLead(admin, {");
 
 

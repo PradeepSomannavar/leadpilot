@@ -31,18 +31,18 @@ const WHO_SENDS = [
 
 const REMETENTES_KNOWN = [
   "lib/waha/send",
-  "lib/channels/transporte",
+  "lib/channels/transport",
   "lib/agent-engine/edge/crm/send-message",
   "lib/agent-engine/agent/split-message",
   "lib/ai/runtime/finalize",
   "lib/followup/enviar-texto-fixo",
-  "lib/email/roteador",
+  "lib/email/router",
   "lib/notifications/web_push",
   "lib/escalation/passagem",
   "lib/prospecting/worker",
   "lib/ai/handoff/orchestrator",
   "app/api/v1/messages/_handler",
-  "lib/campaigns/rodada",
+  "lib/campaigns/round",
 ];
 
 function moduleInRepo(file: string, especificador: string): string {
@@ -288,7 +288,7 @@ describe("Jev never shuts up, blocks or responds to the customer", () => {
     expect(tokensDoCode(`db.update({ "bot_silenced_until": agora })`).some((t) => COLUMNS_THAT_CALAM.test(t))).toBe(true);
 
     expect(modulesImported(`import { enviar } from "@/lib/waha/send";`)).toEqual(["@/lib/waha/send"]);
-    expect(modulesImported(`const m = await import('@/lib/email/roteador');`)).toEqual(["@/lib/email/roteador"]);
+    expect(modulesImported(`const m = await import('@/lib/email/router');`)).toEqual(["@/lib/email/router"]);
 
 
     const jev = "lib/ai/decisao/qualquer.ts";

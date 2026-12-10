@@ -2,7 +2,7 @@ import type { Db } from "@/lib/db";
 
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
-import { contactName } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/contact-label";
 import { truncate } from "@/lib/notifications/push_payload";
 import { sendPushToUser } from "@/lib/notifications/web_push";
 import { recordTaskActivity } from "@/lib/tasks/atividade";

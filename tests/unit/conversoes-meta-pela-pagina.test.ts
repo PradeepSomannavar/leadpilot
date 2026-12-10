@@ -1,17 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { channelReportingConversion } from "@/lib/channels/conversao-pelo-canal";
-import { saleConversionHandler } from "@/lib/conversions/envio.handler";
-import { readAttribution } from "@/lib/conversions/leitura-da-atribuicao";
-import { readConversationValue } from "@/lib/conversions/valor-da-conversa";
+import { channelReportingConversion } from "@/lib/channels/channel-conversion";
+import { saleConversionHandler } from "@/lib/conversions/send.handler";
+import { readAttribution } from "@/lib/conversions/attribution-read";
+import { readConversationValue } from "@/lib/conversions/conversation-value";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { INTERNALS, metaTransport } from "@/lib/ad-platforms/meta/conversions";
 import type { OfflineConversion } from "@/lib/ad-platforms/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
-vi.mock("@/lib/conversions/valor-da-conversa", () => ({ readConversationValue: vi.fn() }));
-vi.mock("@/lib/channels/conversao-pelo-canal", () => ({ channelReportingConversion: vi.fn() }));
+vi.mock("@/lib/conversions/conversation-value", () => ({ readConversationValue: vi.fn() }));
+vi.mock("@/lib/channels/channel-conversion", () => ({ channelReportingConversion: vi.fn() }));
 
 const ORG = "11111111-1111-1111-1111-111111111111";
 const LEAD = "22222222-2222-2222-2222-222222222222";

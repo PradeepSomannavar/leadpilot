@@ -11,8 +11,8 @@ import { apiClient } from "@/lib/api/client";
 import { useSendMessage } from "@/hooks/inbox/useSendMessage";
 import { TemplatePreview } from "@/components/channels/TemplatePreview";
 import { renderTemplatePreview } from "@/lib/channels/meta/render-template";
-import { templateSource, templateRoute } from "@/lib/channels/templates-fonte";
-import { readContent } from "@/lib/channels/template-conteudo";
+import { templateSource, templateRoute } from "@/lib/channels/templates-source";
+import { readContent } from "@/lib/channels/template-content";
 import { cn } from "@/lib/utils";
 
 interface Slot {

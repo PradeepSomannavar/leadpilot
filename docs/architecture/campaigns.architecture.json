@@ -207,7 +207,7 @@
       "lane": "motor",
       "col": 4,
       "type": "service",
-      "label": "lib/campaigns/modelo.ts — de onde sai cada variável; valores resolvidos por contato na preparação"
+      "label": "lib/campaigns/template.ts — de onde sai cada variável; valores resolvidos por contato na preparação"
     },
     {
       "id": "espelho-de-modelos",
@@ -221,7 +221,7 @@
       "lane": "retorno",
       "col": 4,
       "type": "service",
-      "label": "lib/channels/erro-da-plataforma.ts — falha da pessoa (segue) × do envio inteiro (pausa a campanha com o motivo)"
+      "label": "lib/channels/platform-error.ts — falha da pessoa (segue) × do envio inteiro (pausa a campanha com o motivo)"
     },
     {
       "id": "rajada",
@@ -242,7 +242,7 @@
       "lane": "motor",
       "col": 5,
       "type": "external",
-      "label": "lib/channels/transmissao.ts — capability `transmissao` e a implementação do provedor: criar, telefones, enviar, relatório, cancelar"
+      "label": "lib/channels/broadcast.ts — capability `transmissao` e a implementação do provedor: criar, telefones, enviar, relatório, cancelar"
     }
   ],
   "edges": [

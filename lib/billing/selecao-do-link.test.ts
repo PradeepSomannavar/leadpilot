@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { selectLinkPlan } from "./selecao-do-link";
+import { selectLinkPlan } from "./link-selection";
 
 const ids = [
   "10000000-0000-4000-8000-000000000001",

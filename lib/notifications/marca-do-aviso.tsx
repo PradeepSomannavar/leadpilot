@@ -3,7 +3,7 @@
 
 import { type CSSProperties, type ReactNode, createElement } from "react";
 
-import { channelBranding, accessibleChannelLabel } from "@/lib/channels/marca-do-canal";
+import { channelBranding, accessibleChannelLabel } from "@/lib/channels/channel-branding";
 import { currentLanguage } from "@/lib/i18n/IdiomaProvider";
 
 

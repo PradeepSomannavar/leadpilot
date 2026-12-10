@@ -5,7 +5,7 @@ const send = vi.fn();
 vi.mock("@/app/api/v1/messages/_handler", () => ({
   sendMessageHandler: (...args: unknown[]) => send(...args),
 }));
-vi.mock("@/lib/escalation/atendentes", () => ({
+vi.mock("@/lib/escalation/attendants", () => ({
   loadCustomerServiceRoster: vi.fn(async () => []),
   canTakeOverNow: vi.fn(() => false),
 }));

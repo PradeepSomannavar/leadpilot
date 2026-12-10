@@ -21,7 +21,7 @@ import { fetchOrganizationDestination } from "@/lib/automation/internal-destinat
 import { decideConversationEligibilityViaSupabase } from "@/lib/ai/eligibility/query-supabase";
 import { authorizationTtlMs } from "@/lib/ai/eligibility/gate";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { lastReceivedAddress } from "@/lib/channels/endereco-da-ultima-recebida";
+import { lastReceivedAddress } from "@/lib/channels/latest-inbound-address";
 import { audit } from "@/lib/audit";
 import type { McpAuthResult } from "@/lib/mcp/auth";
 import type { McpContext } from "@/lib/mcp/types";

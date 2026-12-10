@@ -4,7 +4,7 @@ import { renderFollowupText } from "@/lib/automation/followup-text";
 import { renderTemplate } from "@/lib/automation/template";
 import { render } from "@/lib/campaigns/renderizador";
 import { interpolateTemplate } from "@/lib/inbox/template-vars";
-import { sourceValue } from "@/lib/channels/meta/variaveis-do-fluxo";
+import { sourceValue } from "@/lib/channels/meta/flow-variables";
 import { resolveVariables } from "@/lib/variables/resolvedor";
 
 const CONTACT = {

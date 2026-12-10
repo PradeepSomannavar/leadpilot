@@ -7,8 +7,8 @@ import {
   nameWords,
   contactPair,
   type ContactForDeduplication,
-} from "@/lib/contacts/duplicados";
-import { liveRecordFor } from "@/lib/contacts/dispensar-par";
+} from "@/lib/contacts/duplicates";
+import { liveRecordFor } from "@/lib/contacts/dismiss-pair";
 
 function contact(id: string, fields: Partial<ContactForDeduplication> = {}): ContactForDeduplication {
   return {

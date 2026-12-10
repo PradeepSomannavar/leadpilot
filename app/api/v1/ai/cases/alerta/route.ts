@@ -11,8 +11,8 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { isMfaOutstanding } from "@/lib/auth/server";
 import { env } from "@/lib/env";
-import { mask } from "@/lib/escalation/aviso-ao-suporte";
-import { loadNoticeTemplate, type TemplateRejectionReason } from "@/lib/escalation/modelo-do-aviso";
+import { mask } from "@/lib/escalation/notice-on-support";
+import { loadNoticeTemplate, type TemplateRejectionReason } from "@/lib/escalation/notice-template";
 import { clearInternalNumberCache } from "@/lib/escalation/numero-interno-de-aviso";
 import { readNoticeScreenStatus } from "@/lib/escalation/tela-do-aviso";
 import { translate } from "@/lib/i18n/dicionario";
@@ -68,7 +68,7 @@ const requestSchema = z
 
 /**
  * Why the selected template is unsuitable — the message for each reason from the single rule
- * (`lib/escalation/modelo-do-aviso.ts`).
+ * (`lib/escalation/notice-template.ts`).
  */
 const TEMPLATE_REJECTIONS: Record<
   TemplateRejectionReason,

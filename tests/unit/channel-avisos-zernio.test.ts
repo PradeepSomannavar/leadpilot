@@ -6,7 +6,7 @@ import {
   updateTemplateMirror,
   eventNotice,
   recordNotice,
-} from "@/lib/channels/zernio/avisos";
+} from "@/lib/channels/zernio/notices";
 
 const template = (status: string, reason: string | null = null) => ({
   event: "whatsapp.template.status_updated",

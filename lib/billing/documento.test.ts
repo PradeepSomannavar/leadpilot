@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { normalizeCnpj } from "@/lib/crm-b2b/normalize";
 
-import { payerDocument, requiresDocument, isValidCnpj, signupSuggestion } from "./documento";
+import { payerDocument, requiresDocument, isValidCnpj, signupSuggestion } from "./document";
 
 const CNPJ = ["11", "222", "333", "0001", "81"].join("");
 const CPF = ["529", "982", "247", "25"].join("");

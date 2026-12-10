@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 
 import { useT } from "@/hooks/i18n/useT";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
-import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/contact-label";
 import { filterDestinations } from "@/lib/inbox/filtrar-destinos";
 import { Button } from "@/components/ui/button";
 import {

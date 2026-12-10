@@ -6,18 +6,18 @@ vi.mock("@/lib/env", () => ({
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
-vi.mock("@/lib/channels/central-de-pausa", () => ({
+vi.mock("@/lib/channels/pause-center", () => ({
   synchronizePauseNotice: vi.fn(async () => "aberto"),
 }));
 
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { synchronizePauseNotice } from "@/lib/channels/central-de-pausa";
+import { synchronizePauseNotice } from "@/lib/channels/pause-center";
 import {
   scheduleAction,
   channelEligibleForPause,
   channelEligibleForResume,
-} from "@/lib/channels/agenda-de-pausa";
+} from "@/lib/channels/pause-schedule";
 import { instantFor } from "@/lib/calendar/time-zone";
 import { applySchedules, GET } from "@/app/api/v1/cron/channel-pause-scheduler/route";
 

@@ -5,19 +5,19 @@ import { initialChannelMetadata } from "@/lib/ai/eligibility/pre-go-live";
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "./archived";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
 import { CHANNEL_PROVIDER_ZERNIO } from "./capabilities";
-import { clearOtherAccountTemplates } from "./modelos-de-outra-conta";
+import { clearOtherAccountTemplates } from "./other-account-templates";
 import {
   deleteWebhook,
   accountIsInProfile,
   disconnectAccount,
   ensureWebhook,
-} from "./zernio/conexao-pela-instalacao";
+} from "./zernio/connection-through-installation";
 import { installationKey, zernioBaseUrl } from "./zernio/credentials";
 import {
   INSTALLATION_INBOUND_PATH,
   installationWebhookId,
   synchronizeInstallationWebhook,
-} from "./zernio/webhook-da-instalacao";
+} from "./zernio/installation-webhook";
 import type { ChannelProvider } from "./types";
 
 export const PARTNER_CHANNEL_PROVIDER: ChannelProvider = CHANNEL_PROVIDER_ZERNIO;

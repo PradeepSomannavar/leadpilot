@@ -4,7 +4,7 @@ import type { CrmEdgeConfig } from './mcp-client';
 import { deriveLgpdFromContact, type LgpdInput } from '../../guardrails/lgpd/legal-basis';
 import { localIsoWithOffset } from '@/lib/time/agora';
 import { logger } from '@/lib/logger';
-import { contactName } from '@/lib/contacts/rotulo-do-contato';
+import { contactName } from '@/lib/contacts/contact-label';
 import { readGroupSender } from '@/lib/messaging/remetente-de-grupo';
 
 

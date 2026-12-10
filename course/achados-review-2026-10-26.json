@@ -639,14 +639,14 @@
         {
           "origem": "cetico--admin-email.json",
           "indice": 4,
-          "texto": "O fluxo do servidor próprio obriga a salvar antes de testar. 'Testar conexão' confere só o que está salvo (lib/email/smtp.ts:97-99), e salvar já desvia TODO o envio para o servidor próprio, sem volta automática ao serviço externo (lib/email/roteador.ts:14-29, 83-85). Uma instalação com o serviço externo funcionando passa a falhar no instante em que salva um servidor próprio com dado errado. Além disso, com um servidor antigo já salvo, testar sem salvar confere o antigo e pode responder 'conectado' para dados diferentes dos que estão na tela."
+          "texto": "O fluxo do servidor próprio obriga a salvar antes de testar. 'Testar conexão' confere só o que está salvo (lib/email/smtp.ts:97-99), e salvar já desvia TODO o envio para o servidor próprio, sem volta automática ao serviço externo (lib/email/router.ts:14-29, 83-85). Uma instalação com o serviço externo funcionando passa a falhar no instante em que salva um servidor próprio com dado errado. Além disso, com um servidor antigo já salvo, testar sem salvar confere o antigo e pode responder 'conectado' para dados diferentes dos que estão na tela."
         }
       ],
       "anterior": null,
       "id": "D036",
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
-        "(lib/email/roteador.ts:14-29,",
+        "(lib/email/router.ts:14-29,",
         "(lib/email/smtp.ts:97-99"
       ]
     },
@@ -1632,7 +1632,7 @@
         {
           "origem": "cetico--admin-sistema.json",
           "indice": 3,
-          "texto": "Possível defeito, não reproduzido: na instalação de servidor único, salvar o SMTP em /admin/email não leva o servidor de e-mail ao serviço de login. sincronizar_smtp_do_gotrue só roda no install, no update.sh e em atualizar_supabase_single_server (hostgator-setup-kit/update.sh:72, _common.sh:454,759), e app/actions/settings/smtp.ts não dispara nada. Depois de salvar, o \"esqueci a senha\" deixa de recusar com smtp_not_configured (lib/email/estado.ts:38-41). O GoTrue, porém, segue sem SMTP até alguém rodar o update.sh, e nenhuma tela avisa. O catálogo diz \"Sem ele não sai ... recuperação de senha\" (catalogo.ts:224), o que dá a entender que configurar resolve."
+          "texto": "Possível defeito, não reproduzido: na instalação de servidor único, salvar o SMTP em /admin/email não leva o servidor de e-mail ao serviço de login. sincronizar_smtp_do_gotrue só roda no install, no update.sh e em atualizar_supabase_single_server (hostgator-setup-kit/update.sh:72, _common.sh:454,759), e app/actions/settings/smtp.ts não dispara nada. Depois de salvar, o \"esqueci a senha\" deixa de recusar com smtp_not_configured (lib/email/state.ts:38-41). O GoTrue, porém, segue sem SMTP até alguém rodar o update.sh, e nenhuma tela avisa. O catálogo diz \"Sem ele não sai ... recuperação de senha\" (catalogo.ts:224), o que dá a entender que configurar resolve."
         },
         {
           "origem": "visual--admin-email.json",
@@ -2371,15 +2371,15 @@
         {
           "origem": "cetico--conversoes.json",
           "indice": 2,
-          "texto": "'Enviar vendas pelo canal da conversa' aparece sempre (page.tsx:340), mas só o adaptador do canal parceiro Zernio implementa reportConversion (lib/channels/conversao-pelo-canal.ts:80-82; lib/channels/adapters/zernio.ts). A chave também não faz nada quando já existe conexão direta (lib/conversions/envio.handler.ts:300-301). A tela não diz que número/provedor suporta nem mostra que a chave está sem efeito."
+          "texto": "'Enviar vendas pelo canal da conversa' aparece sempre (page.tsx:340), mas só o adaptador do canal parceiro Zernio implementa reportConversion (lib/channels/channel-conversion.ts:80-82; lib/channels/adapters/zernio.ts). A chave também não faz nada quando já existe conexão direta (lib/conversions/send.handler.ts:300-301). A tela não diz que número/provedor suporta nem mostra que a chave está sem efeito."
         }
       ],
       "anterior": null,
       "id": "D130",
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
-        "(lib/channels/conversao-pelo-canal.ts:80-82",
-        "(lib/conversions/envio.handler.ts:300-301",
+        "(lib/channels/channel-conversion.ts:80-82",
+        "(lib/conversions/send.handler.ts:300-301",
         "(page.tsx:340",
         "lib/channels/adapters/zernio.ts"
       ]
@@ -2407,14 +2407,14 @@
         {
           "origem": "cetico--conversoes.json",
           "indice": 4,
-          "texto": "A lista 'Conversões que não foram reportadas' corta nas 20 mais recentes (lib/conversions/estado-da-conexao.ts:85,95) sem aviso nem link para ver o resto. Pendências mais antigas somem da aba Configuração sem nenhum sinal."
+          "texto": "A lista 'Conversões que não foram reportadas' corta nas 20 mais recentes (lib/conversions/connection-state.ts:85,95) sem aviso nem link para ver o resto. Pendências mais antigas somem da aba Configuração sem nenhum sinal."
         }
       ],
       "anterior": null,
       "id": "D132",
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
-        "(lib/conversions/estado-da-conexao.ts:85,95"
+        "(lib/conversions/connection-state.ts:85,95"
       ]
     },
     {
@@ -2423,14 +2423,14 @@
         {
           "origem": "cetico--conversoes.json",
           "indice": 5,
-          "texto": "O Diagnóstico mostra nomes de variável de ambiente ao administrador leigo: 'GOOGLE_ADS_OAUTH_CLIENT_ID e GOOGLE_ADS_OAUTH_CLIENT_SECRET' (lib/conversions/historico.ts:275)."
+          "texto": "O Diagnóstico mostra nomes de variável de ambiente ao administrador leigo: 'GOOGLE_ADS_OAUTH_CLIENT_ID e GOOGLE_ADS_OAUTH_CLIENT_SECRET' (lib/conversions/history.ts:275)."
         }
       ],
       "anterior": null,
       "id": "D133",
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
-        "(lib/conversions/historico.ts:275"
+        "(lib/conversions/history.ts:275"
       ]
     },
     {
@@ -3221,7 +3221,7 @@
         {
           "origem": "cetico--marca.json",
           "indice": 2,
-          "texto": "O campo 'Nome de exibição' em branco mostra como placeholder o nome da instalação (_form.tsx:502, semAOrganizacao.name), mas o e-mail não sai com esse nome. Com o campo em branco, a automação não envia fromName (lib/automation/actions/send-email.ts:402). Pela Resend, o From sai só com o endereço, sem nome (lib/email/remetente.ts:33). Pelo SMTP, sai com o fromName da configuração (lib/email/smtp.ts:37). O placeholder promete um remetente que não acontece. Plausível: lido no código, não reproduzido."
+          "texto": "O campo 'Nome de exibição' em branco mostra como placeholder o nome da instalação (_form.tsx:502, semAOrganizacao.name), mas o e-mail não sai com esse nome. Com o campo em branco, a automação não envia fromName (lib/automation/actions/send-email.ts:402). Pela Resend, o From sai só com o endereço, sem nome (lib/email/sender.ts:33). Pelo SMTP, sai com o fromName da configuração (lib/email/smtp.ts:37). O placeholder promete um remetente que não acontece. Plausível: lido no código, não reproduzido."
         }
       ],
       "anterior": null,
@@ -3230,7 +3230,7 @@
       "referencias": [
         "(_form.tsx:502,",
         "(lib/automation/actions/send-email.ts:402",
-        "(lib/email/remetente.ts:33",
+        "(lib/email/sender.ts:33",
         "(lib/email/smtp.ts:37"
       ]
     },
@@ -3868,7 +3868,7 @@
         {
           "origem": "cetico--plano-e-cobranca.json",
           "indice": 1,
-          "texto": "Troca de plano no teste grátis promete o contrário do que acontece: o servidor aplica a troca NA HORA quando estado='trial' e trial_ate está no futuro (lib/billing/troca.ts:186, 370-376, 406-407). A tela não tem ramo de teste grátis (components/billing/SubscriptionActions.tsx:355-366) e mostra 'Ajuste proporcional estimado para hoje: R$ X' (sem cobrança no teste), 'Não foi possível calcular o proporcional... Nenhuma troca será realizada.' quando periodo_pago_desde é nulo (com o botão 'Confirmar troca' ainda ativo, e a troca é feita), ou 'O plano escolhido e seus limites passam a valer na próxima renovação' num downgrade que vale na hora. PLAUSÍVEL pelo código, não reproduzido em tela."
+          "texto": "Troca de plano no teste grátis promete o contrário do que acontece: o servidor aplica a troca NA HORA quando estado='trial' e trial_ate está no futuro (lib/billing/switch.ts:186, 370-376, 406-407). A tela não tem ramo de teste grátis (components/billing/SubscriptionActions.tsx:355-366) e mostra 'Ajuste proporcional estimado para hoje: R$ X' (sem cobrança no teste), 'Não foi possível calcular o proporcional... Nenhuma troca será realizada.' quando periodo_pago_desde é nulo (com o botão 'Confirmar troca' ainda ativo, e a troca é feita), ou 'O plano escolhido e seus limites passam a valer na próxima renovação' num downgrade que vale na hora. PLAUSÍVEL pelo código, não reproduzido em tela."
         }
       ],
       "anterior": null,
@@ -3876,7 +3876,7 @@
       "conferencia": "hipotese do revisor; precisa conferir causa e reproduzir",
       "referencias": [
         "(components/billing/SubscriptionActions.tsx:355-366",
-        "(lib/billing/troca.ts:186,"
+        "(lib/billing/switch.ts:186,"
       ]
     },
     {
@@ -3885,7 +3885,7 @@
         {
           "origem": "cetico--plano-e-cobranca.json",
           "indice": 2,
-          "texto": "'Números conectados' conta mais do que números conectados: lerUsoDaOrganizacao conta todo channel_sessions não arquivado, exceto wacalls (lib/billing/uso.ts:39-44). Entram aí as contas de Instagram/Facebook (zernio_social, lib/channels/capabilities.ts:170-176) e números desconectados mas não excluídos. O rótulo do painel (components/billing/SubscriptionDashboard.tsx:64) e o da troca (AcoesDaAssinatura.tsx:348) dizem 'Números conectados', e um leigo não entende por que está 'no limite' com um número desligado ou com um Instagram."
+          "texto": "'Números conectados' conta mais do que números conectados: lerUsoDaOrganizacao conta todo channel_sessions não arquivado, exceto wacalls (lib/billing/usage.ts:39-44). Entram aí as contas de Instagram/Facebook (zernio_social, lib/channels/capabilities.ts:170-176) e números desconectados mas não excluídos. O rótulo do painel (components/billing/SubscriptionDashboard.tsx:64) e o da troca (AcoesDaAssinatura.tsx:348) dizem 'Números conectados', e um leigo não entende por que está 'no limite' com um número desligado ou com um Instagram."
         }
       ],
       "anterior": null,
@@ -3894,7 +3894,7 @@
       "referencias": [
         "(AcoesDaAssinatura.tsx:348",
         "(components/billing/SubscriptionDashboard.tsx:64",
-        "(lib/billing/uso.ts:39-44",
+        "(lib/billing/usage.ts:39-44",
         "lib/channels/capabilities.ts:170-176"
       ]
     },
@@ -4880,14 +4880,14 @@
       "id": "V018",
       "modulo": "conversoes",
       "origem_indice": 69,
-      "resumo": "lib/conversions/estado-da-conexao.ts:160: a mensagem de 'venda sem valor' é uma só para as duas plataformas.",
+      "resumo": "lib/conversions/connection-state.ts:160: a mensagem de 'venda sem valor' é uma só para as duas plataformas.",
       "conferencia": "observacao visual relatada; sem reproducao independente",
       "relatos": [
         {
           "modulo": "conversoes",
           "origem": "visual--conversoes.json",
           "indice": 0,
-          "texto": "lib/conversions/estado-da-conexao.ts:160: a mensagem de 'venda sem valor' é uma só para as duas plataformas. Ela termina com 'No Google, você também pode escolher enviar a venda sem valor...' e aparece também em linhas com origem Meta Ads, onde a frase não se aplica.",
+          "texto": "lib/conversions/connection-state.ts:160: a mensagem de 'venda sem valor' é uma só para as duas plataformas. Ela termina com 'No Google, você também pode escolher enviar a venda sem valor...' e aparece também em linhas com origem Meta Ads, onde a frase não se aplica.",
           "conferencia": "observacao_visual_relata_pelo_revisor; pendente de triagem/reproducao"
         }
       ]

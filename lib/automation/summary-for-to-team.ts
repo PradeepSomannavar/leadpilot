@@ -2,7 +2,7 @@
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { firstName } from "@/lib/escalation/texto-do-aviso";
-import { contactName } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/contact-label";
 import {
   LEAD_TEXT_CAPS,
   sanitizeLeadText,

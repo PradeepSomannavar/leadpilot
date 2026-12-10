@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({ base: null as string | null, chave: ["sk", "test", "51HregistroDeTeste00"].join("_") as string | null }));
-vi.mock("@/lib/billing/configuracao", () => ({ providerKey: async () => h.chave }));
-vi.mock("@/lib/billing/providers/base-de-teste", () => ({ billingTestBase: () => h.base }));
+vi.mock("@/lib/billing/settings", () => ({ providerKey: async () => h.chave }));
+vi.mock("@/lib/billing/providers/test-base", () => ({ billingTestBase: () => h.base }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_APP_URL: "https://crm.example.com" } }));
 
 import { adapter, providerMode } from "./index";

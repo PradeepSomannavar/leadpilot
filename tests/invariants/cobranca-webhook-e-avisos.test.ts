@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { BILLING_PROVIDERS } from "@/lib/billing/vocabulario";
+import { BILLING_PROVIDERS } from "@/lib/billing/vocabulary";
 
 import { countAs, sql } from "./gov-helpers";
 import { createOrganization, createUsers, errorFrom, number, uuid, value, link } from "./cobranca-helpers";

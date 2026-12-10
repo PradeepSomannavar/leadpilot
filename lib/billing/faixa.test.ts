@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { remainingTrialDays, billingBand, bannerPhrase } from "./faixa";
+import { remainingTrialDays, billingBand, bannerPhrase } from "./banner";
 
 const NOW = new Date("2026-10-01T12:00:00Z");
 const inLocal = (hours: number) => new Date(NOW.getTime() + hours * 3_600_000).toISOString();

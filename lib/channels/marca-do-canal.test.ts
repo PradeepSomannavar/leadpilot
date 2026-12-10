@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { FLOORS, contrastRatio } from "@/lib/branding/contrast";
-import { channelBranding, accessibleChannelLabel } from "@/lib/channels/marca-do-canal";
+import { channelBranding, accessibleChannelLabel } from "@/lib/channels/channel-branding";
 import { channelBrand } from "@/lib/channels/presentation";
 
 const CSS = fs.readFileSync(path.join(process.cwd(), "app/globals.css"), "utf8");

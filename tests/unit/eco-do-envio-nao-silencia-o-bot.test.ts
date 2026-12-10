@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
 import { dispatchWahaEvent, type WahaEnvelope, type WahaPayload } from "@/lib/waha/ingest";
-import { SILENCE_DURATION_MS } from "@/lib/escalation/atendimento-manual";
+import { SILENCE_DURATION_MS } from "@/lib/escalation/customer-service-manual";
 
 interface Row {
   id: string;

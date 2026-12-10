@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 
-import { uploadHeaderImage } from "@/lib/channels/templates-midia";
+import { uploadHeaderImage } from "@/lib/channels/templates-media";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 
 /**

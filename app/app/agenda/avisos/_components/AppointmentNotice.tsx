@@ -35,7 +35,7 @@ import {
   type AppointmentDeliveryStatus,
 } from "@/lib/calendar/appointment-notice-vocabulary";
 import { ApiError } from "@/lib/api/types";
-import { normalizeNoticePhone, validNoticePhone } from "@/lib/escalation/estado-do-aviso";
+import { normalizeNoticePhone, validNoticePhone } from "@/lib/escalation/notice-state";
 import { NOTICE_ERROR_PHRASE } from "@/lib/escalation/vocabulario-do-aviso";
 import { CheckCircle, PaperPlaneTilt, WarningOctagon } from "@/lib/ui/icons";
 

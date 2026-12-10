@@ -9,7 +9,7 @@ import {
   addressFromCep,
   type AddressField,
   type ContactAddress,
-} from "@/lib/contacts/endereco-por-cep";
+} from "@/lib/contacts/address-by-cep";
 
 interface Props {
   idPrefix: string;

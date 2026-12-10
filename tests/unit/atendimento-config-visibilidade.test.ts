@@ -6,7 +6,7 @@ import {
   mergeCustomerServiceSettings,
   routingConfigSchema,
 } from "@/lib/schemas/routing";
-import { MAX_RETURN_DEADLINE_MINUTES, MIN_DEADLINE_MINUTES } from "@/lib/escalation/devolucao-automatica";
+import { MAX_RETURN_DEADLINE_MINUTES, MIN_DEADLINE_MINUTES } from "@/lib/escalation/automatic-return";
 import { DEFAULT_VISIBILITY_MODE, type VisibilityMode } from "@/lib/auth/types";
 
 function nextSettings(

@@ -8,7 +8,7 @@ import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import { NOTICE_ERROR_PHRASE } from "@/lib/escalation/vocabulario-do-aviso";
 import type { ScreenDelivery } from "@/lib/escalation/tela-do-aviso";
-import type { NoticeLoop } from "@/lib/escalation/laco-do-aviso";
+import type { NoticeLoop } from "@/lib/escalation/notice-loop";
 import { ArrowSquareOut } from "@/lib/ui/icons";
 
 /** Plain-language label for each delivery status. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readWhatsAppTransport } from "@/lib/channels/transporte";
+import { readWhatsAppTransport } from "@/lib/channels/transport";
 
 describe("o transporte de WhatsApp da instalação", () => {
   it("ambiente vazio não inventa nada", () => {

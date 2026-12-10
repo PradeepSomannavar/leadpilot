@@ -6,7 +6,7 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { CHANNEL_SESSION_REF_COLUMNS, getAdapter, resolveSessionRef, carriesMessages, type ChannelProvider, type ChannelSessionRef } from "@/lib/channels";
-import { lastReceivedAddress } from "@/lib/channels/endereco-da-ultima-recebida";
+import { lastReceivedAddress } from "@/lib/channels/latest-inbound-address";
 import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 

@@ -19,7 +19,7 @@ vi.mock("@/lib/audit", () => ({
     auditorias.push(entry);
   }),
 }));
-vi.mock("@/lib/email/roteador", () => ({
+vi.mock("@/lib/email/router", () => ({
   sendEmail: vi.fn(async (email: Sent) => {
     sent.push(email);
     return { ok: true, id: "m1" };

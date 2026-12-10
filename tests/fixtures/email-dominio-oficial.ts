@@ -1,5 +1,5 @@
-import type { OfficialResendAccountDomain } from "@/lib/email/resend-da-organizacao";
-import type { DnsResponses } from "@/lib/email/dominio-de-envio";
+import type { OfficialResendAccountDomain } from "@/lib/email/organization-resend";
+import type { DnsResponses } from "@/lib/email/sending-domain";
 
 export const DOMAIN = "lojadaana.com";
 export const SPF = "v=spf1 include:amazonses.com ~all";

@@ -5,7 +5,7 @@ import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { runFollowupTick, createSupabaseAdminClient } from "@/lib/followup/engine";
 import { sendPendingFixedText } from "@/lib/followup/enviar-texto-fixo";
-import { forgetSnapshot } from "@/lib/cron/piso-ocioso";
+import { forgetSnapshot } from "@/lib/cron/floor-idle";
 
 vi.mock("@/lib/env", () => ({ env: { INTERNAL_SECRET: "dev-secret", INTERNAL_CRON_SECRET: "" } }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));

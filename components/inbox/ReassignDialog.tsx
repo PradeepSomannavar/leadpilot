@@ -27,7 +27,7 @@ import { useContinueFromAnotherNumber } from "@/hooks/inbox/useContinueByOtherNu
 import { type ContactConversation, useContactConversations } from "@/hooks/inbox/useContactConversations";
 import { useTransferPreview } from "@/hooks/inbox/useTransferPreview";
 import { useTransferConversation } from "@/hooks/inbox/useTransferConversation";
-import { channelName } from "@/lib/channels/estado";
+import { channelName } from "@/lib/channels/state";
 import { contactOtherNumbers } from "@/lib/inbox/outros-numeros";
 import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 

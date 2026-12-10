@@ -66,7 +66,7 @@ describe("the option has a screen and has a writing path", () => {
   });
 
   it("new branch reads option before writing", () => {
-    const rule = read("lib/contacts/proposta-de-dado.ts");
+    const rule = read("lib/contacts/data-proposal.ts");
     expect(rule).toContain("readPhoneFromEmptyRecord");
 
     expect(rule).toContain("recordAppliedPhoneOnTimeline");

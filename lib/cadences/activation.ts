@@ -1,6 +1,6 @@
 import { allSteps } from "./tree";
 import { cadenceConfigSchema } from "./schemas";
-import type { Cadence } from "./tipos";
+import type { Cadence } from "./types";
 
 export function activationIssues(c: Pick<Cadence, "configuracao" | "passos">, t: (text: string) => string = (text) => text): string[] {
   const out: string[] = [];

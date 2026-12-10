@@ -1,7 +1,7 @@
 // lib/proposals/aviso-no-whatsapp.test.ts
 import { describe, expect, it, vi } from "vitest";
 
-import type { NoticeContextData } from "@/lib/escalation/membros-do-aviso";
+import type { NoticeContextData } from "@/lib/escalation/notice-members";
 
 import { proposalNoticeApplies, buildProposalNotice, type ProposalNoticeDeps } from "./aviso-no-whatsapp";
 

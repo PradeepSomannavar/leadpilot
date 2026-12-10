@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { args, fakeDb, filters, operation, type FakeDb, type Chain, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
 
-import type { BillingAdapter, Status } from "@/lib/billing/providers/contrato";
+import type { BillingAdapter, Status } from "@/lib/billing/providers/contract";
 
 const h = vi.hoisted(() => ({ audit: vi.fn(), invalidateOrganization: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
@@ -13,11 +13,11 @@ vi.mock("@/lib/billing/providers", () => ({
   },
 }));
 vi.mock("@/lib/billing/emails", () => ({ sendNoticeToAdmins: vi.fn() }));
-vi.mock("@/lib/billing/configuracao", () => ({ gracePeriodDays: async () => 7 }));
+vi.mock("@/lib/billing/settings", () => ({ gracePeriodDays: async () => 7 }));
 
-import { ProviderError } from "@/lib/billing/providers/contrato";
+import { ProviderError } from "@/lib/billing/providers/contract";
 
-import { synchronize, type BillingDependencies } from "./sincronizar";
+import { synchronize, type BillingDependencies } from "./sync";
 
 const ORG = "bbbbbbbb-0000-4000-8000-000000000001";
 const NOW = new Date("2026-10-10T12:00:00Z");

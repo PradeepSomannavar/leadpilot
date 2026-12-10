@@ -10,7 +10,7 @@ const database = vi.hoisted(() => ({
 
 vi.mock("@sentry/nextjs", () => ({ captureMessage: vi.fn() }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
-vi.mock("@/lib/email/roteador", () => ({
+vi.mock("@/lib/email/router", () => ({
   sendEmail: vi.fn(async () => ({ ok: true, id: "m1" })),
 }));
 
@@ -66,7 +66,7 @@ vi.mock("@/lib/supabase/admin", () => {
 });
 
 import { COUNTRY_PROFILES, countryProfile, type CountryProfile } from "@/lib/legal/perfil-do-pais";
-import { sendEmail } from "@/lib/email/roteador";
+import { sendEmail } from "@/lib/email/router";
 import { sendExportEmail } from "@/lib/lgpd/email-delivery";
 import { collectExportData, type ExportPayload } from "@/lib/lgpd/export-collector";
 import { LgpdExportPdf } from "@/lib/lgpd/pdf-renderer";

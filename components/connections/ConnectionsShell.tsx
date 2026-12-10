@@ -14,7 +14,7 @@ import { TemplatesClient } from "./TemplatesClient";
 import { PartnerTemplatesClient } from "./TemplatesPartnerClient";
 import { TelephonyClient } from "./TelephonyClient";
 import { useT } from "@/hooks/i18n/useT";
-import { templateRoute } from "@/lib/channels/templates-fonte";
+import { templateRoute } from "@/lib/channels/templates-source";
 
 export function ConnectionsShell({
   wahaConfigured,

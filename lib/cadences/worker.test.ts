@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { replySubject, evaluateBranch, type EnrollmentRow } from "./worker";
-import type { Step } from "./tipos";
+import type { Step } from "./types";
 
 function enrollment(over: Partial<EnrollmentRow> = {}): EnrollmentRow {
   return {

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { readAttribution } from "@/lib/conversions/leitura-da-atribuicao";
+import { readAttribution } from "@/lib/conversions/attribution-read";
 
 import {
   matchClickRef,

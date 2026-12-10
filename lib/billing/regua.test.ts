@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { decideDunning, type DunningSubscription, type DunningOrganization } from "./regua";
+import { decideDunning, type DunningSubscription, type DunningOrganization } from "./dunning";
 
 const NOW = new Date("2026-10-10T12:00:00Z");
 const TIME = 3_600_000;

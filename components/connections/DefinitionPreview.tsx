@@ -1,7 +1,7 @@
 "use client";
 import Image from "next/image";
 
-import { countVariables, type DefinitionButton } from "@/lib/channels/template-conteudo";
+import { countVariables, type DefinitionButton } from "@/lib/channels/template-content";
 import { ArrowBendUpLeft, ArrowSquareOut, Checks, Phone } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
 

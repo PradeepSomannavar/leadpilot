@@ -4,8 +4,8 @@ import {
   readTestNumbers,
   canNumberTest,
 } from "./pre-go-live";
-import { isInternalContact } from "@/lib/contacts/tags-internas";
-import { isTeamContact } from "@/lib/contacts/tags-da-equipe";
+import { isInternalContact } from "@/lib/contacts/internal-tags";
+import { isTeamContact } from "@/lib/contacts/team-tags";
 import { isOperating } from "@/lib/organization/operante";
 import { organizationTeamTags, organizationInternalTags } from "@/lib/schemas/settings";
 

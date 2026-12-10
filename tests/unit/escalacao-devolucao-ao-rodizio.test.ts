@@ -15,7 +15,7 @@ import {
   recordRoundRobinReturn,
   selectRoundRobinCandidates,
   type ConversationDeliveredToRoundRobin,
-} from "@/lib/escalation/devolucao-ao-rodizio";
+} from "@/lib/escalation/return-on-round-robin";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const PERSON = "11111111-1111-4111-8111-111111111111";

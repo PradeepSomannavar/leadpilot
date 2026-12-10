@@ -398,8 +398,8 @@ describe("CERCA — whoever writes a bond, role or state of organization invalid
       expect.arrayContaining([
         "app/api/v1/admin/tenants/[id]/reactivate/route.ts",
         "app/api/v1/admin/tenants/[id]/suspend/route.ts",
-        "lib/billing/dono.ts",
-        "lib/billing/sincronizar.ts",
+        "lib/billing/owner.ts",
+        "lib/billing/sync.ts",
       ]),
     );
     expect(problematicos).toEqual([]);

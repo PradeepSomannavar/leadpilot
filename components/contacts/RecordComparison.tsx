@@ -5,7 +5,7 @@ import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
-import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/contact-label";
 import { normalizeLink, TIPOS_DE_LINK } from "@/lib/leads/links-de-contato";
 import { PHONE_ADDRESS_BOOK_SOURCE } from "@/lib/leads/origem-do-contato";
 import { useCompareRecords, type RecordForComparison } from "@/hooks/contacts/useCompareRecords";

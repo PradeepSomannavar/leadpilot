@@ -7,7 +7,7 @@ import {
   CatalogPresentationSnapshotConflictError,
   CatalogPresentationSnapshotInvalidError,
   resolveAndSnapshotCatalogPresentation,
-} from "@/lib/catalog/snapshot-de-apresentacao";
+} from "@/lib/catalog/presentation-snapshot";
 
 const ORG = "aaaaaaaa-0000-4000-8000-000000000001";
 const CONTACT = "eeeeeeee-0000-4000-8000-000000000001";

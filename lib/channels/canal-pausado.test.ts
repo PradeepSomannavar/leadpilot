@@ -7,7 +7,7 @@ import {
   PAUSE_NOTICE_TITLE,
   type EvaluatedChannel,
   type OpenPauseItem,
-} from "./canal-pausado";
+} from "./paused-channel";
 
 const NOW = new Date("2026-10-07T15:42:00.000Z");
 const CONTEXT = { autor: "Ana Silva", agora: NOW };

@@ -4,12 +4,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { audit } from "@/lib/audit";
 import {
   WAHA_SESSION_NAME_LIMIT, sessionNameFitsWaha, newSessionName, canRenameWahaSession,
-} from "@/lib/channels/nome-da-sessao";
-import { readKeepHistory } from "@/lib/channels/acervo-do-historico";
+} from "@/lib/channels/session-name";
+import { readKeepHistory } from "@/lib/channels/history-archive";
 import type { WahaClient } from "@/lib/waha/client";
 import { WahaSessionError } from "@/lib/waha/client";
 import { syncGroupReception } from "@/lib/groups/sincronizar-filtro";
-import { readExceededLimit } from "@/lib/billing/limites";
+import { readExceededLimit } from "@/lib/billing/limits";
 
 const channelSchema = z.object({
   id: z.string().uuid(), organization_id: z.string().uuid(), waha_session_name: z.string(),

@@ -6,7 +6,7 @@ import {
   campaignBubbles,
   sendInBubbles,
   pauseBetweenBubbles,
-} from "@/lib/campaigns/baloes";
+} from "@/lib/campaigns/bubbles";
 import { editCampaignSchema } from "@/lib/campaigns/schemas";
 import type { Message } from "@/lib/types/messaging";
 

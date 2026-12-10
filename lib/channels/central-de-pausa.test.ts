@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { PAUSED_CHANNEL_KIND } from "./canal-pausado";
-import { closeArchivedChannelPauseNotice, synchronizePauseNotice } from "./central-de-pausa";
+import { PAUSED_CHANNEL_KIND } from "./paused-channel";
+import { closeArchivedChannelPauseNotice, synchronizePauseNotice } from "./pause-center";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CHANNEL = "22222222-2222-4222-8222-222222222222";

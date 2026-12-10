@@ -18,7 +18,7 @@
 -- com a régua da 0809 e, havendo vaga, já TOMA a vaga (status `STARTING`) sob a
 -- mesma trava: conferir e tomar são um passo só.
 -- Sem vaga: PT402 `limite_do_plano:canais:<teto>`, o contrato que
--- `lib/billing/limites.ts` traduz para 409 `plan_limit_reached`.
+-- `lib/billing/limits.ts` traduz para 409 `plan_limit_reached`.
 --
 -- O que NÃO muda: número pareado (`FAILED` inclusive) e conexão em curso não
 -- passam pela conferência — reconectar um número que já é da empresa nunca é

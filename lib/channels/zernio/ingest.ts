@@ -1,34 +1,34 @@
 import type { SocialMessage } from "../social/parser";
-import { isConversationChannel } from "@/lib/channels/canais-de-conversa";
+import { isConversationChannel } from "@/lib/channels/conversation-channels";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
 import { audit } from "@/lib/audit";
 import { locationBody } from "@/lib/messaging/localizacao";
-import { findContactByPhone } from "@/lib/channels/contato-por-telefone";
+import { findContactByPhone } from "@/lib/channels/contact-by-phone";
 import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
-import { markConversationWithMessage } from "@/lib/channels/marcar-conversa";
-import { emitPhoneAcquired } from "@/lib/contacts/telefone-ganho";
+import { markConversationWithMessage } from "@/lib/channels/mark-conversation";
+import { emitPhoneAcquired } from "@/lib/contacts/phone-win";
 
-import { extractMetaAttribution } from "@/lib/channels/atribuicao-de-anuncio-oficial";
+import { extractMetaAttribution } from "@/lib/channels/official-ad-attribution";
 import { stampContactAttribution, adMetadata } from "@/lib/leads/atribuicao-de-anuncio";
 import { messageCtwaAnchor } from "@/lib/leads/prova-meta-lead-submitted";
 import {
   pauseAiForManualCustomerService,
   type PauseFailure,
   type UnsavedPauseReason,
-} from "@/lib/escalation/atendimento-manual";
+} from "@/lib/escalation/customer-service-manual";
 import {
   broadcastEcho,
   linkEchoToRecipient,
   echoMetadata,
   type BroadcastEcho,
-} from "@/lib/campaigns/transmissao";
+} from "@/lib/campaigns/broadcast";
 import { consumeSupportReplyOnWhatsApp } from "@/lib/escalation/resposta-whatsapp-ao-caso";
 
-import { applyPostInboundEffects } from "../pos-entrada";
+import { applyPostInboundEffects } from "../post-entry";
 
-import { completeLocation, requestPinRefetch, pinHasNoCoordinates } from "./localizacao";
+import { completeLocation, requestPinRefetch, pinHasNoCoordinates } from "./location";
 import { parseZernioInbound, type ZernioIdentity, type ZernioInboundMessage } from "./webhook";
 
 export interface ZernioIngestResult {

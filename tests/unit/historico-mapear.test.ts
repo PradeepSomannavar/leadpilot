@@ -4,7 +4,7 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
 import fixture from "@/lib/waha/__fixtures__/acervo-noweb-2026.7.2.json";
 import { inboundExternalId, outboundExternalId, type WahaPayload } from "@/lib/waha/ingest";
-import { externalIdCandidates, chatIdentity, mapArchivedMessage } from "@/lib/channels/history/mapear";
+import { externalIdCandidates, chatIdentity, mapArchivedMessage } from "@/lib/channels/history/map";
 
 const ctx = { orgId: "org-1", sessionId: "sess-1", contactId: "ct-1", conversationId: "cv-1" };
 const msgs = fixture.messages as unknown as Record<string, WahaPayload[]>;

@@ -9,7 +9,7 @@ import {
   DEFAULT_BATCH,
   type PruneResult,
   pruneWebhookArchive,
-} from "@/lib/channels/retencao-do-arquivo";
+} from "@/lib/channels/file-retention";
 import { pruneLeadCaptureHistory } from "@/lib/webhooks/retencao-da-captacao";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";

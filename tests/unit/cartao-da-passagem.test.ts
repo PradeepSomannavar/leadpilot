@@ -4,8 +4,8 @@ import {
   buildHandoffCards,
   type ConversationHandoff,
   type Viewer,
-} from "@/lib/escalation/cartao-da-passagem";
-import { buildHandoffBriefing } from "@/lib/escalation/briefing-da-passagem";
+} from "@/lib/escalation/handoff-card";
+import { buildHandoffBriefing } from "@/lib/escalation/handoff-briefing";
 import {
   FRASE_DO_MOTIVO,
   NOTICE_REASON_PHRASE,

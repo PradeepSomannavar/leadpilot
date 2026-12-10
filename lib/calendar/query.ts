@@ -3,7 +3,7 @@ import { queryService, readService, type ServiceAvailability } from "./services/
 import { readReminderBodies } from "./reminders";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { contactName, type NameableContact } from "@/lib/contacts/rotulo-do-contato";
+import { contactName, type NameableContact } from "@/lib/contacts/contact-label";
 
 import { localDayISO, instantFor } from "./time-zone";
 import { availableSlots, type DateException, type Slot } from "./available-slots";

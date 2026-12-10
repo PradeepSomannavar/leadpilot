@@ -17,7 +17,7 @@ import { classifyLeadInitially, type InitialClassificationResult } from "@/lib/l
 import type { CreateLeadInput } from "@/lib/schemas";
 import { mapInboundPayload, extractInboundAttribution, verifyInboundSignature, type FieldMap } from "@/lib/webhooks/inbound";
 import { INBOUND_SIGNATURE_HEADER } from "@/lib/webhooks/assinatura";
-import { findContactByPhoneWithName } from "@/lib/channels/contato-por-telefone";
+import { findContactByPhoneWithName } from "@/lib/channels/contact-by-phone";
 import {
   buildContactConsentGrant,
   buildContactConsentDenial,

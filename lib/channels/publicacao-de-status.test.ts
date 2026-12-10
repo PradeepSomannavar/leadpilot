@@ -8,7 +8,7 @@ vi.mock("@/lib/waha/client", () => ({
 
 import { fakeDb, type Row } from "@/tests/helpers/banco-falso-do-status";
 
-import { readAudience, publishWhatsAppStatus } from "./publicacao-de-status";
+import { readAudience, publishWhatsAppStatus } from "./status-publication";
 import { getAdapter } from "./index";
 import type { PublishStatusInput } from "./types";
 

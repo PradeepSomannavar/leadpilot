@@ -542,16 +542,16 @@ connected, and proves routing through the event account.
 |---|------|-------------|-----------|
 | J58.1 | Installation with the key, company without connection | the one-click button, with the choice “already use the WhatsApp Business app” / “new number”; own key field only on request | **SCREEN PASS (location, 2026-10-21)** — `evidence/official-number-one-click/01-one-click-button.png` |
 | J58.2 | Click, complete with the provider and return | «Connected» with the number; “automatically configured” webhook; the session points to the installation key (no copy of it); A subscription to the provider, at the entrance to the installation, filtered to the profiles of the two companies; the profile ends with the beginning of the organization's ID (and has the facility's brand at the front, when there is its own brand) | **PASS through screen (local, 2026-10-21)** — same spec; the second capture of the spec (the screen already connected) is re-recorded in the next local round |
-| J58.3 | Message from each account, signed with the installation webhook secret | falls into HER organization and no other; nobody's account → 200 without recording; wrong secret → 401 | **PASS (local, 2026-10-21)** — same spec; **PASS (unit)** — `app/api/v1/webhooks/canal-da-instalacao/route.test.ts`, `lib/channels/entrada-da-instalacao.test.ts` |
+| J58.3 | Message from each account, signed with the installation webhook secret | falls into HER organization and no other; nobody's account → 200 without recording; wrong secret → 401 | **PASS (local, 2026-10-21)** — same spec; **PASS (unit)** — `app/api/v1/webhooks/canal-da-instalacao/route.test.ts`, `lib/channels/installation-entry.test.ts` |
 | J58.4 | Delete the connection | disconnects the account number from the installation; the signature is NOT deleted — the filter remains only with the other company, which continues to receive | **PASS (local, 2026-10-21)** — same spec; **PASS (unit)** — `lib/channels/connect-credencial-e-webhook.test.ts` |
-| J58.5 | Return forged, expired, from another organization, or account outside the profile | nothing is recorded | **PASS (unit)** — `lib/channels/conexao-um-clique.test.ts`, `tests/unit/parceiro-volta-da-conexao.test.ts` |
-| J58.6 | Plan without number vacancy | refusal BEFORE opening the Meta page (the number is not included on the installation invoice for CRM to refuse at the end) | **PASS (unit)** — `lib/channels/conexao-um-clique.test.ts` |
-| J58.7 | More than 50 companies connected by one click | the installation webhook is UNfiltered (the provider accepts a maximum of 50 profiles), instead of refusing the new connection; the input discards with 200 the event that is not from an active connection | **PASS (unit)** — `lib/channels/zernio/webhook-da-instalacao.test.ts` |
+| J58.5 | Return forged, expired, from another organization, or account outside the profile | nothing is recorded | **PASS (unit)** — `lib/channels/one-click-connection.test.ts`, `tests/unit/parceiro-volta-da-conexao.test.ts` |
+| J58.6 | Plan without number vacancy | refusal BEFORE opening the Meta page (the number is not included on the installation invoice for CRM to refuse at the end) | **PASS (unit)** — `lib/channels/one-click-connection.test.ts` |
+| J58.7 | More than 50 companies connected by one click | the installation webhook is UNfiltered (the provider accepts a maximum of 50 profiles), instead of refusing the new connection; the input discards with 200 the event that is not from an active connection | **PASS (unit)** — `lib/channels/zernio/installation-webhook.test.ts` |
 | J58.8 | The connected number SENDS but does not RECEIVE (the provider's probe shows `inboundWebhookSubscribed: false`) | the status follows `WORKING` (sending is not blocked); the card in Connections changes “Connected” to “Attention” and says “Meta informs you that this number does not receive messages”; the Center opens a critical warning with the name of the connection, in the organization's language, which closes itself when the probe comes back clean | **PASS (unit)** — `tests/unit/numero-de-pe-com-defeito.test.ts`, `tests/unit/vigia-grava-o-defeito-do-numero.test.ts` (the cron route), `components/connections/NumberIssue.test.tsx`. Probe that does not inform the field (`null`, key missing, body unreadable) does not open or close, defect. **NOT proven by screen** |
 | J58.9 | The number with restricted sending by the platform (`messagingRestriction` 131042 payment, 131031 blocked account, 368 policy) | the same “Attention” stamp with the code; the warning tells you why and where to resolve it, and it closes by itself when a message is delivered again | **PASS (unit)** — same files. **NOT proven by screen** |
 | J58.10 | The provider asks for calm sending (429 with `Retry-After`, or 131056 with `platformError.code`) | the message from the person or agent does not fail: it remains `queued`, it comes out again IN THE SAME bubble after the requested wait (30 s to 5 min), in the order of the conversation and only once; after 4 attempts, `failed` with the reason. The campaign or automation one follows `failed`, which is what her loop reads | **PASS (unit)** — `tests/unit/envio-desacelerado-sai-de-novo.test.ts`, `tests/unit/envio-desacelerado-nao-e-falha.test.ts`. **NOT proven by screen** |
 | J58.11 | New message arriving via webhook (via connection or installation) | the route responds 200 `accepted` without waiting for ingestion (with ingestion taking 2 s, the response comes out in < 500 ms); the message comes in soon after, just once. Without the webhook file saved and marked, 503 + `Retry-After` — never 200 | **PASS (unit)** — `tests/unit/webhook-responde-antes-de-processar.test.ts`, `tests/unit/contrato-do-webhook-zernio.test.ts` |
-| J58.12 | The server restarts between 200 and the end of ingestion | cron `webhook-replay` (behind the idle floor, whose signal sees the line accepted) reprocesses the line ONCE, for the same ingestion, without duplication, and resumes the effects of the recorded message that stopped in the middle (no second round or no further reading); bank error leaves the line pending; at the maximum number of attempts or after 6 hours, `dead` and ONE warning in the Central that tells you to check the provider's panel, with the request to leave recorded beforehand; after 6 hours with the message in the CRM and without the dispatch request, the effects run without waking up the AI and the unanswered message warning opens | **PASS (unit)** — `tests/unit/webhook-responde-antes-de-processar.test.ts`, `tests/unit/channel-ingest-zernio.test.ts`, `lib/cron/piso-ocioso.test.ts` |
+| J58.12 | The server restarts between 200 and the end of ingestion | cron `webhook-replay` (behind the idle floor, whose signal sees the line accepted) reprocesses the line ONCE, for the same ingestion, without duplication, and resumes the effects of the recorded message that stopped in the middle (no second round or no further reading); bank error leaves the line pending; at the maximum number of attempts or after 6 hours, `dead` and ONE warning in the Central that tells you to check the provider's panel, with the request to leave recorded beforehand; after 6 hours with the message in the CRM and without the dispatch request, the effects run without waking up the AI and the unanswered message warning opens | **PASS (unit)** — `tests/unit/webhook-responde-antes-de-processar.test.ts`, `tests/unit/channel-ingest-zernio.test.ts`, `lib/cron/floor-idle.test.ts` |
 
 Not proven by the screen: the real window of Meta (QR of coexistence, number code) — only
 with a real number, and it is the manual test that completes this journey.
@@ -563,7 +563,7 @@ Contexto: issue #1330, slice 4. Official issue only accepts free text within
 the text campaign on an official number failed with each send. Now, in the number
 official, the form offers the approved models of THAT number
 (`GET /api/v1/campaigns/modelos`), the map from which each variable comes
-(`lib/campaigns/modelo.ts`) and the preview (`components/channels/TemplatePreview.tsx`,
+(`lib/campaigns/template.ts`) and the preview (`components/channels/TemplatePreview.tsx`,
 the same as in inbox). Migration 0710.
 
 Spec: `tests/e2e/campanha-com-modelo-aprovado.spec.ts`, at `SPECS_PARTE_5`. The
@@ -573,7 +573,7 @@ without it — the command is in the spec header.
 
 Fast shipping (migration 0711, 2026-10-16): `campaigns.velocidade` (`gradual` |
 `rapida`, only with model). In the quick, the cron round sends a burst
-(`lib/campaigns/rajada.ts`: 6 starts per second, 4 in flight, up to 38 s per
+(`lib/campaigns/burst.ts`: 6 starts per second, 4 in flight, up to 38 s per
 round) instead of one message per round; the 429 from the provider and the 130429 from the
 platform returns the person to the queue instead of skipping it.
 
@@ -583,7 +583,7 @@ platform returns the person to the queue instead of skipping it.
 | J52.2 | Tell the public with a contact whose name is only phone | 1 can receive; the other is left out with «There is missing data that the message uses» | **PASS through the screen** — `evidence/campaign-with-approved-template/02-publico-with-who-stays-of-outside.png` |
 | J52.3 | Save and prepare | the campaign records `message_mode = template` and the map; the recipient stores the values in `variables.modelo` and the filled text in `rendered_body` (what the agent reads) | **PASS screen + bank** — `evidence/campaign-with-approved-template/03-draft-details.png`, `evidence/campaign-with-approved-template/04-list-prepared.png` |
 | J52.4 | Submit test (with provider double) | the provider receives name, language, `templateParams` in contract order and `headerMedia`; the conversation saves the model with the filled text | **PASS screen, location** — `evidence/campaign-with-approved-template/05-test-sent.png`; in CI jumps (without stunt double) |
-| J52.5 | Platform failed to send | from the person (131050, 131049, 131026) moves on to the next with the reason in a sentence; of the entire shipment (132015, 131048, 131042…) pauses the campaign with the reason | **PASS (unit)** — `lib/channels/erro-da-plataforma.test.ts`; round **NOT MEASURE** across the screen |
+| J52.5 | Platform failed to send | from the person (131050, 131049, 131026) moves on to the next with the reason in a sentence; of the entire shipment (132015, 131048, 131042…) pauses the campaign with the reason | **PASS (unit)** — `lib/channels/platform-error.test.ts`; round **NOT MEASURE** across the screen |
 | J52.6 | Delivery and reading by direct official | the ack trigger reads `delivered_at`/`read_at` and the recipient becomes delivered/read | **PASS (bank)** — from #2937: `tests/invariants/ack-da-api-oficial-alcanca-o-destinatario.test.ts` |
 | J52.7 | Choose “Fast” at the pace of a campaign from the official number (migration 0711) | the campaign that already existed comes «Gradual»; «Quick» writes `velocidade = rapida`, adds the interval field, and the «Start sending» confirmation says «Quick send: everything comes out in about 1 min.» | **PASS screen + bank** (2026-10-16) — `evidence/campaign-with-approved-template/06-quick-send-selected.png` |
 | J52.8 | Quick 3 person campaign, one round of cron (with provider stunt double) | the provider receives the 3 models, each with the person's first name; the 3 recipients are `sent`, the campaign `completed`, and the screen shows «Sent 3» | **SCREEN PASS, location** (2026-10-16) — `evidence/campaign-with-approved-template/07-quick-list-entire-in-a-round.png`; in CI jumps (without stunt double) |
@@ -1209,7 +1209,7 @@ window `AI_ALLOWLIST_TTL_DAYS`. The decision is `lib/ai/eligibility/gate.ts`
 enqueue) and in turn (`lib/agent-engine/agent/inbound-turn.ts`, decide
 rotate). Sources that authorize: Respondi webhook
 (`app/api/v1/webhooks/in/[token]`), campaign match on ingestion
-(`lib/channels/pos-entrada.ts` × `organizations.settings.campanhas_whatsapp`),
+(`lib/channels/post-entry.ts` × `organizations.settings.campanhas_whatsapp`),
 action `send_ai_message`, manual resume (`lib/escalation/retomada.ts`).
 
 | # | Case | Expectation | Coverage |
@@ -1544,10 +1544,10 @@ It is P0 because it is the first impression of those who install it to sell: if 
 | Delay: notice in the Center and banner with the payment link; final notice; suspension only 48 hours after it | ditto | CI |
 | In the hub, "I've already paid" without paying does not reactivate; pay the reactive invoice alone, without a burst, with a review item | ditto | CI |
 | The double and the adapter speak the same language (headers, idempotence, basil forms, warning signature) | `tests/unit/cobranca-duble-fala-a-lingua-do-adaptador.test.ts` | unit |
-| The test base is only valid in loopback and with the app in loopback | `lib/billing/providers/base-de-teste.test.ts` | unit |
+| The test base is only valid in loopback and with the app in loopback | `lib/billing/providers/test-base.test.ts` | unit |
 | The living map has the money path from end to end | `tests/unit/mapas-de-arquitetura.test.ts` | unit |
 
-**Not covered by the screen:** publication (exchange of test key for production key, D-7); "Become exempt" with a live signature at the provider; the warning of 80% of the AI cap; the email for notifications (fresco does not have sending configured, and the checklist shows this); the cancellation of redacted org. Where they are proven: in the unit tests of the routes and the ruler (`lib/billing/regua.test.ts`, `lib/billing/estado.test.ts`) and in the invariants of PR 3a. The suspension uses indented dates in the bank, not fake clock: cron and ruler run with the real `now()`.
+**Not covered by the screen:** publication (exchange of test key for production key, D-7); "Become exempt" with a live signature at the provider; the warning of 80% of the AI cap; the email for notifications (fresco does not have sending configured, and the checklist shows this); the cancellation of redacted org. Where they are proven: in the unit tests of the routes and the ruler (`lib/billing/dunning.test.ts`, `lib/billing/state.test.ts`) and in the invariants of PR 3a. The suspension uses indented dates in the bank, not fake clock: cron and ruler run with the real `now()`.
 
 **Note (2026-10-14):** the "Subscribe" for this journey and the "Generate payment link" for the owner (J45) go through the same core (`lib/billing/checkout.ts`); the "Subscribe" contract is proofed by his `route.test.ts`, kept unedited in extraction.
 
@@ -3693,8 +3693,8 @@ workflow).
 | J29.14 | the internal number that responds **does not become a contact or conversation** | **NOT COVERED on screen** — the webhook requires the channel's token and HMAC, and the scenario of this workbench is created with a placeholder secret. Saved by `tests/unit/numero-interno-de-aviso.test.ts` |
 | J29.15 | delivery failure becomes a warning at Central **after the maximum number of attempts** | **NOT COVERED in canvas** — ceiling requires crossing the claim window (2 min per round); measured per unit |
 
-**Why J29.10–13 doesn't run on CI.** `lib/escalation/aviso-de-teste.ts` and
-`lib/escalation/aviso-ao-suporte.ts` refuse to send a notice whose link would not open on the cell phone
+**Why J29.10–13 doesn't run on CI.** `lib/escalation/test-notice.ts` and
+`lib/escalation/notice-on-support.ts` refuse to send a notice whose link would not open on the cell phone
 from someone else, and `scripts/gerar-env-e2e.sh` writes `NEXT_PUBLIC_APP_URL=http://localhost:$E2E_PORT`
 — which is the address to which the server under test actually responds, and from which three specs of
 email flow depend. The address is read once at boot, so there is no way to use it just
@@ -4295,7 +4295,7 @@ it only sends an approved model, and the Notice screen on WhatsApp (AI Agent ›
 the case notice was condemned (`canal_nao_aceita_aviso_livre`) and the action "Message to the team"
 jumped at every shot. Since 9094 the configuration saves the approved model
 (`config_aviso_de_caso.modelo_id`), with ONE variable in the body, and the warning text enters it in a
-line only. Single rule in `lib/escalation/modelo-do-aviso.ts`. Spec:
+line only. Single rule in `lib/escalation/notice-template.ts`. Spec:
 `tests/e2e/aviso-pelo-numero-oficial.spec.ts` (no network: test is refused before provider).
 
 | # | Case | Expectation | Result |
@@ -4374,7 +4374,7 @@ does not prove delivery by Resend or arrival in the inbox.
 | Custom Return-Path/CNAME, null MX, divergent SPF and timeout | consult official names; shows divergence/unavailability separately from Resend status; without delivery guarantee seal | unitary; spec on CI |
 | Disconnect via screen | removes only the active organization account and restores installation transport | unitary action; spec on CI |
 
-Sources: `lib/email/resend-da-organizacao*.test.ts`, `lib/email/dominio-de-envio*.test.ts`,
+Sources: `lib/email/organization-resend*.test.ts`, `lib/email/sending-domain*.test.ts`,
 `tests/unit/conferir-dominio-de-envio.test.ts` and
 `tests/unit/conectar-conta-resend-da-organizacao.test.ts`. Evidence of rescue
 remain associated with the checkout and head in operational receipts; no PASS

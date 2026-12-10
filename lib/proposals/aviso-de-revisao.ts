@@ -1,7 +1,7 @@
 // lib/proposals/aviso-de-revisao.ts
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { contactName } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/contact-label";
 import { logger } from "@/lib/logger";
 import { buildProposalDocument, type ProposalForDocument } from "./document/documento-da-proposta";
 import type { ContactForDocument } from "./document/montar-dados";

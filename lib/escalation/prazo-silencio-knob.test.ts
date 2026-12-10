@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readManualSilenceMinutes } from "@/lib/escalation/atendimento-manual";
+import { readManualSilenceMinutes } from "@/lib/escalation/customer-service-manual";
 
 const DEFAULT_MIN = 60;
 

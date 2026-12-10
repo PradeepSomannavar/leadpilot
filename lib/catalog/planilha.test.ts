@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readSpreadsheet } from "./planilha";
+import { readSpreadsheet } from "./spreadsheet";
 
 const FAKE_DICTIONARY: Record<string, string> = {};
 const complain = (text: string): string => FAKE_DICTIONARY[text] ?? text;

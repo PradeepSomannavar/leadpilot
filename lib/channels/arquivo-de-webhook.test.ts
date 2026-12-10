@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 
-import { openWebhookArchive } from "./arquivo-de-webhook";
+import { openWebhookArchive } from "./webhook-file";
 
 function adminThatGuard() {
   const rows: Array<Record<string, unknown>> = [];

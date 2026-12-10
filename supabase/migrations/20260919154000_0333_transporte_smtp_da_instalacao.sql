@@ -8,7 +8,7 @@
 -- numa VPS era obrigado a abrir conta na Resend e verificar domínio lá antes de
 -- conseguir mandar o PRIMEIRO convite. Agora quem já tem servidor de e-mail
 -- aponta para ele. Os dois caminhos convivem — quem tem Resend não mexe em nada
--- (`lib/email/roteador.ts` escolhe SMTP quando há SMTP e Resend quando não há).
+-- (`lib/email/router.ts` escolhe SMTP quando há SMTP e Resend quando não há).
 --
 -- ── Mesmo desenho de `platform_meta_app` (0257) e `platform_google_oauth` (0201)
 --

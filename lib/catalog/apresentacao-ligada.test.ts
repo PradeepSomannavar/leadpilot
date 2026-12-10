@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { organizationCapabilities } from "@/lib/organization/capacidades";
 
-import { presentationOfferedInTurn } from "./apresentacao-ligada";
+import { presentationOfferedInTurn } from "./presentation-enabled";
 
 vi.mock("@/lib/organization/capacidades", () => ({ organizationCapabilities: vi.fn() }));
 

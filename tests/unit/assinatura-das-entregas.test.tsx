@@ -9,7 +9,7 @@ import {
   DELIVERY_WINDOW_DAYS,
   readDeliverySignature,
   evaluateDeliverySignatures,
-} from "@/lib/channels/assinatura-das-entregas";
+} from "@/lib/channels/deliveries-subscription";
 import type { InstallationBehavior } from "@/lib/installation/comportamento";
 
 const T_1 = "2026-10-05T10:00:00.000Z";

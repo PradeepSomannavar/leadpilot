@@ -1,4 +1,4 @@
-import type { EmailDeliveryError } from "@/lib/email/roteador";
+import type { EmailDeliveryError } from "@/lib/email/router";
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 

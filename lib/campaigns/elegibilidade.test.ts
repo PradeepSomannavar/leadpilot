@@ -9,7 +9,7 @@ import {
   optedOutOfMarketing,
   exitStatus,
   type AudienceCandidate,
-} from "./elegibilidade";
+} from "./eligibility";
 
 function candidate(over: Partial<AudienceCandidate> = {}): AudienceCandidate {
   return {

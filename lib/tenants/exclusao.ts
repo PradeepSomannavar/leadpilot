@@ -9,8 +9,8 @@ import {
   tombstoneInventory,
   type TombstonedChannel,
   type ChannelInventory,
-} from "@/lib/channels/desligar-da-organizacao";
-import { synchronize } from "@/lib/billing/sincronizar";
+} from "@/lib/channels/disable-of-organization";
+import { synchronize } from "@/lib/billing/sync";
 import { logger } from "@/lib/logger";
 import { NuvemshopApiClient } from "@/lib/nuvemshop/api-client";
 import { disconnectVoiceSessionOnTransport } from "@/lib/voice/desparear";

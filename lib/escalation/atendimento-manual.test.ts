@@ -8,7 +8,7 @@ import {
   pauseAiForManualCustomerService,
   pauseAiForManualCustomerServiceDetailed,
   type PauseFailure,
-} from "./atendimento-manual";
+} from "./customer-service-manual";
 import { decideEligibility, normalizeTimestamp } from "@/lib/ai/eligibility/gate";
 import { logger } from "@/lib/logger";
 

@@ -8,7 +8,7 @@ import {
   resolveSessionRef,
   type ChannelSessionRef,
 } from "@/lib/channels";
-import { lastReceivedAddress } from "@/lib/channels/endereco-da-ultima-recebida";
+import { lastReceivedAddress } from "@/lib/channels/latest-inbound-address";
 
 /** Único estado em que o canal pode falar agora — mesmo critério do handler de envio. */
 const SESSION_HEALTHY = "WORKING";

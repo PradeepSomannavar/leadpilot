@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { MessageInbound } from "@/lib/channels/pos-entrada";
+import type { MessageInbound } from "@/lib/channels/post-entry";
 
 const audit = vi.fn(async () => {});
 const ensureLeadOfConversation = vi.fn(
@@ -110,7 +110,7 @@ const ENTRY: MessageInbound = {
 };
 
 async function run(over: Partial<MessageInbound> = {}) {
-  const { applyPostInboundEffects: applyEffectsPostEntry } = await import("@/lib/channels/pos-entrada");
+  const { applyPostInboundEffects: applyEffectsPostEntry } = await import("@/lib/channels/post-entry");
   await applyEffectsPostEntry(admin, { ...ENTRY, ...over });
 }
 

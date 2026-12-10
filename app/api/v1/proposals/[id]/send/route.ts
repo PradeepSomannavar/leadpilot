@@ -13,7 +13,7 @@ import { decideVersion } from "@/lib/proposals/versao";
 import { saveProposalPdf } from "@/lib/proposals/storage";
 import { buildProposalPdf } from "@/lib/proposals/pdf-da-proposta";
 import { buildProposalDocument } from "@/lib/proposals/document/documento-da-proposta";
-import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/contact-label";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
 import { agendaRetornoNoCrm } from "@/lib/followup/retorno-crm";
 import { fetchOrganizationDefaults } from "@/lib/proposals/padroes-da-organizacao";

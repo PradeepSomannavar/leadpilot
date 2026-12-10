@@ -9,7 +9,7 @@ import type { NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { validAddress, addressSuffix, addressHash } from "@/lib/campaigns/exclusoes";
+import { validAddress, addressSuffix, addressHash } from "@/lib/campaigns/deletions";
 import { createExclusionSchema } from "@/lib/campaigns/schemas";
 import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";

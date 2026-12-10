@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createSubscriptionSignupIntent, verifySubscriptionSignupIntent, INTENT_VALIDITY_MS } from "./intencao-assinada";
+import { createSubscriptionSignupIntent, verifySubscriptionSignupIntent, INTENT_VALIDITY_MS } from "./signed-intent";
 const U = "11111111-1111-4111-8111-111111111111", P = "22222222-2222-4222-8222-222222222222";
 const OTHER = "33333333-3333-4333-8333-333333333333";
 const NOW = Date.parse("2026-10-27T12:00:00Z");

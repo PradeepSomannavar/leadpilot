@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { partsInTimeZone } from "@/lib/calendar/time-zone";
-import { ABSOLUTE_ATTEMPT_CAP, CLAIM_WINDOW_MS } from "@/lib/escalation/aviso-ao-suporte";
+import { ABSOLUTE_ATTEMPT_CAP, CLAIM_WINDOW_MS } from "@/lib/escalation/notice-on-support";
 import { logger } from "@/lib/logger";
 
 import {

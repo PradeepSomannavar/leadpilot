@@ -5,7 +5,7 @@ import {
   type DealContext,
   type ProposalItem,
 } from "@/lib/calendar/deal-context";
-import { contactName } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/contact-label";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";

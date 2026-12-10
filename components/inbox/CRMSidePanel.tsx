@@ -56,7 +56,7 @@ import { useBulkAction } from "@/hooks/kanban/useBulkAction";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { NEW_MESSAGE_NEXT_STEP } from "@/lib/customer-service/next-step-padrao";
-import { labelForTeam } from "@/lib/contacts/rotulo-do-contato";
+import { labelForTeam } from "@/lib/contacts/contact-label";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 import { DealShortcuts } from "@/components/kanban/CardShortcuts";
 import type { CardShortcut } from "@/lib/leads/atalhos-do-card";

@@ -5,7 +5,7 @@ import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 
 import { useContact } from "@/hooks/contacts/useContact";
 import { useT } from "@/hooks/i18n/useT";
-import { contactName } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/contact-label";
 import {
   shortcutsToDisplay,
   type ShortcutData,

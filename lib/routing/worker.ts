@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { filterOutExcludedCandidates } from "@/lib/escalation/devolucao-ao-rodizio";
+import { filterOutExcludedCandidates } from "@/lib/escalation/return-on-round-robin";
 import { logger } from "@/lib/logger";
 import { isModuleEnabled } from "@/lib/installation/modulos";
 import {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { sql } from "./psql-transporte";
-import { CONVERSATION_CHANNELS } from "@/lib/channels/canais-de-conversa";
+import { CONVERSATION_CHANNELS } from "@/lib/channels/conversation-channels";
 
 
 function vocabularyInDatabase(): string[] {

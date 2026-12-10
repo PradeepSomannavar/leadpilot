@@ -328,8 +328,8 @@ jobs:
     # Ela prova o envio de verdade do aviso de caso, com um receptor HTTP no
     # lugar do WhatsApp — e para isso precisa de um `NEXT_PUBLIC_APP_URL`
     # público, porque o produto RECUSA mandar um aviso cujo link não abriria no
-    # celular de outra pessoa (`lib/escalation/aviso-ao-suporte.ts`, guarda 9;
-    # `lib/escalation/aviso-de-teste.ts`, guarda 9).
+    # celular de outra pessoa (`lib/escalation/notice-on-support.ts`, guarda 9;
+    # `lib/escalation/test-notice.ts`, guarda 9).
     #
     # O `.env.e2e` grava `NEXT_PUBLIC_APP_URL=http://localhost:$E2E_PORT`, e não
     # por esquecimento: é o endereço em que o servidor sob teste responde de

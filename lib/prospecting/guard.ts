@@ -3,8 +3,8 @@ import {
   deriveLgpdFromContact,
   isLegalBasisValid,
 } from "@/lib/agent-engine/guardrails/lgpd/legal-basis";
-import { isTeamContact } from "@/lib/contacts/tags-da-equipe";
-import { isInternalContact } from "@/lib/contacts/tags-internas";
+import { isTeamContact } from "@/lib/contacts/team-tags";
+import { isInternalContact } from "@/lib/contacts/internal-tags";
 import { recordedRejection } from "@/lib/lgpd/recusa-registrada";
 import { organizationTeamTags, organizationInternalTags } from "@/lib/schemas/settings";
 import { ProspectingError } from "./provider";

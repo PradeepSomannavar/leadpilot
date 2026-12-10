@@ -6,7 +6,7 @@ const state = vi.hoisted(() => ({
   apagado: { data: false, error: null } as { data: unknown; error: { message: string } | null },
 }));
 
-vi.mock("@/lib/channels/contato-por-telefone", () => ({
+vi.mock("@/lib/channels/contact-by-phone", () => ({
   findContactByPhone: async () => null,
   findContactByPhoneWithAnonymization: async () => null,
 }));
@@ -14,8 +14,8 @@ vi.mock("@/lib/escalation/numero-interno-de-aviso", () => ({
   isInternalNoticeNumber: async () => false,
   recordIgnoredMessage: async () => undefined,
 }));
-vi.mock("@/lib/channels/marcar-conversa", () => ({ markConversationWithMessage: async () => undefined }));
-vi.mock("@/lib/escalation/atendimento-manual", () => ({ pauseAiForManualCustomerService: async () => true }));
+vi.mock("@/lib/channels/mark-conversation", () => ({ markConversationWithMessage: async () => undefined }));
+vi.mock("@/lib/escalation/customer-service-manual", () => ({ pauseAiForManualCustomerService: async () => true }));
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
 
 import { ingestMetaAppContactSync } from "@/lib/channels/meta/ingest";

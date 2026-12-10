@@ -5,7 +5,7 @@ vi.mock("@/lib/logger", () => ({
 }));
 
 
-vi.mock("@/lib/campaigns/origem-do-lead", () => ({
+vi.mock("@/lib/campaigns/lead-source", () => ({
   conversationCampaignOrigin: vi.fn(async () => null),
   originMarker: vi.fn(() => ({ source: "campanha", source_metadata: {} })),
 }));

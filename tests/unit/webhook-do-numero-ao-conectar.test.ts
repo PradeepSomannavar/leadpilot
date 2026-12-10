@@ -23,7 +23,7 @@ vi.mock("@/lib/logger", () => ({
 
 import { POST as conectar } from "@/app/api/v1/channels/official/route";
 import { POST as registrarDeNovo } from "@/app/api/v1/channels/official/webhook/route";
-import { registerSessionWebhook } from "@/lib/channels/meta/webhook-da-sessao";
+import { registerSessionWebhook } from "@/lib/channels/meta/session-webhook";
 import { registerNumberWebhook } from "@/lib/channels/meta/webhook-override";
 
 const ORG = "org-1";

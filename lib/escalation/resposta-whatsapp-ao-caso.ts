@@ -200,7 +200,7 @@ async function sendConfirmation(
 ): Promise<void> {
   try {
     const [{ createNoticeTransport: createTransportOfNotice }, { createChannelPacing: createPacingOfChannel }] = await Promise.all([
-      import("@/lib/escalation/aviso-ao-suporte.handler"),
+      import("@/lib/escalation/notice-on-support.handler"),
       import("@/lib/agent-engine/pacing/ledger-supabase"),
     ]);
     const phoneLocal = config.destino;

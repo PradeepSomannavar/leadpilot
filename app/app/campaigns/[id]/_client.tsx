@@ -28,8 +28,8 @@ import { channelLabel, useChannelSessions } from "@/hooks/channels/useChannelSes
 import { useContactList } from "@/hooks/contacts/useContactList";
 import { useT } from "@/hooks/i18n/useT";
 import { ArrowBendUpLeft } from "@/lib/ui/icons";
-import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
-import { EXCLUSION_TEXT } from "@/lib/campaigns/tipos";
+import { contactLabel } from "@/lib/contacts/contact-label";
+import { EXCLUSION_TEXT } from "@/lib/campaigns/types";
 
 import { CampaignDetailTemplate } from "../_components/CampaignTemplateInDetails";
 import {

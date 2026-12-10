@@ -13,7 +13,7 @@ import { BillingDunningSchedule } from "@/app/admin/(protected)/cobranca/_dunnin
 import { TestModeBanner, Overview } from "@/app/admin/(protected)/cobranca/_overview";
 import { CopyPaymentLink } from "@/components/admin/billing/CopyPaymentLink";
 import { ApiError } from "@/lib/api/types";
-import { buildChecklist, type OverviewData } from "@/lib/billing/visao-geral";
+import { buildChecklist, type OverviewData } from "@/lib/billing/overview";
 
 const KEY = ["sk", "test", "51HtelaDeConexao0042"].join("_");
 const KEY_ASAAS = "$" + ["aact", "hmlg", "000MzkwODA2MWY2OGM3MWRlMDU2NWM3MzJlNzZmNGZhZGY6Oj0042"].join("_");

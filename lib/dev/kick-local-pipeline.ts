@@ -4,7 +4,7 @@ import { env } from "@/lib/env";
 import { drainEventLog } from "@/lib/event-log/drain";
 import { withRequestOrigin } from "@/lib/event-log/origem-do-dreno";
 import { ensureHandlersRegistered } from "@/lib/event-log/register-handlers";
-import { contactAndTwinIds } from "@/lib/channels/contato-por-telefone";
+import { contactAndTwinIds } from "@/lib/channels/contact-by-phone";
 import { applyTextToFollowups } from "@/lib/followup/aplicar-inbound";
 import {
   advanceActiveEnrollment,

@@ -24,7 +24,7 @@ vi.mock("@/lib/installation/modulos", async (importOriginal) => ({
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.banco.cliente }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
-vi.mock("@/lib/billing/configuracao", () => ({ installationProvider: async () => h.provedor }));
+vi.mock("@/lib/billing/settings", () => ({ installationProvider: async () => h.provedor }));
 
 import { PlatformAdminWriteDenied } from "@/lib/auth/requirePlatformAdmin";
 

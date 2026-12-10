@@ -6,7 +6,7 @@ import {
   templateIssues,
   issueText,
   variablesWithoutExample,
-} from "@/lib/channels/limites-do-modelo";
+} from "@/lib/channels/template-limits";
 
 const t = (text: string) => text;
 

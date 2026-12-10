@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cadencesEnabled } from "./modulo";
+import { cadencesEnabled } from "./module";
 
 describe("habilitação explícita das cadências", () => {
   it.each([null, {}, { cadencias: true }, { cadencias: { enabled: "true" } }, { cadencias: { enabled: false } }])(

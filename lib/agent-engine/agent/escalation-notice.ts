@@ -2,9 +2,9 @@ import type {JobClaim} from "../queue/claim";
 
 import type pg from 'pg';
 
-import { customerServiceExpectation } from '@/lib/escalation/disponibilidade';
+import { customerServiceExpectation } from '@/lib/escalation/availability';
 import { deriveLgpdFromContact } from '../guardrails/lgpd/legal-basis';
-import { noticeText, type NoticeReason } from '@/lib/escalation/aviso-ao-lead';
+import { noticeText, type NoticeReason } from '@/lib/escalation/notice-on-lead';
 
 
 import type {

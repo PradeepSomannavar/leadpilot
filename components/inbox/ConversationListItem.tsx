@@ -20,9 +20,9 @@ import {
 } from "@/lib/inbox/comando-da-conversa";
 import { cn } from "@/lib/utils";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
-import { labelForTeam } from "@/lib/contacts/rotulo-do-contato";
+import { labelForTeam } from "@/lib/contacts/contact-label";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
-import { conversationChannelLabel } from "@/lib/channels/estado";
+import { conversationChannelLabel } from "@/lib/channels/state";
 import { shortTime as relativeTime } from "@/lib/i18n/hora-curta";
 
 interface Props {

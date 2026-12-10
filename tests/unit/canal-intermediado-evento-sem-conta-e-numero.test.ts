@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as NextServer from "next/server";
-import type * as EntradaAceita from "@/lib/channels/entrada-aceita";
+import type * as EntradaAceita from "@/lib/channels/accepted-entry";
 
 import type * as Credenciais from "@/lib/channels/zernio/credentials";
 import type * as Saude from "@/lib/channels/health";
@@ -67,7 +67,7 @@ const health = vi.hoisted(() => ({ chamadas: [] as unknown[] }));
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => admin }));
 vi.mock("@/lib/webhooks/secrets", () => ({ decryptWebhookSecret: async () => SECRET }));
-vi.mock("@/lib/channels/arquivo-de-webhook", () => ({
+vi.mock("@/lib/channels/webhook-file", () => ({
   openWebhookArchive: async () => "arq",
   closeWebhookArchive: async (_a: unknown, i: unknown, d: unknown) => {
     ops.push({ tabela: "webhook_events_log", op: "fechar", payload: d });
@@ -91,7 +91,7 @@ vi.mock("next/server", async (orig) => ({
     after.tarefas.push(task);
   },
 }));
-vi.mock("@/lib/channels/entrada-aceita", async (orig) => ({
+vi.mock("@/lib/channels/accepted-entry", async (orig) => ({
   ...(await orig<typeof EntradaAceita>()),
   acceptInbound: async () => true,
 }));

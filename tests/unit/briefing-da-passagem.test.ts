@@ -6,7 +6,7 @@ import {
   MIN_BRIEFING_LENGTH,
   buildHandoffBriefing,
   type EntradaDoBriefing,
-} from "@/lib/escalation/briefing-da-passagem";
+} from "@/lib/escalation/handoff-briefing";
 import { shortNoticeBody, JEV_MARKER } from "@/lib/escalation/passagem";
 import { translate } from "@/lib/i18n/dicionario";
 

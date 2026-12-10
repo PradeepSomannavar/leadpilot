@@ -10,13 +10,13 @@ import { z } from "zod";
 import {
   presentationEndsTurn,
   endTurnWithPresentation,
-} from "./terminalidade-de-apresentacao";
-import { prepareCatalogPresentationPayloads } from "./preparo-de-apresentacao";
+} from "./presentation-terminal-state";
+import { prepareCatalogPresentationPayloads } from "./presentation-preparation";
 import {
   PRESENTATION_SNAPSHOT_KEY,
   resolveAndSnapshotCatalogPresentation,
-} from "./snapshot-de-apresentacao";
-import { resumePersistedCatalogPresentation } from "./retomada-de-apresentacao";
+} from "./presentation-snapshot";
+import { resumePersistedCatalogPresentation } from "./presentation-resume";
 
 const ORG = "aaaaaaaa-0000-4000-8000-000000000001";
 const JOB = "bbbbbbbb-0000-4000-8000-000000000001";

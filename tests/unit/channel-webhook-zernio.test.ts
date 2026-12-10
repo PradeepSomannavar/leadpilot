@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
-import { extractMetaAttribution } from "@/lib/channels/atribuicao-de-anuncio-oficial";
+import { extractMetaAttribution } from "@/lib/channels/official-ad-attribution";
 import {
   parseZernioInbound,
   resolveZernioIdentity,

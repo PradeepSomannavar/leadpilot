@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { filterCalls } from "./filtrar-ligacoes";
+import { filterCalls } from "./filter-calls";
 
 const CALLS = [
   { id: "1", titulo: "Padaria São João", telefone: "+551199998765" },

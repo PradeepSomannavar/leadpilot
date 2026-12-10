@@ -1,5 +1,5 @@
 // lib/proposals/document/montar-dados.ts
-import { contactName } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/contact-label";
 import { formatCents } from "@/lib/money";
 
 export interface ProposalDataForDocument {

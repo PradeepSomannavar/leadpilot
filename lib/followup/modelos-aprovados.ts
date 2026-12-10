@@ -3,7 +3,7 @@ import { slotKey } from "@/lib/channels/meta/build-components";
 import { renderTemplateBody } from "@/lib/channels/meta/render-template";
 import { isStatusSendable } from "@/lib/channels/meta/template-binding";
 import { deriveTemplateContract } from "@/lib/channels/meta/template-contract";
-import { variableFillableByFlow } from "@/lib/channels/meta/variaveis-do-fluxo";
+import { variableFillableByFlow } from "@/lib/channels/meta/flow-variables";
 
 export interface ChannelTemplateRow {
   id: string;

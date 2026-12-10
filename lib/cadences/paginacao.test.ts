@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { encodePage, readPage, pageSchema } from "./paginacao";
+import { encodePage, readPage, pageSchema } from "./pagination";
 describe("cadence cursors", () => {
   it("preserves instant and ID tie-breaker without arbitrary grammar", () => {
     const id = "ca173800-0000-4000-8000-000000000002"; const instant = "2026-10-26T12:30:01.123+00:00";

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { MessageInbound } from "@/lib/channels/pos-entrada";
+import type { MessageInbound } from "@/lib/channels/post-entry";
 import { acelerarFollowupDoInbound, drainInboundEvents } from "@/lib/dev/kick-local-pipeline";
 import { optOutWord } from "@/lib/prospecting/rodape-de-saida";
 
@@ -199,7 +199,7 @@ const ENTRY: MessageInbound = {
 };
 
 async function run(over: Partial<MessageInbound> = {}) {
-  const { applyPostInboundEffects: applyEffectsPostEntry } = await import("@/lib/channels/pos-entrada");
+  const { applyPostInboundEffects: applyEffectsPostEntry } = await import("@/lib/channels/post-entry");
   await applyEffectsPostEntry(admin, { ...ENTRY, ...over });
 }
 
@@ -716,7 +716,7 @@ describe("both channels use the same pitch", () => {
   });
 
   it("the opt-out vocabulary lives in one place", () => {
-    const ingestao = readFileSync("lib/channels/pos-entrada.ts", "utf8");
+    const ingestao = readFileSync("lib/channels/post-entry.ts", "utf8");
     expect(ingestao).toMatch(/from "@\/lib\/opt-out\/deteccao"/);
     expect(ingestao, "a ingestão voltou a ter regra própria de opt-out").not.toMatch(
       /STOP\|PARAR\|SAIR\|UNSUBSCRIBE/,

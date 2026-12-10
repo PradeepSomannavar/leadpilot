@@ -39,20 +39,20 @@ vi.mock("@/lib/channels/zernio/credentials", async (orig) => ({
   ...(await orig<typeof import("@/lib/channels/zernio/credentials")>()),
   resolveZernioCreds: vi.fn(),
 }));
-vi.mock("@/lib/escalation/atendimento-manual", async (orig) => ({
-  ...(await orig<typeof import("@/lib/escalation/atendimento-manual")>()),
+vi.mock("@/lib/escalation/customer-service-manual", async (orig) => ({
+  ...(await orig<typeof import("@/lib/escalation/customer-service-manual")>()),
   pauseAiForManualCustomerService: vi.fn(async () => true),
 }));
-vi.mock("@/lib/campaigns/transmissao", async (orig) => ({
-  ...(await orig<typeof import("@/lib/campaigns/transmissao")>()),
+vi.mock("@/lib/campaigns/broadcast", async (orig) => ({
+  ...(await orig<typeof import("@/lib/campaigns/broadcast")>()),
   broadcastEcho: vi.fn(),
   linkEchoToRecipient: vi.fn(async () => undefined),
 }));
 
-import { broadcastEcho, linkEchoToRecipient, type BroadcastEcho } from "@/lib/campaigns/transmissao";
+import { broadcastEcho, linkEchoToRecipient, type BroadcastEcho } from "@/lib/campaigns/broadcast";
 import { ingestZernioInbound } from "@/lib/channels/zernio/ingest";
 import { parseZernioInbound } from "@/lib/channels/zernio/webhook";
-import { pauseAiForManualCustomerService } from "@/lib/escalation/atendimento-manual";
+import { pauseAiForManualCustomerService } from "@/lib/escalation/customer-service-manual";
 
 const ENTRY = { organizationId: "org-1", channelSessionId: "sess-1" };
 

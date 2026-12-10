@@ -5,10 +5,10 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 import type { OutputBranding } from "@/lib/branding/exit";
-import { idiomaDoEmail } from "@/lib/email/idioma-do-email";
+import { idiomaDoEmail } from "@/lib/email/email-language";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-import { ACCESS_TEMPLATES, templateSubject, buildAccessTemplate } from "./acesso-gotrue";
+import { ACCESS_TEMPLATES, templateSubject, buildAccessTemplate } from "./access-gotrue";
 import { buildBudgetAlarmEmail } from "./ai-budget-alarm";
 import { buildInviteEmail } from "./invite";
 
@@ -214,7 +214,7 @@ function insideOfTranslation(inLocal2: ts.Node): boolean {
   return false;
 }
 
-const TEMPLATES = ["acesso-gotrue.ts", "invite.ts", "ai-budget-alarm.tsx"] as const;
+    const TEMPLATES = ["access-gotrue.ts", "invite.ts", "ai-budget-alarm.tsx"] as const;
 
 describe("(d) No template stores fixed text outside the dictionary", () => {
   it.each(TEMPLATES)("%s: all Portuguese prose passes through t()/traduzir()", (file) => {

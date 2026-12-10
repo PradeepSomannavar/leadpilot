@@ -5,9 +5,9 @@ import { fakeDb, type FakeDb } from "@/tests/helpers/banco-falso-da-cobranca";
 
 const h = vi.hoisted(() => ({ sincronizar: vi.fn(), linha: null as { relida_em: string | null } | null, banco: undefined as unknown as FakeDb }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.banco.cliente }));
-vi.mock("./sincronizar", () => ({ synchronize: h.sincronizar }));
+vi.mock("./sync", () => ({ synchronize: h.sincronizar }));
 
-import { billingSignalHandler, COALESCER_WINDOW_MS } from "./sinal.handler";
+import { billingSignalHandler, COALESCER_WINDOW_MS } from "./signal.handler";
 
 const ORG = "dddddddd-0000-4000-8000-000000000001";
 const row = (): EventRow => ({

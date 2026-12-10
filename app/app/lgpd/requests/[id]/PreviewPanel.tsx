@@ -4,7 +4,7 @@ import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 
 import { useState } from "react";
 import { useT } from "@/hooks/i18n/useT";
-import { contactName } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/contact-label";
 import { Eye, ChartBar, Warning } from "@/lib/ui/icons";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";

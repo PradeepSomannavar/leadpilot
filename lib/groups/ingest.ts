@@ -1,9 +1,9 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { markConversationWithMessage } from "@/lib/channels/marcar-conversa";
+import { markConversationWithMessage } from "@/lib/channels/mark-conversation";
 import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-variants";
-import { contactName } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/contact-label";
 import { groupAllowsAi } from "@/lib/groups/ia-no-grupo";
 import { logger } from "@/lib/logger";
 import { MENTIONS_KEY, textWithResolvedMentions } from "@/lib/messaging/mencoes-de-grupo";

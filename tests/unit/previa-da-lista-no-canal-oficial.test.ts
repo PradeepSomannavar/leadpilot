@@ -9,25 +9,25 @@ const state = vi.hoisted(() => ({
   auditorias: [] as Array<Record<string, unknown>>,
 }));
 
-vi.mock("@/lib/channels/contato-por-telefone", () => ({
+vi.mock("@/lib/channels/contact-by-phone", () => ({
   findContactByPhone: async () => null,
 }));
 vi.mock("@/lib/escalation/numero-interno-de-aviso", () => ({
   isInternalNoticeNumber: async () => false,
   recordIgnoredMessage: async () => undefined,
 }));
-vi.mock("@/lib/channels/marcar-conversa", () => ({
+vi.mock("@/lib/channels/mark-conversation", () => ({
   markConversationWithMessage: async (_a: unknown, args: Record<string, unknown>) => {
     state.marcacoes.push(args);
   },
 }));
-vi.mock("@/lib/escalation/atendimento-manual", () => ({
+vi.mock("@/lib/escalation/customer-service-manual", () => ({
   pauseAiForManualCustomerService: async (_a: unknown, input: Record<string, unknown>) => {
     state.pausas.push(input);
     return true;
   },
 }));
-vi.mock("@/lib/channels/pos-entrada", () => ({
+vi.mock("@/lib/channels/post-entry", () => ({
   applyPostInboundEffects: async () => undefined,
 }));
 vi.mock("@/lib/audit", () => ({

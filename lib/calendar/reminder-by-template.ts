@@ -4,7 +4,7 @@ import { slotKey } from "@/lib/channels/meta/build-components";
 import { renderTemplateBody } from "@/lib/channels/meta/render-template";
 import { isStatusSendable } from "@/lib/channels/meta/template-binding";
 import { deriveTemplateContract } from "@/lib/channels/meta/template-contract";
-import { valueForParameter } from "@/lib/channels/meta/variaveis-do-fluxo";
+import { valueForParameter } from "@/lib/channels/meta/flow-variables";
 
 export const REMINDER_VARIABLE_ORDER = ["primeiro_nome", "quando", "titulo", "endereco"] as const;
 

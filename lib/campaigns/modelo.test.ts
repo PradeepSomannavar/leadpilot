@@ -8,7 +8,7 @@ import {
   resolveCampaignValues,
   templateTextForConversation,
   campaignVariablesSchema,
-} from "./modelo";
+} from "./template";
 
 const COMPONENTS = [
   { type: "HEADER", format: "IMAGE" },

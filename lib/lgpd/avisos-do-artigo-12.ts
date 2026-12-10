@@ -1,6 +1,6 @@
 
 import { OUTPUT_NEUTRALS, type OutputBranding } from "@/lib/branding/exit";
-import { sendEmail } from "@/lib/email/roteador";
+import { sendEmail } from "@/lib/email/router";
 import { lawCitation, type CountryProfile } from "@/lib/legal/perfil-do-pais";
 import { EmailNotConfigured, EmailSendFailed } from "@/lib/lgpd/email-delivery";
 

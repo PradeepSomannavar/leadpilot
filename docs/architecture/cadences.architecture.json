@@ -90,7 +90,7 @@
       "lane": "motor",
       "col": 3,
       "type": "service",
-      "label": "lib/email/roteador: transporte único da instalação"
+      "label": "lib/email/router: transporte único da instalação"
     },
     {
       "id": "falha",

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { args, fakeDb, operation, type FakeDb, type Chain, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
 
-import type { Status } from "@/lib/billing/providers/contrato";
+import type { Status } from "@/lib/billing/providers/contract";
 
 const h = vi.hoisted(() => ({
   ler: vi.fn(),
@@ -15,7 +15,7 @@ vi.mock("@/lib/audit", () => ({
     h.ordem.push("audit");
   }),
 }));
-vi.mock("@/lib/channels/desligar-da-organizacao", () => ({
+vi.mock("@/lib/channels/disable-of-organization", () => ({
   tombstoneInventory: vi.fn((rows: Array<{ id: string }>) => ({
     canais: rows.map((l) => ({ id: l.id, provider: "p", wahaSessionName: `sessao-${l.id}`, meta: null })),
     sessaoDeVoz: null,
@@ -42,10 +42,10 @@ vi.mock("@/lib/billing/providers", () => ({
     },
   }),
 }));
-vi.mock("@/lib/billing/configuracao", () => ({ gracePeriodDays: async () => 7 }));
+vi.mock("@/lib/billing/settings", () => ({ gracePeriodDays: async () => 7 }));
 vi.mock("@/lib/billing/emails", () => ({ sendNoticeToAdmins: vi.fn() }));
 
-import { ProviderError } from "@/lib/billing/providers/contrato";
+import { ProviderError } from "@/lib/billing/providers/contract";
 import { logger } from "@/lib/logger";
 
 import { deleteOrganization } from "./exclusao";

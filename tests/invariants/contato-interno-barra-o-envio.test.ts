@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { isLeadInHandoff } from "@/lib/agent-engine/agent/human-handoff";
 import { readStopFlags } from "@/lib/agent-engine/guardrails/before-send";
-import { isInternalContact } from "@/lib/contacts/tags-internas";
+import { isInternalContact } from "@/lib/contacts/internal-tags";
 
 
 const PORT = process.env.TEST_DB_PORT ?? "54329";

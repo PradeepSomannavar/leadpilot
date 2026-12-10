@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readSpreadsheet } from "./planilha";
+import { readSpreadsheet } from "./spreadsheet";
 
 const URL_A = "https://cdn.revenda.com.br/carro-1/frente.jpg";
 const URL_B = "https://cdn.revenda.com.br/carro-1/painel.jpg";

@@ -23,7 +23,7 @@ import {
   MAX_FILTER_PROFILES,
   installationProfiles,
   synchronizeInstallationWebhook,
-} from "./webhook-da-instalacao";
+} from "./installation-webhook";
 
 interface Call {
   metodo: string;

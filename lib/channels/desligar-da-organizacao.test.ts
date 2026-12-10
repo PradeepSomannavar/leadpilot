@@ -4,7 +4,7 @@ vi.mock("@/lib/waha/client", () => ({ getWahaClient: () => null }));
 vi.mock("@/lib/webhooks/secrets", () => ({ decryptWebhookSecret: vi.fn() }));
 vi.mock("@/lib/channels/meta/webhook-override", () => ({ undoNumberWebhook: vi.fn() }));
 
-import { tombstoneInventory } from "./desligar-da-organizacao";
+import { tombstoneInventory } from "./disable-of-organization";
 
 const row = (over: Record<string, unknown>) => ({
   id: "c",

@@ -19,7 +19,7 @@ vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: async () => ({ allowed: true, count: 1 }) }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_APP_URL: "https://synthetic.test", CADENCIA_LIMITE_EMAILS_POR_DIA: 60 } }));
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
-vi.mock("@/lib/email/roteador", () => ({ sendEmail: async (args: { subject: string }) => {
+vi.mock("@/lib/email/router", () => ({ sendEmail: async (args: { subject: string }) => {
   const res = await fetch(state.receiver, { method: "POST", body: JSON.stringify({ assunto: args.subject }) });
   if (!res.ok) throw new Error("receiver_sintetico_falhou");
   return { ok: true, via: "smtp" };

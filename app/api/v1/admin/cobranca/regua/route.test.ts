@@ -8,8 +8,8 @@ vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => ({
 }));
 vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: async () => h.ligada }));
 vi.mock("@/lib/installation/config", () => ({ saveFromScreen: h.gravar }));
-vi.mock("@/lib/billing/configuracao", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/billing/configuracao")>()),
+vi.mock("@/lib/billing/settings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/billing/settings")>()),
   gracePeriodDays: async () => 7,
 }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));

@@ -4,7 +4,7 @@ import {
   catalogPresentationSelectionSchema,
   planCatalogPresentation,
   type ResolvedCatalogPresentation,
-} from "@/lib/catalog/plano-de-apresentacao";
+} from "@/lib/catalog/presentation-plan";
 
 function apartamento(
   code: string,

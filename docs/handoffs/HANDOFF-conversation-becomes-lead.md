@@ -223,7 +223,7 @@ There were **six** copies of the string `display_name || name || phone_number ||
 different endings — and two of them (contact file, contact table) **didn’t even use the phone**:
 Those who had a number and no name appeared as "No name" on one screen and with the number on another.
 
-`lib/contacts/rotulo-do-contato.ts` is the only decision, with the rule that none of the six had:
+`lib/contacts/contact-label.ts` is the only decision, with the rule that none of the six had:
 **technical identifier is not a person's name**. And the commit brings the **gate** along — one case sweeps
 `app/`, `lib/` and `components/` behind the chain signature so that the seventh copy fails
 instead of being born with a final fifth.

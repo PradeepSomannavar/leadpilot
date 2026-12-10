@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { feedSourceView, maskedUrl } from "@/lib/catalog/fonte-do-feed";
+import { feedSourceView, maskedUrl } from "@/lib/catalog/feed-source";
 
 const ROW = {
   url: "https://usuario:senha@loja.com.br:8443/api/estoque.json?token=SEGREDO123",

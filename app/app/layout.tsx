@@ -33,7 +33,7 @@ import {
 import { ConnectionDownBanner } from "@/components/app/DownConnectionBanner";
 import { BillingBand } from "@/components/billing/BillingBanner";
 import { TopBanners } from "@/components/shell/TopBanners";
-import { billingBand, type BillingBand as Faixa } from "@/lib/billing/faixa";
+import { billingBand, type BillingBand as Faixa } from "@/lib/billing/banner";
 import { logger } from "@/lib/logger";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 import { listDisconnectedConnections, type DisconnectedConnection } from "@/lib/channels/health";

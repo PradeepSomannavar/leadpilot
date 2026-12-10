@@ -3,11 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { dismissContactPair } from "@/lib/contacts/dispensar-par";
+import { dismissContactPair } from "@/lib/contacts/dismiss-pair";
 
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
-vi.mock("@/lib/contacts/dispensar-par", () => ({ dismissContactPair: vi.fn() }));
+vi.mock("@/lib/contacts/dismiss-pair", () => ({ dismissContactPair: vi.fn() }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => ({}) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 

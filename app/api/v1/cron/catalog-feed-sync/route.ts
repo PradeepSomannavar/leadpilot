@@ -15,11 +15,11 @@ import {
   type CatalogProduct,
   planSummary,
 } from "@/lib/catalog/feed";
-import { applyPlan, type FeedDatabase, type UpdateFields, type ProductRow } from "@/lib/catalog/feed-aplicacao";
-import { NOTICE_REF } from "@/lib/catalog/fonte-do-feed";
-import { fetchFeedFromUrl } from "@/lib/catalog/feed-remoto";
-import { organizationCurrency } from "@/lib/catalog/moeda-da-org";
-import { idleResource } from "@/lib/cron/piso-ocioso";
+import { applyPlan, type FeedDatabase, type UpdateFields, type ProductRow } from "@/lib/catalog/feed-application";
+import { NOTICE_REF } from "@/lib/catalog/feed-source";
+import { fetchFeedFromUrl } from "@/lib/catalog/feed-remote";
+import { organizationCurrency } from "@/lib/catalog/org-currency";
+import { idleResource } from "@/lib/cron/floor-idle";
 import { isModuleEnabled } from "@/lib/installation/modulos";
 import { inactiveOrgIds } from "@/lib/organization/operante";
 import { logger } from "@/lib/logger";

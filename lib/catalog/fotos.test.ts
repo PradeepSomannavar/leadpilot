@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { verifyNewOrder, photoBelongsToProduct, photoMime } from "./fotos";
+import { verifyNewOrder, photoBelongsToProduct, photoMime } from "./photos";
 
 const ORG = "aaaaaaaa-0000-4000-8000-000000000001";
 const OTHER_ORG = "aaaaaaaa-0000-4000-8000-000000000002";

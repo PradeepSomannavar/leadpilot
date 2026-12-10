@@ -7,7 +7,7 @@ import {
   PRESENCE_EXPIRY_SECONDS,
 } from "@/lib/customer-service/presence";
 import { isOnDuty } from "@/lib/routing/eligibility";
-import { canTakeOverNow } from "@/lib/escalation/atendentes";
+import { canTakeOverNow } from "@/lib/escalation/attendants";
 
 const NOW = new Date("2026-09-17T12:00:00.000Z");
 

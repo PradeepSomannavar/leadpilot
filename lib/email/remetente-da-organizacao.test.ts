@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { organizationSenderFromSettings } from "@/lib/email/remetente-da-organizacao";
+import { organizationSenderFromSettings } from "@/lib/email/organization-sender";
 
 const EMPTY = { fromName: null, replyTo: null };
 

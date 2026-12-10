@@ -9,7 +9,7 @@ import {
   numberOverview,
   numberVerdict,
   type NumberOverview,
-} from "@/lib/channels/numero-do-atendente";
+} from "@/lib/channels/attendant-number";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const SESSION = "22222222-2222-4222-8222-222222222222";

@@ -11,7 +11,7 @@ import {
   validateSteps,
 } from "./tree";
 import { sampleCadence } from "./examples";
-import type { Step } from "./tipos";
+import type { Step } from "./types";
 
 const email = (id: string): Step => ({ id, tipo: "email", assunto: "a", corpo: "b", mesmaConversa: false });
 const wait = (id: string): Step => ({ id, tipo: "espera", diasUteis: 2 });

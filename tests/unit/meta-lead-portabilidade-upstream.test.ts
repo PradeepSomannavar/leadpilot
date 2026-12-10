@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { extractMetaAttribution } from "@/lib/channels/atribuicao-de-anuncio-oficial";
+import { extractMetaAttribution } from "@/lib/channels/official-ad-attribution";
 import { extractWahaAttribution } from "@/lib/waha/atribuicao-de-anuncio";
 import { buildClonePayload } from "@/lib/leads/clonar-para-funil";
 import { buildContext } from "@/lib/automation/engine";

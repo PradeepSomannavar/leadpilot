@@ -4,7 +4,7 @@ import { registerAction } from "@/lib/automation/actions";
 import { markerInheritedFromEvent } from "@/lib/automation/assisted-stop";
 import { errorMessage } from "@/lib/automation/actions/error-readable";
 import { ApiError } from "@/lib/api/types";
-import { contactName } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/contact-label";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { createLeadHandler, moveLeadHandler } from "@/app/api/v1/leads/_handler";

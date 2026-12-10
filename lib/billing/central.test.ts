@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { fakeDb, filters } from "@/tests/helpers/banco-falso-da-cobranca";
 
-import { attachPaymentLink } from "./central";
+import { attachPaymentLink } from "./notification-center";
 
 const ORG = "16161616-0000-4000-8000-000000000001";
 const notice = (kind: string, ref_kind: string | null) => ({ id: `${kind}-${ref_kind}`, kind, ref_kind });

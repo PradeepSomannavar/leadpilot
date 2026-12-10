@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { searchNotices } from "@/lib/mcp/tools/comercio";
-import { searchWithRelaxation } from "@/lib/catalog/busca";
+import { searchWithRelaxation } from "@/lib/catalog/search";
 
 const STORE_WITHOUT_512 = [
   { codigo: "IP15P-128", nome: "iPhone 15 Pro 128GB", marca: "Apple", categoria: "Mobile" },

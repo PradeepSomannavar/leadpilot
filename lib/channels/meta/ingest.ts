@@ -5,7 +5,7 @@ import {
   pauseAiForManualCustomerService,
   type PauseFailure,
   type UnsavedPauseReason,
-} from "@/lib/escalation/atendimento-manual";
+} from "@/lib/escalation/customer-service-manual";
 import { stampContactAttribution, adMetadata } from "@/lib/leads/atribuicao-de-anuncio";
 import { messageCtwaAnchor } from "@/lib/leads/prova-meta-lead-submitted";
 import {
@@ -16,11 +16,11 @@ import { consumeSupportReplyOnWhatsApp } from "@/lib/escalation/resposta-whatsap
 import { logger } from "@/lib/logger";
 
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "../archived";
-import { extractMetaAttribution } from "../atribuicao-de-anuncio-oficial";
-import { applyPostInboundEffects } from "../pos-entrada";
-import { findContactByPhone, findContactByPhoneWithAnonymization } from "../contato-por-telefone";
-import { markConversationWithMessage } from "../marcar-conversa";
-import { saveMessageReaction } from "../reacao";
+import { extractMetaAttribution } from "../official-ad-attribution";
+import { applyPostInboundEffects } from "../post-entry";
+import { findContactByPhone, findContactByPhoneWithAnonymization } from "../contact-by-phone";
+import { markConversationWithMessage } from "../mark-conversation";
+import { saveMessageReaction } from "../reaction";
 import { canonicalPhoneBR, phoneLookupVariants } from "../phone-variants";
 import type { ChannelTenantScope } from "../types";
 import { cleanFilename } from "@/lib/messaging/media/nome-de-arquivo";
@@ -31,7 +31,7 @@ import type {
   OutboundEchoEvent,
   ReactionEvent,
 } from "./webhook";
-import { ANONYMIZED_CONTACT_REASON, DELETED_DATA_SUBJECT_REASON, type BatchDeleted } from "./titular-apagado";
+import { ANONYMIZED_CONTACT_REASON, DELETED_DATA_SUBJECT_REASON, type BatchDeleted } from "./titular-deleted";
 
 type Admin = SupabaseClient;
 

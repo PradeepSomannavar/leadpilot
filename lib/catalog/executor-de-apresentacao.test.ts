@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { ChannelAdapter, ChannelSendInput } from "@/lib/agent-engine/channel-adapter";
-import { executeCatalogPresentationSerial } from "@/lib/catalog/executor-de-apresentacao";
+import { executeCatalogPresentationSerial } from "@/lib/catalog/presentation-executor";
 import {
   planCatalogPresentation,
   type CatalogPresentationPlan,
   type ResolvedCatalogPresentation,
-} from "@/lib/catalog/plano-de-apresentacao";
+} from "@/lib/catalog/presentation-plan";
 import type { runBeforeSend } from "@/lib/agent-engine/guardrails/before-send";
 import type { reconcileAcceptedSend } from "@/lib/agent-engine/edge/crm/send-ledger";
 

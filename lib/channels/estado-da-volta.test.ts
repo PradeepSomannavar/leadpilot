@@ -5,7 +5,7 @@ import {
   STATE_TTL_MS,
   issueCallbackState,
   verifyCallbackState,
-} from "./estado-da-volta";
+} from "./return-state";
 
 const SECRET = "segredo-de-teste-com-mais-de-16";
 const NOW = new Date("2026-10-20T20:00:00Z");

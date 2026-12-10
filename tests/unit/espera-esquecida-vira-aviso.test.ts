@@ -5,7 +5,7 @@ const auditMock = vi.hoisted(() => vi.fn());
 const adminCurrent = vi.hoisted(() => ({ client: null as unknown }));
 vi.mock("@/lib/audit", () => ({ audit: auditMock }));
 vi.mock("@/lib/auth/cron-auth", () => ({ authorizeCron: () => true }));
-vi.mock("@/lib/cron/piso-ocioso", () => ({ idleResource: async () => false }));
+vi.mock("@/lib/cron/floor-idle", () => ({ idleResource: async () => false }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => adminCurrent.client }));
 
 import { GET, recoverStuckMessages } from "@/app/api/v1/cron/recover-stuck-messages/route";

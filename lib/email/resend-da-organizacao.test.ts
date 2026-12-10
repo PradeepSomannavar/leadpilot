@@ -24,7 +24,7 @@ import {
   resendAccountStatus,
   verifyDomainInResend,
   officialResendAccountDomain,
-} from "@/lib/email/resend-da-organizacao";
+} from "@/lib/email/organization-resend";
 
 const KEY_FIXTURE = "re_test_key_1234567890";
 

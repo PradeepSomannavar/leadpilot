@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({ resolver: vi.fn(), processar: vi.fn(), warn: vi.fn(), error: vi.fn() }));
-vi.mock("@/lib/channels/entrada-da-instalacao", () => ({
+vi.mock("@/lib/channels/installation-entry", () => ({
   resolveInstallationInbound: h.resolver,
 }));
 vi.mock("../_channel-entry", () => ({ processChannelInbound: h.processar }));

@@ -6,7 +6,7 @@ import {
   applyDiagnostic,
   agentAuthorship,
   DIAGNOSTIC_KEYS,
-} from "@/lib/contacts/diagnostico-do-contato";
+} from "@/lib/contacts/contact-diagnostics";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db`");

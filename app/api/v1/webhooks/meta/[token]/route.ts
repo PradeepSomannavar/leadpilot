@@ -4,12 +4,12 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { withRequestId, fail } from "@/lib/api/wrappers";
 import { metaApp } from "@/lib/channels/meta/app";
-import { notifyTemplateStatus, noticeOutcome } from "@/lib/channels/meta/aviso-do-modelo";
+import { notifyTemplateStatus, noticeOutcome } from "@/lib/channels/meta/template-notice";
 import { readMetaEnvelope } from "@/lib/channels/meta/envelope";
 import {
   CONTRACT_VIOLATION_REASON,
   recordMetaWebhookRejection,
-} from "@/lib/channels/meta/recusa-do-webhook";
+} from "@/lib/channels/meta/webhook-rejection";
 import { parseMetaWebhook, verificationChallenge, verifyMetaSignature } from "@/lib/channels/meta/webhook";
 import { statusUpdate } from "@/lib/channels/meta/status-update";
 import {
@@ -24,7 +24,7 @@ import {
   DELETED_DATA_SUBJECT_REASON,
   askDeletedBatchDataSubjects,
   type BatchDeleted,
-} from "@/lib/channels/meta/titular-apagado";
+} from "@/lib/channels/meta/titular-deleted";
 import { logger } from "@/lib/logger";
 import {
   emitDeliveryFailure,

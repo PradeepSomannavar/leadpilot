@@ -4,9 +4,9 @@ import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { lastReceivedAddress, replyViaLastReceived } from "@/lib/channels/endereco-da-ultima-recebida";
+import { lastReceivedAddress, replyViaLastReceived } from "@/lib/channels/latest-inbound-address";
 import { samePhoneInList } from "@/lib/channels/phone-variants";
-import { isPersonalContact } from "@/lib/contacts/contato-pessoal";
+import { isPersonalContact } from "@/lib/contacts/personal-contact";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";

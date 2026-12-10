@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { metaLeadActivation, leadCreatedAfterActivation } from "./ativacao-lead-meta";
+import { metaLeadActivation, leadCreatedAfterActivation } from "./activation-lead-meta";
 
 describe("Causal birth cutoff", () => {
   it("Disabled by default and for invalid dates", () => {

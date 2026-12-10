@@ -1,7 +1,7 @@
 
 import { z } from "zod";
 
-import { publishWhatsAppStatus } from "@/lib/channels/publicacao-de-status";
+import { publishWhatsAppStatus } from "@/lib/channels/status-publication";
 import {
   paceDeps,
   recordSendByToken,

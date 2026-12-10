@@ -16,7 +16,7 @@ import { useSetTagColor } from "@/hooks/tags/useSetTagColor";
 import { tagKey } from "@/lib/tags/cor-da-etiqueta";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { tagSuggestions, tagToWrite, createOption } from "@/lib/contacts/etiquetas";
+import { tagSuggestions, tagToWrite, createOption } from "@/lib/contacts/tags";
 import {
   normalizeTags,
   MAX_TAG_SIZE,

@@ -10,8 +10,8 @@ vi.mock("@/lib/agent-engine/pacing/store", () => ({
   recordSend: async () => undefined,
 }));
 
-import { runInBurst, type SingleOutcome } from "@/lib/campaigns/rajada";
-import { occupiesNumber, runCampaignRound } from "@/lib/campaigns/rodada";
+import { runInBurst, type SingleOutcome } from "@/lib/campaigns/burst";
+import { occupiesNumber, runCampaignRound } from "@/lib/campaigns/round";
 
 const r = (detail: string, completed = 0) => ({ concluidas: completed, detalhe: detail });
 

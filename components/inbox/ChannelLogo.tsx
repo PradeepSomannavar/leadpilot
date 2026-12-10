@@ -1,7 +1,7 @@
 "use client";
 
 import { channelBrand } from "@/lib/channels/presentation";
-import { channelBranding } from "@/lib/channels/marca-do-canal";
+import { channelBranding } from "@/lib/channels/channel-branding";
 import { useT } from "@/hooks/i18n/useT";
 import { ChatCircle } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";

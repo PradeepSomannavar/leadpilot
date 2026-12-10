@@ -11,11 +11,11 @@ vi.mock("@/lib/channels", () => ({
   CHANNEL_SESSION_REF_COLUMNS: "provider",
 }));
 const sendTemplateDirect = vi.hoisted(() => vi.fn(async () => ({ externalId: "modelo-1" })));
-vi.mock("@/lib/channels/modelo-direto", () => ({ sendTemplateDirectly: sendTemplateDirect }));
+vi.mock("@/lib/channels/direct-template", () => ({ sendTemplateDirectly: sendTemplateDirect }));
 
-import { createNoticeTransport } from "@/lib/escalation/aviso-ao-suporte.handler";
-import type { NoticeChannel } from "@/lib/escalation/aviso-ao-suporte";
-import type { NoticeTemplate } from "@/lib/escalation/modelo-do-aviso";
+import { createNoticeTransport } from "@/lib/escalation/notice-on-support.handler";
+import type { NoticeChannel } from "@/lib/escalation/notice-on-support";
+import type { NoticeTemplate } from "@/lib/escalation/notice-template";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CHANNEL: NoticeChannel = {

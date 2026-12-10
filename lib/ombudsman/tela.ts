@@ -2,7 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
-import { RANGE_PAST_END, pageRange, pageFromUrl } from "@/lib/catalog/busca-da-tela";
+import { RANGE_PAST_END, pageRange, pageFromUrl } from "@/lib/catalog/screen-search";
 import { logger } from "@/lib/logger";
 
 import { OMBUDSMAN_CHANNELS, OMBUDSMAN_STATUSES, type OmbudsmanChannel, type OmbudsmanStatus } from "./registro";

@@ -9,7 +9,7 @@ const state = vi.hoisted(() => ({
   gravacoes: [] as Array<{ payload: Record<string, unknown>; filtros: Array<[string, unknown]> }>,
 }));
 
-vi.mock("@/lib/channels/contato-por-telefone", () => ({
+vi.mock("@/lib/channels/contact-by-phone", () => ({
   findContactByPhone: async () => state.contato,
   findContactByPhoneWithAnonymization: async () => state.contato,
 }));
@@ -17,8 +17,8 @@ vi.mock("@/lib/escalation/numero-interno-de-aviso", () => ({
   isInternalNoticeNumber: async () => false,
   recordIgnoredMessage: async () => undefined,
 }));
-vi.mock("@/lib/channels/marcar-conversa", () => ({ markConversationWithMessage: async () => undefined }));
-vi.mock("@/lib/escalation/atendimento-manual", () => ({ pauseAiForManualCustomerService: async () => true }));
+vi.mock("@/lib/channels/mark-conversation", () => ({ markConversationWithMessage: async () => undefined }));
+vi.mock("@/lib/escalation/customer-service-manual", () => ({ pauseAiForManualCustomerService: async () => true }));
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
 
 import { ingestMetaAppContactSync } from "@/lib/channels/meta/ingest";
@@ -27,7 +27,7 @@ import {
   DELETED_DATA_SUBJECT_REASON,
   askDeletedBatchDataSubjects,
   batchPhones,
-} from "@/lib/channels/meta/titular-apagado";
+} from "@/lib/channels/meta/titular-deleted";
 import type { AppContactSyncEvent } from "@/lib/channels/meta/webhook";
 import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-variants";
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { editBody, editDraft } from "@/lib/catalog/edicao-do-produto";
-import { readSpreadsheet } from "@/lib/catalog/planilha";
+import { editBody, editDraft } from "@/lib/catalog/product-editing";
+import { readSpreadsheet } from "@/lib/catalog/spreadsheet";
 import { crmSearchProducts } from "@/lib/mcp/tools/comercio";
 import type { McpContext } from "@/lib/mcp/types";
 import { productCreateSchema, productPatchSchema, type Product } from "@/lib/schemas/produtos";

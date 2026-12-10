@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { presentationOfferedInTurn } from "@/lib/catalog/apresentacao-ligada";
+import { presentationOfferedInTurn } from "@/lib/catalog/presentation-enabled";
 
 vi.mock("@/lib/organization/capacidades", () => ({
   organizationCapabilities: vi.fn(async () => ["apresentacao_do_catalogo"]),

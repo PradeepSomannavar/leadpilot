@@ -3,8 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { after } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
-import { openWebhookArchive, closeWebhookArchive } from "@/lib/channels/arquivo-de-webhook";
-import { acceptInbound, processAfterResponse } from "@/lib/channels/entrada-aceita";
+import { openWebhookArchive, closeWebhookArchive } from "@/lib/channels/webhook-file";
+import { acceptInbound, processAfterResponse } from "@/lib/channels/accepted-entry";
 import {
   handleInboundWebhook,
   inboundPayloadBelongsToSession,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { observedSessionNumber } from "@/lib/channels/numero-observado";
+import { observedSessionNumber } from "@/lib/channels/number-observado";
 
 const LIA = "551148633324";
 const OLD = "553198966398";

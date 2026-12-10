@@ -39,7 +39,7 @@ import {
   type ContactLinks,
   type LinkType,
 } from "@/lib/leads/links-de-contato";
-import { contactName } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/contact-label";
 import type { Contact } from "@/lib/types/contacts";
 
 interface Props {

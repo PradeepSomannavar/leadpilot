@@ -4,20 +4,20 @@ import { throwIngestionFailure } from "@/lib/waha/falha-transitoria";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
-import { discardNeverPairedSession } from "@/lib/channels/descartar-sem-parear";
+import { discardNeverPairedSession } from "@/lib/channels/discard-without-pair";
 import { synchronizeConnectionHealth } from "@/lib/channels/health";
-import { markConversationWithMessage } from "@/lib/channels/marcar-conversa";
-import { saveMessageReaction } from "@/lib/channels/reacao";
-import { applyPostInboundEffects } from "@/lib/channels/pos-entrada";
-import { OPERATOR_WHATSAPP_SOURCE } from "@/lib/channels/origem-do-negocio";
+import { markConversationWithMessage } from "@/lib/channels/mark-conversation";
+import { saveMessageReaction } from "@/lib/channels/reaction";
+import { applyPostInboundEffects } from "@/lib/channels/post-entry";
+import { OPERATOR_WHATSAPP_SOURCE } from "@/lib/channels/deal-source";
 import { ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
 import {
   CONTROL_OFF_REASON,
   pauseAiDurably,
   pauseAiForManualCustomerService,
   type PauseFailure,
-} from "@/lib/escalation/atendimento-manual";
-import { agentAcceptsMobileCommand, readControlCommand } from "@/lib/escalation/comando-de-canal";
+} from "@/lib/escalation/customer-service-manual";
+import { agentAcceptsMobileCommand, readControlCommand } from "@/lib/escalation/channel-command";
 import { returnCustomerServiceToAgent } from "@/lib/escalation/retomada";
 import { getWahaClient } from "@/lib/waha/client";
 import { accelerateEventPipeline } from "@/lib/dev/kick-local-pipeline";
@@ -33,7 +33,7 @@ import { locationBody, readLocation, type Location } from "@/lib/messaging/local
 import { withoutSignature } from "@/lib/messaging/assinatura";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { ackToStatus } from "@/lib/types/messaging";
-import { channelFailurePhrase } from "@/lib/channels/frases-de-falha";
+import { channelFailurePhrase } from "@/lib/channels/failure-phrases";
 import { emitDeliveryFailure, embedPhone, type ContactEmbed } from "@/lib/messaging/falha-de-entrega";
 import type { WahaEnvelope, WahaPayload } from "@/lib/waha/envelope";
 import { bareWaMessageId, chatIdFromWaMessageId, wahaEchoExternalIds } from "@/lib/waha/message-id";

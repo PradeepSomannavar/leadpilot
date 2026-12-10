@@ -467,9 +467,9 @@ call the SAME function; no duplicate SQL):
 | New file | What centralizes | Who started calling |
 |---|---|---|
 | `lib/escalation/retomada.ts` | devolver o atendimento ao agente | rota `reactivate-bot` + `crm_resume_ai_attendance` |
-| `lib/escalation/continuidade.ts` | what the person did, in text that the model reads | resume + `crm_get_human_case` |
-| `lib/escalation/chamados.ts` | listar/ler chamados | rotas `/ai/cases` e `/ai/cases/[id]` + 2 capacidades |
-| `lib/escalation/atendentes.ts` | roster + "can take over now" | route `/attendants/availability` + `crm_list_available_attendants` |
+| `lib/escalation/continuity.ts` | what the person did, in text that the model reads | resume + `crm_get_human_case` |
+| `lib/escalation/tickets.ts` | listar/ler chamados | rotas `/ai/cases` e `/ai/cases/[id]` + 2 capacidades |
+| `lib/escalation/attendants.ts` | roster + "can take over now" | route `/attendants/availability` + `crm_list_available_attendants` |
 
 **As 6 capacidades novas** (`lib/mcp/tools/catalog/escalacao.ts` + handlers em
 `lib/mcp/tools/escalacao.ts`; 1 import line and 1 spread line in the aggregator):
@@ -803,7 +803,7 @@ would not check, and for `gpt-5.6-terra`, which would.
 
 ### ACH-03 — FIXED, and tested with the same real model
 
-`lib/escalation/disponibilidade.ts`: the TWO escalation paths
+`lib/escalation/availability.ts`: the TWO escalation paths
 (`open_human_case` during the turn and `applyRequestHumanHandoff`) now check
 who can take over and return the expectation **along with confirmation**. The
 model no longer needs to remember to ask — and `crm_list_available_attendants`

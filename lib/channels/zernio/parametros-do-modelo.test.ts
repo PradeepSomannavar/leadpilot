@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { deriveTemplateContract } from "@/lib/channels/meta/template-contract";
 
-import { partnerParameters } from "./parametros-do-modelo";
+import { partnerParameters } from "./template-parameters";
 
 function contrato(components: unknown[], parameter_format = "POSITIONAL") {
   return deriveTemplateContract({ name: "m", language: "pt_BR", parameter_format, components: components as never });

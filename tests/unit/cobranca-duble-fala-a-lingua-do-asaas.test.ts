@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type * as ConfigDaInstalacao from "@/lib/installation/config";
-import { ProviderError } from "@/lib/billing/providers/contrato";
+import { ProviderError } from "@/lib/billing/providers/contract";
 
 import { startBillingProvider, type FakeBillingProvider } from "../e2e/fixtures/provedor-de-cobranca";
 import { generateCpf, todayInSaoPaulo } from "../e2e/fixtures/provedor-de-cobranca-asaas";
@@ -21,7 +21,7 @@ vi.mock("@/lib/installation/config", async (importOriginal) => ({
   installationValue: async (key: string) =>
     key === "ASAAS_API_KEY" ? { valor: state.chave, fonte: "banco" as const } : { valor: null, fonte: "ausente" as const },
 }));
-vi.mock("@/lib/billing/providers/base-de-teste", () => ({
+vi.mock("@/lib/billing/providers/test-base", () => ({
   billingTestBase: () => state.base,
   resolveTestBase: () => state.base,
 }));

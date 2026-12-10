@@ -7,7 +7,7 @@ import {
   readHistory,
   eventLabel,
   rowStatus,
-} from "@/lib/conversions/historico";
+} from "@/lib/conversions/history";
 
 const STAGE = "11111111-1111-4111-8111-111111111111";
 

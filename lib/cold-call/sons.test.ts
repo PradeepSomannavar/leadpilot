@@ -41,7 +41,7 @@ describe("Call sounds", () => {
   });
 
   it("Dialing loops the Brazilian ringtone and stops on request", async () => {
-    const { playDialing: playDialing } = await import("./sons");
+    const { playDialing: playDialing } = await import("./sounds");
     const stopLocal = playDialing();
     const rings = () => oscillators.filter((o) => o.frequency[0] === 425).length;
     expect(rings()).toBe(1);
@@ -54,13 +54,13 @@ describe("Call sounds", () => {
   });
 
   it("Rejection plays the busy signal", async () => {
-    const { playRejected: playRejected } = await import("./sons");
+    const { playRejected: playRejected } = await import("./sounds");
     playRejected();
     expect(oscillators.map((o) => o.frequency[0])).toEqual([425, 425, 425, 425, 425]);
   });
 
   it("Answering raises the tone; ending lowers it", async () => {
-    const { playAnswered: playAnswered, playEnded: playClosed } = await import("./sons");
+    const { playAnswered: playAnswered, playEnded: playClosed } = await import("./sounds");
     playAnswered();
     expect(oscillators.map((o) => o.frequency[0])).toEqual([659, 880, 1175]);
     oscillators.length = 0;

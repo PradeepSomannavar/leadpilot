@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { installationLanguage, idiomaDoEmail } from "./idioma-do-email";
+import { installationLanguage, idiomaDoEmail } from "./email-language";
 
 describe("(b) Precedence: recipient overrides organization, organization overrides installation", () => {
   it("Recipient preference wins even when organization and installation use another language", () => {

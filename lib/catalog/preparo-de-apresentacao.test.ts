@@ -4,8 +4,8 @@ import {
   planCatalogPresentation,
   type CatalogPresentationPlan,
   type ResolvedCatalogPresentation,
-} from "@/lib/catalog/plano-de-apresentacao";
-import { prepareCatalogPresentationPayloads } from "@/lib/catalog/preparo-de-apresentacao";
+} from "@/lib/catalog/presentation-plan";
+import { prepareCatalogPresentationPayloads } from "@/lib/catalog/presentation-preparation";
 
 function apartamento(
   code: string,

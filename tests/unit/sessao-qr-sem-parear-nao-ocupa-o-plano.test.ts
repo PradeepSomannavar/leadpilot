@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { discardNeverPairedSession } from "@/lib/channels/descartar-sem-parear";
+import { discardNeverPairedSession } from "@/lib/channels/discard-without-pair";
 import { listDisconnectedConnections } from "@/lib/channels/health";
 import { loadOnboardingChannel } from "@/lib/channels/onboarding-session";
-import { readOrganizationUsage } from "@/lib/billing/uso";
+import { readOrganizationUsage } from "@/lib/billing/usage";
 import { dispatchWahaEvent } from "@/lib/waha/ingest";
 
 type Row = Record<string, unknown>;

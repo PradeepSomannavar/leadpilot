@@ -2,12 +2,12 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
 import { z } from "zod";
 
-import { payerDocument } from "@/lib/billing/documento";
-import { DEFAULT_TIME_ZONE } from "@/lib/billing/fuso";
-import { ASAAS_CURRENCIES } from "@/lib/billing/vocabulario";
+import { payerDocument } from "@/lib/billing/document";
+import { DEFAULT_TIME_ZONE } from "@/lib/billing/time-zone";
+import { ASAAS_CURRENCIES } from "@/lib/billing/vocabulary";
 import { logger } from "@/lib/logger";
 
-import { ProviderError, type BillingAdapter, type Mode, type PlanForProvider, type WebhookSignal, type Status, type PreparedWebhook } from "./contrato";
+import { ProviderError, type BillingAdapter, type Mode, type PlanForProvider, type WebhookSignal, type Status, type PreparedWebhook } from "./contract";
 
 export const ASAAS_API_BASE = {
   producao: "https://api.asaas.com/v3",

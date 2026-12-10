@@ -101,7 +101,7 @@ applied — when the contact has an open business; without business, only the au
 
 ## Verification and proof boundary
 
-The suites `lib/escalation/aviso-de-handoff.test.ts` and `lib/contacts/nome-informado.test.ts`
+The suites `lib/escalation/handoff-notice.test.ts` and `lib/contacts/provided-name.test.ts`
 run on the Vitest pattern (`pnpm test:unit`). Covers reservation, competition, replay, timeout,
 simulated interruption, concurrent receipt, scope, opt-in, original message and CAS. The fixtures
 database and transport are synthetic: they do not prove executed SQL, RLS, multiple processes,

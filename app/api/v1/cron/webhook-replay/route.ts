@@ -11,9 +11,9 @@ import { authorizeCron } from "@/lib/auth/cron-auth";
 import {
   replayWebhookArchive,
   type ReplayResult,
-} from "@/lib/channels/reprocessar-arquivo-de-webhook";
-import { replayAcceptedInbounds } from "@/lib/channels/reprocessar-entradas-aceitas";
-import { idleResource } from "@/lib/cron/piso-ocioso";
+} from "@/lib/channels/reprocess-webhook-file";
+import { replayAcceptedInbounds } from "@/lib/channels/reprocess-entries-accepted";
+import { idleResource } from "@/lib/cron/floor-idle";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 

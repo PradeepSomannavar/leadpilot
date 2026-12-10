@@ -279,7 +279,7 @@ const PAIRS: Array<{
     coluna: "intervalo",
     // lib/cobranca/vocabulario.ts. The seven billing pairs are born in the SAME
 
-    arquivo: "lib/billing/vocabulario.ts",
+    arquivo: "lib/billing/vocabulary.ts",
     simbolo: "INTERVALS",
   },
   {
@@ -287,13 +287,13 @@ const PAIRS: Array<{
     coluna: "moeda",
 
 
-    arquivo: "lib/billing/vocabulario.ts",
+    arquivo: "lib/billing/vocabulary.ts",
     simbolo: "CURRENCIES",
   },
   {
     tabela: "cobranca_assinaturas",
     coluna: "estado",
-    arquivo: "lib/billing/vocabulario.ts",
+    arquivo: "lib/billing/vocabulary.ts",
     simbolo: "SUBSCRIPTION_STATES",
   },
   {
@@ -306,25 +306,25 @@ const PAIRS: Array<{
   {
     tabela: "cobranca_assinaturas",
     coluna: "provedor",
-    arquivo: "lib/billing/vocabulario.ts",
+    arquivo: "lib/billing/vocabulary.ts",
     simbolo: "BILLING_PROVIDERS",
   },
   {
     tabela: "cobranca_assinaturas",
     coluna: "modo",
-    arquivo: "lib/billing/vocabulario.ts",
+    arquivo: "lib/billing/vocabulary.ts",
     simbolo: "MODES",
   },
   {
     tabela: "cobranca_assinaturas",
     coluna: "ultimo_aviso",
-    arquivo: "lib/billing/vocabulario.ts",
+    arquivo: "lib/billing/vocabulary.ts",
     simbolo: "DUNNING_NOTICES",
   },
   {
     tabela: "cobranca_assinaturas",
     coluna: "ultimo_erro",
-    arquivo: "lib/billing/vocabulario.ts",
+    arquivo: "lib/billing/vocabulary.ts",
     simbolo: "READ_ERRORS",
   },
   {
@@ -336,19 +336,19 @@ const PAIRS: Array<{
   {
     tabela: "campaign_recipients",
     coluna: "status",
-    arquivo: "lib/campaigns/tipos.ts",
+    arquivo: "lib/campaigns/types.ts",
     simbolo: "RECIPIENT_STATUSES",
   },
   {
     tabela: "campaigns",
     coluna: "message_mode",
-    arquivo: "lib/campaigns/tipos.ts",
+    arquivo: "lib/campaigns/types.ts",
     simbolo: "MESSAGE_MODES",
   },
   {
     tabela: "campaigns",
     coluna: "velocidade",
-    arquivo: "lib/campaigns/tipos.ts",
+    arquivo: "lib/campaigns/types.ts",
     simbolo: "CAMPAIGN_SPEEDS",
   },
   {

@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { forgetSnapshot, CRON_RESOURCES, type CronResource, seedSnapshot } from "@/lib/cron/piso-ocioso";
+import { forgetSnapshot, CRON_RESOURCES, type CronResource, seedSnapshot } from "@/lib/cron/floor-idle";
 
 const state = vi.hoisted(() => ({
 

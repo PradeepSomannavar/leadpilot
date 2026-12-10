@@ -1,5 +1,5 @@
 
-import { contactLabel, type NameableContact } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel, type NameableContact } from "@/lib/contacts/contact-label";
 import { termWithoutAccents } from "@/lib/inbox/termo-de-busca";
 
 

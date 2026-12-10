@@ -35,14 +35,14 @@ her phone, and the next message from the absorbed number opens a **third** tab.
 
 | # | Fact | Where |
 |---|---|---|
-| C1 | The only reasons for repeating are `"telefone" \| "email" \| "telefone_em_conflito"` | `lib/contacts/duplicados.ts`, like `MotivoDeDuplicidade` |
+| C1 | The only reasons for repeating are `"telefone" \| "email" \| "telefone_em_conflito"` | `lib/contacts/duplicates.ts`, like `MotivoDeDuplicidade` |
 | C2 | The scan reads the oldest 2,000 contacts (`TETO_DE_VARREDURA = 2000`) and does not read similar names, websites, addresses or social networks | `app/api/v1/contacts/duplicates/route.ts` |
 | C3 | The screen only shows the groups that the scan found. There is no search to choose another chip | `components/contacts/MergeDialog.tsx` (`GrupoDeDuplicados`) |
 | C4 | The fusion API **already supports** a principal and 1 to 20 tokens chosen by id | `lib/schemas/contacts.ts`, `contactsMergeSchema`; `app/api/v1/contacts/merge/route.ts` (`requireRole("manager")`, audit `contact.merged`) |
 | C5 | The merger inherits the absorbed telephone number **only if the main one does not have one**: `phone_number = coalesce(phone_number, v_telefone)`. And only the first one inherits, even if there are several absorbed | last definition of `fn_mesclar_contatos` in `supabase/baseline.sql` (find with `grep -n "FUNCTION public.fn_mesclar_contatos" supabase/baseline.sql` and use the last one) |
 | C6 | The merger itself already solved the same problem for the WhatsApp (`waha_lid`) identifier. Her comment says: without inheriting, "the loser's WhatsApp is an orphan", because `fn_upsert_wa_contact` filters `is_merged_into is null` and would create a new record. For the **phone** inheritance does not happen | same function, comment before `select c.source_metadata->>'waha_lid' into v_lid` |
 | C7 | The merger **does not join `custom_fields`**: what was on the absorbed record remains only on the tombstone | same function: `update public.contacts set` does not quote `custom_fields` |
-| C8 | Whoever matches the incoming message looks for the phone number **only** at `contacts.phone_number` with live records | `fn_upsert_wa_contact` (last definition in the baseline); `lib/channels/contato-por-telefone.ts`; `lib/wacalls/events-bridge.ts`; `lib/voip/resolve-caller.ts` |
+| C8 | Whoever matches the incoming message looks for the phone number **only** at `contacts.phone_number` with live records | `fn_upsert_wa_contact` (last definition in the baseline); `lib/channels/contact-by-phone.ts`; `lib/wacalls/events-bridge.ts`; `lib/voip/resolve-caller.ts` |
 | C9 | Prospecting decides "this contact already exists in the CRM" also just by `contacts.phone_number` | `lib/prospecting/store.ts`, `triarCandidato` |
 | C10 | A telephone belongs to at most one live record: index `uniq_contacts_org_phone` in `(organization_id, phone_number) where phone_number is not null and is_merged_into is null` | `supabase/baseline.sql` |
 | C11 | There is no place for a second phone. `people` (B2B) does not have a telephone; `contact_field_proposals` is the AI proposal queue; `wa_identity`/`wa_lid` are generated columns, one per record | `git grep -n -E "additional_phone\|secondary_phone\|contact_phones" origin/main` returns nothing |
@@ -159,7 +159,7 @@ merger (item B5).
      (`canonicalPhoneBR` / the variants of `phoneLookupVariants`, in `lib/channels/phone-variants`),
      so that two recordings at the same time — even in different spellings — do not pass both.
    - Today the index compares the exact text (C10), and there are already "twin" pairs (the same number with and
-     without the ninth digit; `idsDoContatoEGemeos` in `lib/channels/contato-por-telefone.ts`). A
+     without the ninth digit; `idsDoContatoEGemeos` in `lib/channels/contact-by-phone.ts`). A
      migration **does not** correct or reject them: the rule applies to new recordings; the couples who already
      exist appear in Duplicates for the reason `telefone`, which already compares using the canonical form.
    - The identifier of WhatsApp (`lid`) follows the same rule: a `lid` is from a single live token,
@@ -177,9 +177,9 @@ merger (item B5).
      already from another living record it becomes `telefone_em_conflito`, like today.
 
    It applies to all points that match or decide "already exists" over the phone:
-   `fn_upsert_wa_contact`; `lib/channels/contato-por-telefone.ts`; `lib/wacalls/events-bridge.ts`;
+   `fn_upsert_wa_contact`; `lib/channels/contact-by-phone.ts`; `lib/wacalls/events-bridge.ts`;
    `lib/voip/resolve-caller.ts`; `lib/agent-engine/edge/crm/session-reconciler.ts`;
-   `lib/prospecting/store.ts` (`triarCandidato`); `lib/contacts/agenda-do-celular.ts`;
+   `lib/prospecting/store.ts` (`triarCandidato`); `lib/contacts/phone-address-book.ts`;
    `app/api/v1/contacts/import/route.ts`; `app/api/v1/leads/import/route.ts`;
    `lib/crm-b2b/import-process.ts`; `components/inbox/DashboardStartConversation.tsx`;
    `app/api/v1/cron/task-reminder/route.ts` (which today doesn't even filter `is_merged_into`). And the search for
@@ -264,7 +264,7 @@ New function in `public` with `revoke execute ... from public, anon`. The migrat
 ## How to prove it
 
 **PR A**
-- Unit (`lib/contacts/duplicados.ts`):
+- Unit (`lib/contacts/duplicates.ts`):
   - pair with 2 rare words in common enters; contained name enters; peer by name does not join the
     telephone group;
   - pair that only divides the niche word **does not** enter — the test assembles **4 or more** tokens with

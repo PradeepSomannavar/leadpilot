@@ -114,7 +114,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => worldDoCrm() }
 
 
 vi.mock("@/lib/customer-service/fronteira-server", () => ({ guardServiceEffect: vi.fn(async () => {}) }));
-vi.mock("@/lib/escalation/disponibilidade", () => ({
+vi.mock("@/lib/escalation/availability", () => ({
   customerServiceExpectation: vi.fn(async () => ({ frase: "A equipe dará continuidade." })),
 }));
 vi.mock("@/lib/leads/agent-activity", () => ({ emitAgentActivityForContact: vi.fn(async () => true) }));

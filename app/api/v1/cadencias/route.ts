@@ -3,8 +3,8 @@
  * a lead. The minimum role is therefore `agent`, not `manager`:
  */
 import { randomUUID } from "node:crypto";
-import { encodePage, readPage } from "@/lib/cadences/paginacao";
-import { cadencesOn } from "@/lib/cadences/modulo";
+import { encodePage, readPage } from "@/lib/cadences/pagination";
+import { cadencesOn } from "@/lib/cadences/module";
 
 import type { NextRequest } from "next/server";
 

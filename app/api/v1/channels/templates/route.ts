@@ -16,7 +16,7 @@ import {
   executeManagement,
   connectionTemplateRows,
   type ManagementScope,
-} from "@/lib/channels/gestao-de-modelos";
+} from "@/lib/channels/template-management";
 import { resolveMetaCreds } from "@/lib/channels/meta/credentials";
 import { metaSessionForOrg } from "@/lib/channels/meta/session";
 import { metaCloudTemplateOps } from "@/lib/channels/meta/templates";
@@ -24,10 +24,10 @@ import { normalizeRejectedReason } from "@/lib/channels/meta/webhook";
 import { deriveTemplateContract, describeAddress } from "@/lib/channels/meta/template-contract";
 import { slotKey } from "@/lib/channels/meta/build-components";
 import { syncTemplates } from "@/lib/channels/meta/template-sync";
-import { mergeSavedValues } from "@/lib/channels/meta/valores-salvos";
+import { mergeSavedValues } from "@/lib/channels/meta/values-saved";
 import { managementPermissionError } from "@/lib/channels/templates-graph";
-import { templateIssues, issueText } from "@/lib/channels/limites-do-modelo";
-import { readContent } from "@/lib/channels/template-conteudo";
+import { templateIssues, issueText } from "@/lib/channels/template-limits";
+import { readContent } from "@/lib/channels/template-content";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { createAdminClient } from "@/lib/supabase/admin";

@@ -23,7 +23,7 @@ vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: 
 vi.mock("@/lib/channels/health", () => ({ synchronizeConnectionHealth: vi.fn(async () => {}) }));
 
 import { dispatchWahaEvent } from "@/lib/waha/ingest";
-import { SILENCE_DURATION_MS } from "@/lib/escalation/atendimento-manual";
+import { SILENCE_DURATION_MS } from "@/lib/escalation/customer-service-manual";
 
 const ORG = "org-1";
 const SESSION = { id: "sess-1", organization_id: ORG, is_warmup_complete: true, warmup_started_at: null };

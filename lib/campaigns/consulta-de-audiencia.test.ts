@@ -1,8 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 
-import { EMPTY_FILTER, type AudienceFilter } from "./audiencia";
-import { findCandidates } from "./consulta-de-audiencia";
+import { EMPTY_FILTER, type AudienceFilter } from "./audience";
+import { findCandidates } from "./audience-query";
 
 const WALL_OF_GATEWAY = 8_192;
 const MAX_ROWS = 1_000;

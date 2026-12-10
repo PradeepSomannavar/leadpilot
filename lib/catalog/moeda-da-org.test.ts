@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DEFAULT_CURRENCY } from "@/lib/money";
 
-import { organizationCurrency } from "./moeda-da-org";
+import { organizationCurrency } from "./org-currency";
 
 function supabaseWith(data: unknown, error: unknown = null) {
   return {

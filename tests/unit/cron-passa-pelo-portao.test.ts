@@ -228,7 +228,7 @@ describe("idle floor gate × step below it (#3773)", () => {
   describe("the instrument accuses (negative control, in synthetic route)", () => {
     const ROUTE = `
       import { ok } from "@/lib/api/wrappers";
-      import { idleResource } from "@/lib/cron/piso-ocioso";
+      import { idleResource } from "@/lib/cron/floor-idle";
 
       const PASSOS_DEPOIS_DO_PORTAO = ["const db", "const {data, error}", "if (error)", "return"];
       void PASSOS_DEPOIS_DO_PORTAO;
@@ -278,7 +278,7 @@ describe("idle floor gate × step below it (#3773)", () => {
 
     it("only the top level is declared — step INSIDE existing block does not enter (known limit)", () => {
       const withStepInsideDoLoop = `
-        import { idleResource } from "@/lib/cron/piso-ocioso";
+        import { idleResource } from "@/lib/cron/floor-idle";
         const PASSOS_DEPOIS_DO_PORTAO = ["for (l of linhas)", "return"];
         async function handle() {
           if (await idleResource("historico")) return ok({ pulado: "recurso_ocioso" });

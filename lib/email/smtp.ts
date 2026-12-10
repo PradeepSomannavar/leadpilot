@@ -2,7 +2,7 @@ import { isIP } from "node:net";
 import nodemailer, { type Transporter } from "nodemailer";
 import { env } from "@/lib/env";
 import { getSmtpConfig, type SmtpConfig } from "@/lib/email/config";
-import { senderWithName } from "@/lib/email/remetente";
+import { senderWithName } from "@/lib/email/sender";
 
 interface SendArgs {
   to: string | string[];

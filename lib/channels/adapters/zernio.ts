@@ -3,14 +3,14 @@ import type { FetchedMedia } from "@/lib/messaging/media/types";
 
 import { resolveZernioCreds } from "../zernio/credentials";
 import { zernioTemplateOps } from "../zernio/templates";
-import { zernioReportConversion } from "../zernio/conversoes";
-import { partnerParameters } from "../zernio/parametros-do-modelo";
+import { zernioReportConversion } from "../zernio/conversions";
+import { partnerParameters } from "../zernio/template-parameters";
 import type { TemplateContract } from "../meta/template-contract";
 import { assertSafeResolvedDestination } from "@/lib/automation/outbound-ip";
 import { assertSafeOutboundUrl } from "@/lib/automation/outbound-url";
 import { zernioMediaFetchInit } from "../zernio/webhook";
-import { CANNOT_RECEIVE_DETAIL, RESTRICTED_SEND_PREFIX } from "../defeito-do-numero";
-import { waitMarker, retryAfterSeconds } from "../erro-da-plataforma";
+import { CANNOT_RECEIVE_DETAIL, RESTRICTED_SEND_PREFIX } from "../number-issue";
+import { waitMarker, retryAfterSeconds } from "../platform-error";
 import type {
   ChannelAdapter,
   ChannelHealth,

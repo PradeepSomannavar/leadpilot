@@ -18,8 +18,8 @@ import {
   candidatesForNewConversation,
   eligibleForNewConversation,
   channelTypeLabel,
-} from "@/lib/channels/conversa-nova";
-import { readChannelState, channelName, channelStateLabel } from "@/lib/channels/estado";
+} from "@/lib/channels/new-conversation";
+import { readChannelState, channelName, channelStateLabel } from "@/lib/channels/state";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 
 export interface ConversationTarget {

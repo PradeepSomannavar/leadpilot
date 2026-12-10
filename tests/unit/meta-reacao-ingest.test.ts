@@ -8,7 +8,7 @@ const rastros = vi.hoisted(() => ({
   avisos: [] as Array<[string, unknown]>,
 }));
 
-vi.mock("@/lib/channels/pos-entrada", () => ({
+vi.mock("@/lib/channels/post-entry", () => ({
   applyPostInboundEffects: async () => undefined,
 }));
 

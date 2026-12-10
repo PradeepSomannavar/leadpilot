@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { OutputBranding } from "@/lib/branding/exit";
 
-import { buildBillingEmail } from "./cobranca";
+import { buildBillingEmail } from "./billing";
 
 const BRAND: OutputBranding = {
   nome: "Revenda <Teste>", logoUrl: null, accent: "#336699", accentFg: "#ffffff", origens: { nome: "padrao", cor: "padrao" },

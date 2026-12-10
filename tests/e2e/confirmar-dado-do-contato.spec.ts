@@ -44,7 +44,7 @@ async function scenario(page: Page, name: string, value: string, trecho: string)
 
   const script = `
     import { createClient } from "@supabase/supabase-js";
-    import { proposeContactData } from "@/lib/contacts/proposta-de-dado";
+    import { proposeContactData } from "@/lib/contacts/data-proposal";
     import { credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
     const c = credenciaisSupabaseDeTeste();
     const db = createClient(c.url, c.serviceRole, { auth: { autoRefreshToken: false, persistSession: false } });

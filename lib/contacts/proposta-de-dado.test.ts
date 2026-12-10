@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 
-import { PROPOSABLE_FIELDS, proposeContactData, acceptableValue } from "./proposta-de-dado";
+import { PROPOSABLE_FIELDS, proposeContactData, acceptableValue } from "./data-proposal";
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({ rpc: async () => ({ data: null, error: null }) }),

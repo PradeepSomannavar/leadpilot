@@ -15,7 +15,7 @@ import {
   checkpointFromDatabase,
   buildHandoffBriefing,
   type BriefingCheckpoint,
-} from "@/lib/escalation/briefing-da-passagem";
+} from "@/lib/escalation/handoff-briefing";
 import {
   shortNoticeBody,
   recordHandoff,

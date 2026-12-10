@@ -18,7 +18,7 @@
     { "id": "provedor", "lane": "provedor", "col": 1, "type": "external", "label": "webhook do número oficial", "sublabel": "dá por falha a entrega sem resposta em 5 s e reentrega" },
     { "id": "rota", "lane": "rota", "col": 2, "type": "route", "label": "_entrada-do-canal.ts", "sublabel": "channel/[token] e canal-da-instalacao · arquivo, assinatura e conta, síncronos" },
     { "id": "classifica", "lane": "rota", "col": 3, "type": "regra", "label": "processaDepoisDeResponder", "sublabel": "lib/channels/inbound.ts · puro · só message.received/message.sent do canal intermediado" },
-    { "id": "aceita", "lane": "rota", "col": 4, "type": "regra", "label": "aceitarEntrada", "sublabel": "lib/channels/entrada-aceita.ts · valid_signature = true na linha · sem a marca, 503 + Retry-After" },
+    { "id": "aceita", "lane": "rota", "col": 4, "type": "regra", "label": "aceitarEntrada", "sublabel": "lib/channels/accepted-entry.ts · valid_signature = true na linha · sem a marca, 503 + Retry-After" },
     { "id": "depois", "lane": "depois", "col": 4, "type": "worker", "label": "after() → processarDepoisDaResposta", "sublabel": "1ª tentativa; falhou: attempts = 1 e error_message, a linha fica received" },
     { "id": "replay", "lane": "depois", "col": 5, "type": "worker", "label": "cron webhook-replay → reprocessarEntradasAceitas", "sublabel": "received + aceita · 5 min < idade < 6 h · toma a linha (attempts n → n+1) · 20 s por rodada" },
     { "id": "ingest", "lane": "depois", "col": 5, "type": "worker", "label": "processarEntradaAceita → processarEventoAceito", "sublabel": "a MESMA ingestão da resposta síncrona, sem reconferir a assinatura (a marca é a prova)" },

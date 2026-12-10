@@ -8,7 +8,7 @@ import {
   FIELD_ROOTS as RAIZES_DA_CAMPANHA,
   render,
 } from "@/lib/campaigns/renderizador";
-import { sourceValue, type VariableSource } from "@/lib/channels/meta/variaveis-do-fluxo";
+import { sourceValue, type VariableSource } from "@/lib/channels/meta/flow-variables";
 import { interpolateTemplate } from "@/lib/inbox/template-vars";
 import { replaceVariables } from "@/lib/proposals/document/variaveis";
 import {
@@ -33,7 +33,7 @@ const CATALOG = join(ROOT, "lib", "variables", "catalogo.ts");
 const INBOX = "lib/inbox/template-vars.ts";
 const CAMPAIGN = "lib/campaigns/renderizador.ts";
 const AUTOMATION = "lib/automation/template.ts";
-const FLOW = "lib/channels/meta/variaveis-do-fluxo.ts";
+const FLOW = "lib/channels/meta/flow-variables.ts";
 const SELECTOR = "app/app/webhooks/_components/ActionConfigForm.tsx";
 const PROPOSAL = "lib/proposals/document/variaveis.ts";
 

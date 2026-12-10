@@ -11,7 +11,7 @@ const sent = vi.hoisted(
 const router = vi.hoisted(() => ({ resposta: { ok: true, id: "m1" } as Record<string, unknown> }));
 const brandMock = vi.hoisted(() => ({ nome: "Silva & Filhos" }) as { nome: string });
 
-vi.mock("@/lib/email/roteador", () => ({
+vi.mock("@/lib/email/router", () => ({
   sendEmail: vi.fn(async (e: (typeof sent)[number]) => {
     sent.push(e);
     return router.resposta;

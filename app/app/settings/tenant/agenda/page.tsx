@@ -8,7 +8,7 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
 import { isCustomerByCalendarEnabled, isCalendarEditingByTeammatesEnabled, isOpenMeetEnabled } from "@/lib/schemas/settings";
 import { listSelectableChannels } from "@/lib/channels/selectable";
-import { channelStateLabel } from "@/lib/channels/estado";
+import { channelStateLabel } from "@/lib/channels/state";
 import { calendarOwnerLabels } from "@/lib/calendar/assignee-labels";
 import { ownerLabel } from "@/lib/calendar/assignee-identity";
 import { reminderSendTemplates } from "@/lib/calendar/reminder-by-template";

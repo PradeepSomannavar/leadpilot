@@ -111,7 +111,7 @@ describe("update screen — the 'sem SMTP' warning", () => {
     // O SMTP de /admin/email só chega ao serviço de login pelo update.sh
     // (`sincronizar_smtp_do_gotrue`); sem o passo, o aviso some e o e-mail segue sem sair.
     expect(screen.getByTestId("aviso-sem-smtp").textContent).toMatch(/update\.sh/);
-    // Sem SMTP, convite e LGPD ainda saem pela Resend (lib/email/roteador.ts):
+    // Sem SMTP, convite e LGPD ainda saem pela Resend (lib/email/router.ts):
     // o aviso fala do serviço de login, nunca de "nenhum e-mail".
     expect(screen.getByTestId("aviso-sem-smtp").textContent).not.toMatch(/e-mail nenhum/);
   });

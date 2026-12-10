@@ -6,7 +6,7 @@ import {
   type BroadcastRecipient,
   type BroadcastState,
   type BroadcastOps,
-} from "@/lib/channels/transmissao";
+} from "@/lib/channels/broadcast";
 
 const world = vi.hoisted(() => ({
   ops: null as BroadcastOps | null,
@@ -38,20 +38,20 @@ vi.mock("@/lib/agent-engine/pacing/store", () => ({
     world.datasDoLivro.push(a);
   },
 }));
-vi.mock("@/lib/channels/transmissao", async (original) => ({
+vi.mock("@/lib/channels/broadcast", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   connectionBroadcast: async () => world.ops,
 }));
-vi.mock("@/lib/campaigns/modelo-da-conexao", () => ({
+vi.mock("@/lib/campaigns/connection-template", () => ({
   campaignDefinition: async () => ({ name: "aviso", language: "es" }),
   contractFor: () => ({ slots: [] }),
 }));
 
 import { translate } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
-import { cancelAction, type LoadedCampaign } from "./acoes";
-import { addressHash } from "./exclusoes";
-import { applyReplyToCampaign } from "./resposta";
+import { cancelAction, type LoadedCampaign } from "./actions";
+import { addressHash } from "./deletions";
+import { applyReplyToCampaign } from "./reply";
 import {
   CAMPAIGN_LIMIT_EXCEEDED_DETAIL,
   NUMBER_LIMIT_EXCEEDED_DETAIL,
@@ -65,7 +65,7 @@ import {
   runCampaignAsBroadcast,
   broadcastLimit,
   type BroadcastCampaign,
-} from "./transmissao";
+} from "./broadcast";
 
 type Row = Record<string, unknown>;
 

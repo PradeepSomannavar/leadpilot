@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import objetos from "@/tests/fixtures/stripe/objetos.json";
 
-import { ProviderError } from "./contrato";
+import { ProviderError } from "./contract";
 import {
   createStripeAdapter,
   inForm,

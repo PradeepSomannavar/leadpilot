@@ -16,7 +16,7 @@ import {
   type NoticeChannel,
   type NoticePacing,
   type NoticeTransport,
-} from "@/lib/escalation/aviso-ao-suporte";
+} from "@/lib/escalation/notice-on-support";
 import type { NoticeDeliveryError } from "@/lib/escalation/vocabulario-do-aviso";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { logger } from "@/lib/logger";

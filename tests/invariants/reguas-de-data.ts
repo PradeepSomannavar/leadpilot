@@ -9,7 +9,7 @@ import { snapshotUtterances } from "@/lib/agent-engine/agent/case-conversation/r
 import { pendingDerivableMedia } from "@/lib/agent-engine/edge/crm/media-derivavel";
 import { normalizeTimestamp } from "@/lib/ai/eligibility/gate";
 import { isPresent } from "@/lib/customer-service/presence";
-import { scheduleAction } from "@/lib/channels/agenda-de-pausa";
+import { scheduleAction } from "@/lib/channels/pause-schedule";
 import { serializeValue } from "@/lib/external-db/montagem";
 import { dayOfValue } from "@/lib/followup/condicao-por-data";
 import { changedFields } from "@/lib/leads/campos-alterados";
@@ -116,7 +116,7 @@ export function dateSchedules(pool: pg.Pool): DateSchedule[] {
     },
     {
       nome: "acaoDaAgenda",
-      onde: "lib/channels/agenda-de-pausa.ts:70",
+      onde: "lib/channels/pause-schedule.ts:70",
       entrada: "valor",
       exercitar: (valueRaw) =>
         scheduleAction(
@@ -180,7 +180,7 @@ export const NOT_LISTED: readonly { arquivo: string; motivo: string }[] = [
       "`dataValida` é helper PRIVADO sobre `organizations.settings` (jsonb escrito pelo app): o valor é string por construção e o `Date` é defensivo — a borda pública não recebe `unknown`",
   },
   {
-    arquivo: "lib/escalation/atendimento-manual.ts",
+    arquivo: "lib/escalation/customer-service-manual.ts",
     motivo:
       "consome `normalizeTimestamp` (lib/ai/eligibility/gate.ts, na lista) e só desembrulha o `Date` que ele devolve; não lê data crua",
   },

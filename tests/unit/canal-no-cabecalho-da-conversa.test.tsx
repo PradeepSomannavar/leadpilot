@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { readFileSync } from "node:fs";
 
 import { ConversationHeader } from "@/components/inbox/ConversationHeader";
-import { conversationChannelLabel } from "@/lib/channels/estado";
+import { conversationChannelLabel } from "@/lib/channels/state";
 import { channelLabel } from "@/hooks/channels/useChannelSessions";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 

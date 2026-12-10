@@ -8,7 +8,7 @@ import {
   readChannelState,
   channelName,
   channelStateLabel,
-} from "@/lib/channels/estado";
+} from "@/lib/channels/state";
 
 function filesOfScreen(root: string): string[] {
   const output: string[] = [];

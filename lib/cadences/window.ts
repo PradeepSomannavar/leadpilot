@@ -1,5 +1,5 @@
 
-import type { CadenceConfig, DayOfWeek } from "./tipos";
+import type { CadenceConfig, DayOfWeek } from "./types";
 const DAY: Record<string, DayOfWeek> = { Mon: "seg", Tue: "ter", Wed: "qua", Thu: "qui", Fri: "sex", Sat: "sab", Sun: "dom" };
 export function withinWindow(config: CadenceConfig, now: Date): boolean {
   try {

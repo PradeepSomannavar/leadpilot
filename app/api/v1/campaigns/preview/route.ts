@@ -6,10 +6,10 @@ import type { NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { verifyCampaignTemplate } from "@/lib/campaigns/modelo-da-conexao";
-import { previewAudience, type PreparedTemplate } from "@/lib/campaigns/preparacao";
+import { verifyCampaignTemplate } from "@/lib/campaigns/connection-template";
+import { previewAudience, type PreparedTemplate } from "@/lib/campaigns/preparation";
 import { previewSchema } from "@/lib/campaigns/schemas";
-import { EXCLUSION_TEXT } from "@/lib/campaigns/tipos";
+import { EXCLUSION_TEXT } from "@/lib/campaigns/types";
 import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 

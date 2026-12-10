@@ -2,13 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeDb, type Chain, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
 
-vi.mock("@/lib/billing/configuracao", () => ({ installationProvider: async () => null }));
+vi.mock("@/lib/billing/settings", () => ({ installationProvider: async () => null }));
 vi.mock("@/lib/billing/providers", () => ({ providerMode: async () => "teste" }));
-vi.mock("@/lib/billing/providers/base-de-teste", () => ({ billingTestBase: () => null }));
+vi.mock("@/lib/billing/providers/test-base", () => ({ billingTestBase: () => null }));
 vi.mock("@/lib/installation/config", () => ({ screenState: async () => ({ last4: "4242" }) }));
-vi.mock("@/lib/email/roteador", () => ({ emailConfigured: async () => false }));
+vi.mock("@/lib/email/router", () => ({ emailConfigured: async () => false }));
 
-import { readOverview } from "./visao-geral";
+import { readOverview } from "./overview";
 
 const TOTAL = 1001;
 const rows = Array.from({ length: TOTAL }, (_, i) => ({

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { sendOutcome } from "@/lib/automation/send-outcome";
-import { channelFailurePhrase } from "@/lib/channels/frases-de-falha";
+import { channelFailurePhrase } from "@/lib/channels/failure-phrases";
 
 describe("sendoutcome — the run tells what happened to the message", () => {
   it("message sent becomes successful", () => {

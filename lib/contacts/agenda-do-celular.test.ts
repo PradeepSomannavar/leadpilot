@@ -10,7 +10,7 @@ import {
   IMPORT_LIMIT,
   READ_LIMIT,
   type AddressBookDependencies,
-} from "./agenda-do-celular";
+} from "./phone-address-book";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const USER = "11111111-1111-4111-8111-111111111111";

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useT } from "@/hooks/i18n/useT";
 
-import type { Cadence, CadenceConfig, Step, CadenceStatus } from "@/lib/cadences/tipos";
+import type { Cadence, CadenceConfig, Step, CadenceStatus } from "@/lib/cadences/types";
 
 interface ApiRow {
   id: string;

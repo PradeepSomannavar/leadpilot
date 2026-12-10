@@ -86,7 +86,7 @@ In `handleAck` (`lib/waha/ingest.ts`), with the same ruler as Zernio:
     `erro.codigo = 'ack_error'`. Never returns to `sending`.
   - Message already `delivered` or `read` → status does not change (device confirmed);
     the recorded `ack` does not regress either.
-- **Sentence** in `FRASES_DE_FALHA` (`lib/channels/frases-de-falha.ts`), with `es`:
+- **Sentence** in `FRASES_DE_FALHA` (`lib/channels/failure-phrases.ts`), with `es`:
   `ack_error`: "WhatsApp returned an error for this message after
   accept it. It may be that she has arrived; check the conversation before
   resend."

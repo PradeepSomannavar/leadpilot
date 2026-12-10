@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type * as NomeInformado from "@/lib/contacts/nome-informado";
-import type * as TelefoneAplicado from "@/lib/contacts/telefone-aplicado";
+import type * as NomeInformado from "@/lib/contacts/provided-name";
+import type * as TelefoneAplicado from "@/lib/contacts/phone-aplicado";
 
 const { audit, registrarNomeInformado: recordNameInformed, origemConfiavelDoNome: originTrustworthyName, emitLeadActivity, registrarNomeAplicadoNaTimeline: recordNameAplicadoInTimeline } =
   vi.hoisted(() => ({
@@ -19,11 +19,11 @@ vi.mock("@/lib/customer-service/fronteira-server", () => ({
   currentExecutionBoundary: () => null,
   guardServiceEffect: async () => undefined,
 }));
-vi.mock("@/lib/contacts/telefone-aplicado", async (original) => ({
+vi.mock("@/lib/contacts/phone-aplicado", async (original) => ({
   ...(await original<typeof TelefoneAplicado>()),
   recordAppliedNameOnTimeline: recordNameAplicadoInTimeline,
 }));
-vi.mock("@/lib/contacts/nome-informado", async (original) => ({
+vi.mock("@/lib/contacts/provided-name", async (original) => ({
   ...(await original<typeof NomeInformado>()),
   recordStatedName: recordNameInformed,
   trustedNameSource: originTrustworthyName,
@@ -95,7 +95,7 @@ describe("registrarNomeAplicadoNaTimeline", () => {
 
   it("hangs on the open business, with name field and without the message text", async () => {
     const { recordAppliedNameOnTimeline: real } =
-      await vi.importActual<typeof TelefoneAplicado>("@/lib/contacts/telefone-aplicado");
+      await vi.importActual<typeof TelefoneAplicado>("@/lib/contacts/phone-aplicado");
     expect(await real(db([open]), { organizationId: ORG, contactId: CONTACT, nome: "Maria Silva", agentId: AGENT })).toBe(true);
     const a = emitLeadActivity.mock.calls[0]?.[1] as Record<string, unknown>;
     expect(a).toMatchObject({
@@ -107,7 +107,7 @@ describe("registrarNomeAplicadoNaTimeline", () => {
 
   it("Without an open business, you can't invent a line or launch it", async () => {
     const { recordAppliedNameOnTimeline: real } =
-      await vi.importActual<typeof TelefoneAplicado>("@/lib/contacts/telefone-aplicado");
+      await vi.importActual<typeof TelefoneAplicado>("@/lib/contacts/phone-aplicado");
     expect(await real(db([]), { organizationId: ORG, contactId: CONTACT, nome: "Maria Silva" })).toBe(false);
     expect(emitLeadActivity).not.toHaveBeenCalled();
   });

@@ -13,7 +13,7 @@ import {
   requirePlatformAdminWrite,
   type PlatformAdminContext,
 } from "@/lib/auth/requirePlatformAdmin";
-import { readTenantOrganization, reactivateIfSuspendedForBilling } from "@/lib/billing/dono";
+import { readTenantOrganization, reactivateIfSuspendedForBilling } from "@/lib/billing/owner";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { isModuleEnabled } from "@/lib/installation/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";

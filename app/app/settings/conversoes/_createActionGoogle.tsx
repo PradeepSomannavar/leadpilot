@@ -9,7 +9,7 @@ import { toast } from "sonner";
 
 import { createGoogleConversionAction } from "@/app/actions/settings/conversionGoogleActions";
 import { Button } from "@/components/ui/button";
-import type { ConversionCategory } from "@/lib/conversions/regras-google";
+import type { ConversionCategory } from "@/lib/conversions/google-rules";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 

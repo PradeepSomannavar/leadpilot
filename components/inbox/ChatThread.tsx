@@ -25,7 +25,7 @@ import { useDebugToggle } from "@/hooks/ai/useDebugToggle";
 import { useActiveOrg, useUser } from "@/hooks/auth/AuthProvider";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { capabilitiesOf, carriesMessages, type ChannelProvider } from "@/lib/channels/capabilities";
-import { buildHandoffCards, type HandoffCard } from "@/lib/escalation/cartao-da-passagem";
+import { buildHandoffCards, type HandoffCard } from "@/lib/escalation/handoff-card";
 import type { Message, Note } from "@/lib/types/messaging";
 
 interface Props {

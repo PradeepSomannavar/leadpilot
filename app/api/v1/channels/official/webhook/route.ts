@@ -7,7 +7,7 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/archived";
 import { CHANNEL_PROVIDER_META } from "@/lib/channels/capabilities";
-import { registerSessionWebhook } from "@/lib/channels/meta/webhook-da-sessao";
+import { registerSessionWebhook } from "@/lib/channels/meta/session-webhook";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { metaWebhookPublicBase } from "@/lib/webhooks/url-publica";
 

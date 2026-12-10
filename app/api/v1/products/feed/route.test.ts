@@ -2,8 +2,8 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requireRole } from "@/lib/auth/require-role";
-import { organizationCurrency } from "@/lib/catalog/moeda-da-org";
-import { fetchFeedFromUrl } from "@/lib/catalog/feed-remoto";
+import { organizationCurrency } from "@/lib/catalog/org-currency";
+import { fetchFeedFromUrl } from "@/lib/catalog/feed-remote";
 import { createClient } from "@/lib/supabase/server";
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
@@ -52,15 +52,15 @@ vi.mock("@/lib/installation/modulos", () => ({
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
-vi.mock("@/lib/catalog/feed-remoto", () => ({ fetchFeedFromUrl: vi.fn() }));
-vi.mock("@/lib/catalog/moeda-da-org", () => ({ organizationCurrency: vi.fn(async () => "BRL") }));
-vi.mock("@/lib/catalog/fotos-por-url", () => ({
+vi.mock("@/lib/catalog/feed-remote", () => ({ fetchFeedFromUrl: vi.fn() }));
+vi.mock("@/lib/catalog/org-currency", () => ({ organizationCurrency: vi.fn(async () => "BRL") }));
+vi.mock("@/lib/catalog/photos-by-url", () => ({
   storePhotosByUrl: vi.fn(async ({ produtoId: productId, urls }: { produtoId: string; urls: string[] }) => ({
     ok: true,
     caminhos: urls.map((url: string, i: number) => `${ORG_ID}/${productId}/${i}-${url.split("/").pop()}`),
   })),
 }));
-vi.mock("@/lib/catalog/fotos-no-bucket", () => ({ deleteFromBucket: vi.fn(async () => undefined) }));
+vi.mock("@/lib/catalog/photos-in-bucket", () => ({ deleteFromBucket: vi.fn(async () => undefined) }));
 
 function request(body: unknown): NextRequest {
   return new NextRequest("http://localhost/api/v1/products/feed", {

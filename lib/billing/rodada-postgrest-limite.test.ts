@@ -3,10 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb, type Chain, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
 
 const h = vi.hoisted(() => ({ sincronizar: vi.fn(), aplicarRegua: vi.fn() }));
-vi.mock("./sincronizar", () => ({ synchronize: h.sincronizar, applyDunning: h.aplicarRegua }));
+vi.mock("./sync", () => ({ synchronize: h.sincronizar, applyDunning: h.aplicarRegua }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
-import { billingRound } from "./rodada";
+import { billingRound } from "./round";
 
 async function run(total: number) {
   const orgs = Array.from({ length: total }, (_, i) => `org-${String(i).padStart(5, "0")}`);

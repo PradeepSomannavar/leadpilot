@@ -2,7 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { assertSafeOutboundUrl } from "@/lib/automation/outbound-url";
-import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/contact-label";
 import {
   buildProposalDocument,
   type ProposalForDocument,

@@ -5,7 +5,7 @@ import {
   operatorMessage,
   operatorResponse,
   type DatabaseError,
-} from "@/lib/errors/para-operador";
+} from "@/lib/errors/for-operator";
 
 
 const RAW = {

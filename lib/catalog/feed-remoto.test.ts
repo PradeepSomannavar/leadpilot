@@ -6,7 +6,7 @@ vi.mock("@/lib/automation/outbound-ip", () => ({
   }),
 }));
 
-import { fetchFeedFromUrl } from "@/lib/catalog/feed-remoto";
+import { fetchFeedFromUrl } from "@/lib/catalog/feed-remote";
 
 afterEach(() => vi.unstubAllGlobals());
 

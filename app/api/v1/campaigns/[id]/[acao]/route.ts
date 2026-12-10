@@ -20,7 +20,7 @@ import {
   prepareAction,
   testAction,
   type Outcome,
-} from "@/lib/campaigns/acoes";
+} from "@/lib/campaigns/actions";
 import { scheduleSchema, testSchema } from "@/lib/campaigns/schemas";
 import { channelKnobs } from "@/lib/automation/channel-window";
 import { translate } from "@/lib/i18n/dicionario";

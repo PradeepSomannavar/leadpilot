@@ -11,12 +11,12 @@ import {
   emptyCatalogProductPresentation,
   type CatalogProductPresentationPublic,
   type PresentationBlocker,
-} from "@/lib/catalog/apresentacao";
-import { planCatalogPresentation } from "@/lib/catalog/plano-de-apresentacao";
+} from "@/lib/catalog/presentation";
+import { planCatalogPresentation } from "@/lib/catalog/presentation-plan";
 import {
   prepareCatalogPresentationPayloads,
   type PreparedCatalogPresentationPayload,
-} from "@/lib/catalog/preparo-de-apresentacao";
+} from "@/lib/catalog/presentation-preparation";
 import type { Product } from "@/lib/schemas/produtos";
 
 type Envelope<T> = { data: T };

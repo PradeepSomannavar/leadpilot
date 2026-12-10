@@ -1,12 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { outputBranding } from "@/lib/branding/exit";
-import { installationLanguage } from "@/lib/email/idioma-do-email";
+import { installationLanguage } from "@/lib/email/email-language";
 import {
   ACCESS_TEMPLATES,
   buildAccessTemplate,
   type AccessTemplate,
-} from "@/lib/email/templates/acesso-gotrue";
+} from "@/lib/email/templates/access-gotrue";
 
 /** GET /email-templates/{confirmation,recovery} — o molde que o GoTrue busca. */
 

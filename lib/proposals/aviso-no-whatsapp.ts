@@ -12,8 +12,8 @@ import {
   type NoticeConfig,
   type NoticePacing,
   type NoticeTransport,
-} from "@/lib/escalation/aviso-ao-suporte";
-import { resolveSendDestination, type NoticeContextData } from "@/lib/escalation/membros-do-aviso";
+} from "@/lib/escalation/notice-on-support";
+import { resolveSendDestination, type NoticeContextData } from "@/lib/escalation/notice-members";
 import { firstName } from "@/lib/escalation/texto-do-aviso";
 import { usablePublicUrl } from "@/lib/escalation/url-publica";
 import { translate } from "@/lib/i18n/dicionario";

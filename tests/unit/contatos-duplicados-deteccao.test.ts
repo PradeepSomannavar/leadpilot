@@ -6,7 +6,7 @@ import {
   linkedByStrongEvidence,
   suggestedPrimary,
   type ContactForDeduplication,
-} from "@/lib/contacts/duplicados";
+} from "@/lib/contacts/duplicates";
 
 function contact(
   id: string,

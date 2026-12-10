@@ -5,7 +5,7 @@ vi.hoisted(() => {
   process.env.AI_CRED_AES_KEY = "iBc1Z2gYaAH4rEHs1dHQ2dvNQ6t4OfrdE1/Y6OSvtZY=";
 });
 
-vi.mock("@/lib/email/roteador", () => ({ sendEmail: vi.fn() }));
+vi.mock("@/lib/email/router", () => ({ sendEmail: vi.fn() }));
 
 const { orgSendMock } = vi.hoisted(() => ({ orgSendMock: vi.fn() }));
 vi.mock("resend", () => ({
@@ -15,7 +15,7 @@ vi.mock("resend", () => ({
   }),
 }));
 
-import { sendEmail } from "@/lib/email/roteador";
+import { sendEmail } from "@/lib/email/router";
 import { getAction } from "@/lib/automation/actions";
 import type { ActionCtx } from "@/lib/automation/types";
 import { actionSchema } from "@/lib/schemas/webhooks";

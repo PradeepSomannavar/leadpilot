@@ -13,7 +13,7 @@ import {
   OUTCOMES,
   COLD_CALL_STAGES,
   COLD_CALL_LOSS_REASONS,
-} from "./regras";
+} from "./rules";
 
 const SCRIPT_DEFAULT = defaultScript("pt-BR");
 

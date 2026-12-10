@@ -21,7 +21,7 @@ import {
   checkpointFromDatabase,
   buildHandoffBriefing,
   type BriefingCheckpoint,
-} from "@/lib/escalation/briefing-da-passagem";
+} from "@/lib/escalation/handoff-briefing";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { createLogger } from "@/lib/agent-engine/obs/logger";

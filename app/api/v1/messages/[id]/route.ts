@@ -18,7 +18,7 @@ import {
 import { translate } from "@/lib/i18n/dicionario";
 import { messagePreview } from "@/lib/messaging/previa-da-mensagem";
 import { createClient } from "@/lib/supabase/server";
-import { lastReceivedAddress } from "@/lib/channels/endereco-da-ultima-recebida";
+import { lastReceivedAddress } from "@/lib/channels/latest-inbound-address";
 
 export const dynamic = "force-dynamic";
 

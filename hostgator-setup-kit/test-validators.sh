@@ -1519,10 +1519,10 @@ fi
 #      because the warning is plausible. This case ties both sides together.
 assinatura='token_hash={{ .TokenHash }}'
 if grep -qF "$assinatura" ./healthcheck.sh \
-   && grep -qF "$assinatura" ../lib/email/templates/acesso-gotrue.ts; then
+   && grep -qF "$assinatura" ../lib/email/templates/access-gotrue.ts; then
   printf '  ✓ a sonda do healthcheck procura a assinatura que o molde emite\n'
 else
-  printf '  ✗ healthcheck e lib/email/templates/acesso-gotrue.ts discordam da assinatura\n'; fail=1
+  printf '  ✗ healthcheck e lib/email/templates/access-gotrue.ts discordam da assinatura\n'; fail=1
 fi
 
 # (3) EMPTY: the models on the disk need to HAVE the placeholder, otherwise the

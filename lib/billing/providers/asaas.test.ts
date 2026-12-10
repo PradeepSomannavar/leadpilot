@@ -3,9 +3,9 @@ import { join } from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { dateFormatter } from "@/lib/billing/fuso";
+import { dateFormatter } from "@/lib/billing/time-zone";
 
-import { ProviderError, type BillingAdapter } from "./contrato";
+import { ProviderError, type BillingAdapter } from "./contract";
 import {
   ASAAS_API_BASE,
   createAsaasAdapter,

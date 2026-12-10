@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
-import { crmRecordForChat, chatPhonesForRecord } from "@/lib/channels/history/fichas-do-crm";
+import { crmRecordForChat, chatPhonesForRecord } from "@/lib/channels/history/crm-records";
 
 type Record = {
   id: string;

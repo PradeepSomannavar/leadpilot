@@ -4,9 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getAdapter } from "@/lib/channels";
 import { requireRole } from "@/lib/auth/require-role";
-import { createAddressBookDependencies, synchronizePhoneAddressBook } from "@/lib/contacts/agenda-do-celular";
+import { createAddressBookDependencies, synchronizePhoneAddressBook } from "@/lib/contacts/phone-address-book";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { DeviceScheduleFailure } from "@/lib/channels/agenda-do-aparelho-falha";
+import { DeviceScheduleFailure } from "@/lib/channels/device-failure-calendar";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { POST } from "./route";
@@ -27,8 +27,8 @@ vi.mock("@/lib/channels", async (importOriginal) => ({
 }));
 // Mock the entire service here. Its own tests inject both boundaries
 // (transport and database).
-vi.mock("@/lib/contacts/agenda-do-celular", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/contacts/agenda-do-celular")>()),
+vi.mock("@/lib/contacts/phone-address-book", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/contacts/phone-address-book")>()),
   createAddressBookDependencies: vi.fn(() => ({ deps: "fabricados" })),
   synchronizePhoneAddressBook: vi.fn(),
 }));

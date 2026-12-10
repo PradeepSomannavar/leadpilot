@@ -28,7 +28,7 @@ vi.mock("@/lib/webhooks/url-publica", () => ({
 vi.mock("@/lib/channels/meta/validate-credentials", () => ({
   validateMetaCredentials: h.validarOficial,
 }));
-vi.mock("@/lib/channels/meta/webhook-da-sessao", async (original) => ({
+vi.mock("@/lib/channels/meta/session-webhook", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   registerSessionWebhook: vi.fn(async () => null),
 }));

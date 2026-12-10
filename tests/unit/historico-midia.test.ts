@@ -39,8 +39,8 @@ vi.mock("@/lib/waha/client", () => ({
   }),
 }));
 
-import { runRound } from "@/lib/channels/history/rodada";
-import { CALL_MARGIN_MS, MAX_DOWNLOAD_MS } from "@/lib/channels/history/prazo";
+import { runRound } from "@/lib/channels/history/round";
+import { CALL_MARGIN_MS, MAX_DOWNLOAD_MS } from "@/lib/channels/history/deadline";
 
 const ORG = "org-1";
 const IMP = "imp-1";

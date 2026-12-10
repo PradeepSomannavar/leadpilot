@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AppointmentNoticeScreenState } from "@/lib/calendar/appointment-notice-screen";
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
-import type { MotivoDoTeste } from "@/lib/escalation/aviso-de-teste";
+import type { MotivoDoTeste } from "@/lib/escalation/test-notice";
 import type { NumberGroup } from "@/lib/groups/servico";
 
 export const APPOINTMENT_NOTICE_KEY = ["agenda-aviso-de-agendamento"] as const;

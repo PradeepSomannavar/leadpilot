@@ -28,7 +28,7 @@ import { normalizeTags } from "@/lib/contacts/tag-normalizada";
 import {
   ADDRESS_FIELDS,
   type ContactAddress,
-} from "@/lib/contacts/endereco-por-cep";
+} from "@/lib/contacts/address-by-cep";
 import { fieldsThatChanged, rejectionMessage, patternRejections } from "@/lib/leads/padrao-do-campo";
 import {
   contactPatchSchemaForCountry,

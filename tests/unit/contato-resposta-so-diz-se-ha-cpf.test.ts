@@ -11,7 +11,7 @@ vi.mock("@/lib/audit", () => ({
   hashEmail: (e: string) => e,
 }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
-vi.mock("@/lib/contacts/conversa-ao-criar", () => ({
+vi.mock("@/lib/contacts/conversation-on-create", () => ({
   openNewContactConversation: vi.fn(async () => ({ aberta: false })),
 }));
 vi.mock("@/lib/legal/perfil-do-pais", async () => {

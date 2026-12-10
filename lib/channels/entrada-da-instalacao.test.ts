@@ -2,10 +2,10 @@ import { createHmac } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({ segredo: vi.fn() }));
-vi.mock("./zernio/webhook-da-instalacao", () => ({ installationWebhookSecret: h.segredo }));
+vi.mock("./zernio/installation-webhook", () => ({ installationWebhookSecret: h.segredo }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }));
 
-import { resolveInstallationInbound } from "./entrada-da-instalacao";
+import { resolveInstallationInbound } from "./installation-entry";
 
 const SECRET = "segredo-da-instalacao-de-teste-0123456789";
 const ACCOUNT = "b".repeat(24);

@@ -1,6 +1,6 @@
 import type pg from "pg";
 import { senderRoutesSchema, senderPhone } from "@/lib/ai/agents/sender-routes";
-import { messageChatPhone } from "@/lib/channels/telefone-da-mensagem";
+import { messageChatPhone } from "@/lib/channels/message-phone";
 import type { LoadedRouter } from "./router-config";
 
 

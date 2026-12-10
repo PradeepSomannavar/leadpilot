@@ -17,7 +17,7 @@ import type {
   SendingDomainDiagnosis,
   RecordStatus,
   RecordType,
-} from "@/lib/email/dominio-de-envio";
+} from "@/lib/email/sending-domain";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 

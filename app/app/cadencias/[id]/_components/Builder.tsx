@@ -22,7 +22,7 @@ import {
 } from "@/lib/cadences/tree";
 import { activationIssues } from "@/lib/cadences/activation";
 import { Activity } from "./Activity";
-import type { Cadence } from "@/lib/cadences/tipos";
+import type { Cadence } from "@/lib/cadences/types";
 import { ArrowLeft, Pause, Play } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 import { SettingsTab } from "./TabSettings";

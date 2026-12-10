@@ -2,14 +2,14 @@
 import { useEffect, useState } from "react";
 import { useT } from "@/hooks/i18n/useT";
 
-import { templateSource } from "@/lib/channels/templates-fonte";
+import { templateSource } from "@/lib/channels/templates-source";
 import { Badge } from "@/components/ui/badge";
 import {
   windowState,
   formatElapsed,
   formatRemaining,
   URGENT_THRESHOLD_MS,
-} from "@/lib/channels/janela";
+} from "@/lib/channels/window";
 import { cn } from "@/lib/utils";
 
 export function WindowBadge({

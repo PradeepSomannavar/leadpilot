@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { qualificationConversionHandler } from "@/lib/conversions/qualificacao.handler";
-import { saleConversionHandler } from "@/lib/conversions/envio.handler";
+import { qualificationConversionHandler } from "@/lib/conversions/qualification.handler";
+import { saleConversionHandler } from "@/lib/conversions/send.handler";
 
 const mocks = vi.hoisted(() => ({
   enviar: vi.fn(),
@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   atribuicao: vi.fn(),
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.admin }));
-vi.mock("@/lib/conversions/leitura-da-atribuicao", () => ({ readAttribution: mocks.atribuicao }));
+vi.mock("@/lib/conversions/attribution-read", () => ({ readAttribution: mocks.atribuicao }));
 vi.mock("@/lib/ad-platforms/credenciais", () => ({
   readCredential: async () => ({
     ok: true,

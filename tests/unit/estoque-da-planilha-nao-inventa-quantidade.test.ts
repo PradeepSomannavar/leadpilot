@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readSpreadsheet } from "@/lib/catalog/planilha";
+import { readSpreadsheet } from "@/lib/catalog/spreadsheet";
 import { translate } from "@/lib/i18n/dicionario";
 
 function read(quantity: string, idioma: "en" = "en") {

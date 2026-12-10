@@ -357,7 +357,7 @@ export const MIN_CHECKPOINT_RETENTION_DAYS = 30;
  * `interpretarRetencao`. Os dois do arquivo de webhooks
  * (`WEBHOOK_LOG_*_RETENTION_DAYS`) NÃO passam por essa função, mas importam
  * ESTA constante: `diasDeRetencao` em `lib/env.ts` reduz ao teto com aviso no
- * boot, e `limiteEm` em `lib/channels/retencao-do-arquivo.ts` corta de novo,
+ * boot, e `limiteEm` em `lib/channels/file-retention.ts` corta de novo,
  * sem log (#2612). Um teto só, num lugar só.
  *
  * O piso impede apagar cedo demais; o teto impede é que o número chegue ao

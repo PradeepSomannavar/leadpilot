@@ -176,7 +176,7 @@ async function capturar(
   option: Parameters<typeof dbOfCapture>[1] = { settings: OPTION_ENABLED },
   contact: Row = RECORD_EMPTY,
 ) {
-  const { proposeContactData: proporDadoOfContact } = await import("@/lib/contacts/proposta-de-dado");
+  const { proposeContactData: proporDadoOfContact } = await import("@/lib/contacts/data-proposal");
   const falseValue = dbOfCapture({ ...contact }, option);
   const r = await proporDadoOfContact(falseValue.db, {
     organizationId: ORG,

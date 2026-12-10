@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { PHONE_PROVIDERS, carriesMessages } from "@/lib/channels/capabilities";
-import { channelAcceptsFreeTextNow } from "@/lib/channels/janela";
+import { channelAcceptsFreeTextNow } from "@/lib/channels/window";
 
 export interface ReminderChannel {
   id: string;

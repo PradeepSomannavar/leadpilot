@@ -2,7 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { ApiError } from "@/lib/api/types";
-import { findContactByPhoneWithName } from "@/lib/channels/contato-por-telefone";
+import { findContactByPhoneWithName } from "@/lib/channels/contact-by-phone";
 import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
 import { logger } from "@/lib/logger";
 import { creationRejectionReason, recordLeadCapture } from "@/lib/webhooks/captacao";

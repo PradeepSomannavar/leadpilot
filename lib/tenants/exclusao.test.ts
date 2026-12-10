@@ -7,7 +7,7 @@ vi.mock("@/lib/audit", () => ({
     steps.push("audit");
   }),
 }));
-vi.mock("@/lib/channels/desligar-da-organizacao", () => ({
+vi.mock("@/lib/channels/disable-of-organization", () => ({
   tombstoneInventory: vi.fn((rows: Array<{ id: string }>) => ({
     canais: rows.map((l) => ({ id: l.id, provider: "p", wahaSessionName: `sessao-${l.id}`, meta: null })),
     sessaoDeVoz: "voz-da-lapide",
@@ -49,7 +49,7 @@ vi.mock("@/lib/auth/short-lived-cache", () => ({
 }));
 
 import { audit } from "@/lib/audit";
-import { disconnectInventoriedChannels, tombstoneInventory } from "@/lib/channels/desligar-da-organizacao";
+import { disconnectInventoriedChannels, tombstoneInventory } from "@/lib/channels/disable-of-organization";
 
 import { deleteOrganization, InterruptedDeletion, RejectedDeletion } from "./exclusao";
 

@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { contactAndTwinIds } from "@/lib/channels/contato-por-telefone";
+import { contactAndTwinIds } from "@/lib/channels/contact-by-phone";
 import { isOperating } from "@/lib/organization/operante";
 
 import { sendPendingFixedText } from "./enviar-texto-fixo";

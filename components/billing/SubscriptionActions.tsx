@@ -11,13 +11,13 @@ import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
-import { payerDocument, requiresDocument } from "@/lib/billing/documento";
-import { dateFormatter } from "@/lib/billing/fuso";
+import { payerDocument, requiresDocument } from "@/lib/billing/document";
+import { dateFormatter } from "@/lib/billing/time-zone";
 import { safePaymentLink } from "@/lib/billing/link";
 import { calculateProration } from "@/lib/billing/prorata";
-import { openInBrowser } from "@/lib/billing/navegar";
-import type { SwitchPlanOption } from "@/lib/billing/painel";
-import type { SubscriptionState, BillingProvider } from "@/lib/billing/vocabulario";
+import { openInBrowser } from "@/lib/billing/navigate";
+import type { SwitchPlanOption } from "@/lib/billing/dashboard";
+import type { SubscriptionState, BillingProvider } from "@/lib/billing/vocabulary";
 import { useIdioma } from "@/lib/i18n/IdiomaProvider";
 import { formatCents } from "@/lib/money";
 

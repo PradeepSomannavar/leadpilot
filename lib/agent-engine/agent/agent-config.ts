@@ -1,7 +1,7 @@
 
 import type pg from 'pg';
 
-import { readConfiguredNoticePhrase } from '@/lib/escalation/frase-do-aviso-configurada';
+import { readConfiguredNoticePhrase } from '@/lib/escalation/notice-configured-phrase';
 
 import {
   readClosedOnNationalHoliday,

@@ -1,7 +1,7 @@
 /** FOTO SÓ PASSA PELA VISÃO QUANDO ALGUÉM DA EMPRESA VAI LER A DESCRIÇÃO. */
 import type pg from "pg";
 
-import { channelSalesEnabled } from "@/lib/conversions/venda-pelo-canal";
+import { channelSalesEnabled } from "@/lib/conversions/sale-through-channel";
 import { aiDispatchModeSchema } from "@/lib/schemas/settings";
 
 /**
@@ -75,7 +75,7 @@ export const DESCRIPTION_READERS: Record<string, string> = {
   "lib/mcp/media-derived-read.ts": "live token (only with the messages:derived:read scope)",
   "lib/mcp/tools/propostas.ts": "agent that sees images | live token",
   "app/api/v1/messages/_handler.ts": "live token | human: audio only",
-  "lib/conversions/valor-da-conversa.ts": "ad connection | sale through the channel",
+  "lib/conversions/conversation-value.ts": "ad connection | sale through the channel",
   "components/inbox/media/MediaRenderer.tsx": "human: audio only",
   "lib/lgpd/export-collector.ts": "minimização",
   "lib/lgpd/pdf-renderer.tsx": "minimização",

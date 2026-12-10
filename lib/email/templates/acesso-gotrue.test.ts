@@ -6,7 +6,7 @@ import {
   ACCESS_TEMPLATES,
   templateSubject,
   buildAccessTemplate,
-} from "@/lib/email/templates/acesso-gotrue";
+} from "@/lib/email/templates/access-gotrue";
 
 const BRAND: OutputBranding = {
   nome: 'Acme "Test" & Cia',

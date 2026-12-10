@@ -9,7 +9,7 @@ import {
   DIAGNOSTIC_KEYS,
   emptyDiagnostic,
   readDiagnostic,
-} from "@/lib/contacts/diagnostico-do-contato";
+} from "@/lib/contacts/contact-diagnostics";
 
 const ROOT = join(__dirname, "..", "..");
 const baseline = readFileSync(join(ROOT, "supabase", "baseline.sql"), "utf8");

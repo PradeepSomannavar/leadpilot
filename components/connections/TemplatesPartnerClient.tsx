@@ -12,7 +12,7 @@ import { DefinitionPreview } from "./DefinitionPreview";
 import { DeleteTemplateDialog, type DeletionTarget } from "./DeleteTemplateDialog";
 import { DefinitionForm, type TemplateBody, type TemplateBeingEdited } from "./DefinitionForm";
 import { apiClient } from "@/lib/api/client";
-import { readContent, toForm } from "@/lib/channels/template-conteudo";
+import { readContent, toForm } from "@/lib/channels/template-content";
 import { cn } from "@/lib/utils";
 import { useT } from "@/hooks/i18n/useT";
 

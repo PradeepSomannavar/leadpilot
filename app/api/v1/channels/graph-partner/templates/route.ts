@@ -20,7 +20,7 @@ import {
 } from "@/lib/channels";
 import { graphPartnerChannelEnabled } from "@/lib/channels/partner-graph/credentials";
 import { findGraphPartnerSession } from "@/lib/channels/partner-graph/session";
-import { deleteActionSchema, editActionSchema, executeManagement } from "@/lib/channels/gestao-de-modelos";
+import { deleteActionSchema, editActionSchema, executeManagement } from "@/lib/channels/template-management";
 import { slotKey } from "@/lib/channels/meta/build-components";
 import { hashContract } from "@/lib/channels/meta/contract-hash";
 import { deriveTemplateContract, describeAddress } from "@/lib/channels/meta/template-contract";
@@ -45,7 +45,7 @@ const bodySchema = z.discriminatedUnion("acao", [
     category: z.enum(["AUTHENTICATION", "MARKETING", "UTILITY"]).default("UTILITY"),
     components: z.array(z.record(z.string(), z.unknown())).min(1).max(10),
   }),
-  // Edit and delete through the screen (see lib/channels/gestao-de-modelos.ts). Both
+  // Edit and delete through the screen (see lib/channels/template-management.ts). Both
   // require name + language: this pair identifies the VARIANT on the platform.
   editActionSchema,
   deleteActionSchema,

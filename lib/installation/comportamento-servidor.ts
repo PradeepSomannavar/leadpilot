@@ -1,5 +1,5 @@
 
-import { webhookSignatureEnforcementFloor } from "@/lib/channels/exigencia-de-assinatura";
+import { webhookSignatureEnforcementFloor } from "@/lib/channels/subscription-requirement";
 import { normalizeBudgetKey } from "@/lib/agent-engine/edge/llm/budget";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";

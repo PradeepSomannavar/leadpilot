@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { isGoogleConfigured } from "@/lib/calendar/google/config";
 import { graphPartnerChannelEnabled } from "@/lib/channels/partner-graph/credentials";
 import { metaApp } from "@/lib/channels/meta/app";
-import { emailConfigured } from "@/lib/email/roteador";
+import { emailConfigured } from "@/lib/email/router";
 import { env } from "@/lib/env";
 import { enabledModules } from "@/lib/installation/modulos";
 import { logger } from "@/lib/logger";

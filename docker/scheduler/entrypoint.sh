@@ -131,7 +131,7 @@ CRONS="
 # está olhando o andamento. Barato quando não há importação rodando: uma
 # leitura e nada mais. A rota trava cada importação antes de rodar, então uma
 # rodada lenta que passe do minuto não roda em dobro. O -m (60) fica acima do
-# prazo da chamada (45 s, lib/channels/history/prazo.ts) com folga para o
+# prazo da chamada (45 s, lib/channels/history/deadline.ts) com folga para o
 # banco; tests/unit/historico-cron.test.ts recusa se os dois se aproximarem.
 * * * * *|60|api/v1/cron/historico-import
 17 * * * *|60|api/v1/cron/contact-proposals-watcher
@@ -182,7 +182,7 @@ CRONS="
 # De 2 em 2 horas: catalogo de loja muda no ritmo do estoque, preco errado por
 # duas horas e recuperavel, e 96 buscas por dia no site da revenda seriam abuso
 # sem ganho. Minuto 25, fora das outras varreduras. Sem fonte ativa, o portao
-# catalogo_do_feed (lib/cron/piso-ocioso.ts) faz a batida sair antes de
+# catalogo_do_feed (lib/cron/floor-idle.ts) faz a batida sair antes de
 # qualquer leitura no banco.
 25 */2 * * *|120|api/v1/cron/catalog-feed-sync
 "

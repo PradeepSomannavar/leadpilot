@@ -24,7 +24,7 @@
 -- replace`, `drop trigger if exists` + create, `drop column if exists`. Sem
 -- BEGIN/COMMIT. Toda função perde EXECUTE de public, anon e authenticated.
 -- PT402 = limite do plano: MENSAGEM `limite_do_plano:<recurso>:<teto>` (é o que
--- lib/billing/limites.ts lê; duas camadas de canal só repassam a mensagem) e
+-- lib/billing/limits.ts lê; duas camadas de canal só repassam a mensagem) e
 -- DETAIL {recurso, limite, em_uso}; a rota devolve 409 plan_limit_reached.
 -- Gates: tests/invariants/cobranca-*.test.ts.
 
@@ -141,7 +141,7 @@ grant execute on function public.fn_cobranca_ligada() to service_role;
 -- O limite do plano para um recurso. NULL = sem limite: chave desligada, org sem
 -- assinatura (isenta) ou plano sem teto. O recurso é conferido ANTES da chave,
 -- para um literal errado estourar em qualquer instalação. Vale o plano_id, nunca
--- o agendado (D-3). Os literais são RECURSOS_DO_PLANO (lib/billing/vocabulario.ts).
+-- o agendado (D-3). Os literais são RECURSOS_DO_PLANO (lib/billing/vocabulary.ts).
 create or replace function public.fn_limite_do_plano(p_org uuid, p_recurso text)
 returns integer
 language plpgsql
@@ -232,7 +232,7 @@ create trigger trg_membro_provisorio_so_pelo_servidor
 -- revoked_at que volta a nulo, provisório que vira definitivo, troca de org de um
 -- ativo. A trava consultiva faz duas entradas simultâneas não verem o mesmo
 -- "cabe mais um". PT402; a MENSAGEM `limite_do_plano:assentos:<teto>` é o
--- contrato com lib/billing/limites.ts; DETAIL {recurso, limite, em_uso}.
+-- contrato com lib/billing/limits.ts; DETAIL {recurso, limite, em_uso}.
 create or replace function public.fn_trava_assentos_do_plano()
 returns trigger
 language plpgsql

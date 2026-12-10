@@ -18,7 +18,7 @@ import {
   metaEventLabel,
   type MetaEvent,
   type MetaConversionRule,
-} from "@/lib/conversions/regras-meta";
+} from "@/lib/conversions/meta-rules";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 

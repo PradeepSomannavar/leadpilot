@@ -4,7 +4,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { WindowBadge as JanelaSelo } from "@/components/inbox/WindowBadge";
-import { windowState, formatElapsed, formatRemaining } from "@/lib/channels/janela";
+import { windowState, formatElapsed, formatRemaining } from "@/lib/channels/window";
 
 const NOW = new Date("2026-08-10T18:00:00Z");
 const hLess = (h: number) => new Date(NOW.getTime() - h * 3_600_000).toISOString();
@@ -173,7 +173,7 @@ describe("the links that disappear without noise", () => {
   it("the account is the SAME as the agent's guardrail", () => {
 
 
-    const source = readFileSync("lib/channels/janela.ts", "utf8");
+    const source = readFileSync("lib/channels/window.ts", "utf8");
     expect(source).toMatch(/from "@\/lib\/agent-engine\/guardrails\/messaging-window"/);
     expect(source).toMatch(/windowRemainingMs\(/);
   });

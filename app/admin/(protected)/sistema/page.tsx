@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 
 import { FeatureRow } from "@/components/optional-features/FeatureRow";
 import { loadAuthUser } from "@/lib/auth/server";
-import { readDeliverySignature } from "@/lib/channels/assinatura-das-entregas";
+import { readDeliverySignature } from "@/lib/channels/deliveries-subscription";
 import { tagDeIdioma } from "@/lib/i18n/datas";
 import { loadInstallationBehavior } from "@/lib/installation/comportamento-servidor";
 import { companiesForTemplate, readAiTemplate, databaseTemplateSummary } from "@/lib/installation/molde-de-ia-servidor";

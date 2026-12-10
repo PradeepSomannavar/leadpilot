@@ -13,8 +13,8 @@ import {
   type PlatformAdminContext,
 } from "@/lib/auth/requirePlatformAdmin";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { installationProvider } from "@/lib/billing/configuracao";
-import { ASAAS_CURRENCIES } from "@/lib/billing/vocabulario";
+import { installationProvider } from "@/lib/billing/settings";
+import { ASAAS_CURRENCIES } from "@/lib/billing/vocabulary";
 import { isModuleEnabled } from "@/lib/installation/modulos";
 import { PLAN_COLUMNS, newPlanSchema } from "@/lib/schemas/cobranca-plano";
 import { createAdminClient } from "@/lib/supabase/admin";

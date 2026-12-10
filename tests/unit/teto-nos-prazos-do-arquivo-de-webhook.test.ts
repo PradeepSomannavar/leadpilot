@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { pruneWebhookArchive } from "@/lib/channels/retencao-do-arquivo";
+import { pruneWebhookArchive } from "@/lib/channels/file-retention";
 import { MAX_RETENTION_DAYS } from "@/lib/retention/politica";
 
 const KNOBS = ["WEBHOOK_LOG_BODY_RETENTION_DAYS", "WEBHOOK_LOG_ROW_RETENTION_DAYS"] as const;

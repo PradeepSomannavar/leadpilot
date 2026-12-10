@@ -6,7 +6,7 @@ import {
   carriesMessages,
 } from "@/lib/channels/capabilities";
 
-import { channelAcceptsFreeTextNow } from "@/lib/channels/janela";
+import { channelAcceptsFreeTextNow } from "@/lib/channels/window";
 
 import { decideReminderSender, type ReminderChannel } from "./reminder-sender";
 

@@ -14,8 +14,8 @@ import {
   completeOneClickConnection,
   startOneClickConnection,
   type ConnectionContext,
-} from "@/lib/channels/conexao-um-clique";
-import { translatePlanLimit } from "@/lib/billing/limites";
+} from "@/lib/channels/one-click-connection";
+import { translatePlanLimit } from "@/lib/billing/limits";
 import { env } from "@/lib/env";
 import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";

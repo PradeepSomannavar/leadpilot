@@ -16,7 +16,7 @@ import { PROVEDOR_GOOGLE } from "@/lib/calendar/types";
 import { requireAuth, resolveActiveOrg, sessionMetadata } from "@/lib/auth/server";
 import { todayInTimeZone, seedWeek } from "@/lib/calendar/week-seed";
 import { isUsableTimeZone } from "@/lib/time/fusos";
-import { contactName, type NameableContact } from "@/lib/contacts/rotulo-do-contato";
+import { contactName, type NameableContact } from "@/lib/contacts/contact-label";
 import { logger } from "@/lib/logger";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
