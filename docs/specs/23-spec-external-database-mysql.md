@@ -881,7 +881,7 @@ Measured against `main` `17a67d3da`, which already contains #2280; slices 1 and 
 ## Vocabulary invariant
 
 `db_type` with CHECK asks for a line in `PARES` of
-`tests/invariants/vocabulario-banco-x-typescript.test.ts` (CONFIRMED structure in lines
+`tests/invariants/vocabulary-database-x-typescript.test.ts` (CONFIRMED structure in lines
 45-50: `{tabela, coluna, arquivo, simbolo}`) pointing `lib/external-db/types.ts` /
 `TipoBanco` — and `source_mode`, with the same CHECK format, requests the second line pointing
 `lib/external-db/types.ts` / `ModoDeFontes = "all" | "list"` (new type, to be created together with the

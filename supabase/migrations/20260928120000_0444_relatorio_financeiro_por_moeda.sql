@@ -37,7 +37,7 @@
 -- `sum / nullif(count, 0)` em numeric, sem arredondar — o topo já sai
 -- fracionário hoje, e arredondar só no bloco mudaria a forma do número. Com uma
 -- moeda só, `por_moeda[X]` é idêntico ao topo, e o invariante
--- `tests/invariants/relatorio-financeiro-por-moeda.test.ts` prende isso.
+-- `tests/invariants/report-finance-by-currency.test.ts` prende isso.
 --
 -- A comissão e o item da comanda não têm moeda própria: herdam a da comanda
 -- pelo join com `comandas`, que é de onde o valor deles saiu.

@@ -20,7 +20,7 @@
  * para QUALQUER chamador — inclusive um `psql` na mão. Repeti-lo aqui serve para
  * outra coisa: para o operador ver no log que o valor dele foi elevado, em vez
  * de descobrir pela ausência de efeito. Os dois lados usam as mesmas constantes
- * deste arquivo, e `tests/invariants/retencao-poda-e-expurgo.test.ts` compara os
+ * deste arquivo, e `tests/invariants/retention-poda-and-purge.test.ts` compara os
  * dois.
  *
  * ⚠️ A CAPTAÇÃO É A EXCEÇÃO, e por isso o aviso NÃO diz mais "o piso também é

@@ -71,7 +71,7 @@
 -- ─── `accent_hex`: CHECK de REGEX, não de conjunto ──────────────────────────
 --
 -- ⚠️ Esta coluna NÃO entra na lista `PARES` de
--- `tests/invariants/vocabulario-banco-x-typescript.test.ts`. Aquele invariante
+-- `tests/invariants/vocabulary-database-x-typescript.test.ts`. Aquele invariante
 -- extrai o vocabulário de um CHECK `= ANY (ARRAY[...])`; sobre um `~ '^#...'`
 -- ele não teria conjunto nenhum para comparar e estouraria. A doutrina "coluna
 -- nova com CHECK → uma linha ali" vale para CHECK de CONJUNTO; está escrito no

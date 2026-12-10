@@ -64,7 +64,7 @@ A request already delivered to the provider cannot be collected using this metho
 
 - `pre-go-live.test.ts`, `gate.test.ts`, `consulta-supabase.test.ts`, `drain.test.ts`: elegibilidade e compatibilidade.
 - `ai-access/route.test.ts`: RBAC, tenant, validation, failures and auditing without numbers.
-- `tests/invariants/pre-go-live-canal.test.ts`: real baseline database, privileges, isolation, removal, first conversation and update without loss of metadata. Opening to the public returns `ai_gate_mode="open"`.
+- `tests/invariants/pre-go-live-channel.test.ts`: real baseline database, privileges, isolation, removal, first conversation and update without loss of metadata. Opening to the public returns `ai_gate_mode="open"`.
 - `gate-volta-a-autorizacao-por-origem.test.ts`: new screen ORDER → open to public → gate by origin, with the engine agreeing with the script preflight (issue #602).
 - `tests/e2e/pre-go-live-whatsapp.spec.ts`: real bootstrap/auth/DB and interface, including reload and mobile viewport.
 - `messages-handler-desfechos.test.ts`: bloqueio no sink e envio humano preservado.

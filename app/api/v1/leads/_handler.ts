@@ -1677,7 +1677,7 @@ export async function moveLeadHandler(
   // `lead.won` consumer (`comanda-do-ganho.handler.ts`). Organization isolation
   // doesn't come from RLS here: it comes from the deal's OWN `organization_id`,
   // supplied to both functions (and proven by
-  // `tests/invariants/recorrencia-do-negocio.test.ts`).
+  // `tests/invariants/deal-recurrence.test.ts`).
   //
   // ── Fail LOW ──────────────────────────────────────────────────────────────
   //

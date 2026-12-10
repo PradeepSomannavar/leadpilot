@@ -63,7 +63,7 @@ source only (`lib/onboarding/steps.ts`) — there were three lists that disagree
 | J1.24 | See the employee answer before finishing | new step between training and calling the team: rehearsal with the real runtime (`is_dry_run`), nothing sent by WhatsApp. It handles the three states — no agent, agent in draft, and the normal case — and the error appears here, not with the first real client · **PASS** (`tests/e2e/vps-fresh-onboarding.spec.ts`, `lib/onboarding/steps.test.ts`) |
 | J1.25 | Step 1 shows what the installation has already brought | provider hired, WhatsApp ready, pipeline created — each line MEASURED. And the name field is empty when the organization still has the installer's "My Company", instead of forcing the person to delete it · **PASS** (`lib/installation/environment.test.ts`) |
 | J1.26 | The number of customers is no longer born from e-commerce | new step between training and seeing him respond. `trg_seed_default_pipeline_for_org` sows "Abandoned cart / Separated / Sent" throughout EVERY organization, and the clinic would open her board and read this. The suggestion comes from the SAME model that will serve — if it fails, the owner finds out now and not with the first customer · **PASS** (`tests/e2e/employee-wizard.spec.ts`, `lib/onboarding/pipeline-proposal.test.ts`; without AI key, on fresh VPS: `tests/e2e/vps-fresh-onboarding.spec.ts` — the warning "not yet live" + model ready, and what the screen shows is what is recorded) |
-| J1.27 | The table **teaches the employee how to follow it** | MEASURED on 2026-08-13: **312 steps in 43 funnels, 4 with `agent_stage_hint`** — and the 4 from test organizations. Every real installation was born with `coberturaDoFunil()` returning `mudo: true`: the wizard had the pipeline in scope (J1.20) and didn't know what any column meant. Here a column is NAME + DESTINATION inseparable · **PASS** (`tests/invariants/quadro-do-onboarding.test.ts`, 7 cases against Postgres from the baseline) |
+| J1.27 | The table **teaches the employee how to follow it** | MEASURED on 2026-08-13: **312 steps in 43 funnels, 4 with `agent_stage_hint`** — and the 4 from test organizations. Every real installation was born with `coberturaDoFunil()` returning `mudo: true`: the wizard had the pipeline in scope (J1.20) and didn't know what any column meant. Here a column is NAME + DESTINATION inseparable · **PASS** (`tests/invariants/onboarding-board.test.ts`, 7 cases against Postgres from the baseline) |
 | J1.28 | Without an AI key, the step still delivers a picture | failure OPEN in the information, CLOSED in the action: six frames ready per branch, chosen based on what the owner wrote in step 1, and the screen SAYS that the suggestion did not come. Returning an error would leave the person with the e-commerce pipeline, which is the defect that the step exists to fix · **PASS** (`lib/onboarding/sugerir-pipeline.test.ts`, `tests/e2e/employee-wizard.spec.ts`) |
 | J1.29 | Step 1 asks **what the business does** | it was the data that was missing from the entire product: without it, the three prompt models said "online store" and the picture was born from e-commerce — the two defects came from the same source, an installation that never asks which branch it entered · **PASS** (`tests/e2e/employee-wizard.spec.ts`) |
 | J1.30 | Without the AI key, the training step ASKS for the key | step 1 measured and wrote "The artificial intelligence key is missing" — correct diagnosis, no way out: the person would have to discover on their own that there is a credentials screen, and where. Now she pastes the key in the step where the key starts to import, one click before the employee is born with it · **PASS** (`tests/e2e/employee-wizard.spec.ts`) |
@@ -1267,7 +1267,7 @@ list substitutes. Contract in [pre-go-live-whatsapp](../specs/pre-go-live-whatsa
 
 | # | Case | Expectation | Coverage |
 |---|---|---|---|
-| J20.20 | Register testers before first contact | Only the listed phone is eligible, even if another contact is authorized by origin | `tests/invariants/pre-go-live-canal.test.ts`, `gate.test.ts`, `consulta-supabase.test.ts`, `drain.test.ts` |
+| J20.20 | Register testers before first contact | Only the listed phone is eligible, even if another contact is authorized by origin | `tests/invariants/pre-go-live-channel.test.ts`, `gate.test.ts`, `consulta-supabase.test.ts`, `drain.test.ts` |
 | J20.21 | Administrator saves, reloads, removes, opens and returns to the test | Persistent list by channel, empty list blocks all, opening requires confirmation | `tests/e2e/pre-go-live-whatsapp.spec.ts`, real auth and banking, desktop and mobile |
 | J20.22 | Close the channel during response generation | Sink does not send automatically; human response remains permitted | `tests/unit/messages-handler-desfechos.test.ts` |
 | J20.23 | Remove tester pending response | Watchdog rereads the list and fails the message without reaching the transport; reading error also does not send | `tests/invariants/agent-watchdog.test.ts` with real HTTP database and receiver; `session-reconciler.test.ts` |
@@ -1503,7 +1503,7 @@ they record `platform_config.MODULO_COBRANCA='ligado'` directly into the bank vi
 | Channels: same with unarchiving, changing organization, reconnecting the already active number and `wacalls` outside the account | `tests/invariants/billing-channels.test.ts` | test:db |
 | Free trial upon creation: key on + registration plan → `trial`; created by platform admin → nothing; key off → `settings.plan` as before | `tests/invariants/billing-trial-in-creation.test.ts` | test:db |
 | Suspension due to charges saves the person exempt; reactivating resets the warning; turning off only releases charging charges | `tests/invariants/billing-suspension-and-release.test.ts` | test:db |
-| AI ceiling of the plan at Postgres real; org budget does not reflect plan warning | `tests/invariants/teto-do-plano.test.ts` | test:db |
+| AI ceiling of the plan at Postgres real; org budget does not reflect plan warning | `tests/invariants/plan-cap.test.ts` | test:db |
 | Notice of the plan and notice of the budget coexist without retracting each other | `tests/invariants/billing-notice-of-plan-and-of-budget.test.ts` | test:db |
 | AI ceiling of the plan: own key never blocks; exempt purpose follows; `AI_BUDGET_ENFORCEMENT=off` hang up | `lib/agent-engine/edge/llm/budget.test.ts` | unit |
 | The living map mirrors neighboring maps and no piece is an island | `tests/unit/mapas-de-arquitetura.test.ts` | unit |
@@ -1611,7 +1611,7 @@ It is P0 because it is the first charge from those who sell to Brazilian custome
 | The real sandbox: the two bases, the User-Agent, the API webhook (or the manual) and the reconnection with the same URL, `includeDeleted`, the dates, the `nextDueDate` in addition to all the charges generated, how many are born straight away, the notifications from Asaas and the alphanumeric CNPJ | `scripts/smoke-asaas.ts` | outside the CI (owner's key); blocks the merge |
 
 **Not covered by screen:**
-- **The manual step-by-step webhook** (when Asaas's account doesn't allow it to be created via the API), with the token shown once. Proven in `app/api/v1/admin/cobranca/conexao/route.test.ts` (case "⭐ Asaas without warnings API"), `tests/unit/admin-cobranca-abas.test.tsx` (case "⭐ Asaas without warnings API") and in the contract above.
+- **The manual step-by-step webhook** (when Asaas's account doesn't allow it to be created via the API), with the token shown once. Proven in `app/api/v1/admin/cobranca/conexao/route.test.ts` (case "⭐ Asaas without warnings API"), `tests/unit/admin-billing-tabs.test.tsx` (case "⭐ Asaas without warnings API") and in the contract above.
 - **The bill.** The stuntman pays with Pix and card; the compensated bill is the same `RECEIVED` as Pix.
 - **Delay, final warning and suspension by Asaas.** The rule is the same as J43; `emAtraso`/`vencidaDesde` from Asaas is in the unit.
 - **The plan change for Asaas.** He's in the unit, with the guard.
@@ -2042,7 +2042,7 @@ default agent, in an organization with the key at `.env`. Other than that, measu
 | 12 | 🟠 **The registration dialog did not fit on the screen** — the "Add to collection" button was outside the viewport at 720px | the form existed and was not sent (found by screen test) |
 
 **Proof**: `tests/e2e/knowledge-collection.spec.ts` (6 cases, entire day
-across the screen) + `tests/invariants/rag-acervo-da-organizacao.test.ts` (cropping of the
+across the screen) + `tests/invariants/rag-organization-archive.test.ts` (cropping of the
 search, legacy versions, scope immutability, RBAC of the 4 tables) +
 `tests/unit/dreno-nao-perde-evento.test.ts`.
 
@@ -2956,7 +2956,7 @@ found.
 - Receiver HTTP of the configured transport confirms full reconnection (stop/create/start), readonly without reception and another session operating A. It is not proof of sending the WhatsApp message.
 - Source of evidence: `tests/e2e/support-temporary.spec.ts`, local production: extended journey passed in local production (21.2 s), including spontaneous zero403, measured banner and screenshot without residual toast.
 - Visual finding: automatic auxiliary query required agent and generated toast403 for viewer; hook now respects effective permission and keeps unknown data, without expanding RBAC.
-- DB: `tests/invariants/suporte-temporario.test.ts` proves grant,TTL,MFA,DML/RPC restrictions and callbacks; not to be confused with the frontend journey.
+- DB: `tests/invariants/support-temporary.test.ts` proves grant,TTL,MFA,DML/RPC restrictions and callbacks; not to be confused with the frontend journey.
 
 
 ## Interface by member and invitation — community 360
@@ -3346,7 +3346,7 @@ clicked on the buttons once**: the author states in the PR "the screen was not o
 browser nor covered by Playwright", and acceptance of the issue #852 itself asked
 Playwright.
 
-Rule on the bench: `tests/invariants/tags-vocabulario.test.ts` (`pnpm test:db`).
+Rule on the bench: `tests/invariants/tags-vocabulary.test.ts` (`pnpm test:db`).
 Route contract, without bank: `tests/unit/tags-vocabulario-rota.test.ts`.
 
 | # | Case | Result |
@@ -3551,7 +3551,7 @@ Candidates with `data.site` display verdict, X-ray, strategy and score in the Pr
 
 ### Prospecting from the spreadsheet itself (spec 30) `[P1]`
 
-In the "1. Find companies" card, the "Use my spreadsheet" tab receives a `.csv` or `.xlsx` (first tab, up to 500 companies, required columns: company name and phone number), asks for the name of the campaign, the audience and "Where did this list come from?" and creates a draft campaign, without paid search and without provider key. The screen shows the summary ("N lines · The campaign appears in "Your Campaigns" with the label "Spreadsheet." Anyone who is already a CRM contact is not approached, and resending the same file does not duplicate it. Coverage: `tests/e2e/prospecting-by-spreadsheet.spec.ts` (5 lines: 3 enter, 1 without telephone, 1 repeated), reading/route unit and isolation and suppression invariant (`tests/invariants/prospeccao-planilha-isolamento-e-supressao.test.ts`). Evidence: the Playwright report on the PR CI. Map: native prospecting.
+In the "1. Find companies" card, the "Use my spreadsheet" tab receives a `.csv` or `.xlsx` (first tab, up to 500 companies, required columns: company name and phone number), asks for the name of the campaign, the audience and "Where did this list come from?" and creates a draft campaign, without paid search and without provider key. The screen shows the summary ("N lines · The campaign appears in "Your Campaigns" with the label "Spreadsheet." Anyone who is already a CRM contact is not approached, and resending the same file does not duplicate it. Coverage: `tests/e2e/prospecting-by-spreadsheet.spec.ts` (5 lines: 3 enter, 1 without telephone, 1 repeated), reading/route unit and isolation and suppression invariant (`tests/invariants/prospecting-spreadsheet-isolamento-and-suppression.test.ts`). Evidence: the Playwright report on the PR CI. Map: native prospecting.
 ## J28 — A person takes over a conversation that the AI passed `[P0]` (2026-09-18)
 
 **Why P0:** is the journey in which the customer most feels the difference between a CRM with AI and

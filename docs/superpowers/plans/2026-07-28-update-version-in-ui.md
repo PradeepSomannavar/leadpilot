@@ -147,7 +147,7 @@ In `supabase/migrations/MANIFEST.md`, in the "Applied" table, add the line follo
 
 - [ ] **Step 4: Write the invariant that fails before the table exists**
 
-Create `tests/invariants/system-self-update.test.ts`, following the format of neighboring invariants (import `sql` from `./gov-helpers`, as in `tests/invariants/vocabulario-banco-x-typescript.test.ts`):
+Create `tests/invariants/system-self-update.test.ts`, following the format of neighboring invariants (import `sql` from `./gov-helpers`, as in `tests/invariants/vocabulary-database-x-typescript.test.ts`):
 
 ```ts
 import { describe, expect, it } from "vitest";
@@ -442,7 +442,7 @@ EOF
 **Files:**
 - Create: `lib/system/update-run.ts`
 - Test: `lib/system/update-run.test.ts`
-- Modify: `tests/invariants/vocabulario-banco-x-typescript.test.ts` (two entries in array `PARES`)
+- Modify: `tests/invariants/vocabulary-database-x-typescript.test.ts` (two entries in array `PARES`)
 
 **Interfaces:**
 - Consumes: nothing.
@@ -518,7 +518,7 @@ Crie `lib/system/update-run.ts`:
  *
  * Os valores de RunStatus e RunStep são os MESMOS do CHECK em
  * `system_update_runs` (migration 0085). O invariante
- * `tests/invariants/vocabulario-banco-x-typescript.test.ts` compara os dois —
+ * `tests/invariants/vocabulary-database-x-typescript.test.ts` compara os dois —
  * mudar um lado sem o outro fica vermelho.
  */
 
@@ -561,7 +561,7 @@ Expected: PASS — 6 green cases.
 
 - [ ] **Step 5: Register the pairs in the vocabulary invariant**
 
-At `tests/invariants/vocabulario-banco-x-typescript.test.ts`, add `PARES` to the array (exactly follow the form of the existing entries — the pair points to **file and symbol**, never transcribes the values):
+At `tests/invariants/vocabulary-database-x-typescript.test.ts`, add `PARES` to the array (exactly follow the form of the existing entries — the pair points to **file and symbol**, never transcribes the values):
 
 ```ts
   {
@@ -593,7 +593,7 @@ Temporarily remove `"failed_rolled_back"` from union `RunStatus` and run `pnpm t
 
 ```bash
 git add lib/system/update-run.ts lib/system/update-run.test.ts \
-        tests/invariants/vocabulario-banco-x-typescript.test.ts
+        tests/invariants/vocabulary-database-x-typescript.test.ts
 git commit -m "$(cat <<'EOF'
 feat(update): vocabulario e transicoes do run de atualizacao
 

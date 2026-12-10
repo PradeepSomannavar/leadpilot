@@ -27,7 +27,7 @@ Fixtures in tests/fixtures/promises-with-evidence.json; full results in classifi
 
 ## Integration
 
-`pnpm test:db tests/invariants/promessas-evidencias-no-turno.test.ts`: dedicated validation, ephemeral database with baseline applied and reapplied. The actual preview uses the collector; the test verifies that the enabled source reaches the auxiliary call and the source from the neighboring organization does not reach it. Model registry is simulated in this test; The proof of the real model is the table above.
+`pnpm test:db tests/invariants/promises-evidence-in-turn.test.ts`: dedicated validation, ephemeral database with baseline applied and reapplied. The actual preview uses the collector; the test verifies that the enabled source reaches the auxiliary call and the source from the neighboring organization does not reach it. Model registry is simulated in this test; The proof of the real model is the table above.
 
 The #1981 manual list was not applied nor is it dependent on this change. There is no gate bypass or removal of parts of the candidate.
 

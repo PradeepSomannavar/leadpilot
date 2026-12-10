@@ -366,7 +366,7 @@ green** — I state that the new invariant (`followup-intervencao`, 6 cases) pas
 1. **New pair in vocabulary invariant — NEEDS PERMISSION.**
    `followup_enrollments.status` won the seventh value and the pair
    (`hooks/followup/useFollowupQueue.ts → FollowupEnrollmentStatus`) should
-   enter `tests/invariants/vocabulario-banco-x-typescript.test.ts`. The hook of
+   enter `tests/invariants/vocabulary-database-x-typescript.test.ts`. The hook of
    pre-commit freezes `tests/invariants/**` and the exception it predicts is another
 (flip by `test.fails`) — **I didn't dribble**. **AUTHORIZED** by
 `@Assistente e Testes`, with editing routed to `@QAVivo` (one owner per
@@ -376,7 +376,7 @@ which is an artifact from the dev bench. Ready text in the appendix of this docu
 
 *Correction actually registered:* the routing came with the reason that QAVivo
 I would have already changed this invariant in the wave. `git log --oneline
-   4f89a0da..feat/followup-vivo -- tests/invariants/vocabulario-banco-x-typescript.test.ts`
+   4f89a0da..feat/followup-vivo -- tests/invariants/vocabulary-database-x-typescript.test.ts`
 returns **0 commits** — what it created was `lib/followup/vocabulary.ts`. THE
 routing remains good; only the reason was changed.
 
@@ -402,7 +402,7 @@ the engine burns.
 ## Appendix — the pending pair, ready to apply
 
 Goes to the end of the `PARES` array of
-`tests/invariants/vocabulario-banco-x-typescript.test.ts` (after
+`tests/invariants/vocabulary-database-x-typescript.test.ts` (after
 `channel_sessions.provider`). **Doesn't loosen anything**: adds a line to the table
 that the file itself requests ("New column with set CHECK → a line
 here"); no existing assertion is touched.

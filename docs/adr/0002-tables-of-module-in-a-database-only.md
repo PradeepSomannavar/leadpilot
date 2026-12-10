@@ -52,7 +52,7 @@ database — but **who creates them and when**.
 | A table created after baseline application does not automatically receive the per-table protections the baseline applies to the catalog | Read of `baseline.sql` and disposable Postgres 17 instance |
 | The kit treats every error containing "already exists" as harmless when reapplying the baseline | `update.sh:155-172` |
 | Inside a function, a failing command rolls back the entire function | Disposable Postgres 17 instance |
-| RLS, `security definer`, and LGPD-cascade scans read the catalog of a database built from the baseline alone | `tests/invariants/rls-completude-varredura.test.ts`, `hardening-definer-varredura.test.ts`, `lgpd-cascata-alcanca-quem-guarda-pessoa.test.ts` |
+| RLS, `security definer`, and LGPD-cascade scans read the catalog of a database built from the baseline alone | `tests/invariants/rls-completude-sweep.test.ts`, `hardening-definer-varredura.test.ts`, `lgpd-cascata-alcanca-quem-guarda-pessoa.test.ts` |
 | No product `security definer` function currently performs DDL | `baseline.sql`, scan for `execute` + `create table` |
 
 Two direct consequences:

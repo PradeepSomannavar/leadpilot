@@ -111,7 +111,7 @@ check "piso irreconhecivel vale aberto (nao fecha por erro de digitacao)" \
 check "banco fora ou sem a coluna: nao mexe em nada, nem cai no piso" \
   test "$(sync_signup_mode __falha__ false so_convite)" = 'IGUAL|false'
 # The effect on the update (the OLD update.sh calling the NEW kit
-# function) is proven in tests/shell/single-server-operacao.test.sh, block (d).
+# function) is proven in tests/shell/single-server-operations.test.sh, block (d).
 check "instalador entrega a sincronizacao ao Supabase" \
   grep -q 'sincronizar_signup_mode_do_gotrue' "$INSTALLER"
 check "override leva a chave oficial DISABLE_SIGNUP ao container auth" \

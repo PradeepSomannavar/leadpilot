@@ -17,7 +17,7 @@
 -- ═══ POR QUE O PULO, E NÃO O NASCIMENTO ═══
 --
 -- Semear já ligado (a opção 2 da issue) resolveria o caso trocando o contrato
--- da 0156: `tests/invariants/quadro-do-onboarding.test.ts` mede que o funil
+-- da 0156: `tests/invariants/onboarding-board.test.ts` mede que o funil
 -- nasce em `8|0` e é o PASSO que ensina — a própria pré-condição daquela
 -- entrega. Ligado no nascimento, quem completa o wizard e quem pula começam
 -- iguais e o passo deixa de ser o que muda o estado do mundo. Aqui o gatilho

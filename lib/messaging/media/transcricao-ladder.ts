@@ -64,7 +64,7 @@
  * modelo daquele degrau. A rota do painel roda esta escada e entrega a decisão
  * ao resolvedor (`lib/ai/points/resolver.ts`), que é quem fala com o operador:
  * UM lugar decide, os dois lados leem o mesmo lugar, e a régua em
- * `tests/unit/a-tela-e-o-motor-concordam-sobre-imagem.test.ts` compara os dois.
+ * `tests/unit/screen-and-engine-agree-on-image.test.ts` compara os dois.
  *
  * Os knobs TRANSCRIPTION_* são lidos pela régua `env` de `lib/env.ts`, nunca
  * pelo `process.env` cru (#855/#964): a guarda de destino do worker

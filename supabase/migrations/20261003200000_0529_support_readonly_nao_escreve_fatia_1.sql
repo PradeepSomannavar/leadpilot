@@ -1,4 +1,4 @@
--- manifest: **Platform admin `support_readonly` deixa de escrever nas 11 policies da prioridade 1–4 do #2115.** Continuação da 0508, que trocou `fn_is_platform_admin()` por `fn_is_platform_admin_full()` só no trecho do dump do `baseline.sql`; as policies de escrita criadas nos apêndices ficaram com a função pura. Reli as definições vivas na `main@47c03e678` (última por tabela.nome) e a lista do issue está exata: 47. Esta fatia cobre `team_invites_write`, os três de `messages`, os três de `crm_leads`, `channel_sessions_tenant_write` e os três de `conversations` — 11 trocas diretas, sem partir `FOR ALL` (cada uma dessas tabelas já tem policy `SELECT` própria com `fn_is_platform_admin()`, então `support_readonly` segue lendo). A única das 47 cuja escrita é também a única leitura é `recurring_entries`; fica para a fatia seguinte. Gate: `tests/invariants/platform-admin-full-so-escreve.test.ts` estendido.
+-- manifest: **Platform admin `support_readonly` deixa de escrever nas 11 policies da prioridade 1–4 do #2115.** Continuação da 0508, que trocou `fn_is_platform_admin()` por `fn_is_platform_admin_full()` só no trecho do dump do `baseline.sql`; as policies de escrita criadas nos apêndices ficaram com a função pura. Reli as definições vivas na `main@47c03e678` (última por tabela.nome) e a lista do issue está exata: 47. Esta fatia cobre `team_invites_write`, os três de `messages`, os três de `crm_leads`, `channel_sessions_tenant_write` e os três de `conversations` — 11 trocas diretas, sem partir `FOR ALL` (cada uma dessas tabelas já tem policy `SELECT` própria com `fn_is_platform_admin()`, então `support_readonly` segue lendo). A única das 47 cuja escrita é também a única leitura é `recurring_entries`; fica para a fatia seguinte. Gate: `tests/invariants/platform-admin-full-only-writes.test.ts` estendido.
 
 -- 0529: fatia 1 da #2115 — prioridades 1 a 4 do issue.
 --
@@ -27,7 +27,7 @@
 -- 0508 — é o que o apêndice do `baseline.sql` reaplica a cada `update.sh`.
 --
 -- Medido em banco pelo invariante estendido
--- (`tests/invariants/platform-admin-full-so-escreve.test.ts`): como
+-- (`tests/invariants/platform-admin-full-only-writes.test.ts`): como
 -- `support_readonly`, 0 linhas em cada escrita; como `full`, as mesmas escritas
 -- seguem passando; e a leitura segue de pé.
 

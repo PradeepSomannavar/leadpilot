@@ -29,7 +29,7 @@
 -- `crm_lead_activities.type`, nenhum clone pode ter valor legado nesta coluna —
 -- ela nasce aqui, e as linhas antigas ficam `null`, que passa no CHECK. O par
 -- banco × TypeScript (`TipoDeEnvio`) é vigiado por
--- `tests/invariants/vocabulario-banco-x-typescript.test.ts`.
+-- `tests/invariants/vocabulary-database-x-typescript.test.ts`.
 alter table public.before_send_traces
   add column if not exists tipo_envio text;
 

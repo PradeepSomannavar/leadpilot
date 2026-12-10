@@ -195,7 +195,7 @@ production was played. Task 0.1 classifies; the repair is someone else’s decis
 
 ### Instruments created (reusable by Tasks 1, 4, 5 and 7)
 
-- `tests/journeys/canais-baseline.spec.ts` + `tests/journeys/playwright.config.ts` —
+- `tests/journeys/channels-baseline.spec.ts` + `tests/journeys/playwright.config.ts` —
   the 7-stop journey. It stays **outside** of `tests/e2e/` on purpose: inside, it would change
   the composition of `npm run test:e2e` and the comparison artifact would become the variable.
   Rerun: `CANAIS_EVIDENCE_DIR=evidence/channels/task4 pnpm exec playwright
@@ -1213,7 +1213,7 @@ in the mirror of Meta (`settings/templates`) — no overlap. The lesson remains:
 in repo with several live sessions, ask WHICH file, don't assume by name. Two
 Different "templates" make confusion cheap to commit.
 
-**Screen test:** `tests/journeys/conexoes-abas.spec.ts`, **6/6** — both forms of
+**Screen test:** `tests/journeys/connections-tabs.spec.ts`, **6/6** — both forms of
 connect side by side, the templates sub-tab, the URL tab, the two old redirects, and the
 Settings card leading to the SAME place (not a second one).
 

@@ -166,7 +166,7 @@ describe("the session name ceiling lives in the bank, not just in the test", () 
     const invariante = readFileSync(join(ROOT, "tests", "invariants", "pre-go-live-reservation.test.ts"), "utf8");
     expect(invariante).toContain("toBeLessThanOrEqual(WAHA_SESSION_NAME_LIMIT)");
     const newInvariante = readFileSync(
-      join(ROOT, "tests", "invariants", "teto-do-nome-de-sessao-no-banco.test.ts"), "utf8",
+      join(ROOT, "tests", "invariants", "cap-of-name-of-session-in-database.test.ts"), "utf8",
     );
     expect(newInvariante).toContain("waha_session_name_acima_do_teto");
     expect(newInvariante).toContain("WAHA_SESSION_NAME_LIMIT");

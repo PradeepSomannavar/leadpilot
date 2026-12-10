@@ -3141,7 +3141,7 @@ setup_event_log_drain_cron() {
   # Reproduced with a test double of `crontab` that leaves 1 in `-l`: without `|| true`, the
   # line following this block is never reached. Monitored by TWO
   # tests, on purpose:
-  # `tests/shell/cron-sem-crontab-previo.test.sh` measures each isolated
+  # `tests/shell/cron-without-crontab-prior.test.sh` measures each isolated
   # function, and the `cron numa VPS sem crontab nenhum` block from
   # `hostgator-setup-kit/test-validators.sh` (by @rafaelbatistazz) runs BOTH in the
   # same process — as `install.sh` does — and checks that both lines were recorded.

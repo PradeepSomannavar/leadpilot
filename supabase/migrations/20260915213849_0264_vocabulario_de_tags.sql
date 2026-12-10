@@ -58,7 +58,7 @@
 -- ⚠️ Consequência de gate: definer VOLÁTIL concedida a `authenticated` cai em
 -- `tests/invariants/hardening-definer-sweep.test.ts`; entra em
 -- `AUTHENTICATED_PERMITIDO` com o call site nomeado (a rota deste PR).
--- `tests/invariants/tags-vocabulario.test.ts` prova o que a exceção declara:
+-- `tests/invariants/tags-vocabulary.test.ts` prova o que a exceção declara:
 -- viewer/agent/anon recusados, cross-tenant sem efeito, e a junção sem
 -- duplicata.
 --

@@ -25,7 +25,7 @@ Informed reference: the PR branch #1016, commit `b3a056b85`, incorporating `orig
 
 ### Where the gates need to follow the migration itself
 
-- **CONFIRMED:** `tests/invariants/rls-completude-varredura.test.ts:371` requires that every table with `organization_id` has proof in `TABLES` of `rls-isolation.test.ts` or in `PROVA_PROPRIA`, citing behavioral proof. **PROPOSED:** include the new activation table in the same migration commit; do not increase `DEBITO_CONHECIDO`.
+- **CONFIRMED:** `tests/invariants/rls-completude-sweep.test.ts:371` requires that every table with `organization_id` has proof in `TABLES` of `rls-isolation.test.ts` or in `PROVA_PROPRIA`, citing behavioral proof. **PROPOSED:** include the new activation table in the same migration commit; do not increase `DEBITO_CONHECIDO`.
 - **INFERRED:** generic cross-tenant read template is insufficient for administrative activation/leases. Create your own proof with positive admin controls and negative viewer/agent controls, another tenant, direct change and outdated review. The policy must fail if sabotaged, not just exist in the catalog.
 - **CONFIRMED:** census by `organization_id` does not reach instance tables; the update test only enumerates two old tables. **PROPOSED:** specific test for new installation/operation tables, grants, deny-all to the tenant and impossibility of installing directly via PostgREST.
 - **CONFIRMED:** `tests/invariants/hardening-definer-sweep.test.ts` controls function exposure. **PROPOSED:** any new RPC needs `PUBLIC` and `anon` revokes, minimum grants, `search_path` closed and internal authorization; register the actual call site when `authenticated` needs to perform a volatile define.

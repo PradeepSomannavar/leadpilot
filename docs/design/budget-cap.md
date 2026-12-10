@@ -555,7 +555,7 @@ pointed out in the second drawing; is resolved here by explicit naming.) The rou
 
 `budget_warning` in the union `InboxKind` (`repository.ts:25-56`) and in `KIND_LABEL`, **in the same
 change** than the database CHECK. `KIND_LABEL` is `satisfies Record<InboxKind, string>`, so
-kind without label is a build error; and `tests/invariants/vocabulario-banco-x-typescript.test.ts`
+kind without label is a build error; and `tests/invariants/vocabulary-database-x-typescript.test.ts`
 charges equality against real Postgres. `repository.ts:44-47`'s own comment warns
 that the list was already three values behind the database without anything missing.
 
@@ -826,7 +826,7 @@ In the **Applied** table, in the dense pattern of 0157/0158, loading:
   (c) `0` meant "no limit" on the screen and "blocks everything" in enforcement; the `>= 100` of
   rescue exists for that reason.
 - That the two new CHECKs are **cross-column / domain, not vocabulary** ⇒ stay
-  **out** from `PARES` into `tests/invariants/vocabulario-banco-x-typescript.test.ts` (same
+  **out** from `PARES` into `tests/invariants/vocabulary-database-x-typescript.test.ts` (same
   classification that the MANIFESTs of 0157 and 0158 register for their regex CHECKs).
 
 ---
@@ -976,7 +976,7 @@ independent; if it fails more, there is coupling that needs to be understood bef
 
 ### 4.8 Existing tests that change state (know beforehand, don't find out from CI)
 
-- `tests/invariants/vocabulario-banco-x-typescript.test.ts` — starts charging `budget_warning`
+- `tests/invariants/vocabulary-database-x-typescript.test.ts` — starts charging `budget_warning`
   on both sides. This is why `repository.ts` and `agent-inbox-copy.ts` change **in the same
   commit** than CHECK.
 - `tests/unit/kind-check-migration-x-baseline.test.ts` — requires that the species list of

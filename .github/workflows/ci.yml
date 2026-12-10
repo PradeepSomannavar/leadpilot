@@ -162,7 +162,7 @@ jobs:
   # ~2 min de runner a mais (preâmbulo + partida do vitest por parte).
   #
   # O KIT SE PARTE EM DOIS EM 03/11/2026: a parte 8 roda só
-  # `tests/shell/install-nao-deixa-temporario.test.sh`; a 7, cercas e o resto.
+  # `tests/shell/install-not-lets-temporary.test.sh`; a 7, cercas e o resto.
   # Medido nos jobs `verify-parte (7)` das 301 rodadas de ci.yml criadas de
   # 01 a 03/11: n=220 executaram até o fim — job mediana 8,8 min · p95 10,3 ·
   # máx 14,0; kit mediana 6,1 · p95 7,1 · máx 11,5; cercas 2,3 (máx 2,5);
@@ -423,7 +423,7 @@ jobs:
       #
       # As duas metades da candidata que ficou no PR continuam em
       # `tests/unit/changelog-cabe-na-tela-da-vps.test.ts`; que esta não sumiu de
-      # todo lugar é cobrado por `tests/unit/acervo-do-changelog-cobra-a-casa.test.ts`.
+      # todo lugar é cobrado por `tests/unit/archive-of-changelog-charges-the-house.test.ts`.
       #
       # DEPOIS dos unit tests, e não antes como as outras cercas: este passo é o
       # único do job projetado para ficar vermelho DE VEZ EM QUANDO na `main` —
@@ -455,7 +455,7 @@ jobs:
       - name: Kit self-host (bash)
         if: matrix.parte == 7 || matrix.parte == 8
         env:
-          KIT_PESADO: tests/shell/install-nao-deixa-temporario.test.sh
+          KIT_PESADO: tests/shell/install-not-lets-temporary.test.sh
         run: bash scripts/test-shell-shard.sh ${{ matrix.parte == 8 && 'so' || 'menos' }} "$KIT_PESADO"
 
       - name: Orçamento de tempo do verify-parte

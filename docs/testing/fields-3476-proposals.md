@@ -37,9 +37,9 @@ on the reserved VPS, use the same product command, with a worker:
 
 ```sh
 TEST_DB_IMAGE=pgvector/pgvector:pg17 pnpm test:db \
-  tests/invariants/propostas-de-campos-anonimizam-motivo.test.ts \
-  tests/invariants/propostas-de-campos-rls-rbac.test.ts \
-  tests/invariants/propostas-de-campos-update-com-dados.test.ts --maxWorkers=1
+  tests/invariants/fields-anonimizam-reason-proposals.test.ts \
+  tests/invariants/fields-rls-rbac-proposals.test.ts \
+  tests/invariants/proposals-of-fields-update-with-data.test.ts --maxWorkers=1
 ```
 
 Measured on 2026-10-26: before 0807, **2 failures and 8 successes**. INSERT without

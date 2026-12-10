@@ -286,7 +286,7 @@ comment on table public.loyalty_ledger is
 
 -- A FK que o caixa perdeu (`financial_entries.sale_id → sales.id`, `on delete set
 -- null`) SAIU do corpo desta função: `financial_entries` é tabela do NÚCLEO, e o
--- molde da onda 10 (`tests/invariants/provisionadora-de-modulo.test.ts`) não deixa
+-- molde da onda 10 (`tests/invariants/module-provisionadora.test.ts`) não deixa
 -- o corpo de uma provisionadora alterar tabela do núcleo — a regra é o inverso,
 -- "FK do módulo para o núcleo", e vale para a FK nascer na tabela do módulo
 -- (`sale_items.sale_id → sales.id` está aqui embaixo).
@@ -1132,7 +1132,7 @@ comment on function public.fn_financeiro_declarar_secoes_lgpd() is
 -- `financial_entries.sale_id → sales.id` com `on delete set null` (a 0351 a tinha;
 -- a main a traz como `financial_entries_sale_id_fkey`). Ela saiu do corpo da
 -- provisionadora porque o molde da onda 10 não deixa corpo de módulo alterar
--- tabela do núcleo — `tests/invariants/provisionadora-de-modulo.test.ts` acusava
+-- tabela do núcleo — `tests/invariants/module-provisionadora.test.ts` acusava
 -- `corpo não escreve fora do módulo: financial_entries`. Continua nascendo no
 -- provisionamento: a provisionadora CHAMA esta rotina.
 --

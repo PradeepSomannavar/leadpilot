@@ -220,7 +220,7 @@ at the no agent prompt.
 | Portable shape | `.agents/skills/<nome>/agents/openai.yaml` — 1 per skill | (`diff -rq` shows that the mirror `.claude/` **doesn't** take the folder `agents/`) |
 | Gate | `tests/unit/skills-embutidas.test.ts` (229 lines) | fails divergent mirror, skill hidden by `.gitignore`, non-standard frontmatter, budget of 8,000 Codex characters and skill inside the image Docker |
 | Registration | `.agents/rules/deskcomm-guides.md` (`trigger: always_on`) | the "when to use each tab" table |
-| **Distribution** | **`scripts/install-guides.sh`** (280 lines) + `tests/shell/instalar-guias.test.sh` (21 cases) | `curl -fsSL …/scripts/instalar-guias.sh \| bash` maintains a **sparse clone of `main` in `~/.deskcomm/guias`** and links each `deskcomm-*` by symbolic link in `~/.claude/skills`, `~/.agents/skills` and `~/.gemini/config/skills` |
+| **Distribution** | **`scripts/install-guides.sh`** (280 lines) + `tests/shell/install-guides.test.sh` (21 cases) | `curl -fsSL …/scripts/instalar-guias.sh \| bash` maintains a **sparse clone of `main` in `~/.deskcomm/guias`** and links each `deskcomm-*` by symbolic link in `~/.claude/skills`, `~/.agents/skills` and `~/.gemini/config/skills` |
 
 **This is the most reusable find in the inventory.** There already exists, proven by shell testing, a channel of
 distribution of project artifacts to the user's machine, with: no artifact overwriting

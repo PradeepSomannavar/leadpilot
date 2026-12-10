@@ -2,7 +2,7 @@
 --
 -- A 0168 criou a tabela com RLS da própria linha (user_id = auth.uid()), mas a
 -- policy era `FOR ALL` só com tenancy + dono — o gate
--- `tests/invariants/rbac-config-ia-canais.test.ts` ("nenhuma tabela NOVA entra
+-- `tests/invariants/rbac-config-ai-channels.test.ts` ("nenhuma tabela NOVA entra
 -- com policy ALL só-tenancy") reprova exatamente isso. A rota HTTP já exige
 -- `viewer` (`requireRole("viewer")`); a policy passa a espelhar o mesmo piso
 -- com `fn_role_at_least(..., 'viewer')`, sem alargar quem escreve (continua

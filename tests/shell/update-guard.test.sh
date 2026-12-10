@@ -178,7 +178,7 @@ STUB
 # update.sh, not the suite runner's processor. Without the test double,
 # an Apple Silicon Mac (`arm64`) exited at the guard before all cases
 # (measured: 45 failed checks). ARM rejection has its own proof in
-# tests/shell/arquitetura-kit.test.sh; other `uname` uses call the real command.
+# tests/shell/architecture-kit.test.sh; other `uname` uses call the real command.
 cat > "$WORK/bin/uname" <<STUB
 #!/usr/bin/env bash
 [ "\$*" = "-m" ] && { printf 'x86_64\n'; exit 0; }

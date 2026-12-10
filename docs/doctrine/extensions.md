@@ -110,7 +110,7 @@ cancellation by any installation administrator. The RPC reports whether
 
 9. **The extension schema follows the migrations doctrine.** Versioned migration + identical appendix in
    `baseline.sql` + `-- manifest:` in `.sql`; `revoke execute … from public, anon`; vocabulary with CHECK has a pair
-   at `tests/invariants/vocabulario-banco-x-typescript.test.ts`. Instance tables are
+   at `tests/invariants/vocabulary-database-x-typescript.test.ts`. Instance tables are
    inaccessible to `anon`/`authenticated`; organization reads go through RLS.
    **Official module with data does not put the tables in the baseline for everyone** ([ADR-0002](../adr/0002-tabelas-de-modulo-num-banco-so.md),
    accepted on 09/17/2026): one database and the `public` schema; tables are created by a fixed

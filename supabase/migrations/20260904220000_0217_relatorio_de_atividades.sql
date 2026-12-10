@@ -17,7 +17,7 @@
 -- 'own' vê só as atividades dos negócios dele e viewer/manager/admin veem a org
 -- inteira — sem uma segunda checagem paralela que possa divergir da primeira.
 -- Promover isto a SECURITY DEFINER "para simplificar" vazaria entre inquilinos;
--- é o que `tests/invariants/relatorio-de-atividades.test.ts` guarda.
+-- é o que `tests/invariants/activities-report.test.ts` guarda.
 --
 -- ## O fuso é PARÂMETRO, não `now()` do servidor
 --

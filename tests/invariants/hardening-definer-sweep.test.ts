@@ -106,7 +106,7 @@ const AUTHENTICATED_ALLOWED: readonly Exception[] = [
   },
   {
     fn: "fn_set_channel_ai_wait(uuid,uuid,integer)",
-    razao: "PATCH app/api/v1/settings/routing/channels/route.ts usa createClient da sessão, logo depois de fn_set_channel_routing; a RPC repete as MESMAS guardas dela (manager, suporte de escrita, MFA provada) e só grava `ai_wait_minutes` (#3966, opção do número: esperar a IA qualificar, com prazo) numa regra de número que JÁ existe na org informada — não cria regra, então não muda quem pode receber o número. Faixa 15 a 10080 recusada na função e no CHECK. tests/invariants/roteamento-espera-a-qualificacao.test.ts prova viewer recusado, faixa recusada, número sem regra recusado e a gravação pelo gestor.",
+    razao: "PATCH app/api/v1/settings/routing/channels/route.ts usa createClient da sessão, logo depois de fn_set_channel_routing; a RPC repete as MESMAS guardas dela (manager, suporte de escrita, MFA provada) e só grava `ai_wait_minutes` (#3966, opção do número: esperar a IA qualificar, com prazo) numa regra de número que JÁ existe na org informada — não cria regra, então não muda quem pode receber o número. Faixa 15 a 10080 recusada na função e no CHECK. tests/invariants/routing-wait-to-qualification.test.ts prova viewer recusado, faixa recusada, número sem regra recusado e a gravação pelo gestor.",
   },
   {
     fn: "fn_reserve_channel_connection(uuid,uuid,text,text,boolean)",
@@ -284,10 +284,10 @@ const AUTHENTICATED_ALLOWED: readonly Exception[] = [
       "`p_cor text default null` para a ação `definir_cor`, que mexe só em " +
       "organizations.settings.tags e sai antes dos laços (cor não mora nas " +
       "linhas). " +
-      "tests/invariants/tags-vocabulario.test.ts prova duas orgs com a MESMA " +
+      "tests/invariants/tags-vocabulary.test.ts prova duas orgs com a MESMA " +
       "etiqueta (a de fora não é tocada), viewer recusado, anon sem EXECUTE, " +
       "junção 'vip'+'VIP' sem duplicata e exclusão que informa — sem apagar — a " +
-      "regra do agente; tests/invariants/tags-cor-de-etiqueta.test.ts prova a " +
+      "regra do agente; tests/invariants/tags-tag-color.test.ts prova a " +
       "cor.",
   },
   {

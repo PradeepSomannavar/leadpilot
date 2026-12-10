@@ -7516,7 +7516,7 @@ Esta versão junta 106 mudanças. Cada item é curto para caber na tela de atual
 
   Contribuição de @jmpo (#1817).
 
-- **Um gate novo compara o tipo da coluna no banco com o tipo declarado no TypeScript** O repositório ganhou um invariante novo, tests/invariants/tipo-de-coluna-x-typescript.test.ts,
+- **Um gate novo compara o tipo da coluna no banco com o tipo declarado no TypeScript** O repositório ganhou um invariante novo, tests/invariants/column-x-typescript-type.test.ts,
   que compara o TIPO de cada coluna lido do supabase/baseline.sql com o tipo declarado
   na interface do TypeScript, nulidade incluída, e impede que o tipo de uma linha venha
   através de as unknown as, que é o que desliga a checagem do compilador na hora em que

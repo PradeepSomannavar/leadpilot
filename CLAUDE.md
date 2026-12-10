@@ -133,7 +133,7 @@ DeskcommCRM é um sistema operacional de vendas open source com agentes de IA na
     legado (ex.: `crm_lead_activities.type`), o CHECK **não** entra: a constraint faria o `update.sh`
     do clone quebrar, e a doutrina de migrations proíbe. Nesses casos o vocabulário vive só no
     TypeScript, o emissor usa **constante compartilhada, nunca string literal**, e a coluna fica
-    **fora** do invariante `tests/invariants/vocabulario-banco-x-typescript.test.ts` — que cobre
+    **fora** do invariante `tests/invariants/vocabulary-database-x-typescript.test.ts` — que cobre
     apenas colunas que JÁ têm CHECK. Ver o cabeçalho desse arquivo antes de "completar" o schema.
 - **Exceção deliberada ao anti-pattern 4 — lista de ids sem FK (`uuid[]`):** aceita só quando as TRÊS
   condições valem — conjunto pequeno e com teto na rota (≤ 20), sempre lido e escrito JUNTO com a

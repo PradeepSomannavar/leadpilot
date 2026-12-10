@@ -179,7 +179,7 @@ alter table public.passagens_de_atendimento add column if not exists reconhecido
 -- nome usado aqui é o mesmo que o Postgres dá ao CHECK inline do `create table`
 -- acima, então a segunda aplicação substitui em vez de duplicar. Duas
 -- constraints definindo o mesmo vocabulário fazem
--- `tests/invariants/vocabulario-banco-x-typescript.test.ts` se RECUSAR a medir —
+-- `tests/invariants/vocabulary-database-x-typescript.test.ts` se RECUSAR a medir —
 -- e ele está certo em se recusar: escolher uma daria veredito falso sobre todos
 -- os pares.
 alter table public.passagens_de_atendimento

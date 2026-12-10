@@ -3334,7 +3334,7 @@ echo "install.sh re-executado: deadlock no baseline faz o arquivo ser aplicado d
 # detected` with the app live left a `drop policy` without the following `create`
 # — measured on a real VPS in v1.27.3, by update.sh. There is only one function
 # (`reaplicar_baseline`, _common.sh), with its own suite at
-# tests/shell/baseline-reaplica-apos-disputa.test.sh; this case proves that the install.sh goes through it.
+# tests/shell/baseline-reaplica-after-contention.test.sh; this case proves that the install.sh goes through it.
 TMP_REAPLICA="$(mktemp -d)"
 (
   montar_vps "$TMP_REAPLICA" "crmreaplica" <<'STUB'

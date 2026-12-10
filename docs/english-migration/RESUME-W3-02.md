@@ -503,8 +503,14 @@ patches accordingly; do not apply the older path-only versions.
   Remaining hits are prose/comment citations, deferred to cleanup.
   Final typecheck and preservation exit 0: eight changed code files,
   zero non-literal or URL/route changes. No test suites run.
-- Next: chunk 043; apply the recorded session-name split-path repair.
-- Nine path-move chunks remain to accept (043–051), followed by
+- Chunk 043 accepted: 250 moves verified, including shell-test and
+  invariant filenames. Repaired the recorded session-name split path.
+  Parallel full/base/bare scans and moved-file self-reference scan
+  found no other executable stale references. Skill mirrors faithful.
+  Final typecheck/preservation exit 0: eight changed code files, zero
+  non-literal or URL/route changes. No test suites run.
+- Next: chunk 044.
+- Eight path-move chunks remain to accept (044–051), followed by
   final link cleanup and the W3-02 full verification gate.
 - The batch helper supports `W3_REVIEW_BEFORE_COMMIT=1`:
   it pauses after typecheck/audit/destination verification so reference

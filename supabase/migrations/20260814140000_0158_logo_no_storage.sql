@@ -118,7 +118,7 @@ alter table public.platform_branding
   );
 
 -- ⚠️ CHECK de REGEX, não de conjunto: fica FORA da lista `PARES` de
--- `tests/invariants/vocabulario-banco-x-typescript.test.ts`, cujo extrator só
+-- `tests/invariants/vocabulary-database-x-typescript.test.ts`, cujo extrator só
 -- reconhece `= ANY (ARRAY[...])` e estoura sobre regex. Mesma razão de
 -- `platform_branding_accent_hex`.
 

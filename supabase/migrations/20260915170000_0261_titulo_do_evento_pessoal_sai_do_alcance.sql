@@ -186,7 +186,7 @@
 -- `revoke`, `grant`, `drop view if exists` são idempotentes: o `update.sh` de um
 -- clone reaplica à vontade. O apêndice rotulado do `baseline.sql` traz o mesmo
 -- bloco para quem instala do zero. Vigiado por
--- `tests/invariants/titulo-do-evento-pessoal-fora-do-alcance.test.ts`.
+-- `tests/invariants/title-of-event-personal-outside-of-scope.test.ts`.
 --
 -- Duas consequências da forma, para quem mexer depois:
 -- * O grant é por LISTA de colunas: coluna nova no espelho nasce SEM SELECT para

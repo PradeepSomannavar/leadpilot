@@ -9671,7 +9671,7 @@ create index if not exists idx_contacts_phone_lookup_pendente
   where phone_number is null;
 
 comment on column public.channel_sessions.provider is
-  'Canal desta sessão. Vocabulário espelhado em lib/channels/types.ts → ChannelProvider (cobrado por tests/invariants/vocabulario-banco-x-typescript.test.ts).';
+  'Canal desta sessão. Vocabulário espelhado em lib/channels/types.ts → ChannelProvider (cobrado por tests/invariants/vocabulary-database-x-typescript.test.ts).';
 
 -- ---- meta templates (migration 0088) ----
 -- Espelho idempotente da migration 0088. Racional completo no arquivo da
@@ -12757,7 +12757,7 @@ notify pgrst, 'reload schema';
 -- ficam para depois, de propósito: `job_queue`, `llm_calls`, `send_ledger`,
 -- `metrics` e afins são escritas pelo motor, e apertá-las no mesmo fôlego
 -- trocaria um furo de segurança por uma parada de produção. O gate que impede a
--- lista de crescer vem em `tests/invariants/rbac-config-ia-canais.test.ts`.
+-- lista de crescer vem em `tests/invariants/rbac-config-ai-channels.test.ts`.
 --
 -- FORMA: cada tabela vira PAR — SELECT só-tenancy (todo membro continua LENDO,
 -- inclusive o viewer, senão a tela quebra) + escrita com `fn_role_at_least`.
@@ -12925,7 +12925,7 @@ create policy tenant_isolation_ai_provider_credentials_write on public.ai_provid
 --
 -- Com grant por coluna, as três colunas do segredo ficam inalcançáveis pelo
 -- PostgREST e a view — que só lê as outras doze — continua funcionando. Medido
--- por controle positivo em tests/invariants/rbac-config-ia-canais.test.ts: a
+-- por controle positivo em tests/invariants/rbac-config-ai-channels.test.ts: a
 -- primeira versão desta migration revogava a tabela toda, e foi esse controle
 -- que reprovou.
 revoke select on public.ai_provider_credentials from authenticated, anon;
@@ -14836,7 +14836,7 @@ alter table public.webhook_events_log
 --       em que alguém acrescentar "só uma policy de leitura".
 --
 -- ⚠️ `accent_hex` tem CHECK de REGEX, não de conjunto: ela NÃO entra na lista
--- `PARES` de `tests/invariants/vocabulario-banco-x-typescript.test.ts`, cujo
+-- `PARES` de `tests/invariants/vocabulary-database-x-typescript.test.ts`, cujo
 -- extrator só reconhece `= ANY (ARRAY[...])`. A doutrina "coluna nova com CHECK
 -- → uma linha ali" vale para CHECK de CONJUNTO.
 --
@@ -14967,7 +14967,7 @@ alter table public.platform_branding
   );
 
 -- ⚠️ CHECK de REGEX, não de conjunto: fica FORA da lista `PARES` de
--- `tests/invariants/vocabulario-banco-x-typescript.test.ts`, cujo extrator só
+-- `tests/invariants/vocabulary-database-x-typescript.test.ts`, cujo extrator só
 -- reconhece `= ANY (ARRAY[...])` e estoura sobre regex. Mesma razão de
 -- `platform_branding_accent_hex`.
 
@@ -15095,7 +15095,7 @@ alter table public.ai_budgets
 --
 -- ⚠️ SÓ `ai_budgets_bloquear_precisa_de_teto` é CHECK cross-coluna / de domínio,
 -- e por isso fica FORA da lista `PARES` de
--- `tests/invariants/vocabulario-banco-x-typescript.test.ts` — mesma classificação
+-- `tests/invariants/vocabulary-database-x-typescript.test.ts` — mesma classificação
 -- que os CHECKs de regex da 0155/0157/0158.
 --
 -- `ai_budgets_enforcement_mode_check` É de vocabulário: um conjunto fechado com
@@ -24431,7 +24431,7 @@ alter table public.voice_calls enable row level security;
 -- Policy ALL que confere só a organização deixa QUALQUER membro escrever —
 -- inclusive `viewer`. Todo mundo da organização LÊ o histórico de ligações;
 -- quem ESCREVE é quem pode atender (`agent` para cima), o mesmo papel que as
--- rotas de voz exigem. Vigiado por `tests/invariants/rbac-config-ia-canais.test.ts`.
+-- rotas de voz exigem. Vigiado por `tests/invariants/rbac-config-ai-channels.test.ts`.
 drop policy if exists tenant_isolation_voice_calls_all on public.voice_calls;
 drop policy if exists voice_calls_select on public.voice_calls;
 drop policy if exists voice_calls_write on public.voice_calls;
@@ -25873,7 +25873,7 @@ grant select (
 
 -- A MESMA guarda do bloco da reconciliação do Google (migration 0225), e
 -- repetida de propósito: este bloco é medido
--- SOZINHO por `tests/invariants/titulo-do-evento-pessoal-fora-do-alcance.test.ts`,
+-- SOZINHO por `tests/invariants/title-of-event-personal-outside-of-scope.test.ts`,
 -- sobre o estado da v1.26.0 (view com `e.*`), então a forma antiga tem de ser
 -- curada aqui também, sem depender do que veio antes no arquivo.
 do $$
@@ -30418,7 +30418,7 @@ alter table public.passagens_de_atendimento add column if not exists reconhecido
 -- name used here is the same one Postgres gives the inline CHECK in `create table`
 -- above, so the second application replaces rather than duplicates. Two
 -- constraints defining the same vocabulary make
--- `tests/invariants/vocabulario-banco-x-typescript.test.ts` REFUSE to measure —
+-- `tests/invariants/vocabulary-database-x-typescript.test.ts` REFUSE to measure —
 -- and it is right to refuse: choosing one would give a false verdict on all
 -- pairs.
 alter table public.passagens_de_atendimento
@@ -44066,7 +44066,7 @@ comment on function public.fn_financeiro_declarar_secoes_lgpd() is
 -- `financial_entries.sale_id → sales.id` com `on delete set null` (a 0351 a tinha;
 -- a main a traz como `financial_entries_sale_id_fkey`). Ela saiu do corpo da
 -- provisionadora porque o molde da onda 10 não deixa corpo de módulo alterar
--- tabela do núcleo — `tests/invariants/provisionadora-de-modulo.test.ts` acusava
+-- tabela do núcleo — `tests/invariants/module-provisionadora.test.ts` acusava
 -- `corpo não escreve fora do módulo: financial_entries`. Continua nascendo no
 -- provisionamento: a provisionadora CHAMA esta rotina.
 --
@@ -47298,7 +47298,7 @@ grant  execute on function public.emit_event(text, text, uuid, jsonb, jsonb, uui
 -- sessão (`authenticated`), e a RLS de `llm_calls`, `messages` e `event_log`
 -- continua sendo quem isola a organização. `p_org` filtra de novo como defesa em
 -- profundidade — e, por ser invoker, um `p_org` alheio devolve zero, não o gasto
--- de outra empresa (vigiado por tests/invariants/uso-de-ia-agregado-no-banco.test.ts,
+-- de outra empresa (vigiado por tests/invariants/usage-of-ai-agregado-in-database.test.ts,
 -- que roda no job `invariants` do CI).
 --
 -- Não substitui `fn_gasto_de_ia_do_mes`: aquela é a régua do MÊS que o teto de
@@ -50645,7 +50645,7 @@ notify pgrst, 'reload schema';
 -- ═══ POR QUE O PULO, E NÃO O NASCIMENTO ═══
 --
 -- Semear já ligado (a opção 2 da issue) resolveria o caso trocando o contrato
--- da 0156: `tests/invariants/quadro-do-onboarding.test.ts` mede que o funil
+-- da 0156: `tests/invariants/onboarding-board.test.ts` mede que o funil
 -- nasce em `8|0` e é o PASSO que ensina — a própria pré-condição daquela
 -- entrega. Ligado no nascimento, quem completa o wizard e quem pula começam
 -- iguais e o passo deixa de ser o que muda o estado do mundo. Aqui o gatilho
@@ -51454,7 +51454,7 @@ $$;
 -- real com rótulo inventado a corrigir. A migration não backfilla nada: o que não
 -- existe não se conserta, e apagar dado real aqui seria adivinhar.
 --
--- Evidência: `tests/invariants/rotulo-da-secao-nao-inventa-o-nulo.test.ts` (efeito
+-- Evidência: `tests/invariants/label-of-section-not-invents-the-null.test.ts` (efeito
 -- no banco: nula continua nula, preenchida vira o rótulo) e
 -- `tests/unit/rotulo-da-secao-de-lgpd-preserva-o-nulo.test.ts` (a última definição
 -- da cadeia e do baseline montam o `set` preservando o nulo; a 0619 segue intacta).
@@ -55242,7 +55242,7 @@ grant execute on function public.fn_service_inbound(uuid) to service_role;
 --         `agent` vê e escreve só o que é dele (mais a fila, em
 --         `own_and_unassigned`). É a restrição que a issue pede, e ela está
 --         medida em
---         `tests/invariants/visibilidade-na-agenda-e-nas-tarefas.test.ts`, nos
+--         `tests/invariants/visibility-in-calendar-and-in-tasks.test.ts`, nos
 --         dois lados.
 --
 --     O `or` entra DENTRO da conjunção de pertencimento nas policies de leitura
@@ -55257,7 +55257,7 @@ grant execute on function public.fn_service_inbound(uuid) to service_role;
 -- ─── Por que as policies de escrita mantêm o NOME e o FOR ALL ───────────────
 --
 -- Os nomes `calendar_appointments_write` e `crm_tasks_write` são cobrados pelo
--- catálogo de `tests/invariants/platform-admin-full-so-escreve.test.ts`
+-- catálogo de `tests/invariants/platform-admin-full-only-writes.test.ts`
 -- (policy viva com `fn_is_platform_admin_full` dentro, e sem a função pura), e
 -- os corpos abaixo conservam isso.
 --
@@ -57147,7 +57147,7 @@ notify pgrst, 'reload schema';
 -- (`create or replace`; `revoke`/`grant` repetidos com a ACL da ÚLTIMA
 -- definição de cada função, para não mexer em privilégio).
 --
--- Gate: `tests/invariants/reacao-nao-passa-pelos-gatilhos.test.ts` (a sonda
+-- Gate: `tests/invariants/reaction-not-passes-through-triggers.test.ts` (a sonda
 -- acima virada invariante: a conversa fecha, o evento não nasce e a revisão não
 -- anda).
 
@@ -59487,7 +59487,7 @@ REVOKE EXECUTE ON FUNCTION public.fn_role_at_least(uuid,text), public.fn_user_ro
 GRANT EXECUTE ON FUNCTION public.fn_role_at_least(uuid,text), public.fn_user_role_in_org(uuid) TO authenticated, service_role;
 
 -- ---- o telefone ganho alcança fn_upsert_wa_contact; a junção não emite (migration 0744) ----
--- manifest: **O telefone de ficha vazia passa a emitir `contact.phone_added` também em `fn_upsert_wa_contact` (#3315).** O gatilho "quando um contato ganhar um telefone" (0670) só rodava pelo PATCH de contatos e pela captura (`#3307`); `fn_upsert_wa_contact` preenchia `phone_number` de ficha vazia em silêncio. A função passa a chamar `public.emit_event('contact.phone_added', 'contact', …)` na MESMA transação e SÓ na transição de vazio para preenchido — `phone_number = v_alt` (promoção de grafia do MESMO número) NÃO emite, e `perform` não faz HTTP (doutrina: função de banco nunca faz HTTP). Trava a linha (`for update`) antes de ler o estado anterior, senão a corrida com outro webhook poderia medir o vazio que já não existe. **`fn_mesclar_contatos` NÃO emite, de propósito:** as duas fichas já existiam e o número já estava no CRM (na ficha do perdedor), então emitir repetiria a automação para a mesma pessoa e o mesmo número; além disso a junção roda sob a sessão do usuário (rota `/api/v1/contacts/merge`) e o `emit_event` recusa `contact.phone_added` vindo de `authenticated` (0670) — emitir ali quebraria a junção pela tela. Idempotente: `create or replace` com assinatura, `search_path` e grants INALTERADOS; espelho idêntico no apêndice do `baseline.sql`, antes da VARREDURA anon. Gates: `tests/invariants/telefone-ganho-nos-caminhos-sql.test.ts`.
+-- manifest: **O telefone de ficha vazia passa a emitir `contact.phone_added` também em `fn_upsert_wa_contact` (#3315).** O gatilho "quando um contato ganhar um telefone" (0670) só rodava pelo PATCH de contatos e pela captura (`#3307`); `fn_upsert_wa_contact` preenchia `phone_number` de ficha vazia em silêncio. A função passa a chamar `public.emit_event('contact.phone_added', 'contact', …)` na MESMA transação e SÓ na transição de vazio para preenchido — `phone_number = v_alt` (promoção de grafia do MESMO número) NÃO emite, e `perform` não faz HTTP (doutrina: função de banco nunca faz HTTP). Trava a linha (`for update`) antes de ler o estado anterior, senão a corrida com outro webhook poderia medir o vazio que já não existe. **`fn_mesclar_contatos` NÃO emite, de propósito:** as duas fichas já existiam e o número já estava no CRM (na ficha do perdedor), então emitir repetiria a automação para a mesma pessoa e o mesmo número; além disso a junção roda sob a sessão do usuário (rota `/api/v1/contacts/merge`) e o `emit_event` recusa `contact.phone_added` vindo de `authenticated` (0670) — emitir ali quebraria a junção pela tela. Idempotente: `create or replace` com assinatura, `search_path` e grants INALTERADOS; espelho idêntico no apêndice do `baseline.sql`, antes da VARREDURA anon. Gates: `tests/invariants/phone-win-in-caminhos-sql.test.ts`.
 
 create or replace function public.fn_upsert_wa_contact(
   p_org uuid, p_kind text, p_phone text, p_lid text, p_chat_id text, p_notify text
@@ -60064,7 +60064,7 @@ notify pgrst, 'reload schema';
 -- `create or replace` da versão de 5 argumentos; as de 3 e 4 argumentos só
 -- delegam e não mudam. O comentário da coluna `channel_session_id` (0241)
 -- dizia que publicar com NULL é sempre recusado: reescrito no fim. Idempotente.
--- Gates: `tests/invariants/rascunho-de-agente-sem-numero.test.ts`,
+-- Gates: `tests/invariants/draft-of-agent-without-number.test.ts`,
 -- `tests/invariants/member-of-router-without-number-not-serves.test.ts`.
 -- ============================================================================
 
@@ -67203,7 +67203,7 @@ notify pgrst,'reload schema';
 --     service_role`, sem `anon`; a 9083 faz o mesmo na cadeia. O corpo do dump
 --     já traz esse estado (REVOKE de PUBLIC, sem GRANT a `anon`): um GRANT ali
 --     reabriria a função a cada atualização até este revoke chegar
---     (tests/invariants/update-nao-reabre-permissao.test.ts). O revoke abaixo
+--     (tests/invariants/update-not-reopens-permission.test.ts). O revoke abaixo
 --     fica para o clone antigo, que ainda tem a concessão.
 --
 -- Nenhum grant a `anon` neste bloco, então a posição em relação à VARREDURA
@@ -69738,7 +69738,7 @@ notify pgrst, 'reload schema';
 -- inteira: o valor e a soma do dia passam a ser por DESTINATÁRIO, com a régua
 -- de `fn_can_view_lead`. Cria função, então mora ACIMA da VARREDURA anon.
 
--- manifest: **O push da etapa que avisa leva o valor e a soma do dia a quem PODE VER o negócio, e não mais só quando a organização escolhe «Todos veem tudo» (#3981).** O conteúdo do push era um só para a organização inteira, então o valor só podia entrar com `visibility_mode = 'all'` — numa carteira fechada (`own_and_unassigned`, o padrão), gerente e administrador nunca viam venda com valor, e o único remédio era abrir a visibilidade para todo atendente. O valor e a soma do dia passam a ser decididos por DESTINATÁRIO, com a régua que já existe para negócio (`fn_can_view_lead`, migrations 0036/9090): esta função avalia a MESMA regra para cada inscrito — põe o `sub` dele nos claims da transação, chama `fn_can_view_lead` e devolve as inscrições de quem vê. Nenhuma cópia da regra (papel, `visibility_mode`, dono, vínculo revogado) mora aqui, igual à `fn_push_inscricoes_que_veem_a_conversa` (0612). `ampla` diz se a pessoa vê a ORGANIZAÇÃO inteira (`fn_role_at_least(org, 'manager')`): só ela recebe a soma do dia, que é um número da organização; quem vê apenas a própria carteira recebe o valor do negócio sem a soma, e quem NÃO vê o negócio continua com a frase de antes. Visibilidade de negócio, policies de `crm_leads` e `visibility_mode` INALTERADOS. Negócio de outra organização ou inexistente: nenhuma inscrição. Só o service role executa; idempotente (`create or replace` + grants). Prova em `tests/invariants/push-da-etapa-a-quem-ve-o-negocio.test.ts`.
+-- manifest: **O push da etapa que avisa leva o valor e a soma do dia a quem PODE VER o negócio, e não mais só quando a organização escolhe «Todos veem tudo» (#3981).** O conteúdo do push era um só para a organização inteira, então o valor só podia entrar com `visibility_mode = 'all'` — numa carteira fechada (`own_and_unassigned`, o padrão), gerente e administrador nunca viam venda com valor, e o único remédio era abrir a visibilidade para todo atendente. O valor e a soma do dia passam a ser decididos por DESTINATÁRIO, com a régua que já existe para negócio (`fn_can_view_lead`, migrations 0036/9090): esta função avalia a MESMA regra para cada inscrito — põe o `sub` dele nos claims da transação, chama `fn_can_view_lead` e devolve as inscrições de quem vê. Nenhuma cópia da regra (papel, `visibility_mode`, dono, vínculo revogado) mora aqui, igual à `fn_push_inscricoes_que_veem_a_conversa` (0612). `ampla` diz se a pessoa vê a ORGANIZAÇÃO inteira (`fn_role_at_least(org, 'manager')`): só ela recebe a soma do dia, que é um número da organização; quem vê apenas a própria carteira recebe o valor do negócio sem a soma, e quem NÃO vê o negócio continua com a frase de antes. Visibilidade de negócio, policies de `crm_leads` e `visibility_mode` INALTERADOS. Negócio de outra organização ou inexistente: nenhuma inscrição. Só o service role executa; idempotente (`create or replace` + grants). Prova em `tests/invariants/push-of-stage-to-who-ve-the-deal.test.ts`.
 
 create or replace function public.fn_push_inscricoes_que_veem_o_negocio(
   p_org uuid,
@@ -72892,7 +72892,7 @@ grant execute on function public.fn_lista_de_espera_ofertar(uuid, uuid, timestam
 notify pgrst, 'reload schema';
 
 -- ---- "Tornar principal" (migration 9048, Spec 31 parte B2) ----
--- manifest: **"Tornar principal" troca um telefone extra pelo principal numa operação só (Spec 31, parte B2, item 6).** Função `fn_tornar_telefone_principal(p_org, p_contato, p_extra)`: o extra vira `contacts.phone_number` levando tipo, WhatsApp e o `lid` dele; o principal antigo vira extra (origem `manual`) levando os dele. Numa transação, com a ficha travada, e na ordem que a regra "um número, uma ficha" (9043) aceita: o extra sai antes de o principal mudar, e o principal antigo entra como extra depois. `waha_chat_id` sai do `source_metadata` (era o chat do número antigo). SECURITY INVOKER: quem chama é a rota pela sessão do usuário, e a RLS de `contacts` e `contact_phones` vale; a rota exige papel `agent`. Recusa (`P0002`) extra que não é desta ficha, ficha mesclada ou anonimizada. Idempotente: `create or replace` + revoke/grant. Espelho no apêndice do `supabase/baseline.sql`, antes da VARREDURA anon. Prova em `tests/invariants/tornar-telefone-principal.test.ts`.
+-- manifest: **"Tornar principal" troca um telefone extra pelo principal numa operação só (Spec 31, parte B2, item 6).** Função `fn_tornar_telefone_principal(p_org, p_contato, p_extra)`: o extra vira `contacts.phone_number` levando tipo, WhatsApp e o `lid` dele; o principal antigo vira extra (origem `manual`) levando os dele. Numa transação, com a ficha travada, e na ordem que a regra "um número, uma ficha" (9043) aceita: o extra sai antes de o principal mudar, e o principal antigo entra como extra depois. `waha_chat_id` sai do `source_metadata` (era o chat do número antigo). SECURITY INVOKER: quem chama é a rota pela sessão do usuário, e a RLS de `contacts` e `contact_phones` vale; a rota exige papel `agent`. Recusa (`P0002`) extra que não é desta ficha, ficha mesclada ou anonimizada. Idempotente: `create or replace` + revoke/grant. Espelho no apêndice do `supabase/baseline.sql`, antes da VARREDURA anon. Prova em `tests/invariants/make-primary-phone.test.ts`.
 create or replace function public.fn_tornar_telefone_principal(p_org uuid, p_contato uuid, p_extra uuid)
 returns void
 language plpgsql
@@ -80577,7 +80577,7 @@ comment on column public.crm_metas.alvo is
 -- ORDER is not cosmetic: `fn_proteger_tabelas_de_organizacao()` (called further
 -- below, after the protections) scans tables with `organization_id` and WITHOUT RLS
 -- enabled and gives them tenancy-only `tenant_isolation_<t>_all` — the policy
--- rejected on NEW tables by `tests/invariants/rbac-config-ia-canais.test.ts`.
+-- rejected on NEW tables by `tests/invariants/rbac-config-ai-channels.test.ts`.
 -- Starting WITH RLS enabled makes the generator skip this table, as it skips its
 -- neighbors. `revoke … from anon` is the mandatory counterpart: the `alter default
 -- privileges` at the top of this file gives `anon` ALL on new tables.
@@ -80741,7 +80741,7 @@ do $f$ begin perform public.fn_reaplicar_modulos_instalados(); end $f$;
 --
 -- Self-healing and currently a no-op (the 119 organization tables in this baseline already
 -- have RLS enabled — measured and enforced by
--- tests/invariants/rls-completude-varredura.test.ts). It exists for the day
+-- tests/invariants/rls-completude-sweep.test.ts). It exists for the day
 -- a new appendix or module provisioner creates an organization table
 -- without protections: healing happens in the SAME run where the bug
 -- would arise. Deliberately BEFORE the 0274 call — support locks
@@ -81297,7 +81297,7 @@ notify pgrst, 'reload schema';
 -- ---- the Central notification sounds bucket (migration 0441) ----
 -- Private; only service_role reads and writes through route `app/api/v1/settings/sons`.
 -- Ceiling and types match `lib/notifications/org-sounds.ts` (1 MB, MP3/OGG/WAV),
--- checked by `tests/invariants/sons-dos-avisos.test.ts`. No policy on
+-- checked by `tests/invariants/notice-sounds.test.ts`. No policy on
 -- `storage.objects`. Idempotent.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('org-sounds', 'org-sounds', false, 1048576, array['audio/mpeg', 'audio/ogg', 'audio/wav'])
@@ -83202,7 +83202,7 @@ notify pgrst, 'reload schema';
 --
 -- CLOSED vocabulary: only what dispatch knows how to send exists. There are no legacy
 -- rows (the column is created here with default `text`, which every previous campaign
--- uses). Monitored by `tests/invariants/vocabulario-banco-x-typescript.test.ts`
+-- uses). Monitored by `tests/invariants/vocabulary-database-x-typescript.test.ts`
 -- against `MODOS_DA_MENSAGEM` in `lib/campaigns/types.ts`.
 --
 -- Idempotent: `add column if not exists`, constraints recreated by name.

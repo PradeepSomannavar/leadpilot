@@ -293,7 +293,7 @@ alter table public.ai_budgets
 --
 -- ⚠️ SÓ `ai_budgets_bloquear_precisa_de_teto` é CHECK cross-coluna / de domínio,
 -- e por isso fica FORA da lista `PARES` de
--- `tests/invariants/vocabulario-banco-x-typescript.test.ts` — mesma classificação
+-- `tests/invariants/vocabulary-database-x-typescript.test.ts` — mesma classificação
 -- que os CHECKs de regex da 0155/0157/0158.
 --
 -- `ai_budgets_enforcement_mode_check` É de vocabulário: um conjunto fechado com

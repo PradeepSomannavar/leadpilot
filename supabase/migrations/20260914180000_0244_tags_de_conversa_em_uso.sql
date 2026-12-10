@@ -32,7 +32,7 @@
 -- ⚠️ Isso TROCA O GUARDIÃO: `tests/invariants/hardening-definer-sweep.test.ts`
 -- só varre funções `definer`, e `definer-valida-membership.test.ts` cobre uma
 -- lista FIXA de duas funções. Nenhum dos dois alcança esta. O gate dela é
--- `tests/invariants/tags-em-uso-aparecem-no-filtro.test.ts`, com caso de
+-- `tests/invariants/tags-in-usage-appear-in-filter.test.ts`, com caso de
 -- isolamento entre DUAS organizações e caso de recusa ao `anon`.
 --
 -- Sem coluna nova, sem constraint, sem backfill. Índice: reaproveita o

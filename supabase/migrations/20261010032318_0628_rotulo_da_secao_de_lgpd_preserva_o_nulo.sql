@@ -51,7 +51,7 @@
 -- real com rótulo inventado a corrigir. A migration não backfilla nada: o que não
 -- existe não se conserta, e apagar dado real aqui seria adivinhar.
 --
--- Evidência: `tests/invariants/rotulo-da-secao-nao-inventa-o-nulo.test.ts` (efeito
+-- Evidência: `tests/invariants/label-of-section-not-invents-the-null.test.ts` (efeito
 -- no banco: nula continua nula, preenchida vira o rótulo) e
 -- `tests/unit/rotulo-da-secao-de-lgpd-preserva-o-nulo.test.ts` (a última definição
 -- da cadeia e do baseline montam o `set` preservando o nulo; a 0619 segue intacta).

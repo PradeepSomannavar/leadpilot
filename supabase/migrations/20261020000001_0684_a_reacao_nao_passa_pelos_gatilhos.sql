@@ -61,7 +61,7 @@
 -- (`create or replace`; `revoke`/`grant` repetidos com a ACL da ÚLTIMA
 -- definição de cada função, para não mexer em privilégio).
 --
--- Gate: `tests/invariants/reacao-nao-passa-pelos-gatilhos.test.ts` (a sonda
+-- Gate: `tests/invariants/reaction-not-passes-through-triggers.test.ts` (a sonda
 -- acima virada invariante: a conversa fecha, o evento não nasce e a revisão não
 -- anda).
 

@@ -1,4 +1,4 @@
--- manifest: **Motivo novo `verificacao_manual` na passagem para humano (follow-up do #2885, PR #3052 de @guptasp82-jpg).** O CHECK de `passagens_de_atendimento.motivo_codigo` aceita `verificacao_manual`, gravado quando um fluxo determinístico coleta dados campo a campo e passa a conversa para uma pessoa conferir — distinto de `requested_human`, porque o cliente não pediu atendente. Só alarga o vocabulário: nenhuma linha existente viola o CHECK novo. Par de `MOTIVOS_DA_PASSAGEM`/`FRASE_DO_MOTIVO` em `lib/escalation/handoff.ts`, cobrado por `tests/invariants/vocabulario-banco-x-typescript.test.ts`. No `baseline.sql`, o valor entra no bloco único de `passagens_de_atendimento_motivo_codigo_check` (e no CHECK inline do `create table`); o apêndice só registra isso em comentário.
+-- manifest: **Motivo novo `verificacao_manual` na passagem para humano (follow-up do #2885, PR #3052 de @guptasp82-jpg).** O CHECK de `passagens_de_atendimento.motivo_codigo` aceita `verificacao_manual`, gravado quando um fluxo determinístico coleta dados campo a campo e passa a conversa para uma pessoa conferir — distinto de `requested_human`, porque o cliente não pediu atendente. Só alarga o vocabulário: nenhuma linha existente viola o CHECK novo. Par de `MOTIVOS_DA_PASSAGEM`/`FRASE_DO_MOTIVO` em `lib/escalation/handoff.ts`, cobrado por `tests/invariants/vocabulary-database-x-typescript.test.ts`. No `baseline.sql`, o valor entra no bloco único de `passagens_de_atendimento_motivo_codigo_check` (e no CHECK inline do `create table`); o apêndice só registra isso em comentário.
 
 -- 0693 — MOTIVO NOVO NA PASSAGEM: `verificacao_manual`
 --
@@ -11,7 +11,7 @@
 --
 -- Par obrigatório de `lib/escalation/handoff.ts` (MOTIVOS_DA_PASSAGEM +
 -- FRASE_DO_MOTIVO): as colunas com CHECK apontam para o vocabulário
--- TypeScript, e `tests/invariants/vocabulario-banco-x-typescript.test.ts` é o
+-- TypeScript, e `tests/invariants/vocabulary-database-x-typescript.test.ts` é o
 -- que cobra a paridade. A lição da lista é a de sempre — TS e banco mudam no
 -- MESMO commit, ou o INSERT falha com 23514 no caminho pouco exercitado que
 -- existe justamente para o caso raro.

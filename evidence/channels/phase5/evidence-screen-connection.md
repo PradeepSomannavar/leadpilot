@@ -1,6 +1,6 @@
 # Official channel connection screen — what's proven and what's not
 
-Journey at `tests/journeys/canal-oficial.spec.ts`, against production build and the
+Journey at `tests/journeys/official-channel.spec.ts`, against production build and the
 Real Graph API.
 
 ## Proved (2 of 3)

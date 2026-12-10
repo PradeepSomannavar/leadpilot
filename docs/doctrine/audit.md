@@ -33,7 +33,7 @@ it was erased or rewritten by REST; `anon`/`authenticated` they just didn't do i
 because RLS does not have an UPDATE/DELETE policy.
 
 **The lesson that survives the repair is about the ruler, not the grant.**
-`tests/invariants/retencao-poda-e-expurgo.test.ts` probe turned green twice
+`tests/invariants/retention-poda-and-purge.test.ts` probe turned green twice
 times measuring the wrong universe: first asking just for DELETE/UPDATE with
 TRUNCATE granted next; then asking for the three in a Postgres where the
 `scripts/test-db.sh`'s prelude reproduced Supabase's default ACL just to

@@ -43,7 +43,7 @@
 --     relrowsecurity = false · anon com SELECT · authenticated com INSERT · 0 policies
 --
 -- e nenhuma das 119 tabelas do baseline está nesse estado (a linha "sem RLS
--- ligada = 0" acima, que `tests/invariants/rls-completude-varredura.test.ts` já
+-- ligada = 0" acima, que `tests/invariants/rls-completude-sweep.test.ts` já
 -- cobra como invariante obrigatório). Então a varredura sobre `not
 -- relrowsecurity` é, por construção, **no-op no baseline de hoje** e **exata**
 -- para a tabela de módulo de amanhã.

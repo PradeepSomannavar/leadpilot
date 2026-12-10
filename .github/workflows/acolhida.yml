@@ -33,7 +33,7 @@
 #
 # veredito. O molde é `triage/references/reply-on-contribuidor.md`, seção
 # "Acolhida" — mudar o texto lá sem mudar aqui faz a versão humana e a
-# automática divergirem, e `tests/unit/acolhida-nao-toca-no-fork.test.ts`
+# automática divergirem, e `tests/unit/acolhida-not-rings-in-fork.test.ts`
 # reprova quando o essencial some daqui.
 #
 # ## Por que a acolhida pode ser automática: ela NÃO AVALIA

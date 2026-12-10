@@ -14,7 +14,7 @@ const WRITE_JUSTIFICADA: Record<string, string> = {
     "código de PR nenhum e não dispara CI — ver scripts/vigia-migration-collision.ts",
   "acolhida.yml::pull-requests: write":
     "comenta a acolhida no PR de fork; é o ÚNICO escopo do workflow (o bloco zera o resto), " +
-    "e o job não faz checkout nem usa action nenhuma — ver tests/unit/acolhida-nao-toca-no-fork.test.ts",
+    "e o job não faz checkout nem usa action nenhuma — ver tests/unit/acolhida-not-rings-in-fork.test.ts",
 };
 
 interface Workflow {

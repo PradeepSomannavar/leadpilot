@@ -59,7 +59,7 @@ it happened.
 | C9 | The card reads the reason phrase at `FRASE_DO_MOTIVO`; `low_confidence` = "The assistant was not confident enough to respond" | `lib/escalation/handoff.ts:137` |
 | C10 | The reason for the transfer is a closed list at the bank (CHECK of `motivo_codigo` and `aviso_motivo_codigo`); there is no code for "commercial lock" | `supabase/baseline.sql:30346`, `:30383`, `:30439`, `:30448` |
 | C11 | The preview (Agent › Test) only proposes **response to a customer message**: the field is "Customer message (sample)", and `kind` is `sandbox` or `assisted` | `app/app/ai/agents/[id]/_components/TestPanel.tsx:267`; `lib/agent-engine/agent/preview.ts:37`, `:179` |
-| C12 | The trade lock invariant test only covers `inbound_turn` | `tests/invariants/restricao-comercial-no-send-template.test.ts:170` |
+| C12 | The trade lock invariant test only covers `inbound_turn` | `tests/invariants/commercial-restriction-in-send-template.test.ts:170` |
 | C13 | The job type **doesn't** say whether the customer is silent: `followup_turn` is also born as a reaction to the customer's response ("The trigger is the lead's response, not the clock") | `lib/followup/apply-inbound.ts:1–4`, `:38–42` |
 | C14 | The "unanswered customer messages" rule already exists: incoming ones after the last outgoing one | `inboundsNaoRespondidos`, `inbound-turn.ts:1818` |
 | C15 | How the flow step closes after the agent's turn: at the `send_ledger` of the job. With an accepted line, the step counts as sent; without a line, it becomes `skipped` ("you completed this step without sending a message") | `resultadoDoEnvioDoFollowup`, `lib/agent-engine/edge/crm/send-ledger.ts:324–343`; call `lib/agent-engine/agent/followup-turn.ts:892` |
@@ -162,7 +162,7 @@ right.
 
 ### Fatia 1
 
-- New test, along the lines of `tests/invariants/restricao-comercial-no-send-template.test.ts`, with 3
+- New test, along the lines of `tests/invariants/commercial-restriction-in-send-template.test.ts`, with 3
 cases of `followup_turn`, linked layer and text with value:
   - (a) customer with no message → **no** message goes out, **no** item `handoff` in
 Central, `contacts.force_human` continues `false`, flow step `skipped`;
@@ -190,7 +190,7 @@ the test turns red.
 ### Fatia 3
 
 - Passing the commercial lock writes the new code; the card shows the new phrase; the dictionaries
-have the key. `tests/invariants/vocabulario-banco-x-typescript.test.ts` (bank CHECK equals
+have the key. `tests/invariants/vocabulary-database-x-typescript.test.ts` (bank CHECK equals
 list of TypeScript) and `tests/unit/passagem-motivo-em-portugues.test.ts` (every sentence in
 Portuguese) cover the new code.
 

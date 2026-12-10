@@ -541,7 +541,7 @@ export function InboxFilters({ value, onChange, filas: queuesOfOrganization }: P
 
           `flex-wrap` + `gap-x-1` (#2745) — A FAIXA QUEBRA EM VEZ DE ESCONDER.
           Medido em browser real, com o CSS do produto compilado e a fonte
-          verdadeira (`tests/sonda-abas-inbox-1280.test.tsx`), as seis abas
+          verdadeira (`tests/probe-tabs-inbox-1280.test.tsx`), as seis abas
           somam 358px de rótulo+contagem e 378px com o gap de 4px; a coluna da
           lista vale de 240 (mínimo do arraste, `LIMITES_LISTA`) a 520px, e o
           padrão da faixa `xl` — a janela de 1280px da issue — é 272px. Sem

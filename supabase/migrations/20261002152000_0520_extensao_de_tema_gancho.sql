@@ -9,7 +9,7 @@
 -- 1. A permissão `theme.apply` entra no conjunto fechado de permissões
 --    (`fn_extensions_permissoes_validas`), espelhando o `lib/extensions/
 --    capacidades.ts`. A MESMA lista dos dois lados é um invariante
---    (`tests/invariants/vocabulario-banco-x-typescript.test.ts`).
+--    (`tests/invariants/vocabulary-database-x-typescript.test.ts`).
 -- 2. `organization_extensions.configuration` passa a admitir UMA chave
 --    opcional `theme` = a paleta escolhida pela organização. Antes o CHECK
 --    aceitava exatamente `{density, show_description}`; agora admite também

@@ -298,7 +298,7 @@ project**. As the name clashes precisely between sister copies, the installer of
 first was "my password stopped working" — the account is different at the other database —, which
 sends the investigation the wrong way for hours. **The same project name is not
   identidade: only the tree is.**
-- **Check:** `tests/shell/dono-do-projeto.test.sh` (at `pnpm test:shell`) — covers
+- **Check:** `tests/shell/project-owner.test.sh` (at `pnpm test:shell`) — covers
 clean park, own park, someone else's park, **mixed** park (the measured case), folder
 moved, the escape, and the **three** call sites — `agent.sh`, `update.sh`, and `install.sh`.
 
@@ -319,7 +319,7 @@ installer turned off the guard himself; and ports 80/443 free, where the decisio
 `caddy` in the first line. In all three, `docker compose … up -d` climbed over the park
 production with the `.env` of the new folder.
 
-  Cobertura: `tests/shell/dono-do-projeto.test.sh` arrests the three call sites and ORDER in
+  Cobertura: `tests/shell/project-owner.test.sh` arrests the three call sites and ORDER in
 `install.sh` (the guard before config collection — refuse after booting seven
 answers is to make the person work to hear "no"). Sabotaging just the call
 `install.sh`: 2 failures, both expected. The "install from a SIBLING COPY" integration in
@@ -339,7 +339,7 @@ writing it to the file doesn't turn off anything (measured: blocks the same). It
   calls `<projeto do CRM>-supabase`, with its own private network. `install-single-server.sh`
   rotate both guards (CRM and Supabase, `recusar_supabase_de_outra_arvore`) before downloading
   or climb anything, and `update.sh` rotates Supabase. Covered by
-  `tests/shell/single-server-operacao.test.sh`, which also resolves the override with
+  `tests/shell/single-server-operations.test.sh`, which also resolves the override with
   `docker compose config` (zero `container_name`, only the gateway port, in loopback).
 
 ---

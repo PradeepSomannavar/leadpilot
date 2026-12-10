@@ -192,7 +192,7 @@ The **single block** of kind CHECK (`baseline.sql:~9996-10000`) wins:
 - **PR 1:** `'org_reativada'` — post-reactivation review, any reason (including administrative).
 - **PR 3a:** `'cobranca'` — ruler warnings to the client and warning of 80% of the AI ceiling.
 
-The last migration that rebuilds the constraint also changes (`tests/unit/kind-check-migration-x-baseline.test.ts`); pair `InboxKind` into `tests/invariants/vocabulario-banco-x-typescript.test.ts:124`. AI ceiling blocking reuses `budget_exceeded` with `ref_kind='plano'`.
+The last migration that rebuilds the constraint also changes (`tests/unit/kind-check-migration-x-baseline.test.ts`); pair `InboxKind` into `tests/invariants/vocabulary-database-x-typescript.test.ts:124`. AI ceiling blocking reuses `budget_exceeded` with `ref_kind='plano'`.
 
 The Center belongs to **org**, never a channel for the owner of the installation. What belongs to the owner (double billing, invalid credential, canceled subscription payment) is **state** in `cobranca_assinaturas` shown in `/admin/cobranca` (§9).
 
@@ -222,7 +222,7 @@ All with `revoke execute ... from public, anon;` + `grant` only for those who ne
 - `emit_event`: ver §16, achado 1.5.
 
 ### 2.7 Vocabulary
-Constants in `lib/billing/vocabulary.ts` (`ESTADOS_DA_ASSINATURA`, `PROVEDORES_DE_COBRANCA`, `MODOS`, `INTERVALOS`, `AVISOS_DA_REGUA`, `ERROS_DE_LEITURA`) and `TIPOS_DE_SUSPENSAO` in `lib/organization/operante.ts`. Every new column with CHECK goes into `tests/invariants/vocabulario-banco-x-typescript.test.ts`.
+Constants in `lib/billing/vocabulary.ts` (`ESTADOS_DA_ASSINATURA`, `PROVEDORES_DE_COBRANCA`, `MODOS`, `INTERVALOS`, `AVISOS_DA_REGUA`, `ERROS_DE_LEITURA`) and `TIPOS_DE_SUSPENSAO` in `lib/organization/operante.ts`. Every new column with CHECK goes into `tests/invariants/vocabulary-database-x-typescript.test.ts`.
 
 ### 2.8 Contagens
 - Seats: `count` in `user_organizations` per org (dozens of lines). No index before measuring.
@@ -369,7 +369,7 @@ cancelada ──nova assinatura com 1º pagamento confirmado──▶ ativa
 **Scope `support_readonly` (PR 1 criterion).** `requirePlatformAdmin` (`lib/auth/requirePlatformAdmin.ts:34-67`) returns the scope but does not impose it; check `full` only `app/api/v1/admin/tenants/route.ts:166-171` and the extensions' own helper, `requireExtensionPlatformFor` (`lib/extensions/http.ts:70`, used by routes `app/api/v1/extensions/**`).
 - **Helper** `requirePlatformAdminEscrita()` in the same file: `requirePlatformAdmin()` + `scope==='full'` (403 `forbidden_scope`) + `mfaEmDivida()` (`lib/auth/server.ts:414`, 403 `mfa_required`).
 - `app/api/v1/system/update/route.ts:30` (today only `user.is_platform_admin`) starts using the helper.
-- **About `tests/unit/admin-escrita-exige-scope-full.test.ts`, by the mechanism, in `app/**` integer:**
+- **About `tests/unit/admin-write-requires-scope-full.test.ts`, by the mechanism, in `app/**` integer:**
   - every exported handler `POST|PATCH|PUT|DELETE` that calls `requirePlatformAdmin(` or reads `.is_platform_admin` must call `requirePlatformAdminEscrita(`;
   - every file `"use server"` that imports `requirePlatformAdmin` must use the write version;
   - `allowPlatformAdmin: "leitura"` only appears in handler `GET`;

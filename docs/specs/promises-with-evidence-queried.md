@@ -275,6 +275,6 @@ active version. Evidence-based instruction maintains commitment categories
 concrete and the instruction slogan examples without evidence; the authorization
 commercial support only the corresponding offer.
 
-`tests/invariants/recuperacao-promessas-com-postgres.test.ts` mede acentos,
+`tests/invariants/recovery-promises-with-postgres.test.ts` mede acentos,
 isolation/versions, five results, use of the index in a synthetic collection and the
 recovery in the turn before the reviewer, without an explicit search for the agent.

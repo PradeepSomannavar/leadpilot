@@ -101,7 +101,7 @@
 --         `agent` vê e escreve só o que é dele (mais a fila, em
 --         `own_and_unassigned`). É a restrição que a issue pede, e ela está
 --         medida em
---         `tests/invariants/visibilidade-na-agenda-e-nas-tarefas.test.ts`, nos
+--         `tests/invariants/visibility-in-calendar-and-in-tasks.test.ts`, nos
 --         dois lados.
 --
 --     O `or` entra DENTRO da conjunção de pertencimento nas policies de leitura
@@ -116,7 +116,7 @@
 -- ─── Por que as policies de escrita mantêm o NOME e o FOR ALL ───────────────
 --
 -- Os nomes `calendar_appointments_write` e `crm_tasks_write` são cobrados pelo
--- catálogo de `tests/invariants/platform-admin-full-so-escreve.test.ts`
+-- catálogo de `tests/invariants/platform-admin-full-only-writes.test.ts`
 -- (policy viva com `fn_is_platform_admin_full` dentro, e sem a função pura), e
 -- os corpos abaixo conservam isso.
 --

@@ -15,7 +15,7 @@
 --
 -- Vocabulário FECHADO: só existe o que o despacho sabe mandar. Linha legada não
 -- existe (a coluna nasce aqui com default `text`, que é o que toda campanha
--- anterior é). Vigiado por `tests/invariants/vocabulario-banco-x-typescript.test.ts`
+-- anterior é). Vigiado por `tests/invariants/vocabulary-database-x-typescript.test.ts`
 -- contra `MODOS_DA_MENSAGEM` em `lib/campaigns/types.ts`.
 --
 -- Idempotente: `add column if not exists`, constraints recriadas por nome.

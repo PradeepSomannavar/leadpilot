@@ -339,7 +339,7 @@ things her way, and the administrator adjusts it on the screen.
   vehicles, the Zod, the filters, the errors), `instancias.unit.test.ts` (the path
   with index), `receitas-externas-listagem.test.ts` (the filters in the listing),
   `ReceitasProntas.wordpress.test.tsx` (the new screen) and
-  `tests/mysql/receita-wordpress-conteudo.test.ts` (real MySQL 8: a
+  `tests/mysql/recipe-wordpress-content.test.ts` (real MySQL 8: a
 real estate agency and vehicle store, in BOTH formats — ACF with the pair
   `_campo` and JetEngine in standard mode with another `post_type`);
 - `.changes/banco-externo-receitas-wordpress-conteudo.md`.
@@ -426,7 +426,7 @@ exists.
 - `lib/mcp/tools/external-recipes.ts` and catalog — the new recipe appears with the filters that the instance declared (`descreverFiltrosDaInstanciaTabelaDireta`). D8 continues: the trail only keeps count.
 - `lib/external-db/recipes/table-direct.unit.test.ts` — unit (SQL, `?` = values, quoting, unknown filter, validator with and without freed table, unfreed column refused).
 - `app/app/integracao-dados/[id]/_components/ReadyMadeRecipes.tabela-direta.test.tsx` — screen (choose recipe, CCT model, edit, PUT).
-- `tests/mysql/receita-tabela-direta.test.ts` — real MySQL 8: real CCT table (`_ID`, `cct_status`, `titulo`, `preco`, `quartos`, `bairro`, `cidade`, `area`, ...) and another different niche table (`carros`); try filters, "only published", "hide" and which neighborhood/city/rooms come out on the line.
+- `tests/mysql/recipe-table-direct.test.ts` — real MySQL 8: real CCT table (`_ID`, `cct_status`, `titulo`, `preco`, `quartos`, `bairro`, `cidade`, `area`, ...) and another different niche table (`carros`); try filters, "only published", "hide" and which neighborhood/city/rooms come out on the line.
 
 ### What is NOT included in this slice
 - Photo/`imagem_url`: it's R4.

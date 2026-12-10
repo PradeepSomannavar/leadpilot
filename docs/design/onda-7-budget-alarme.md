@@ -197,7 +197,7 @@ copied inline in all, in 3 syntactic variants. The env vars are
   `update.sh` of clones (issue #159).
 - Mandatory mirror in TypeScript: `lib/agent-engine/db/repository.ts:26-45`
   (`InboxKind`), watched by
-  `tests/invariants/vocabulario-banco-x-typescript.test.ts` against real Postgres
+  `tests/invariants/vocabulary-database-x-typescript.test.ts` against real Postgres
   (`repository.ts:16-19`).
 - Mandatory lay label: `lib/ai/agent-inbox-copy.ts:20` — `KIND_LABEL` is
   `satisfies Record<InboxKind, string>`, then **kind new without label = error
@@ -646,7 +646,7 @@ the natural place is a block on the existing AI map
 1. **New CHECK from `agent_inbox_items.kind` accepts `budget_warning`** and the
    baseline appendix continues rebuilding the constraint **in a single block** —
    the issue #159 trap documented in `baseline.sql:9124-9130`.
-2. **`tests/invariants/vocabulario-banco-x-typescript.test.ts`**: CHECK and
+2. **`tests/invariants/vocabulary-database-x-typescript.test.ts`**: CHECK and
    like `InboxKind` (`repository.ts:26`) say the same set. This invariant
    compares against actual Postgres by design — there is no shortcut.
 3. **Baseline in `install` (fresh, `ON_ERROR_STOP=1`) and `update` mode

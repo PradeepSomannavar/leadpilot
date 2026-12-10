@@ -390,7 +390,7 @@ finishes. Core updates do not currently invoke it.
 
    Fixed in PR #1906: the check now requires **only policies whose relation already exists in
    the database**, a more general approach than hunting for `$f$` in the text. The guard is
-   `tests/shell/regras-isolamento-sem-modulo.test.sh`. It does **not filter** when the database
+   `tests/shell/rules-isolamento-without-module.test.sh`. It does **not filter** when the database
    query returns no rows, so it does not silently skip checks.
 
    Two consequences reinforce this ADR: **(a)** choice 2, accepted on 14/10, explicitly says to

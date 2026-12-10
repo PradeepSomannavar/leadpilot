@@ -93,7 +93,7 @@ this line, whoever returns to the fronts finds out in the conflict):
 |---|---|---|---|
 | `lib/leads/agent-stage-sync.ts` | nobody (outside the table) | **C · Triggers** | maestro's decision: the B4 repair belongs to the broadcaster, and whoever found it had the context |
 | `lib/followup/turn-bridge.ts` | B · Engine | **shared** with D · Fila | the queue needs the positive status list to introduce manual pause; engine matches instead of reversing |
-| `tests/invariants/vocabulario-banco-x-typescript.test.ts` | — | **D and E together** | both modify it; combine before writing |
+| `tests/invariants/vocabulary-database-x-typescript.test.ts` | — | **D and E together** | both modify it; combine before writing |
 
 **Reserved migration ranges** (avoids numbering collision):
 

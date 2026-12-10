@@ -84,7 +84,7 @@ None enter without the 7 answers on the checklist (briefing §5). In particular:
 - **Imits visible activity.** Scheduling a callback is a lead life event: emit
 `crm_lead_activities` via `lib/leads/activity-emitter.ts`. **Do not invent a new transmitter** and **never
   use a string literal** for the type — use the shared constant (`lib/leads/activity-vocabulary.ts`).
-Read `tests/invariants/vocabulario-banco-x-typescript.test.ts`'s header first: this column is
+Read `tests/invariants/vocabulary-database-x-typescript.test.ts`'s header first: this column is
 of OPEN vocabulary and deliberately has no CHECK constraint — understanding why prevents
 you "complete" the schema and break the `update.sh` of the clones.
 - **Appears on the screen.** The return scheduled by the agent must be visible to the human — the Radar

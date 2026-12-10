@@ -406,7 +406,7 @@ surrounded by TYPE (`PayloadDoEvento` has no value field) and by the trail test 
 
 ### Task 8: new invariant (runs on `test:db` of the CI)
 
-**Files:** Create `tests/invariants/roteiro-de-atendimento-rls-lgpd.test.ts`.
+**Files:** Create `tests/invariants/customer-service-rls-lgpd-script.test.ts`.
 
 - [ ] Two organizations. A user `authenticated` from B does not read enrollment `coletando`,
 events `roteiro_*` nor `custom_fields` of A's contact (positive control: A's owner reads).

@@ -580,7 +580,7 @@ gitignored by repo convention).
 - **Fix:** migration `0102` (`cancelled_at` + `cancel_reason`, no backfill — we do not know
   which old rows were cancelled, and guessing would record fiction) + `situacaoDoRetorno()`
   as the single derivation + the queue now displays "Cancelada".
-- **Proof of fix:** `tests/invariants/retorno-anti-morte.test.ts` cancels through production code
+- **Proof of fix:** `tests/invariants/return-anti-morte.test.ts` cancels through production code
   against real Postgres and asserts that the state read from the database is `cancelado`, not `disparado`.
 ### BUG-01 — returning customer service to the agent returned nothing
 

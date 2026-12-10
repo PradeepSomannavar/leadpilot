@@ -20,7 +20,7 @@ Two sentences from the template below the robot **cannot** say, and that is why 
 literal: "I just released it" (it doesn't release it — approving a fork run means executing code from outside in the
 our runners, and is refused in writing in the workflow header) and a negotiated deadline if the
 case (he promises "within one business day", fixed). Changing the text here without changing it there makes both versions
-diverge; `tests/unit/acolhida-nao-toca-no-fork.test.ts` keeps the essentials over there.
+diverge; `tests/unit/acolhida-not-rings-in-fork.test.ts` keeps the essentials over there.
 
 Three pieces of information, in this order. Nothing more.
 

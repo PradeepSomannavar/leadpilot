@@ -34,7 +34,7 @@
 -- `create or replace` da versão de 5 argumentos; as de 3 e 4 argumentos só
 -- delegam e não mudam. O comentário da coluna `channel_session_id` (0241)
 -- dizia que publicar com NULL é sempre recusado: reescrito no fim. Idempotente.
--- Gates: `tests/invariants/rascunho-de-agente-sem-numero.test.ts`,
+-- Gates: `tests/invariants/draft-of-agent-without-number.test.ts`,
 -- `tests/invariants/member-of-router-without-number-not-serves.test.ts`.
 -- ============================================================================
 

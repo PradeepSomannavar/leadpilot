@@ -50,7 +50,7 @@
 -- Aceitar `#FFF` criaria duas grafias da mesma cor e a pergunta "mudou?"
 -- passaria a mentir.
 --
--- ⚠️ Isto NÃO entra em `tests/invariants/vocabulario-banco-x-typescript.test.ts`:
+-- ⚠️ Isto NÃO entra em `tests/invariants/vocabulary-database-x-typescript.test.ts`:
 -- aquele extrator só reconhece CHECK de CONJUNTO (`= ANY (ARRAY[...])`), e aqui
 -- não há sequer CHECK de coluna — a regra é da função.
 --
