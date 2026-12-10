@@ -97,7 +97,7 @@ Four readers. **Three are dead or depreciated; the fourth is the screen.**
 | Reader | Where | Are you alive? | Measurement |
 |---|---|---|---|
 | `checkTenantBudget` | `lib/ai/dispatcher/budget.ts:20`, called only on `lib/ai/dispatcher/index.ts:280` | **NO** | `lib/ai/dispatcher/index.ts:1-4` is `@deprecated … fora do caminho quente`. The route that triggered it, `app/api/v1/cron/agent-dispatcher/route.ts:41-43`, is **permanent no-op** and returns `ok({ skipped: true, deprecated: true })` |
-| `workers/ai-response-worker.ts:413` (`skip("budget_throttled")`) | legacy worker | **NO** | `processMessageReceived` is imported **only** by tests (`tests/unit/ai-response-worker-*.test.ts`, `tests/unit/ai-response-bot-veto.test.ts`, `tests/unit/telemetria-diz-o-modelo-do-painel.test.ts`) and by `scripts/qa-wave-11.ts:499`. No production callers |
+| `workers/ai-response-worker.ts:413` (`skip("budget_throttled")`) | legacy worker | **NO** | `processMessageReceived` is imported **only** by tests (`tests/unit/ai-response-worker-*.test.ts`, `tests/unit/ai-response-bot-veto.test.ts`, `tests/unit/telemetry-says-the-template-of-dashboard.test.ts`) and by `scripts/qa-wave-11.ts:499`. No production callers |
 | `isBudgetExhausted` | `lib/ai/budget/check.ts:52` | **NO** | **Zero callers.** The only other grep hit is the string inside a regex in `scripts/qa-wave-11.ts:524` |
 | `BudgetCard` (badges) | `components/ai/BudgetCard.tsx:74-80` | **YES** | Renders `<Badge>Desabilitado</Badge>` and `<Badge>Pausado</Badge>` from the flags, in `/app/ai/usage` |
 

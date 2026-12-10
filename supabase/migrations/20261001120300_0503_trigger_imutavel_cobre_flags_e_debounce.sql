@@ -16,7 +16,7 @@
 --     do atendimento em produção sem trilha.
 --
 -- A lista agora cobre TODAS as colunas de conteúdo da tabela. O invariante
--- `tests/unit/trigger-imutavel-cobre-todas-as-colunas-de-conteudo.test.ts`
+-- `tests/unit/trigger-immutable-covers-all-the-columns-of-content.test.ts`
 -- compara a lista da trigger (a ÚLTIMA definição que vale, no baseline) contra
 -- o conjunto de conteúdo, para a próxima coluna não repetir o esquecimento.
 --

@@ -56,7 +56,7 @@
 --
 -- ─── Onde este bloco entra no `baseline.sql` (e por que em DOIS pedaços) ───
 --
--- `tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts` proíbe `create function` e
+-- `tests/unit/sweep-anon-and-the-latest-block.test.ts` proíbe `create function` e
 -- `grant ... to anon` DEPOIS do bloco da varredura (`-- ---- VARREDURA anon:`).
 -- Mas `platform_branding` é criada num bloco que vem DEPOIS dela (a 0155 é o
 -- último bloco do arquivo). Um bloco único, em qualquer posição, quebraria uma

@@ -31,7 +31,7 @@ on:
     branches: [main]
 
 # O GITHUB_TOKEN aqui só clona e lê. Todo escopo de escrita vem do App, o que
-# mantém `tests/unit/workflows-tem-permissions.test.ts` sem entrada nova.
+# mantém `tests/unit/workflows-has-permissions.test.ts` sem entrada nova.
 permissions:
   contents: read
 

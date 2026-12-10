@@ -100,7 +100,7 @@ Without a registered connection, they respond `sem_conexao` without opening the 
 **PII outside the audit.** `McpToolDefinition.redigirParaAuditoria` removes the VALUES
 args filter before `api_audit_log`, in both tickets (agent shift
 in `lib/ai/runtime/tools.ts` and `/api/mcp` in `lib/mcp/server.ts`). Proof:
-`tests/unit/valor-de-filtro-nao-vai-ao-audit.test.ts`, which runs the real tool through
+`tests/unit/value-of-filter-not-goes-on-audit.test.ts`, which runs the real tool through
 two paths.
 
 **Error is not success (#484).** The tool returns the error as text to the model;

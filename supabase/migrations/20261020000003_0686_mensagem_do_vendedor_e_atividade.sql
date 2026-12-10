@@ -87,7 +87,7 @@
 -- propósito o último do arquivo: `create function` depois dela nasceria com
 -- EXECUTE para anon e sem quem cure (o `alter default privileges` do corpo grava
 -- a concessão no catálogo, e a varredura só alcança o que veio antes). Vigiado
--- por `tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts`.
+-- por `tests/unit/sweep-anon-and-the-latest-block.test.ts`.
 --
 -- `security definer` com `search_path` fixo: o INSERT em `messages` chega tanto
 -- com a sessão do usuário quanto com o service role, e o carimbo do negócio não

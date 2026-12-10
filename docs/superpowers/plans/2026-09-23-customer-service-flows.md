@@ -295,7 +295,7 @@ create trigger trg_contato_anonimizado_encerra_roteiro after update of is_anonym
 `status_valido` is the `do $$` with the loop that overturns the version without `dormente`: the loop becomes
 drop the version without `coletando`, for `update.sh` to change the constraint on an old clone).
 - [ ] `pnpm exec vitest run tests/unit/baseline-constraint-reconstruida.test.ts
-  tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts tests/unit/*migration*` verde.
+  tests/unit/sweep-anon-and-the-latest-block.test.ts tests/unit/*migration*` verde.
 - [ ] Our commit.
 
 ### Task 3: graph — nodes `collect`/`skill`, `settings`, `ao_finalizar`, publish per surface

@@ -32,4 +32,4 @@ Image from this branch:
 
 Not measured here: half of the voice worker (the AudioSocket that finds the line terminated and
 turns off without opening the AI). The local environment does not have Asterisk; this half is proven in the
-wire test `workers/voice-agent/fio-recusada-pela-tela.test.ts`.
+wire test `workers/voice-agent/thread-rejected-through-screen.test.ts`.

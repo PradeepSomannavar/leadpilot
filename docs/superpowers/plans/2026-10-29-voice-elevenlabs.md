@@ -329,7 +329,7 @@ synthesis actually happened now (not in a retry that reused the path).
 - **Late find, fixed before commit:** `baseline.sql`'s appendage grows by
 addition, and pasting migration 0253 (which recreates a function) at the END of the file would place it AFTER
 from the "SCAN anon" block (migration 0116) — which only cures `anon` in EXECUTE for functions that already
-exist at the moment she runs. `tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts` got it
+exist at the moment she runs. `tests/unit/sweep-anon-and-the-latest-block.test.ts` got it
 this before any commit; the appendix of 0252/0253 has been moved to BEFORE the scan.
 
 **Code review findings, fixed before Phase 7** (see `.changes/` — pending — and the

@@ -5,7 +5,7 @@ import { isGuard, selectGuards } from "../../vitest.fences";
 const REPROVARAM_IN_END_OF_SUITE = [
   "tests/unit/apendice-of-baseline-not-diverge-of-chain.test.ts",
   "tests/unit/documentation-points-to-for-the-that-exists.test.ts",
-  "tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts",
+  "tests/unit/sweep-anon-and-the-latest-block.test.ts",
 
 
   "tests/unit/fragmentos-de-release.test.ts",

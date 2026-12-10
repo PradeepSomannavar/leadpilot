@@ -168,9 +168,9 @@ than `Chamar`, with the same screen permissions.
 returns `null` (empty tree).
 6. Anti-death: dialogue opens with `data-testid` (`btn-videochamada`,
    `btn-abrir-sala`, `btn-copiar-link-video`, `btn-enviar-link-video`,
-`video-bloqueio`), tests on `tests/unit/videochamada-jitsi.test.ts`
+`video-bloqueio`), tests on `tests/unit/video-call-jitsi.test.ts`
    (servidor, `EH_HTTP`, prefixo `sala-`, aleatoriedade) e
-`tests/unit/videochamada-botao.test.tsx` (new tab, window, lock).
+`tests/unit/video-call-button.test.tsx` (new tab, window, lock).
 7. Configuration: an optional env (`JITSI_SERVER_URL`), validated and read in
 runtime; empty = feature off. No credentials, no tokens.
 8. Continuity: AI/human service, conversational search and others

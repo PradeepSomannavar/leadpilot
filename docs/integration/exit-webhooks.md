@@ -7,7 +7,7 @@
 > Retry (or a Resend) as the same delivery.
 > **Source of truth in the code:** `lib/automation/actions/call-webhook.ts`.
 > The reference vector table at the end of this guide is read by
-> `tests/unit/webhooks-de-saida-documento.test.ts`, which checks each value
+> `tests/unit/exit-document-webhooks.test.ts`, which checks each value
 > against the sender and actually runs the Node example below against it;
 > `lib/automation/actions/call-webhook.test.ts` checks the same vector in an
 > actual delivery.

@@ -12465,7 +12465,7 @@ notify pgrst, 'reload schema';
 -- arquivo cura isso, mas só para o que veio ANTES dele: um apêndice colocado
 -- depois fica exposto COM os `revoke` escritos e parecendo corretos. Defesa
 -- certa na ordem errada é exposição com gate verde.
--- Vigiado por `tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts`.
+-- Vigiado por `tests/unit/sweep-anon-and-the-latest-block.test.ts`.
 
 -- ---- relógio do banco para o agendamento do follow-up (migration 0147) ----
 -- Quem AGENDA gravava `next_eval_at` com o relógio do PROCESSO; quem RECLAMA
@@ -13105,7 +13105,7 @@ grant execute on function public.fn_aplicar_quadro_do_onboarding(uuid, uuid, tex
 -- de revogar e o devolve depois, então os revokes acima só sobrevivem porque
 -- rodam ANTES dela. Colar no fim do arquivo — o movimento natural de quem
 -- adiciona migration — desarmaria a cura para tudo que viesse depois. Vigiado
--- por `tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts`.
+-- por `tests/unit/sweep-anon-and-the-latest-block.test.ts`.
 create or replace function public.fn_definir_marca_da_organizacao(
   p_org   uuid,
   p_actor uuid,
@@ -13207,7 +13207,7 @@ notify pgrst, 'reload schema';
 --
 -- ⚠️ POR QUE A 0158 ENTRA NO APÊNDICE EM DOIS PEDAÇOS, E NÃO EM UM.
 --
--- `tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts` proíbe `create function` e
+-- `tests/unit/sweep-anon-and-the-latest-block.test.ts` proíbe `create function` e
 -- `grant ... to anon` DEPOIS do bloco da VARREDURA anon (logo abaixo). Mas
 -- `platform_branding` — a tabela que ganha a coluna `logo_path` — é criada no
 -- bloco da 0155, que vem DEPOIS da varredura, no fim do arquivo. Um bloco único
@@ -13457,7 +13457,7 @@ notify pgrst, 'reload schema';
 -- qualquer pessoa logada, e a organização vem por argumento.
 --
 -- ⚠️ E ENTRA ANTES DO BLOCO DA VARREDURA anon, que é de propósito o último do
--- arquivo. `tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts` proíbe QUALQUER
+-- arquivo. `tests/unit/sweep-anon-and-the-latest-block.test.ts` proíbe QUALQUER
 -- `create function` ancorado em início de linha depois dele, e o regex não
 -- distingue definer de invoker. É a mesma dança em dois blocos que a 0158 teve de
 -- fazer: a função aqui, o resto da migration no fim do arquivo.
@@ -13580,7 +13580,7 @@ notify pgrst, 'reload schema';
 -- ---- atribuição de anúncio: de qual campanha um contato do WhatsApp veio (migration 0164) ----
 --
 -- ⚠️ ENTRA ANTES DO BLOCO DA VARREDURA anon, pelo mesmo motivo das funções
--- acima: `tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts` proíbe `create
+-- acima: `tests/unit/sweep-anon-and-the-latest-block.test.ts` proíbe `create
 -- function` depois dele.
 -- ⚠️ A ORGANIZAÇÃO É PARÂMETRO OBRIGATÓRIO (issue #1248, migration 0344): o
 -- único limite era o `p_contact` que o CHAMADOR mandava, e a função é security
@@ -13770,7 +13770,7 @@ notify pgrst, 'reload schema';
 -- arquivo: `fn_conversation_assign` é recriada aqui e função criada depois da
 -- varredura nasce com EXECUTE para anon sem ninguém curar. Os revokes explícitos
 -- no fim deste bloco já fecham as duas origens, mas a ordem é a rede que pega o
--- próximo que esquecer. Vigiado por `tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts`.
+-- próximo que esquecer. Vigiado por `tests/unit/sweep-anon-and-the-latest-block.test.ts`.
 --
 -- Medido no HEAD 927dfa51: `lib/agent-engine/` NUNCA lê `assignee_kind` nem
 -- `assigned_to_user_id` (grep → rc=1), e `fn_conversation_assign` nunca tocou
@@ -16761,7 +16761,7 @@ $pub$;
 --
 -- Este bloco dizia de si mesmo que era o ÚLTIMO do arquivo, e havia 24 apêndices
 -- depois dele. A cura deixou de alcançar tudo que veio no meio, e o gate
--- `tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts` só reprova quando um
+-- `tests/unit/sweep-anon-and-the-latest-block.test.ts` só reprova quando um
 -- desses blocos CRIA FUNÇÃO — o que levou 24 blocos para acontecer, com
 -- `fn_expurgar_nonces_de_oauth` (commit 75383e5a).
 --
@@ -27565,7 +27565,7 @@ revoke all on public.calendar_locations from anon;
 -- ---- transfer between pipelines is not a commercial loss (migration 0266) ----
 --
 -- Goes BEFORE the anon scan block, which is deliberately last in the file
--- (`tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts`). Appendix to 0266: the
+-- (`tests/unit/sweep-anon-and-the-latest-block.test.ts`). Appendix to 0266: the
 -- canonical `moved_to_another_pipeline` in the loss-reason trigger and the
 -- transfer excluded from the loss count in both metrics.
 
@@ -28727,7 +28727,7 @@ grant execute on function public.fn_extensions_installation_counts(uuid) to serv
 -- ---- support read-only mode locks: enumeration becomes a function (migration 0274) ----
 --
 -- Only the DEFINITION lives here, before the anon scan (new functions do not go
--- after it — tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts). The CALL is
+-- after it — tests/unit/sweep-anon-and-the-latest-block.test.ts). The CALL is
 -- the last block in the file, after every table: this makes a fresh installation
 -- reach the same set of locks as an update.
 --
@@ -43414,7 +43414,7 @@ grant execute on function public.fn_lgpd_cascade_redact_contact(uuid,uuid,uuid) 
 --
 -- Reaplicável (tripla da casa): `if not exists`, `create or replace`, `drop trigger if exists`.
 -- O apêndice do `baseline.sql` entra ANTES do bloco da `VARREDURA anon` (0116), que proíbe
--- `create function` depois dela — ver `tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts`.
+-- `create function` depois dela — ver `tests/unit/sweep-anon-and-the-latest-block.test.ts`.
 
 create table if not exists public.modulo_secoes_lgpd (
   modulo text not null check (modulo ~ '^[a-z][a-z0-9_]{1,40}$'),
@@ -43520,7 +43520,7 @@ create trigger trg_lgpd_secoes_de_modulo
 --
 -- A POSIÇÃO É SEMÂNTICA, e o motivo está no próprio arquivo: a marca da
 -- VARREDURA anon (migration 0116) é o ÚLTIMO bloco do baseline, e
--- `tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts` cobra isso no texto.
+-- `tests/unit/sweep-anon-and-the-latest-block.test.ts` cobra isso no texto.
 -- Nenhuma função pode ser criada DEPOIS dela, porque o `alter default
 -- privileges … to anon` do dump continua valendo e a função nasceria com
 -- `anon` no ACL sem nada depois para tirar.
@@ -45599,7 +45599,7 @@ notify pgrst, 'reload schema';
 -- `inbound_debounce_ms` (janela de rajada, migration 0498 / PR #1997). A camada
 -- da app devolve 409 mas é a única cerca; esta é a segunda, defense-in-depth,
 -- aberta para a service key. O invariante
--- `tests/unit/trigger-imutavel-cobre-todas-as-colunas-de-conteudo.test.ts`
+-- `tests/unit/trigger-immutable-covers-all-the-columns-of-content.test.ts`
 -- compara a ÚLTIMA definição que vale contra o conjunto de conteúdo.
 create or replace function fn_ai_agent_version_content_immutable() returns trigger
 -- search_path fixo na PRÓPRIA definição: um create or replace sem a cláusula
@@ -50560,7 +50560,7 @@ grant execute on function public.fn_lgpd_cascade_redact_contact(uuid,uuid,uuid) 
 -- os dois têm de sair com a mesma trava. A trava passa a cobrir a coluna nova
 -- porque a lista dela é escrita à mão: sem esta linha, uma versão publicada
 -- ficaria editável neste campo para a service key, e
--- `tests/unit/trigger-imutavel-cobre-todas-as-colunas-de-conteudo.test.ts`
+-- `tests/unit/trigger-immutable-covers-all-the-columns-of-content.test.ts`
 -- reprovaria.
 
 alter table public.ai_agent_versions
@@ -55185,7 +55185,7 @@ grant execute on function public.fn_service_inbound(uuid) to service_role;
 --     INICIAL do formulário de criação (`responsavelInicial = responsavelPadrao
 --     ?? NINGUEM`), enquanto `POST /api/v1/tasks` aceita a falta de propósito
 --     (contrato declarado em
---     `tests/unit/tarefas-responsavel-da-mesma-equipe.test.ts`: "sem
+--     `tests/unit/tasks-same-team-assignee.test.ts`: "sem
 --     responsável, a equipe nem é consultada"). Recortando só por
 --     responsável, numa organização em `own` o `with check` barraria esse insert
 --     — 500 na cara de quem escreveu o combinado — e, se passasse, a linha
@@ -55698,7 +55698,7 @@ notify pgrst, 'reload schema';
 -- propósito o último do arquivo: `create function` depois dela nasceria com
 -- EXECUTE para anon e sem quem cure (o `alter default privileges` do corpo grava
 -- a concessão no catálogo, e a varredura só alcança o que veio antes). Vigiado
--- por `tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts`.
+-- por `tests/unit/sweep-anon-and-the-latest-block.test.ts`.
 --
 -- `security definer` com `search_path` fixo: o INSERT em `messages` chega tanto
 -- com a sessão do usuário quanto com o service role, e o carimbo do negócio não
@@ -59625,7 +59625,7 @@ $constraint$;
 
 -- ---- vocabulário de etiquetas paginado e pesquisável (migration 0748, #2855) ----
 -- Antes da varredura de anon, como todo apêndice que cria função
--- (tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts).
+-- (tests/unit/sweep-anon-and-the-latest-block.test.ts).
 create or replace function public.fn_vocabulario_de_tags_pagina(
   p_org uuid, p_busca text default '', p_offset integer default 0, p_limit integer default 100
 ) returns jsonb language sql stable security invoker set search_path = public as $$
@@ -67207,7 +67207,7 @@ notify pgrst,'reload schema';
 --     fica para o clone antigo, que ainda tem a concessão.
 --
 -- Nenhum grant a `anon` neste bloco, então a posição em relação à VARREDURA
--- anon (tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts) é neutra.
+-- anon (tests/unit/sweep-anon-and-the-latest-block.test.ts) é neutra.
 revoke execute on function public.activate_kb_version(uuid, uuid) from public, anon, authenticated;
 grant  execute on function public.activate_kb_version(uuid, uuid) to service_role;
 
@@ -77682,7 +77682,7 @@ grant  execute on function public.fn_previa_do_negocio_na_transferencia(uuid, uu
 notify pgrst, 'reload schema';
 
 -- ---- the AI usage cache rate only counts cacheable calls (migration 9366, #4362) ----
--- manifest: **A taxa de cache da tela Uso de IA conta só as chamadas ELEGÍVEIS a cache (#4362, segunda porta do aviso consertado no #4383).** `fn_uso_de_ia` devolvia só os totais de todas as `llm_calls`, então a taxa dividia o cache lido pelos tokens de entrada de chamadas que o provedor NUNCA guarda (entrada abaixo de 1.024 tokens: classificadores, conferência de campo, extrações curtas) — elas entravam no denominador sem chance de entrar no numerador. A função passa a devolver também `chamadas_cacheaveis`, `input_tokens_cacheaveis` e `cache_read_tokens_cacheaveis` (filtro `input_tokens >= 1024`), e a tela divide por eles; os totais de custo, tokens e latência não mudam de definição. O corte é o mesmo do aviso, escrito uma vez em `lib/ai/cache-de-prompt.ts`. Gate: `tests/unit/uso-de-ia-tela-honesta.test.ts`.
+-- manifest: **A taxa de cache da tela Uso de IA conta só as chamadas ELEGÍVEIS a cache (#4362, segunda porta do aviso consertado no #4383).** `fn_uso_de_ia` devolvia só os totais de todas as `llm_calls`, então a taxa dividia o cache lido pelos tokens de entrada de chamadas que o provedor NUNCA guarda (entrada abaixo de 1.024 tokens: classificadores, conferência de campo, extrações curtas) — elas entravam no denominador sem chance de entrar no numerador. A função passa a devolver também `chamadas_cacheaveis`, `input_tokens_cacheaveis` e `cache_read_tokens_cacheaveis` (filtro `input_tokens >= 1024`), e a tela divide por eles; os totais de custo, tokens e latência não mudam de definição. O corte é o mesmo do aviso, escrito uma vez em `lib/ai/cache-de-prompt.ts`. Gate: `tests/unit/ai-screen-honesta-usage.test.ts`.
 --
 -- Mirror of 9366 (the full rationale is in its header). Placed ABOVE the anon SCAN,
 -- because it creates a function, and before the 9243 block. Redefines the live function — the last version
@@ -79684,7 +79684,7 @@ grant select on table public.storage_redaction_queue to authenticated;
 -- a function goes BEFORE it — pushing it into the middle disarms the fix for everything
 -- that follows. (The file's last block calls the support locks,
 -- migration 0274, which creates no functions.)
--- Monitored by `tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts`.
+-- Monitored by `tests/unit/sweep-anon-and-the-latest-block.test.ts`.
 --
 -- 0108 revoked anon on a LIST of 8 functions, measured on a database installed from
 -- SCRATCH. Those UPDATING have another state: the `ALTER DEFAULT PRIVILEGES ... GRANT

@@ -537,9 +537,20 @@ patches accordingly; do not apply the older path-only versions.
 - Chunk 050 accepted: 250 moves verified; static reference scan clean.
   Typecheck/preservation exit 0: seven changed code files, zero
   non-literal or URL/route changes. No test suites run.
-- Next: chunk 051 (203 moves).
-- One path-move chunk remains to accept, followed by
-  final link cleanup and the W3-02 full verification gate.
+- Chunk 051 accepted: 203 moves verified; static reference scan clean.
+  Typecheck/preservation exit 0: two changed code files, zero
+  non-literal or URL/route changes. No test suites run.
+- ALL 51 MOVE CHUNKS ARE ACCEPTED. Do not rerun any dry/apply stage.
+- W3-02 is NOT complete yet: next perform final relative docs/evidence
+  link cleanup (including backtick evidence citations), then the
+  consolidated typecheck/lint/unit/build/shell gate and baseline
+  reconciliation. Preserve external URLs, API/runtime strings and
+  link anchor/query suffixes. The existing relative-link generator's
+  `suggested` field currently drops suffixes: fix that before use.
+  Inspect generated edits before applying, sync skill mirrors if
+  sources change, and commit/push the cleanup separately.
+- Agent quota was exhausted; do not assume parallel subagent reports
+  completed. Static checks can still run in parallel via tools.
 - The batch helper supports `W3_REVIEW_BEFORE_COMMIT=1`:
   it pauses after typecheck/audit/destination verification so reference
   review happens BEFORE committing. A paused chunk must not rerun

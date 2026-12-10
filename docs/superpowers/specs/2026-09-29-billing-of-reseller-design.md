@@ -198,7 +198,7 @@ The Center belongs to **org**, never a channel for the owner of the installation
 
 ### 2.6 New SQL functions
 
-All with `revoke execute ... from public, anon;` + `grant` only for those who need it (doctrine 9, `tests/invariants/hardening-definer-sweep.test.ts`), in the appendix **before** SCAN anon (`baseline.sql:42990`, `tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts`). Triggers with `set search_path = ''` and qualified names, template `fn_teto_de_tokens_ativos` (`baseline.sql:38711-38747`).
+All with `revoke execute ... from public, anon;` + `grant` only for those who need it (doctrine 9, `tests/invariants/hardening-definer-sweep.test.ts`), in the appendix **before** SCAN anon (`baseline.sql:42990`, `tests/unit/sweep-anon-and-the-latest-block.test.ts`). Triggers with `set search_path = ''` and qualified names, template `fn_teto_de_tokens_ativos` (`baseline.sql:38711-38747`).
 
 | Function | PR | Type | What does it do | Grant |
 |---|---|---|---|---|

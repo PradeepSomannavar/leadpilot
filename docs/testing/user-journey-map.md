@@ -547,11 +547,11 @@ connected, and proves routing through the event account.
 | J58.5 | Return forged, expired, from another organization, or account outside the profile | nothing is recorded | **PASS (unit)** — `lib/channels/one-click-connection.test.ts`, `tests/unit/partner-connection-return.test.ts` |
 | J58.6 | Plan without number vacancy | refusal BEFORE opening the Meta page (the number is not included on the installation invoice for CRM to refuse at the end) | **PASS (unit)** — `lib/channels/one-click-connection.test.ts` |
 | J58.7 | More than 50 companies connected by one click | the installation webhook is UNfiltered (the provider accepts a maximum of 50 profiles), instead of refusing the new connection; the input discards with 200 the event that is not from an active connection | **PASS (unit)** — `lib/channels/zernio/installation-webhook.test.ts` |
-| J58.8 | The connected number SENDS but does not RECEIVE (the provider's probe shows `inboundWebhookSubscribed: false`) | the status follows `WORKING` (sending is not blocked); the card in Connections changes “Connected” to “Attention” and says “Meta informs you that this number does not receive messages”; the Center opens a critical warning with the name of the connection, in the organization's language, which closes itself when the probe comes back clean | **PASS (unit)** — `tests/unit/number-of-pe-with-issue.test.ts`, `tests/unit/vigia-grava-o-defeito-do-numero.test.ts` (the cron route), `components/connections/NumberIssue.test.tsx`. Probe that does not inform the field (`null`, key missing, body unreadable) does not open or close, defect. **NOT proven by screen** |
+| J58.8 | The connected number SENDS but does not RECEIVE (the provider's probe shows `inboundWebhookSubscribed: false`) | the status follows `WORKING` (sending is not blocked); the card in Connections changes “Connected” to “Attention” and says “Meta informs you that this number does not receive messages”; the Center opens a critical warning with the name of the connection, in the organization's language, which closes itself when the probe comes back clean | **PASS (unit)** — `tests/unit/number-of-pe-with-issue.test.ts`, `tests/unit/vigia-records-the-issue-of-number.test.ts` (the cron route), `components/connections/NumberIssue.test.tsx`. Probe that does not inform the field (`null`, key missing, body unreadable) does not open or close, defect. **NOT proven by screen** |
 | J58.9 | The number with restricted sending by the platform (`messagingRestriction` 131042 payment, 131031 blocked account, 368 policy) | the same “Attention” stamp with the code; the warning tells you why and where to resolve it, and it closes by itself when a message is delivered again | **PASS (unit)** — same files. **NOT proven by screen** |
 | J58.10 | The provider asks for calm sending (429 with `Retry-After`, or 131056 with `platformError.code`) | the message from the person or agent does not fail: it remains `queued`, it comes out again IN THE SAME bubble after the requested wait (30 s to 5 min), in the order of the conversation and only once; after 4 attempts, `failed` with the reason. The campaign or automation one follows `failed`, which is what her loop reads | **PASS (unit)** — `tests/unit/send-desacelerado-new-exits.test.ts`, `tests/unit/send-desacelerado-is-not-failure.test.ts`. **NOT proven by screen** |
-| J58.11 | New message arriving via webhook (via connection or installation) | the route responds 200 `accepted` without waiting for ingestion (with ingestion taking 2 s, the response comes out in < 500 ms); the message comes in soon after, just once. Without the webhook file saved and marked, 503 + `Retry-After` — never 200 | **PASS (unit)** — `tests/unit/webhook-responde-antes-de-processar.test.ts`, `tests/unit/webhook-zernio-contract.test.ts` |
-| J58.12 | The server restarts between 200 and the end of ingestion | cron `webhook-replay` (behind the idle floor, whose signal sees the line accepted) reprocesses the line ONCE, for the same ingestion, without duplication, and resumes the effects of the recorded message that stopped in the middle (no second round or no further reading); bank error leaves the line pending; at the maximum number of attempts or after 6 hours, `dead` and ONE warning in the Central that tells you to check the provider's panel, with the request to leave recorded beforehand; after 6 hours with the message in the CRM and without the dispatch request, the effects run without waking up the AI and the unanswered message warning opens | **PASS (unit)** — `tests/unit/webhook-responde-antes-de-processar.test.ts`, `tests/unit/channel-ingest-zernio.test.ts`, `lib/cron/floor-idle.test.ts` |
+| J58.11 | New message arriving via webhook (via connection or installation) | the route responds 200 `accepted` without waiting for ingestion (with ingestion taking 2 s, the response comes out in < 500 ms); the message comes in soon after, just once. Without the webhook file saved and marked, 503 + `Retry-After` — never 200 | **PASS (unit)** — `tests/unit/webhook-replies-process-before.test.ts`, `tests/unit/webhook-zernio-contract.test.ts` |
+| J58.12 | The server restarts between 200 and the end of ingestion | cron `webhook-replay` (behind the idle floor, whose signal sees the line accepted) reprocesses the line ONCE, for the same ingestion, without duplication, and resumes the effects of the recorded message that stopped in the middle (no second round or no further reading); bank error leaves the line pending; at the maximum number of attempts or after 6 hours, `dead` and ONE warning in the Central that tells you to check the provider's panel, with the request to leave recorded beforehand; after 6 hours with the message in the CRM and without the dispatch request, the effects run without waking up the AI and the unanswered message warning opens | **PASS (unit)** — `tests/unit/webhook-replies-process-before.test.ts`, `tests/unit/channel-ingest-zernio.test.ts`, `lib/cron/floor-idle.test.ts` |
 
 Not proven by the screen: the real window of Meta (QR of coexistence, number code) — only
 with a real number, and it is the manual test that completes this journey.
@@ -1466,7 +1466,7 @@ panel suspended and reactivated companies.
 | The scheduler skips the follow-up of the stopped company, in the real Postgres | `tests/invariants/cron-org-stop.test.ts` | test:db |
 | The calendar reminder does not go out or open a conversation for the stopped company | `tests/unit/reminder-skips-org-stop.test.ts` | unit |
 | Suspension in the middle of sending does not pause prospecting or remove the recipient from the campaign | `tests/unit/prospecting-worker.test.ts`, `tests/unit/suspension-not-triggers-campaign.test.ts` | unit |
-| Anyone who has read-only access to the panel and is a regular member of a company does not delete its data | `tests/unit/zona-de-perigo-apaga-so-a-propria-org.test.ts` | unit |
+| Anyone who has read-only access to the panel and is a regular member of a company does not delete its data | `tests/unit/danger-zone-deletes-only-to-custom-org.test.ts` | unit |
 
 **Not covered by the screen:** suspension for non-payment and the
 payment at the hub (PR 3a); silent AI with a real published agent (the
@@ -1578,7 +1578,7 @@ roll inside. The `Switch` wins `pointer-coarse:my-3`, for the `::before` of
 one does not invade his neighbor's in a dense pile. Spec:
 `tests/e2e/mobile-touch-in-controles.spec.ts` (part 7), 390×844 with touch
 emulated, login `admin`, nothing seeded. Class turnstile in
-`tests/unit/toque-nos-primitivos.test.tsx`. Evidence:
+`tests/unit/touch-in-primitivos.test.tsx`. Evidence:
 `evidence/celular-f4-casca/` (recorded by CI).
 
 | # | Case | Expectation | Result |
@@ -3347,7 +3347,7 @@ browser nor covered by Playwright", and acceptance of the issue #852 itself aske
 Playwright.
 
 Rule on the bench: `tests/invariants/tags-vocabulary.test.ts` (`pnpm test:db`).
-Route contract, without bank: `tests/unit/tags-vocabulario-rota.test.ts`.
+Route contract, without bank: `tests/unit/tags-vocabulary-route.test.ts`.
 
 | # | Case | Result |
 |---|---|---|

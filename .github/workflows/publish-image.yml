@@ -675,7 +675,7 @@ jobs:
       # O `imagens-ok` ficou verde e o defeito — a receita não copiava
       # `patches/`, e o `pnpm install` morria com ENOENT — só apareceu no
       # primeiro build de verdade, já na `main`, com a esteira de publicação
-      # travada. `tests/unit/toda-imagem-publicada-constroi-em-pr.test.ts`
+      # travada. `tests/unit/all-image-published-constroi-in-pr.test.ts`
       # compara a matriz com os builds de PR e reprova quem esquecer a próxima.
       - name: Build local da imagem do agente de voz (sem push)
         uses: docker/build-push-action@v7

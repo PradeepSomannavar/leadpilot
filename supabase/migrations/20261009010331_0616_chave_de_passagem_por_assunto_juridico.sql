@@ -29,7 +29,7 @@
 -- `fn_ai_agent_version_content_immutable` (a ÚLTIMA definição, a da 0503, com
 -- `set search_path = ''`). Sem isso, uma versão já publicada ficaria editável
 -- nesta coluna para a service key, e a cerca
--- `tests/unit/trigger-imutavel-cobre-todas-as-colunas-de-conteudo.test.ts`
+-- `tests/unit/trigger-immutable-covers-all-the-columns-of-content.test.ts`
 -- reprovaria — o esquecimento é exatamente o que aquela cerca mede.
 --
 -- Idempotente por construção (`add column if not exists`, `comment on column`,

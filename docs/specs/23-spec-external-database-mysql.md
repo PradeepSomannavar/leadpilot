@@ -127,7 +127,7 @@ Files that call today with `pg.Pool` and change their internal call (CONFIRMED b
 | `app/api/v1/external-db/connections/[id]/route.ts:22,153,200` | `fecharPool(id)` in PATCH (when credential/destination changes) and in DELETE |
 | `lib/mcp/tools/external-data.ts` | `abrirAcesso()` + `listarTabelas` / `colunasDaTabela` / `lerTabela` with `acesso.pool` (describe: `abrirAcesso` ~line 231, `listarTabelas` ~line 236; query: `abrirAcesso` ~line 342, `listarTabelas` ~line 428, `colunasDaTabela` ~lines 419/441, `lerTabela` ~line 483) |
 | `lib/mcp/tools/external-data.test.ts:3-11,71` | Simulates `acesso`, `introspeccao` and `leitura` (`pool: {} as never`) |
-| `tests/unit/valor-de-filtro-nao-vai-ao-audit.test.ts:26-39` | Simulates the same three modules |
+| `tests/unit/value-of-filter-not-goes-on-audit.test.ts:26-39` | Simulates the same three modules |
 | `lib/installation/modules.test.ts:13,116-127` | Simulates the module gate via `abrirAcesso()` with the module turned off |
 
 MySQL TLS Mapping (measured in C1c:F3): `disable→opção `ssl` omitida`,

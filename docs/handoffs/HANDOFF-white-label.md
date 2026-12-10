@@ -982,7 +982,7 @@ that exists for another reason.
 ### And the order in the appendix of `baseline.sql` — the circulating premise was false
 
 "Anon scan block is last in file" is **false**: measured, **four blocks
-come after her**. What guards you (`tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts`)
+come after her**. What guards you (`tests/unit/sweep-anon-and-the-latest-block.test.ts`)
 prohibits after the scan line are exactly two things: `create function` and
 `grant … to … anon`.
 

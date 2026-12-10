@@ -2732,7 +2732,7 @@ symptom in IC.
 
 The reason no one wrote the guard is **structural, not carelessness** — `lint-channels` fails
 any file that spells the name of the provider, test included. The obvious guard was literally
-impossible to write. `tests/unit/vazamento-nome-de-provider.test.ts` derives the names from the same
+impossible to write. `tests/unit/leak-provider-name.test.ts` derives the names from the same
 source, carries void guard (empty source ⇒ `it.each` runs zero case and passes through vacuum), and
 protects the false positive that matters: the word "channel" in the customer's mouth cannot die.
 

@@ -8,7 +8,7 @@
 # `test:shell` and falls on the `menos` side alone, without
 # anyone editing the CI. That the halves add up to the whole,
 # without repeating, is charged by
-# tests/unit/test-shell-roda-os-validadores-do-kit.test.ts with LISTAR=1, which only prints the piece.
+# tests/unit/test-shell-runs-the-validadores-of-kit.test.ts with LISTAR=1, which only prints the piece.
 #
 # Usage: bash scripts/test-shell-shard.sh <so|less> <file>
 set -euo pipefail

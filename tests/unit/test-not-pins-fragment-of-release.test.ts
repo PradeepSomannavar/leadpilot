@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = path.resolve(__dirname, "../..");
 const DIRETORIOS = ["app", "lib", "components", "hooks", "tests", "scripts"];
-const THIS_FILE = "tests/unit/teste-nao-fixa-fragmento-de-release.test.ts";
+const THIS_FILE = "tests/unit/test-not-pins-fragment-of-release.test.ts";
 const QUOTE_FRAGMENT = /\.changes(?:\/|["'`]\s*,\s*["'`])[\w.-]+\.md\b/;
 
 const ALLOWED: Record<string, string> = {

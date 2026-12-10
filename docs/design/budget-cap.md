@@ -784,7 +784,7 @@ The file is **12,281 lines** (measured) and the last label is
 1. **`fn_gasto_de_ia_do_mes` enters BEFORE line 11986**
 (`-- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----`),
 in the block mold of 0157 (`:11639-11766`), ending with `notify pgrst, 'reload schema';`.
-`tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts` prohibits **any** `create function`
+`tests/unit/sweep-anon-and-the-latest-block.test.ts` prohibits **any** `create function`
 anchored to start of line after that block, and the regex **does not distinguish** define from
 invoker. It was this dance in two blocks that 0158 already had to do.
 2. **The kind `budget_warning` goes INSIDE the existing list**, in the unique reconstruction of
@@ -881,7 +881,7 @@ emergency bringing down the entire app.
 
 ### 4.3 `tests/unit/migracao-not-arms-nobody.test.ts` — ARTIFACT test
 
-`tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts` template: measures the property **where it
+`tests/unit/sweep-anon-and-the-latest-block.test.ts` template: measures the property **where it
 lives, in the text**.
 
 **Guard:** scans 0159 and the labeled block from the baseline and fails

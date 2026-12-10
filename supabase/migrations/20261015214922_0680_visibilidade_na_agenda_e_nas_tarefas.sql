@@ -44,7 +44,7 @@
 --     INICIAL do formulário de criação (`responsavelInicial = responsavelPadrao
 --     ?? NINGUEM`), enquanto `POST /api/v1/tasks` aceita a falta de propósito
 --     (contrato declarado em
---     `tests/unit/tarefas-responsavel-da-mesma-equipe.test.ts`: "sem
+--     `tests/unit/tasks-same-team-assignee.test.ts`: "sem
 --     responsável, a equipe nem é consultada"). Recortando só por
 --     responsável, numa organização em `own` o `with check` barraria esse insert
 --     — 500 na cara de quem escreveu o combinado — e, se passasse, a linha
