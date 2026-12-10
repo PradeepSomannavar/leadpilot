@@ -13,7 +13,7 @@ import { MAX_PHOTOS } from "@/lib/catalog/fotos";
 import { formatCents } from "@/lib/money";
 import { priceToCents, type Product } from "@/lib/schemas/produtos";
 
-import { ProductEditor } from "./_edicao";
+import { ProductEditor } from "./_editing";
 
 interface Textos {
   titulo: string;

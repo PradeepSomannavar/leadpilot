@@ -23,7 +23,7 @@ vi.mock("@/lib/auth/pode-administrar-empresa", () => ({ canManageCompany: deps.p
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: deps.suporte }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ rpc: deps.rpc }) }));
 
-import { setCausalLeadSubmitted } from "./definirLeadSubmittedCausal";
+import { setCausalLeadSubmitted } from "./setLeadSubmittedCausal";
 
 const ORG_A = "11111111-1111-4111-8111-111111111111";
 const ORG_B = "22222222-2222-4222-8222-222222222222";

@@ -18,7 +18,7 @@ import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
-import { ifModuleDisabled } from "../../_falha";
+import { ifModuleDisabled } from "../../_failure";
 
 export const dynamic = "force-dynamic";
 

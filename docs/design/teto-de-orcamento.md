@@ -85,7 +85,7 @@ Zod with `.catch()` on **two** levels (`lib/agent-engine/edge/llm/credentials.ts
 (`run-model-call.ts:117-119`). The field that today protects **fails open due to construction**, is
 jsonb lock-in (anti-pattern 6), and lives in an object that already has **five** owners doing
 read-modify-write (`app/actions/settings/updateTenant.ts`, `app/api/v1/settings/routing/route.ts`,
-`app/api/v1/metrics/atrito/route.ts`, `app/actions/auth/politicaDeMfa.ts`,
+`app/api/v1/metrics/atrito/route.ts`, `app/actions/auth/mfaPolicy.ts`,
 `scripts/bootstrap-owner.ts`) — the pattern whose loss migration 0157 measured and cured with
 `fn_definir_marca_da_organizacao`. Writing the ceiling there would be creating the sixth, or paying for
 yet another `security definer` of cross-tenant writing.

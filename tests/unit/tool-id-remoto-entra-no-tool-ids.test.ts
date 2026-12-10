@@ -43,7 +43,7 @@ vi.mock("@/lib/supabase/server", async (importOriginal) => ({
   })),
 }));
 
-import { listExternalMcpTools } from "@/app/actions/settings/listarFerramentasMcpExternas";
+import { listExternalMcpTools } from "@/app/actions/settings/listToolsExternalMcp";
 import { versionCreateSchema } from "@/lib/ai/agents/validation";
 import {
   EXTERNAL_MCP_TOOL_ID_PREFIX,

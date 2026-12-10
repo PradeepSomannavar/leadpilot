@@ -16,10 +16,10 @@ vi.mock("@/app/actions/settings/regenerateRecoveryCodes", () => ({
 vi.mock("@/app/actions/settings/signOutEverywhere", () => ({
   signOutEverywhere: sair,
 }));
-vi.mock("@/app/actions/settings/esquecerDispositivosConfiaveis", () => ({
+vi.mock("@/app/actions/settings/forgetDevicesTrusted", () => ({
   forgetTrustedDevices: vi.fn(),
 }));
-vi.mock("@/app/actions/auth/politicaDeMfa", () => ({
+vi.mock("@/app/actions/auth/mfaPolicy", () => ({
   setMfaRequirement: vi.fn(),
   disableAccountMfa: desligarMfa,
 }));

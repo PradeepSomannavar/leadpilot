@@ -85,7 +85,7 @@ vi.mock("@/lib/supabase/server", async (importOriginal) => {
   };
 });
 
-import { setExternalMcpServer } from "@/app/actions/settings/definirServidorMcpExterno";
+import { setExternalMcpServer } from "@/app/actions/settings/setServerExternalMcp";
 import { decryptKey, byteaToBuffer } from "@/lib/crypto/aes_gcm";
 
 const ORG = "0be7a70c-0000-4000-8000-000000000001";

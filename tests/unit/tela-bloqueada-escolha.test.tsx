@@ -6,13 +6,13 @@ const { definir: setValue, toastFalso: toastFalse } = vi.hoisted(() => ({
   toastFalso: { success: vi.fn(), error: vi.fn() },
 }));
 
-vi.mock("@/app/actions/settings/definirConteudoNaTelaBloqueada", () => ({
+vi.mock("@/app/actions/settings/setContentInLockScreen", () => ({
   setLockScreenContent: setValue,
 }));
 vi.mock("sonner", () => ({ toast: toastFalse }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (key: string) => key }));
 
-import { LockScreenChoice } from "@/app/app/settings/notifications/_tela-bloqueada-escolha";
+import { LockScreenChoice } from "@/app/app/settings/notifications/_lock-screen-choice";
 
 const radio = (v: string) => screen.getByTestId(`tela-bloqueada-${v}`) as HTMLInputElement;
 

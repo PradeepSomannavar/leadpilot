@@ -56,7 +56,7 @@ on that list.
    the list with the voice services registry. Without it, the guarantee just changes location; the header of
    existing test already says that *"guarantee transferred without custody is a lost guarantee"*.
 3. `app/api/v1/ai/credentials/route.ts:36` — `z.enum([...IDS_DE_PROVEDOR, ...IDS_DE_SERVICO])`.
-   Same change in `app/actions/onboarding/chaveDaIa.ts:44` **if** the voice enters onboarding
+   Same change in `app/actions/onboarding/aiKey.ts:44` **if** the voice enters onboarding
    (I recommend that you do not enter — see §5).
 4. `app/app/ai/credentials/_components/AddCredentialDialog.tsx` — second group in select
    ("Voice Services"), not a loose item in the middle of conversation models.

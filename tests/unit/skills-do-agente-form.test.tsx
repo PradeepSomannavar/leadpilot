@@ -2,7 +2,7 @@ import * as React from "react";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 
-import { AgentSkills } from "@/app/app/ai/agents/[id]/_components/SkillsDoAgente";
+import { AgentSkills } from "@/app/app/ai/agents/[id]/_components/SkillsAgent";
 
 vi.mock("next/link", () => ({
   default: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a>,

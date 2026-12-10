@@ -18,7 +18,7 @@ import { ApiError } from "@/lib/api/types";
 import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-import { CampaignsTable } from "./TabelaDeCampanhas";
+import { CampaignsTable } from "./CampaignsTable";
 
 /** Main screen: choose an account, choose a period, refresh, and read. */
 

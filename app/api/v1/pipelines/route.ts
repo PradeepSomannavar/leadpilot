@@ -18,7 +18,7 @@ import {
   type EditablePipeline,
 } from "@/lib/pipelines/pipeline-editing";
 import { createClient } from "@/lib/supabase/server";
-import { databaseConflict, body, readPipelines } from "./_funis";
+import { databaseConflict, body, readPipelines } from "./_pipelines";
 import { listPipelinesHandler } from "./_handler";
 import { translate } from "@/lib/i18n/dicionario";
 

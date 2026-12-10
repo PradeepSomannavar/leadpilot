@@ -7,7 +7,7 @@ import { listPendingRegistrationRequests } from "@/lib/auth/registration-request
 import { translate } from "@/lib/i18n/dicionario";
 
 import { RegistrationForm } from "./_form";
-import { PendingRequests } from "./_pedidos";
+import { PendingRequests } from "./_requests";
 
 export const metadata = { title: "Sign-up on the installation" };
 export const dynamic = "force-dynamic";

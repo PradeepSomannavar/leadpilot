@@ -13,12 +13,12 @@ import { isModuleEnabled } from "@/lib/installation/modulos";
 import { PLAN_COLUMNS } from "@/lib/schemas/cobranca-plano";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { BillingTabs } from "./_abas";
-import { BILLING_TABS, type BillingTab } from "./_abas-lista";
-import { BillingConnection } from "./_conexao";
-import { InstallationPlans, type DisplayPlan } from "./_planos";
-import { BillingDunningSchedule } from "./_regua";
-import { TestModeBanner, Overview } from "./_visao-geral";
+import { BillingTabs } from "./_tabs";
+import { BILLING_TABS, type BillingTab } from "./_tabs-list";
+import { BillingConnection } from "./_connection";
+import { InstallationPlans, type DisplayPlan } from "./_plans";
+import { BillingDunningSchedule } from "./_dunning-schedule";
+import { TestModeBanner, Overview } from "./_overview";
 
 export const metadata = { title: "Billing — Platform Admin" };
 export const dynamic = "force-dynamic";

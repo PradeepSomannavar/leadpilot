@@ -6,7 +6,7 @@ import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { translate } from "@/lib/i18n/dicionario";
 
-import { AppointmentNotice } from "./_components/AvisoDeAgendamento";
+import { AppointmentNotice } from "./_components/AppointmentNotice";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Appointment alert" };

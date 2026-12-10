@@ -84,7 +84,7 @@ describe("Fixed human pass-through gates only on the legacy worker", () => {
     expect(
       whoMatters(TRIGGERS, gate),
       `${gate} passou a rodar fora do worker legado. Tire-o de SO_NO_LEGADO e corrija ` +
-        "a skill (.agents/skills/deskcomm-new-customer/references/nichos.md), que diz que ele não vale para o agente publicado.",
+        "a skill (.agents/skills/deskcomm-new-customer/references/niches.md), que diz que ele não vale para o agente publicado.",
     ).toEqual([WORKER_LEGACY]);
   });
 

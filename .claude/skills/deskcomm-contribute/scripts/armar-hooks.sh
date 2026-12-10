@@ -11,7 +11,7 @@
 #                 and local branches; non-blocking identity warning for root@/missing email
 #   pre-push    → rejects pushes to main/master; warns about an outdated branch
 #
-# Usage: bash .agents/skills/deskcomm-contribute/scripts/armar-hooks.sh [--desarmar]
+# Usage: bash .agents/skills/deskcomm-contribute/scripts/install-hooks.sh [--desarmar]
 set -euo pipefail
 
 raiz="$(git rev-parse --show-toplevel)"

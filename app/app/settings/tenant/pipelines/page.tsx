@@ -7,7 +7,7 @@ import { isModuleEnabled } from "@/lib/installation/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { PipelinesClient, type PipelineStage, type PipelineRow } from "./_client";
-import { PipelineBlueprint } from "./_blueprint-de-funis";
+import { PipelineBlueprint } from "./_pipelines-blueprint";
 import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";

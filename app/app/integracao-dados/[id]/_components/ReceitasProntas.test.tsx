@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ApiError } from "@/lib/api/types";
 
-import ReadyMadeRecipes from "./ReceitasProntas";
+import ReadyMadeRecipes from "./ReadyMadeRecipes";
 import type { InstanciaDeReceita } from "@/lib/external-db/recipes/tipos";
 
 const receitasMock = vi.hoisted(() => ({

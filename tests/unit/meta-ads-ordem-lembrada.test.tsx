@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CampaignsTable } from "@/app/app/ads/meta/_components/TabelaDeCampanhas";
+import { CampaignsTable } from "@/app/app/ads/meta/_components/CampaignsTable";
 import { readRememberedSort } from "@/lib/ad-platforms/meta/ordem-lembrada";
 import { DEFAULT_ORDER } from "@/lib/ad-platforms/meta/tabela-de-campanhas";
 import type { CampaignRow } from "@/lib/ad-platforms/types";

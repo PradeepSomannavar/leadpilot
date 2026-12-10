@@ -7,7 +7,7 @@ import { readReadCredential } from "@/lib/ad-platforms/credenciais-de-leitura";
 import { ok } from "@/lib/api/wrappers";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { failureResponse, noConnectionResponse } from "../_falha";
+import { failureResponse, noConnectionResponse } from "../_failure";
 
 export const dynamic = "force-dynamic";
 

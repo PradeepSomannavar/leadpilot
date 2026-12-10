@@ -31,7 +31,7 @@ import { useRouters, useCreateRouter, type RouterListItem } from "@/hooks/ai/use
 import type { ChannelSessionLite } from "../agents/[id]/_components/AgentForm";
 import { channelStateLabel } from "@/lib/channels/estado";
 import { useT } from "@/hooks/i18n/useT";
-import type { NumberWithoutRouter } from "./estado-dos-numeros";
+import type { NumberWithoutRouter } from "./numbers-state";
 
 interface Props {
   initialState: { routers: RouterListItem[] };

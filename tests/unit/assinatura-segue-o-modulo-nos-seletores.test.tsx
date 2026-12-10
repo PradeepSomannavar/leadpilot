@@ -15,7 +15,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), message: vi.fn() } }));
-vi.mock("@/app/actions/onboarding/chaveDaIa", () => ({ saveAiKey: vi.fn() }));
+vi.mock("@/app/actions/onboarding/aiKey", () => ({ saveAiKey: vi.fn() }));
 
 import { AgentForm, initialProvider } from "@/app/app/ai/agents/[id]/_components/AgentForm";
 import { AiKeySetup } from "@/app/onboarding/setup-ai/_inteligencia";

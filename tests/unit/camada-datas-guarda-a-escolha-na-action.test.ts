@@ -10,7 +10,7 @@ vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn(async () => ({ auth: { updateUser: updateUserMock } })),
 }));
 
-import { setDealDatesLayer } from "@/app/actions/settings/definirCamadaDatasDosNegocios";
+import { setDealDatesLayer } from "@/app/actions/settings/setLayerDealDates";
 import { CHAVE_DA_CAMADA } from "@/lib/calendar/preferencia-da-camada";
 import { invalidateUser } from "@/lib/auth/cache-curto";
 import { loadAuthUser } from "@/lib/auth/server";

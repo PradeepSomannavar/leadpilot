@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { saveGoogleConversionRules } from "@/app/actions/settings/salvarRegrasDeConversaoGoogle";
+import { saveGoogleConversionRules } from "@/app/actions/settings/saveConversionRulesGoogle";
 
 const mock = vi.hoisted(() => ({
   user: vi.fn(),

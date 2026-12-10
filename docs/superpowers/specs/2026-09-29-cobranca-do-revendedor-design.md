@@ -536,7 +536,7 @@ export interface AdaptadorDeCobranca {
    - **Server guard:** does not change providers or delete the key of a provider that has a line in `cobranca_assinaturas` with `provedor` = it and `modo='producao'` → 409 `provedor_com_assinaturas`. Changing the key of the **same** provider from `teste` to `producao` is Publication (step 5), done via this same route: with lines `modo='teste'` and without `confirmar_publicacao:true` in the body → 409 `publicacao_requer_confirmacao` with `details.assinaturas_de_teste` (count) for the screen to list; with confirmation, save the new key and apply step 5 to the lines `modo='teste'` after `testarChave`/`prepararWebhook`. Body: `{ provedor: 'stripe'|'asaas', chave: string, confirmar_publicacao?: boolean }`; reply `ok({ modo, webhook: 'automatico' | { manual: { url, segredo, eventos } } })`.
    - Shows the **TEST MODE** or **PRODUCTION** badge based on what the provider responded to.
    - Audites `cobranca.provedor_conectado` (last4 old and new) and sends an email to the entire platform admin `scope='full'`: "The installation billing key has been changed (…1234 → …5678)."
-   - This route is the **sole** writer of the credential and billing provider keys (`STRIPE_*`, `ASAAS_*`, `COBRANCA_PROVEDOR`); `COBRANCA_TOLERANCIA_DIAS` is written only by the `/admin/cobranca` Ruler tab, with `requirePlatformAdminEscrita()`. Out of them, `salvarConfiguracaoDaInstalacao`/`voltarConfiguracaoAoPadrao` (`app/actions/admin/salvarConfiguracaoDaInstalacao.ts:59-76, 116-122`) refuse key with `telaDona === "cobranca"`.
+   - This route is the **sole** writer of the credential and billing provider keys (`STRIPE_*`, `ASAAS_*`, `COBRANCA_PROVEDOR`); `COBRANCA_TOLERANCIA_DIAS` is written only by the `/admin/cobranca` Ruler tab, with `requirePlatformAdminEscrita()`. Out of them, `salvarConfiguracaoDaInstalacao`/`voltarConfiguracaoAoPadrao` (`app/actions/admin/saveInstallationSettings.ts:59-76, 116-122`) refuse key with `telaDona === "cobranca"`.
 3. **Plans:** create one and select "registration plan (free trial of N days)".
 4. **Checklist** at `/admin/cobranca`:
    - [x] key connected;
@@ -608,7 +608,7 @@ Everything with `requirePlatformAdminEscrita()` and audit:
 - **Administrative suspension/reactivation:** §4, item 19.
 
 ### (h) Turn off the key
-`/admin/sistema` shows "N companies suspended for non-payment will be released" (N = `count` of `organizations` with `status='suspended' and suspended_kind='cobranca'`, read by the page) and, in PR 2, `app/actions/settings/updateModuloDaInstalacao.ts` wins the branch `modulo==='cobranca' && !ligado`: after `gravarModulo`, `rpc('fn_cobranca_liberar_suspensoes', {p_ator})` and audit `cobranca.modulo_desligado` with `{liberadas}`. The action becomes `requirePlatformAdminEscrita()`. Limits and rulers are no longer valid; nothing is canceled with the provider (the screen warns you).
+`/admin/sistema` shows "N companies suspended for non-payment will be released" (N = `count` of `organizations` with `status='suspended' and suspended_kind='cobranca'`, read by the page) and, in PR 2, `app/actions/settings/updateInstallationModule.ts` wins the branch `modulo==='cobranca' && !ligado`: after `gravarModulo`, `rpc('fn_cobranca_liberar_suspensoes', {p_ator})` and audit `cobranca.modulo_desligado` with `{liberadas}`. The action becomes `requirePlatformAdminEscrita()`. Limits and rulers are no longer valid; nothing is canceled with the provider (the screen warns you).
 
 ---
 

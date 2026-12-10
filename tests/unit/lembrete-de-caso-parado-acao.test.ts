@@ -42,7 +42,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-import { updateStalledCaseReminder } from "@/app/actions/settings/atualizarLembreteDeCasoParado";
+import { updateStalledCaseReminder } from "@/app/actions/settings/updateCaseStalledReminder";
 
 beforeEach(() => {
   h.papel = "admin";

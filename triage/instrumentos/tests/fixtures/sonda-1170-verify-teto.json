@@ -154,7 +154,7 @@
   {
    "id": 35356926526,
    "name": "relogio",
-   "path": ".github/workflows/relogio.yml",
+   "path": ".github/workflows/clock.yml",
    "event": "schedule",
    "status": "completed",
    "conclusion": "skipped",

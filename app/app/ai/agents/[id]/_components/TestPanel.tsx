@@ -25,7 +25,7 @@ import {
 } from "@/lib/ai/eligibility/aviso-do-modo-de-teste";
 import { useChannelAiAccess } from "@/hooks/channels/useAcessoDaAiDoCanal";
 
-import { TestModeNotice } from "./AvisoDoModoDeTeste";
+import { TestModeNotice } from "./TestModeNotice";
 import { RunTrace } from "./RunTrace";
 
 interface Props {

@@ -2,7 +2,7 @@
 
 The parser rejects **the entire package** and deliberately does not identify the invalid field:
 the public message never includes bytes or text from the package. Troubleshoot by elimination.
-The quickest route is `.agents/skills/deskcomm-extension/scripts/validar-pacote.sh`, which runs the
+The quickest route is `.agents/skills/deskcomm-extension/scripts/validate-package.sh`, which runs the
 same schema locally before you submit anything.
 
 ## `extension_invalid_package` — the schema rejected the package

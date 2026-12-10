@@ -10,7 +10,7 @@ import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { accessResponse, ifModuleDisabled } from "../../../_falha";
+import { accessResponse, ifModuleDisabled } from "../../../_failure";
 
 export const dynamic = "force-dynamic";
 

@@ -54,14 +54,14 @@ they have to arrive at the same place where the tick hits.
 
 ## Option A — GitHub Actions (free in public repo)
 
-File: [`.github/workflows/relogio.yml`](../../.github/workflows/relogio.yml).
+File: [`.github/workflows/clock.yml`](../../.github/workflows/clock.yml).
 
 **Limitation:** Actions `schedule:` **only runs on the default branch (`main`)**.
 If the workflow only exists in one working branch, cron **never** fires.
 
 ### Ligar
 
-1. Merge `.github/workflows/relogio.yml` into `main` (or copy the file).
+1. Merge `.github/workflows/clock.yml` into `main` (or copy the file).
 2. No GitHub of **your** fork/installation → Settings → Secrets and variables:
 
 | Type | Name | Value |

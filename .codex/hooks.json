@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .agents/skills/deskcomm-contribute/scripts/hooks/sessao.sh",
+            "command": "bash .agents/skills/deskcomm-contribute/scripts/hooks/session.sh",
             "timeout": 10
           }
         ]

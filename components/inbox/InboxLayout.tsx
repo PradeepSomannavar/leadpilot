@@ -47,7 +47,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { queueControls } from "@/lib/inbox/comando-da-conversa";
-import { toggleContactPanel } from "@/app/actions/inbox/togglePainelDoContato";
+import { toggleContactPanel } from "@/app/actions/inbox/toggleContactDashboard";
 import type { DraftNotice } from "@/lib/inbox/rascunho-sugerido";
 import { isSearchWorthQuerying } from "@/lib/inbox/termo-de-busca";
 import { useAutomationEnabled } from "@/hooks/ai/useAutomaticoAtivo";

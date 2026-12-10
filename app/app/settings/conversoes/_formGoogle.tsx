@@ -21,7 +21,7 @@ import {
   type SaleValueMode,
 } from "@/lib/conversions/regras-google";
 
-import { CreateGoogleAction } from "./_criarAcaoGoogle";
+import { CreateGoogleAction } from "./_createActionGoogle";
 
 const MODOS_DE_VALOR: Array<{ valor: SaleValueMode; rotulo: string }> = [
   { valor: "quando_houver", rotulo: "Send the sale; the value is sent when it's filled in" },

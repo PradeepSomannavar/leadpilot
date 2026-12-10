@@ -12,12 +12,12 @@ import type { CredentialRow } from "@/hooks/ai/useCredentials";
 
 import { LegacyRecovery } from "./_components/LegacyRecovery";
 import { AgentOperation } from "./_components/AgentOperation";
-import type { CollectionMaterial } from "./_components/BasesDoAgente";
+import type { CollectionMaterial } from "./_components/BasesAgent";
 import { AgentTabs } from "./_components/AgentTabs";
 import { AgentEditorClient } from "./_client";
 import type { PipelineResponseItem } from "@/hooks/pipelines/usePipelines";
 import { pipelineCoverage, type MappingStage } from "@/lib/leads/agent-mapping";
-import type { CoverageByPipeline } from "./_components/FunisDoAgente";
+import type { CoverageByPipeline } from "./_components/PipelinesAgent";
 import { readEnvironment } from "@/lib/installation/ambiente";
 import { isModuleEnabled } from "@/lib/installation/modulos";
 import { chooseDisplayVersions } from "@/lib/ai/agents/versoes-da-tela";

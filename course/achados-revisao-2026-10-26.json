@@ -141,14 +141,14 @@
         {
           "origem": "cetico--admin-cadastro.json",
           "indice": 2,
-          "texto": "Fila sem aviso (Sistema Vivo, saída sem consumidor): pedido novo não avisa o administrador da instalação (só audit em app/actions/auth/recoverOrganization.ts:156-163) e a decisão não avisa quem pediu (app/actions/registration/decide.ts:91-113 só grava e audita)."
+          "texto": "Fila sem aviso (Sistema Vivo, saída sem consumidor): pedido novo não avisa o administrador da instalação (só audit em app/actions/auth/recoverOrganization.ts:156-163) e a decisão não avisa quem pediu (app/actions/registration/decides.ts:91-113 só grava e audita)."
         }
       ],
       "anterior": null,
       "id": "D008",
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
-        "(app/actions/registration/decide.ts:91-113",
+        "(app/actions/registration/decides.ts:91-113",
         "app/actions/auth/recoverOrganization.ts:156-163"
       ]
     },
@@ -210,7 +210,7 @@
         {
           "origem": "cetico--admin-cobranca.json",
           "indice": 1,
-          "texto": "app/admin/(protected)/cobranca/_planos.tsx:212: o selo 'Plano do cadastro' continua num plano arquivado, porque não olha arquivado_em. O botão 'Tirar do cadastro' some (linha 228), e o índice parcial (supabase/baseline.sql:47669) já não o conta como plano do cadastro. A tela mostra um papel que o plano não tem mais. Se outro plano for marcado depois, 'Desarquivar' falha com 'Já existe um plano do cadastro', e não há botão para desmarcar o arquivado."
+          "texto": "app/admin/(protected)/cobranca/_plans.tsx:212: o selo 'Plano do cadastro' continua num plano arquivado, porque não olha arquivado_em. O botão 'Tirar do cadastro' some (linha 228), e o índice parcial (supabase/baseline.sql:47669) já não o conta como plano do cadastro. A tela mostra um papel que o plano não tem mais. Se outro plano for marcado depois, 'Desarquivar' falha com 'Já existe um plano do cadastro', e não há botão para desmarcar o arquivado."
         }
       ],
       "anterior": null,
@@ -218,7 +218,7 @@
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
         "(supabase/baseline.sql:47669",
-        "app/admin/(protected)/cobranca/_planos.tsx:212"
+        "app/admin/(protected)/cobranca/_plans.tsx:212"
       ]
     },
     {
@@ -227,14 +227,14 @@
         {
           "origem": "cetico--admin-cobranca.json",
           "indice": 2,
-          "texto": "app/admin/(protected)/cobranca/_visao-geral.tsx:101: o texto 'mais de 7 horas: confira se o agendador está rodando.' usa jargão ('agendador', o serviço scheduler do compose) e não dá ao revendedor leigo nenhum caminho de ação."
+          "texto": "app/admin/(protected)/cobranca/_overview.tsx:101: o texto 'mais de 7 horas: confira se o agendador está rodando.' usa jargão ('agendador', o serviço scheduler do compose) e não dá ao revendedor leigo nenhum caminho de ação."
         }
       ],
       "anterior": null,
       "id": "D013",
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
-        "app/admin/(protected)/cobranca/_visao-geral.tsx:101"
+        "app/admin/(protected)/cobranca/_overview.tsx:101"
       ]
     },
     {
@@ -243,7 +243,7 @@
         {
           "origem": "cetico--admin-cobranca.json",
           "indice": 3,
-          "texto": "app/admin/(protected)/cobranca/_conexao.tsx:150: diz que a Stripe 'aceita boleto' sem condição, mas o Checkout não define meios de pagamento (lib/billing/providers/stripe.ts:52). Então o boleto depende de estar ligado na conta Stripe do revendedor. Não confirmado contra a Stripe: verificar antes de manter a frase."
+          "texto": "app/admin/(protected)/cobranca/_connection.tsx:150: diz que a Stripe 'aceita boleto' sem condição, mas o Checkout não define meios de pagamento (lib/billing/providers/stripe.ts:52). Então o boleto depende de estar ligado na conta Stripe do revendedor. Não confirmado contra a Stripe: verificar antes de manter a frase."
         }
       ],
       "anterior": null,
@@ -251,7 +251,7 @@
       "conferencia": "hipotese do revisor; precisa conferir causa e reproduzir",
       "referencias": [
         "(lib/billing/providers/stripe.ts:52",
-        "app/admin/(protected)/cobranca/_conexao.tsx:150"
+        "app/admin/(protected)/cobranca/_connection.tsx:150"
       ]
     },
     {
@@ -292,7 +292,7 @@
         {
           "origem": "cetico--admin-configuracao.json",
           "indice": 2,
-          "texto": "app/actions/admin/salvarConfiguracaoDaInstalacao.ts:75-83: SUPPORT_EMAIL e LGPD_DPO_EMAIL são gravados sem validar o formato de e-mail. Basta não estar vazio. Um texto como \"suporte\" é aceito com \"Pronto, já está valendo.\", vira mailto: quebrado (billing/page.tsx:80; account-suspended/page.tsx:121) e vira destinatário inválido do alerta de prazo da LGPD (lib/lgpd/sla-alarm.ts:148-149)."
+          "texto": "app/actions/admin/saveInstallationSettings.ts:75-83: SUPPORT_EMAIL e LGPD_DPO_EMAIL são gravados sem validar o formato de e-mail. Basta não estar vazio. Um texto como \"suporte\" é aceito com \"Pronto, já está valendo.\", vira mailto: quebrado (billing/page.tsx:80; account-suspended/page.tsx:121) e vira destinatário inválido do alerta de prazo da LGPD (lib/lgpd/sla-alarm.ts:148-149)."
         }
       ],
       "anterior": null,
@@ -302,7 +302,7 @@
         "(billing/page.tsx:80",
         "(lib/lgpd/sla-alarm.ts:148-149",
         "account-suspended/page.tsx:121",
-        "app/actions/admin/salvarConfiguracaoDaInstalacao.ts:75-83"
+        "app/actions/admin/saveInstallationSettings.ts:75-83"
       ]
     },
     {
@@ -497,14 +497,14 @@
         {
           "origem": "cetico--admin-destinos-internos.json",
           "indice": 1,
-          "texto": "app/app/ai/providers/_components/PainelDeProvedores.tsx:661 aponta um caminho que não existe: 'só funciona se quem administra a instalação o tiver liberado em Destinos internos — e, mesmo liberado, ele não vale para o endereço que esta empresa escolhe aqui'. Na prática, um endereço interno nunca funciona nesse campo, e o texto manda o usuário a uma tela que não resolve o problema dele."
+          "texto": "app/app/ai/providers/_components/ProviderDashboard.tsx:661 aponta um caminho que não existe: 'só funciona se quem administra a instalação o tiver liberado em Destinos internos — e, mesmo liberado, ele não vale para o endereço que esta empresa escolhe aqui'. Na prática, um endereço interno nunca funciona nesse campo, e o texto manda o usuário a uma tela que não resolve o problema dele."
         }
       ],
       "anterior": null,
       "id": "D028",
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
-        "app/app/ai/providers/_components/PainelDeProvedores.tsx:661"
+        "app/app/ai/providers/_components/ProviderDashboard.tsx:661"
       ]
     },
     {
@@ -622,14 +622,14 @@
         {
           "origem": "cetico--admin-email.json",
           "indice": 3,
-          "texto": "Salvar no quadro 'Serviço externo de envio' não atualiza o resto da tela. salvarConfiguracaoDaInstalacao e voltarConfiguracaoAoPadrao só chamam revalidatePath('/admin/configuracao') (app/actions/admin/salvarConfiguracaoDaInstalacao.ts:114,144), e CampoEditavel não chama router.refresh(). Assim, depois de configurar o serviço externo, a frase de estado (data-testid smtp-estado, _form.tsx:243-249) continua 'Nenhum caminho de e-mail configurado' e a tarja 'Sem SMTP configurado' continua no topo, até alguém recarregar a página. Ainda não reproduzido na tela: deduzido do código."
+          "texto": "Salvar no quadro 'Serviço externo de envio' não atualiza o resto da tela. salvarConfiguracaoDaInstalacao e voltarConfiguracaoAoPadrao só chamam revalidatePath('/admin/configuracao') (app/actions/admin/saveInstallationSettings.ts:114,144), e CampoEditavel não chama router.refresh(). Assim, depois de configurar o serviço externo, a frase de estado (data-testid smtp-estado, _form.tsx:243-249) continua 'Nenhum caminho de e-mail configurado' e a tarja 'Sem SMTP configurado' continua no topo, até alguém recarregar a página. Ainda não reproduzido na tela: deduzido do código."
         }
       ],
       "anterior": null,
       "id": "D035",
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
-        "(app/actions/admin/salvarConfiguracaoDaInstalacao.ts:114,144",
+        "(app/actions/admin/saveInstallationSettings.ts:114,144",
         "_form.tsx:243-249"
       ]
     },
@@ -773,14 +773,14 @@
         {
           "origem": "cetico--admin-google.json",
           "indice": 0,
-          "texto": "Jargão para quem não administra: quem não administra a instalação vê na Agenda 'Quem instalou o sistema precisa configurar GOOGLE_CALENDAR_CLIENT_ID e GOOGLE_CALENDAR_CLIENT_SECRET', com os nomes das variáveis em fonte de código (app/app/agenda/_components/CartaoDaConexaoGoogle.tsx:74-80, e a lista vem de lib/calendar/google/config.ts:268-276). Desde que a credencial passou a ser cadastrada pela tela do Admin, o certo seria 'Peça a quem administra a instalação para cadastrar o Google em Admin › Google Agenda'."
+          "texto": "Jargão para quem não administra: quem não administra a instalação vê na Agenda 'Quem instalou o sistema precisa configurar GOOGLE_CALENDAR_CLIENT_ID e GOOGLE_CALENDAR_CLIENT_SECRET', com os nomes das variáveis em fonte de código (app/app/agenda/_components/ConnectionGoogleCard.tsx:74-80, e a lista vem de lib/calendar/google/config.ts:268-276). Desde que a credencial passou a ser cadastrada pela tela do Admin, o certo seria 'Peça a quem administra a instalação para cadastrar o Google em Admin › Google Agenda'."
         }
       ],
       "anterior": "A65",
       "id": "D043",
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
-        "(app/app/agenda/_components/CartaoDaConexaoGoogle.tsx:74-80,",
+        "(app/app/agenda/_components/ConnectionGoogleCard.tsx:74-80,",
         "lib/calendar/google/config.ts:268-276"
       ]
     },
@@ -1233,19 +1233,19 @@
         {
           "origem": "cetico--admin-marca.json",
           "indice": 0,
-          "texto": "app/admin/(protected)/marca/_estado.tsx:178-182: a frase miúda 'O logo ainda é trocado no arquivo de instalação do servidor…' está desatualizada. O logo e o ícone são enviados pela própria tela (CampoDeLogo / CampoDoIconeDaAba, rota /api/v1/marca/logo). Conserto: tirar a frase ou trocar por 'O logo é trocado aqui mesmo, no quadro acima.'"
+          "texto": "app/admin/(protected)/marca/_state.tsx:178-182: a frase miúda 'O logo ainda é trocado no arquivo de instalação do servidor…' está desatualizada. O logo e o ícone são enviados pela própria tela (CampoDeLogo / CampoDoIconeDaAba, rota /api/v1/marca/logo). Conserto: tirar a frase ou trocar por 'O logo é trocado aqui mesmo, no quadro acima.'"
         },
         {
           "origem": "visual--admin-marca.json",
           "indice": 0,
-          "texto": "app/admin/(protected)/marca/_estado.tsx:161 traz uma frase desatualizada no quadro \"De onde vem cada coisa\": \"O logo ainda é trocado no arquivo de instalação do servidor.\" A mesma tela tem upload de logo (CampoDeLogo). A frase contradiz a tela e obriga o curso a se desculpar numa dica."
+          "texto": "app/admin/(protected)/marca/_state.tsx:161 traz uma frase desatualizada no quadro \"De onde vem cada coisa\": \"O logo ainda é trocado no arquivo de instalação do servidor.\" A mesma tela tem upload de logo (CampoDeLogo). A frase contradiz a tela e obriga o curso a se desculpar numa dica."
         }
       ],
       "anterior": null,
       "id": "D069",
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
-        "app/admin/(protected)/marca/_estado.tsx:178-182"
+        "app/admin/(protected)/marca/_state.tsx:178-182"
       ]
     },
     {
@@ -1699,14 +1699,14 @@
         {
           "origem": "cetico--admin-tenants.json",
           "indice": 1,
-          "texto": "A contagem 'Users' (lista) e 'Usuários' (ficha) inclui vínculos revogados: user_organizations é contada sem filtro de revoked_at (app/api/v1/admin/tenants/_lista.ts:103; app/api/v1/admin/tenants/[id]/route.ts:84-86). O diálogo de exclusão herda o mesmo número como 'vínculos de usuário'."
+          "texto": "A contagem 'Users' (lista) e 'Usuários' (ficha) inclui vínculos revogados: user_organizations é contada sem filtro de revoked_at (app/api/v1/admin/tenants/_list.ts:103; app/api/v1/admin/tenants/[id]/route.ts:84-86). O diálogo de exclusão herda o mesmo número como 'vínculos de usuário'."
         }
       ],
       "anterior": null,
       "id": "D093",
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
-        "(app/api/v1/admin/tenants/_lista.ts:103",
+        "(app/api/v1/admin/tenants/_list.ts:103",
         "app/api/v1/admin/tenants/[id]/route.ts:84-86"
       ]
     },
@@ -2202,14 +2202,14 @@
         {
           "origem": "cetico--automacoes.json",
           "indice": 1,
-          "texto": "A frase da tela Configurações › Automações promete mais do que faz: \"Com o interruptor desligado, nenhuma regra consulta o modelo\" (app/app/settings/automacoes/_interruptor.tsx:55). A ação \"Mensagem escrita pela IA\" (send_ai_message) continua chamando o modelo, porque só lib/automation/actions/ai-decide.ts:96,122 lê aiDecideLigado. Além disso, \"modelo\" é jargão. Texto sugerido: \"Com o interruptor desligado, nenhum passo A IA decide consulta a IA: ele é pulado e o motivo aparece na aba Atividade. Os outros passos, inclusive a Mensagem escrita pela IA, continuam rodando igual. O padrão é ligado, para não quebrar regra já gravada.\" Atualizar também a chave correspondente em lib/i18n/dicionario.ts:16263."
+          "texto": "A frase da tela Configurações › Automações promete mais do que faz: \"Com o interruptor desligado, nenhuma regra consulta o modelo\" (app/app/settings/automacoes/_toggle.tsx:55). A ação \"Mensagem escrita pela IA\" (send_ai_message) continua chamando o modelo, porque só lib/automation/actions/ai-decide.ts:96,122 lê aiDecideLigado. Além disso, \"modelo\" é jargão. Texto sugerido: \"Com o interruptor desligado, nenhum passo A IA decide consulta a IA: ele é pulado e o motivo aparece na aba Atividade. Os outros passos, inclusive a Mensagem escrita pela IA, continuam rodando igual. O padrão é ligado, para não quebrar regra já gravada.\" Atualizar também a chave correspondente em lib/i18n/dicionario.ts:16263."
         }
       ],
       "anterior": null,
       "id": "D120",
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
-        "(app/app/settings/automacoes/_interruptor.tsx:55",
+        "(app/app/settings/automacoes/_toggle.tsx:55",
         "lib/automation/actions/ai-decide.ts:96,122",
         "lib/i18n/dicionario.ts:16263"
       ]
@@ -2253,14 +2253,14 @@
         {
           "origem": "cetico--aviso-de-agendamento.json",
           "indice": 0,
-          "texto": "Frase de erro errada na tela da agenda: FRASE_DO_ERRO_DO_AVISO.canal_nao_aceita_aviso_livre diz \"...ela não serve para o aviso de caso.\" (lib/escalation/vocabulario-do-aviso.ts:79-80). A mesma tabela é usada na lista 'Últimos avisos' e no toast do teste do Aviso de agendamento (app/app/agenda/avisos/_components/AvisoDeAgendamento.tsx:163-164, :333-335). Ali a frase precisa ser neutra, por exemplo: \"A conexão escolhida só envia mensagens aprovadas e não serve para estes avisos.\""
+          "texto": "Frase de erro errada na tela da agenda: FRASE_DO_ERRO_DO_AVISO.canal_nao_aceita_aviso_livre diz \"...ela não serve para o aviso de caso.\" (lib/escalation/vocabulario-do-aviso.ts:79-80). A mesma tabela é usada na lista 'Últimos avisos' e no toast do teste do Aviso de agendamento (app/app/agenda/avisos/_components/AppointmentNotice.tsx:163-164, :333-335). Ali a frase precisa ser neutra, por exemplo: \"A conexão escolhida só envia mensagens aprovadas e não serve para estes avisos.\""
         }
       ],
       "anterior": null,
       "id": "D123",
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
-        "(app/app/agenda/avisos/_components/AvisoDeAgendamento.tsx:163-164,",
+        "(app/app/agenda/avisos/_components/AppointmentNotice.tsx:163-164,",
         "(lib/escalation/vocabulario-do-aviso.ts:79-80"
       ]
     },
@@ -2390,14 +2390,14 @@
         {
           "origem": "cetico--conversoes.json",
           "indice": 3,
-          "texto": "PLAUSÍVEL: etapas arquivadas aparecem nas regras por etapa da Meta e do Google. A consulta da página filtra is_won/is_lost e não filtra is_archived (page.tsx:145-151), e a gravação aceita etapa arquivada (app/actions/settings/salvarRegrasDeConversaoMeta.ts:80-85). Com isso, 'Usar o recomendado' pode ligar uma etapa que não existe mais no funil."
+          "texto": "PLAUSÍVEL: etapas arquivadas aparecem nas regras por etapa da Meta e do Google. A consulta da página filtra is_won/is_lost e não filtra is_archived (page.tsx:145-151), e a gravação aceita etapa arquivada (app/actions/settings/saveConversionRulesMeta.ts:80-85). Com isso, 'Usar o recomendado' pode ligar uma etapa que não existe mais no funil."
         }
       ],
       "anterior": null,
       "id": "D131",
       "conferencia": "hipotese do revisor; precisa conferir causa e reproduzir",
       "referencias": [
-        "(app/actions/settings/salvarRegrasDeConversaoMeta.ts:80-85",
+        "(app/actions/settings/saveConversionRulesMeta.ts:80-85",
         "(page.tsx:145-151"
       ]
     },
@@ -2472,14 +2472,14 @@
         {
           "origem": "cetico--dados-externos.json",
           "indice": 0,
-          "texto": "O botão 'Testar' aparece para qualquer pessoa da equipe (app/app/integracao-dados/_components/ListaDeConexoes.tsx:211-218, sem a trava canWrite), mas a rota POST /api/v1/external-db/connections/[id]/test exige administrador (route.ts:42). Um atendente ou leitor clica e recebe erro de permissão. O botão deveria ficar escondido para quem não pode usá-lo, como já acontece com o lápis e a lixeira."
+          "texto": "O botão 'Testar' aparece para qualquer pessoa da equipe (app/app/integracao-dados/_components/ConnectionList.tsx:211-218, sem a trava canWrite), mas a rota POST /api/v1/external-db/connections/[id]/test exige administrador (route.ts:42). Um atendente ou leitor clica e recebe erro de permissão. O botão deveria ficar escondido para quem não pode usá-lo, como já acontece com o lápis e a lixeira."
         }
       ],
       "anterior": null,
       "id": "D136",
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
-        "(app/app/integracao-dados/_components/ListaDeConexoes.tsx:211-218,",
+        "(app/app/integracao-dados/_components/ConnectionList.tsx:211-218,",
         "(route.ts:42"
       ]
     },
@@ -2889,7 +2889,7 @@
         {
           "origem": "visual--financeiro.json",
           "indice": 1,
-          "texto": "O formulário 'Todo mês' não se limpa depois de 'Adicionar': onCriar(corpo) é chamado sem limpar(), em app/app/settings/tenant/financeiro/_recorrencias.tsx:~155. Um segundo clique cria a mesma conta fixa duas vezes. O curso hoje contorna isso com um aviso no texto de todo-mes.p3."
+          "texto": "O formulário 'Todo mês' não se limpa depois de 'Adicionar': onCriar(corpo) é chamado sem limpar(), em app/app/settings/tenant/financeiro/_recurrences.tsx:~155. Um segundo clique cria a mesma conta fixa duas vezes. O curso hoje contorna isso com um aviso no texto de todo-mes.p3."
         }
       ],
       "anterior": null,
@@ -3343,7 +3343,7 @@
         {
           "origem": "cetico--meta-de-vendas.json",
           "indice": 2,
-          "texto": "O quadro do Desempenho fica desatualizado por até 30 segundos depois de corrigir a meta: useMetasDoMes tem staleTime 30_000 (hooks/metrics/useMetasDoMes.ts:42-47), o cache é global (app/providers.tsx) e definirMetaMensal não limpa ['metrics','metas'] (só chama revalidatePath, app/actions/settings/definirMetaMensal.ts:149)."
+          "texto": "O quadro do Desempenho fica desatualizado por até 30 segundos depois de corrigir a meta: useMetasDoMes tem staleTime 30_000 (hooks/metrics/useMetasDoMes.ts:42-47), o cache é global (app/providers.tsx) e definirMetaMensal não limpa ['metrics','metas'] (só chama revalidatePath, app/actions/settings/setMonthlyGoal.ts:149)."
         }
       ],
       "anterior": null,
@@ -3352,7 +3352,7 @@
       "referencias": [
         "(app/providers.tsx",
         "(hooks/metrics/useMetasDoMes.ts:42-47",
-        "app/actions/settings/definirMetaMensal.ts:149"
+        "app/actions/settings/setMonthlyGoal.ts:149"
       ]
     },
     {
@@ -3577,19 +3577,19 @@
         {
           "origem": "cetico--app-no-celular.json",
           "indice": 0,
-          "texto": "O cartão push-status-pronto diz 'In-app (toast) e Push (Chrome) já funcionam para as cinco categorias, inclusive com a aba fechada.' (app/app/settings/notifications/_push-neste-endereco.tsx:43-45). Mas a tabela tem SEIS categorias (lib/notifications/prefs.ts:3-10, que inclui call_inbound / 'Ligação recebida'). E '(Chrome)' omite o Safari do iPhone e o Edge, que a tela App no celular ensina a usar. Texto sugerido: 'Email ainda não está disponível. In-app e Push já funcionam para todas as categorias abaixo, inclusive com o site fechado.'"
+          "texto": "O cartão push-status-pronto diz 'In-app (toast) e Push (Chrome) já funcionam para as cinco categorias, inclusive com a aba fechada.' (app/app/settings/notifications/_push-in-this-address.tsx:43-45). Mas a tabela tem SEIS categorias (lib/notifications/prefs.ts:3-10, que inclui call_inbound / 'Ligação recebida'). E '(Chrome)' omite o Safari do iPhone e o Edge, que a tela App no celular ensina a usar. Texto sugerido: 'Email ainda não está disponível. In-app e Push já funcionam para todas as categorias abaixo, inclusive com o site fechado.'"
         },
         {
           "origem": "cetico--notificacoes.json",
           "indice": 1,
-          "texto": "O quadro 'pronto' diz 'Push (Chrome) já funcionam para as cinco categorias, inclusive com a aba fechada' (app/app/settings/notifications/_push-neste-endereco.tsx:43-45), mas a tabela mostra seis tipos, e 'Ligação recebida' não tem envio pelo servidor (push.handler.ts:227-236 não assina evento de chamada). Tem ainda jargão para leigo ('toast', 'Chrome')."
+          "texto": "O quadro 'pronto' diz 'Push (Chrome) já funcionam para as cinco categorias, inclusive com a aba fechada' (app/app/settings/notifications/_push-in-this-address.tsx:43-45), mas a tabela mostra seis tipos, e 'Ligação recebida' não tem envio pelo servidor (push.handler.ts:227-236 não assina evento de chamada). Tem ainda jargão para leigo ('toast', 'Chrome')."
         }
       ],
       "anterior": null,
       "id": "D195",
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
-        "(app/app/settings/notifications/_push-neste-endereco.tsx:43-45",
+        "(app/app/settings/notifications/_push-in-this-address.tsx:43-45",
         "(lib/notifications/prefs.ts:3-10,"
       ]
     },
@@ -3810,14 +3810,14 @@
         {
           "origem": "cetico--perfil.json",
           "indice": 3,
-          "texto": "Plausível, não provado: salvar o Perfil chama só revalidatePath('/app/settings/profile') (app/actions/settings/updateProfile.ts:82). O menu do usuário e o IdiomaProvider vêm do layout de /app (hooks/auth/AuthProvider.tsx:28-36; app/app/layout.tsx:284), e a ação irmã trocarIdioma precisou de revalidatePath('/app','layout') mais um reload, com essa necessidade medida (app/actions/settings/trocarIdioma.ts:59; components/shell/SeletorDeIdioma.tsx:58-78). O nome, a foto e o idioma salvos pelo Perfil podem não aparecer no topo e no menu até recarregar a página. Para confirmar: abrir o Perfil, salvar um nome novo e, sem recarregar, abrir o 'Menu do usuário'."
+          "texto": "Plausível, não provado: salvar o Perfil chama só revalidatePath('/app/settings/profile') (app/actions/settings/updateProfile.ts:82). O menu do usuário e o IdiomaProvider vêm do layout de /app (hooks/auth/AuthProvider.tsx:28-36; app/app/layout.tsx:284), e a ação irmã trocarIdioma precisou de revalidatePath('/app','layout') mais um reload, com essa necessidade medida (app/actions/settings/switchLanguage.ts:59; components/shell/SeletorDeIdioma.tsx:58-78). O nome, a foto e o idioma salvos pelo Perfil podem não aparecer no topo e no menu até recarregar a página. Para confirmar: abrir o Perfil, salvar um nome novo e, sem recarregar, abrir o 'Menu do usuário'."
         }
       ],
       "anterior": null,
       "id": "D208",
       "conferencia": "hipotese do revisor; precisa conferir causa e reproduzir",
       "referencias": [
-        "(app/actions/settings/trocarIdioma.ts:59",
+        "(app/actions/settings/switchLanguage.ts:59",
         "(app/actions/settings/updateProfile.ts:82",
         "(hooks/auth/AuthProvider.tsx:28-36",
         "app/app/layout.tsx:284",
@@ -4272,7 +4272,7 @@
         {
           "origem": "cetico--tags.json",
           "indice": 1,
-          "texto": "O aviso de excluir (app/app/settings/tags/_painel.tsx:395) diz 'o agente vai recriar a etiqueta no próximo atendimento'. Isso é falso para regra desligada e para regra que dispara por evento (ex.: lead.created). As regras contadas são automações (Webhooks › Automações), não 'agente', e o aviso não diz onde mudar a regra."
+          "texto": "O aviso de excluir (app/app/settings/tags/_dashboard.tsx:395) diz 'o agente vai recriar a etiqueta no próximo atendimento'. Isso é falso para regra desligada e para regra que dispara por evento (ex.: lead.created). As regras contadas são automações (Webhooks › Automações), não 'agente', e o aviso não diz onde mudar a regra."
         }
       ],
       "anterior": null,
@@ -4289,14 +4289,14 @@
         {
           "origem": "cetico--tags.json",
           "indice": 2,
-          "texto": "Seletor de cor da etiqueta: o title de cada bolinha é o código hex, por exemplo '#cf3716' (app/app/settings/tags/_painel.tsx:441). O nome legível ('Vermelho') existe só no aria-label (linha 440). Quem passa o mouse vê um código técnico em vez do nome da cor. Correção: title={t(NOME_DO_TOM[tom] ?? tom)}."
+          "texto": "Seletor de cor da etiqueta: o title de cada bolinha é o código hex, por exemplo '#cf3716' (app/app/settings/tags/_dashboard.tsx:441). O nome legível ('Vermelho') existe só no aria-label (linha 440). Quem passa o mouse vê um código técnico em vez do nome da cor. Correção: title={t(NOME_DO_TOM[tom] ?? tom)}."
         }
       ],
       "anterior": null,
       "id": "D235",
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
-        "(app/app/settings/tags/_painel.tsx:441"
+        "(app/app/settings/tags/_dashboard.tsx:441"
       ]
     },
     {

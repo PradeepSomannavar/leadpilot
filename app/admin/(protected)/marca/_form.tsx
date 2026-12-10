@@ -18,7 +18,7 @@ import { resolveLayeredBranding } from "@/lib/branding/resolve";
 import { seedEnvelope } from "@/lib/branding/schema";
 import { platformBrandingSchema, type PlatformBrandingInput } from "@/lib/schemas/settings";
 
-import { BrandingState } from "./_estado";
+import { BrandingState } from "./_state";
 import { brandingNotices, type DistanceToRequestedColor } from "@/lib/branding/linguagem";
 import { ShadeStrip, type LegendItem } from "@/components/branding/TiraDeTons";
 import { useT } from "@/hooks/i18n/useT";

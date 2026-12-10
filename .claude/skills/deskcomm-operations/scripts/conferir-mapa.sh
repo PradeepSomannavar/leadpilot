@@ -75,7 +75,7 @@ for linha in $ENTRADAS; do
   if ! grep -q -F "\`$href\`" "$MAPA"; then
     FALTAS=$((FALTAS + 1))
     if [ "$MODO_CI" -eq 1 ]; then
-      SAIDA="$SAIDA::warning file=.agents/skills/deskcomm-operations/references/mapa-da-interface.md::tela fora do mapa da skill de operação: $tela ($href)
+      SAIDA="$SAIDA::warning file=.agents/skills/deskcomm-operations/references/interface-map.md::tela fora do mapa da skill de operação: $tela ($href)
 "
     else
       SAIDA="${SAIDA}⚠ tela fora do mapa da skill de operação: $tela ($href)
@@ -90,7 +90,7 @@ for linha in $ENTRADAS; do
       *)
         FALTAS=$((FALTAS + 1))
         if [ "$MODO_CI" -eq 1 ]; then
-          SAIDA="$SAIDA::warning file=.agents/skills/deskcomm-operations/references/mapa-da-interface.md::tela renomeada no menu e não no mapa da skill de operação: $tela ($href)
+          SAIDA="$SAIDA::warning file=.agents/skills/deskcomm-operations/references/interface-map.md::tela renomeada no menu e não no mapa da skill de operação: $tela ($href)
 "
         else
           SAIDA="${SAIDA}⚠ tela renomeada no menu e não no mapa da skill de operação: $tela ($href)
@@ -107,7 +107,7 @@ if [ "$FALTAS" -eq 0 ]; then
 else
   printf '%s' "$SAIDA"
   echo "mapa da skill: $TOTAL telas no menu, $FALTAS fora do mapa ou com nome antigo"
-  echo "→ acrescente a tela em .agents/skills/deskcomm-operations/references/mapa-da-interface.md (e, se o fragmento descreve uma funcionalidade nova, em references/features/<área>.md); depois rode pnpm skills:sync"
+  echo "→ acrescente a tela em .agents/skills/deskcomm-operations/references/interface-map.md (e, se o fragmento descreve uma funcionalidade nova, em references/features/<área>.md); depois rode pnpm skills:sync"
 fi
 
 if [ "$ESTRITO" -eq 1 ] && [ "$FALTAS" -gt 0 ]; then

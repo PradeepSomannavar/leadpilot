@@ -2,8 +2,8 @@
 
 import { useState, useTransition } from "react";
 
-import { updateBehavior } from "@/app/actions/settings/updateComportamento";
-import { updateInstallationModule } from "@/app/actions/settings/updateModuloDaInstalacao";
+import { updateBehavior } from "@/app/actions/settings/updateBehavior";
+import { updateInstallationModule } from "@/app/actions/settings/updateInstallationModule";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import {

@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { setCausalLeadSubmitted } from "@/app/actions/settings/definirLeadSubmittedCausal";
+import { setCausalLeadSubmitted } from "@/app/actions/settings/setLeadSubmittedCausal";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";

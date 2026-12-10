@@ -119,7 +119,7 @@ package without explaining why, see [`references/erros-do-pacote.md`](references
 ## Step 4 — validate before submitting
 
 ```bash
-bash .agents/skills/deskcomm-extension/scripts/validar-pacote.sh caminho/do/pacote.json
+bash .agents/skills/deskcomm-extension/scripts/validate-package.sh caminho/do/pacote.json
 ```
 
 Runs the host's `parseManifest()` and `checkCompatibility()` — not a copy of the rules — and, if

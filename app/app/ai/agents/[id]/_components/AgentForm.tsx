@@ -30,7 +30,7 @@ import { ModelPicker, useModelMeta } from "./ModelPicker";
 import { INSTALLATION_KEY, CredentialPicker, STATUS_LABEL, findCredential } from "./CredentialPicker";
 import { channelStateLabel } from "@/lib/channels/estado";
 import { decideTestModeNotice } from "@/lib/ai/eligibility/aviso-do-modo-de-teste";
-import { TestModeNotice } from "./AvisoDoModoDeTeste";
+import { TestModeNotice } from "./TestModeNotice";
 import { publicationBlock } from "@/lib/ai/agents/bloqueio-de-publicacao";
 import { sameDraft } from "@/lib/ai/agents/mesmo-rascunho";
 import {
@@ -42,24 +42,24 @@ import { ToolPicker, useToolCatalog } from "./ToolPicker";
 import { ArrivalScroll, type ScrollArrival } from "@/lib/ui/rolagem-de-chegada";
 import { TriggerEditor, type TriggerValue } from "./TriggerEditor";
 import { HandoffKeywordsInput } from "./HandoffKeywordsInput";
-import { SentimentThreshold } from "./LimiarDeSentimento";
-import { AgentVoice } from "./VozDoAgente";
+import { SentimentThreshold } from "./SentimentThreshold";
+import { AgentVoice } from "./AgentVoice";
 import { FollowupFlowPicker } from "./FollowupFlowPicker";
 import {
   FollowupWindowEditor,
   type FollowupWindowValue,
 } from "./FollowupWindowEditor";
-import { OperatorPanel } from "./PainelDoOperador";
-import { SecurityPanel } from "./PainelDeSeguranca";
-import { AgentKnowledgeBases, type CollectionMaterial } from "./BasesDoAgente";
-import { AgentSkills } from "./SkillsDoAgente";
+import { OperatorPanel } from "./OperatorDashboard";
+import { SecurityPanel } from "./SecurityDashboard";
+import { AgentKnowledgeBases, type CollectionMaterial } from "./BasesAgent";
+import { AgentSkills } from "./SkillsAgent";
 import type { AvailableSkill } from "@/lib/ai/skills/skills-do-agente";
-import { AgentPipelines, type CoverageByPipeline } from "./FunisDoAgente";
+import { AgentPipelines, type CoverageByPipeline } from "./PipelinesAgent";
 import { PublishConfirmDialog } from "./PublishConfirmDialog";
-import { MobileCommands } from "./ComandosDoCelular";
-import { NoticeText } from "./FraseDoAviso";
-import { ExternalServerInCustomerService } from "./ServidorExternoNoAtendimento";
-import { AgentMcpServers } from "./ServidoresMcpDoAgente";
+import { MobileCommands } from "./MobileCommands";
+import { NoticeText } from "./NoticePhrase";
+import { ExternalServerInCustomerService } from "./ExternalServerInCustomerService";
+import { AgentMcpServers } from "./AgentMcpServers";
 import {
   saveAgentDraftAction,
   publishAgentAction,

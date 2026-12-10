@@ -4699,7 +4699,7 @@ QUEBRADOS: []
 - docs/doctrine/living-system.md — AUDITED WITH NO FINDINGS: '10 gates before-send' matches BEFORE_SEND_GATES (10 entries).
 - docs/white-label.md — AUDITED WITHOUT FINDING: /admin/marca, /app/settings/marca, X-Deskcomm-Signature and 'the budget alarm does not have a cron' match.
 - docs/SETUP.md, docs/runbooks/waha-hostgator.md, docs/runbooks/ai-credentials-rotation.md, VISION.md, docs/business-rules/, docs/doctrine/restricao-de-canal.md, docs/doctrine/separacao-fala-e-operacao.md — scanned by path existence and by count; zero dead path, zero count. The rotation runbook cites `scripts/rotate-ai-cred-aes-key.ts` but STATES that it doesn't exist — honestly, it's not found.
-- Outside the literal scope of the brief (not root or docs/) but not covered and state asserted: .claude/agents/triagem-medidor.md, .claude/skills/sistema-vivo/SKILL.md, hostgator-setup-kit/README.md, hostgator-setup-kit/CLAUDE.md, plan/progress.md, tasks/todo.md.
+- Outside the literal scope of the brief (not root or docs/) but not covered and state asserted: .claude/agents/triage-medidor.md, .claude/skills/sistema-vivo/SKILL.md, hostgator-setup-kit/README.md, hostgator-setup-kit/CLAUDE.md, plan/progress.md, tasks/todo.md.
 - ARE NOT FOUND, and it is deliberate: docs/specs/* and docs/stories/epics/* cite 324 non-existent paths (measured). They are plans — they state the future, not the state. Deleting them was my decision, not omission.
 
 # Findings in these documents (19)
@@ -4732,7 +4732,7 @@ grep -n 'mfa_required' scripts/bootstrap-owner.ts; grep -rn 'exigeCadastroDeMfa'
 scripts/bootstrap-owner.ts:215:    mfa_required: false,
   (comentario na linha 201: "`mfa_required: false` EXPLICITO, contra o default `true` da coluna")
 lib/auth/politica-mfa.ts:67:export function exigeCadastroDeMfa(p) -> if (p.isPlatformAdmin && p.plataformaExige === true) return true; if (p.role === "admin" && p.empresaExige) return true; return false;
-app/actions/auth/politicaDeMfa.ts:120 e lib/auth/server.ts:205  (os dois call sites reais)
+app/actions/auth/mfaPolicy.ts:120 e lib/auth/server.ts:205  (os dois call sites reais)
 ```
 
 **Suggestion:** install.sh calls bootstrap-owner.ts, which writes explicit `mfa_required: false`, and the gate now READS this column. The owner of a new installation does NOT receive the blocker. This is the P0 first impression guide: the lay buyer is instructed to download an authenticator and wait for a QR that never appears — and when it doesn't appear, he concludes that the installation failed. Rewrite as an optional step by pointing to Settings › Security.

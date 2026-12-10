@@ -53,7 +53,7 @@
     {
       "id": "acoes",
       "lane": "tela",
-      "label": "app/actions/agents/servidoresMcpDoAgente.ts",
+      "label": "app/actions/agents/agentMcpServers.ts",
       "sublabel": "admin · organização da sessão · auditoria agent.mcp_servidor_*",
       "type": "api",
       "dot": "green"

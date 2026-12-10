@@ -373,7 +373,7 @@ instead of recording in clear.
 
 ### 3.3 The STATE block — invariant 6 of the Living System
 
-`app/admin/(protected)/marca/_estado.tsx:3-25` defines what a screen
+`app/admin/(protected)/marca/_state.tsx:3-25` defines what a screen
 configuration must show in addition to the fields:
 
 - **where each field came from** (`.env` or the screen — via `seeded_from_env`);

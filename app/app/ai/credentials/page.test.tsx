@@ -33,7 +33,7 @@ vi.mock("@/lib/ai/credentials/login-codex", () => ({ readCodexLogin: async () =>
 vi.mock("@/lib/ai/credentials/host-siwc", () => ({ readOrCreateSiwcHostId: async () => "host-1" }));
 vi.mock("@/lib/calendar/google/estado", () => ({ issueState: () => "estado-assinado" }));
 vi.mock("./_components/CredentialsList", () => ({ CredentialsList: () => null }));
-vi.mock("./_components/PainelDeLoginCodex", () => ({
+vi.mock("./_components/LoginCodexDashboard", () => ({
   CodexLoginPanel: () => <div data-testid="painel-login-codex" />,
 }));
 

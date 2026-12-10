@@ -107,7 +107,7 @@ function customerFalse() {
   };
 }
 
-import { deleteOrganizationOperationalDataAction } from "@/app/actions/settings/apagarDadosOperacionaisDaOrganizacao";
+import { deleteOrganizationOperationalDataAction } from "@/app/actions/settings/deleteOrganizationOperationalData";
 
 beforeEach(() => {
   deletions.length = 0;

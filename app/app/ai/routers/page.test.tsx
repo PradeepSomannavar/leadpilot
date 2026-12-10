@@ -17,7 +17,7 @@ vi.mock("next/navigation", () => ({ redirect: vi.fn(), notFound: vi.fn() }));
 vi.mock("./_client", () => ({ RoutersClient: () => null }));
 
 import RoutersPage from "./page";
-import { readRoutersState, numberLabel } from "./estado-dos-numeros";
+import { readRoutersState, numberLabel } from "./numbers-state";
 import type { SelectableChannel } from "@/lib/channels/selectable";
 import type { RouterListItem } from "@/hooks/ai/useRouters";
 

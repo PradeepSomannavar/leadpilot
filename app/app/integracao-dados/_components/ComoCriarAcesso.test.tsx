@@ -5,7 +5,7 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
 
 import { SQL_MYSQL_CREATE_AND_GRANT_VIEW, SQL_MYSQL_CREATE_USER } from "@/lib/external-db/guia-de-acesso";
 
-import { HowToCreateAccess } from "./ComoCriarAcesso";
+import { HowToCreateAccess } from "./HowToCreateAccess";
 
 describe("ComoCriarAcesso", () => {
   it("MySQL shows the guide with both command blocks", () => {

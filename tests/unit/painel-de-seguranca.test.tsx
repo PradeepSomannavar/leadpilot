@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-import { SecurityPanel } from "@/app/app/ai/agents/[id]/_components/PainelDeSeguranca";
+import { SecurityPanel } from "@/app/app/ai/agents/[id]/_components/SecurityDashboard";
 import {
   OUTPUT_CHECKS,
   INPUT_CHECK,

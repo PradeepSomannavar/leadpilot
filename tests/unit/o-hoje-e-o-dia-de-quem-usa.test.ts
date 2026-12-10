@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { today as hojeDoLancamento } from "@/app/app/faturamento/_lancamentos";
+import { today as hojeDoLancamento } from "@/app/app/faturamento/_entries";
 import {
   today as hojeDoPeriodo,
   firstOfMonth,

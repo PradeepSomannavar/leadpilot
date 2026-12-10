@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { AgentPipelines } from "@/app/app/ai/agents/[id]/_components/FunisDoAgente";
+import { AgentPipelines } from "@/app/app/ai/agents/[id]/_components/PipelinesAgent";
 import type { PipelineResponseItem } from "@/hooks/pipelines/usePipelines";
 import { NAV_DESTINATIONS, NAV_GROUPS } from "@/lib/navigation/registry";
 

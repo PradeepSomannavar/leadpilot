@@ -8,13 +8,13 @@ const deps = vi.hoisted(() => ({
   error: vi.fn(),
 }));
 
-vi.mock("@/app/actions/settings/definirVendaPeloCanal", () => ({
+vi.mock("@/app/actions/settings/setSaleThroughChannel", () => ({
   setSaleByChannel: deps.definir,
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: deps.refresh }) }));
 vi.mock("sonner", () => ({ toast: { success: deps.success, error: deps.error } }));
 
-import { SaleByChannel } from "./_vendaPeloCanal";
+import { SaleByChannel } from "./_saleThroughChannel";
 
 const ROTULO = "Send sales through the conversation channel";
 

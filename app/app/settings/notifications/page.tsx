@@ -6,10 +6,10 @@ import { translate } from "@/lib/i18n/dicionario";
 import { Card } from "@/components/ui/card";
 import { isVapidReady } from "@/lib/notifications/vapid";
 import { NotificationPrefsClient } from "./_client";
-import { PushReadyAtThisAddress } from "./_push-neste-endereco";
-import { TaskReminderPrefs } from "./_tarefas";
-import { NoticeSounds } from "./_sons";
-import { LockScreenContent } from "./_tela-bloqueada";
+import { PushReadyAtThisAddress } from "./_push-in-this-address";
+import { TaskReminderPrefs } from "./_tasks";
+import { NoticeSounds } from "./_sounds";
+import { LockScreenContent } from "./_lock-screen";
 
 export const dynamic = "force-dynamic";
 

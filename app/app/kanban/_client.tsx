@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useActiveOrg } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 
-import { ImportLeads } from "./_components/ImportarLeads";
+import { ImportLeads } from "./_components/ImportLeads";
 import { EmptyPipeline } from "@/components/empty";
 import {
   AlertDialog,

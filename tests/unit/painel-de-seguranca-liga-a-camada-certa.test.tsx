@@ -18,7 +18,7 @@ vi.mock("@/hooks/ai/useGuardrailLayers", () => ({
   useSetGuardrailLayer: () => ({ mutate: write, isPending: false }),
 }));
 
-import { SecurityPanel } from "@/app/app/ai/agents/[id]/_components/PainelDeSeguranca";
+import { SecurityPanel } from "@/app/app/ai/agents/[id]/_components/SecurityDashboard";
 import { INPUT_CHECK, OUTPUT_CHECKS } from "@/lib/ai/guardrails/lista-de-conferencia";
 
 function build() {

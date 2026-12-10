@@ -46,7 +46,7 @@ import {
   reasonGroupLabels,
 } from "@/lib/leads/motivos-de-perda-do-funil";
 import { typeLabel } from "@/lib/schemas/rotulos-do-campo";
-import { ShortcutsEditor } from "./_atalhos-do-card";
+import { ShortcutsEditor } from "./_card-shortcuts";
 import { useActiveOrgCurrency } from "@/hooks/auth/AuthProvider";
 import { DEFAULT_CURRENCY } from "@/lib/money";
 import {
@@ -72,7 +72,7 @@ import { entradaDoInboxDeclarada } from "@/lib/leads/entrada-do-inbox";
 import { ArrivalScroll, type ScrollArrival } from "@/lib/ui/rolagem-de-chegada";
 import { AgentMappingSection, mappingAnchor } from "./_mapping";
 import { StagesSection, stageAnchor } from "./_stages";
-import { LossCategories } from "./_categorias-de-perda";
+import { LossCategories } from "./_loss-categories";
 
 export interface PipelineRow {
   id: string;

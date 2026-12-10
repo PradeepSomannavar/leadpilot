@@ -90,7 +90,7 @@ version"); `bash hostgator-setup-kit/update.sh` is the manual path, with backup 
 | Is everything up in the air? | `bash hostgator-setup-kit/healthcheck.sh` |
 
 The entire catalog (hosting proxy, Cloudflare, WAHA 401, QR, "user already exists", `update.sh`
-refusing, Windows) is in the guide: `.agents/skills/deskcomm-install/references/problemas-e-armadilhas.md`.
+refusing, Windows) is in the guide: `.agents/skills/deskcomm-install/references/issues-and-armadilhas.md`.
 
 ## What you DON'T do
 

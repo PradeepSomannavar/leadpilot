@@ -31,14 +31,14 @@ import { ArrowBendUpLeft } from "@/lib/ui/icons";
 import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import { EXCLUSION_TEXT } from "@/lib/campaigns/tipos";
 
-import { CampaignDetailTemplate } from "../_components/ModeloDaCampanhaNoDetalhe";
+import { CampaignDetailTemplate } from "../_components/CampaignTemplateInDetails";
 import {
   CampaignSpeed,
   minutesToSend,
   broadcastVariables as buildBroadcastVariables,
   variablesBlockingBroadcast,
   type Speed,
-} from "../_components/VelocidadeDaCampanha";
+} from "../_components/CampaignSpeed";
 
 export function CampaignDetail({ id }: { id: string }) {
   const t = useT();

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
-import { CustomerServiceWithoutOrderTickets, type PendingOrder } from "@/app/app/comandas/_pendentes";
+import { CustomerServiceWithoutOrderTickets, type PendingOrder } from "@/app/app/comandas/_pending";
 import { applyFilters } from "@/lib/kanban/filters";
 import type { Lead } from "@/lib/types/leads";
 

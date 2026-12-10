@@ -97,14 +97,14 @@ clonar() { # $1 = destination, $2 = contributor email
 
 echo "1. quem-sou.sh"
 clone="$TMP/c1"; clonar "$clone" "alguem@fork.dev"
-saida="$(cd "$clone" && bash .agents/skills/deskcomm-contribute/scripts/quem-sou.sh)"
+saida="$(cd "$clone" && bash .agents/skills/deskcomm-contribute/scripts/who-sou.sh)"
 assert_contains "$saida" "^contribuidor" "e-mail desconhecido → contribuidor"
 assert_contains "$saida" "alguem@fork.dev" "a saída explica o motivo (o e-mail)"
 cfg "$clone" user.email "rafael@maudibrasil.com.br"
-saida="$(cd "$clone" && bash .agents/skills/deskcomm-contribute/scripts/quem-sou.sh --curto)"
+saida="$(cd "$clone" && bash .agents/skills/deskcomm-contribute/scripts/who-sou.sh --curto)"
 assert_contains "$saida" "^mantenedor$" "e-mail do .mailmap → mantenedor (--curto)"
 cfg "$clone" user.email "119944436+melgarafael@users.noreply.github.com"
-saida="$(cd "$clone" && bash .agents/skills/deskcomm-contribute/scripts/quem-sou.sh)"
+saida="$(cd "$clone" && bash .agents/skills/deskcomm-contribute/scripts/who-sou.sh)"
 assert_contains "$saida" "^mantenedor" "segundo e-mail do .mailmap → mantenedor"
 
 echo "2. check-migration-triple.sh (pre-commit)"
@@ -290,15 +290,15 @@ assert_exit "$code" 0 "push de feature branch passa"
 echo "4. armar-hooks.sh"
 clone="$TMP/c4"; clonar "$clone" "alguem@fork.dev"; cfg "$clone" --unset core.hooksPath
 cd "$clone" || exit 1
-saida="$(bash .agents/skills/deskcomm-contribute/scripts/armar-hooks.sh 2>&1)"; code=$?
+saida="$(bash .agents/skills/deskcomm-contribute/scripts/install-hooks.sh 2>&1)"; code=$?
 assert_exit "$code" 0 "arma sem erro"
 assert_contains "$(git config --get core.hooksPath)" "deskcomm-contribute/scripts/hooks" "core.hooksPath aponta para os hooks do contribuidor"
 cfg "$clone" core.hooksPath loop/hooks
-saida="$(bash .agents/skills/deskcomm-contribute/scripts/armar-hooks.sh 2>&1)"; code=$?
+saida="$(bash .agents/skills/deskcomm-contribute/scripts/install-hooks.sh 2>&1)"; code=$?
 assert_exit "$code" 2 "recusa sobrescrever hooks alheios (loop/hooks do mantenedor)"
 assert_contains "$(git config --get core.hooksPath)" "^loop/hooks$" "core.hooksPath intacto"
 cfg "$clone" core.hooksPath ".agents/skills/deskcomm-contribute/scripts/hooks"
-saida="$(bash .agents/skills/deskcomm-contribute/scripts/armar-hooks.sh --desarmar 2>&1)"
+saida="$(bash .agents/skills/deskcomm-contribute/scripts/install-hooks.sh --desarmar 2>&1)"
 assert_exit "$?" 0 "--desarmar sai com 0"
 if git config --get core.hooksPath >/dev/null; then falha "--desarmar limpa core.hooksPath"; else ok "--desarmar limpa core.hooksPath"; fi
 
@@ -523,15 +523,15 @@ unset -f gh
 
 echo "6. sessao.sh (hook de início de sessão)"
 clone="$TMP/c6"; clonar "$clone" "alguem@fork.dev"; cfg "$clone" --unset core.hooksPath
-saida="$(cd "$clone" && bash .agents/skills/deskcomm-contribute/scripts/hooks/sessao.sh)"; code=$?
+saida="$(cd "$clone" && bash .agents/skills/deskcomm-contribute/scripts/hooks/session.sh)"; code=$?
 assert_exit "$code" 0 "sai com 0"
 assert_contains "$saida" "clone é de um contribuidor" "contribuidor recebe o lembrete"
 assert_contains "$saida" "NÃO armados" "diz que os hooks não estão armados"
 cfg "$clone" core.hooksPath ".agents/skills/deskcomm-contribute/scripts/hooks"
-saida="$(cd "$clone" && bash .agents/skills/deskcomm-contribute/scripts/hooks/sessao.sh)"
+saida="$(cd "$clone" && bash .agents/skills/deskcomm-contribute/scripts/hooks/session.sh)"
 assert_contains "$saida" "contribuidor armados" "com hooks armados, diz que estão"
 cfg "$clone" user.email "rafael@maudibrasil.com.br"
-saida="$(cd "$clone" && bash .agents/skills/deskcomm-contribute/scripts/hooks/sessao.sh)"; code=$?
+saida="$(cd "$clone" && bash .agents/skills/deskcomm-contribute/scripts/hooks/session.sh)"; code=$?
 assert_exit "$code" 0 "mantenedor: sai com 0"
 if [ -z "$saida" ]; then ok "mantenedor: silêncio total"; else falha "mantenedor: silêncio total" "saída: $saida"; fi
 

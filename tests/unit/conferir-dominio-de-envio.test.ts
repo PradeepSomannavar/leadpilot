@@ -21,7 +21,7 @@ vi.mock("@/lib/auth/server", () => ({
 vi.mock("@/lib/auth/pode-administrar-empresa", () => ({ canManageCompany: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: vi.fn() }));
 vi.mock("@/lib/logger", () => ({ logger: { error: loggerError } }));
-import { checkSendingDomain } from "@/app/actions/settings/conferirDominioDeEnvio";
+import { checkSendingDomain } from "@/app/actions/settings/verifySendingDomain";
 import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
 import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { supportWriteError } from "@/lib/impersonate/support";

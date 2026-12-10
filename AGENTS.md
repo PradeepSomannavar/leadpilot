@@ -560,7 +560,7 @@ casar, mesmo que a pessoa não saiba que ele existe. Fora de um clone (ou num cl
 | desempenho, conversão, custo de IA, funil, relatório | `deskcomm-metrics` |
 | atualizar aulas, traduções e capturas do curso com as mudanças do produto | `deskcomm-course` |
 | o agente responde errado, passa tudo para humano, não usa a agenda; melhorar o prompt | `deskcomm-prompt` |
-| contribuir: corrigir bug, abrir ou atualizar PR, migration, conflito com a `main` | `deskcomm-contribute` — que fica quieto quando `bash .agents/skills/deskcomm-contribute/scripts/quem-sou.sh` responde `mantenedor` |
+| contribuir: corrigir bug, abrir ou atualizar PR, migration, conflito com a `main` | `deskcomm-contribute` — que fica quieto quando `bash .agents/skills/deskcomm-contribute/scripts/who-sou.sh` responde `mantenedor` |
 | escrever ou revisar código aqui | `deskcomm-doctrine` (as três regras que mais custam) e `living-system` (o gate de arquitetura) |
 
 Os guias têm vitrine pública em [deskcomm.com.br/guias](https://www.deskcomm.com.br/guias) (pt-BR,

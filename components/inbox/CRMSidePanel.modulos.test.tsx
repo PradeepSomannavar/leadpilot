@@ -89,7 +89,7 @@ vi.mock("@hello-pangea/dnd", () => ({
     children({ innerRef: () => {}, draggableProps: {}, dragHandleProps: {} }, { isDragging: false }),
 }));
 
-vi.mock("@/app/actions/inbox/modulosDaLateral", () => ({
+vi.mock("@/app/actions/inbox/sidebarModules", () => ({
   saveSidebarModules: (...args: unknown[]) => h.salvar(...args),
 }));
 

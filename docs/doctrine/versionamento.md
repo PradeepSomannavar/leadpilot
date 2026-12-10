@@ -183,7 +183,7 @@ It usually brings a new screen or button. Therefore, when a PR brings a fragment
 touch the menu), the pre-flight and CI check if the entire `catalogo.ts` screen is on
 skill map and NOTIFY (never disapprove). The fix is to add the screen to
 `references/mapa-da-interface.md` and run `pnpm skills:sync`. Command:
-`bash .agents/skills/deskcomm-operations/scripts/conferir-mapa.sh`.
+`bash .agents/skills/deskcomm-operations/scripts/check-map.sh`.
 
 Three properties, and each resolves a measured defect:
 

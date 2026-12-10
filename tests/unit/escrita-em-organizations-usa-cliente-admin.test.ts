@@ -112,7 +112,7 @@ describe("all writing to `organizations` goes through the admin client", () => {
   });
 
   it("CONTROL: The identifier resolver recognizes the current standard", () => {
-    const gemeo = FILES.find((a) => relativePath(a) === "app/actions/auth/politicaDeMfa.ts");
+    const gemeo = FILES.find((a) => relativePath(a) === "app/actions/auth/mfaPolicy.ts");
     expect(gemeo, "o gêmeo que escreve o MESMO jsonb sumiu — a sonda perdeu a referência").toBeDefined();
     expect(writesInOrganizations(gemeo as string)).toEqual([]);
   });

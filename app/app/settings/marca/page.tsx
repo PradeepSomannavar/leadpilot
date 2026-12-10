@@ -18,7 +18,7 @@ import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
 
 import { OrganizationBrandingForm } from "./_form";
-import { SendingDomain } from "./_dominio-de-envio";
+import { SendingDomain } from "./_sending-domain";
 
 export const metadata = { title: "Branding" };
 export const dynamic = "force-dynamic";

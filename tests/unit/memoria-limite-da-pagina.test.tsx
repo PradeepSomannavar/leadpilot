@@ -24,7 +24,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.f
 vi.mock("@/lib/api/client", () => ({
   apiClient: { get: vi.fn(() => new Promise(() => {})), post: vi.fn(), patch: vi.fn() },
 }));
-vi.mock("@/app/actions/settings/definirLimiteDoPesoDaMemoria", () => ({
+vi.mock("@/app/actions/settings/setLimitOfMemoryWeight", () => ({
   setMemoryWeightLimit: setValue,
 }));
 vi.mock("@/hooks/auth/AuthProvider", async (orig) => ({

@@ -9,7 +9,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import { formatCents, parseCurrencyToCents } from "@/lib/money";
 
-import { CustomerServiceWithoutOrderTickets, type PendingOrder } from "./_pendentes";
+import { CustomerServiceWithoutOrderTickets, type PendingOrder } from "./_pending";
 
 type Item = {
   id: string;

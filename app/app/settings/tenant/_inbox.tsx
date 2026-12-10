@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
-import { updateLockUntilTakeover } from "@/app/actions/settings/atualizarInterfaceDaEmpresa";
+import { updateLockUntilTakeover } from "@/app/actions/settings/updateCompanyInterface";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";

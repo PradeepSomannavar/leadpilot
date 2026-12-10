@@ -1,10 +1,10 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/app/actions/settings/definirServidorMcpExterno", () => ({
+vi.mock("@/app/actions/settings/setServerExternalMcp", () => ({
   setExternalMcpServer: vi.fn(),
 }));
-vi.mock("@/app/actions/settings/listarFerramentasMcpExternas", () => ({
+vi.mock("@/app/actions/settings/listToolsExternalMcp", () => ({
   listExternalMcpTools: vi.fn(),
 }));
 // O dicionário de verdade fica de fora: o que se mede é o literal da tela, e a
@@ -12,11 +12,11 @@ vi.mock("@/app/actions/settings/listarFerramentasMcpExternas", () => ({
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
 vi.mock("@/lib/auth/ir-ao-desafio-de-mfa", () => ({ goToMfaChallenge: vi.fn() }));
 
-import { setExternalMcpServer } from "@/app/actions/settings/definirServidorMcpExterno";
-import { listExternalMcpTools } from "@/app/actions/settings/listarFerramentasMcpExternas";
+import { setExternalMcpServer } from "@/app/actions/settings/setServerExternalMcp";
+import { listExternalMcpTools } from "@/app/actions/settings/listToolsExternalMcp";
 import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
 
-import { ExternalMcpServerRegistration } from "./CadastroDoServidorMcpExterno";
+import { ExternalMcpServerRegistration } from "./ServerMcpExternalRegistration";
 
 const ENDERECO = "https://erp.loja/mcp";
 const CHAVE = "segredo-do-erp-abcd";

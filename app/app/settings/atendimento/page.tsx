@@ -10,14 +10,14 @@ import { loadChannelRoutingSettings } from "@/lib/routing/channel-policies";
 import { signatureConfig } from "@/lib/messaging/assinatura";
 import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { customerRules, isPhoneForEmptyRecordEnabled, isProvidedNameEnabled, isDuplicateDetectionByNameEnabled } from "@/lib/schemas/settings";
-import { SignatureForm } from "./_assinatura-form";
-import { CustomerFromSale } from "./_clientePelaVenda";
+import { SignatureForm } from "./_subscription-form";
+import { CustomerFromSale } from "./_customerFromSale";
 import { ChannelRoutingForm } from "./_channels-form";
 import { CustomerServiceForm } from "./_form";
-import { EmptyRecordPhone } from "./_telefoneDeFichaVazia";
-import { ProvidedName } from "./_nomeInformado";
-import { DuplicatesByName } from "./_duplicadosPorNome";
-import { SatisfactionSurvey } from "./_pesquisaDeSatisfacao";
+import { EmptyRecordPhone } from "./_emptyRecordPhone";
+import { ProvidedName } from "./_providedName";
+import { DuplicatesByName } from "./_duplicatesByName";
+import { SatisfactionSurvey } from "./_satisfactionSearch";
 import {
   closeExpiredRequests,
   readSatisfactionOption,

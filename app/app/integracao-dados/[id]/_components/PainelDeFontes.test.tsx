@@ -36,7 +36,7 @@ vi.mock("@/hooks/external-db/useCatalogoCompleto", () => ({
   useFullCatalog: useCatalogoCompletoMock,
 }));
 
-import { SourcesPanel } from "./PainelDeFontes";
+import { SourcesPanel } from "./SourcesDashboard";
 
 function tabela(nome: string, colunas: string[], tipo: "tabela" | "view" = "tabela") {
   return {

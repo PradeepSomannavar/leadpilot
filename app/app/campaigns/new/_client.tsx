@@ -23,13 +23,13 @@ import {
   CampaignTemplate,
   incompleteVariables,
   type TemplateChoice,
-} from "../_components/ModeloDaCampanha";
+} from "../_components/CampaignTemplate";
 import {
   CampaignSpeed,
   broadcastVariables as buildBroadcastVariables,
   variablesBlockingBroadcast,
   type Speed,
-} from "../_components/VelocidadeDaCampanha";
+} from "../_components/CampaignSpeed";
 
 export function NewCampaign({ emailLigado: emailEnabled = false }: { emailLigado?: boolean }) {
   const t = useT();

@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
-import { body as buildPipelineBody } from "@/app/api/v1/pipelines/_funis";
+import { body as buildPipelineBody } from "@/app/api/v1/pipelines/_pipelines";
 import { DELETE, PATCH } from "@/app/api/v1/pipelines/[id]/route";
 import { ORG_ID, PIPE, authOk, pipelineRow, makeDb } from "@/tests/helpers/stages-db-double";
 

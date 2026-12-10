@@ -28,7 +28,7 @@ vi.mock("@/hooks/pipelines/usePipelines", () => ({
   useEditPipeline: () => ({ isPending: false, mutate: mocks.editar }),
   useArchivePipeline: () => ({ isPending: false, mutate: mocks.arquivar }),
 }));
-vi.mock("@/app/app/kanban/_components/ImportarLeads", () => ({ ImportLeads: () => null }));
+vi.mock("@/app/app/kanban/_components/ImportLeads", () => ({ ImportLeads: () => null }));
 
 const ARCHIVED: PipelineListItem = {
   id: "funil-velho",

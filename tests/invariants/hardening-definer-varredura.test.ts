@@ -159,7 +159,7 @@ const AUTHENTICATED_ALLOWED: readonly Exception[] = [
   {
     fn: "fn_definir_colegas_podem_mexer_na_agenda(uuid,boolean)",
     razao:
-      "app/actions/settings/definirAgendaDosColegas.ts chama por rpc com o " +
+      "app/actions/settings/setColleagueCalendars.ts chama por rpc com o " +
       "createClient da SESSÃO, e a própria função reconfere auth.uid(), " +
       "manager, suporte de escrita e MFA comprovado antes de gravar. " +
       "tests/invariants/agenda-presenca-acl.test.ts prova manager da própria " +
@@ -169,7 +169,7 @@ const AUTHENTICATED_ALLOWED: readonly Exception[] = [
   {
     fn: "fn_definir_google_meet_acesso_aberto(uuid,boolean)",
     razao:
-      "app/actions/settings/definirMeetAberto.ts chama por rpc com o " +
+      "app/actions/settings/setOpenMeet.ts chama por rpc com o " +
       "createClient da SESSÃO, e a própria função reconfere auth.uid(), " +
       "manager, suporte de escrita e MFA comprovado antes de gravar — a " +
       "mesma guarda da irmã fn_definir_colegas_podem_mexer_na_agenda acima. " +
@@ -180,7 +180,7 @@ const AUTHENTICATED_ALLOWED: readonly Exception[] = [
   {
     fn: "fn_definir_cliente_pela_agenda(uuid,boolean)",
     razao:
-      "app/actions/settings/definirClientePelaAgenda.ts chama com createClient da sessão; " +
+      "app/actions/settings/setCustomerFromAppointment.ts chama com createClient da sessão; " +
       "auth.uid() exige admin da própria organização, suporte de escrita e MFA comprovado " +
       "antes de gravar settings.crm e classificar o histórico. " +
       "tests/invariants/cliente-nasce-do-agendamento.test.ts prova admin próprio, negação de " +

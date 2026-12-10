@@ -1,8 +1,8 @@
-// app/app/proposals/[id]/_components/DocumentoCanvas.test.tsx
+// app/app/proposals/[id]/_components/DocumentCanvas.test.tsx
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { DocumentCanvas } from "./DocumentoCanvas";
+import { DocumentCanvas } from "./DocumentCanvas";
 
 const get = vi.hoisted(() => vi.fn());
 const patch = vi.hoisted(() => vi.fn());

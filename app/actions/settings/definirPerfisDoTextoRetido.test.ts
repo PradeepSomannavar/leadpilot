@@ -18,7 +18,7 @@ vi.mock("@/lib/auth/server", () => ({
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: () => null }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.createAdminClient }));
 
-import { setRetainedTextProfiles } from "./definirPerfisDoTextoRetido";
+import { setRetainedTextProfiles } from "./setWithheldTextProfiles";
 
 const USER = { id: "00000000-0000-4000-8000-000000000001", support: null };
 const SESSION_ORG = "11111111-1111-4111-8111-111111111111";

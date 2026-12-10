@@ -42,7 +42,7 @@ vi.mock("@/lib/ai/credentials/guardar", () => ({
   saveCredential: vi.fn(async () => ({ ok: true, id: "cred-1", last4: "7193" })),
 }));
 
-import { saveAiKey } from "@/app/actions/onboarding/chaveDaIa";
+import { saveAiKey } from "@/app/actions/onboarding/aiKey";
 import { saveCredential } from "@/lib/ai/credentials/guardar";
 
 

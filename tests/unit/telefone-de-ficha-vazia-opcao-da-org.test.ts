@@ -59,7 +59,7 @@ describe("the option has a screen and has a writing path", () => {
   it("the action MERGE the jsonb instead of replacing it", () => {
 
 
-    const action = read("app/actions/settings/definirTelefoneDeFichaVazia.ts");
+    const action = read("app/actions/settings/setEmptyRecordPhone.ts");
     expect(action).toContain("...settings,");
     expect(action).toContain("...crm,");
     expect(action).toContain('"crm.telefone_de_ficha_vazia_alterado"');

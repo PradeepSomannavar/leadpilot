@@ -5,7 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { CadenceList } from "./_components/ListaDeCadencias";
+import { CadenceList } from "./_components/CadenceList";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Sequences" };

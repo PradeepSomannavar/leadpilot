@@ -31,7 +31,7 @@
 --
 -- ═══ POR QUE UMA TABELA, E NÃO `organizations.settings` ═══
 --
--- `app/actions/settings/updateMarcaDaOrganizacao.ts` registra que aquele jsonb
+-- `app/actions/settings/updateOrganizationBranding.ts` registra que aquele jsonb
 -- já tem três escritores com read-modify-write e perda MEDIDA, e diz por
 -- escrito que um quarto escritor com o mesmo padrão seria inaceitável. Uma
 -- linha própria com chave primária não tem esse problema por construção.

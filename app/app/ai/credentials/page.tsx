@@ -33,7 +33,7 @@ import { isModuleEnabled } from "@/lib/installation/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { tagDeIdioma } from "@/lib/i18n/datas";
 import { CredentialsList } from "./_components/CredentialsList";
-import { CodexLoginPanel } from "./_components/PainelDeLoginCodex";
+import { CodexLoginPanel } from "./_components/LoginCodexDashboard";
 
 export const dynamic = "force-dynamic";
 

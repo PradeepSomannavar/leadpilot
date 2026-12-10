@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 
-import { ProvidersPanel } from "./_components/PainelDeProvedores";
+import { ProvidersPanel } from "./_components/ProviderDashboard";
 
 export const dynamic = "force-dynamic";
 

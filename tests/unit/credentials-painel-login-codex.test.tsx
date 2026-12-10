@@ -3,12 +3,12 @@ import { describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { CodexLoginPanel } from "@/app/app/ai/credentials/_components/PainelDeLoginCodex";
+import { CodexLoginPanel } from "@/app/app/ai/credentials/_components/LoginCodexDashboard";
 
 const connect = vi.hoisted(() => vi.fn(async (entry: unknown) => ({ ok: true } as const)));
 const disconnect = vi.hoisted(() => vi.fn(async () => ({ ok: true } as const)));
 
-vi.mock("@/app/actions/settings/conectarLoginCodex", () => ({
+vi.mock("@/app/actions/settings/connectLoginCodex", () => ({
   connectCodexLogin: connect,
   disconnectCodexLoginNow: disconnect,
 }));

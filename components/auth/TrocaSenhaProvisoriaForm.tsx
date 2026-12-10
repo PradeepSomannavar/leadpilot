@@ -9,7 +9,7 @@ import { resetPasswordSchema, type ResetPasswordInput } from "@/lib/auth/schemas
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { changeTemporaryPassword } from "@/app/actions/auth/trocarSenhaProvisoria";
+import { changeTemporaryPassword } from "@/app/actions/auth/changeTemporaryPassword";
 import { NoReplyNotice, useSubmitWithTimeout } from "@/components/auth/teto-da-espera";
 import { Eye, EyeSlash } from "@/lib/ui/icons";
 import { PasswordStrength } from "@/components/auth/PasswordStrength";

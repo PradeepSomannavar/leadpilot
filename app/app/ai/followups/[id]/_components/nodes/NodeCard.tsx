@@ -8,7 +8,7 @@ import type { ValueNames } from "@/lib/followup/vocabulario";
 import { Warning } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 import { useT } from "@/hooks/i18n/useT";
-import { useFlowStages } from "../EtapasDoFluxo";
+import { useFlowStages } from "../FlowStages";
 import type { NodeVisual } from "./nodeVisuals";
 
 /**

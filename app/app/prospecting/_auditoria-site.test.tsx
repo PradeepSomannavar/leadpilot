@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { CandidateAudit, type OutreachPreview } from "./_auditoria-site";
+import { CandidateAudit, type OutreachPreview } from "./_audit-site";
 import type { Prospect } from "@/lib/prospecting/schema";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));

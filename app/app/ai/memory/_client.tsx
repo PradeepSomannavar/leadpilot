@@ -39,7 +39,7 @@ import { activeEntries, renderOrgMemory } from "@/lib/agent-engine/agent/org-mem
 import {
   setMemoryWeightLimit,
   type WeightLimitError,
-} from "@/app/actions/settings/definirLimiteDoPesoDaMemoria";
+} from "@/app/actions/settings/setLimitOfMemoryWeight";
 import {
   MAX_MEMORY_WEIGHT_LIMIT,
   MIN_MEMORY_WEIGHT_LIMIT,

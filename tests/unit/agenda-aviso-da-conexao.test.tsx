@@ -21,7 +21,7 @@ vi.mock("sonner", () => ({ toast: toastFalse }));
 import {
   GoogleConnectionNotice,
   KNOWN_CODES,
-} from "@/app/app/agenda/_components/AvisoDaConexaoGoogle";
+} from "@/app/app/agenda/_components/ConnectionGoogleNotice";
 
 
 beforeEach(() => {

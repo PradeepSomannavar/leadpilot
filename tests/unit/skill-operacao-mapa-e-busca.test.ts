@@ -57,7 +57,7 @@ function rootFalse(citadas: string[], names: Record<string, string> = {}): strin
       .map((h) => `| ${names[h] ?? screens.find((x) => x.href === h)?.label ?? "Tela"} | Caminho \`${h}\` |\n`)
       .join("") +
     "\n";
-  writeFileSync(join(dir, ".agents/skills/deskcomm-operations/references/mapa-da-interface.md"), map);
+  writeFileSync(join(dir, ".agents/skills/deskcomm-operations/references/interface-map.md"), map);
   return dir;
 }
 

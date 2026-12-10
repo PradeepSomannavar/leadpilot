@@ -8,7 +8,7 @@ import { DEFAULT_AI_DECIDE, CHAVE_DAS_AUTOMACOES } from "@/lib/automation/ai-dec
 import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 
-import { AiDecideToggle } from "./_interruptor";
+import { AiDecideToggle } from "./_toggle";
 
 export const dynamic = "force-dynamic";
 

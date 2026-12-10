@@ -2,9 +2,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const vapidReady = vi.hoisted(() => vi.fn<() => boolean>());
-vi.mock("@/app/app/settings/notifications/_sons", () => ({ NoticeSounds: () => null }));
+vi.mock("@/app/app/settings/notifications/_sounds", () => ({ NoticeSounds: () => null }));
 
-vi.mock("@/app/app/settings/notifications/_tela-bloqueada", () => ({ LockScreenContent: () => null }));
+vi.mock("@/app/app/settings/notifications/_lock-screen", () => ({ LockScreenContent: () => null }));
 vi.mock("@/lib/notifications/vapid", () => ({ isVapidReady: vapidReady }));
 vi.mock("@/lib/auth/server", () => ({ requireAuth: vi.fn().mockResolvedValue({}) }));
 vi.mock("@/app/app/settings/notifications/_client", () => ({

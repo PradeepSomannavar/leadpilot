@@ -5,7 +5,7 @@ import { useId, useState, useTransition } from "react";
 import {
   setOpenMeet,
   type OpenMeetError,
-} from "@/app/actions/settings/definirMeetAberto";
+} from "@/app/actions/settings/setOpenMeet";
 import { Switch } from "@/components/ui/switch";
 import { OPEN_MEET_NOTICE } from "@/lib/schemas/settings";
 import { useT } from "@/hooks/i18n/useT";

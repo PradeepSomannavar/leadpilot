@@ -11,7 +11,7 @@ import type { ApiSuccess } from "@/lib/api/wrappers";
 import { formatCents } from "@/lib/money";
 import type { ProposalStatus } from "@/lib/proposals/tipos";
 import { AssistantPanel } from "./_components/AssistantPanel";
-import { DocumentCanvas } from "./_components/DocumentoCanvas";
+import { DocumentCanvas } from "./_components/DocumentCanvas";
 
 interface ProposalItem {
   id?: string;

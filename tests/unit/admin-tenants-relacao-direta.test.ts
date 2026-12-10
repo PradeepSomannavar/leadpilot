@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { listTenants } from "@/app/api/v1/admin/tenants/_lista";
+import { listTenants } from "@/app/api/v1/admin/tenants/_list";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
 function fixture() {

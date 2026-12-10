@@ -9,7 +9,7 @@ import { OPEN_MEET_NOTICE, OpenAccessMeet } from "@/components/calendar/MeetComA
 
 const setValue = vi.hoisted(() => vi.fn());
 
-vi.mock("@/app/actions/settings/definirMeetAberto", () => ({
+vi.mock("@/app/actions/settings/setOpenMeet", () => ({
   setOpenMeet: (...args: unknown[]) => setValue(...args),
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));

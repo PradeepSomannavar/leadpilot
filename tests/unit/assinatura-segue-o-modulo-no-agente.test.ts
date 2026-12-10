@@ -80,7 +80,7 @@ vi.mock("@/lib/ai/points/padrao-da-organizacao", () => ({
 
 import { scopeCode, validateVersionScope } from "@/lib/ai/agents/escopo";
 import { PATCH } from "@/app/api/v1/ai/agents/[id]/versions/[vid]/route";
-import { saveAiKey } from "@/app/actions/onboarding/chaveDaIa";
+import { saveAiKey } from "@/app/actions/onboarding/aiKey";
 
 function patchOfVersion(body: unknown) {
   return PATCH(

@@ -10,7 +10,7 @@ import { readCampaigns, readInsights } from "@/lib/ad-platforms/meta/insights";
 import { buildCampaignTable } from "@/lib/ad-platforms/meta/tabela-de-campanhas";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { failureResponse, noConnectionResponse } from "../_falha";
+import { failureResponse, noConnectionResponse } from "../_failure";
 
 export const dynamic = "force-dynamic";
 

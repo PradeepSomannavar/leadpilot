@@ -1184,7 +1184,7 @@ in a few minutes. The fixture clock is advanced between the two because the
       what to move forward (empty claim) -> case 1 green, cases 2/3 red
     restored -> 2 of 2
 
-**NOT COVERED, declared:** the `.github/workflows/relogio.yml` itself — it is born
+**NOT COVERED, declared:** the `.github/workflows/clock.yml` itself — it is born
 turned off (`RELOGIO_LIGADO`) and the Actions of a fork would exercise it, not
 this job. What has been proven is that **the beat has an effect**; that the scheduler
 GitHub fires at GitHub's time.
@@ -1378,7 +1378,7 @@ server-dependent resources on no screen.
 | **Turn on the module via the screen, the screen tells you the way, the door appears in the CRM HUB ("See everything in CRM"), turns it off and it leaves** | `tests/e2e/recursos-opcionais.spec.ts` | IC (e2e) |
 | Every module line answers "where it appears": either it has a port in the menu, or it declares where it is | `tests/unit/porta-do-modulo-ligado.test.tsx` | unit |
 | Module connected lights up the door even in the "simplified" preset; choose item-by-item from the company continues to send | ditto | unit |
-| Turning on/off revalidates the layout of `/app`, not just `/admin/sistema` | `app/actions/settings/updateModuloDaInstalacao.test.ts` | unit |
+| Turning on/off revalidates the layout of `/app`, not just `/admin/sistema` | `app/actions/settings/updateInstallationModule.test.ts` | unit |
 
 > The column said `PARTE_2` and the spec is at `SPECS_PARTE_6` — partition number
 > ages alone with each rebalancing of `e2e.yml`. Who needs the number

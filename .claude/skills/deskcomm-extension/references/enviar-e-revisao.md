@@ -32,7 +32,7 @@ What is specific to a package:
 
 1. **The package file**, exactly as validated. Do not reformat it after calculating the digest.
 2. **In the PR body**: what the extension does, in two sentences, in the voice of whoever will use it; for which
-   niche; which ports it opens and why; and the output of `.agents/skills/deskcomm-extension/scripts/validar-pacote.sh` (it is your
+   niche; which ports it opens and why; and the output of `.agents/skills/deskcomm-extension/scripts/validate-package.sh` (it is your
    measurement — paste the command and the result, not the conclusion).
 3. **The declared destination** (Definition of Done item 18): "extension", with the reason measured by the
    root question. If any part of your work is core, it goes in a **different** PR.

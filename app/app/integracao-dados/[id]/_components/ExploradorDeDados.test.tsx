@@ -39,7 +39,7 @@ vi.mock("@/hooks/external-db/useDadosExternos", () => ({
   }),
 }));
 
-import { DataExplorer } from "./ExploradorDeDados";
+import { DataExplorer } from "./DataExplorer";
 
 const CHAVE_LARGURAS = "external-db:conn-1:public.pedidos:larguras";
 const CHAVE_ALTURAS = "external-db:conn-1:public.pedidos:alturas";

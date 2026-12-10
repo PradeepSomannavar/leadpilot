@@ -19,7 +19,7 @@ vi.mock("@/lib/installation/config", () => ({
 
 import { INSTALLATION_CATALOG } from "@/lib/installation/catalogo";
 
-import { saveInstallationSettings, resetSettingsToDefaults } from "./salvarConfiguracaoDaInstalacao";
+import { saveInstallationSettings, resetSettingsToDefaults } from "./saveInstallationSettings";
 
 const BILLING_KEYS = INSTALLATION_CATALOG.filter((c) => c.telaDona === "cobranca").map((c) => c.chave);
 

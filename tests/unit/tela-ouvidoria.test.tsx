@@ -25,7 +25,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => bancos.escrita
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit, isServiceRoleConfigured: () => true }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: mocks.moduloLigado }));
-vi.mock("@/app/actions/settings/definir-ouvidoria", () => ({
+vi.mock("@/app/actions/settings/set-ombudsman", () => ({
   setCompanyOmbudsman: mocks.definirOuvidoria,
 }));
 vi.mock("next/navigation", () => ({
@@ -38,8 +38,8 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
 }));
 
-import { listOmbudsmanReports } from "@/app/actions/ombudsman/listar-manifestacoes";
-import { changeReportStatus } from "@/app/actions/ombudsman/mudar-status-manifestacao";
+import { listOmbudsmanReports } from "@/app/actions/ombudsman/list-reports";
+import { changeReportStatus } from "@/app/actions/ombudsman/change-status-report";
 import ManifestacaoPage from "@/app/app/ouvidoria/[id]/page";
 import OmbudsmanPage from "@/app/app/ouvidoria/page";
 import { createClient } from "@/lib/supabase/server";

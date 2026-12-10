@@ -1,7 +1,7 @@
 import { render, screen, cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { GoogleConnectionCard } from "@/app/app/agenda/_components/CartaoDaConexaoGoogle";
+import { GoogleConnectionCard } from "@/app/app/agenda/_components/ConnectionGoogleCard";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 

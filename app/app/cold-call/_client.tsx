@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
-import { ImportLeads } from "@/app/app/kanban/_components/ImportarLeads";
+import { ImportLeads } from "@/app/app/kanban/_components/ImportLeads";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ChatThread } from "@/components/inbox/ChatThread";
@@ -39,7 +39,7 @@ import {
   type CallOutcome,
 } from "@/lib/cold-call/regras";
 import { unlockSounds, playAnswered, playDialing, playEnded, playRejected } from "@/lib/cold-call/sons";
-import { ColdCallGuide, hasSeenGuide } from "./_guia";
+import { ColdCallGuide, hasSeenGuide } from "./_guide";
 import {
   ArrowRight,
   CalendarCheck,

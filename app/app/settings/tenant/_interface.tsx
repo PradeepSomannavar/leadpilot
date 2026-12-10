@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
-import { updateCompanyInterface } from "@/app/actions/settings/atualizarInterfaceDaEmpresa";
+import { updateCompanyInterface } from "@/app/actions/settings/updateCompanyInterface";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { InterfaceEditor } from "@/components/team/InterfaceEditor";

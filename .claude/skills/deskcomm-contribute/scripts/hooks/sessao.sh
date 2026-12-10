@@ -14,7 +14,7 @@ quem="$(bash "$aqui/../quem-sou.sh" --curto 2>/dev/null || echo contribuidor)"
 
 raiz="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 hooks="$(git -C "$raiz" config --get core.hooksPath 2>/dev/null || true)"
-estado_hooks="hooks de git do contribuidor NÃO armados (bash .agents/skills/deskcomm-contribute/scripts/armar-hooks.sh)"
+estado_hooks="hooks de git do contribuidor NÃO armados (bash .agents/skills/deskcomm-contribute/scripts/install-hooks.sh)"
 case "$hooks" in *deskcomm-contribute*) estado_hooks="hooks de git do contribuidor armados" ;; esac
 
 cat <<TXT

@@ -36,7 +36,7 @@ vi.mock("@/lib/extensions/tema-da-plataforma", () => ({
 vi.mock("@/app/admin/(protected)/marca/_form", () => ({
   BrandingForm: () => <form data-testid="formulario-da-marca" />,
 }));
-vi.mock("@/app/admin/(protected)/marca/_css-personalizado", () => ({
+vi.mock("@/app/admin/(protected)/marca/_custom-css", () => ({
   CustomCss: () => <form data-testid="css-personalizado" />,
 }));
 

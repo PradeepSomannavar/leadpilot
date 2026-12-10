@@ -13,8 +13,8 @@ import { isCustomerByCalendarEnabled, isCustomerBySaleEnabled } from "@/lib/sche
 import { AuthProvider } from "@/hooks/auth/AuthProvider";
 import { TagColorsProvider } from "@/components/tags/CoresDasEtiquetas";
 import { AppShell } from "./_components/AppShell";
-import { OrganizationBrandingStyle } from "./_components/EstiloDaMarcaDaOrganizacao";
-import { ExtensionThemeStyle } from "./_components/EstiloDoTemaDaExtensao";
+import { OrganizationBrandingStyle } from "./_components/OrganizationBrandStyle";
+import { ExtensionThemeStyle } from "./_components/ExtensionThemeStyle";
 import { MfaEnrollGate } from "@/components/auth/MfaEnrollGate";
 import { brandingCss, ORGANIZATION_SCOPE } from "@/lib/branding/css";
 import { extensionThemeCss, rawThemeRow, applicableTheme } from "@/lib/extensions/tema";

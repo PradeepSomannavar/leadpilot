@@ -3,8 +3,8 @@ import { useState } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { AgentKnowledgeBases } from "@/app/app/ai/agents/[id]/_components/BasesDoAgente";
-import type { CollectionMaterial } from "@/app/app/ai/agents/[id]/_components/BasesDoAgente";
+import { AgentKnowledgeBases } from "@/app/app/ai/agents/[id]/_components/BasesAgent";
+import type { CollectionMaterial } from "@/app/app/ai/agents/[id]/_components/BasesAgent";
 
 function material(parcial: Partial<CollectionMaterial> & { id: string }): CollectionMaterial {
   return {

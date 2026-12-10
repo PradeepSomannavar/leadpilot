@@ -33,7 +33,7 @@ vi.mock("./_components/ConnectButton", () => ({
   ConnectButton: () => <button>conectar</button>,
   DisconnectButton: () => <button>desconectar</button>,
 }));
-vi.mock("./_components/EstadoDoCatalogo", () => ({
+vi.mock("./_components/CatalogState", () => ({
   CatalogState: () => <div data-testid="estado-catalogo" />,
 }));
 

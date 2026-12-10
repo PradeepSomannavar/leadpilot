@@ -67,7 +67,7 @@ reusing what is already generic instead of inventing new architecture.
 | Layer | Steps (exists) | Funnels (new) |
 |---|---|---|
 | Pure Core Tested | `lib/leads/stage-editing.ts` | `lib/pipelines/pipeline-editing.ts` |
-| Leitura compartilhada | `app/api/v1/pipelines/[id]/stages/_funil.ts` | `app/api/v1/pipelines/_funis.ts` |
+| Leitura compartilhada | `app/api/v1/pipelines/[id]/stages/_funil.ts` | `app/api/v1/pipelines/_pipelines.ts` |
 | Rotas REST manager+ | `.../stages` + `.../stages/[stageId]` | `POST /api/v1/pipelines` · `PATCH`/`DELETE` em `/[id]` |
 | Hooks react-query | `hooks/pipelines/useStages.ts` | `hooks/pipelines/usePipelines.ts` |
 | UI | `_stages.tsx` | `app/app/kanban/_client.tsx` |

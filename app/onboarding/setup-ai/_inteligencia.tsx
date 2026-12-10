@@ -7,7 +7,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { saveAiKey } from "@/app/actions/onboarding/chaveDaIa";
+import { saveAiKey } from "@/app/actions/onboarding/aiKey";
 import { SUBSCRIPTION_PROVIDER, CONVERSATION_PROVIDERS } from "@/lib/ai/points/provedores";
 import { installerExplanation } from "@/lib/installation/explicacao-da-falha";
 

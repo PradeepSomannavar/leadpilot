@@ -8,7 +8,7 @@ const deps = vi.hoisted(() => ({
   error: vi.fn(),
 }));
 
-vi.mock("@/app/actions/settings/definirLeadSubmittedCausal", () => ({
+vi.mock("@/app/actions/settings/setLeadSubmittedCausal", () => ({
   setCausalLeadSubmitted: deps.definir,
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: deps.refresh }) }));

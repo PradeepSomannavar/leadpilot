@@ -28,7 +28,7 @@ vi.mock("@/lib/auth/registration-requests", () => ({
 vi.mock("@/app/actions/settings/updateSignupMode", () => ({
   updateSignupMode: vi.fn(async () => ({ ok: true })),
 }));
-vi.mock("@/app/actions/registration/decide", () => ({
+vi.mock("@/app/actions/registration/decides", () => ({
   decideRegistrationRequest: vi.fn(async () => ({ ok: true })),
 }));
 

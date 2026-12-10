@@ -2,7 +2,7 @@
 import { useTransition } from "react";
 import { toast } from "sonner";
 
-import { changeLanguage } from "@/app/actions/settings/trocarIdioma";
+import { changeLanguage } from "@/app/actions/settings/switchLanguage";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,

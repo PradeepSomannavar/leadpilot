@@ -128,7 +128,7 @@ describe("the raw body archive", () => {
 describe("the route calls the file on both sides", () => {
 
 
-  const ROUTE = readFileSync("app/api/v1/webhooks/_entrada-do-canal.ts", "utf8");
+  const ROUTE = readFileSync("app/api/v1/webhooks/_channel-entry.ts", "utf8");
 
   it("open BEFORE processing", () => {
 

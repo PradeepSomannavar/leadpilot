@@ -28,7 +28,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-import { setMfaRequirement } from "@/app/actions/auth/politicaDeMfa";
+import { setMfaRequirement } from "@/app/actions/auth/mfaPolicy";
 
 beforeEach(() => {
   state.role = "admin";

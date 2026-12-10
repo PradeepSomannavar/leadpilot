@@ -21,7 +21,7 @@ import { useSectors, type Sector } from "@/hooks/team/useSectors";
 import { assigneeFromFilter, type AssigneeFilter } from "@/lib/tasks/filtro-de-responsavel";
 import type { NewTask, TaskStatus, Task } from "@/lib/tasks/tipos";
 
-import { TaskCalendar } from "./CalendarioDeTarefas";
+import { TaskCalendar } from "./TasksCalendar";
 import { TaskForm } from "./FormularioDeTarefa";
 import { TaskList } from "./ListaDeTarefas";
 import { TaskBoard } from "./QuadroDeTarefas";

@@ -27,7 +27,7 @@ vi.mock("@/hooks/ai/useAvisoDeCaso", () => ({
 
 beforeEach(() => saveRegistered.mockClear());
 
-import { WhatsAppNotice } from "@/app/app/ai/cases/avisos/_components/AvisoNoWhatsApp";
+import { WhatsAppNotice } from "@/app/app/ai/cases/avisos/_components/NoticeInWhatsApp";
 
 const CHANNEL_QR = "11111111-1111-4111-8111-111111111111";
 const CHANNEL_OFFICIAL = "22222222-2222-4222-8222-222222222222";

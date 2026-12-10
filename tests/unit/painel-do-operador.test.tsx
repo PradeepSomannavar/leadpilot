@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-import { OperatorPanel } from "@/app/app/ai/agents/[id]/_components/PainelDoOperador";
+import { OperatorPanel } from "@/app/app/ai/agents/[id]/_components/OperatorDashboard";
 import { apiClient } from "@/lib/api/client";
 
 const METRICS_EMPTY = {

@@ -19,7 +19,7 @@ vi.mock("@/hooks/calendar/useAvisoDeAgendamento", () => ({
   useTestAppointmentNotice: () => ({ mutateAsync: vi.fn(), isPending: false, data: undefined }),
 }));
 
-import { AppointmentNotice } from "@/app/app/agenda/avisos/_components/AvisoDeAgendamento";
+import { AppointmentNotice } from "@/app/app/agenda/avisos/_components/AppointmentNotice";
 
 const CONNECTION_OWN = "11111111-1111-4111-8111-111111111111";
 const CONNECTION_OF_CASE = "22222222-2222-4222-8222-222222222222";

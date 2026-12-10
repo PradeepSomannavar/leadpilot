@@ -5,8 +5,8 @@ The file is [`pacote-de-exemplo.json`](./pacote-de-exemplo.json). It is valid: i
 you will run on yours:
 
 ```bash
-bash .agents/skills/deskcomm-extension/scripts/validar-pacote.sh \
-  .agents/skills/deskcomm-extension/references/pacote-de-exemplo.json
+bash .agents/skills/deskcomm-extension/scripts/validate-package.sh \
+  .agents/skills/deskcomm-extension/references/example-package.json
 ```
 
 Copy the file, replace `publisher`, `name`, the texts, and the cards' `id`s, and validate it again.

@@ -63,7 +63,7 @@ describe("decideRegistrationRequest", () => {
 
   it("⭐ approving creates the company with the requested name and closes the request", async () => {
     const { atualizacao: updateSpy } = mockDatabase();
-    const { decideRegistrationRequest } = await import("./decide");
+    const { decideRegistrationRequest } = await import("./decides");
 
     await expect(
       decideRegistrationRequest({ requestId: REQUEST.id, decision: "approve" }),
@@ -84,7 +84,7 @@ describe("decideRegistrationRequest", () => {
 
   it("⭐ the approved company receives the plan selected at sign-up (#2846), not the full metadata", async () => {
     mockDatabase({ metadata: { cobranca_plan_id: "55555555-5555-4555-8555-555555555555", org_name: "Client's name", invite_token: "x" } });
-    const { decideRegistrationRequest } = await import("./decide");
+    const { decideRegistrationRequest } = await import("./decides");
 
     await expect(decideRegistrationRequest({ requestId: REQUEST.id, decision: "approve" })).resolves.toEqual({ ok: true });
     const [user] = vi.mocked(ensureTenantForUser).mock.calls[0]!;
@@ -96,7 +96,7 @@ describe("decideRegistrationRequest", () => {
 
   it("⭐ rejecting does not create a company", async () => {
     const { atualizacao: updateSpy } = mockDatabase();
-    const { decideRegistrationRequest } = await import("./decide");
+    const { decideRegistrationRequest } = await import("./decides");
 
     await expect(
       decideRegistrationRequest({ requestId: REQUEST.id, decision: "reject" }),
@@ -107,7 +107,7 @@ describe("decideRegistrationRequest", () => {
 
   it("⭐ an email the provider has not confirmed does not yield a company, and the server does not confirm it", async () => {
     const { atualizacao: updateSpy } = mockDatabase({ emailConfirmado: false });
-    const { decideRegistrationRequest } = await import("./decide");
+    const { decideRegistrationRequest } = await import("./decides");
 
     await expect(
       decideRegistrationRequest({ requestId: REQUEST.id, decision: "approve" }),
@@ -118,7 +118,7 @@ describe("decideRegistrationRequest", () => {
 
   it("does not decide an already resolved or missing request again", async () => {
     mockDatabase({ pedido: null });
-    const { decideRegistrationRequest } = await import("./decide");
+    const { decideRegistrationRequest } = await import("./decides");
 
     await expect(
       decideRegistrationRequest({ requestId: REQUEST.id, decision: "approve" }),
@@ -132,7 +132,7 @@ describe("decideRegistrationRequest", () => {
     const { readFileSync } = await import("node:fs");
     const { join } = await import("node:path");
     for (const file of [
-      "app/actions/registration/decide.ts",
+      "app/actions/registration/decides.ts",
       "lib/auth/registration-requests.ts",
       "app/actions/auth/recoverOrganization.ts",
       "app/actions/auth/signUp.ts",
@@ -144,7 +144,7 @@ describe("decideRegistrationRequest", () => {
 
   it("rejects a non-UUID ID at Zod validation", async () => {
     mockDatabase();
-    const { decideRegistrationRequest } = await import("./decide");
+    const { decideRegistrationRequest } = await import("./decides");
 
     await expect(
       decideRegistrationRequest({ requestId: "1 or 1=1", decision: "approve" }),

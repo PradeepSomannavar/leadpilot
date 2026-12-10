@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
-import { stepData } from "@/app/actions/onboarding/montarQuadro";
+import { stepData } from "@/app/actions/onboarding/buildBoard";
 import { BoardClient } from "./_client";
 import { translate } from "@/lib/i18n/dicionario";
 

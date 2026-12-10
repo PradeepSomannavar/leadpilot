@@ -318,7 +318,7 @@ describe("guardas de mecanismo", () => {
 
   it("the organization block has its own id and is not raised by React", () => {
     const source = fs.readFileSync(
-      path.join(ROOT, "app/app/_components/EstiloDaMarcaDaOrganizacao.tsx"),
+      path.join(ROOT, "app/app/_components/OrganizationBrandStyle.tsx"),
       "utf8",
     );
     expect(source).toContain('<style id="marca-organizacao"');

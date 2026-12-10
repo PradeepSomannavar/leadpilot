@@ -5,7 +5,7 @@ import { useId, useState, useTransition } from "react";
 import {
   setTeammateCalendars,
   type TeammateCalendarsError,
-} from "@/app/actions/settings/definirAgendaDosColegas";
+} from "@/app/actions/settings/setColleagueCalendars";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/hooks/i18n/useT";
 

@@ -7,7 +7,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: h.refresh }) })
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: h.erro } }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { post: h.post, patch: h.patch } }));
 
-import { InstallationPlans, type DisplayPlan } from "@/app/admin/(protected)/cobranca/_planos";
+import { InstallationPlans, type DisplayPlan } from "@/app/admin/(protected)/cobranca/_plans";
 
 const PLAN: DisplayPlan = {
   id: "cccccccc-0000-4000-8000-000000000001", nome: "Básico", preco_cents: 4990, moeda: "BRL", intervalo: "mes", trial_dias: 14,

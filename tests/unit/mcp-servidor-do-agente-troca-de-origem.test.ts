@@ -58,7 +58,7 @@ vi.mock("@/lib/mcp/external-server/agent/oauth", async (original) => ({
   },
 }));
 
-import { saveAgentMcpServer } from "@/app/actions/agents/servidoresMcpDoAgente";
+import { saveAgentMcpServer } from "@/app/actions/agents/agentMcpServers";
 
 function entry(p: Partial<{ nome: string; endpoint: string; modo: string; oauthClientId: string }> = {}) {
   return { nome: "Casa", endpoint: OLD, modo: "oauth_por_contato", ...p };

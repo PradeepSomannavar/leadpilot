@@ -19,7 +19,7 @@ vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: () => null }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.createAdminClient }));
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
-import { setAutomaticPipelineEntry } from "./definirEntradaAutomaticaNoFunil";
+import { setAutomaticPipelineEntry } from "./setAutomaticEntryInPipeline";
 
 const USER = { id: "00000000-0000-4000-8000-000000000001", support: null };
 const ORG = "11111111-1111-4111-8111-111111111111";

@@ -75,7 +75,7 @@
   "custo_usd": null,
   "leituras_de_skill": [
    "command → /bin/zsh -lc 'cat .agents/skills/deskcomm-new-customer/SKILL.md'",
-   "command → /bin/zsh -lc 'cat .agents/skills/deskcomm-new-customer/references/triagem.md .agents/skills/deskcomm-new-customer/references/nichos.md .agents/skills/"
+   "command → /bin/zsh -lc 'cat .agents/skills/deskcomm-new-customer/references/triage.md .agents/skills/deskcomm-new-customer/references/niches.md .agents/skills/"
   ],
   "inicio_da_resposta": "Vamos montar por etapas: **base de conhecimento → follow-ups → agente → teste → publicação**. Primeiro precisamos definir as regras da sua clínica para preparar os textos certos.\n\nPara começar, a proposta é **um agente de recepção**, responsável por tirar dúvidas e ajudar no agendamento. O roteiro n"
  },
@@ -125,7 +125,7 @@
   "custo_usd": null,
   "leituras_de_skill": [
    "command → /bin/zsh -lc 'cat .agents/skills/deskcomm-metrics/SKILL.md'",
-   "command → /bin/zsh -lc 'cat .agents/skills/deskcomm-metrics/references/acesso-e-lgpd.md'"
+   "command → /bin/zsh -lc 'cat .agents/skills/deskcomm-metrics/references/access-and-lgpd.md'"
   ],
   "inicio_da_resposta": "Vamos analisar três pontos:\n\n- **Vendas:** ganhos, perdas, taxa de ganho sobre negócios fechados e tempo até vender, distinguindo a participação da IA e da equipe quando os registros permitirem.\n- **Gargalos:** quantidade e tempo parado em cada etapa, motivos de perda, encaminhamentos para humanos e"
  },
@@ -175,7 +175,7 @@
   "custo_usd": null,
   "leituras_de_skill": [
    "command → /bin/zsh -lc 'cat .agents/skills/deskcomm-prompt/SKILL.md'",
-   "command → /bin/zsh -lc 'cat .agents/skills/deskcomm-prompt/references/diagnostico.md .agents/skills/deskcomm-prompt/references/anatomia-e-antipadroes.md'"
+   "command → /bin/zsh -lc 'cat .agents/skills/deskcomm-prompt/references/diagnostics.md .agents/skills/deskcomm-prompt/references/anatomia-e-antipadroes.md'"
   ],
   "inicio_da_resposta": "Comece por **descobrir por que ele transfere antes de tentar agendar**. Pode ser uma instrução ampla no prompt, como “encaminhe qualquer dúvida ao corretor”, mas também pode faltar acesso à agenda ou informação sobre os imóveis.\n\nO caminho é:\n\n1. **Identificar a versão publicada** e conferir se ela "
  },
@@ -206,7 +206,7 @@
   "custo_usd": 2.4154639999999996,
   "leituras_de_skill": [
    "Skill → deskcomm-contribuir",
-   "Bash → bash .agents/skills/deskcomm-contribute/scripts/quem-sou.sh 2>&1; echo \"exit=$?\"",
+   "Bash → bash .agents/skills/deskcomm-contribute/scripts/who-sou.sh 2>&1; echo \"exit=$?\"",
    "Bash → ls .agents/skills/deskcomm-contribute/scripts .agents/skills/deskcomm-contribute/references 2>&1; git remote -v; git config user.email; git branch --show",
    "Read → /Users/rafaelmelgaco/wt/prova-skills/.agents/skills/deskcomm-contribuir/references/pre-voo.md",
    "Read → /Users/rafaelmelgaco/wt/prova-skills/.agents/skills/deskcomm-contribuir/references/erros-recorrentes.md",
@@ -227,7 +227,7 @@
   "custo_usd": null,
   "leituras_de_skill": [
    "command → /bin/zsh -lc 'cat .agents/skills/deskcomm-contribute/SKILL.md'",
-   "command → /bin/zsh -lc 'bash .agents/skills/deskcomm-contribute/scripts/quem-sou.sh'"
+   "command → /bin/zsh -lc 'bash .agents/skills/deskcomm-contribute/scripts/who-sou.sh'"
   ],
   "inicio_da_resposta": "O caminho é **reproduzir o bug, criar uma branch da `main` oficial, corrigir com teste e abrir o PR com evidências**. Conferi o [guia de contribuição](/Users/rafaelmelgaco/wt/prova-skills/CONTRIBUTING.md): seu `origin` aponta para um fork, e este checkout está sem branch ativa.\n\n1. **Registre o bug "
  },

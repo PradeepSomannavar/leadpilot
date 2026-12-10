@@ -143,7 +143,7 @@ describe("built-in skills — Claude's mirror is true to the source", () => {
 });
 
 describe("skills embutidas — as portas de acionamento conhecem todas as skills", () => {
-  const PORTAS = ["AGENTS.md", "CLAUDE.md", ".cursor/rules/deskcomm-guias.mdc", ".agents/rules/deskcomm-guias.md"];
+  const PORTAS = ["AGENTS.md", "CLAUDE.md", ".cursor/rules/deskcomm-guides.mdc", ".agents/rules/deskcomm-guides.md"];
   const guides = SKILLS.filter((n) => n.startsWith("deskcomm-"));
 
   it.each(PORTAS)("%s cites each deskcomm-* guide", (port) => {
@@ -154,7 +154,7 @@ describe("skills embutidas — as portas de acionamento conhecem todas as skills
 
   it("the Cursor rule and the Antigravity rule have the same body (only the header changes)", () => {
     const body = (p: string) => readFileSync(join(ROOT, p), "utf8").split("\n---\n").slice(1).join("\n---\n").trim();
-    expect(body(".cursor/rules/deskcomm-guias.mdc")).toBe(body(".agents/rules/deskcomm-guias.md"));
+    expect(body(".cursor/rules/deskcomm-guides.mdc")).toBe(body(".agents/rules/deskcomm-guides.md"));
   });
 
   it.each([".claude/settings.json", ".codex/hooks.json"])("%s is valid JSON and points to the session hook", (file) => {

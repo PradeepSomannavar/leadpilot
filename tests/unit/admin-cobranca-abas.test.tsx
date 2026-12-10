@@ -8,9 +8,9 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: v
 vi.mock("@/lib/api/client", () => ({ apiClient: { post: h.post, patch: h.patch } }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: h.showApiError }));
 
-import { BillingConnection } from "@/app/admin/(protected)/cobranca/_conexao";
-import { BillingDunningSchedule } from "@/app/admin/(protected)/cobranca/_regua";
-import { TestModeBanner, Overview } from "@/app/admin/(protected)/cobranca/_visao-geral";
+import { BillingConnection } from "@/app/admin/(protected)/cobranca/_connection";
+import { BillingDunningSchedule } from "@/app/admin/(protected)/cobranca/_dunning-schedule";
+import { TestModeBanner, Overview } from "@/app/admin/(protected)/cobranca/_overview";
 import { CopyPaymentLink } from "@/components/admin/billing/CopiarLinkDePagamento";
 import { ApiError } from "@/lib/api/types";
 import { buildChecklist, type OverviewData } from "@/lib/billing/visao-geral";

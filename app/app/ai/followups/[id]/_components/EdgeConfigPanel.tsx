@@ -15,7 +15,7 @@ import { branchIdForCondition, nodeBranches } from "@/lib/followup/graph-schema"
 import type { FlowEdge, FlowNode } from "@/lib/followup/graph-schema";
 import { branchLabel } from "@/lib/followup/rotulo-do-ramo";
 import { useT } from "@/hooks/i18n/useT";
-import { useFlowStages } from "./EtapasDoFluxo";
+import { useFlowStages } from "./FlowStages";
 
 interface Props {
   sourceNode: FlowNode | undefined;

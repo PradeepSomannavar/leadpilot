@@ -25,7 +25,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 import { ProductsClient } from "./_client";
-import { FeedSource } from "./_fonte-do-feed";
+import { FeedSource } from "./_feed-source";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Products" };

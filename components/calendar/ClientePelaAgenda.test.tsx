@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const definir = vi.fn();
-vi.mock("@/app/actions/settings/definirClientePelaAgenda", () => ({
+vi.mock("@/app/actions/settings/setCustomerFromAppointment", () => ({
   setCustomerFromAppointment: (...a: unknown[]) => definir(...a),
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));

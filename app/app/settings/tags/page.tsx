@@ -16,8 +16,8 @@ import { organizationTeamTags, organizationInternalTags } from "@/lib/schemas/se
 import type { VocabularyRow } from "@/lib/schemas/tags";
 import { createClient } from "@/lib/supabase/server";
 
-import { TagsPanel } from "./_painel";
-import { InternalTagsForm } from "./_tags-internas-form";
+import { TagsPanel } from "./_dashboard";
+import { InternalTagsForm } from "./_internal-tags-form";
 
 export const metadata = { title: "Tags" };
 export const dynamic = "force-dynamic";

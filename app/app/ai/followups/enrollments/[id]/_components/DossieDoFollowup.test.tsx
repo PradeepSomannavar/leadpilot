@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { FollowupEnrollmentDossier } from "@/hooks/followup/useFollowupEnrollment";
 import type * as DateFnsLocale from "date-fns/locale";
 
-import { FollowupDossier } from "./DossieDoFollowup";
+import { FollowupDossier } from "./FollowupDossier";
 
 const data = vi.hoisted(() => {
   const data: FollowupEnrollmentDossier = {

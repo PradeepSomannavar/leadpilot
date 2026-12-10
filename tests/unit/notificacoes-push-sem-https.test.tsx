@@ -4,9 +4,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/notifications/vapid", () => ({ isVapidReady: () => true }));
 vi.mock("@/lib/auth/server", () => ({ requireAuth: vi.fn().mockResolvedValue({}) }));
 vi.mock("@/app/app/settings/notifications/_client", () => ({ NotificationPrefsClient: () => null }));
-vi.mock("@/app/app/settings/notifications/_tarefas", () => ({ TaskReminderPrefs: () => null }));
-vi.mock("@/app/app/settings/notifications/_sons", () => ({ NoticeSounds: () => null }));
-vi.mock("@/app/app/settings/notifications/_tela-bloqueada", () => ({ LockScreenContent: () => null }));
+vi.mock("@/app/app/settings/notifications/_tasks", () => ({ TaskReminderPrefs: () => null }));
+vi.mock("@/app/app/settings/notifications/_sounds", () => ({ NoticeSounds: () => null }));
+vi.mock("@/app/app/settings/notifications/_lock-screen", () => ({ LockScreenContent: () => null }));
 
 import NotificationsPage from "@/app/app/settings/notifications/page";
 

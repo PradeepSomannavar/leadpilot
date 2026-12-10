@@ -32,7 +32,7 @@ import { Plus, Trash } from "@/lib/ui/icons";
 import { stagesByPipeline, stageName } from "@/hooks/followup/useEtapasDeGatilho";
 import { useT } from "@/hooks/i18n/useT";
 
-import { useFlowStages } from "../EtapasDoFluxo";
+import { useFlowStages } from "../FlowStages";
 import { blankRule } from "../nodes/nodeVisuals";
 import type { ConfigOf } from "./shared";
 

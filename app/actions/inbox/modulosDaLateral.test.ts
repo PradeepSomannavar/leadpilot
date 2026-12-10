@@ -45,7 +45,7 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 
-import { loadSidebarModules, saveSidebarModules } from "./modulosDaLateral";
+import { loadSidebarModules, saveSidebarModules } from "./sidebarModules";
 
 const metadataFor = (id: string) => h.metadata.get(id);
 

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 
-vi.mock("@/app/actions/settings/updateComportamento", () => ({ updateBehavior: vi.fn() }));
-vi.mock("@/app/actions/settings/updateModuloDaInstalacao", () => ({ updateInstallationModule: vi.fn() }));
+vi.mock("@/app/actions/settings/updateBehavior", () => ({ updateBehavior: vi.fn() }));
+vi.mock("@/app/actions/settings/updateInstallationModule", () => ({ updateInstallationModule: vi.fn() }));
 
 import { BehaviorForm, type DisplaySubscription } from "@/app/admin/(protected)/sistema/_form";
 import {

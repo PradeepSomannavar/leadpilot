@@ -20,7 +20,7 @@ vi.mock("sonner", () => ({
   },
 }));
 
-import ReadyMadeRecipes from "./ReceitasProntas";
+import ReadyMadeRecipes from "./ReadyMadeRecipes";
 import { saveRecipes, useConnectionRecipes } from "@/hooks/external-db/useReceitasDaConexao";
 import type { InstanciaDeReceita } from "@/lib/external-db/recipes/tipos";
 

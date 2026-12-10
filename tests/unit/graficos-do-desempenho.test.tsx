@@ -24,7 +24,7 @@ vi.mock("@/hooks/metrics/useSerieTemporal", () => ({
 }));
 
 import { MetricsClient } from "@/app/app/metrics/_components/MetricsClient";
-import { TimeSeriesPanel } from "@/app/app/metrics/_components/SeriePanel";
+import { TimeSeriesPanel } from "@/app/app/metrics/_components/SeriesPanel";
 import { apiClient } from "@/lib/api/client";
 
 function seriesOfExemplo(): TimeSeries {

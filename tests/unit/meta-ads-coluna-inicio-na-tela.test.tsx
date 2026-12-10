@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { CampaignsTable } from "@/app/app/ads/meta/_components/TabelaDeCampanhas";
+import { CampaignsTable } from "@/app/app/ads/meta/_components/CampaignsTable";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 import type { CampaignRow } from "@/lib/ad-platforms/types";
 

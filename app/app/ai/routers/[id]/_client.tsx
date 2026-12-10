@@ -51,7 +51,7 @@ import { useFollowupFlows } from "@/hooks/followup/useFollowupFlows";
 // #2155 — destination pipeline/stage for the intent: the card goes to the product pipeline.
 import { usePipelines } from "@/hooks/webhooks/useWebhookSources";
 import { useT } from "@/hooks/i18n/useT";
-import type { NumberWithoutRouter } from "../estado-dos-numeros";
+import type { NumberWithoutRouter } from "../numbers-state";
 
 interface AgentLite {
   id: string;

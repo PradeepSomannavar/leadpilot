@@ -1,9 +1,9 @@
 /** Integração de dados → explorador de uma conexão. */
 import { notFound, redirect } from "next/navigation";
 
-import { DataExplorer } from "./_components/ExploradorDeDados";
-import { SourcesPanel } from "./_components/PainelDeFontes";
-import ReadyMadeRecipes from "./_components/ReceitasProntas";
+import { DataExplorer } from "./_components/DataExplorer";
+import { SourcesPanel } from "./_components/SourcesDashboard";
+import ReadyMadeRecipes from "./_components/ReadyMadeRecipes";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { translate } from "@/lib/i18n/dicionario";

@@ -24,7 +24,7 @@ const USE_HOW_KEY: Array<{ arquivo: string; codigo: string; razao: string }> = [
       "`channel_ai_access.mode` — comparação, não exibição: a tela mostra t(\"IA em modo de teste\")",
   },
   {
-    arquivo: "app/actions/settings/updateComportamento.ts",
+    arquivo: "app/actions/settings/updateBehavior.ts",
     codigo: "orcamento_de_ia",
     razao:
       "chave do schema Zod do comportamento da instalação (`z.enum([\"on\",\"avisar\",\"off\"])`) — outro conceito, não o motivo da passagem",

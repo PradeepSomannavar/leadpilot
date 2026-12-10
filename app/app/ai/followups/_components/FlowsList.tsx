@@ -16,7 +16,7 @@ import { DuplicateFollowupFlowButton } from "./DuplicateFollowupFlowButton";
 import { ExportFollowupFlowButton } from "./ExportFollowupFlowButton";
 import { FlowStatusBadge } from "./FlowStatusBadge";
 import { ImportFlowDialog } from "./ImportFlowDialog";
-import { TemplatesDialog } from "./ModelosDialog";
+import { TemplatesDialog } from "./TemplatesDialog";
 import { NewFlowDialog } from "./NewFlowDialog";
 import { RenameFollowupFlowButton } from "./RenameFollowupFlowButton";
 

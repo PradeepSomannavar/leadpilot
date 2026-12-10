@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { TestClient } from "@/app/onboarding/testar/_client";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
-vi.mock("@/app/actions/onboarding/marcarTeste", () => ({
+vi.mock("@/app/actions/onboarding/markTest", () => ({
   markTestDone: vi.fn(),
   skipTest: vi.fn(),
 }));

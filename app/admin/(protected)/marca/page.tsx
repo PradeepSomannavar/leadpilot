@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 
-import { CustomCss } from "./_css-personalizado";
-import { PlatformTheme } from "./_tema-da-plataforma";
+import { CustomCss } from "./_custom-css";
+import { PlatformTheme } from "./_platform-theme";
 import { loadAuthUser } from "@/lib/auth/server";
 import {
   installationCustomCss,

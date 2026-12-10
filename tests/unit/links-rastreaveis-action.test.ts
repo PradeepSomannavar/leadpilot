@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { saveTrackableLink } from "@/app/actions/settings/linksRastreaveis";
+import { saveTrackableLink } from "@/app/actions/settings/linksTrackable";
 const m = vi.hoisted(() => ({
   user: vi.fn(),
   org: vi.fn(),

@@ -15,7 +15,7 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (key: string) => key }));
 vi.mock("sonner", () => ({ toast: { success: success, error: error } }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 
-import { NoticeText } from "@/app/app/ai/agents/[id]/_components/FraseDoAviso";
+import { NoticeText } from "@/app/app/ai/agents/[id]/_components/NoticePhrase";
 import { NOTICE_PHRASE_CAP } from "@/lib/escalation/frase-do-aviso-configurada";
 
 const AGENT = "agente-1";

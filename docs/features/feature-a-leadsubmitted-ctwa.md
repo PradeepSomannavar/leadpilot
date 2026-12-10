@@ -87,7 +87,7 @@ grants restricted to `service_role` and explicit organization filters on the con
    provide `page_id` **or** `whatsapp_business_account_id`. The capture must receive the
    Actual CTWA evidence via WhatsApp's channel.
 2. An administrator of the active organization **Send LeadSubmitted by click CTWA to Meta** on
-   same screen. The [action](../../app/actions/settings/definirLeadSubmittedCausal.ts) uses the
+   same screen. The [action](../../app/actions/settings/setLeadSubmittedCausal.ts) uses the
    session organization, RBAC, MFA when required, read-only support lock,
    [RPC using database time](../../supabase/migrations/20261026191001_0804_ativacao_meta_lead_por_org.sql)
    and audit `conversions.meta_lead_birth_updated`. Disabling this switch does not disconnect the connection

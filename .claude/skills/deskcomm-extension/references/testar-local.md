@@ -7,7 +7,7 @@ that nobody measured.
 ## Rung 1 — the real schema (30 seconds, no Docker)
 
 ```bash
-bash .agents/skills/deskcomm-extension/scripts/validar-pacote.sh caminho/do/pacote.json
+bash .agents/skills/deskcomm-extension/scripts/validate-package.sh caminho/do/pacote.json
 ```
 
 It needs a DeskcommCRM clone with dependencies installed. The script calls the **host's** `parseManifest()`

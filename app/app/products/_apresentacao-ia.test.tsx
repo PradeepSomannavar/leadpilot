@@ -8,7 +8,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
-import { CatalogProductAiPresentation } from "@/app/app/products/_apresentacao-ia";
+import { CatalogProductAiPresentation } from "@/app/app/products/_presentation-ai";
 import { apiClient } from "@/lib/api/client";
 import type { CatalogProductPresentationPublic } from "@/lib/catalog/apresentacao";
 import type { Product } from "@/lib/schemas/produtos";

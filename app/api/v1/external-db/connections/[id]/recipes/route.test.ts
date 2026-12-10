@@ -42,7 +42,7 @@ vi.mock("@/lib/external-db/recipes/registro", async (importOriginal) => {
     receitaDe: deps.receitaDe,
   };
 });
-vi.mock("../../../_falha", () => ({
+vi.mock("../../../_failure", () => ({
   ifModuleDisabled: deps.moduloDesligado,
 }));
 

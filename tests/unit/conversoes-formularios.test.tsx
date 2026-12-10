@@ -1,22 +1,22 @@
 import { SiteScript } from "@/app/app/settings/conversoes/_scriptDoSite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { UtmCaptureForm } from "@/app/app/settings/conversoes/_formCapturaDeUtm";
+import { UtmCaptureForm } from "@/app/app/settings/conversoes/_formUtmCapture";
 import { GoogleConversionsForm } from "@/app/app/settings/conversoes/_formGoogle";
-import { GoogleConversionRules } from "@/app/app/settings/conversoes/_regrasGoogle";
+import { GoogleConversionRules } from "@/app/app/settings/conversoes/_googleRules";
 const mock = vi.hoisted(() => ({
   salvarCaptura: vi.fn(),
   salvarGoogle: vi.fn(),
   salvarRegras: vi.fn(),
   criarAcao: vi.fn(),
 }));
-vi.mock("@/app/actions/settings/salvarRegrasDeConversaoGoogle", () => ({
+vi.mock("@/app/actions/settings/saveConversionRulesGoogle", () => ({
   saveGoogleConversionRules: mock.salvarRegras,
 }));
-vi.mock("@/app/actions/settings/acoesDeConversaoGoogle", () => ({
+vi.mock("@/app/actions/settings/conversionGoogleActions", () => ({
   createGoogleConversionAction: mock.criarAcao,
 }));
-vi.mock("@/app/actions/settings/updateCapturaDeUtm", () => ({
+vi.mock("@/app/actions/settings/updateUtmCapture", () => ({
   updateUtmCapture: mock.salvarCaptura,
 }));
 vi.mock("@/app/actions/settings/updateGoogleAdsConnection", () => ({

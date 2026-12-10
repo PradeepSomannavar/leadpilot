@@ -7,7 +7,7 @@ const { definir: setValue, toastFalso: toastFalse } = vi.hoisted(() => ({
   toastFalso: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
 
-vi.mock("@/app/actions/settings/definirLimiteDoPesoDaMemoria", () => ({
+vi.mock("@/app/actions/settings/setLimitOfMemoryWeight", () => ({
   setMemoryWeightLimit: setValue,
 }));
 vi.mock("sonner", () => ({ toast: toastFalse }));

@@ -5,11 +5,11 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const component = fs.readFileSync(
-  path.join(process.cwd(), "app/app/ai/agents/[id]/_components/AjustesDeEstilo.tsx"),
+  path.join(process.cwd(), "app/app/ai/agents/[id]/_components/StyleAdjustments.tsx"),
   "utf8",
 );
 const panel = fs.readFileSync(
-  path.join(process.cwd(), "app/app/ai/agents/[id]/_components/PainelDeSeguranca.tsx"),
+  path.join(process.cwd(), "app/app/ai/agents/[id]/_components/SecurityDashboard.tsx"),
   "utf8",
 );
 

@@ -71,7 +71,7 @@ describe("the label palette", () => {
   });
 
   it("the screen row uses the lib palette, not its own copy", () => {
-    const panel = readFileSync(join(root, "app/app/settings/tags/_painel.tsx"), "utf8");
+    const panel = readFileSync(join(root, "app/app/settings/tags/_dashboard.tsx"), "utf8");
     expect(panel).toContain("TAG_PALETTE.map");
     expect(panel).toContain('from "@/lib/tags/cor-da-etiqueta"');
   });

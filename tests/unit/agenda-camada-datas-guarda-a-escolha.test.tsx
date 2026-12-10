@@ -2,7 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { DealDatesLayer } from "@/app/app/agenda/_components/CamadaDatasDosNegocios";
+import { DealDatesLayer } from "@/app/app/agenda/_components/LayerDealDates";
 import type { PipelineWithDates } from "@/lib/calendar/datas-dos-negocios";
 
 // Polyfills that Radix Select requires and jsdom lacks (same pattern as

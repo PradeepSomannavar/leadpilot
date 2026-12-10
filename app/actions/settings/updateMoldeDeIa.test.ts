@@ -47,7 +47,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 
 import { PlatformAdminWriteDenied } from "@/lib/auth/recusa-de-escrita-de-admin";
-import { updateAiTemplate } from "./updateMoldeDeIa";
+import { updateAiTemplate } from "./updateAiTemplate";
 
 const TEMPLATE = "5727bccd-60cc-4a2c-8979-9378cb204904";
 const SUSPENDED = "11111111-1111-4111-8111-111111111111";

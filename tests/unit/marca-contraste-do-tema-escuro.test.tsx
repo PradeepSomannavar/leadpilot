@@ -11,7 +11,7 @@ vi.mock("@/components/branding/CampoDeLogo", () => ({ LogoField: () => null }));
 vi.mock("@/components/branding/CampoDoIconeDaAba", () => ({ FaviconField: () => null }));
 
 import { BrandingForm } from "@/app/admin/(protected)/marca/_form";
-import { BrandingState } from "@/app/admin/(protected)/marca/_estado";
+import { BrandingState } from "@/app/admin/(protected)/marca/_state";
 import { deriveBranding, type ThemeTokens } from "@/lib/branding/contraste";
 import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
 

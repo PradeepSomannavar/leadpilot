@@ -11,7 +11,7 @@ import { apiClient } from "@/lib/api/client";
 import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import { formatCents } from "@/lib/money";
 
-import { LedgerEntryList, type Account, type LedgerEntry } from "./_lancamentos";
+import { LedgerEntryList, type Account, type LedgerEntry } from "./_entries";
 import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 
 type PaymentMethodSummary = { nome: string; quantidade: number; total_cents: number };

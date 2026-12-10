@@ -1,7 +1,7 @@
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AiRuns } from "./ExecucoesDeIa";
+import { AiRuns } from "./AIRuns";
 
 const replaceStateMock = vi.fn();
 let fetching = "";

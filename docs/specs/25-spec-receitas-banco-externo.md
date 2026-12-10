@@ -159,7 +159,7 @@ Slice R1 (recipe `woocommerce` + instance + tool) delivers:
 - `lib/mcp/tools/catalog/receitas-externas.ts` + `index.ts` — catalog entry with `modulo: "banco_externo"`
 - `lib/mcp/tools/index.ts` — `crmConsultarReceita` in `allTools`
 - `lib/ai/runtime/serialize.ts` — `RESULTADO_RESUMIDO` with `linhas` (rule D8)
-- `app/app/integracao-dados/[id]/_components/ReceitasProntas.tsx` — "Ready recipes" section (MySQL only)
+- `app/app/integracao-dados/[id]/_components/ReadyMadeRecipes.tsx` — "Ready recipes" section (MySQL only)
 - `app/app/integracao-dados/[id]/page.tsx` — passes `db_type` and renders `ReceitasProntas`
 - `lib/i18n/dicionario.ts` — Spanish entries for new texts
 - `lib/hooks/external-db/useReceitasDaConexao.ts` — read/save/preview hook
@@ -299,7 +299,7 @@ things her way, and the administrator adjusts it on the screen.
 
 ### The screen
 
-`app/app/integracao-dados/[id]/_components/ReceitasProntas.tsx`:
+`app/app/integracao-dados/[id]/_components/ReadyMadeRecipes.tsx`:
 
 - **"Add recipe" CHOOSE the recipe** (label + short description). O
   The defect was "add" taking the first one from the list and always creating the
@@ -333,7 +333,7 @@ things her way, and the administrator adjusts it on the screen.
   bring the line index;
 - `lib/mcp/tools/receitas-externas.ts` — the list shows the filters for each
   instance, and an invalid filter comes back as a readable error;
-- `app/app/integracao-dados/[id]/_components/ReceitasProntas.tsx` — the screen;
+- `app/app/integracao-dados/[id]/_components/ReadyMadeRecipes.tsx` — the screen;
 - `lib/i18n/dicionario.ts` — new texts in Spanish;
 - Tests: `wordpress-conteudo.unit.test.ts` (real estate SQL **E** of
   vehicles, the Zod, the filters, the errors), `instancias.unit.test.ts` (the path
@@ -421,11 +421,11 @@ exists.
 - `lib/external-db/recipes/tabela-direta.ts` — `RECEITA_TABELA_DIRETA` (id `tabela-direta`, family `tabela-direta`): Zod of fixed and search, `tabelas()` = only the table informed, `colunas()` = the mapped columns (lock of sources/columns released — D4), `montar()` with `?` always, identifiers with `quotarIdentificadorMysql`, output nickname quoted, price with `precoNumero`, unknown filter = error (same pattern as `validarFiltrosDaBusca` from R2).
 - `lib/external-db/recipes/modelos-tabela-direta.ts` — model JetEngine CCT (real estate) and "Blank".
 - `lib/external-db/recipes/registro.ts` — the revenue `tabela-direta` recorded in the revenue map.
-- `app/app/integracao-dados/[id]/_components/ReceitasProntas.tsx` — "Add recipe" offers all three recipes; direct table editor with the same components/fields style as R2 + table, id column, title column, "only show when" and "hide when"; model applies with 1 click and asks before deleting what has already been typed.
+- `app/app/integracao-dados/[id]/_components/ReadyMadeRecipes.tsx` — "Add recipe" offers all three recipes; direct table editor with the same components/fields style as R2 + table, id column, title column, "only show when" and "hide when"; model applies with 1 click and asks before deleting what has already been typed.
 - `lib/i18n/dicionario.ts` — new sentences with translation `es` (without repeating key).
 - `lib/mcp/tools/receitas-externas.ts` and catalog — the new recipe appears with the filters that the instance declared (`descreverFiltrosDaInstanciaTabelaDireta`). D8 continues: the trail only keeps count.
 - `lib/external-db/recipes/tabela-direta.unit.test.ts` — unit (SQL, `?` = values, quoting, unknown filter, validator with and without freed table, unfreed column refused).
-- `app/app/integracao-dados/[id]/_components/ReceitasProntas.tabela-direta.test.tsx` — screen (choose recipe, CCT model, edit, PUT).
+- `app/app/integracao-dados/[id]/_components/ReadyMadeRecipes.tabela-direta.test.tsx` — screen (choose recipe, CCT model, edit, PUT).
 - `tests/mysql/receita-tabela-direta.test.ts` — real MySQL 8: real CCT table (`_ID`, `cct_status`, `titulo`, `preco`, `quartos`, `bairro`, `cidade`, `area`, ...) and another different niche table (`carros`); try filters, "only published", "hide" and which neighborhood/city/rooms come out on the line.
 
 ### What is NOT included in this slice

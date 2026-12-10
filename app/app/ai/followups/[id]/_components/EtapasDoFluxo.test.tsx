@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import * as hook from "@/hooks/followup/useEtapasDeGatilho";
 
-import { FlowStagesProvider, useFlowStages } from "./EtapasDoFluxo";
+import { FlowStagesProvider, useFlowStages } from "./FlowStages";
 
 vi.mock("@/hooks/followup/useEtapasDeGatilho", async (original) => {
   const real = await original<typeof hook>();

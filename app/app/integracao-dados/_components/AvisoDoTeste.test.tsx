@@ -10,7 +10,7 @@ import {
   UNCHECKED_NOTICE,
 } from "@/lib/external-db/dialects/mysql/grants";
 
-import { TestNotice } from "./AvisoDoTeste";
+import { TestNotice } from "./TrialNotice";
 
 describe("AvisoDoTeste", () => {
   it("without a warning, renders nothing", () => {

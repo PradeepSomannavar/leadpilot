@@ -8,7 +8,7 @@ const ROOT_AND_2_AND = join(ROOT, "tests/e2e");
 const ROOT_APP = join(ROOT, "app");
 const TESTID = "historico-de-cliques-ctwa";
 
-const COMPONENT_PANEL = "app/app/settings/conversoes/_historicoCliques.tsx";
+const COMPONENT_PANEL = "app/app/settings/conversoes/_historyClicks.tsx";
 const WAIT = "waitForReveal(";
 
 

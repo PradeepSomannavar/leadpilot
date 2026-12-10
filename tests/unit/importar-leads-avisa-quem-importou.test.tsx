@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ImportLeads } from "@/app/app/kanban/_components/ImportarLeads";
+import { ImportLeads } from "@/app/app/kanban/_components/ImportLeads";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 

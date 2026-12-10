@@ -22,7 +22,7 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
 
 import { TagChip } from "@/components/tags/ChipDeEtiqueta";
 import { TagColorsProvider } from "@/components/tags/CoresDasEtiquetas";
-import { KEYS_WITH_TAG_NAMES, TagsPanel } from "@/app/app/settings/tags/_painel";
+import { KEYS_WITH_TAG_NAMES, TagsPanel } from "@/app/app/settings/tags/_dashboard";
 import { TagColorPicker } from "@/components/tags/SeletorDeCorDaEtiqueta";
 
 const WORK: VocabularyRow = {

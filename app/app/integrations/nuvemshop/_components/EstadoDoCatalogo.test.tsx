@@ -13,7 +13,7 @@ vi.mock("@/hooks/ai/useKnowledgeSources", () => ({
   useReindexSource: () => ({ mutate: mutateMock, isPending: pendingMock.value }),
 }));
 
-import { CatalogState } from "./EstadoDoCatalogo";
+import { CatalogState } from "./CatalogState";
 
 const SOURCE = {
   id: "33333333-3333-4333-8333-333333333333",

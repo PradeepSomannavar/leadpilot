@@ -14,7 +14,7 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
   useUser: () => ({ id: "u", email: "u@x.com" }),
 }));
 vi.mock("@/hooks/team/useTeamMembers", () => ({ useTeamMembers: () => ({ data: { data: [] } }) }));
-vi.mock("./_guia", () => ({ ColdCallGuide: () => null, hasSeenGuide: () => true }));
+vi.mock("./_guide", () => ({ ColdCallGuide: () => null, hasSeenGuide: () => true }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { get: vi.fn(), post: vi.fn(), patch: vi.fn() } }));
 // The call session reads the voice channel; here it is unpaired, so calls use the dialer.
 vi.mock("@/hooks/voice/useVoiceSessionStatus", () => ({ useVoiceSessionStatus: () => ({ data: undefined, refetch: vi.fn() }) }));
@@ -22,7 +22,7 @@ vi.mock("@/components/voice/VoiceCallContext", () => ({
   useVoiceCall: () => ({ call: null, startCall: vi.fn(), hangUp: vi.fn(), ultimoFim: null }),
 }));
 // The real ImportarLeads uploads a file; here it is only the button that reports "importei".
-vi.mock("@/app/app/kanban/_components/ImportarLeads", () => ({
+vi.mock("@/app/app/kanban/_components/ImportLeads", () => ({
   ImportLeads: ({ onImportado: onImported }: { onImportado?: () => void }) => (
     <button type="button" onClick={() => onImported?.()}>
       importar-falso

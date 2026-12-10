@@ -6,7 +6,7 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { cadencesEnabled } from "@/lib/cadences/modulo";
 import { isModuleEnabled } from "@/lib/installation/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { Configuration } from "./Configuracao";
+import { Configuration } from "./Settings";
 
 export const dynamic = "force-dynamic";
 export default async function Page() {

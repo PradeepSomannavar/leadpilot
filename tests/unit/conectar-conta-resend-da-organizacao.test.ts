@@ -16,7 +16,7 @@ vi.mock("resend", () => ({
   }),
 }));
 
-import { connectOrganizationResendAccount, disconnectOrganizationResendAccount } from "@/app/actions/settings/conectarContaResendDaOrganizacao";
+import { connectOrganizationResendAccount, disconnectOrganizationResendAccount } from "@/app/actions/settings/connectAccountOrganizationResend";
 import { decryptKey, byteaToBuffer } from "@/lib/crypto/aes_gcm";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";

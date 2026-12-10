@@ -33,7 +33,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-import { updateUtmCapture } from "@/app/actions/settings/updateCapturaDeUtm";
+import { updateUtmCapture } from "@/app/actions/settings/updateUtmCapture";
 
 const ENTRY = {
   whatsapp_e164: "+5511999999999",

@@ -3,8 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({ salvar: vi.fn() }));
-vi.mock("@/app/actions/settings/updateModuloDaInstalacao", () => ({ updateInstallationModule: h.salvar }));
-vi.mock("@/app/actions/settings/updateComportamento", () => ({ updateBehavior: vi.fn() }));
+vi.mock("@/app/actions/settings/updateInstallationModule", () => ({ updateInstallationModule: h.salvar }));
+vi.mock("@/app/actions/settings/updateBehavior", () => ({ updateBehavior: vi.fn() }));
 
 import { ModulesForm } from "@/app/admin/(protected)/sistema/_form";
 

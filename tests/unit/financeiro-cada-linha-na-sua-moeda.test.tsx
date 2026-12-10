@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
-import { LedgerEntryList, type LedgerEntry } from "@/app/app/faturamento/_lancamentos";
-import { Recurrences, type Recurrence } from "@/app/app/settings/tenant/financeiro/_recorrencias";
+import { LedgerEntryList, type LedgerEntry } from "@/app/app/faturamento/_entries";
+import { Recurrences, type Recurrence } from "@/app/app/settings/tenant/financeiro/_recurrences";
 
 
 const withoutNbsp = (s: string) => s.replace(/[  ]/g, " ");

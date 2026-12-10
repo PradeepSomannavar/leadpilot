@@ -19,7 +19,7 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
   useUser: () => user,
   useAuth: () => ({ signOut: vi.fn() }),
 }));
-vi.mock("@/app/actions/settings/trocarIdioma", () => ({ changeLanguage: vi.fn() }));
+vi.mock("@/app/actions/settings/switchLanguage", () => ({ changeLanguage: vi.fn() }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn() }),
 }));

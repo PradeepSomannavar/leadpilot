@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 
-import { updateInternalDestinations } from "@/app/actions/settings/updateDestinosInternos";
+import { updateInternalDestinations } from "@/app/actions/settings/updateInternalDestinations";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";

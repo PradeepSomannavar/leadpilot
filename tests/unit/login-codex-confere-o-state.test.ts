@@ -70,7 +70,7 @@ vi.mock("@/lib/ai/points/pkce-da-assinatura", async (importOriginal) => ({
   exchangeCodeForTokens: switchValue,
 }));
 
-import { connectCodexLogin } from "@/app/actions/settings/conectarLoginCodex";
+import { connectCodexLogin } from "@/app/actions/settings/connectLoginCodex";
 import { audit } from "@/lib/audit";
 import { readCodexLogin } from "@/lib/ai/credentials/login-codex";
 import { issueState } from "@/lib/calendar/google/estado";

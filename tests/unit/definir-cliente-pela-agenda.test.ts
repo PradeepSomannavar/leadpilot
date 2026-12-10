@@ -27,7 +27,7 @@ vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ rpc: (nameLocal: string, args: Record<string, unknown>) => rpc(nameLocal, args) }),
 }));
 
-const { setCustomerFromAppointment: setCustomerByCalendar } = await import("@/app/actions/settings/definirClientePelaAgenda");
+const { setCustomerFromAppointment: setCustomerByCalendar } = await import("@/app/actions/settings/setCustomerFromAppointment");
 
 const CALLED = {
   ligado: true,

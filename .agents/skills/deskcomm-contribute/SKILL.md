@@ -89,7 +89,7 @@ comm -12 <(git diff --name-only $B origin/main | sort) <(git diff --name-only $B
 ## Step 2 — install the hooks (once per clone)
 
 ```bash
-bash .agents/skills/deskcomm-contribute/scripts/armar-hooks.sh
+bash .agents/skills/deskcomm-contribute/scripts/install-hooks.sh
 ```
 
 Only three guards: `pre-commit` rejects a new migration without an appendix in `baseline.sql`,

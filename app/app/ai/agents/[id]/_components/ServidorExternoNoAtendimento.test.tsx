@@ -7,7 +7,7 @@ const { listar: list, patch } = vi.hoisted(() => ({
   patch: vi.fn(),
 }));
 
-vi.mock("@/app/actions/settings/listarFerramentasMcpExternas", () => ({
+vi.mock("@/app/actions/settings/listToolsExternalMcp", () => ({
   listExternalMcpTools: list,
 }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { patch } }));
@@ -16,7 +16,7 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (key: string) => key }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 
-import { ExternalServerInCustomerService } from "@/app/app/ai/agents/[id]/_components/ServidorExternoNoAtendimento";
+import { ExternalServerInCustomerService } from "@/app/app/ai/agents/[id]/_components/ExternalServerInCustomerService";
 import { TOOLS_PER_AGENT_CAP } from "@/lib/mcp/tools/selecao-por-pacote";
 
 /** The three ERP tools from the #3586 report, all declared read-only. */

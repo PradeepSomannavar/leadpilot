@@ -9,7 +9,7 @@ import {
   readWriteAllowlist,
 } from "@/lib/mcp/external-server/escrita-liberada";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { ExternalMcpServerRegistration } from "./_components/CadastroDoServidorMcpExterno";
+import { ExternalMcpServerRegistration } from "./_components/ServerMcpExternalRegistration";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "External MCP server" };

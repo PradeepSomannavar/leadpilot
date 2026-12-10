@@ -20,7 +20,7 @@ import { idBatches } from "@/lib/kanban/selecao";
 import { translate } from "@/lib/i18n/dicionario";
 import { posicaoEntre, pipelineSlug } from "@/lib/pipelines/pipeline-editing";
 import { createClient } from "@/lib/supabase/server";
-import { readPipelines } from "../pipelines/_funis";
+import { readPipelines } from "../pipelines/_pipelines";
 
 export const dynamic = "force-dynamic";
 

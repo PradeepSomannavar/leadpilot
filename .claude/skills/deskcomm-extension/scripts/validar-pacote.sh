@@ -2,7 +2,7 @@
 # Validates an extension package against the host's REAL schema — the same module
 # that the installation uses (lib/extensions/manifest.ts), not a copy of the rules.
 #
-#   bash .agents/skills/deskcomm-extension/scripts/validar-pacote.sh caminho/do/pacote.json
+#   bash .agents/skills/deskcomm-extension/scripts/validate-package.sh caminho/do/pacote.json
 #
 # Exits with 0 when the package passes parseManifest() and
 # checkCompatibility(); exits with 1 when rejected. Prints the catalog
@@ -11,7 +11,7 @@ set -euo pipefail
 
 pacote="${1:-}"
 if [ -z "$pacote" ]; then
-  echo "uso: bash .agents/skills/deskcomm-extension/scripts/validar-pacote.sh <pacote.json>" >&2
+  echo "uso: bash .agents/skills/deskcomm-extension/scripts/validate-package.sh <pacote.json>" >&2
   exit 2
 fi
 if [ ! -f "$pacote" ]; then

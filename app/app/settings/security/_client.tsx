@@ -19,13 +19,13 @@ import { MfaEnrollModal } from "@/components/auth/MfaEnrollModal";
 import { regenerateRecoveryCodes } from "@/app/actions/settings/regenerateRecoveryCodes";
 import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
 import { signOutEverywhere } from "@/app/actions/settings/signOutEverywhere";
-import { forgetTrustedDevices } from "@/app/actions/settings/esquecerDispositivosConfiaveis";
+import { forgetTrustedDevices } from "@/app/actions/settings/forgetDevicesTrusted";
 import type { TrustedDevice } from "@/lib/auth/dispositivo-confiavel";
 import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import {
   setMfaRequirement,
   disableAccountMfa,
-} from "@/app/actions/auth/politicaDeMfa";
+} from "@/app/actions/auth/mfaPolicy";
 import { ROLE_LABEL } from "@/lib/auth/types";
 import type { MinimumMfaRole } from "@/lib/auth/politica-mfa";
 import { VoiceCallPanel } from "@/components/voice/PainelDeChamadaDeVoz";

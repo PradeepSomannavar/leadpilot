@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { CONVERSATION_PROVIDERS, DECISION_PROVIDERS } from "@/lib/ai/points/provedores";
 import { SERVICE_PROVIDERS } from "@/lib/ai/points/provedores-de-servico";
 
-import { WhereTextIsProcessed } from "./OndeOTextoEProcessado";
+import { WhereTextIsProcessed } from "./WhereTextIsProcessed";
 
 function row(selectedProvider: { pais: string; fonteDoPais: { url: string; consultadoEm: string } | null }, customEndpoint?: string) {
   render(<WhereTextIsProcessed provedor={selectedProvider} enderecoProprio={customEndpoint ?? null} />);

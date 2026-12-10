@@ -1,8 +1,8 @@
-// app/app/settings/tenant/pipelines/_atalhos-do-card.test.tsx
+// app/app/settings/tenant/pipelines/_card-shortcuts.test.tsx
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { ShortcutsEditor } from "./_atalhos-do-card";
+import { ShortcutsEditor } from "./_card-shortcuts";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
 

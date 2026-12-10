@@ -341,7 +341,7 @@ jobs:
       #
       # O que sobra de verdade é o RUN envelhecer: o verify do #965 terminou em
       # 16/09 e segue verde. Isso não se conserta dentro do job — quem fecha é o
-      # vigia periódico (.github/workflows/vigia-de-colisao.yml).
+      # vigia periódico (.github/workflows/collision-vigia.yml).
 
       # E A ÁRVORE INTEIRA, fora de pull_request — porque lá o passo acima é
       # INERTE: em push HEAD é a própria base, nada foi "acrescentado", e ele sai
@@ -401,7 +401,7 @@ jobs:
       - name: Mapa da skill de operação cobre as telas do menu? (aviso)
         if: matrix.parte == 1 && github.event_name == 'pull_request'
         continue-on-error: true
-        run: bash .agents/skills/deskcomm-operations/scripts/conferir-mapa.sh --ci
+        run: bash .agents/skills/deskcomm-operations/scripts/check-map.sh --ci
 
       # O ACERVO DE `.changes/` CABE NA TELA DA VPS? — e por que fora de PR.
       #

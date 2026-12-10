@@ -8,13 +8,13 @@ const deps = vi.hoisted(() => ({
   error: vi.fn(),
 }));
 
-vi.mock("@/app/actions/settings/definirOrigemPorHorario", () => ({
+vi.mock("@/app/actions/settings/setSourceByTime", () => ({
   setSourceByTime: deps.definir,
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: deps.refresh }) }));
 vi.mock("sonner", () => ({ toast: { success: deps.success, error: deps.error } }));
 
-import { SourceByTime } from "./_origemPorHorario";
+import { SourceByTime } from "./_sourceByTime";
 
 const ROTULO = "Infer the website origin from the click time";
 

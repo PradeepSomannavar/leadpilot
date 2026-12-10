@@ -6,7 +6,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 const get = vi.hoisted(() => vi.fn());
 const togglePanelContact = vi.hoisted(() => vi.fn(async () => undefined));
 
-vi.mock("@/app/actions/inbox/togglePainelDoContato", () => ({ toggleContactPanel: togglePanelContact }));
+vi.mock("@/app/actions/inbox/toggleContactDashboard", () => ({ toggleContactPanel: togglePanelContact }));
 
 const ORG = "00000000-0000-4000-8000-0000000005aa";
 const CONTACT = "c0000000-0000-4000-8000-000000000001";

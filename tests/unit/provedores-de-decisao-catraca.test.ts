@@ -116,7 +116,7 @@ describe("only the KEY surfaces require union", () => {
     "lib/ai/log-invocation.ts",
     "lib/ai/decision/credencial.ts",
     "app/api/v1/ai/jev/route.ts",
-    "app/app/ai/providers/_components/CartaoDoJev.tsx",
+    "app/app/ai/providers/_components/JevCard.tsx",
     "app/api/v1/ai/credentials/route.ts",
     "hooks/ai/useCredentials.ts",
     "app/api/v1/ai/credentials/[id]/route.ts",
@@ -175,7 +175,7 @@ describe("only the KEY surfaces require union", () => {
     for (const path of [
       "app/onboarding/setup-ai/_inteligencia.tsx",
       "app/app/ai/agents/[id]/_components/AgentForm.tsx",
-      "app/actions/onboarding/chaveDaIa.ts",
+      "app/actions/onboarding/aiKey.ts",
     ]) {
       const source = readFileSync(path, "utf8");
       expect(source, path).toMatch(/\b(CONVERSATION_PROVIDERS|PROVIDER_IDS)\b/);

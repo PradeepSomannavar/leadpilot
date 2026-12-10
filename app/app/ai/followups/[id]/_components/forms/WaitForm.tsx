@@ -17,7 +17,7 @@ import { WAIT_MODES, options } from "@/lib/followup/vocabulario";
 import type { WaitSchedule } from "@/lib/followup/espera-no-horario";
 import { useT } from "@/hooks/i18n/useT";
 
-import { WaitTimeEditor } from "./HorarioDaEsperaEditor";
+import { WaitTimeEditor } from "./WaitEditorTime";
 import { msToMin, minToMs, type ConfigOf } from "./shared";
 
 export function WaitForm({

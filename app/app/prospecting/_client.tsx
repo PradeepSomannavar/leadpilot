@@ -33,8 +33,8 @@ import {
 } from "@/lib/prospecting/schema";
 import { normalizeTags } from "@/lib/contacts/tag-normalizada";
 import { ProspectingAgentBuilder, type CreatedProspectingAgent } from "./_create-agent";
-import { CandidateAudit, type OutreachPreview } from "./_auditoria-site";
-import { DownloadList } from "./_baixar-lista";
+import { CandidateAudit, type OutreachPreview } from "./_audit-site";
+import { DownloadList } from "./_download-list";
 import type { ProspectingAgentSetupInput } from "@/lib/prospecting/agent-setup-schema";
 import { DAILY_MEDIA_CAP_PER_NUMBER } from "@/lib/prospecting/midia-da-abordagem";
 import type { ProspectingPersonalization } from "@/lib/prospecting/personalizar";

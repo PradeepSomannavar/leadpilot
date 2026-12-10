@@ -25,7 +25,7 @@ import {
 } from "@/lib/inbox/modulos-da-lateral";
 import { ArrowsClockwise, DragHandle, Gear } from "@/lib/ui/icons";
 
-import { saveSidebarModules, type SidebarModulesError } from "@/app/actions/inbox/modulosDaLateral";
+import { saveSidebarModules, type SidebarModulesError } from "@/app/actions/inbox/sidebarModules";
 
 interface Props {
   modulos: SidebarModule[];

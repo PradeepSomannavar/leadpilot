@@ -86,7 +86,7 @@ Group C: 16 items (final paragraph).
 
 **A8. Follow-ups: two messages say no flow runs without a published agent, but fixed-text flows can run without one.**
 - Observation: "Sem um agente publicado armando o fluxo, o gatilho automático não dispara" (template gallery) and "Os fluxos abaixo só entram em ação… se este agente estiver publicado" (agent editor). Three of the four clinic templates trigger without an agent. Readers either configure an unnecessary agent or do not realize the flow is already sending messages.
-- Cause: `app/app/ai/followups/_components/ModelosDialog.tsx:235` and `AgentForm.tsx:1419`. The actual rule is in `lib/followup/agent-followup-gate.ts:72-97` (`fluxoPedeAgente`, `agenteDoGatilhoAutomatico`).
+- Cause: `app/app/ai/followups/_components/TemplatesDialog.tsx:235` and `AgentForm.tsx:1419`. The actual rule is in `lib/followup/agent-followup-gate.ts:72-97` (`fluxoPedeAgente`, `agenteDoGatilhoAutomatico`).
 - Fix: explain that only flows with an AI step require an agent, and indicate the requirement per template in the gallery.
 - Verification: confirmed in code.
 
@@ -327,22 +327,22 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 
 - **D006 · code review.** The toggle promises a redirect that never happens: _form.tsx:60 says 'Quem abrir a tela de cadastro sem convite vê um aviso e é levado ao login', but app/(public)/signup/page.tsx:76-95 only shows the warning and an 'Entrar' button.
 - **D007 · code review.** The warning for nontechnical administrators uses jargon: 'GoTrue', 'VPS', 'Em GoTrue próprio', and 'DISABLE_SIGNUP=true' in app/admin/(protected)/cadastro/page.tsx:82,97,113-116.
-- **D008 · code review.** A queue without notifications (Living System: an output with no consumer): a new request does not notify the installation administrator (only an audit entry in app/actions/auth/recoverOrganization.ts:156-163), and the decision does not notify the requester (app/actions/registration/decide.ts:91-113 only saves and audits).
+- **D008 · code review.** A queue without notifications (Living System: an output with no consumer): a new request does not notify the installation administrator (only an audit entry in app/actions/auth/recoverOrganization.ts:156-163), and the decision does not notify the requester (app/actions/registration/decides.ts:91-113 only saves and audits).
 - **D009 · code review.** Rejections apply only while 'Cadastro com aprovação' is enabled: app/get-started/page.tsx:52-54 and recoverOrganization.ts:142-147 consult the request only in that mode. When the toggle is off, rejected accounts can open their own company without approval.
 - **D010 · code review.** Pending requests go stale: someone who opens a company after the toggle is turned off keeps a 'pending' request forever because nothing closes it. The request reappears in the /admin/cadastro queue if the toggle is enabled again (lib/auth/registration-requests.ts:66-74).
 
 ### admin-cobranca
 
 - **D011 · code review.** components/admin/tenants/CardDeCobranca.tsx:151: the warning 'Suspensa por falta de pagamento. Source: `(app/api/v1/admin/tenants/[id]/assinatura/route.ts:186-187`.
-- **D012 · code review.** app/admin/(protected)/cobranca/_planos.tsx:212: the 'Plano do cadastro' badge remains on an archived plan because it does not check arquivado_em. Source: `(supabase/baseline.sql:47669`.
-- **D013 · code review.** app/admin/(protected)/cobranca/_visao-geral.tsx:101: 'mais de 7 horas: confira se o agendador está rodando.' uses jargon ('agendador', the Compose scheduler service) and gives nontechnical resellers no actionable next step.
-- **D014 · hypothesis.** app/admin/(protected)/cobranca/_conexao.tsx:150: the screen says Stripe 'aceita boleto' unconditionally, but Checkout does not specify payment methods (lib/billing/providers/stripe.ts:52).
+- **D012 · code review.** app/admin/(protected)/cobranca/_plans.tsx:212: the 'Plano do cadastro' badge remains on an archived plan because it does not check arquivado_em. Source: `(supabase/baseline.sql:47669`.
+- **D013 · code review.** app/admin/(protected)/cobranca/_overview.tsx:101: 'mais de 7 horas: confira se o agendador está rodando.' uses jargon ('agendador', the Compose scheduler service) and gives nontechnical resellers no actionable next step.
+- **D014 · hypothesis.** app/admin/(protected)/cobranca/_connection.tsx:150: the screen says Stripe 'aceita boleto' unconditionally, but Checkout does not specify payment methods (lib/billing/providers/stripe.ts:52).
 
 ### admin-configuracao
 
 - **D015 · code review.** app/admin/(protected)/configuracao/page.tsx:35: the email panel summary says "Sem isto o sistema não envia convite para a equipe nem recuperação de senha." This became outdated after the key and sender moved to /admin/email (DEC-009).
 - **D016 · code review.** lib/installation/catalogo.ts:282: the explanation of "Chave que tranca as credenciais" says "inclusive as que você digita nesta tela".
-- **D017 · code review.** app/actions/admin/salvarConfiguracaoDaInstalacao.ts:75-83: SUPPORT_EMAIL and LGPD_DPO_EMAIL are saved without email-format validation. Source: `(billing/page.tsx:80`.
+- **D017 · code review.** app/actions/admin/saveInstallationSettings.ts:75-83: SUPPORT_EMAIL and LGPD_DPO_EMAIL are saved without email-format validation. Source: `(billing/page.tsx:80`.
 - **D018 · code review.** lib/installation/catalogo.ts:148: the support email explanation ("mostra a quem usa") promises more than it delivers. Source: `(app/account-suspended/page.tsx:96-100`.
 
 ### admin-dashboard
@@ -359,7 +359,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 ### admin-destinos-internos
 
 - **D027 · code review.** lib/optional-features/catalogo.ts:212 describes Destinos internos as something that 'Libera endereços da rede interna, como um modelo de IA rodando na própria máquina.' This is false. Source: `(lib/ai/provider-validators.ts:351,`.
-- **D028 · code review.** app/app/ai/providers/_components/PainelDeProvedores.tsx:661 points to a path that does not exist: 'só funciona se quem administra a instalação o tiver liberado em Destinos internos — e, mesmo liberado, ele não vale para o endereço que esta empresa escolhe aqui'.
+- **D028 · code review.** app/app/ai/providers/_components/ProviderDashboard.tsx:661 points to a path that does not exist: 'só funciona se quem administra a instalação o tiver liberado em Destinos internos — e, mesmo liberado, ele não vale para o endereço que esta empresa escolhe aqui'.
 - **D029 · hypothesis.** Even when allowlisted, an internal address using HTTP is rejected by the actual server: unsafe_url:https_required (outbound-url.ts:28-30) runs before the allowlist exception (destinos-internos-autorizados.ts:300-303).
 - **D030 · code review.** app/admin/(protected)/destinos-internos/_form.tsx:28: after saving, the field is not updated with the list actually stored (deduplicated and normalized by the action in updateDestinosInternos.ts:64-74).
 - **D031 · code review.** Only the site process clears the cached list after saving (destinos-internos-autorizados.ts:265).
@@ -369,7 +369,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 - **D032 · code review.** The 'Nome que aparece como remetente' field (app/admin/(protected)/email/_form.tsx:216) is ignored for invitations, LGPD deliveries, and deadline notices.
 - **D033 · code review.** The explanation for 'Chave do serviço de e-mail' (lib/installation/catalogo.ts:126-127) says 'Sem ela o sistema não consegue enviar e-mail nenhum — nem convite para a equipe, nem recuperação de senha'.
 - **D034 · code review.** The screen does not say which external service is supported. Source: `(lib/email/resend.ts:71-74`.
-- **D035 · code review.** Saving the 'Serviço externo de envio' card does not update the rest of the screen. salvarConfiguracaoDaInstalacao and voltarConfiguracaoAoPadrao only call revalidatePath('/admin/configuracao') (app/actions/admin/salvarConfiguracaoDaInstalacao.ts:114,144), and CampoEditavel does not call router.refresh().
+- **D035 · code review.** Saving the 'Serviço externo de envio' card does not update the rest of the screen. salvarConfiguracaoDaInstalacao and voltarConfiguracaoAoPadrao only call revalidatePath('/admin/configuracao') (app/actions/admin/saveInstallationSettings.ts:114,144), and CampoEditavel does not call router.refresh().
 - **D036 · code review.** The custom-server flow requires saving before testing. 'Testar conexão' checks only saved settings (lib/email/smtp.ts:97-99), and saving immediately routes ALL email through the custom server, with no automatic fallback to the external service (lib/email/roteador.ts:14-29, 83-85).
 - **D037 · code review.** The warning banner uses jargon and a URL as its link text: 'Sem SMTP configurado' and 'Configurar em /admin/email' (components/admin/AvisoSemSmtp.tsx:42,51). Source: `(components/admin/AdminSidebar.tsx:72`.
 - **D038 · hypothesis.** In the test error, only rejection with code 535 becomes 'recusou o usuário e a senha'. Source: `(lib/email/smtp.ts:104-105`.
@@ -383,7 +383,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 
 ### admin-google
 
-- **D043 · code review; complements A65.** Jargon for non-admins: in Calendar, users who do not administer the installation see 'Quem instalou o sistema precisa configurar GOOGLE_CALENDAR_CLIENT_ID e GOOGLE_CALENDAR_CLIENT_SECRET', with variable names in code styling (app/app/agenda/_components/CartaoDaConexaoGoogle.tsx:74-80; the list comes from…
+- **D043 · code review; complements A65.** Jargon for non-admins: in Calendar, users who do not administer the installation see 'Quem instalou o sistema precisa configurar GOOGLE_CALENDAR_CLIENT_ID e GOOGLE_CALENDAR_CLIENT_SECRET', with variable names in code styling (app/app/agenda/_components/ConnectionGoogleCard.tsx:74-80; the list comes from…
 - **D044 · code review.** Misleading promise for admins: 'Falta cadastrar o aplicativo do Google desta instalação. Source: `(CartaoDaConexaoGoogle.tsx:70`.
 - **D045 · code review.** A nonexistent button: the data-testid=google-tem-no-ambiente notice says 'apagar o que está aqui faz o sistema voltar a usar as do arquivo' (app/admin/(protected)/google/_form.tsx:129), while the action comment says 'apagar é outro botão' (app/actions/settings/updateGoogleOAuth.ts:61).
 - **D046 · code review.** A technical error shown to nontechnical users: if encryption is unavailable, the error notice says 'cifra indisponível nesta instalação (GUC app.nuvemshop_oauth_key ausente) — o segredo não foi gravado' (app/actions/settings/updateGoogleOAuth.ts:122-126).
@@ -421,7 +421,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 
 ### admin-marca
 
-- **D069 · code review.** app/admin/(protected)/marca/_estado.tsx:178-182: the small text 'O logo ainda é trocado no arquivo de instalação do servidor…' is outdated.
+- **D069 · code review.** app/admin/(protected)/marca/_state.tsx:178-182: the small text 'O logo ainda é trocado no arquivo de instalação do servidor…' is outdated.
 - **D070 · code review.** app/admin/(protected)/marca/_form.tsx:294 and :340: 'Deixe em branco para voltar ao nome padrão' and 'voltar à cor padrão do sistema' are inaccurate. Source: `(hostgator-setup-kit/install.sh:1467`.
 - **D071 · hypothesis.** app/api/v1/marca/logo/route.ts:272 (plausible, not reproduced): uploading only the logo or icon sets seeded_from_env=false for the entire row.
 - **D072 · code review.** lib/branding/css-personalizado.ts:131-161: rejections for custom CSS do not say WHICH rule or property was blocked ('Essa propriedade não é permitida…').
@@ -460,7 +460,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 ### admin-tenants
 
 - **D092 · code review.** The suspended-company banner always says 'Sem razão registrada.', even when a reason was saved. Source: `(app/admin/(protected)/tenants/[id]/_client.tsx:45-47`.
-- **D093 · code review.** The 'Users' count in the list and 'Usuários' on the detail page include revoked memberships: user_organizations is counted without filtering revoked_at (app/api/v1/admin/tenants/_lista.ts:103; app/api/v1/admin/tenants/[id]/route.ts:84-86).
+- **D093 · code review.** The 'Users' count in the list and 'Usuários' on the detail page include revoked memberships: user_organizations is counted without filtering revoked_at (app/api/v1/admin/tenants/_list.ts:103; app/api/v1/admin/tenants/[id]/route.ts:84-86).
 - **D094 · code review.** 'WAHA sessions' on the detail page and the 'WAHA' health card count channel_sessions from ALL providers (waha, meta_cloud, zernio, zernio_social, wacalls, datafy), without filtering provider='waha' (app/api/v1/admin/tenants/[id]/route.ts:129-131; app/api/v1/admin/tenants/[id]/health/route.ts:191-196).
 - **D095 · code review.** The Nuvemshop health card shows 'Atenção' for every company that has never integrated a store: null status maps to NUVEMSHOP_DESCONHECIDO with health 'warning' (app/api/v1/admin/tenants/[id]/health/route.ts:118-125).
 - **D096 · code review.** The status badge at the top of the detail page does not account for 'Onboarding': it shows 'Ativo' for a company listed as 'Onboarding' (app/admin/(protected)/tenants/[id]/layout.tsx:95-98 vs. components/admin/tenants/TenantsTable.tsx:49-50).
@@ -502,13 +502,13 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 ### automacoes
 
 - **D119 · code review.** In the Activity tab, the step appears under the technical name "ai_decide" instead of "A IA decide". Source: `(app/app/webhooks/_components/ActivityTab.tsx:34-36`.
-- **D120 · code review.** The copy in Settings › Automations promises more than it does: "Com o interruptor desligado, nenhuma regra consulta o modelo" (app/app/settings/automacoes/_interruptor.tsx:55).
+- **D120 · code review.** The copy in Settings › Automations promises more than it does: "Com o interruptor desligado, nenhuma regra consulta o modelo" (app/app/settings/automacoes/_toggle.tsx:55).
 - **D121 · code review.** The "A IA decide" step cannot be created or edited through the UI, only through the API (CaixaDaAutomacao.tsx:238; PainelDaCaixa.tsx:493-497).
 - **D122 · code review.** When a company intentionally turns off the setting, runs become "Parcial" (with a warning), or "Falhou" (red) if the AI step is the rule's only step (lib/automation/engine.ts:421-427, where skipped counts as not sent).
 
 ### aviso-de-agendamento
 
-- **D123 · code review.** Incorrect error text on the calendar screen: FRASE_DO_ERRO_DO_AVISO.canal_nao_aceita_aviso_livre says "...ela não serve para o aviso de caso." (lib/escalation/vocabulario-do-aviso.ts:79-80). Source: `(app/app/agenda/avisos/_components/AvisoDeAgendamento.tsx:163-164,`.
+- **D123 · code review.** Incorrect error text on the calendar screen: FRASE_DO_ERRO_DO_AVISO.canal_nao_aceita_aviso_livre says "...ela não serve para o aviso de caso." (lib/escalation/vocabulario-do-aviso.ts:79-80). Source: `(app/app/agenda/avisos/_components/AppointmentNotice.tsx:163-164,`.
 - **D124 · code review.** The key help lists only the origins 'IA, equipe ou Google Agenda' (AvisoDeAgendamento.tsx:259-261). Source: `(lib/calendar/google/mudanca-vinda-do-google.ts:1-12`.
 - **D125 · code review.** The 'Conexão que envia os avisos' selector shows disconnected numbers without any indication (the only filter is aceitaMensagemLivre, AvisoDeAgendamento.tsx:124 and :209-213).
 - **D126 · code review.** In the 'Últimos avisos' list, 'Cancelado' is both the event type (TITULO_DO_EVENTO, AvisoDeAgendamento.tsx:55) and the delivery status (FRASE_DO_STATUS_DE_AGENDAMENTO.cancelado, lib/calendar/vocabulario-do-aviso-de-agendamento.ts:48).
@@ -519,7 +519,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 - **D128 · code review.** The Meta connection card has no title (app/app/settings/conversoes/_form.tsx:101-104).
 - **D129 · hypothesis.** Help for the 'Identificador do destino de conversões' field says to look 'no gerenciador de anúncios' (_form.tsx:113).
 - **D130 · code review.** 'Enviar vendas pelo canal da conversa' is always shown (page.tsx:340), but only the Zernio partner-channel adapter implements reportConversion (lib/channels/conversao-pelo-canal.ts:80-82; lib/channels/adapters/zernio.ts).
-- **D131 · hypothesis.** PLAUSIBLE: archived stages appear in Meta and Google stage-based rules. Source: `(app/actions/settings/salvarRegrasDeConversaoMeta.ts:80-85`.
+- **D131 · hypothesis.** PLAUSIBLE: archived stages appear in Meta and Google stage-based rules. Source: `(app/actions/settings/saveConversionRulesMeta.ts:80-85`.
 - **D132 · code review.** The 'Conversões que não foram reportadas' list is truncated to the 20 most recent entries (lib/conversions/estado-da-conexao.ts:85,95), with no warning or link to view the rest.
 - **D133 · code review.** Diagnostics show environment variable names to nontechnical administrators: 'GOOGLE_ADS_OAUTH_CLIENT_ID e GOOGLE_ADS_OAUTH_CLIENT_SECRET' (lib/conversions/historico.ts:275).
 - **D134 · code review.** The 'Evento enviado à Meta' selector shows the technical English name in parentheses, for example 'Lead enviado (LeadSubmitted)' (_regrasMeta.tsx:170).
@@ -527,7 +527,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 
 ### dados-externos
 
-- **D136 · code review.** The 'Testar' button appears for every team member (app/app/integracao-dados/_components/ListaDeConexoes.tsx:211-218, without the canWrite guard), but the POST /api/v1/external-db/connections/[id]/test route requires an administrator (route.ts:42).
+- **D136 · code review.** The 'Testar' button appears for every team member (app/app/integracao-dados/_components/ConnectionList.tsx:211-218, without the canWrite guard), but the POST /api/v1/external-db/connections/[id]/test route requires an administrator (route.ts:42).
 - **D137 · code review.** The External Data screen does not explain that an agent can use the database only when the 'Ver as tabelas do banco conectado' and 'Buscar dados no banco conectado' capabilities are enabled. Source: `(lib/mcp/tools/catalog/dados-externos.ts:33,44`.
 - **D138 · code review.** The latest test error appears raw and in English on the card (ListaDeConexoes.tsx:193-195). Source: `(lib/external-db/conexao.ts:156-162`.
 - **D139 · code review.** The page for a disabled connection says 'Ative-a na lista para consultar os dados.' (app/app/integracao-dados/[id]/page.tsx:86), but the list has no activation toggle.
@@ -616,7 +616,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 ### notificacoes
 
 - **D194 · code review.** Push notifications sent while the site is closed ignore per-type preferences: the server sends 'Lead atribuído', 'Lead ganho', 'Lead perdido', and 'Você foi mencionado' to every subscribed device without checking the per-category Push toggles (lib/notifications/push.handler.ts:286-316; lib/notifications/prefs.ts:133-135 itself acknowledges that '… Source: `(app/app/settings/notifications/_client.tsx:171-178`.
-- **D195 · code review.** The push-status-ready card says 'In-app (toast) e Push (Chrome) já funcionam para as cinco categorias, inclusive com a aba fechada.' (app/app/settings/notifications/_push-neste-endereco.tsx:43-45).
+- **D195 · code review.** The push-status-ready card says 'In-app (toast) e Push (Chrome) já funcionam para as cinco categorias, inclusive com a aba fechada.' (app/app/settings/notifications/_push-in-this-address.tsx:43-45).
 - **D196 · code review.** A task reminder sent by WhatsApp contains only the task name, without saying it is a reminder or whether it is due soon or overdue (app/api/v1/cron/task-reminder/route.ts:415 uses texto.corpo; lib/tasks/preferencia-de-lembrete.ts:242-249).
 - **D197 · code review.** The WhatsApp field label says 'Número com DDD, só dígitos' (_tarefas.tsx:155) and does not ask for the country code, but without 55 the contact lookup never matches (lib/channels/phone-variants.ts:35-38 only adds '+'), and the reminder silently fails with reason sem_contato.
 - **D198 · hypothesis.** Clearing the WhatsApp number and leaving the field saves an empty string, which validation rejects (regex ^[0-9]{8,15}$ in lib/tasks/preferencia-de-lembrete.ts:111-115).
@@ -635,7 +635,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 - **D205 · code review.** 'Sair' signs out all devices without warning: the menu only says 'Sair' (components/shell/UserMenu.tsx:90-93), but the action performs a global sign-out and disables push notifications on every device (app/actions/auth/signOut.ts:18-23).
 - **D206 · code review.** The personal time zone is saved but unused: Profile saves user_metadata.timezone (app/actions/settings/updateProfile.ts:41), and the only reader is Calendar, which only places it in a data-fuso attribute (app/app/agenda/page.tsx:66; app/app/agenda/_client.tsx:469).
 - **D207 · code review.** The time zone appears as a technical identifier ('America/Sao_Paulo') in Profile (app/app/settings/profile/_form.tsx:27,119-123) and Organization (app/app/settings/tenant/_form.tsx:119-123), although lib/time/fusos.ts:33+ already has a readable name ('São Paulo (Brasil)').
-- **D208 · hypothesis.** Plausible, unproven: saving Profile only calls revalidatePath('/app/settings/profile') (app/actions/settings/updateProfile.ts:82). Source: `(app/actions/settings/trocarIdioma.ts:59`.
+- **D208 · hypothesis.** Plausible, unproven: saving Profile only calls revalidatePath('/app/settings/profile') (app/actions/settings/updateProfile.ts:82). Source: `(app/actions/settings/switchLanguage.ts:59`.
 - **D209 · code review.** Incorrect screen copy: the Profile subtitle says 'Informações pessoais. Source: `(app/app/settings/profile/page.tsx:34`.
 
 ### plano-e-cobranca
@@ -680,7 +680,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 ### tags
 
 - **D234 · code review.** The "Regras de agente" column and deletion warning count DISABLED automation rules. Source: `(lib/automation/engine.ts:268`.
-- **D235 · code review.** Tag color picker: each dot's title is the hex code, for example '#cf3716' (app/app/settings/tags/_painel.tsx:441).
+- **D235 · code review.** Tag color picker: each dot's title is the hex code, for example '#cf3716' (app/app/settings/tags/_dashboard.tsx:441).
 - **D236 · code review.** With one tag, the counter reads '1 Etiqueta · Página 1 / 1', with a capital E (app/app/settings/tags/page.tsx:122).
 
 ### tipos-de-agendamento

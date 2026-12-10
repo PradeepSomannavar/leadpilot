@@ -15,7 +15,7 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-import { Reports } from "@/app/app/activities/_components/Relatorios";
+import { Reports } from "@/app/app/activities/_components/Reports";
 import { apiClient } from "@/lib/api/client";
 
 const VIP = {

@@ -20,7 +20,7 @@ import {
 import { detectServer } from "@/lib/optional-features/estado";
 
 import { BehaviorForm, ModulesForm } from "./_form";
-import { AiTemplateForm } from "./_molde-de-ia";
+import { AiTemplateForm } from "./_ai-template";
 
 export const metadata = { title: "Optional features" };
 

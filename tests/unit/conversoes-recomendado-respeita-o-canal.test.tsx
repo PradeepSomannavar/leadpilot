@@ -7,12 +7,12 @@ vi.mock("next/navigation", () => ({
 vi.mock("sonner", () => ({
   toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), message: vi.fn() }),
 }));
-vi.mock("@/app/actions/settings/salvarRegrasDeConversaoMeta", () => ({
+vi.mock("@/app/actions/settings/saveConversionRulesMeta", () => ({
   saveMetaConversionRules: vi.fn(),
 }));
 
-import { MetaConversionRules } from "@/app/app/settings/conversoes/_regrasMeta";
-import type { OpenStage } from "@/app/app/settings/conversoes/_regrasGoogle";
+import { MetaConversionRules } from "@/app/app/settings/conversoes/_metaRules";
+import type { OpenStage } from "@/app/app/settings/conversoes/_googleRules";
 import {
   CHANNEL_STAGE_EVENTS,
   recommendedMetaEvent,

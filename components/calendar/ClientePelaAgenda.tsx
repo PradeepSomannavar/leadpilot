@@ -6,7 +6,7 @@ import {
   setCustomerFromAppointment,
   type CustomerFromAppointmentError,
   type CustomerFromAppointmentResult,
-} from "@/app/actions/settings/definirClientePelaAgenda";
+} from "@/app/actions/settings/setCustomerFromAppointment";
 import {
   AlertDialog,
   AlertDialogCancel,

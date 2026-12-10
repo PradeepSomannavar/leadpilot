@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { Activity } from "./Atividade";
+import { Activity } from "./Activity";
 const t = (s: string) => s;
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => t }));
 vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLanguageTag: () => "pt-BR" }));

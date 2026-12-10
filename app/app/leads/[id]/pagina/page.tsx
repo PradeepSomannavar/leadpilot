@@ -7,7 +7,7 @@ import { backHref } from "@/lib/leads/pagina-do-negocio";
 import { hideMetaProofInResponse } from "@/lib/leads/prova-meta-lead-submitted";
 import type { Lead } from "@/lib/types/leads";
 import type { Pipeline, Stage } from "@/lib/kanban/types";
-import { DealPage } from "./_pagina";
+import { DealPage } from "./_page";
 
 export const dynamic = "force-dynamic";
 

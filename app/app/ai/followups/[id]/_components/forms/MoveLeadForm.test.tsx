@@ -2,13 +2,13 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import type { FlowStages } from "../EtapasDoFluxo";
+import type { FlowStages } from "../FlowStages";
 import { MoveLeadForm } from "./MoveLeadForm";
 import type { ConfigOf } from "./shared";
 
   /** Stages visible to the builder, replaced by the test — no react-query or network. */
 let flowStages: FlowStages = { etapas: [], carregando: false, falhou: false, nomes: {} };
-vi.mock("../EtapasDoFluxo", () => ({ useFlowStages: () => flowStages }));
+vi.mock("../FlowStages", () => ({ useFlowStages: () => flowStages }));
 
 beforeAll(() => {
   Element.prototype.hasPointerCapture ??= () => false;

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
-import { LedgerEntryList, type LedgerEntry } from "@/app/app/faturamento/_lancamentos";
+import { LedgerEntryList, type LedgerEntry } from "@/app/app/faturamento/_entries";
 
 afterEach(cleanup);
 

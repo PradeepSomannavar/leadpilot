@@ -165,7 +165,7 @@ git config --global user.email "o-email-da-sua-conta@github.com"
 
 ```bash
 pnpm install
-bash .agents/skills/deskcomm-contribute/scripts/armar-hooks.sh
+bash .agents/skills/deskcomm-contribute/scripts/install-hooks.sh
 ```
 
 The second command installs three git guards that prevent the most expensive mistakes: commit
@@ -193,7 +193,7 @@ documentation, `chore/...` for maintenance.
 ## 3. Upload the local database
 
 Source: the same script that CI uses, in
-[`receita-e2e-local.md`](../.agents/skills/deskcomm-contribute/references/receita-e2e-local.md).
+[`receita-e2e-local.md`](../.agents/skills/deskcomm-contribute/references/local-e2e-recipe.md).
 
 ### 3.1 Why not "run migrations"
 
@@ -558,7 +558,7 @@ unsaved work has deleted fixes on this project more than once.
 Playwright is a robot that opens a real browser, clicks and reads the screen like a person would.
 In this project, it is **proof that the experiment works** — API call (`curl`) proves the
 server, not what the user sees. Source of income:
-[`receita-e2e-local.md`](../.agents/skills/deskcomm-contribute/references/receita-e2e-local.md) and,
+[`receita-e2e-local.md`](../.agents/skills/deskcomm-contribute/references/local-e2e-recipe.md) and,
 above it, [`.github/workflows/e2e.yml`](../.github/workflows/e2e.yml) himself.
 
 ### 10.1 Prepare (once)

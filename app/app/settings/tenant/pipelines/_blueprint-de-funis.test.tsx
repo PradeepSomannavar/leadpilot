@@ -15,7 +15,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: h.refresh }) })
 vi.mock("sonner", () => ({ toast: { success: h.sucesso, error: h.erro } }));
 
 import { ApiError } from "@/lib/api/types";
-import { PipelineBlueprint } from "./_blueprint-de-funis";
+import { PipelineBlueprint } from "./_pipelines-blueprint";
 
 function montar() {
   const qc = new QueryClient({ defaultOptions: { mutations: { retry: false } } });

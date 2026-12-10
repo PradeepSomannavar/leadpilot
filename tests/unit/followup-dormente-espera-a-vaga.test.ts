@@ -377,7 +377,7 @@ describe("the accompaniment track tells you what's going on", () => {
 describe("the reason for cancellation is written in the language of those who read it", () => {
 
   it("the accompaniment screen passes the motif through the translator, and does not show it raw", () => {
-    const source = readFileSync("app/app/ai/followups/enrollments/[id]/_components/DossieDoFollowup.tsx", "utf8");
+    const source = readFileSync("app/app/ai/followups/enrollments/[id]/_components/FollowupDossier.tsx", "utf8");
     expect(source).toMatch(/\{t\("Reason"\)\}: \{t\(data\.cancel_reason\)\}/);
   });
 });

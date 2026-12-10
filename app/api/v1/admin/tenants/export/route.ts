@@ -13,7 +13,7 @@ import { normalizeLanguage, parseAcceptLanguage } from "@/lib/i18n/idiomas";
 import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { querySchema, listTenants } from "../_lista";
+import { querySchema, listTenants } from "../_list";
 import { tenantsCsv, fileName } from "./_csv";
 
 export const dynamic = "force-dynamic";

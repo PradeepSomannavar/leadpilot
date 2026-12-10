@@ -29,7 +29,7 @@ name that doubles accent and the `midpoint` of fractional indexing. No migration
 | `lib/pipelines/pipeline-editing.ts` **(create)** | the rules, no database: name, archiving, deletion, pattern change, initial steps |
 | `lib/pipelines/pipeline-editing.test.ts` **(create)** | pure core unit |
 | `lib/leads/stage-editing.ts` **(modify)** | `slugDeNome` gets parameterizable fallback root |
-| `app/api/v1/pipelines/_funis.ts` **(create)** | reading shared by the 3 routes + database conflict translation |
+| `app/api/v1/pipelines/_pipelines.ts` **(create)** | reading shared by the 3 routes + database conflict translation |
 | `app/api/v1/pipelines/route.ts` **(modificar)** | ganha `POST` |
 | `app/api/v1/pipelines/[id]/route.ts` **(create)** | `PATCH` and `DELETE` |
 | `lib/audit/actions.ts` **(modify)** | 4 new actions |
@@ -94,7 +94,7 @@ before appointment; `regrasQueApontamPara` ignores action of another type and ma
 
 ### Task 2 — REST Routes
 
-**Files:** create `app/api/v1/pipelines/_funis.ts` and `app/api/v1/pipelines/[id]/route.ts`;
+**Files:** create `app/api/v1/pipelines/_pipelines.ts` and `app/api/v1/pipelines/[id]/route.ts`;
 modificar `app/api/v1/pipelines/route.ts` e `lib/audit/actions.ts`;
 create `app/api/v1/pipelines/route.test.ts` and `app/api/v1/pipelines/[id]/route.test.ts`.
 

@@ -5,8 +5,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 
 import type { HistoryRow } from "@/lib/conversions/historico";
-import { DeliveryHistory } from "./_historico";
-import { DealLink, dealPath } from "./_linkDoNegocio";
+import { DeliveryHistory } from "./_history";
+import { DealLink, dealPath } from "./_dealLink";
 
 afterEach(cleanup);
 

@@ -25,7 +25,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-import { setMfaRequirement } from "./politicaDeMfa";
+import { setMfaRequirement } from "./mfaPolicy";
 
 function preparar({ temFator: hasFactor, aal }: { temFator: boolean; aal: "aal1" | "aal2" }): void {
   vi.mocked(loadAuthUser).mockResolvedValue({ id: "eu", is_platform_admin: false } as never);

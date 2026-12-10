@@ -35,9 +35,9 @@ const api = vi.hoisted(() => ({
 vi.mock("@/lib/api/client", () => ({ apiClient: api }));
 
 import { OrderTickets } from "@/app/app/comandas/_client";
-import { LedgerEntryList } from "@/app/app/faturamento/_lancamentos";
+import { LedgerEntryList } from "@/app/app/faturamento/_entries";
 import { Installments } from "@/app/app/honorarios/_parcelas";
-import { Recurrences } from "@/app/app/settings/tenant/financeiro/_recorrencias";
+import { Recurrences } from "@/app/app/settings/tenant/financeiro/_recurrences";
 import {
   AppointmentTypesClient,
   type AppointmentTypeRow,

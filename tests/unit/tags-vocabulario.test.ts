@@ -158,7 +158,7 @@ describe("slice S4 — tag vocabulary (contract of what was written)", () => {
     const ceiling = /limit (\d+);/.exec(sql)?.[1];
     expect(ceiling, "a função precisa ter um `limit` explícito").toBeDefined();
 
-    const panel = read("app/app/settings/tags/_painel.tsx");
+    const panel = read("app/app/settings/tags/_dashboard.tsx");
     expect(panel).toContain(`const TETO_DA_LISTA = ${ceiling};`);
     expect(panel).toContain("tags.length >= TETO_DA_LISTA");
 

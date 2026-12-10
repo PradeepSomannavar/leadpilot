@@ -16,7 +16,7 @@ import { moveLeadConfigSchema } from "@/lib/followup/graph-schema";
 import { pipelineReasons, lossReasonOptions } from "@/lib/leads/motivos-de-perda-do-funil";
 import { lossReasonLabel } from "@/lib/schemas/leads";
 
-import { useFlowStages } from "../EtapasDoFluxo";
+import { useFlowStages } from "../FlowStages";
 import type { ConfigOf } from "./shared";
 
 /** The `move_lead` node (#2065) — choose the stage the card moves to. */

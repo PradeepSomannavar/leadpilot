@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { requireAuth } from "@/lib/auth/server";
 import { translate } from "@/lib/i18n/dicionario";
 
-import { Reports } from "./_components/Relatorios";
+import { Reports } from "./_components/Reports";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Activities" };

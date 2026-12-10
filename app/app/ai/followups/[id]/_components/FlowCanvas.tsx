@@ -47,7 +47,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Plus, X } from "@/lib/ui/icons";
 import { NodeConfigPanel } from "./NodeConfigPanel";
 import { EdgeConfigPanel } from "./EdgeConfigPanel";
-import { FlowStagesProvider, useFlowStages } from "./EtapasDoFluxo";
+import { FlowStagesProvider, useFlowStages } from "./FlowStages";
 import { NodePalette } from "./NodePalette";
 import { PublishBar } from "./PublishBar";
 import { NODE_VISUALS, defaultActionConfig } from "./nodes/nodeVisuals";

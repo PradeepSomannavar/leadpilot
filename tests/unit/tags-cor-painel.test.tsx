@@ -8,7 +8,7 @@ const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
-import { TagsPanel } from "@/app/app/settings/tags/_painel";
+import { TagsPanel } from "@/app/app/settings/tags/_dashboard";
 
 const VIP: VocabularyRow = {
   tag: "vip",

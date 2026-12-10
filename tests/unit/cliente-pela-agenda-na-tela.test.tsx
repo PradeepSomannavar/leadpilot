@@ -47,7 +47,7 @@ vi.mock("@/hooks/pipelines/usePipelines", () => ({
   useEditPipeline: () => ({ isPending: false, mutate: vi.fn() }),
   useArchivePipeline: () => ({ isPending: false, mutate: vi.fn() }),
 }));
-vi.mock("@/app/app/kanban/_components/ImportarLeads", () => ({ ImportLeads: () => null }));
+vi.mock("@/app/app/kanban/_components/ImportLeads", () => ({ ImportLeads: () => null }));
 
 const CONTACT = {
   id: "c-1",

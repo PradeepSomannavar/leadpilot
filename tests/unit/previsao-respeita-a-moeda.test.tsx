@@ -11,7 +11,7 @@ vi.mock("@/hooks/metrics/usePrevisaoFunil", () => ({
   usePipelineForecast: () => ({ data: data, isLoading: false, isError: false }),
 }));
 
-import { ForecastPanel } from "@/app/app/metrics/_components/PrevisaoPanel";
+import { ForecastPanel } from "@/app/app/metrics/_components/ForecastPanel";
 
 
 const withoutNbsp = (s: string) => s.replace(/[\u00A0\u202F]/g, " ");

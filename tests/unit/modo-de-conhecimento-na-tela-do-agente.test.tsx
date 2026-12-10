@@ -15,8 +15,8 @@ vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: errorInScr
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (key: string) => key }));
 
-import { AgentKnowledgeBases } from "@/app/app/ai/agents/[id]/_components/BasesDoAgente";
-import type { CollectionMaterial } from "@/app/app/ai/agents/[id]/_components/BasesDoAgente";
+import { AgentKnowledgeBases } from "@/app/app/ai/agents/[id]/_components/BasesAgent";
+import type { CollectionMaterial } from "@/app/app/ai/agents/[id]/_components/BasesAgent";
 import { readKnowledgeMode } from "@/lib/agent-engine/agent/modo-de-conhecimento";
 import { agentConfigPatchSchema } from "@/lib/ai/guardrails-schema";
 

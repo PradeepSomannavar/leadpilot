@@ -20,7 +20,7 @@ vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: () => null }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.createAdminClient }));
 vi.mock("@/lib/installation/modulos", () => ({ isModuleEnabled: mocks.moduloLigado }));
 
-import { setCompanyOmbudsman } from "./definir-ouvidoria";
+import { setCompanyOmbudsman } from "./set-ombudsman";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 

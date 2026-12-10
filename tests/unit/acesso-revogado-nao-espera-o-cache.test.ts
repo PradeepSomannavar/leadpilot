@@ -286,7 +286,7 @@ describe("CERCA — whoever writes a bond, role or state of organization invalid
     "lib/tenants/dados-cadastrais.ts",
     "app/actions/onboarding/_shared.ts",
 
-    "app/actions/settings/trocarIdioma.ts",
+    "app/actions/settings/switchLanguage.ts",
     "app/actions/settings/updateProfile.ts",
     "app/api/v1/admin/tenants/[id]/members/[userId]/email/route.ts",
 
@@ -364,7 +364,7 @@ describe("CERCA — whoever writes a bond, role or state of organization invalid
     percorrer(path.join(ROOT, "lib"));
 
 
-    expect(seen).toEqual(expect.arrayContaining(["app/actions/settings/trocarIdioma.ts"]));
+    expect(seen).toEqual(expect.arrayContaining(["app/actions/settings/switchLanguage.ts"]));
     expect(problematicos).toEqual([]);
   });
 

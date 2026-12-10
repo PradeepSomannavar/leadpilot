@@ -12,9 +12,9 @@ import { useT } from "@/hooks/i18n/useT";
 import { addDays, format, startOfDay, startOfMonth, startOfWeek } from "date-fns";
 import * as React from "react";
 
-import { GoogleConnectionNotice } from "./_components/AvisoDaConexaoGoogle";
-import { DealDatesLayer } from "./_components/CamadaDatasDosNegocios";
-import { GoogleConnectionCard } from "./_components/CartaoDaConexaoGoogle";
+import { GoogleConnectionNotice } from "./_components/ConnectionGoogleNotice";
+import { DealDatesLayer } from "./_components/LayerDealDates";
+import { GoogleConnectionCard } from "./_components/ConnectionGoogleCard";
 
 import { InteractiveCalendar } from "@/components/calendar/AgendaInterativa";
 import { DailyDashboard } from "@/components/calendar/PainelDoDia";
@@ -35,7 +35,7 @@ import { localDayAnchor } from "@/lib/calendar/semana-semente";
 import { wallDate, localDayISO, partsInTimeZone } from "@/lib/calendar/fuso";
 import { visibleMonthWindow } from "@/lib/calendar/janela-do-mes-visivel";
 import type { LayerChoice } from "@/lib/calendar/preferencia-da-camada";
-import { setDealDatesLayer } from "@/app/actions/settings/definirCamadaDatasDosNegocios";
+import { setDealDatesLayer } from "@/app/actions/settings/setLayerDealDates";
 import { isBoardAvailable } from "@/lib/calendar/quadro-por-profissional";
 import { daysInSlice, gridSlice as recorteDaGradeDe } from "@/lib/calendar/recorte-da-grade";
 import { resolveDashboardOwner } from "@/lib/calendar/responsavel-do-painel";

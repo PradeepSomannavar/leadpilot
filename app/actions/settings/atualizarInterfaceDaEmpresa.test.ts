@@ -21,7 +21,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.createAdminCli
 
 import { combineInterfaces } from "@/lib/navigation/interface";
 
-import { updateLockUntilTakeover, updateCompanyInterface } from "./atualizarInterfaceDaEmpresa";
+import { updateLockUntilTakeover, updateCompanyInterface } from "./updateCompanyInterface";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 

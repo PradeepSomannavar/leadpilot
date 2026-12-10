@@ -10,7 +10,7 @@ import { resolveInstallationInbound } from "@/lib/channels/entrada-da-instalacao
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { processChannelInbound } from "../_entrada-do-canal";
+import { processChannelInbound } from "../_channel-entry";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

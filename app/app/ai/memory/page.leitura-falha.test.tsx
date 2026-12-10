@@ -33,7 +33,7 @@ vi.mock("@/hooks/auth/AuthProvider", async (orig) => ({
   ...((await orig()) as Record<string, unknown>),
   usePermission: () => true,
 }));
-vi.mock("@/app/actions/settings/definirLimiteDoPesoDaMemoria", () => ({
+vi.mock("@/app/actions/settings/setLimitOfMemoryWeight", () => ({
   setMemoryWeightLimit: vi.fn(),
 }));
 vi.mock("@/lib/auth/server", () => ({

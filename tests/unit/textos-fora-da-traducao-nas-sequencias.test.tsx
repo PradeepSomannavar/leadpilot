@@ -26,7 +26,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: 
 
 import { DeleteFollowupFlowButton } from "@/app/app/ai/followups/_components/DeleteFollowupFlowButton";
 import { FlowsList } from "@/app/app/ai/followups/_components/FlowsList";
-import { TemplatesDialog } from "@/app/app/ai/followups/_components/ModelosDialog";
+import { TemplatesDialog } from "@/app/app/ai/followups/_components/TemplatesDialog";
 import { NewFlowDialog } from "@/app/app/ai/followups/_components/NewFlowDialog";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";

@@ -705,7 +705,7 @@ default 30 thousand bytes ≈ 8 thousand tokens, adjustable up to 1 MiB. The lis
   neighbor `schemas/route.ts` loads connection with organization filter
   (`abrirAcesso(createAdminClient(), activeOrg.orgId, id)`, :45, CONFIRMED) and, for connection
   that is not from the organization, `respostaDeAcesso("nao_encontrada")` returns 404 `not_found`
-  (`app/api/v1/external-db/_falha.ts:45-46`, CONFIRMED); `catalog` repeats exactly
+  (`app/api/v1/external-db/_failure.ts:45-46`, CONFIRMED); `catalog` repeats exactly
   This — is the route that bypasses the list of sources.
 
 ### Isolation and schema
@@ -825,7 +825,7 @@ Measured against `main` `17a67d3da`, which already contains #2280; slices 1 and 
   of screen privilege); Slice 5, `capacidade_nova` (cost per tool in dashboard).
 - New texts on the screen are translated: `FormularioDeConexao` uses `t()` (`useT`) and the
   page uses `traduzir()`/`dicionario` (default CONFIRMED in
-  `app/app/integracao-dados/_components/FormularioDeConexao.tsx` and `page.tsx:50-53`) —
+  `app/app/integracao-dados/_components/ConnectionForm.tsx` and `page.tsx:50-53`) —
   no engine strings are used in Portuguese in JSX.
 - Guide "How to create read-only access" within the connection window, deliverable from Slice 4b (decision of 10/09/2026: the instruction is located where the function is used, in the `ComoUsar` pattern, and not in a file in `docs/runbooks/`, which almost no operator opens). It's a guide that opens and closes, just for MySQL: the commands were measured in MySQL 8; for PostgreSQL there is no measured command and the guide does not appear. It teaches three steps: create the read-only user, create the view and grant `SELECT` only to it, and mark the view in "What the assistant can see". A test ensures that the guide never teaches `GRANT` the entire bank, `ALL PRIVILEGES`, or writing (`lib/external-db/guia-de-acesso.test.ts`).
 - Documentation (Definition of Done from `CLAUDE.md`, item 10 — "Doc updated if changed

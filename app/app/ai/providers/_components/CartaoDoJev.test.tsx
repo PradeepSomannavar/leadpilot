@@ -12,7 +12,7 @@ import {
 } from "@/lib/ai/decision/tarefas";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 
-import { JevCard, isJevReady, useJevData, type JevData } from "./CartaoDoJev";
+import { JevCard, isJevReady, useJevData, type JevData } from "./JevCard";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/app/app/ai/credentials/_actions", () => ({ refreshCredentialsView: vi.fn() }));

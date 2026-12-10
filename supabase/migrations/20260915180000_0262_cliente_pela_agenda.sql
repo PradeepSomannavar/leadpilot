@@ -553,7 +553,7 @@ create trigger trg_agendamento_apagado_recalcula_cliente
 -- ────────────────────────────────────────────────────────────────────────────
 -- 6 · ligar e desligar — e classificar o histórico ao ligar
 -- ────────────────────────────────────────────────────────────────────────────
--- Chamada por app/actions/settings/definirClientePelaAgenda.ts com o client da
+-- Chamada por app/actions/settings/setCustomerFromAppointment.ts com o client da
 -- SESSÃO: `auth.uid()` é o que permite conferir papel aqui dentro. Nunca pelo
 -- admin client, e nunca com `.from('organizations').update` — a única policy de
 -- escrita da tabela é de platform admin, e o UPDATE de um admin de tenant casa

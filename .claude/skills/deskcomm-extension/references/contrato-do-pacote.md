@@ -135,7 +135,7 @@ package JSON after publishing (one space, one line break) changes the `sha256` a
 refused with `extension_digest_mismatch`. Publishing the same version with different bytes is
 `extension_version_conflict` — a new version requires a new number.
 
-`.agents/skills/deskcomm-extension/scripts/validar-pacote.sh` prints the ready entry, with the digest and size calculated from the bytes
+`.agents/skills/deskcomm-extension/scripts/validate-package.sh` prints the ready entry, with the digest and size calculated from the bytes
 you have just validated.
 
 ## Ceilings that are not in `EXTENSION_LIMITS`

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 
-import { DataExplorer } from "./ExploradorDeDados";
+import { DataExplorer } from "./DataExplorer";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
 vi.mock("@/hooks/external-db/useCatalogoExterno", () => ({

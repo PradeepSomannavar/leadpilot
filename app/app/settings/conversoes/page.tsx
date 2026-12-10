@@ -1,4 +1,4 @@
-import { TrackableLinks } from "./_linksRastreaveis";
+import { TrackableLinks } from "./_linksTrackable";
 import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
 import { listLinks, linkMetrics } from "@/lib/ad-platforms/tracking/links";
 /**
@@ -32,32 +32,32 @@ import { readGoogleConnectionState } from "@/lib/ad-platforms/google/estado-da-c
 import { readCaptureState } from "@/lib/ad-platforms/landing-config";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { ReprocessConversion } from "./_reprocessar";
-import { DealLink } from "./_linkDoNegocio";
-import { DeliveryHistory } from "./_historico";
-import { ClickHistory } from "./_historicoCliques";
+import { ReprocessConversion } from "./_reprocess";
+import { DealLink } from "./_dealLink";
+import { DeliveryHistory } from "./_history";
+import { ClickHistory } from "./_historyClicks";
 import { readClickHistory } from "@/lib/conversions/historico-de-cliques";
-import { GoogleDiagnostics } from "./_diagnostico";
+import { GoogleDiagnostics } from "./_diagnostics";
 import {
   readGoogleDiagnostics,
   readFilters,
   readHistory,
   eventLabel,
 } from "@/lib/conversions/historico";
-import { UtmCaptureForm } from "./_formCapturaDeUtm";
+import { UtmCaptureForm } from "./_formUtmCapture";
 import { ConversionsForm } from "./_form";
 import { GoogleConversionsForm } from "./_formGoogle";
-import { ConversionIdentity } from "./_identidadeDaMeta";
-import { SaleByChannel } from "./_vendaPeloCanal";
-import { SourceByTime } from "./_origemPorHorario";
+import { ConversionIdentity } from "./_metaIdentity";
+import { SaleByChannel } from "./_saleThroughChannel";
+import { SourceByTime } from "./_sourceByTime";
 import { LeadSubmittedCausal } from "./_leadSubmittedCausal";
 import { metaLeadActivation } from "@/lib/conversions/ativacao-lead-meta";
 import { channelSalesEnabled } from "@/lib/conversions/venda-pelo-canal";
 import { isTimeBasedSourceEnabled } from "@/lib/leads/origem-por-horario";
 import { metaIdentity } from "@/lib/ad-platforms/meta/identidade";
-import { GoogleConversionRules, type OpenStage } from "./_regrasGoogle";
+import { GoogleConversionRules, type OpenStage } from "./_googleRules";
 import { listGoogleRules } from "@/lib/conversions/regras-google";
-import { MetaConversionRules } from "./_regrasMeta";
+import { MetaConversionRules } from "./_metaRules";
 import { listMetaRules } from "@/lib/conversions/regras-meta";
 
 export const metadata = { title: "Conversions" };

@@ -6,11 +6,11 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { updateOrganizationBranding } from "@/app/actions/settings/updateMarcaDaOrganizacao";
+import { updateOrganizationBranding } from "@/app/actions/settings/updateOrganizationBranding";
 import {
   connectOrganizationResendAccount,
   disconnectOrganizationResendAccount,
-} from "@/app/actions/settings/conectarContaResendDaOrganizacao";
+} from "@/app/actions/settings/connectAccountOrganizationResend";
 import { LogoField } from "@/components/branding/CampoDeLogo";
 import { ShadeStrip, type LegendItem } from "@/components/branding/TiraDeTons";
 import { Button } from "@/components/ui/button";

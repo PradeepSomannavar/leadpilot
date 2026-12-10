@@ -52,9 +52,9 @@ import { disconnectNuvemshop } from "@/app/actions/integrations/disconnectNuvems
 import {
   updateLockUntilTakeover,
   updateCompanyInterface,
-} from "@/app/actions/settings/atualizarInterfaceDaEmpresa";
-import { updateStalledCaseReminder } from "@/app/actions/settings/atualizarLembreteDeCasoParado";
-import { connectCodexLogin, disconnectCodexLoginNow } from "@/app/actions/settings/conectarLoginCodex";
+} from "@/app/actions/settings/updateCompanyInterface";
+import { updateStalledCaseReminder } from "@/app/actions/settings/updateCaseStalledReminder";
+import { connectCodexLogin, disconnectCodexLoginNow } from "@/app/actions/settings/connectLoginCodex";
 import { updatePipelineConfig } from "@/app/actions/settings/updatePipelineConfig";
 import { updateTenant } from "@/app/actions/settings/updateTenant";
 

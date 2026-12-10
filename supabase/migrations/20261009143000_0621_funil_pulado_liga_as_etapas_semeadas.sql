@@ -7,7 +7,7 @@
 -- e-commerce em TODA organização criada, e nenhuma delas nasce com
 -- `agent_stage_hint`. O passo "funil" do wizard troca esse quadro por um do ramo
 -- do negócio — a 0156 —, mas o mesmo passo tem "Pular por enquanto", e o
--- `pularQuadro` (`app/actions/onboarding/montarQuadro.ts`) só grava
+-- `pularQuadro` (`app/actions/onboarding/buildBoard.ts`) só grava
 -- `funil.skipped` no estado do onboarding: a decisão fica registrada e o funil
 -- fica mudo. Quem pula termina a instalação com `coberturaDoFunil()` em
 -- `mudo: true`, e o alarme só existe na página do agente — que quem pulou o

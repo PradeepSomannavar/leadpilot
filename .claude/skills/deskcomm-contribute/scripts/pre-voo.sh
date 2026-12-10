@@ -230,7 +230,7 @@ if [ -n "$frag" ] || [ "$mapa_tocado" -gt 0 ]; then
     if [ -n "$mapa_faltas" ]; then
       echo "$mapa_faltas" | while IFS= read -r linha; do olhe "${linha#⚠ }"; done
     else
-      ok "mapa da skill de operação cobre as telas do menu (comando: bash .agents/skills/deskcomm-operations/scripts/conferir-mapa.sh)"
+      ok "mapa da skill de operação cobre as telas do menu (comando: bash .agents/skills/deskcomm-operations/scripts/check-map.sh)"
     fi
   else
     nao "mapa da skill de operação: script ausente neste clone"

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 
-const ROUTE = path.resolve(__dirname, "../../app/api/v1/webhooks/_entrada-do-canal.ts");
+const ROUTE = path.resolve(__dirname, "../../app/api/v1/webhooks/_channel-entry.ts");
 
 function source(): string {
   return fs.readFileSync(ROUTE, "utf8");

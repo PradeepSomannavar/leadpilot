@@ -3,7 +3,7 @@ import { format } from "date-fns";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import { listContactMcpGrants, revokeContactMcpAccess } from "@/app/actions/agents/acessosMcpDoContato";
+import { listContactMcpGrants, revokeContactMcpAccess } from "@/app/actions/agents/contactMcpAccess";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";

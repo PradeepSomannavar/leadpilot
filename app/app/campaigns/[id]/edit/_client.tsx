@@ -25,7 +25,7 @@ import {
   CampaignTemplate,
   incompleteVariables,
   type TemplateChoice,
-} from "../../_components/ModeloDaCampanha";
+} from "../../_components/CampaignTemplate";
 
 export function EditCampaign({ id }: { id: string }) {
   const t = useT();

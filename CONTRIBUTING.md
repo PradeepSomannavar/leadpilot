@@ -5,7 +5,7 @@
 0. Open the repository in your code assistant (Claude Code, Codex, Cursor, OpenCode or
    Antigravity): the `deskcomm-contribute` guide (`.agents/skills/deskcomm-contribute/SKILL.md`) measures,
    before the PR, what triage measures after — stale branch, migration triple, fork mark in the
-   diff, release fragment — and arms the git hooks with `bash .agents/skills/deskcomm-contribute/scripts/armar-hooks.sh`.
+   diff, release fragment — and arms the git hooks with `bash .agents/skills/deskcomm-contribute/scripts/install-hooks.sh`.
    To have the guides in any folder: `bash scripts/instalar-guias.sh`. Going to **edit** a guide?
    Run `bash scripts/instalar-guias.sh --fonte .` in your clone — in Claude Code the global skill
    beats the project one, and without it you would be testing the `main` version, not yours.
