@@ -554,7 +554,8 @@ patches accordingly; do not apply the older path-only versions.
     and were terminated; no results from those count. Corrected
     launches use two-hour limits; do not duplicate running checks.
   - Standard Turbopack build failed on the known external node_modules
-    junction; webpack fallback is running, independently recorded.
+    junction; webpack fallback completed with exit 0, independently
+    recorded in `final-webpack.log` and `final-webpack-exit.json`.
   - Initial shell command stopped before tests because python3 pointed
     at a Windows alias. A test-only ignored launcher now invokes the
     installed Python312 interpreter; shell suite was relaunched.
