@@ -496,6 +496,27 @@
       "commit": "6dc99a54f6",
       "note": "Course map is the only structural change: 63 module IDs mapped to English lesson filenames, 39 moved now and 24 pending chunk 026; all literal changes map to moves or the map. Skill reference paths repaired and mirrors regenerated; tests/unit/skills-embutidas.test.ts 99/99.",
       "courseFilenameMap": "explicit module-id to English-filename map"
+    },
+    {
+      "id": "026",
+      "entries": [
+        731,
+        980
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 104,
+      "physicalPathEdits": 306,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 105,
+        "nonLiteralSyntaxChanges": 4,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "aefba8fc92",
+      "note": "Seed map (52 of 72 files) plus the remaining 24 lesson files. Four reviewed structural files: lesson.ts maps, update.ts seed lookup and English exclusion regex, seed-demo.ts seed resolution, jornada.test.ts drops the filename-equals-niche-id assertion. Validation also repaired stale references missed by the path mover: exportacao.test.ts fixture folders, build.ts page/style/demos assets, language.ts Spanish catalogs, and the shell overlay/script names. Course suite matches baseline; typecheck 0; skills 99/99.",
+      "courseFilenameMap": "explicit module-id to English-filename map"
     }
   ],
   "driverRegressionTests": {
@@ -503,7 +524,7 @@
     "failed": 0
   },
   "driverLint": "Repository ESLint ignores these tool files; warnings disclosed, not counted as a lint pass.",
-  "nextChunk": 26,
+  "nextChunk": 27,
   "skillIdAuthorization": "User explicitly selected 'Rename IDs too (Recommended)' on 2026-12-09: migrate corresponding skill invocation IDs and all activation references with folders, regenerate mirrors, and keep loader checks strict.",
   "finalGates": "Lint, full unit, build and packaging shell gate deferred until ordered moves finish; no completed broad test suite repeated. Docker Linux engine currently unavailable; four changed shell files passed syntax parsing only.",
   "evidence": "Ignored test-results/english-migration/w3-02 contains chunk manifests, per-stage exits and raw logs.",

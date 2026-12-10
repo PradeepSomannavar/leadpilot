@@ -314,3 +314,27 @@ patches accordingly; do not apply the older path-only versions.
   `SEED_FILE_OF_MODULE` (52 mapped seeds), wires it into
   `course/update.ts` and `course/semear-demonstracao.ts`, updates the
   exclusion regex, and rewrites `montar.ts` to `build.ts`.
+- Chunk 026 accepted and pushed at `aefba8fc92` (entries 731-980,
+  250 moves, 250 tracked files, 104 module-specifier edits, 306
+  physical-path edits). Typecheck 0. Preservation audit: 105 changed
+  code files, zero URL/route changes, four reviewed structural files:
+  `course/lesson.ts` (the 52-seed filename map),
+  `course/update.ts` (seed lookup plus the English exclusion regex),
+  `course/seed-demo.ts` (seed resolution through the map), and
+  `course/jornada.test.ts` (the filename-equals-niche-id assertion
+  cannot hold while demo files are English and runtime niche ids stay
+  Portuguese).
+  - Validation found stale references the path mover had missed and
+    fixed them here: `course/exportacao.test.ts` now writes
+    `lessons/`/`demos/` fixtures, `course/build.ts` reads
+    `page.html`/`style.css`/`demos.css`/`demos.js`, `course/language.ts`
+    reads `spanish-alvos.json`/`spanish-demo.json`, and the shell tests
+    use `uninstall_docker.sh`/`docker-compose.supabase-network.yml`.
+  - Course suite against the baseline gaps: `atualizacao` 24/24 and
+    `jornada` 10/10 pass; the remaining failures are the recorded
+    Windows/baseline ones (`exportacao` 3, `idioma` 4, `licoes` 86,
+    `manifesto-jornadas` 7, `receitas-jornadas` 2). Both repaired shell
+    tests pass; `tests/unit/skills-embutidas.test.ts` 99/99.
+- Next: chunk 027 (docs/evidence paths, no code patch). Run the batch
+  directly; no course/fixture preparation is needed. Keep an eye on
+  docs links because the end-of-W3-02 link repair has not run yet.
