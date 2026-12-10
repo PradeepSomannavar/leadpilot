@@ -517,6 +517,25 @@
       "commit": "aefba8fc92",
       "note": "Seed map (52 of 72 files) plus the remaining 24 lesson files. Four reviewed structural files: lesson.ts maps, update.ts seed lookup and English exclusion regex, seed-demo.ts seed resolution, jornada.test.ts drops the filename-equals-niche-id assertion. Validation also repaired stale references missed by the path mover: exportacao.test.ts fixture folders, build.ts page/style/demos assets, language.ts Spanish catalogs, and the shell overlay/script names. Course suite matches baseline; typecheck 0; skills 99/99.",
       "courseFilenameMap": "explicit module-id to English-filename map"
+    },
+    {
+      "id": "027",
+      "entries": [
+        981,
+        1230
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 0,
+      "physicalPathEdits": 167,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 6,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "0ed63165e9f12dce66c69907eb98c859c1eb6386"
     }
   ],
   "driverRegressionTests": {
@@ -524,7 +543,7 @@
     "failed": 0
   },
   "driverLint": "Repository ESLint ignores these tool files; warnings disclosed, not counted as a lint pass.",
-  "nextChunk": 27,
+  "nextChunk": 28,
   "skillIdAuthorization": "User explicitly selected 'Rename IDs too (Recommended)' on 2026-12-09: migrate corresponding skill invocation IDs and all activation references with folders, regenerate mirrors, and keep loader checks strict.",
   "finalGates": "Lint, full unit, build and packaging shell gate deferred until ordered moves finish; no completed broad test suite repeated. Docker Linux engine currently unavailable; four changed shell files passed syntax parsing only.",
   "evidence": "Ignored test-results/english-migration/w3-02 contains chunk manifests, per-stage exits and raw logs.",

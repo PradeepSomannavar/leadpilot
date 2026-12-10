@@ -338,3 +338,14 @@ patches accordingly; do not apply the older path-only versions.
 - Next: chunk 027 (docs/evidence paths, no code patch). Run the batch
   directly; no course/fixture preparation is needed. Keep an eye on
   docs links because the end-of-W3-02 link repair has not run yet.
+- Chunk 027 accepted and pushed at `0ed63165e9` (entries 981-1230,
+  250 moves, 250 tracked files, 167 physical-path edits, 6 changed
+  code files). Typecheck 0; preservation audit exit 0 with only literal
+  documentation-path substitutions and zero URL/route changes.
+- Known deferred until the last move: the docs/evidence link repair has
+  not run, so `tests/unit/documentacao-aponta-para-o-que-existe.test.ts`
+  and `tests/unit/evidencia-citada.test.ts` are red. `w3-relrefs.cjs`
+  covers Markdown/HTML links; backtick evidence citations will need
+  their own pass. Do not treat these as chunk regressions.
+- Next: chunk 028 (docs/evidence paths, no code patch). Run the batch
+  directly.
