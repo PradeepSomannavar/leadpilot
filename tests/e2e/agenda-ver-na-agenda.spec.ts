@@ -70,5 +70,5 @@ test("bookmark, click 'View in calendar', and FIND the appointment in the grid",
       "deixou a grade na semana corrente, que é o mesmo 'nada acontece' com um passo a mais",
   ).toBeVisible({ timeout: 20_000 });
 
-  await page.screenshot({ path: "evidence/calendar/d2-ver-na-agenda.png", fullPage: false });
+  await page.screenshot({ path: "evidence/calendar/d2-see-in-calendar.png", fullPage: false });
 });

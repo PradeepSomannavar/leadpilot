@@ -51,7 +51,7 @@ test("the address of the Customer Service tab opens there, and it announces itse
     "a seção existe mas não oferece o editor de jornada",
   ).toBeVisible({ timeout: 20_000 });
 
-  await page.screenshot({ path: "evidence/calendar/d1-aba-atendimento.png", fullPage: true });
+  await page.screenshot({ path: "evidence/calendar/d1-tab-customer-service.png", fullPage: true });
 });
 
 test("an unknown tab address falls into the default tab, not an empty screen", async ({ page }) => {

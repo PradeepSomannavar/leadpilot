@@ -161,7 +161,7 @@ test("the type is BORN with a responsible person — and whoever chooses 'Define
     "defini o responsável pelo caminho que a tela ofereceu e o aviso continuou lá",
   ).toHaveCount(0, { timeout: 20_000 });
 
-  await page.screenshot({ path: "evidence/calendar/d6-tipo-com-responsavel.png", fullPage: true });
+  await page.screenshot({ path: "evidence/calendar/d6-type-with-assignee.png", fullPage: true });
 });
 
 test("deactivating removes the type from the marking screen, and reactivating brings it back", async ({ page }) => {
@@ -284,7 +284,7 @@ test("I turn on the appointment notification on the screen, and it stays on", as
     "Oi {{nome}}, te espero {{dia}} às {{hora}}.",
   );
 
-  await page.screenshot({ path: "evidence/calendar/lembrete-ligado.png", fullPage: true });
+  await page.screenshot({ path: "evidence/calendar/reminder-enabled.png", fullPage: true });
 });
 
 

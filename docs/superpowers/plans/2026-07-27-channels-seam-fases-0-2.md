@@ -122,8 +122,8 @@ Playwright running the frontend with `.e2e-creds.json`'s real account. Screensho
 1. login → `evidence/channels/baseline/01-login.png`
 2. conectar WhatsApp (QR aparece) → `evidence/channels/baseline/02-qr.png`
 3. inbox com conversa → `evidence/channels/baseline/03-inbox.png`
-4. send text via inbox → `evidence/channels/baseline/04-texto-enviado.png`
-5. send audio → `evidence/channels/baseline/05-audio-enviado.png`
+4. send text via inbox → `evidence/channels/baseline/04-text-sent.png`
+5. send audio → `evidence/channels/baseline/05-audio-sent.png`
 6. agendar follow-up → `evidence/channels/baseline/06-followup.png`
 7. Radar de Risco carregado → `evidence/channels/baseline/07-radar.png`
 

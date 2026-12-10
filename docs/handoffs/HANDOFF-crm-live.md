@@ -3115,7 +3115,7 @@ is quick to assert the opposite, it is a well-made instrument.**
 to follow an agent working via a stopped list and concluded that nothing was happening —
 while the agent ran.
 
-Proof of the cured state at `evidence/canal-curado-antes.png` and `evidence/canal-curado-depois.png`.
+Proof of the cured state at `evidence/channel-curated-before.png` and `evidence/channel-curated-after.png`.
 The **dead** state pair (`evidence/prova-canal-agent-runs-antes.png` and
 `evidence/prova-canal-agent-runs-depois.png`) remains intact — it is the only copy of the "before", and without it
 the pair loses its meaning.

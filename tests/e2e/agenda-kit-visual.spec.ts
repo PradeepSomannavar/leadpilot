@@ -521,7 +521,7 @@ test.describe("Agenda visual kit", () => {
   test("visual evidence: light, dark and cell", async () => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await expect(page.getByTestId("grade-da-agenda")).toBeVisible({ timeout: WAIT });
-    await page.screenshot({ path: "evidence/calendar/kit-visual-claro.png", fullPage: true });
+    await page.screenshot({ path: "evidence/calendar/light-kit-style.png", fullPage: true });
 
     const panelOfPhoto = page.getByTestId("secao-marcacao").getByTestId("painel-de-marcacao");
     await panelOfPhoto.getByTestId("dia-2026-08-28").click();
@@ -530,7 +530,7 @@ test.describe("Agenda visual kit", () => {
       "true",
       { timeout: WAIT },
     );
-    await panelOfPhoto.screenshot({ path: "evidence/calendar/painel-coluna-aberta.png" });
+    await panelOfPhoto.screenshot({ path: "evidence/calendar/dashboard-open-column.png" });
 
     await page.getByTestId("alternar-tema").click();
     await expect
@@ -538,13 +538,13 @@ test.describe("Agenda visual kit", () => {
         timeout: WAIT,
       })
       .toBe("dark");
-    await page.screenshot({ path: "evidence/calendar/kit-visual-escuro.png", fullPage: true });
+    await page.screenshot({ path: "evidence/calendar/kit-dark-visual.png", fullPage: true });
 
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByTestId("alternar-tema").click();
     await expect(page.getByTestId("grade-da-agenda")).toBeVisible({ timeout: WAIT });
-    await page.screenshot({ path: "evidence/calendar/kit-visual-celular.png", fullPage: true });
+    await page.screenshot({ path: "evidence/calendar/kit-visual-mobile.png", fullPage: true });
 
 
 

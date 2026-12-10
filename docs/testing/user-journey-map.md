@@ -264,7 +264,7 @@ fixes are in this branch's own commits — search for the words below in
 | J4.39 | **Batch tag offers tags that already exist** (#852, item 3) | The "Tag…" menu lists up to 10 tags for the board's leads and typing filters. ⚠️ Defect found IN SCREENING and measured in jsdom: the Radix menu typeahead stole focus from the field on the first key (typing "goo" left "g" in the field) and Enter applied the MENU tag to all selected · `tests/unit/tag-em-lote-mostra-existentes.test.tsx` (4 cases, one of them at the point of use). **Screen test missing**: open the board with ≥12 different tags, select 2 cards, type a new tag that starts like an existing one and check the entire text in the field |
 | J4.38 | **Delete a card from the card menu itself, including on touch** (#910) | the actions button is visible without hover on a touch device (COMPUTED opacity, not the `className` string) and the menu has "Delete", which opens the `AlertDialog` of the destructive doctrine · `tests/e2e/lote-no-quadro-do-funil.spec.ts` (touch block) + `tests/unit/kanban-card-excluir.test.tsx` (5 cases). Evidence: `evidence/excluir-card-no-toque/` |
 | J4.42 | **The archived pipeline has a back door** (#979) | The "Archived Funnels (N)" drawer appears CLOSED on the Funnels screen, opens with a click, and from there the pipeline returns to the live list (surviving the reload) or is deleted once and for all with the confirmation panel. The two assertions that prevent regression: the archived **does not** appear in the work list **nor in the import destination selector** (the leak that the PRs #941/#944 took from other screens), and whoever is `agent` does not see the drawer or the name of the archived pipeline. `tests/e2e/funil-arquivado-volta-pela-tela.spec.ts` (SPECS_PARTE_4) + `tests/unit/funil-arquivado-caminho-de-volta.test.ts` (4 cases, the route rule). The spec records measurements (`getBoundingClientRect`) and captures at `.superpowers/evidence/funil-arquivado-volta/`. ⚠️ **WRITTEN IN THIS DELIVERY AND NOT YET EXECUTED** — no job has invoked it so far, and local greenery doesn’t exist either; The first round of `e2e` decides. If she fails due to the environment, her place is `FORA_DO_CI` WITH the reason measured, never a preventive exclusion |
-| J4.41 | **Drag the same card twice in a row** (#916, PR #919) | the second drag, done right after the first and with the frame refetch held (the slow network of a distant VPS), responds `200` and the card reaches the third stage, without the warning "modified by another user" and without reloading the page; the bank holds the final stage. `tests/e2e/kanban-owner-filter.spec.ts`, own hopper, dragging by `@hello-pangea/dnd` keyboard (executed 2026-09-16, `baseline.sql` cool environment). Evidence: `evidence/drag-two-times/01-depois-do-primeiro.png` (the card in the second stage, after the first drag) and `evidence/drag-two-times/02-depois-do-segundo.png` (in the third, after the second) |
+| J4.41 | **Drag the same card twice in a row** (#916, PR #919) | the second drag, done right after the first and with the frame refetch held (the slow network of a distant VPS), responds `200` and the card reaches the third stage, without the warning "modified by another user" and without reloading the page; the bank holds the final stage. `tests/e2e/kanban-owner-filter.spec.ts`, own hopper, dragging by `@hello-pangea/dnd` keyboard (executed 2026-09-16, `baseline.sql` cool environment). Evidence: `evidence/drag-two-times/01-first-after.png` (the card in the second stage, after the first drag) and `evidence/drag-two-times/02-second-after.png` (in the third, after the second) |
 | J4.43 | **Move steps through the card menu, on your cell phone** ("Move to…") | the spec snakes, at 390px: the "⋯" button hits 21px from the center (44px area, for `elementFromPoint`), each menu step is ≥44px, the card enters at the END of the entire step and the loss step opens the reason window before any `POST /move`; dragging to loss also opens the window, and the reopened business does not reuse the reason for the previous loss. Spec: `tests/e2e/qa-l12-funil.spec.ts` (touch block and #935 path 2), unit `tests/unit/mover-etapa-pelo-menu.test.tsx` |
 
 ## J5 — Team: invitations and attendant performance `[P0]` (invitation) / `[P1]` (routine)
@@ -326,7 +326,7 @@ The Outlook/Hotmail link checker opens the email link before the person does and
 | J6.2 | "Send test lead" | success toast + lead visible in Kanban + feed updates |
 | J6.3 | real external POST ("Zapier" curl) | lead enters; feed shows receipt; idempotence by external_id |
 | J6.4 | HMAC: source with secret + wrong signature | 401; Invalid tag feed |
-| J6.17 | **`[P0]` Turn on the font's signature on the screen, and it's really valid** | whoever administers generates the secret in Automations › Receive data, sees the value ONCE and copies it. With the value read from the screen itself: without secret → 200 (control), with secret and unsigned → 401, signature of another secret → 401, signed → 200. Reopening shows the state and no value; remove returns 200 · `tests/e2e/fonte-de-captacao-assina-os-envios.spec.ts` (SPECS_PARTE_6) + `tests/unit/fonte-de-webhook-assinatura-hmac.test.tsx` (12 cases). Evidence: `evidence/lead-capture-source-signature/1-assinatura-desligada.png`, `evidence/lead-capture-source-signature/2-segredo-uma-vez.png`, `evidence/lead-capture-source-signature/3-reaberto-sem-valor.png`, `evidence/lead-capture-source-signature/4-assinatura-removida.png`. **Finding from the execution itself:** the e2e rig did not write `nuvemshop_oauth_key` to `private.app_secrets` — the key that `install.sh` creates on every VPS —, so "Generate secret" responded 422 `encryption_unavailable` here and would work on the client. The rig measures a product that does not exist; fixed in `scripts/gerar-env-e2e.sh` |
+| J6.17 | **`[P0]` Turn on the font's signature on the screen, and it's really valid** | whoever administers generates the secret in Automations › Receive data, sees the value ONCE and copies it. With the value read from the screen itself: without secret → 200 (control), with secret and unsigned → 401, signature of another secret → 401, signed → 200. Reopening shows the state and no value; remove returns 200 · `tests/e2e/fonte-de-captacao-assina-os-envios.spec.ts` (SPECS_PARTE_6) + `tests/unit/fonte-de-webhook-assinatura-hmac.test.tsx` (12 cases). Evidence: `evidence/lead-capture-source-signature/1-off-subscription.png`, `evidence/lead-capture-source-signature/2-secret-once.png`, `evidence/lead-capture-source-signature/3-reopened-without-value.png`, `evidence/lead-capture-source-signature/4-subscription-removed.png`. **Finding from the execution itself:** the e2e rig did not write `nuvemshop_oauth_key` to `private.app_secrets` — the key that `install.sh` creates on every VPS —, so "Generate secret" responded 422 `encryption_unavailable` here and would work on the client. The rig measures a product that does not exist; fixed in `scripts/gerar-env-e2e.sh` |
 | J6.5 | Create rule: lead with utm instagram → tag | rule is born slowly; activate by switch |
 | J6.6 | Drain wheel → rule executes | applied tag; Activity tab shows run Success |
 | J6.7 | Action call_webhook → local receiver REAL | payload arrives at the receiver; envelope without org_id/cpf |
@@ -579,17 +579,17 @@ platform returns the person to the queue instead of skipping it.
 
 | # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J52.1 | Choose an official number in the new campaign | the text field disappears; the number template selector appears, the paused disabled, the header media already with the link saved, «It remains to choose the origin of» until everything has its origin, and the preview with «[First name of the contact]» and the fixed text | **PASS screen** — Evidence: `evidence/campaign-with-approved-template/01-modelo-escolhido-com-previa.png` |
-| J52.2 | Tell the public with a contact whose name is only phone | 1 can receive; the other is left out with «There is missing data that the message uses» | **PASS through the screen** — `evidence/campaign-with-approved-template/02-publico-com-quem-fica-de-fora.png` |
-| J52.3 | Save and prepare | the campaign records `message_mode = template` and the map; the recipient stores the values in `variables.modelo` and the filled text in `rendered_body` (what the agent reads) | **PASS screen + bank** — `evidence/campaign-with-approved-template/03-detalhe-do-rascunho.png`, `evidence/campaign-with-approved-template/04-lista-preparada.png` |
-| J52.4 | Submit test (with provider double) | the provider receives name, language, `templateParams` in contract order and `headerMedia`; the conversation saves the model with the filled text | **PASS screen, location** — `evidence/campaign-with-approved-template/05-teste-enviado.png`; in CI jumps (without stunt double) |
+| J52.1 | Choose an official number in the new campaign | the text field disappears; the number template selector appears, the paused disabled, the header media already with the link saved, «It remains to choose the origin of» until everything has its origin, and the preview with «[First name of the contact]» and the fixed text | **PASS screen** — Evidence: `evidence/campaign-with-approved-template/01-template-selected-with-preview.png` |
+| J52.2 | Tell the public with a contact whose name is only phone | 1 can receive; the other is left out with «There is missing data that the message uses» | **PASS through the screen** — `evidence/campaign-with-approved-template/02-publico-with-who-stays-of-outside.png` |
+| J52.3 | Save and prepare | the campaign records `message_mode = template` and the map; the recipient stores the values in `variables.modelo` and the filled text in `rendered_body` (what the agent reads) | **PASS screen + bank** — `evidence/campaign-with-approved-template/03-draft-details.png`, `evidence/campaign-with-approved-template/04-list-prepared.png` |
+| J52.4 | Submit test (with provider double) | the provider receives name, language, `templateParams` in contract order and `headerMedia`; the conversation saves the model with the filled text | **PASS screen, location** — `evidence/campaign-with-approved-template/05-test-sent.png`; in CI jumps (without stunt double) |
 | J52.5 | Platform failed to send | from the person (131050, 131049, 131026) moves on to the next with the reason in a sentence; of the entire shipment (132015, 131048, 131042…) pauses the campaign with the reason | **PASS (unit)** — `lib/channels/erro-da-plataforma.test.ts`; round **NOT MEASURE** across the screen |
 | J52.6 | Delivery and reading by direct official | the ack trigger reads `delivered_at`/`read_at` and the recipient becomes delivered/read | **PASS (bank)** — from #2937: `tests/invariants/ack-da-api-oficial-alcanca-o-destinatario.test.ts` |
-| J52.7 | Choose “Fast” at the pace of a campaign from the official number (migration 0711) | the campaign that already existed comes «Gradual»; «Quick» writes `velocidade = rapida`, adds the interval field, and the «Start sending» confirmation says «Quick send: everything comes out in about 1 min.» | **PASS screen + bank** (2026-10-16) — `evidence/campaign-with-approved-template/06-envio-rapido-escolhido.png` |
-| J52.8 | Quick 3 person campaign, one round of cron (with provider stunt double) | the provider receives the 3 models, each with the person's first name; the 3 recipients are `sent`, the campaign `completed`, and the screen shows «Sent 3» | **SCREEN PASS, location** (2026-10-16) — `evidence/campaign-with-approved-template/07-rapida-lista-inteira-numa-rodada.png`; in CI jumps (without stunt double) |
-| J52.9 | Choose “Broadcast” in a campaign from the official number whose provider broadcasts (migration 0712) | with `{{1}}` = first name, the option appears locked and says “uses data from each person ({{1}})”; with fixed text in the two variables it unlocks, the screen lists «friend» and «Electric Coffee Maker» as what goes out to everyone, and the range and campaign maximums are added (the window remains); the screen warns that the entire list must fit within the daily number ceiling | **SCREEN PASS** (2026-11-06) — `evidence/campaign-with-approved-template/08-broadcast-travado-com-nome.png`, `evidence/campaign-with-approved-template/09-broadcast-escolhido-texto-fixo.png`, `evidence/campaign-with-approved-template/09-broadcast-escolhido-375px.png` |
-| J52.10 | 3-person broadcast campaign, two cron rounds (with the provider's double) | 1st round: the provider receives ONE broadcast with the model and values already written, the 3 telephone numbers and the shipping — no sending one by one; the campaign saves the id. 2nd round: the report takes the 3 to `delivered`, the campaign concludes and the screen shows «Delivered 3» | **PASS through the screen, with the stunt double** (2026-11-06) — `evidence/campaign-with-approved-template/10-broadcast-entregue-pelo-relatorio.png`; in CI jumps (without stunt double) |
-| J52.11 | Pause a broadcast campaign with the telephone numbers already in the provider's draft; a person asks to leave; resume | the provider does not remove the recipient, so the draft is deleted (`DELETE`) and the next round creates another: the sending reaches only the 2 that remained, and the person follows `opted_out`. The same goes for the exclusion list, anonymization, 5xx on submission and reserved round drop. Nobody left: the draft is reused | **PASS through the screen, with the stuntman** (2026-11-06, fresh bench from baseline + bootstrap-owner, `next build`/`start`; 9/9 on spec) — `evidence/campaign-with-approved-template/11-broadcast-acima-do-teto.png`, `evidence/campaign-with-approved-template/12-broadcast-retomada-sem-quem-saiu.png`, `evidence/campaign-with-approved-template/13-broadcast-retomada-375px.png`; the other paths in `lib/campaigns/transmissao-freio.test.ts`. The list output enters through the `is_blocked` mark recorded directly in the contact, and real provider **NOT MEASURED**; in CI jumps (without stunt double) |
+| J52.7 | Choose “Fast” at the pace of a campaign from the official number (migration 0711) | the campaign that already existed comes «Gradual»; «Quick» writes `velocidade = rapida`, adds the interval field, and the «Start sending» confirmation says «Quick send: everything comes out in about 1 min.» | **PASS screen + bank** (2026-10-16) — `evidence/campaign-with-approved-template/06-quick-send-selected.png` |
+| J52.8 | Quick 3 person campaign, one round of cron (with provider stunt double) | the provider receives the 3 models, each with the person's first name; the 3 recipients are `sent`, the campaign `completed`, and the screen shows «Sent 3» | **SCREEN PASS, location** (2026-10-16) — `evidence/campaign-with-approved-template/07-quick-list-entire-in-a-round.png`; in CI jumps (without stunt double) |
+| J52.9 | Choose “Broadcast” in a campaign from the official number whose provider broadcasts (migration 0712) | with `{{1}}` = first name, the option appears locked and says “uses data from each person ({{1}})”; with fixed text in the two variables it unlocks, the screen lists «friend» and «Electric Coffee Maker» as what goes out to everyone, and the range and campaign maximums are added (the window remains); the screen warns that the entire list must fit within the daily number ceiling | **SCREEN PASS** (2026-11-06) — `evidence/campaign-with-approved-template/08-broadcast-stuck-with-name.png`, `evidence/campaign-with-approved-template/09-broadcast-selected-fixed-text.png`, `evidence/campaign-with-approved-template/09-broadcast-selected-375px.png` |
+| J52.10 | 3-person broadcast campaign, two cron rounds (with the provider's double) | 1st round: the provider receives ONE broadcast with the model and values already written, the 3 telephone numbers and the shipping — no sending one by one; the campaign saves the id. 2nd round: the report takes the 3 to `delivered`, the campaign concludes and the screen shows «Delivered 3» | **PASS through the screen, with the stunt double** (2026-11-06) — `evidence/campaign-with-approved-template/10-broadcast-delivered-through-report.png`; in CI jumps (without stunt double) |
+| J52.11 | Pause a broadcast campaign with the telephone numbers already in the provider's draft; a person asks to leave; resume | the provider does not remove the recipient, so the draft is deleted (`DELETE`) and the next round creates another: the sending reaches only the 2 that remained, and the person follows `opted_out`. The same goes for the exclusion list, anonymization, 5xx on submission and reserved round drop. Nobody left: the draft is reused | **PASS through the screen, with the stuntman** (2026-11-06, fresh bench from baseline + bootstrap-owner, `next build`/`start`; 9/9 on spec) — `evidence/campaign-with-approved-template/11-broadcast-cap-above.png`, `evidence/campaign-with-approved-template/12-broadcast-resume-without-who-exited.png`, `evidence/campaign-with-approved-template/13-broadcast-resume-375px.png`; the other paths in `lib/campaigns/transmissao-freio.test.ts`. The list output enters through the `is_blocked` mark recorded directly in the contact, and real provider **NOT MEASURED**; in CI jumps (without stunt double) |
 
 ## J9 — See what the follow-up has already done, and intervene without killing him `[P1]`
 
@@ -792,16 +792,16 @@ one, so that the assertion can be about the SET OF NAMES and not about the count
 
 | # | Case | Result |
 |---|---|---|
-| J13.1 | Member of two organizations opens the Agenda and sees only the types of the active org; changing organization changes the list | **PASS** — `agenda-escopo-da-organizacao.spec.ts`, against the real app. Evidence: `evidence/calendar/d4-agenda-escopo-org-b.png` |
-| J13.2 | The notice "you haven't published your schedules yet" LEADS you to where it is published, and the Service tab announces itself as the place for the schedules | **PASS** — `agenda-caminho-ate-os-horarios.spec.ts`. Evidence: `evidence/calendar/d1-aba-atendimento.png` |
+| J13.1 | Member of two organizations opens the Agenda and sees only the types of the active org; changing organization changes the list | **PASS** — `agenda-escopo-da-organizacao.spec.ts`, against the real app. Evidence: `evidence/calendar/d4-calendar-scope-org-b.png` |
+| J13.2 | The notice "you haven't published your schedules yet" LEADS you to where it is published, and the Service tab announces itself as the place for the schedules | **PASS** — `agenda-caminho-ate-os-horarios.spec.ts`. Evidence: `evidence/calendar/d1-tab-customer-service.png` |
 | J13.3 | Unknown tab address falls on the default tab, not on a screen without content | **PASS** — same spec |
-| J13.4 | The type of appointment is BORN with the person responsible; whoever chooses "Set later" is warned and the warning OPENS the selector | **PASS** — `agenda-tipos-de-agendamento.spec.ts`. Evidence: `evidence/calendar/d6-tipo-com-responsavel.png` |
+| J13.4 | The type of appointment is BORN with the person responsible; whoever chooses "Set later" is warned and the warning OPENS the selector | **PASS** — `agenda-tipos-de-agendamento.spec.ts`. Evidence: `evidence/calendar/d6-type-with-assignee.png` |
 | J13.5 | The erased day says WHY, and the old generic label doesn't come back | **PASS** — `agenda-kit-visual.spec.ts` |
 | J13.6 | The capacity ceiling refuses passage, explaining how many spaces are left | **PASS** — `capacidades-do-agente.spec.ts`, with the ceiling at 25 |
 | J13.7 | Going to Google selects the pending ones (the old filter returned HTTP 400) | **PASS** — measured against the actual PostgREST of the e2e environment: old filter `400 / 22007`, new filter `200` with rows dangling |
 | J13.8 | Synchronize removes the line from the queue, and edit replaces it (the loop between the two clocks) | **PASS** — measured in real Postgres: `true` → `false` with delta `00:00:00` → `true` |
 | J13.9 | Google credential is not served by PostgREST | **PASS** — `anon` receives `42501 permission denied`; `service_role` receives 200 (positive control) |
-| J13.10 | Register the Google credential through the admin screen | **PASS** (issue #370) — `admin-credencial-google.spec.ts`, against the real app. The CI writes the cipher master key to the e2e environment since `.github/workflows/e2e.yml` (which was missing when this line was written "NOT EXERCISED"). Proof: owner registers at `/admin/google`, `client_secret` DOES NOT return to the browser either by reloading or in the served HTML, the Agenda card stops asking for SSH and starts offering "Connect Google", and tenant admin is barred (`redirect` to `/admin/forbidden` before the page runs). Evidence: `evidence/admin-google-credential/1-nao-cadastrada.png`, `evidence/admin-google-credential/2-cadastrada-segredo-nao-volta.png`, `evidence/admin-google-credential/3-cartao-da-agenda-oferece-conectar.png` |
+| J13.10 | Register the Google credential through the admin screen | **PASS** (issue #370) — `admin-credencial-google.spec.ts`, against the real app. The CI writes the cipher master key to the e2e environment since `.github/workflows/e2e.yml` (which was missing when this line was written "NOT EXERCISED"). Proof: owner registers at `/admin/google`, `client_secret` DOES NOT return to the browser either by reloading or in the served HTML, the Agenda card stops asking for SSH and starts offering "Connect Google", and tenant admin is barred (`redirect` to `/admin/forbidden` before the page runs). Evidence: `evidence/admin-google-credential/1-not-registered.png`, `evidence/admin-google-credential/2-registered-secret-not-return.png`, `evidence/admin-google-credential/3-card-of-calendar-offers-connect.png` |
 | J13.11 | Google commitment that starts before the drawn period appears in the grid, sliced at the edge | **NOT COVERED** — measured only per unit on customer double Supabase (`tests/unit/agenda-recorte-do-google-atravessa-o-limite.test.ts`); lack of proof on the screen in an environment with Google connected. ⚠️ The repair bites at the EDGE of the period that the screen draws (turn of the week in the Week view, of the month in the Month view, midnight in the Day view). Within the drawn period, the grid continues to assign the block only to the column of the day on which it STARTS (`components/calendar/CalendarGrade.tsx`, `isSameDay(comeca, dia)`) — this half is its own item |
 | J13.12 | INTERNAL scheduling that crosses midnight appears in the next day's window | **NOT COVERED, and the defect is known** — `listaAgendamentos` cuts by beginning and not by intersection (`lib/calendar/consulta.ts`, `.gte("starts_at", de).lt("starts_at", ate)`), while `coletaOQueOcupa` in the same file already uses intersection: same screen↔engine discordance as #525, on the internal side. Not fixed together because `listaAgendamentos` also feeds the agent's MCP tool (`lib/mcp/tools/agendamento.ts`) — changing the cutout changes what the agent sees, and that is a contract decision
 | J13.13 | ⚠️ **`viewer`/`agent` still don't see the occupation of COLLEAGUE's Google on the grid** | **NOT COVERED, and the defect is known** — the screen is read by the SESSION, with the embed `calendar_connections!inner` (`lib/calendar/ocupacao-externa.ts`), and the RLS `calendar_connections_dono_ou_manager_read` (`supabase/baseline.sql`) only releases `user_id = auth.uid()` or `fn_role_at_least(org,'manager')`. The engine (`fn_agenda_ocupacao_google_do_dono`, migration 0260) is `security definer` and delivers the occupation to EVERY member: for these two roles the screen freely draws all the colleague's appointments while the marking refuses. It's the half of #525 that #915 **doesn't** close — it closes the BORDER of the cutout, not the ROLE of the person looking (residue of #879). `tests/unit/agenda-recorte-do-google-atravessa-o-limite.test.ts`'s stunt double doesn't model paper or RLS, so the suite can't see this. Closing is a product decision about WHO sees it |
@@ -830,10 +830,10 @@ Presence will never measure this; only geometry measures.
 |---|---|---|
 | J14.1 | The times column fits in the dashboard, and the dashboard in the Sheet that hosts it | **PASS** — `agenda-painel-cabe-na-tela.spec.ts`, by `boundingBox` in five widths. Before: 982px panel on a 768 Sheet, overflowing 239px |
 | J14.2 | The timetable column is inside VIEWPORT | **PASS** — previously, only 42 of the 280px appeared, in 1280, 1440 and 1920 |
-| J14.3 | You can CLICK on a schedule | **PASS** — geometry is the diagnosis; the action is the outcome. Evidence: `evidence/calendar/d1-painel-cabe-1280.png` |
+| J14.3 | You can CLICK on a schedule | **PASS** — geometry is the diagnosis; the action is the outcome. Evidence: `evidence/calendar/d1-dashboard-fits-1280.png` |
 | J14.4 | Below `lg` the times stack under the calendar | **PASS** — 900px case |
 | J14.5 | The threshold of 1024px, where the 3 columns are valid with 44px of space | **PASS** — this is where a padding adjustment pops first |
-| J14.6 | "See in calendar" takes you to the appointment, even in another week | **PASS** — `agenda-ver-na-agenda.spec.ts`. The button had no `onClick` on it. Evidence: `evidence/calendar/d2-ver-na-agenda.png` |
+| J14.6 | "See in calendar" takes you to the appointment, even in another week | **PASS** — `agenda-ver-na-agenda.spec.ts`. The button had no `onClick` on it. Evidence: `evidence/calendar/d2-see-in-calendar.png` |
 | J14.7 | In a wide and LOW window (1024×560, 1280×500) the form scrolls with the mouse wheel until Confirm, and the markup is saved; 390×700 is the stacked control | **NOT MEASURED on local screen** — new case at `agenda-painel-cabe-na-tela.spec.ts` (mouse wheel, full button in viewport, occlusion test, `POST /api/v1/agenda/agendamentos` 2xx and "Marked."); the proof is the CI's `e2e`. The shape is watched by `tests/unit/agenda-confirmar-alcancavel.test.ts`. Before: Sheet with `lg:overflow-hidden` and panel at `lg:flex-1 lg:min-h-0`, with the form above (link, types, guest, address, observation) taking up almost the entire height — the height calculation leaves the panel with a gap at 1024×560 and no space at 1280×500 |
 
 **Two corrections to the initial diagnosis, both measured:**
@@ -871,10 +871,10 @@ published there. She has nowhere to take an instant that the rule didn't provide
 
 | # | Case | Result |
 |---|---|---|
-| J15.1 | Clicking on a free block opens the appointment **at that time** — the assertion is the displayed time, not that "something opened" | **PASS** — `agenda-grade-interativa.spec.ts`. Evidence: `evidence/calendar/grade-clique-abre-no-horario.png` |
-| J15.2 | Block out of availability is not clickable **and says why** (`disabled` + reason for `aria-label` and `title`) | **PASS** — same spec. Evidence: `evidence/calendar/grade-bloco-recusado-diz-por-que.png` |
-| J15.3 | Dragging a card reschedules, and the new time is checked **in the API after reload** — not just on the screen | **PASS** — same spec. Evidence: `evidence/calendar/grade-arraste-fantasma.png` and `evidence/calendar/grade-confirma-antes-de-remarcar.png` |
-| J15.4 | Dragging out of availability is refused with reason, **no PATCH comes out**, and the card goes back into place (measured by `boundingBox`) | **PASS** — same spec. Evidence: `evidence/calendar/grade-arraste-recusado.png` |
+| J15.1 | Clicking on a free block opens the appointment **at that time** — the assertion is the displayed time, not that "something opened" | **PASS** — `agenda-grade-interativa.spec.ts`. Evidence: `evidence/calendar/grade-click-opens-in-time.png` |
+| J15.2 | Block out of availability is not clickable **and says why** (`disabled` + reason for `aria-label` and `title`) | **PASS** — same spec. Evidence: `evidence/calendar/grade-block-rejected-says-by-that.png` |
+| J15.3 | Dragging a card reschedules, and the new time is checked **in the API after reload** — not just on the screen | **PASS** — same spec. Evidence: `evidence/calendar/grade-drag-fantasma.png` and `evidence/calendar/grade-confirms-reschedule-before.png` |
+| J15.4 | Dragging out of availability is refused with reason, **no PATCH comes out**, and the card goes back into place (measured by `boundingBox`) | **PASS** — same spec. Evidence: `evidence/calendar/grade-drag-rejected.png` |
 | J15.5 | Geometry by tool: the top of the card marked against the top of the strip at that time, 2px tolerance | **PASS** — same spec |
 | J15.6 | Redial using the **keyboard** (`Alt+↑/↓` jumps from space to space, `Enter` confirms, `Esc` undoes) using the same dragging mechanism | **PASS** — `tests/unit/agenda-grade-aceita-clique.test.tsx` (jsdom — pointer dragging needs real geometry and is at Playwright) |
 
@@ -913,7 +913,7 @@ What's more humiliating is that **the connection always worked**: no one could s
 | J16.2 | The bank's CHECK prohibits the amount that three queries were looking for | **PASS** — invariant `agenda-conexao-do-google-e-encontrada`, against real Postgres |
 | J16.3 | The connection that the callback writes to is found by the worker predicate | **PASS** — same invariant: 1 found with the right value, 0 with the old one |
 | J16.4 | No query filters by value that the column prohibits | **PASS** — sweep `consulta-usa-o-vocabulario-do-banco`; I predicted 3 finds before shooting and all 3 came |
-| J16.5 | The list of times scrolls, and the last time is clickable | **PASS** — `agenda-painel-cabe-na-tela.spec.ts`, viewport 1280×700. Evidence: `evidence/calendar/d4-lista-rola-1280x700.png` |
+| J16.5 | The list of times scrolls, and the last time is clickable | **PASS** — `agenda-painel-cabe-na-tela.spec.ts`, viewport 1280×700. Evidence: `evidence/calendar/d4-list-rola-1280x700.png` |
 | J16.6 | Going to Google asks for the account SELECTOR, and only SUGGESTS the login | **PASS** — `agenda-google-connect-route.test.ts`, if "sends for the consent of Google…", on the real `Location` header: `accounts.google.com/o/oauth2/v2/auth`, `prompt` = {`consent`,`select_account`}, `login_hint` = the email of the person who clicked. The pure rule has the pair at `agenda-google-oauth.test.ts`, cases "request offline access…" (including the form on the wire, `prompt=consent+select_account`) and "let me choose ANOTHER account…" |
 | J16.7 | The screen button takes you to the route that produces this trip | **PASS** — `agenda-cartao-conexao-google.test.tsx`, `href` from `conectar-google`. It was the only link in the screen→Google chain that no test held |
 
@@ -1509,14 +1509,14 @@ they record `platform_config.MODULO_COBRANCA='ligado'` directly into the bank vi
 | The living map mirrors neighboring maps and no piece is an island | `tests/unit/mapas-de-arquitetura.test.ts` | unit |
 
 **Evidence** (generated by PARTE_6 e2e in CI and versioned from the artifact
-`evidencia-parte-6`): `evidence/billing-plans-and-limits/admin-cobranca-planos.png`,
-`evidence/billing-plans-and-limits/tenant-card-cobranca.png`,
-`evidence/billing-plans-and-limits/convite-recusado-pelo-plano.png`,
-`evidence/billing-plans-and-limits/billing-teste-gratis.png`,
-`evidence/billing-plans-and-limits/sistema-desligar-libera.png`,
-`evidence/billing-plans-and-limits/desligada-novo-tenant.png`,
-`evidence/billing-plans-and-limits/desligada-billing.png`,
-`evidence/billing-plans-and-limits/desligada-recursos-opcionais.png`.
+`evidencia-parte-6`): `evidence/billing-plans-and-limits/admin-billing-plans.png`,
+`evidence/billing-plans-and-limits/tenant-card-billing.png`,
+`evidence/billing-plans-and-limits/invitation-rejected-through-plan.png`,
+`evidence/billing-plans-and-limits/billing-free-trial.png`,
+`evidence/billing-plans-and-limits/system-disable-allows.png`,
+`evidence/billing-plans-and-limits/off-new-tenant.png`,
+`evidence/billing-plans-and-limits/off-billing.png`,
+`evidence/billing-plans-and-limits/off-optional-features.png`.
 
 **Not covered by the screen:** turn on the key via the screen (PR 3a, when it comes out of
 `MODULOS_AINDA_NAO_LIGAVEIS`); payment, warning rule and suspension
@@ -1552,18 +1552,18 @@ It is P0 because it is the first impression of those who install it to sell: if 
 **Note (2026-10-14):** the "Subscribe" for this journey and the "Generate payment link" for the owner (J45) go through the same core (`lib/billing/checkout.ts`); the "Subscribe" contract is proofed by his `route.test.ts`, kept unedited in extraction.
 
 **Evidence** (PNG at `evidence/billing-reseller/`):
-- `evidence/billing-reseller/billing-cobranca-agendada.png`
-- `evidence/billing-reseller/billing-em-dia.png`
-- `evidence/billing-reseller/billing-troca-agendada.png`
-- `evidence/billing-reseller/central-aviso-final.png`
-- `evidence/billing-reseller/central-aviso-venceu.png`
+- `evidence/billing-reseller/billing-scheduled-billing.png`
+- `evidence/billing-reseller/billing-in-day.png`
+- `evidence/billing-reseller/billing-scheduled-switch.png`
+- `evidence/billing-reseller/notification-center-notice-final.png`
+- `evidence/billing-reseller/notification-center-notice-expired.png`
 - `evidence/billing-reseller/checkout-do-duble.png`
-- `evidence/billing-reseller/conexao-modo-de-teste.png`
-- `evidence/billing-reseller/faixa-em-atraso.png`
-- `evidence/billing-reseller/hub-pagar-agora.png`
-- `evidence/billing-reseller/reativada-sem-rajada.png`
-- `evidence/billing-reseller/sistema-cobranca-ligada.png`
-- `evidence/billing-reseller/visao-geral-checklist.png`
+- `evidence/billing-reseller/connection-test-modo.png`
+- `evidence/billing-reseller/banner-in-delay.png`
+- `evidence/billing-reseller/hub-pay-now.png`
+- `evidence/billing-reseller/reactivated-without-burst.png`
+- `evidence/billing-reseller/system-billing-enabled.png`
+- `evidence/billing-reseller/overview-checklist.png`
 
 ## J53 — Playing the shell controls on your cell phone `[P1]` (2026-10-23)
 
@@ -1618,12 +1618,12 @@ It is P0 because it is the first charge from those who sell to Brazilian custome
 - **The publication with production key of Asaas (D-7).**
 
 **Evidence** (PNG at `evidence/billing-asaas/`):
-- `evidence/billing-asaas/conexao-asaas-modo-de-teste.png`
-- `evidence/billing-asaas/checkout-asaas-documento.png`
-- `evidence/billing-asaas/fatura-do-asaas.png`
-- `evidence/billing-asaas/billing-asaas-aguardando.png`
-- `evidence/billing-asaas/billing-asaas-em-dia.png`
-- `evidence/billing-asaas/billing-asaas-cancelada.png`
+- `evidence/billing-asaas/connection-asaas-test-modo.png`
+- `evidence/billing-asaas/checkout-asaas-document.png`
+- `evidence/billing-asaas/asaas-invoice.png`
+- `evidence/billing-asaas/billing-asaas-waiting.png`
+- `evidence/billing-asaas/billing-asaas-in-day.png`
+- `evidence/billing-asaas/billing-asaas-canceled.png`
 - `evidence/billing-asaas/smoke-asaas.txt`
 
 ## J54 — Track numbers on your cell phone `[P1]` (2026-10-23)
@@ -1838,7 +1838,7 @@ CI — the column below says WHO measures, not WHAT was measured.
 | J49.5 (A-5) | System back gesture | returns the list, without `id=` | E2E (CI) |
 | J49.6 (A-6) `[P0]` | WhatsApp disconnected | with the banner on the screen the document does not scroll (`scrollY` ≤ 1 after `scrollTo` at the end); open the conversation, top of the layer = base of the tracks (±1), the track continues on top (`elementFromPoint`), the composer ends ≤ 844 and the back bar is below the track; back to the list and with the page scrolled (3000px spacer at `<main>`), the top of the `<header>` sticky = base of the tracks (±1) and `elementFromPoint` at the top of it falls into the header | E2E (CI, connection `FAILED` seeded and deleted on `finally`, with removal checked) + UNIT `faixas-de-cima` |
 | J49.7 (A-7) | Open keyboard, Android model | 500px window: `data-teclado-aberto`, action row hidden, last balloon inside the thread and composer ≤ 500 | E2E (CI) + UNIT `altura-visivel` |
-| J49.8 (A-8) | The contact form on the cell phone | opened by the «Ficha» (sheet): «Contact tags», «New Lead», «View contact», the «New tag…» field ≥ 44 in height; «Add tag» ≥ 44×44 (the color trigger, just `manager+`, is not measured: the spec enters as `agent`) — the chip overwrote the 44px of the primitive with `h-7` (28px); above `lg` the mouse density is (`lg:h-7`) | E2E (CI); evidence `evidence/serve-through-mobile-20261021/a8-ficha-alvos-de-toque.png` |
+| J49.8 (A-8) | The contact form on the cell phone | opened by the «Ficha» (sheet): «Contact tags», «New Lead», «View contact», the «New tag…» field ≥ 44 in height; «Add tag» ≥ 44×44 (the color trigger, just `manager+`, is not measured: the spec enters as `agent`) — the chip overwrote the 44px of the primitive with `h-7` (28px); above `lg` the mouse density is (`lg:h-7`) | E2E (CI); evidence `evidence/serve-through-mobile-20261021/a8-record-touch-alvos.png` |
 
 **NOT MEASURED — only the device proves:** the iOS keyboard (which DOES NOT shrink the
 janela: there, `visualViewport.offsetTop` is the one measuring, and the layer formula with
@@ -2456,8 +2456,8 @@ fitting in 1280×900 — the gap measured above is 19px, less than one line —,
 
 | case | priority | status |
 |---|---|---|
-| The number of Cases is that of the Cases list (items “Waiting for you”), it goes up with a new case and goes down when it closes | `[P1]` | **PASS** (2026-09-27), `tests/e2e/contadores-do-menu.spec.ts` — sows the case itself. Measured: 1 → 2 with the case, back to 1 when closing. Evidence: `evidence/counters-in-menu/01-casos-com-contador.png`, `evidence/counters-in-menu/02-casos-depois-de-fechar.png` and `evidence/counters-in-menu/medidas-casos.json` |
-| The Inbox number is that of the Queue tab and goes down when the conversation leaves it | `[P1]` | **PASS** (2026-09-27), same spec: 3 in the tab and menu, 2 later. Evidence: `evidence/counters-in-menu/03-inbox-com-contador-da-fila.png`, `evidence/counters-in-menu/04-inbox-depois-de-sair-da-fila.png` and `evidence/counters-in-menu/medidas-fila.json` |
+| The number of Cases is that of the Cases list (items “Waiting for you”), it goes up with a new case and goes down when it closes | `[P1]` | **PASS** (2026-09-27), `tests/e2e/contadores-do-menu.spec.ts` — sows the case itself. Measured: 1 → 2 with the case, back to 1 when closing. Evidence: `evidence/counters-in-menu/01-cases-with-counter.png`, `evidence/counters-in-menu/02-cases-close-after.png` and `evidence/counters-in-menu/measurements-cases.json` |
+| The Inbox number is that of the Queue tab and goes down when the conversation leaves it | `[P1]` | **PASS** (2026-09-27), same spec: 3 in the tab and menu, 2 later. Evidence: `evidence/counters-in-menu/03-inbox-with-counter-of-queue.png`, `evidence/counters-in-menu/04-inbox-after-of-sair-of-queue.png` and `evidence/counters-in-menu/measurements-queue.json` |
 | Zero doesn't draw anything | `[P1]` | `tests/unit/contador-de-casos.test.tsx` and `tests/unit/contador-da-fila.test.tsx`; in spec, when the organization has no pending issues |
 | The seal lives inside the item and does not break the thread | `[P1]` | **PASS**, measured by `getBoundingClientRect` in the spec: stamp contained in the item, item height **28px** = that of the neighbor without a stamp |
 | The menu continues to fit at 900px with Cases instead of Routers | `[P1]` | **PASS**, `tests/e2e/navegacao.spec.ts` (the fold case); the gap measured by the new spec remains **19px**, without scrolling |
@@ -2985,7 +2985,7 @@ Operational limit: revalidation takes place immediately before the effect. A tra
 
 Task4 fix1 — `encerramento-atendimento.spec.ts` extends the proof: form preserves selection during refetch; history of ES outcome; response to old case records notice and reference preserved in the Center, without raw link and with zero extra sending (authorized navigation projection belongs to Task5); silence uses message persisted by PostgREST (legacy/reopening does not authorize, new current entry does). Final execution passed; logs/evidence in the Task4 report. The real race close/refetch → null conversation → form loss was fixed by preserving draft and CAS captured in the panel. Real exchange of contact/conversation rules out the draft; conflict requires Cancel/reopen. Browser waits for effective assignment (Attendant/Release, without Responsible) before responding and also tries manual reopening/closing.
 
-Selected captures: `evidence/comunidade-360/task4-conversa-fechada-demanda-aberta.png`, `evidence/comunidade-360/task4-reaberto-respondido.png`, `evidence/comunidade-360/task4-caso-obsoleto-aviso.png` and `evidence/comunidade-360/task4-historico-es.png`.
+Selected captures: `evidence/comunidade-360/task4-closed-conversation-open-request.png`, `evidence/comunidade-360/task4-reopened-answered.png`, `evidence/comunidade-360/task4-case-obsoleto-notice.png` and `evidence/comunidade-360/task4-history-es.png`.
 
 ### Comunidade 360 — Notice center with context (Task 5)
 
@@ -3011,10 +3011,10 @@ Visual finding from the first round: detail PT used browser language/zone. FIX4 
 
 Selected evidence, copied without editing from the originals:
 
-- Presence: `evidence/comunidade-360/task6-presenca-desktop.png` and `evidence/comunidade-360/task6-presenca-mobile.png`.
-- Dates in Portuguese: `evidence/comunidade-360/task6-datas-pt-BR-desktop.png` and `evidence/comunidade-360/task6-datas-pt-BR-mobile.png`.
-- Dates in Spanish: `evidence/comunidade-360/task6-datas-es-desktop.png` and `evidence/comunidade-360/task6-datas-es-mobile.png`.
-- Measurements, origin and SHA256 of the six captures: `evidence/comunidade-360/task6-medidas.json`.
+- Presence: `evidence/comunidade-360/task6-presence-desktop.png` and `evidence/comunidade-360/task6-presence-mobile.png`.
+- Dates in Portuguese: `evidence/comunidade-360/task6-dates-pt-BR-desktop.png` and `evidence/comunidade-360/task6-dates-pt-BR-mobile.png`.
+- Dates in Spanish: `evidence/comunidade-360/task6-dates-es-desktop.png` and `evidence/comunidade-360/task6-dates-es-mobile.png`.
+- Measurements, origin and SHA256 of the six captures: `evidence/comunidade-360/task6-measurements.json`.
 
 Full DB proof preserved: 166 files/1310 cases passed, plus 1expected fail/1skip, with INSTALL/UPDATE PG15 and teardown. Covers outcome/CAS/private receipt, out-of-order inbound, pre-commit transaction, old loop/callback, hold, lease/retry/notice, and isolation/ACL. No SQL has changed in FIX4. HTTP Receiver is real and local; does not prove actual WhatsApp pairing/delivery, Google consent, or delivered invitation. Logs and reconciliation at `.superpowers/sdd/comunidade-360/task-6-report.md`.
 
@@ -3030,12 +3030,12 @@ Full DB proof preserved: 166 files/1310 cases passed, plus 1expected fail/1skip,
 
 Versioned captures, unedited and identical to the originals:
 
-- Busy source: `evidence/comunidade-360/task7-fonte-ocupada-grade.png` and `evidence/comunidade-360/task7-fonte-ocupada-horarios.png` —12h framed in the panel.
-- Saved selection: `evidence/comunidade-360/task7-selecao.png` and `evidence/comunidade-360/task7-selecao-mobile.png`.
-- Source removed: `evidence/comunidade-360/task7-fonte-retirada-grade.png` and `evidence/comunidade-360/task7-fonte-retirada-horarios.png` —10h selected and 12h preserved.
-- Publication and decision: `evidence/comunidade-360/task7-publicado.png`, `evidence/comunidade-360/task7-conflito.png` and `evidence/comunidade-360/task7-resolvido-mobile.png`.
+- Busy source: `evidence/comunidade-360/task7-source-busy-grade.png` and `evidence/comunidade-360/task7-source-busy-slots.png` —12h framed in the panel.
+- Saved selection: `evidence/comunidade-360/task7-selection.png` and `evidence/comunidade-360/task7-selection-mobile.png`.
+- Source removed: `evidence/comunidade-360/task7-source-withdrawal-grade.png` and `evidence/comunidade-360/task7-source-withdrawal-slots.png` —10h selected and 12h preserved.
+- Publication and decision: `evidence/comunidade-360/task7-published.png`, `evidence/comunidade-360/task7-conflict.png` and `evidence/comunidade-360/task7-resolvido-mobile.png`.
 
-`evidence/comunidade-360/task7-medidas.json` records origin, SHA256 and measurements of the nine captures, without horizontal overflow. The 12h control has height44 and intersects integrally with the viewport in both panels. r1 and its two fixture/standby diagnostics were preserved, with reconciliation at `.superpowers/sdd/comunidade-360/task-7-report.md`; no assertions or product rules were relaxed to close r2.
+`evidence/comunidade-360/task7-measurements.json` records origin, SHA256 and measurements of the nine captures, without horizontal overflow. The 12h control has height44 and intersects integrally with the viewport in both panels. r1 and its two fixture/standby diagnostics were preserved, with reconciliation at `.superpowers/sdd/comunidade-360/task-7-report.md`; no assertions or product rules were relaxed to close r2.
 
 Preserved product gates: integral unit706files/7622PASS+1expected failure; Full DB169files/1348PASS+1expected fail+1skip, INSTALL/UPDATE PG15; typecheck/lint/cercas/build verde. Claims, late callbacks, writing accepted without response, concurrent local editing, RSVP/412, cursor and writing are exercised against bank and receiver. FIX4 passed typecheck/lint from the spec and browser in the same build. AfterAll and probe0|0 confirmed cleanliness; closed ephemeral app/receiver.0224/0225 applied and immutable in QA. Local receiver proves transportation/states; does not prove actual Google consent, WhatsApp pairing, or delivered invitation.
 
@@ -3067,7 +3067,7 @@ Browser r3 spent **2 journeys/30.0s**, appproduction3013, real session and Postg
 | Retry completed mobile | `evidence/comunidade-360/task8-retry-ready-mobile.png` |
 | PDF Preview LGPD | `evidence/comunidade-360/task8-lgpd-export-preview.png` |
 
-`evidence/comunidade-360/task8-medidas.json` contains origin, hashes and real measurements. Meet section with 335px on desktop1440 and 243.5px on mobile390; no horizontal overflow, controls in the viewport. The acquisition of the job in the browser is manual SQL restricted to the fixture: proof consumer/ledger/HTTP, not the complete scheduler. Uncertainty, opt-out, revocation, old claim, cancellation and redaction during HTTP remain in the DB/receiver tests; are not assigned to the two UI journeys.
+`evidence/comunidade-360/task8-measurements.json` contains origin, hashes and real measurements. Meet section with 335px on desktop1440 and 243.5px on mobile390; no horizontal overflow, controls in the viewport. The acquisition of the job in the browser is manual SQL restricted to the fixture: proof consumer/ledger/HTTP, not the complete scheduler. Uncertainty, opt-out, revocation, old claim, cancellation and redaction during HTTP remain in the DB/receiver tests; are not assigned to the two UI journeys.
 
 Testes: `tests/e2e/agenda-google-meet.spec.ts`, `tests/invariants/agenda-meet.test.ts`, `tests/invariants/agenda-meet-export.test.ts`, `tests/unit/agenda-meet*.test.ts*` and `tests/unit/lgpd-pdf-meet.test.ts`. Unit integral710files/7671PASS+1expectedfail; Full DB171files/1386PASS+1expectedfail+1skip, INSTALL/UPDATE PG15. After runtime repair, 75cases focused/type/lint and new build/browser passed; no DB repeat without delta SQL.0226 applied/immutable in QA, along with0224/0225. Cleaned up 0organizations/0users meet-ui, app/receivers/pools closed and demo namespace preserved. Full history and limits at `.superpowers/sdd/comunidade-360/task-8-report.md`.
 
@@ -3142,10 +3142,10 @@ test dead due to lack of memory.
 |---|---|---|
 | Admit the catalog with both versions and install 1.0.0 | P0 | The catalog offers "Install revised version" for 1.0.0 and "Upgrade to 1.1.0" for the same identity, never a second installation; bank with revision 1 and no previous |
 | Activate on A; B with nothing | P0 | A-bond active, revision 1; B no link; the "Across all organizations" block says "1 organization has this extension active." |
-| Update to 1.1.0 | P0 | The dialog says "1 organization has this extension active and continues to have it active" (`evidence/extensions/version/1-confirmar-atualizacao.png`); bank in 1.1.0, revision 2, with previous; A's link remains active and with the same review; A's guide shows the new card from 1.1.0 and the stable card (`evidence/extensions/version/2-guia-na-1.1.0.png`) |
+| Update to 1.1.0 | P0 | The dialog says "1 organization has this extension active and continues to have it active" (`evidence/extensions/version/1-confirm-update.png`); bank in 1.1.0, revision 2, with previous; A's link remains active and with the same review; A's guide shows the new card from 1.1.0 and the stable card (`evidence/extensions/version/2-guide-in-1.1.0.png`) |
 | Undo with catalog turned off | P0 | The catalog process ends early; the dialog names the target version and count; bank returns to 1.0.0, revision 3, without any downloads |
-| Old flap refused | P0 | Another session opened before the undo still shows "go back to 1.0.0"; when confirming, you receive "The extension changed in another session" and reload to "go back to 1.1.0" (`evidence/extensions/version/3-aba-antiga-recusada.png`); the bank continues in review 3 |
-| Remove | P0 | The dialogue says "1 organization with it active stops seeing the guides now" (`evidence/extensions/version/4-confirmar-remocao.png`); bank with `removed_at`, A link disconnected with removal mark; A's open guide says "removed this extension from all organizations", without "disabled in this organization" and without "Try again" (`evidence/extensions/version/5-guia-removido.png`); the management of the show "Removed"; A's audit has exactly one `extension.deactivated_by_removal` with `reason = installation_removed`, visible at `/app/audit` (`evidence/extensions/version/6-auditoria-da-organizacao.png`) |
+| Old flap refused | P0 | Another session opened before the undo still shows "go back to 1.0.0"; when confirming, you receive "The extension changed in another session" and reload to "go back to 1.1.0" (`evidence/extensions/version/3-tab-old-rejected.png`); the bank continues in review 3 |
+| Remove | P0 | The dialogue says "1 organization with it active stops seeing the guides now" (`evidence/extensions/version/4-confirm-removal.png`); bank with `removed_at`, A link disconnected with removal mark; A's open guide says "removed this extension from all organizations", without "disabled in this organization" and without "Try again" (`evidence/extensions/version/5-guide-removed.png`); the management of the show "Removed"; A's audit has exactly one `extension.deactivated_by_removal` with `reason = installation_removed`, visible at `/app/audit` (`evidence/extensions/version/6-auditoria-da-organizacao.png`) |
 | Reconnect the catalog, reinstall and reactivate in A | P0 | The catalog offers "Reinstall version 1.0.0"; the dialogue says "1 organization used her and won't see her alone again"; seat without removal and without previous, revision 5, in the SAME installation; A's card says "It was active until removed… Activate again" (`evidence/extensions/version/7-reinstalada-por-ativar.png`); activating erases the mark |
 | Update failing to download | P0 | With the catalog turned off, the receipt for this identity reads "Update · Failed" with the reason (`evidence/extensions/version/8-atualizacao-falhou.png`); bench with `extension_download_failed` and installation intact; a `dispatched` from the core updater is then accepted and closed immediately |
 
@@ -3191,11 +3191,11 @@ would label the contacts of the other specs). Bank: `tests/invariants/cliente-na
 
 | Case | Priority | Result |
 |---|---|---|
-| J23.1 Set an appointment for a contact BY THE AGENDA with the rule turned off: the Contacts list does not show a "Customer" stamp, the Tags cell of the line does not have "customer" and the record does not have the chip or "Customer since" | `[P1]` | **PASS** — `evidence/customer-from-appointment/1-contatos-regra-desligada.png` |
-| J23.2 Settings › Schedule types (via hub) shows "Off: …"; turning on opens the confirmation that says that reconnecting removes the tag from those who have lost their time and that turning off does not remove the tag | `[P1]` | **PASS** — `evidence/customer-from-appointment/2-regra-desligada.png`, `evidence/customer-from-appointment/3-confirmacao.png` |
-| J23.3 Confirm: "1 contact has the “customer” tag."; the switch is `aria-checked=true`, enabled and with opacity 1 (measured by `getComputedStyle`) | `[P1]` | **PASS** — `evidence/customer-from-appointment/4-regra-ligada.png` |
-| J23.4 On: "Customer" stamp in the list, filter "customer" finds the contact, file shows "Customer since" with the date of the first appointment that counts — the day on which the appointment was made, or the day of service when it is older —, never a future date, Funis offers "Customer pipeline" | `[P1]` | **PASS** — `evidence/customer-from-appointment/5-contatos-filtro-cliente.png`, `evidence/customer-from-appointment/6-ficha-cliente-desde.png` |
-| J23.5 Mark customer pipeline, REFILL: "Customers" badge and "Leave customer pipeline" button remain | `[P1]` | **PASS** — `evidence/customer-from-appointment/7-funis-com-funil-de-clientes.png` |
+| J23.1 Set an appointment for a contact BY THE AGENDA with the rule turned off: the Contacts list does not show a "Customer" stamp, the Tags cell of the line does not have "customer" and the record does not have the chip or "Customer since" | `[P1]` | **PASS** — `evidence/customer-from-appointment/1-contacts-off-rule.png` |
+| J23.2 Settings › Schedule types (via hub) shows "Off: …"; turning on opens the confirmation that says that reconnecting removes the tag from those who have lost their time and that turning off does not remove the tag | `[P1]` | **PASS** — `evidence/customer-from-appointment/2-off-rule.png`, `evidence/customer-from-appointment/3-confirmation.png` |
+| J23.3 Confirm: "1 contact has the “customer” tag."; the switch is `aria-checked=true`, enabled and with opacity 1 (measured by `getComputedStyle`) | `[P1]` | **PASS** — `evidence/customer-from-appointment/4-rule-enabled.png` |
+| J23.4 On: "Customer" stamp in the list, filter "customer" finds the contact, file shows "Customer since" with the date of the first appointment that counts — the day on which the appointment was made, or the day of service when it is older —, never a future date, Funis offers "Customer pipeline" | `[P1]` | **PASS** — `evidence/customer-from-appointment/5-contacts-filter-customer.png`, `evidence/customer-from-appointment/6-record-customer-since.png` |
+| J23.5 Mark customer pipeline, REFILL: "Customers" badge and "Leave customer pipeline" button remain | `[P1]` | **PASS** — `evidence/customer-from-appointment/7-pipelines-with-pipeline-of-customers.png` |
 
 Execution (2026-09-15): production build (`pnpm e2e:build`) of the tree
 `f1fa08a19` + a spec, Supabase own location with `baseline.sql` applied
@@ -3623,9 +3623,9 @@ They are quoted here, with what I saw when I opened them (I looked at all three,
 
 | image | what it shows |
 |---|---|
-| `evidence/live-cases/chat/01-entrou.png` | the **blank login screen**, before entering. The name says "entered"; the image says otherwise |
-| `evidence/live-cases/chat/02-lista-de-casos.png` | **the only one that proves what the name says**: `/app/ai/cases` with the "Open (1)" tab and the "Discount above handle… · Waiting for you" case, plus the empty panel on the right ("Select a case on the left") |
-| `evidence/live-cases/chat/03-detalhe-do-caso.png` | the **Contacts** screen in a skeleton state (gray blocks loading). Not the details of any case |
+| `evidence/live-cases/chat/01-entered.png` | the **blank login screen**, before entering. The name says "entered"; the image says otherwise |
+| `evidence/live-cases/chat/02-cases-list.png` | **the only one that proves what the name says**: `/app/ai/cases` with the "Open (1)" tab and the "Discount above handle… · Waiting for you" case, plus the empty panel on the right ("Select a case on the left") |
+| `evidence/live-cases/chat/03-case-details.png` | the **Contacts** screen in a skeleton state (gray blocks loading). Not the details of any case |
 
 **What do these three images prove, and what did the journey prove.** Two of the three do not show the
 step that their name promises, and the third proves only that the LIST renders. They stay
@@ -3790,7 +3790,7 @@ Migration 0440. Spec: `tests/e2e/etapa-avisa-na-central.spec.ts` (job e2e, part 
 
 **NOT covered by this spec:** movement by the AI assistant (the same event `lead.stage_changed`, issued by `agent-stage-sync.ts`) and dragging the card with the mouse — both have their own spec and arrive at the same handler.
 
-Evidence: `evidence/stage-notifies-notification-center/01-chave-ligada-na-etapa.png` (the key turned on in the step), `evidence/stage-notifies-notification-center/02-aviso-na-central.png` (the notice in the Central, without the customer's name) and `evidence/stage-notifies-notification-center/03-abrir-negocio.png` (the deal opened by the button).
+Evidence: `evidence/stage-notifies-notification-center/01-key-enabled-in-stage.png` (the key turned on in the step), `evidence/stage-notifies-notification-center/02-notice-in-notification-center.png` (the notice in the Central, without the customer's name) and `evidence/stage-notifies-notification-center/03-open-deal.png` (the deal opened by the button).
 
 ### The sounds of warnings `[P1]` (2026-09-27)
 
@@ -3962,11 +3962,11 @@ and the login itself and gets rid of them), in installation without configured e
 **Measurement status: the cases below have NOT yet run in cropped form.** The spec has been
 rewritten without running locally (owner's request: machine without memory for `next build` +
 `next start`); the first measurement is that of job `e2e` of this PR. Versioned photos
-`evidence/admin-tenant-management/01-ativo.png`,
-`evidence/admin-tenant-management/02-email-corrigido.png`,
-`evidence/admin-tenant-management/04-dados-editados.png`,
-`evidence/admin-tenant-management/06-confirmacao-da-exclusao.png` and
-`evidence/admin-tenant-management/07-lista-depois.png` are from the 29/09 version of the PR
+`evidence/admin-tenant-management/01-active.png`,
+`evidence/admin-tenant-management/02-email-fixed.png`,
+`evidence/admin-tenant-management/04-data-edited.png`,
+`evidence/admin-tenant-management/06-deletion-confirmation.png` and
+`evidence/admin-tenant-management/07-list-after.png` are from the 29/09 version of the PR
 (renamed for the new number) and are re-recorded in the first round; those of the Central
 and refusal due to collection only exist after it. The deletion transaction has proof
 itself in `tests/invariants/gestao-de-tenants.test.ts` and
@@ -4314,7 +4314,7 @@ of the case notice and continue to require free text.
 
 ## Cold Call: calling a list of leads one at a time (2026-11-03)
 
-- `[P1]` Queue and call session opened on the screen, with the API simulated by Playwright: `evidence/cold-call/fila-desktop.png`, `evidence/cold-call/sessao-desktop.png` and `evidence/cold-call/sessao-celular.png`. The script variables are filled in with the lead, caller and organization, without side scrolling at 1920 px or on cell phones.
+- `[P1]` Queue and call session opened on the screen, with the API simulated by Playwright: `evidence/cold-call/queue-desktop.png`, `evidence/cold-call/session-desktop.png` and `evidence/cold-call/session-mobile.png`. The script variables are filled in with the lead, caller and organization, without side scrolling at 1920 px or on cell phones.
 - **Not measured:** `baseline.sql` fresh bank and real call via voice channel.
 
 ## J66 — The new company is born with the AI model chosen by the server owner `[P1]` (2026-11-03)

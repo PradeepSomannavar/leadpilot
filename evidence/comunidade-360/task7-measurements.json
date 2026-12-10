@@ -8,7 +8,7 @@
   "inspected_by": "root",
   "screenshots": [
     {
-      "image": "evidence/comunidade-360/task7-fonte-ocupada-grade.png",
+      "image": "evidence/comunidade-360/task7-source-busy-grade.png",
       "source": ".superpowers/evidence/comunidade-360/task7-browser-r2/agenda-google-sync-fontes--44f66-ação-imediatamente-removida-chromium/fonte-ocupada-grade/loaded.png",
       "sha256": "907bb1ae6b00894ccdee9dacacc0a3bb2e51388e69a45c4965142ec4cda7795f",
       "measures": {
@@ -22,7 +22,7 @@
       }
     },
     {
-      "image": "evidence/comunidade-360/task7-fonte-ocupada-horarios.png",
+      "image": "evidence/comunidade-360/task7-source-busy-slots.png",
       "source": ".superpowers/evidence/comunidade-360/task7-browser-r2/agenda-google-sync-fontes--44f66-ação-imediatamente-removida-chromium/fonte-ocupada-horarios/loaded.png",
       "sha256": "18da41766210f0b82ffe38fcf37af808311afffba465e6ddd011b4b4d5dba659",
       "measures": {
@@ -47,7 +47,7 @@
       }
     },
     {
-      "image": "evidence/comunidade-360/task7-fonte-retirada-grade.png",
+      "image": "evidence/comunidade-360/task7-source-withdrawal-grade.png",
       "source": ".superpowers/evidence/comunidade-360/task7-browser-r2/agenda-google-sync-fontes--44f66-ação-imediatamente-removida-chromium/fonte-retirada-grade/loaded.png",
       "sha256": "ab3716dcae16a300df1db2f892df219d24f6093efd0f6dd585ac05fc795ad43d",
       "measures": {
@@ -61,7 +61,7 @@
       }
     },
     {
-      "image": "evidence/comunidade-360/task7-fonte-retirada-horarios.png",
+      "image": "evidence/comunidade-360/task7-source-withdrawal-slots.png",
       "source": ".superpowers/evidence/comunidade-360/task7-browser-r2/agenda-google-sync-fontes--44f66-ação-imediatamente-removida-chromium/fonte-retirada-horarios/loaded.png",
       "sha256": "b3b49aa77bd9d810d58cf68d6892c45d57e5410f4201ff769332f916dc746a88",
       "measures": {
@@ -86,7 +86,7 @@
       }
     },
     {
-      "image": "evidence/comunidade-360/task7-selecao.png",
+      "image": "evidence/comunidade-360/task7-selection.png",
       "source": ".superpowers/evidence/comunidade-360/task7-browser-r2/agenda-google-sync-fontes--44f66-ação-imediatamente-removida-chromium/selecao/loaded.png",
       "sha256": "85f2797b64fd0b5725d44b610f5e83c7f3ad0aacb3e63d9e74e6440d609d2630",
       "measures": {
@@ -100,7 +100,7 @@
       }
     },
     {
-      "image": "evidence/comunidade-360/task7-selecao-mobile.png",
+      "image": "evidence/comunidade-360/task7-selection-mobile.png",
       "source": ".superpowers/evidence/comunidade-360/task7-browser-r2/agenda-google-sync-fontes--44f66-ação-imediatamente-removida-chromium/selecao-mobile/loaded.png",
       "sha256": "78d11b74d18c3431c3f45fd021d8d00d1e72b4cedb2ad5d40e7217c17cb985f8",
       "measures": {
@@ -114,7 +114,7 @@
       }
     },
     {
-      "image": "evidence/comunidade-360/task7-conflito.png",
+      "image": "evidence/comunidade-360/task7-conflict.png",
       "source": ".superpowers/evidence/comunidade-360/task7-browser-r2/agenda-google-sync-retry-p-ce71f--conserva-identidade-antiga-chromium/conflito/loaded.png",
       "sha256": "468efb44e078a4e64d5c30d492ff158e59a0ab553d2ddcd122c02110c7fbacaf",
       "measures": {
@@ -128,7 +128,7 @@
       }
     },
     {
-      "image": "evidence/comunidade-360/task7-publicado.png",
+      "image": "evidence/comunidade-360/task7-published.png",
       "source": ".superpowers/evidence/comunidade-360/task7-browser-r2/agenda-google-sync-retry-p-ce71f--conserva-identidade-antiga-chromium/publicado/loaded.png",
       "sha256": "90a236a902864cdefe21fd468ce72875a7087986fc34ce6d4afd7ee590924142",
       "measures": {

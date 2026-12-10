@@ -9,9 +9,9 @@ Re-rodar:
 | Step | Evidence | What proves |
 |---|---|---|
 | 1 | [settings hub](evidence/channels/phase3a/screen/01-hub-settings.png) | The WhatsApp** **Templates card exists in the settings hub — the screen is reachable by clicking, not just by decorated URL. |
-| 2 | [the screen](evidence/channels/phase3a/screen/02-tela-templates.png) | The screen opens with the WABA mirror and the template count. |
-| 3 | [derived parameters](evidence/channels/phase3a/screen/03-parametros-derivados.png) | **The central case.** The body appears once with all the `{{n}}` highlighted in the place where they live; the media header appears as a parameter **even without `{{n}}` none**; and the carousel shows `card 1 › cabeçalho` / `card 2 › cabeçalho`. It is the derivative, visible contract. |
-| 4 | [sync executed](evidence/channels/phase3a/screen/04-sync-executado.png) | The **Sync with Meta** button did what it promises: `POST` 200 against the real Graph API and toast with the counts. |
+| 2 | [the screen](evidence/channels/phase3a/screen/02-screen-templates.png) | The screen opens with the WABA mirror and the template count. |
+| 3 | [derived parameters](evidence/channels/phase3a/screen/03-derived-parameters.png) | **The central case.** The body appears once with all the `{{n}}` highlighted in the place where they live; the media header appears as a parameter **even without `{{n}}` none**; and the carousel shows `card 1 › cabeçalho` / `card 2 › cabeçalho`. It is the derivative, visible contract. |
+| 4 | [sync executed](evidence/channels/phase3a/screen/04-sync-executed.png) | The **Sync with Meta** button did what it promises: `POST` 200 against the real Graph API and toast with the counts. |
 
 ## Two defects that only appeared BY LOOKING
 

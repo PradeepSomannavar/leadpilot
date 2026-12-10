@@ -27,8 +27,8 @@ destroys the only copy.
 | `evidence/channels/baseline/01-login.png` | login with real account (`.e2e-creds.json`), MFA TOTP included |
 | `evidence/channels/baseline/02-qr.png` | connect WhatsApp screen with WAHA QR rendered |
 | `evidence/channels/baseline/03-inbox.png` | inbox loaded with real conversation |
-| `evidence/channels/baseline/04-texto-enviado.png` | text message sent **via inbox** (not via API) |
-| `evidence/channels/baseline/05-audio-enviado.png` | audio sent by inbox — the multimodal path before the seam |
+| `evidence/channels/baseline/04-text-sent.png` | text message sent **via inbox** (not via API) |
+| `evidence/channels/baseline/05-audio-sent.png` | audio sent by inbox — the multimodal path before the seam |
 | `evidence/channels/baseline/06-followup.png` | follow-up scheduled via screen |
 | `evidence/channels/baseline/07-radar.png` | Risk Radar loaded with the cooled request |
 
@@ -105,8 +105,8 @@ evidence/channels/task1/gates.csv` sai **vazio** (exit 0).
 | `evidence/channels/task1/01-login.png` | login + MFA keep logging into real account |
 | `evidence/channels/task1/02-qr.png` | conectar WhatsApp segue renderizando o QR do WAHA |
 | `evidence/channels/task1/03-inbox.png` | inbox carrega as conversas do tenant |
-| `evidence/channels/task1/04-texto-enviado.png` | text sent via inbox — the sending path did not regress |
-| `evidence/channels/task1/05-audio-enviado.png` | audio sent by inbox — multimodal intact |
+| `evidence/channels/task1/04-text-sent.png` | text sent via inbox — the sending path did not regress |
+| `evidence/channels/task1/05-audio-sent.png` | audio sent by inbox — multimodal intact |
 | `evidence/channels/task1/06-followup.png` | follow-up scheduled via screen |
 | `evidence/channels/task1/07-radar.png` | Radar de Risco carregado (**byte-a-byte igual** ao da baseline) |
 
@@ -140,11 +140,11 @@ process that was in 3007 served a build of 13:16, before everything, and was tak
 | `evidence/channels/task4/01-login.png` | login + MFA entram na conta real |
 | `evidence/channels/task4/02-qr.png` | Connections continues to show the real state of the session WAHA |
 | `evidence/channels/task4/03-inbox.png` | inbox carrega as conversas do tenant |
-| `evidence/channels/task4/04-texto-enviado.png` | text sent via inbox — same outcome as baseline (`Falhou`, seed contact without phone) |
-| `evidence/channels/task4/05-audio-enviado.png` | audio sent via inbox — the media branch of `adapter.send` |
+| `evidence/channels/task4/04-text-sent.png` | text sent via inbox — same outcome as baseline (`Falhou`, seed contact without phone) |
+| `evidence/channels/task4/05-audio-sent.png` | audio sent via inbox — the media branch of `adapter.send` |
 | `evidence/channels/task4/06-followup.png` | follow-up scheduled via screen |
 | `evidence/channels/task4/07-radar.png` | Radar de Risco carregado |
-| `evidence/channels/task4/08-envio-real.png` | **what was missing:** manual sending via inbox that goes through the entire `adapter.send` and reaches WAHA — bubble with ✓, not `Falhou` |
+| `evidence/channels/task4/08-send-real.png` | **what was missing:** manual sending via inbox that goes through the entire `adapter.send` and reaches WAHA — bubble with ✓, not `Falhou` |
 | `evidence/channels/task4/gates.csv` | the chain `before_send` of a REAL AI turn, **identical** to that of the baseline (`diff` empty, exit 0) |
 
 ### Why `08` exists — `gates.csv` doesn't cover what 4d refactored
@@ -200,8 +200,8 @@ exit identical to the baseline, and exit.
 | `evidence/channels/task5/01-login.png` | login + MFA on the real account, with the HEAD build |
 | `evidence/channels/task5/02-qr.png` | Connections showing actual session state WAHA |
 | `evidence/channels/task5/03-inbox.png` | inbox loads the 3 tenant conversations |
-| `evidence/channels/task5/04-texto-enviado.png` | text sent by inbox |
-| `evidence/channels/task5/05-audio-enviado.png` | audio sent by inbox |
+| `evidence/channels/task5/04-text-sent.png` | text sent by inbox |
+| `evidence/channels/task5/05-audio-sent.png` | audio sent by inbox |
 | `evidence/channels/task5/06-followup.png` | follow-up scheduled via screen |
 | `evidence/channels/task5/07-radar.png` | Risk Radar loaded |
 | `evidence/channels/task5/gates.csv` | the chain of a REAL AI turn, **identical** to the baseline (`diff` empty, exit 0) — `pacing,pass`, without `skipped`, because the channel is WAHA |
@@ -230,8 +230,8 @@ can change** — and that's what this folder measures.
 | `evidence/channels/task6/01-login.png` | login + MFA on the real account, with the HEAD build |
 | `evidence/channels/task6/02-qr.png` | Connections showing actual session state WAHA |
 | `evidence/channels/task6/03-inbox.png` | inbox loads tenant conversations |
-| `evidence/channels/task6/04-texto-enviado.png` | text sent via inbox — now with the adapter resolved by the column |
-| `evidence/channels/task6/05-audio-enviado.png` | audio sent via inbox — `adapter.send` media branch |
+| `evidence/channels/task6/04-text-sent.png` | text sent via inbox — now with the adapter resolved by the column |
+| `evidence/channels/task6/05-audio-sent.png` | audio sent via inbox — `adapter.send` media branch |
 | `evidence/channels/task6/06-followup.png` | follow-up scheduled via screen |
 | `evidence/channels/task6/07-radar.png` | Risk Radar loaded |
 | `evidence/channels/task6/gates.csv` | the chain of a REAL AI turn, **identical** to the baseline (`diff` empty, exit 0) |
@@ -278,11 +278,11 @@ turno: `before-send.ts` and `lib/ai/runtime/agent.ts` run there.
 | `evidence/channels/phase2/01-login.png` | login + MFA on the real account, with the HEAD build |
 | `evidence/channels/phase2/02-qr.png` | Connections showing actual session state |
 | `evidence/channels/phase2/03-inbox.png` | inbox loads tenant conversations |
-| `evidence/channels/phase2/04-texto-enviado.png` | text sent by inbox |
-| `evidence/channels/phase2/05-audio-enviado.png` | audio sent by inbox — media branch |
+| `evidence/channels/phase2/04-text-sent.png` | text sent by inbox |
+| `evidence/channels/phase2/05-audio-sent.png` | audio sent by inbox — media branch |
 | `evidence/channels/phase2/06-followup.png` | follow-up scheduled via screen |
 | `evidence/channels/phase2/07-radar.png` | Risk Radar loaded |
-| `evidence/channels/phase2/08-envio-real.png` | manual send that **arrived at the channel** (`status='sent'`, `external_id='3EB0C84FF2954F12B3D118'`) — proof that `resolveSessionRef` delivers the right identifier to the thread, and doesn't just compile |
+| `evidence/channels/phase2/08-send-real.png` | manual send that **arrived at the channel** (`status='sent'`, `external_id='3EB0C84FF2954F12B3D118'`) — proof that `resolveSessionRef` delivers the right identifier to the thread, and doesn't just compile |
 | `evidence/channels/phase2/gates.csv` | the chain of a REAL AI turn, **identical** to the baseline (`diff` empty, exit 0) |
 | `evidence/channels/phase2/unit.txt` | unitary suite: 1080✓/1✗ (the ✗ is inherited from `main`) |
 | `evidence/channels/phase2/typecheck.txt` | `tsc --noEmit` exit 0 |
@@ -309,8 +309,8 @@ It proves that the media branch arrived at the channel with the right session, o
 
 | Artifact | What proves |
 |---|---|
-| `evidence/channels/phase3a/prova-erros-meta.md` | the 3 experiments that separate 132000 (count) from 132012 (format), measured against the real Graph API |
-| `evidence/channels/phase3a/envio-real-buildcomponents.txt` | the `components[]` that `buildComponents` assembles is **accepted** by Meta (`wamid`, `accepted`), and the same payload with 1 parameter removed by hand returns **132000** |
+| `evidence/channels/phase3a/evidence-errors-meta.md` | the 3 experiments that separate 132000 (count) from 132012 (format), measured against the real Graph API |
+| `evidence/channels/phase3a/send-real-buildcomponents.txt` | the `components[]` that `buildComponents` assembles is **accepted** by Meta (`wamid`, `accepted`), and the same payload with 1 parameter removed by hand returns **132000** |
 
 Re-gerar o segundo: `pnpm exec tsx --env-file=.env.local scripts/spike-send-template.ts`.
 There are **two** real messages on a person's cell phone — don't do it in a loop.

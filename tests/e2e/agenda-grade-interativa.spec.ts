@@ -115,7 +115,7 @@ test("clicking on a free block opens the appointment at THAT time", async ({ pag
     "o painel abriu, mas não no tempo de confirmar — quem clicou num bloco já escolheu o horário",
   ).toHaveAttribute("data-tempo", "confirmando", { timeout: 10_000 });
   await expect(page.getByTestId("confirmacao")).toContainText(offered!);
-  await page.screenshot({ path: "evidence/calendar/grade-clique-abre-no-horario.png" });
+  await page.screenshot({ path: "evidence/calendar/grade-click-opens-in-time.png" });
 });
 
 test("block out of availability does not mark — and says why", async ({ page }) => {
@@ -138,7 +138,7 @@ test("block out of availability does not mark — and says why", async ({ page }
 
   await blocked.click({ force: true });
   await expect(page.getByTestId("painel-de-marcacao")).toHaveCount(0);
-  await page.screenshot({ path: "evidence/calendar/grade-bloco-recusado-diz-por-que.png" });
+  await page.screenshot({ path: "evidence/calendar/grade-block-rejected-says-by-that.png" });
 });
 
 test("dragging a card reschedules — and the new time survives the reload", async ({ page }) => {
@@ -202,7 +202,7 @@ test("dragging a card reschedules — and the new time survives the reload", asy
     page.getByTestId("fantasma-do-arraste"),
     "arrastar não desenhou onde o card cairia — o gesto não está sendo capturado",
   ).toBeVisible();
-  await page.screenshot({ path: "evidence/calendar/grade-arraste-fantasma.png" });
+  await page.screenshot({ path: "evidence/calendar/grade-drag-fantasma.png" });
   await page.mouse.up();
 
   const confirmation = page.getByTestId("confirmar-remarcacao");
@@ -211,7 +211,7 @@ test("dragging a card reschedules — and the new time survives the reload", asy
     "soltar remarcou sem perguntar — o cliente do outro lado recebe aviso de remarcação",
   ).toBeVisible({ timeout: 10_000 });
   await expect(confirmation).toContainText(scheduleOffered);
-  await page.screenshot({ path: "evidence/calendar/grade-confirma-antes-de-remarcar.png" });
+  await page.screenshot({ path: "evidence/calendar/grade-confirms-reschedule-before.png" });
   await page.getByTestId("confirmar-remarcacao-botao").click();
 
   await expect
@@ -307,7 +307,7 @@ test("dragging out of availability is REFUSED and the card returns", async ({ pa
   await page.mouse.up();
 
   await expect(page.getByTestId("remarcacao-recusada")).toBeVisible({ timeout: 10_000 });
-  await page.screenshot({ path: "evidence/calendar/grade-arraste-recusado.png" });
+  await page.screenshot({ path: "evidence/calendar/grade-drag-rejected.png" });
   await expect(page.getByTestId("confirmar-remarcacao")).toHaveCount(0);
 
   await expect(card).toHaveAttribute("aria-label", labelbefore);
