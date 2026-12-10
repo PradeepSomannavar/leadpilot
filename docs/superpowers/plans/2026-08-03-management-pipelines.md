@@ -36,7 +36,7 @@ name that doubles accent and the `midpoint` of fractional indexing. No migration
 | `hooks/pipelines/usePipelines.ts` **(create)** | mutations + `router.refresh()` |
 | `app/app/kanban/page.tsx` **(modify)** | scope by active org + role |
 | `app/app/kanban/_client.tsx` **(create)** | the manageable list |
-| `tests/e2e/pipelines-gestao.spec.ts` **(create)** | journey through the screen |
+| `tests/e2e/pipelines-management.spec.ts` **(create)** | journey through the screen |
 
 ---
 
@@ -148,7 +148,7 @@ that the e2e drives. Writing controls only when `podeGerenciar`.
 
 ### Task 4 — Screen Test (DoD 12)
 
-**Files:** create `tests/e2e/pipelines-gestao.spec.ts`.
+**Files:** create `tests/e2e/pipelines-management.spec.ts`.
 
 Ambiente fresco estilo VPS: `baseline.sql` + `bootstrap-owner.ts`, `next build && next start`
 (never `next dev`), worktree with real `node_modules`.

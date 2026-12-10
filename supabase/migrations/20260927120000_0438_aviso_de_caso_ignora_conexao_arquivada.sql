@@ -47,7 +47,7 @@
 --
 -- Gate: `tests/unit/aviso-de-caso-nao-conta-conexao-arquivada.test.ts` mede as
 -- duas definições (cadeia e apêndice) e a igualdade entre elas. E
--- `tests/invariants/aviso-de-caso-escrita.test.ts` ganhou o caso de Postgres
+-- `tests/invariants/case-write-notice.test.ts` ganhou o caso de Postgres
 -- real: o número de uma conexão ARQUIVADA passa, o da MESMA conexão ativa
 -- continua recusado.
 -- ═══════════════════════════════════════════════════════════════════════════

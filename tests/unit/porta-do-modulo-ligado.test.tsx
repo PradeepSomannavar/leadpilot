@@ -217,7 +217,7 @@ describe("module port exception survives production path", () => {
 describe("the e2e spec cites the path that the source produces", () => {
   it("⭐ the text stated in the spec matches what OndeOModuloAappear returns", () => {
     const spec = readFileSync(
-      join(__dirname, "..", "..", "tests", "e2e", "recursos-opcionais.spec.ts"),
+      join(__dirname, "..", "..", "tests", "e2e", "optional-features.spec.ts"),
       "utf8",
     );
     const first = modulePlacement("crm_b2b")[0]!;

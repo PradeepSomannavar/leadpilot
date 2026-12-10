@@ -14,39 +14,39 @@ interface Exception {
 
 const PROOF_OWN: readonly Exception[] = [
   { tabela: "tabela_de_valores_importacoes", razao: "tests/invariants/tabela-de-valores-negociacao.test.ts (migration 9386, #4612) — livro exclusivo do servidor: RLS ligada e NENHUMA policy; membro da própria organização com JWT authenticated recebe permission denied (com controle positivo da mesma sessão lendo tabelas_de_valores); escrita direta de authenticated recusada nas três tabelas da tabela de valores." },
-  { tabela: "agencia_clientes", razao: "tests/invariants/agencias.test.ts — JWT authenticated: o cliente não lê o vínculo com a agência (count 0) e, com o módulo desligado, nenhuma policy devolve linha (1 → 0, com controle positivo); a agência só lê/edita o cliente vinculado e nunca a organização irmã." },
-  { tabela: "agencia_configuracoes", razao: "tests/invariants/agencias.test.ts — JWT authenticated: com o módulo desligado a configuração da agência some (1 → 0, controle positivo), e a agência não altera a própria autorização nem o limite via PostgREST (42501)." },
-  { tabela: "agencia_sessoes", razao: "tests/invariants/agencias.test.ts — sem GRANT a authenticated: a leitura pela sessão autenticada, inclusive da própria agência, é recusada (42501); controle positivo: a sessão aberta existe para o servidor." },
-  { tabela: "agencia_criacoes", razao: "tests/invariants/agencias.test.ts — sem GRANT a authenticated: a leitura pela sessão autenticada é recusada (42501); o recibo só é escrito/lido pelo servidor." },
-  { tabela: "catalog_product_presentations", razao: "tests/invariants/catalogo-apresentacoes-isolamento.test.ts — duas organizações por JWT authenticated: manager nos dois sentidos e agent leem apenas a própria apresentação; UPDATE local de manager positivo, agent e manager vizinho sem efeito; CHECK de ownership do áudio com controle positivo e negativo." },
+  { tabela: "agencia_clientes", razao: "tests/invariants/agencies.test.ts — JWT authenticated: o cliente não lê o vínculo com a agência (count 0) e, com o módulo desligado, nenhuma policy devolve linha (1 → 0, com controle positivo); a agência só lê/edita o cliente vinculado e nunca a organização irmã." },
+  { tabela: "agencia_configuracoes", razao: "tests/invariants/agencies.test.ts — JWT authenticated: com o módulo desligado a configuração da agência some (1 → 0, controle positivo), e a agência não altera a própria autorização nem o limite via PostgREST (42501)." },
+  { tabela: "agencia_sessoes", razao: "tests/invariants/agencies.test.ts — sem GRANT a authenticated: a leitura pela sessão autenticada, inclusive da própria agência, é recusada (42501); controle positivo: a sessão aberta existe para o servidor." },
+  { tabela: "agencia_criacoes", razao: "tests/invariants/agencies.test.ts — sem GRANT a authenticated: a leitura pela sessão autenticada é recusada (42501); o recibo só é escrito/lido pelo servidor." },
+  { tabela: "catalog_product_presentations", razao: "tests/invariants/catalog-apresentacoes-isolamento.test.ts — duas organizações por JWT authenticated: manager nos dois sentidos e agent leem apenas a própria apresentação; UPDATE local de manager positivo, agent e manager vizinho sem efeito; CHECK de ownership do áudio com controle positivo e negativo." },
   {
     tabela: "ouvidoria_manifestacoes",
     razao:
       "tests/invariants/ouvidoria-registro-privado.test.ts (migration 9040, #3611) — dois tenants reais por JWT: admin lê a manifestação da própria organização e ZERO do vizinho nos dois sentidos; agent e viewer da MESMA organização leem zero (a policy exige admin); authenticated e anon sem insert/update/delete (escrita só pelo service_role, que é o caminho do canal); protocolo único POR organização, forma fechada cobrada por CHECK, e apagar o contato preserva a manifestação (set null). Fica fora de TABLES de propósito: o usuário semeado em rls-isolation.test.ts é `agent`, e o controle positivo desta tabela exige `admin` — lá o caso passaria por ACERTO.",
   },
-  ...["calendar_resources", "calendar_service_schedule", "calendar_service_professionals", "calendar_service_resources", "calendar_service_calendar_sources", "calendar_service_occurrences", "calendar_service_occurrence_resources", "calendar_service_blocks"].map(table => ({ tabela: table, razao: "tests/invariants/agenda-servicos.test.ts — oito tabelas com linhas positivas no tenant próprio, JWT authenticated de duas organizações e contagem zero do vizinho; INSERT/UPDATE/DELETE diretos recusados mesmo para manager. As RPCs mantêm ator, revisão e FKs compostas." })),
+  ...["calendar_resources", "calendar_service_schedule", "calendar_service_professionals", "calendar_service_resources", "calendar_service_calendar_sources", "calendar_service_occurrences", "calendar_service_occurrence_resources", "calendar_service_blocks"].map(table => ({ tabela: table, razao: "tests/invariants/calendar-services.test.ts — oito tabelas com linhas positivas no tenant próprio, JWT authenticated de duas organizações e contagem zero do vizinho; INSERT/UPDATE/DELETE diretos recusados mesmo para manager. As RPCs mantêm ator, revisão e FKs compostas." })),
   ...["attendant_sectors", "attendant_sector_members"].map(table => ({ tabela: table, razao: "tests/invariants/setores-de-atendimento.test.ts — JWT authenticated de duas organizações: cada uma lê só as próprias linhas (controle positivo nos dois lados); INSERT/DELETE diretos recusados até para manager; FK composta recusa setor de outra organização." })),
   { tabela: "jev_router_decisions", razao: "tests/invariants/jev-roteador-decisoes.test.ts — dois tenants por JWT: leitura local, zero do vizinho; anon sem leitura, authenticated sem escrita; poda com piso no banco." },
   { tabela: "golden_candidates", razao: "tests/invariants/golden-candidates.test.ts — dois tenants reais por JWT (agent): leitura positiva local e ZERO do vizinho nos dois sentidos, a tabela inteira sem filtro igual à própria, anon recusado, e insert/update/delete de authenticated sem efeito (só o servidor grava)." },
   { tabela: "jev_observacoes", razao: "tests/invariants/jev-observacoes.test.ts — dois tenants reais por JWT (agent): leitura positiva local e ZERO do vizinho nos dois sentidos, a tabela inteira sem filtro igual à própria, anon recusado, e insert/update/delete de authenticated sem efeito (só o servidor grava)." },
-  { tabela: "automation_rule_contact_claims", razao: "tests/invariants/automation-claims-so-servidor.test.ts (migration 0740, #3267) — tabela exclusiva do servidor: RLS de pe e NENHUMA policy, anon/authenticated sem privilegio (nem da propria org, recusado por JWT), service_role com select/insert para o dreno." },
+  { tabela: "automation_rule_contact_claims", razao: "tests/invariants/automation-claims-only-server.test.ts (migration 0740, #3267) — tabela exclusiva do servidor: RLS de pe e NENHUMA policy, anon/authenticated sem privilegio (nem da propria org, recusado por JWT), service_role com select/insert para o dreno." },
   { tabela: "prospecting_settings", razao: "tests/invariants/prospecting.test.ts — tabela exclusiva do servidor, ACL e RLS verificadas; FK composta e comandos autenticados cercam a organização." },
   { tabela: "prospecting_campaigns", razao: "tests/invariants/prospecting.test.ts — tabela exclusiva do servidor, ACL e RLS verificadas; FK composta e comandos autenticados cercam a organização." },
   { tabela: "prospecting_candidates", razao: "tests/invariants/prospecting.test.ts — tabela exclusiva do servidor, ACL e RLS verificadas; FK composta e comandos autenticados cercam a organização." },
   { tabela: "lgpd_marcas_de_apagamento", razao: "tests/invariants/lgpd-marca-de-apagamento.test.ts — tabela exclusiva do servidor (migration 0750): RLS ligada, zero policies, anon/authenticated sem privilégio; membro da própria organização com JWT authenticated recebe permission denied; a pergunta fn_titular_apagado_a_pedido não responde sim para a mesma pessoa noutra organização." },
   { tabela: "importacoes_de_historico", razao: "tests/invariants/importacoes-de-historico-rls.test.ts (migration 0761, #999, teste de @sergiobragah) — dois tenants reais por JWT: membro lê a importação da própria organização e zero da outra, nos dois sentidos; authenticated e anon sem insert/update/delete (escrita só pelo service_role); uma importação rodando por número." },
-  { tabela: "crm_lead_attachments", razao: "tests/invariants/anexo-de-lead-isolamento-e-poda.test.ts e anexo-de-lead-caminho-e-escopo.test.ts (migration 0731): membro com JWT authenticated lê os anexos da própria organização e zero do vizinho, e não grava, altera nem apaga na linha dele; viewer lê mas não anexa nem apaga; anon sem privilégio de leitura; leitura e escrita seguem a visibilidade do negócio pai; storage_path preso à organização, ao negócio e ao campo da própria linha." },
+  { tabela: "crm_lead_attachments", razao: "tests/invariants/attachment-of-lead-isolamento-and-poda.test.ts e anexo-de-lead-caminho-e-escopo.test.ts (migration 0731): membro com JWT authenticated lê os anexos da própria organização e zero do vizinho, e não grava, altera nem apaga na linha dele; viewer lê mas não anexa nem apaga; anon sem privilégio de leitura; leitura e escrita seguem a visibilidade do negócio pai; storage_path preso à organização, ao negócio e ao campo da própria linha." },
   { tabela: "channel_integrations", razao: "tests/invariants/social-native.test.ts — credencial exclusiva do servidor: SELECT com JWT authenticated recusado para as duas organizações, além de ACL e RLS habilitada." },
-  { tabela: "config_aviso_de_caso", razao: "tests/invariants/aviso-de-caso-escrita.test.ts — dois tenants reais por JWT: admin lê só a própria organização, agent e viewer não leem nada, e a escrita direta por authenticated é negada (a única porta é fn_definir_aviso_de_caso, que revalida papel, suporte e MFA)" },
-  { tabela: "entregas_de_aviso_de_caso", razao: "tests/invariants/aviso-de-caso-escrita.test.ts — manager lê o histórico da própria organização e zero do vizinho; viewer lê zero; escrita direta por authenticated negada nos três verbos, e apagar a channel_sessions apontada não falha e deixa a configuração desligada" },
-  { tabela: "config_aviso_de_agendamento", razao: "tests/invariants/aviso-de-agendamento-escrita.test.ts — dois tenants reais por JWT: admin lê só a própria organização, agent e viewer não leem nada, e a escrita direta por authenticated é negada nos três verbos (a única porta é fn_definir_aviso_de_agendamento, que revalida papel, suporte e MFA)" },
-  { tabela: "entregas_de_aviso_de_agendamento", razao: "tests/invariants/aviso-de-agendamento-escrita.test.ts — manager lê o histórico da própria organização e zero do vizinho; viewer lê zero; escrita direta por authenticated negada nos três verbos" },
+  { tabela: "config_aviso_de_caso", razao: "tests/invariants/case-write-notice.test.ts — dois tenants reais por JWT: admin lê só a própria organização, agent e viewer não leem nada, e a escrita direta por authenticated é negada (a única porta é fn_definir_aviso_de_caso, que revalida papel, suporte e MFA)" },
+  { tabela: "entregas_de_aviso_de_caso", razao: "tests/invariants/case-write-notice.test.ts — manager lê o histórico da própria organização e zero do vizinho; viewer lê zero; escrita direta por authenticated negada nos três verbos, e apagar a channel_sessions apontada não falha e deixa a configuração desligada" },
+  { tabela: "config_aviso_de_agendamento", razao: "tests/invariants/appointment-notice-write.test.ts — dois tenants reais por JWT: admin lê só a própria organização, agent e viewer não leem nada, e a escrita direta por authenticated é negada nos três verbos (a única porta é fn_definir_aviso_de_agendamento, que revalida papel, suporte e MFA)" },
+  { tabela: "entregas_de_aviso_de_agendamento", razao: "tests/invariants/appointment-notice-write.test.ts — manager lê o histórico da própria organização e zero do vizinho; viewer lê zero; escrita direta por authenticated negada nos três verbos" },
   { tabela: "organization_extensions", razao: "tests/invariants/extensoes-declarativas.test.ts — dois tenants com vínculos reais: leitura positiva local/negativa cruzada por JWT, revogação de membership e escrita direta negada" },
   { tabela: "extension_operations", razao: "tests/invariants/extensoes-declarativas.test.ts — recibo de instância fechado a anon/authenticated, inclusive configure com organização; RPCs service-only revalidam ator e papel" },
   { tabela: "channel_routing_policies", razao: "tests/invariants/channel-routing.test.ts — dois tenants reais, leitura positiva local e negativa cruzada por JWT; FK composta rejeita canal de outra org" },
   { tabela: "channel_routing_responsibles", razao: "tests/invariants/channel-routing.test.ts — JWT do tenant B não lê responsáveis de A; revogação remove vínculo e claim revalida membro ativo" },
   { tabela: "channel_connection_requests", razao: "tests/invariants/channel-routing.test.ts — recibo privado sem SELECT authenticated; reserva admin com MFA e finalização service-only cercada por org e lease" },
-  { tabela: "appointment_recovery_receipts", razao: "tests/invariants/agenda-presenca-acl.test.ts — leitura/escrita direta anon/authenticated negadas, escrita service_role negada e RPC service-only valida a tupla org/evento nos dois sentidos A/B" },
+  { tabela: "appointment_recovery_receipts", razao: "tests/invariants/calendar-presence-acl.test.ts — leitura/escrita direta anon/authenticated negadas, escrita service_role negada e RPC service-only valida a tupla org/evento nos dois sentidos A/B" },
   { tabela: "event_service_origins", razao: "tests/invariants/service-event-origin.test.ts — recibo server-only, authenticated sem leitura/escrita, RPC rejeita tenant B real" },
   { tabela: "platform_support_sessions", razao: "tests/invariants/suporte-temporario.test.ts — grant por sessão, readonly e nenhuma escrita direta authenticated" },
   {
@@ -103,35 +103,35 @@ const PROOF_OWN: readonly Exception[] = [
   {
     tabela: "calendar_event_types",
     razao:
-      "tests/invariants/agenda-rls.test.ts — `TABELAS_DA_AGENDA`, com " +
+      "tests/invariants/calendar-rls.test.ts — `TABELAS_DA_AGENDA`, com " +
       "`it.each` provando 0 linhas cross-org nos dois sentidos (A→B e B→A).",
   },
   {
     tabela: "calendar_appointments",
-    razao: "tests/invariants/agenda-rls.test.ts — mesmo `it.each` de TABELAS_DA_AGENDA.",
+    razao: "tests/invariants/calendar-rls.test.ts — mesmo `it.each` de TABELAS_DA_AGENDA.",
   },
   {
     tabela: "calendar_availability_exceptions",
-    razao: "tests/invariants/agenda-rls.test.ts — mesmo `it.each` de TABELAS_DA_AGENDA.",
+    razao: "tests/invariants/calendar-rls.test.ts — mesmo `it.each` de TABELAS_DA_AGENDA.",
   },
   {
     tabela: "calendar_connections",
     razao:
-      "tests/invariants/agenda-rls.test.ts — TABELAS_DA_AGENDA prova o " +
+      "tests/invariants/calendar-rls.test.ts — TABELAS_DA_AGENDA prova o " +
       "isolamento cross-org, e o describe seguinte (\"o gate de papel que as " +
       "outras cinco não têm\") ainda prova o gate de dono/role por cima.",
   },
   {
     tabela: "calendar_connection_calendars",
-    razao: "tests/invariants/agenda-rls.test.ts — mesmo `it.each` de TABELAS_DA_AGENDA.",
+    razao: "tests/invariants/calendar-rls.test.ts — mesmo `it.each` de TABELAS_DA_AGENDA.",
   },
   {
     tabela: "calendar_external_events",
-    razao: "tests/invariants/agenda-rls.test.ts — mesmo `it.each` de TABELAS_DA_AGENDA.",
+    razao: "tests/invariants/calendar-rls.test.ts — mesmo `it.each` de TABELAS_DA_AGENDA.",
   },
   {
     tabela: "calendar_locations",
-    razao: "tests/invariants/agenda-rls.test.ts — mesmo `it.each` de TABELAS_DA_AGENDA.",
+    razao: "tests/invariants/calendar-rls.test.ts — mesmo `it.each` de TABELAS_DA_AGENDA.",
   },
   {
     tabela: "followup_flow_versions",
@@ -234,7 +234,7 @@ const PROOF_OWN: readonly Exception[] = [
   {
     tabela: "google_ads_landing_pages",
     razao:
-      "tests/invariants/captura-de-clique-e-server-side.test.ts — mesmo desenho " +
+      "tests/invariants/capture-of-click-and-server-side.test.ts — mesmo desenho " +
       "deny-all de ad_platform_connections (0213): RLS ligada, zero policies, " +
       "grants revogados de anon/authenticated, organization_id NOT NULL com FK " +
       "em cascata. Guarda para qual WhatsApp e com qual texto a landing page " +
@@ -243,7 +243,7 @@ const PROOF_OWN: readonly Exception[] = [
   {
     tabela: "google_ads_conversion_rules",
     razao:
-      "tests/invariants/captura-de-clique-e-server-side.test.ts — RLS ligada, " +
+      "tests/invariants/capture-of-click-and-server-side.test.ts — RLS ligada, " +
       "zero policies, privilégios revogados e permission denied sob set role " +
       "anon/authenticated. O servidor aplica organization_id às regras por etapa. " +
       "tests/invariants/google-regras-etapa-isoladas.test.ts também prova a FK " +
@@ -252,7 +252,7 @@ const PROOF_OWN: readonly Exception[] = [
   {
     tabela: "meta_ads_conversion_rules",
     razao:
-      "tests/invariants/captura-de-clique-e-server-side.test.ts — RLS ligada, " +
+      "tests/invariants/capture-of-click-and-server-side.test.ts — RLS ligada, " +
       "zero policies, privilégios revogados e permission denied sob set role " +
       "anon/authenticated. O servidor aplica organization_id às regras por etapa " +
       "da Meta (0524). tests/invariants/meta-regras-etapa-isoladas.test.ts prova a " +
@@ -261,7 +261,7 @@ const PROOF_OWN: readonly Exception[] = [
   {
     tabela: "ad_tracking_links",
     razao:
-      "tests/invariants/captura-de-clique-e-server-side.test.ts — mesmo teste " +
+      "tests/invariants/capture-of-click-and-server-side.test.ts — mesmo teste " +
       "comportamental deny-all, com controle positivo de service_role. " +
       "tests/invariants/links-rastreaveis-isolados.test.ts prova as FKs compostas " +
       "e o isolamento das métricas por organização.",
@@ -269,14 +269,14 @@ const PROOF_OWN: readonly Exception[] = [
   {
     tabela: "google_ads_click_refs",
     razao:
-      "tests/invariants/captura-de-clique-e-server-side.test.ts — mesmo " +
+      "tests/invariants/capture-of-click-and-server-side.test.ts — mesmo " +
       "`describe.each` da linha acima. Guarda o `gclid` de cada clique de " +
       "anúncio e o token que o liga à mensagem do WhatsApp.",
   },
   {
     tabela: "meta_ads_landing_pages",
     razao:
-      "tests/invariants/captura-de-clique-e-server-side.test.ts — mesmo " +
+      "tests/invariants/capture-of-click-and-server-side.test.ts — mesmo " +
       "`describe.each` das duas linhas acima. É o par da migration 0381: " +
       "guarda para qual WhatsApp e com qual texto a rota pública de captura " +
       "de UTM redireciona.",
@@ -284,7 +284,7 @@ const PROOF_OWN: readonly Exception[] = [
   {
     tabela: "meta_ads_click_refs",
     razao:
-      "tests/invariants/captura-de-clique-e-server-side.test.ts — mesmo " +
+      "tests/invariants/capture-of-click-and-server-side.test.ts — mesmo " +
       "`describe.each`. Guarda as UTMs de cada clique no botão da landing " +
       "page e o ref curto que as liga à mensagem do WhatsApp.",
   },
@@ -304,7 +304,7 @@ const PROOF_OWN: readonly Exception[] = [
   {
     tabela: "cobranca_assinaturas",
     razao:
-      "tests/invariants/cobranca-isolamento.test.ts — dois tenants reais por JWT: " +
+      "tests/invariants/billing-isolamento.test.ts — dois tenants reais por JWT: " +
       "admin de A lê 1 linha de A e 0 de B, admin de B o espelho, agent de A lê 0 " +
       "(a leitura é de admin; por isso não cabe em TABLES, cujo usuário semeado é " +
       "agent), promovido a admin passa a ler (controle), e UPDATE/INSERT/DELETE " +
@@ -313,7 +313,7 @@ const PROOF_OWN: readonly Exception[] = [
   {
     tabela: "conversation_participants",
     razao:
-      "tests/invariants/atendimento-conjunto-participantes.test.ts — dois tenants " +
+      "tests/invariants/customer-service-combined-participants.test.ts — dois tenants " +
       "por JWT (agent): o convidado LÊ a própria participação e passa a ver a " +
       "conversa e as mensagens dela, o dono não lê a linha alheia, um membro de " +
       "outra organização lê 0 nos dois sentidos e INSERT direto de authenticated " +
@@ -333,7 +333,7 @@ const PROOF_OWN: readonly Exception[] = [
   {
     tabela: "avisos",
     razao:
-      "tests/invariants/aviso-do-admin-e-server-side.test.ts — privilégio NENHUM " +
+      "tests/invariants/notice-of-admin-and-server-side.test.ts — privilégio NENHUM " +
       "para anon e authenticated (catálogo + `permission denied` medido sob `set " +
       "role` nos três verbos de escrita), RLS ligada, nenhuma policy alcançável " +
       "por anon/authenticated, `organization_id` NOT NULL com FK em cascata e " +
@@ -366,7 +366,7 @@ const PROOF_OWN: readonly Exception[] = [
   {
     tabela: "organization_resend_accounts",
     razao:
-      "tests/invariants/conta-resend-da-organizacao-e-server-side.test.ts (migration " +
+      "tests/invariants/account-resend-of-organization-and-server-side.test.ts (migration " +
       "0795, #3287) — deny-all medido: RLS ligada, ZERO policies, privilégio NENHUM " +
       "de anon/authenticated e permission denied sob set role para leitura (inclusive " +
       "só o api_key_last4 — a chave cifrada não sai em payload nenhum), escrita e " +

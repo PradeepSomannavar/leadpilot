@@ -185,7 +185,7 @@ accent, last pipeline, default pipeline, webhook dependency, rule dependency,
 order of pattern updates.
 2. **Routes unit** — in the `route.test.ts` pattern already used by stage routes:
 403 without manager, 422 in refusals, audit issued, POST compensation.
-3. **E2E Playwright via screen** (`tests/e2e/pipelines-gestao.spec.ts`): create → open
+3. **E2E Playwright via screen** (`tests/e2e/pipelines-management.spec.ts`): create → open
 new board → rename → reorder → make default → archive → check refusal
 of the last pipeline. Screenshot at `evidence/`.
 4. **Scope by org** — test that proves that the list only shows the active org (the print bug).

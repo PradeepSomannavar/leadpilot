@@ -6,7 +6,7 @@ does not promote the spec to the accepted decision. The first approach and the l
 
 ## Screen and controlled threading
 
-`tests/e2e/prospeccao-auditoria-do-site.spec.ts` retains previous controls
+`tests/e2e/prospecting-site-audit.spec.ts` retains previous controls
 and the ceiling of 120s. Its final section prepares exclusive features: published agent,
 channel, pipeline/stages, contact/conversation, paused campaign and aggregating candidate. A
 validated configuration contains three offers; they are not copied to the free prompt.

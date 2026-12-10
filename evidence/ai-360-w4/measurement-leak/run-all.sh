@@ -16,7 +16,7 @@ rodar() { # $1 = QA_PROMPT ("" for operator), $2 = scenario prefix
   echo "=================== ${prompt:-operador} :: ${cen} ==================="
   npx tsx scripts/seed-e2e-credentials.ts > /dev/null 2>&1 || { echo "SEED FALHOU"; return 1; }
   QA_PROMPT="$prompt" QA_CENARIO="$cen" \
-    npx playwright test tests/e2e/qa-agente-usa-as-maos.spec.ts --reporter=line 2>&1 \
+    npx playwright test tests/e2e/qa-agent-uses-the-hands.spec.ts --reporter=line 2>&1 \
     | grep -E '^\[QA\]|passed|failed|Error|timeout' | head -20
 }
 

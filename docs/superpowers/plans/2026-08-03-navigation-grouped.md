@@ -254,7 +254,7 @@ Record in `sistema-vivo.md` that the mechanical enforcement provided in line 111
 
 ### Task 7: Screen test (DoD item 12)
 
-**Files:** Create `tests/e2e/navegacao.spec.ts`
+**Files:** Create `tests/e2e/navigation.spec.ts`
 
 `curl` doesn't count — Visual QA doctrine requires proof on the screen, as a layman would.
 

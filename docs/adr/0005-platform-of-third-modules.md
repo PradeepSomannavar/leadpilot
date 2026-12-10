@@ -308,7 +308,7 @@ Measured at `ccbae41fd` (14/10). The 0611 header is **not** the full list of ope
 | Read: `GET /api/v1/modulos/{modulo}/{objeto}` | `app/api/v1/modulos/[modulo]/[objeto]/route.ts` |
 | Module records panel on the contact detail page | `components/modules/ModuleRecords.tsx` |
 | Logical removal that preserves tables (the panel disappears) | extension lifecycle, `fn_extensions_remove_installation` |
-| Verification | `tests/invariants/modulo-de-dados-compilador.test.ts`; `tests/e2e/modulo-de-dados-na-ficha-do-contato.spec.ts` |
+| Verification | `tests/invariants/modulo-de-dados-compilador.test.ts`; `tests/e2e/module-of-data-in-record-of-contact.spec.ts` |
 
 To verify the table against the source:
 

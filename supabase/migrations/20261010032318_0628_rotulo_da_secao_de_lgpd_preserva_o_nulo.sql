@@ -21,7 +21,7 @@
 -- o passo 6c da cascata fazia quando a comanda ainda era função do núcleo:
 -- `cancel_reason = case when cancel_reason is null then null else '[redigido]' end`.
 -- Trocar o lugar do passo (da cascata para a seção declarada) não pode mudar a
--- saída de LGPD — é a régua escrita em `tests/invariants/comanda-anonimizada-pela-secao.test.ts`.
+-- saída de LGPD — é a régua escrita em `tests/invariants/service-order-anonymized-through-section.test.ts`.
 --
 -- Preservar o nulo NÃO apaga o efeito: a coluna preenchida continua recebendo o
 -- rótulo do contato anonimizado, e `colunas` (que vira nulo) também não muda.

@@ -88,7 +88,7 @@ const AUTHENTICATED_ALLOWED: readonly Exception[] = [
     razao:
       "POST app/api/v1/ai/replies/[id]/route.ts usa createClient da sessão. " +
       "auth.uid(), role agent, suporte, MFA comprovado, visibilidade, revisão e contexto " +
-      "validam aprovação/rejeição. tests/invariants/autonomia-replies.test.ts prova " +
+      "validam aprovação/rejeição. tests/invariants/autonomy-replies.test.ts prova " +
       "ACL direto A/B, viewer/anon/cross-org, CAS e duas aprovações concorrentes.",
   },
   {
@@ -117,7 +117,7 @@ const AUTHENTICATED_ALLOWED: readonly Exception[] = [
     razao:
       "PATCH app/api/v1/agenda/google/calendarios/route.ts chama createClient " +
       "da sessão; auth.uid() exige agent, suporte de escrita e calendários " +
-      "do próprio dono. tests/invariants/agenda-google-acl.test.ts prova " +
+      "do próprio dono. tests/invariants/calendar-google-acl.test.ts prova " +
       "JWT A/B, viewer/cross-org/outro dono/anon sem efeito; " +
       "agenda-google-reconciliacao.test.ts prova suporte full/readonly/expirado.",
   },
@@ -127,7 +127,7 @@ const AUTHENTICATED_ALLOWED: readonly Exception[] = [
       "Rotas app/api/v1/agenda/agendamentos/[id]/google/meet/retry e deliver " +
       "delegam a _action.ts com createClient da sessão. auth.uid(), owner IS " +
       "DISTINCT FROM, role agent, suporte e CAS validam ação explícita; " +
-      "tests/invariants/agenda-meet.test.ts prova ACL SQL direto A/B, dono " +
+      "tests/invariants/calendar-meet.test.ts prova ACL SQL direto A/B, dono " +
       "NULL, outro ator, viewer, anon e suporte readonly.",
   },
   {
@@ -136,7 +136,7 @@ const AUTHENTICATED_ALLOWED: readonly Exception[] = [
       "POST app/api/v1/agenda/agendamentos/[id]/google/resolver/route.ts " +
       "(também chamado por retry/route.ts) usa createClient da sessão; " +
       "auth.uid() exige agent, suporte e dono do compromisso, além de CAS. " +
-      "tests/invariants/agenda-google-acl.test.ts prova JWT A/B, " +
+      "tests/invariants/calendar-google-acl.test.ts prova JWT A/B, " +
       "viewer/cross-org/outro dono/anon sem efeito; " +
       "agenda-google-reconciliacao.test.ts prova suporte full/readonly/expirado.",
   },
@@ -145,7 +145,7 @@ const AUTHENTICATED_ALLOWED: readonly Exception[] = [
     razao:
       "app/api/v1/agenda/agendamentos/route.ts passa createClient da sessão ao " +
       "_handler.ts (alteraComRevisao): auth.uid() valida papel agent, suporte " +
-      "e assina o desfecho humano. tests/invariants/agenda-presenca-acl.test.ts " +
+      "e assina o desfecho humano. tests/invariants/calendar-presence-acl.test.ts " +
       "prova JWT A/B, negação viewer/cross-org e autoria real.",
   },
   {
@@ -153,7 +153,7 @@ const AUTHENTICATED_ALLOWED: readonly Exception[] = [
     razao:
       "PATCH app/api/v1/agenda/configuracao/route.ts chama com createClient " +
       "da sessão; auth.uid() exige manager e suporte de escrita. " +
-      "tests/invariants/agenda-presenca-acl.test.ts prova manager A/B próprio, " +
+      "tests/invariants/calendar-presence-acl.test.ts prova manager A/B próprio, " +
       "negação agent/viewer/cross-org e ausência de efeito recusado.",
   },
   {
@@ -162,7 +162,7 @@ const AUTHENTICATED_ALLOWED: readonly Exception[] = [
       "app/actions/settings/setColleagueCalendars.ts chama por rpc com o " +
       "createClient da SESSÃO, e a própria função reconfere auth.uid(), " +
       "manager, suporte de escrita e MFA comprovado antes de gravar. " +
-      "tests/invariants/agenda-presenca-acl.test.ts prova manager da própria " +
+      "tests/invariants/calendar-presence-acl.test.ts prova manager da própria " +
       "org com fator provado e a negação de agent, viewer, sessão aal1, anon " +
       "e da org vizinha, com a configuração intacta depois das recusas.",
   },
@@ -183,7 +183,7 @@ const AUTHENTICATED_ALLOWED: readonly Exception[] = [
       "app/actions/settings/setCustomerFromAppointment.ts chama com createClient da sessão; " +
       "auth.uid() exige admin da própria organização, suporte de escrita e MFA comprovado " +
       "antes de gravar settings.crm e classificar o histórico. " +
-      "tests/invariants/cliente-nasce-do-agendamento.test.ts prova admin próprio, negação de " +
+      "tests/invariants/customer-appointment-is-created.test.ts prova admin próprio, negação de " +
       "manager/agent/viewer, admin de outra organização, sem sessão, aal1 com fator e suporte " +
       "somente leitura/vencido.",
   },
@@ -234,8 +234,8 @@ const AUTHENTICATED_ALLOWED: readonly Exception[] = [
       "arquivado, recusa do número da própria organização (o laço robô-com-robô) " +
       "e recusa de número que já é contato, a menos que p_confirma_contato. " +
       "Desde a 9094, também recusa p_modelo de outra organização ou de outra " +
-      "conexão (tests/invariants/aviso-por-modelo-aprovado.test.ts). " +
-      "tests/invariants/aviso-de-caso-escrita.test.ts prova agent e viewer " +
+      "conexão (tests/invariants/notice-by-approved-template.test.ts). " +
+      "tests/invariants/case-write-notice.test.ts prova agent e viewer " +
       "recusados (42501), admin aprovado, admin de OUTRA organização recusado, " +
       "canal do vizinho recusado e anon sem EXECUTE. " +
       "Desde a 9078 (#3803) ela grava também `user_organizations.whatsapp_e164`, " +
@@ -266,7 +266,7 @@ const AUTHENTICATED_ALLOWED: readonly Exception[] = [
       "fn_support_write_allowed(p_org) e fn_session_mfa_proven(); com número próprio, " +
       "E.164, conexão DA organização e não arquivada, recusa do número da própria " +
       "organização e de número que já é contato sem confirmação. " +
-      "tests/invariants/aviso-de-agendamento-escrita.test.ts prova agent e viewer " +
+      "tests/invariants/appointment-notice-write.test.ts prova agent e viewer " +
       "recusados, admin aprovado, admin de OUTRA organização recusado, conexão do " +
       "vizinho recusada e anon sem EXECUTE.",
   },
@@ -301,7 +301,7 @@ const AUTHENTICATED_ALLOWED: readonly Exception[] = [
       "sessão Auth viva, fn_agencia_autoridade (admin direto de agência habilitada, " +
       "módulo `agencias` ligado), sem acompanhamento aberto, aal2 se há fator, e " +
       "vínculo em agencia_clientes com cliente ativo — cliente alheio levanta " +
-      "42501 (tests/invariants/agencias.test.ts, três organizações, #4034).",
+      "42501 (tests/invariants/agencies.test.ts, três organizações, #4034).",
   },
   {
     fn: "fn_agencia_criar_cliente(uuid,uuid,text,text)",
@@ -313,7 +313,7 @@ const AUTHENTICATED_ALLOWED: readonly Exception[] = [
       "hierarquia. A guarda está no corpo: sessão Auth viva, fn_agencia_pode_gerir " +
       "(admin direto, agência habilitada e ativa, módulo ligado, sem " +
       "acompanhamento), aal2 se há fator, e a cota no gatilho de hierarquia " +
-      "(tests/invariants/agencias.test.ts, #4034).",
+      "(tests/invariants/agencies.test.ts, #4034).",
   },
   {
     fn: "fn_agencia_encerrar_sessao()",

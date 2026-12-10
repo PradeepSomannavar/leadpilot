@@ -255,7 +255,7 @@ who installed it. Tokens at zero and cost at NULL in the error line.
 | # | What | Status |
 |---|---|---|
 | B1 | Docker returned (28.3.2) and the local Supabase went up. `pnpm test:db` complete (364 invariants) **not yet run** on this front | partial |
-| B3 | ✅ **SOLVED** — full screen test, 7/7. Details and the three causes of harness below. Previous text: **Proof on the PARTIAL screen.** Tested by driving the browser: login works, the app opens, the "Providers" port appears in the sidebar, and the screen responds. NOT proven yet: the complete flow of changing the model from one point and seeing the change take effect. `supabase start` started to fail when applying the migrations (fresh chain does not go up — known) and the machine is competing with two other sessions (`t188-recon`, `t188-medidor`). e2e is written in `tests/e2e/prova-painel-provedores.spec.ts` | open |
+| B3 | ✅ **SOLVED** — full screen test, 7/7. Details and the three causes of harness below. Previous text: **Proof on the PARTIAL screen.** Tested by driving the browser: login works, the app opens, the "Providers" port appears in the sidebar, and the screen responds. NOT proven yet: the complete flow of changing the model from one point and seeing the change take effect. `supabase start` started to fail when applying the migrations (fresh chain does not go up — known) and the machine is competing with two other sessions (`t188-recon`, `t188-medidor`). e2e is written in `tests/e2e/evidence-dashboard-providers.spec.ts` | open |
 | B2 | **My bug, found by e2e and already corrected:** `carregar()` of the panel did not handle exception and the screen was stuck on "Loading..." forever — the same silent failure that the panel came to an end, recreated inside it | corrected |
 
 ---
@@ -405,7 +405,7 @@ Environment from scratch: Supabase local pg17, `baseline.sql` in install mode (9
 `bootstrap-owner`, `seed-e2e-credentials`. Login as **admin with MFA**, via the helper
 that the repo already had.
 
-| Test (`tests/e2e/prova-painel-provedores.spec.ts`) | Result |
+| Test (`tests/e2e/evidence-dashboard-providers.spec.ts`) | Result |
 |---|---|
 | F0/F1 — grouped panel, 6 roles, "23 places", fault symptom, origin | ✅ |
 | F1 — fixed point shows the REASON and **does not** offer selector | ✅ |

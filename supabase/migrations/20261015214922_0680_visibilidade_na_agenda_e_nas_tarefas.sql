@@ -65,7 +65,7 @@
 --   · Painel de agenda (a rota e o realtime, que herda a policy de SELECT): o
 --     `agent` passa a ver a PRÓPRIA agenda; `viewer`, `manager` e `admin`
 --     seguem vendo a equipe inteira — o `viewer` continua lendo tudo, como
---     `tests/invariants/agenda-rls.test.ts` exige.
+--     `tests/invariants/calendar-rls.test.ts` exige.
 --   · Rota de tarefas (POST/PATCH/DELETE) e o selo do quadro do funil: mesmo
 --     recorte, pelo responsável. É o mesmo escopo que o kanban de negócios já
 --     aplica hoje com os cards.

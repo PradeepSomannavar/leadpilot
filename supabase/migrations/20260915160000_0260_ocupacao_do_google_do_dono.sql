@@ -55,7 +55,7 @@
 -- pertencimento pelo `auth.uid()` do JWT, que a definer não troca.
 --
 -- Sem coluna, sem constraint, sem backfill. Gate:
--- `tests/invariants/agenda-ocupacao-google-do-dono.test.ts` (dono, gerente e
+-- `tests/invariants/calendar-busy-time-owner-google.test.ts` (dono, gerente e
 -- atendente veem o mesmo; outra organização e `anon` não veem; a função não
 -- devolve título).
 

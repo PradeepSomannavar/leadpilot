@@ -1099,7 +1099,7 @@ begin
   -- `colunas_rotulo`, que grava o rótulo também sobre nulo e inventaria um
   -- motivo numa comanda nunca cancelada); `updated_at` recebe now(). Valor,
   -- status, datas e o vínculo com o contato ficam. Medido em
-  -- `tests/invariants/comanda-anonimizada-pela-secao.test.ts`.
+  -- `tests/invariants/service-order-anonymized-through-section.test.ts`.
   -- `do update`, e não `do nothing`: a declaração é desta função, e reaplicar o
   -- kit sobre um banco com a linha antiga a faz convergir.
   insert into public.modulo_secoes_lgpd

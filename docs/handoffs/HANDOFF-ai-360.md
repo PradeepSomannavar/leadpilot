@@ -434,7 +434,7 @@ line in `README.md` of the directory.
 - Shift with **REAL MODEL** (`gpt-5.6-terra`, real organization credential) choosing the
   capacity alone — see BUG-05. Before the corrections, the return was not scheduled; then,
   4 steps and `agendado: true`.
-- E2E on screen (`tests/e2e/retorno-anti-morte.spec.ts`) — **3 passed**, visual evidence on
+- E2E on screen (`tests/e2e/return-anti-morte.spec.ts`) — **3 passed**, visual evidence on
   `.superpowers/evidence/w2-retorno-*.png`. Radar shows "In flight · Assistant returns in 2d"
   for the business stopped for 5 days; the queue shows "Cancelled" (not "Completed") after the click;
   the dossier shows "Scheduled return" with the reason, without repeating the phrase.
@@ -892,7 +892,7 @@ exist. The pair `agent_inbox_items.kind` ↔ `InboxKind` of the vocabulary invar
 covered the other side.
 
 **Twice I almost let the test become the second copy of the rule**, and both times
-are fixed: the first version of `tests/invariants/capacidades-ausentes.test.ts`
+are fixed: the first version of `tests/invariants/capabilities-missing.test.ts`
 had its own prefix function and the warning's own INSERT — reversing the
 Fixing the code would leave both cases green. Now it matters
 `buildEphemeralPrefix` and `avisarCapacidadesAusentes` from the real code.
@@ -2382,7 +2382,7 @@ Seven lines telling the owner that he was the one who messed with it, drowning o
 **Correction:** changes made by a person do not generate a stamp (`lib/operations/authorship.ts`). The ambiguity
 resulting is innocuous — without a seal it means "it was a person" **or** "it is before 0101", and
 In both cases the answer to the question that matters is the same. Saved in
-`tests/e2e/qa-selo-no-funil-usado.spec.ts`, which fails if the noise returns. The final state is in
+`tests/e2e/qa-badge-in-pipeline-used.spec.ts`, which fails if the noise returns. The final state is in
 `evidence/ai-360-w4/qa-badge-in-pipeline-used.png` — seven steps moved per person, silent, and only
 the assistant speaking.
 
@@ -2395,7 +2395,7 @@ no path. Now it's a link to the history (`/app/audit`), with the text "— see w
 ### What was BLOCKED, and I'm not going to pretend I tested it
 
 **I have never seen a real model choosing these capabilities.** I set up the complete test
-(`tests/e2e/qa-agente-usa-as-maos.spec.ts`, four scenarios, via the same button endpoint
+(`tests/e2e/qa-agent-uses-the-hands.spec.ts`, four scenarios, via the same button endpoint
 "Run test"), and all four shifts failed in ~400ms with:
 
 ```
@@ -2424,7 +2424,7 @@ The Maestro pointed out that 24 of the 47 screens do not appear in any spec, and
 Someone has already put the data there — not that one person gets there alone. These three are from W4. Open the
 three creating the state **through the interface**.
 
-Spec: `tests/e2e/qa-telas-descobertas-w4.spec.ts`.
+Spec: `tests/e2e/qa-screens-descobertas-w4.spec.ts`.
 
 ### T1 · `/app/templates` — HEALTHY, and proven creating by screen
 

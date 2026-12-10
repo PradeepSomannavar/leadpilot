@@ -500,7 +500,7 @@ begin
   -- gate ficaria VERDE sem este passo. Ele entra porque é certo, não porque o
   -- gate cobra, e isto está escrito aqui para a próxima sessão não o remover
   -- achando que é ornamento. Quem o vigia é a catraca
-  -- `tests/invariants/cascata-lgpd-nao-encolhe.test.ts`.
+  -- `tests/invariants/lgpd-cascade-does-not-shrink.test.ts`.
   --
   -- O vínculo é pela CONVERSA, como o de `agent_cases`: esta tabela aponta para
   -- o caso, e o caso não tem FK para `contacts`.

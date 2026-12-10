@@ -581,7 +581,7 @@ alter table public.agent_inbox_items
 -- `agent_inbox_items`. O Postgres troca o corpo INTEIRO num `create or replace`;
 -- quem derivar da versão errada apaga o passo de outra entrega sem um único
 -- erro. A catraca que vigia isso é
--- `tests/invariants/cascata-lgpd-nao-encolhe.test.ts`.
+-- `tests/invariants/lgpd-cascade-does-not-shrink.test.ts`.
 CREATE OR REPLACE FUNCTION "public"."fn_lgpd_cascade_redact_contact"("p_organization_id" "uuid", "p_contact_id" "uuid", "p_request_id" "uuid") RETURNS "jsonb"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -969,7 +969,7 @@ begin
   -- gate ficaria VERDE sem este passo. Ele entra porque é certo, não porque o
   -- gate cobra, e isto está escrito aqui para a próxima sessão não o remover
   -- achando que é ornamento. Quem o vigia é a catraca
-  -- `tests/invariants/cascata-lgpd-nao-encolhe.test.ts`.
+  -- `tests/invariants/lgpd-cascade-does-not-shrink.test.ts`.
   --
   -- O vínculo é pela CONVERSA, como o de `agent_cases`: esta tabela aponta para
   -- o caso, e o caso não tem FK para `contacts`.

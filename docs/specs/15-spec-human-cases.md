@@ -242,7 +242,7 @@ it, since migration 0279**: the INSERT policy came out together with the GRANT f
 it wrote via user login, and while the port existed a `viewer` it was written via PostgREST
 the text that the team reads to decide. To see what's in effect without relying on this line:
 `grep -nEi 'policy .*(agent_cases|agent_case_events)' supabase/baseline.sql`. Watched by
-`tests/invariants/caso-so-nasce-do-motor.test.ts`.
+`tests/invariants/case-only-engine-is-created.test.ts`.
 
 ### 8.3 Changes to existing tables
 - `ai_agent_versions add column if not exists cases_enabled boolean not null default false;`

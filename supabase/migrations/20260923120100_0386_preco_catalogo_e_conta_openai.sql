@@ -12,7 +12,7 @@
 -- outro, e os dois divergiam do que a API cobra.
 --
 -- `ai_models` E `ai_pricing` mudam JUNTAS de propósito: o invariante
--- tests/invariants/catalogo-de-modelos.test.ts ("o preço da tela é o MESMO que
+-- tests/invariants/templates-catalog.test.ts ("o preço da tela é o MESMO que
 -- a conta usa") reprova qualquer um dos lados que ande sozinho. A linha de
 -- `ai_pricing` mantém o prefixo `catálogo` nas `notes`, que é o que o invariante
 -- de procedência exige (preço vindo do apêndice, não da cura automática do

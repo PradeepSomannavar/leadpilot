@@ -48,7 +48,7 @@ Agency migrations have a header `-- manifest:` and appendices in the baseline. O
 
 Local measurement on 11/04/2026, without Docker and without production change:
 
-- `tests/invariants/agencias.test.ts`: 19 cases approved in the authorized test Supabase and again in a disposable bench installed by the final baseline. They include concurrency on two connections, read/write isolation, quota, suspension, revocation, expired Auth session, hierarchy, memberships, callbacks and direct binding. Fixtures are reverted or removed by their own UUIDs.
+- `tests/invariants/agencies.test.ts`: 19 cases approved in the authorized test Supabase and again in a disposable bench installed by the final baseline. They include concurrency on two connections, read/write isolation, quota, suspension, revocation, expired Auth session, hierarchy, memberships, callbacks and direct binding. Fixtures are reverted or removed by their own UUIDs.
 - Final Baseline installed on an empty bench, reapplied and exercised by the 19 cases: approved. Bootstrap uses the `scripts/test-db.sh` stubs; This does not equate to the entire VPS kit or the official `test:db`/`test:db:update` suite.
 - Upstream baseline update with legacy data and preservation of organizations, contact and link: approved before the last Auth session validation adjustment. The reapplication of the final baseline was also approved on an existing disposable bench.
 - Journey in real browser against the local server and Supabase test: enable agency, create client, open, return, open again, disable on the platform, refuse the open session and return: approved. The four captures remain local; they must not publish the brand of the installation with the contribution.

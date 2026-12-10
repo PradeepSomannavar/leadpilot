@@ -1,6 +1,6 @@
 # O passo do telefone pergunta COMO se conecta
 
-**Tipo:** reproduzível — o script está em `tests/e2e/wizard-do-funcionario.spec.ts`
+**Tipo:** reproduzível — o script está em `tests/e2e/employee-wizard.spec.ts`
 (caso "o passo do telefone pergunta COMO se conecta antes de assumir o código") e em
 `tests/unit/onboarding-escolhe-como-conecta.test.tsx`.
 

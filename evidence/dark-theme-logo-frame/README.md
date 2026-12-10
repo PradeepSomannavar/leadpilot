@@ -48,7 +48,7 @@ specific was readable.
 
 ## How to redo
 
-The proof that remains, and that runs on the CI, is the spec `tests/e2e/logo-moldura-no-tema-escuro.spec.ts`,
+The proof that remains, and that runs on the CI, is the spec `tests/e2e/logo-frame-in-dark-theme.spec.ts`,
 registered to `SPECS_PARTE_3` of `.github/workflows/e2e.yml`. It covers all three surfaces.
 
 `medir-fachada.mjs` is the script that produced the JSON from this folder against an `next start` already built,

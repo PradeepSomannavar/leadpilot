@@ -47,7 +47,7 @@ comment on column public.ai_agent_versions.handoff_legal_enabled is
 create or replace function fn_ai_agent_version_content_immutable() returns trigger
 -- search_path fixo na PRÓPRIA definição: um create or replace sem a cláusula
 -- apaga o alter function ... set search_path da 0521 (invariante
--- tests/invariants/avisos-do-security-advisor.test.ts).
+-- tests/invariants/security-advisor-notices.test.ts).
 language plpgsql set search_path = '' as $fn$
 begin
   if old.status <> 'draft' and (

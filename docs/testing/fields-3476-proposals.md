@@ -79,7 +79,7 @@ canonical seeds of credentials and token MCP; do not read or copy environment va
 for the conversation. The target must be local to the test environment. For playback:
 
 ```sh
-pnpm exec playwright test tests/e2e/propostas-de-campos-do-card.spec.ts --workers=1
+pnpm exec playwright test tests/e2e/proposals-of-card-fields.spec.ts --workers=1
 ```
 
 The actual call to `/api/mcp` receives the controlled textual reading of a document

@@ -152,7 +152,7 @@ begin
   -- `channel_session_id` é exatamente COMO a duplicata de WhatsApp nasce (dois
   -- cadastros, dois números, o mesmo número de atendimento), então recusar aqui
   -- fecharia o caminho dominante do recurso — medido: o caso ordinário do
-  -- `tests/e2e/juntar-contatos-duplicados.spec.ts` virava 409.
+  -- `tests/e2e/merge-contacts-duplicates.spec.ts` virava 409.
   -- Quem trata a colisão é o passo 5: `uniq_conversations_1to1_per_contact_session`
   -- levanta unique_violation, o repontamento cai para linha a linha, a conversa
   -- que não coube FICA na lápide e sai contada em `nao_repontado` — que a rota

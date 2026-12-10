@@ -40,7 +40,7 @@ TRUNCATE granted next; then asking for the three in a Postgres where the
 FUNCTIONS — a bench where the defect could not exist. Since issue #887
 prelude also reproduces that of TABLES, and that probe started to measure Supabase.
 The self-controlled test continues to be
-  `tests/invariants/audit-log-sob-o-default-acl-do-supabase.test.ts`: concede o
+  `tests/invariants/audit-log-under-supabase-default-acl.test.ts`: concede o
 default ACL to the table, reapply the 0258 block extracted from the baseline and only then
 probe. **Enumerate privileges in the dump does not protect any table in Supabase
 real**; what protects is `revoke` explicit in the appendix. What tables to dump

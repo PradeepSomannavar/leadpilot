@@ -56,8 +56,8 @@ screen path that makes `reactivate` actually refuse.
 
 ## How to redo
 
-The specs that produce these images are at `tests/e2e/qa-titulos-das-telas.spec.ts`,
-`tests/e2e/qa-equipe-pinta-na-hora.spec.ts` and
-`tests/e2e/qa-sugestao-rejeitada-e-motivo.spec.ts`, and all three are registered in
+The specs that produce these images are at `tests/e2e/qa-screens-titles.spec.ts`,
+`tests/e2e/qa-team-colors-in-time.spec.ts` and
+`tests/e2e/qa-suggestion-rejected-and-reason.spec.ts`, and all three are registered in
 `SPECS_PARTE_3` from `.github/workflows/e2e.yml` — image without spec that regenerates it
 screenshot, not evidence.

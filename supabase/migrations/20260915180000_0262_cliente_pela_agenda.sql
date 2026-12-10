@@ -195,7 +195,7 @@ as $$ select p_status not in ('cancelled', 'no_show') $$;
 comment on function public.fn_situacao_conta_como_atendimento(text) is
   'A agenda conta este status como atendimento? Espelho SQL de LIBERAM_O_HORARIO '
   '(lib/calendar/busy.ts): o que libera o horário não faz cliente. Vigiado por '
-  'tests/invariants/cliente-nasce-do-agendamento.test.ts, que compara com '
+  'tests/invariants/customer-appointment-is-created.test.ts, que compara com '
   'SITUACOES_QUE_OCUPAM para todo status do vocabulário.';
 
 revoke execute on function public.fn_situacao_conta_como_atendimento(text) from public, anon, authenticated;
@@ -763,7 +763,7 @@ begin
   -- `channel_session_id` é exatamente COMO a duplicata de WhatsApp nasce (dois
   -- cadastros, dois números, o mesmo número de atendimento), então recusar aqui
   -- fecharia o caminho dominante do recurso — medido: o caso ordinário do
-  -- `tests/e2e/juntar-contatos-duplicados.spec.ts` virava 409.
+  -- `tests/e2e/merge-contacts-duplicates.spec.ts` virava 409.
   -- Quem trata a colisão é o passo 5: `uniq_conversations_1to1_per_contact_session`
   -- levanta unique_violation, o repontamento cai para linha a linha, a conversa
   -- que não coube FICA na lápide e sai contada em `nao_repontado` — que a rota

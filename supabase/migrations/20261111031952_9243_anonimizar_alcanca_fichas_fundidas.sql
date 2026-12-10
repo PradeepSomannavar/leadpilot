@@ -424,7 +424,7 @@ begin
   -- e decisão PERMANECEM (a fila continua explicável), o conteúdo identificável
   -- sai. Alcança pelo vínculo do negócio com o contato (direto ou pela
   -- `crm_lead_links`), como os passos 4 e 5.
-  -- Gate: tests/invariants/cascata-lgpd-nao-encolhe.test.ts (catraca da lista).
+  -- Gate: tests/invariants/lgpd-cascade-does-not-shrink.test.ts (catraca da lista).
   update lead_field_proposals set
     trecho = v_anon_label,
     valor_proposto = null,

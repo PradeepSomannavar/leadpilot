@@ -310,7 +310,7 @@ needs to reach `fn_modulo_dados_compilar` — the current one only reaches `fn_*
    from bank to get, quota in bytes, idempotent recompilation, refusal of incompatible change,
    anonymization reaching the field `pessoal` and passing without error where the module does not exist.
 2. **On the screen, in a cool VPS-style environment** (`baseline.sql` + `bootstrap-owner` bank). There is:
-   `tests/e2e/modulo-de-dados-na-ficha-do-contato.spec.ts` — the tab shows the panel with the label of the
+   `tests/e2e/module-of-data-in-record-of-contact.spec.ts` — the tab shows the panel with the label of the
    author; With the module removed, the panel comes out and the plug remains intact. The module is seeded (artifact +
    installation); catalog admission is proven at `extensoes-declarativas.spec.ts`. Missing: activate
    in an organization, create a record on the screen and update the module.

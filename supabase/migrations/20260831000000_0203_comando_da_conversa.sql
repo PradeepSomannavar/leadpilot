@@ -28,7 +28,7 @@
 --
 -- ## O que impede TS e SQL de divergirem
 --
--- `tests/invariants/comando-da-conversa-espelha-o-ts.test.ts` — produto cartesiano
+-- `tests/invariants/command-of-the-conversation-espelha-the-ts.test.ts` — produto cartesiano
 -- do espaço de entrada inteiro (o domínio de `status` é lido de `pg_constraint`,
 -- não digitado), comparado caso a caso com `comandoDaConversa()` de
 -- `lib/inbox/command-of-the-conversation.ts`. Status novo no CHECK que o corpus não cubra

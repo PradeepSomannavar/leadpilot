@@ -3442,17 +3442,17 @@ tests/e2e/case-trigger.spec.ts — ambas nas listas de execução do e2e.yml (li
 **Measures with:**
 
 ```bash
-ls tests/e2e/pipelines-gestao.spec.ts docs/architecture/management-pipelines.architecture.json
+ls tests/e2e/pipelines-management.spec.ts docs/architecture/management-pipelines.architecture.json
 ```
 
 **Deu:**
 
 ```
-tests/e2e/pipelines-gestao.spec.ts
+tests/e2e/pipelines-management.spec.ts
 docs/architecture/management-pipelines.architecture.json
 ```
 
-**Suggestion:** The **pipeline creation** finding was addressed: pipeline management via the screen exists, with a live map (`docs/architecture/management-pipelines.architecture.json`) and E2E spec (`tests/e2e/pipelines-gestao.spec.ts`) that runs on `e2e.yml`. It remains registered and **not** addressed only the **layout overflow at 390px**, which is a first impression bug on mobile.
+**Suggestion:** The **pipeline creation** finding was addressed: pipeline management via the screen exists, with a live map (`docs/architecture/management-pipelines.architecture.json`) and E2E spec (`tests/e2e/pipelines-management.spec.ts`) that runs on `e2e.yml`. It remains registered and **not** addressed only the **layout overflow at 390px**, which is a first impression bug on mobile.
 
 ### L147 · FALSA · gravidade alta · contagem
 
@@ -3761,7 +3761,7 @@ grep -n 'ffmpeg' Dockerfile
 
 > **Dependence on third-party credentials to prove AI**: if Anthropic continues with a placeholder credential and Google with an invalid gateway key […] **TO CONFIRM** is still valid.
 
-**Suggestion:** Credential state lives outside the repo; no checkout commands respond. Replace with a pointer to the place where the answer lives (provider panel, covered by `tests/e2e/prova-painel-provedores.spec.ts`) and a last check date — or remove from the doc and become an issue. Risk without a measuring instrument is not tracked risk, it is a reminder.
+**Suggestion:** Credential state lives outside the repo; no checkout commands respond. Replace with a pointer to the place where the answer lives (provider panel, covered by `tests/e2e/evidence-dashboard-providers.spec.ts`) and a last check date — or remove from the doc and become an issue. Risk without a measuring instrument is not tracked risk, it is a reminder.
 
 ### L259 · FALSA · gravidade media · contagem
 
@@ -4897,7 +4897,7 @@ sed -n '65p;73p' docs/testing/user-journey-map.md | cut -c1-200
 ```
 
 ```
-linha 65: | J1.33 | A verificacao em duas etapas deixa de ser imposta | ... ambos com padrao nao-exigir - **PASS** (`tests/e2e/mfa-opcional.spec.ts`, `lib/auth/mfa-policy.test.ts`) |
+linha 65: | J1.33 | A verificacao em duas etapas deixa de ser imposta | ... ambos com padrao nao-exigir - **PASS** (`tests/e2e/mfa-optional.spec.ts`, `lib/auth/mfa-policy.test.ts`) |
 linha 73: > **Achado ABERTO (nao e regressao, e primeira impressao):** ... O MFA obrigatorio para `admin` e decisao de produto e esta correto; o que esta errado e ele aparecer como surpresa ...
 ```
 

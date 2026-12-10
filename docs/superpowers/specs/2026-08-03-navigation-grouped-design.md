@@ -159,7 +159,7 @@ ORGANIZAÇÃO
 > 1. **Channels (5 screens) gained hub** at `/app/canais` — the "hub from 5 screens" rule was valid and was ignored. Sidebar is with Connections and Official Channel; Templates Meta, Nuvemshop and Webhooks live in the hub (rare use: configured once). Ditto team, in the Settings hub.
 > 2. **Settings moved from the scrollable area to the fixed footer** of the sidebar. It is the most sought after item by those who have not found something; leaving it dependent on scroll would recreate the problem. Constant `GRUPO_NO_RODAPE` in the registry.
 >
-> Measured after: **768px** → 715px content, no groups outside the fold; **900px and 1080px** → does not scroll. The measurement became a non-regression test at `tests/e2e/navegacao.spec.ts`.
+> Measured after: **768px** → 715px content, no groups outside the fold; **900px and 1080px** → does not scroll. The measurement became a non-regression test at `tests/e2e/navigation.spec.ts`.
 
 **"ANALYSIS", not "Observability"** — the word belongs to an engineer, and whoever installs this on a VPS is an SME owner.
 

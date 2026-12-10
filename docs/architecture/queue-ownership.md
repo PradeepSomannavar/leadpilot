@@ -66,7 +66,7 @@ changed operation fail closed. The lease is granted before materialization and
 again by the canonical cut of the shipping. Terminal tool prevents fallback
 after failure during presentation.
 
-`tests/invariants/catalogo-operacao-persistida-real.test.ts` mede o produtor real,
+`tests/invariants/catalog-operations-persistida-real.test.ts` mede o produtor real,
 LGPD competitor and new process with handler/BeforeSend and local HTTP receiver.
 Reuses the harness SQL bridge; does not measure HTTP PostgREST. The save test,
 reload and obsolete revision is at `tests/e2e/photos-in-catalog.spec.ts`.

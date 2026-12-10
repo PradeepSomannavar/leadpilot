@@ -485,8 +485,21 @@ patches accordingly; do not apply the older path-only versions.
     chunk-040 spec tokens remain. List membership/order unchanged.
     Skill mirrors synchronized and faithful.
   - No unit/build/shell suites run, per user cadence.
-- Next: chunk 041. Eleven path-move chunks remain (041–051), followed
-  by final link cleanup and the W3-02 full verification gate.
+- Chunk 041 accepted: final typecheck and preservation exit 0;
+  all 250 destinations verified (78 E2E specs and 172 invariants).
+  Nine changed code files, zero non-literal or URL/route changes.
+  Repaired all 78 workflow spec names and the split optional-features
+  spec read; static mapped token-order comparison passes.
+  - Review agents hit a usage limit; main completed full/base/bare
+    reference review directly. No tests or builds were run.
+  - Preflight 042 did not complete. Main must review it directly.
+  - Preliminary 043 repair: in
+    `tests/unit/nome-da-sessao-do-waha.test.ts`, split invariant filename
+    `teto-do-nome-de-sessao-no-banco.test.ts` must become
+    `cap-of-name-of-session-in-database.test.ts` after the move.
+    Shell shard lists derive from package scripts; no separate list.
+- Ten path-move chunks remain to accept (042–051), followed by
+  final link cleanup and the W3-02 full verification gate.
 - The batch helper supports `W3_REVIEW_BEFORE_COMMIT=1`:
   it pauses after typecheck/audit/destination verification so reference
   review happens BEFORE committing. A paused chunk must not rerun

@@ -214,7 +214,7 @@ grant  execute on function public.fn_expurgar_conversa_do_caso_vencida(int,int) 
 -- único acréscimo é o passo de `agent_case_chat_messages`. O Postgres troca o
 -- corpo INTEIRO num `create or replace` — quem derivar da versão errada apaga
 -- o passo de outra entrega sem um único erro. A catraca que vigia isso é
--- `tests/invariants/cascata-lgpd-nao-encolhe.test.ts`.
+-- `tests/invariants/lgpd-cascade-does-not-shrink.test.ts`.
 CREATE OR REPLACE FUNCTION "public"."fn_lgpd_cascade_redact_contact"("p_organization_id" "uuid", "p_contact_id" "uuid", "p_request_id" "uuid") RETURNS "jsonb"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'

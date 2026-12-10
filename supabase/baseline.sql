@@ -17662,7 +17662,7 @@ grant  execute on function public.fn_conversation_assign(uuid, uuid, uuid, text,
 --
 -- ## O que impede TS e SQL de divergirem
 --
--- `tests/invariants/comando-da-conversa-espelha-o-ts.test.ts` — produto cartesiano
+-- `tests/invariants/command-of-the-conversation-espelha-the-ts.test.ts` — produto cartesiano
 -- do espaço de entrada inteiro (o domínio de `status` é lido de `pg_constraint`,
 -- não digitado), comparado caso a caso com `comandoDaConversa()` de
 -- `lib/inbox/command-of-the-conversation.ts`. Status novo no CHECK que o corpus não cubra
@@ -20046,7 +20046,7 @@ begin
   -- `channel_session_id` é exatamente COMO a duplicata de WhatsApp nasce (dois
   -- cadastros, dois números, o mesmo número de atendimento), então recusar aqui
   -- fecharia o caminho dominante do recurso — medido: o caso ordinário do
-  -- `tests/e2e/juntar-contatos-duplicados.spec.ts` virava 409.
+  -- `tests/e2e/merge-contacts-duplicates.spec.ts` virava 409.
   -- Quem trata a colisão é o passo 5: `uniq_conversations_1to1_per_contact_session`
   -- levanta unique_violation, o repontamento cai para linha a linha, a conversa
   -- que não coube FICA na lápide e sai contada em `nao_repontado` — que a rota
@@ -26023,7 +26023,7 @@ as $$ select p_status not in ('cancelled', 'no_show') $$;
 comment on function public.fn_situacao_conta_como_atendimento(text) is
   'A agenda conta este status como atendimento? Espelho SQL de LIBERAM_O_HORARIO '
   '(lib/calendar/busy.ts): o que libera o horário não faz cliente. Vigiado por '
-  'tests/invariants/cliente-nasce-do-agendamento.test.ts, que compara com '
+  'tests/invariants/customer-appointment-is-created.test.ts, que compara com '
   'SITUACOES_QUE_OCUPAM para todo status do vocabulário.';
 
 revoke execute on function public.fn_situacao_conta_como_atendimento(text) from public, anon, authenticated;
@@ -26591,7 +26591,7 @@ begin
   -- `channel_session_id` é exatamente COMO a duplicata de WhatsApp nasce (dois
   -- cadastros, dois números, o mesmo número de atendimento), então recusar aqui
   -- fecharia o caminho dominante do recurso — medido: o caso ordinário do
-  -- `tests/e2e/juntar-contatos-duplicados.spec.ts` virava 409.
+  -- `tests/e2e/merge-contacts-duplicates.spec.ts` virava 409.
   -- Quem trata a colisão é o passo 5: `uniq_conversations_1to1_per_contact_session`
   -- levanta unique_violation, o repontamento cai para linha a linha, a conversa
   -- que não coube FICA na lápide e sai contada em `nao_repontado` — que a rota
@@ -29882,7 +29882,7 @@ grant  execute on function public.fn_expurgar_conversa_do_caso_vencida(int,int) 
 -- only addition is the `agent_case_chat_messages` step. Postgres replaces the
 -- ENTIRE body in `create or replace` — deriving from the wrong version erases
 -- another delivery's step without a single error. The guard watching this is
--- `tests/invariants/cascata-lgpd-nao-encolhe.test.ts`.
+-- `tests/invariants/lgpd-cascade-does-not-shrink.test.ts`.
 CREATE OR REPLACE FUNCTION "public"."fn_lgpd_cascade_redact_contact"("p_organization_id" "uuid", "p_contact_id" "uuid", "p_request_id" "uuid") RETURNS "jsonb"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -30574,7 +30574,7 @@ grant  execute on function public.fn_expurgar_passagens_vencidas(int,int) to ser
 -- rows with the same predicate. Postgres replaces the ENTIRE body in `create or
 -- replace`; deriving from the wrong version erases another delivery's step without a
 -- single error. The guard watching this is
--- `tests/invariants/cascata-lgpd-nao-encolhe.test.ts`.
+-- `tests/invariants/lgpd-cascade-does-not-shrink.test.ts`.
 CREATE OR REPLACE FUNCTION "public"."fn_lgpd_cascade_redact_contact"("p_organization_id" "uuid", "p_contact_id" "uuid", "p_request_id" "uuid") RETURNS "jsonb"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -31502,7 +31502,7 @@ grant  execute on function public.fn_expurgar_avisos_de_caso_vencidos(int,int) t
 -- `agent_inbox_items` step. Postgres replaces the ENTIRE body in `create or replace`;
 -- deriving from the wrong version erases another delivery's step without a single
 -- error. The guard watching this is
--- `tests/invariants/cascata-lgpd-nao-encolhe.test.ts`.
+-- `tests/invariants/lgpd-cascade-does-not-shrink.test.ts`.
 CREATE OR REPLACE FUNCTION "public"."fn_lgpd_cascade_redact_contact"("p_organization_id" "uuid", "p_contact_id" "uuid", "p_request_id" "uuid") RETURNS "jsonb"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -31890,7 +31890,7 @@ begin
   -- gate would be GREEN without this step. It is included because it is right, not because the
   -- gate requires it, and this is written here so the next session does not remove it
   -- thinking it ornamental. The guard watching it is
-  -- `tests/invariants/cascata-lgpd-nao-encolhe.test.ts`.
+  -- `tests/invariants/lgpd-cascade-does-not-shrink.test.ts`.
   --
   -- The link is through the CONVERSATION, like `agent_cases`: this table points to
   -- the case, and the case has no FK to `contacts`.
@@ -33484,7 +33484,7 @@ begin
   -- gate ficaria VERDE sem este passo. Ele entra porque é certo, não porque o
   -- gate cobra, e isto está escrito aqui para a próxima sessão não o remover
   -- achando que é ornamento. Quem o vigia é a catraca
-  -- `tests/invariants/cascata-lgpd-nao-encolhe.test.ts`.
+  -- `tests/invariants/lgpd-cascade-does-not-shrink.test.ts`.
   --
   -- O vínculo é pela CONVERSA, como o de `agent_cases`: esta tabela aponta para
   -- o caso, e o caso não tem FK para `contacts`.
@@ -35256,7 +35256,7 @@ begin
   -- gate ficaria VERDE sem este passo. Ele entra porque é certo, não porque o
   -- gate cobra, e isto está escrito aqui para a próxima sessão não o remover
   -- achando que é ornamento. Quem o vigia é a catraca
-  -- `tests/invariants/cascata-lgpd-nao-encolhe.test.ts`.
+  -- `tests/invariants/lgpd-cascade-does-not-shrink.test.ts`.
   --
   -- O vínculo é pela CONVERSA, como o de `agent_cases`: esta tabela aponta para
   -- o caso, e o caso não tem FK para `contacts`.
@@ -36226,7 +36226,7 @@ begin
   -- gate ficaria VERDE sem este passo. Ele entra porque é certo, não porque o
   -- gate cobra, e isto está escrito aqui para a próxima sessão não o remover
   -- achando que é ornamento. Quem o vigia é a catraca
-  -- `tests/invariants/cascata-lgpd-nao-encolhe.test.ts`.
+  -- `tests/invariants/lgpd-cascade-does-not-shrink.test.ts`.
   --
   -- O vínculo é pela CONVERSA, como o de `agent_cases`: esta tabela aponta para
   -- o caso, e o caso não tem FK para `contacts`.
@@ -38823,7 +38823,7 @@ begin
   -- `channel_session_id` é exatamente COMO a duplicata de WhatsApp nasce (dois
   -- cadastros, dois números, o mesmo número de atendimento), então recusar aqui
   -- fecharia o caminho dominante do recurso — medido: o caso ordinário do
-  -- `tests/e2e/juntar-contatos-duplicados.spec.ts` virava 409.
+  -- `tests/e2e/merge-contacts-duplicates.spec.ts` virava 409.
   -- Quem trata a colisão é o passo 5: `uniq_conversations_1to1_per_contact_session`
   -- levanta unique_violation, o repontamento cai para linha a linha, a conversa
   -- que não coube FICA na lápide e sai contada em `nao_repontado` — que a rota
@@ -41649,7 +41649,7 @@ begin
   -- gate ficaria VERDE sem este passo. Ele entra porque é certo, não porque o
   -- gate cobra, e isto está escrito aqui para a próxima sessão não o remover
   -- achando que é ornamento. Quem o vigia é a catraca
-  -- `tests/invariants/cascata-lgpd-nao-encolhe.test.ts`.
+  -- `tests/invariants/lgpd-cascade-does-not-shrink.test.ts`.
   --
   -- O vínculo é pela CONVERSA, como o de `agent_cases`: esta tabela aponta para
   -- o caso, e o caso não tem FK para `contacts`.
@@ -44033,7 +44033,7 @@ begin
   -- `colunas_rotulo`, que grava o rótulo também sobre nulo e inventaria um
   -- motivo numa comanda nunca cancelada); `updated_at` recebe now(). Valor,
   -- status, datas e o vínculo com o contato ficam. Medido em
-  -- `tests/invariants/comanda-anonimizada-pela-secao.test.ts`.
+  -- `tests/invariants/service-order-anonymized-through-section.test.ts`.
   -- `do update`, e não `do nothing`: a declaração é desta função, e reaplicar o
   -- kit sobre um banco com a linha antiga a faz convergir.
   insert into public.modulo_secoes_lgpd
@@ -45604,7 +45604,7 @@ notify pgrst, 'reload schema';
 create or replace function fn_ai_agent_version_content_immutable() returns trigger
 -- search_path fixo na PRÓPRIA definição: um create or replace sem a cláusula
 -- apaga o alter function ... set search_path da 0521 (invariante
--- tests/invariants/avisos-do-security-advisor.test.ts).
+-- tests/invariants/security-advisor-notices.test.ts).
 language plpgsql set search_path = '' as $fn$
 begin
   if old.status <> 'draft' and (
@@ -49273,7 +49273,7 @@ begin
   -- `channel_session_id` é exatamente COMO a duplicata de WhatsApp nasce (dois
   -- cadastros, dois números, o mesmo número de atendimento), então recusar aqui
   -- fecharia o caminho dominante do recurso — medido: o caso ordinário do
-  -- `tests/e2e/juntar-contatos-duplicados.spec.ts` virava 409.
+  -- `tests/e2e/merge-contacts-duplicates.spec.ts` virava 409.
   -- Quem trata a colisão é o passo 5: `uniq_conversations_1to1_per_contact_session`
   -- levanta unique_violation, o repontamento cai para linha a linha, a conversa
   -- que não coube FICA na lápide e sai contada em `nao_repontado` — que a rota
@@ -50572,7 +50572,7 @@ comment on column public.ai_agent_versions.handoff_legal_enabled is
 create or replace function fn_ai_agent_version_content_immutable() returns trigger
 -- search_path fixo na PRÓPRIA definição: um create or replace sem a cláusula
 -- apaga o alter function ... set search_path da 0521 (invariante
--- tests/invariants/avisos-do-security-advisor.test.ts).
+-- tests/invariants/security-advisor-notices.test.ts).
 language plpgsql set search_path = '' as $fn$
 begin
   if old.status <> 'draft' and (
@@ -51424,7 +51424,7 @@ $$;
 -- o passo 6c da cascata fazia quando a comanda ainda era função do núcleo:
 -- `cancel_reason = case when cancel_reason is null then null else '[redigido]' end`.
 -- Trocar o lugar do passo (da cascata para a seção declarada) não pode mudar a
--- saída de LGPD — é a régua escrita em `tests/invariants/comanda-anonimizada-pela-secao.test.ts`.
+-- saída de LGPD — é a régua escrita em `tests/invariants/service-order-anonymized-through-section.test.ts`.
 --
 -- Preservar o nulo NÃO apaga o efeito: a coluna preenchida continua recebendo o
 -- rótulo do contato anonimizado, e `colunas` (que vira nulo) também não muda.
@@ -52205,7 +52205,7 @@ begin
   -- e decisão PERMANECEM (a fila continua explicável), o conteúdo identificável
   -- sai. Alcança pelo vínculo do negócio com o contato (direto ou pela
   -- `crm_lead_links`), como os passos 4 e 5.
-  -- Gate: tests/invariants/cascata-lgpd-nao-encolhe.test.ts (catraca da lista).
+  -- Gate: tests/invariants/lgpd-cascade-does-not-shrink.test.ts (catraca da lista).
   update lead_field_proposals set
     trecho = v_anon_label,
     valor_proposto = null,
@@ -54900,7 +54900,7 @@ create policy tenant_isolation_conversation_participants_select
 
 do $f$ begin perform public.fn_aplicar_travas_de_suporte(); end $f$;
 
--- manifest: **O entregue e o lido da API oficial chegam ao destinatário da campanha (issue #2937).** `fn_campanha_sincroniza_ack` saía cedo quando `new.status is not distinct from old.status` e o gatilho escutava só `after update of status`: na API oficial o webhook de entrega/leitura mantém `messages.status = 'sent'` e grava apenas `delivered_at`/`read_at` (`lib/channels/meta/status-update.ts:23-31`), então o gatilho nem disparava ou saía no primeiro `if` — `campaign_recipients.delivered_at`/`read_at` ficavam nulos para sempre e as taxas de entrega/leitura da campanha, zeradas. A função passa a derivar o "status efetivo" dos carimbos quando o canal não muda o `status`, e o gatilho passa a escutar exatamente as três colunas que aquele ack toca (`status`, `delivered_at`, `read_at`). O caminho do canal não oficial (o `status` chega `delivered`/`read`, `lib/waha/ingest.ts`), a regra de "status analítico nunca retrocede" e o caminho de `failed` seguem idênticos. Gate: `tests/invariants/ack-da-api-oficial-alcanca-o-destinatario.test.ts` (vermelho na main, verde aqui).
+-- manifest: **O entregue e o lido da API oficial chegam ao destinatário da campanha (issue #2937).** `fn_campanha_sincroniza_ack` saía cedo quando `new.status is not distinct from old.status` e o gatilho escutava só `after update of status`: na API oficial o webhook de entrega/leitura mantém `messages.status = 'sent'` e grava apenas `delivered_at`/`read_at` (`lib/channels/meta/status-update.ts:23-31`), então o gatilho nem disparava ou saía no primeiro `if` — `campaign_recipients.delivered_at`/`read_at` ficavam nulos para sempre e as taxas de entrega/leitura da campanha, zeradas. A função passa a derivar o "status efetivo" dos carimbos quando o canal não muda o `status`, e o gatilho passa a escutar exatamente as três colunas que aquele ack toca (`status`, `delivered_at`, `read_at`). O caminho do canal não oficial (o `status` chega `delivered`/`read`, `lib/waha/ingest.ts`), a regra de "status analítico nunca retrocede" e o caminho de `failed` seguem idênticos. Gate: `tests/invariants/ack-of-api-official-reaches-the-recipient.test.ts` (vermelho na main, verde aqui).
 
 -- ---- o ack da API oficial alcança o destinatário da campanha (migration 0678, issue #2937) ----
 -- ─── O defeito, medido ──────────────────────────────────────────────────────
@@ -55206,7 +55206,7 @@ grant execute on function public.fn_service_inbound(uuid) to service_role;
 --   · Painel de agenda (a rota e o realtime, que herda a policy de SELECT): o
 --     `agent` passa a ver a PRÓPRIA agenda; `viewer`, `manager` e `admin`
 --     seguem vendo a equipe inteira — o `viewer` continua lendo tudo, como
---     `tests/invariants/agenda-rls.test.ts` exige.
+--     `tests/invariants/calendar-rls.test.ts` exige.
 --   · Rota de tarefas (POST/PATCH/DELETE) e o selo do quadro do funil: mesmo
 --     recorte, pelo responsável. É o mesmo escopo que o kanban de negócios já
 --     aplica hoje com os cards.
@@ -55440,7 +55440,7 @@ create policy crm_tasks_write on public.crm_tasks
 -- da primeira, RECALCULA a expressão sobre a versão nova da linha e soma sobre o
 -- que a primeira gravou. Em REPEATABLE READ ou SERIALIZABLE a segunda recebe
 -- 40001 em vez de sobrescrever: falha alta, nunca dado perdido em silêncio.
--- O gate é `tests/invariants/add-tag-concorrente-nao-apaga.test.ts`, com duas
+-- O gate é `tests/invariants/add-tag-concurrent-not-deletes.test.ts`, com duas
 -- transações abertas sobre a mesma linha.
 --
 -- `EXCEPT` já é operação de conjunto: ele devolve cada etiqueta nova uma vez só,
@@ -62186,7 +62186,7 @@ begin
   -- e decisão PERMANECEM (a fila continua explicável), o conteúdo identificável
   -- sai. Alcança pelo vínculo do negócio com o contato (direto ou pela
   -- `crm_lead_links`), como os passos 4 e 5.
-  -- Gate: tests/invariants/cascata-lgpd-nao-encolhe.test.ts (catraca da lista).
+  -- Gate: tests/invariants/lgpd-cascade-does-not-shrink.test.ts (catraca da lista).
   update lead_field_proposals set
     trecho = v_anon_label,
     valor_proposto = null,
@@ -63235,7 +63235,7 @@ revoke execute on function public.fn_trava_canais_do_plano() from public, anon, 
 --
 -- `fn_reserve_channel_connection` é o corpo da 0233 com UMA linha a mais, antes
 -- do `update ... set status='STARTING'`. Grants iguais aos dela.
--- Gate: `tests/invariants/cobranca-canais-reviver-respeita-vaga.test.ts`.
+-- Gate: `tests/invariants/billing-channels-reviver-respects-slot.test.ts`.
 -- Idempotente: `create or replace`. Sem BEGIN/COMMIT.
 -- ⚠️ ENTRA ANTES DO BLOCO DA VARREDURA anon: cria função.
 
@@ -65048,7 +65048,7 @@ begin
   -- `channel_session_id` é exatamente COMO a duplicata de WhatsApp nasce (dois
   -- cadastros, dois números, o mesmo número de atendimento), então recusar aqui
   -- fecharia o caminho dominante do recurso — medido: o caso ordinário do
-  -- `tests/e2e/juntar-contatos-duplicados.spec.ts` virava 409.
+  -- `tests/e2e/merge-contacts-duplicates.spec.ts` virava 409.
   -- Quem trata a colisão é o passo 5: `uniq_conversations_1to1_per_contact_session`
   -- levanta unique_violation, o repontamento cai para linha a linha, a conversa
   -- que não coube FICA na lápide e sai contada em `nao_repontado` — que a rota
@@ -65752,7 +65752,7 @@ begin
   -- e decisão PERMANECEM (a fila continua explicável), o conteúdo identificável
   -- sai. Alcança pelo vínculo do negócio com o contato (direto ou pela
   -- `crm_lead_links`), como os passos 4 e 5.
-  -- Gate: tests/invariants/cascata-lgpd-nao-encolhe.test.ts (catraca da lista).
+  -- Gate: tests/invariants/lgpd-cascade-does-not-shrink.test.ts (catraca da lista).
   update lead_field_proposals set
     trecho = v_anon_label,
     valor_proposto = null,
@@ -66553,7 +66553,7 @@ begin
   -- `channel_session_id` é exatamente COMO a duplicata de WhatsApp nasce (dois
   -- cadastros, dois números, o mesmo número de atendimento), então recusar aqui
   -- fecharia o caminho dominante do recurso — medido: o caso ordinário do
-  -- `tests/e2e/juntar-contatos-duplicados.spec.ts` virava 409.
+  -- `tests/e2e/merge-contacts-duplicates.spec.ts` virava 409.
   -- Quem trata a colisão é o passo 5: `uniq_conversations_1to1_per_contact_session`
   -- levanta unique_violation, o repontamento cai para linha a linha, a conversa
   -- que não coube FICA na lápide e sai contada em `nao_repontado` — que a rota
@@ -67044,7 +67044,7 @@ comment on column public.ai_agent_versions.voz_quando is
 create or replace function fn_ai_agent_version_content_immutable() returns trigger
 -- search_path fixo na PRÓPRIA definição: um create or replace sem a cláusula
 -- apaga o alter function ... set search_path da 0521 (invariante
--- tests/invariants/avisos-do-security-advisor.test.ts).
+-- tests/invariants/security-advisor-notices.test.ts).
 language plpgsql set search_path = '' as $fn$
 begin
   if old.status <> 'draft' and (
@@ -67195,7 +67195,7 @@ notify pgrst,'reload schema';
 --   · `activate_kb_version` fica só com `service_role`, como a 0108 declara.
 --     A 0108 é uma das migrations que não aplicam sobre o baseline (ver
 --     MIGRATIONS_QUE_NAO_RODAM em
---     tests/invariants/baseline-e-cadeia-chegam-ao-mesmo-schema.test.ts), então
+--     tests/invariants/baseline-and-chain-arrive-on-same-schema.test.ts), então
 --     no caminho da cadeia o grant da 0010 sobrevivia; a 9083 reafirma a 0108.
 --   · `fn_crm_lead_close_on_stage` e `fn_validate_lost_reason_required`:
 --     0426/0513 revogam de `public,anon`. São funções de gatilho — disparo de
@@ -68917,7 +68917,7 @@ alter table public.ai_agent_versions
 create or replace function fn_ai_agent_version_content_immutable() returns trigger
 -- search_path fixo na PRÓPRIA definição: um create or replace sem a cláusula
 -- apaga o alter function ... set search_path da 0521 (invariante
--- tests/invariants/avisos-do-security-advisor.test.ts).
+-- tests/invariants/security-advisor-notices.test.ts).
 language plpgsql set search_path = '' as $fn$
 begin
   if old.status <> 'draft' and (
@@ -69281,7 +69281,7 @@ comment on column public.ai_agent_versions.skill_names is
 create or replace function fn_ai_agent_version_content_immutable() returns trigger
 -- search_path fixo na PRÓPRIA definição: um create or replace sem a cláusula
 -- apaga o alter function ... set search_path da 0521 (invariante
--- tests/invariants/avisos-do-security-advisor.test.ts).
+-- tests/invariants/security-advisor-notices.test.ts).
 language plpgsql set search_path = '' as $fn$
 begin
   if old.status <> 'draft' and (
@@ -69384,7 +69384,7 @@ comment on column public.ai_agent_versions.reserve_model is
 create or replace function fn_ai_agent_version_content_immutable() returns trigger
 -- search_path fixo na PRÓPRIA definição: um create or replace sem a cláusula
 -- apaga o alter function ... set search_path da 0521 (invariante
--- tests/invariants/avisos-do-security-advisor.test.ts).
+-- tests/invariants/security-advisor-notices.test.ts).
 language plpgsql set search_path = '' as $fn$
 begin
   if old.status <> 'draft' and (
@@ -76692,7 +76692,7 @@ begin
   -- `channel_session_id` é exatamente COMO a duplicata de WhatsApp nasce (dois
   -- cadastros, dois números, o mesmo número de atendimento), então recusar aqui
   -- fecharia o caminho dominante do recurso — medido: o caso ordinário do
-  -- `tests/e2e/juntar-contatos-duplicados.spec.ts` virava 409.
+  -- `tests/e2e/merge-contacts-duplicates.spec.ts` virava 409.
   -- Quem trata a colisão é o passo 5: `uniq_conversations_1to1_per_contact_session`
   -- levanta unique_violation, o repontamento cai para linha a linha, a conversa
   -- que não coube FICA na lápide e sai contada em `nao_repontado` — que a rota
@@ -79270,7 +79270,7 @@ begin
   -- e decisão PERMANECEM (a fila continua explicável), o conteúdo identificável
   -- sai. Alcança pelo vínculo do negócio com o contato (direto ou pela
   -- `crm_lead_links`), como os passos 4 e 5.
-  -- Gate: tests/invariants/cascata-lgpd-nao-encolhe.test.ts (catraca da lista).
+  -- Gate: tests/invariants/lgpd-cascade-does-not-shrink.test.ts (catraca da lista).
   update lead_field_proposals set
     trecho = v_anon_label,
     valor_proposto = null,
@@ -80584,7 +80584,7 @@ comment on column public.crm_metas.alvo is
 --
 -- Anonymization cascade step 5b, which redacts `trecho`/values, is in the
 -- CURRENT body of `fn_lgpd_cascade_redact_contact` (above), and the ratchet
--- `tests/invariants/cascata-lgpd-nao-encolhe.test.ts` guards the entry.
+-- `tests/invariants/lgpd-cascade-does-not-shrink.test.ts` guards the entry.
 
 create table if not exists public.lead_field_proposals (
   id uuid primary key default gen_random_uuid(),

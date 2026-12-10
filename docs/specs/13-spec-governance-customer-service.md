@@ -603,7 +603,7 @@ already delivered to transport. No Transaction Maintained During HTTP: One Take
 that occurs between the last conference and the start of the effect may still encounter
 that ongoing operation.
 
-Proof: `tests/invariants/assumir-interrompe-turno.test.ts` and
+Proof: `tests/invariants/take-over-interrupts-turn.test.ts` and
 `tests/invariants/revogacao-canonica-e-descarte-worker.test.ts` no baseline PostgreSQL;
 `tests/unit/dispor-job-apos-falha.test.ts` and `lib/followup/send-fixed-text.test.ts`
 for actual layout and inline shipping;

@@ -16,7 +16,7 @@
 -- o da faixa comum.
 --
 -- NÃO mexe no padrão da OpenAI (segue gpt-5.6-terra). Idempotente nas duas
--- tabelas (on conflict do update). O invariante tests/invariants/catalogo-de-modelos.test.ts
+-- tabelas (on conflict do update). O invariante tests/invariants/templates-catalog.test.ts
 -- exige preço IGUAL nos dois lados e notes começando com 'catálogo'.
 -- supports_tools = true: senão o modelo não aparece no seletor do agente.
 

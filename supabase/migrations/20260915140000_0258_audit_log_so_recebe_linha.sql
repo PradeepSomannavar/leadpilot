@@ -43,7 +43,7 @@
 -- FUNÇÕES, não para TABELAS. Num Postgres cru a tabela nasce só com o que o dump
 -- concede, e a sonda de grants devolvia vazio medindo um universo onde o defeito
 -- não existe. Quem vigia a forma do Supabase real é
--- `tests/invariants/audit-log-sob-o-default-acl-do-supabase.test.ts`, que
+-- `tests/invariants/audit-log-under-supabase-default-acl.test.ts`, que
 -- reproduz o default ACL de tabela antes de reaplicar este bloco.
 --
 -- ─── Por que revogar não quebra ninguém ─────────────────────────────────────

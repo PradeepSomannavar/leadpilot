@@ -87,35 +87,35 @@ beforeAll(() => {
 
 const PROOF_OF_MODULE: Record<string, { readonly arquivo: string; readonly razao: string }> = {
   email_cadences: {
-    arquivo: "tests/invariants/cadencias-consentimento-isolamento.test.ts",
+    arquivo: "tests/invariants/cadences-consent-isolamento.test.ts",
     razao:
       "JWT real com claims de dois tenants: a sequência tem linha semeada na organização A, " +
       "a sessão de A lê exatamente essa linha e a de B lê zero. O teste exige contagem " +
       "positiva antes da recusa, para não aceitar isolamento por ausência de fixture.",
   },
   email_cadence_enrollments: {
-    arquivo: "tests/invariants/cadencias-consentimento-isolamento.test.ts",
+    arquivo: "tests/invariants/cadences-consent-isolamento.test.ts",
     razao:
       "Inscrição real da organização A: countAs com JWT de A confirma leitura positiva e " +
       "JWT de B retorna zero; abertura com a organização errada também retorna false sem " +
       "alterar a inscrição. A prova roda nas mesmas tabelas provisionadas do módulo.",
   },
   email_cadence_events: {
-    arquivo: "tests/invariants/cadencias-consentimento-isolamento.test.ts",
+    arquivo: "tests/invariants/cadences-consent-isolamento.test.ts",
     razao:
       "Eventos reais gerados pela RPC de abertura consentida: contagem positiva pelo dono " +
       "do tenant e zero por JWT da organização vizinha, incluindo a tabela de atividade que " +
       "guarda metadata. Não é apenas conferência do nome da policy no catálogo.",
   },
   email_cadence_suppressions: {
-    arquivo: "tests/invariants/cadencias-descadastro-e-visibilidade.test.ts",
+    arquivo: "tests/invariants/cadences-unsubscribe-and-visibility.test.ts",
     razao:
       "Tabela só do servidor: o teste confere RLS ligada e nenhum privilégio de anon nem de " +
       "authenticated, e prova pela função real que a supressão sobrevive ao negócio, à " +
       "cadência e ao contato apagados, à troca de e-mail e à fusão, recusando a reinscrição.",
   },
   email_cadence_recipients: {
-    arquivo: "tests/invariants/cadencias-descadastro-e-visibilidade.test.ts",
+    arquivo: "tests/invariants/cadences-unsubscribe-and-visibility.test.ts",
     razao:
       "Tabela só do servidor: o teste confere RLS ligada e nenhum privilégio de anon nem de " +
       "authenticated, e prova pela reserva real que o destinatário sobrevive ao negócio apagado " +

@@ -22,7 +22,7 @@
 -- erro: é literalmente o que a D8 pede e o que um passo nomeado não pode dar.
 --
 -- COBERTURA (as cercas que o texto desta função guarda)
--- `tests/invariants/cascata-lgpd-nao-encolhe.test.ts` (a catraca da lista de
+-- `tests/invariants/lgpd-cascade-does-not-shrink.test.ts` (a catraca da lista de
 -- tabelas) e `tests/invariants/lgpd-redact-unificado-alcanca-pelo-catalogo.test.ts`
 -- (decisão escrita por tabela) foram editadas NO MESMO COMMIT: `sales` saiu da
 -- lista da cascata e entrou como `redigir` por seção declarada — edição
@@ -35,7 +35,7 @@
 -- comanda está declarada e o módulo instalado, o retorno é o da main, chave e
 -- valor. Sem o módulo a main devolvia `"sales": 0` e aqui a chave não aparece
 -- (a tabela não existe — é a D8). Medido em
--- `tests/invariants/cascata-devolve-contagem-das-secoes-de-modulo.test.ts`.
+-- `tests/invariants/cascata-returns-count-of-secoes-of-module.test.ts`.
 --
 -- Fora isso, o corpo em si é o da 0497, byte a byte, com o passo 6c removido: derivar de
 -- outro corpo apagaria passo de outra entrega (a armadilha que a 0497 já pagou).

@@ -2,7 +2,7 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    include: ["tests/invariants/agencias.test.ts"],
+    include: ["tests/invariants/agencies.test.ts"],
     environment: "node",
     fileParallelism: false,
     testTimeout: 30000,

@@ -202,7 +202,7 @@ API"* — the first production round died on this).
 
 ## What was played on the instrument
 
-- `tests/e2e/qa-agente-usa-as-maos.spec.ts`
+- `tests/e2e/qa-agent-uses-the-hands.spec.ts`
   - **+10 scenarios** (5 for operator, 5 for patient) — the denominator of 8 did not support the rate;
   - **dump raw JSON per turn** at `turnos/` — the markdown report is rewritten each
 race (and the race is 1 scenario at a time), so alone he saves 1 turn;

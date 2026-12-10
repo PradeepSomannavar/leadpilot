@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const ROOT = process.cwd();
-const PATH_SPEC = path.join(ROOT, "tests/e2e/marca-logo.spec.ts");
+const PATH_SPEC = path.join(ROOT, "tests/e2e/branding-logo.spec.ts");
 const PATH_CONFIG = path.join(ROOT, "playwright.config.ts");
 
 const SPEC = readFileSync(PATH_SPEC, "utf8");

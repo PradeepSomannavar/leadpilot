@@ -569,12 +569,12 @@ to loosen `webServer`'s ceiling and **reverted before commit**.
 
 | file | copper |
 |---|---|
-| `tests/e2e/qa-l12-funil.spec.ts` | #935, #938, #948, #911 (desktop and touch) |
+| `tests/e2e/qa-l12-pipeline.spec.ts` | #935, #938, #948, #911 (desktop and touch) |
 | `tests/e2e/qa-l12-inbox.spec.ts` | #909, #944, #946, L12.G2.1/2/3 |
 | `tests/e2e/qa-l12-tags-radar.spec.ts` | #955 (J24.1-J24.5), #941, #907 on radar |
-| `tests/e2e/qa-l12-troca-de-funil.spec.ts` | #936 and the border refusal |
-| `tests/e2e/qa-l12-agenda-contatos.spec.ts` | #931/#933, #915, #907 |
-| `tests/e2e/qa-l12-agente-ia.spec.ts` | #942 (configuration) |
+| `tests/e2e/qa-l12-pipeline-switch.spec.ts` | #936 and the border refusal |
+| `tests/e2e/qa-l12-calendar-contacts.spec.ts` | #931/#933, #915, #907 |
+| `tests/e2e/qa-l12-agent-ai.spec.ts` | #942 (configuration) |
 
 **They are NOT gated.** None are in `SPECS_PARTE_*` of `e2e.yml`, and none
 must enter: they are the instrument of a QA session, with fixtures that seed and

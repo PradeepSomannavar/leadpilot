@@ -23,9 +23,9 @@ Measured code: `b62f68fa11dee48cc051856e4ea6b8b39bba7ee5`.
 
 ```text
 pnpm test:db \
-  tests/invariants/agenda-atual-no-fechamento.test.ts \
+  tests/invariants/calendar-current-in-closing.test.ts \
   tests/invariants/o-agente-nao-le-compromisso-de-outra-organizacao.test.ts \
-  tests/invariants/agenda-mcp-nao-alcanca-contato-alheio.test.ts
+  tests/invariants/calendar-mcp-not-reaches-contact-alheio.test.ts
 
 Test Files  3 passed (3)
 Tests       8 passed (8)

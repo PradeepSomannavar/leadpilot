@@ -50,7 +50,7 @@
 -- da primeira, RECALCULA a expressão sobre a versão nova da linha e soma sobre o
 -- que a primeira gravou. Em REPEATABLE READ ou SERIALIZABLE a segunda recebe
 -- 40001 em vez de sobrescrever: falha alta, nunca dado perdido em silêncio.
--- O gate é `tests/invariants/add-tag-concorrente-nao-apaga.test.ts`, com duas
+-- O gate é `tests/invariants/add-tag-concurrent-not-deletes.test.ts`, com duas
 -- transações abertas sobre a mesma linha.
 --
 -- `EXCEPT` já é operação de conjunto: ele devolve cada etiqueta nova uma vez só,

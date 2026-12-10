@@ -54,8 +54,8 @@
 --
 -- Gêmeo do app na mesma régua: `lib/billing/usage.ts` (`lerUsoDaOrganizacao`),
 -- que é quem diz à tela e à troca de plano quantas vagas estão em uso.
--- Gates: `tests/invariants/cobranca-canais-sem-numero-nao-ocupa.test.ts`
--- (a régua de quem ocupa) e `tests/invariants/cobranca-canais.test.ts`
+-- Gates: `tests/invariants/billing-channels-without-number-not-occupies.test.ts`
+-- (a régua de quem ocupa) e `tests/invariants/billing-channels.test.ts`
 -- (a contagem em si, intacta).
 --
 -- Idempotente: `create or replace`. Sem BEGIN/COMMIT. A função perde EXECUTE de
