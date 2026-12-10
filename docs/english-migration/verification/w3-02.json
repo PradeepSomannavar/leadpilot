@@ -593,6 +593,26 @@
       },
       "physicalDestinationCheck": "All destinations present and old roots absent.",
       "commit": "c074a6d1065753ca7eeab4e5a729892989815426"
+    },
+    {
+      "id": "031",
+      "entries": [
+        1981,
+        2230
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 1031,
+      "physicalPathEdits": 242,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 648,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "f473e17b09",
+      "note": "Hooks, kit scripts, extensions, infra, calendar and agent-engine. The move audit was clean; a follow-up commit repaired bare-name and shell-variable references the mover cannot see: _manifests.sh, maintenance.sh, brand-emails.sh, start.sh/diagnose.sh/extension.sh usage, kit and shell test paths, login copy, DESCRIPTION_READERS keys, caller-map/agenda-name/branding/media-reader/blank-bubble/occupancy tests, and evidence capture filenames. Typecheck 0; targeted unit only shows the recorded Windows failures; four shell tests fail identically at parent f57c0199e6 because jq and Python are absent."
     }
   ],
   "driverRegressionTests": {
@@ -600,7 +620,7 @@
     "failed": 0
   },
   "driverLint": "Repository ESLint ignores these tool files; warnings disclosed, not counted as a lint pass.",
-  "nextChunk": 31,
+  "nextChunk": 32,
   "skillIdAuthorization": "User explicitly selected 'Rename IDs too (Recommended)' on 2026-12-09: migrate corresponding skill invocation IDs and all activation references with folders, regenerate mirrors, and keep loader checks strict.",
   "finalGates": "Lint, full unit, build and packaging shell gate deferred until ordered moves finish; no completed broad test suite repeated. Docker Linux engine currently unavailable; four changed shell files passed syntax parsing only.",
   "evidence": "Ignored test-results/english-migration/w3-02 contains chunk manifests, per-stage exits and raw logs.",

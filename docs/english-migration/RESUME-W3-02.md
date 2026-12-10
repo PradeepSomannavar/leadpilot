@@ -349,3 +349,27 @@ patches accordingly; do not apply the older path-only versions.
   their own pass. Do not treat these as chunk regressions.
 - Next: chunk 028 (docs/evidence paths, no code patch). Run the batch
   directly.
+- Chunk 031 accepted at `637bb14038`, with reference repairs at
+  `f473e17b09` (entries 1981-2230, 250 moves, 1,031 module
+  specifiers, 242 physical-path edits). Hooks, kit scripts,
+  extensions catalogs, infra, `lib/calendar`, scheduled messages and
+  `lib/agent-engine` moved. The move audit was clean (648 changed code
+  files, zero non-literal, zero URL/route changes).
+  - Repairs after the move: `_common.sh` now sources `_manifests.sh`;
+    `update.sh` sources `maintenance.sh` and calls `brand-emails.sh`;
+    `install.sh` calls `brand-emails.sh`; `start.sh`, `diagnose.sh`,
+    `extension.sh` and `brand-emails.sh` name themselves correctly;
+    eight shell tests and `test-validators.sh` use the new names; the
+    login page and its unit test say `brand-emails.sh`;
+    `DESCRIPTION_READERS` points at `customer-service-context.ts` and
+    `case-conversation/read.ts`; the caller map, agenda-name,
+    branding, media-reader, blank-bubble and occupancy tests point at
+    the renamed files; evidence capture scripts write the new image
+    names.
+  - Typecheck 0. Targeted unit run shows only the recorded Windows
+    failures (`namespace-das-imagens` needs `bash`/`grep` on PATH;
+    `nome-da-agenda` compares backslash paths). Four shell tests fail
+    identically at parent `f57c0199e6`: `jq` absent, Python absent, and
+    the Supabase compose/preflight fixture cannot run here.
+- Next: chunk 032. Inspect its moves for code-heavy directories before
+  running; the same bare-filename and shell-variable misses are likely.
