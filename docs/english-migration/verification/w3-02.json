@@ -693,6 +693,26 @@
       "physicalDestinationCheck": "All destinations present and old roots absent.",
       "commit": "bf751ba2c071a6ba772f96a9b1617f197177b998",
       "note": "Move commit 92fe596162; reference repairs bf751ba2c0. Repaired media reader map including its self-path, branding path, retention policy/API-version split source paths, evolution platform-control fixtures and MCP tool exclusions. Latest typecheck and scoped ESLint exit 0; targeted unit 73/73 across 6 files. Separate follow-up audit: 6 code files, zero non-literal or URL/route changes. Full suite checks and link repairs remain deferred until W3-02 end."
+    },
+    {
+      "id": "036",
+      "entries": [
+        3231,
+        3480
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 884,
+      "physicalPathEdits": 460,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 859,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "31f5f339be85dcda676657037547a5d2edd6846d",
+      "note": "Final typecheck exit 0; scripts-only tsc exit 2 with 11 diagnostics, all present in recorded W3-01 baseline after filename normalization (baseline 15, no introduced diagnostics). Preservation exit 0: 859 code files, zero non-literal or URL/route changes; all 250 destinations verified. Targeted unit after repaired path regexes: 388 passed and 11 existing LGPD language assertions failed, matching baseline-index titles; 21 files total. Four targeted shell suites pass. Guide installer has exactly the same 17/80 failures on detached parent f90a4455d2, no introduced failure labels. Skills sync faithful. Repaired shell fixture/CI mount paths, script basename entrypoint, split source-reader paths, PDF/LGPD fixture filenames, import regexes and maps. Preserved PDF probe container destination and invocation; only host mount path moved. Full lint/unit/build/shell remain for ticket end."
     }
   ],
   "driverRegressionTests": {
@@ -700,7 +720,7 @@
     "failed": 0
   },
   "driverLint": "Repository ESLint ignores these tool files; warnings disclosed, not counted as a lint pass.",
-  "nextChunk": 36,
+  "nextChunk": 37,
   "skillIdAuthorization": "User explicitly selected 'Rename IDs too (Recommended)' on 2026-12-09: migrate corresponding skill invocation IDs and all activation references with folders, regenerate mirrors, and keep loader checks strict.",
   "finalGates": "Lint, full unit, build and packaging shell gate deferred until ordered moves finish; no completed broad test suite repeated. Docker Linux engine currently unavailable; four changed shell files passed syntax parsing only.",
   "evidence": "Ignored test-results/english-migration/w3-02 contains chunk manifests, per-stage exits and raw logs.",

@@ -416,8 +416,24 @@ patches accordingly; do not apply the older path-only versions.
     73/73 cases pass. Repaired the media reader map (including its own
     path), branding map, retention policy/API-version split paths,
     evolution platform-control fixtures and MCP tool exclusions.
-- Next: chunk 036 (scripts and remaining lib paths, then early test
-  files). The batch helper now supports `W3_REVIEW_BEFORE_COMMIT=1`:
+- Chunk 036 pushed at `31f5f339be` (250 moves), after the batch paused
+  for reference review. Final typecheck exit 0; preservation exit 0:
+  859 changed code files, zero non-literal or URL/route changes.
+  - Scripts-only tsc exit 2: 11 diagnostics, all in the recorded
+    W3-01 scripts baseline after filename normalization (15 then, 11
+    now; no introduced diagnostics). Do not call scripts tsc green.
+  - Targeted unit checks across 21 files: 388 passes and 11 existing
+    LGPD language failures. Initially two more failed source-regex
+    checks; repaired mapped import paths and reran both files: 46/46.
+  - Targeted shell suites: guard-hooks, migration collision, E2E env,
+    and voice-agent image probe pass. Guide installer: 17/80 failures,
+    exactly the same failure labels at parent `f90a4455d2` in a clean
+    detached worktree (subsequently removed normally).
+  - Repaired CI host mount paths (kept the probe's container path),
+    shell fixtures, split file reads, PDF/LGPD fixture filenames,
+    source import regexes, maps and the watcher basename entrypoint.
+    `pnpm skills:sync` reports all mirrors faithful.
+- Next: chunk 037. The batch helper supports `W3_REVIEW_BEFORE_COMMIT=1`:
   it pauses after typecheck/audit/destination verification so reference
   review happens BEFORE committing. A paused chunk must not rerun
   dry/apply; finish its checks and commit manually, retaining `chunk NNN`
