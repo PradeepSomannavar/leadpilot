@@ -291,3 +291,26 @@ patches accordingly; do not apply the older path-only versions.
 - Next: chunk 025 (course lesson files) with the explicit module-id to
   English-filename map applied before the moves; chunk 026 adds the seed
   map.
+- Chunk 025 accepted and pushed at `6dc99a54f6` (entries 481-730,
+  250 moves, 250 tracked files, 794 module-specifier edits, 160
+  physical-path edits). Typecheck 0. Preservation audit: 485 changed
+  code files, zero URL/route changes, and five reviewed structural
+  changes that are the intentional course filename map:
+  `course/lesson.ts` (`LESSON_FILE_OF_MODULE` + reverse map),
+  `course/capture.ts`, `course/update.ts`, `course/licoes.test.ts`,
+  `course/atualizacao.test.ts`. All 838 literal substitutions map to
+  chunk moves or to the map; the only remaining additions are the 126
+  map strings, two `./lesson` imports, and one new test title.
+  - The map has 63 module IDs. Chunk 025 moved 39 lesson files; the
+    other 24 entries point to files moved by chunk 026. Until 026 lands,
+    `course/licoes.test.ts` will fail because those files are absent.
+    Do not run the full unit suite in this gap.
+  - Stale skill references from earlier path chunks were repaired
+    (contribute, extension, install, metrics, new-customer, operations,
+    prompt, plus the Cursor rule), obsolete Claude mirrors were removed,
+    and `pnpm skills:sync` regenerated the mirrors.
+    `tests/unit/skills-embutidas.test.ts` passes 99/99.
+- Next: chunk 026, which runs course mode 026 first: adds
+  `SEED_FILE_OF_MODULE` (52 mapped seeds), wires it into
+  `course/update.ts` and `course/semear-demonstracao.ts`, updates the
+  exclusion regex, and rewrites `montar.ts` to `build.ts`.

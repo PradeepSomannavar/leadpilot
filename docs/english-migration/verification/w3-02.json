@@ -331,7 +331,7 @@
         "nonLiteralSyntaxChanges": 0,
         "changedExternalURLsOrAbsoluteRoutes": 0
       },
-      "physicalDestinationCheck": "All ten destinations present and old roots absent.",
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
       "commit": "b853cbf0a1"
     },
     {
@@ -350,7 +350,7 @@
         "nonLiteralSyntaxChanges": 0,
         "changedExternalURLsOrAbsoluteRoutes": 0
       },
-      "physicalDestinationCheck": "All ten destinations present and old roots absent.",
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
       "commit": "f79aa0848c",
       "preparedManualRepairs": "approved patch"
     },
@@ -370,9 +370,10 @@
         "nonLiteralSyntaxChanges": 1,
         "changedExternalURLsOrAbsoluteRoutes": 0
       },
-      "physicalDestinationCheck": "All ten destinations present and old roots absent.",
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
       "commit": "d9b8d45114",
-      "preparedManualRepairs": "approved patch"
+      "preparedManualRepairs": "approved patch",
+      "note": "Reviewed non-literal change in tests/sonda-tailwind-4-antes-depois.ts: before/after folder mapping preserved via explicit conditional."
     },
     {
       "id": "020",
@@ -390,7 +391,7 @@
         "nonLiteralSyntaxChanges": 0,
         "changedExternalURLsOrAbsoluteRoutes": 0
       },
-      "physicalDestinationCheck": "All ten destinations present and old roots absent.",
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
       "commit": "1a7e18e7f6",
       "preparedManualRepairs": "approved patch"
     },
@@ -410,7 +411,7 @@
         "nonLiteralSyntaxChanges": 0,
         "changedExternalURLsOrAbsoluteRoutes": 0
       },
-      "physicalDestinationCheck": "All ten destinations present and old roots absent.",
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
       "commit": "ce5f4cd286",
       "preparedManualRepairs": "approved patch"
     },
@@ -430,9 +431,10 @@
         "nonLiteralSyntaxChanges": 0,
         "changedExternalURLsOrAbsoluteRoutes": 0
       },
-      "physicalDestinationCheck": "All ten destinations present and old roots absent.",
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
       "commit": "5aba25b11b",
-      "preparedManualRepairs": "approved patch"
+      "preparedManualRepairs": "approved patch",
+      "note": "Mover redirected bare barrel imports to the moved directory; restored the three bare imports to the still-present conversa-do-caso.ts barrel."
     },
     {
       "id": "023",
@@ -450,9 +452,10 @@
         "nonLiteralSyntaxChanges": 0,
         "changedExternalURLsOrAbsoluteRoutes": 0
       },
-      "physicalDestinationCheck": "All ten destinations present and old roots absent.",
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
       "commit": "ef53e6e5e7",
-      "preparedManualRepairs": "approved patch"
+      "preparedManualRepairs": "approved patch",
+      "note": "Skill mirror regenerated after source reference rename."
     },
     {
       "id": "024",
@@ -470,8 +473,29 @@
         "nonLiteralSyntaxChanges": 0,
         "changedExternalURLsOrAbsoluteRoutes": 0
       },
-      "physicalDestinationCheck": "All ten destinations present and old roots absent.",
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
       "commit": "6e44f065e8"
+    },
+    {
+      "id": "025",
+      "entries": [
+        481,
+        730
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 794,
+      "physicalPathEdits": 160,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 485,
+        "nonLiteralSyntaxChanges": 5,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "6dc99a54f6",
+      "note": "Course map is the only structural change: 63 module IDs mapped to English lesson filenames, 39 moved now and 24 pending chunk 026; all literal changes map to moves or the map. Skill reference paths repaired and mirrors regenerated; tests/unit/skills-embutidas.test.ts 99/99.",
+      "courseFilenameMap": "explicit module-id to English-filename map"
     }
   ],
   "driverRegressionTests": {
@@ -479,7 +503,7 @@
     "failed": 0
   },
   "driverLint": "Repository ESLint ignores these tool files; warnings disclosed, not counted as a lint pass.",
-  "nextChunk": 25,
+  "nextChunk": 26,
   "skillIdAuthorization": "User explicitly selected 'Rename IDs too (Recommended)' on 2026-12-09: migrate corresponding skill invocation IDs and all activation references with folders, regenerate mirrors, and keep loader checks strict.",
   "finalGates": "Lint, full unit, build and packaging shell gate deferred until ordered moves finish; no completed broad test suite repeated. Docker Linux engine currently unavailable; four changed shell files passed syntax parsing only.",
   "evidence": "Ignored test-results/english-migration/w3-02 contains chunk manifests, per-stage exits and raw logs.",
