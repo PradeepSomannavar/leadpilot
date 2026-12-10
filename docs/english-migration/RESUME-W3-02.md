@@ -371,5 +371,18 @@ patches accordingly; do not apply the older path-only versions.
     `nome-da-agenda` compares backslash paths). Four shell tests fail
     identically at parent `f57c0199e6`: `jq` absent, Python absent, and
     the Supabase compose/preflight fixture cannot run here.
-- Next: chunk 032. Inspect its moves for code-heavy directories before
-  running; the same bare-filename and shell-variable misses are likely.
+- Chunk 032 pushed at `0e52ab0ee0` (250 moves; 1,963 module-specifier
+  edits; 396 physical-path edits). The initial move audit found 1,205
+  changed code files, zero non-literal changes and zero URL/route changes.
+  Follow-up repairs at `1ea7461aa4` update source-reading maps, negative
+  import guards, filename regexes and split path filenames. No runtime
+  contract strings were translated. SQL/shell comment-only work remains
+  deferred.
+  - Latest typecheck and scoped ESLint exit 0. Targeted verification
+    across 10 files: 119 passing cases, one pre-existing Portuguese
+    handoff-prompt assertion failure confirmed in `baseline-index.json`.
+    Full lint/unit/build/shell remain deferred until the last move.
+- Next: chunk 033 (250 file moves across cadences, campaigns, portfolio,
+  catalog, channels, billing, cold-call, contacts, conversions, cron,
+  email, errors and escalation). Scan full paths, bare filenames and
+  source-reading regexes after the moves; preserve runtime strings.

@@ -613,6 +613,26 @@
       "physicalDestinationCheck": "All destinations present and old roots absent.",
       "commit": "f473e17b09",
       "note": "Hooks, kit scripts, extensions, infra, calendar and agent-engine. The move audit was clean; a follow-up commit repaired bare-name and shell-variable references the mover cannot see: _manifests.sh, maintenance.sh, brand-emails.sh, start.sh/diagnose.sh/extension.sh usage, kit and shell test paths, login copy, DESCRIPTION_READERS keys, caller-map/agenda-name/branding/media-reader/blank-bubble/occupancy tests, and evidence capture filenames. Typecheck 0; targeted unit only shows the recorded Windows failures; four shell tests fail identically at parent f57c0199e6 because jq and Python are absent."
+    },
+    {
+      "id": "032",
+      "entries": [
+        2231,
+        2480
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 1963,
+      "physicalPathEdits": 396,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 1205,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "0e52ab0ee0af9823ae0f0541602a59755b4e2908",
+      "note": "Move commit 0e52ab0ee0; source-reading repairs 1ea7461aa4. Initial move preservation audit is literal-only; follow-up changes are mapped paths and two mapped filename regexes, not runtime contract changes. Repaired DESCRIPTION_READERS, caller and branding maps, image-capability/custom-CSS import assertions, negative import guards, and split path filenames query-pg.ts/query-supabase.ts/requests.ts. Typecheck and scoped ESLint exit 0. Across 10 targeted files after repairs: 119 passed, one pre-existing Portuguese handoff-prompt assertion failed, confirmed in baseline-index.json. Full lint/unit/build/shell remain deferred to W3-02 end."
     }
   ],
   "driverRegressionTests": {
@@ -620,7 +640,7 @@
     "failed": 0
   },
   "driverLint": "Repository ESLint ignores these tool files; warnings disclosed, not counted as a lint pass.",
-  "nextChunk": 32,
+  "nextChunk": 33,
   "skillIdAuthorization": "User explicitly selected 'Rename IDs too (Recommended)' on 2026-12-09: migrate corresponding skill invocation IDs and all activation references with folders, regenerate mirrors, and keep loader checks strict.",
   "finalGates": "Lint, full unit, build and packaging shell gate deferred until ordered moves finish; no completed broad test suite repeated. Docker Linux engine currently unavailable; four changed shell files passed syntax parsing only.",
   "evidence": "Ignored test-results/english-migration/w3-02 contains chunk manifests, per-stage exits and raw logs.",

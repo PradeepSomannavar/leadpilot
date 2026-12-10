@@ -69,7 +69,7 @@ interface TestResponse {
       codigo?: string;
       duracao_ms?: number;
     }>;
-/** See lib/ai/agents/evaluate-test-reply.ts. */
+    /** See lib/ai/agents/evaluate-test-reply.ts. */
     guardrails?: {
       passou: boolean;
   /** false = there was no text to evaluate (test without a response). */
