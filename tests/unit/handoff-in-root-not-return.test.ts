@@ -47,9 +47,9 @@ const RULES: { classe: Class; rotulo: string; rx: RegExp }[] = [
 const DEMAND_LABEL: Class[] = ["conversa", "org", "telefone"];
 
 const ALLOWED: Record<string, string> = {
-  "docs/handoffs/HANDOFF-canais-oficial.md":
+  "docs/handoffs/HANDOFF-official-channels.md":
     "PRÉ-EXISTENTE: `@c.us` com DDD e número de exemplo, citado como esperado de spec unitária. A heurística de rótulo NÃO o classifica como etiqueta (o número é varied), e é exatamente por isso que ele precisa de nome: fixture é exceção declarada, não deduzida.",
-  "docs/handoffs/HANDOFF-crm-vivo.md":
+  "docs/handoffs/HANDOFF-crm-live.md":
     "PRÉ-EXISTENTE a este PR; tratamento com o mantenedor em canal privado (#638).",
   "docs/handoffs/HANDOFF-inbox-multimodal.md":
     "PRÉ-EXISTENTE a este PR; tratamento com o mantenedor em canal privado (#638).",
@@ -170,7 +170,7 @@ describe("HANDOFF outside root and without production identifier (#638)", () => 
   it("silence HANDOFF does not carry production identifier (accepted from #638)", () => {
 
 
-    const target = `${FOLDER}/HANDOFF-silencio-retomada-humana-nao-gruda.md`;
+    const target = `${FOLDER}/HANDOFF-silence-human-resume-not-gruda.md`;
     expect(versionados(target), `${target} não está versionado`).toContain(target);
     const achados = scan([target]);
     expect(achados, `identificador de produção em ${target}:\n${describeLocal(achados)}`).toEqual([]);

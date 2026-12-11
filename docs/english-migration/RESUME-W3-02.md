@@ -4,6 +4,24 @@
 
 ### Latest recovery — supersedes the 16-shard runner instructions below
 
+- Further audit confirmed and primary repaired 12 guard-test files
+  listed in verification JSON `additionalAuditRepairs.guardTestFilesRepaired`.
+  Only filenames/import regex literals/executable exception keys changed;
+  capture groups, route/runtime values, flags and assertions preserved.
+  Latest execution results for these repaired files still need collecting.
+  In particular name-of-calendar-never-goes-on-customer.test.ts belongs
+  to retained shard 7: force a post-repair rerun before acceptance.
+  Others may already belong to the active queue; use report timestamps
+  versus this repair checkpoint, not old results.
+- Script audit repairs: generate-extensions-catalog.ts now reads store.json
+  and targets catalog.json; evidence-webhooks.ts writes to the mapped
+  webhooks-history-and-ai directory. Generator --conferir smoke passes
+  (three packages/revision 1) without regenerating JSON. Browser script
+  itself not run (app/test credentials required).
+- Node driver/reference suites pass 20/20. Targeted ESLint on the latest
+  scripts and guard changes has zero errors/five existing warnings.
+  Do not call pending guard execution green based only on lint.
+
 - Final tracked-tree verification independently replayed all 7,183
   ordered moves against 11,812 original files: zero absent move sources,
   zero missing final files. Current tree 11,817 files; the five additions

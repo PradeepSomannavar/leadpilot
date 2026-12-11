@@ -100,7 +100,7 @@ const WHO_READS_CALENDAR: Record<string, string> = {
   "app/api/v1/contacts/compare/route.ts": "a comparação lado a lado da tela Duplicados (tela da equipe)",
   "hooks/contacts/useContactDuplicates.ts": "tipo da lista de duplicados (tela da equipe)",
   "hooks/contacts/useCompareRecords.ts": "tipo da comparação lado a lado (tela da equipe)",
-  "components/contacts/ComparacaoDeFichas.tsx": "a comparação mostra o nome da agenda à equipe, ao lado do nome da ficha",
+  "components/contacts/RecordComparison.tsx": "a comparação mostra o nome da agenda à equipe, ao lado do nome da ficha",
 };
 
 function files(dir: string): string[] {

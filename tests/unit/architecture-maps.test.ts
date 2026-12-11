@@ -22,7 +22,7 @@ const files = fs
   .filter((f) => f.endsWith(".json"))
   .sort();
 
-const PLANTA_WITH_ORFAOS = new Set(["crm-vivo.architecture.json"]);
+const PLANTA_WITH_ORFAOS = new Set(["crm-live.architecture.json"]);
 
 describe("architecture maps — internal coherence", () => {
   it("Is there a map to check (vacuity guard)", () => {
@@ -80,7 +80,7 @@ describe("architecture maps — internal coherence", () => {
 
   it("the own brand is on the map, and no part of it is an island", () => {
     const m = JSON.parse(
-      fs.readFileSync(path.join(DIR, "marca-propria.architecture.json"), "utf8"),
+      fs.readFileSync(path.join(DIR, "white-label.architecture.json"), "utf8"),
     ) as Map;
     const degree = (id: string) =>
       (m.edges ?? []).filter((e) => e.from === id || e.to === id).length;
@@ -110,7 +110,7 @@ describe("architecture maps — internal coherence", () => {
 
   it("clients through the diary is on the map, and no part of it is an island", () => {
     const m = JSON.parse(
-      fs.readFileSync(path.join(DIR, "crm-vivo.architecture.json"), "utf8"),
+      fs.readFileSync(path.join(DIR, "crm-live.architecture.json"), "utf8"),
     ) as Map;
     const degree = (id: string) =>
       (m.edges ?? []).filter((e) => e.from === id || e.to === id).length;
@@ -127,7 +127,7 @@ describe("architecture maps — internal coherence", () => {
 
 
     const m = JSON.parse(
-      fs.readFileSync(path.join(DIR, "indice-de-atrito.architecture.json"), "utf8"),
+      fs.readFileSync(path.join(DIR, "atrito-index.architecture.json"), "utf8"),
     ) as Map;
     const degree = (id: string) =>
       (m.edges ?? []).filter((e) => e.from === id || e.to === id).length;
@@ -143,7 +143,7 @@ describe("architecture maps — internal coherence", () => {
         nodes: InWithMirror[];
         edges: NonNullable<Map["edges"]>;
       };
-    const m = read("cobranca-do-revendedor.architecture.json");
+    const m = read("reseller-billing.architecture.json");
     const degree = (id: string) => m.edges.filter((e) => e.from === id || e.to === id).length;
     for (const n of m.nodes) {
       expect(degree(n.id), `${n.id} com menos de 2 arestas — é ilha pelo invariante 1`).toBeGreaterThanOrEqual(2);
@@ -168,7 +168,7 @@ describe("architecture maps — internal coherence", () => {
   });
 
   it("the dealer's charge turns on the provider: the warning only wakes up the reading, and the reading decides", () => {
-    const text = fs.readFileSync(path.join(DIR, "cobranca-do-revendedor.architecture.json"), "utf8");
+    const text = fs.readFileSync(path.join(DIR, "reseller-billing.architecture.json"), "utf8");
     const m = JSON.parse(text) as { nodes: Array<{ id: string; lane: string }>; edges: NonNullable<Map["edges"]> };
     const league = (ofValue: string, to: string) => m.edges.some((e) => e.from === ofValue && e.to === to);
     expect(m.nodes.find((n) => n.id === "stripe")?.lane, "o provedor tem raia própria").toBe("provedor");
@@ -189,7 +189,7 @@ describe("architecture maps — internal coherence", () => {
   });
 
   it("Asaas comes in the same slot: recurring Pix and bill, warning with token that only wakes up reading", () => {
-    const text = fs.readFileSync(path.join(DIR, "cobranca-do-revendedor.architecture.json"), "utf8");
+    const text = fs.readFileSync(path.join(DIR, "reseller-billing.architecture.json"), "utf8");
     const m = JSON.parse(text) as { nodes: Array<{ id: string; lane: string }>; edges: NonNullable<Map["edges"]> };
     const league = (ofValue: string, to: string) => m.edges.some((e) => e.from === ofValue && e.to === to);
     expect(m.nodes.find((n) => n.id === "asaas")?.lane, "o Asaas não está na raia do provedor").toBe("provedor");
@@ -207,7 +207,7 @@ describe("architecture maps — internal coherence", () => {
 
   it("the suspension that suspends is on the map, and no part of it is an island", () => {
     const m = JSON.parse(
-      fs.readFileSync(path.join(DIR, "suspensao-de-organizacao.architecture.json"), "utf8"),
+      fs.readFileSync(path.join(DIR, "organization-suspension.architecture.json"), "utf8"),
     ) as Map;
     const degree = (id: string) => (m.edges ?? []).filter((e) => e.from === id || e.to === id).length;
     for (const n of m.nodes!) {
@@ -221,7 +221,7 @@ describe("architecture maps — internal coherence", () => {
 
   it("Jev is on the roster map, with the loopback", () => {
     const m = JSON.parse(
-      fs.readFileSync(path.join(DIR, "escalacao-ciclo-humano.architecture.json"), "utf8"),
+      fs.readFileSync(path.join(DIR, "escalation-human-cycle.architecture.json"), "utf8"),
     ) as Map;
     const edges = m.edges ?? [];
     const degree = (id: string) => edges.filter((e) => e.from === id || e.to === id).length;
@@ -339,7 +339,7 @@ describe("ceiling map knows all gate callers", () => {
     );
 
     const map = JSON.parse(
-      fs.readFileSync(path.join(DIR, "teto-de-orcamento.architecture.json"), "utf8"),
+      fs.readFileSync(path.join(DIR, "budget-cap.architecture.json"), "utf8"),
     ) as { nodes: Array<{ id: string; label?: string }>; edges: Array<{ from: string; to: string }> };
     const gate = map.nodes.find((n) => (n.label ?? "").includes("applyBudget"));
     expect(gate, "o nó do gate sumiu do mapa do teto").toBeTruthy();

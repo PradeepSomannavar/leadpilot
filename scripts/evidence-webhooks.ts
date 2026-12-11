@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { chromium } from "@playwright/test";
 
 const APP = `http://localhost:${process.env.E2E_PORT ?? "3001"}`;
-const DESTINATION = path.join(process.cwd(), "evidence", "webhooks-historico-e-ia");
+const DESTINATION = path.join(process.cwd(), "evidence", "webhooks-history-and-ai");
 
 async function main(): Promise<void> {
   fs.mkdirSync(DESTINATION, { recursive: true });

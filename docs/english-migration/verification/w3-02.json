@@ -1091,5 +1091,30 @@
     ],
     "scope": "tracked-path inventory only; generated skill mirror paths derived from source moves. Does not claim behavior or test success"
   },
+  "additionalAuditRepairs": {
+    "scripts": [
+      "scripts/generate-extensions-catalog.ts: mapped catalog.json and store.json references",
+      "scripts/evidence-webhooks.ts: mapped webhooks-history-and-ai output directory"
+    ],
+    "catalogCheck": "tsx generator --conferir exit 0, 3 packages, revision 1; no catalog regeneration",
+    "nodeRegressionTests": "20 passed, zero failed",
+    "targetedLint": "zero errors, five pre-existing warnings across edited script/test files",
+    "guardTestFilesRepaired": [
+      "tests/unit/admin-write-requires-scope-full.test.ts",
+      "tests/unit/architecture-maps.test.ts",
+      "tests/unit/custom-executor-only-runs-the-that-and-our.test.ts",
+      "tests/unit/exit-document-webhooks.test.ts",
+      "tests/unit/field-customizado-file.test.ts",
+      "tests/unit/footer-busy-contract.test.ts",
+      "tests/unit/handoff-in-root-not-return.test.ts",
+      "tests/unit/name-of-calendar-never-goes-on-customer.test.ts",
+      "tests/unit/providers-x-registry.test.ts",
+      "tests/unit/published-flow-does-not-open-empty.test.ts",
+      "tests/unit/support-effects-coverage.test.ts",
+      "tests/unit/threshold-of-sentiment-configurable-through-screen.test.ts"
+    ],
+    "guardExecution": "pending latest repaired-file results; no assertions weakened. Preserve exact inventory coverage and supersede any earlier failures with explicit reruns",
+    "webhookBrowserScript": "not executed: requires app and seeded test credentials"
+  },
   "readiness": "All 51 move chunks complete. Final verification pending; not a W3-02 acceptance or shipping-readiness claim."
 }

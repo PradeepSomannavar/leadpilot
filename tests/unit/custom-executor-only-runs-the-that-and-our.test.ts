@@ -67,7 +67,7 @@ describe("machine guard", () => {
   it("the image installs the guard as the runner's input hook", () => {
     const dockerfile = readFileSync("infra/custom-executor/Dockerfile", "utf-8");
     expect(dockerfile).toContain("ACTIONS_RUNNER_HOOK_JOB_STARTED=/opt/deskcomm/so-o-que-e-nosso.sh");
-    expect(dockerfile).toMatch(/COPY so-o-que-e-nosso\.sh .*\/opt\/deskcomm\//);
+    expect(dockerfile).toMatch(/COPY only-the-that-and-our\.sh .*\/opt\/deskcomm\//);
   });
 });
 

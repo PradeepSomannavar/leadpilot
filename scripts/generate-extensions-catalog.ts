@@ -7,7 +7,7 @@ import { checkCompatibility, parseManifest, type CatalogEntry } from "../lib/ext
 
 const ROOT = join(__dirname, "..");
 const PACKAGES = join(ROOT, "extensions", "packages");
-const DESTINATION = join(ROOT, "extensions", "catalogo.json");
+const DESTINATION = join(ROOT, "extensions", "catalog.json");
 
 
 const ORIGIN = process.env.EXTENSOES_ORIGEM ?? "https://extensoes.deskcomm.com.br";
@@ -30,7 +30,7 @@ interface Extra {
 
 
 const STORE: Record<string, Extra> = JSON.parse(
-  readFileSync(join(ROOT, "extensions", "loja.json"), "utf8"),
+  readFileSync(join(ROOT, "extensions", "store.json"), "utf8"),
 ) as Record<string, Extra>;
 
 async function main() {

@@ -23,7 +23,7 @@ function code(rel: string): string {
 describe("the contract has three parts", () => {
   it("the shell discounts the occupation BY the contract, and not on its own", () => {
     const casca = code(CASCA);
-    expect(casca).toMatch(/from "@\/lib\/ui\/rodape-ocupado"/);
+    expect(casca).toMatch(/from "@\/lib\/ui\/footer-busy"/);
     expect(casca).toMatch(/useFooterOccupancy\(\)/);
     expect(casca).toMatch(/reservedSpaceStyle\(/);
   });

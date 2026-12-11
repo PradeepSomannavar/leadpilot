@@ -90,3 +90,19 @@ for (const file of [
     }
   });
 }
+
+test("catalog generator reads and writes the mapped extension JSON files", () => {
+  const text = fs.readFileSync(path.join(root, "scripts/generate-extensions-catalog.ts"), "utf8");
+  const files = [...text.matchAll(/join\(ROOT, "extensions", "([^"]+\.json)"\)/g)].map(match => match[1]);
+  assert.deepEqual(files, ["catalog.json", "store.json"]);
+  for (const file of files) {
+    assert.ok(fs.statSync(path.join(root, "extensions", file)).isFile(), file);
+  }
+});
+
+test("webhook evidence uses the mapped existing output directory", () => {
+  const text = fs.readFileSync(path.join(root, "scripts/evidence-webhooks.ts"), "utf8");
+  const directory = /path\.join\(process\.cwd\(\), "evidence", "([^"]+)"\)/.exec(text)?.[1];
+  assert.equal(directory, "webhooks-history-and-ai");
+  assert.ok(fs.statSync(path.join(root, "evidence", directory)).isDirectory());
+});

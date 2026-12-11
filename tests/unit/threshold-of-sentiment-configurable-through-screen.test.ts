@@ -162,7 +162,7 @@ describe("the agent screen is the port a person uses", () => {
     "agents",
     "[id]",
     "_components",
-    "LimiarDeSentimento.tsx",
+    "SentimentThreshold.tsx",
   );
 
   it("the card exists, writes the key along the route and the agent screen renders it", () => {

@@ -315,7 +315,7 @@ describe("wiring — the frame card reads the attachment that the route attached
     const card = source("components/kanban/KanbanCard.tsx");
 
     expect(card, "o card não importa o bloco de arquivos").toMatch(
-      /import\s*\{\s*FilesOnCard\s*\}\s*from\s*"\.\/ArquivosNoCard"/,
+      /import\s*\{\s*FilesOnCard\s*\}\s*from\s*"\.\/FilesInCard"/,
     );
     expect(card, "o card não renderiza o bloco de arquivos").toMatch(
       /<FilesOnCard\s+lead=\{lead\}/,
@@ -326,7 +326,7 @@ describe("wiring — the frame card reads the attachment that the route attached
     const route = source("app/api/v1/pipelines/[id]/board/route.ts");
 
     expect(route, "a rota não importa a regra do card").toMatch(
-      /from\s*"@\/lib\/kanban\/anexos-no-card"/,
+      /from\s*"@\/lib\/kanban\/attachments-in-card"/,
     );
     expect(route, "a rota não chama withAnexos").toMatch(/(?:leadsComAnexos|dealsWithAttachments)\s*=\s*await (?:withAnexos|withAttachments)\(/);
     expect(route, "o resultado de withAnexos não chega à resposta").toMatch(

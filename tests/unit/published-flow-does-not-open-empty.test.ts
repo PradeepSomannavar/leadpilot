@@ -88,7 +88,7 @@ describe("the two places that opened the screen keep asking the draft", () => {
   it("the GET route resolves the draft by rule, not by raw column", async () => {
     const source = await read("app/api/v1/ai/followup-flows/[id]/route.ts");
     expect(source, "a rota parou de importar a regra").toMatch(
-      /import \{ flowDraft \} from "@\/lib\/followup\/rascunho"/,
+      /import \{ flowDraft \} from "@\/lib\/followup\/draft"/,
     );
     expect(source, "o call site da rota sumiu — o GET volta a devolver draft_graph nulo").toMatch(
       /const draft_graph = await flowDraft\(/,
@@ -112,7 +112,7 @@ describe("the two places that opened the screen keep asking the draft", () => {
   it("constructor loader resolves draft by rule", async () => {
     const source = await read("lib/followup/edit.ts");
     expect(source, "o carregador parou de importar a regra").toMatch(
-      /import \{ flowDraft \} from "\.\/rascunho"/,
+      /import \{ flowDraft \} from "\.\/draft"/,
     );
     expect(source, "o call site do carregador sumiu — o canvas volta a abrir em branco").toMatch(
       /const draft_graph = await flowDraft\(/,

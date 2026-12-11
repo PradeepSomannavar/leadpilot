@@ -196,6 +196,6 @@ describe("the entire chain: list × execution × screen", () => {
       literals,
       "o seletor voltou a listar provedores à mão — o próximo provedor da lista nasce invisível na tela",
     ).toEqual([]);
-    expect(source).toMatch(/from "@\/lib\/ai\/points\/provedores"/);
+    expect(source).toMatch(/from "@\/lib\/ai\/points\/providers"/);
   });
 });

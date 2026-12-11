@@ -54,7 +54,7 @@ it("every mutant handler of the app declares support guard or is identified infr
  expect(uncovered, messageOfStoresOfSupport(uncovered)).toEqual([]);
 });
 it("Server Actions that resolve tenant declare effect or a personal/transition exception",()=>{
- const exceptions=new Set(["updateProfile.ts","trocarIdioma.ts","recoverOrganization.ts"]);
+ const exceptions=new Set(["updateProfile.ts","switchLanguage.ts","recoverOrganization.ts"]);
  const uncovered=files("app/actions").filter(p=>!p.endsWith(".test.ts")&&!exceptions.has(p.split("/").at(-1)!)).filter(p=>{
   const text=readFileSync(p,"utf8");return /await resolveActiveOrg\(/.test(text)&&!text.includes("supportWriteError(");
  });expect(uncovered).toEqual([]);
