@@ -4,6 +4,20 @@
 
 ### Latest recovery — supersedes the 16-shard runner instructions below
 
+- USER PAUSED WORK: save checkpoint and continue later. Start no new
+  checks until resumed. Latest pushed prior checkpoint c6ffc85347.
+- On resume inspect completion notifications/ledgers for existing lane 1
+  `sh_265132f5700127khKhtgFa57an` and aggregation/comparison
+  `sh_2653fbcab001gHSg6AwB8yaTks` before launching anything.
+  Lane 2 is complete. If sleep/restart interrupts remaining jobs, retain
+  raw attempts, mark interrupted (not passed), and resume unfinished
+  batches only. Raw tooling/reports are ignored local files; do not delete.
+- Next: finish exact coverage aggregation via merge-unit-queue.cjs,
+  reconcile baseline with compare-final-unit.cjs, repair only confirmed
+  introduced failures, rerun affected checks, refresh final typecheck/lint
+  after latest fixes, review diff and prepare private W3-02 PR. Never
+  reapply moves, start W3-03, or claim readiness before acceptance.
+
 - Lane 2 (`sh_265132f5b001Kmj3nLGYecOTi3`) finished all 47
   non-superseded batches, including retries 090/092/094/096, complete
   expected-file observations. Failures are recorded, not ignored.
