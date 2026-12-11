@@ -4,6 +4,33 @@
 
 ### Latest recovery — supersedes the 16-shard runner instructions below
 
+- Newest active queue jobs (supersede all IDs below):
+  lane 1 `sh_265132f5700127khKhtgFa57an`,
+  lane 2 `sh_265132f5b001Kmj3nLGYecOTi3`.
+  Confirmed alive after user said continue; do not duplicate/poll.
+- Completed coverage before newest lanes: 2,937/3,705 files, 31,735
+  assertions, 31,155 passed/554 failed/26 pending. Partial only.
+  Queue completed batches 001–063. Batches 064/065 timed out without
+  JSON; raw logs/exit ledgers retained and NOT counted as passes.
+- Queue plan now has 96 entries: 064 replaced by eight-file batches
+  089–092, 065 by 093–096. Superseded entries retain raw evidence.
+  Runner and merge skip only entries with explicit supersededBy;
+  all 64 affected files still require complete retry observations.
+  Existing batches 066–088 run first. No completed batches repeated.
+- Baseline-title normalization in ignored compare-final-unit.cjs now
+  maps generated mirror paths and unambiguous renamed file basenames;
+  ambiguous conflicting statuses stay ambiguous. This is matching
+  evidence only, never a change to any assertion.
+- New concrete regression in projection-conversador.test.ts: three
+  JSON evidence reads still used old Portuguese basenames. Mapped to
+  operator__7-automations-and-failures.json and operator__9-who-can-change.json.
+  Focused projection/layout rerun: 24 passed/one failed; projection
+  passes, remaining first layout import crosses default 15s.
+  Raw `final-projection-layout-rerun.json`; aggregator overlays it.
+- Attempted layout-only 60s diagnostic was interrupted by user; no
+  complete final-layout-60s-diagnostic.json exists. NOT a pass.
+  No diagnostic process survived; primary queue jobs remain active.
+
 - New review repairs in seven tests (cache import regex, workflow
   registry filename keys, escalation notice import, worker failure
   helper import, proof fixture directories, installation reference names).

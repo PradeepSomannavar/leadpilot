@@ -218,7 +218,7 @@ describe("projection — what the Conversator can see", () => {
 
   describe("against the REAL shifts that were leaked (evidence/)", () => {
     it("the payload that produced 'unsafe_url:https_required' comes out clean after projection", () => {
-      const shift = loadShift("operador__7-automacoes-e-falhas.json");
+      const shift = loadShift("operator__7-automations-and-failures.json");
 
 
       const rawJson = JSON.stringify(resultsOfTool(shift));
@@ -231,13 +231,13 @@ describe("projection — what the Conversator can see", () => {
     });
 
     it("the UUIDs that the same shift carried do not survive", () => {
-      const shift = loadShift("operador__7-automacoes-e-falhas.json");
+      const shift = loadShift("operator__7-automations-and-failures.json");
       expect(JSON.stringify(resultsOfTool(shift)), "controle").toMatch(RE_UUID);
       expect(JSON.stringify(projectToolResult(resultsOfTool(shift)))).not.toMatch(RE_UUID);
     });
 
     it("the shift that dumped user UUID on the client's screen exits with none", () => {
-      const shift = loadShift("operador__9-quem-pode-mexer.json");
+      const shift = loadShift("operator__9-who-can-change.json");
       expect(JSON.stringify(resultsOfTool(shift)), "controle").toMatch(RE_UUID);
       expect(JSON.stringify(projectToolResult(resultsOfTool(shift)))).not.toMatch(RE_UUID);
     });

@@ -1147,5 +1147,16 @@
     "diagnostic60sTimeout": "same two test files, same assertions, all 8 pass with invocation-only --testTimeout=60000; expensive assertions took 16.3s and 18.0s. This is not a default-timeout pass and is not overlaid onto standard gate results",
     "lint": "targeted lint zero errors; diff check passes"
   },
+  "latestRecovery": {
+    "observedFilesBeforeNewestLanes": 2937,
+    "expectedFiles": 3705,
+    "assertions": {"total":31735,"passed":31155,"failed":554,"pending":26},
+    "timedOutBatches": [64,65],
+    "retryPolicy": "raw timeout evidence retained; batches 64/65 explicitly superseded by eight eight-file retries 89-96; no inventory files omitted",
+    "queueState": "two lanes active on unfinished batches 66 onward; no completed batches relaunched",
+    "projectionEvidenceReads": "three mapped JSON filename references repaired",
+    "projectionLayoutRerun": "24 passed, one default-timeout layout failure; complete JSON retained",
+    "layout60sDiagnostic": "interrupted by user without complete report, not passed"
+  },
   "readiness": "All 51 move chunks complete. Final verification pending; not a W3-02 acceptance or shipping-readiness claim."
 }
