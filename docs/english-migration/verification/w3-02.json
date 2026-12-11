@@ -1075,5 +1075,21 @@
     "remainingQueue": "two single-worker lanes; 32 files per batch, fifteen-minute per-batch ceiling, graceful ninety-minute lane budget. Do not restart completed batches",
     "failureCapture": "raw timed-out shard logs/exits and completed JSON reports retained; no timeout counted as passed"
   },
+  "finalTreeVerification": {
+    "orderedMovesReplayed": 7183,
+    "originalTrackedFiles": 11812,
+    "expectedMappedFiles": 11812,
+    "currentTrackedFiles": 11817,
+    "missingMoveSources": 0,
+    "missingMappedFiles": 0,
+    "additionalFiles": [
+      "docs/english-migration/RESUME-W3-02.md",
+      "docs/english-migration/verification/w3-02.json",
+      "tools/english-migration/extensionless-paths.test.mjs",
+      "tools/english-migration/move-paths.mjs",
+      "tools/english-migration/move-paths.test.mjs"
+    ],
+    "scope": "tracked-path inventory only; generated skill mirror paths derived from source moves. Does not claim behavior or test success"
+  },
   "readiness": "All 51 move chunks complete. Final verification pending; not a W3-02 acceptance or shipping-readiness claim."
 }

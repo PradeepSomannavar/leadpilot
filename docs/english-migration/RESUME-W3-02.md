@@ -4,6 +4,19 @@
 
 ### Latest recovery — supersedes the 16-shard runner instructions below
 
+- Final tracked-tree verification independently replayed all 7,183
+  ordered moves against 11,812 original files: zero absent move sources,
+  zero missing final files. Current tree 11,817 files; the five additions
+  are exactly the checkpoint/evidence files and migration driver/tests.
+  Raw inventory evidence: `final-tree-verification.json`. This proves
+  path completeness, not behavioral/test acceptance.
+- Additional read-only audits launched while existing queue lanes run:
+  tests/unit physical references:
+  `ses_d9b78c5aaffesX3CnWaM6VrTXA`;
+  scripts/** plus triage/** physical references:
+  `ses_d9b78c5a7ffe7uAYnZ5MRWLq0M`.
+  Await results; do not duplicate scope or assume no findings.
+
 - Latest server restart interrupted queue batches 001/002 before either
   produced JSON. Confirmed no migration Vitest runner survived. Retained
   their raw logs/ledgers as `final-unit-queue-00{1,2}-interrupted-server-restart*`;
