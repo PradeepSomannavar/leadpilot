@@ -10,11 +10,11 @@ const SCRIPT = read("hostgator-setup-kit/CLAUDE.md");
 const GUIDE = read(".agents/skills/deskcomm-install/SKILL.md");
 const REFERENCES = [
   "o-que-a-instalacao-pede",
-  "problemas-e-armadilhas",
+  "issues-and-armadilhas",
   "scripts-do-kit",
-  "dominio-e-dns",
+  "domain-and-dns",
   "supabase",
-  "agencia",
+  "agency",
 ].map((n) => read(`.agents/skills/deskcomm-install/references/${n}.md`));
 const GUIDE_WHOLE = [GUIDE, ...REFERENCES].join("\n");
 const INSTALL = read("hostgator-setup-kit/install.sh");

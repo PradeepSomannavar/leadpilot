@@ -1135,5 +1135,17 @@
     "budgetVoiceLabel": "mapped physical basename turn-voice restored in existing voice node; no nodes/edges changed",
     "testResult": "348 passed, zero failed, exit 0"
   },
+  "registryAndEvidenceFollowup": {
+    "registryFixtureGuards": "7 files, 215 passed/2 failed; both remaining failures exactly match cached Windows baseline",
+    "preservedContracts": "workflow job IDs, conditions, permissions, unmapped synthetic basenames, and fixture payloads unchanged",
+    "evidenceCitations": "seven bare links repaired in HANDOFF-atrito-index.md; evidence citation guard passes 79/79",
+    "historicalEvidenceProtection": "six mapped protected filenames restored; seventh unchanged. Actual helper guard exercised in isolated VM with filesystem stubs; all seven reject overwrite and FORCE=1 still opts in",
+    "historicalEvidenceRegressionProof": "isolated old helper fails 6/8 checks; repaired helper passes 8/8, no real images written",
+    "nodeToolSuites": "28 passed, zero failed",
+    "jevSyntheticImport": "mapped ../../escalacao/passagem to ../../escalation/handoff only; rerun passes, synthetic export symbol/payload unchanged",
+    "defaultTimeoutReruns": "4 files, 19 passed/3 failed. Conflict-marker and Jev tests pass; knobs scan and first board render still cross 15s, followed by duplicate DOM failure",
+    "diagnostic60sTimeout": "same two test files, same assertions, all 8 pass with invocation-only --testTimeout=60000; expensive assertions took 16.3s and 18.0s. This is not a default-timeout pass and is not overlaid onto standard gate results",
+    "lint": "targeted lint zero errors; diff check passes"
+  },
   "readiness": "All 51 move chunks complete. Final verification pending; not a W3-02 acceptance or shipping-readiness claim."
 }

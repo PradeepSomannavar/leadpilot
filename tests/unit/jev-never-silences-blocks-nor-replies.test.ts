@@ -293,7 +293,7 @@ describe("Jev never shuts up, blocks or responds to the customer", () => {
 
     const jev = "lib/ai/decisao/qualquer.ts";
     expect(importsOfWhoSends(jev, `import * as e from "../../waha/send";`)).toEqual(["../../waha/send"]);
-    expect(importsOfWhoSends(jev, `export { passar } from "../../escalacao/passagem";`)).toHaveLength(1);
+    expect(importsOfWhoSends(jev, `export { passar } from "../../escalation/handoff";`)).toHaveLength(1);
     expect(importsOfWhoSends(jev, `import { x } from "@/lib/waha";`), "o índice da pasta também").toHaveLength(1);
     expect(importsOfWhoSends(jev, `import { medir } from "./cliente";`)).toEqual([]);
     expect(importsOfWhoSends(jev, `import { z } from "zod";`)).toEqual([]);

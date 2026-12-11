@@ -298,7 +298,7 @@ describe("CERCA — whoever writes a bond, role or state of organization invalid
 
   it.each(WRITES_OF_AUTHORIZATION)("%s invalidates short cache", (relativo) => {
     const source = readFileSync(path.join(ROOT, relativo), "utf8");
-    expect(source).toMatch(/@\/lib\/auth\/cache-curto/);
+    expect(source).toMatch(/@\/lib\/auth\/short-lived-cache/);
     expect(source).toMatch(/invalidate(User|Organization|Session)\(/);
   });
 

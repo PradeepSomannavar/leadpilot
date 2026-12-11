@@ -769,7 +769,7 @@ describe("wiring — only the inbound_turn send_message arms", () => {
   });
 
   it("callers that do not go through the send_message of the turn do not arm", () => {
-    for (const f of ["followup-turn", "approved-reply", "aviso-de-escalacao", "meet-delivery"])
+    for (const f of ["followup-turn", "approved-reply", "escalation-notice", "meet-delivery"])
       expect(read(`lib/agent-engine/agent/${f}.ts`), f).not.toContain("lastroComercial");
   });
 

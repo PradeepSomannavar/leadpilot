@@ -568,8 +568,8 @@ SOB FALHA (rota interceptada com 500):
   oferece "Tentar de novo": true
 ```
 
-Evidence: [happy path](passo4-inbox-demandas.png) ·
-[on failure](passo4-inbox-demandas-falha.png).
+Evidence: [happy path](step4-inbox-requests.png) ·
+[on failure](step4-inbox-requests-failure.png).
 
 ### Sabotages — prediction before running
 
@@ -634,8 +634,8 @@ remains unexecuted, and this is declared.
 
 The finding in the previous section became work. **At 1280px the CRM panel does not
 existed on the screen** — neither cut nor partial: absent. See
-[before](inbox-antes-1280.png) and
-[after](inbox-cabe-1280.png), same conversation, same width.
+[before](inbox-before-1280.png) and
+[after](inbox-fits-1280.png), same conversation, same width.
 
 ### The cause was not where it seemed
 
@@ -728,8 +728,8 @@ stop repeating it.
 ```
 
 Versus before: `fora` was 311/225/151/55/0 and `thread` was 707 locked.
-[1280px](inbox-cabe-1280.png) ·
-[1920px, the control that nothing regressed in the square](inbox-cabe-1920.png).
+[1280px](inbox-fits-1280.png) ·
+[1920px, the control that nothing regressed in the square](inbox-fits-1920.png).
 
 ### Two layers of guard, and the declared limitation
 
@@ -915,7 +915,7 @@ CICLO: statusPatch          200
        audit                1         ← demanda.proximo_passo_definido
 ```
 
-Evidence: [after marking](passo4-inbox-proximo-passo.png). Confirmation comes
+Evidence: [after marking](step4-inbox-next-step.png). Confirmation comes
 from the **database**, not an on-screen success message — that is how the known bug
 `organizations` is misleading (PostgREST returns 200 having matched zero rows).
 

@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import vm from "node:vm";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -105,4 +106,44 @@ test("webhook evidence uses the mapped existing output directory", () => {
   const directory = /path\.join\(process\.cwd\(\), "evidence", "([^"]+)"\)/.exec(text)?.[1];
   assert.equal(directory, "webhooks-history-and-ai");
   assert.ok(fs.statSync(path.join(root, "evidence", directory)).isDirectory());
+});
+
+function evidenceGuard(force) {
+  const text = fs.readFileSync(path.join(root, "tests/qa-helpers.ts"), "utf8");
+  const start = text.indexOf("const EVIDENCE_HISTORICA = new Set([");
+  const end = text.indexOf('let suffixCaseConstruido = "";', start);
+  assert.ok(start >= 0 && end > start);
+  const guard = text.slice(start, end).replace(
+    "function storesEvidence(file: string): void {",
+    "function storesEvidence(file) {",
+  );
+  const context = vm.createContext({
+    EVIDENCE: path.join(root, "evidence"),
+    path,
+    fs: { existsSync: () => true },
+    execFileSync: () => "",
+    process: { cwd: () => root, env: force ? { FORCE: "1" } : {} },
+    console: { info() {} },
+  });
+  vm.runInContext(guard, context);
+  return context.storesEvidence;
+}
+
+for (const file of [
+  "wave-0-board-before.png",
+  "wave-0-board-before-full.png",
+  "wave-0-card-before.png",
+  "wave-0-card-title-long-before.png",
+  "wave-0-navigation.png",
+  "wave-2-before-after.png",
+  "wave4-13-before.png",
+]) {
+  test(`historical evidence guard refuses to overwrite ${file}`, () => {
+    assert.ok(fs.statSync(path.join(root, "evidence", file)).isFile());
+    assert.throws(() => evidenceGuard(false)(file), /RECUSADO sobrescrever/);
+  });
+}
+
+test("historical evidence guard preserves the explicit FORCE override", () => {
+  assert.doesNotThrow(() => evidenceGuard(true)("wave-0-board-before.png"));
 });

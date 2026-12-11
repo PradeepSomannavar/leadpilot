@@ -106,7 +106,7 @@ const TRIGGER_EXPECTED: Record<string, { condicao: string | null; efeito: string
       "workflow chamava desde 2026-08-27, e `test:db` sozinho mede um banco VAZIO — constraint " +
       "que só quebra com linha existente passava verde.",
   },
-  "vigia-de-colisao.yml::vigia": {
+  "collision-vigia.yml::vigia": {
     condicao: null,
     efeito:
       "Este job remede os PRs de schema abertos contra a `main` de agora e avisa quem teve o " +
@@ -146,14 +146,14 @@ const TRIGGER_EXPECTED: Record<string, { condicao: string | null; efeito: string
     condicao: null,
     efeito: "Este é o check obrigatório `build-and-size` (`pnpm build` em Node 22).",
   },
-  "mysql-integracao.yml::integracao-mysql": {
+  "mysql-integration.yml::integracao-mysql": {
     condicao: null,
     efeito:
       "Este job roda o dialeto MySQL contra um MySQL 8 de verdade (somente-leitura, catálogo, TLS, " +
       "trava de metadados). É INFORMATIVO — não é check obrigatório. Se não rodar, o suporte a MySQL " +
       "volta a ser provado só por teste com driver simulado, sem nenhum erro visível.",
   },
-  "mysql-integracao.yml::standalone-leva-mysql2": {
+  "mysql-integration.yml::standalone-leva-mysql2": {
     condicao: null,
     efeito:
       "Este job confere que o build `standalone` do app leva o `mysql2`. É INFORMATIVO — não é check " +
@@ -172,7 +172,7 @@ const TRIGGER_EXPECTED: Record<string, { condicao: string | null; efeito: string
       "boas-vindas de robô; sem a de dono, o fork de cada self-hoster herda um bot que fala pela " +
       "gente no repositório dele, prometendo um prazo que ninguém lá concordou em cumprir.",
   },
-  "relogio.yml::tick": {
+  "clock.yml::tick": {
     condicao: "vars.RELOGIO_LIGADO == '1' || github.event_name == 'workflow_dispatch'",
     efeito:
       "Este é o relógio que bate o cron. A condição aqui é um interruptor DELIBERADO " +

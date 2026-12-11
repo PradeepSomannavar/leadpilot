@@ -284,7 +284,7 @@ describe("no identifier no declared destination", () => {
 });
 
 describe("the scan is classy: new frontier site fails", () => {
-  it.each(["app/api/novo/route.ts", "scripts/operacao.ts", "scripts/provas/nova.ts"])(
+  it.each(["app/api/novo/route.ts", "scripts/operacao.ts", "scripts/proofs/nova.ts"])(
     "finds new upload in %s; Test bench is outside the production code",
     (file) => {
       const root = mkdtempSync(join(tmpdir(), "fronteiras-de-producao-"));
@@ -292,7 +292,7 @@ describe("the scan is classy: new frontier site fails", () => {
         for (const dir of [...DIRS_OF_CODE, "tests/proofs"]) mkdirSync(join(root, dir), { recursive: true });
         mkdirSync(join(root, file, ".."), { recursive: true });
         writeFileSync(join(root, file), "armazenamento.upload('chave', bytes);\n");
-        writeFileSync(join(root, "tests/provas/bancada.ts"), "armazenamento.upload('fixture', bytes);\n");
+        writeFileSync(join(root, "tests/proofs/bancada.ts"), "armazenamento.upload('fixture', bytes);\n");
 
 
         expect(pathsWith(/\.upload\(/, root)).toEqual([file]);

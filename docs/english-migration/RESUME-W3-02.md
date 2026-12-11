@@ -4,6 +4,41 @@
 
 ### Latest recovery — supersedes the 16-shard runner instructions below
 
+- New review repairs in seven tests (cache import regex, workflow
+  registry filename keys, escalation notice import, worker failure
+  helper import, proof fixture directories, installation reference names).
+  Job IDs, scopes/conditions, payloads and synthetic basenames preserved.
+  Rerun `final-review-registry-paths.json`: 215 passed/two failed; both
+  exact failures already exist in baseline access-revoked fence.
+- Evidence fixes: seven bare links in HANDOFF-atrito-index.md to six
+  renamed images. `final-evidence-citation-followup.json` passes 79/79.
+  Fixed six historical overwrite protection keys in tests/qa-helpers.ts;
+  no protection logic, FORCE semantics or screenshot bytes changed.
+  Node suites now pass 28/28. Added actual helper-function execution in
+  isolated VM with filesystem stubs (not screenshots): all seven refuse
+  overwrite, FORCE opt-in still works. Historical old-helper snapshot
+  fails six of eight; repaired snapshot passes eight of eight, saved in
+  `final-historical-evidence-regression.json`.
+- Jev synthetic detector had an old relative import target;
+  mapped only ../../escalacao/passagem -> ../../escalation/handoff.
+  Default-timeout isolated rerun of Jev/conflict-marker/knobs/archived
+  board: 19 pass/three fail in `final-isolated-resource-reruns.json`.
+  Jev and conflict-marker pass; remaining three are first-test 15s
+  timeouts plus board DOM fallout (a cancelled render finishes late).
+- Diagnostic rerun of the same knobs/board assertions with invocation-only
+  --testTimeout=60000 passes 8/8, with expensive assertions taking
+  16.3s/18.0s. Raw `final-resource-60s-diagnostic.json` retained separately;
+  do NOT present this as default-15s success or overlay it into standard
+  aggregate. Project timeout and product assertions unchanged.
+- Aggregator overlays latest registry/evidence/default-timeout reruns
+  in addition to prior focused reports. Keep 60s diagnostic separate.
+- Asked the scripts audit agent to terminate any of its unnecessary
+  exhaustive scans; confirmed three findings are already repaired.
+  Agent could not stop it under read-only permissions. Primary verified
+  Python PID 18176 belonged to shell 15480 and stopped only that owned
+  redundant scan. Primary queue jobs were NOT stopped. No further
+  findings confirmed. Do not launch duplicate broad scans.
+
 - Queue lanes completed batches 001–047 with exact expected-file
   coverage (batch 041 additionally matched one .tsx prefix; aggregation
   deduplicates by inventory path). Both lanes stopped gracefully and

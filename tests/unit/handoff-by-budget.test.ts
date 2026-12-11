@@ -337,7 +337,7 @@ const DELEGATION = "await handleJobAfterFailure(pool, job, workerId, err, termin
 
   it("terminal error goes to cancelJob; the rest remains in failJob", () => {
     expect(sourceWorker.length, "guarda de vacuidade: arquivo do worker vazio").toBeGreaterThan(1000);
-    expect(sourceWorker).toContain('import { handleJobAfterFailure } from "./dispor-job-apos-falha";');
+    expect(sourceWorker).toContain('import { handleJobAfterFailure } from "./dispose-job-after-failure";');
     expect(sourceWorker).toContain(DELEGATION);
     expect(
       sourceLayout,

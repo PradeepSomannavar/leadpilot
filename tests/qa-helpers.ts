@@ -140,12 +140,12 @@ export async function cardLocator(
 }
 
 const EVIDENCE_HISTORICA = new Set([
-  "wave-0-board-antes.png",
-  "wave-0-board-antes-full.png",
-  "wave-0-card-antes.png",
-  "wave-0-card-titulo-longo-antes.png",
-  "wave-0-navegacao.png",
-  "wave-2-antes-depois.png",
+  "wave-0-board-before.png",
+  "wave-0-board-before-full.png",
+  "wave-0-card-before.png",
+  "wave-0-card-title-long-before.png",
+  "wave-0-navigation.png",
+  "wave-2-before-after.png",
   "wave4-13-before.png",
 ]);
 

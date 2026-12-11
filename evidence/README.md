@@ -27,7 +27,7 @@ disposable artifact; Historical record is immutable in nature.
 **why**:
 
 ```
-[evidencia] RECUSADO sobrescrever "wave-0-board-antes.png": é evidência HISTÓRICA — o
+[evidencia] RECUSADO sobrescrever "wave-0-board-before.png": é evidência HISTÓRICA — o
 código que produziu aquele estado não existe mais, então este PNG é a única cópia e não
 pode ser regenerado.
 Se você realmente quer perder o "antes", rode com FORCE=1.
