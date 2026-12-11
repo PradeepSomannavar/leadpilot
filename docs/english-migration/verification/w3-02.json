@@ -1113,8 +1113,27 @@
       "tests/unit/support-effects-coverage.test.ts",
       "tests/unit/threshold-of-sentiment-configurable-through-screen.test.ts"
     ],
-    "guardExecution": "pending latest repaired-file results; no assertions weakened. Preserve exact inventory coverage and supersede any earlier failures with explicit reruns",
+    "guardExecution": "12-file rerun: 472 tests, initially 463 passed/9 failed. Repaired two remaining architecture-reference failures; architecture followup 348/348 passed. Combined latest result 465 passed/7 failed; all seven match cached baseline (six executor subprocess cases and one Windows path-separator comparison). No assertions weakened",
     "webhookBrowserScript": "not executed: requires app and seeded test credentials"
+  },
+  "latestUnitCheckpoint": {
+    "queueBatchesCompleted": 47,
+    "queueBatchesPlanned": 88,
+    "observedTestFiles": 2428,
+    "expectedTestFiles": 3705,
+    "observedAssertions": 26373,
+    "passedAssertions": 25818,
+    "failedAssertions": 529,
+    "pendingAssertions": 26,
+    "automaticallyMatchedBaselineFailures": 430,
+    "remainingFiles": 1277,
+    "acceptance": "partial diagnostic only; queues resumed from unfinished batches; remaining failures under review"
+  },
+  "architectureFollowup": {
+    "resellerMirrors": "14 mapped .architecture.json references repaired, preserving fragment IDs",
+    "guardPrefixes": "four mapped architecture-file prefixes repaired without dropping checks",
+    "budgetVoiceLabel": "mapped physical basename turn-voice restored in existing voice node; no nodes/edges changed",
+    "testResult": "348 passed, zero failed, exit 0"
   },
   "readiness": "All 51 move chunks complete. Final verification pending; not a W3-02 acceptance or shipping-readiness claim."
 }

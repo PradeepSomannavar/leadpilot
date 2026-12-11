@@ -4,6 +4,36 @@
 
 ### Latest recovery — supersedes the 16-shard runner instructions below
 
+- Queue lanes completed batches 001–047 with exact expected-file
+  coverage (batch 041 additionally matched one .tsx prefix; aggregation
+  deduplicates by inventory path). Both lanes stopped gracefully and
+  resumed from their next unfinished batches, not from batch 001.
+- ACTIVE newest queue jobs:
+  lane 1 `sh_264e0eed00016Kh2AjJgwXSYlL`,
+  lane 2 `sh_264e0ef1a0016cXBIA5NGJCNQr`.
+  These supersede earlier job IDs. Await notifications; no polling.
+- Latest partial aggregate (not final acceptance): 2,428/3,705 files,
+  26,373 assertions: 25,818 passed, 529 failed, 26 pending.
+  430 failed assertions automatically matched cached baseline; 1,277
+  files remain unobserved. Use latest partial JSON, not earlier counts.
+- Additional 12-guard rerun completed: 463/472 passed initially.
+  Two architecture failures exposed fourteen mapped mirror filenames
+  in reseller-billing.architecture.json, four expected mirror prefixes
+  in the guard, and physical turn-voice basename in budget-cap map.
+  Repaired only physical filenames; all fragment/node IDs preserved.
+  Architecture followup passes 348/348 in
+  `final-architecture-followup.json`. Combined latest 12-file result is
+  465 passed/seven failed; all seven match baseline (executor six,
+  Windows separator comparison one). No new acceptance assertion removed.
+- Aggregator now overlays final-additional-audit-guards.json and
+  final-architecture-followup.json so older reports do not override repairs.
+- Read-only review of new partial failures delegated:
+  general path/workflow/fixture references `ses_d9b1d7e05ffewpCkGAOwGp1pC5`;
+  evidence citation failures `ses_d9b1d7dfdffeCDXJC7cwVGw3r2`.
+  Primary still needs isolated reruns for STACK_TRACE_ERROR/timeouts in
+  knobs-of-version-published-are-applied, without-conflict-marker, and
+  archived-pipeline-board-in-read before classifying them as transient.
+
 - Further audit confirmed and primary repaired 12 guard-test files
   listed in verification JSON `additionalAuditRepairs.guardTestFilesRepaired`.
   Only filenames/import regex literals/executable exception keys changed;

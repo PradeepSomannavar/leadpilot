@@ -40,7 +40,7 @@
     { "id": "legado", "lane": "gasta", "col": 4, "type": "service", "label": "ai-response-worker", "sublabel": "caminho pré-engine (org sem versão publicada) · veto DEPOIS de G1/G4" },
     { "id": "fila", "lane": "gasta", "col": 5, "type": "service", "label": "agent-worker/main.ts", "sublabel": "erro terminal → cancelJob, não failJob (não afoga a Central em job_dead)" },
     { "id": "midia", "lane": "gasta", "col": 6, "type": "service", "label": "media-derive-worker (describeImage + transcrição do degrau 3)", "sublabel": "visão de foto, de cada quadro de vídeo e áudio ouvido pelo modelo da organização, fora do runModelCall · recusa → marcador de mídia não lida" },
-    { "id": "voz", "lane": "gasta", "col": 7, "type": "service", "label": "voz-do-turno (resolverVozDoTurno)", "sublabel": "a nota de voz do agente (ElevenLabs) passa pelo mesmo teto antes de sintetizar · recusa → o turno responde em texto" },
+    { "id": "voz", "lane": "gasta", "col": 7, "type": "service", "label": "turn-voice (resolverVozDoTurno)", "sublabel": "a nota de voz do agente (ElevenLabs) passa pelo mesmo teto antes de sintetizar · recusa → o turno responde em texto" },
     { "id": "previa", "lane": "borda", "col": 7, "type": "api", "label": "POST /api/v1/ai/voz/preview (route.ts)", "sublabel": "a prévia de voz da tela de Provedores passa pelo mesmo teto antes de sintetizar · recusa → 402 budget_exceeded" },
 
     { "id": "budgets", "lane": "dados", "col": 1, "type": "database", "label": "ai_budgets", "sublabel": "enforcement_mode (default off) · enforcement_effective_at · escrita só por service role (0160)" },

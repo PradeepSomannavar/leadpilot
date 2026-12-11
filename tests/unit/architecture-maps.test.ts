@@ -154,7 +154,7 @@ describe("architecture maps — internal coherence", () => {
       const other = read(file);
       expect(other.nodes.some((n) => n.id === targetId), `${id} espelha ${target}, que não existe mais`).toBe(true);
     }
-    for (const map of ["recursos-opcionais", "teto-de-orcamento", "organizacoes-e-acesso", "central-avisos"]) {
+    for (const map of ["optional-features", "budget-cap", "organizations-and-access", "notification-center-notices"]) {
       expect(
         espelhos.some((e) => e.alvo.startsWith(`${map}.architecture.json#`)),
         `nenhuma peça espelha ${map}`,
