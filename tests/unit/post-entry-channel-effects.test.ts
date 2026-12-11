@@ -717,7 +717,7 @@ describe("both channels use the same pitch", () => {
 
   it("the opt-out vocabulary lives in one place", () => {
     const ingestao = readFileSync("lib/channels/post-entry.ts", "utf8");
-    expect(ingestao).toMatch(/from "@\/lib\/opt-out\/deteccao"/);
+    expect(ingestao).toMatch(/from "@\/lib\/opt-out\/detection"/);
     expect(ingestao, "a ingestão voltou a ter regra própria de opt-out").not.toMatch(
       /STOP\|PARAR\|SAIR\|UNSUBSCRIBE/,
     );

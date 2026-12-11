@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-const FILE = path.join(path.dirname(new URL(import.meta.url).pathname), "..", "lib", "admin", "navegacao.ts");
+const FILE = path.join(path.dirname(new URL(import.meta.url).pathname), "..", "lib", "admin", "navigation.ts");
 
 export type AdminMenuItem = { href: string; rotulo: string };
 

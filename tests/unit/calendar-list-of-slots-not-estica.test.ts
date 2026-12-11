@@ -7,7 +7,7 @@ const ROOT = process.cwd();
 
 describe("the list of times scrolls instead of stretching the window", () => {
   const SOURCE = fs.readFileSync(
-    path.join(ROOT, "components", "calendar", "PainelDeMarcacao.tsx"),
+    path.join(ROOT, "components", "calendar", "BookingDashboard.tsx"),
     "utf8",
   );
 

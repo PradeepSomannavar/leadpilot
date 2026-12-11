@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { REPO_ROOT, sourceFiles, relativePath } from "./helpers/scan-code";
 
-const COMPONENT = path.join(REPO_ROOT, "components", "settings", "CabecalhoDaSubTela.tsx");
+const COMPONENT = path.join(REPO_ROOT, "components", "settings", "SubScreenHeader.tsx");
 
 const INDEX = "app/app/settings/page.tsx";
 
@@ -32,7 +32,7 @@ describe("back to the Settings subscreens", () => {
     expect(found.length).toBeGreaterThanOrEqual(20);
     expect(found).toContain(INDEX);
     expect(found).toContain("app/app/settings/tags/page.tsx");
-    expect(fs.existsSync(path.join(REPO_ROOT, "components", "settings", "CabecalhoDaSubTela.tsx"))).toBe(
+    expect(fs.existsSync(path.join(REPO_ROOT, "components", "settings", "SubScreenHeader.tsx"))).toBe(
       true,
     );
   });

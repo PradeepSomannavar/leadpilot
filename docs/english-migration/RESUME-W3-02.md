@@ -2,6 +2,50 @@
 
 ## Active resume — parallel verification restarted
 
+### Latest recovery — supersedes the 16-shard runner instructions below
+
+- Both shard lane wrappers reached the two-hour tool ceiling.
+  Shards 1–4 timed out at thirty minutes; 5–8 have complete JSON:
+  9,996 tests, 9,686 passed, 293 failed, 13 pending. No timeouts accepted.
+  Do NOT launch run-unit-shards.cjs again or merge-unit-shards.cjs.
+- Partial combined report: `final-unit-partial.json`; baseline comparison
+  `final-unit-comparison-partial.json`. 225 failures matched baseline
+  automatically. Two review agents inspected all other needsReview
+  entries: five stale-reference test files plus pre-existing course
+  Windows URL-path errors / title-mapping mismatches.
+- Fixed five test files without relaxing assertions: calendar filename,
+  settings subheader filename, opt-out import regex, paired-verification
+  link regex, extensions catalog filename. Focused run passes 102/102:
+  `final-reviewed-path-repairs.json` and .log. This latest report
+  supersedes those five files' earlier failed shard observations.
+- Fixed course/menu-do-admin.ts physical filename navigation.ts ONLY;
+  Windows URL pathname conversion remains pre-existing, not repaired.
+- Node-only tooling .test.mjs suites were being loaded by Vitest.
+  Added a precise Vitest exclusion for tools/english-migration/*.test.mjs;
+  these suites run separately with node --test, 18/18 pass.
+  No product tests excluded. Targeted lint: zero errors, six existing
+  unused-argument warnings in post-entry-channel-effects.test.ts.
+- New queue plan `final-unit-queue-plan.json` was built from actual
+  Vitest --filesOnly inventory (3,705 product/guard files, two Node-only
+  tooling files handled separately), retaining complete shards 5–8.
+  88 batches, maximum 32 files each; changed test files re-enqueued.
+- ACTIVE: ignored `tools/run-unit-queue.cjs 1` and `2`, shell jobs
+  `sh_2642a4c5b0017prG8xWjxg2Bmq` and
+  `sh_2642a4c5f001vieeI1qHxyZ5B8`.
+  Each batch writes final-unit-queue-NNN.{json,log} and -exit.json.
+  Lanes stop gracefully after ninety minutes; each batch has a
+  fifteen-minute ceiling and stops its lane if incomplete.
+  Await completion notifications; do not poll, duplicate, or discard.
+- The full run is still NOT complete. Future aggregation must retain
+  completed shard files, overlay latest queue/focused rerun observations,
+  exclude only the two independently-run Node suites, and prove exact
+  inventory coverage. Old final-unit-exit.json does not claim success.
+- Investigated timeout root cause: broad batches exceeded runtime
+  budget under Windows startup/import/environment overhead and memory
+  pressure. Recovery narrows/checkpoints work instead of rerunning
+  completed tests or merely increasing timeouts. Earlier finish estimate
+  was too optimistic; no reliable new finish time until coverage closes.
+
 - User resumed and explicitly requested parallel work.
 - Original monolithic unit job was cancelled by server restart, NOT
   passed. Its log/ledger are preserved as

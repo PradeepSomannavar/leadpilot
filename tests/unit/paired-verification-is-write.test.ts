@@ -63,7 +63,7 @@ describe("the paired proof remains written (#489)", () => {
 
   it.each(GUIDES_OF_ACCEPT)("%s points to the law along a path that exists", (guide) => {
     const text = read(guide);
-    const link = text.match(/\]\((\.\.?\/[^)#\s]*prova-em-par\.md)\)/)?.[1];
+    const link = text.match(/\]\((\.\.?\/[^)#\s]*paired-verification\.md)\)/)?.[1];
     expect(link, `${guide}: nenhum link relativo para a lei — a emenda vira folclore`).toBeDefined();
 
     const target = join(ROOT, join(guide, ".."), link!);
