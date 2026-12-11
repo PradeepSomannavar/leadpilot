@@ -6,6 +6,17 @@
 
 - USER PAUSED WORK: save checkpoint and continue later. Start no new
   checks until resumed. Latest pushed prior checkpoint c6ffc85347.
+- Final existing lane 1 completed normally while paused, including
+  retries 089/091/093/095, all with expected/reported file counts equal.
+  BOTH LANES ARE NOW FINISHED; do not relaunch either runner.
+  All 94 non-superseded queue batches have reports (original 88 minus
+  two timed-out superseded batches plus eight smaller retries).
+  NEXT ON RESUME: run merge-unit-queue.cjs WITHOUT --partial to prove
+  complete inventory coverage, then compare-final-unit.cjs WITHOUT
+  --partial and review latest failures. Earlier 32-missing snapshot is
+  stale; no final aggregate has yet been produced after this notification.
+  Completed execution does NOT mean tests all passed. No checks started
+  in response to this notification; user pause remains in effect.
 - While paused, existing comparison job completed normally. Snapshot:
   3,673/3,705 files observed (32 missing), 40,017 assertions:
   39,225 passed, 766 failed, 26 pending. 759 failed assertions match
