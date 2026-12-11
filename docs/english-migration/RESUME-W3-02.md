@@ -27,6 +27,25 @@
   `test-results/english-migration/w3-02/`, not the tracked tools folder.
 - The older sleep checkpoint below is historical. Do NOT reapply any
   chunk or start W3-03 before accepting W3-02.
+- Contributor session-fix rerun completed: exit 0, 112/112 cases pass.
+- Parallel audit completed and four source files repaired:
+  executor install.sh local sources (installed service names preserved),
+  contributor pre-voo.sh checker path, and operations check-map.sh/search.sh
+  catalog.ts plus interface-map.md references. Skill mirrors synchronized.
+  No route, runtime contract or documentation language was translated.
+- Regression checks now pass 18/18. Latest isolated fixture proof saved
+  as `final-shell-reference-regression.json`: old snapshot 4/8 failed,
+  repaired snapshot 8/8 passed. Earlier fixture attempt omitted who-sou.sh;
+  corrected fixture, not product code, before recording this result.
+- Operations search --menu smoke: exit 0, 77 lines saved in
+  `final-operations-menu.log`. check-map --ci now locates repository/files
+  and reports 64 documentation/name discrepancies over 76 entries; this
+  is not an all-green documentation claim. Four edited shell scripts pass
+  bash syntax checks; targeted test ESLint with --no-ignore passes.
+- Machine memory dropped to about 0.8 GB free while tests were active.
+  User requested more workers; explained why increasing beyond two now
+  risks thrashing/OOM. Continue two test workers plus independent audit;
+  reassess memory before raising concurrency, do not claim four workers.
 
 - Prerequisite PR #57 reviewed and merged only into the private fork's
   `feat/english-code`: `cb207580735c481bc522f29a549f524424799e65`.

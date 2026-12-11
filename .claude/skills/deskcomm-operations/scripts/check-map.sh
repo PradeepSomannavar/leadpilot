@@ -32,12 +32,12 @@ for arg in "$@"; do
 done
 
 REPO=""
-if [ -n "${DESKCOMM_REPO:-}" ] && [ -f "$DESKCOMM_REPO/lib/navigation/catalogo.ts" ]; then
+if [ -n "${DESKCOMM_REPO:-}" ] && [ -f "$DESKCOMM_REPO/lib/navigation/catalog.ts" ]; then
   REPO="$DESKCOMM_REPO"
 fi
 if [ -z "$REPO" ]; then
   TOPO="$(git rev-parse --show-toplevel 2>/dev/null || true)"
-  if [ -n "$TOPO" ] && [ -f "$TOPO/lib/navigation/catalogo.ts" ]; then
+  if [ -n "$TOPO" ] && [ -f "$TOPO/lib/navigation/catalog.ts" ]; then
     REPO="$TOPO"
   fi
 fi
@@ -46,8 +46,8 @@ if [ -z "$REPO" ]; then
   exit 2
 fi
 
-CATALOGO="$REPO/lib/navigation/catalogo.ts"
-MAPA="$REPO/.agents/skills/deskcomm-operations/references/mapa-da-interface.md"
+CATALOGO="$REPO/lib/navigation/catalog.ts"
+MAPA="$REPO/.agents/skills/deskcomm-operations/references/interface-map.md"
 
 if [ ! -f "$MAPA" ]; then
   echo "NÃO MEDIDO — mapa da skill não existe ainda: $MAPA"

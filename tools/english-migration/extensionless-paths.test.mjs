@@ -48,3 +48,45 @@ test("session hook invokes an existing contributor identity script", () => {
     assert.ok(fs.statSync(path.join(directory, reference)).isFile(), reference);
   }
 });
+
+test("executor installer reads existing sources and preserves installed service names", () => {
+  const directory = path.join(root, "infra/custom-executor");
+  const text = fs.readFileSync(path.join(directory, "install.sh"), "utf8");
+  const sources = [...text.matchAll(/"\$DIR\/([^"]+)"/g)].map(match => match[1]);
+  assert.ok(sources.length >= 5);
+  for (const source of sources) {
+    assert.ok(fs.statSync(path.join(directory, source)).isFile(), source);
+  }
+  assert.match(text, /install -m 0755 "\$DIR\/slot\.sh" "\$DESTINO\/vaga\.sh"/);
+  assert.match(text, /install -m 0755 "\$DIR\/install\.sh" "\$DESTINO\/instalar\.sh"/);
+  assert.match(text, /ExecStart=\$\{DESTINO\}\/vaga\.sh %i/);
+  assert.match(text, /ExecStart=\$\{DESTINO\}\/instalar\.sh atualizar/);
+});
+
+for (const file of [
+  ".agents/skills/deskcomm-operations/scripts/check-map.sh",
+  ".agents/skills/deskcomm-operations/scripts/search.sh",
+  ".agents/skills/deskcomm-contribute/scripts/pre-voo.sh",
+]) {
+  test(`${file} resolves mapped repository and skill reference files`, () => {
+    const text = fs.readFileSync(path.join(root, file), "utf8");
+    const references = [...text.matchAll(/"\$(?:DESKCOMM_REPO|TOPO|D|REPO|raiz)\/([^"]+)"/g)]
+      .map(match => match[1])
+      .filter(reference => /catalog(?:o)?\.ts$|(?:check|conferir)-mapa?\.sh$|references\/[^/]+\.md$/.test(reference));
+    if (file.endsWith("pre-voo.sh")) {
+      const checker = /conferir="\$raiz\/([^"]+)"/.exec(text);
+      assert.ok(checker);
+      references.push(checker[1]);
+    }
+    assert.ok(references.length > 0);
+    for (const reference of references) {
+      assert.ok(fs.statSync(path.join(root, reference)).isFile(), reference);
+    }
+    if (file.endsWith("search.sh")) {
+      const skillMap = /MAPA="\$SKILL_DIR\/([^"]+)"/.exec(text);
+      assert.ok(skillMap);
+      const skillDirectory = path.dirname(path.dirname(path.join(root, file)));
+      assert.ok(fs.statSync(path.join(skillDirectory, skillMap[1])).isFile());
+    }
+  });
+}

@@ -1047,14 +1047,24 @@
     "mirrors": "synchronized",
     "installedExecutorHookPath": "preserved",
     "regressionProof": "isolated pre-fix snapshot fails 3/3; repaired snapshot passes 3/3",
-    "driverAndReferenceTests": "14 passed, zero failed, including added session-hook identity-script regression",
+    "driverAndReferenceTests": "18 passed, zero failed, including installer/operations shell references. Latest isolated snapshot proof: pre-fix 4 failed/8, post-fix 8 passed/8",
     "targetedLint": "pass with --no-ignore on new migration test",
     "hookShellSyntax": "pass for both repaired dispatchers",
     "affectedShellReruns": {
       "mergeAutoCommit": "pass, 19/19 cases; previously 8 failed",
       "hooksDoNotFlagMain": "54/58 passed; previously 38/58. Four remaining failures match baseline missing-jq cases",
-      "contributor": "111/112 passed before session-hook fix. Baseline passes 112/112; stale ../quem-sou.sh reference found and repaired to ../who-sou.sh, mirrors synchronized, static regression passes. Full contributor rerun pending"
+      "contributor": "pass, 112/112 after session-hook identity-script repair; baseline also passes 112/112"
     }
+  },
+  "parallelAuditRepairs": {
+    "executorInstaller": "mapped repository source filenames repaired; installed vaga.sh/instalar.sh and systemd commands preserved",
+    "contributorPreflight": "operations check-map executable reference repaired",
+    "operationsScripts": "catalog.ts and interface-map.md physical references repaired in check-map.sh and search.sh",
+    "skillMirrors": "synchronized",
+    "shellSyntax": "pass for all four edited shell scripts",
+    "operationsMenuSmoke": "exit 0, 77 output lines",
+    "operationsMapCheck": "repository/catalog/map discovery restored; reports 64 documentation discrepancies among 76 menu entries, not repaired as part of path-only fixes",
+    "executorInstallAndImageBuild": "not executed; requires dedicated Ubuntu/root/Docker"
   },
   "readiness": "All 51 move chunks complete. Final verification pending; not a W3-02 acceptance or shipping-readiness claim."
 }

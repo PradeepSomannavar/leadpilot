@@ -70,19 +70,19 @@ fi
 
 # ---- find the repository ----
 REPO=""
-if [ -n "${DESKCOMM_REPO:-}" ] && [ -f "$DESKCOMM_REPO/lib/navigation/catalogo.ts" ]; then
+if [ -n "${DESKCOMM_REPO:-}" ] && [ -f "$DESKCOMM_REPO/lib/navigation/catalog.ts" ]; then
   REPO="$DESKCOMM_REPO"
 fi
 if [ -z "$REPO" ]; then
   TOPO="$(git rev-parse --show-toplevel 2>/dev/null || true)"
-  if [ -n "$TOPO" ] && [ -f "$TOPO/lib/navigation/catalogo.ts" ]; then
+  if [ -n "$TOPO" ] && [ -f "$TOPO/lib/navigation/catalog.ts" ]; then
     REPO="$TOPO"
   fi
 fi
 if [ -z "$REPO" ]; then
   D="$PWD"
   while [ -n "$D" ] && [ "$D" != "/" ] && [ "$D" != "." ]; do
-    if [ -f "$D/lib/navigation/catalogo.ts" ]; then
+    if [ -f "$D/lib/navigation/catalog.ts" ]; then
       REPO="$D"
       break
     fi
@@ -101,7 +101,7 @@ if [ -z "$REPO" ]; then
   exit 2
 fi
 
-CATALOGO="$REPO/lib/navigation/catalogo.ts"
+CATALOGO="$REPO/lib/navigation/catalog.ts"
 CHANGELOG="$REPO/CHANGELOG.md"
 
 # ---- base list: Group | Screen | href | who sees | description ----
@@ -278,7 +278,7 @@ fi
 echo ""
 echo "== O que a skill já documenta =="
 SKILL_DIR="$(dirname "$0")/.."
-MAPA="$SKILL_DIR/references/mapa-da-interface.md"
+MAPA="$SKILL_DIR/references/interface-map.md"
 FUNC_DIR="$SKILL_DIR/references/features"
 filtra() {
   # reads from standard input, requires all words (logical AND, with or without accent)

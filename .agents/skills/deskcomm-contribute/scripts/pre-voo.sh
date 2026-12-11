@@ -224,7 +224,7 @@ fi
 # only: the author decides whether the map needs updating, not this script.
 mapa_tocado="$(echo "$diff_nomes" | grep -c '^lib/navigation/catalogo\.ts$' || true)"
 if [ -n "$frag" ] || [ "$mapa_tocado" -gt 0 ]; then
-  conferir="$raiz/.agents/skills/deskcomm-operations/scripts/conferir-mapa.sh"
+  conferir="$raiz/.agents/skills/deskcomm-operations/scripts/check-map.sh"
   if [ -x "$conferir" ] || [ -f "$conferir" ]; then
     mapa_faltas="$(bash "$conferir" 2>/dev/null | grep '^⚠' || true)"
     if [ -n "$mapa_faltas" ]; then

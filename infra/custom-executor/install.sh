@@ -101,9 +101,9 @@ construir_imagem
 
 echo "==> serviços"
 install -d "$DESTINO"
-install -m 0755 "$DIR/vaga.sh" "$DESTINO/vaga.sh"
-install -m 0755 "$DIR/instalar.sh" "$DESTINO/instalar.sh"
-cp "$DIR/Dockerfile" "$DIR/entrypoint.sh" "$DIR/so-o-que-e-nosso.sh" "$DESTINO/"
+install -m 0755 "$DIR/slot.sh" "$DESTINO/vaga.sh"
+install -m 0755 "$DIR/install.sh" "$DESTINO/instalar.sh"
+cp "$DIR/Dockerfile" "$DIR/entrypoint.sh" "$DIR/only-the-that-and-our.sh" "$DESTINO/"
 
 cat > /etc/systemd/system/deskcomm-vaga@.service <<EOF
 [Unit]
