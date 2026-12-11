@@ -4,6 +4,19 @@
 
 ### Latest recovery — supersedes the 16-shard runner instructions below
 
+- Lane 2 (`sh_265132f5b001Kmj3nLGYecOTi3`) finished all 47
+  non-superseded batches, including retries 090/092/094/096, complete
+  expected-file observations. Failures are recorded, not ignored.
+- Lane 1 latest observed state: 45 batches complete; retry 093 running,
+  095 not started. Await its completion notification, do not duplicate.
+- Latest aggregate plus baseline comparison command is active as shell
+  `sh_2653fbcab001gHSg6AwB8yaTks` (moved to background after 180s).
+  Do NOT launch another comparer or read repeatedly while waiting.
+  Basename/full-path title normalization traverses a large mapped
+  baseline; it may be slow. Preserve output and optimize matching only
+  after this run exits, if needed. No final acceptance until coverage
+  and all latest repaired-file overlays are confirmed.
+
 - Newest active queue jobs (supersede all IDs below):
   lane 1 `sh_265132f5700127khKhtgFa57an`,
   lane 2 `sh_265132f5b001Kmj3nLGYecOTi3`.

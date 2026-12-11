@@ -1153,7 +1153,7 @@
     "assertions": {"total":31735,"passed":31155,"failed":554,"pending":26},
     "timedOutBatches": [64,65],
     "retryPolicy": "raw timeout evidence retained; batches 64/65 explicitly superseded by eight eight-file retries 89-96; no inventory files omitted",
-    "queueState": "two lanes active on unfinished batches 66 onward; no completed batches relaunched",
+    "queueState": "lane 2 completed all 47 active batches including its timeout retries; lane 1 has 45 completed batches, retry 93 running and 95 not started at latest checkpoint. Completed work retained; aggregation/baseline comparison running separately",
     "projectionEvidenceReads": "three mapped JSON filename references repaired",
     "projectionLayoutRerun": "24 passed, one default-timeout layout failure; complete JSON retained",
     "layout60sDiagnostic": "interrupted by user without complete report, not passed"
