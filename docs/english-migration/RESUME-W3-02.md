@@ -1,8 +1,25 @@
-# W3-02 checkpoint - chunks 001-014 verified
+# W3-02 checkpoint - all 51 moves accepted, final verification pending
 
 ## Active resume — parallel verification restarted
 
 ### Latest recovery — supersedes the 16-shard runner instructions below
+
+- Latest server restart interrupted queue batches 001/002 before either
+  produced JSON. Confirmed no migration Vitest runner survived. Retained
+  their raw logs/ledgers as `final-unit-queue-00{1,2}-interrupted-server-restart*`;
+  no completed result was discarded. Completed shards 5–8 and the
+  102/102 focused rerun remain retained. The queue reuses completed shard
+  files except the five modified tests, explicitly re-enqueued for coverage.
+- Reviewed path/runner fixes committed and pushed as `56fa1b108d`.
+- Queue lanes resumed from unfinished work only:
+  `sh_26485b3f0001bNqxxfcaspZDiD` (lane 1) and
+  `sh_26485b3f4001Iczt47B1Qwc5Yo` (lane 2).
+  Await notifications, do not duplicate or poll.
+- Use ignored `tools/merge-unit-queue.cjs` for final aggregation, or
+  `--partial` only when a partial diagnostic is needed. It checks exact
+  inventory coverage, overlays latest queue/focused observations onto
+  complete retained shards, and refuses incomplete final acceptance.
+  Then run `tools/compare-final-unit.cjs` for baseline reconciliation.
 
 - Both shard lane wrappers reached the two-hour tool ceiling.
   Shards 1–4 timed out at thirty minutes; 5–8 have complete JSON:
