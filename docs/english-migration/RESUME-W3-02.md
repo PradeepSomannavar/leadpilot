@@ -6,6 +6,20 @@
 
 - USER PAUSED WORK: save checkpoint and continue later. Start no new
   checks until resumed. Latest pushed prior checkpoint c6ffc85347.
+- While paused, existing comparison job completed normally. Snapshot:
+  3,673/3,705 files observed (32 missing), 40,017 assertions:
+  39,225 passed, 766 failed, 26 pending. 759 failed assertions match
+  cached baseline; seven require review. This is partial, NOT accepted.
+  Snapshot unfinished batch list 089/091/093/095 may be stale relative
+  to continuing lane 1; inspect its final ledger on resume before retrying.
+- Seven review entries: course/lessons.test.ts (one unmatched title with
+  known Windows URL-path error), knobs (one timeout), archived board
+  (two timeout/DOM fallout), layout suspension (one timeout),
+  tag-bulk-shows-existing.test.tsx (one timeout), and
+  stop-reason-has-phrase.test.ts:238 (fixture path assertion mismatch).
+  Inspect exact last mismatch and map before editing; do not weaken it.
+  Results saved as final-unit-comparison-partial.{json,log} and partial
+  coverage JSON locally. No new checks started while paused.
 - On resume inspect completion notifications/ledgers for existing lane 1
   `sh_265132f5700127khKhtgFa57an` and aggregation/comparison
   `sh_2653fbcab001gHSg6AwB8yaTks` before launching anything.
