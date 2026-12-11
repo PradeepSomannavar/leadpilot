@@ -1,5 +1,33 @@
 # W3-02 checkpoint - chunks 001-014 verified
 
+## Active resume — parallel verification restarted
+
+- User resumed and explicitly requested parallel work.
+- Original monolithic unit job was cancelled by server restart, NOT
+  passed. Its log/ledger are preserved as
+  `final-unit-interrupted-server-restart*`; current `final-unit-exit.json`
+  explicitly records interruption until a complete shard merge exists.
+- Unit verification restarted in 16 resumable shards, two parallel lanes,
+  one worker each (about 2.4 GB RAM free at launch; avoid higher concurrency).
+  Runners: ignored `tools/run-unit-shards.cjs 1` and `2`.
+  Shell jobs: `sh_263b731e900148TX1ZqW9fO7Yg` and
+  `sh_263b731ef001Q5ncmMahpiEJPQ`. Await completion notifications,
+  not polling. Each shard saves JSON, progress log and exact exit.
+- On completion, run ignored `tools/merge-unit-shards.cjs`, then
+  `tools/compare-final-unit.cjs`. Merge rejects missing/interrupted
+  reports and duplicate test-file observations. No gate passes yet.
+- Contributor session-fix rerun runs independently via ignored
+  `tools/rerun-session-contributor.cjs`, shell job
+  `sh_263b731ef002QpoOFAQZvWpdNo`; output
+  `final-contributor-session-fixed*`. Await notification.
+- Read-only shell/extensionless/Docker reference audit delegated to
+  explore session `ses_d9c49c121ffeO9tIQIMgV7Soa5`; do not duplicate
+  its audit scope. Primary handles test-result reconciliation.
+- All paths above beginning `tools/` or `final-` refer to local ignored
+  `test-results/english-migration/w3-02/`, not the tracked tools folder.
+- The older sleep checkpoint below is historical. Do NOT reapply any
+  chunk or start W3-03 before accepting W3-02.
+
 - Prerequisite PR #57 reviewed and merged only into the private fork's
   `feat/english-code`: `cb207580735c481bc522f29a549f524424799e65`.
 - Active branch: `en/W3-02-paths`, started from that exact merged target.

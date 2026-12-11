@@ -1035,7 +1035,7 @@
   "finalGates": {
     "typecheck": "pass, exit 0",
     "lint": "pass, exit 0 with invocation-only --ignore-pattern test-results/**; initial unfiltered run had 159 errors exclusively in ignored local migration helpers, zero outside those artifacts",
-    "unit": "running, full suite with two workers and saved JSON results",
+    "unit": "original monolithic run interrupted by server restart, not passed. Restarted as 16 resumable Vitest shards in two parallel lanes, one worker each, separate logs/JSON/exit ledgers; complete shard merge and baseline reconciliation pending",
     "build": "standard Turbopack build failed on existing external node_modules junction",
     "webpack": "pass, exit 0 via next build --webpack; standard Turbopack build remains blocked by the external node_modules junction",
     "shell": "standard fail-fast run exit 1 on two update-guard permission-600 assertions, reproduced identically on baseline. Remaining 61 commands: 43 passed, 17 failed, one timed out. Baseline comparison completed 18/18: contributor and merge tests pass on baseline; other 16 also fail or time out there. Merge regression repaired and rerun passes; hook failures now match the four baseline missing-jq cases. Contributor session identity reference repaired after baseline comparison; full contributor rerun still required",
