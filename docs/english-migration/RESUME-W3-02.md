@@ -38,6 +38,13 @@
 - Refreshed project lint COMPLETED exit 0 after latest repairs, evidence
   `final-lintTracked.log` and `final-lintTracked-exit.json`. Typecheck
   refresh still awaits notification; do not infer completion.
+- Refreshed typecheck also COMPLETED exit 0:
+  `final-typecheck-refreshed.log` and `final-typecheck-refreshed-exit.json`.
+  Both latest typecheck and project lint pass. Final unit default gate
+  still red (761 baseline + four timeout/render failures), standard
+  Turbopack build environment-blocked, DB/E2E not run. W3-02 remains
+  unaccepted; next decide how to obtain normal-timeout verification in
+  a suitable environment without relaxing tests or masking exceptions.
 - NEXT: collect these checks, record final matching/manual exception
   evidence, review diff, and determine W3-02 handoff with honest FAIL/
   environment limitations. Do not merge/start W3-03 or announce ready
