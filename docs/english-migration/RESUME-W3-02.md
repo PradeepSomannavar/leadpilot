@@ -4,6 +4,38 @@
 
 ### Latest recovery — supersedes the 16-shard runner instructions below
 
+- USER RESUMED after pause. Both lanes already finished; no batches
+  repeated. Final merge proves 3,705/3,705 inventory files observed,
+  zero missing files/unfinished batches. After latest standard overrides:
+  40,311 assertions = 39,520 passed/765 failed/26 pending.
+- Fixed last confirmed fixture path in stop-reason-has-phrase.test.ts:
+  expected failing/acao.ts -> failing/action.ts. Five-file standard rerun
+  `final-last-review-default.json` has 19 pass/four fail; tag test now
+  passes as well. Four failures remain in knobs, board (two), layout.
+  All are the known 15s crossing / late-render DOM fallout.
+- Diagnostic of those three files, no assertion edits, invocation-only
+  --testTimeout=60000: 11/11 pass in
+  `final-last-review-60s-diagnostic.json`. Standard gate is still FAIL;
+  do not overlay diagnostic or change repository timeout to hide it.
+- First final comparison (before last two overrides) matched 760/767
+  failures, seven review entries. Course optional-features.json was
+  manually proven to be original recursos-opcionais.json baseline failure.
+  The 101->102 course assertion count is the explicit added mapping
+  completeness test at course/lessons.test.ts:67, not a dropped assertion.
+- Latest final comparison is active:
+  `sh_268d972ea001qIMbQ4IQg2cZx0`; previous comparer ended normally.
+  Matching now skips title normalization for passed-only files (same
+  semantics, avoids processing 40k unrelated titles). Await notification.
+- Refreshed typecheck active `sh_268d923fe001d5ykhsogGtPgnm`,
+  output final-typecheck-refreshed.log and -exit.json.
+- Refreshed project lint active `sh_268d92401001JHOQ6TbHfENYbg`;
+  local-artifact exclusion only, no repository rule changes.
+- NEXT: collect these checks, record final matching/manual exception
+  evidence, review diff, and determine W3-02 handoff with honest FAIL/
+  environment limitations. Do not merge/start W3-03 or announce ready
+  while required gate remains red. Standard build Turbopack environment
+  blocker, baseline shell failures, DB/E2E gaps remain documented.
+
 - USER PAUSED WORK: save checkpoint and continue later. Start no new
   checks until resumed. Latest pushed prior checkpoint c6ffc85347.
 - Final existing lane 1 completed normally while paused, including

@@ -235,7 +235,7 @@ describe("ratchet tooth: the fixture tests both sides", () => {
       "outro_motivo_sem_frase",
     ]);
     for (const incident of missing) {
-      expect(incident.arquivo).toBe(`${ROOT_OF_FIXTURES}/failing/acao.ts`);
+      expect(incident.arquivo).toBe(`${ROOT_OF_FIXTURES}/failing/action.ts`);
       expect(incident.linha, "a linha do motivo tem de apontar para o arquivo da fixture").toBeGreaterThan(
         0,
       );
