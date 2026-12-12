@@ -4,6 +4,45 @@
 
 ### Latest recovery — supersedes the 16-shard runner instructions below
 
+- Focused EXACT original W3-01 DB reproduction COMPLETE:
+  cb207580735c481bc522f29a549f524424799e65, original SQL/helper/config,
+  Docker PG17, only 53 failing files. 110 FAIL / 363 PASS / zero skipped
+  of 473; all 53 per-file assertion/failure counts match fourth Linux.
+  105 first-line messages exact after physical path mapping; other five
+  match after reporter error-class and generated UUID normalization.
+  No missing collection, unmatched current or extra baseline failure.
+  Calendar duplicate titles matched as multiset by missing export name.
+  Evidence baseline-db-followup/REPORT.md, assertion-comparison.json,
+  baseline-results.json, baseline-run.log, mapping.json.
+- Original diagnostic worktree preserved and tracked-clean at
+  C:/Users/Asus/AppData/Local/Temp/opencode/w3-db-original-ty6f6q.
+  Baseline blob exactly 30350ed14dd10ee455e7f18436c9acab42bacd8c.
+  Install/update + three 204-rule isolation checks PASS; owned container
+  removed by original harness. Remaining disk about 6.65 GiB.
+  Limits: local Windows Node24/Git Bash, Linux Docker PG17, shared deps;
+  no fresh Linux baseline CI, no PG15 baseline rerun or full suite repeat.
+- All 110 observed PG17 failures now experimentally inherited for this
+  cohort. This does NOT turn failing gates green or grant acceptance.
+  Before serial W3-03, user decision needed on bringing inherited test
+  reconciliation forward as a separate scoped checkpoint. No silent
+  acceptance/merge, assertion weakening or budget increase.
+
+- FOURTH Linux run 48967197464 completed FAILURE. Both PG15/PG17:
+  617 files PASS / 53 FAIL out of 670; assertions 5337 PASS / 110 FAIL /
+  one expected failure / one skipped out of 5449.
+  Four repaired RBAC/visibility failures gone. Calendar now collected
+  ten baseline-reproduced failures; no other new failure summaries.
+  Structural still 11 failures, product part5 68 failures; other five
+  product parts cancelled at unchanged inherited job budgets.
+  Fourth raw summary/failed log retained locally.
+- To close actual baseline evidence, delegated focused reproduction
+  of ONLY the 53 failing DB files in NEW disposable detached original
+  cb207580 worktree; agent ses_d95eb5381ffe382Tnde0rX3DAC active.
+  No full DB/unit rerun, no active/root tracked source changes allowed.
+  Uses original baseline SQL/harness/config and pinned release variable,
+  local existing tag refs. Do not duplicate this run. Await report.
+- W3-02 remains unaccepted. All required aggregate gates remain red.
+
 - Calendar baseline-source diagnostic COMPLETE: two PASS/ten FAIL,
   zero pending; ten first-line errors exactly match current calendar.
   Original W3-01 test/types used, relocating only physical input path,
