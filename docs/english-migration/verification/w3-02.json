@@ -1200,5 +1200,18 @@
     "focusedValidation": "Git Bash exposed explicitly on PATH: two files, 10 passed, zero failed/skipped; targeted lint zero errors",
     "status": "draft remains unaccepted; next push will synchronize and retrigger existing CI, no claim all environment failures resolved"
   },
+  "privateCICompatibility": {
+    "authorization": "user explicitly approved a separate minimal CI compatibility fix after second Linux run",
+    "scope": "infrastructure; no CRM behavior, gate assertions, job/test budgets, upstream branches, or releases changed",
+    "secondLinuxRun": 48951088107,
+    "secondRunResult": "failure; Linux lint and full shell job pass again. Operations/evidence path failures eliminated. 77 visible FAIL summaries match baseline assertions; two additional summaries are pre-existing empty suites confirmed against original source. Cancelled unit shards not claimed as complete",
+    "previewAccess": "verify-parte grants contents:read and pull-requests:read only; failed PR-files API explicitly warns not measured instead of silently terminating advisory step",
+    "releaseConfiguration": "CI_KIT_RELEASE_REPOSITORY repository Actions variable configured to melgarafael/DeskcommCRM; passed to CLI as CONFERENCIA_KIT_REPO, owner/repository validation and explicit-source failure closed",
+    "tagSource": "same explicitly configured repository for release discovery and historical tag fetches; unset setting preserves previous discovery",
+    "tests": "37/37 Node tool checks; 33/33 existing workflow guards; shell syntax pass and targeted ESLint pass",
+    "regressionProof": "nine new tests: old snapshot eight failures, repaired snapshot all nine pass",
+    "configurationSurface": "docs/english-migration/PRIVATE-CI.md and repository Settings / Secrets and variables / Actions / Variables",
+    "remaining": "Linux CI rerun required; baseline structural failures and unit job budget overruns intentionally not bypassed"
+  },
   "readiness": "All 51 move chunks complete. Final verification pending; not a W3-02 acceptance or shipping-readiness claim."
 }

@@ -182,6 +182,10 @@ jobs:
   # ~8 e ~7, os dois abaixo do orçamento de 12. Teste novo de kit cai na parte
   # 7 sozinho; se ela crescer, quem denuncia é o orçamento, por parte.
   verify-parte:
+    permissions:
+      contents: read
+      # The preview check reads changed PR files in this private repository.
+      pull-requests: read
     # Guarda de travamento. O DETECTOR de crescimento é o passo `Orçamento de
     # tempo` no fim de cada parte; a medição que justifica o número está em
     # `TETOS`, em tests/unit/preambulo-do-ci-nao-come-o-relogio.test.ts.
@@ -236,7 +240,10 @@ jobs:
             echo "::warning::não consegui comparar a base da prévia com a ${GITHUB_BASE_REF:-main} — NÃO MEDIDO"; exit 0; }
           atraso=$(printf '%s' "$comp" | jq -r '.ahead_by // 0')
           printf '%s' "$comp" | jq -r '.files[]?.filename' | sort -u > /tmp/main-andou.txt
-          gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR}/files" --jq '.[].filename' 2>/dev/null | sort -u > /tmp/pr-toca.txt
+          if ! gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR}/files" --jq '.[].filename' 2>/dev/null | sort -u > /tmp/pr-toca.txt; then
+            echo "::warning::não consegui ler os arquivos do PR — comparação da prévia NÃO MEDIDA"
+            exit 0
+          fi
           cruzamento=$(comm -12 /tmp/main-andou.txt /tmp/pr-toca.txt)
           n=$(printf '%s' "$cruzamento" | grep -c . || true)
           {
@@ -725,6 +732,8 @@ jobs:
         # consultas/hora por IP — o executor próprio é um IP só.
         env:
           GH_TOKEN: ${{ github.token }}
+          # Optional CI-only source for a private copy with no GitHub fork parent.
+          CONFERENCIA_KIT_REPO: ${{ vars.CI_KIT_RELEASE_REPOSITORY }}
         run: pnpm test:db
 
       # O `update.sh` do cliente roda sobre um banco COM DADOS, e nenhum gate

@@ -4,6 +4,38 @@
 
 ### Latest recovery — supersedes the 16-shard runner instructions below
 
+- SECOND Linux CI run 48951088107 finished FAILURE. Operations/evidence
+  repaired guards no longer fail; shell job and Linux lint pass again.
+  Structural remaining 11 failures match existing W3-01 baseline.
+  One product shard finished: 66 failed assertions; other four product
+  shards hit existing job ceilings. Across visible FAIL summaries:
+  77 exact cached baseline matches + two existing empty suites, confirmed
+  against original source. No complete Linux product-suite pass.
+  Raw second-run failed log/summary retained locally.
+- User then explicitly authorized separate minimal PRIVATE-CI
+  compatibility work. This is infrastructure, not path-only behavior:
+  verify-parte contents:read + pull-requests:read, no write scopes.
+  Advisory PR-file API failure emits NOT MEASURED warning; all actual
+  required verification/aggregate steps unchanged.
+- check-kit-isolamento.sh supports explicit CLI source
+  CONFERENCIA_KIT_REPO, validated owner/repository; release discovery
+  and historical tag fetch use same source, no fallback if explicit
+  source fails. Unset variable preserves original discovery.
+  Configured repository Actions variable CI_KIT_RELEASE_REPOSITORY to
+  melgarafael/DeskcommCRM (read-only original product release source).
+  No release/main/upstream changes made; no application .env added.
+- Docs/configuration/checklist: docs/english-migration/PRIVATE-CI.md.
+  CI connects PR/settings -> verification -> visible PR/Actions checks;
+  configuration exposed in repository Variables; failures stay visible;
+  owner reviews rerun, no automated merge/publication/new app surface.
+- Tests: Node tools 37/37; existing workflows/preview/trigger guards
+  33/33; Bash syntax and targeted ESLint pass. Regression fixture:
+  original helper/workflow eight failures out of nine new tests,
+  repaired helper/workflow nine of nine pass. Synthetic gh only,
+  no credentials/network/database used by regression tests.
+- Compatibility changes must be a separate commit. Next push triggers
+  third Linux run; keep draft and report baseline/budget failures honestly.
+
 - FIRST LINUX CI FINISHED, FAILURE: run 48949253241, head 4a0a8e7b61.
   Raw failed log linux-ci-failed.log; structured linux-ci-summary.json.
   Linux lint PASS. Full canonical self-host shell job (part 8) PASS.

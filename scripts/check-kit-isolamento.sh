@@ -70,7 +70,26 @@ KIT="$ROOT/hostgator-setup-kit"
 
 release="${CONFERENCIA_KIT_RELEASE:-}"
 origem_das_tags="origin"
-if [ -z "$release" ] && [ -n "${GH_TOKEN:-}" ] && command -v gh >/dev/null 2>&1; then
+repo_release="${CONFERENCIA_KIT_REPO:-}"
+if [ -n "$repo_release" ]; then
+  if ! [[ "$repo_release" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*$ ]]; then
+    echo "FATAL: CONFERENCIA_KIT_REPO deve ser owner/repository, sem URL ou argumentos." >&2
+    exit 1
+  fi
+  origem_das_tags="https://github.com/$repo_release.git"
+  if [ -z "$release" ]; then
+    command -v gh >/dev/null 2>&1 || {
+      echo "FATAL: gh é necessário para consultar CONFERENCIA_KIT_REPO." >&2
+      exit 1
+    }
+    release="$(gh release view -R "$repo_release" --json tagName -q .tagName 2>/dev/null || true)"
+    [ -n "$release" ] || {
+      echo "FATAL: não consegui ler a release de CONFERENCIA_KIT_REPO=$repo_release; nenhuma origem alternativa foi usada." >&2
+      exit 1
+    }
+  fi
+fi
+if [ -z "$repo_release" ] && [ -z "$release" ] && [ -n "${GH_TOKEN:-}" ] && command -v gh >/dev/null 2>&1; then
   release="$(cd "$ROOT" && gh release view --json tagName -q .tagName 2>/dev/null || true)"
   if [ -z "$release" ]; then
     pai="$(cd "$ROOT" && gh repo view --json parent -q '.parent | select(. != null) | .owner.login + "/" + .name' 2>/dev/null || true)"
