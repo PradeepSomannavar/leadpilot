@@ -1169,7 +1169,7 @@
     "lastDefaultRerun": "five files, 19 passed/4 failed. Fixture-path and tag tests now pass. Remaining failures: knobs scan, first archived-board render plus late-render DOM fallout, first layout import",
     "diagnosticTimeoutRun": "same three remaining files pass all 11 assertions with invocation-only --testTimeout=60000; default timeout unchanged and standard gate remains FAIL",
     "courseManualBaselineMatch": "optional-features.json title maps from recursos-opcionais.json; exact original assertion failed in W3-01 baseline. One added course-map coverage test explains 101 to 102 assertions; original module files/IDs retained",
-    "latestBaselineComparison": "running against latest aggregate; previous pre-final-override comparison matched 760 failures automatically plus one manually proven course title",
+    "latestBaselineComparison": "complete, exit 0: 760 automatically matched baseline failures, one manually proven renamed course title baseline failure, four default-timeout/render failures. Zero missing baseline files; one explicit added course-map completeness assertion",
     "refreshedTypecheck": "running",
     "refreshedProjectLint": "running, invocation-only exclusion of ignored local test-results helpers",
     "readiness": "NOT READY: normal unit gate has failures, refreshed checks pending, DB/E2E not run. No acceptance/merge/release claim"

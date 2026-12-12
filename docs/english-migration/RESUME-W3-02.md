@@ -26,6 +26,11 @@
   `sh_268d972ea001qIMbQ4IQg2cZx0`; previous comparer ended normally.
   Matching now skips title normalization for passed-only files (same
   semantics, avoids processing 40k unrelated titles). Await notification.
+- Latest comparison COMPLETED, exit 0: 760 automatic baseline matches,
+  one manually proven course-title match, four default-timeout/render
+  failures. Zero missing baseline files; only assertion-count change is
+  explicit course map completeness assertion (101 -> 102).
+  Comparison exit 0 means report generation succeeded, NOT test success.
 - Refreshed typecheck active `sh_268d923fe001d5ykhsogGtPgnm`,
   output final-typecheck-refreshed.log and -exit.json.
 - Refreshed project lint active `sh_268d92401001JHOQ6TbHfENYbg`;
