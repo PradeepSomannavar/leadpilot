@@ -147,3 +147,27 @@ for (const file of [
 test("historical evidence guard preserves the explicit FORCE override", () => {
   assert.doesNotThrow(() => evidenceGuard(true)("wave-0-board-before.png"));
 });
+
+test("RBAC invariant readers resolve all mapped SQL fixture sources", () => {
+  const directory = path.join(root, "tests/invariants");
+  const rbac = fs.readFileSync(path.join(directory, "rbac-unique-evaluation.test.ts"), "utf8");
+  const fixture = /new URL\("(\.\/[^"]+\.sql)", import\.meta\.url\)/.exec(rbac)?.[1];
+  const counts = /new URL\(`(\.\/[^`]+\.sql)`, import\.meta\.url\)/.exec(rbac)?.[1];
+  assert.ok(fixture && counts);
+  for (const file of [fixture, ...["role", "context"].map(target => counts.replace("${target}", target))]) {
+    assert.ok(fs.statSync(path.join(directory, file)).isFile(), file);
+  }
+  const visibility = fs.readFileSync(path.join(directory, "visibility-unique-role.test.ts"), "utf8");
+  const source = /new URL\("(\.\/[^"]+\.sql)", import\.meta\.url\)/.exec(visibility)?.[1];
+  assert.ok(source);
+  assert.ok(fs.statSync(path.join(directory, source)).isFile());
+  assert.match(rbac, /"passed" : 37, "all_passed" : true/);
+  assert.match(visibility, /expect\(result\.checks\)\.toBe\(116\)/);
+});
+
+test("calendar invariant reads the mapped type source", () => {
+  const source = fs.readFileSync(path.join(root, "tests/invariants/calendar-vocabulary.test.ts"), "utf8");
+  const file = /const TYPES = join\(process\.cwd\(\), "lib", "calendar", "([^"]+)"\)/.exec(source)?.[1];
+  assert.equal(file, "types.ts");
+  assert.ok(fs.statSync(path.join(root, "lib/calendar", file)).isFile());
+});

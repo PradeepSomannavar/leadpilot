@@ -4,6 +4,40 @@
 
 ### Latest recovery — supersedes the 16-shard runner instructions below
 
+- THIRD Linux run 48962814370 finished FAILURE. Compatibility fix
+  VERIFIED: preview metadata, Linux typecheck, channel audit, role audit,
+  migration collision check all PASS. Linux lint and full self-host
+  shell job PASS. Release discovery no longer blocks either DB major.
+- Both PG15/17 now execute DB suites: 670 files, 615 passed/55 failed;
+  5,437 assertions, 104 failed, one skipped/one expected failure.
+  These remaining DB failures are NOT all classified as baseline.
+  Raw third summary/log/evidence retained, DB failure summary list
+  linux-db-failures-pg17.json. Avoid dumping expected SQL negative
+  controls/errors: actual FAIL summaries are what need review.
+- Fixed three invariant readers with five missing physical targets:
+  rbac-unique-evaluation SQL fixtures (base + role/context),
+  visibility-unique-role.sql, lib/calendar/types.ts.
+  SQL files untouched; RBAC37/visibility116 assertions preserved.
+- Node driver/reference/private-CI regression tests pass 39/39;
+  targeted edited invariant lint passes. Added actual reader-target
+  existence checks without reducing test scope.
+- Docker engine is now available locally (linux). Focused real DB
+  followup for the three repaired invariant files is ACTIVE:
+  shell sh_269eb2744001RZEwfZoqutArML, ignored runner
+  tools/run-db-path-followup.cjs, db-path-followup.{log,json} and
+  db-path-followup-exit.json. Explicit original read-only release source.
+  Await completion, don't duplicate or infer from partial logs.
+- Invariant audit found reguas-de-data.ts has four stale symbol-pointer
+  names, not filename issues: midiaDerivavelPendente/pendingDerivableMedia,
+  falasDoSnapshot/snapshotUtterances, estaPresente/isPresent,
+  acaoDaAgenda/scheduleAction. Preserve as follow-up naming-map debt,
+  not an ad hoc W3-02 behavior/rule change.
+- Baseline SQL raw hashes differ (30350ed... vs c521938...); do NOT
+  claim byte-identical schema file. Diff contains mapped comments/
+  COMMENT ON metadata references. Read-only agent
+  ses_d9615f8daffeiNYtF9T9mCNZB7 independently auditing whole diff
+  for any executable SQL/RLS/function logic changes. Await report.
+
 - SECOND Linux CI run 48951088107 finished FAILURE. Operations/evidence
   repaired guards no longer fail; shell job and Linux lint pass again.
   Structural remaining 11 failures match existing W3-01 baseline.

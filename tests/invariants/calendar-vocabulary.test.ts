@@ -20,7 +20,7 @@ function sql(query: string): string {
   ).trim();
 }
 
-const TYPES = join(process.cwd(), "lib", "calendar", "tipos.ts");
+const TYPES = join(process.cwd(), "lib", "calendar", "types.ts");
 const SOURCE = readFileSync(TYPES, "utf8");
 
 function valuesOfTypeScript(symbol: string): string[] {

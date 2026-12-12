@@ -1213,5 +1213,19 @@
     "configurationSurface": "docs/english-migration/PRIVATE-CI.md and repository Settings / Secrets and variables / Actions / Variables",
     "remaining": "Linux CI rerun required; baseline structural failures and unit job budget overruns intentionally not bypassed"
   },
+  "thirdLinuxRun": {
+    "run": 48962814370,
+    "head": "462062c69075057567a89b7be70c3b4f6077c853",
+    "conclusion": "failure",
+    "compatibility": "preview metadata PASS; Linux typecheck, channel provider leak audit, role audit and migration-collision check PASS. Linux lint and full self-host shell job PASS",
+    "database": "explicit release-source blocker resolved; PG15 and PG17 suites execute 670 files each: 615 pass/55 fail, 104 failed assertions of 5437, one skipped and one expected failure. No clean database-suite claim",
+    "introducedPhysicalRefs": "three invariant files had five missing mapped fixture/type targets; repaired only their readers, preserving SQL and 37/116 assertion contracts",
+    "otherDatabaseFailures": "not yet baseline-classified. Includes language/assertion mismatches and stale symbol-pointer registry; no schema or test assertion changed in response",
+    "nodeRegressionTests": "39/39 pass, zero skipped",
+    "targetedLint": "pass on edited invariant/read-reference tests",
+    "focusedDatabaseRerun": "running locally on Docker Linux for three repaired files with explicit read-only release source",
+    "unitShardBudgets": "some completed with failures, others cancelled at original job budget; no timeout increase",
+    "baselineSql": "raw blob differs from W3-01; independent diff audit in progress to distinguish mapped comment/metadata paths from executable changes"
+  },
   "readiness": "All 51 move chunks complete. Final verification pending; not a W3-02 acceptance or shipping-readiness claim."
 }
