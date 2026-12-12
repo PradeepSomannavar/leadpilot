@@ -7,8 +7,8 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = process.cwd();
 const SKILL = join(ROOT, ".agents/skills/deskcomm-operations");
-const SEARCH = join(SKILL, "scripts/buscar.sh");
-const CHECK = join(SKILL, "scripts/conferir-mapa.sh");
+const SEARCH = join(SKILL, "scripts/search.sh");
+const CHECK = join(SKILL, "scripts/check-map.sh");
 const CATALOG = readFileSync(join(ROOT, "lib/navigation/catalog.ts"), "utf8");
 
 const hasBash = ((): boolean => {

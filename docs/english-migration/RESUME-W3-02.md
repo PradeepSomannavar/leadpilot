@@ -4,6 +4,34 @@
 
 ### Latest recovery — supersedes the 16-shard runner instructions below
 
+- FIRST LINUX CI FINISHED, FAILURE: run 48949253241, head 4a0a8e7b61.
+  Raw failed log linux-ci-failed.log; structured linux-ci-summary.json.
+  Linux lint PASS. Full canonical self-host shell job (part 8) PASS.
+  PG15/PG17 baseline install AND reapply PASS, then test:db stopped at
+  latest-release discovery. NOT a completed RLS/invariants test pass.
+  API confirms private repo isFork=false/parent=null, no published
+  release; helper cannot infer upstream. No release/upstream changes made.
+- CI part1 preview metadata check failed before typecheck without useful
+  emitted error. Reproducing authenticated files API locally succeeds;
+  root cause not established, no checks skipped or settings loosened.
+  Unit parts2–6 hit existing 15-minute job ceilings and were cancelled.
+  Structural part7 mostly exact baseline failures; do not translate
+  identifier-pattern assertions or product text ad hoc in W3-02.
+- Linux exposed real stale references masked by Windows skipped tests:
+  skill-operations-map-and-search.test.ts SEARCH/CHECK launch old
+  buscar.sh/conferir-mapa.sh -> mapped search.sh/check-map.sh.
+  Evidence scanner positive control restored literal ignored-path
+  string (same value), three obsolete quarantined paths removed
+  because those scripts/specs already write tracked evidence.
+  All scanner negative controls and checks retained, no broad exclusion.
+- Focused rerun with Git Bash explicitly on PATH:
+  final-linux-found-paths-local.json: 10/10 PASS, zero skipped.
+  Both edited tests lint PASS. Aggregate helper overlays this report.
+  Earlier skill baseline cases were skipped, NOT passing execution.
+- Next push retriggers CI automatically; first run is complete, so no
+  in-flight result will be cancelled by this checkpoint. Avoid repeated
+  documentation pushes while a new run is active.
+
 - DEADLINE CONTINUATION: user asked to finish fast. Explained entire
   migration cannot be promised today; no gates weakened to meet deadline.
 - Uncontended normal-timeout rerun of knobs/layout/board: 9 passed/

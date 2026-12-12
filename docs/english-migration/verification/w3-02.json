@@ -1185,5 +1185,20 @@
     "ciTrigger": "checkpoint push will synchronize draft PR after Actions enabled; workflow results pending",
     "releaseReadiness": "not claimed; downstream migration stages still unverified"
   },
+  "linuxCI": {
+    "run": 48949253241,
+    "head": "4a0a8e7b614623b5fa99a2e49cd8f61946db5bec",
+    "conclusion": "failure",
+    "lint": "pass on Linux without local artifact exclusions",
+    "selfHostShell": "verify-parte (8) PASS, complete canonical shell step",
+    "baselineInstallReapply": "PG15 and PG17 baseline install/update phases passed; full test:db stopped at latest-release discovery, not an invariants-suite pass",
+    "releaseDiscoveryBlocker": "private repository is not a GitHub fork (parent null) and has no release; helper cannot discover latest release; no automatic release or upstream changes authorized",
+    "structural": "failed: predominantly exact cached W3-01 assertion failures; additional real script-launch references found in skill-operations test, fixed",
+    "unitJobs": "parts 2-6 cancelled at existing 15-minute job ceiling; not passes. Part 1 stopped before typecheck in preview-base metadata step",
+    "previewMetadata": "failed without useful emitted diagnostic; local authenticated PR file listing succeeds, so cause not yet established; no guard disabled",
+    "linuxFoundRepairs": "skill test now launches scripts/search.sh and scripts/check-map.sh. Evidence guard positive control restored as literal path, three obsolete quarantine entries removed without changing scanner breadth",
+    "focusedValidation": "Git Bash exposed explicitly on PATH: two files, 10 passed, zero failed/skipped; targeted lint zero errors",
+    "status": "draft remains unaccepted; next push will synchronize and retrigger existing CI, no claim all environment failures resolved"
+  },
   "readiness": "All 51 move chunks complete. Final verification pending; not a W3-02 acceptance or shipping-readiness claim."
 }

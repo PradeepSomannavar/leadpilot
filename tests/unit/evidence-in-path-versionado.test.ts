@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 const ROOT = process.cwd();
 
 
-const PATH = [".superpowers", "evidence"].join("/");
+const PATH = ".superpowers/evidence";
 
 const IS_FILE_OF_CONTENT = /\.(?:md|mdx|ts|tsx|mts|mjs|cjs|js|json|ya?ml|sh)$/i;
 
@@ -72,9 +72,6 @@ const QUARENTENA = new Set([
   "experiments/extensions/runtime/container/runner.mjs",
   "experiments/extensions/runtime/verify.mjs",
   "experiments/extensions/runtime/workspace.test.mjs",
-  "scripts/evidence-webhooks.ts",
-  "tests/e2e/capabilities-agent.spec.ts",
-  "tests/e2e/organization-currency.spec.ts",
 
   "tests/unit/evidence-in-path-versionado.test.ts",
   "docs/testing/user-journey-map.md",
