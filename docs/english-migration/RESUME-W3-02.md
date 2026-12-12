@@ -4,6 +4,47 @@
 
 ### Latest recovery — supersedes the 16-shard runner instructions below
 
+- Calendar baseline-source diagnostic COMPLETE: two PASS/ten FAIL,
+  zero pending; ten first-line errors exactly match current calendar.
+  Original W3-01 test/types used, relocating only physical input path,
+  unchanged canonical DB config/harness and audited current SQL baseline.
+  Not a full baseline-suite pass. Evidence calendar-baseline-proof.json
+  plus calendar-baseline-probe/result.json and run-recovery.log.
+  First diagnostic attempt had duplicate config arguments and collected
+  zero tests; preserved run.log. Corrected by using a uniquely named
+  temporary test under normal include; that owned probe was removed.
+- New real-db and source-classification evidence should be committed
+  locally, but DO NOT push docs while fourth Linux CI run 48967197464
+  is active: pushes cancel in-flight checks. Existing background watcher
+  sh_269f358460011iYId9aY6s0851 supplies completion notification.
+  No polling or repeated full unit/database batches.
+
+- Docker RECOVERED. Focused local recovery DB run completed real Vitest:
+  install/reapply + historical isolation checks all PASS.
+  RBAC all three tests PASS (37 SQL assertion contract + evaluation
+  counters), visibility PASS (116 SQL assertion contract).
+  Calendar two PASS/ten FAIL due stale constant-name extractor strings;
+  no remaining file-not-found errors. Aggregate six PASS/ten FAIL.
+  Reports: db-path-followup-recovery.{log,json}, -exit.json.
+- Reader regression proof: old readers fail, repaired readers pass.
+  Ignored db-reader-regression-proof.json retained.
+- Calendar original W3-01 test already expects Portuguese constant names,
+  while original W3-01 types export English constant names.
+  Diagnostic baseline-source reproduction is ACTIVE in shell
+  sh_26a103cdc001FM2Kw4cJa7fqae; runner prove-calendar-baseline.cjs.
+  It copies original test/types, relocates only the physical file pointer,
+  uses unchanged DB config/current audited baseline. This is diagnostic,
+  not a replacement or loosening of the normal gate.
+- Read-only eight-file DB source audit retained locally:
+  db-source-mismatch-audit.md. Same assertions/runtime inputs in baseline
+  establish inherited SOURCE mismatch, not baseline test execution.
+  Includes PostgreSQL tgenabled "O" incorrectly translated to "The";
+  leave W3-02 path fixes separate from later assertion reconciliation.
+- Read-only W3-03 prerequisite audit retained locally:
+  w3-03-prerequisite-audit.md. No schema implementation started.
+  Existing map checker is not fail-closed for conflicts and no SQL renamer
+  exists; table-scoped names preclude naive global substitution.
+
 - Focused local DB followup FAILED before running Vitest. Baseline
   install/reapply and current checkout isolation check completed, then
   C: ran out of space during tag maintenance and historical release

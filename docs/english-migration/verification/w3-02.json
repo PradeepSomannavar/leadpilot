@@ -1223,7 +1223,8 @@
     "otherDatabaseFailures": "not yet baseline-classified. Includes language/assertion mismatches and stale symbol-pointer registry; no schema or test assertion changed in response",
     "nodeRegressionTests": "39/39 pass, zero skipped",
     "targetedLint": "pass on edited invariant/read-reference tests",
-    "focusedDatabaseRerun": "FAILED before Vitest: baseline install/reapply and checkout isolation check completed, but disk exhaustion interrupted tag maintenance and historical marker extraction failed locally. No completed test JSON; repaired invariant execution remains unverified",
+    "focusedDatabaseRerun": "Recovery rerun reached Vitest after successful install/reapply and isolation checks for checkout, v1.145.0 and v1.63.0. RBAC three tests and visibility one test PASS, preserving underlying 37/116 SQL contracts. Calendar two pass/ten fail on stale constant-name strings. Overall six pass/ten fail, zero pending; no missing-source errors remain",
+    "calendarBaselineProof": "Original W3-01 calendar test and original types reproduced two passes/ten failures, zero pending, with all ten first-line error messages identical to current. Only physical source pointer relocated; unchanged DB harness/current independently audited path-only SQL baseline used. This is focused diagnostic evidence, not a clean full baseline-suite execution",
     "unitShardBudgets": "some completed with failures, others cancelled at original job budget; no timeout increase",
     "baselineSql": "independent full-diff audit: 260 hunks, 267 paired lines, 270 physical path replacements only; 198 ordinary comments, 48 PLpgSQL comments, 21 metadata lines across 19 COMMENT ON statements. No schema structure, RLS, grant or executable function logic change found; file and stored descriptive metadata are not byte-identical"
   },
@@ -1233,8 +1234,8 @@
     "cleanup": "verified .next is an ordinary directory, not a link; removed only that generated build tree",
     "spaceRecovered": "about 7.6 GB free afterward",
     "preserved": "source, commits, all raw reports, checkpoints, SQL fixtures and user data",
-    "docker": "API pipe unavailable after disk recovery; no restart or new DB retry performed",
-    "impact": "old successful webpack build evidence retained, generated output removed. Local database followup blocked; no green claim"
+    "docker": "Recovered after docker desktop start reported already running; Linux engine responded and focused real DB retry completed",
+    "impact": "old successful webpack build evidence retained, generated output removed. Local DB execution recovered; remaining calendar failures reproduced diagnostically from baseline sources, full database suite still not green"
   },
   "readiness": "All 51 move chunks complete. Final verification pending; not a W3-02 acceptance or shipping-readiness claim."
 }
