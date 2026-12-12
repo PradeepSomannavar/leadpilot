@@ -4,6 +4,29 @@
 
 ### Latest recovery — supersedes the 16-shard runner instructions below
 
+- Focused local DB followup FAILED before running Vitest. Baseline
+  install/reapply and current checkout isolation check completed, then
+  C: ran out of space during tag maintenance and historical release
+  marker extraction failed under Git Bash. No final test JSON exists.
+  Do NOT claim repaired invariants passed actual DB execution.
+- User explicitly approved generated-artifact cleanup. Verified active
+  worktree .next is not a symlink/junction and removed ONLY that generated
+  directory. Recovered about 7.6 GB on C:. All reports/source/data/
+  commits/checkpoints retained; no Docker prune or broad temp deletion.
+  Docker subsequently has no Linux engine API pipe; local DB retry is
+  blocked until Docker recovers. No engine restart attempted.
+- Independent baseline SQL audit COMPLETE, read-only:
+  260 hunks, 267 paired lines = 198 SQL comments + 48 PLpgSQL comments
+  + 21 metadata payload lines (19 COMMENT ON statements).
+  270 repository-path replacements, zero non-path edits.
+  No schema structure/RLS/grant/executable function logic changes found.
+  COMMENT ON changes stored descriptive metadata, so never say no SQL
+  whatsoever changed or file is byte-identical.
+- Latest local path repair commit fade1127aa contains invariant fixture
+  reader changes and 39/39 passing Node reference tests; DB execution
+  still pending. Keep source/path fixes separate from 104 remaining
+  DB assertion failures; no complete DB baseline comparison yet.
+
 - THIRD Linux run 48962814370 finished FAILURE. Compatibility fix
   VERIFIED: preview metadata, Linux typecheck, channel audit, role audit,
   migration collision check all PASS. Linux lint and full self-host
