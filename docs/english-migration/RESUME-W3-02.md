@@ -35,6 +35,9 @@
   output final-typecheck-refreshed.log and -exit.json.
 - Refreshed project lint active `sh_268d92401001JHOQ6TbHfENYbg`;
   local-artifact exclusion only, no repository rule changes.
+- Refreshed project lint COMPLETED exit 0 after latest repairs, evidence
+  `final-lintTracked.log` and `final-lintTracked-exit.json`. Typecheck
+  refresh still awaits notification; do not infer completion.
 - NEXT: collect these checks, record final matching/manual exception
   evidence, review diff, and determine W3-02 handoff with honest FAIL/
   environment limitations. Do not merge/start W3-03 or announce ready

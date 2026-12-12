@@ -1171,7 +1171,7 @@
     "courseManualBaselineMatch": "optional-features.json title maps from recursos-opcionais.json; exact original assertion failed in W3-01 baseline. One added course-map coverage test explains 101 to 102 assertions; original module files/IDs retained",
     "latestBaselineComparison": "complete, exit 0: 760 automatically matched baseline failures, one manually proven renamed course title baseline failure, four default-timeout/render failures. Zero missing baseline files; one explicit added course-map completeness assertion",
     "refreshedTypecheck": "running",
-    "refreshedProjectLint": "running, invocation-only exclusion of ignored local test-results helpers",
+    "refreshedProjectLint": "pass, exit 0 after latest fixes; invocation-only exclusion of ignored local test-results helpers, no repository rules changed",
     "readiness": "NOT READY: normal unit gate has failures, refreshed checks pending, DB/E2E not run. No acceptance/merge/release claim"
   },
   "readiness": "All 51 move chunks complete. Final verification pending; not a W3-02 acceptance or shipping-readiness claim."
