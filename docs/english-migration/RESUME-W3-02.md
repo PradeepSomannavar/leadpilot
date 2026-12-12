@@ -4,6 +4,28 @@
 
 ### Latest recovery — supersedes the 16-shard runner instructions below
 
+- DEADLINE CONTINUATION: user asked to finish fast. Explained entire
+  migration cannot be promised today; no gates weakened to meet deadline.
+- Uncontended normal-timeout rerun of knobs/layout/board: 9 passed/
+  two failed. Knobs and layout now pass at 15s. Board first dynamic
+  import still exceeds 15s and leaves duplicate DOM in next test.
+  Raw final-uncontended-default.json overlaid by aggregator. Board-only
+  thread-pool diagnostic also fails two/five at unchanged threshold.
+- User explicitly approved opening draft PR for Linux CI, then approved
+  enabling repository Actions (initially disabled) and CI-minute use.
+  Draft PR #58: https://github.com/PradeepSomannavar/leadpilot/pull/58
+  base feat/english-code, private fork only; not ready to merge.
+  API confirmed Actions now enabled=true. No workflow ran while disabled.
+  This checkpoint push triggers synchronize after enabling; inspect CI
+  run once created. Do not change main/upstream or merge the draft.
+- PR body records all known baseline/unit/shell/build/environment
+  limitations. Standard build workflow perf is filtered to main and
+  may NOT run on feat/english-code PR; do not mistake missing check for
+  green build. The ordinary ci workflow accepts all PR base branches.
+- NEXT: Linux CI results, reconcile path regressions if any, regenerate
+  final aggregate/comparison after uncontended overlay, and accept
+  W3-02 explicitly before starting W3-03. No release claim.
+
 - USER RESUMED after pause. Both lanes already finished; no batches
   repeated. Final merge proves 3,705/3,705 inventory files observed,
   zero missing files/unfinished batches. After latest standard overrides:

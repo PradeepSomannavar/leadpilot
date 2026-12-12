@@ -1174,5 +1174,16 @@
     "refreshedProjectLint": "pass, exit 0 after latest fixes; invocation-only exclusion of ignored local test-results helpers, no repository rules changed",
     "readiness": "NOT READY: refreshed typecheck and project lint pass, but normal unit gate retains 761 baseline failures and four timeout/render failures; DB/E2E not run. No acceptance/merge/release claim"
   },
+  "deadlineContinuation": {
+    "uncontendedDefaultRerun": "three files, normal 15s threshold: nine passed/two failed. Knobs and layout now pass; archived board first-import timeout and late-render DOM failure remain",
+    "threadPoolDiagnostic": "board still fails two/five at unchanged 15s threshold; alternative pool not a fix",
+    "localTestEdits": "no timeout raised, assertions unchanged",
+    "draftPR": "https://github.com/PradeepSomannavar/leadpilot/pull/58",
+    "base": "feat/english-code",
+    "draftAuthorization": "user explicitly approved Linux CI via draft PR; never merge while unaccepted",
+    "actionsSetting": "initially disabled; user explicitly approved enabling private repository Actions and consuming CI minutes. Enabled successfully via GitHub API",
+    "ciTrigger": "checkpoint push will synchronize draft PR after Actions enabled; workflow results pending",
+    "releaseReadiness": "not claimed; downstream migration stages still unverified"
+  },
   "readiness": "All 51 move chunks complete. Final verification pending; not a W3-02 acceptance or shipping-readiness claim."
 }
