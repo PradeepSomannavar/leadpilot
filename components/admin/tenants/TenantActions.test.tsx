@@ -33,7 +33,7 @@ const ORG: TenantOrganization = {
   privacy_policy_url: null,
 };
 const COUNTS = {} as TenantCounts;
-const EXPLICACAO = /não pode ser excluída enquanto houver cobrança pendente/;
+const EXPLICACAO = /can't be deleted while there's a pending charge/;
 
 describe("TenantActions — delete", () => {
   it("administrative suspension: the button appears", () => {

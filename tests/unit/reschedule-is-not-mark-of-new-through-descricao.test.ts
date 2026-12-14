@@ -13,7 +13,7 @@ describe("Marking description pushes those who should mark down to the right too
     const d = crmFindAndBookAppointment.description;
 
 
-    if (d.includes("caminho preferido")) {
+    if (d.includes("preferred path")) {
       expect(d).toMatch(/⚠️ It's NOT for RESCHEDULING:/i);
       expect(d).toContain("crm_reschedule_appointment");
     }
@@ -26,7 +26,7 @@ describe("Marking description pushes those who should mark down to the right too
 
 
     expect(crmFindAndBookAppointment.description).toMatch(
-      /j[áa].*compromisso.*(marcado|existe)|compromisso j[áa] marcado/i,
+      /already has an appointment booked/i,
     );
   });
 
@@ -52,7 +52,7 @@ describe("Marking description pushes those who should mark down to the right too
 
     expect(d).toContain("first find it with `crm_list_appointments` (without `dia` for this conversation) and, with the free slot from here, close with the action question — \"I'll move your [service] to [day] at [time] — shall I apply it?\" — never \"do you want to confirm?\":");
 
-    expect(d).toMatch(/mesma resposta/i);
+    expect(d).toMatch(/same reply/i);
   });
 
   it("⭐ list_appointments says that when rescheduling the list is NOT the end of the shift", () => {
@@ -61,7 +61,7 @@ describe("Marking description pushes those who should mark down to the right too
     expect(d).toContain("crm_find_free_slots");
     expect(d).toContain("crm_reschedule_appointment");
 
-    expect(d).toMatch(/antes de (falar com|responder ao) cliente|s[óo] ent[ãa]o responda/i);
+    expect(d).toMatch(/before (talking|replying) to the customer|only then reply/i);
   });
 
 
@@ -71,7 +71,7 @@ describe("Marking description pushes those who should mark down to the right too
     expect(d).toContain("crm_reschedule_appointment");
 
 
-    expect(d).toMatch(/j[áa].*compromisso.*(marcado|existe)|compromisso j[áa] marcado/i);
+    expect(d).toMatch(/already has an appointment booked/i);
 
     expect(d).toContain("crm_list_appointments");
   });

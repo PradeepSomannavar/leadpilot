@@ -2,6 +2,15 @@
 
 ## Test reconciliation checkpoint (in progress)
 
+- Latest Linux run `49239279927` COMPLETE, overall FAILURE.
+  PG15/PG17 each pass 670 files / 5,448 assertions / one expected failure /
+  one skip, plus update-with-data. Structural passes 360 files / 3,700
+  assertions / two skips; full updater probe 23/23 passes on Linux.
+  Product parts2/4/6 fail 56/47/30 assertions; parts1/3/5 cancelled at the
+  ceiling. Typecheck/lint/audits/shell pass. No W3-02 acceptance.
+- Next six-file panel10 passes 37/37; 8 GB typecheck exit0; lint zero
+  errors/one unchanged warning. Prior follow-up commit `cae9a6751c` is local
+  until the next push. The run above is now complete, so the push hold ends.
 - `0dff26da51` pushed; PR58 comment `7691576433`. Fresh CI
   `49239279927` is running on that checkpoint. Do not push follow-up edits
   while that run is active.

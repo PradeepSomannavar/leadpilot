@@ -183,7 +183,7 @@ describe("PATCH …/channel-sessions/[id]/disabled and the inbox", () => {
     expect(r.status).toBe(200);
     expect(state.itens).toHaveLength(1);
     expect(state.itens[0]!.status).toBe("resolved");
-    expect(body()).toContain("Resolved by the system: o canal foi reativado.");
+    expect(body()).toContain("Resolved by the system: the channel was reactivated.");
     expect(body()).toContain("Ana Silva");
   });
 

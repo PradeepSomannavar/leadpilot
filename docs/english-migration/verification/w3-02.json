@@ -1262,7 +1262,7 @@
   },
   "reconciliationFollowup": {
     "pushedCheckpoint": "0dff26da51; PR58 comment7691576433",
-    "linuxCI": "Run49239279927 in progress on0dff26da51; do not push follow-up while active",
+    "linuxCI": "Run49239279927 completed on0dff26da51; see reconciliationLinuxRun for final results. Follow-up push hold ended",
     "scope": "11 further test-only files; no runtime, schema, prompt or gate changes",
     "tests": "Panel08 initially54/55; network-message mismatch fixed and rerun in panel09(118/118). Latest results for11 current files:155/155 assertions pass",
     "unitOverlay": "Panels01-09:75 unique files,74 pass,1252/1254 assertions pass; two Windows updater locale timeouts remain. Not a full-suite rerun",
@@ -1271,5 +1271,27 @@
     "review": "Full diff and whitespace check reviewed; all changed tests have retained passing evidence newer than last edit",
     "localeCohorts": "Separate English-only contract audit required; only en registered/catalogued, Spanish removed before W1 (verification/README.md59). No locale assertions weakened in this follow-up"
   },
-  "readiness": "All 51 move chunks complete. Test reconciliation checkpoint in progress; not a W3-02 acceptance or shipping-readiness claim."
+  "reconciliationLinuxRun": {
+    "run": 49239279927,
+    "head": "0dff26da51dd583c5608f91ada84a901632100d8",
+    "status": "completed",
+    "conclusion": "failure",
+    "database": "PG15 and PG17 each:670 files pass,5448 assertions pass,one expected failure,one skipped(5450 total);update-with-data preserves10 rows;all204 isolation checks pass for checkout/v1.148.0/v1.63.0",
+    "structural": "360 files pass,3700 assertions pass,two skipped;updater23/23,hydration22/22,ai-agents4/4",
+    "otherPasses": "Linux typecheck,lint,channel/role audits,migration collision check,both shell panels",
+    "productPart2": "19 failed/539 passed files;56 failed/5952 passed/one expected failure assertions",
+    "productPart4": "24 failed/533 passed files;47 failed/5545 passed assertions",
+    "productPart6": "18 failed/538 passed/one skipped files;30 failed/6241 passed/one skipped assertions",
+    "budgets": "Completed product parts2/4/6 exceed unchanged12-minute budget(13-14min);parts1/3/5 cancelled at15-minute ceiling",
+    "watch": "Initial local watcher timed out after30min without cancelling GitHub jobs;resumed watcher/final API snapshot confirm final result",
+    "acceptance": "NOT ACCEPTED;product aggregates remain red"
+  },
+  "reconciliationPanel10": {
+    "scope": "6 test files only",
+    "tests": "6/6 files,37/37 assertions pass",
+    "typecheck": "8GB pnpm typecheck exit0",
+    "lint": "0 errors/one unchanged unused-import warning",
+    "review": "All95 expect calls retained;no runtime/schema/prompt/gate changes"
+  },
+  "readiness": "All 51 move chunks complete. Full PG15/PG17 and structural reconciliation green; product unit gates remain red. Not a W3-02 acceptance or shipping-readiness claim."
 }

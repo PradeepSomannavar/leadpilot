@@ -151,3 +151,47 @@ inherited unit failures green, and it does not accept W3-02.
   Spanish is documented in `verification/README.md:59`. Assertions using
   old `es`/`pt-BR` fixtures require an English-only contract audit, not
   invented missing translations or relaxed assertions.
+
+## Linux reconciliation run `49239279927` — completed
+
+Head measured: `0dff26da51`. Overall conclusion **failure**, not acceptance.
+
+- **PG15 and PG17 each:** 670/670 files pass; 5,448 assertions pass,
+  one expected failure and one skip (5,450 total). Both update-with-data
+  checks preserve the same ten rows. Each major passes all 204 declared
+  isolation checks from the checkout, upstream release v1.148.0 and v1.63.0.
+- **Structural:** 360 files pass, 3,700 assertions pass / two skipped.
+  The updater probe passes 23/23, hydration detector 22/22 and English
+  agent-copy guard 4/4. The Windows updater timeout does not reproduce here.
+- Linux typecheck, lint, channel/role audits, migration collision check
+  and both shell panels pass.
+- **Product unit part2:** 19 failed / 539 passed files; 56 failed /
+  5,952 passed / one expected failure assertions.
+- **Product unit part4:** 24 failed / 533 passed files; 47 failed /
+  5,545 passed assertions.
+- **Product unit part6:** 18 failed / 538 passed / one skipped files;
+  30 failed / 6,241 passed / one skipped assertions.
+- These three completed product shards also exceed the unchanged
+  12-minute budget (13–14 minutes). Parts1/3/5 are cancelled at the
+  15-minute ceiling; no completed-suite pass is claimed for them.
+- The initial local watch ended after its 30-minute tool timeout; it did
+  not cancel GitHub's jobs. A resumed watch and final API snapshot confirm
+  the completed outcome. Raw logs and failure inventories are retained
+  under the ignored `test-results/english-migration/w3-02/` directory.
+
+## Next six-file test checkpoint
+
+- Panel10 passes six files / **37 of 37 assertions**. Follow-up 8 GB
+  typecheck exits 0; lint has zero errors / one unused-import warning on an
+  unchanged line. Diff review preserves all 95 `expect` calls in these files.
+- Repairs cover actual rendered-PDF reply headings and Windows font paths,
+  rescheduling instruction checks, native follow-up wording, distinct
+  contact-lock messages, channel reactivation notices and pending-billing
+  deletion explanations. Raw personal content, lock flags, status codes,
+  no-write checks and schema assertions remain unchanged.
+- Production grounding: `lib/lgpd/pdf-renderer.tsx:458`,
+  `lib/mcp/tools/appointment.ts:217,337,539,680`,
+  `lib/agent-engine/agent/inbound-turn.ts:603`,
+  `app/api/v1/conversations/[id]/ia-com-dono/route.ts:114–124`,
+  `lib/channels/paused-channel.ts:38`, and
+  `components/admin/tenants/TenantActions.tsx:119`.

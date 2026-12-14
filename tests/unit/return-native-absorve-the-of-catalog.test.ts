@@ -15,8 +15,8 @@ describe("the native return of those who had the catalog", () => {
     expect(def).toBe(SCHEDULE_FOLLOWUP_WITH_DEAL);
     expect(def.description).toContain("This is NOT an appointment at a set time:");
     expect(def.description).toContain("If the person CHOSE a time to be served, use the booking tool, if you have one; if you don't, say someone from the team will confirm the time and DON'T record it as a follow-up.");
-    expect(def.description).toContain("alguém da equipe confirma");
-    expect(def.description).toContain("NÃO registre");
+    expect(def.description).toContain("someone from the team will confirm");
+    expect(def.description).toContain("DON'T record");
     const schema = (await schemaForProvider(def.inputSchema, {
       semPadrao: false,
     })) as Properties;
