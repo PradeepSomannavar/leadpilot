@@ -119,9 +119,9 @@ describe("knowledge base index — one line per material", () => {
     );
     const rowsLocal = block.split("\n").filter((l) => l.startsWith("- "));
     expect(rowsLocal).toEqual([
-      "- [c3] Catálogo de produtos — Catálogo de produtos",
+      "- [b2] Exchange policy — Trocas em até 30 dias",
       "- [a1] Horários de atendimento — que horas vocês abrem?",
-      "- [b2] Política de troca — Trocas em até 30 dias",
+      "- [c3] Product catalog — Product catalog",
     ]);
     expect(block).toContain("ler_documento");
   });
@@ -136,7 +136,7 @@ describe("knowledge base index — one line per material", () => {
         perguntaDoFaq: null,
         primeiroTrecho: "## Política de troca\nTrocas em até 30 dias.",
       }),
-    ).toBe("Exchange policy");
+    ).toBe("Política de troca");
     expect(
       materialSummary({ tipo: "conversations", perguntaDoFaq: null, primeiroTrecho: null }),
     ).toBe("Previous conversations");
@@ -153,8 +153,8 @@ describe("knowledge base index — one line per material", () => {
     );
 
     expect(blockLocal).toContain("- [a1] Horários de atendimento — que horas vocês abrem?");
-    expect(blockLocal).toContain("- [b2] Política de troca — Política de troca");
-    expect(blockLocal).toContain("- [c3] Catálogo de produtos — Catálogo de produtos");
+    expect(blockLocal).toContain("- [b2] Exchange policy — Política de troca");
+    expect(blockLocal).toContain("- [c3] Product catalog — Product catalog");
     expect(blockLocal).not.toContain("Material desligado");
     expect(blockLocal.split("\n").filter((l) => l.startsWith("- "))).toHaveLength(3);
   });
@@ -188,7 +188,7 @@ describe("knowledge base index — DECLARED truncation, never silent", () => {
   it("deg1: ample budget fits everything with full summaries", () => {
     const blockLocal3 = renderIndexWithinBudget(materialsLocal, 100_000);
     expect(blockLocal3.split("\n").filter((l) => l.startsWith("- "))).toHaveLength(12);
-    expect(blockLocal3).not.toContain("fora do índice");
+    expect(blockLocal3).not.toContain("outside the index");
   });
 
   it("deg2: tight budget shortens summaries before cutting materials", () => {
@@ -200,7 +200,7 @@ describe("knowledge base index — DECLARED truncation, never silent", () => {
     const rowsLocal2 = tight.split("\n").filter((l) => l.startsWith("- "));
 
     expect(rowsLocal2).toHaveLength(12);
-    expect(tight).not.toContain("fora do índice");
+    expect(tight).not.toContain("outside the index");
     for (const material of materialsLocal) {
       const row = rowsLocal2.find((l) => l.includes(`[${material.id}]`))!;
       expect(row).toBeTruthy();

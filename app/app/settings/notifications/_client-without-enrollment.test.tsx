@@ -72,14 +72,14 @@ function montar(): HTMLDivElement {
 }
 
 async function ligarOPush(container: HTMLElement): Promise<void> {
-  const botao = container.querySelector('[aria-label="Nova mensagem via push"]') as HTMLElement;
+  const botao = container.querySelector('[aria-label="New message via push"]') as HTMLElement;
   await act(async () => {
     botao.click();
   });
 }
 
 function interruptorDoPush(container: HTMLElement): Element | null {
-  return container.querySelector('[aria-label="Nova mensagem via push"]');
+  return container.querySelector('[aria-label="New message via push"]');
 }
 
 describe("without a subscription, the screen explains the cause without removing the warning while the tab is open (issues #3164 and #3157)", () => {
@@ -119,7 +119,7 @@ describe("without a subscription, the screen explains the cause without removing
     // Quem explica a falta das chaves é o cartão de `page.tsx`, não uma
     // segunda frase aqui.
     expect(container.querySelector('[data-testid="push-recusado"]')).toBeNull();
-    expect(container.textContent).not.toContain("O servidor recusou a inscrição");
+    expect(container.textContent).not.toContain("The server rejected this device's subscription");
   });
 
   it("CONTROL (#3157): PUT rejected by the server keeps its sentence and disables the switch", async () => {

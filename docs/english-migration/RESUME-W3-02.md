@@ -2,6 +2,15 @@
 
 ## Test reconciliation checkpoint (in progress)
 
+- `0dff26da51` pushed; PR58 comment `7691576433`. Fresh CI
+  `49239279927` is running on that checkpoint. Do not push follow-up edits
+  while that run is active.
+- Follow-up eleven tests now pass 155/155 latest assertions. Panels08/09
+  produce a latest unit overlay of 74/75 files, 1,252/1,254 assertions;
+  only the updater's two Windows locale timeouts remain within those panels.
+  Follow-up 8 GB typecheck exit 0; lint zero errors/two unchanged warnings.
+  Details in TEST-RECONCILIATION.md. Locale cohorts still need an
+  English-only contract audit; Spanish catalog removal was intentional.
 - Dedicated scope, constraints and measured results:
   `docs/english-migration/TEST-RECONCILIATION.md`. The user explicitly
   authorized this separate checkpoint before W3-03.

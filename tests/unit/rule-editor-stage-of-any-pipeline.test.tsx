@@ -114,7 +114,7 @@ describe("'Target stage' condition with more than one funnel", () => {
     await waitFor(() => expect(selector).not.toBeDisabled());
     fireEvent.click(selector);
 
-    fireEvent.click(await screen.findByRole("option", { name: "Novo · Pós-venda" }));
+    fireEvent.click(await screen.findByRole("option", { name: "New · Pós-venda" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(h.atualizar).toHaveBeenCalledTimes(1));

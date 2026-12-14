@@ -1260,5 +1260,16 @@
     "remaining": "The fourth Linux CI run still lists inherited unit failures outside these panels, and the full PG15/PG17 and unit aggregates have not been rerun after these edits",
     "acceptance": "NOT ACCEPTED; no merge or W3-03 implementation"
   },
+  "reconciliationFollowup": {
+    "pushedCheckpoint": "0dff26da51; PR58 comment7691576433",
+    "linuxCI": "Run49239279927 in progress on0dff26da51; do not push follow-up while active",
+    "scope": "11 further test-only files; no runtime, schema, prompt or gate changes",
+    "tests": "Panel08 initially54/55; network-message mismatch fixed and rerun in panel09(118/118). Latest results for11 current files:155/155 assertions pass",
+    "unitOverlay": "Panels01-09:75 unique files,74 pass,1252/1254 assertions pass; two Windows updater locale timeouts remain. Not a full-suite rerun",
+    "typecheck": "PASS: follow-up NODE_OPTIONS=--max-old-space-size=8192 pnpm typecheck exit0",
+    "lint": "11 changed tests:0 errors/2 import-type warnings on unchanged lines",
+    "review": "Full diff and whitespace check reviewed; all changed tests have retained passing evidence newer than last edit",
+    "localeCohorts": "Separate English-only contract audit required; only en registered/catalogued, Spanish removed before W1 (verification/README.md59). No locale assertions weakened in this follow-up"
+  },
   "readiness": "All 51 move chunks complete. Test reconciliation checkpoint in progress; not a W3-02 acceptance or shipping-readiness claim."
 }

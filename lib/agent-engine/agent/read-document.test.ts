@@ -245,7 +245,7 @@ describe("#4133 — leitura_direta makes ZERO embedding calls", () => {
       },
     } as never;
     const index = await buildKnowledgeIndexBlock(dbOfIndex, ORG, ["a1"], 600);
-    expect(index).toContain("[a1] Horários — que horas abrem?");
+    expect(index).toContain("[a1] Times — que horas abrem?");
 
     const read = await readMaterialDocument(
       databaseFake({ fonte: source({ id: "a1", source_type: "faq" }) }),

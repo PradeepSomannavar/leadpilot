@@ -199,7 +199,7 @@ describe("POST /api/v1/contacts/import — per-row outcomes", () => {
 
     expect(summary).toEqual({ total_linhas: 2, imported: 1, skipped_duplicates: 1, errors: [] });
     expect(db.tentativas).toHaveLength(1);
-    expect(db.tentativas[0]).toMatchObject({ name: "New", email: "nova@example.com" });
+    expect(db.tentativas[0]).toMatchObject({ name: "Nova", email: "nova@example.com" });
   });
 
   it("counts each row that repeats a contact already in the database", async () => {
@@ -361,7 +361,7 @@ describe("POST /api/v1/contacts/import — the spreadsheet follows the organizat
     const db = mockDatabase();
     const { corpo: body } = await importWithHeader("nome,telefone,cpf", [`Ana,${PHONE},111.111.111-11`]);
 
-    expect(body.data?.errors[0]?.motivo).toContain("Invalid CPF");
+    expect(body.data?.errors[0]?.motivo).toContain("invalid CPF");
     expect(db.tentativas).toHaveLength(0);
   });
 });

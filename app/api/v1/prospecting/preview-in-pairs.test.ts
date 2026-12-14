@@ -158,7 +158,7 @@ describe("paired proof: route (click) × preparation (tick)", () => {
     // Ensure `toEqual` did not pass on empty values: the important fields exist.
     const args = preparation as { instrucao: string; dados: Record<string, string>; leadId: unknown };
     expect(args.instrucao).toContain("Outreach strategy defined for this lead (follow the angle):");
-    expect(args.dados["Audit"]).toContain("verificado em 10/10/2026");
+    expect(args.dados["Audit"]).toContain("checked on 10/10/2026");
     expect(args.leadId).toBe(contactId);
   });
 

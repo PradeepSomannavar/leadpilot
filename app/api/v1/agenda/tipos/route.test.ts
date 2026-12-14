@@ -318,7 +318,7 @@ describe("accepted range — intentionally narrower than the database CHECK", ()
     ["14 minutos — abaixo de três ciclos do cron", 14],
     ["10 dias — mais que o teto de 7", 14_400],
     ["30 dias — a borda do CHECK do banco", 43_200],
-  ])("rejects %s with 422, in Portuguese, and WITHOUT writing", async (_name, minutes) => {
+  ])("rejects %s with 422, with the reminder validation message, and WITHOUT writing", async (_name, minutes) => {
     authOk();
     const typeRows = [row({ id: ORG_TYPE, organization_id: ORG })];
     const db = makeAdmin(typeRows);
@@ -329,7 +329,7 @@ describe("accepted range — intentionally narrower than the database CHECK", ()
     expect(res.status).toBe(422);
     const responseBody = await errorBody(res);
     expect(responseBody.error.code).toBe("validation_failed");
-    expect(responseBody.error.message, "a recusa saiu em inglês, do default do Zod").toMatch(/lembrete/i);
+    expect(responseBody.error.message, "the refusal must use the reminder's custom message, not Zod's default").toMatch(/reminder/i);
     expect(db.escritas, "recusou e escreveu mesmo assim").toEqual([]);
     expect(typeRows[0]?.reminder_minutes_before).toBe(1440);
   });

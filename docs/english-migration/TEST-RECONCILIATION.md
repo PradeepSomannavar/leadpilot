@@ -122,3 +122,32 @@ Follow-up reports are retained under the ignored
 batches are retained, not overwritten by later attempts. This checkpoint
 does not make the full Linux CI, PG15/PG17 database matrix or the remaining
 inherited unit failures green, and it does not accept W3-02.
+
+## Follow-up after pushed checkpoint `0dff26da51`
+
+- Eleven further test-only files repaired: notification switches and
+  hydration, document index/read probes, multi-pipeline stage selection,
+  reminder validation, contact import, router number labels, stage
+  operations and paired prospecting preview.
+- Fixture-owned names/content are preserved. In particular, imported
+  `Nova` stays `Nova`; document summaries keep `Política de troca`, while
+  sorted rows follow the fixture's actual English material names.
+- Notification positive and negative controls target the current English
+  labels and exact network-failure cause. No mock verdicts changed.
+- Panel08 initially passed 54/55; the sole network-message capitalization
+  mismatch was grounded in `_client.tsx:56` and fixed. Panel09 passes
+  118/118. Latest evidence for these eleven files: **155/155 assertions**,
+  with every result newer than the corresponding file's last edit.
+- Latest unit overlay across panels01–09: **74/75 files, 1,252/1,254
+  assertions pass**; only the two Windows updater locale timeouts remain
+  within those panels. Not a full-suite measurement.
+- Follow-up 8 GB `pnpm typecheck`: exit 0. ESLint on these eleven files:
+  zero errors / two import-type warnings on unchanged lines. Full diff and
+  whitespace checks reviewed.
+- Fresh CI run `49239279927` measures `0dff26da51`, not these follow-up
+  edits. Do not push again until it completes, to avoid cancelling checks.
+- Locale cohorts remain separate: `lib/i18n/record.ts` registers only `en`
+  and `catalogs.ts` loads only the English catalog. Earlier removal of
+  Spanish is documented in `verification/README.md:59`. Assertions using
+  old `es`/`pt-BR` fixtures require an English-only contract audit, not
+  invented missing translations or relaxed assertions.

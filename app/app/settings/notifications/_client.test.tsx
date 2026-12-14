@@ -126,7 +126,7 @@ describe("the message Push switch enables and disables the device subscription",
 
   it("disabling only messages does NOT unsubscribe the device: saves the subscription with that type muted", async () => {
     const container = montar();
-    await clicar(container, "Nova mensagem via push");
+    await clicar(container, "New message via push");
     expect(pushClient.endPushOnThisDevice).not.toHaveBeenCalled();
     expect(pushClient.syncPushSubscription).toHaveBeenCalledTimes(1);
     expect(prefs.mutedTypes(prefs.readPrefs())).toEqual(["message"]);
@@ -140,7 +140,7 @@ describe("the message Push switch enables and disables the device subscription",
       ),
     );
     const container = montar();
-    await clicar(container, "Lead atribuído a você via push");
+    await clicar(container, "Lead assigned to you via push");
     expect(pushClient.endPushOnThisDevice).toHaveBeenCalledTimes(1);
     expect(pushClient.syncPushSubscription).not.toHaveBeenCalled();
   });
@@ -148,7 +148,7 @@ describe("the message Push switch enables and disables the device subscription",
   it("reenabling with permission granted resubscribes the device", async () => {
     window.localStorage.setItem(CHAVE, JSON.stringify({ message: { in_app: true, push: false } }));
     const container = montar();
-    await clicar(container, "Nova mensagem via push");
+    await clicar(container, "New message via push");
     expect(pushClient.syncPushSubscription).toHaveBeenCalledTimes(1);
     expect(pushClient.endPushOnThisDevice).not.toHaveBeenCalled();
   });
@@ -161,7 +161,7 @@ describe("the message Push switch enables and disables the device subscription",
     });
     const container = montar();
 
-    await clicar(container, "Nova mensagem via push");
+    await clicar(container, "New message via push");
 
     expect(container.querySelector('[data-testid="push-recusado"]')).not.toBeNull();
     expect(container.textContent).toContain(
@@ -180,11 +180,11 @@ describe("the message Push switch enables and disables the device subscription",
     pushClient.syncPushSubscription.mockResolvedValueOnce({ situacao: "sem_rede", motivo: "" });
     const container = montar();
 
-    await clicar(container, "Nova mensagem via push");
+    await clicar(container, "New message via push");
 
     expect(container.querySelector('[data-testid="push-recusado"]')).not.toBeNull();
-    expect(container.textContent).toContain("Couldn't reach the server");
-    expect(container.textContent).not.toContain("O servidor recusou");
+    expect(container.textContent).toContain("I couldn't reach the server");
+    expect(container.textContent).not.toContain("The server rejected");
     expect(container.innerHTML).toContain('data-testid="alerts-enable"');
     expect(container.innerHTML).not.toContain('data-testid="alerts-toggle"');
   });
@@ -197,7 +197,7 @@ describe("the message Push switch enables and disables the device subscription",
     });
     const container = montar();
 
-    await clicar(container, "Nova mensagem via push");
+    await clicar(container, "New message via push");
 
     const aviso = container.querySelector('[data-testid="push-recusado"]');
     expect(aviso, "o interruptor ficou ligado em silêncio — o defeito da #3164").not.toBeNull();
@@ -216,7 +216,7 @@ describe("the message Push switch enables and disables the device subscription",
     pushClient.syncPushSubscription.mockResolvedValueOnce({ situacao: "ignorado", motivo: "sem_vapid" });
     const container = montar();
 
-    await clicar(container, "Nova mensagem via push");
+    await clicar(container, "New message via push");
 
     expect(container.querySelector('[data-testid="push-recusado"]')).toBeNull();
     expect(container.innerHTML).toContain('data-testid="alerts-toggle"');
@@ -236,7 +236,7 @@ describe("the message Push switch enables and disables the device subscription",
       pushClient.syncPushSubscription.mockResolvedValueOnce({ situacao: "ignorado", motivo });
       const container = montar();
 
-      await clicar(container, "Nova mensagem via push");
+      await clicar(container, "New message via push");
 
       const aviso = container.querySelector('[data-testid="push-recusado"]');
       expect(aviso?.getAttribute("data-motivo"), motivo).toBe(motivo);
@@ -259,7 +259,7 @@ describe("the message Push switch enables and disables the device subscription",
     });
     const container = montar();
 
-    await clicar(container, "Nova mensagem via push");
+    await clicar(container, "New message via push");
 
     expect(container.querySelector('[data-testid="push-recusado"]')).toBeNull();
     expect(container.innerHTML).toContain('data-testid="alerts-toggle"');
@@ -271,7 +271,7 @@ describe("the message Push switch enables and disables the device subscription",
     window.localStorage.setItem(CHAVE, JSON.stringify({ message: { in_app: true, push: false } }));
     const container = montar();
 
-    await clicar(container, "Nova mensagem via push");
+    await clicar(container, "New message via push");
 
     expect(container.querySelector('[data-testid="push-recusado"]')).toBeNull();
     expect(container.innerHTML).toContain('data-testid="alerts-toggle"');
@@ -279,9 +279,9 @@ describe("the message Push switch enables and disables the device subscription",
 
   it("in-app does not change the subscription; another push type saves the muted types again", async () => {
     const container = montar();
-    await clicar(container, "Nova mensagem via in_app");
+    await clicar(container, "New message via in_app");
     expect(pushClient.syncPushSubscription).not.toHaveBeenCalled();
-    await clicar(container, "Lead ganho via push");
+    await clicar(container, "Lead won via push");
     expect(pushClient.endPushOnThisDevice).not.toHaveBeenCalled();
     expect(pushClient.syncPushSubscription).toHaveBeenCalledTimes(1);
   });
@@ -291,7 +291,7 @@ describe("the message Push switch enables and disables the device subscription",
   it("with message push disabled, other pushes stay enabled and editable with an explanation", () => {
     window.localStorage.setItem(CHAVE, JSON.stringify({ message: { in_app: true, push: false } }));
     const container = montar();
-    const lead = container.querySelector('[aria-label="Lead atribuído a você via push"]') as HTMLButtonElement;
+    const lead = container.querySelector('[aria-label="Lead assigned to you via push"]') as HTMLButtonElement;
     expect(lead.getAttribute("aria-checked")).toBe("true");
     expect(lead.disabled).toBe(false);
     expect(container.textContent).toContain(
@@ -309,7 +309,7 @@ describe("the message Push switch enables and disables the device subscription",
 
   it("with message push enabled, other pushes follow their own preferences (control)", () => {
     const container = montar();
-    const lead = container.querySelector('[aria-label="Lead ganho via push"]') as HTMLButtonElement;
+    const lead = container.querySelector('[aria-label="Lead won via push"]') as HTMLButtonElement;
     expect(lead.getAttribute("aria-checked")).toBe("true");
     expect(lead.disabled).toBe(false);
   });
