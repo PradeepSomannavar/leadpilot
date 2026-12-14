@@ -19,10 +19,10 @@ describe("OndeOTextoEProcessado — four answers, none of them silent", () => {
 
     const el = row(deepseek!);
     expect(el).toHaveAttribute("data-situacao", "declarado");
-    expect(el).toHaveTextContent("Para onde o texto vai: China");
-    expect(el).toHaveTextContent("consultada em 12/11/2026");
+    expect(el).toHaveTextContent("Where the text goes: China");
+    expect(el).toHaveTextContent("checked on 12/11/2026");
     // With a provider-specific source, the country is the one the provider declared, not its headquarters.
-    expect(el).not.toHaveTextContent("sede do provedor");
+    expect(el).not.toHaveTextContent("provider headquarters");
     const sourceRecord = screen.getByRole("link", { name: "source: provider policy" });
     expect(sourceRecord).toHaveAttribute("href", deepseek!.fonteDoPais!.url);
   });
@@ -37,7 +37,7 @@ describe("OndeOTextoEProcessado — four answers, none of them silent", () => {
     expect(el).toHaveAttribute("data-situacao", "declarado");
     // Without a provider-specific source, the code refers to the recipient's HEADQUARTERS, not the
     // processing region. The UI says so instead of displaying the country as declared.
-    expect(el).toHaveTextContent("Para onde o texto vai: Estados Unidos (sede do provedor)");
+    expect(el).toHaveTextContent("Where the text goes: United States (provider headquarters)");
     // The UI never exposes a raw code: the operator reads it, not the clause.
     expect(el).not.toHaveTextContent(/\bUS\b/);
     expect(screen.queryByRole("link", { name: "source: provider policy" })).toBeNull();

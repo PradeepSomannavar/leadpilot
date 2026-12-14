@@ -224,3 +224,54 @@ Head measured: `0dff26da51`. Overall conclusion **failure**, not acceptance.
 - Standard 8 GB typecheck completed with exit 0.
   CI `49341023322` measures pushed head `ee207f797d`, not these edits.
   Hold the next push until that run completes.
+
+## Second Linux run `49341023322` — completed, not green
+
+Head measured: `ee207f797d`; GitHub reports overall **cancelled**.
+
+- PG15 passes all 670 files / 5,448 assertions, one expected failure /
+  one skip, and update-with-data.
+- PG17 passes 669 files and fails one; 5,447 assertions pass, one fails,
+  one expected failure / one skip. Failure:
+  `metrics-cortam-through-window.test.ts:473`, `fn_channel_metrics`:
+  short-window execution 44.707 ms is not below long-window 42.765 ms.
+  The scan-count check still passes: six scans versus 451.
+- The same test and baseline are byte-identical to the first reconciliation
+  run, where PG17 measured 29.2 ms versus 50.0 ms and passed. This is evidence
+  of timing variability, not permission to remove/relax the timing assertion
+  or call the second run green. The focused unchanged PG17 replay below
+  subsequently passed; the failed full CI result remains recorded.
+- Both structural/shell panels pass. All six product-unit jobs are cancelled
+  and their budget checks fail; retained part1 log reports cancellation at
+  15 minutes. No completed-product-suite verdict follows from partial logs.
+- Final job snapshot and PG15/PG17/part1 logs are retained locally under
+  `linux-reconciliation-second-*`. The push hold for this run has ended.
+
+### Focused PG17 replay
+
+- First attempt `reconcile-db-04-pg17-metrics` stopped before test
+  collection because automatic upstream release discovery failed. Baseline
+  installation and reapplication passed; no test result is claimed.
+- `reconcile-db-05-pg17-metrics-pinned` uses the harness's supported
+  `CONFERENCIA_KIT_RELEASE=v1.148.0`, matching the measured CI run.
+  No source/assertion changes or gate bypass: **one file, 4/4 tests pass**.
+  Install/reapply and all 204 isolation checks pass for checkout, v1.148.0
+  and v1.63.0. The helper removed its owned disposable container.
+- Measured `fn_channel_metrics`: six scans / 100.7 ms (one day) versus
+  451 scans / 141.7 ms (90 days). `fn_attendant_metrics`: six / 51.7 ms
+  versus 451 / 137.3 ms. Both timing inequalities pass unchanged.
+- This is a focused local PG17 result, not a replacement green full-matrix
+  or product-suite verdict.
+
+## Panel15 — country/provider/model-price probes
+
+- Three files / **41 of 41 assertions pass**; lint zero errors/zero warnings.
+  All 100 `expect` calls remain; no assertion operator or price changed.
+- Country destination/headquarters and checked-on text follow
+  `WhereTextIsProcessed.tsx:67–85`; unknown country codes and custom endpoint
+  precedence retain their positive/negative controls.
+- Dollar expectations retain $0.10 input / $0.50 output values and both
+  accessible-label/tooltip checks, using the registered English locale and
+  the current `ModelPicker.tsx:114–127` labels. The existing wording
+  `Income`/`Expense` is unchanged runtime copy, not a proposed wording fix.
+- Standard 8 GB typecheck completed with exit 0.

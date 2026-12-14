@@ -2,6 +2,22 @@
 
 ## Test reconciliation checkpoint (in progress)
 
+- Focused unchanged PG17 replay PASS:one file4/4;channel6scans/100.7ms
+  versus451/141.7ms;attendant6/51.7ms versus451/137.3ms. Harness pin
+  v1.148.0 matches CI and retains all204rules checks. Initial db04 stopped
+  before collection on release discovery;db05pinned passed. Full CI stays
+  failed/cancelled;do not erase timing failure or change threshold.
+- Panel15 passes3files41/41;lint0/0;8GBtypecheckexit0. Runtime labels,
+  provider countries, numeric prices and all100expect calls preserved.
+- CI `49341023322` COMPLETE, overall CANCELLED. PG15 all670files pass;
+  PG17 one timing assertion fails in unchanged
+  `metrics-cortam-through-window.test.ts:473`:44.707ms not<42.765ms,
+  while6scans<451passes. First run passed same bytes29.2ms<50ms.
+  Do not relax assertion or claim current matrix green. Focused unchanged
+  PG17 replay `reconcile-db-04-pg17-metrics` running. Product allsix jobs
+  cancelled/budget failures;structural/shell panels pass.
+- `2721c8f154` is committed locally, not yet pushed. Hold for focused
+  PG17 replay evidence before next push; prior CI has now completed.
 - Latest local panels11–14: **10 files / 191 assertions pass**; 8 GB
   typecheck exit0; lint zero errors/zero warnings. All changed tests have
   passing evidence newer than their last edit; full diff reviewed.

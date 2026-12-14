@@ -572,7 +572,7 @@ describe("PainelDeProvedores — where text is processed", () => {
     const row = within(padrao).getByTestId("onde-o-texto-e-processado");
     expect(row).toHaveAttribute("data-situacao", "declarado");
     expect(row).toHaveTextContent("China");
-    expect(row).toHaveTextContent("consultada em 12/11/2026");
+    expect(row).toHaveTextContent("checked on 12/11/2026");
     expect(within(padrao).getByRole("link", { name: "source: provider policy" })).toHaveAttribute(
       "href",
       "https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html",

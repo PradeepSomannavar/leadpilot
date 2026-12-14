@@ -1301,5 +1301,25 @@
     "review": "Full diff/whitespace reviewed;expect calls450->451,no file loses a call;all changed tests have newer passing evidence",
     "nextLinuxRun": "49341023322 on pushed ee207f797d is in progress; hold next push until completed"
   },
-  "readiness": "All 51 move chunks complete. Full PG15/PG17 and structural reconciliation green; product unit gates remain red. Not a W3-02 acceptance or shipping-readiness claim."
+  "reconciliationSecondLinuxRun": {
+    "run": 49341023322,
+    "head": "ee207f797d50c2170c5feaf84cabceeb79025477",
+    "status": "completed",
+    "conclusion": "cancelled",
+    "pg15": "670files pass,5448assertions pass,one expected failure,one skip;update-with-data passes",
+    "pg17": "669files pass/one fail;5447assertions pass/one fail/one expected failure/one skip",
+    "pg17Failure": "Unchanged metrics-cortam-through-window.test.ts473:fn_channel_metrics short44.707ms not<long42.765ms;scan counts6<451pass",
+    "comparison": "Test and baseline byte-identical to first reconciliation run where same PG17 case passed29.2ms<50.0ms. Timing variability observed;not a current matrix pass or authorization to relax assertion",
+    "focusedReplay": "db04 stopped before collection on release discovery. db05 with supported explicit kit pinv1.148.0 passes unchangedPG17file4/4;channel6scans/100.7ms versus451/141.7ms,attendant6/51.7ms versus451/137.3ms;all204isolationchecks retained/pass. Not replacement full CI verdict",
+    "product": "All6 product jobs cancelled and budget checks fail;part1 log reports cancellation at15min;no completed-suite result",
+    "other": "Structural/shell panels pass"
+  },
+  "reconciliationPanel15": {
+    "scope": "3 test files only;country/provider/model-price copy",
+    "tests": "3files41/41assertions pass",
+    "lint": "0errors0warnings",
+    "review": "100expect calls preserved;numeric prices/unknown country/custom endpoint controls retained;runtimeIncome/Expensecopyunchanged",
+    "typecheck": "8GB standard pnpm typecheck exit0"
+  },
+  "readiness": "All 51 move chunks complete. First reconciliation matrix passed both majors; latest full PG17 has one unchanged timing failure(unchanged focused replay passes),product gates remain red/cancelled. Not a W3-02 acceptance or shipping-readiness claim."
 }
