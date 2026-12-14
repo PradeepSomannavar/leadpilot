@@ -196,7 +196,7 @@ Head measured: `0dff26da51`. Overall conclusion **failure**, not acceptance.
   `lib/channels/paused-channel.ts:38`, and
   `components/admin/tenants/TenantActions.tsx:119`.
 
-## Panels11–14 — next ten tests (not yet pushed)
+## Panels11–14 — ten tests in pushed checkpoint `2721c8f154`
 
 - Latest retained evidence: **10/10 files, 191/191 assertions pass**.
   Panel11 initially passed 26/27 (a locale-dependent date waiter);
@@ -222,8 +222,29 @@ Head measured: `0dff26da51`. Overall conclusion **failure**, not acceptance.
   whitespace review complete. AST `expect` counts: 450 before / 451 after,
   with no file losing a call.
 - Standard 8 GB typecheck completed with exit 0.
-  CI `49341023322` measures pushed head `ee207f797d`, not these edits.
-  Hold the next push until that run completes.
+
+## Third Linux run `49349077727` — completed, product shards cancelled
+
+Head measured: `c1522d975a`; GitHub conclusion **cancelled**.
+
+- PG15 and PG17 each pass 670 files / 5,448 assertions, one expected
+  failure / one skip, and update-with-data preserves all ten rows. The
+  earlier unchanged PG17 timing failure does not reproduce in this run.
+- Structural checks pass 360 files / 3,700 assertions / two skips; both
+  shell panels pass. The required `invariants` aggregate passes.
+- All six product shards are cancelled at 15 minutes and their unchanged
+  12-minute budget checks fail. Required `verify` fails. This is not a
+  completed product-unit run or a W3-02 acceptance.
+- Partial logs explicitly report 89 failing files / 201 failed assertions
+  before cancellation. These are observed partial results, not total
+  remaining failures; uncollected/unreported cases may remain.
+- Complete job snapshot, database logs, all eight verify-panel logs and a
+  partial-failure inventory are retained under
+  `linux-reconciliation-third-*`. No gate, timeout or failure expectation
+  was weakened to obtain the database/structural results.
+  CI `49341023322` measured earlier head `ee207f797d`, not these edits.
+  These edits were subsequently pushed with `c1522d975a` after that run
+  completed.
 
 ## Second Linux run `49341023322` — completed, not green
 
@@ -275,3 +296,21 @@ Head measured: `ee207f797d`; GitHub reports overall **cancelled**.
   the current `ModelPicker.tsx:114–127` labels. The existing wording
   `Income`/`Expense` is unchanged runtime copy, not a proposed wording fix.
 - Standard 8 GB typecheck completed with exit 0.
+
+## Panel16 — classifier, recipe and unassigned-follow-up probes
+
+- Five files / **98 of 98 assertions pass**. ESLint zero errors/zero
+  warnings. All 256 `expect` calls remain; diff and whitespace checks
+  reviewed. Standard 8 GB typecheck completed with exit 0.
+- Classifier expectations follow the existing prompt in
+  `intent-classifier.ts:43–69` and CRM formatter in
+  `facts-of-crm-in-prompt.ts:125–135`; raw messages, intent labels,
+  ordering/nonempty guards, privacy checks and mock verdicts are unchanged.
+- Recipe tests use current error wording and fixture-owned labels.
+  SQL text, placeholders, filters, identifiers, type rejections and item
+  caps remain untouched. Follow-up notices retain their trigger values,
+  one-notice cardinality and no-false-alert controls.
+- `turn-wait-to-media-of-middle-of-turn.test.ts` was audited but left
+  unchanged: five cases encounter a nonexistent-organization error before
+  the expected LLM-config boundary. That is not established as string
+  drift; changing the expected error would hide the missing fixture path.

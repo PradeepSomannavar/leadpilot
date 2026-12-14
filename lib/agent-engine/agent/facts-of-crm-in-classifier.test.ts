@@ -34,22 +34,22 @@ describe('#3917 — CRM facts in the classifier prompt', () => {
   it('the contact\'s OPEN deal pipeline and stage enter the prompt', () => {
     const p = buildClassifierPrompt(members, 'Bom dia! Tudo bem?', [], factsFromCustomerWithTripClosed);
     expect(p).toContain('This contact\'s CRM facts (OPEN deal and tags — context to decide the intent, NOT what to classify):');
-    expect(p).toContain('Funil "Experiência"');
+    expect(p).toContain('Pipeline "Experiência"');
     expect(p).toContain('Pós-viagem');
-    expect(p).toContain('negócio ABERTO');
+    expect(p).toContain('OPEN deal');
   });
 
   it('contact tags enter the prompt', () => {
     const p = buildClassifierPrompt(members, 'Bom dia! Tudo bem?', [], factsFromCustomerWithTripClosed);
-    expect(p).toContain('Etiquetas do contato: cliente, viagem-fechada');
+    expect(p).toContain('Contact\'s tags: cliente, viagem-fechada');
   });
 
   it('facts block comes AFTER intents and BEFORE the message to classify', () => {
     const p = buildClassifierPrompt(members, 'Bom dia! Tudo bem?', [], factsFromCustomerWithTripClosed);
     const positions = [
       '- none: none of the intents above applies.',
-      'Fatos do CRM deste contato',
-      'Mensagem do lead a classificar:\nBom dia! Tudo bem?',
+      'This contact\'s CRM facts',
+      'Lead message to classify:\nBom dia! Tudo bem?',
     ].map((excerpt) => p.indexOf(excerpt));
     expect(positions.every((i) => i >= 0)).toBe(true);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
@@ -68,7 +68,7 @@ describe('#3917 — CRM facts in the classifier prompt', () => {
     const before = buildClassifierPrompt(members, 'oi');
     expect(buildClassifierPrompt(members, 'oi', [], null)).toBe(before);
     expect(buildClassifierPrompt(members, 'oi', [], withoutFacts)).toBe(before);
-    expect(before).not.toContain('Fatos do CRM');
+    expect(before).not.toContain('CRM facts');
   });
 
   it('capped list STATES truncation instead of pretending completeness', () => {
@@ -78,8 +78,8 @@ describe('#3917 — CRM facts in the classifier prompt', () => {
       funisOmitidos: 2,
       etiquetasOmitidas: 12,
     });
-    expect(p).toContain('mais 2 funil(is) e 12 etiqueta(s)');
-    expect(p).toContain('não é completa');
+    expect(p).toContain('2 funil(is) e 12 etiqueta(s) more');
+    expect(p).toContain('isn\'t complete');
   });
 
   it('facts block contains no phone/email/document', () => {
@@ -99,8 +99,8 @@ describe('#3917 — CRM facts in the classifier prompt', () => {
       { log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never, runModelCall } as never);
     expect(out).toEqual({ intentName: 'pos_venda', confidence: 0.82 });
     const contentLocal = (runModelCall.mock.calls[0]![2] as { messages: { content: string }[] }).messages[0]!.content;
-    expect(contentLocal).toContain('Funil "Experiência"');
-    expect(contentLocal).toContain('Etiquetas do contato: cliente, viagem-fechada');
+    expect(contentLocal).toContain('Pipeline "Experiência"');
+    expect(contentLocal).toContain('Contact\'s tags: cliente, viagem-fechada');
   });
 
   it('without facts, classifyIntent sends the previous prompt with no new output fields', async () => {
@@ -110,6 +110,6 @@ describe('#3917 — CRM facts in the classifier prompt', () => {
       { log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never, runModelCall } as never);
     const contentLocal2 = (runModelCall.mock.calls[0]![2] as { messages: { content: string }[] }).messages[0]!.content;
     expect(contentLocal2).toBe(buildClassifierPrompt(members, 'oi', [], null));
-    expect(contentLocal2).not.toContain('Fatos do CRM');
+    expect(contentLocal2).not.toContain('CRM facts');
   });
 });

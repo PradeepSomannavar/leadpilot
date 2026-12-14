@@ -264,7 +264,7 @@ describe("wordpress-conteudo recipe unit coverage without MySQL", () => {
     it("absent instance filters produce readable errors", () => {
       expect(() =>
         validateSearchFilters(FIXED_VEHICLES, { filtros: { bairro: "centro" } }),
-      ).toThrowError(/não existe nesta receita/);
+      ).toThrowError(/doesn't exist in this recipe/);
     });
 
     it("rejection explains accepted instance filters", () => {
@@ -276,24 +276,24 @@ describe("wordpress-conteudo recipe unit coverage without MySQL", () => {
       }
       expect(messageLocal).toContain("available filters:");
       expect(messageLocal).toContain("ano (Ano, mínimo)");
-      expect(messageLocal).toContain("marca (Marca, contém)");
+      expect(messageLocal).toContain("marca (Branding, contém)");
     });
 
     it("configured but nonfiltering fields reject instead of silently returning everything", () => {
       expect(() =>
         validateSearchFilters(FIXED_REAL_ESTATE, { filtros: { codigo: "IM-001" } }),
-      ).toThrowError(/não pode ser filtrado/);
+      ).toThrowError(/can't be filtered/);
     });
 
     it("values must match filter types", () => {
 
       expect(() => validateSearchFilters(FIXED_VEHICLES, { filtros: { ano: "2020" } })).toThrowError(
-        /espera um número/,
+        /expects a number/,
       );
 
       expect(() =>
         validateSearchFilters(FIXED_VEHICLES, { filtros: { cambio: 5 } }),
-      ).toThrowError(/espera um texto/);
+      ).toThrowError(/expects text/);
     });
 
     it("supported instance filters pass", () => {
@@ -306,7 +306,7 @@ describe("wordpress-conteudo recipe unit coverage without MySQL", () => {
 
     it("filter descriptions derive from fixed configuration in agent-readable format", () => {
       expect(describeInstanceFilters(FIXED_VEHICLES)).toBe(
-        "available filters: ano (Ano, mínimo); km (Quilometragem, máximo); preco (Preço, máximo); cambio (Câmbio, contém); marca (Marca, contém); combustivel (Combustível, igual)",
+        "available filters: ano (Ano, mínimo); km (Quilometragem, máximo); preco (Price, máximo); cambio (Câmbio, contém); marca (Branding, contém); combustivel (Combustível, igual)",
       );
 
       expect(describeInstanceFilters(FIXED_REAL_ESTATE)).not.toContain("codigo");

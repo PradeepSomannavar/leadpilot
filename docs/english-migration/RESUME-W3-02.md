@@ -2,6 +2,17 @@
 
 ## Test reconciliation checkpoint (in progress)
 
+- Latest CI `49349077727` on `c1522d975a`: COMPLETE, CANCELLED.
+  PG15/PG17 each pass 670 files / 5,448 assertions, one expected failure /
+  one skip; update-with-data passes both. Structural passes 360 files /
+  3,700 assertions / two skips; shell passes. All six product shards cancel
+  at 15 minutes and fail their 12-minute budget; `verify` remains red.
+  Partial logs observe 89 failing files / 201 failed assertions, not full
+  totals. `c1522d975a` includes pushed `2721c8f154`; PR58 comment7708019336.
+- Panel16: five files / 98 assertions pass; lint zero errors/warnings;
+  standard 8 GB typecheck exit 0.
+  Media-wait cohort left untouched: its missing-organization mock failure
+  is not proven copy drift.
 - Focused unchanged PG17 replay PASS:one file4/4;channel6scans/100.7ms
   versus451/141.7ms;attendant6/51.7ms versus451/137.3ms. Harness pin
   v1.148.0 matches CI and retains all204rules checks. Initial db04 stopped

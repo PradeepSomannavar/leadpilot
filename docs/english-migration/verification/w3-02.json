@@ -1321,5 +1321,25 @@
     "review": "100expect calls preserved;numeric prices/unknown country/custom endpoint controls retained;runtimeIncome/Expensecopyunchanged",
     "typecheck": "8GB standard pnpm typecheck exit0"
   },
-  "readiness": "All 51 move chunks complete. First reconciliation matrix passed both majors; latest full PG17 has one unchanged timing failure(unchanged focused replay passes),product gates remain red/cancelled. Not a W3-02 acceptance or shipping-readiness claim."
+  "reconciliationThirdLinuxRun": {
+    "run": 49349077727,
+    "head": "c1522d975aeb089fd77ddd8537262522bd4554f6",
+    "status": "completed",
+    "conclusion": "cancelled",
+    "database": "PG15/PG17 each: 670 files / 5448 assertions pass, one expected failure / one skip; update-with-data preserves 10 rows on both; invariants aggregate passes",
+    "structural": "360 files / 3700 assertions pass, two skips; both shell panels pass",
+    "product": "All six shards cancel at 15 minutes; unchanged 12-minute budget fails; verify aggregate fails; no completed product-suite verdict",
+    "partialObservations": "89 failing files / 201 failed assertions reported before cancellation, not full totals",
+    "timing": "Prior unchanged PG17 timing failure does not reproduce; no assertion or timeout changes",
+    "evidence": "Retained final API snapshot, PG logs, eight verify logs and partial-failure inventory under linux-reconciliation-third-*"
+  },
+  "reconciliationPanel16": {
+    "scope": "Five test files only: classifier/CRM facts, external recipes and unassigned follow-up notices",
+    "tests": "5 files / 98 assertions pass",
+    "lint": "Zero errors / zero warnings",
+    "review": "All 256 expect calls retained; full diff/whitespace reviewed; raw messages, verdicts, SQL, identifiers, caps and trigger values unchanged",
+    "typecheck": "Standard 8 GB pnpm typecheck exit 0",
+    "unresolved": "Media-wait cohort left untouched: nonexistent-organization error before expected LLM-config boundary is not established as language drift"
+  },
+  "readiness": "All 51 move chunks complete. Latest PG15/PG17 and structural checks pass; all product shards cancel at their ceiling and verify remains red. Not a W3-02 acceptance or shipping-readiness claim."
 }

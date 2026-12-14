@@ -140,12 +140,12 @@ describe("GET /api/v1/cron/followup-sem-agente", () => {
   });
 
   it.each([
-    ["stage_change", "entra numa etapa do funil"],
-    ["case_opened", "atendimento é aberto"],
+    ["stage_change", "enters a pipeline stage"],
+    ["case_opened", "conversation is opened"],
     ["appointment_no_show", "didn't show up"],
-    ["inbound_after_silence", "volta a escrever"],
-    ["lead_created", "negócio nasce"],
-  ])("also watches trigger %s and says in Portuguese when it would fire", async (kind, phrase) => {
+    ["inbound_after_silence", "writes again"],
+    ["lead_created", "deal is created"],
+  ])("also watches trigger %s and explains when it would fire", async (kind, phrase) => {
     const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
       admin({ ponteiros: [flow("f1", kind)], cap }) as never,

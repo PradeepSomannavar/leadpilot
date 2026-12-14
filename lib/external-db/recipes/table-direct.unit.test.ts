@@ -51,7 +51,7 @@ describe("direct-table recipe unit coverage without MySQL", () => {
   it("unknown filters throw ErroDeFiltroDesconhecido", () => {
     expect(() =>
       DIRECT_TABLE_RECIPE.montar(FIXED_CCT, { filtros: { inexistente: "x" } }, 5),
-    ).toThrow(/não existe nesta receita/);
+    ).toThrow(/doesn't exist in this recipe/);
   });
 
   it("numeric filters with text throw ErroDeFiltroDesconhecido", () => {
@@ -61,7 +61,7 @@ describe("direct-table recipe unit coverage without MySQL", () => {
         { filtros: { quartos: "dois" } },
         5,
       ),
-    ).toThrow(/espera um número/);
+    ).toThrow(/expects a number/);
   });
 
   it("text filters with numbers throw ErroDeFiltroDesconhecido", () => {
@@ -71,7 +71,7 @@ describe("direct-table recipe unit coverage without MySQL", () => {
         { filtros: { bairro: 123 } },
         5,
       ),
-    ).toThrow(/espera um texto/);
+    ).toThrow(/expects text/);
   });
 
   it("passes validation with allowed table", () => {
@@ -100,9 +100,9 @@ describe("direct-table recipe unit coverage without MySQL", () => {
   it("descreverFiltros lists configured filters", () => {
     expect(DIRECT_TABLE_RECIPE.descreverFiltros).toBeDefined();
     const description = DIRECT_TABLE_RECIPE.descreverFiltros!(FIXED_CCT);
-    expect(description).toContain("preco (Preço de venda, maximo)");
-    expect(description).toContain("quartos (Quartos, minimo)");
-    expect(description).toContain("bairro (Bairro, contem)");
+    expect(description).toContain("preco (Selling price, maximo)");
+    expect(description).toContain("quartos (Bedrooms, minimo)");
+    expect(description).toContain("bairro (Neighborhood, contem)");
   });
 
   it("item cap is 5", () => {
