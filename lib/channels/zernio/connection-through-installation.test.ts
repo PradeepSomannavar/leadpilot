@@ -205,7 +205,7 @@ describe("Connection page URL", () => {
 
   it("Rejects a non-https address", async () => {
     reply(() => ({ status: 200, body: { authUrl: "http://zernio.test/x" } }));
-    await expect(connectionPageUrl("k", base)).rejects.toThrow("inseguro");
+    await expect(connectionPageUrl("k", base)).rejects.toThrow("insecure");
   });
 });
 
@@ -371,7 +371,7 @@ describe("Return reason", () => {
   it("Translates return codes and uses generic wording for unknown values", () => {
     expect(callbackReason("connection_cancelled")).toContain("canceled");
     expect(callbackReason("payment_required")).toContain("This installation's provider account needs a payment method.");
-    expect(callbackReason("one_whatsapp_per_profile")).toContain("já tem um número");
+    expect(callbackReason("one_whatsapp_per_profile")).toContain("already has a connected number");
     expect(callbackReason("xyz")).toBe(callbackReason(null));
   });
 });

@@ -136,7 +136,7 @@ describe("unsubscribing is valid for the address and contact, and the link resol
 
     const response = await click(recipient);
     expect(response.status).toBe(200);
-    expect(await response.text()).toContain("não vai mais receber");
+    expect(await response.text()).toContain("You'll no longer receive");
     expect(sql(`select count(*)||':'||min(origem) from public.email_cadence_suppressions where organization_id='${GOV_ORG}' and contact_id='${GOV_CONTACT_3}'
       and email_hash=public.fn_cadencia_hash_do_email('${GOV_ORG}',(select email from public.contacts where id='${GOV_CONTACT_3}'))`)).toBe("1:link");
 
@@ -152,7 +152,7 @@ describe("unsubscribing is valid for the address and contact, and the link resol
     const before = n(`select count(*) from public.email_cadence_suppressions`);
     const nonexistent = await click(ID("ff"));
     expect(nonexistent.status).toBe(404);
-    expect(await nonexistent.text()).not.toContain("não vai mais receber");
+    expect(await nonexistent.text()).not.toContain("You'll no longer receive");
     expect(n(`select count(*) from public.email_cadence_suppressions`)).toBe(before);
   });
 

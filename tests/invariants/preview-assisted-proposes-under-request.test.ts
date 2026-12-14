@@ -36,7 +36,7 @@ const pool = new pg.Pool({
 });
 const orgsCreated: string[] = [];
 
-const BRAND_OF_ORDER = "pediu um texto para esta conversa";
+const BRAND_OF_ORDER = "asked for a text for this conversation";
 const TEXT_PROPOSED = "Bom dia! Posso ajudar com o seu pedido?";
 const CLOSING = JSON.stringify({
   commitments: [],

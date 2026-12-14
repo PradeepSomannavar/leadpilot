@@ -172,7 +172,7 @@ describe("polling env: invalid values fall back with a warning, never crashing t
     const text = warnings.join(" ");
     expect(text).toContain("sessenta");
     expect(text).toContain("QUEUE_POLL_INTERVAL_MS");
-    expect(text.toLowerCase()).toContain("desligado");
+    expect(text.toLowerCase()).toContain("off");
   });
 });
 

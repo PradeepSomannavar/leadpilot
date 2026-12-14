@@ -289,7 +289,7 @@ describe("the shipping shift that was already RUNNING at the time of suspension"
     await win(enrollment);
     const resume = await runFollowupTick(deps(), { limit: 5 });
     expect(resume.dead).toBe(0);
-    expect(await shifts(enrollment)).toEqual(["failed|A conta desta empresa está suspensa.", "pending"]);
+    expect(await shifts(enrollment)).toEqual(["failed|This company's account is suspended.", "pending"]);
     const { rows: mortos } = await pool.query(
       `select count(*)::int as n from agent_inbox_items where organization_id = $1 and kind = 'followup_dead'`,
       [ORG_SUSPENDED],

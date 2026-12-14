@@ -107,7 +107,7 @@ async function preview(imageVisionEnabled: boolean) {
     channelId: f.channel,
     agent: { ...config!, imageVisionEnabled },
   });
-  const shiftOfAgent = prompts.find((p) => p.includes("Memória do lead"));
+  const shiftOfAgent = prompts.find((p) => p.includes("Lead memory"));
   expect(shiftOfAgent, "o turno do agente não chegou ao modelo").toBeDefined();
   return shiftOfAgent!;
 }

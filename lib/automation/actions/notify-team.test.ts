@@ -208,10 +208,10 @@ describe("notify_team — WhatsApp through the number registered by the ADMIN", 
     ];
     expect(destination, "o destino é o número do ADMIN, não o do lead").toBe("+5511999990000");
 
-    expect(body.split("\n")).toContain("Pontuação: 72%");
+    expect(body.split("\n")).toContain("Score: 72%");
     expect(body).not.toContain("dois compromissos marcados");
-    expect(body).toContain("Cliente: Maria");
-    expect(body).toContain(`Valor: ${formatCurrency(120_000, "BRL")}`);
+    expect(body).toContain("Client: Maria");
+    expect(body).toContain(`Value: ${formatCurrency(120_000, "BRL")}`);
   });
 
   it("does NOT open a new lead conversation: the message handler stays untouched", async () => {
@@ -289,7 +289,7 @@ describe("notify_team — the summary is BUILT, not stored", () => {
       lead: CONTEXT_LEAD,
       pontuacao: 0,
     });
-    expect(text.split("\n")).toContain("Pontuação: 0%");
+    expect(text.split("\n")).toContain("Score: 0%");
   });
 
   it("out-of-range numbers are clamped to the database's 0–100 range", () => {
@@ -299,7 +299,7 @@ describe("notify_team — the summary is BUILT, not stored", () => {
       lead: CONTEXT_LEAD,
       pontuacao: 137,
     });
-    expect(text).toContain("Pontuação: 100%");
+    expect(text).toContain("Score: 100%");
   });
 
   it("deal title is excluded from the message because it is free text (doc 176, A)", () => {
@@ -321,6 +321,6 @@ describe("notify_team — the summary is BUILT, not stored", () => {
     });
     expect(text).not.toContain("Score:");
     expect(text).not.toContain("Open deal:");
-    expect(text).not.toContain("Regra:");
+    expect(text).not.toContain("Rule:");
   });
 });

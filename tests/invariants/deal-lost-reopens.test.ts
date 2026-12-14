@@ -420,7 +420,7 @@ describe("#4076 · the one lost a few minutes ago is once again the SAME card", 
     expect(at.source_module).toBe("canal.ingest");
     expect(at.source_id, "a conversa que reabriu fica registrada").toBe(CONVERSATION);
     expect(at.contact_id).toBe(contact);
-    expect(at.reason).toContain("janela de 30 dias");
+    expect(at.reason).toContain("30-day window");
 
 
     expect(at.performed_at.getTime()).toBeGreaterThan(Date.now() - 60_000);

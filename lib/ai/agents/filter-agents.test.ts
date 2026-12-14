@@ -60,7 +60,7 @@ describe("Agents: the term also matches the description (#4593)", () => {
 
   it("a term present in the name still finds the agent", () => {
     expect(foundItems("kelly")).toEqual(["Kelly"]);
-    expect(foundItems("financeiro")).toEqual(["Finance"]);
+    expect(foundItems("finance")).toEqual(["Finance"]);
   });
 
   it("a nonexistent term returns an empty list", () => {

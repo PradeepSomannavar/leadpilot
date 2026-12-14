@@ -277,10 +277,10 @@ describe("renderLeakVeto — the veto teaches the EXIT, not just the problem", (
     expect(renderLeakVeto(["webhook"])).toContain('"webhook"');
   });
 
-  it("when the term is a tool, it offers the label in Portuguese from the catalog", () => {
+  it("when the term is a tool, it offers the catalog label", () => {
     const text = renderLeakVeto(["crm_list_webhook_sources"]);
     expect(text).toContain("crm_list_webhook_sources");
-    expect(text.toLowerCase()).toContain("entradas automáticas");
+    expect(text.toLowerCase()).toContain("view automatic contact intakes");
   });
 
   it("order REWRITE — a veto that only denies makes the model try again the same", () => {

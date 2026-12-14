@@ -55,7 +55,7 @@ const ELLIPSIS = [
     arquivo: "app/api/v1/conversations/counts/route.ts",
 
 
-    pedido: /withControlPrefilter\(\s*countExact\(\)\.in\("comando_da_conversa", comandosFila\),\s*comandosFila,?\s*\)/,
+    pedido: /withControlPrefilter\(\s*countExact\(\)\.in\("comando_da_conversa", queueCommands\),\s*queueCommands,?\s*\)/,
   },
   {
     arquivo: "app/api/v1/conversations/counts/route.ts",

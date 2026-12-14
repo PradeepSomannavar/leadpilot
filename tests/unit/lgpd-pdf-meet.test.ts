@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, join, sep } from "node:path";
+import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { renderLgpdPdf } from "@/lib/lgpd/pdf-renderer";
@@ -93,7 +93,7 @@ async function rendered(data: ExportPayload) {
     join(
       dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json")),
       "standard_fonts",
-    ) + sep;
+    ).replaceAll("\\", "/") + "/";
   const task = getDocument({ data: new Uint8Array(bytes), standardFontDataUrl: fonts });
   const document = await task.promise;
   try {
@@ -126,13 +126,13 @@ it("Effectively delivered PDF contains records, dates, states and controller wit
   });
   const pdf = await rendered(data);
   for (const value of [
-    "Entregas de links de reunião",
-    "Avisos sobre compromissos",
+    "Meeting link deliveries",
+    "Notifications about appointments",
     "envio-pendente",
     "envio-concluido",
     "compromisso-confirmado",
     "Pending",
-    "Processamento concluído",
+    "Processing completed",
     "aviso-aberto",
     "aviso-resolvido",
     "Reagendar consulta",
@@ -142,7 +142,7 @@ it("Effectively delivered PDF contains records, dates, states and controller wit
     "Resolved",
     "02/01/2030",
     "03/01/2030",
-    "Controlador: Bem Viver Servicos Medicos LTDA",
+    "Controller: Bem Viver Servicos Medicos LTDA",
     "encarregado@bemviver.test",
   ])
     expect(pdf.text).toContain(value);
@@ -150,7 +150,7 @@ it("Effectively delivered PDF contains records, dates, states and controller wit
     "SEGREDO-DO-JOB",
     "CLAIM-PRIVADO",
     "MARCA_DO_REVENDEDOR_NAO_USAR",
-    "Link enviado",
+    "Link sent",
     "DeskcommCRM",
   ])
     expect(pdf.text).not.toContain(value);
@@ -171,9 +171,9 @@ it("empty or missing arrays in legacy payload do not create sections or break th
       appointment_notices: arrays,
     } as unknown as ExportPayload;
     const pdf = await rendered(data);
-    expect(pdf.text).toContain("Controlador: Bem Viver Servicos Medicos LTDA");
-    expect(pdf.text).not.toContain("Entregas de links de reunião");
-    expect(pdf.text).not.toContain("Avisos sobre compromissos");
+    expect(pdf.text).toContain("Controller: Bem Viver Servicos Medicos LTDA");
+    expect(pdf.text).not.toContain("Meeting link deliveries");
+    expect(pdf.text).not.toContain("Notifications about appointments");
   }
 });
 
@@ -188,5 +188,5 @@ it("Page break keeps all warnings and the controller on the following pages", as
   const pdf = await rendered(data);
   expect(pdf.pages).toBeGreaterThan(1);
   for (const notice of data.appointment_notices) expect(pdf.text).toContain(notice.title);
-  expect(pdf.text.match(/Controlador: Bem Viver Servicos Medicos LTDA/g)).toHaveLength(pdf.pages);
+  expect(pdf.text.match(/Controller: Bem Viver Servicos Medicos LTDA/g)).toHaveLength(pdf.pages);
 });

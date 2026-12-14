@@ -77,7 +77,7 @@ describe("9091 — the function with the role of the caller", () => {
 
     expect(rows.split("\n")).toEqual([
       `Boas-vindas|null|0|[]|${MANAGER}`,
-      `Prazo|null|2|[]|${MANAGER}`,
+      `Deadline|null|2|[]|${MANAGER}`,
     ]);
   });
 

@@ -156,7 +156,7 @@ describe("commercial veto writes the text and the excerpt on the line", () => {
       [LEAD, traceId],
     );
     expect(rows[0]).toEqual({
-      reason: 'Não enviei: a mensagem tocava em valores ou negociação, que são só com a equipe (o texto tinha "custo")',
+      reason: 'I didn\'t send it: the message touched on amounts or negotiation, which are only handled by the team (the text had "custo")',
       texto: "Fica sem custo nenhum",
       trecho: "custo",
     });
@@ -226,12 +226,12 @@ describe("veto with no deal to hang", () => {
 describe("vetoReason", () => {
   it("translates known gates into people's language", () => {
     expect(vetoReason("stop", "opted_out")).toContain("asked to stop");
-    expect(vetoReason("budget", "exhausted")).toContain("orçamento");
+    expect(vetoReason("budget", "exhausted")).toContain("budget");
   });
 
   it("unknown gate does not become an empty line — shows the rule and code", () => {
     expect(vetoReason("gate_novo", "cod_x")).toBe(
-      'Não enviei: bloqueado pela regra "gate_novo" (cod_x)',
+      'I didn\'t send it: blocked by the rule "gate_novo" (cod_x)',
     );
   });
 });

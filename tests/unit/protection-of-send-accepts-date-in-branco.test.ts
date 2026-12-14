@@ -312,7 +312,7 @@ describe("THE SCREEN and the text it promises", () => {
       "utf8",
     );
     expect(
-      /data já salva/i.test(sheet),
+      /date already saved/i.test(sheet),
       "AntiBanSheet não explica que apagar o campo NÃO apaga a data já salva",
     ).toBe(true);
   });

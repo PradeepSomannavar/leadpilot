@@ -15,7 +15,7 @@ const BOARD = withoutComments(
 describe("funnel board hides people without deleting (criterion 4)", () => {
   it("filters leads from personal contacts by the same list primitive", () => {
     expect(BOARD).toMatch(/personalContactIds/);
-    expect(BOARD).toMatch(/leadsVisiveis/);
+    expect(BOARD).toMatch(/visibleDeals/);
   });
 
   it("the filter happens on reading, after reading and without paging backwards", () => {

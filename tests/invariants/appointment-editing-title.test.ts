@@ -92,7 +92,7 @@ describe("The appointment title is editable by Transition RPC (#3776)", () => {
       manager,
       async (db) => (await db.query("select fn_appointment_change($1,$2,1,$3) r", [org, id, { title: "   Retorno   " }])).rows[0].r,
     );
-    expect(r.title).toBe("Follow-up");
+    expect(r.title).toBe("Retorno");
   });
 
   it("patch WITHOUT `title` preserves title — absent is not empty", async () => {

@@ -27,7 +27,7 @@ function valuesOfTypeScript(symbol: string): string[] {
   const m = new RegExp(`export const ${symbol}\\s*=\\s*\\[([^\\]]*)\\]\\s*as const`, "m").exec(SOURCE);
   if (!m || m[1] === undefined) {
     throw new Error(
-      `INSTRUMENTO: não achei 'export const ${symbol} = [...] as const' em lib/agenda/tipos.ts. ` +
+      `INSTRUMENTO: não achei 'export const ${symbol} = [...] as const' em lib/calendar/types.ts. ` +
         `Se a constante mudou de forma, conserte o extrator — não troque a constante por uma forma pior.`,
     );
   }
@@ -75,16 +75,16 @@ function valuesOfDatabase(table: string, column: string): string[] {
 
 
 const PAIRS = [
-  { tabela: "calendar_event_types", coluna: "category", simbolo: "CATEGORIAS_DE_AGENDAMENTO" },
-  { tabela: "calendar_event_types", coluna: "location_kind", simbolo: "LOCAIS_DE_AGENDAMENTO" },
-  { tabela: "calendar_appointments", coluna: "status", simbolo: "SITUACOES_DO_AGENDAMENTO" },
-  { tabela: "calendar_appointments", coluna: "location_kind", simbolo: "LOCAIS_DE_AGENDAMENTO" },
-  { tabela: "calendar_appointments", coluna: "created_by_kind", simbolo: "AUTORES_DO_AGENDAMENTO" },
-  { tabela: "calendar_appointments", coluna: "source", simbolo: "ORIGENS_DO_AGENDAMENTO" },
-  { tabela: "calendar_connections", coluna: "status", simbolo: "SITUACOES_DA_CONEXAO" },
-  { tabela: "calendar_connections", coluna: "provider", simbolo: "PROVEDORES_DE_AGENDA" },
-  { tabela: "calendar_external_events", coluna: "status", simbolo: "SITUACOES_EXTERNAS" },
-  { tabela: "calendar_external_events", coluna: "transparency", simbolo: "TRANSPARENCIAS_EXTERNAS" },
+  { tabela: "calendar_event_types", coluna: "category", simbolo: "APPOINTMENT_CATEGORIES" },
+  { tabela: "calendar_event_types", coluna: "location_kind", simbolo: "APPOINTMENT_LOCATIONS" },
+  { tabela: "calendar_appointments", coluna: "status", simbolo: "APPOINTMENT_STATES" },
+  { tabela: "calendar_appointments", coluna: "location_kind", simbolo: "APPOINTMENT_LOCATIONS" },
+  { tabela: "calendar_appointments", coluna: "created_by_kind", simbolo: "APPOINTMENT_AUTHORS" },
+  { tabela: "calendar_appointments", coluna: "source", simbolo: "APPOINTMENT_ORIGINS" },
+  { tabela: "calendar_connections", coluna: "status", simbolo: "CONNECTION_STATUSES" },
+  { tabela: "calendar_connections", coluna: "provider", simbolo: "CALENDAR_PROVIDERS" },
+  { tabela: "calendar_external_events", coluna: "status", simbolo: "EXTERNAL_STATUSES" },
+  { tabela: "calendar_external_events", coluna: "transparency", simbolo: "EXTERNAL_TRANSPARENCIES" },
 ] as const;
 
 describe("agenda — the database vocabulary and TypeScript vocabulary are the same", () => {
@@ -94,7 +94,7 @@ describe("agenda — the database vocabulary and TypeScript vocabulary are the s
     expect(PAIRS.length).toBeGreaterThanOrEqual(10);
   });
 
-  it.each(PAIRS)("$table / $column mirrors $symbol", ({ tabela: table, coluna: column, simbolo: symbol }) => {
+  it.each(PAIRS)("$tabela / $coluna mirrors $simbolo", ({ tabela: table, coluna: column, simbolo: symbol }) => {
     const database = valuesOfDatabase(table, column);
     const ts = valuesOfTypeScript(symbol);
 

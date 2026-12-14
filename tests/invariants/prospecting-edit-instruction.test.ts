@@ -139,8 +139,8 @@ afterAll(async () => {
 describe("the paused campaign starts speaking the new text, and only it", () => {
   it("before editing the context of the conversation brings the old text", async () => {
     const text = await prospectingConversationContext(pool, f.org, f.conversation);
-    expect(text).toContain(`Objetivo definido pelo operador: ${TEXT_OLD}`);
-    expect(text).toContain(`Critérios de qualificação a confirmar com a pessoa: ${CRITERION_OLD}`);
+    expect(text).toContain(`Goal defined by the operator: ${TEXT_OLD}`);
+    expect(text).toContain(`Qualification criteria to confirm with the person: ${CRITERION_OLD}`);
   });
 
   it("edit instruction, criteria and offers and preserve the rest of the configuration", async () => {
@@ -183,8 +183,8 @@ describe("the paused campaign starts speaking the new text, and only it", () => 
 
   it("the ALREADY OPEN conversation continues with the text it started with", async () => {
     const text = await prospectingConversationContext(pool, f.org, f.conversation);
-    expect(text).toContain(`Objetivo definido pelo operador: ${TEXT_OLD}`);
-    expect(text).toContain(`Critérios de qualificação a confirmar com a pessoa: ${CRITERION_OLD}`);
+    expect(text).toContain(`Goal defined by the operator: ${TEXT_OLD}`);
+    expect(text).toContain(`Qualification criteria to confirm with the person: ${CRITERION_OLD}`);
     expect(text).not.toContain(NEW.instruction);
   });
 
@@ -246,15 +246,15 @@ describe("the paused campaign starts speaking the new text, and only it", () => 
       [inQueue.candidate, inQueue.conversation],
     );
     const text = await prospectingConversationContext(pool, f.org, inQueue.conversation);
-    expect(text).toContain(`Objetivo definido pelo operador: ${NEW.instruction}`);
+    expect(text).toContain(`Goal defined by the operator: ${NEW.instruction}`);
     expect(text).toContain(
-      `Critérios de qualificação a confirmar com a pessoa: ${NEW.qualification}`,
+      `Qualification criteria to confirm with the person: ${NEW.qualification}`,
     );
     expect(text).not.toContain(TEXT_OLD);
     expect(text).not.toContain(CRITERION_OLD);
 
     expect(text).toContain(
-      "O que esta campanha vende, em ordem: Site profissional; Automação do atendimento (CRM).",
+      "What this campaign sells, in order: Professional website; Support automation (CRM).",
     );
   });
 
@@ -283,11 +283,11 @@ describe("the conversation already in progress is not rewritten", () => {
   it("not even the second edition reaches the NEXT round of already open conversations", async () => {
 
     const text = await prospectingConversationContext(pool, f.org, f.conversation);
-    expect(text).toContain(`Objetivo definido pelo operador: ${TEXT_OLD}`);
+    expect(text).toContain(`Goal defined by the operator: ${TEXT_OLD}`);
     expect(text).not.toContain("Peça permissão antes de falar de preço.");
 
     const ofQueue = await prospectingConversationContext(pool, f.org, inQueue.conversation);
-    expect(ofQueue).toContain(`Objetivo definido pelo operador: ${NEW.instruction}`);
+    expect(ofQueue).toContain(`Goal defined by the operator: ${NEW.instruction}`);
     expect(ofQueue).not.toContain("Peça permissão antes de falar de preço.");
 
     const { rows } = await pool.query<{ body: string }>(

@@ -634,7 +634,7 @@ describe("send_email — the {{resumo}} variable (#2642)", () => {
     expect(request.to).toBe("pessoa@estudio.com");
 
 
-    expect((request.text ?? "").split("\n")).toContain("Pontuação: 72%");
+    expect((request.text ?? "").split("\n")).toContain("Score: 72%");
     expect(request.text).not.toContain("dois compromissos marcados");
     expect(request.text).not.toContain("enviar proposta até sexta");
     expect(request.subject).toBe("Negócio ganho: Lua de mel");
@@ -667,7 +667,7 @@ describe("send_email — the {{resumo}} variable (#2642)", () => {
     );
 
     const request = send.mock.calls[0]![0];
-    expect(request.html).toContain("Pontuação: 72%");
+    expect(request.html).toContain("Score: 72%");
     expect(request.html).toContain("<p>");
   });
 });
@@ -706,7 +706,7 @@ describe("send_email — organization sender (#3287, slice 1)", () => {
     expect("replyTo" in request).toBe(false);
     expect(request).toEqual({
       to: "ana@exemplo.com",
-      subject: "Sua viagem para Gramado",
+      subject: "Your trip to Gramado",
       html: expect.stringContaining("Ana Souza"),
       text: expect.stringContaining("Ana Souza"),
       tags: [{ name: "origem", value: "automacao" }],

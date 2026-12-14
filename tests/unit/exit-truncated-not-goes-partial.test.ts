@@ -72,7 +72,7 @@ describe("shift: detection, limited retry and visible terminal failure", () => {
     expect(block).not.toContain("finish_reason=length");
     expect(block).toContain("source: 'guardrail_autofallback'");
 
-    expect(shift).toContain("`${desfechoTerminal} — openCase lançou`");
+    expect(shift).toContain("`${desfechoTerminal} — openCase threw`");
   });
 
   it("retry is the ONE fix for the mute shift — there is no second recovery loop", () => {

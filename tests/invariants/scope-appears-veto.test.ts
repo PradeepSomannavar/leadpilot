@@ -119,7 +119,7 @@ describe("the thing about a funnel that the assistant DOESN'T take care of", () 
       escopoDeFunis: [],
     });
     expect(r.motivo).toBe("fora_do_escopo");
-    expect(r.detalhe).toMatch(/nenhum funil liberado/i);
+    expect(r.detalhe).toMatch(/no pipeline enabled/i);
   });
 });
 

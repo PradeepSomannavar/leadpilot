@@ -233,7 +233,7 @@ describe("three customers in a row order the same product",()=>{
       channel:{send:notSends} as never,log,maxSendsPerTurn:10,queuedRetryDelayMs:1000,respostaObsoletaTetoMs:0,
     }));
 
-    expect(result).toEqual({handled:true,disposition:"vetoed",code:"mass_identical",message:expect.stringContaining("copy repetida em massa"),sent:0,nextSeq:1});
+    expect(result).toEqual({handled:true,disposition:"vetoed",code:"mass_identical",message:expect.stringContaining("copy repeated in bulk"),sent:0,nextSeq:1});
     const after=await persisted(third);
     expect(after.catalog_presentation_snapshot).toBeNull();
     expect(after).toMatchObject({status:"running",attempts:1,locked_by:"catalog-origin"});

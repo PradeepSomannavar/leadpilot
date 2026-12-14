@@ -245,7 +245,7 @@ describe("0280 — LGPD cascade reaches the case that AI opened", () => {
       expect(fieldOfNotice(notice, "status"), `o aviso de \`${braco}\` seguiu aberto`).toBe(
         "resolved",
       );
-      expect(fieldOfNotice(notice, "body")).toBe("Contact anonymized.");
+      expect(fieldOfNotice(notice, "body")).toBe("Contato anonimizado.");
       expect(fieldOfNotice(notice, "ref_id")).toBe("<null>");
       expect(fieldOfNotice(notice, "resolved_at")).not.toBe("<null>");
     },

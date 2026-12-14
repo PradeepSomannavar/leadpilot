@@ -23,24 +23,24 @@ describe("portaDeToken — path must belong to /api/v1", () => {
   it.each(["/api/v2/pipelines", "/api/v1", "/pipelines", "api/v1/pipelines", "/api/internal/pipelines"])(
     "rejects template %s without an /api/v1/ prefix",
     (path) => {
-      expect(() => tokenPort(path)).toThrow("porta fora de /api/v1");
+      expect(() => tokenPort(path)).toThrow("port outside /api/v1");
     },
   );
 
   it("also rejects object-form templates outside /api/v1", () => {
     expect(() => tokenPort({ caminho: "/api/v2/x", segmentos: {}, amostras: {} })).toThrow(
-      "porta fora de /api/v1",
+      "port outside /api/v1",
     );
   });
 });
 
 describe("portaDeToken — catch-all gets no token entry point", () => {
   it("throws for a [...slug] segment", () => {
-    expect(() => tokenPort("/api/v1/docs/[...slug]")).toThrow("catch-all não ganha porta");
+    expect(() => tokenPort("/api/v1/docs/[...slug]")).toThrow("catch-all doesn't get an entry");
   });
 
   it("throws for an optional [[...slug]] catch-all segment", () => {
-    expect(() => tokenPort("/api/v1/docs/[[...slug]]")).toThrow("catch-all não ganha porta");
+    expect(() => tokenPort("/api/v1/docs/[[...slug]]")).toThrow("catch-all doesn't get an entry");
   });
 });
 
@@ -190,7 +190,7 @@ describe("portaDeToken — invalid declarations", () => {
     "throws for broad class %s",
     (classValue) => {
       expect(() => tokenPort(pageModel({ slug: classValue }, { slug: "abc" }))).toThrow(
-        "classe larga demais: slug",
+        "class too broad: slug",
       );
     },
   );
@@ -211,14 +211,14 @@ describe("portaDeToken — invalid declarations", () => {
   });
 
   it("throws when a segment has a class without a sample", () => {
-    expect(() => tokenPort(pageModel({ slug: "[a-z]{3}" }, {}))).toThrow("falta a amostra de slug");
+    expect(() => tokenPort(pageModel({ slug: "[a-z]{3}" }, {}))).toThrow("the sample for slug is missing");
   });
 
   it.each(["a b", "a/b", "", "ab", "abcd"])(
     "throws when sample %j does not fit the class",
     (sample) => {
       expect(() => tokenPort(pageModel({ slug: "[a-z]{3}" }, { slug: sample }))).toThrow(
-        "não cabe na classe de slug",
+        "doesn't fit the class of slug",
       );
     },
   );

@@ -64,8 +64,8 @@ describe("descreveEspera", () => {
       clampado: true,
       motivo: "o cliente pediu para retomar depois do almoço",
     });
-    expect(d.escolhido).toBe("4 horas");
-    expect(d.faixa).toBe("your limit: from 1 hora to 4 horas");
+    expect(d.escolhido).toBe("4 hours");
+    expect(d.faixa).toBe("your limit: from 1 hour to 4 hours");
     expect(d.motivo).toBe("o cliente pediu para retomar depois do almoço");
   });
 
@@ -78,7 +78,7 @@ describe("descreveEspera", () => {
       clampado: true,
       motivo: "cliente sumiu, vale esperar bastante",
     });
-    expect(d.pedido).toBe("3 dias");
+    expect(d.pedido).toBe("3 days");
   });
 
   it("unclamped plans omit nonexistent differences", () => {

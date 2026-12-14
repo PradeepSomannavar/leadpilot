@@ -304,7 +304,7 @@ describe("real transition of care", () => {
       );
       expect(result.ok).toBe(true);
       expect(JSON.stringify(result)).not.toContain("COBRANCA_ANTIGA");
-      expect(JSON.stringify(result)).toContain("Histórico encerrado");
+      expect(JSON.stringify(result)).toContain("History closed");
     });
     expect(
       (
@@ -634,7 +634,7 @@ it("stale response and warning are atomic: warning failure allows retry without 
   expect(
     (
       await pool.query(
-        "select count(*)::int n from agent_inbox_items where organization_id=$1 and ref_id=$2 and title='Resposta registrada; atendimento mudou'",
+        "select count(*)::int n from agent_inbox_items where organization_id=$1 and ref_id=$2 and title='Reply recorded; conversation changed'",
         [GOV_ORG, conversation],
       )
     ).rows[0].n,

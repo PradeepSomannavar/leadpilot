@@ -54,7 +54,7 @@ const sameInstante = (text: string | null): boolean =>
 export function dateSchedules(pool: pg.Pool): DateSchedule[] {
   return [
     {
-      nome: "midiaDerivavelPendente",
+      nome: "pendingDerivableMedia",
       onde: "lib/agent-engine/edge/crm/media-derivavel.ts:102",
       entrada: "consulta",
       exercitar: async () => {
@@ -74,7 +74,7 @@ export function dateSchedules(pool: pg.Pool): DateSchedule[] {
       exercitar: (valueRaw) => sameInstante(databaseInstant(valueRaw)),
     },
     {
-      nome: "falasDoSnapshot",
+      nome: "snapshotUtterances",
       onde: "lib/agent-engine/agent/case-conversation/read.ts:199",
       entrada: "valor",
       exercitar: (valueRaw) => {
@@ -106,7 +106,7 @@ export function dateSchedules(pool: pg.Pool): DateSchedule[] {
       },
     },
     {
-      nome: "estaPresente",
+      nome: "isPresent",
       onde: "lib/customer-service/presence.ts:84",
 
 
@@ -115,7 +115,7 @@ export function dateSchedules(pool: pg.Pool): DateSchedule[] {
         isPresent(valueRaw as string | Date | null | undefined, new Date(ARRIVAL_MS + 60_000)),
     },
     {
-      nome: "acaoDaAgenda",
+      nome: "scheduleAction",
       onde: "lib/channels/pause-schedule.ts:70",
       entrada: "valor",
       exercitar: (valueRaw) =>

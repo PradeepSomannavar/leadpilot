@@ -276,7 +276,7 @@ describe("Missed call becomes a warning with a door, and the reason becomes a ph
     expect(notice?.ref_id).toBe(VOICE_CONTACT);
     expect(notice?.title).toContain(PHONE);
     expect(notice?.body).not.toContain("do_not_disturb");
-    expect(notice?.body).toMatch(/não perturbe/i);
+    expect(notice?.body).toMatch(/do not disturb/i);
   });
 
   it("Missed call DOES NOT break business silence", async () => {

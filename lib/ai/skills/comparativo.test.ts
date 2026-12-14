@@ -47,7 +47,7 @@ describe("compararSkill — differences between org copy and new catalog version
     expect(r.linhas_adicionadas).toBe(1);
     expect(r.linhas_removidas).toBe(0);
     expect(r.mudou_em).toEqual(["corpo"]);
-    expect(r.resumo).toBe("Only o procedimento (corpo) changed");
+    expect(r.resumo).toBe("Only the procedure (body) changed");
   });
 
   it("everything differs → mudou_em with all three fields and named summary", () => {
@@ -64,7 +64,7 @@ describe("compararSkill — differences between org copy and new catalog version
       },
     );
     expect(r.mudou_em).toEqual(["descricao", "matcher", "corpo"]);
-    expect(r.resumo).toBe("Mudou the description, the activation keywords e o procedimento (corpo)");
+    expect(r.resumo).toBe("Mudou the description, the activation keywords e the procedure (body)");
   });
 
   it("two lines added and one removed in the body middle", () => {

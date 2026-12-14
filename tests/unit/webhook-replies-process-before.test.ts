@@ -808,7 +808,7 @@ describe("cron reprocesses the accepted input that was left in the middle", () =
     expect(String(notices()[0]!.body)).toMatch(/^A customer wrote to the official number, but the message couldn't be saved, even after several attempts\./);
 
     expect(String(notices()[0]!.body)).toContain("check the conversations from that time in the number's provider dashboard and reply there.");
-    expect(String(notices()[0]!.body)).toContain("marque-o como resolvido");
+    expect(String(notices()[0]!.body)).toContain("mark it as resolved");
     expect(String(notices()[0]!.body)).toContain(`${MAX_ATTEMPTS} tentativas`);
 
 

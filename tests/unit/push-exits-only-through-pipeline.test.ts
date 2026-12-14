@@ -50,6 +50,8 @@ describe("the local tray only comes out through the delivery funnelNotice", () =
     expect(pipeline).toMatch(/const bandeja = redactForLockScreen\(/);
     expect(pipeline.match(/emitNotification\(/g)).toHaveLength(1);
     expect(pipeline).toMatch(/title: translate\(bandeja\.title, idioma\)/);
-    expect(pipeline).toMatch(/body: translate\(bandeja\.body, idioma\)/);
+    expect(pipeline).toMatch(
+      /body:\s*input\.corpoDoCliente && content === "nome_e_previa"\s*\?\s*bandeja\.body\s*:\s*translate\(bandeja\.body, idioma\)/,
+    );
   });
 });

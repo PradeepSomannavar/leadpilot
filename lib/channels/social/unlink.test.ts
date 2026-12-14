@@ -65,7 +65,7 @@ it("Rejects with 409 for an active social channel without deleting anything", as
   await expect(unlinkSocialProfile(db, org)).rejects.toMatchObject({
     status: 409,
   });
-  await expect(unlinkSocialProfile(db, org)).rejects.toThrow(/Arquive ou exclua/);
+  await expect(unlinkSocialProfile(db, org)).rejects.toThrow(/Archive or delete/);
   expect(deletedLocal).toEqual([]);
   expect(h.saude).not.toHaveBeenCalled();
 });

@@ -450,7 +450,7 @@ describe("sort the answer: the entire cycle", () => {
 
     const read = describeEvent(wait[0]!, {}, "pt-BR");
     expect(read.titulo).toBe("Waiting for the client's reply");
-    expect(read.detalhe).toMatch(/^se ele não responder até .+, o fluxo segue sem a resposta$/);
+    expect(read.detalhe).toMatch(/^if they don't reply by .+, the flow continues without the reply$/);
     expect(promptsToTemplate).toHaveLength(0);
   });
 

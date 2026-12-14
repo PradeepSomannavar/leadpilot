@@ -150,7 +150,7 @@ it("⛔ reschedule after sending: the correction arrives SAYING that it has chan
   await authorize(f);
   const first = await deliver(f);
   expect(first, "o primeiro envio não saiu — o defeito é antes da remarcação").toHaveLength(1);
-  expect(first[0]).not.toMatch(/mudou/i);
+  expect(first[0]).not.toMatch(/changed/i);
 
   await pool.query(
     "update calendar_appointments set starts_at=starts_at+interval '1 day',ends_at=ends_at+interval '1 day' where id=$1",
@@ -162,7 +162,7 @@ it("⛔ reschedule after sending: the correction arrives SAYING that it has chan
   );
   const correction = await deliver(f);
   expect(correction, "a correção não saiu").toHaveLength(1);
-  expect(correction[0]).toMatch(/mudou/i);
+  expect(correction[0]).toMatch(/changed/i);
   expect(correction[0]).toContain(link);
 });
 
@@ -171,5 +171,5 @@ it("⛔ CONTROL: the first submission does NOT say that it has changed", async (
   await authorize(f);
   const texts = await deliver(f);
   expect(texts).toHaveLength(1);
-  expect(texts[0]).not.toMatch(/mudou/i);
+  expect(texts[0]).not.toMatch(/changed/i);
 });

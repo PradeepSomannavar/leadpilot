@@ -1,5 +1,31 @@
 # W3-02 checkpoint - all 51 moves accepted, final verification pending
 
+## Test reconciliation checkpoint (in progress)
+
+- Dedicated scope, constraints and measured results:
+  `docs/english-migration/TEST-RECONCILIATION.md`. The user explicitly
+  authorized this separate checkpoint before W3-03.
+- Final DB panel: 25 of 25 files, 185 of 185 assertions. Across the three
+  DB panels, all 54 unique focused invariant files now pass.
+- Unit panels: 53 of 54 unique files pass in the batch runner. The updater
+  probe passes six of six assertions with the awk locale matrix skipped;
+  under the runner's added Git awk, two locale tests hit the fixed 15-second
+  budget. No timeout was raised.
+- Panels 06/07 subsequently pass six files/221 assertions and four files/64
+  assertions. Latest focused overlay: unit 63 of 64 files, 1,097 of 1,099
+  assertions; DB 54 files, 477 of 477 assertions. Not full-suite results.
+- Typecheck PASS: isolated 8 GB run prescribed by the brief completed exit 0.
+  Both the default 4 GB and 6 GB heaps exhausted (exit 134).
+  The earlier pass statement was premature and is withdrawn.
+  All 117 changed test files lint with zero errors/seven unchanged warnings.
+- The two additional read-only audit agents failed at their provider usage
+  limit without reports. Primary directly audited/applied panel06/07;
+  other high-count UI and CI-only failures still need direct review.
+- The fourth Linux CI run still lists inherited unit failures outside these
+  panels. Semantic and environment-only failures stay separate. Full
+  PG15/PG17 and Linux unit aggregates have not been rerun.
+- W3-02 remains NOT ACCEPTED; do not merge or start W3-03.
+
 ## Active resume — parallel verification restarted
 
 ### Latest recovery — supersedes the 16-shard runner instructions below

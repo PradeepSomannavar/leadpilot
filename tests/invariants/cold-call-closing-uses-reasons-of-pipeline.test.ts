@@ -277,7 +277,7 @@ describe("Cold Call results that close the lead", () => {
       expect((await record(await leadInQueue(org, pipeline), result)).status).toBe(200);
     }
     expect(await reasonsOfPipeline(pipeline)).toEqual([
-      { label: "No budget", categoria: "Client" },
+      { label: "Sem orçamento", categoria: "Cliente" },
       ...COLD_CALL_LOSS_REASONS,
     ]);
   });

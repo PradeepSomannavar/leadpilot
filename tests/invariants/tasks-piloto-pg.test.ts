@@ -250,7 +250,7 @@ describe("createInternalTask saves the task and the feedback loop", () => {
 
     const task = (await tasksOf(ORG)).find((t) => t.id === result.tarefa_id);
     expect(task).toMatchObject({
-      title: "Ligar para Ana Souza sobre Renovação do contrato",
+      title: "Call Ana Souza about Renovação do contrato",
       status: "pending",
       priority: "high",
       lead_id: LEAD,
@@ -267,7 +267,7 @@ describe("createInternalTask saves the task and the feedback loop", () => {
       actor_kind: "system",
       source_module: "tarefas",
       source_id: result.tarefa_id,
-      reason: "Ligar para Ana Souza sobre Renovação do contrato",
+      reason: "Call Ana Souza about Renovação do contrato",
       organization_id: ORG,
     });
 

@@ -148,11 +148,11 @@ describe('AGENT block when the customer has ALREADY been notified (#4363)', () =
   it('notified: instructs NOT to repeat the notice, preventing duplicate handoff messages', () => {
     const blockLocal = buildRouterHandoffBlock(handoff, 'en', true);
     expect(blockLocal).toMatch(/The customer was ALREADY told about the switch by an automatic message from this number\./);
-    expect(blockLocal).not.toMatch(/ainda NÃO foi avisado/);
-    expect(blockLocal).not.toMatch(/Apresente-se ao cliente/);
+    expect(blockLocal).not.toMatch(/The customer has NOT been told about the switch yet\./);
+    expect(blockLocal).not.toMatch(/- Introduce yourself to the customer/);
     expect(blockLocal).toMatch(/- DON'T introduce yourself again or repeat the switch notice:/);
 
-    expect(blockLocal).toMatch(/NÃO recomece/);
-    expect(blockLocal).toMatch(/português/);
+    expect(blockLocal).toMatch(/DON'T start over/);
+    expect(blockLocal).toMatch(/English/);
   });
 });

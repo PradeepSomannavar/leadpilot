@@ -180,7 +180,7 @@ describe("duplicateAgentWithVersion", () => {
     const agent = inserts.find((i) => i.table === "ai_agents")!;
     expect(agent.row.published_version_id).toBeUndefined();
     expect(agent.row.is_default).toBe(false);
-    expect(agent.row.name).toBe("Suporte (cópia)");
+    expect(agent.row.name).toBe("Suporte (copy)");
   });
 
   it("prefers the latest draft over published", async () => {
@@ -284,7 +284,7 @@ describe("duplicating with a ChatGPT subscription as the origin (#2458)", () => 
     expect(res).toEqual({
       ok: false,
       error: "provedor_desligado",
-      message: expect.stringMatching(/assinatura do ChatGPT está desligada/),
+      message: expect.stringMatching(/the ChatGPT subscription is turned off/),
     });
     expect(inserts).toEqual([]);
   });
@@ -327,7 +327,7 @@ describe("duplicating the same agent more than once (#3978)", () => {
       names.push(insertedName(inserts));
     }
 
-    expect(names).toEqual(["Suporte (cópia)", "Suporte (cópia 2)", "Suporte (cópia 3)"]);
+    expect(names).toEqual(["Suporte (copy)", "Suporte (copy 2)", "Suporte (copy 3)"]);
     expect(names).not.toContain("Suporte");
   });
 
@@ -340,7 +340,7 @@ describe("duplicating the same agent more than once (#3978)", () => {
 
     const res = await duplicateAgentWithVersion(db, request);
     expect(res.ok).toBe(true);
-    expect(insertedName(inserts)).toBe("Suporte (cópia)");
+    expect(insertedName(inserts)).toBe("Suporte (copy)");
   });
 
   it("an existing copy continues the lineage: (copy) becomes (copy 2), not (copy) (copy)", async () => {
@@ -353,7 +353,7 @@ describe("duplicating the same agent more than once (#3978)", () => {
 
     const res = await duplicateAgentWithVersion(db, request);
     expect(res.ok).toBe(true);
-    expect(insertedName(inserts)).toBe("Suporte (cópia 2)");
+    expect(insertedName(inserts)).toBe("Suporte (copy 2)");
   });
 
   it("schema cap of 120: the suffix consumes the end of the name while keeping it valid", async () => {
@@ -368,7 +368,7 @@ describe("duplicating the same agent more than once (#3978)", () => {
     expect(first.ok).toBe(true);
     const name1 = insertedName(inserts);
     expect(name1.length).toBe(120);
-    expect(name1.endsWith(" (cópia)")).toBe(true);
+    expect(name1.endsWith(" (copy)")).toBe(true);
 
     expect(agentMcpCreateSchema.shape.name.safeParse(name1).success).toBe(true);
 
@@ -376,7 +376,7 @@ describe("duplicating the same agent more than once (#3978)", () => {
     expect(second.ok).toBe(true);
     const name2 = insertedName(inserts);
     expect(name2).not.toBe(name1);
-    expect(name2.endsWith(" (cópia 2)")).toBe(true);
+    expect(name2.endsWith(" (copy 2)")).toBe(true);
     expect(name2.length).toBeLessThanOrEqual(120);
     expect(agentMcpCreateSchema.shape.name.safeParse(name2).success).toBe(true);
   });
@@ -397,7 +397,7 @@ describe("duplicating the same agent more than once (#3978)", () => {
     expect(a.ok && b.ok, `${a.ok ? "" : a.message} ${b.ok ? "" : b.message}`).toBe(true);
     const storedValues = inserts.filter((i) => i.table === "ai_agents").map((i) => String(i.row.name));
 
-    expect(storedValues).toEqual(["Suporte (cópia)", "Suporte (cópia)", "Suporte (cópia 2)"]);
+    expect(storedValues).toEqual(["Suporte (copy)", "Suporte (copy)", "Suporte (copy 2)"]);
   });
 
   it("another organization with the same name does not occupy this organization name", async () => {
@@ -415,6 +415,6 @@ describe("duplicating the same agent more than once (#3978)", () => {
     const res = await duplicateAgentWithVersion(db, request);
     expect(res.ok).toBe(true);
 
-    expect(insertedName(inserts)).toBe("Suporte (cópia)");
+    expect(insertedName(inserts)).toBe("Suporte (copy)");
   });
 });

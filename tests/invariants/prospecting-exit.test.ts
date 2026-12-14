@@ -263,7 +263,7 @@ describe("configurable output — once per message, from send to delivery (real 
     await watchdog();
     const ofSession = deliveredByWatchdog.filter((e) => e.text.startsWith("Que bom que respondeu!"));
     expect(ofSession).toHaveLength(1);
-    expect(ofSession[0]!.text).toContain("responda PARAR");
+    expect(ofSession[0]!.text).toContain("reply PARAR");
     expect(await state(org, c.id)).toEqual(reserved);
     expect(auditoriasOfOutput(c.id)).toBe(1);
     expect(await compensacoes(org, c.id)).toBe(0);
@@ -285,7 +285,7 @@ describe("configurable output — once per message, from send to delivery (real 
 
     const r = await attempt(org, c, j, "sent", "Passando para lembrar", "followup");
     expect(r.resultado.kind).toBe("sent");
-    expect(r.transmitido).toContain("responda PARAR");
+    expect(r.transmitido).toContain("reply PARAR");
     expect(await state(org, c.id)).toEqual(reserved);
     expect(auditoriasOfOutput(c.id)).toBe(1);
   });
@@ -314,7 +314,7 @@ describe("configurable output — once per message, from send to delivery (real 
     expect(auditoriasOfOutput(c.id)).toBe(0);
 
     const r2 = await attempt(org, c, j, "sent", "Oi de novo", "followup");
-    expect(r2.transmitido).toContain("responda PARAR");
+    expect(r2.transmitido).toContain("reply PARAR");
     expect((await state(org, c.id)).automatic_sends).toBe(2);
     expect(auditoriasOfOutput(c.id)).toBe(1);
   });
@@ -361,7 +361,7 @@ describe("configurable output — once per message, from send to delivery (real 
     );
     const j2 = await job(org, c, "inbound_turn");
     const r2 = await attempt(org, c, j2, "sent", "Cetico A seguinte", "inbound_turn");
-    expect(r2.transmitido).toContain("responda PARAR");
+    expect(r2.transmitido).toContain("reply PARAR");
     expect((await state(org, c.id)).automatic_sends).toBe(2);
     expect(auditoriasOfOutput(c.id)).toBe(2);
     expect(await compensacoes(org, c.id)).toBe(1);
@@ -379,7 +379,7 @@ describe("configurable output — once per message, from send to delivery (real 
     expect(await compensacoes(org, c.id)).toBe(1);
 
     const r3 = await attempt(org, c, j, "sent", "Cetico B", "followup");
-    expect(r3.transmitido).toContain("responda PARAR");
+    expect(r3.transmitido).toContain("reply PARAR");
     expect((await state(org, c.id)).automatic_sends).toBe(2);
     expect((await state(org, c.id)).exit_offered_at).not.toBeNull();
     expect(await compensacoes(org, c.id)).toBe(1);

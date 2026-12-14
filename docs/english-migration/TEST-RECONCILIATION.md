@@ -1,0 +1,124 @@
+# Early test reconciliation checkpoint
+
+The user explicitly approved bringing inherited test reconciliation forward
+before W3-03, after exact W3-01 reproduction of all 110 observed PG17
+failures in the 53 failing invariant files.
+
+This checkpoint is separate from the completed W3-02 physical moves.
+It does not accept or merge W3-02, apply DB maps, or start W3-03.
+
+## Scope and constraints
+
+- Correct test-only string references to symbols already renamed.
+- Correct stale translated expectations against established behavior.
+- Repair translated fixtures that no longer exercise their stated case.
+- Preserve assertions, negative controls, case coverage and normal timeouts.
+- Do not modify application behavior, SQL, schema, runtime prompts or gates.
+- Treat non-language behavior failures as unresolved, not permission to
+  replace assertions with whatever output happens to pass.
+
+## First batch
+
+- Calendar and appointment-notice vocabulary readers use actual exported
+  symbol names. All database-versus-TypeScript equality checks remain.
+- Calendar parameterized titles use the fixture's real keys rather than
+  printing undefined for every test case.
+- Date-rule registry strings match the existing imported function names.
+- The PostgreSQL enabled-trigger flag is `O`, not the translated word `The`;
+  the update-immutability check is retained.
+- Tag fixtures use coherent English lowercase/titlecase pairs, preserving
+  case-only rename, genuinely different rename, normalization, merge,
+  filter and usage-count checks.
+
+Verification results will be recorded here as batches complete. No green
+full-suite or release-readiness claim follows from focused batches.
+
+## Additional test-probe repairs
+
+- Fake models recognize the existing English memory/classifier/correction
+  prompts; expected model verdicts, retry counts and rejection behavior stay
+  unchanged.
+- Production-copy assertions and SQL notice selectors follow current copy,
+  with positive and negative checks updated together.
+- Fixture-owned appointment names, stage names and seeded reasons remain
+  exactly as supplied; no implicit translation of user-owned data is assumed.
+- The notification guard checks both branches of the existing redacted-body
+  preview conditional, not merely a translation substring.
+- The agent-screen guard now enforces the migration's English terminology,
+  with controls rejecting Portuguese singular/plural and accepting English.
+- The updater guard uses actual failure/success shell-branch boundaries,
+  rather than a translated character window; executable stop commands remain
+  required and early reconnection is prohibited.
+- The hydration detector resolves lexical bindings on each actual AST,
+  rather than treating a local variable named `screen` as the browser global.
+  Browser globals stay watched; new controls cover shadowing, properties,
+  shorthand, sibling scopes, local/imported helpers and `globalThis.screen`.
+- Windows-only probe outputs normalize separators before exact comparison.
+- An additional accented-tag case preserves coverage alongside the coherent
+  English lowercase/titlecase fixtures.
+- The hydration detector distinguishes ambient `declare` declarations,
+  follows browser-valued local alias initializers and traverses runtime
+  `extends` heritage expressions. Each blind spot has a rejecting control.
+- The updater guard bounds the real failure branch and its success boundary,
+  requires the empty-rules scream and stop command, and rejects early
+  reconnection. It no longer slices a translated character window.
+- PDF probes normalize font-directory separators for Windows and retain the
+  same byte, masking, private-data exclusion and per-page controller checks.
+  Their copy assertions follow `lib/lgpd/pdf-renderer.tsx`; fixture-owned
+  names, dates, identifiers and content remain unchanged.
+- Promise-review tests follow the current system instruction in
+  `lib/agent-engine/guardrails/promise/semantic.ts`; raw customer messages,
+  malicious data and mock model verdicts are unchanged.
+- Agent-copy assertions follow `lib/followup/copies-name.ts`; original
+  `Suporte` names and legacy Portuguese suffix fixtures stay intact, testing
+  that legacy names still reserve the corresponding new copy number.
+- Reply-review family checks use the current English veto reasons, including
+  negative controls. The approved/failed control now checks each status's
+  distinct title from `ReplyReviewPanel.tsx`, rather than expecting an
+  approved title for a failed draft.
+
+## Measured results so far
+
+- First DB batch: 118 passed / one failed / zero pending. The failure exposed
+  a paired stale registry name; it was repaired for the next batch.
+- Second DB batch: 224 passed / one failed / zero pending. The remaining
+  commercial-veto reason expectation was translated without changing its
+  raw barred text, excerpt, cardinality or trace-privacy controls.
+- First unit batch: 95 passed / two failed / zero pending. Both failures were
+  Windows separator mismatches; exact path checks are retained.
+- Remaining DB cohort: 25 passed / zero failed / 185 assertions. Across the
+  three DB batches, 54 unique focused files now pass with zero remaining
+  assertion failures.
+- Next unit batch: 19 of 20 files passed / 415 of 416 assertions. The sole
+  failure was a stale first select option; the fixture already supplied
+  `Blue, Vermelha`. A three-file rerun then passed 51 of 51 assertions.
+- The updater assertion block passes six of six when the awk-dependent
+  locale matrix is skipped. When the reconciliation runner adds Git's awk to
+  the Windows path, the same two locale tests consume the fixed 15-second
+  budget because Windows process spawning is slow. No timeout was raised;
+  the Linux gate remains authoritative for that matrix.
+- Targeted ESLint on the repaired files: zero errors.
+- Unit panel 06: six files / 221 of 221 assertions passed.
+- Unit panel 07: four files / 64 of 64 assertions passed.
+- Latest-result overlay across retained panels (not a full-suite rerun):
+  DB 54 files / 477 of 477 assertions pass; unit 63 of 64 files and
+  1,097 of 1,099 assertions pass. The two remaining unit failures are the
+  Windows updater locale-matrix timeouts described above.
+- ESLint on all 117 changed test files: zero errors, seven warnings on
+  unchanged import-type/unused-type lines.
+- Scope review: only tests, the paired date-registry test helper and
+  migration checkpoint documents changed. AST counts find 3,283 `expect`
+  calls before and 3,301 after, with no file losing an `expect` call. This
+  count supplements the diff review; it does not prove assertion strength.
+- Typecheck attempts at 4 GB and 6 GB both exhausted the Node heap
+  (exit 134); neither passed. The isolated 8 GB run, as prescribed by the
+  English-migration brief, completed with exit 0. The earlier premature 6 GB pass
+  statement in the resume/evidence record has been corrected.
+- Both additional read-only review agents stopped at their provider's
+  usage limit without delivering reports; no completed review is claimed.
+
+Follow-up reports are retained under the ignored
+`test-results/english-migration/w3-02/reconcile-*` paths. Failed initial
+batches are retained, not overwritten by later attempts. This checkpoint
+does not make the full Linux CI, PG15/PG17 database matrix or the remaining
+inherited unit failures green, and it does not accept W3-02.

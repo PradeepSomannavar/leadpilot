@@ -314,10 +314,10 @@ describe("the Operator's outcome becomes a record", () => {
     );
     expect(rows).toHaveLength(1);
     const text = `${rows[0]!.title} ${rows[0]!.body}`.toLowerCase();
-    for (const prohibited of ["cumpriu", "cumprida", "cumprimento"]) {
+    for (const prohibited of ["fulfilled", "fulfillment", "kept the promise"]) {
       expect(text, `o aviso voltou a afirmar cumprimento ("${prohibited}")`).not.toContain(prohibited);
     }
-    expect(text).toContain("responsável");
+    expect(text).toContain("in charge");
   });
 
   it("with a human in the conversation, records the outcome and DOES NOT open a notice", async () => {

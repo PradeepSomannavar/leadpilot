@@ -225,7 +225,7 @@ describe("full turn — send_message called repeatedly by the model", () => {
 
     const seen = JSON.stringify(resultsSeen);
     expect(seen).toMatch(/max_sends_per_turn/);
-    expect(seen).toMatch(/encerre o turno/);
+    expect(seen).toMatch(/end the turn/);
   });
 
   it("without the explicit knob, the default ceiling (DEFAULT_MAX_SENDS_PER_TURN) still protects", async () => {

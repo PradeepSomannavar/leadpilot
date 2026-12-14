@@ -327,7 +327,7 @@ it("Full baseline reapplied preserves transactional_delivery job and both constr
   expect(result.status, result.stderr).toBe(0);
   const cleaned = (await pool.query("select body,ref_id,status from agent_inbox_items where id=any($1::uuid[])", [oldNotices])).rows;
   expect(cleaned).toHaveLength(3);
-  for (const row of cleaned) expect(row).toEqual({ body: "Contact anonymized.", ref_id: null, status: "resolved" });
+  for (const row of cleaned) expect(row).toEqual({ body: "Contato anonimizado.", ref_id: null, status: "resolved" });
   expect((await pool.query("select anonymized_at from contacts where id=$1", [redacted])).rows[0].anonymized_at.toISOString()).toBe(originalDate);
   expect((await pool.query("select to_jsonb(n) data from agent_inbox_items n where ref_id=any($1::uuid[]) order by id", [[neighborAppointment, otherAppointment]])).rows).toEqual(controls);
   expect(
@@ -375,7 +375,7 @@ it("Presence/Recovery and Meet notices are exported and redacted without late re
   await pool.query("update contacts set is_anonymized=true,anonymized_at=now() where organization_id=$1 and id=$2", [org, subject]);
   const after = (await pool.query("select to_jsonb(n) data from agent_inbox_items n where id=any($1::uuid[]) order by id", [before.map(n => n.id)])).rows.map(r => r.data);
   expect(after).toHaveLength(3);
-  for (const notice of after) expect(notice).toMatchObject({ status: "resolved", ref_id: null, body: "Contact anonymized." });
+  for (const notice of after) expect(notice).toMatchObject({ status: "resolved", ref_id: null, body: "Contato anonimizado." });
   expect(JSON.stringify(after)).not.toContain(subjectRow.sentinel);
   expect(await Promise.all(rows.slice(1).map(notices))).toEqual(controls);
   await pool.query("update calendar_appointments set confirmation_next_at=null where id=$1", [subjectRow.appointment]);

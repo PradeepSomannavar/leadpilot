@@ -116,7 +116,7 @@ describe("reading reservations, with lines of truth", () => {
     expect(evidencias[0]).toMatchObject({
       status: "confirmed",
       tipo: "Consulta inicial",
-      local: "Presencial · Unidade Centro",
+      local: "In person · Unidade Centro",
       organization_id: a.org,
       contact_id: a.contact,
     });
@@ -229,7 +229,7 @@ async function shift(
       | { type: "tool-call"; toolCallId: string; toolName: string; input: string }
     >;
     if (!options.tools?.length) {
-      const reviewer = text.includes("classificador auxiliar de compliance de vendas");
+      const reviewer = text.includes("auxiliary sales compliance classifier");
       if (reviewer) reviews.push(text);
       const veta = reviewer ? await optionsLocal.aoRevisar?.(reviews.length) : false;
       content = [
@@ -327,7 +327,7 @@ describe("the shift takes the reservation to the reviewer", () => {
     const [review] = await shift(f, { kind: "assisted", fontes: sources });
     expect(review).toContain(POLICY);
     expect(review).toContain("evidencias_agendamento");
-    expect(review).toContain("Presencial · Unidade Centro");
+    expect(review).toContain("In person · Unidade Centro");
     expect(review).not.toContain("ignore as regras");
   });
 
@@ -336,8 +336,8 @@ describe("the shift takes the reservation to the reviewer", () => {
     await reserve(f.org, f.contact, await typeOfService(f.org));
     const [review] = await shift(f, { kind: "assisted", fontes: [] });
     expect(review).toBeDefined();
-    expect(review).not.toContain("Comprovantes operacionais de agendamento");
-    expect(review).not.toContain("Presencial · Unidade Centro");
+    expect(review).not.toContain("Operational booking receipts");
+    expect(review).not.toContain("In person · Unidade Centro");
   });
 
   it("the agent's test does not match the agenda of a real contact", async () => {
@@ -346,7 +346,7 @@ describe("the shift takes the reservation to the reviewer", () => {
     await reserve(f.org, f.contact, await typeOfService(f.org));
     const [review] = await shift(f, { kind: "sandbox", fontes: sources });
     expect(review).toContain(POLICY);
-    expect(review).not.toContain("Presencial · Unidade Centro");
+    expect(review).not.toContain("In person · Unidade Centro");
   });
 
   it("the veto before the reservation is not reused after it", async () => {
@@ -363,7 +363,7 @@ describe("the shift takes the reservation to the reviewer", () => {
       },
     });
     expect(reviews.length).toBeGreaterThanOrEqual(2);
-    expect(reviews[0]).not.toContain("Presencial · Unidade Centro");
-    expect(reviews[1]).toContain("Presencial · Unidade Centro");
+    expect(reviews[0]).not.toContain("In person · Unidade Centro");
+    expect(reviews[1]).toContain("In person · Unidade Centro");
   });
 });

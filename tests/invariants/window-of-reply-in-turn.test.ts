@@ -230,7 +230,7 @@ describe("the response window reaches the inbound turn", () => {
     const error = await wheelShift(buildsHandler(templateThatSends("herdada"), OUT_OF_WINDOW));
 
     expect(error).not.toBeNull();
-    expect(String(error?.message)).toMatch(/fora da janela anti-ban/);
+    expect(String(error?.message)).toMatch(/outside the anti-ban window/);
     expect(sent).toHaveLength(0);
   });
 });

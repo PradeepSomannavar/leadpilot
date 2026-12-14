@@ -64,15 +64,15 @@ function deps(prompts: string[]) {
         | { type: "tool-call"; toolCallId: string; toolName: string; input: string }
       >;
       if (!options.tools?.length) {
-        const value = text.includes("classificador auxiliar de compliance de vendas")
+        const value = text.includes("auxiliary sales compliance classifier")
           ? { isPromise: false, suspectPhrase: null }
-          : text.includes("Turno interno de memória")
+          : text.includes("Internal memory turn")
             ? {
                 notes: [
                   { headline: "Preferência preservada", body: "Cliente prefere informação curta." },
                 ],
               }
-            : text.includes("Compacte a conversa")
+            : text.includes("Compact the conversation")
               ? {
                   rolling_summary: "Resumo do cenário",
                   commitments: [],
@@ -184,7 +184,7 @@ it("the custodian of the preview receives the consulted collection, but not that
   };
   await runAgentPreview(d, pool, preview);
   const classifier = prompts.filter((p) =>
-    p.includes("classificador auxiliar de compliance de vendas"),
+    p.includes("auxiliary sales compliance classifier"),
   );
   expect(classifier).toHaveLength(1);
   expect(classifier[0]).toContain("evidencias");

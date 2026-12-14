@@ -64,15 +64,15 @@ function deps(prompts: string[]) {
         | { type: "tool-call"; toolCallId: string; toolName: string; input: string }
       >;
       if (!options.tools?.length) {
-        const value = text.includes("classificador auxiliar de compliance de vendas")
+        const value = text.includes("auxiliary sales compliance classifier")
           ? { isPromise: false, suspectPhrase: null }
-          : text.includes("Turno interno de memória")
+          : text.includes("Internal memory turn")
             ? {
                 notes: [
                   { headline: "Preferência preservada", body: "Cliente prefere informação curta." },
                 ],
               }
-            : text.includes("Compacte a conversa")
+            : text.includes("Compact the conversation")
               ? {
                   rolling_summary: "Resumo do cenário",
                   commitments: [],
@@ -182,7 +182,7 @@ it("excerpt from previous Conversations does not reach the custody as proof of o
 
   expect(prompts.some((p) => p.includes("me prometeram matrícula grátis"))).toBe(true);
   const classifier = prompts.filter((p) =>
-    p.includes("classificador auxiliar de compliance de vendas"),
+    p.includes("auxiliary sales compliance classifier"),
   );
   expect(classifier).toHaveLength(1);
   expect(classifier[0]).not.toContain(conversation.source);

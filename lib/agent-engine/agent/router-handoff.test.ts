@@ -21,13 +21,13 @@ describe('router automatic handoff notice (#4363)', () => {
     expect(block).toMatch(/- Introduce yourself to the customer by your name and say, in one sentence, that you'll continue the conversation\./);
 
     expect(block).toMatch(/The customer has NOT been told about the switch yet\./);
-    expect(block).toMatch(/NÃO recomece/);
+    expect(block).toMatch(/DON'T start over/);
   });
 
 
   it('unknown name is not invented, but the notice still applies', () => {
     const blockLocal = buildRouterHandoffBlock({ agenteAnteriorId: 'agent-x', agenteAnteriorNome: null });
-    expect(blockLocal).toContain('outro agente');
+    expect(blockLocal).toContain('another agent');
     expect(blockLocal).not.toContain('""');
     expect(blockLocal).toContain(HANDOFF_BLOCK_TITLE);
   });
@@ -60,7 +60,7 @@ describe('notice reaches the turn prompt', () => {
     const textLocal2 = blocks.join('\n');
     expect(textLocal2.indexOf(HANDOFF_BLOCK_TITLE)).toBeGreaterThanOrEqual(0);
     expect(textLocal2.indexOf(HANDOFF_BLOCK_TITLE)).toBeLessThan(
-      textLocal2.indexOf('## Contexto do lead'),
+      textLocal2.indexOf('## Lead context'),
     );
   });
 });

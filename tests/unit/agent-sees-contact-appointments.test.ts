@@ -82,7 +82,7 @@ describe("the block in text", () => {
       { ...row(4), location_kind: "in_person", location_details: "Unidade Centro" },
       { ...row(5), location_kind: "whatsapp" },
     ]);
-    expect(t).toContain("Consulta 4 (confirmed) — Presencial · Unidade Centro");
+    expect(t).toContain("Consulta 4 (confirmed) — In person · Unidade Centro");
     expect(t).toContain("Consulta 5 (confirmed) — WhatsApp");
   });
 
@@ -96,8 +96,8 @@ describe("the block in text", () => {
     const many = Array.from({ length: MAX_APPOINTMENTS_IN_BLOCK + 1 }, (_, i) => row(i + 1));
     const t = renderAppointments(many);
 
-    expect(/NÃO diga que esta é a lista completa/i.test(t)).toBe(true);
-    expect(t.split("\n").filter((l) => l.includes("Consultation")).length).toBe(
+    expect(/DON'T say this is the complete list/i.test(t)).toBe(true);
+    expect(t.split("\n").filter((l) => l.includes("Consulta")).length).toBe(
       MAX_APPOINTMENTS_IN_BLOCK,
     );
   });
@@ -111,12 +111,12 @@ describe("the block reaches the prompt", () => {
       "\n",
     );
     expect(t).toContain("2026-09-04T14:00:00Z");
-    expect(/compromissos/i.test(t)).toBe(true);
+    expect(t).toContain("## This contact's appointments already booked");
   });
 
   it("no commitments, no headers appear — the prompt doesn't get fat for nothing", () => {
     const t = ritualBlocks(null, null, context, "sem notas", false, "").join("\n");
-    expect(/## Compromissos/i.test(t)).toBe(false);
+    expect(t).not.toContain("## This contact's appointments already booked");
   });
 
   it("positive control: the usual blocks are still there", () => {

@@ -211,7 +211,7 @@ describe('prepararRoteiroDoTurno', () => {
     );
     expect(r?.iniciadoNesteTurno).toBe(true);
     expect(r?.estado.situacao.pendentes.map((n) => n.config.key)).toEqual(['nome_completo']);
-    expect(r?.bloco).toContain('Roteiro de atendimento ativo — Sign-up');
+    expect(r?.bloco).toContain('Active support script — Sign-up');
     expect(b.sqls.some((s) => /update contacts/.test(s))).toBe(false);
   });
 

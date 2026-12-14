@@ -156,6 +156,6 @@ describe('renderVetoDeAfirmacaoClinica', () => {
     expect(text).toContain('don\'t say what the person has — only the doctor, in a consultation, defines that');
     expect(text).toContain('don\'t recommend medication, ointment or dosage');
     expect(text).toContain('say the doctor is the one who evaluates, in a consultation, and offer to book.');
-    expect(text).toContain('ofereça o agendamento');
+    expect(text).toContain('offer to book');
   });
 });

@@ -264,7 +264,7 @@ describe("the lead is BORN", () => {
     const { rows } = await pool.query<{ title: string }>("select title from crm_leads where id = $1", [
       r.leadId,
     ]);
-    expect(rows[0]!.title).toBe("Novo contato pelo WhatsApp");
+    expect(rows[0]!.title).toBe("New contact via WhatsApp");
   });
 });
 
@@ -403,7 +403,7 @@ describe("the entry stage is never a closing stage", () => {
          join crm_leads l on l.stage_id = s.id where l.id = $1`,
       [r.leadId],
     );
-    expect(rows[0]!.name).toBe("Income");
+    expect(rows[0]!.name).toBe("Entrada");
     expect(rows[0]!.is_won).toBe(false);
     expect(rows[0]!.is_lost).toBe(false);
   });
@@ -511,7 +511,7 @@ describe("the entry stage declared in the funnel (#3011, slice 1)", () => {
     );
     expect(destination.padrao).toBe(true);
     expect(destination.stage_name, "sem configuração, a primeira etapa aberta").toBe(
-      "Conversations started",
+      "Conversas iniciadas",
     );
     expect(destination.stage_id).toBe(stageStarted);
 
@@ -536,7 +536,7 @@ describe("the entry stage declared in the funnel (#3011, slice 1)", () => {
 
     const destination = await whereWasborn(first.leadId);
     expect(destination.stage_name, "a etapa declarada vence a primeira do funil").toBe(
-      "In progress",
+      "Em atendimento",
     );
     expect(destination.stage_id).toBe(stageInService);
     expect(destination.stage_id).not.toBe(stageStarted);
@@ -631,7 +631,7 @@ describe("the entry stage declared in the funnel (#3011, slice 1)", () => {
     expect(r.criado).toBe(true);
     if (!r.criado) return;
     const destination = await whereWasborn(r.leadId);
-    expect(destination.stage_name).toBe("Conversations started");
+    expect(destination.stage_name).toBe("Conversas iniciadas");
     expect(destination.stage_id).toBe(stageStarted);
 
     const { rows } = await pool.query<{ settings: { entrada_do_inbox?: unknown } }>(

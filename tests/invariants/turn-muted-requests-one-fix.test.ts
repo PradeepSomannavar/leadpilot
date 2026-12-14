@@ -38,7 +38,7 @@ const VERSION_VETO = "ee0d0601-0000-4000-8000-00000000000a";
 const SESSION_VETO_CASES = "ee0d0601-0000-4000-8000-00000000000b";
 const AGENT_VETO_CASES = "ee0d0601-0000-4000-8000-00000000000c";
 const VERSION_VETO_CASES = "ee0d0601-0000-4000-8000-00000000000d";
-const BRAND_OF_CORRECTION = "Este turno terminou SEM nenhuma mensagem ao cliente";
+const BRAND_OF_CORRECTION = "This turn ended WITHOUT any message to the customer";
 
 type Modules = {
   createInboundTurnHandler: typeof InboundTurn.createInboundTurnHandler;
@@ -337,7 +337,7 @@ describe("the response shift that ended without a message to the customer", () =
     ).toEqual(["Combinado! Até logo 😊"]);
 
     expect(prompts[1], "o veto não voltou como ensino na chamada seguinte").toContain(
-      "NESTE turno",
+      "THIS turn",
     );
 
     expect(

@@ -72,10 +72,10 @@ describe("real campaign offers in context and in the tool, with A/B organization
     });
     const text = await prospectingConversationContext(pool, a.org, a.conversation);
     const textB = await prospectingConversationContext(pool, b.org, b.conversation);
-    expect(text).toContain("em ordem: Site profissional; Automação do atendimento (CRM); Automações e integrações (N8N).");
+    expect(text).toContain("in order: Professional website; Support automation (CRM); Automations and integrations (N8N).");
     expect(text).not.toContain("MARCADOR EXCLUSIVO B");
     expect(textB).toContain("MARCADOR EXCLUSIVO B");
-    expect(textB).toContain("em ordem: Automações e integrações (N8N).");
+    expect(textB).toContain("in order: Automations and integrations (N8N).");
     expect(textB).not.toContain("Professional website");
   });
 

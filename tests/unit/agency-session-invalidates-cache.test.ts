@@ -23,7 +23,7 @@ describe("agency delegated session and authorization short cache", () => {
 
   it("invalidates identity and session before returning to the agency", () => {
     expect(close).toContain("invalidateUser(user.id)");
-    expect(close).toContain("invalidateSession(sessaoAtual.chave)");
+    expect(close).toContain("invalidateSession(currentSession.chave)");
     expect(close.indexOf("invalidateUser(user.id)")).toBeLessThan(
       close.indexOf('store.set("active_org"'),
     );

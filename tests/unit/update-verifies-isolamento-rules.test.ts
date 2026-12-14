@@ -8,6 +8,18 @@ import { describe, expect, it } from "vitest";
 const ROOT = process.cwd();
 const UPDATE = fs.readFileSync(path.join(ROOT, "hostgator-setup-kit", "update.sh"), "utf8");
 
+function missingRulesBlock(): string {
+  const opening =
+    '  if [ -n "$faltando" ]; then\n' +
+    '    c_red "⛔ ISOLATION RULES MISSING';
+  const success = '\n  else\n    c_grn "✓ regras de isolamento conferidas';
+  const start = UPDATE.indexOf(opening);
+  expect(start, "final missing-rules branch was not found").toBeGreaterThan(-1);
+  const end = UPDATE.indexOf(success, start);
+  expect(end, "success branch boundary was not found").toBeGreaterThan(start);
+  return UPDATE.slice(start, end);
+}
+
 describe("update.sh saves the evidence and checks the result", () => {
   it("⛔ keep the bank log — it was the one that was being thrown away", () => {
     expect(UPDATE).toMatch(/\.deskcomm-banco\.log/);
@@ -19,9 +31,9 @@ describe("update.sh saves the evidence and checks the result", () => {
   });
 
   it("⛔ and SCREAMS when missing — silence here is an empty screen there", () => {
-    const block = UPDATE.slice(UPDATE.indexOf("REGRAS DE ISOLAMENTO AUSENTES"));
-    expect(block.slice(0, 600)).toMatch(/VAZIA/i);
-    expect(UPDATE).toMatch(/c_red "⛔ REGRAS DE ISOLAMENTO AUSENTES/);
+    const block = missingRulesBlock();
+    expect(block).toMatch(/EMPTY/i);
+    expect(block).toMatch(/c_red "⛔ ISOLATION RULES MISSING/);
   });
 
   it("⛔ DO NOT reapply the entire file — this does not converge", () => {
@@ -30,9 +42,10 @@ describe("update.sh saves the evidence and checks the result", () => {
   });
 
   it("⛔ and FOR when it is still missing — does not return the CRM to broken air", () => {
-    const block = UPDATE.slice(UPDATE.indexOf("REGRAS DE ISOLAMENTO AUSENTES"));
-    expect(block.slice(0, 1200)).toMatch(/REGRAS_FALTANDO="\$faltando"/);
-    expect(block.slice(0, 1200)).toMatch(/\bexit 1\b/);
+    const block = missingRulesBlock();
+    expect(block).toMatch(/^\s*REGRAS_FALTANDO="\$faltando"\s*$/m);
+    expect(block).toMatch(/^\s*exit 1\s*$/m);
+    expect(block).not.toMatch(/^\s*religar_o_supabase\s*$/m);
   });
 
   it("⛔ for those who talk to the bank BEFORE applying, and hang the trap", () => {

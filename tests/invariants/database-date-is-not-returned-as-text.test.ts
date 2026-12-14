@@ -28,7 +28,7 @@ const REGUAS: ReadonlyArray<{
   exercitar: (valueRaw: unknown) => Promise<boolean> | boolean;
 }> = [
   {
-    nome: "midiaDerivavelPendente",
+    nome: "pendingDerivableMedia",
 
 
     exercitar: async () => {

@@ -58,7 +58,7 @@ describe("crm_book_appointment — marcado nãthe é confirmado", () => {
     expect(msg).toContain("The time was RESERVED for this person, and nobody else can take it — but");
     expect(msg).toContain("is NOT confirmed yet:");
 
-    expect(msg).toContain("Não diga que está confirmado");
+    expect(msg).toContain("Don't say it's confirmed");
   });
 
   it("confirmado nãthe ganha aviso none — and the field é false, nãthe ausente", async () => {
@@ -95,6 +95,6 @@ describe("crm_book_appointment — marcado nãthe é confirmado", () => {
 
     expect(r.aguarda_confirmacao).toBe(false);
     expect(String(r.mensagem)).toContain("The link is still being created.");
-    expect(String(r.mensagem)).not.toContain("RESERVADO");
+    expect(String(r.mensagem)).not.toContain("RESERVED");
   });
 });

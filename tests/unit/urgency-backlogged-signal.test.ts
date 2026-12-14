@@ -275,14 +275,14 @@ describe("inbound-turn: only in the dammed branch, and only after the regex says
   });
 
   it("the alert is the SAME as the regex: kind handoff, critical, and with the origin for the team", () => {
-    const iTitulo = block.indexOf("Lead com risco percebido pelo modelo");
+    const iTitulo = block.indexOf("Lead with risk perceived by the decision model held back by the sending cap");
     const iOpens = block.lastIndexOf("insertInboxItem(", iTitulo);
     const iCloses = block.indexOf("'kind_e_ref'", iTitulo);
     const alert = block.slice(iOpens, iCloses);
     const body = alert.slice(alert.indexOf("body:"), alert.indexOf("refKind:"));
     expect(alert).toContain("kind: 'handoff'");
     expect(alert).toContain("severity: 'critical'");
-    expect(body).toContain("percebido pelo modelo de decisão");
+    expect(body).toContain("perceived by the decision model");
 
     expect(body).not.toMatch(/mensagemRepresada|inboundsPendentes|urgencia\./);
   });

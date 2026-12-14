@@ -72,7 +72,7 @@ function abrirEditor(): void {
 /** As chaves dos campos NA ORDEM DA TELA (o `aria-label` é posicional). */
 function chavesNaTela(): string[] {
   return screen
-    .getAllByLabelText(/^Chave do campo \d+$/)
+    .getAllByLabelText(/^Field key \d+$/)
     .map((el) => (el as HTMLInputElement).value);
 }
 
@@ -204,8 +204,8 @@ describe("the pipeline editor reorders fields (#4043)", () => {
       expect(alca).toHaveAttribute("tabindex", "0");
     }
     // E as setas continuam sendo o caminho explícito, nomeado por campo.
-    expect(screen.getByRole("button", { name: /Mover para cima «Seguro»/ })).toBeEnabled();
-    expect(screen.getByRole("button", { name: /Mover para baixo «Aéreo»/ })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /Move up «Seguro»/ })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /Move down «Aéreo»/ })).toBeEnabled();
   });
 });
 

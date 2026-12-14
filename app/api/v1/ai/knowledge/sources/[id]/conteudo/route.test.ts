@@ -114,7 +114,7 @@ describe("reading the material on screen (#3059)", () => {
     };
 
     expect(res.status).toBe(200);
-    expect(body.data.conteudo).toContain("7 days");
+    expect(body.data.conteudo).toContain("7 dias");
     expect(body.data.origem).toBe("arquivo");
     expect(body.data.motivo).toBeNull();
     // The blob path comes from `source_metadata`, with the declared extension.

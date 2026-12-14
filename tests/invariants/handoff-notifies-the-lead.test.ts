@@ -252,7 +252,7 @@ describe("explicit request from attendant", () => {
       [ORG],
     );
     expect(rows).toHaveLength(1);
-    expect(rows[0]!.body).toMatch(/JÁ FOI avisado/u);
+    expect(rows[0]!.body).toMatch(/HAS ALREADY been notified/u);
   });
 
   it("control: NEUTRAL inbound does not trigger any passage", async () => {
@@ -278,8 +278,8 @@ describe("suspeita de opt-out", () => {
   it("receives confirmation of the stop, and it does not offer an attendant", async () => {
     await wheelShiftWith("não quero mais receber mensagens de vocês");
     expect(sent).toHaveLength(1);
-    expect(sent[0]!.body).toMatch(/parar|encerro|não mando/iu);
-    expect(sent[0]!.body).not.toMatch(/atendente/iu);
+    expect(sent[0]!.body).toMatch(/stop|end|won't send/iu);
+    expect(sent[0]!.body).not.toMatch(/attendant/iu);
     expect(sent[0]!.forceHumanNoEnvio, "confirmou depois de armar a trava").toBe(false);
     const { rows } = await pool.query<{ motivo: string | null }>(
       "select last_handoff_reason as motivo from conversations where id = $1",

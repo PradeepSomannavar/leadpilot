@@ -72,13 +72,13 @@ async function vocabulary(): Promise<{ tag: string; cor?: string }[]> {
 async function seed() {
   await pool.query(
     "update public.organizations set settings = jsonb_set(coalesce(settings, '{}'::jsonb), '{tags}', $2::jsonb) where id = $1",
-    [GOV_ORG, JSON.stringify([{ tag: "prospecção", cor: "#ab4aba" }])],
+    [GOV_ORG, JSON.stringify([{ tag: "prospecting", cor: "#ab4aba" }])],
   );
-  await pool.query("update public.contacts set tags = array['prospecção','vip'] where id = $1", [GOV_CONTACT_1]);
-  await pool.query("update public.contacts set tags = array['prospecção'] where id = $1", [GOV_CONTACT_2]);
-  await pool.query("update public.conversations set tags = array['prospecção'] where id = $1", [GOV_CONV_UNASSIGNED]);
-  await pool.query("update public.conversations set tags = array['prospecção','urgente'] where id = $1", [GOV_CONV_CLAIM]);
-  await pool.query("update public.crm_leads set tags = array['prospecção'] where id = $1", [GOV_LEAD]);
+  await pool.query("update public.contacts set tags = array['prospecting','vip'] where id = $1", [GOV_CONTACT_1]);
+  await pool.query("update public.contacts set tags = array['prospecting'] where id = $1", [GOV_CONTACT_2]);
+  await pool.query("update public.conversations set tags = array['prospecting'] where id = $1", [GOV_CONV_UNASSIGNED]);
+  await pool.query("update public.conversations set tags = array['prospecting','urgente'] where id = $1", [GOV_CONV_CLAIM]);
+  await pool.query("update public.crm_leads set tags = array['prospecting'] where id = $1", [GOV_LEAD]);
 }
 
 
@@ -103,20 +103,20 @@ describe("rename only in the box: prospecting -> Prospecting (issue #3507)", () 
   it("contact and conversation remain in lowercase, the filter finds both contacts and there is only ONE spelling in use", async () => {
     await seed();
 
-    const r = await operate(GOV_ORG, "renomear", "prospecção", "Prospecting", null);
+    const r = await operate(GOV_ORG, "renomear", "prospecting", "Prospecting", null);
     expect((r.rows[0].r as Return).alterou).toBe(true);
 
 
-    expect(await tagsOf("contacts", GOV_CONTACT_1)).toEqual(["prospecção", "vip"]);
-    expect(await tagsOf("contacts", GOV_CONTACT_2)).toEqual(["prospecção"]);
-    expect(await tagsOf("conversations", GOV_CONV_CLAIM)).toEqual(["prospecção", "urgente"]);
-    expect(await tagsOf("conversations", GOV_CONV_UNASSIGNED)).toEqual(["prospecção"]);
+    expect(await tagsOf("contacts", GOV_CONTACT_1)).toEqual(["prospecting", "vip"]);
+    expect(await tagsOf("contacts", GOV_CONTACT_2)).toEqual(["prospecting"]);
+    expect(await tagsOf("conversations", GOV_CONV_CLAIM)).toEqual(["prospecting", "urgente"]);
+    expect(await tagsOf("conversations", GOV_CONV_UNASSIGNED)).toEqual(["prospecting"]);
 
 
-    expect(await contactsInFilter("prospecção")).toBe(2);
+    expect(await contactsInFilter("prospecting")).toBe(2);
 
 
-    expect(await spellingsInUse("prospecção")).toEqual(["prospecção"]);
+    expect(await spellingsInUse("prospecting")).toEqual(["prospecting"]);
 
 
     expect(await vocabulary()).toEqual([{ tag: "Prospecting", cor: "#ab4aba" }]);
@@ -127,7 +127,7 @@ describe("rename only in the box: prospecting -> Prospecting (issue #3507)", () 
     const page = await pool.query("select public.fn_vocabulario_de_tags_pagina($1,'',0,50) as r", [GOV_ORG]);
     const rows = (
       page.rows[0].r as { items: { tag: string; uso_em_contatos: number; uso_em_conversas: number }[] }
-    ).items.filter((l) => l.tag.toLowerCase() === "prospecção");
+    ).items.filter((l) => l.tag.toLowerCase() === "prospecting");
     expect(rows).toHaveLength(1);
     const [row] = rows;
     expect(row?.uso_em_contatos).toBe(2);
@@ -135,26 +135,40 @@ describe("rename only in the box: prospecting -> Prospecting (issue #3507)", () 
     expect(row?.tag).toBe("Prospecting");
   });
 
+  it("case-only rename also preserves accented tag spellings and filter matches", async () => {
+    await seed();
+    await operate(GOV_ORG, "renomear", "prospecting", "prospecção", null);
+    await operate(GOV_ORG, "renomear", "prospecção", "Prospecção", null);
+
+    expect(await tagsOf("contacts", GOV_CONTACT_1)).toEqual(["prospecção", "vip"]);
+    expect(await tagsOf("contacts", GOV_CONTACT_2)).toEqual(["prospecção"]);
+    expect(await tagsOf("conversations", GOV_CONV_CLAIM)).toEqual(["prospecção", "urgente"]);
+    expect(await contactsInFilter("prospecção")).toBe(2);
+    expect(await spellingsInUse("prospecção")).toEqual(["prospecção"]);
+    expect(await vocabulary()).toEqual([{ tag: "Prospecção", cor: "#ab4aba" }]);
+    expect(await tagsOf("crm_leads", GOV_LEAD)).toEqual(["Prospecção"]);
+  });
+
   it("POSITIVE CONTROL: really different destiny and in tiny change in the three tables", async () => {
     await seed();
 
-    await operate(GOV_ORG, "renomear", "prospecção", "qualificado", null);
+    await operate(GOV_ORG, "renomear", "prospecting", "qualified", null);
 
-    expect(await tagsOf("contacts", GOV_CONTACT_1)).toEqual(["qualificado", "vip"]);
-    expect(await tagsOf("conversations", GOV_CONV_CLAIM)).toEqual(["qualificado", "urgente"]);
-    expect(await tagsOf("crm_leads", GOV_LEAD)).toEqual(["qualificado"]);
-    expect(await contactsInFilter("qualificado")).toBe(2);
-    expect(await vocabulary()).toEqual([{ tag: "qualificado", cor: "#ab4aba" }]);
+    expect(await tagsOf("contacts", GOV_CONTACT_1)).toEqual(["qualified", "vip"]);
+    expect(await tagsOf("conversations", GOV_CONV_CLAIM)).toEqual(["qualified", "urgente"]);
+    expect(await tagsOf("crm_leads", GOV_LEAD)).toEqual(["qualified"]);
+    expect(await contactsInFilter("qualified")).toBe(2);
+    expect(await vocabulary()).toEqual([{ tag: "qualified", cor: "#ab4aba" }]);
   });
 
   it("the SAME defect with another name: 'Qualified' destination writes lower case in contact and conversation, and the box in business", async () => {
     await seed();
 
-    await operate(GOV_ORG, "renomear", "prospecção", "Qualified", null);
+    await operate(GOV_ORG, "renomear", "prospecting", "Qualified", null);
 
-    expect(await tagsOf("contacts", GOV_CONTACT_1)).toEqual(["qualificado", "vip"]);
-    expect(await tagsOf("conversations", GOV_CONV_CLAIM)).toEqual(["qualificado", "urgente"]);
-    expect(await contactsInFilter("qualificado")).toBe(2);
+    expect(await tagsOf("contacts", GOV_CONTACT_1)).toEqual(["qualified", "vip"]);
+    expect(await tagsOf("conversations", GOV_CONV_CLAIM)).toEqual(["qualified", "urgente"]);
+    expect(await contactsInFilter("qualified")).toBe(2);
     expect(await tagsOf("crm_leads", GOV_LEAD)).toEqual(["Qualified"]);
     expect(await vocabulary()).toEqual([{ tag: "Qualified", cor: "#ab4aba" }]);
   });
@@ -187,10 +201,10 @@ describe("rename only in the box: prospecting -> Prospecting (issue #3507)", () 
     await seed();
     await pool.query(
       "update public.organizations set settings = jsonb_set(coalesce(settings, '{}'::jsonb), '{tags}', $2::jsonb) where id = $1",
-      [GOV_ORG, JSON.stringify([{ tag: "prospecção", cor: "#ab4aba" }, { tag: "vip" }])],
+      [GOV_ORG, JSON.stringify([{ tag: "prospecting", cor: "#ab4aba" }, { tag: "vip" }])],
     );
 
-    const r = await operate(GOV_ORG, "renomear", "prospecção", "vip", null);
+    const r = await operate(GOV_ORG, "renomear", "prospecting", "vip", null);
     const returnValue = r.rows[0].r as Return;
 
     expect(returnValue.juntou).toBe(true);

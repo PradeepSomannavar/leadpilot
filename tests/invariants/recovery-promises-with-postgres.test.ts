@@ -144,7 +144,7 @@ it("shift retrieves the offer before the reviewer even without calling search_kn
       | { type: "tool-call"; toolCallId: string; toolName: string; input: string }
     >;
     if (!options.tools?.length) {
-      const isReviewer = text.includes("classificador auxiliar de compliance de vendas");
+      const isReviewer = text.includes("auxiliary sales compliance classifier");
       if (isReviewer) classifierPrompts.push(text);
       content = [
         {

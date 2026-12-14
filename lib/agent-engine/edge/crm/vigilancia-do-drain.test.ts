@@ -34,7 +34,7 @@ describe("drain-loop notification: visible feedback (#2505)", () => {
     expect(sql, "o título tem de ser parâmetro, não literal colado").toContain("$1");
     expect(params).toEqual([
       STALLED_DRAIN_TITLE,
-      expect.stringContaining("parou de avançar"),
+      expect.stringContaining("has stopped moving"),
     ]);
   });
 

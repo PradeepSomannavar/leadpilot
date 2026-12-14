@@ -54,7 +54,7 @@ function scanOfSrgb(): string[] {
 
 function tonesReproduction(names: Record<string, string>): string[] {
   return TAG_PALETTE.filter(
-    (tone) => /^verde/i.test(names[tone] ?? "") || /^vermelh/i.test(names[tone] ?? ""),
+    (tone) => /^teal/i.test(names[tone] ?? "") || /^red/i.test(names[tone] ?? ""),
   );
 }
 
@@ -218,7 +218,7 @@ describe("the chip's unique rendering path", () => {
     const importadores: string[] = [];
     for (const file of filesOfUi()) {
       const text = readFileSync(join(root, file), "utf8");
-      if (text.includes("chipStyle")) importadores.push(file);
+      if (text.includes("chipStyle")) importadores.push(file.replaceAll("\\", "/"));
     }
     expect(importadores.sort()).toEqual(["components/tags/TagChip.tsx"]);
   });

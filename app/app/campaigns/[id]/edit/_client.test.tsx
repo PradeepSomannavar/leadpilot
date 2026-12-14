@@ -51,7 +51,7 @@ vi.mock("@/hooks/campaigns/useCampaignDestination", () => ({
   usePublishedAgents: () => ({ data: [], isLoading: false }),
 }));
 
-const WARNING = /bateu o teto de 20\.000 negócios desta prévia/;
+const WARNING = /The selection hit this preview's 20,000-deal cap/;
 
 describe("campaign edit preview: the 20.000 limit warning", () => {
   beforeEach(() => {

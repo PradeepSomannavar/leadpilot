@@ -204,15 +204,15 @@ describe("Test classification with Jev (Jev wave 2, section 2.2)", () => {
   it("shows only Jev's result above in decide mode; below-minimum AI confidence does not claim the default would apply", () => {
     withResult({ ...RESULT, confidence: 0.4, jev: { ...DO_JEV, estado: "decidindo", decide: true } });
     const result = screen.getByTestId("teste-resultado");
-    expect(result.textContent).not.toMatch(/cairia no atendimento padrão/);
-    expect(result.textContent).toContain("Intenção: suporte");
+    expect(result.textContent).not.toMatch(/would fall into standard support/);
+    expect(result.textContent).toContain("Intent: suporte");
     expect(result.textContent).toContain("91%");
     expect(screen.getByTestId("teste-agente-que-atenderia").textContent).toBe("Agente Suporte");
 
   // Control: Jev below the threshold is the one that would fall back to the default.
     cleanup();
     withResult({ ...RESULT, jev: { ...DO_JEV, confidence: 0.3, estado: "decidindo", decide: true } });
-    expect(screen.getByTestId("teste-resultado").textContent).toMatch(/30% — abaixo do mínimo de 60%/);
+    expect(screen.getByTestId("teste-resultado").textContent).toMatch(/30% — below the minimum of 60%/);
   });
 
   it("uses the usual rule when neither your AI nor Jev responds in decide mode", () => {
@@ -235,7 +235,7 @@ describe("Test classification with Jev (Jev wave 2, section 2.2)", () => {
     });
     const decisionExplanation = screen.getByTestId("teste-quem-decide").textContent;
     expect(decisionExplanation).toMatch(/Jev decides this task, but without your AI’s response, the usual rule applies — never Jev alone\./);
-    expect(decisionExplanation).not.toMatch(/a sua IA decidiria/);
+    expect(decisionExplanation).not.toMatch(/your AI would decide/);
   });
 
   it("uses your AI's response in production when Jev does not respond in decide mode", () => {
@@ -252,12 +252,12 @@ describe("Test classification with Jev (Jev wave 2, section 2.2)", () => {
     const decisionExplanation = screen.getByTestId("teste-quem-decide").textContent;
     expect(decisionExplanation).toMatch(/only observes/);
     expect(decisionExplanation).toMatch(/Without your AI’s response, in production the usual rule applies:/);
-    expect(decisionExplanation).not.toMatch(/vale a escolha da sua IA/);
+    expect(decisionExplanation).not.toMatch(/your AI’s choice counts/);
   });
 
   it("marks your AI's below-minimum choice the same way as Jev's", () => {
     withResult({ ...RESULT, confidence: 0.42, jev: { ...DO_JEV, estado: "decidindo", decide: true } });
-    expect(screen.getByTestId("teste-escolha-da-ia").textContent).toMatch(/42% — abaixo do mínimo/);
+    expect(screen.getByTestId("teste-escolha-da-ia").textContent).toMatch(/42% — below the minimum/);
   });
 
   it("shows that Jev did not respond when enabled, without inventing a confidence score", () => {
@@ -442,7 +442,7 @@ describe("saved pipeline/stage destination on first render (#2569)", () => {
   // First render, before the lists load: a destination IS saved. An empty
   // trigger used to be read as "no destination"—the remaining issue.
     expect(pipeline().textContent).toBe("Selected pipeline");
-    expect(pipeline().textContent).not.toContain("Sem destino");
+    expect(pipeline().textContent).not.toContain("No destination");
   // The stage selector depends on the PIPELINE, not on the stage list loading.
     expect(stage()).toBeTruthy();
 
@@ -461,7 +461,7 @@ describe("saved pipeline/stage destination on first render (#2569)", () => {
     const { rerender } = render(element([MEMBER_WITH_PIPELINE_NO_STAGE]));
 
     expect(pipeline().textContent).toBe("Selected pipeline");
-    expect(pipeline().textContent).not.toContain("Sem destino");
+    expect(pipeline().textContent).not.toContain("No destination");
     expect(stage().textContent).toBe("First open stage");
 
     withLists();

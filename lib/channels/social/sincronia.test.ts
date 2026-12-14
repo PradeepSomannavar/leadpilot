@@ -70,7 +70,7 @@ it("Still rejects a different profile without touching channels", async () => {
     new Response(JSON.stringify({ profiles: [{ _id: profile }, { _id: other }] })),
   );
   await expect(configureSocialIntegration(db, org, "chave", other)).rejects.toThrow(
-    /outro perfil/,
+    /another profile/,
   );
   expect(writesLocal2.filter((e) => e.tabela === "channel_sessions")).toHaveLength(0);
 });

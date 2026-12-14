@@ -1248,5 +1248,17 @@
     "docker": "Recovered after docker desktop start reported already running; Linux engine responded and focused real DB retry completed",
     "impact": "old successful webpack build evidence retained, generated output removed. Local DB execution recovered; remaining calendar failures reproduced diagnostically from baseline sources, full database suite still not green"
   },
-  "readiness": "All 51 move chunks complete. Final verification pending; not a W3-02 acceptance or shipping-readiness claim."
+  "reconciliationCheckpoint": {
+    "authorization": "User explicitly approved bringing inherited test reconciliation forward as a separate checkpoint before W3-03; test-only changes, no assertion weakening or timeout increase",
+    "database": "Three focused panels covered 54 unique invariant files. Latest-result overlay: 54 files / 477 assertions pass; not a full-matrix rerun",
+    "unit": "Seven focused panels covered 64 unique unit files. Latest-result overlay: 63 files pass, 1097/1099 assertions pass; two updater locale-matrix timeout failures remain. Panel06: 6 files/221 assertions pass; panel07: 4 files/64 assertions pass",
+    "windowsLimit": "When the reconciliation runner adds Git awk to the Windows path, two updater locale-matrix tests consume the fixed 15-second budget. No timeout was raised; Linux CI remains authoritative for that matrix",
+    "lint": "All 117 changed test files: zero errors; seven import-type/unused-type warnings on unchanged lines",
+    "typecheck": "PASS: isolated NODE_OPTIONS=--max-old-space-size=8192 pnpm typecheck completed exit 0. Earlier 4 GB and 6 GB attempts exhausted the Node heap (exit 134); the premature 6 GB pass statement was corrected",
+    "scopeReview": "Only tests, paired date-registry test helper and checkpoint documents changed. AST expect-call count 3283 before/3301 after; no file lost an expect call. Counts supplement, not replace, diff review",
+    "reviewAgents": "Both additional read-only agents failed at provider usage limit without reports; no completed review claimed",
+    "remaining": "The fourth Linux CI run still lists inherited unit failures outside these panels, and the full PG15/PG17 and unit aggregates have not been rerun after these edits",
+    "acceptance": "NOT ACCEPTED; no merge or W3-03 implementation"
+  },
+  "readiness": "All 51 move chunks complete. Test reconciliation checkpoint in progress; not a W3-02 acceptance or shipping-readiness claim."
 }

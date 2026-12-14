@@ -32,7 +32,7 @@ function valuesOfCustomer(origin: string, source: string): string[] {
     for (const bruto of m[1]!.split(",")) {
       const name = bruto.trim().split(/\s+as\s+/)[0]!;
       if (!name || name.startsWith("type ") || /^[A-Z][a-z0-9]/.test(name)) continue;
-      achados.push(`${name} ← ${path.relative(ROOT, target)}`);
+      achados.push(`${name} ← ${path.relative(ROOT, target).replaceAll("\\", "/")}`);
     }
   }
   return achados;
@@ -58,9 +58,9 @@ describe("App Router server file does not import \"use client\" module value", (
 
   it("control: the form that broke /admin/cobranca is accused; component and type pass", () => {
     const origin = path.join(ROOT, "app/admin/(protected)/cobranca/page.tsx");
-    expect(valuesOfCustomer(origin, 'import { BILLING_TABS, BillingTabs, type BillingTab } from "./_abas";')).toEqual([
+    expect(valuesOfCustomer(origin, 'import { BILLING_TABS, BillingTabs, type BillingTab } from "./_tabs";')).toEqual([
       "BILLING_TABS ← app/admin/(protected)/cobranca/_tabs.tsx",
     ]);
-    expect(valuesOfCustomer(origin, 'import { BillingTabs } from "./_abas";')).toEqual([]);
+    expect(valuesOfCustomer(origin, 'import { BillingTabs } from "./_tabs";')).toEqual([]);
   });
 });

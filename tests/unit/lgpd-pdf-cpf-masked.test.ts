@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { createRequire } from "node:module";
-import { dirname, join, sep } from "node:path";
+import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { renderLgpdPdf } from "@/lib/lgpd/pdf-renderer";
@@ -103,7 +103,7 @@ async function rendered(data: ExportPayload) {
     join(
       dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json")),
       "standard_fonts",
-    ) + sep;
+    ).replaceAll("\\", "/") + "/";
   const task = getDocument({ data: new Uint8Array(bytes), standardFontDataUrl: fonts });
   const document = await task.promise;
   try {
@@ -124,10 +124,10 @@ it("the PDF prints the masked CPF and does not point to data.json (#2341)", asyn
   data.contact = contact({ cpf: CPF }) as ExportPayload["contact"];
   const pdf = await rendered(data);
 
-  expect(pdf.text).toContain(`Informado na conversa (${CPF_MASKED})`);
+  expect(pdf.text).toContain(`Provided in the conversation (${CPF_MASKED})`);
 
-  expect(pdf.text).not.toContain("valor no arquivo de dados");
-  expect(pdf.text).not.toContain("arquivo de dados");
+  expect(pdf.text).not.toContain("value in the data file");
+  expect(pdf.text).not.toContain("data file");
 
   expect(pdf.text).not.toContain(CPF);
 });
@@ -141,8 +141,8 @@ it("with no value in the fields, the sentence comes out without a pointer to any
 
   data.contact = { ...(data.contact ?? contact({})), cpf_informado_na_conversa: true } as never;
   const pdf = await rendered(data);
-  expect(pdf.text).toContain("Informado na conversa");
-  expect(pdf.text).not.toContain("valor no arquivo de dados");
+  expect(pdf.text).toContain("Provided in the conversation");
+  expect(pdf.text).not.toContain("value in the data file");
   expect(pdf.text).not.toContain(CPF);
 });
 
@@ -165,7 +165,7 @@ it("two CPF keys with different values: does not print anyone's digit (#2355)", 
   data.contact = contact({ cpf_responsavel: OTHER_CPF, cpf: CPF }) as ExportPayload["contact"];
   const pdf = await rendered(data);
 
-  expect(pdf.text).toContain("Informado na conversa (valor não disponível neste relatório)");
+  expect(pdf.text).toContain("Provided in the conversation (value not available in this report)");
   expect(pdf.text).not.toContain("47-25");
   expect(pdf.text).not.toContain("77-35");
 });
@@ -175,5 +175,5 @@ it("a field without digits (`tem_cpf: sim`) does not hide the true CPF (#2355)",
   data.contact = contact({ tem_cpf: "sim", cpf: CPF }) as ExportPayload["contact"];
   const pdf = await rendered(data);
 
-  expect(pdf.text).toContain(`Informado na conversa (${CPF_MASKED})`);
+  expect(pdf.text).toContain(`Provided in the conversation (${CPF_MASKED})`);
 });

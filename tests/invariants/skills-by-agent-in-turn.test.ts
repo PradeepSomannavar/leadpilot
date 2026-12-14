@@ -126,7 +126,7 @@ async function shift(skillNames: string[] | null) {
 
     agent: { ...config!, skillNames },
   });
-  const shiftOfAgent = prompts.find((p) => p.includes("Memória do lead"));
+  const shiftOfAgent = prompts.find((p) => p.includes("Lead memory"));
   expect(shiftOfAgent, "o turno do agente não chegou ao modelo").toBeDefined();
   return shiftOfAgent!;
 }
@@ -151,5 +151,5 @@ it("empty list: no skills — no index, no body", async () => {
   const prompt = await shift([]);
   expect(prompt).not.toContain(`- ${ALFA}:`);
   expect(prompt).not.toContain(`### ${BETA}`);
-  expect(prompt).not.toContain("=== skills (índice");
+  expect(prompt).not.toContain("=== skills (index");
 });

@@ -45,7 +45,7 @@ describe("montarMensagemDoValidador", () => {
       [],
       [],
     );
-    expect(msg).toContain("uma de: Azul, Vermelha");
+    expect(msg).toContain("one of: Blue, Vermelha");
   });
 
   it("lists fields CLOSED due to no answer, for late replies", () => {

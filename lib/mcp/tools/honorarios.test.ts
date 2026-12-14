@@ -66,7 +66,7 @@ describe("crm_get_honorarios_contrato", () => {
         { lead_id: "11111111-1111-4111-8111-111111111111" },
         ctx,
       ),
-    ).rejects.toThrow(/módulo de honorários não está instalado/);
+    ).rejects.toThrow(/the fees module isn't installed/);
   });
 });
 
@@ -96,6 +96,6 @@ describe("crm_list_honorarios_parcelas", () => {
 
     await expect(
       crmListProfessionalFeeInstallments.handler({ contrato_id: "c1" }, ctx),
-    ).rejects.toThrow(/módulo de honorários não está instalado/);
+    ).rejects.toThrow(/the fees module isn't installed/);
   });
 });

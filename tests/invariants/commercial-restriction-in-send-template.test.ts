@@ -239,7 +239,7 @@ const layer = (enabled: boolean) =>
 const passagesCommercial = async () =>
   (await pool.query<{ n: number }>(
     `select count(*)::int as n from agent_inbox_items
-      where organization_id = $1 and kind = 'handoff' and title like 'Valores e negociação%'`,
+      where organization_id = $1 and kind = 'handoff' and title like 'Amounts and negotiation%'`,
     [ORG],
   )).rows[0]!.n;
 const callsOffer = () =>

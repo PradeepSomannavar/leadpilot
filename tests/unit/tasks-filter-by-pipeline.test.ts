@@ -93,7 +93,7 @@ describe("the screen filter → the route parameter", () => {
   it("the screen sends the chosen funnel to the route (the wire that disappears without noise)", () => {
     const screen = readFileSync("app/app/tasks/_components/TasksClient.tsx", "utf8");
     expect(screen).toMatch(/pipeline_id: funil === "todos" \? undefined : funil/);
-    expect(screen).toMatch(/aria-label=\{t\("Funil"\)\}/);
+    expect(screen).toMatch(/aria-label=\{t\("Pipeline"\)\}/);
     const hook = readFileSync("hooks/tasks/useTasks.ts", "utf8");
     expect(hook).toMatch(/params\.set\("pipeline_id", filtros\.pipeline_id\)/);
     const page = readFileSync("app/app/tasks/page.tsx", "utf8");

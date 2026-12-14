@@ -165,7 +165,7 @@ describe("the route does not delete the reason again when registering", () => {
   });
 
   it("⛔ records derived REASON and SQLSTATE", () => {
-    expect(source).toMatch(/code:\s*motivo\.codigo/);
+    expect(source).toMatch(/code:\s*reason\.codigo/);
     expect(source).toMatch(/sqlstate:/);
   });
 

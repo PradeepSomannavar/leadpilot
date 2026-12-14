@@ -41,7 +41,7 @@ const INSTANTE = new Date("2026-11-03T00:00:00Z");
 const INSTANTE_PT = new Date("2026-11-02T10:00:00Z");
 
 
-const EXPECTED = "Hoje (02/11/2026) é feriado nacional no Brasil";
+const EXPECTED = "Today (02/11/2026) is a national holiday in Brazil";
 
 interface SendCapturado {
   body: string;
@@ -272,7 +272,7 @@ describe("shift prompt carries national holiday", () => {
 
 
     expect(promptsSeen.length).toBeGreaterThan(0);
-    expect(promptsSeen[0]).toContain("## Feriado nacional");
+    expect(promptsSeen[0]).toContain("## National holiday");
     expect(promptsSeen[0]).toContain(EXPECTED);
   });
 
@@ -281,16 +281,16 @@ describe("shift prompt carries national holiday", () => {
 
     await wheelShift(buildsHandler(templateThatWritesPrompt(), INSTANTE), BR);
 
-    expect(promptsSeen[0]).not.toContain("Hoje (03/11/2026)");
-    expect(promptsSeen[0]).not.toContain("NÃO são feriados nacionais");
+    expect(promptsSeen[0]).not.toContain("Today (03/11/2026)");
+    expect(promptsSeen[0]).not.toContain("NOT national holidays");
   });
 
   it("PORTUGAL organization does not receive Brazilian holidays", async () => {
     const error = await wheelShift(buildsHandler(templateThatWritesPrompt(), INSTANTE_PT), PT);
 
     expect(error).toBeNull();
-    expect(promptsSeen[0]).not.toContain("Feriado nacional");
-    expect(promptsSeen[0]).not.toContain("feriados nacionais no Brasil");
+    expect(promptsSeen[0]).not.toContain("National holiday");
+    expect(promptsSeen[0]).not.toContain("national holidays in Brazil");
 
     expect(promptsSeen[0]).toContain("## Agora");
   });

@@ -336,7 +336,7 @@ describe("follow-up with price text and customer NO message waiting", () => {
     expect(await exitsGravadas()).toBe(0);
     expect(await passages()).toBe(0);
     expect(await forceHuman()).toBe(false);
-    expect(results[0]).toContain("não passe a conversa para a equipe");
+    expect(results[0]).toContain("don't hand the conversation to the team");
 
     const { rows } = await pool.query<{ reason: string; texto: string; trecho: string }>(
       `select reason, payload->>'texto_barrado' as texto, payload->>'trecho' as trecho
@@ -345,7 +345,7 @@ describe("follow-up with price text and customer NO message waiting", () => {
     );
     expect(rows).toHaveLength(1);
     expect(rows[0]).toEqual({
-      reason: 'Não enviei: a mensagem tocava em valores ou negociação, que são só com a equipe (o texto tinha "custo")',
+      reason: 'I didn\'t send it: the message touched on amounts or negotiation, which are only handled by the team (the text had "custo")',
       texto: TEXT_WITH_PRICE,
       trecho: "custo",
     });
@@ -405,8 +405,8 @@ describe("follow-up with price text and customer NO message waiting", () => {
     await scene([]);
     expect(await runFollowup([SENDS_PRICE, SENDS_PRICE, SENDS_PRICE])).toBeNull();
     expect(sent).toEqual([]);
-    expect(results[1]).toContain("Termine o turno sem enviar mensagem");
-    expect(results[2]).toContain("Termine o turno sem enviar mensagem");
+    expect(results[1]).toContain("End the turn without sending a message");
+    expect(results[2]).toContain("End the turn without sending a message");
     expect(await vetoesOfValues()).toBe(2);
     expect(await passages()).toBe(0);
   });

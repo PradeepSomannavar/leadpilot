@@ -131,7 +131,7 @@ async function draft(
 
 
 function opening(prompts: string[]): string {
-  const p = prompts.find((x) => x.includes("Memória do lead"));
+  const p = prompts.find((x) => x.includes("Lead memory"));
   expect(p, "nenhum prompt levou a abertura do turno").toBeDefined();
   return p!;
 }
@@ -179,10 +179,10 @@ it("above the inline ceiling, the prompt takes the index without a body, and get
 it("LEAD_CONTEXT_HISTORY_FORMAT: missing = history in JSON; lines = one line per message", async () => {
   const howAlways = opening((await draft([])).prompts);
   expect(howAlways).toContain('\\"de\\":\\"cliente\\"');
-  expect(howAlways).not.toContain("Mensagens (da mais antiga para a mais recente):");
+  expect(howAlways).not.toContain("Messages (from oldest to newest):");
 
   const inRows = opening((await draft([], { LEAD_CONTEXT_HISTORY_FORMAT: "linhas" })).prompts);
-  expect(inRows).toContain("Mensagens (da mais antiga para a mais recente):");
+  expect(inRows).toContain("Messages (from oldest to newest):");
   expect(inRows).toContain('] cliente: \\"Bom dia, tudo bem?\\"');
   expect(inRows).not.toContain('\\"de\\":\\"cliente\\"');
 });

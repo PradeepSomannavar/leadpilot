@@ -95,12 +95,12 @@ describe("instruction requests only the customer-facing message", () => {
     expect(HUMAN_REQUEST_INSTRUCTION).toContain("Suggest reply");
     expect(HUMAN_REQUEST_INSTRUCTION).toContain("A team member clicked \"Suggest reply\" and asked for a text for this conversation.");
     expect(HUMAN_REQUEST_INSTRUCTION).toMatch(/The content rules and the sending chain still apply:/);
-    expect(HUMAN_REQUEST_INSTRUCTION).toMatch(/cadeia de envio/);
+    expect(HUMAN_REQUEST_INSTRUCTION).toMatch(/sending chain/);
     expect(HUMAN_REQUEST_INSTRUCTION).toMatch(/approval/);
   });
 
   it("does not request private reasoning in the approvable body", () => {
-    expect(HUMAN_REQUEST_INSTRUCTION).not.toMatch(/diga|explique|motivo|para quem vai revisar/i);
+    expect(HUMAN_REQUEST_INSTRUCTION).not.toMatch(/say|explain|reason|for whoever will review/i);
     expect(HUMAN_REQUEST_INSTRUCTION).toContain("Call send_message once, in the conversation's language, with only the message meant for the customer.");
   });
 });

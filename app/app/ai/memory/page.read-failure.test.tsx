@@ -111,7 +111,7 @@ async function renderPage() {
 
 const EMPTY_STATE = "No version published yet";
 const FAILURE_NOTICE = "I couldn't read the memory right now";
-const EMPTY_ENTRIES_MESSAGE = /Nenhum aprendizado ainda/;
+const EMPTY_ENTRIES_MESSAGE = /No learnings yet/;
 
 beforeEach(() => {
   api.get.mockReset();

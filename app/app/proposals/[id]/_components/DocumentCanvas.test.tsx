@@ -66,7 +66,7 @@ describe("DocumentoCanvas", () => {
         prontidao: { status: "incompleta", checklist: { cliente: false } },
       }));
     render(<DocumentCanvas propostaId="p1" />);
-    await waitFor(() => expect(screen.getByText(/1 pendência/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/1 pending item\(s\)/i)).toBeInTheDocument());
   });
 
   it("shows the AI suggestion with a confirmation button when no template is confirmed", async () => {
@@ -150,7 +150,7 @@ describe("DocumentoCanvas", () => {
     render(<DocumentCanvas propostaId="p1" podeRevisar emRascunho />);
     const seletor = await screen.findByLabelText("Document template");
     expect(seletor).toHaveValue("site_institucional");
-    expect(screen.getByRole("option", { name: "Site institucional (desligado)" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Site institucional (off)" })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: "Site institucional" })).toBeNull();
   });
 });

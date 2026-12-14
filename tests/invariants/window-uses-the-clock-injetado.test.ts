@@ -214,7 +214,7 @@ describe("the time window is decided by the injected clock", () => {
 
 
     expect(error).not.toBeNull();
-    expect(String(error?.message)).toMatch(/fora da janela anti-ban/);
+    expect(String(error?.message)).toMatch(/outside the anti-ban window/);
     expect(sent).toHaveLength(0);
   });
 

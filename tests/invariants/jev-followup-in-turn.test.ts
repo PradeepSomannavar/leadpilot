@@ -444,7 +444,7 @@ describe("Jev in the 'Classify (IA)' step, through the follow-up path", () => {
     const jev = jevDouble("não quer", "quer");
 
     saidaOfIa = "não sei classificar";
-    await expect(handlerWith(jev.deps)(job, pool, { workerId: WORKER })).rejects.toThrow(/sem classe reconhecível/);
+    await expect(handlerWith(jev.deps)(job, pool, { workerId: WORKER })).rejects.toThrow(/no recognizable class/);
     expect(await wait(() => observations(c.org), 1)).toEqual([
       expect.objectContaining({ rotulo_jev: "não quer", rotulo_atual: null, concordou: null }),
     ]);

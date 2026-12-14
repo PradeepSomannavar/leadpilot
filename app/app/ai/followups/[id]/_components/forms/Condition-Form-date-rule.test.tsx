@@ -198,7 +198,7 @@ describe("what the panel SAVES in the graph", () => {
       />,
     );
 
-    expect(screen.getByText(/The field's date passed 3 dias or more ago/i)).toBeInTheDocument();
+    expect(screen.getByText(/The field's date passed 3 days or more ago/i)).toBeInTheDocument();
   });
 
   it("with a deadline of 0 the sentence says “today or already passed”, not “0 days ago”", async () => {

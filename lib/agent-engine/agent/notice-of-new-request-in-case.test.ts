@@ -191,16 +191,16 @@ describe("new request in an already open case (#3097)", () => {
     expect(instruction).toContain("the team was NOT notified of this new request, and nothing new went out to anyone now.");
 
     expect(instruction).toContain("DON'T tell the customer the team was called, notified or that the request was forwarded, and don't promise a time frame or that someone will reply because of it.");
-    expect(instruction).toContain("não prometa prazo");
+    expect(instruction).toContain("don't promise a time frame");
 
 
-    expect(instruction).not.toContain("outro assunto");
-    expect(instruction).toContain("Se você tiver a ferramenta crm_add_case_note");
-    expect(instruction).toContain("NÃO use provide_case_update");
-    expect(instruction).toContain("Só diga ao cliente que o pedido ficou registrado no caso se você registrou de fato");
+    expect(instruction).not.toContain("another subject");
+    expect(instruction).toContain("If you have the crm_add_case_note tool");
+    expect(instruction).toContain("DON'T use provide_case_update");
+    expect(instruction).toContain("Only tell the customer the request was recorded in the case if you actually recorded it");
     expect(instruction).toContain(OPEN_CASE_REQUEST_CUSTOMER_REPLY);
 
-    expect(OPEN_CASE_REQUEST_CUSTOMER_REPLY).not.toContain("registrado no caso");
+    expect(OPEN_CASE_REQUEST_CUSTOMER_REPLY).not.toContain("recorded in the case");
   });
 
   it("control — the first request is unchanged: no open case means a new case without instructions", async () => {

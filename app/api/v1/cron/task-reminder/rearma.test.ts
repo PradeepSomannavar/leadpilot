@@ -174,14 +174,14 @@ describe("#3639 — the lock is written and read on the Central item, with deadl
   });
 
   it("the write stores the deadline that motivated the notice", () => {
-    expect(source).toContain("task_reminder_due_at: occasionDeadline(tarefa.due_date)");
+    expect(source).toContain("task_reminder_due_at: occasionDeadline(task.due_date)");
   });
 
   it("two runs racing on the SAME occasion is the lock working, not an error", () => {
     // The unique index (9038) refuses the second INSERT of the same occasion: recording
     // that as `aviso_falhou` would be a lie in the log, because the notice went out.
-    expect(source).toContain('erroInbox.code === "23505"');
-    expect(source).toContain('pular("corrida_na_mesma_ocasiao")');
+    expect(source).toContain('inboxError.code === "23505"');
+    expect(source).toContain('skip("corrida_na_mesma_ocasiao")');
   });
 
   it("the migration exists, is idempotent and closes the occasion with a unique index", () => {

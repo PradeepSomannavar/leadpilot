@@ -174,9 +174,9 @@ describe("N+2 consecutive replies in the window stop at N", () => {
     expect(r.gate).toBe("teto_de_respostas");
     expect(r.code).toBe(CODIGO_DO_TETO_DE_RESPOSTAS);
 
-    expect(r.message).toContain(`${DEFAULT_REPLY_CAP} resposta(s)`);
+    expect(r.message).toContain(`${DEFAULT_REPLY_CAP} automatic reply(ies)`);
     expect(r.message).toContain("60 min");
-    expect(r.message).toMatch(/Encerre o turno/);
+    expect(r.message).toMatch(/End the turn/);
 
     expect(r.trace).toContainEqual({
       gate: "teto_de_respostas",
@@ -466,7 +466,7 @@ describe("hitting the cap notifies the team once per conversation", () => {
     expect(sql).toMatch(/where not exists/);
 
     expect(params.slice(7)).toEqual([true, true]);
-    expect(params[4]).toContain(`${DEFAULT_REPLY_CAP} respostas`);
+    expect(params[4]).toContain(`${DEFAULT_REPLY_CAP} replies`);
   });
 
   it("second veto in the same conversation does not duplicate; another conversation opens its own", async () => {

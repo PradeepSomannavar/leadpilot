@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { join, posix } from "node:path";
+import { join, posix, resolve } from "node:path";
 
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
@@ -138,13 +138,98 @@ function searchWith(sources: Map<string, string>, nameDoFile: string, source: st
   };
 }
 
+const bindingCheckers = new WeakMap<ts.SourceFile, ts.TypeChecker>();
+
+function bindingSymbol(node: ts.Identifier): ts.Symbol | undefined {
+  const source = node.getSourceFile();
+  let checker = bindingCheckers.get(source);
+  if (!checker) {
+    const options: ts.CompilerOptions = {
+      noLib: true,
+      noResolve: true,
+      types: [],
+      target: ts.ScriptTarget.Latest,
+      jsx: ts.JsxEmit.Preserve,
+    };
+    const canonical = (name: string): string => {
+      const absolute = resolve(ROOT, name).replaceAll("\\", "/");
+      return ts.sys.useCaseSensitiveFileNames ? absolute : absolute.toLowerCase();
+    };
+    const expected = canonical(source.fileName);
+    const host: ts.CompilerHost = {
+      ...ts.createCompilerHost(options),
+      getCurrentDirectory: () => ROOT,
+      getCanonicalFileName: canonical,
+      getSourceFile: (name) => canonical(name) === expected ? source : undefined,
+      fileExists: (name) => canonical(name) === expected,
+      readFile: (name) => canonical(name) === expected ? source.text : undefined,
+    };
+    checker = ts.createProgram([source.fileName], options, host).getTypeChecker();
+    bindingCheckers.set(source, checker);
+  }
+  return ts.isShorthandPropertyAssignment(node.parent) && node.parent.name === node
+    ? checker.getShorthandAssignmentValueSymbol(node.parent)
+    : checker.getSymbolAtLocation(node);
+}
+
+function runtimeBinding(declaration: ts.Declaration): boolean {
+  if (declaration.getSourceFile().isDeclarationFile) return false;
+  for (let current: ts.Node | undefined = declaration; current; current = current.parent) {
+    if (ts.canHaveModifiers(current) &&
+      ts.getModifiers(current)?.some((modifier) => modifier.kind === ts.SyntaxKind.DeclareKeyword)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function locallyBound(node: ts.Identifier): boolean {
+  return bindingSymbol(node)?.declarations?.some((declaration) =>
+    declaration.getSourceFile() === node.getSourceFile() && runtimeBinding(declaration),
+  ) ?? false;
+}
+
 function globalAchieved(inValue: ts.Node, search: Search, file: string, visitados: Set<string>): Set<string> {
   const achados = new Set<string>();
   const visitar = (n: ts.Node, ofFile: string): void => {
+    if (
+      (ts.isTypeNode(n) && !ts.isExpressionWithTypeArguments(n)) ||
+      ts.isInterfaceDeclaration(n) ||
+      ts.isTypeAliasDeclaration(n) ||
+      (ts.isHeritageClause(n) && n.token === ts.SyntaxKind.ImplementsKeyword)
+    ) return;
+    if (
+      ts.isPropertyAccessExpression(n) &&
+      ts.isIdentifier(n.expression) &&
+      n.expression.text === "globalThis" &&
+      !locallyBound(n.expression) &&
+      GLOBAL_BROWSER.has(n.name.text)
+    ) {
+      achados.add(n.name.text);
+    }
     if (ts.isIdentifier(n)) {
-      if (GLOBAL_BROWSER.has(n.text)) {
+      const parent = n.parent;
+      if (
+        (ts.isPropertyAccessExpression(parent) && parent.name === n) ||
+        (ts.isPropertyAssignment(parent) && parent.name === n) ||
+        (ts.isBindingElement(parent) && parent.propertyName === n) ||
+        (ts.isMethodDeclaration(parent) && parent.name === n) ||
+        (ts.isPropertyDeclaration(parent) && parent.name === n)
+      ) return;
+      if (GLOBAL_BROWSER.has(n.text) && !locallyBound(n)) {
         achados.add(n.text);
         return;
+      }
+      if (GLOBAL_BROWSER.has(n.text)) {
+        for (const declaration of bindingSymbol(n)?.declarations ?? []) {
+          if (ts.isVariableDeclaration(declaration) && declaration.initializer && runtimeBinding(declaration)) {
+            const key = `${ofFile}#${n.text}@${declaration.pos}`;
+            if (!visitados.has(key)) {
+              visitados.add(key);
+              visitar(declaration.initializer, ofFile);
+            }
+          }
+        }
       }
       const local = search.funcoes(ofFile)?.get(n.text);
       if (local) {
@@ -271,5 +356,40 @@ describe("useState initializer does not read browser", () => {
       "}",
     ].join("\n");
     expect(initializersThatReadBrowserState(source, "app/fixture.tsx", sources)).toEqual([]);
+  });
+
+  it.each([
+    "useState(() => { const screen = { valor: 2 }; return screen.valor; });",
+    "function read(screen: { valor: number }) { return screen.valor; } useState(() => read({ valor: 2 }));",
+    "useState(() => ({ screen: 2, window: 3 }));",
+    "useState(() => { const screen = 2; return { screen }; });",
+    "useState(() => { const window = { screen: { width: 2 } }; return window.screen.width; });",
+  ])("local bindings and property names are not browser globals: %s", (source) => {
+    expect(initializersThatReadBrowserState(source, "app/fixture.tsx", sources)).toEqual([]);
+  });
+
+  it.each([
+    "useState(() => screen.width);",
+    "useState(() => window.screen.width);",
+    "useState(() => ({ screen }));",
+    "function read() { return window.screen.width; } useState(() => read());",
+    "function screen() { return window.innerWidth; } useState(() => screen());",
+    "useState(() => { { const screen = 2; } return screen.width; });",
+    "useState(() => globalThis.screen.width);",
+    "useState(() => class extends window.HTMLElement {});",
+    "declare const window: { innerWidth: number }; useState(() => window.innerWidth);",
+    "const screen = window.screen; useState(() => screen.width);",
+  ])("real browser globals remain prohibited: %s", (source) => {
+    expect(initializersThatReadBrowserState(source, "app/fixture.tsx", sources)).toEqual([1]);
+  });
+
+  it("imported helper bindings do not hide real browser reads", () => {
+    const entry = 'import { read } from "@/lib/fixture"; useState(() => read());';
+    const safe = new Map([["lib/fixture.ts",
+      "export function read() { const screen = { valor: 2 }; return screen.valor; }"]]);
+    const unsafe = new Map([["lib/fixture.ts",
+      "export function read() { return window.screen.width; }"]]);
+    expect(initializersThatReadBrowserState(entry, "app/fixture.tsx", safe)).toEqual([]);
+    expect(initializersThatReadBrowserState(entry, "app/fixture.tsx", unsafe)).toEqual([1]);
   });
 });

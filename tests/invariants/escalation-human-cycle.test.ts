@@ -144,7 +144,7 @@ describe("return service: the three locks", () => {
       [GOV_ORG, ESCCONTACT],
     );
     expect(rows.length).toBeGreaterThan(0);
-    expect(rows[0]!.reason).toBe("Atendimento passado para uma pessoa");
+    expect(rows[0]!.reason).toBe("Conversation handed to a person");
 
 
     expect(rows[0]!.reason).not.toContain("requested_human");

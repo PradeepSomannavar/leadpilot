@@ -126,7 +126,7 @@ describe("engine closing receives the current reserve and persists it", () => {
 
 
         const hasCurrent =
-          text.includes("Agenda verificada depois das ações deste turno") &&
+          text.includes("Calendar checked after this turn's actions") &&
           text.includes("2030-07-03T17:00:00-03:00");
         return {
           content: [
@@ -173,10 +173,10 @@ describe("engine closing receives the current reserve and persists it", () => {
     await completeJob(pool, claimed!.id, "agenda-test");
     expect(sent).toHaveLength(1);
     expect(prompts[0]).toContain("17:30");
-    expect(prompts.at(-1)).toContain("Agenda verificada depois das ações deste turno");
+    expect(prompts.at(-1)).toContain("Calendar checked after this turn's actions");
 
 
-    expect(prompts.at(-1)).toContain("[ferramenta send_message chamada com");
+    expect(prompts.at(-1)).toContain("[tool send_message called with");
 
 
     const closing = JSON.parse(prompts.at(-1)!) as Array<{ role: string; content: unknown }>;

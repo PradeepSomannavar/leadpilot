@@ -43,7 +43,7 @@ import Page from "@/app/admin/(protected)/cadastro/page";
 
 const TITULO = "The mode change hasn't reached the server yet.";
 const PHRASE_OF_ISSUE =
-  /A troca só vale para o cadastro direto depois da próxima atualização do servidor/;
+  /The change only applies to direct sign-up after the next server update/;
 const COMMAND = "bash hostgator-setup-kit/update.sh";
 const KEY_OF_LABEL = "Who can create an account on this installation.";
 
@@ -191,7 +191,7 @@ describe("with separate Supabase, update.sh does not bring mode to GoTrue", () =
 
     await openScreen();
 
-    expect(screen.getByText(PANEL).textContent).toMatch(/\bligue "Allow new users to sign up"/);
+    expect(screen.getByText(PANEL).textContent).toMatch(/\bturn on "Allow new users to sign up"/);
     expect(screen.getByText("DISABLE_SIGNUP=false")).toBeInTheDocument();
     expect(screen.queryByText(COMMAND)).toBeNull();
   });

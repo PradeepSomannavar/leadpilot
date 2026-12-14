@@ -225,7 +225,7 @@ describe("Synchronize installation webhook", () => {
   it("Without encryption for storing the secret, registers nothing", async () => {
     h.gravarSeAusente.mockResolvedValue(null);
     const { admin } = database(["p1"]);
-    await expect(synchronizeInstallationWebhook(admin, "k", target)).rejects.toThrow(/segredo/);
+    await expect(synchronizeInstallationWebhook(admin, "k", target)).rejects.toThrow(/secret/);
     expect(writes()).toEqual([]);
   });
 });

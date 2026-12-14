@@ -240,8 +240,8 @@ describe("listarMateriaisDoAgente — active, allowed and channel-compatible onl
 
 describe("descreverMateriais — the only place the model learns", () => {
   it("an empty list says NOT to use material_id", () => {
-    expect(describeMaterials([])).toContain("NENHUM");
-    expect(describeMaterials([])).toContain("Não use `material_id`");
+    expect(describeMaterials([])).toContain("NONE");
+    expect(describeMaterials([])).toContain("Don't use `material_id`");
   });
 
   it("materials show id, name and when to send", () => {
@@ -251,7 +251,7 @@ describe("descreverMateriais — the only place the model learns", () => {
     expect(text).toContain(MATERIAL);
     expect(text).toContain("Catálogo 2026");
     expect(text).toContain("quando pedirem preço");
-    expect(text).toContain("DOCUMENTO");
+    expect(text).toContain("DOCUMENT");
   });
 
   it("long phrases do not become prompt paragraphs", () => {

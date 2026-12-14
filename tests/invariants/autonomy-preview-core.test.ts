@@ -61,13 +61,13 @@ function deps(prompts: string[]) {
         | { type: "tool-call"; toolCallId: string; toolName: string; input: string }
       >;
       if (!options.tools?.length) {
-        const value = text.includes("Turno interno de memória")
+        const value = text.includes("Internal memory turn")
           ? {
               notes: [
                 { headline: "Preferência preservada", body: "Cliente prefere informação curta." },
               ],
             }
-          : text.includes("Compacte a conversa")
+          : text.includes("Compact the conversation")
             ? {
                 rolling_summary: "Resumo do cenário",
                 commitments: [],
@@ -193,8 +193,8 @@ it("sandbox cycles through flush, compaction, RAG, loop and closure with zero op
   expect(result.proposals.some((p) => p.tool === "save_lead_note")).toBe(true);
   expect(JSON.stringify(result.candidates)).toContain(knowledge.chunk);
   expect(JSON.stringify(prompts)).not.toContain("SENTINELA VIZINHA");
-  expect(prompts.some((p) => p.includes("Turno interno de memória"))).toBe(true);
-  expect(prompts.some((p) => p.includes("Compacte a conversa"))).toBe(true);
+  expect(prompts.some((p) => p.includes("Internal memory turn"))).toBe(true);
+  expect(prompts.some((p) => p.includes("Compact the conversation"))).toBe(true);
   expect(preview.notes).toHaveLength(1);
   expect(result.checkpoint).toMatchObject({ rolling_summary: "Fechamento do cenário" });
   expect(
@@ -252,7 +252,7 @@ it("on-demand assistance installs original border before reading checkpoint", as
   expect(JSON.stringify(prompts)).not.toContain("SENTINELA DE ATENDIMENTO ANTERIOR");
 
 
-  expect(JSON.stringify(prompts)).not.toContain("Feche o turno AGORA");
+  expect(JSON.stringify(prompts)).not.toContain("Close the turn NOW");
   const draft = await pool.query(
     "select status, original_body from ai_reply_drafts where organization_id=$1 and conversation_id=$2 order by created_at desc limit 1",
     [f.org, f.conversation],

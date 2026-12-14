@@ -134,7 +134,7 @@ describe("the 0644 backfill executed over a seeded history", () => {
   });
 
   it("the lock comes back on and refuses to UPDATE content", () => {
-    expect(measured.get("trava")).toBe("The");
+    expect(measured.get("trava")).toBe("O");
     expect(measured.get("update")).toMatch(/skill_versions é imutável/);
   });
 

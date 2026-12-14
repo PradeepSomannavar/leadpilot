@@ -76,13 +76,13 @@ describe("Inbox search does not populate PostgREST URL", () => {
   });
 
   it("in the configured ceiling, the URL is BELOW the gateway wall", async () => {
-    const ceiling = readNumber("TETO_DE_CONTATOS_NA_BUSCA");
+    const ceiling = readNumber("CONTACT_SEARCH_CAP");
     const u = await urlOfSearch(ceiling);
     expect(
       u.length,
       `com ${ceiling} ids a URL tem ${u.length} B e o gateway corta em ${MURO_OF_GATEWAY} B. ` +
         "Kong devolve 414, o handler transforma em 500, e o Inbox para de abrir " +
-        "numa busca por nome comum. Baixe TETO_DE_CONTATOS_NA_BUSCA.",
+        "numa busca por nome comum. Baixe CONTACT_SEARCH_CAP.",
     ).toBeLessThan(MURO_OF_GATEWAY);
   });
 

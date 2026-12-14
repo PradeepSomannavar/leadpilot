@@ -178,7 +178,7 @@ describe("o WORKER: the deletion notice only goes out outside Brazil", () => {
     expect(sent.length - before, "o aviso não saiu para a organização portuguesa").toBe(1);
     const email = sent.at(-1)!;
     expect(email.to).toBe(EMAIL_PT);
-    expect(email.subject).toContain("O seu pedido de dados pessoais foi atendido");
+    expect(email.subject).toContain("Your personal data request was fulfilled");
     expect(await column<Record<string, unknown>>(ORDER_PT, "result")).toMatchObject({
       art12_notice: "sent",
     });
