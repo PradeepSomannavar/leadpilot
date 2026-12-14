@@ -15,7 +15,7 @@ const ad = {
 describe("montarBlocoDeOrigem — the ad the contact clicked, for the agent", () => {
   it("ad contact ⇒ block with the ad's REAL title and text", () => {
     const block = buildSourceBlock(ad, NOW);
-    expect(block).toContain("ANÚNCIO pago (Meta Ads");
+    expect(block).toContain("paid AD (Meta Ads");
     expect(block).toContain("Lisboa ou Madri a partir de R$ 2.370");
     expect(block).toContain("VCP ou GRU");
   });
@@ -76,7 +76,7 @@ describe("buildOrigemBlock — reading never crashes the turn", () => {
     const db = { query: async (_sql: string, params: unknown[]) => { calls.push(params); return { rows: [ad] }; } };
     const blockLocal5 = await buildContactSourceBlock(db as never, "org-1", "contato-1", NOW);
     expect(calls[0]).toEqual(["org-1", "contato-1"]);
-    expect(blockLocal5).toContain("Lisbon");
+    expect(blockLocal5).toContain("Lisboa");
   });
 
   it("reads the CONTACT ad (stamped by message ingestion), not the deal ad", async () => {

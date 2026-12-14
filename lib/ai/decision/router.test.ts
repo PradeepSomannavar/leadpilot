@@ -71,7 +71,7 @@ describe("perguntaDoRoteador — a choice among router intents and none", () => 
   it("criteria match the existing AI prompt intent by intent", () => {
     expect(routerQuestion(MEMBERS)).toEqual({
       tipo: "choice",
-      instrucao: expect.stringContaining("Client's last message"),
+      instrucao: expect.stringContaining("customer's LAST message"),
       criterios: {
         vendas: "Quer comprar. Exemplos: quanto custa.",
         suporte: "Tem um problema.",
@@ -438,13 +438,13 @@ describe("#3917 — CRM context enters the question sent to Jev", () => {
   it("with facts, pipeline, stage and tag enter the instruction AFTER the request", () => {
     const p = routerQuestion(MEMBERS, FACTS);
     expect(p?.instrucao).toContain("This contact's CRM facts (OPEN deal and tags — context to decide the intent, NOT what to classify):");
-    expect(p?.instrucao).toContain('Funil "Experiência"');
+    expect(p?.instrucao).toContain('Pipeline "Experiência"');
     expect(p?.instrucao).toContain('"Pós-viagem"');
-    expect(p?.instrucao).toContain("negócio ABERTO");
-    expect(p?.instrucao).toContain("Etiquetas do contato: cliente, viagem-fechada");
+    expect(p?.instrucao).toContain("OPEN deal");
+    expect(p?.instrucao).toContain("Contact's tags: cliente, viagem-fechada");
 
-    expect(p?.instrucao?.indexOf("Client's last message")).toBeLessThan(
-      p?.instrucao?.indexOf("Fatos do CRM deste contato") ?? -1,
+    expect(p?.instrucao?.indexOf("customer's LAST message")).toBeLessThan(
+      p?.instrucao?.indexOf("This contact's CRM facts") ?? -1,
     );
 
     expect(p?.criterios).toEqual(routerQuestion(MEMBERS)?.criterios);
@@ -501,7 +501,7 @@ describe("#3917 — CRM context enters the question sent to Jev", () => {
       etiquetasOmitidas: 0,
     });
     expect(withData).toContain("This contact's CRM facts (OPEN deal and tags — context to decide the intent, NOT what to classify):");
-    expect(withData).toContain('Funil "Vendas"');
+    expect(withData).toContain('Pipeline "Sales"');
     expect(withData).not.toContain("98765");
     expect(withData).not.toContain("123.456.789-09");
     expect(withData).not.toContain("ana@exemplo.com");

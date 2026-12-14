@@ -2,6 +2,12 @@
 
 ## Test reconciliation checkpoint (in progress)
 
+- Latest local panels11–14: **10 files / 191 assertions pass**; 8 GB
+  typecheck exit0; lint zero errors/zero warnings. All changed tests have
+  passing evidence newer than their last edit; full diff reviewed.
+  Details/initial failed reports are preserved in TEST-RECONCILIATION.md.
+- New CI `49341023322` is running on pushed `ee207f797d`. Next local
+  checkpoint must not be pushed until this run completes.
 - Latest Linux run `49239279927` COMPLETE, overall FAILURE.
   PG15/PG17 each pass 670 files / 5,448 assertions / one expected failure /
   one skip, plus update-with-data. Structural passes 360 files / 3,700

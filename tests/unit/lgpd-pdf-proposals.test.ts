@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { createRequire } from "node:module";
-import { dirname, join, sep } from "node:path";
+import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { renderLgpdPdf } from "@/lib/lgpd/pdf-renderer";
@@ -29,7 +29,7 @@ function payload(proposals: ProposalRow[] | undefined): ExportPayload {
 
 async function text(data: ExportPayload): Promise<string> {
   const bytes = await renderLgpdPdf(data);
-  const fonts = join(dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json")), "standard_fonts") + sep;
+  const fonts = join(dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json")), "standard_fonts").replaceAll("\\", "/") + "/";
   const task = getDocument({ data: new Uint8Array(bytes), standardFontDataUrl: fonts });
   const doc = await task.promise;
   try {
@@ -52,7 +52,7 @@ const PROPOSAL: ProposalRow = {
 
 it("the PDF delivered lists the proposal that the person received, and says that there was a document", async () => {
   const t = await text(payload([PROPOSAL]));
-  for (const v of ["Commercial proposals", "Nº 42/2030", "Reforma da cozinha", "documento em PDF enviado"]) {
+  for (const v of ["Commercial proposals", "Nº 42/2030", "Reforma da cozinha", "PDF document sent"]) {
     expect(t).toContain(v);
   }
 });

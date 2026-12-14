@@ -173,7 +173,7 @@ describe("art. 15th, no. 1 — paragraph by paragraph in PDF", () => {
     const everything = pdf(payload);
 
 
-    expect(everything).toContain("a) Finalidades:");
+    expect(everything).toContain("a) Purposes:");
     expect(everything).toContain("Atendimento ao cliente, gestão de pedidos e faturação.");
     expect(everything).toContain("c) Recipients:");
     expect(everything).toContain("Prestadores de serviços de alojamento e de envio de e-mail, dentro da UE.");
@@ -181,7 +181,7 @@ describe("art. 15th, no. 1 — paragraph by paragraph in PDF", () => {
     expect(everything).toContain("5 anos depois do último contacto.");
 
 
-    expect(everything).toContain("e) Direitos");
+    expect(everything).toContain("e) Rights");
     expect(everything).toContain("The right to ask the controller to rectify or erase your personal data and to restrict the processing concerning you, as well as the right to object to that processing (Articles 16, 17, 18 and 21 of the GDPR).");
     expect(everything).toContain("The right to ask the controller to rectify or erase your personal data and to restrict the processing concerning you, as well as the right to object to that processing (Articles 16, 17, 18 and 21 of the GDPR).");
 

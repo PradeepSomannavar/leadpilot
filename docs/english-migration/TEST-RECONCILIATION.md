@@ -195,3 +195,32 @@ Head measured: `0dff26da51`. Overall conclusion **failure**, not acceptance.
   `app/api/v1/conversations/[id]/ia-com-dono/route.ts:114–124`,
   `lib/channels/paused-channel.ts:38`, and
   `components/admin/tenants/TenantActions.tsx:119`.
+
+## Panels11–14 — next ten tests (not yet pushed)
+
+- Latest retained evidence: **10/10 files, 191/191 assertions pass**.
+  Panel11 initially passed 26/27 (a locale-dependent date waiter);
+  panel12 passed 79/80 (a second stale option-count label);
+  panel13 passed 173/174 (another fixture-owned recipe label);
+  panel14 completes the repaired recipe probe. Failed reports remain.
+- Pipeline-editor checks follow current labels for required stages,
+  conditions, handoff summaries and category controls. Existing field
+  names, archived-stage selection, category data and typed options remain
+  unchanged. The terminology guard now requires English labels, rejects
+  the four Portuguese labels, and additionally rejects legacy `Lead`.
+- PDF probes retain real-byte parsing, raw transcript sentinels and
+  personal proposal content; only current headings and Windows font paths
+  change. Article15 keeps its legal text, personal fields and absence checks.
+- Calendar availability keeps open/closed/full-day and duplicate-interval
+  controls. Date waiters use the component's existing host-locale format,
+  not an assumed slash format or altered application date behavior.
+- Reaction tests retain both five-emoji and zero-emoji cases. Audience,
+  ad-source, router and external-recipe probes preserve fixture-owned
+  `Cliente`, `Lisboa`, `Experiência`, `Sales`, `Price` and `Branding`
+  labels as supplied; mock choices and privacy assertions are untouched.
+- ESLint: zero errors / zero warnings on all ten files. Full diff and
+  whitespace review complete. AST `expect` counts: 450 before / 451 after,
+  with no file losing a call.
+- Standard 8 GB typecheck completed with exit 0.
+  CI `49341023322` measures pushed head `ee207f797d`, not these edits.
+  Hold the next push until that run completes.

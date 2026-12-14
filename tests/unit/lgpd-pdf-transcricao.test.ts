@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { createRequire } from "node:module";
-import { dirname, join, sep } from "node:path";
+import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { renderLgpdPdf } from "@/lib/lgpd/pdf-renderer";
@@ -58,7 +58,7 @@ async function rendered(data: ExportPayload) {
     join(
       dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json")),
       "standard_fonts",
-    ) + sep;
+    ).replaceAll("\\", "/") + "/";
   const task = getDocument({ data: new Uint8Array(bytes), standardFontDataUrl: fonts });
   const document = await task.promise;
   try {
@@ -94,8 +94,8 @@ it("PDF shows the media transcript in the holder and group messages", async () =
   data.messages_recent = [message("msg-audio", "TRANSCRICAO-DO-TITULAR")];
   data.group_messages_authored = [message("msg-grupo", "TRANSCRICAO-NO-GRUPO")];
   const pdf = await rendered(data);
-  expect(pdf.text).toContain("transcrição/texto extraído da mídia: TRANSCRICAO-DO-TITULAR");
-  expect(pdf.text).toContain("transcrição/texto extraído da mídia: TRANSCRICAO-NO-GRUPO");
+  expect(pdf.text).toContain("transcription/text extracted from the media: TRANSCRICAO-DO-TITULAR");
+  expect(pdf.text).toContain("transcription/text extracted from the media: TRANSCRICAO-NO-GRUPO");
 });
 
 it("PDF does not print the label when the media does not have a transcript", async () => {
@@ -103,5 +103,5 @@ it("PDF does not print the label when the media does not have a transcript", asy
   data.messages_recent = [message("msg-audio", null)];
   const pdf = await rendered(data);
   expect(pdf.text).toContain("[mídia]");
-  expect(pdf.text).not.toContain("transcrição/texto extraído da mídia");
+  expect(pdf.text).not.toContain("transcription/text extracted from the media");
 });

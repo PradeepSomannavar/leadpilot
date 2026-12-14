@@ -54,7 +54,7 @@ describe("reaction on the wire x contact that refuses shipping", () => {
     const user = userEvent.setup();
     open(refusal);
     await user.click(screen.getByRole("button", { name: "Message options" }));
-    expect(screen.queryAllByRole("menuitem", { name: /^Reagir com / })).toHaveLength(howMany);
+    expect(screen.queryAllByRole("menuitem", { name: /^React with / })).toHaveLength(howMany);
 
     expect(screen.getByRole("menuitem", { name: /Reply/ })).toBeInTheDocument();
   });

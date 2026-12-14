@@ -67,7 +67,7 @@ describe('lerPublicoDoGatilho — defensive jsonb reading', () => {
     const p = readTriggerAudience({
       filters: { include_tags: ['  Cliente  ', '', 'cliente', 'VIP'] },
     });
-    expect(p?.incluirEtiquetas).toEqual(['Client', 'VIP']);
+    expect(p?.incluirEtiquetas).toEqual(['Cliente', 'VIP']);
   });
 
   it('a malformed list does not crash a valid list; fails open per list', () => {

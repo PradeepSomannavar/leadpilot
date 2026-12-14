@@ -1293,5 +1293,13 @@
     "lint": "0 errors/one unchanged unused-import warning",
     "review": "All95 expect calls retained;no runtime/schema/prompt/gate changes"
   },
+  "reconciliationPanels11to14": {
+    "scope": "10 further test-only files; no application/schema/prompt/gate/timeout changes",
+    "tests": "Latest retained results10/10 files,191/191 assertions pass; initial failed panels retained",
+    "typecheck": "NODE_OPTIONS=--max-old-space-size=8192 pnpm typecheck exit0",
+    "lint": "10 files,0 errors,0 warnings",
+    "review": "Full diff/whitespace reviewed;expect calls450->451,no file loses a call;all changed tests have newer passing evidence",
+    "nextLinuxRun": "49341023322 on pushed ee207f797d is in progress; hold next push until completed"
+  },
   "readiness": "All 51 move chunks complete. Full PG15/PG17 and structural reconciliation green; product unit gates remain red. Not a W3-02 acceptance or shipping-readiness claim."
 }

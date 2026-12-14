@@ -146,7 +146,9 @@ describe("days outside the routine — close and open", () => {
     ];
     const u = userEvent.setup();
     montar();
-    await screen.findByText(/08\/10\/2026|10\/8\/2026/);
+    await screen.findByText((text) =>
+      text.startsWith(`${new Date("2026-10-08T12:00:00").toLocaleDateString()} · `),
+    );
 
     await u.selectOptions(screen.getByTestId("modo-do-dia"), "abrir");
     await u.type(screen.getByLabelText("Day"), "2026-10-01");
@@ -221,7 +223,9 @@ describe("days outside the routine — close only some hours", () => {
     ];
     const u = userEvent.setup();
     montar();
-    await screen.findByText(/10\/11\/2026|11\/10\/2026/);
+    await screen.findByText((text) =>
+      text.startsWith(`${new Date("2026-11-10T12:00:00").toLocaleDateString()} · `),
+    );
 
     await u.selectOptions(screen.getByTestId("modo-do-dia"), "fechar-horas");
     await u.type(screen.getByLabelText("Day"), "2026-11-03");
@@ -251,10 +255,10 @@ describe("days outside the routine — close only some hours", () => {
     montar();
 
     const itens = await screen.findAllByRole("listitem");
-    expect(itens.map((li) => li.textContent?.replace(/^[^·]*· /, "").replace(/Reabrir$/, ""))).toEqual([
-      "14:00–15:00 · fechado nessas horas · Banco",
+    expect(itens.map((li) => li.textContent?.replace(/^[^·]*· /, "").replace(/Reopen$/, ""))).toEqual([
+      "14:00–15:00 · closed during these hours · Bank",
       "all day",
-      "14:00–15:00 · aberto excepcionalmente",
+      "14:00–15:00 · open as an exception",
     ]);
   });
 });
