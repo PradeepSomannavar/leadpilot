@@ -585,7 +585,7 @@ jobs:
   # O QUE ESTE JOB MEDE:
   #   1. dentro da imagem do worker, a MESMA função do boot
   #      (`carregarDepsDoLaco`, via scripts/probe-of-event-log-loop.ts)
-  #      responde `ok:true` — com a marca `event-log drain: laço carregado` no
+  #      responde `ok:true` — com a marca `event-log drain: loop loaded` no
   #      log e `carregado:true` na prontidão;
   #   2. o `/healthz` do worker, o MESMO caminho que a produção consulta,
   #      publica `event_log_drain.carregado: true` (aceita 200 e 503: sem banco
@@ -718,8 +718,8 @@ jobs:
             echo "::error::Este é o defeito da #648: o worker sobe, o /healthz fica verde e o event_log fica parado."
             exit 1
           }
-          printf '%s' "$saida" | grep -q 'event-log drain: laço carregado' || {
-            echo "::error::a sonda não emitiu a marca 'event-log drain: laço carregado'."
+          printf '%s' "$saida" | grep -Fq 'event-log drain: loop loaded' || {
+            echo "::error::a sonda não emitiu a marca 'event-log drain: loop loaded'."
             exit 1
           }
 

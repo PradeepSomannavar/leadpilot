@@ -91,6 +91,7 @@ describe("the background image publishing gate (#604)", () => {
     const job = blockDoJob(JOB_OF_BACKGROUND);
     expect(job).toContain("probe-of-event-log-loop.ts");
     expect(job).toContain('"ok":true');
+    expect(job).toContain(`grep -Fq '${LOOP_LOADED_MARKER}' || {`);
     expect(job).toContain("event_log_drain");
     expect(job).toContain("/healthz");
     expect(job).toContain("api/v1/cron/event-log-drain");

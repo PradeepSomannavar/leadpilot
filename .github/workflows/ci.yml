@@ -200,7 +200,9 @@ jobs:
       # Sem fail-fast: um vermelho numa parte não esconde o da outra.
       fail-fast: false
       matrix:
-        parte: [1, 2, 3, 4, 5, 6, 7, 8]
+        # The six product shards hit the 15-minute ceiling in LeadPilot run 49478738417.
+        # Split the same product project into twelve shards; keep both shell panels.
+        parte: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
     steps:
       - uses: actions/checkout@v7
 
@@ -285,9 +287,9 @@ jobs:
       # em segundos; dentro da suíte longa, o mesmo vermelho chegava aos 7–12
       # minutos. Rodam UMA vez: o passo de unit abaixo pula o projeto `cercas`.
       # Seleção e medições: o bloco `projects` de vitest.config.ts.
-      # Na parte 7, junto do kit bash: o porquê e a conta estão no cabeçalho do job.
+      # Na parte 13, junto do kit bash: o porquê e a conta estão no cabeçalho do job.
       - name: Cercas estruturais
-        if: matrix.parte == 7
+        if: matrix.parte == 13
         run: pnpm cercas
 
       - name: Typecheck
@@ -390,13 +392,13 @@ jobs:
           echo "OK — ${total} migrations na árvore, nenhum NNNN nem timestamp repetido."
 
       # `--project produto` é o `pnpm test:unit` MENOS as cercas, que já
-      # rodaram acima; `--shard` divide os arquivos entre as partes 1 a 6. Juntos
-      # são a suíte inteira, uma vez só. As partes 7 e 8 não rodam unit: são
+      # rodaram acima; `--shard` divide os arquivos entre as partes 1 a 12. Juntos
+      # são a suíte inteira, uma vez só. As partes 13 e 14 não rodam unit: são
       # cercas e kit bash (cabeçalho do job). Localmente o comando continua sendo
       # `pnpm test:unit`, sem recorte.
-      - name: Unit tests (parte ${{ matrix.parte }}/6)
-        if: matrix.parte != 7 && matrix.parte != 8
-        run: pnpm test:unit --project produto --shard=${{ matrix.parte }}/6
+      - name: Unit tests (parte ${{ matrix.parte }}/12)
+        if: matrix.parte != 13 && matrix.parte != 14
+        run: pnpm test:unit --project produto --shard=${{ matrix.parte }}/12
 
       # O MAPA DA SKILL COBRE O MENU? — aviso, nunca reprova.
       #
@@ -454,16 +456,16 @@ jobs:
       # escolher OpenRouter travava o instalador num laço, escolher OpenAI
       # deixava o .env pela metade — passaram por todos os checks verdes. 15s.
       #
-      # Em DOIS pedaços desde 03/11/2026: a parte 8 roda só o arquivo mais pesado
-      # do kit, a 7 roda as cercas e todo o resto. O porquê e a medida estão no
+      # Em DOIS pedaços desde 03/11/2026: a parte 14 roda só o arquivo mais pesado
+      # do kit, a 13 roda as cercas e todo o resto. O porquê e a medida estão no
       # cabeçalho do job. O corte é feito sobre o próprio `pnpm test:shell`
       # (scripts/test-shell-shard.sh), então o package.json continua sendo a
-      # única lista e teste novo cai na parte 7 sem editar o CI.
+      # única lista e teste novo cai na parte 13 sem editar o CI.
       - name: Kit self-host (bash)
-        if: matrix.parte == 7 || matrix.parte == 8
+        if: matrix.parte == 13 || matrix.parte == 14
         env:
           KIT_PESADO: tests/shell/install-not-lets-temporary.test.sh
-        run: bash scripts/test-shell-shard.sh ${{ matrix.parte == 8 && 'so' || 'menos' }} "$KIT_PESADO"
+        run: bash scripts/test-shell-shard.sh ${{ matrix.parte == 14 && 'so' || 'menos' }} "$KIT_PESADO"
 
       - name: Orçamento de tempo do verify-parte
         if: always()

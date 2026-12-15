@@ -37,9 +37,9 @@ describe("test:shell", () => {
     );
     expect(step, "o passo `Kit self-host (bash)` do ci.yml não foi encontrado — esta guarda cegou").not.toBeNull();
     const [, condition, pesado, run] = step!;
-    expect(condition, "o kit tem de rodar nas partes 7 e 8").toBe("matrix.parte == 7 || matrix.parte == 8");
+    expect(condition, "o kit tem de rodar nas partes 13 e 14").toBe("matrix.parte == 13 || matrix.parte == 14");
     expect(run).toBe(
-      `bash scripts/test-shell-shard.sh \${{ matrix.parte == 8 && 'so' || 'menos' }} "$KIT_PESADO"`,
+      `bash scripts/test-shell-shard.sh \${{ matrix.parte == 14 && 'so' || 'menos' }} "$KIT_PESADO"`,
     );
 
     const piece = (modo: string) =>
