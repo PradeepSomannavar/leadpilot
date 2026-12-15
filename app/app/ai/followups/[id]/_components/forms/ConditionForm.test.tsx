@@ -86,10 +86,10 @@ describe("ConditionForm — changing modes warns first", () => {
     const saved = renderizar(PER_RULE, ["regra-1", "regra-2"]);
 
     await user.click(screen.getByRole("combobox", { name: "How the rules decide the path" }));
-    await user.click(await screen.findByRole("option", { name: /Avaliar as regras juntas/ }));
+    await user.click(await screen.findByRole("option", { name: /Evaluate the rules together/ }));
 
     const warning = screen.getByTestId("cond-troca-aviso");
-    expect(warning).toHaveTextContent("2 ligações sem saída");
+    expect(warning).toHaveTextContent("2 connections with no output");
     // And most importantly: NOTHING has been saved yet.
     expect(saved).toEqual([]);
 
@@ -102,7 +102,7 @@ describe("ConditionForm — changing modes warns first", () => {
     const saved = renderizar(PER_RULE, ["regra-1"]);
 
     await user.click(screen.getByRole("combobox", { name: "How the rules decide the path" }));
-    await user.click(await screen.findByRole("option", { name: /Avaliar as regras juntas/ }));
+    await user.click(await screen.findByRole("option", { name: /Evaluate the rules together/ }));
     await user.click(screen.getByRole("button", { name: "Cancel" }));
 
     expect(screen.queryByTestId("cond-troca-aviso")).toBeNull();
@@ -141,7 +141,7 @@ describe("ConditionForm — a rule is created and changed without deciding on it
       etapas: [{ stageId: PAID_ID, stageName: "Pago", pipelineId: "p1", pipelineName: "Sales", isPerda: false, settingsDoFunil: null }],
       carregando: false,
       falhou: false,
-      nomes: { etapa: (id) => (id === PAID_ID ? "Pago · Vendas" : null) },
+      nomes: { etapa: (id) => (id === PAID_ID ? "Pago · Sales" : null) },
     };
   });
 
@@ -160,17 +160,17 @@ describe("ConditionForm — a rule is created and changed without deciding on it
     const saved = renderizar({ combinator: "and", checks: [{ field: "lead_stage", op: "eq", value: "" }] });
 
     await user.click(screen.getByRole("combobox", { name: "Value" }));
-    await user.click(await screen.findByRole("option", { name: "Pago · Vendas" }));
+    await user.click(await screen.findByRole("option", { name: "Pago · Sales" }));
 
     expect(saved.at(-1)!.checks[0]!.value).toBe(PAID_ID);
-    expect(screen.getByText("The lead is in stage “Pago · Vendas”")).toBeInTheDocument();
+    expect(screen.getByText("The lead is in stage “Pago · Sales”")).toBeInTheDocument();
   });
 
   it("a manually typed name in a legacy flow appears as a WARNING, not as a selected stage", () => {
     renderizar({ combinator: "and", checks: [{ field: "lead_stage", op: "eq", value: "PAGO" }] });
 
     const warning = screen.getByTestId("regra-etapa-solta");
-    expect(warning).toHaveTextContent("“PAGO” foi digitado à mão e não é uma etapa do funil");
+    expect(warning).toHaveTextContent("“PAGO” was typed by hand and isn't a pipeline stage");
     expect(screen.getByRole("combobox", { name: "Value" })).toHaveTextContent("Choose the stage");
   });
 

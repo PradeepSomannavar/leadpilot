@@ -2,6 +2,13 @@
 
 ## Test reconciliation checkpoint (in progress)
 
+- CI `49358773529` completed on `3128ad3975`: PG15, PG17, structural and
+  shell checks passed. All six product shards were cancelled; `verify`
+  failed. The partial logs report 87 failing files and 185 failures, not
+  full-suite totals. Logs and the final job snapshot are retained.
+- Panels 17–18 pass 38 tests across three files. Targeted lint and standard
+  8 GB typecheck pass. Follow-up conditions, pipeline switching and agenda
+  settings retain their existing behavior assertions.
 - Latest CI `49349077727` on `c1522d975a`: COMPLETE, CANCELLED.
   PG15/PG17 each pass 670 files / 5,448 assertions, one expected failure /
   one skip; update-with-data passes both. Structural passes 360 files /

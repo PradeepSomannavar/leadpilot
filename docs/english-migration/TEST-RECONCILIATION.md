@@ -314,3 +314,28 @@ Head measured: `ee207f797d`; GitHub reports overall **cancelled**.
   unchanged: five cases encounter a nonexistent-organization error before
   the expected LLM-config boundary. That is not established as string
   drift; changing the expected error would hide the missing fixture path.
+
+## CI `49358773529` — completed, product shards cancelled
+
+At `3128ad3975`, PG15 and PG17 each passed 670 files and 5,448 tests,
+with one expected failure and one skip. Update-with-data preserved all ten
+rows on each major. Structural checks passed 360 files and 3,700 tests with
+two skips; both shell panels passed. The `invariants` aggregate passed.
+
+All six product shards were cancelled and `verify` failed. The retained
+partial logs report 87 failing files and 185 failed tests before
+cancellation; they do not establish full-suite totals. The final job
+snapshot, job logs and partial inventory are retained locally under
+`linux-reconciliation-fourth-*`. W3-02 remains unaccepted.
+
+## Panel 17 — follow-up conditions and pipeline switching
+
+Both test files passed (27 tests total); targeted ESLint and the diff
+whitespace check passed. The tests use the current accessible labels and
+the fixture's `Sales` pipeline name, preserving `Pago`, the selected stage
+ID, branch confirmation and cancellation, and the navigation controls.
+
+Panel 18 passed all 11 agenda settings tests. Its selectors now use the
+current reminder-channel and template help text; saved selections,
+submission payloads and read-error controls remain covered. Targeted lint
+and the standard 8 GB typecheck passed across the checkpoint.

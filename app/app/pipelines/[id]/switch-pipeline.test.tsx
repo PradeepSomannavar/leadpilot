@@ -147,7 +147,7 @@ describe("quick pipeline switching", () => {
     // O h1 continua existindo para leitor de tela, escondido do olho.
     expect(screen.getByRole("heading", { name: "Sales" })).toBeTruthy();
 
-    const seletor = screen.getByRole("combobox", { name: "Trocar de funil: Vendas" });
+    const seletor = screen.getByRole("combobox", { name: "Switch pipeline: Sales" });
     await userEvent.click(seletor);
 
     expect(await screen.findByRole("option", { name: "Sales" })).toBeTruthy();
@@ -167,7 +167,7 @@ describe("quick pipeline switching", () => {
       />,
     );
 
-    await userEvent.click(screen.getByRole("combobox", { name: "Trocar de funil: Vendas" }));
+    await userEvent.click(screen.getByRole("combobox", { name: "Switch pipeline: Sales" }));
     await userEvent.click(await screen.findByRole("option", { name: "Suporte" }));
 
     expect(push).toHaveBeenCalledTimes(1);
@@ -186,7 +186,7 @@ describe("quick pipeline switching", () => {
       />,
     );
 
-    await userEvent.click(screen.getByRole("combobox", { name: "Trocar de funil: Vendas" }));
+    await userEvent.click(screen.getByRole("combobox", { name: "Switch pipeline: Sales" }));
     await userEvent.click(await screen.findByRole("option", { name: "Sales" }));
 
     expect(push).not.toHaveBeenCalled();

@@ -107,7 +107,7 @@ describe("reminder channel through the screen", () => {
     const seletor = screen.getByTestId(`editar-lembrete-canal-${TIPO.id}`) as HTMLSelectElement;
     expect(seletor.value).toBe("");
     fireEvent.change(seletor, { target: { value: "clinica" } });
-    expect(screen.getByText(/vale para todas as reservas deste tipo/)).toBeTruthy();
+    expect(screen.getByText(/applies to all bookings of this type/)).toBeTruthy();
     fireEvent.submit(screen.getByTestId(`form-editar-${TIPO.id}`));
     await waitFor(() => expect(apiClient.patch).toHaveBeenCalledWith("/api/v1/agenda/tipos", expect.objectContaining({ reminder_channel_session_id: "clinica" })));
   });
@@ -118,7 +118,7 @@ describe("reminder channel through the screen", () => {
     expect(seletor.value).toBe("clinica"); expect(seletor.disabled).toBe(true);
     const dados = new FormData(screen.getByTestId(`form-editar-${TIPO.id}`) as HTMLFormElement);
     expect(dados.has("reminder_channel_session_id")).toBe(false);
-    expect(screen.getByText(/A escolha guardada será preservada/)).toBeTruthy();
+    expect(screen.getByText(/The saved choice will be kept/)).toBeTruthy();
   });
 });
 
@@ -133,7 +133,7 @@ describe("out-of-window reminder template through the screen", () => {
     const seletor = screen.getByTestId(`editar-lembrete-modelo-${TIPO.id}`) as HTMLSelectElement;
     expect(seletor.value).toBe("");
     fireEvent.change(seletor, { target: { value: "modelo-a" } });
-    expect(screen.getByText(/as variáveis recebem, nesta ordem/)).toBeTruthy();
+    expect(screen.getByText(/the variables receive, in this order/)).toBeTruthy();
     fireEvent.submit(screen.getByTestId(`form-editar-${TIPO.id}`));
     await waitFor(() =>
       expect(apiClient.patch).toHaveBeenCalledWith(
@@ -162,14 +162,14 @@ describe("out-of-window reminder template through the screen", () => {
     expect(seletor.disabled).toBe(true);
     const dados = new FormData(screen.getByTestId(`form-editar-${TIPO.id}`) as HTMLFormElement);
     expect(dados.has("reminder_meta_template_id")).toBe(false);
-    expect(screen.getByText(/Não foi possível carregar os modelos aprovados/)).toBeTruthy();
+    expect(screen.getByText(/We couldn't load the approved templates/)).toBeTruthy();
   });
 
   it("without a suitable template, the selector stays on screen and says where to create one", () => {
     montar({ tiposIniciais: [{ ...TIPO, reminder_enabled: true }] });
     fireEvent.click(screen.getByTestId(`editar-${TIPO.id}`));
     expect(screen.getByTestId(`editar-lembrete-modelo-${TIPO.id}`)).toBeTruthy();
-    expect(screen.getByText(/Crie um em Conexões → Modelos/)).toBeTruthy();
+    expect(screen.getByText(/Create one in Connections → Templates/)).toBeTruthy();
   });
 
   it("the page forwards the template read failure, not just the list", () => {
