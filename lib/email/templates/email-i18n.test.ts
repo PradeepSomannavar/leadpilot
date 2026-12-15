@@ -43,133 +43,133 @@ function languageOf(tag: string): Idioma {
 
 
 describe("(a) Access: subject and body use the same language", () => {
-  it("Spanish subject, title, body, button and footer", () => {
+  it("falls back to English throughout confirmation for es-MX", () => {
     const language = languageOf("es-MX");
     const html = buildAccessTemplate("confirmation", BRAND, language);
 
     expect(templateSubject("confirmation", BRAND, language)).toBe("Confirm your email · Acme");
-    expect(html).toContain('<html lang="es">');
-    expect(html).toContain("Confirma tu correo");
+    expect(html).toContain('<html lang="en">');
+    expect(html).toContain("Confirm your email");
     expect(html).toContain(
-      "Tu cuenta en Acme está casi lista. Haz clic en el botón de abajo para confirmar tu correo y activar tu cuenta.",
+      "Your Acme account is almost ready. Click the button below to confirm your email and activate your account.",
     );
-    expect(html).toContain("Confirmar correo");
-    expect(html).toContain("Si no creaste esta cuenta, ignora este correo.");
-    expect(html).toContain("O copia y pega este enlace en el navegador:");
+    expect(html).toContain("Confirm email");
+    expect(html).toContain("If you didn&#39;t create this account, ignore this email.");
+    expect(html).toContain("Or copy and paste this link into your browser:");
 
-    expect(html).not.toContain("Confirm your email");
+    expect(html).not.toContain("Confirma tu correo");
     expect(html).not.toContain("Sua conta no Acme");
     expect(html).not.toContain("Se você não criou esta conta");
   });
 
-  it("Spanish password reset is also fully Spanish", () => {
+  it("falls back to English throughout password reset for es-AR", () => {
     const languageLocal = languageOf("es-AR");
     const html = buildAccessTemplate("recovery", BRAND, languageLocal);
 
     expect(templateSubject("recovery", BRAND, languageLocal)).toBe("Reset your password · Acme");
-    expect(html).toContain("Restablecer tu contraseña");
+    expect(html).toContain("Reset your password");
     expect(html).toContain(
-      "Recibimos una solicitud para restablecer la contraseña de tu cuenta en Acme. Haz clic en el botón de abajo para elegir una nueva.",
+      "We received a request to reset the password for your Acme account. Click the button below to choose a new one.",
     );
-    expect(html).toContain("Definir nueva contraseña");
+    expect(html).toContain("Set new password");
     expect(html).toContain(
-      "Si no fuiste tú quien lo pidió, ignora este correo — tu contraseña sigue siendo la misma.",
+      "If you didn&#39;t request this, ignore this email — your password stays the same.",
     );
 
-    expect(html).not.toContain("Reset your password");
+    expect(html).not.toContain("Restablecer tu contraseña");
     expect(html).not.toContain("Recebemos um pedido");
   });
 
-  it("pt-BR remains byte-for-byte identical to previous output", () => {
+  it("pt-BR uses English access copy and the same confirmation as the default", () => {
     const languageLocal2 = languageOf("pt-BR");
     const confirmation = buildAccessTemplate("confirmation", BRAND, languageLocal2);
     const recovery = buildAccessTemplate("recovery", BRAND, languageLocal2);
 
     expect(templateSubject("confirmation", BRAND, languageLocal2)).toBe("Confirm your email · Acme");
     expect(templateSubject("recovery", BRAND, languageLocal2)).toBe("Reset your password · Acme");
-    expect(confirmation).toContain('<html lang="pt-BR">');
-    expect(confirmation).toContain("Sua conta no Acme está quase pronta.");
+    expect(confirmation).toContain('<html lang="en">');
+    expect(confirmation).toContain("Your Acme account is almost ready.");
     expect(confirmation).toContain("Confirm email");
-    expect(recovery).toContain("Recebemos um pedido para redefinir a senha da sua conta no Acme.");
+    expect(recovery).toContain("We received a request to reset the password for your Acme account.");
     expect(recovery).toContain("Set new password");
     expect(buildAccessTemplate("confirmation", BRAND)).toBe(confirmation);
   });
 });
 
 describe("(a) Team invitation: subject and body use the same language", () => {
-  it("Spanish subject, title, role, button and validity", () => {
+  it("falls back to English throughout the invitation for es", () => {
     const languageLocal3 = languageOf("es");
     const { subject, html, text } = buildInviteEmail({ ...INVITATION, idioma: languageLocal3 });
 
-    expect(subject).toBe("Ana te invitó a Equipe Sintética en Acme");
-    expect(html).toContain('<html lang="es">');
-    expect(html).toContain("Te invitaron a Equipe Sintética");
-    expect(html).toContain("<strong>Asesor</strong>");
-    expect(html).toContain("Ana te invitó como");
-    expect(html).toContain("Aceptar invitación");
-    expect(html).toContain("Este enlace caduca el");
-    expect(html).toContain("Si no esperabas esta invitación, puedes ignorarla.");
-    expect(html).toContain("O copia y pega este enlace en el navegador:");
+    expect(subject).toBe("Ana invited you to Equipe Sintética on Acme");
+    expect(html).toContain('<html lang="en">');
+    expect(html).toContain("You&#39;ve been invited to Equipe Sintética");
+    expect(html).toContain("<strong>Agent</strong>");
+    expect(html).toContain("Ana invited you as");
+    expect(html).toContain("Accept invitation");
+    expect(html).toContain("This link expires in");
+    expect(html).toContain("If you weren&#39;t expecting this invitation, you can ignore it.");
+    expect(html).toContain("Or copy and paste this link into your browser:");
 
-    expect(text.split("\n")[0]).toBe("Te invitaron a Equipe Sintética como Asesor en Acme.");
-    expect(text).toContain("Aceptar: https://crm.exemplo.test/team/accept-invite/tok");
-    expect(text).toContain("Caduca el");
+    expect(text.split("\n")[0]).toBe("You've been invited to Equipe Sintética as Agent on Acme.");
+    expect(text).toContain("Accept: https://crm.exemplo.test/team/accept-invite/tok");
+    expect(text).toContain("Expires on");
 
     expect(html).not.toContain("convidou você");
-    expect(html).not.toContain("Accept invitation");
+    expect(html).not.toContain("Aceptar invitación");
     expect(subject).not.toContain("convidou");
   });
 
-  it("pt-BR remains byte-for-byte identical to previous output", () => {
+  it("pt-BR renders the same English invitation as the default", () => {
     const languageLocal4 = languageOf("pt-BR");
     const { subject, html, text } = buildInviteEmail({ ...INVITATION, idioma: languageLocal4 });
 
     expect(subject).toBe("Ana invited you to Equipe Sintética on Acme");
-    expect(html).toContain('<html lang="pt-BR">');
-    expect(html).toContain("You've been invited to Equipe Sintética");
-    expect(html).toContain("<strong>Atendente</strong>");
+    expect(html).toContain('<html lang="en">');
+    expect(html).toContain("You&#39;ve been invited to Equipe Sintética");
+    expect(html).toContain("<strong>Agent</strong>");
     expect(html).toContain("Accept invitation");
     expect(text.split("\n")[0]).toBe(
-      "You've been invited to Equipe Sintética as Atendente on Acme.",
+      "You've been invited to Equipe Sintética as Agent on Acme.",
     );
     expect(buildInviteEmail(INVITATION)).toEqual({ subject, html, text });
   });
 });
 
 describe("(a) AI budget alert: subject and body use the same language", () => {
-  it("Spanish subject, title, usage, policy and button", () => {
+  it("falls back to English throughout the budget alert for es-419", () => {
     const languageLocal5 = languageOf("es-419");
     const { subject, html, text } = buildBudgetAlarmEmail({ ...ALARM, idioma: languageLocal5 });
 
-    expect(subject.startsWith("Alerta IA: el presupuesto alcanzó 80.00%")).toBe(true);
-    expect(subject).not.toContain("budget");
-    expect(html).toContain('<html lang="es">');
-    expect(html).toContain("El presupuesto mensual de IA alcanzó 80.00%");
-    expect(html).toContain("Organización:");
-    expect(html).toContain("Consumo del mes:");
+    expect(subject.startsWith("AI alert: budget reached 80.00%")).toBe(true);
+    expect(subject).not.toContain("presupuesto");
+    expect(html).toContain('<html lang="en">');
+    expect(html).toContain("Monthly AI budget reached 80.00%");
+    expect(html).toContain("Organization:");
+    expect(html).toContain("Usage this month:");
     expect(html).toContain(
-      "Al llegar al 100%, el bot de IA se pausará o deshabilitará automáticamente según la política configurada. La atención humana sigue con normalidad.",
+      "When it reaches 100%, the AI bot will be automatically paused or disabled according to the configured policy. Human support continues normally.",
     );
-    expect(html).toContain("Ver panel de uso");
+    expect(html).toContain("View usage dashboard");
     expect(html).toContain(
-      "Este aviso se envía automáticamente una vez cada 24 h mientras el consumo siga por encima del límite configurado.",
+      "This alert is sent automatically once every 24h while usage stays above the configured limit.",
     );
 
-    expect(text).toContain("El presupuesto mensual de IA alcanzó 80.00%.");
-    expect(text).toContain("Organización: Equipe Sintética");
-    expect(text).toContain("Panel: https://crm.exemplo.test/app/ai");
+    expect(text).toContain("Monthly AI budget reached 80.00%.");
+    expect(text).toContain("Organization: Equipe Sintética");
+    expect(text).toContain("Dashboard: https://crm.exemplo.test/app/ai");
 
     expect(html).not.toContain("Orçamento mensal de IA atingiu");
-    expect(html).not.toContain("View usage dashboard");
+    expect(html).not.toContain("Ver panel de uso");
   });
 
-  it("pt-BR remains byte-for-byte identical to previous output", () => {
+  it("pt-BR renders the same English budget alert as the default", () => {
     const languageLocal6 = languageOf("pt-BR");
     const { subject, html, text } = buildBudgetAlarmEmail({ ...ALARM, idioma: languageLocal6 });
 
     expect(subject.startsWith("AI alert: budget reached 80.00%")).toBe(true);
     expect(subject).not.toContain("presupuesto");
-    expect(html).toContain('<html lang="pt-BR">');
+    expect(html).toContain('<html lang="en">');
     expect(html).toContain("Monthly AI budget reached 80.00%");
     expect(html).toContain("View usage dashboard");
     expect(text).toContain("Monthly AI budget reached 80.00%.");

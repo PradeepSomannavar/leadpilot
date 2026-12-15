@@ -2,6 +2,15 @@
 
 ## Test reconciliation checkpoint (in progress)
 
+- `6507570bbf` is pushed: CI-only twelve-shard split and English image
+  probe marker; 41 focused guard tests passed. CI `49484607580` and image
+  run `49484607599` measure this layout. Preserve their final evidence
+  before pushing the next batch.
+- Panels 19–21 and media-wait: 169 focused tests passed; five remaining
+  failures are historical Brazilian legal-output byte comparisons.
+  Course Spanish capture has a separate language-contract conflict.
+  See `TEST-RECONCILIATION.md`. The media-wait mock and timing assertions
+  proved sound after matching the exact translated error.
 - CI `49358773529` completed on `3128ad3975`: PG15, PG17, structural and
   shell checks passed. All six product shards were cancelled; `verify`
   failed. The partial logs report 87 failing files and 185 failures, not

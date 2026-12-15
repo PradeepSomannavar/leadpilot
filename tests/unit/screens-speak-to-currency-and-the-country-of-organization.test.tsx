@@ -84,7 +84,7 @@ describe("business value uses the right currency — and so does the echo below 
 
     orgActive.atual = { currency: "BRL", country: null };
     render(<LeadFieldsForm lead={DEAL} pipelineId={PIPELINE} />);
-    expect(screen.getByText(/Valor \(€\)/)).toBeTruthy();
+    expect(screen.getByText(/Value \(€\)/)).toBeTruthy();
     expect(screen.getByText(/= 249,90/)).toBeTruthy();
     expect(screen.queryByText(/R\$/)).toBeNull();
   });
@@ -103,7 +103,7 @@ describe("business value uses the right currency — and so does the echo below 
   it("business without recorded currency falls into the organization's hands", () => {
     orgActive.atual = { currency: "EUR", country: null };
     render(<LeadFieldsForm lead={{ ...(DEAL as object), currency: null } as never} pipelineId={PIPELINE} />);
-    expect(screen.getByText(/Valor \(€\)/)).toBeTruthy();
+    expect(screen.getByText(/Value \(€\)/)).toBeTruthy();
   });
 
   it("and those who are in real continue reading 'Value (R$)'", () => {
@@ -123,7 +123,7 @@ describe("business value uses the right currency — and so does the echo below 
         stages={[{ id: "44444444-4444-4444-8444-444444444444", name: "New" } as never]}
       />,
     );
-    expect(screen.getByText(/Valor \(€\)/)).toBeTruthy();
+    expect(screen.getByText(/Value \(€\)/)).toBeTruthy();
   });
 });
 
@@ -131,7 +131,7 @@ describe("the document and telephone example follow the country of the organizat
   it("country with its own document: the label and the two examples are theirs", () => {
     orgActive.atual = { currency: "EUR", country: "XI" };
     render(<NewContactDialog open onOpenChange={() => {}} />);
-    expect(screen.getByText(/Bilhete \(opcional\)/)).toBeTruthy();
+    expect(screen.getByText(/Bilhete \(optional\)/)).toBeTruthy();
     expect(screen.getByPlaceholderText("+999123456789")).toBeTruthy();
     expect(screen.getByPlaceholderText("003862011LA042")).toBeTruthy();
   });

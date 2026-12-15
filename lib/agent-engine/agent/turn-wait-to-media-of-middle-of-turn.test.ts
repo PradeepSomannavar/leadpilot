@@ -28,6 +28,8 @@ const CONVERSATION = "33333333-3333-4333-8333-333333333333";
 const CHANNEL = "44444444-4444-4444-8444-444444444444";
 const JOB = "55555555-5555-4555-8555-555555555555";
 const MESSAGE = "66666666-6666-4666-8666-666666666666";
+// The fake pool has no organization config row; this is the stop after media and context work.
+const LLM_CONFIG_STOP = /^nonexistent organization while resolving the LLM config$/;
 
 const START = Date.UTC(2026, 9, 6, 15, 33, 40);
 
@@ -281,7 +283,7 @@ describe("#3836 — audio arriving DURING the turn", () => {
     };
     const sleepLocal2 = vi.fn(async () => {});
 
-    await expect(turn(stateLocal3, logFake(), sleepLocal2)).rejects.toThrow(/config LLM/);
+    await expect(turn(stateLocal3, logFake(), sleepLocal2)).rejects.toThrow(LLM_CONFIG_STOP);
 
     const lastLocal = lastInboundInPrompt();
     expect(lastLocal.body).toContain(TRANSCRIPTION_2);
@@ -296,7 +298,7 @@ describe("#3836 — audio arriving DURING the turn", () => {
     const stateLocal4 = stateOfReport();
     const sleepLocal3 = vi.fn(async () => {});
 
-    await expect(turn(stateLocal4, logFake(), sleepLocal3)).rejects.toThrow(/config LLM/);
+    await expect(turn(stateLocal4, logFake(), sleepLocal3)).rejects.toThrow(LLM_CONFIG_STOP);
 
     const end = stateLocal4.eventos.indexOf("midia-pronta");
     expect(end, "a espera não terminou").toBeGreaterThan(-1);
@@ -310,7 +312,7 @@ describe("#3836 — audio arriving DURING the turn", () => {
   it("no pending media means no waiting or reannotation", async () => {
     const stateLocal5 = stateOfReport();
     stateLocal5.prontaNaConsulta = 1;
-    await expect(turn(stateLocal5, logFake(), vi.fn(async () => {}))).rejects.toThrow(/config LLM/);
+    await expect(turn(stateLocal5, logFake(), vi.fn(async () => {}))).rejects.toThrow(LLM_CONFIG_STOP);
     expect(stateLocal5.eventos).not.toContain("anotou");
   });
 
@@ -320,7 +322,7 @@ describe("#3836 — audio arriving DURING the turn", () => {
     const sleepLocal4 = vi.fn(async () => {});
     const log = logFake();
 
-    await expect(turn(stateLocal6, log, sleepLocal4)).rejects.toThrow(/config LLM/);
+    await expect(turn(stateLocal6, log, sleepLocal4)).rejects.toThrow(LLM_CONFIG_STOP);
 
     expect(sleepLocal4).toHaveBeenCalled();
     expect(log.frases().some((f) => f.includes("não derivou dentro do teto da espera"))).toBe(true);
@@ -337,7 +339,7 @@ describe("#3836 — audio arriving DURING the turn", () => {
     const log = logFake();
     const started = Date.now();
 
-    await expect(turn(stateLocal7, log, sleepLocal5)).rejects.toThrow(/config LLM/);
+    await expect(turn(stateLocal7, log, sleepLocal5)).rejects.toThrow(LLM_CONFIG_STOP);
 
 
     expect(sleepLocal5).not.toHaveBeenCalled();

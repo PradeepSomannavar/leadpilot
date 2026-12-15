@@ -190,16 +190,16 @@ describe("email to owner", () => {
     expect(JSON.stringify(await emailTo(countryProfile("BR")), null, 2)).toBe(fixture("email.json"));
   });
 
-  it("Portugal: pt-PT, without LGPD, citing GDPR as exercised right", async () => {
+  it("Portugal: English email cites the GDPR as the exercised right, without LGPD", async () => {
     const { subject, html, text } = await emailTo(countryProfile("PT"), "Europe/Lisbon");
     const everything = `${subject}\n${html}\n${text}`;
     expect(everything).not.toMatch(/LGPD|13\.709/);
-    expect(html).toContain('<html lang="pt-PT">');
+    expect(html).toContain('<html lang="en">');
     expect(subject).toBe("Request for access to your personal data #3f2a9c10");
-    expect(html).toContain("Descarregar relatório");
+    expect(html).toContain("Download report");
     for (const body of [html, text])
       expect(body).toContain(
-        "Right exercised: access to personal data, RGPD art. 15.º (Regulamento (UE) 2016/679).",
+        "Right exercised: access to personal data, RGPD art. 15.º (Regulation (EU) 2016/679).",
       );
   });
 
@@ -207,7 +207,7 @@ describe("email to owner", () => {
 
 
     const { text } = await emailTo(countryProfile("PT"), "Europe/Lisbon");
-    const row = text.split("\n").find((l) => l.startsWith("A ligação expira em"))!;
+    const row = text.split("\n").find((l) => l.startsWith("The link expires in"))!;
     expect(row).toContain("13:00:00");
     expect(row).not.toContain("09:00:00");
     expect(row).toMatch(/GMT\+1|WEST/);
@@ -216,7 +216,7 @@ describe("email to owner", () => {
   it("country without revised law: no law cited, not even the Brazilian one", async () => {
     const { subject, html, text } = await emailTo(XISTAO, "Europe/Lisbon");
     const everything = `${subject}\n${html}\n${text}`;
-    expect(everything).not.toMatch(/LGPD|13\.709|RGPD|Direito exercido/);
+    expect(everything).not.toMatch(/LGPD|13\.709|RGPD|GDPR|Direito exercido|Right exercised/);
   });
 });
 
@@ -229,7 +229,7 @@ describe("alarm to supervisor", () => {
 
   it("Portugal: without LGPD; deadline declared internal and shorter than that of the GDPR", async () => {
     for (const { subject, html, text } of await alarmesTo("PT")) {
-      expect(`${subject}\n${html}\n${text}`).not.toMatch(/LGPD|13\.709|Base legal/);
+      expect(`${subject}\n${html}\n${text}`).not.toMatch(/LGPD|13\.709|Base legal|Legal basis/);
       expect(subject).toMatch(/^\[Data subject request\]/);
       for (const body of [html, text])
         expect(body).toContain(
@@ -250,7 +250,7 @@ describe("alarm to supervisor", () => {
     for (const { subject, html, text } of await alarmesTo("PT", "store_redact")) {
       const everything = `${subject}\n${html}\n${text}`;
       expect(subject).toMatch(/^\[Store erasure\]/);
-      expect(everything).not.toMatch(/Pedido de titular|RGPD|LGPD|13\.709/);
+      expect(everything).not.toMatch(/Pedido de titular|Data subject request|RGPD|GDPR|LGPD|13\.709/);
       expect(text).toContain("System internal deadline.");
     }
   });
@@ -258,7 +258,7 @@ describe("alarm to supervisor", () => {
   it("country without revised law: deadline is internal and no law is affirmed", async () => {
     for (const { subject, html, text } of await alarmesTo("XI")) {
       const everything = `${subject}\n${html}\n${text}`;
-      expect(everything).not.toMatch(/LGPD|13\.709|RGPD/);
+      expect(everything).not.toMatch(/LGPD|13\.709|RGPD|GDPR/);
       expect(text).toContain("System internal deadline, shorter than the legal deadline.");
     }
   });
@@ -286,7 +286,7 @@ describe("data.json and access PDF", () => {
   it("Portugal: data.json takes the organization's label and time zone", async () => {
     const { vazio: empty, cheio: full } = await dataJson("PT", "Europe/Lisbon");
     for (const p of [empty, full]) {
-      expect(p.lei_citada).toBe("RGPD art. 15.º (Regulamento (UE) 2016/679)");
+      expect(p.lei_citada).toBe("RGPD art. 15.º (Regulation (EU) 2016/679)");
       expect(p.lei_rotulo).toBe("Direito exercido");
       expect(p.fuso).toBe("Europe/Lisbon");
     }
@@ -309,11 +309,11 @@ describe("data.json and access PDF", () => {
 
     const { cheio: full } = await dataJson("PT", "Europe/Lisbon");
     const pdf = pdfOf(full, { contato: { cpf_informado_na_conversa: true } });
-    const i = pdf.indexOf("Informado na conversa (***.***.*47-25)");
+    const i = pdf.indexOf("Provided in the conversation (***.***.*47-25)");
     expect(pdf.slice(i - 2, i)).toEqual(["CPF", ":"]);
 
     const stored = pdfOf(full, { contato: { cpf_present: true } });
-    const j = stored.indexOf("Armazenado (criptografado)");
+    const j = stored.indexOf("Stored (encrypted)");
     expect(stored.slice(j - 2, j)).toEqual(["NIF", ":"]);
   });
 
@@ -327,7 +327,7 @@ describe("data.json and access PDF", () => {
   it("the country resolved by the worker applies to what was read in the collector: PDF and email have the same law", async () => {
 
     const { cheio: full } = await dataJson("BR", "Europe/Lisbon", "PT");
-    expect(full.lei_citada).toBe("RGPD art. 15.º (Regulamento (UE) 2016/679)");
+    expect(full.lei_citada).toBe("RGPD art. 15.º (Regulation (EU) 2016/679)");
     expect(full.documento_rotulo).toBe("NIF");
     const { cheio: withoutCountry } = await dataJson("BR", "America/Sao_Paulo");
     expect(howRecorded(withoutKeysDoDoc110(withoutCountry))).toBe(fixture("date-full.json"));
@@ -343,7 +343,7 @@ describe("data.json and access PDF", () => {
   it("Portugal: the PDF says \"Right exercised\" and the dates are in the Lisbon time zone", async () => {
     const { cheio: full } = await dataJson("PT", "Europe/Lisbon");
     const everything = pdfOf(full).join(" ").replace(/\s+/g, " ");
-    expect(everything).toContain("Direito exercido: RGPD art. 15.º (Regulamento (UE) 2016/679)");
+    expect(everything).toContain("Right exercised: RGPD art. 15.º (Regulation (EU) 2016/679)");
     expect(everything).not.toContain("Legal basis");
 
     expect(everything).toContain("13:34:56");

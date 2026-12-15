@@ -1341,5 +1341,24 @@
     "typecheck": "Standard 8 GB pnpm typecheck exit 0",
     "unresolved": "Media-wait cohort left untouched: nonexistent-organization error before expected LLM-config boundary is not established as language drift"
   },
-  "readiness": "All 51 move chunks complete. Latest PG15/PG17 and structural checks pass; all product shards cancel at their ceiling and verify remains red. Not a W3-02 acceptance or shipping-readiness claim."
+  "reconciliationFifthLinuxRun": {
+    "run": 49478738417,
+    "head": "4cc7c7775efba4e5ba6a77fec27925d7acd852bb",
+    "database": "PG15 and PG17 pass; invariants aggregate passes",
+    "structural": "Both structural/shell jobs pass",
+    "product": "All six product shards hit the 15-minute ceiling; verify fails",
+    "partialObservations": "81 failing files and 168 failed tests reported before cancellation, not full totals",
+    "imageRun": 49478738344,
+    "imageFailure": "The worker probe returned ok:true, carregado:true and the English readiness marker on both architectures; the workflow matched the obsolete Portuguese marker",
+    "evidence": "Final job snapshots, job logs and partial inventory retained locally under linux-reconciliation-fifth-*"
+  },
+  "ciShardingCheckpoint": {
+    "commit": "6507570bbfd09f1bff0f0b4fd55c52ad883d40e8",
+    "authorization": "User approved a separate CI-only checkpoint for product sharding and the translated worker-image probe marker",
+    "scope": "Twelve product shards instead of six; same project, aggregate and shell coverage. Budget remains 12 minutes; ceiling remains 15 minutes. The image probe requires the actual English marker and retains the other boot checks",
+    "localVerification": "41 focused workflow guard tests, scoped ESLint, diff check and standard 8 GB typecheck pass",
+    "ciRun": 49484607580,
+    "imageRun": 49484607599
+  },
+  "readiness": "All 51 move chunks complete. W3-02 acceptance is pending full product and image verification; W3-03 and release validation have not started."
 }

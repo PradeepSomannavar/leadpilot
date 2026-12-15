@@ -339,3 +339,42 @@ Panel 18 passed all 11 agenda settings tests. Its selectors now use the
 current reminder-channel and template help text; saved selections,
 submission payloads and read-error controls remain covered. Targeted lint
 and the standard 8 GB typecheck passed across the checkpoint.
+
+## CI sharding and worker-image probe
+
+CI `49478738417` on `4cc7c7775e` passed PG15, PG17 and both
+structural/shell jobs. All six product shards hit the ceiling and `verify`
+failed. The partial inventory is 81 files and 168 failed tests. The separate
+image run `49478738344` observed `ok:true` and
+`event-log drain: loop loaded` on both architectures; the workflow still
+expected the Portuguese marker.
+
+With explicit approval, CI-only commit `6507570bbf` splits the same
+product suite into 12 shards and matches the actual English readiness marker.
+The 12-minute budget, 15-minute ceiling, both shell panels and required gates
+remain in force. All 41 focused workflow tests, scoped lint and typecheck
+passed. The first runs with this layout are `49484607580` and `49484607599`.
+
+## Panels 19–21 — Jev, pipeline/admin selectors, email, and country profiles
+
+- `reconcile-unit-19-retry`: 127 passed across JevCard, MoveLeadForm and
+  TenantsTable. Kept all legacy locale inputs and fixture-owned names.
+  Jev's request-only and mood-comparison branches retain distinct full
+  text assertions. The initial cost-precision failure remains in
+  `reconcile-unit-19`; the retry checks the exact cost element.
+- `reconcile-unit-20`: 23 passed across email templates and
+  country/currency screens. Legacy locale inputs exercise English
+  fallback while currency formatting remains independent of UI language.
+- `reconcile-media-wait-01`: 6 passed. Historical commit `1af71d12cc`
+  shows `/config LLM/` was matching the very same missing-organization
+  stop before translation. The test now matches that exact translated
+  error and retains mock rows, media ordering, wait counts and time bounds.
+- `reconcile-unit-21`: 13 passed, 5 failed. Portugal copy checks retain
+  the legal citation, masking and Lisbon timezone. The five failures
+  are exact comparisons against historical Brazilian email, alarm and
+  PDF bytes; the goldens and assertions remain intact. Resolving that
+  compatibility conflict requires a product decision.
+
+The course Spanish capture remains a separate issue: the course keeps its
+own Spanish language contract, but its app UI translation fallback now yields
+English. The legacy course cases are retained.
