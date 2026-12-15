@@ -188,7 +188,7 @@ describe("current receipt verification without repeating writes", () => {
         contact_id: contact,
         event_type_id: type,
         tipo: "Consulta inicial",
-        local: "Presencial · Unidade Centro",
+        local: "In person · Unidade Centro",
         time_zone: "America/Sao_Paulo",
         beneficiario: "Pessoa Exemplo",
       },

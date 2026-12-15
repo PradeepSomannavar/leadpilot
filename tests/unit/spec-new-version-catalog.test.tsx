@@ -82,8 +82,8 @@ describe("Skills panel — new version of the catalog reaches your eye", () => {
     expect(screen.getByText("+agendamento, reatendimento")).toBeInTheDocument();
     expect(screen.getByText("−legado")).toBeInTheDocument();
 
-    expect(screen.getByText(/Procedimento \(corpo\):\s*\+12\s*−\s*3/)).toBeInTheDocument();
-    expect(screen.getByText("• Descrição")).toBeInTheDocument();
+    expect(screen.getByText(/Procedure \(body\):\s*\+12\s*−\s*3/)).toBeInTheDocument();
+    expect(screen.getByText("• Description")).toBeInTheDocument();
   });
 
   it("skill without a new version receives neither warning nor title", () => {
@@ -114,6 +114,6 @@ describe("Skills panel — new version of the catalog reaches your eye", () => {
 
     expect(screen.getByText(TITULO)).toBeInTheDocument();
     expect(screen.getByText(/Procedure \(body\)/)).toBeInTheDocument();
-    expect(screen.queryByText("• Descrição")).toBeNull();
+    expect(screen.queryByText("• Description")).toBeNull();
   });
 });

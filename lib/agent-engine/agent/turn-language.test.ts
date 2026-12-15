@@ -97,11 +97,16 @@ describe("turn system text uses the organization language", () => {
 });
 
 describe("tool description carrying a rule", () => {
-
+  it("keeps the progress rule, original schema, and unchanged note description", () => {
+    const tools = localizedTools(AGENT_TOOL_DEFS, "en");
+    expect(tools.update_lead_state!.description).toContain("Never make up progress without evidence in the conversation.");
+    expect(tools.update_lead_state!.inputSchema).toBe(AGENT_TOOL_DEFS.update_lead_state!.inputSchema);
+    expect(tools.save_lead_note!.description).toBe(AGENT_TOOL_DEFS.save_lead_note!.description);
+  });
 });
 
 describe("language reaches the turn without a new query", () => {
-  it("one query returns both time zone and language", async () => {
+  it("one query reads the time zone and legacy locale, which falls back to English", async () => {
     const queries: string[] = [];
     const db: Queryable = {
       query: (async (sql: string) => {
@@ -111,12 +116,13 @@ describe("language reaches the turn without a new query", () => {
     };
     await expect(organizationFacts(db, "org-1")).resolves.toEqual({
       fuso: "America/Sao_Paulo",
-      idioma: "es",
+      idioma: "en",
     });
     expect(queries).toHaveLength(1);
+    expect(queries[0]).toContain("select timezone, locale from organizations");
   });
 
-  it("null or unknown locale and failed reads degrade to pt-BR", async () => {
+  it("null or unknown locale and failed reads fall back to English", async () => {
     const nullValue: Queryable = {
       query: (async () => ({ rows: [{ timezone: "America/Sao_Paulo", locale: null }], rowCount: 1 })) as unknown as Queryable["query"],
     };
@@ -138,9 +144,9 @@ describe("language reaches the turn without a new query", () => {
 
   it("normalizarIdioma restricts the organization field to the product default", () => {
     expect(engineLanguage("en")).toBe("en");
-    expect(engineLanguage("pt-BR")).toBe("pt-BR");
-    expect(engineLanguage(null)).toBe("pt-BR");
-    expect(engineLanguage("klingon")).toBe("pt-BR");
+    expect(engineLanguage("pt-BR")).toBe("en");
+    expect(engineLanguage(null)).toBe("en");
+    expect(engineLanguage("klingon")).toBe("en");
   });
 });
 

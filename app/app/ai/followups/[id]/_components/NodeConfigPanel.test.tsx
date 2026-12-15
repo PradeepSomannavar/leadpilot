@@ -189,7 +189,7 @@ describe("NodeConfigPanel — start when the card enters the stage (#2630)", () 
     const onSettingsChange = vi.fn();
     renderWith("trigger", { surface: "atendimento", onSettingsChange });
 
-    const checkbox = screen.getByRole("checkbox", { name: "Proposta enviada · Funil Comercial" });
+    const checkbox = screen.getByRole("checkbox", { name: "Sent proposal · Funil Comercial" });
     expect(checkbox).not.toBeChecked();
 
     await userEvent.setup({ delay: null }).click(checkbox);
@@ -207,7 +207,7 @@ describe("NodeConfigPanel — start when the card enters the stage (#2630)", () 
       onSettingsChange,
     });
 
-    const checkbox = screen.getByRole("checkbox", { name: "Proposta enviada · Funil Comercial" });
+    const checkbox = screen.getByRole("checkbox", { name: "Sent proposal · Funil Comercial" });
     expect(checkbox).toBeChecked();
 
     await userEvent.setup({ delay: null }).click(checkbox);

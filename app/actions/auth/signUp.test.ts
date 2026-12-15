@@ -400,18 +400,18 @@ describe("signUp — carries the sign-up language and time zone through to the c
 
   it("⭐ saves sanitized hints under dedicated keys, not `locale`, which is a personal preference", async () => {
     const { signUp } = await import("./signUp");
-    const res = await signUp(entrada(), undefined, { idioma: "es", fuso: "America/Mexico_City" });
+    const res = await signUp(entrada(), undefined, { idioma: "en", fuso: "America/Mexico_City" });
     expect(res).toMatchObject({ ok: true });
     const data = storedData();
-    expect(data.idioma_do_cadastro).toBe("es");
+    expect(data.idioma_do_cadastro).toBe("en");
     expect(data.fuso_do_cadastro).toBe("America/Mexico_City");
     expect(data).not.toHaveProperty("locale");
     expect(data).not.toHaveProperty("timezone");
   });
 
-  it("drops tampered hints: an unsupported language and a nonexistent time zone", async () => {
+  it.each(["xx-<script>", "es"])("drops unsupported locale %s and a nonexistent time zone", async (idioma) => {
     const { signUp } = await import("./signUp");
-    await signUp(entrada(), undefined, { idioma: "xx-<script>", fuso: "America/Ciudad de México" });
+    await signUp(entrada(), undefined, { idioma, fuso: "America/Ciudad de México" });
     const data = storedData();
     expect(data).not.toHaveProperty("idioma_do_cadastro");
     expect(data).not.toHaveProperty("fuso_do_cadastro");

@@ -475,7 +475,7 @@ describe("5. Drop keeps the ORIGINAL signature error next to the booking error",
     expect(String(notice!.campos.erro_da_assinatura)).not.toContain(SECRET_OF_SIGNATURE);
 
 
-    const failureEnd = rows.filter((l) => l.mensagem === "llm: chamada falhou").at(-1);
+    const failureEnd = rows.filter((l) => l.nivel === "error" && l.mensagem === "llm: call failed").at(-1);
     expect(failureEnd, "o log da falha final sumiu").toBeDefined();
     expect(failureEnd!.campos.http_status_da_assinatura).toBe(401);
     expect(String(failureEnd!.campos.erro_da_assinatura)).toContain(MESSAGE_OF_SIGNATURE);
@@ -514,7 +514,7 @@ describe("5. Drop keeps the ORIGINAL signature error next to the booking error",
     expect(messageRecorded).toContain(MESSAGE_OF_SIGNATURE);
     expect(messageRecorded, "houve composição sem segunda falha").not.toMatch(/reserva/i);
     expect(rows.find((l) => l.mensagem.includes("caiu na reserva"))).toBeUndefined();
-    const failureEnd = rows.filter((l) => l.mensagem === "llm: chamada falhou").at(-1);
+    const failureEnd = rows.filter((l) => l.nivel === "error" && l.mensagem === "llm: call failed").at(-1);
     expect(failureEnd!.campos.erro_da_assinatura, "campo extra sem queda").toBeUndefined();
     expect(failureEnd!.campos.http_status_da_assinatura).toBeUndefined();
   });

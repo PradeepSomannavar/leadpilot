@@ -59,17 +59,17 @@ describe("Central notice → cell phone", () => {
   });
 
 
-  it("passage to person: in Spanish, opening the conversation", async () => {
+  it("human handoff: legacy es falls back to English and opens the conversation", async () => {
     vi.mocked(createAdminClient).mockReturnValue(database({
       agent_inbox_items: { id: "i2", kind: "handoff", ref_kind: "conversation", ref_id: "c1", title: "Human handoff requested — take over the conversation", body: null },
       organizations: { locale: "es" },
     }) as never);
     await webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "i2" }));
     expect(vi.mocked(sendOrgPush).mock.calls[0]![1]).toEqual({
-      title: "La IA pasó una conversación al equipo",
-      body: "Abre la conversación para responder al cliente.",
+      title: "The AI handed a conversation to the team",
+      body: "Open the conversation to reply to the client.",
 
-      corpoSemPrevia: "Abre la conversación para responder al cliente.",
+      corpoSemPrevia: "Open the conversation to reply to the client.",
       tag: "aviso:i2",
       href: "/app/inbox/c1",
       tipo: "handoff",
@@ -99,9 +99,9 @@ describe("Central notice → cell phone", () => {
     await webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "i4" }));
     expect(vi.mocked(sendOrgPush).mock.calls[0]![1]).toEqual({
       title: "La IA se quedó sin saldo en el proveedor",
-      body: "Recarga el saldo en la cuenta del proveedor: las respuestas salen solas cuando vuelva.",
+      body: "Top up the balance in the provider's account: replies will go out on their own once it's back.",
 
-      corpoSemPrevia: "Recarga el saldo en la cuenta del proveedor: las respuestas salen solas cuando vuelva.",
+      corpoSemPrevia: "Top up the balance in the provider's account: replies will go out on their own once it's back.",
       tag: "aviso:i4",
       href: "/app/ai/credentials",
     });

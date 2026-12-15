@@ -8,7 +8,7 @@ export function capabilityRejectionForModel(toolName: string): string {
 
   if (entry?.apenasHumano) {
     return [
-      `This action (${what}) is carried out by a PERSON on the team with manager access — you don't execute it.`,
+      `This action (${what}) is carried out by a PERSON on the team with management access — you don't execute it.`,
       "It's not your fault or a lack of permission for whoever is talking to you:",
       "this is how the system was set up, and the capabilities screen states it.",
       "Explain it in one sentence, without mentioning internal system roles or terms like",

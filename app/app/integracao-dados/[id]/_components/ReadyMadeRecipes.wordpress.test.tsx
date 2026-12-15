@@ -288,7 +288,7 @@ describe("Ready-made recipes — the fields list", () => {
 
     const grupo = screen.getByRole("group", { name: "Field" });
     await act(async () => {
-      fireEvent.input(within(grupo).getByLabelText("Label"), { target: { value: "Title" } });
+      fireEvent.input(within(grupo).getByLabelText("Label"), { target: { value: "Título" } });
     });
 
     await act(async () => {
@@ -378,7 +378,7 @@ describe("Ready-made recipes — what goes into the PUT", () => {
     expect(campos).toHaveLength(1);
     expect(campos[0]).toMatchObject({ chave: "ano", rotulo: "Ano", meta_key: "ano" });
     const categorias = fixos.categorias as Array<{ chave: string; taxonomia: string }>;
-    expect(categorias[0]).toMatchObject({ chave: "marca", taxonomia: "marca_veiculo" });
+    expect(categorias[0]).toMatchObject({ chave: "branding", taxonomia: "marca_veiculo" });
     expect(fixos.esconder).toEqual({ meta_key: "status_veiculo", valores: ["vendido"] });
   });
 

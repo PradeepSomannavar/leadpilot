@@ -87,7 +87,7 @@ describe("validateConfig — each agent fault has YOUR phrase", () => {
 
     expect(error.message).toContain("Organizes the system");
 
-    expect(error.message).not.toContain("não tem acesso ao funil");
+    expect(error.message).not.toContain("doesn't have access to the pipeline");
   });
 
   it("with the tool and without the funnel: the sentence mentions the funnel BY NAME", async () => {
@@ -95,16 +95,16 @@ describe("validateConfig — each agent fault has YOUR phrase", () => {
       agente: { tool_ids: ["crm_move_lead_stage"], pipeline_ids: [] },
     });
 
-    expect(error.message).toContain(`não tem acesso ao funil "${NAME_PIPELINE}"`);
-    expect(error.message).toContain('"Em que negócios ele pode mexer"');
-    expect(error.message).not.toContain("Move a deal between stages");
+    expect(error.message).toContain(`doesn't have access to the pipeline "${NAME_PIPELINE}"`);
+    expect(error.message).toContain('"Which deals it can work on"');
+    expect(error.message).not.toContain("Move opportunity between stages");
   });
 
   it("both together: the TWO causes appear, in that order", async () => {
     const error = await refusal({ agente: { tool_ids: [], pipeline_ids: null } });
 
-    const tool = error.message.indexOf("Move a deal between stages");
-    const pipeline = error.message.indexOf("não tem acesso ao funil");
+    const tool = error.message.indexOf("Move opportunity between stages");
+    const pipeline = error.message.indexOf("doesn't have access to the pipeline");
     expect(tool, "a falta da ferramenta sumiu da frase").toBeGreaterThanOrEqual(0);
     expect(pipeline, "a falta do funil sumiu da frase").toBeGreaterThanOrEqual(0);
     expect(tool).toBeLessThan(pipeline);

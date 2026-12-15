@@ -266,7 +266,7 @@ describe("POST /api/v1/products/feed — proportional limit", () => {
     const body = (await res.json()) as { data: { recusa: string | null } };
 
     expect(res.status).toBe(200);
-    expect(body.data.recusa).toContain("11 de 12");
+    expect(body.data.recusa).toContain("11 of 12 active products");
   });
 
   it("applying a rejected sync returns 422 without writing anything", async () => {

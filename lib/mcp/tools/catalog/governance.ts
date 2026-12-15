@@ -48,7 +48,7 @@ export const TOOLS_GOVERNANCE = declareTools([
   {
     name: "crm_request_human_handoff",
     category: "handoff",
-    rotulo: "Call a human agent",
+    rotulo: "Call a human attendant",
 
 
     explicacao:

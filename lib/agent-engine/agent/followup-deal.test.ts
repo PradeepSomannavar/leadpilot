@@ -40,7 +40,7 @@ describe('blocoDoNegocio: the deal card reaches the flow\'s AI turn', () => {
     });
     expect(blockLocal).toContain('Tipo de obra: Residencial');
     expect(blockLocal).toContain('Área (m²): 180');
-    expect(blockLocal).toContain('Visita feita: Sim');
+    expect(blockLocal).toContain('Visita feita: Yes');
 
     expect(blockLocal).not.toContain('CPF');
     expect(blockLocal).not.toContain('Planta');
@@ -91,7 +91,7 @@ describe('buildFlowStepOpeningMessage: flow-step opening does not invent an agre
 
   it('places the deal before step guidance, which remains last', () => {
     const textLocal = open(dealBlock(CARD_FROM_PROJECT), 'Dê boas-vindas.');
-    const iDeal = textLocal.indexOf('## Negócio deste contato');
+    const iDeal = textLocal.indexOf("## This contact's deal (CRM card)");
     const iHint = textLocal.indexOf('## Guidance for the flow step');
     expect(iDeal).toBeGreaterThan(textLocal.indexOf('<ritual>'));
     expect(iHint).toBeGreaterThan(iDeal);
@@ -100,7 +100,7 @@ describe('buildFlowStepOpeningMessage: flow-step opening does not invent an agre
 
   it('without deal or guidance, neither header appears', () => {
     const textLocal2 = open('');
-    expect(textLocal2).not.toContain('## Negócio deste contato');
+    expect(textLocal2).not.toContain("## This contact's deal (CRM card)");
     expect(textLocal2).not.toContain('## Guidance for the flow step');
   });
 });

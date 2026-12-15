@@ -60,7 +60,7 @@ describe("assign_owner in round-robin mode", () => {
     expect(r).toEqual({
       type: "assign_owner",
       status: "success",
-      detail: { user_id: PERSON, posicao: 2, nome: "Ana", explicacao: "Ana's turn, position 2 in the rotation queue." },
+      detail: { user_id: PERSON, posicao: 2, nome: "Ana", explicacao: "Ana's turn, position 2 in the round-robin queue." },
     });
   });
 
@@ -68,7 +68,7 @@ describe("assign_owner in round-robin mode", () => {
     const admin = adminFake({ data: { user_id: PERSON, posicao: 1 }, error: null }, null);
     const r = await getAction("assign_owner")!.execute(ctx(admin), ROTATION);
     expect(r.status).toBe("success");
-    expect(r.detail?.explicacao).toBe(`Vez de Atendente ${memberSuffix(PERSON)}, posição 1 da fila do rodízio.`);
+    expect(r.detail?.explicacao).toBe(`Agent ${memberSuffix(PERSON)}'s turn, position 1 in the round-robin queue.`);
     expect(r.detail?.explicacao).not.toContain("11111111");
   });
 

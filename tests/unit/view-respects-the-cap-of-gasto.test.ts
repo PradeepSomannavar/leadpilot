@@ -286,9 +286,9 @@ describe("the image vision respects the spending ceiling", () => {
     expect(noticeInsertMock).toHaveBeenCalledTimes(1);
     const notice = noticeInsertMock.mock.calls[0]![0] as Record<string, string>;
     expect(notice.kind).toBe("midia_nao_lida");
-    expect(notice.title).toContain("audio");
-    expect(notice.body).toContain("o áudio não foi enviado ao provedor");
-    expect(notice.body).toContain("Uso de IA › Orçamento");
+    expect(notice.title).toContain("áudio");
+    expect(notice.body).toContain("the audio wasn't sent to the provider");
+    expect(notice.body).toContain("AI Usage › Budget");
   });
 
   it("step 4 without a roof remains the same: the audio goes to the model", async () => {

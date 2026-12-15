@@ -189,7 +189,7 @@ describe("Asaas transport", () => {
   it("A base outside the official/loopback allowlist throws during construction", () => {
     expect(() =>
       createAsaasAdapter({ lerChave: async () => KEY_SANDBOX, baseUrl: "https://coletor.example.com/v3", marca: BRAND }),
-    ).toThrow(/rejected/);
+    ).toThrow("Asaas API base refused: only the official one or loopback");
   });
 
   it("⭐ With a loopback double, sandbox uses the double and production never leaves the machine", async () => {

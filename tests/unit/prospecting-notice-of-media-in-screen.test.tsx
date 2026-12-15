@@ -73,12 +73,12 @@ afterEach(cleanup);
 describe("media campaign: the screen warns of risk and ceiling", () => {
   it("the warning says, in simple words, the risk of blockage and the daily ceiling by number", async () => {
     open(true);
-    const notice = await screen.findByText(/esta campanha manda o mesmo arquivo/);
-    expect(notice).toHaveTextContent("aumenta o risco de o WhatsApp bloquear o seu número");
+    const notice = await screen.findByText(/this campaign sends the same file/);
+    expect(notice).toHaveTextContent("the risk of WhatsApp blocking your number goes up");
     expect(notice).toHaveTextContent(
-      `no máximo ${DAILY_MEDIA_CAP_PER_NUMBER} abordagens por dia`,
+      `at most ${DAILY_MEDIA_CAP_PER_NUMBER} approaches per day`,
     );
-    expect(notice).toHaveTextContent("saem só com o texto");
+    expect(notice).toHaveTextContent("go out with text only");
     expect(notice).not.toHaveTextContent("{teto}");
   });
 });
@@ -86,7 +86,7 @@ describe("media campaign: the screen warns of risk and ceiling", () => {
 describe("campaign without media: no warning", () => {
   it("the screen does not mention a file that the campaign does not send", async () => {
     open(false);
-    await screen.findByText(/abordagens em 24 horas/);
-    expect(screen.queryByText(/esta campanha manda o mesmo arquivo/)).toBeNull();
+    await screen.findByText(/contacts in 24 hours/);
+    expect(screen.queryByText(/this campaign sends the same file/)).toBeNull();
   });
 });

@@ -165,7 +165,7 @@ describe("the rule contract in the graph", () => {
     const r = validateFlowForPublish(graph as never, {} as never);
     expect(r.ok).toBe(false);
     const error = r.ok ? undefined : r.errors.find((e) => e.code === "campo_de_data_ausente");
-    expect(error?.message).toBe("Regra 1: choose the deal field that holds the date.");
+    expect(error?.message).toBe("Rule 1: choose the deal field that holds the date.");
   });
 
   it("too long key fails with sentence in Portuguese, not with zod's raw error", () => {
@@ -210,8 +210,8 @@ describe("the rule has a readable sentence (no raw uuid on the screen)", () => {
   });
 
   it("singular and plural of the term", () => {
-    expect(comparador("lead_date", "passou_ha").frase(1)).toContain("1 dia ");
-    expect(comparador("lead_date", "passou_ha").frase(3)).toContain("3 dias");
+    expect(comparador("lead_date", "passou_ha").frase(1)).toContain("1 day ");
+    expect(comparador("lead_date", "passou_ha").frase(3)).toContain("3 days");
   });
 
   it("both operators are OFFERED in the date rule and vetoed in the others", () => {

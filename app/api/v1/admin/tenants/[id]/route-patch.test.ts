@@ -59,7 +59,7 @@ const REGISTRATION = {
   cnpj: "12345678000190",
   country: null,
   timezone: "America/Sao_Paulo",
-  locale: "pt-BR",
+  locale: "en",
   currency: "BRL",
   media_retention_days: 90,
   media_retention_enforced: false,
@@ -107,6 +107,7 @@ describe("PATCH /admin/tenants/[id]", () => {
   it("country without a reviewed profile: 400 without writing", async () => {
     const res = await PATCH(requestBody({ ...REGISTRATION, country: "ZZ" }), ctx);
     expect(res.status).toBe(400);
+    expect((await res.json()).error.message).toBe("Country without a reviewed profile: ZZ");
     expect(h.updates).toEqual([]);
   });
 

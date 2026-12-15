@@ -66,7 +66,7 @@ vi.mock("@/lib/supabase/server", () => ({
 
 import { PATCH, PUT } from "@/app/api/v1/ai/providers/route";
 
-const UNKNOWN_WARNING = /não está no catálogo|não conseguimos verificar|não deu para conferir/i;
+const UNKNOWN_WARNING = /We couldn't check what "gpt-da-conta" can do — it isn't in the catalog|the openai-assinatura catalog hasn't been synced on this installation yet, so "gpt-da-conta" couldn't be checked/i;
 
 function request(method: "PUT" | "PATCH", body: unknown) {
   return new NextRequest("http://localhost/api/v1/ai/providers", {

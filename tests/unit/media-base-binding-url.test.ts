@@ -364,7 +364,7 @@ describe("media worker: view binding base_url (#855)", () => {
     const corpos = inboxInsertMock.mock.calls.map((c) =>
       String((c[0] as { body?: string } | undefined)?.body ?? ""),
     );
-    expect(corpos.some((b) => b.includes("cadastre a chave da empresa"))).toBe(true);
+    expect(corpos.some((b) => b.includes("add the company's key in AI Agent and Providers"))).toBe(true);
   });
 
   it("with the organization's address and DELA credentials, continue sending", async () => {
@@ -488,7 +488,7 @@ describe("media worker: view binding base_url (#855)", () => {
       expect(corpos.some((b) => b.includes("unsafe_url:private_host"))).toBe(true);
 
 
-      expect(corpos.some((b) => b.includes("escolhido pela empresa"))).toBe(true);
+      expect(corpos.some((b) => b.includes("an address chosen by the company can't point to the server's internal network"))).toBe(true);
     });
 
     it("4. listed, but with a protocol that the guards refuse, remains refused", async () => {
@@ -529,7 +529,7 @@ describe("media worker: view binding base_url (#855)", () => {
 
       expect(factoryMock).not.toHaveBeenCalled();
       expect(text).toBeTruthy();
-      expect(corposOfCentral().some((b) => b.includes("cadastre a chave da empresa"))).toBe(true);
+      expect(corposOfCentral().some((b) => b.includes("add the company's key in AI Agent and Providers"))).toBe(true);
     });
 
     it("CONTROL: the list does not swallow the path that already worked", async () => {

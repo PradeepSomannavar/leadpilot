@@ -272,8 +272,8 @@ describe("POST /api/v1/contacts/import/agenda", () => {
 
     expect(r.status).toBe(504);
     expect(body.error.code).toBe("channel_timeout");
-    expect(body.error.message).toContain("did not respond");
-    expect(body.error.message).not.toContain("Guardar o histórico");
+    expect(body.error.message).toContain("didn't respond");
+    expect(body.error.message).not.toContain("Keep history from before linking");
   });
 
   it("distinguishes a rejected session from disabled history", async () => {

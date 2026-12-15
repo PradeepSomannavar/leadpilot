@@ -35,14 +35,16 @@ describe('montarFatosDoCrm', () => {
       [{ funil: 'Experiência', etapa: 'Pós-viagem' }, { funil: 'Sales', etapa: 'Budget' }],
       ['cliente', 'zebra'],
     );
-    expect(a).toEqual(b);
+    expect(a).toEqual({ ...b, etiquetas: ['Client', 'cliente', 'zebra'] });
     expect(a.funis.map((f) => f.funil)).toEqual(['Experiência', 'Sales']);
-    expect(a.etiquetas).toEqual(['cliente', 'zebra']);
+    expect(b.etiquetas).toEqual(['cliente', 'zebra']);
+    expect(a.etiquetas).toEqual(buildCrmFacts([], ['Client', 'cliente', 'zebra']).etiquetas);
   });
 
   it('case-insensitive duplicate tags count once', () => {
     const factsLocal = buildCrmFacts([], ['Client', 'cliente ', 'VIAGEM']);
-    expect(factsLocal.etiquetas).toEqual(['Client', 'VIAGEM']);
+    expect(factsLocal.etiquetas).toEqual(['Client', 'cliente', 'VIAGEM']);
+    expect(buildCrmFacts([], ['Client', 'client ', 'VIAGEM']).etiquetas).toEqual(['Client', 'VIAGEM']);
   });
 
   it('contact without an open deal returns EMPTY lists, not null or phantom text', () => {

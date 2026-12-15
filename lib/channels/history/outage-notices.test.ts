@@ -249,7 +249,7 @@ describe("Summary text by reason", () => {
       ate: "2026-10-28T10:00:00.000Z",
     });
     expect(rowLocal2!.body).toMatch(
-      /^Recuperamos 12 mensagens de 3 conversas do período em que o número ficou fora \(27\/10\/\d{2,4}[,\s  ]+07:00 a 28\/10\/\d{2,4}[,\s  ]+07:00\)\.$/,
+      /^We recovered 12 messages from 3 conversations from the period the number was down \(10\/27\/\d{2,4}[,\s  ]+7:00\sAM to 10\/28\/\d{2,4}[,\s  ]+7:00\sAM\)\.$/,
     );
     expect(rowLocal2!.title).toBe("Conversations from the outage recovered");
   });
