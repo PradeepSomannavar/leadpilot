@@ -182,7 +182,15 @@ describe("descreveEvento", () => {
       "pt-BR",
     );
     expect(r.titulo).toBe("Waiting for the client's reply");
-    expect(r.detalhe).toMatch(/^if they don't reply by 11 de ago\., 17:30, the flow continues without the reply/);
+    const deadline = new Intl.DateTimeFormat("pt-BR", {
+      day: "2-digit",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(new Date("2026-08-11T12:00:00.000Z"));
+    expect(r.detalhe).toBe(
+      `if they don't reply by ${deadline}, the flow continues without the reply`,
+    );
     expect(r.autor).toBe("motor");
   });
 

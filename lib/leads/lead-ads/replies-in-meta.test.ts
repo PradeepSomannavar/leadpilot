@@ -36,7 +36,7 @@ describe("buscarRespostasDoLead", () => {
     expect(result.respostas).toEqual([
       { campo: "full_name", valor: "Maria Aparecida Souza" },
       { campo: "phone_number", valor: "+55 11 98888-7777" },
-      { campo: "e_mail", valor: "maria@exemplo.com.br" },
+      { campo: "email", valor: "maria@exemplo.com.br" },
 
 
       { campo: "qual_o_seu_objetivo", valor: "Comprar, Pesquisar" },

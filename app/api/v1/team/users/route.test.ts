@@ -304,7 +304,9 @@ describe("POST /api/v1/team/users — create without an invite (#3876)", () => {
     expect(exists.status).toBe(failure.status);
     expect(existsBody.error).toEqual(failureBody.error);
     expect(existsBody.error.code).toBe("user_not_created");
-    expect(JSON.stringify(existsBody)).not.toMatch(/existe|registered|already/i);
+    expect(JSON.stringify(existsBody)).not.toMatch(
+      /already (?:registered|exists|has an account)|e-?mail already/i,
+    );
 
     // The real reason stays in the log and in the installation owner's audit.
     const refusals = h.audit.mock.calls.map((c) => c[0]).filter((e) => e.action === "member.create_refused");

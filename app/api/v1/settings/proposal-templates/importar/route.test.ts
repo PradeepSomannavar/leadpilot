@@ -86,7 +86,8 @@ describe("POST /api/v1/settings/proposal-templates/importar", () => {
   it(".docx → 415 with \"Salvar como\"", async () => {
     const res = await POST(await uploadedFile("proposta.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "x") as never);
     expect(res.status).toBe(415);
-    expect(await res.text()).toContain("I can't read Word files directly — in Word use \"Save as\" → PDF and send the PDF.");
+    const body = JSON.parse(await res.text()) as { error: { message: string } };
+    expect(body.error.message).toContain("I can't read Word files directly — in Word use \"Save as\" → PDF and send the PDF.");
     expect(mocks.gerarModeloDoTexto).not.toHaveBeenCalled();
   });
 

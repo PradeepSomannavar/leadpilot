@@ -183,7 +183,7 @@ describe("rejected transfer opens a Central warning (#2297, path 1)", () => {
       ref_id: "lead-1",
       title: DESTINATION_REJECTED_NOTICE_TITLE,
     });
-    expect(String(insertedLocal[0]!.body)).toContain("required fields");
+    expect(String(insertedLocal[0]!.body)).toContain("mandatory fields");
   });
 
   it("non-throwing rejection ({ok:false}) opens the SAME warning", async () => {

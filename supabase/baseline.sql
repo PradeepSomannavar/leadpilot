@@ -84102,15 +84102,15 @@ comment on column public.pacing_ledger.resposta is
   'true = resposta a quem escreveu: vale para o espaçamento, não para o teto do dia (warm-up/daily_message_limit), que conta só disparos (9061).';
 
 -- ---- neutral pipeline vocabulary (migration 9080) ----
--- New pipelines start with Contato/Negócio/Ganho/Perdido, not the store vocabulary from
+-- New pipelines start with Contact/Deal/Won/Lost, not the store vocabulary from
 -- CREATE TABLE above (doc 249, answer B). Only the DEFAULT: no existing row
 -- is rewritten. Idempotent. The rationale is in the migration header.
 alter table public.crm_pipelines
   alter column vocabulary set default jsonb_build_object(
-    'lead', 'Contato', 'lead_plural', 'Contatos',
-    'deal', 'Negócio', 'deal_plural', 'Negócios',
-    'won', 'Ganho', 'lost', 'Perdido',
-    'stage', 'Etapa', 'stage_plural', 'Etapas'
+    'lead', 'Contact', 'lead_plural', 'Contacts',
+    'deal', 'Deal', 'deal_plural', 'Deals',
+    'won', 'Won', 'lost', 'Lost',
+    'stage', 'Stage', 'stage_plural', 'Stages'
   );
 
 -- ---- friction metrics indexes (migration 0133) ----

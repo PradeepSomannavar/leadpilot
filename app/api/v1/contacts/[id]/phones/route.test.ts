@@ -317,7 +317,7 @@ describe("POST /api/v1/contacts/[id]/phones", () => {
     expect(body.error.code).toBe("invalid_phone");
     // The API uses a dictionary key for the message and an example from the organization's
     // COUNTRY. Users in Portugal do not get the Brazilian "check the area code" prompt.
-    expect(body.error.message).toMatch(/^El teléfono debe estar en formato E\.164 \(\+351/);
+    expect(body.error.message).toMatch(/^Phone must be in E\.164 format \(\+351/);
     expect(body.error.message).not.toContain("DDD");
   });
 

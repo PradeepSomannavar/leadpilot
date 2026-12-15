@@ -83,7 +83,7 @@ describe("ready-made models", () => {
 
   it("in Portuguese, as before: « accompanies for 12 days »", () => {
     render(inIdioma("en", <TemplatesDialog open onOpenChange={() => {}} nomesExistentes={[]} />));
-    expect(textOfScreen(document.body)).toMatch(/acompanha por \d+ dias/);
+    expect(textOfScreen(document.body)).toMatch(/follows up for \d+ days/);
   });
 });
 

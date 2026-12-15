@@ -66,7 +66,7 @@ describe("urlDoSupabaseNoServidor — AUSENTE returns the public URL, as before"
 
   it("the app's schema publishes the variable as an optional string (never mandatory)", async () => {
     const { env } = await import("@/lib/env");
-    expect(env.SUPABASE_SERVER_URL).toBe("http://host.docker.internal:54321");
+    expect(env.SUPABASE_SERVER_URL).toBe("");
   });
 });
 

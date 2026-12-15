@@ -29,11 +29,11 @@ describe("routing results tab", () => {
     render(<RoutingResults />);
     const row = await screen.findByTestId(`roteamento-${caseRow.id}`);
     expect(row).toHaveTextContent('Jev; on-demand fallback');
-    expect(row).toHaveTextContent('History window 8');
+    expect(row).toHaveTextContent('History window: 8');
     expect(screen.getByRole('option', { name: 'Atendimento principal' })).toHaveValue(caseRow.router_id);
     expect(screen.getByRole('link', { name: 'Open conversation' })).toHaveAttribute('href', `/app/inbox?id=${caseRow.conversation_id}`);
     expect(screen.getByText(/Destination agreement/)).toHaveTextContent('No pairs');
-    expect(screen.getByText(/Reservas sob demanda não formam amostra/)).toBeVisible();
+    expect(screen.getByText(/On-demand fallbacks don't form a general comparison sample/)).toBeVisible();
   });
 
   it("sends the expected agent to the API when a run is reviewed as incorrect", async () => {

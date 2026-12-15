@@ -387,7 +387,7 @@ describe("POST /message-templates/importar", () => {
 
     expect(res.status).toBe(422);
     // The sentence carries the ceiling number: whoever has 201 replies reads the right cause.
-    expect((await res.json()).error.message).toContain(`de 1 a ${BLUEPRINT_ITEM_CAP}`);
+    expect((await res.json()).error.message).toContain(`from 1 to ${BLUEPRINT_ITEM_CAP}`);
     expect(db.inserts).toHaveLength(0);
     expect(h.rpc).not.toHaveBeenCalled();
   });

@@ -243,7 +243,7 @@ describe("#3723 · ALREADY RECORDED verdicts stop lying when read (without migra
     expect(read.checklist.falta).toEqual([]);
     expect(read.checklist.tem).toContain("tel");
     expect(buildOutreachData(DATA, read)["Audit"]).toBe(
-      "Site em ordem (verificado em 30/10/2026)",
+      "Website in good shape (checked on 30/10/2026)",
     );
   });
 

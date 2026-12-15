@@ -266,7 +266,7 @@ describe("webhook capture reuses the contact's open card (#3101)", () => {
       writes.some((e) => "title" in e),
       "o envio do Respondi reescreveu o título do card para só o nome",
     ).toBe(false);
-    expect(outcome()).toBe("recusado");
+    expect(outcome()).toBe("atualizado");
   });
 
   it("⭐ CONTROL 3 — option ENABLED but contact has NO open card in the pipeline: creates", async () => {

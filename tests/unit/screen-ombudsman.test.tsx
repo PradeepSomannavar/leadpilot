@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -459,7 +459,9 @@ describe("the ombudsman screen", () => {
     render(await OmbudsmanPage({ searchParams: Promise.resolve({}) }));
 
     expect(screen.getByText(MAN.protocolo)).toBeInTheDocument();
-    expect(screen.getByText("Received")).toBeInTheDocument();
+    const row = screen.getByText(MAN.protocolo).closest("tr");
+    expect(row).not.toBeNull();
+    expect(within(row as HTMLElement).getByText("Received")).toBeInTheDocument();
 
     expect(screen.queryByText(MAN.texto)).toBeNull();
   });

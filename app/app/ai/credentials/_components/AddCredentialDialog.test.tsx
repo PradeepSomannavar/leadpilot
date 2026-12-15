@@ -93,7 +93,7 @@ describe("AddCredentialDialog — provider guidance", () => {
     expect(api.post).not.toHaveBeenCalledWith("/api/v1/ai/credentials", expect.anything());
 
     // Explain the failure on the field the person just filled in.
-    expect(await screen.findByText(/não respondeu em \/models/)).toBeInTheDocument();
+    expect(await screen.findByText(/didn't respond at \/models/)).toBeInTheDocument();
   });
 
   it("creates the custom provider credential after the connectivity test succeeds", async () => {

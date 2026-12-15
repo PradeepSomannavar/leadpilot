@@ -108,7 +108,7 @@ describe("the inbound shift reads the ad and delivers it to the opening", () => 
         },
       } as never),
 
-    ).rejects.toThrow(/config LLM/);
+    ).rejects.toThrow(/nonexistent organization while resolving the LLM config/);
     expect(received.origemBlock).toContain(TITULO);
   });
 });

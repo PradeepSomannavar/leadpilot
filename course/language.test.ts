@@ -21,7 +21,8 @@ describe("language of real photographs", () => {
     expect(interfaceText("Take over")).toBe("Take over");
     vi.stubEnv("CURSO_IDIOMA", "es");
     expect(outputDirectory()).toMatch(/course\/saida\/es$/);
-    expect(interfaceText("Take over")).toBe("Asumir");
+    // English-only app: the `es` directory only separates captures; labels stay English.
+    expect(interfaceText("Take over")).toBe("Take over");
   });
   it("rejects languages not served by the app and commits without provenance", () => {
     vi.stubEnv("CURSO_IDIOMA", "en");
@@ -43,7 +44,7 @@ describe("language of real photographs", () => {
       exato: true,
       dentro: { testid: "conversation-header" },
     };
-    expect(localizedTarget(target)).toEqual({ ...target, nome: "Asumir" });
+    expect(localizedTarget(target)).toEqual({ ...target, nome: "Take over" });
     expect(target.nome).toBe("Take over");
     expect(targetText("Helena Prado")).toBe("Helena Prado");
     expect(targetText("^Fila", true)).toBe("^Cola");
@@ -69,7 +70,7 @@ describe("language of real photographs", () => {
     expect(localizedSelector('div:has-text("Pode sim! Preciso levar algum exame?")')).toContain(
       "¿Necesito llevar algún examen?",
     );
-    expect(localizedSelector('button:has-text("Cancelar")')).toBe('button:has-text("Cancelar")');
+    expect(localizedSelector('button:has-text("Cancelar")')).toBe('button:has-text("Cancel")');
     expect(interfaceText("/exame")).toBe("/sangre");
     expect(interfaceText("laudo")).toBe("informe");
   });
@@ -83,6 +84,6 @@ describe("language of real photographs", () => {
     };
     expect(localizedTarget(target)).toEqual({ ...target, nome: "Edit" });
     expect(localizedSelector(target.dentro.css)).toBe('li:has-text("Professional")');
-    expect(localizedTarget({ ...target, nome: "Save" })).toEqual({ ...target, nome: "Guardar" });
+    expect(localizedTarget({ ...target, nome: "Save" })).toEqual({ ...target, nome: "Save" });
   });
 });

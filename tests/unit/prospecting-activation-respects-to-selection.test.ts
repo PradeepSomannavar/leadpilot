@@ -128,7 +128,7 @@ describe("activateCampaign respects operator selection (#1896)", () => {
     await activateCampaign(pool, {} as SupabaseClient, ORG, CAMP, config);
     const reasons = updates.map((u) => u.sql + JSON.stringify(u.params));
     expect(reasons.some((m) => m.includes("No valid Brazilian phone number."))).toBe(true);
-    expect(reasons.some((m) => m.includes("Contato já existe no CRM"))).toBe(true);
+    expect(reasons.some((m) => m.includes("Contact already exists in the CRM"))).toBe(true);
     expect(reasons.some((m) => m.includes(REASON_NOT_SELECTED))).toBe(false);
   });
 

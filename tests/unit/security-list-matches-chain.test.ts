@@ -59,7 +59,7 @@ describe("the list on the screen matches the chain that runs", () => {
         ).toBeGreaterThan(30);
       } else {
         expect(c.escolha.custo, `${c.nome} é configurável e não diz o custo`).toMatch(
-          c.escolha.consultaModelo ? /Consultation/i : /não custa/i,
+          c.escolha.consultaModelo ? /model call/i : /costs nothing/i,
         );
       }
     }

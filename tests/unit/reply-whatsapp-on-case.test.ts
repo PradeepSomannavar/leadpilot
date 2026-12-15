@@ -99,7 +99,7 @@ describe("command confirmations via WhatsApp", () => {
   it("warns about invalid command format, without responding to common messages", async () => {
     const { db: client } = db();
     await consumeWithResult(client, entry("RESPONDER"));
-    expect(mocks.send).toHaveBeenCalledWith(ORG, expect.objectContaining({ id: SESSION }), { to: PHONE }, expect.stringContaining("Formato:"));
+    expect(mocks.send).toHaveBeenCalledWith(ORG, expect.objectContaining({ id: SESSION }), { to: PHONE }, expect.stringContaining("Format:"));
     vi.clearAllMocks();
     await consumeWithResult(client, entry("bom dia"));
     expect(mocks.send).not.toHaveBeenCalled();

@@ -127,7 +127,7 @@ describe("updatePipelineConfig — the field that becomes Contact and the date t
     expect(r).toEqual({
       ok: false,
       error:
-        'Las reglas "A", "B", "C" y 2 más usan en el disparador por fecha un campo que marcaste como Contacto, y el disparador solo lee campos del negocio: dejarían de dispararse. Cambia el campo de las reglas o desactívalas antes.',
+        'The rules "A", "B", "C" and 2 more use, in the date trigger, a field you marked as Contact, and the trigger only reads deal fields: they would stop firing. Change the rules\' field or turn them off first.',
     });
     expect(h.gravou).toBeNull();
   });

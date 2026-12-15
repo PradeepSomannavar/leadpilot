@@ -311,7 +311,7 @@ describe("POST /api/v1/prospecting prever_abordagem without a contact", () => {
       dados: Record<string, string>;
     };
     expect(call.instrucao).toContain("Outreach strategy defined for this lead (follow the angle):");
-    expect(call.instrucao).toContain("Scenario: Site ok");
+    expect(call.instrucao).toContain("Scenario: Site OK");
   });
 
   it("preview generates FROM SCRATCH: even with a valid saved preview, does not send the draft and saves the agent", async () => {

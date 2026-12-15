@@ -326,7 +326,7 @@ describe("GET /api/v1/ai/skills", () => {
       linhas_adicionadas: 1,
       linhas_removidas: 0,
       mudou_em: ["descricao", "matcher", "corpo"],
-      resumo: "Mudou a descrição, as palavras-chave de ativação e o procedimento (corpo)",
+      resumo: "Mudou the description, the activation keywords e the procedure (body)",
     });
   });
 

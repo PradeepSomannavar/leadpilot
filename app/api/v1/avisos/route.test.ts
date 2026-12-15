@@ -199,7 +199,7 @@ describe("POST /api/v1/avisos", () => {
 
     const body = (await response.json()) as ApiError;
     expect(response.status).toBe(400);
-    expect(body.error.message).toContain("Publica ahora");
+    expect(body.error.message).toContain("Publish it now");
   });
 
   it("rejects a user who is not an admin", async () => {

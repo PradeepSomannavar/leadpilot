@@ -324,7 +324,7 @@ describe("sending (#3009): combined goes to the queue and leaves the usual route
 
     fireEvent.click(screen.getByRole("button", { name: /^Boas vindas$/ }));
     const field = screen.getByLabelText(/Message/i);
-    expect(field).toHaveValue("Oi Ana, tudo bem?");
+    expect(field).toHaveValue("Hi Ana, how are you?");
     expect(screen.queryByRole("dialog")).toBeNull();
 
 
@@ -332,7 +332,7 @@ describe("sending (#3009): combined goes to the queue and leaves the usual route
     const buttonOfAudio = screen.getByRole("button", { name: /áudio preço/i });
     expect(buttonOfAudio).toBeDisabled();
     fireEvent.click(buttonOfAudio);
-    expect(field).toHaveValue("Oi Ana, tudo bem?");
+    expect(field).toHaveValue("Hi Ana, how are you?");
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.change(field, { target: { value: "" } });
     expect(buttonOfAudio).toBeEnabled();

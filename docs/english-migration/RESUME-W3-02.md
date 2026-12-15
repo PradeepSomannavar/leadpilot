@@ -1,5 +1,49 @@
 # W3-02 checkpoint - all 51 moves accepted, final verification pending
 
+## Latest decisions and checkpoint after CI `49484607580`
+
+- User decisions (2026-12-15): the course follows the English-only app;
+  the database default vocabulary is translated now; the interface guard
+  follows the migration glossary (`funil` → `pipeline`).
+- `course/language.test.ts`: the four `es` expectations that CI measured
+  red now assert the English-only contract (`Take over`, `Cancel`, `Save`).
+  The Spanish demo catalogs stay for Portuguese conversation excerpts; the
+  `es` output directory still separates captures. Local Windows still fails
+  three path/catalog assertions because `course/language.ts` derives its
+  root from `new URL(import.meta.url).pathname`; CI Linux is authoritative
+  and the 15-second test budget is unchanged.
+- `supabase/migrations/20261101120000_9080_vocabulario_neutro_do_funil.sql`
+  and the last baseline appendix now default to
+  `Contact/Contacts/Deal/Deals/Won/Lost/Stage/Stages`. No `UPDATE` was
+  added: existing rows keep their names. `tests/unit/vocabulary-pipeline-neutral.test.ts`
+  expects the translated default, and `resolveVocabulary(null)` already
+  matches it.
+- `tests/unit/pipeline-vocabulary.test.ts` now bans only `kanban`; the
+  navigation label/description distinctness checks remain. `Pipelines` and
+  `Pipeline stages` are the glossary-prescribed labels. The five screen
+  hits were comment/separator false positives, so no UI text changed.
+- `lib/ai/decision/tasks.test.ts` accepts both the urgency `alert`/`Center`
+  wording and the human/stop `notice`/`Notification center` wording; the
+  rest of the urgency matrix is unchanged.
+- Batch `reconcile-unit-36` left only the pipeline-vocabulary assertion red
+  before the guard decision; the urgency and neutral-vocabulary files passed.
+- Batch `reconcile-unit-37` (33 files) finished with four failures, all in
+  two LGPD PDF tests on Windows: pdfjs requires a trailing `/` in
+  `standardFontDataUrl`, while the helpers appended `path.sep` (`\`). The
+  helpers now append `/` (identical on Linux). `reconcile-unit-39` then
+  exposed one still-Portuguese assertion (Art. 15(3) and the email line);
+  it now asserts the English renderer text. `reconcile-unit-40` passed both
+  files. No assertion was relaxed.
+- `tools/recompute-remaining.cjs` now reports 94 CI-failed files, 104 touched
+  and **0 remaining untouched**. Touched is not green: each batch's own JSON
+  is the evidence.
+- Pending commits from the previous session: `77afc95927` (panels 22–25),
+  `f967e6eb1f` (lint into part 15) and `96479d7f5d` (batches 26–31). The
+  decision fixes and batch 32–37 edits are the current working tree.
+- Next: inspect batch 37, fix only real regressions, rerun affected files,
+  run scoped lint plus the isolated 8 GB typecheck, commit/push, then run
+  the 15-part CI. W3-02 remains unaccepted until `verify` is green.
+
 ## Test reconciliation checkpoint (in progress)
 
 - The first 12-shard product run (`49484607580`) completed all product

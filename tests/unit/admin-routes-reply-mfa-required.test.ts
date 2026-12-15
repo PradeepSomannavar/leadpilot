@@ -118,7 +118,10 @@ describe("the other sides", () => {
 
 describe("fence: the guard's catch does not swallow the named refusal", () => {
   const GUARDS = new Set(["requirePlatformAdmin", "requirePlatformAdminWrite"]);
-  const TRADUTORES = new Set(["platformAdminWriteFailure", "EscritaDePlatformAdminNegada"]);
+  const TRADUTORES = new Set([
+    "platformAdminWriteFailure",
+    "PlatformAdminWriteDenied",
+  ]);
 
   function contem(inValue: ts.Node, names: Set<string>, onlyCall: boolean): boolean {
     let found = false;
@@ -132,7 +135,9 @@ describe("fence: the guard's catch does not swallow the named refusal", () => {
     return found;
   }
 
-  const routes = sourceFiles(["app/api"]).filter((f) => f.endsWith("/route.ts"));
+  const routes = sourceFiles(["app/api"])
+    .map((f) => f.replaceAll("\\", "/"))
+    .filter((f) => f.endsWith("/route.ts"));
   const stored: { arquivo: string; traduz: boolean }[] = [];
   for (const file of routes) {
     const sf = ts.createSourceFile(file, readFileSync(file, "utf-8"), ts.ScriptTarget.Latest, true);

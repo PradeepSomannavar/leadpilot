@@ -26,7 +26,7 @@ describe("validarModelo", () => {
 
   it("rejection id repetido and id fora of the formato", () => {
     const errors = validateTemplate(template({ sections: [section("a"), section("a"), section("Com Espaço")], sectionOrder: ["a", "a", "Com Espaço"] }));
-    expect(errors.some((e) => e.mensagem.includes("repetido"))).toBe(true);
+    expect(errors.some((e) => e.mensagem.includes("Repeated"))).toBe(true);
     expect(errors.some((e) => e.campo === "sections.2.id")).toBe(true);
   });
 

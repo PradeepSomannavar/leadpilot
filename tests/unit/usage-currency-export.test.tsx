@@ -29,7 +29,7 @@ it("informa chamadas sem preço e exporta o custo em dólar", async () => {
       agent_name: null,
     };
     render(<UsageTable tenants={[row]} range="30d" />);
-    expect(screen.getByText("2 chamadas sem preço")).toBeInTheDocument();
+    expect(screen.getByText("2 unpriced calls")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /CSV/i }));
     expect(exported.split("\n")[0]).toContain("custo_usd,chamadas_sem_preco");
     expect(exported.split("\n")[1]).toContain("1.23,2");

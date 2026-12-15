@@ -57,7 +57,7 @@ describe("the erasure notice (art. 12(3) GDPR)", () => {
     expect(sent[0]!.subject).toContain("Your personal data request was fulfilled #");
 
 
-    expect(sent[0]!.html).toContain("Direito exercido: RGPD art. 15.º");
+    expect(sent[0]!.html).toContain("Right exercised: RGPD art. 15.º");
     expect(sent[0]!.tags).toContainEqual({ name: "kind", value: "lgpd_art12_apagamento" });
     expect(sent[0]!.tags).toContainEqual({ name: "request_short", value: "0657bbbb" });
   });

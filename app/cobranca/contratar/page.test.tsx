@@ -40,7 +40,7 @@ describe("first payment experience", () => {
   it("confirmation reaches annual-plan payment without a suspended account or writes on GET", async () => {
     await montar();
     expect(screen.getByRole("heading", { name: "Continue your subscription" })).toBeVisible();
-    expect(screen.getByText(/11\.520,00.*pagamento anual de uma vez/)).toBeVisible();
+    expect(screen.getByText(/11\.520,00.*annual payment upfront/)).toBeVisible();
     expect(screen.queryByText("Account suspended")).not.toBeInTheDocument();
     expect(h.continuation).toHaveBeenCalledWith(expect.objectContaining({ temIntencao: true, automatico: true, provedor: "asaas" }));
     expect(h.mfa).toHaveBeenCalledTimes(1);

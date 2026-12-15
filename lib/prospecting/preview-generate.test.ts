@@ -170,11 +170,11 @@ describe("Generate candidate preview", () => {
     };
     const first = await callLocal("first_message");
     expect(first.dados["Audit"]).toBeTruthy();
-    expect(first.dados["Detalhe"]).toBe("Página de erro");
+    expect(first.dados["Details"]).toBe("Página de erro");
     expect(first.instrucao).toContain("Outreach strategy");
     const second = await callLocal("second_message");
     expect(second.dados).not.toHaveProperty("Audit");
-    expect(second.dados).not.toHaveProperty("Detalhe");
+    expect(second.dados).not.toHaveProperty("Details");
     expect(second.instrucao).not.toContain("Outreach strategy");
   });
 

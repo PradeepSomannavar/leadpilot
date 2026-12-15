@@ -27,7 +27,9 @@ function checklistRead(checklist: SiteAudit | undefined, summary: string | null)
   };
   if (checklist?.inconclusivo) read.inconclusivo = true;
   if (read.tem.includes("whatsapp") && !read.tem.includes("tel")) read.tem.push("tel");
-  if (summary && /^Título:\s*\S/m.test(summary) && !read.tem.includes("titulo")) read.tem.push("titulo");
+  if (summary && /^(?:Título|Title):\s*\S/m.test(summary) && !read.tem.includes("titulo")) {
+    read.tem.push("titulo");
+  }
   const hasLocal = new Set<string>(read.tem);
   read.falta = read.falta.filter((item: AuditItem) => !hasLocal.has(item));
   return read;

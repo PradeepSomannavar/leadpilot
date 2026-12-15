@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { createRequire } from "node:module";
-import { dirname, join, sep } from "node:path";
+import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { renderLgpdPdf } from "@/lib/lgpd/pdf-renderer";
@@ -93,7 +93,7 @@ async function rendered(data: ExportPayload) {
     join(
       dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json")),
       "standard_fonts",
-    ) + sep;
+    ) + "/";
   const task = getDocument({ data: new Uint8Array(bytes), standardFontDataUrl: fonts });
   const document = await task.promise;
   try {
@@ -154,14 +154,14 @@ it("the PDF lists the answers by the question label, and the CPF only in the doc
   };
   const pdf = await rendered(data);
   for (const value of [
-    "Respostas e campos personalizados",
+    "Answers and custom fields",
     "Qual modelo te interessa?",
     "XRE 300",
 
     "Cidade natal",
     "Uberaba",
-    "Informado na conversa",
+    "Provided in the conversation",
   ])
     expect(pdf.text).toContain(value);
-  for (const value of ["modelo_interesse", "cidade_natal", "52998224725", "Seu CPF"]) expect(pdf.text).not.toContain(value);
+  for (const value of ["modelo_interesse", "cidade_natal", "52998224725", "Your CPF"]) expect(pdf.text).not.toContain(value);
 });

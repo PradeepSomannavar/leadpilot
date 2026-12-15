@@ -202,7 +202,7 @@ describe("POST /api/v1/conversations/[id]/pagamentos", () => {
     expect(await readMessage(await requestPayment({ provedor: "infinitepay", valor_cents: 15000, moeda: "USD" }))).toBe("Invalid request.");
 
     h.resultado = { ok: false, code: "internal_error", message: "Couldn't record the payment.", status: 500 };
-    expect(await readMessage(await requestPayment())).toBe("No fue posible registrar el pago.");
+    expect(await readMessage(await requestPayment())).toBe("Couldn't record the payment.");
   });
 
   it("passes through a 404 when recording rejects a conversation from another organization", async () => {

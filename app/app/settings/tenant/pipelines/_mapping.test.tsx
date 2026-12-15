@@ -135,7 +135,7 @@ describe("motivoDaListaVazia — an empty list always explains why", () => {
     // A assimetria que já estava resolvida para won/lost: "já estão em uso" é
     // afirmação, e aqui não há nenhuma etapa comum para estar em uso.
     const t = emptyListReason("qualifying", [ETAPAS[2]!, ETAPAS[3]!]);
-    expect(t).not.toContain("já estão sendo usadas");
+    expect(t).not.toContain("already being used");
     expect(t).toContain("This pipeline only has closing and lost stages, so there's no regular stage to receive the card at this step.");
   });
 
@@ -148,7 +148,7 @@ describe("motivoDaListaVazia — an empty list always explains why", () => {
       ["won", ETAPAS],
     ];
     for (const [passo, etapas] of casos) {
-      const ehOcupacao = emptyListReason(passo, etapas).includes("já estão sendo usadas");
+      const ehOcupacao = emptyListReason(passo, etapas).includes("already being used");
       expect(needsStageConfiguration(passo, etapas)).toBe(!ehOcupacao);
     }
   });

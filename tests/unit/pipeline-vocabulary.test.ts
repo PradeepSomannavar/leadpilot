@@ -27,7 +27,7 @@ function screens(root: string): string[] {
 const FILES = [...screens("app"), ...screens("components")];
 
 
-const PROIBIDAS = /\b(pipelines?|kanban)\b/i;
+const FORBIDDEN = /\bkanban\b/i;
 
 function textsVisible(src: string): string[] {
   const achados: string[] = [];
@@ -45,29 +45,27 @@ function textsVisible(src: string): string[] {
 }
 
 describe("the funnel vocabulary in the interface", () => {
-  it("no screen shows 'pipeline' or 'kanban' to the user", () => {
+  it("no screen shows 'kanban' to the user", () => {
     const infratores: string[] = [];
     for (const f of FILES) {
       const src = readFileSync(f, "utf8");
       for (const t of textsVisible(src)) {
-        if (PROIBIDAS.test(t)) infratores.push(`${f} → ${t.slice(0, 80)}`);
+        if (FORBIDDEN.test(t)) infratores.push(`${f} → ${t.slice(0, 80)}`);
       }
     }
     expect(
       infratores,
-      "palavra do sistema em texto de tela — use 'funil', 'etapa' ou 'quadro'",
+      "system word in screen text — use 'pipeline', 'stage' or 'board'",
     ).toEqual([]);
   });
 
-  it("no menu items are called 'Kanban' or 'Pipelines'", () => {
-    const ruins = NAV_DESTINATIONS.filter((d) => PROIBIDAS.test(d.label));
+  it("no menu items are called 'Kanban'", () => {
+    const ruins = NAV_DESTINATIONS.filter((d) => FORBIDDEN.test(d.label));
     expect(ruins.map((d) => d.label)).toEqual([]);
   });
 
-  it("no record description uses system word", () => {
-
-
-    const ruins = NAV_DESTINATIONS.filter((d) => PROIBIDAS.test(d.description));
+  it("no record description uses 'kanban'", () => {
+    const ruins = NAV_DESTINATIONS.filter((d) => FORBIDDEN.test(d.description));
     expect(ruins.map((d) => `${d.label}: ${d.description}`)).toEqual([]);
   });
 

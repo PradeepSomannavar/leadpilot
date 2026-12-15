@@ -16,7 +16,7 @@ const NEUTRAL = {
   won: "Won",
   lost: "Lost",
   stage: "Stage",
-  stage_plural: "Etapas",
+  stage_plural: "Stages",
 };
 
 

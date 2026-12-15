@@ -408,3 +408,40 @@ control counts the actual accented fixture word `Ação` and retains the
 The pipeline vocabulary guard is separate from these repairs. It forbids
 labels the English migration glossary explicitly prescribes. Its two
 registry failures need a vocabulary decision before changing the guard.
+
+## Decisions closing the last three CI-failed files
+
+CI `49484607580` left 191 failures in 95 files. Focused reconciliation
+batches repaired 94 of them; recomputing against the touched set leaves
+zero untouched files. The final three needed explicit contracts.
+
+- **Course Spanish capture.** The app is English-only, so the course's
+  Portuguese→Spanish screen catalog no longer applies to interface text.
+  The four CI failures now assert English (`Take over`, `Cancel`, `Save`),
+  while `spanish-demo.json` stays for Portuguese conversation excerpts and
+  `CURSO_IDIOMA=es` still writes to `course/saida/es`. On Windows, three
+  additional assertions fail because the course resolves its catalog root
+  through `new URL(import.meta.url).pathname`; those are platform-only and
+  Linux CI is authoritative. No timeout changed.
+- **Default pipeline vocabulary.** Migration 9080 and the final baseline
+  appendix now write `Contact/Contacts/Deal/Deals/Won/Lost/Stage/Stages`.
+  The migration still changes only the column DEFAULT, with no `UPDATE`.
+  `tests/unit/vocabulary-pipeline-neutral.test.ts` expects the translated
+  values and keeps the positive control on the original store default.
+- **Interface vocabulary guard.** `tests/unit/pipeline-vocabulary.test.ts`
+  now forbids only `kanban`. `pipeline`/`pipelines` are the glossary's
+  translation of `funil`, and the navigation already exposes `Pipelines`
+  and `Pipeline stages`. The five remaining scanner hits were comments or
+  separators, not visible text; no screen copy was reverted. The label and
+  description distinctness checks stay.
+
+`reconcile-unit-36` measured only the guard failure before the decision;
+`reconcile-unit-38` re-ran the three files after the changes and still
+exits 1 locally only on the Windows course-path assertions described above.
+`reconcile-unit-37` passed 29 of 33 files; its four failures were both
+LGPD PDF helpers appending `path.sep` (`\`) to pdfjs' `standardFontDataUrl`,
+which requires a trailing `/`. The helpers now append `/`, which is the
+same byte on Linux and a valid mixed separator for Node's `fs.readFile`
+on Windows. `reconcile-unit-39` then found one assertion still expecting
+the Portuguese Art. 15(3) sentence and email line; it now asserts the
+English renderer text, and `reconcile-unit-40` passed both files.

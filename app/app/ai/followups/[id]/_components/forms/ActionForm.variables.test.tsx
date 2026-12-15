@@ -131,7 +131,7 @@ describe("template step with variables", () => {
       .getAllByRole("option")
       .map((o) => o.textContent ?? "");
 
-    expect(options).toContain("Modelo (modelo_cafeteira)");
+    expect(options).toContain("Model (modelo_cafeteira)");
     expect(options.some((o) => o.includes("cidade"))).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { createRequire } from "node:module";
-import { dirname, join, sep } from "node:path";
+import { dirname, join } from "node:path";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -372,7 +372,7 @@ function payloadOfPortugal(): ExportPayload {
 
 async function textDoPdf(bytes: Buffer): Promise<string> {
   const sources =
-    join(dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json")), "standard_fonts") + sep;
+    join(dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json")), "standard_fonts") + "/";
   const doc = await getDocument({ data: new Uint8Array(bytes), standardFontDataUrl: sources }).promise;
   const pages: string[] = [];
   for (let n = 1; n <= doc.numPages; n++) {
@@ -475,15 +475,15 @@ describe("the holder package takes the data.json that the PDF summarizes (#2341)
     const text = await textDoPdf(pdfBytes);
     expect(
       text,
-      "o relatório deixou de citar a cópia do art. 15.º, n.º 3 — ou o texto mudou de país",
-    ).toContain("no ficheiro data.json que acompanha este relatório");
+      "the report no longer cites the Art. 15(3) copy — or the text changed country",
+    ).toContain("in the data.json file that accompanies this report");
 
     const [email] = sent;
-    expect(email!.text, "o PDF promete a cópia e o e-mail não leva a ligação").toContain(
+    expect(email!.text, "the PDF promises the copy and the email does not carry the link").toContain(
       `https://storage.test/${BUCKET}/${ORG}/${ORDER}/data.json?token=1`,
     );
 
-    expect(email!.text).toContain("A cópia dos seus dados pessoais (data.json) está em:");
+    expect(email!.text).toContain("The copy of your personal data (data.json) is at:");
     expect(email!.text).not.toContain("LGPD");
   });
 
@@ -508,6 +508,6 @@ describe("the holder package takes the data.json that the PDF summarizes (#2341)
 
     const pdfBytes = database.efeitos.subidas.find((s) => s.path.endsWith("/report.pdf"))!.bytes;
     const text = await textDoPdf(pdfBytes);
-    expect(text).toContain("Nenhum consentimento registrado");
+    expect(text).toContain("No consent recorded");
   });
 });

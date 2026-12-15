@@ -59,7 +59,7 @@ describe("number's groups", () => {
     expect(res.status).toBe(502);
     const body = (await res.json()) as { error: { code: string; message: string } };
     expect(body.error.code).toBe("channel_unavailable");
-    expect(body.error.message).toMatch(/did not respond/);
+    expect(body.error.message).toMatch(/didn't respond/);
   });
   it("invalid body returns 400", async () => {
     authorized();

@@ -19,13 +19,13 @@ describe("the spoken response block", () => {
 
   it("asks what makes a voice note good to listen to — short, an idea, without a list or acronym", () => {
     const b = VOICE_REPLY_BLOCK;
-    expect(b).toContain("NOTA DE VOZ");
-    expect(b).toContain("20 segundos");
-    expect(b).toMatch(/uma ideia por vez/i);
-    expect(b).toMatch(/sem listas/i);
-    expect(b).toMatch(/siglas/i);
+    expect(b).toContain("VOICE NOTE");
+    expect(b).toContain("20 seconds");
+    expect(b).toMatch(/one idea at a time/i);
+    expect(b).toMatch(/no lists/i);
+    expect(b).toMatch(/acronyms/i);
 
-    expect(b).toContain("no idioma da conversa");
+    expect(b).toContain("in the conversation's language");
   });
 });
 

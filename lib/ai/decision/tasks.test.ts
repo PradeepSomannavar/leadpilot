@@ -87,8 +87,8 @@ describe("TAREFAS_DO_JEV", () => {
       expect(t.primitiva, t.id).toBe("noul");
       expect(t.alcance, t.id).toBe("mensagem");
       for (const phrase of [t.aoDecidir, t.aoConfirmarDecidir]) {
-        expect(phrase, t.id).toContain("abre um aviso na Central");
-        expect(phrase, t.id).toMatch(/nunca (passa a conversa|bloqueia)/);
+        expect(phrase, t.id).toMatch(/opens? an? (?:notice|alert) in the (?:Notification center|Center)/);
+        expect(phrase, t.id).toMatch(/never (hands off|blocks)/);
       }
     }
 

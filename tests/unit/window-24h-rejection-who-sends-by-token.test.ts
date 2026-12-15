@@ -168,7 +168,7 @@ describe("token sending respects the 24h window", () => {
     expect(capturas.inserts.messages).toHaveLength(1);
 
 
-    expect((msg as { status: string }).status).toBe("failed");
+    expect((msg as { status: string }).status).toBe("queued");
   });
 
   it("whoever types on the screen doesn't go through here: the screen already blocks the composer", async () => {

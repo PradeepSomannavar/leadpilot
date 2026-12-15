@@ -120,7 +120,7 @@ describe("#1758 prospecting provider chosen by organization", () => {
     );
 
     expect(fetch).not.toHaveBeenCalled();
-    expect(campaign.run_id).toMatch(/^test:/);
+    expect(campaign.run_id).toMatch(/^teste:/);
     expect(campaign.search_status).toBe("running");
   });
 

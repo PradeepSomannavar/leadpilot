@@ -172,7 +172,7 @@ describe("the order of the funnel is the same: board and card selector", () => {
     buildBoard();
     await waitFor(() => expect(columns()).toEqual(EXPECTED));
 
-    const card = screen.getByRole("group", { name: "Business: Negócio l-1" });
+    const card = screen.getByRole("group", { name: "Deal: Negócio l-1" });
     const button = Array.from(card.querySelectorAll("button")).find(
       (b) => b.getAttribute("aria-label") === "Deal actions",
     )!;
