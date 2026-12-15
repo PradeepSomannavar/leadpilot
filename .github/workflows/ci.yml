@@ -201,8 +201,8 @@ jobs:
       fail-fast: false
       matrix:
         # The six product shards hit the 15-minute ceiling in LeadPilot run 49478738417.
-        # Split the same product project into twelve shards; keep both shell panels.
-        parte: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+        # Split the same product project into twelve shards; keep both shell panels and lint.
+        parte: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     steps:
       - uses: actions/checkout@v7
 
@@ -307,9 +307,10 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=8192
         run: pnpm typecheck
 
-      # Na parte 2, não na 1: o porquê e a conta estão no cabeçalho do job.
+      # Part 2 finished in 13 minutes with lint in run 49484607580. Run lint in
+      # its own part of the same required matrix to keep the 12-minute budget.
       - name: Lint
-        if: matrix.parte == 2
+        if: matrix.parte == 15
         run: pnpm lint
 
       # Invariante 1 de docs/doctrine/channel-restriction.md: nenhuma feature
@@ -393,11 +394,11 @@ jobs:
 
       # `--project produto` é o `pnpm test:unit` MENOS as cercas, que já
       # rodaram acima; `--shard` divide os arquivos entre as partes 1 a 12. Juntos
-      # são a suíte inteira, uma vez só. As partes 13 e 14 não rodam unit: são
-      # cercas e kit bash (cabeçalho do job). Localmente o comando continua sendo
+      # são a suíte inteira, uma vez só. As partes 13 a 15 rodam as cercas,
+      # o kit bash e o lint. Localmente o comando continua sendo
       # `pnpm test:unit`, sem recorte.
       - name: Unit tests (parte ${{ matrix.parte }}/12)
-        if: matrix.parte != 13 && matrix.parte != 14
+        if: matrix.parte != 13 && matrix.parte != 14 && matrix.parte != 15
         run: pnpm test:unit --project produto --shard=${{ matrix.parte }}/12
 
       # O MAPA DA SKILL COBRE O MENU? — aviso, nunca reprova.
