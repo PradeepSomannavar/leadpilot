@@ -100,7 +100,7 @@ function run(message: string) {
 }
 
 const handoffSales = () =>
-  mocks.passagem.mock.calls.filter((c) => String((c[2] as { inboxTitle?: string })?.inboxTitle ?? '').startsWith('Valores e negociação'));
+  mocks.passagem.mock.calls.filter((c) => (c[2] as { reason?: string })?.reason === 'restricao_comercial');
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -153,6 +153,7 @@ describe('commercial restriction gives way to opt-out and human request', () => 
     expect(mocks.avisoLendo).toHaveBeenCalledOnce();
     expect(mocks.avisoLendo.mock.calls[0]?.[2]).toMatchObject({ motivo: 'outro' });
     expect(handoffSales()).toHaveLength(1);
+    expect(handoffSales()[0]?.[2]).toMatchObject({ inboxTitle: 'Amounts and negotiation — human support needed' });
     expect(mocks.router, 'a passagem comercial vem antes do roteador').not.toHaveBeenCalled();
   });
 });

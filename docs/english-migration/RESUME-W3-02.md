@@ -2,6 +2,14 @@
 
 ## Test reconciliation checkpoint (in progress)
 
+- The first 12-shard product run (`49484607580`) completed all product
+  collections: 36,434 passed, 191 failed in 95 files. Part 2 exceeded
+  the budget by one minute; the separate lint part addresses that
+  measured overhead. The image aggregate passed on both architectures.
+- The current batches (19–25 and media-wait) passed 404 focused tests;
+  five historical Brazil byte comparisons remain red. Preserve the
+  full product inventory and use it for the next batch rather than
+  replaying moves or rerunning the full suites locally.
 - `6507570bbf` is pushed: CI-only twelve-shard split and English image
   probe marker; 41 focused guard tests passed. CI `49484607580` and image
   run `49484607599` measure this layout. Preserve their final evidence

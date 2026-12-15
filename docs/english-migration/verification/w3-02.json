@@ -1358,7 +1358,11 @@
     "scope": "Twelve product shards instead of six; same project, aggregate and shell coverage. Budget remains 12 minutes; ceiling remains 15 minutes. The image probe requires the actual English marker and retains the other boot checks",
     "localVerification": "41 focused workflow guard tests, scoped ESLint, diff check and standard 8 GB typecheck pass",
     "ciRun": 49484607580,
-    "imageRun": 49484607599
+    "imageRun": 49484607599,
+    "imageResult": "imagens-ok passed, including app and background image jobs on amd64 and arm64",
+    "shardInventory": "Vitest sequencer assigned 3345 product files across twelve shards; zero duplicates, missing or extra files",
+    "ciProductResult": "All 12 product shards finished, with 36434 tests passed, 191 failed across 95 files, one expected failure and one skip. Part 2 took 13 minutes and failed the 12-minute budget; verify remains red",
+    "ciProductEvidence": "Retained per-shard summaries and GitHub logs under linux-twelve-shards-*"
   },
   "readiness": "All 51 move chunks complete. W3-02 acceptance is pending full product and image verification; W3-03 and release validation have not started."
 }

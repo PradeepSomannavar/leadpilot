@@ -104,7 +104,7 @@ describe("PainelDeFontes", () => {
     montar();
     const salvar = screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
     expect(salvar.disabled).toBe(true);
-    await userEvent.click(screen.getByRole("checkbox", { name: "Liberar public.pedidos" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Release public.pedidos" }));
     expect(salvar.disabled).toBe(false);
     await userEvent.click(salvar);
     expect(salvarMock).toHaveBeenCalledWith("conn-1", {
@@ -116,7 +116,7 @@ describe("PainelDeFontes", () => {
   it("4. the customer's column stays selected and locked", async () => {
     preparar({ fontes: [] });
     montar({ colunaDoCliente: "telefone" });
-    await userEvent.click(screen.getByRole("checkbox", { name: "Liberar public.pedidos" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Release public.pedidos" }));
     await userEvent.click(screen.getByRole("button", { name: "Details" }));
     const coluna = screen.getByRole("checkbox", { name: "telefone" }) as HTMLInputElement;
     expect(coluna.checked).toBe(true);
@@ -150,17 +150,17 @@ describe("PainelDeFontes", () => {
     preparar({ modo: "all" });
     montar();
     expect(screen.getByText(/The assistant sees all the tables the database user sees/)).toBeTruthy();
-    expect(screen.queryByRole("checkbox", { name: "Liberar public.pedidos" })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "Release public.pedidos" })).toBeNull();
   });
 
   it("8. without changes, Salvar stays disabled, and Descartar restores the saved state", async () => {
     preparar({ fontes: [] });
     montar();
-    await userEvent.click(screen.getByRole("checkbox", { name: "Liberar public.pedidos" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Release public.pedidos" }));
     expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(false);
     await userEvent.click(screen.getByRole("button", { name: "Discard changes" }));
     expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole("checkbox", { name: "Liberar public.pedidos" }) as HTMLInputElement).checked).toBe(false);
+    expect((screen.getByRole("checkbox", { name: "Release public.pedidos" }) as HTMLInputElement).checked).toBe(false);
   });
 
   it("9. catalog unavailable: message + Tentar de novo, and the saved list stays visible", async () => {
@@ -175,7 +175,7 @@ describe("PainelDeFontes", () => {
   it("10. a table without the customer's column shows a warning, not a blocker", async () => {
     preparar({ fontes: [] });
     montar({ colunaDoCliente: "telefone" });
-    await userEvent.click(screen.getByRole("checkbox", { name: "Liberar public.wp_users" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Release public.wp_users" }));
     await userEvent.click(screen.getByRole("button", { name: "Details" }));
     expect(screen.getByText(/This table doesn't have the column that identifies the customer:/)).toBeTruthy();
     expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(false);

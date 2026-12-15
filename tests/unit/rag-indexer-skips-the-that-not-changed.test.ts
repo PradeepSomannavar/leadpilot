@@ -130,7 +130,7 @@ describe("rag-indexer — incremental skip per content hash", () => {
 
   it("control: the recorded hash is that of the content — not a constant value", async () => {
     const hash = await indexOneTime();
-    expect(hash).toBe(computeContentHash("Pergunta: Qual o prazo?\nResposta: Cinco dias úteis."));
+    expect(hash).toBe(computeContentHash("Question: Qual o prazo?\nAnswer: Cinco dias úteis."));
   });
 
   it("content changed: reindex", async () => {

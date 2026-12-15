@@ -169,7 +169,7 @@ describe("the file", () => {
     deps.pool.mockReturnValue({ query: fake.query });
     const response = await GET(request(), contexto());
     expect(response.status).toBe(422);
-    await expect(response.text()).resolves.toContain("não há lista para baixar");
+    await expect(response.text()).resolves.toContain("there's no list to download");
     expect(deps.audit).not.toHaveBeenCalled();
   });
 
@@ -253,8 +253,8 @@ describe("the complete list for a completed campaign", () => {
     const [header, ...rows] = csv.trim().split("\r\n");
     expect(header).toBe("empresa;telefone;site;segmento;endereco;email;redes;situacao");
     expect(rows).toHaveLength(2);
-    expect(rows[0]).toMatch(/^Sem Resposta;\+5511911110001;.*;abordada$/);
-    expect(rows[1]).toMatch(/^Respondeu Sim;\+5511911110002;.*;respondeu$/);
+    expect(rows[0]).toMatch(/^Sem Resposta;\+5511911110001;.*;contacted$/);
+    expect(rows[1]).toMatch(/^Respondeu Sim;\+5511911110002;.*;replied$/);
     for (const blocked of ["Pediu Parar", "Contato Pessoal", "Recusou Marketing", "Anonymized"])
       expect(csv).not.toContain(blocked);
   });
@@ -303,16 +303,17 @@ describe("the complete list for a completed campaign", () => {
     });
     deps.pool.mockReturnValue({ query: fake.query });
     const csv = await (await GET(request(CAMPAIGN, "?quem=todas"), contexto())).text();
-    expect(csv).toContain(";envio não confirmado\r\n");
-    expect(csv).not.toContain(";abordada\r\n");
+    expect(csv).toContain(";send not confirmed\r\n");
+    expect(csv).not.toContain(";contacted\r\n");
   });
 
-  it("status is rendered in the organization's language", async () => {
+  it("an unsupported organization locale falls back to English status labels", async () => {
     fake = database({ campanha: { id: CAMPAIGN, name: "Clínicas" }, candidatos: COMPLETED, contatos: CONTACTS, locale: "es" });
     deps.pool.mockReturnValue({ query: fake.query });
     const csv = await (await GET(request(CAMPAIGN, "?quem=todas"), contexto())).text();
-    expect(csv).toContain(";contactada\r\n");
-    expect(csv).toContain(";respondió\r\n");
+    expect(fake.consultas).toContainEqual({ sql: "select locale from organizations where id=$1", params: [ORG] });
+    expect(csv).toContain(";contacted\r\n");
+    expect(csv).toContain(";replied\r\n");
   });
 
   it("the audit records which list was exported and how many rows were excluded", async () => {

@@ -212,10 +212,10 @@ describe("POST /pipelines/importar", () => {
     ]);
     expect(stages.map((stage) => stage.position)).toEqual([1000, 2000, 3000, 4000]);
     expect(stages.map((stage) => stage.slug)).toEqual([
-      "novo",
-      "em-andamento",
-      "ganho",
-      "perdido",
+      "new",
+      "in-progress",
+      "won",
+      "lost",
     ]);
     expect(stages.map((stage) => stage.color)).toEqual(["#22c55e", null, "#16a34a", null]);
     expect(stages.map((stage) => [stage.is_won, stage.is_lost])).toEqual([
@@ -340,7 +340,7 @@ describe("POST /pipelines/importar", () => {
 
     expect(res.status).toBe(422);
     const body = await res.json();
-    expect(body.error.message).toContain(`de 1 a ${BLUEPRINT_ITEM_CAP}`);
+    expect(body.error.message).toContain(`from 1 to ${BLUEPRINT_ITEM_CAP}`);
     expect(db.insertsDeFunil).toHaveLength(0);
   });
 

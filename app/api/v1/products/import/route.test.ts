@@ -255,7 +255,7 @@ describe("POST /api/v1/products/import — product codes are case-insensitive", 
       {
         linha: 2,
         motivo:
-          '"ip15": este código já está no catálogo escrito "IP15". Maiúsculas e minúsculas não mudam o código — escreva igual ao do catálogo para atualizar o produto.',
+          `"ip15": this code is already in the catalog, written "IP15". Upper and lower case don't change the code — write it the same way as in the catalog to update the product.`,
       },
     ]);
   });
@@ -453,7 +453,7 @@ describe("POST /api/v1/products/import — photo by URL", () => {
     expect(res.status).toBe(200);
     expect(body.data).toMatchObject({ criados: 1, atualizados: 0 });
     expect(body.data.erros).toEqual([
-      { linha: 2, motivo: `não consegui baixar a foto (HTTP 404): ${PHOTO_URL}` },
+      { linha: 2, motivo: `I couldn't download the photo (HTTP 404): ${PHOTO_URL}` },
     ]);
     // The rejected row never reaches the database, and nothing remains in the bucket.
     expect(upserts.flat().map((l) => l.codigo)).toEqual(["PERF"]);

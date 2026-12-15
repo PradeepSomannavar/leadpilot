@@ -68,13 +68,13 @@ beforeEach(() => {
 });
 
 describe("the screen's promise points to the right place", () => {
-  it("in Portuguese: the catalog goes to Agente de IA › Conhecimento, not CRM › Produtos", async () => {
+  it("for legacy pt-BR, the English catalog notice points to AI Agent › Knowledge", async () => {
     loadAuthUserMock.mockResolvedValue(userFixture("pt-BR"));
 
     const html = renderToStaticMarkup(await NuvemshopIntegrationPage());
 
     // The actual destination, with the source NAME users will find on the library screen.
-    expect(html).toContain("Agente de IA › Conhecimento");
+    expect(html).toContain("AI Agent › Knowledge");
     expect(html).toContain("Product catalog");
     // The link to where the text directs users.
     expect(html).toContain('href="/app/ai/knowledge/sources"');
@@ -82,12 +82,12 @@ describe("the screen's promise points to the right place", () => {
     expect(html).not.toContain("Sincroniza pedidos, produtos e clientes");
   });
 
-  it("in Spanish: the same promise, translated", async () => {
+  it("for legacy es, the catalog notice gives the same destination in English", async () => {
     loadAuthUserMock.mockResolvedValue(userFixture("es"));
 
     const html = renderToStaticMarkup(await NuvemshopIntegrationPage());
 
-    expect(html).toContain("Conocimiento");
+    expect(html).toContain("AI Agent › Knowledge");
     expect(html).not.toContain("Sincroniza pedidos, produtos e clientes");
   });
 
@@ -100,7 +100,7 @@ describe("the screen's promise points to the right place", () => {
     expect(html).toContain("Connect Nuvemshop");
     // The corrected promise remains visible before connecting — it
     // explains where products go when the store is connected.
-    expect(html).toContain("Agente de IA › Conhecimento");
+    expect(html).toContain("AI Agent › Knowledge");
     // Without an integration there is no source to show; the card is not rendered.
     expect(html).not.toContain('data-testid="estado-catalogo"');
   });

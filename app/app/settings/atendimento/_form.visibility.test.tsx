@@ -43,7 +43,7 @@ function textoDaOpcao(valor: string): string {
 const MODOS_RESTRITIVOS = ["own_and_unassigned", "own"] as const;
 
 describe("#4381 — mode descriptions explain what is excluded AND what remains visible", () => {
-  it("in Portuguese, all three options explain that Contatos, companies and people remain visible", () => {
+  it("with legacy pt-BR, all three options explain that contacts, companies and people remain visible", () => {
     renderizar("pt-BR");
 
     expect(textoDaOpcao("all")).toContain("Contacts, companies and people remain visible to the whole company.");
@@ -51,11 +51,11 @@ describe("#4381 — mode descriptions explain what is excluded AND what remains 
       expect(
         textoDaOpcao(modo),
         `${modo}: o texto tem de dizer que o cadastro de base NÃO é recortado pelo modo`,
-      ).toContain("Contatos, empresas e pessoas continuam visíveis");
+      ).toContain("Contacts, companies and people remain visible to the whole company");
     }
   });
 
-  it("in Portuguese, each mode hides only conversations and deals", () => {
+  it("with legacy pt-BR, each mode hides only conversations and deals", () => {
     renderizar("pt-BR");
 
     // O modo estrito continua dizendo o que some (conversa e negócio) e o
@@ -70,17 +70,17 @@ describe("#4381 — mode descriptions explain what is excluded AND what remains 
       expect(
         textoDaOpcao(modo),
         `${modo}: não pode prometer ocultação de contatos que a policy não faz`,
-      ).not.toMatch(/contatos?[^.]{0,40}(não vê|não enxerga|esconde|oculta)/i);
+      ).not.toMatch(/contatos?[^.]{0,40}(não vê|não enxerga|esconde|oculta)|contacts?[^.]{0,40}(?:hidden|invisible|not visible)/i);
     }
   });
 
-  it("in Spanish, all three options are translated and say the same thing", () => {
+  it("with legacy es, all three options fall back to the same English visibility promise", () => {
     renderizar("es");
 
     for (const modo of ["all", ...MODOS_RESTRITIVOS] as const) {
       const texto = textoDaOpcao(modo);
-      expect(texto, `${modo} caiu no português por falta de tradução`).toContain(
-        "Los contactos, las empresas y las personas siguen visibles",
+      expect(texto, `${modo} did not fall back to English`).toContain(
+        "Contacts, companies and people remain visible to the whole company",
       );
       expect(texto).not.toContain("continuam visíveis");
     }

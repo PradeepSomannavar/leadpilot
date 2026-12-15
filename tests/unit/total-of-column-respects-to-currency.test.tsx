@@ -93,10 +93,10 @@ describe("funnel column total", () => {
       { ...stageLocal, win_probability: 50 } as Stage,
     );
 
-    const ponderado = screen.getByText((text) => withoutNbsp(text).includes("ponderado"));
-    expect(withoutNbsp(ponderado.textContent ?? "")).toBe("· ponderado Gs. 125.000");
+    const ponderado = screen.getByText((text) => withoutNbsp(text).includes("weighted"));
+    expect(withoutNbsp(ponderado.textContent ?? "")).toBe("· weighted Gs. 125.000");
     expect(withoutNbsp(ponderado.parentElement?.textContent ?? "")).toBe(
-      "Gs. 250.000· ponderado Gs. 125.000",
+      "Gs. 250.000· weighted Gs. 125.000",
     );
   });
 
@@ -183,10 +183,10 @@ describe("funnel column total", () => {
       { ...stageLocal, win_probability: 50 } as Stage,
     );
 
-    const ponderado = screen.getByText((text) => withoutNbsp(text).includes("ponderado"));
-    expect(withoutNbsp(ponderado.textContent ?? "")).toBe("· ponderado 150,00 € + R$ 4.500,00");
+    const ponderado = screen.getByText((text) => withoutNbsp(text).includes("weighted"));
+    expect(withoutNbsp(ponderado.textContent ?? "")).toBe("· weighted 150,00 € + R$ 4.500,00");
     expect(withoutNbsp(ponderado.parentElement?.textContent ?? "")).toBe(
-      "300,00 € + R$ 9.000,00· ponderado 150,00 € + R$ 4.500,00",
+      "300,00 € + R$ 9.000,00· weighted 150,00 € + R$ 4.500,00",
     );
   });
 

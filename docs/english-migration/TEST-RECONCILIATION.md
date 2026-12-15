@@ -354,6 +354,15 @@ product suite into 12 shards and matches the actual English readiness marker.
 The 12-minute budget, 15-minute ceiling, both shell panels and required gates
 remain in force. All 41 focused workflow tests, scoped lint and typecheck
 passed. The first runs with this layout are `49484607580` and `49484607599`.
+The image run passed `imagens-ok`, including app and worker/scheduler
+checks on amd64 and arm64. Vitest's configured sequencer assigned all
+3,345 product files exactly once; no test files were missing or duplicated.
+
+All 12 product shards in CI `49484607580` collected and completed:
+36,434 passing tests, 191 failures across 95 files, one expected failure,
+and one skip. Eleven stayed within budget; shard 2 took 13 minutes,
+including 2m41s of lint. `verify` remains red. The next CI checkpoint
+runs lint in its own required matrix part, with the same budget and ceiling.
 
 ## Panels 19–21 — Jev, pipeline/admin selectors, email, and country profiles
 
@@ -378,3 +387,24 @@ passed. The first runs with this layout are `49484607580` and `49484607599`.
 The course Spanish capture remains a separate issue: the course keeps its
 own Spanish language contract, but its app UI translation fallback now yields
 English. The legacy course cases are retained.
+
+## Panels 22–24 — visibility, dashboard and route copy, RAG and handoff
+
+All 228 focused tests passed across 13 files: panel 22 (27), panel 23
+(189), and panel 24 (12). The tests preserve tenant filters, rollback
+checks, reminder templates, language inputs, and monetary formats. The
+RAG test still requires the exact hash of the fixture FAQ, including the
+existing English `Question`/`Answer` prefixes. The opt-out test identifies
+commercial handoffs by reason and verifies the exact English title in the
+commercial-only control. Scoped lint had zero errors and two inherited
+warnings in the product import test.
+
+The focused TeamMembers retry and standard 8 GB typecheck passed after
+removing an option supported by Playwright but not by Testing Library's
+`ByRoleOptions`. Panel 25 passed all seven encoding tests: the bad-byte
+control counts the actual accented fixture word `Ação` and retains the
+99-line minimum and the zero-mojibake assertion.
+
+The pipeline vocabulary guard is separate from these repairs. It forbids
+labels the English migration glossary explicitly prescribes. Its two
+registry failures need a vocabulary decision before changing the guard.

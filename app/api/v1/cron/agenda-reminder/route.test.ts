@@ -116,7 +116,7 @@ describe("montarLembrete", () => {
       molde: "Oi {{primeiro_nome}}! {{titulo}} {{dia}} às {{hora}} em {{endereco}}. {{foo}}",
       tipoNome: "Consultation",
     });
-    expect(text).toBe("Oi Ian! Atendimento segunda-feira, 31/08 às 09:45 em Sala 2. {{foo}}");
+    expect(text).toBe("Oi Ian! Support Monday, 08/31 às 09:45 em Sala 2. {{foo}}");
   });
 
   it("a blank template falls back to the default sentence", () => {
@@ -147,7 +147,7 @@ describe("montarLembrete — the meeting link (Google Meet)", () => {
   it("a ready link goes into the default sentence", () => {
     const text = buildReminder({ ...base, linkDaReuniao: { estado: "pronto", url: MEET } });
     expect(text).toContain("14:00");
-    expect(text).toContain(`Link da reunião: ${MEET}`);
+    expect(text).toContain(`Meeting link: ${MEET}`);
   });
 
   it("pending link: invents no URL and says it arrives through the conversation", () => {
@@ -162,7 +162,7 @@ describe("montarLembrete — the meeting link (Google Meet)", () => {
       molde: "Oi {{primeiro_nome}}! Nossa reunião é {{quando}}: {{link}}",
       linkDaReuniao: { estado: "pronto", url: MEET },
     });
-    expect(text).toBe(`Oi Maria! Nossa reunião é terça-feira, 10/11 às 14:00: ${MEET}`);
+    expect(text).toBe(`Oi Maria! Nossa reunião é Tuesday, 11/10 at 14:00: ${MEET}`);
   });
 
   it("a template WITHOUT {{link}} gets the link at the end — an online meeting never goes out without a way in", () => {
@@ -171,7 +171,7 @@ describe("montarLembrete — the meeting link (Google Meet)", () => {
       molde: "Oi {{primeiro_nome}}! Até {{hora}}.",
       linkDaReuniao: { estado: "pronto", url: MEET },
     });
-    expect(text).toBe(`Oi Maria! Até 14:00.\nLink da reunião: ${MEET}`);
+    expect(text).toBe(`Oi Maria! Até 14:00.\nMeeting link: ${MEET}`);
   });
 
   it("an in-person meeting stays the same: no link line", () => {

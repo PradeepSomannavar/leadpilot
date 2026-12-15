@@ -87,7 +87,7 @@ describe("box sentence — a valueless operator carries no value fragment", () =
   it("« esta vazio » ends at the operator without value quotes", () => {
     cartao({ kind: "condicoes", linhas: [{ field: CAMPO.field, op: "is_empty", value: "" }], eventoDaRegra: EVENTO });
 
-    expect(frase()).toBe(`${CAMPO.rotulo} está vazio`);
+    expect(frase()).toBe(`${CAMPO.rotulo} is empty`);
     expect(frase()).not.toContain("“");
   });
 
@@ -98,13 +98,13 @@ describe("box sentence — a valueless operator carries no value fragment", () =
       eventoDaRegra: EVENTO,
     });
 
-    expect(frase()).toBe(`${CAMPO.rotulo} está preenchido`);
+    expect(frase()).toBe(`${CAMPO.rotulo} is filled`);
   });
 
   it("an operator requiring a value still shows the value in quotes", () => {
     cartao({ kind: "condicoes", linhas: [{ field: CAMPO.field, op: "eq", value: "Maria" }], eventoDaRegra: EVENTO });
 
-    expect(frase()).toBe(`${CAMPO.rotulo} é “Maria”`);
+    expect(frase()).toBe(`${CAMPO.rotulo} is “Maria”`);
   });
 });
 

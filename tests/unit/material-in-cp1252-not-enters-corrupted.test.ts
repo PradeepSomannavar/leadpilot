@@ -111,7 +111,7 @@ describe("what was already working correctly continues to work the same way", ()
     const { texto: text } = await extractFileText("org/material.txt", "txt");
 
     expect(
-      (text.match(/Action/g) ?? []).length,
+      (text.match(/Ação/g) ?? []).length,
       "um byte solto derrubou o material inteiro para windows-1252",
     ).toBeGreaterThanOrEqual(99);
     expect((text.match(/AÃ§/g) ?? []).length, "mojibake em massa").toBe(0);
