@@ -3,12 +3,12 @@
 import { Handle, Position } from "@xyflow/react";
 
 import type { FlowBranch } from "@/lib/followup/graph-schema";
-import { branchLabel } from "@/lib/followup/rotulo-do-ramo";
-import type { ValueNames } from "@/lib/followup/vocabulario";
+import { branchLabel } from "@/lib/followup/branch-label";
+import type { ValueNames } from "@/lib/followup/vocabulary";
 import { Warning } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 import { useT } from "@/hooks/i18n/useT";
-import { useFlowStages } from "../EtapasDoFluxo";
+import { useFlowStages } from "../FlowStages";
 import type { NodeVisual } from "./nodeVisuals";
 
 /**

@@ -10,9 +10,9 @@
 -- `active` na tela, com versão publicada, e nenhum paciente é reengajado. Não há
 -- erro, não há log que alguém leia, não há linha em tabela nenhuma.
 --
--- É o invariante 6 do Sistema Vivo (`docs/doctrine/sistema-vivo.md`) — o `return`
+-- É o invariante 6 do Sistema Vivo (`docs/doctrine/living-system.md`) — o `return`
 -- mudo em cima de estado configurável — e ficou mais fácil de cair agora que a
--- galeria de modelos (`lib/followup/modelos/`) deixa qualquer pessoa instalar um
+-- galeria de modelos (`lib/followup/templates/`) deixa qualquer pessoa instalar um
 -- fluxo em dois cliques sem passar pelo agente.
 --
 -- ⚠️ O CHECK É RECRIADO INTEIRO, e não estendido: `add constraint` não é

@@ -1,6 +1,6 @@
 
 
-import { VISIBLE_LANGUAGES, type VisibleLanguage } from "./registro";
+import { VISIBLE_LANGUAGES, type VisibleLanguage } from "./record";
 
 
 export type Idioma = VisibleLanguage["codigo"];

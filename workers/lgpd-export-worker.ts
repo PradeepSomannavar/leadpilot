@@ -2,7 +2,7 @@
 
 import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
-import { installationValue } from "@/lib/instalacao/config";
+import { installationValue } from "@/lib/installation/config";
 
 import type { EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import { audit } from "@/lib/audit";
@@ -19,9 +19,9 @@ import {
   sendExportEmail,
 } from "@/lib/lgpd/email-delivery";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { outputBranding } from "@/lib/branding/saida";
-import { organizationProfile } from "@/lib/legal/perfil-do-pais";
-import { dataSubjectFileParts } from "@/lib/lgpd/copia-do-titular";
+import { outputBranding } from "@/lib/branding/exit";
+import { organizationProfile } from "@/lib/legal/country-profile";
+import { dataSubjectFileParts } from "@/lib/lgpd/titular-copies";
 
 const MAX_ATTEMPTS = 3;
 const BUCKET = "lgpd-exports";

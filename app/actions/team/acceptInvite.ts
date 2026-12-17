@@ -3,7 +3,7 @@
 import { permanentAccessError, readSupportContext } from "@/lib/impersonate/support";
 import { redirect } from "next/navigation";
 
-import { applyInvitation } from "@/lib/auth/aplicar-convite";
+import { applyInvitation } from "@/lib/auth/apply-invitation";
 import { verifyInviteToken } from "@/lib/auth/invite-token";
 import { createClient } from "@/lib/supabase/server";
 

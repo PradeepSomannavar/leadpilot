@@ -6,9 +6,9 @@
 import { chromium, type APIRequestContext } from "@playwright/test";
 import * as fs from "fs";
 import * as path from "path";
-import { loadEnvLocal } from "../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "./lib/test-env";
 
-// `process.env` vence o `.env.local` (scripts/lib/env-de-teste.ts).
+// `process.env` vence o `.env.local` (scripts/lib/test-env.ts).
 loadEnvLocal();
 
 const BASE_URL = "http://localhost:3001";

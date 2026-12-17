@@ -21,19 +21,19 @@ vi.mock("@/lib/auth/server", () => ({
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: createClientMock }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
-vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: moduleEnabledMock }));
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: moduleEnabledMock }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("@/lib/ai/gateway-binding", () => ({ resolvePointModel: async () => null }));
-vi.mock("@/lib/ai/pontos/pkce-da-assinatura", () => ({
+vi.mock("@/lib/ai/points/subscription-pkce", () => ({
   createPkceSession: createPkceSessionMock,
   generateSiwcNonce: () => "nonce-de-teste",
   SIWC_DYNAMIC_CLIENT: "cliente-dinamico",
 }));
-vi.mock("@/lib/ai/credenciais/login-codex", () => ({ readCodexLogin: async () => null }));
-vi.mock("@/lib/ai/credenciais/host-siwc", () => ({ readOrCreateSiwcHostId: async () => "host-1" }));
-vi.mock("@/lib/agenda/google/estado", () => ({ issueState: () => "estado-assinado" }));
+vi.mock("@/lib/ai/credentials/login-codex", () => ({ readCodexLogin: async () => null }));
+vi.mock("@/lib/ai/credentials/host-siwc", () => ({ readOrCreateSiwcHostId: async () => "host-1" }));
+vi.mock("@/lib/calendar/google/state", () => ({ issueState: () => "estado-assinado" }));
 vi.mock("./_components/CredentialsList", () => ({ CredentialsList: () => null }));
-vi.mock("./_components/PainelDeLoginCodex", () => ({
+vi.mock("./_components/LoginCodexDashboard", () => ({
   CodexLoginPanel: () => <div data-testid="painel-login-codex" />,
 }));
 

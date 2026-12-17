@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { enrollmentPublishedFollowUp } from "@/lib/agent-engine/agent/janela-de-followup";
+import { enrollmentPublishedFollowUp } from "@/lib/agent-engine/agent/followup-window";
 import { versionCreateSchema } from "@/lib/ai/agents/validation";
 
 describe("security: janela de follow-up respeita a fronteira da organização", () => {

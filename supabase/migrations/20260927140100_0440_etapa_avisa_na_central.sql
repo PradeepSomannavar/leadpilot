@@ -6,7 +6,7 @@
 -- e despachar. Esse momento é uma ETAPA do funil, e quem sabe qual é a
 -- organização — não o código. Daí uma marca por etapa, desligada por padrão.
 --
--- Quem lê: `lib/leads/aviso-de-etapa.handler.ts` (evento `lead.stage_changed`),
+-- Quem lê: `lib/leads/stage-notice.handler.ts` (evento `lead.stage_changed`),
 -- que abre um item na Central apontando para o negócio.
 --
 -- Idempotente e aditiva: coluna com default, nada a corrigir antes.

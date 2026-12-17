@@ -1,24 +1,24 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { CopyPaymentLink } from "@/components/admin/cobranca/CopiarLinkDePagamento";
+import { CopyPaymentLink } from "@/components/admin/billing/CopyPaymentLink";
 import { requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
-import { gracePeriodDays } from "@/lib/cobranca/configuracao";
-import { ERROR_LABEL, STATE_LABEL } from "@/lib/cobranca/rotulos";
-import { delayedReading, readOverview, buildChecklist } from "@/lib/cobranca/visao-geral";
-import type { ReadError, SubscriptionState } from "@/lib/cobranca/vocabulario";
+import { gracePeriodDays } from "@/lib/billing/settings";
+import { ERROR_LABEL, STATE_LABEL } from "@/lib/billing/labels";
+import { delayedReading, readOverview, buildChecklist } from "@/lib/billing/overview";
+import type { ReadError, SubscriptionState } from "@/lib/billing/vocabulary";
 import { translate } from "@/lib/i18n/dicionario";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
-import { PLAN_COLUMNS } from "@/lib/schemas/cobranca-plano";
+import { isModuleEnabled } from "@/lib/installation/modules";
+import { PLAN_COLUMNS } from "@/lib/schemas/billing-plan";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { BillingTabs } from "./_abas";
-import { BILLING_TABS, type BillingTab } from "./_abas-lista";
-import { BillingConnection } from "./_conexao";
-import { InstallationPlans, type DisplayPlan } from "./_planos";
-import { BillingDunningSchedule } from "./_regua";
-import { TestModeBanner, Overview } from "./_visao-geral";
+import { BillingTabs } from "./_tabs";
+import { BILLING_TABS, type BillingTab } from "./_tabs-list";
+import { BillingConnection } from "./_connection";
+import { InstallationPlans, type DisplayPlan } from "./_plans";
+import { BillingDunningSchedule } from "./_dunning-schedule";
+import { TestModeBanner, Overview } from "./_overview";
 
 export const metadata = { title: "Billing — Platform Admin" };
 export const dynamic = "force-dynamic";

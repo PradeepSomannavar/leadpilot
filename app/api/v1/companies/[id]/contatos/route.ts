@@ -14,7 +14,7 @@ import {
   ifB2bModuleDisabled,
 } from "@/lib/crm-b2b/route-helpers";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { organizationProfile } from "@/lib/legal/perfil-do-pais";
+import { organizationProfile } from "@/lib/legal/country-profile";
 import { contactCreateSchemaForCountry } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 

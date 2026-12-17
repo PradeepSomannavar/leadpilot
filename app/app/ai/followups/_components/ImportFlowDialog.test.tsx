@@ -87,11 +87,13 @@ describe("ImportFlowDialog", () => {
     await pasteAndImport('{"flow":{}}');
     expect(await screen.findByText("Retomada (importado)")).toBeInTheDocument();
     expect(screen.getByText("Fix before publishing:")).toBeInTheDocument();
-    expect(screen.getByText(/«Mover»: a etapa não existe nesta conta/)).toHaveTextContent(
+    expect(screen.getByText(/«Move»: the stage does not exist in this account/)).toHaveTextContent(
       "(Proposta · Vendas)",
     );
     expect(screen.getByText("Adjusted automatically:")).toBeInTheDocument();
-    expect(screen.getByText(/«Ligar»: a pessoa da tarefa não é desta conta/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/«Turn on»: the task's assignee is not from this account/),
+    ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open the flow" })).toHaveAttribute(
       "href",
       "/app/ai/followups/f1",

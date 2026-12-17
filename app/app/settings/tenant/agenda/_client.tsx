@@ -1,12 +1,12 @@
 "use client";
-import { CalendarTitle } from "@/components/agenda/TituloDaAgenda";
-import { ConnectedCalendars } from "@/components/agenda/AgendasConectadas";
-import { AttendanceConfirmationTiming } from "@/components/agenda/PrazosDePresenca";
-import { TeammateCalendars } from "@/components/agenda/AgendaDosColegas";
-import { OpenAccessMeet } from "@/components/agenda/MeetComAcessoAberto";
-import { CustomerFromAppointment } from "@/components/agenda/ClientePelaAgenda";
-import { BlockedDays } from "@/components/agenda/DiasBloqueados";
-import { ServiceConfig } from "@/components/agenda/ConfiguracaoDoServico";
+import { CalendarTitle } from "@/components/calendar/CalendarTitle";
+import { ConnectedCalendars } from "@/components/calendar/ConnectedCalendars";
+import { AttendanceConfirmationTiming } from "@/components/calendar/PresenceDeadlines";
+import { TeammateCalendars } from "@/components/calendar/ColleagueCalendars";
+import { OpenAccessMeet } from "@/components/calendar/MeetWithOpenAccess";
+import { CustomerFromAppointment } from "@/components/calendar/CustomerFromAppointment";
+import { BlockedDays } from "@/components/calendar/BlockedDays";
+import { ServiceConfig } from "@/components/calendar/ServiceSettings";
 
 import { useActiveOrgCurrency } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
@@ -18,7 +18,7 @@ import { toast } from "sonner";
 
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { Button } from "@/components/ui/button";
-import { SERVICE_LOCATIONS } from "@/lib/agenda/locais";
+import { SERVICE_LOCATIONS } from "@/lib/calendar/locais";
 import {
   MAX_EXTRA_REMINDERS,
   fromMinutes,
@@ -28,7 +28,7 @@ import {
   availableMinutes,
   toMinutes,
   type LeadTimeUnit,
-} from "@/lib/agenda/lembretes";
+} from "@/lib/calendar/reminders";
 import { apiClient } from "@/lib/api/client";
 
 export interface AppointmentTypeRow {
@@ -561,7 +561,7 @@ export function AppointmentTypesClient({
                 </select>
               </label>
               <label className="flex flex-col gap-1 text-xs font-medium text-text-muted sm:col-span-2">
-                {/* ⚠️ SEM RESPONSÁVEL NÃO HÁ AGENDA. `lib/agenda/consulta.ts` exige
+                {/* ⚠️ SEM RESPONSÁVEL NÃO HÁ AGENDA. `lib/calendar/query.ts` exige
                     dono para saber de QUEM é a jornada; sem ele a rota devolve
                     `sem_responsavel` e a tela de marcar não oferece horário nenhum.
                     Era exatamente o estado dos três tipos semeados. */}

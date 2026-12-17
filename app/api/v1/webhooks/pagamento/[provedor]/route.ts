@@ -10,22 +10,22 @@ import { z } from "zod";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { logger } from "@/lib/logger";
 import {
   RECEIPT_URL_PARAM,
   TOKEN_URL_PARAM,
   verifyOrigin,
-} from "@/lib/pagamentos/assinatura";
-import { confirmPayment, readNoticeReceipt } from "@/lib/pagamentos/confirmar";
+} from "@/lib/payments/subscription";
+import { confirmPayment, readNoticeReceipt } from "@/lib/payments/confirm";
 import {
   CLOSING_EVENTS,
   PAYMENT_EVENTS,
   BODY_LIMIT,
   MAX_EXTERNAL_ID_LENGTH,
   isReceiptProvider,
-} from "@/lib/pagamentos/vocabulario";
+} from "@/lib/payments/vocabulary";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";

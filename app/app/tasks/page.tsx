@@ -3,11 +3,11 @@ import { redirect } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
-import { TasksClient } from "./_components/TarefasClient";
+import { TasksClient } from "./_components/TasksClient";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Tasks" };

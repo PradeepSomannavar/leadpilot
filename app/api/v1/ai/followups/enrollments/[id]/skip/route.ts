@@ -11,7 +11,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { skipEnrollmentStep } from "@/lib/followup/intervencao";
-import { failureResponse } from "@/lib/followup/intervencao-resposta";
+import { failureResponse } from "@/lib/followup/intervencao-reply";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 

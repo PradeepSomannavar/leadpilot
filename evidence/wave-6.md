@@ -6,11 +6,11 @@ axle defect that none of them would have caught alone.
 | | |
 |---|---|
 | Stamp | `dc03a74` (axis) and `e340882` (edit record), tree cleaned in the files involved |
-| Apparatus | `tests/sonda-dossie-d20-d21.ts` |
+| Apparatus | `tests/probe-dossier-d20-d21.ts` |
 
 ## D24 — contactless business stops saying "nothing happened"
 
-![dossier of a contactless lead](wave6-d24-lead-sem-contato.png)
+![dossier of a contactless lead](wave6-d24-lead-without-contact.png)
 
 The dossier used the CONTACT timeline, indexed by `contact_id`. Business without
 contact had no gateway at all, and the screen stated "Nothing happened
@@ -36,7 +36,7 @@ opened — not that it opened in the right place.
 
 ## D20 — editing via the dossier registers, and does not close the Sheet
 
-![edit entering the timeline without closing](wave6-d20-editar-sem-fechar.png)
+![edit entering the timeline without closing](wave6-d20-edit-without-close.png)
 
 Whoever edits needs to SEE the record they just generated; closing would hide the evidence
 precisely from those who produced it.
@@ -62,7 +62,7 @@ wrong reason and would prove the opposite of what he claims.
 
 ## D21 — action from another tab goes live
 
-![activity from another tab entering the timeline](wave6-d21-outra-aba-ao-vivo.png)
+![activity from another tab entering the timeline](wave6-d21-other-tab-on-live.png)
 
 `PATCH` fired from a second tab via the actual route the UI uses; the flap of
 dossier **is not** reloaded. The line enters, marked, with the channel `subscribed`.

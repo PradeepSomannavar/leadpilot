@@ -7,9 +7,9 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { authorizeCron } from "@/lib/auth/cron-auth";
 import { applicationPort } from "@/lib/db";
 import { logger } from "@/lib/logger";
-import { inactiveOrgIds } from "@/lib/organizacao/operante";
+import { inactiveOrgIds } from "@/lib/organization/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { generateOccurrences } from "@/lib/tarefas/recorrencia";
+import { generateOccurrences } from "@/lib/tasks/recurrence";
 
 export const dynamic = "force-dynamic";
 

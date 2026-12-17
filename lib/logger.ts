@@ -1,6 +1,6 @@
 /** Structured JSON logger (zero-deps, pino-style API). */
 
-import { recordLoggedRequestId } from "@/lib/log/request-id-logado";
+import { recordLoggedRequestId } from "@/lib/log/request-id-logged";
 
 export type LogContext = Record<string, unknown>;
 

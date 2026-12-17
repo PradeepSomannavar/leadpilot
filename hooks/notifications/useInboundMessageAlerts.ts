@@ -5,7 +5,7 @@ import { useCallback, useEffect } from "react";
 import { useActiveOrg } from "@/hooks/auth/AuthProvider";
 import { getOpenConversationId } from "@/hooks/notifications/OpenConversationContext";
 import { useRealtimeChannel } from "@/hooks/realtime/useRealtimeChannel";
-import { contactName } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/contact-label";
 import { servableAvatarUrl } from "@/lib/notifications/avatar_url";
 import { deliverNotice } from "@/lib/notifications/deliver";
 import { shouldNotifyInbound } from "@/lib/notifications/policy";

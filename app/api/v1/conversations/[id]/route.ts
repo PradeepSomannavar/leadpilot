@@ -14,7 +14,7 @@ import { loadAuthUser } from "@/lib/auth/server";
 import { translate } from "@/lib/i18n/dicionario";
 import { patchConversationSchema, validateRequest } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
-import { withAgentName } from "@/lib/users/com-nome-do-atendente";
+import { withAgentName } from "@/lib/users/with-attendant-name";
 
 import { getConversationHandler, patchConversationHandler } from "../_handler";
 

@@ -1,6 +1,6 @@
 /** Autenticação dos webhooks do WAHA — fail-closed. */
 import { env } from "@/lib/env";
-import { requireInstallationWebhookSignature } from "@/lib/instalacao/comportamento";
+import { requireInstallationWebhookSignature } from "@/lib/installation/behavior";
 
 import { verifyHmacSha512 } from "./ingest";
 

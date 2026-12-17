@@ -15,7 +15,7 @@ import {
   contactsVcards,
   type ContactForExport,
   type ExportFormat,
-} from "@/lib/contacts/exportar";
+} from "@/lib/contacts/export";
 import { translate } from "@/lib/i18n/dicionario";
 import { contactListQuerySchema } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";

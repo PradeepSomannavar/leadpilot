@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ensureTenantForUser } from "@/lib/auth/provision";
-import { signupMode } from "@/lib/auth/politica-de-cadastro";
+import { signupMode } from "@/lib/auth/registration-policy";
 import { createRegistrationRequest, requestState } from "@/lib/auth/registration-requests";
 
 vi.mock("next/headers", () => ({ headers: vi.fn() }));
@@ -19,7 +19,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/auth/server", () => ({ requireAuth: vi.fn(), resolveActiveOrg: vi.fn() }));
 vi.mock("@/lib/auth/provision", () => ({ ensureTenantForUser: vi.fn() }));
-vi.mock("@/lib/auth/politica-de-cadastro", () => ({
+vi.mock("@/lib/auth/registration-policy", () => ({
   signupMode: vi.fn(async () => "aberto"),
 }));
 vi.mock("@/lib/auth/registration-requests", () => ({

@@ -1,11 +1,11 @@
-import { handleJobAfterFailure } from "./dispor-job-apos-falha";
+import { handleJobAfterFailure } from "./dispose-job-after-failure";
 import { createApprovedReplyHandler } from "@/lib/agent-engine/agent/approved-reply";
 import { turnKnobsFromEnv } from "@/lib/agent-engine/agent/turn-knobs";
 import { createMeetDeliveryHandler } from "@/lib/agent-engine/agent/meet-delivery";
 import { claimOfJob } from "@/lib/agent-engine/queue/claim";
-import { CalendarDeferredError } from "@/lib/agenda/protecao-followup";
-import { withServiceJob } from "@/lib/atendimento/fronteira-server";
-import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
+import { CalendarDeferredError } from "@/lib/calendar/protection-followup";
+import { withServiceJob } from "@/lib/customer-service/fronteira-server";
+import { StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
 
 
 
@@ -62,7 +62,7 @@ import { createPool } from "@/lib/agent-engine/db/pool";
 import {
   loadBehaviorByPool,
   engineBehaviorFallback,
-} from "@/lib/instalacao/comportamento-sql";
+} from "@/lib/installation/behavior-sql";
 import { aiDrainReadiness, runDrainLoop } from "@/lib/agent-engine/edge/crm/drain";
 import { syncDrainNotice } from "@/lib/agent-engine/edge/crm/vigilancia-do-drain";
 import { runEventLogDrainLoop } from "@/lib/event-log/drain-loop";
@@ -74,7 +74,7 @@ import { runHealthLoop } from "@/lib/agent-engine/health/circuit";
 import { runFlywheelLoop } from "@/lib/agent-engine/flywheel/live";
 import { llmEdgeConfigFromEnv } from "@/lib/agent-engine/edge/llm/run-model-call";
 import { loadEnv, type Env } from "@/lib/agent-engine/env";
-import { serverSupabaseUrl } from "@/lib/supabase/url-do-servidor";
+import { serverSupabaseUrl } from "@/lib/supabase/server-url";
 import { createLogger, type Logger } from "@/lib/agent-engine/obs/logger";
 import {
   evaluateCacheHitAlert,
@@ -84,7 +84,7 @@ import {
 import { runQueueLoop } from "@/lib/agent-engine/queue/loop";
 import { createQueueSleep } from "@/lib/agent-engine/queue/soneca";
 import { createHealthzServer } from "./healthz";
-import { shutdownWithinDeadline } from "./desligamento-no-prazo";
+import { shutdownWithinDeadline } from "./bounded-shutdown";
 import {
   deferUntilTopUp,
   notifyOutOfCredit,
@@ -92,7 +92,7 @@ import {
   closeOutOfCreditNotice,
   waitedForCredit,
   hasNothingLeftToReplyTo,
-} from "@/lib/agent-engine/queue/espera-de-saldo";
+} from "@/lib/agent-engine/queue/credit-wait";
 import {
   claimJobs,
   completeJob,

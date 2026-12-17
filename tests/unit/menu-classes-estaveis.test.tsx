@@ -2,8 +2,8 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Sidebar } from "@/components/shell/Sidebar";
-import { validateCustomCss } from "@/lib/branding/css-personalizado";
-import { FOOTER_GROUP, NAV_GROUPS, NAV_CATALOG } from "@/lib/navigation/catalogo";
+import { validateCustomCss } from "@/lib/branding/custom-css";
+import { FOOTER_GROUP, NAV_GROUPS, NAV_CATALOG } from "@/lib/navigation/catalog";
 import {
   GROUP_CLASSES,
   ITEM_CLASSES,
@@ -28,9 +28,9 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/components/connections/ConnectionHealthDot", () => ({
   ConnectionHealthDot: () => null,
 }));
-vi.mock("@/components/shell/ContadorDeCasos", () => ({ CaseCounter: () => null }));
-vi.mock("@/components/shell/ContadorDaFila", () => ({ QueueCounter: () => null }));
-vi.mock("@/components/shell/ContadorDeTarefas", () => ({ TaskCounter: () => null }));
+vi.mock("@/components/shell/CasesCounter", () => ({ CaseCounter: () => null }));
+vi.mock("@/components/shell/QueueCounter", () => ({ QueueCounter: () => null }));
+vi.mock("@/components/shell/TasksCounter", () => ({ TaskCounter: () => null }));
 vi.mock("@/app/actions/shell/toggleSidebar", () => ({ toggleSidebar: vi.fn() }));
 vi.mock("@/components/shell/VersionFooter", () => ({ VersionFooter: () => null }));
 

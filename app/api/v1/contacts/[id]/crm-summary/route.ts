@@ -1,19 +1,19 @@
 /** GET /api/v1/contacts/[id]/crm-summary — the CRM summary for the inbox panel. */
 import { createAdminClient } from "@/lib/supabase/admin";
-import { readMessageAd, readContactAd, sameAd } from "@/lib/leads/atribuicao-de-anuncio";
+import { readMessageAd, readContactAd, sameAd } from "@/lib/leads/ad-attribution";
 import { prospectEnrichmentSchema } from "@/lib/prospecting/schema";
-import { readPersonalization } from "@/lib/prospecting/personalizar";
+import { readPersonalization } from "@/lib/prospecting/customize";
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { CONTACT_TARGET, CONTACT_RELATIONSHIP } from "@/app/api/v1/leads/[id]/contatos-relacionados/route";
-import { pipelineShortcuts } from "@/lib/leads/atalhos-do-card";
-import { pipelineFields, fieldsByScope, settingsDoEmbed } from "@/lib/leads/campos-do-funil";
-import { pipelineReasons } from "@/lib/leads/motivos-de-perda-do-funil";
+import { pipelineShortcuts } from "@/lib/leads/card-shortcuts";
+import { pipelineFields, fieldsByScope, settingsDoEmbed } from "@/lib/leads/pipeline-fields";
+import { pipelineReasons } from "@/lib/leads/pipeline-loss-reasons";
 import { createClient } from "@/lib/supabase/server";
-import { agentNames } from "@/lib/users/nome-do-atendente";
-import { offerRejectionStatus } from "@/lib/lgpd/sem-interesse";
+import { agentNames } from "@/lib/users/attendant-name";
+import { offerRejectionStatus } from "@/lib/lgpd/not-interested";
 
 export const dynamic = "force-dynamic";
 

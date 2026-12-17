@@ -34,12 +34,12 @@ import {
   type MemorySource,
 } from "@/hooks/ai/useOrgMemory";
 import { useT } from "@/hooks/i18n/useT";
-import { countPayloadTokens } from "@/lib/ai/estimativa-de-tokens";
+import { countPayloadTokens } from "@/lib/ai/token-estimate";
 import { activeEntries, renderOrgMemory } from "@/lib/agent-engine/agent/org-memory";
 import {
   setMemoryWeightLimit,
   type WeightLimitError,
-} from "@/app/actions/settings/definirLimiteDoPesoDaMemoria";
+} from "@/app/actions/settings/setLimitOfMemoryWeight";
 import {
   MAX_MEMORY_WEIGHT_LIMIT,
   MIN_MEMORY_WEIGHT_LIMIT,

@@ -4,7 +4,7 @@
 import { revalidatePath } from "next/cache";
 
 import { audit } from "@/lib/audit";
-import { invalidateUser } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/short-lived-cache";
 import { loadAuthUser } from "@/lib/auth/server";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
@@ -14,7 +14,7 @@ import {
   readReminderPreference,
   reminderPreferenceSchema,
   type ReminderPreference,
-} from "@/lib/tarefas/preferencia-de-lembrete";
+} from "@/lib/tasks/reminder-preference";
 
 /**
  * Codes, not sentences: the screen translates them (pt-BR/es), as with the other

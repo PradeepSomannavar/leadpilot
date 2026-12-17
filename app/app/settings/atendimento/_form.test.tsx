@@ -5,7 +5,7 @@ import { CustomerServiceForm, type CustomerServiceConfig } from "./_form";
 import {
   MAX_DEADLINE_MINUTES,
   MAX_RETURN_DEADLINE_MINUTES,
-} from "@/lib/escalacao/devolucao-automatica";
+} from "@/lib/escalation/automatic-return";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));

@@ -1,14 +1,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { notFound } from "next/navigation";
 
-import { FeatureRow } from "@/components/recursos-opcionais/LinhaDoRecurso";
+import { FeatureRow } from "@/components/optional-features/FeatureRow";
 import { loadAuthUser } from "@/lib/auth/server";
-import { readDeliverySignature } from "@/lib/channels/assinatura-das-entregas";
-import { tagDeIdioma } from "@/lib/i18n/datas";
-import { loadInstallationBehavior } from "@/lib/instalacao/comportamento-servidor";
-import { companiesForTemplate, readAiTemplate, databaseTemplateSummary } from "@/lib/instalacao/molde-de-ia-servidor";
-import { MODULES_NOT_YET_ENABLEABLE, OPTIONAL_MODULES_BY_FLAG, enabledModules as loadEnabledModules, type OptionalModule } from "@/lib/instalacao/modulos";
-import type { SuspensionType } from "@/lib/organizacao/operante";
+import { readDeliverySignature } from "@/lib/channels/deliveries-subscription";
+import { tagDeIdioma } from "@/lib/i18n/dates";
+import { loadInstallationBehavior } from "@/lib/installation/behavior-server";
+import { companiesForTemplate, readAiTemplate, databaseTemplateSummary } from "@/lib/installation/ai-template-server";
+import { MODULES_NOT_YET_ENABLEABLE, OPTIONAL_MODULES_BY_FLAG, enabledModules as loadEnabledModules, type OptionalModule } from "@/lib/installation/modules";
+import type { SuspensionType } from "@/lib/organization/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { translate } from "@/lib/i18n/dicionario";
 import {
@@ -16,11 +16,11 @@ import {
   STATE_LABEL,
   featureState,
   type FeatureState,
-} from "@/lib/recursos-opcionais/catalogo";
-import { detectServer } from "@/lib/recursos-opcionais/estado";
+} from "@/lib/optional-features/catalog";
+import { detectServer } from "@/lib/optional-features/state";
 
 import { BehaviorForm, ModulesForm } from "./_form";
-import { AiTemplateForm } from "./_molde-de-ia";
+import { AiTemplateForm } from "./_ai-template";
 
 export const metadata = { title: "Optional features" };
 

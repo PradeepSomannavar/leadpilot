@@ -8,8 +8,8 @@ import { Button } from "@/components/ui/button";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 
-import { CommissionRules, type Person, type Rule, type Service } from "./_comissao";
-import { Recurrences, type Recurrence } from "./_recorrencias";
+import { CommissionRules, type Person, type Rule, type Service } from "./_commission";
+import { Recurrences, type Recurrence } from "./_recurrences";
 
 type Conta = {
   id: string;

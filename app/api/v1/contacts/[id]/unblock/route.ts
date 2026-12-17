@@ -45,7 +45,7 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
   }
   if (!data) return fail("not_found", t("Contact not found."), 404, { requestId });
 
-  // Mirrors the block record (`lib/channels/pos-entrada.ts`): same
+  // Mirrors the block record (`lib/channels/post-entry.ts`): same
   // `resourceType`, same `contact_id` in metadata.
   await audit({
     action: "contact.unblocked",

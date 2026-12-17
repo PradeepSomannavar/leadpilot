@@ -15,7 +15,7 @@ import {
   parseWahaMessageId,
   wahaEchoExternalIds,
 } from "@/lib/waha/message-id";
-import { lookUpAddressBookName } from "@/lib/contacts/nome-da-agenda";
+import { lookUpAddressBookName } from "@/lib/contacts/calendar-name";
 import { markConversationAsRead, resolveWahaChatId } from "@/lib/waha/send";
 import type { FetchedMedia } from "@/lib/messaging/media/types";
 import { REJECTED_CREDENTIAL_DETAIL } from "../health";

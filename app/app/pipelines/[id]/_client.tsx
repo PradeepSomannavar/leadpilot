@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useT } from "@/hooks/i18n/useT";
 import { useBoard } from "@/hooks/kanban/useBoard";
-import { useBoardDensity } from "@/hooks/kanban/useDensidadeDoQuadro";
+import { useBoardDensity } from "@/hooks/kanban/useBoardDensity";
 
 function formatError(err: unknown, t: (texto: string) => string): string {
   if (err instanceof Error) return err.message;
@@ -23,8 +23,8 @@ function formatError(err: unknown, t: (texto: string) => string): string {
   return String(err);
 }
 import { KanbanBoard } from "@/components/kanban/KanbanBoard";
-import { PipelineCalendar } from "@/components/kanban/CalendarioDoFunil";
-import { PipelineList } from "@/components/kanban/ListaDoFunil";
+import { PipelineCalendar } from "@/components/kanban/PipelineCalendar";
+import { PipelineList } from "@/components/kanban/PipelineList";
 import { FilterBar } from "@/components/kanban/FilterBar";
 import { BulkActionBar } from "@/components/kanban/BulkActionBar";
 import { NewLeadDialog } from "@/components/kanban/NewLeadDialog";
@@ -40,8 +40,8 @@ import { Plus } from "@/lib/ui/icons";
 import type { LeadFilters } from "@/lib/kanban/filters";
 import { applyFilters, filtersFromParams, filtersToParams } from "@/lib/kanban/filters";
 import type { Pipeline, Stage } from "@/lib/kanban/types";
-import { reasonCategory } from "@/lib/leads/motivos-de-perda-do-funil";
-import { dealPageHref } from "@/lib/leads/pagina-do-negocio";
+import { reasonCategory } from "@/lib/leads/pipeline-loss-reasons";
+import { dealPageHref } from "@/lib/leads/deal-page";
 import { ROLE_RANK, type Role } from "@/lib/auth/types";
 import { cn } from "@/lib/utils";
 

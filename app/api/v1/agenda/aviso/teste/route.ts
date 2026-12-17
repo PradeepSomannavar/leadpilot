@@ -2,17 +2,17 @@
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
-import { createSupabaseAppointmentNoticeDb } from "@/lib/agenda/aviso-de-agendamento";
-import { sendAppointmentNoticeTest } from "@/lib/agenda/teste-do-aviso-de-agendamento";
-import { buildAppointmentNoticeTest } from "@/lib/agenda/texto-do-aviso-de-agendamento";
+import { createSupabaseAppointmentNoticeDb } from "@/lib/calendar/appointment-notice";
+import { sendAppointmentNoticeTest } from "@/lib/calendar/appointment-notice-test";
+import { buildAppointmentNoticeTest } from "@/lib/calendar/appointment-notice-text";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createChannelPacing } from "@/lib/agent-engine/pacing/ledger-supabase";
 import { env } from "@/lib/env";
-import { createSupabaseNoticeDb, mask } from "@/lib/escalacao/aviso-ao-suporte";
-import { createNoticeTransport } from "@/lib/escalacao/aviso-ao-suporte.handler";
+import { createSupabaseNoticeDb, mask } from "@/lib/escalation/notice-on-support";
+import { createNoticeTransport } from "@/lib/escalation/notice-on-support.handler";
 import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";

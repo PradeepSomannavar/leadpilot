@@ -2,8 +2,8 @@
 
 ## Scenarios 25 and 26 — the agent moves the card, in any vocabulary
 
-![the card before, in First Contact](wave8-agente-move-antes.png)
-![the card later, in Proposal sent](wave8-agente-move-depois.png)
+![the card before, in First Contact](wave8-agent-move-before.png)
+![the card later, in Proposal sent](wave8-agent-move-after.png)
 
 The agent thinks in seven fixed steps; the tenant names his own. The bridge is
 `crm_stages.agent_stage_hint` (migration 0084).
@@ -191,7 +191,7 @@ superscript. The attribution is not a guess — there are three independent sign
 
 | sign | evidence |
 |---|---|
-| absence | Of `scripts/seed-crm-vivo.ts`'s 11 titles, **exactly one** is missing from the bench: Bruno Tavares |
+| absence | Of `scripts/seed-crm-live.ts`'s 11 titles, **exactly one** is missing from the bench: Bruno Tavares |
 | value | the seed defines `valueCents: 4_500_000`; the lead has `4500000` |
 | internship | the seed defines `stage: "proposta"`; the lead is in "Proposal sent" |
 
@@ -206,8 +206,8 @@ previous value registered here for reversal: `Título editado pela prova
 ⚠️ **The original version of this section said I would NOT restore**, because the
 timeline had `note` today — 17:52 ("poisoned line hunt"), 17:58 and 18:23
 — which I classified as "vocabulary from another session." **It was mine.** Both
-markers come from `tests/sonda-linha-envenenada.ts` and
-`tests/sonda-owner-kind-lote.ts`, probes I wrote myself. QA checked and
+markers come from `tests/probe-row-envenenada.ts` and
+`tests/probe-owner-kind-batch.ts`, probes I wrote myself. QA checked and
 gave it back to me.
 
 In other words: I **inferred authorship by style, without running the `grep` that responded** — the

@@ -32,8 +32,8 @@ globalThis.ResizeObserver = class {
 };
 
 import { updatePipelineConfig } from "@/app/actions/settings/updatePipelineConfig";
-import { importCsvOptions } from "@/lib/leads/campos-pesquisaveis";
-import { TYPE_LABELS } from "@/lib/schemas/rotulos-do-campo";
+import { importCsvOptions } from "@/lib/leads/fields-pesquisaveis";
+import { TYPE_LABELS } from "@/lib/schemas/field-labels";
 import { NAV_DESTINATIONS } from "@/lib/navigation/registry";
 import {
   PipelinesClient,
@@ -292,7 +292,7 @@ describe("the options input for a closed-list field", () => {
     await vi.waitFor(() => expect(updatePipelineConfig).toHaveBeenCalledTimes(1));
 
     const patch = vi.mocked(updatePipelineConfig).mock.calls[0]?.[1];
-    expect(patch?.fields?.[0]?.options?.map((o) => o.label)).toEqual(["Dor", "Budget"]);
+    expect(patch?.fields?.[0]?.options?.map((o) => o.label)).toEqual(["Dor", "Orçamento"]);
   });
 
   it("saves each trimmed option with its internal space and without trailing space", async () => {
@@ -398,20 +398,20 @@ describe("pipeline obrigatorio_em editor (#1536)", () => {
     tela(FUNIL);
 
     expect(
-      screen.getByLabelText("Exigir em Avaliação — Procedimentos de interesse"),
+      screen.getByLabelText("Require at Avaliação — Procedimentos de interesse"),
     ).not.toBeChecked();
     expect(
-      screen.getByLabelText("Exigir em Proposta (antiga) — Procedimentos de interesse"),
+      screen.getByLabelText("Require at Proposta (antiga) — Procedimentos de interesse"),
     ).not.toBeChecked();
-    expect(screen.getByLabelText("Ao ganhar — Procedimentos de interesse")).not.toBeChecked();
-    expect(screen.getByLabelText("Ao perder — Procedimentos de interesse")).not.toBeChecked();
+    expect(screen.getByLabelText("When won — Procedimentos de interesse")).not.toBeChecked();
+    expect(screen.getByLabelText("When lost — Procedimentos de interesse")).not.toBeChecked();
   });
 
   it("the selection becomes `obrigatorio_em` in the single write entry point's patch", () => {
     tela(FUNIL);
 
-    fireEvent.click(screen.getByLabelText("Exigir em Avaliação — Procedimentos de interesse"));
-    fireEvent.click(screen.getByLabelText("Ao ganhar — Procedimentos de interesse"));
+    fireEvent.click(screen.getByLabelText("Require at Avaliação — Procedimentos de interesse"));
+    fireEvent.click(screen.getByLabelText("When won — Procedimentos de interesse"));
     fireEvent.click(screen.getByRole("button", { name: "Save vocabulary and fields" }));
 
     expect(updatePipelineConfig).toHaveBeenCalledTimes(1);
@@ -423,11 +423,11 @@ describe("pipeline obrigatorio_em editor (#1536)", () => {
 
   it("deselecting everything removes the key — the pipeline returns to its previous behavior", () => {
     tela(FUNIL_MARCADO);
-    expect(screen.getByLabelText("Exigir em Avaliação — Dor")).toBeChecked();
-    expect(screen.getByLabelText("Ao perder — Dor")).toBeChecked();
+    expect(screen.getByLabelText("Require at Avaliação — Dor")).toBeChecked();
+    expect(screen.getByLabelText("When lost — Dor")).toBeChecked();
 
-    fireEvent.click(screen.getByLabelText("Exigir em Avaliação — Dor"));
-    fireEvent.click(screen.getByLabelText("Ao perder — Dor"));
+    fireEvent.click(screen.getByLabelText("Require at Avaliação — Dor"));
+    fireEvent.click(screen.getByLabelText("When lost — Dor"));
     fireEvent.click(screen.getByRole("button", { name: "Save vocabulary and fields" }));
 
     expect(patchSalvo().fields?.[0]).not.toHaveProperty("obrigatorio_em");
@@ -436,11 +436,11 @@ describe("pipeline obrigatorio_em editor (#1536)", () => {
   it("the ARCHIVED stage stays visible and selectable — existing selections do not disappear", () => {
     tela(FUNIL_MARCADO);
     // A regra gravada aponta para ETAPA_A; ETAPA_B (arquivada) também aparece.
-    const antiga = screen.getByLabelText("Exigir em Proposta (antiga) — Dor");
+    const antiga = screen.getByLabelText("Require at Proposta (antiga) — Dor");
     expect(antiga).toBeInTheDocument();
     // O rótulo da coluna morta vem da própria lista, marcada — some da tela só
     // quando some do settings, nunca por baixo de quem a marcou.
-    expect(antiga.closest("label")?.textContent).toContain("arquivada");
+    expect(antiga.closest("label")?.textContent).toContain("archived");
   });
 });
 
@@ -582,7 +582,7 @@ describe("multiple conditions in 'mostrar quando' (#4041)", () => {
       normalizeShowWhen: normalizaMostrarQuando,
       removeConditionAtIndex: removeCondicaoNoIndice,
     } = await import("./_client");
-    const { declaredMode: modoDeclarado } = await import("@/lib/schemas/mostrar-quando");
+    const { declaredMode: modoDeclarado } = await import("@/lib/schemas/show-when");
 
     const comBranco = escreveModoMostrarQuando(adicionaCondicao(AEREO), "todas");
     expect(modoDeclarado(comBranco)).toBe("todas");
@@ -693,13 +693,13 @@ describe("editor: two display conditions on the same field (#4041)", () => {
     render(<PipelinesClient pipelines={[COM_OU]} etapas={{}} podeEditarConfig />);
     abrirEditores();
 
-    expect(screen.getByLabelText("Campo da condição Localizador do voo 1")).toBeDefined();
-    expect(screen.getByLabelText("Campo da condição Localizador do voo 2")).toBeDefined();
-    expect(screen.getByLabelText("Modo da condição Localizador do voo")).toBeDefined();
+    expect(screen.getByLabelText("Condition field Localizador do voo 1")).toBeDefined();
+    expect(screen.getByLabelText("Condition field Localizador do voo 2")).toBeDefined();
+    expect(screen.getByLabelText("Condition mode Localizador do voo")).toBeDefined();
 
     fireEvent.click(screen.getByRole("button", { name: /\+ condition/i }));
 
-    expect(screen.getByLabelText("Campo da condição Localizador do voo 3")).toBeDefined();
+    expect(screen.getByLabelText("Condition field Localizador do voo 3")).toBeDefined();
   });
 
   it("saving records the list as received, not one condition per field", async () => {
@@ -924,12 +924,12 @@ describe("Configurações › Funis with long lists (#3176)", () => {
     const resumos = screen.getAllByTestId("resumo-opcoes-2");
     expect(resumos).toHaveLength(2);
     for (const resumo of resumos) {
-      expect(resumo.textContent).toContain("756 opções");
+      expect(resumo.textContent).toContain("756 options");
       expect(resumo.textContent).toContain("Import CSV");
       expect(resumo.textContent).toContain("Export CSV");
     }
     // O primeiro campo do funil (297 opções, com apelido) também vem resumido.
-    expect(screen.getAllByTestId("resumo-opcoes-1")[0]?.textContent).toContain("297 opções");
+    expect(screen.getAllByTestId("resumo-opcoes-1")[0]?.textContent).toContain("297 options");
 
     // E NADA das opções está montado: nem o input de edição da lista, nem a
     // caixa de importação CSV, nem os rótulos das 297+756 opções.
@@ -1289,20 +1289,20 @@ describe("filtering old closed deals from the board (#2995)", () => {
   });
 });
 
-describe("pipeline vocabulary speaks Portuguese (doc 249, answer B)", () => {
-  // Os rótulos eram "Lead/Deal/Won/Lost" em inglês, e um funil sem vocabulário
-  // gravado abria a caixa do card com "Deal". O card se chama "Negócio".
+describe("pipeline vocabulary follows the English migration terminology", () => {
+  // Labels use the migration terminology; saved vocabulary remains user-owned.
   const SEM_VOCABULARIO: PipelineRow = { ...FUNIL, vocabulary: null };
 
-  it("all four labels are Portuguese, none English", () => {
+  it("all four labels are English, with no Portuguese or legacy Lead label", () => {
     render(<PipelinesClient pipelines={[SEM_VOCABULARIO]} etapas={{}} podeEditarConfig />);
     abrirEditores();
     for (const rotulo of ["Contact", "Deal", "Won", "Lost"]) {
       expect(screen.getByText(rotulo, { selector: "label" })).toBeInTheDocument();
     }
-    for (const ingles of ["Lead", "Deal", "Won", "Lost"]) {
-      expect(screen.queryByText(ingles, { selector: "label" })).toBeNull();
+    for (const portuguese of ["Contato", "Negócio", "Ganho", "Perdido"]) {
+      expect(screen.queryByText(portuguese, { selector: "label" })).toBeNull();
     }
+    expect(screen.queryByText("Lead", { selector: "label" })).toBeNull();
   });
 
   it("without saved vocabulary, inputs open and save the neutral names", () => {
@@ -1458,13 +1458,13 @@ describe("show in the handoff summary (#4303)", () => {
   it("starts DISABLED — the current pipeline does not change behavior", () => {
     tela(FUNIL_DO_RESUMO);
     expect(
-      screen.getByLabelText("Mostrar no resumo da passagem — Consumo (kWh)"),
+      screen.getByLabelText("Show in the handoff summary — Consumo (kWh)"),
     ).not.toBeChecked();
   });
 
   it("selecting saves the option in the field", () => {
     tela(FUNIL_DO_RESUMO);
-    fireEvent.click(screen.getByLabelText("Mostrar no resumo da passagem — Consumo (kWh)"));
+    fireEvent.click(screen.getByLabelText("Show in the handoff summary — Consumo (kWh)"));
     fireEvent.click(screen.getByRole("button", { name: "Save vocabulary and fields" }));
 
     expect(patchSalvo().fields?.[0]?.mostrar_no_resumo_da_passagem).toBe(true);
@@ -1472,7 +1472,7 @@ describe("show in the handoff summary (#4303)", () => {
 
   it("deselecting REMOVES the key — jsonb does not retain a dead option", () => {
     tela(FUNIL_DO_RESUMO_LIGADO);
-    const caixa = screen.getByLabelText("Mostrar no resumo da passagem — Consumo (kWh)");
+    const caixa = screen.getByLabelText("Show in the handoff summary — Consumo (kWh)");
     expect(caixa).toBeChecked();
 
     fireEvent.click(caixa);
@@ -1486,7 +1486,7 @@ describe("show in the handoff summary (#4303)", () => {
       ...FUNIL_DO_RESUMO,
       settings: { fields: [{ key: "cpf", label: "CPF", type: "text", escopo: "contato" }] },
     });
-    expect(screen.queryByLabelText("Mostrar no resumo da passagem — CPF")).toBeNull();
+    expect(screen.queryByLabelText("Show in the handoff summary — CPF")).toBeNull();
   });
 });
 
@@ -1527,13 +1527,13 @@ describe("pipeline loss categories (#4437)", () => {
       expect(screen.getByTestId(`categoria-${categoria}`)).toBeInTheDocument();
     }
     // A consequência de esconder fica à vista: o "Risco" está em uso.
-    expect(screen.getByTestId("categoria-Risco").textContent).toContain("in use 1");
+    expect(screen.getByTestId("categoria-Risk").textContent).toContain("in use: 1");
   });
 
   it("the reason menu offers the PIPELINE'S categories, not the fixed list", async () => {
     tela(FUNIL_DA_LOJA_DECLARADO);
 
-    await userEvent.click(screen.getByLabelText("Categoria do motivo É fornecedor"));
+    await userEvent.click(screen.getByLabelText("Reason category É fornecedor"));
 
     expect(screen.getByRole("option", { name: "Operacional" })).toBeInTheDocument();
     // "Mérito" não está na lista DESTE funil: oferecê-la seria voltar ao código.
@@ -1555,7 +1555,7 @@ describe("pipeline loss categories (#4437)", () => {
   it("hiding a category removes it from the menu without unlinking existing users", () => {
     tela(FUNIL_DA_LOJA_DECLARADO);
 
-    fireEvent.click(screen.getByLabelText("Esconder categoria Risco"));
+    fireEvent.click(screen.getByLabelText("Hide category Risk"));
     salvar();
 
     const patch = patchSalvo();

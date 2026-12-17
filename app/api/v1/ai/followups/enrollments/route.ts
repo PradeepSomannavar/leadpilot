@@ -9,7 +9,7 @@ import { z } from "zod";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { verifyOwnership, ownershipResponse } from "@/lib/carteira/posse";
+import { verifyOwnership, ownershipResponse } from "@/lib/portfolio/ownership";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { createFollowupEnrollmentSchema } from "@/lib/followup/api-schemas";

@@ -27,7 +27,7 @@
 -- quem executa a chamada é `createDefaultRegistry()`, e um provider fora do
 -- registry já falha ali, com mensagem que diz o que fazer. O que o CHECK
 -- garantia de fato era que a tela não oferecesse opção inválida — e isso passa
--- a ser garantido por `lib/ai/pontos/provedores.ts` mais o teste que casa a
+-- a ser garantido por `lib/ai/points/providers.ts` mais o teste que casa a
 -- lista do TypeScript com as chaves do registry.
 --
 -- Removível com segurança em qualquer ordem: nenhuma linha existente viola a

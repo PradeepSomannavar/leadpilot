@@ -1,14 +1,14 @@
 import { assertAgentOperationPg, type AgentOperationContext } from '@/lib/ai/agents/operation';
 import { assertApprovedReplyPg, type ApprovedReplyContext } from '@/lib/ai/replies/delivery';
-import { assertMeetingDeliveryPg, type MeetingDeliveryContext } from '@/lib/agenda/meet-delivery';
+import { assertMeetingDeliveryPg, type MeetingDeliveryContext } from '@/lib/calendar/meet-delivery';
 import type { JobClaim } from '../../queue/claim';
-import { assertCalendarEffectPg } from '@/lib/agenda/efeito';
-import { CalendarSkipError } from '@/lib/agenda/escolha-no-envio';
-import { flowChoicePg } from '@/lib/agenda/escolha-no-envio-leitura';
-import { CalendarDeferredError } from '@/lib/agenda/protecao-followup';
-import { StaleServiceBoundaryError } from '@/lib/atendimento/fronteira';
-import { requireCurrentAutonomousTurn, requireCurrentServiceBoundary } from '@/lib/atendimento/fronteira-server';
-import { parseServiceBoundary } from '@/lib/atendimento/fronteira';
+import { assertCalendarEffectPg } from '@/lib/calendar/effect';
+import { CalendarSkipError } from '@/lib/calendar/choice-in-send';
+import { flowChoicePg } from '@/lib/calendar/choice-in-send-read';
+import { CalendarDeferredError } from '@/lib/calendar/protection-followup';
+import { StaleServiceBoundaryError } from '@/lib/customer-service/fronteira';
+import { requireCurrentAutonomousTurn, requireCurrentServiceBoundary } from '@/lib/customer-service/fronteira-server';
+import { parseServiceBoundary } from '@/lib/customer-service/fronteira';
 /**
  * Borda de saída pós-fusão: envio de mensagem SEMPRE via `sendMessageHandler` do
  * próprio app (app/api/v1/messages/_handler.ts) — o handler insere a linha
@@ -29,7 +29,7 @@ import { parseServiceBoundary } from '@/lib/atendimento/fronteira';
  */
 import { sendWithLedger, pgSendLedger, type SendOutcome } from './send-ledger';
 import { recordVoiceCost, resolveVoicePath, VoiceLedgerTerminalError } from './send-voice';
-import type { VoiceFormat } from '@/lib/ai/voz/formato';
+import type { VoiceFormat } from '@/lib/ai/voice/format';
 import { logger } from '@/lib/logger';
 export type { SendOutcome, SendLedgerStatus } from './send-ledger';
 
@@ -41,7 +41,7 @@ import type { Queryable } from '../../queue/queue';
 import { cancelJob, rescheduleJob, type JobRow } from '../../queue/queue';
 import { cancelPendingCronsForLead } from '../../cron/scheduler';
 import { CrmTransportError, type CrmEdgeConfig } from './mcp-client';
-import type { MediaTypeWithCaption } from '@/lib/messaging/media/midia-com-legenda';
+import type { MediaTypeWithCaption } from '@/lib/messaging/media/media-with-legenda';
 
 
 export class SendToolError extends Error {
@@ -65,7 +65,7 @@ export interface SendMessageInput {
   template?: { name: string; language: string; values: Record<string, string> };
   /**
    * Presente = esta mensagem sai como NOTA DE VOZ (Fase 6a do plano de voz,
-   * `docs/superpowers/plans/2026-10-29-voz-elevenlabs.md`), não texto.
+   * `docs/superpowers/plans/2026-10-29-voice-elevenlabs.md`), não texto.
    *
    * `body` SEGUE sendo o texto FALADO (não o original escrito pelo agente) —
    * é ele que entra no hash de idempotência do ledger, pela mesma razão do

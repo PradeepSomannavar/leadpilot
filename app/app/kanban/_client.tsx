@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useActiveOrg } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 
-import { ImportLeads } from "./_components/ImportarLeads";
+import { ImportLeads } from "./_components/ImportLeads";
 import { EmptyPipeline } from "@/components/empty";
 import {
   AlertDialog,
@@ -299,7 +299,7 @@ export function PipelinesClient({
 
                   {/*
                     `AlertDialog`, e não `Card`: é o padrão que
-                    `docs/doctrine/destrutivo-pede-confirmacao.md` (§Como aplicar)
+                    `docs/doctrine/destructive-requests-confirmation.md` (§Como aplicar)
                     fixa para o clique que apaga, o mesmo do quadro
                     (`KanbanCardActions`). O `Card` avisava, mas o foco ficava
                     solto na página e o leitor de tela continuava lendo a lista

@@ -8,7 +8,7 @@ import { acceptsInboundWebhook } from "@/lib/channels/inbound";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
 
-import { processChannelInbound } from "../../_entrada-do-canal";
+import { processChannelInbound } from "../../_channel-entry";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

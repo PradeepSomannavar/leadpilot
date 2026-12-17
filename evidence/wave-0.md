@@ -26,11 +26,11 @@ as proof.
 
 | Archive | What it shows |
 |---|---|
-| `wave-0-board-antes.png` | Entire board (fullPage, 1440×900), 10 leads in 4 columns — **the Wave 2 baseline** |
-| `wave-0-card-antes.png` | Close-up of the card "Clínica Vitalis — implants" |
-| `wave-0-card-titulo-longo-antes.png` | Close-up of the 123-character title card |
-| `wave-0-navegacao.png` | Pipeline list — the board reachable by click |
-| `wave-0-board-antes-full.png` | Previous capture (viewport 1600×1000), kept as reference |
+| `wave-0-board-before.png` | Entire board (fullPage, 1440×900), 10 leads in 4 columns — **the Wave 2 baseline** |
+| `wave-0-card-before.png` | Close-up of the card "Clínica Vitalis — implants" |
+| `wave-0-card-title-long-before.png` | Close-up of the 123-character title card |
+| `wave-0-navigation.png` | Pipeline list — the board reachable by click |
+| `wave-0-board-before-full.png` | Previous capture (viewport 1600×1000), kept as reference |
 
 ## Measurements (by tool, not by eye)
 
@@ -59,7 +59,7 @@ Today the card grows with the data — 2-line title adds height, missing value s
 
 ## Seed matrix, checked at the bank
 
-`scripts/seed-crm-vivo.ts` run **3× in a row**: same ids, same board — idempotent.
+`scripts/seed-crm-live.ts` run **3× in a row**: same ids, same board — idempotent.
 
 | Requirement | Status | Evidence |
 |---|---|---|
@@ -92,7 +92,7 @@ becomes a rate limit finding.
 
 ## What was left behind
 
-- **Delivery 1 was not written by me.** `scripts/seed-crm-vivo.ts` already existed when
+- **Delivery 1 was not written by me.** `scripts/seed-crm-live.ts` already existed when
 I went to record (mtime 18:06). I didn't overwrite it — rule 1 of §10 says stop and talk.
 My role became **verifying** the seed, not rewriting it.
 - **"Compact" Density was not exercised** — it is a Wave 2 scenario, outside of this order.

@@ -6,8 +6,8 @@ import type { NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { authorizeCron } from "@/lib/auth/cron-auth";
-import { runCampaignRound } from "@/lib/campanhas/rodada";
-import { idleResource } from "@/lib/cron/piso-ocioso";
+import { runCampaignRound } from "@/lib/campaigns/round";
+import { idleResource } from "@/lib/cron/floor-idle";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";

@@ -6,7 +6,7 @@ import { audit } from "@/lib/audit";
 import {
   normalizeBudgetMode,
   type BudgetMode,
-} from "@/lib/agent-engine/edge/llm/orcamento";
+} from "@/lib/agent-engine/edge/llm/budget";
 import { logger } from "@/lib/logger";
 import { randomUUID } from "node:crypto";
 

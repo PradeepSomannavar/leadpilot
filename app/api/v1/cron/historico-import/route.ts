@@ -5,17 +5,17 @@ import type { NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { authorizeCron } from "@/lib/auth/cron-auth";
-import { closeAnsweredCustomerNotices } from "@/lib/channels/historico/avisos-da-queda";
-import { CALL_MARGIN_MS, CALL_DEADLINE_MS } from "@/lib/channels/historico/prazo";
+import { closeAnsweredCustomerNotices } from "@/lib/channels/history/outage-notices";
+import { CALL_MARGIN_MS, CALL_DEADLINE_MS } from "@/lib/channels/history/deadline";
 import {
   openDisconnectionRecoveries,
   operatingOrganizations,
   preparePendingRecoveries,
-} from "@/lib/channels/historico/quedas";
-import { runRound, DEFAULT_LIMIT } from "@/lib/channels/historico/rodada";
-import { idleResource } from "@/lib/cron/piso-ocioso";
+} from "@/lib/channels/history/outages";
+import { runRound, DEFAULT_LIMIT } from "@/lib/channels/history/round";
+import { idleResource } from "@/lib/cron/floor-idle";
 import { logger } from "@/lib/logger";
-import { OPERATING_STATUS, isOperating, embeddedOrgStatus } from "@/lib/organizacao/operante";
+import { OPERATING_STATUS, isOperating, embeddedOrgStatus } from "@/lib/organization/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";

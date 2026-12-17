@@ -47,7 +47,7 @@ vi.mock("@/lib/crypto/aes_gcm", () => ({
 const { logInvocation, modelProvider: modelProvider, callProvider: callProvider } = await import(
   "@/lib/ai/log-invocation"
 );
-const { recordAiCall: recordAiCall } = await import("@/lib/ai/usage/registrar-chamada");
+const { recordAiCall: recordAiCall } = await import("@/lib/ai/usage/record-call");
 const { resolvePointModel: resolvePointModel } = await import("@/lib/ai/gateway-binding");
 const { createAdminClient } = await import("@/lib/supabase/admin");
 

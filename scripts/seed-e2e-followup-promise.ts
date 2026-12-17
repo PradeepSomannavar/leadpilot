@@ -6,9 +6,9 @@
 import { createClient } from "@supabase/supabase-js";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { announceTarget, testSupabaseCredentials } from "./lib/env-de-teste";
+import { announceTarget, testSupabaseCredentials } from "./lib/test-env";
 
-// `process.env` VENCE o `.env.local` (ver scripts/lib/env-de-teste.ts).
+// `process.env` VENCE o `.env.local` (ver scripts/lib/test-env.ts).
 const credentials = testSupabaseCredentials();
 announceTarget("seed-e2e-followup-promise", credentials);
 const env = {

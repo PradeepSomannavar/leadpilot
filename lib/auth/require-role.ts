@@ -4,16 +4,16 @@ import type { NextResponse } from "next/server";
 
 import { fail, type ApiError } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { CODIGO_ORG_DIVERGENTE, HEADER_ORG_DA_ABA } from "@/lib/auth/org-da-aba";
+import { CODIGO_ORG_DIVERGENTE, HEADER_ORG_DA_ABA } from "@/lib/auth/tab-organization";
 import { loadAuthUser, isMfaOutstanding, isMfaOutstandingStrict, activeOrganizationWithoutGate } from "@/lib/auth/server";
 import {
   CODIGO_SENHA_PROVISORIA,
   TEMPORARY_PASSWORD_MESSAGE,
   hasPendingTemporaryPassword,
-} from "@/lib/auth/senha-provisoria";
+} from "@/lib/auth/temporary-password";
 import { ROLE_RANK, type ActiveOrg, type AuthUser, type Role } from "@/lib/auth/types";
 import { translate } from "@/lib/i18n/dicionario";
-import { OPERATING_STATUS, isOperating } from "@/lib/organizacao/operante";
+import { OPERATING_STATUS, isOperating } from "@/lib/organization/operante";
 import { createClient } from "@/lib/supabase/server";
 
 export type RoleCheck =

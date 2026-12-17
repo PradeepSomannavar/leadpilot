@@ -1,4 +1,4 @@
-import { beginServiceAtOrigin } from "@/lib/atendimento/origem";
+import { beginServiceAtOrigin } from "@/lib/customer-service/source";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -9,7 +9,7 @@ import {
   type MessageProvider,
 } from "@/lib/channels/capabilities";
 import { channelDisabled } from "@/lib/channels/desativado";
-import { openDealForNewConversation } from "@/lib/leads/entrada-automatica-no-funil";
+import { openDealForNewConversation } from "@/lib/leads/automatic-entry-in-pipeline";
 import { logger } from "@/lib/logger";
 
 

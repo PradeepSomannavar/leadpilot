@@ -41,7 +41,7 @@
 -- de propósito: é assim que ela não mente.
 --
 -- A escrita que vem da tela já respeita isso pela régua pura
--- (`lib/leads/valor-recorrente.ts`), e o CHECK existe para quem escreve por
+-- (`lib/leads/value-recorrente.ts`), e o CHECK existe para quem escreve por
 -- fora — psql, importação, integração, MCP de terceiro.
 
 alter table public.crm_leads

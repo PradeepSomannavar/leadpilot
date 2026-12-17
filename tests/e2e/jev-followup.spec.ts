@@ -6,7 +6,7 @@ import * as path from "node:path";
 import { expect, test, type Page } from "./helpers/test";
 import { createClient } from "@supabase/supabase-js";
 
-import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/test-env";
 
 import { openCard, jevCredentials, resetJev } from "./helpers/jev";
 import { readCredentials, loginAsAdmin, type E2eCredentials } from "./helpers/login-admin";

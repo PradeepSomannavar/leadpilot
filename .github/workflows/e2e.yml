@@ -4,7 +4,7 @@ name: e2e
 # buraco com o subconjunto que não depende de serviço externo.
 #
 # NÃO conte aqui quantas são: o summary do job CONTA em vez de afirmar, e
-# `tests/unit/e2e-cobertura-completa.test.ts` reprova o build quando uma spec do
+# `tests/unit/e2e-coverage-complete.test.ts` reprova o build quando uma spec do
 # disco não está em nenhuma das quatro listas abaixo. Um número escrito nesta linha
 # é a quarta fonte da mesma verdade, e as três anteriores já divergiram — este
 # cabeçalho dizia "29 de 33" quando o disco tinha 45 e o job rodava 44.
@@ -151,7 +151,7 @@ jobs:
       - uses: actions/checkout@v7
         if: github.event_name == 'pull_request'
         with:
-          sparse-checkout: scripts/pr-alcanca-o-e2e.sh
+          sparse-checkout: scripts/pr-affects-e2e.sh
           sparse-checkout-cone-mode: false
 
       - name: O PR alcança o que o e2e mede?
@@ -171,7 +171,7 @@ jobs:
           if [ "$n" -ge 3000 ]; then
             resposta=sim
           else
-            resposta=$(printf '%s\n' "$arquivos" | bash scripts/pr-alcanca-o-e2e.sh) || resposta=sim
+            resposta=$(printf '%s\n' "$arquivos" | bash scripts/pr-affects-e2e.sh) || resposta=sim
           fi
           [ "$resposta" = "nao" ] || resposta=sim
           echo "e2e=${resposta}" >> "$GITHUB_OUTPUT"
@@ -213,7 +213,7 @@ jobs:
   # do WAHA —, com a parte 3 do mesmo run em 26m04s. Agora eles sobem por
   # `docker run` no passo "Subir WAHA e o par Redis da VPS fresca", com
   # `if: matrix.parte == 4`. Não os devolva para `services:`: a guarda
-  # `tests/unit/e2e-parte-4-fala-com-os-servicos-do-runner.test.ts` reprova.
+  # `tests/unit/e2e-part-4-utterance-with-the-services-of-runner.test.ts` reprova.
   e2e-parte:
     needs: [e2e-alcance]
     # Head superado não pede vaga no grupo (#2449): quem decide isso é o passo
@@ -226,7 +226,7 @@ jobs:
     # repo) quando a variável de repositório EXECUTOR_PROPRIO vale `ligado`;
     # máquinas do GitHub para todo o resto, fork inclusive. A expressão decide
     # só para quem não a edita — a guarda que vale contra fork mora na máquina
-    # (infra/executor-proprio/so-o-que-e-nosso.sh). Vigiado por
+    # (infra/custom-executor/only-the-that-and-our.sh). Vigiado por
     # tests/unit/executor-proprio-so-roda-o-que-e-nosso.test.ts.
     runs-on: ${{ vars.EXECUTOR_PROPRIO == 'ligado' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && 'deskcomm-proprio' || 'ubuntu-latest' }}
     # O teto FICA EM 30, e essa foi uma correção de rumo desta branch.
@@ -261,7 +261,7 @@ jobs:
     # chave esses 72 deixariam de ser cancelados pelo push novo e iriam até o
     # fim — 6 partes cada —, e o passo do `e2e-alcance` não alcança esses runs,
     # porque o alcance deles já tinha decidido. O grupo existe justamente para
-    # cancelar a rodada superada (tests/unit/concorrencia-so-nos-jobs-pesados.test.ts).
+    # cancelar a rodada superada (tests/unit/concurrency-only-in-jobs-pesados.test.ts).
     #
     # Quem cancela a rodada superada é o GRUPO, e ele só faz isso com a chave
     # por número do PR — igual ao `ci.yml` e ao `perf.yml`. A outra metade da
@@ -298,7 +298,7 @@ jobs:
     #
     # Cobertura parcial silenciosa se lê como cobertura total. Agora há UMA fonte
     # por lista, o summary CONTA em vez de afirmar, e
-    # `tests/unit/e2e-cobertura-completa.test.ts` reprova o build quando um arquivo
+    # `tests/unit/e2e-coverage-complete.test.ts` reprova o build quando um arquivo
     # de spec não está em nenhuma das quatro listas.
     #
     # FORA_DO_CI exige motivo escrito no próprio nome do bloco abaixo — spec fora
@@ -318,7 +318,7 @@ jobs:
     #
     # O gate de todo dia é o par de testes de unidade, que roda no `verify`:
     # `app/actions/auth/signUp.test.ts` (a action DIZ que a sessão veio aberta) e
-    # `tests/unit/cadastro-sem-confirmacao-nao-manda-esperar-email.test.tsx` (a
+    # `tests/unit/registration-without-confirmation-not-sends-wait-email.test.tsx` (a
     # tela AGE sobre isso). A spec é a prova pela tela de que os dois, juntos,
     # resolvem a jornada — e ela CONFERE a própria precondição em `beforeAll`,
     # falhando alto em vez de se auto-pular.
@@ -328,8 +328,8 @@ jobs:
     # Ela prova o envio de verdade do aviso de caso, com um receptor HTTP no
     # lugar do WhatsApp — e para isso precisa de um `NEXT_PUBLIC_APP_URL`
     # público, porque o produto RECUSA mandar um aviso cujo link não abriria no
-    # celular de outra pessoa (`lib/escalacao/aviso-ao-suporte.ts`, guarda 9;
-    # `lib/escalacao/aviso-de-teste.ts`, guarda 9).
+    # celular de outra pessoa (`lib/escalation/notice-on-support.ts`, guarda 9;
+    # `lib/escalation/test-notice.ts`, guarda 9).
     #
     # O `.env.e2e` grava `NEXT_PUBLIC_APP_URL=http://localhost:$E2E_PORT`, e não
     # por esquecimento: é o endereço em que o servidor sob teste responde de
@@ -339,14 +339,14 @@ jobs:
     # é lido uma vez, no boot (`lib/env.ts`, `safeParse(process.env)`), então não
     # há como valer só para uma spec: trocá-lo troca para a suíte inteira.
     #
-    # O que roda no CI é `aviso-de-caso-no-whatsapp.spec.ts`, e ela não pula o
+    # O que roda no CI é `notice-of-case-in-whatsapp.spec.ts`, e ela não pula o
     # assunto: prova a tela E a RECUSA honesta ponta a ponta (a entrega nasce
     # `falhou/sem_endereco_publico` e a tela diz isso em português), que é
     # exatamente o comportamento de uma instalação recém-feita.
     #
     # A spec de fora CONFERE a própria precondição e falha alto com a receita de
     # como rodá-la — `test.skip()` seria um verde que não distingue "passou" de
-    # "nem tentou". A prova local está em `evidence/casos-vivos/aviso/`.
+    # "nem tentou". A prova local está em `evidence/live-cases/notice/`.
     #
     # ═══ O 429 DE `olhar-telas-do-epico`: RESOLVIDO DUAS VEZES, EM CAMADAS DIFERENTES ═══
     #
@@ -365,13 +365,13 @@ jobs:
     #    self-host, não só do CI. `browserSessionIntegration` é default do SDK e
     #    `integrations: [x]` SOMA aos defaults, então a política "no Sentry da comunidade,
     #    só erro" estava declarada e não estava em vigor. Detalhe em `lib/sentry/dsn.ts`;
-    #    o gate é `tests/unit/sentry-comunidade-so-erro.test.ts`.
+    #    o gate é `tests/unit/sentry-comunidade-only-error.test.ts`.
     #
     # O ingest respondia `429` com `x-sentry-rate-limits: 60::organization:suspended` —
     # lista de categorias vazia, isto é, TODAS: a organização estava suspensa por cota, e
     # cada tentativa barrada virava erro de console, que é o que esta spec cobra.
     #
-    # FONTE DA VERDADE do ambiente da suíte é `scripts/gerar-env-e2e.sh` (o `.env.e2e`
+    # FONTE DA VERDADE do ambiente da suíte é `scripts/generate-e2e-env.sh` (o `.env.e2e`
     # que o passo "Publicar" joga no `$GITHUB_ENV`, e que vale também para quem roda
     # local). As três linhas `SENTRY_DSN: "off"` de nível de passo FICAM como segunda
     # camada — `env:` de passo vence o `$GITHUB_ENV`, então elas protegem o CI se o
@@ -456,7 +456,7 @@ jobs:
     #
     # ── O que mudou, e por que UM arquivo só ────────────────────────────────
     #
-    # `navegacao.spec.ts` vai da PARTE_2 para a PARTE_1. Medido: 239,2 s
+    # `navigation.spec.ts` vai da PARTE_2 para a PARTE_1. Medido: 239,2 s
     # (3,99 min), 23,3% de todo o relógio que a parte 2 chegou a gastar antes do
     # corte. É o maior item das duas partes depois de `prova-painel-provedores`,
     # e move sozinho quase exatamente o que falta.
@@ -513,7 +513,7 @@ jobs:
     # repositório** — o que é pior que não dizer nada, porque manda quem lê
     # obedecer a prosa e desobedecer o gate.
     #
-    # `tests/unit/preambulo-do-ci-nao-come-o-relogio.test.ts` guarda os tetos
+    # `tests/unit/preambulo-of-ci-not-come-the-clock.test.ts` guarda os tetos
     # num mapa `TETOS` de `{minutos, razao}`: o teto **pode** subir, desde que a
     # razão seja escrita e versionada ali. Catraca com justificativa, não
     # proibição. E é o único lugar do repo onde essa decisão fica auditável.
@@ -601,7 +601,7 @@ jobs:
     # versão deste rebalanceamento a levava da 2 para a 1, e lá ela REPROVOU
     # (run 35345305473, parte 1: 153 passaram, 1 falhou em 18,6 min):
     #
-    #     navegacao.spec.ts:222 — "em 900px o menu inteiro tem de caber sem
+    #     navigation.spec.ts:222 — "em 900px o menu inteiro tem de caber sem
     #     scroll": esperado false, recebido true. `titulosFora` = 0, ou seja,
     #     nenhum grupo saiu da dobra — o menu passa do alto por pouco.
     #
@@ -800,48 +800,48 @@ jobs:
       # MEDIDA no run 37483721555 (SHA bdc8f2ae9, 06/10/2026): 1,2 min de caso;
       # SUITE_SEGUNDOS da parte 1 = 853.
       SPECS_PARTE_1: >-
-        banco-externo-receitas.spec.ts
-        conversoes-reprocessamento.spec.ts
+        external-database-recipes.spec.ts
+        conversions-reprocessing.spec.ts
         pre-go-live-whatsapp.spec.ts
         smoke.spec.ts auth.spec.ts error-pages.spec.ts
-        icone-da-marca.spec.ts
+        branding-icon.spec.ts
         password-recovery.spec.ts signup-journey.spec.ts
-        primeiro-acesso-sem-organizacao.spec.ts
+        first-access-without-organization.spec.ts
         rbac-roles.spec.ts inbox-scope.spec.ts reset-password-mfa.spec.ts
-        degradacao-silenciosa.spec.ts vps-webhook-outbound-ssrf.spec.ts
+        degradation-silent.spec.ts vps-webhook-outbound-ssrf.spec.ts
         kanban-owner-filter.spec.ts queue-assign.spec.ts
-        conversa-vira-lead.spec.ts contato-salva-email.spec.ts
-        contato-pessoal-sai-da-operacao.spec.ts
-        confirmar-dado-do-contato.spec.ts
-        credenciais-de-ia.spec.ts
+        conversation-becomes-lead.spec.ts contact-saves-email.spec.ts
+        personal-contact-operations-exits.spec.ts
+        confirm-contact-data.spec.ts
+        ai-credentials.spec.ts
         risk-radar.spec.ts invite-lifecycle.spec.ts
-        agente-papeis-operador.spec.ts
-        followup-linguagem.spec.ts followup-ramos.spec.ts
-        wizard-do-funcionario.spec.ts mfa-opcional.spec.ts inbox-responder-citando.spec.ts
-        mfa-dispositivo-confiavel.spec.ts
-        agenda-tela-do-produto.spec.ts
-        notificacoes-diz-o-que-falta.spec.ts
-        notificacoes-cada-tipo-no-push.spec.ts
-        notificacoes-tela-bloqueada.spec.ts
-        cobranca-asaas.spec.ts
-        relogio-http-cron-externo.spec.ts
-        j20-elegibilidade-respondi.spec.ts j20-elegibilidade-followup.spec.ts
-        j20-elegibilidade-atendimento-manual.spec.ts
-        juntar-contatos-duplicados.spec.ts
-        ficha-com-varios-telefones.spec.ts
-        lote-no-quadro-do-funil.spec.ts
-        quadro-do-funil-colunas.spec.ts
-        motivos-de-perda-do-funil.spec.ts
-        importar-leads-planilha.spec.ts
-        relatorio-de-atividades.spec.ts
-        canal-mudo-avisa-na-central.spec.ts
-        qa-l12-troca-de-funil.spec.ts
-        qa-l12-agente-ia.spec.ts
-        prospeccao-auditoria-do-site.spec.ts
-        prospeccao-por-planilha.spec.ts
+        agent-roles-operator.spec.ts
+        followup-language.spec.ts followup-branches.spec.ts
+        employee-wizard.spec.ts mfa-optional.spec.ts inbox-responder-quoting.spec.ts
+        mfa-device-trusted.spec.ts
+        calendar-product-screen.spec.ts
+        notifications-says-the-that-missing.spec.ts
+        push-by-notification-type.spec.ts
+        notifications-lock-screen.spec.ts
+        billing-asaas.spec.ts
+        clock-http-external-cron.spec.ts
+        j20-eligibility-respondi.spec.ts j20-eligibility-followup.spec.ts
+        j20-eligibility-customer-service-manual.spec.ts
+        merge-contacts-duplicates.spec.ts
+        record-with-multiple-phones.spec.ts
+        batch-in-pipeline-board.spec.ts
+        pipeline-columns-board.spec.ts
+        pipeline-loss-reasons.spec.ts
+        import-leads-spreadsheet.spec.ts
+        activities-report.spec.ts
+        muted-channel-notifies-in-notification-center.spec.ts
+        qa-l12-pipeline-switch.spec.ts
+        qa-l12-agent-ai.spec.ts
+        prospecting-site-audit.spec.ts
+        prospecting-by-spreadsheet.spec.ts
       # ⚠️ A ORDEM DESTA LISTA NÃO DECIDE A ORDEM DE EXECUÇÃO. O Playwright
       # ordena os arquivos por CAMINHO, não pela ordem em que são passados na
-      # linha de comando. Medido no run 31838253496: `marca-logo.spec.ts` estava
+      # linha de comando. Medido no run 31838253496: `branding-logo.spec.ts` estava
       # escrita por último aqui e executou em 15º de 23 — a linha de progresso
       # `···F°°··············` mostra 14 testes completando DEPOIS dela.
       #
@@ -927,47 +927,47 @@ jobs:
       # Parte 2 nos 4 últimos verdes da main (07/11): 982, 1092, 984 e 1090 s.
       # Pior caso 1092 s + 53 s da jornada (medida em 27/10) contra orçamento de 1440 s.
       SPECS_PARTE_2: >-
-        conta-resend-da-organizacao.spec.ts
-        agente-marca-consulta.spec.ts
-        agenda-marcar-pela-tela.spec.ts
-        agenda-remarcar-e-cancelar.spec.ts
-        agenda-tipos-de-agendamento.spec.ts
-        cliente-pela-agenda.spec.ts
-        agenda-dia-desenhado-na-virada-do-mes.spec.ts
-        agenda-grade-interativa.spec.ts
-        agenda-papel-de-leitura.spec.ts
-        agenda-busca-cliente-pelo-nome-do-perfil.spec.ts
-        agente-organiza-operacao.spec.ts
-        central-de-avisos-capacidades.spec.ts
-        escalacao-ciclo.spec.ts
-        distribuicao-atendimento.spec.ts
-        cobranca-revendedor.spec.ts
-        escopo-de-funil-do-agente.spec.ts
-        publico-por-origem-do-agente.spec.ts
-        followup-tempo-adaptativo.spec.ts
-        gatilho-de-etapa.spec.ts
-        etapa-avisa-na-central.spec.ts
-        gatilho-de-caso.spec.ts
-        conversa-do-caso.spec.ts
-        aviso-de-caso-no-whatsapp.spec.ts
-        agenda-ocupacao-do-google-na-grade.spec.ts
-        agenda-ocupacao-do-google-no-historico.spec.ts
-        followup-publicado-abre-no-construtor.spec.ts
-        automacao-diz-a-verdade.spec.ts
-        acervo-de-conhecimento.spec.ts
-        agenda-kit-visual.spec.ts
-        agenda-conectar-google.spec.ts
-        agenda-painel-cabe-na-tela.spec.ts
-        celular-cabe-na-tela.spec.ts
-        modelos-cabem-em-375.spec.ts
-        agenda-ver-na-agenda.spec.ts
-        agenda-escopo-da-organizacao.spec.ts
-        aba-e-cookie-divergentes.spec.ts
-        agenda-caminho-ate-os-horarios.spec.ts
-        agenda-google-volta-do-consentimento.spec.ts
-        agenda-google-volta-nao-desloga.spec.ts
-        menu-por-empresa-e-a-porta-de-volta.spec.ts
-        icone-da-aba.spec.ts
+        account-organization-resend.spec.ts
+        agent-branding-query.spec.ts
+        calendar-mark-through-screen.spec.ts
+        calendar-reschedule-and-cancel.spec.ts
+        calendar-appointment-types.spec.ts
+        customer-from-appointment.spec.ts
+        calendar-day-desenhado-in-rollover-of-month.spec.ts
+        calendar-grade-interativa.spec.ts
+        calendar-read-role.spec.ts
+        calendar-search-customer-through-name-of-profile.spec.ts
+        agent-organizes-operations.spec.ts
+        notices-capabilities-notification-center.spec.ts
+        escalation-cycle.spec.ts
+        distribution-customer-service.spec.ts
+        billing-reseller.spec.ts
+        pipeline-agent-scope.spec.ts
+        publico-by-source-agent.spec.ts
+        followup-time-adaptive.spec.ts
+        stage-trigger.spec.ts
+        stage-notifies-notification-center.spec.ts
+        case-trigger.spec.ts
+        case-conversation.spec.ts
+        notice-of-case-in-whatsapp.spec.ts
+        calendar-busy-time-of-google-in-grade.spec.ts
+        calendar-busy-time-of-google-in-history.spec.ts
+        followup-published-opens-in-builder.spec.ts
+        automation-says-to-truth.spec.ts
+        knowledge-collection.spec.ts
+        calendar-kit-visual.spec.ts
+        calendar-connect-google.spec.ts
+        calendar-dashboard-fits-in-screen.spec.ts
+        mobile-fits-in-screen.spec.ts
+        templates-fit-in-375.spec.ts
+        calendar-see-in-calendar.spec.ts
+        calendar-organization-scope.spec.ts
+        tab-and-cookie-divergentes.spec.ts
+        calendar-path-until-the-slots.spec.ts
+        calendar-google-consent-return.spec.ts
+        calendar-google-return-not-desloga.spec.ts
+        menu-by-company-and-to-entry-point-of-return.spec.ts
+        tab-icon.spec.ts
       # `moeda-da-organizacao` entrou na PARTE_2 em 2026-09-04, ao lado de
       # `navegacao` — mesmo domínio (Configurações) e a mesma ausência de
       # dependência: sem WAHA, Resend, Nuvemshop ou Redis. Toca a organização
@@ -1041,7 +1041,7 @@ jobs:
       #
       # `prova-painel-provedores` esteve aqui e SAIU: em 2026-08-08 o caso F3 exigia
       # mais de 50 modelos da OpenRouter e o catálogo chegava ao CI com 2 linhas — a
-      # spec media a sorte do ambiente. `scripts/seed-e2e-catalogo-openrouter.ts`
+      # spec media a sorte do ambiente. `scripts/seed-e2e-catalog-openrouter.ts`
       # (main, 2026-08-09) semeia o catálogo no job, então a condição que a excluía
       # deixou de existir e ela voltou para a lista de execução.
       #
@@ -1172,49 +1172,49 @@ jobs:
       # todas. Os 3 arquivos que o cancelamento impediu de medir vêm junto, porque
       # eles são justamente o fim da fila.
       SPECS_PARTE_3: >-
-        roteamento-por-canal.spec.ts
-        whatsapp-pareamento-por-codigo.spec.ts
-        central-avisos-destino.spec.ts
-        agenda-google-sync.spec.ts
-        agenda-servicos.spec.ts
-        passagem-com-contexto.spec.ts
-        pipelines-gestao.spec.ts
-        qa-agente-usa-as-maos.spec.ts
-        qa-selo-no-funil-usado.spec.ts
-        qa-telas-descobertas-w4.spec.ts
-        retorno-anti-morte.spec.ts
-        traco-do-turno-leitor.spec.ts
-        designer-de-automacoes.spec.ts
-        historico-de-captacao.spec.ts
-        inbox-quem-manda.spec.ts
-        inbox-tempo-real.spec.ts
-        inbox-rotulo-de-origem.spec.ts
-        troca-de-organizacao-tem-volta.spec.ts
-        organizacoes-criacao-convite-e-cache.spec.ts
-        inbox-abas-espelham-o-comando.spec.ts
-        busca-na-conversa.spec.ts
-        zona-de-perigo-apaga-dados-de-teste.spec.ts
-        email-da-instalacao-pela-tela.spec.ts
-        central-avisos-resolver-em-lote.spec.ts
-        central-por-gravidade.spec.ts
-        voz-desligada-por-padrao.spec.ts
-        voz-primeiro-pareamento.spec.ts
-        qa-titulos-das-telas.spec.ts
-        qa-equipe-pinta-na-hora.spec.ts
-        qa-sugestao-rejeitada-e-motivo.spec.ts
-        qa-l12-agenda-contatos.spec.ts
+        routing-by-channel.spec.ts
+        whatsapp-pairing-by-code.spec.ts
+        notification-center-notices-destination.spec.ts
+        calendar-google-sync.spec.ts
+        calendar-services.spec.ts
+        handoff-with-context.spec.ts
+        pipelines-management.spec.ts
+        qa-agent-uses-the-hands.spec.ts
+        qa-badge-in-pipeline-used.spec.ts
+        qa-screens-descobertas-w4.spec.ts
+        return-anti-morte.spec.ts
+        turn-reader-trace.spec.ts
+        automations-designer.spec.ts
+        lead-capture-history.spec.ts
+        inbox-who-sends.spec.ts
+        inbox-realtime.spec.ts
+        inbox-source-label.spec.ts
+        organization-has-return-switch.spec.ts
+        organizations-creation-invitation-and-cache.spec.ts
+        inbox-tabs-espelham-the-command.spec.ts
+        search-in-conversation.spec.ts
+        danger-zone-deletes-data-of-test.spec.ts
+        email-of-installation-through-screen.spec.ts
+        notification-center-notices-resolver-bulk.spec.ts
+        notification-center-by-gravidade.spec.ts
+        off-voice-by-padrao.spec.ts
+        voice-first-pairing.spec.ts
+        qa-screens-titles.spec.ts
+        qa-team-colors-in-time.spec.ts
+        qa-suggestion-rejected-and-reason.spec.ts
+        qa-l12-calendar-contacts.spec.ts
         qa-l12-tags-radar.spec.ts
-        extensoes-recuperacao.spec.ts
-        extensoes-portas-novas.spec.ts
-        motivo-do-publicar-na-tela.spec.ts
-        followup-cartoes.spec.ts
-        followup-modelos-de-clinica.spec.ts
-        presenca-do-atendente.spec.ts
+        extensions-recovery.spec.ts
+        extensions-new-entry-points.spec.ts
+        reason-of-publish-in-screen.spec.ts
+        followup-cards.spec.ts
+        followup-clinic-templates.spec.ts
+        attendant-presence.spec.ts
         trunk-sip-config.spec.ts
-        fotos-no-catalogo.spec.ts
-        catalogo-busca-no-catalogo-inteiro.spec.ts
-        relatorio-por-etiqueta.spec.ts
-        minhas-tarefas-no-celular.spec.ts
+        photos-in-catalog.spec.ts
+        catalog-search-in-catalog-entire.spec.ts
+        report-by-tag.spec.ts
+        my-tasks-in-mobile.spec.ts
 
       # ─── PARTE 4 — a spec de VPS fresca, e quem pode entrar ao lado dela ───
       #
@@ -1352,37 +1352,37 @@ jobs:
       # cron `recover-stuck-messages` abre para a conversa dele. Não depende de
       # WAHA nem de vizinha. PREVISÃO, não medida: ~1 min de caso.
       SPECS_PARTE_5: >-
-        agencias-organizacoes.spec.ts
-        extensoes-da-instalacao.spec.ts
-        admin-credencial-google.spec.ts
-        admin-gestao-de-tenants.spec.ts
-        agenda-primeira-pintura-no-fuso.spec.ts
-        agenda-portao-de-hidratacao.spec.ts
-        etapa-pela-conversa.spec.ts
-        pausa-de-reentrada.spec.ts
-        funil-arquivado-volta-pela-tela.spec.ts
-        numero-oficial-um-clique.spec.ts
-        inbox-selecionada-no-escuro.spec.ts
-        inbox-anuncio-de-origem.spec.ts
-        campanha-com-modelo-aprovado.spec.ts
+        agencies-organizations.spec.ts
+        installation-extensions.spec.ts
+        admin-google-credential.spec.ts
+        admin-tenant-management.spec.ts
+        calendar-first-pintura-in-time-zone.spec.ts
+        calendar-hidratacao-portao.spec.ts
+        stage-through-conversation.spec.ts
+        reentrada-pause.spec.ts
+        archived-pipeline-return-through-screen.spec.ts
+        official-number-one-click.spec.ts
+        inbox-selection-in-dark-mode.spec.ts
+        inbox-source-ad.spec.ts
+        campaign-with-approved-template.spec.ts
         followup-builder.spec.ts
         followup-journey.spec.ts
-        followup-dossie.spec.ts
+        followup-dossier.spec.ts
         followup-queue.spec.ts
-        fluxo-de-atendimento.spec.ts
-        qa-l12-funil.spec.ts
-        extensoes-declarativas.spec.ts
-        marca-logo.spec.ts
-        suporte-temporario.spec.ts
-        olhar-telas-do-epico.spec.ts
-        jev-decisoes-rapidas.spec.ts
-        jev-roteador.spec.ts
-        jev-pedidos.spec.ts
+        customer-service-flow.spec.ts
+        qa-l12-pipeline.spec.ts
+        extensions-declarativas.spec.ts
+        branding-logo.spec.ts
+        support-temporary.spec.ts
+        check-epico-screens.spec.ts
+        jev-decisions-quick.spec.ts
+        jev-router.spec.ts
+        jev-requests.spec.ts
         jev-followup.spec.ts
-        buffer-ssr-caixa-orfa.spec.ts
-        contadores-do-menu.spec.ts
-        honorarios-instalar-e-pagar.spec.ts
-        reenvio-pelo-celular.spec.ts
+        buffer-ssr-inbox-orphan.spec.ts
+        menu-counters.spec.ts
+        honorarios-install-and-pay.spec.ts
+        retry-through-mobile.spec.ts
 
       # ─── PARTE 6 — nasceu em 2026-09-28, e o orçamento de 24 min a pediu ───
       #
@@ -1440,7 +1440,7 @@ jobs:
       # anterior no `finally`). PREVISÃO, não medida: ~1 min + ~2,5 min.
       # `skills-versao-nova-do-catalogo` entrou em 2026-10-10 (PR da #1977) na
       # PARTE_6: semeia as três `skill_versions` do cenário pelo service role
-      # (`scripts/seed-e2e-skill-versao-nova.ts`, idempotente e re-usado a cada
+      # (`scripts/seed-e2e-skill-new-version.ts`, idempotente e re-usado a cada
       # rodada porque o "Adotar" do fim do caso move o ponteiro da org), lê só o
       # banco local e não depende de WAHA, Redis, Resend nem de seed de passo.
       # É o primeiro e2e de skills do repositório. Medido: 10,3s de caso.
@@ -1462,29 +1462,29 @@ jobs:
       # dois contatos pelo service role e os apaga no fim; não depende de WAHA
       # nem de vizinha. PREVISÃO, não medida: ~1 min de caso.
       SPECS_PARTE_6: >-
-        agenda-google-meet.spec.ts
-        agenda-presenca-recuperacao.spec.ts
-        app-no-celular.spec.ts
-        cobranca-desligada.spec.ts
-        cobranca-link-pelo-dono.spec.ts
-        cobranca-suspensao-e-limites.spec.ts
-        contatos-em-cartao-no-celular.spec.ts
-        filtro-por-marcador-pela-tela.spec.ts
-        fonte-de-captacao-assina-os-envios.spec.ts
-        inbox-busca-e-filtros-dizem-a-verdade.spec.ts
-        mapas-em-provedores.spec.ts
-        modulo-de-dados-na-ficha-do-contato.spec.ts
-        painel-de-configuracao-da-instalacao.spec.ts
-        protecao-de-envio-nao-congela-o-padrao.spec.ts
+        calendar-google-meet.spec.ts
+        calendar-presence-recovery.spec.ts
+        app-in-mobile.spec.ts
+        off-billing.spec.ts
+        billing-link-through-owner.spec.ts
+        billing-suspension-and-limits.spec.ts
+        contacts-in-card-in-mobile.spec.ts
+        filter-by-marker-through-screen.spec.ts
+        source-of-lead-capture-signs-the-sends.spec.ts
+        inbox-search-and-filters-say-to-truth.spec.ts
+        maps-in-providers.spec.ts
+        module-of-data-in-record-of-contact.spec.ts
+        dashboard-of-installation-settings.spec.ts
+        protection-of-send-not-congela-the-padrao.spec.ts
         qa-l12-inbox.spec.ts
-        recursos-opcionais.spec.ts
-        redes-sociais-volta-nao-desloga.spec.ts
-        skills-versao-nova-do-catalogo.spec.ts
-        sons-dos-avisos.spec.ts
-        suspensao-administrativa.spec.ts
-        integracao-dados-fontes-liberadas.spec.ts
-        atender-pelo-celular.spec.ts
-        inbox-baixar-midia-e-ordem.spec.ts
+        optional-features.spec.ts
+        networks-social-return-not-desloga.spec.ts
+        skills-catalog-new-version.spec.ts
+        notice-sounds.spec.ts
+        administrative-suspension.spec.ts
+        integration-data-sources-released.spec.ts
+        serve-through-mobile.spec.ts
+        inbox-media-download-and-order.spec.ts
 
       # ─── PARTE 7 — nasceu em 2026-10-22, uma parte COMUM ───
       #
@@ -1523,21 +1523,21 @@ jobs:
       # Configurações › Funis. Só usa o seed de credenciais e arquiva pela API o
       # funil que criou. PREVISÃO, não medida no CI: ~30 s de caso.
       SPECS_PARTE_7: >-
-        celular-toque-nos-controles.spec.ts
-        agente-novo-e-uso.spec.ts
-        fotos-skills-e-peso-da-memoria-pela-tela.spec.ts
-        capacidades-do-agente.spec.ts
-        equipe-no-celular.spec.ts
-        extensoes-versao.spec.ts
-        ia-no-celular.spec.ts
-        inbox-mensagem-por-modelo.spec.ts
-        navegacao.spec.ts
-        prova-painel-provedores.spec.ts
-        comercial-no-celular.spec.ts
-        propostas-de-campos-do-card.spec.ts
-        aviso-pelo-numero-oficial.spec.ts
-        molde-de-ia-empresas-novas.spec.ts
-        blueprint-de-funis.spec.ts
+        mobile-touch-in-controles.spec.ts
+        new-agent-and-usage.spec.ts
+        photos-skills-and-weight-of-memory-through-screen.spec.ts
+        capabilities-agent.spec.ts
+        team-in-mobile.spec.ts
+        extensions-version.spec.ts
+        ai-in-mobile.spec.ts
+        inbox-message-by-template.spec.ts
+        navigation.spec.ts
+        evidence-dashboard-providers.spec.ts
+        commercial-in-mobile.spec.ts
+        proposals-of-card-fields.spec.ts
+        notice-through-official-number.spec.ts
+        ai-template-new-companies.spec.ts
+        pipelines-blueprint.spec.ts
       # Ambiente isolado: esta spec exige HMAC WAHA e Graph sintético no
       # processo next start. As demais partes preservam a configuração WAHA.
       #
@@ -1551,7 +1551,7 @@ jobs:
       #     `WAHA_WEBHOOK_REQUIRE_SIGNATURE=true`, `META_ADS_GRAPH_BASE_URL` no
       #     dublê 127.0.0.1:3995 e `META_GRAPH_BASE_URL` numa porta que recusa;
       #   - o passo "Semear funil de nascimento para a prova causal" roda
-      #     `scripts/seed-e2e-nascimento-do-lead.ts` além dos seeds de sempre.
+      #     `scripts/seed-e2e-lead-creation.ts` além dos seeds de sempre.
       # Os seeds comuns (`!= 4`) rodam aqui também. Um rebalanceamento pode
       # TRAZER spec para esta parte, com orçamento medido, desde que a spec
       # não poste no webhook do WAHA sem assinatura nem dependa do Graph real —
@@ -1564,17 +1564,17 @@ jobs:
       # Toda admissão exige medir a composição; teto de caso não é duração medida.
       SPECS_PARTE_8: >-
         meta-lead-submitted-causal.spec.ts
-        atendimento-conjunto.spec.ts
-        autonomia-assistida.spec.ts
-        encerramento-atendimento.spec.ts
-        integracao-dados-mysql-na-tela.spec.ts
-        interface-por-vinculo.spec.ts
-        logo-moldura-no-tema-escuro.spec.ts
-        moeda-da-organizacao.spec.ts
+        customer-service-combined.spec.ts
+        autonomy-assisted.spec.ts
+        closing-customer-service.spec.ts
+        integration-data-mysql-in-screen.spec.ts
+        interface-by-link.spec.ts
+        logo-frame-in-dark-theme.spec.ts
+        organization-currency.spec.ts
         webhooks.spec.ts
         system-update.spec.ts
-        respostas-rapidas-conteudos.spec.ts
-        b2b-vinculos-pela-tela.spec.ts
+        replies-quick-content.spec.ts
+        b2b-links-through-screen.spec.ts
 
       # ─── FORA_DO_CI — as que ficaram fora, e o motivo de cada uma ───
       #
@@ -1610,11 +1610,11 @@ jobs:
       # verdade. Só esta prova que a Stripe real ainda responde o contrato da
       # versão fixada. Sem a chave, ela pula; o cabeçalho tem a receita.
       FORA_DO_CI: >-
-        cadastro-sem-confirmacao-de-email.spec.ts
-        aviso-de-caso-chega-no-whatsapp.spec.ts
-        jev-chave-real.spec.ts
-        modelos-do-parceiro-editar-apagar.spec.ts
-        cobranca-stripe-teste.spec.ts
+        registration-without-email-confirmation.spec.ts
+        notice-of-case-arrives-in-whatsapp.spec.ts
+        jev-key-real.spec.ts
+        partner-edit-delete-templates.spec.ts
+        billing-stripe-test.spec.ts
     steps:
       # ── O RELÓGIO DESTA PARTE: ONDE O TETO DE 30 MIN COMEÇA A CONTAR ──────
       #
@@ -1642,7 +1642,7 @@ jobs:
             echo "ORCAMENTO_SEGUNDOS=1440"
             # O MESMO teto do `timeout-minutes` do job (30 min). Dois números
             # medindo o mesmo relógio divergem: a catraca é
-            # tests/unit/e2e-avisa-antes-do-teto.test.ts, que reprova se este
+            # tests/unit/e2e-notifies-cap-before.test.ts, que reprova se este
             # valor e o `timeout-minutes` deixarem de concordar.
             echo "TETO_SEGUNDOS=1800"
             # Corte antecipado, 2 min antes do teto. A margem paga o que o
@@ -1779,7 +1779,7 @@ jobs:
           # O que a spec exercita é app→WAHA (o QR), não o webhook de volta.
           WHATSAPP_HOOK_URL: http://127.0.0.1:3001/api/whatsapp/webhook
           # A chave do WAHA tem UMA fonte: `.env.e2e`, gerado por
-          # `scripts/gerar-env-e2e.sh` e publicado no ambiente do job. Escrever a
+          # `scripts/generate-e2e-env.sh` e publicado no ambiente do job. Escrever a
           # chave aqui foi reprovado pelo guard
           # `tests/unit/e2e-workflow-honra-o-env.test.ts` (eram DOIS valores
           # diferentes, e o app levava 401) — e este passo roda ANTES do que
@@ -1837,7 +1837,7 @@ jobs:
 
           docker ps --format '{{.Names}} {{.Image}} {{.Status}} {{.Ports}}'
 
-      - uses: ./.github/actions/preparar-node
+      - uses: ./.github/actions/setup-node
         # O teto do preâmbulo mora aqui porque passo de composite action não
         # aceita `timeout-minutes`. Razão e medições: o cabeçalho da action.
         timeout-minutes: 5
@@ -1964,7 +1964,7 @@ jobs:
       # (`ensure_encryption_key`, em hostgator-setup-kit/_common.sh). Sem ela,
       # `fn_encrypt_oauth` levanta "NUVEMSHOP_OAUTH_ENCRYPTION_KEY ausente" e
       # qualquer tela que guarda segredo cifrado recusa o salvamento — medido na
-      # `email-da-instalacao-pela-tela.spec.ts`, a primeira a exercitar isso
+      # `email-of-installation-through-screen.spec.ts`, a primeira a exercitar isso
       # pela tela: o log do servidor dizia exatamente essa frase, e a senha do
       # SMTP nunca chegava ao banco. O ambiente do e2e imita a VPS recém-
       # instalada; uma VPS recém-instalada TEM essa chave.
@@ -2075,13 +2075,13 @@ jobs:
         shell: bash
         run: |
           mkdir -p evidence/historico-chat-invalido
-          pnpm exec tsx scripts/provas/historico-chat-invalido.ts --executar-banco-local \
+          pnpm exec tsx scripts/proofs/history-chat-invalido.ts --executar-banco-local \
             | tee evidence/historico-chat-invalido/recibo.jsonl
 
       # Handler, JWT e Storage reais no stack já pronto; PDF local, sem IA paga.
       - name: Provar isolamento do worker de derivação de mídia
         if: matrix.parte == 1
-        run: pnpm exec tsx tests/provas/media-derive-isolamento.ts
+        run: pnpm exec tsx tests/proofs/media-derive-isolamento.ts
 
       # `pnpm e2e:build`, não `pnpm build`: as três `NEXT_PUBLIC_*` são embutidas
       # no BUNDLE durante o build. Buildar com um env e trocar só no `next start`
@@ -2316,7 +2316,7 @@ jobs:
             | node -e 'let b="";process.stdin.on("data",c=>b+=c);process.stdin.on("end",()=>{try{if(JSON.parse(b).pid!==Number(process.argv[1]))process.exit(1)}catch{process.exit(1)}})' "$(cat /tmp/duble-saas-e2e.pid)"
           bash scripts/duble-saas-e2e-smoke.sh
           if [ "${{ matrix.parte }}" = 2 ]; then
-            node scripts/duble-saas-email-organizacao-smoke.mjs
+            node scripts/duble-saas-email-organization-smoke.mjs
           fi
 
       - if: matrix.parte == 2
@@ -2337,7 +2337,7 @@ jobs:
           set -euo pipefail
           # Só imports/contratoSDK: sem query ou envio. Falha alto antes daUI,
           # com prazo e sem publicar stderr bruto/credenciais do processo.
-          if timeout -k 2s 20s node --import tsx scripts/provas/enviar-email-da-organizacao.ts --conferir-loader \
+          if timeout -k 2s 20s node --import tsx scripts/proofs/send-organization-email.ts --conferir-loader \
               > /tmp/email-runner-loader.json 2> /tmp/email-runner-loader.stderr; then
             cat /tmp/email-runner-loader.json
           else
@@ -2495,7 +2495,7 @@ jobs:
 
       - if: matrix.parte == 8
         name: Semear funil de nascimento para a prova causal
-        run: pnpm exec tsx scripts/seed-e2e-nascimento-do-lead.ts
+        run: pnpm exec tsx scripts/seed-e2e-lead-creation.ts
 
       # `SUPABASE_DB_URL` no `.env.local` (e não só no `env:` do passo de teste):
       # `seed-e2e-escalacao.ts` abre um `pg.Pool` direto, e o `.env.local` é a
@@ -2522,14 +2522,14 @@ jobs:
       - if: matrix.parte != 4
         name: Semear as fixtures que as specs não semeiam sozinhas
         run: |
-          pnpm exec tsx scripts/seed-e2e-escalacao.ts
-          pnpm exec tsx --env-file=.env.local scripts/seed-e2e-capacidades-ausentes.ts
+          pnpm exec tsx scripts/seed-e2e-escalation.ts
+          pnpm exec tsx --env-file=.env.local scripts/seed-e2e-capabilities-missing.ts
           pnpm exec tsx scripts/seed-e2e-followup-agent.ts
           # O catálogo da OpenRouter não existe em banco fresco (o baseline
           # semeia só anthropic/openai/google; os demais vêm do cron diário, que
           # busca na internet). Sem esta linha, `prova-painel-provedores` mede a
           # sorte do ambiente em vez da tela.
-          pnpm exec tsx scripts/seed-e2e-catalogo-openrouter.ts
+          pnpm exec tsx scripts/seed-e2e-catalog-openrouter.ts
 
       # O que ficou DE FORA (e por quê) é declarado no passo de summary —
       # cobertura parcial silenciosa se lê como cobertura total.
@@ -2650,7 +2650,7 @@ jobs:
           # resumo do job dizia só "a parte cresceu" — e o time saiu
           # rebalancear a partição. A parte estava saudável (797–933 s de
           # suíte em quatro rodadas do mesmo dia): o que estourou o relógio foi
-          # UM caso vermelho de `followup-ramos.spec.ts`, que declara
+          # UM caso vermelho de `followup-branches.spec.ts`, que declara
           # `test.setTimeout(420_000)` e, ao travar, queima 7 min sozinho —
           # 29% do orçamento. Há specs com 480 e 600 s declarados; qualquer uma
           # delas, travando, cabe nesta mesma armadilha.
@@ -2666,7 +2666,7 @@ jobs:
             # FALHA ESPERADA NÃO É VERMELHO. Spec que declara `test.fail(...)`
             # (catraca de lacuna conhecida) é impressa com o MESMO `✘`, e a rodada
             # termina verde — medido no run 35388254053, parte 1:
-            # `degradacao-silenciosa.spec.ts` sai com ✘ e o job fecha "150 passed".
+            # `degradation-silent.spec.ts` sai com ✘ e o job fecha "150 passed".
             # Contá-la aqui inverteria o erro: em vez de calar o vermelho, eu
             # inventaria um.
             ESPERADAS=$(grep -rlE "^[[:space:]]*test\.fail\(" tests/e2e --include="*.spec.ts" 2>/dev/null | sed "s|.*/||" | paste -sd"|" - || true)
@@ -2702,12 +2702,12 @@ jobs:
         if: ${{ success() && matrix.parte == 8 }}
         env:
           CANDIDATO_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: bash scripts/gerar-tipos-do-banco-e2e.sh evidencia-gerada/tipos-do-banco meta_ctwa_click_dispatches
+        run: bash scripts/generate-e2e-database-types.sh evidencia-gerada/tipos-do-banco meta_ctwa_click_dispatches
       - name: Gerar tipos do banco real para a prova de atendimento conjunto
         if: ${{ success() && matrix.parte == 3 }}
         env:
           CANDIDATO_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: bash scripts/gerar-tipos-do-banco-e2e.sh evidencia-gerada/tipos-do-banco conversation_participants
+        run: bash scripts/generate-e2e-database-types.sh evidencia-gerada/tipos-do-banco conversation_participants
 
       # A EVIDÊNCIA VISUAL TAMBÉM QUANDO PASSA. As specs gravam capturas em
       # evidence/<feature>/ (doutrina de QA Visual, DoD 12); sem este passo elas
@@ -2874,7 +2874,7 @@ jobs:
           # "deu errado e ninguém viu":
           #
           #  (a) `e2e=nao` em pull_request — PR que não alcança nada que o
-          #      e2e mede (scripts/pr-alcanca-o-e2e.sh).
+          #      e2e mede (scripts/pr-affects-e2e.sh).
           #
           # Qualquer outra combinação exige `success`: parte pulada não mediu
           # nada, e ler isso como aprovação é o modo de falha que o
@@ -2894,7 +2894,7 @@ jobs:
             exit 1
           elif [ "$EVENTO" = "pull_request" ] && [ "$ALCANCE" = "nao" ]; then
             [ "$PARTES" = "skipped" ]
-            echo "PR não alcança nada que o e2e mede — partes puladas (scripts/pr-alcanca-o-e2e.sh)" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "PR não alcança nada que o e2e mede — partes puladas (scripts/pr-affects-e2e.sh)" | tee -a "$GITHUB_STEP_SUMMARY"
           else
             [ "$PARTES" = "success" ]
           fi
@@ -2954,7 +2954,7 @@ jobs:
           FORA=$(echo "$FORA_LISTA" | grep -c . || true)
           # E o recorte passa a ter CONTROLE, não só um piso.
           #
-          # `tests/unit/e2e-cobertura-completa.test.ts` já garante que toda spec
+          # `tests/unit/e2e-coverage-complete.test.ts` já garante que toda spec
           # do disco está em exatamente uma das quatro listas, sem duplicata e sem
           # fantasma. Logo `RODOU + FORA` TEM de dar `NO_DISCO` — e quando não
           # der, o recorte leu a mais ou a menos. Sem esta linha, ler a mais é

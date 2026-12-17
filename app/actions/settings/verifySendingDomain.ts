@@ -1,0 +1,61 @@
+"use server";
+
+import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
+import { canManageCompany } from "@/lib/auth/can-administer-company";
+import { supportWriteError } from "@/lib/impersonate/support";
+import { checkSendingDomain as conferirNoDns } from "@/lib/email/sending-domain-dns";
+import {
+  loadResendAccount,
+  officialResendAccountDomain,
+} from "@/lib/email/organization-resend";
+import type { SendingDomainDiagnosis } from "@/lib/email/sending-domain";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { logger } from "@/lib/logger";
+
+type ProviderFailure = Exclude<
+  Awaited<ReturnType<typeof officialResendAccountDomain>>,
+  { ok: true }
+>["motivo"];
+export type DomainCheckResult =
+  | { ok: true; diagnostico: SendingDomainDiagnosis }
+  | {
+      ok: false;
+      error:
+        | "unauthenticated"
+        | "forbidden_tenant"
+        | "forbidden_role"
+        | "mfa_required"
+        | "conta_nao_conectada"
+        | "conta_indisponivel"
+        | "dominio_invalido"
+        | ProviderFailure;
+    };
+
+/** Accepts neither a domain nor a tenant from the browser: checks the connected account's current From address. */
+export async function checkSendingDomain(): Promise<DomainCheckResult> {
+  const user = await loadAuthUser();
+  if (!user) return { ok: false, error: "unauthenticated" };
+  if (supportWriteError(user.support)) return { ok: false, error: "forbidden_role" };
+  const org = await resolveActiveOrg(user);
+  if (!org) return { ok: false, error: "forbidden_tenant" };
+  if (!canManageCompany(user, org)) return { ok: false, error: "forbidden_role" };
+  if (await isMfaOutstanding()) return { ok: false, error: "mfa_required" };
+
+  let account;
+  try {
+    account = await loadResendAccount(createAdminClient(), org.orgId);
+  } catch {
+    return { ok: false, error: "conta_indisponivel" };
+  }
+  if (!account) return { ok: false, error: "conta_nao_conectada" };
+  try {
+    const official = await officialResendAccountDomain(account);
+    if (!official.ok) return { ok: false, error: official.motivo };
+    const verification = await conferirNoDns(official.dominio);
+    return verification.ok ? verification : { ok: false, error: verification.motivo };
+  } catch {
+    // Neither the key nor the raw transport message goes into the audit trail.
+    logger.error("[dominio-de-envio] consulta indisponível", { organization_id: org.orgId });
+    return { ok: false, error: "consulta_indisponivel" };
+  }
+}

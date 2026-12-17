@@ -16,7 +16,7 @@ import {
   createFakeAdminClient,
   rpcsOutsideOrganization,
   filesOutsideOrganization,
-} from "@/tests/unit/helpers/cliente-admin-falso";
+} from "@/tests/unit/helpers/customer-admin-false";
 
 import { POST } from "./route";
 

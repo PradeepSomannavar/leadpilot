@@ -10,7 +10,7 @@ import {
   acceptanceLink,
   invitationStatus,
   type TeamInvitation,
-} from "@/lib/team/convites";
+} from "@/lib/team/invitations";
 
 export const dynamic = "force-dynamic";
 

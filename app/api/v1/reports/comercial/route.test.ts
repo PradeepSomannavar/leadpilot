@@ -9,7 +9,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 
-import { type CommercialReportResponse } from "@/lib/relatorios/comercial";
+import { type CommercialReportResponse } from "@/lib/reports/builder/commercial";
 
 const ORG = "11111111-1111-1111-1111-111111111111";
 

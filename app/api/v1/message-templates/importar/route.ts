@@ -7,9 +7,9 @@ import { type NextRequest } from "next/server";
 
 import { audit } from "@/lib/audit";
 import { fail, ok } from "@/lib/api/wrappers";
-import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/body-with-cap";
 import { requireRole } from "@/lib/auth/require-role";
-import { outputBranding } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/exit";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 
 import { Card } from "@/components/ui/card";
 import { loadAuthUser } from "@/lib/auth/server";
-import { tagDeIdioma } from "@/lib/i18n/datas";
+import { tagDeIdioma } from "@/lib/i18n/dates";
 import { translate } from "@/lib/i18n/dicionario";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { createAdminClient } from "@/lib/supabase/admin";

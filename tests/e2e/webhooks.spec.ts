@@ -5,8 +5,8 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 
 import { waitForRevealOnLoads, test, expect, type Page, type Locator } from "./helpers/test";
-import { loadEnvLocal, testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
-import { resultForReceipt } from "../../lib/automation/resultado-para-recibo";
+import { loadEnvLocal, testSupabaseCredentials } from "../../scripts/lib/test-env";
+import { resultForReceipt } from "../../lib/automation/result-for-receipt";
 import { pipelineSlug } from "../../lib/pipelines/pipeline-editing";
 
 const APP_URL = `http://localhost:${process.env.E2E_PORT ?? "3001"}`;
@@ -72,7 +72,7 @@ test.describe("webhooks & automations — complete flow", () => {
   test.use({ actionTimeout: 10_000 });
 
   test.beforeAll(() => {
-    execFileSync("npx", ["tsx", "scripts/seed-e2e-numero-conectado.ts"], { stdio: "inherit" });
+    execFileSync("npx", ["tsx", "scripts/seed-e2e-connected-number.ts"], { stdio: "inherit" });
   });
 
   test("create source, create automation, trigger real leads, check activity and kanban; agent without access", async ({

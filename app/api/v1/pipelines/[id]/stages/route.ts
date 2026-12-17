@@ -4,11 +4,11 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { rejectionResponse } from "@/lib/api/recusa";
+import { rejectionResponse } from "@/lib/api/rejection";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createStage } from "@/lib/leads/stage-operations";
-import { anexaFluxos, loadFlowsByStage } from "@/lib/followup/fluxos-da-etapa";
+import { anexaFluxos, loadFlowsByStage } from "@/lib/followup/stage-flows";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
 

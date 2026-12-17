@@ -4,11 +4,11 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
-import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/body-with-cap";
 import { requireRole } from "@/lib/auth/require-role";
 import { audit } from "@/lib/audit";
 import { cpfFieldsToWrite } from "@/lib/contacts/cpf";
-import { openNewContactConversation } from "@/lib/contacts/conversa-ao-criar";
+import { openNewContactConversation } from "@/lib/contacts/conversation-on-create";
 import { translate } from "@/lib/i18n/dicionario";
 import {
   CSV_MAX_BYTES,
@@ -19,8 +19,8 @@ import {
   parseCsv,
 } from "@/lib/contacts/csv";
 import { contactCreateSchemaForCountry } from "@/lib/schemas";
-import { organizationProfile } from "@/lib/legal/perfil-do-pais";
-import { contactsOwningExtras } from "@/lib/channels/contato-por-telefone";
+import { organizationProfile } from "@/lib/legal/country-profile";
+import { contactsOwningExtras } from "@/lib/channels/contact-by-phone";
 import { phoneLookupVariants } from "@/lib/channels/phone-variants";
 import { createClient } from "@/lib/supabase/server";
 

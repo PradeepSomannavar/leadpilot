@@ -9,7 +9,7 @@ import { type NextRequest } from "next/server";
 
 import { audit } from "@/lib/audit";
 import { fail, ok } from "@/lib/api/wrappers";
-import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/body-with-cap";
 import { requireRole } from "@/lib/auth/require-role";
 import { roleAtLeast } from "@/lib/auth/types";
 import { translate } from "@/lib/i18n/dicionario";
@@ -17,7 +17,7 @@ import { logger } from "@/lib/logger";
 import { templateUploadFieldsSchema, mediaSnapshotSchema } from "@/lib/schemas/templates";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { deleteTemplateMedia } from "@/lib/templates/midias-no-bucket";
+import { deleteTemplateMedia } from "@/lib/templates/media-in-bucket";
 import {
   MEDIA_BUCKET,
   MAX_MEDIA,
@@ -29,7 +29,7 @@ import {
   doesMediaBelongToTemplate,
   templatePrefix,
   mediaCap,
-} from "@/lib/templates/midias";
+} from "@/lib/templates/media";
 
 export const dynamic = "force-dynamic";
 

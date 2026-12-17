@@ -11,14 +11,14 @@ import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
-import { requireVoiceEnabled } from "@/lib/voice/guarda";
+import { requireVoiceEnabled } from "@/lib/voice/guard";
 import {
   getWacallsClient,
   wacallsFriendlyError,
   type WacallsClient,
   type WacallsSessionInfo,
 } from "@/lib/wacalls/client";
-import { voiceSessionName } from "@/lib/wacalls/nome-da-sessao";
+import { voiceSessionName } from "@/lib/wacalls/session-name";
 
 export const dynamic = "force-dynamic";
 

@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
-vi.mock("@/lib/channels/graph-parceiro/credentials", () => ({
+vi.mock("@/lib/channels/partner-graph/credentials", () => ({
   resolveGraphPartnerCreds: vi.fn(),
   graphPartnerGraphBase: () => "https://cloud.example.test/v1",
 }));
 
-import { resolveGraphPartnerCreds } from "@/lib/channels/graph-parceiro/credentials";
-import { graphPartnerTemplateOps } from "@/lib/channels/graph-parceiro/templates";
+import { resolveGraphPartnerCreds } from "@/lib/channels/partner-graph/credentials";
+import { graphPartnerTemplateOps } from "@/lib/channels/partner-graph/templates";
 
 const CREDS = {
   channelSessionId: "sess-1",

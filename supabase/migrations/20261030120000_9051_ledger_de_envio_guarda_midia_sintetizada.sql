@@ -1,9 +1,9 @@
--- manifest: **O ledger de envio guarda o caminho do áudio já sintetizado (voz do agente, ElevenLabs).** `send_ledger.media_storage_path text` (nulo para todo envio que não é voz): gravado uma vez, antes do envio, keyed pela mesma identidade `(job_id, seq)` do ledger, para um retry depois de crash não resintetizar (e pagar) a mesma mensagem de novo. `rotate()` zera a coluna — tentativa lógica nova não herda áudio de texto antigo. Só acrescenta coluna: nenhum envio de texto muda. Idempotente; espelho no apêndice do `supabase/baseline.sql`, antes da VARREDURA anon (0116). Plano: `docs/superpowers/plans/2026-10-29-voz-elevenlabs.md`.
+-- manifest: **O ledger de envio guarda o caminho do áudio já sintetizado (voz do agente, ElevenLabs).** `send_ledger.media_storage_path text` (nulo para todo envio que não é voz): gravado uma vez, antes do envio, keyed pela mesma identidade `(job_id, seq)` do ledger, para um retry depois de crash não resintetizar (e pagar) a mesma mensagem de novo. `rotate()` zera a coluna — tentativa lógica nova não herda áudio de texto antigo. Só acrescenta coluna: nenhum envio de texto muda. Idempotente; espelho no apêndice do `supabase/baseline.sql`, antes da VARREDURA anon (0116). Plano: `docs/superpowers/plans/2026-10-29-voice-elevenlabs.md`.
 -- ============================================================================
 -- 9051 — O LEDGER DE ENVIO PRECISA SABER ONDE A MÍDIA JÁ SINTETIZADA FICOU.
 --
 -- Prepara o terreno para o agente responder em ÁUDIO (ElevenLabs TTS, Onda de
--- voz — docs/superpowers/plans/2026-10-29-voz-elevenlabs.md, Fase 6a).
+-- voz — docs/superpowers/plans/2026-10-29-voice-elevenlabs.md, Fase 6a).
 --
 -- ## O problema que esta coluna resolve
 --

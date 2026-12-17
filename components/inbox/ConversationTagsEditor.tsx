@@ -1,12 +1,12 @@
 "use client";
 import { useState, Fragment } from "react";
 import { useT } from "@/hooks/i18n/useT";
-import { TagChip } from "@/components/tags/ChipDeEtiqueta";
-import { TagDot } from "@/components/tags/PontoDaEtiqueta";
-import { TagColorPicker } from "@/components/tags/SeletorDeCorDaEtiqueta";
-import { NewTagDialog } from "@/components/tags/DialogoDeNovaEtiqueta";
-import { useTagColors } from "@/components/tags/CoresDasEtiquetas";
-import { tagKey } from "@/lib/tags/cor-da-etiqueta";
+import { TagChip } from "@/components/tags/TagChip";
+import { TagDot } from "@/components/tags/TagPoint";
+import { TagColorPicker } from "@/components/tags/TagColorPicker";
+import { NewTagDialog } from "@/components/tags/NewTagDialog";
+import { useTagColors } from "@/components/tags/TagsColors";
+import { tagKey } from "@/lib/tags/tag-color";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { Button } from "@/components/ui/button";
@@ -16,8 +16,8 @@ import {
   useUpdateConversationTags,
   useConversationTagVocabulary,
 } from "@/hooks/inbox/useConversationTags";
-import { useSetTagColor } from "@/hooks/tags/useDefinirCorDaEtiqueta";
-import { tagSuggestions, tagToWrite, createOption } from "@/lib/contacts/etiquetas";
+import { useSetTagColor } from "@/hooks/tags/useSetTagColor";
+import { tagSuggestions, tagToWrite, createOption } from "@/lib/contacts/tags";
 
 interface Props {
   conversationId: string;

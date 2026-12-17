@@ -1,13 +1,13 @@
 import { redirect } from "next/navigation";
 
-import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/SubScreenHeader";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { PipelinesClient, type PipelineStage, type PipelineRow } from "./_client";
-import { PipelineBlueprint } from "./_blueprint-de-funis";
+import { PipelineBlueprint } from "./_pipelines-blueprint";
 import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";

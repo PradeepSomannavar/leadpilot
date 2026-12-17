@@ -10,12 +10,12 @@ import { z } from "zod";
 import { requestKey } from "@/lib/api/idempotency";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { generatePaymentLink } from "@/lib/cobranca/checkout";
-import { readSubscriptionSignupIntent } from "@/lib/cobranca/contratacao";
-import { companyAdminEmail } from "@/lib/cobranca/emails";
-import { subscriptionSignupUrl, hubUrl, companyDashboardUrl } from "@/lib/cobranca/url";
+import { generatePaymentLink } from "@/lib/billing/checkout";
+import { readSubscriptionSignupIntent } from "@/lib/billing/contratacao";
+import { companyAdminEmail } from "@/lib/billing/emails";
+import { subscriptionSignupUrl, hubUrl, companyDashboardUrl } from "@/lib/billing/url";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -61,7 +61,7 @@ export async function POST(req: NextRequest) {
   try {
     email = await companyAdminEmail(admin, authz.org.orgId);
   } catch (e) {
-    // Only the PostgREST/Auth code, never the address (`lib/cobranca/emails.ts`).
+    // Only the PostgREST/Auth code, never the address (`lib/billing/emails.ts`).
     logger.error("cobranca: admins da empresa ilegíveis no Assinar", {
       requestId,
       organizationId: authz.org.orgId,

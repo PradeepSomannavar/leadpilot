@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { test, expect, type Locator, type Page } from "./helpers/test";
 import { createClient } from "@supabase/supabase-js";
 
-import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../../scripts/lib/test-env";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 
@@ -70,7 +70,7 @@ test.describe("dragging the same card twice in a row (#916)", () => {
   });
   const SUFFIX = `${Date.now()}`.slice(-7);
   const TITULO = `Arrasto ${SUFFIX} duas vezes`;
-  const EVIDENCE = path.join(process.cwd(), "evidence", "arrastar-duas-vezes");
+  const EVIDENCE = path.join(process.cwd(), "evidence", "drag-two-times");
   let pipelineId = "";
   let leadId = "";
   const stages: string[] = [];

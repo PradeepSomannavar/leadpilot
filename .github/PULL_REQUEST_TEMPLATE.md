@@ -12,7 +12,7 @@
 <!-- Where the change belongs (optional for contributors): core, extension, both, or
      infrastructure/documentation. Tell us why if you already know. We'll complete
      that assessment with you during triage; you don't need to use an SDK that hasn't shipped.
-     Criteria: triagem/TRIAGEM.md, pass 2-bis. -->
+     Criteria: triage/TRIAGE.md, pass 2-bis. -->
 
 ---
 

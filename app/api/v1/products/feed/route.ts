@@ -15,12 +15,12 @@ import {
   type CatalogProduct,
   type RoundPlan,
   planSummary,
-} from "@/lib/catalogo/feed";
-import { applyPlan, type FeedDatabase, type UpdateFields, type ProductRow } from "@/lib/catalogo/feed-aplicacao";
-import { fetchFeedFromUrl } from "@/lib/catalogo/feed-remoto";
-import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
-import { NOTICE_REF } from "@/lib/catalogo/fonte-do-feed";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+} from "@/lib/catalog/feed";
+import { applyPlan, type FeedDatabase, type UpdateFields, type ProductRow } from "@/lib/catalog/feed-application";
+import { fetchFeedFromUrl } from "@/lib/catalog/feed-remote";
+import { organizationCurrency } from "@/lib/catalog/org-currency";
+import { NOTICE_REF } from "@/lib/catalog/feed-source";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";

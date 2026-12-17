@@ -5,7 +5,7 @@ vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async (
 vi.mock("@/lib/api/auth-dual", () => ({ resolveAuthDual: vi.fn() }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({})) }));
-vi.mock("@/lib/messaging/ritmo-do-envio-por-token", () => ({
+vi.mock("@/lib/messaging/pace-of-send-by-token", () => ({
   paceDeps: vi.fn(async () => ({})),
   holdSendByToken: vi.fn(async () => null),
   recordSendByToken: vi.fn(async () => {}),
@@ -15,7 +15,7 @@ vi.mock("./_handler", () => ({ sendMessageHandler: vi.fn() }));
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { resolveAuthDual } from "@/lib/api/auth-dual";
 import { ApiError } from "@/lib/api/types";
-import { recordSendByToken, holdSendByToken } from "@/lib/messaging/ritmo-do-envio-por-token";
+import { recordSendByToken, holdSendByToken } from "@/lib/messaging/pace-of-send-by-token";
 
 import { sendMessageHandler } from "./_handler";
 import { POST } from "./route";

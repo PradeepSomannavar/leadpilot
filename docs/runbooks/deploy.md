@@ -34,7 +34,7 @@ it is in the air, healthy, and unreachable.
 **Behind the Coolify proxy, the same defect has another face:** on `https` the domain
 responds **`503`** with the body `no available server` (it's the "catchall" route of
 Coolify), and `http`, `404`. Measured on 10/07/2026
-([`evidence/2026-10-07-coolify-consumo/`](../../evidence/2026-10-07-coolify-consumo/README.md),
+([`evidence/2026-10-07-coolify-usage/`](../../evidence/2026-10-07-coolify-usage/README.md),
 `21b-coolify-503-catchall.txt` brings the codes, `47-g3-remocao.txt` the body); whoever looks only for `404` concludes that the routing
 it is good.
 
@@ -237,4 +237,4 @@ confirmation. Absence, divergence or personalization maintain the explanation an
 conference, without promising an execution that the host will refuse.
 
 The flow and limits of proof are in
-[`forca-atualizacao-host.md`](../testing/forca-atualizacao-host.md).
+[`forca-atualizacao-host.md`](../testing/force-update-host.md).

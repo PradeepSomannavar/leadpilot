@@ -29,7 +29,7 @@ DeskcommCRM é um sistema operacional de vendas open source com agentes de IA na
 - **WhatsApp:** WAHA Plus, engine NOWEB
 - **Filas/eventos:** `event_log` table + workers (não usar Inngest/Trigger no MVP)
 - **Rate limit:** Upstash Redis sliding window
-- **AI:** Vercel AI Gateway (Anthropic primário; embeddings pela OpenAI ou, por escolha da organização, pelo Google — `lib/ai/embeddings/chave.ts`); strings tipo `"anthropic/claude-sonnet-4-6"`
+- **AI:** Vercel AI Gateway (Anthropic primário; embeddings pela OpenAI ou, por escolha da organização, pelo Google — `lib/ai/embeddings/key.ts`); strings tipo `"anthropic/claude-sonnet-4-6"`
 - **Validação:** Zod em todo input externo (request body, webhook payload, env)
 - **Observability:** Sentry com `beforeSend` sanitizado
 
@@ -78,21 +78,21 @@ DeskcommCRM é um sistema operacional de vendas open source com agentes de IA na
 - Sempre `getUser()` (valida JWT no backend). NUNCA `getSession()` (confia no cookie local)
 - 4 roles dentro do tenant: `viewer` (1) < `agent` (2) < `manager` (3) < `admin` (4)
 - Super-admin de plataforma é uma role transversal — `is_platform_admin` (decisão final na Spec 01)
-- MFA TOTP é **opcional e ligado por quem administra** — não é mais forçado por papel. Quem exige são duas políticas independentes que SOMAM: `platform_admins.mfa_required` (para o super-admin) e `organizations.settings.security.mfa_required` (com `mfa_required_min_role` escolhendo o nível mínimo — `admin` quando só o booleano legado existe — e `mfa_grace_days` de carência). O padrão de ambas é **não exigir**, e o `bootstrap-owner.ts` grava `false` explícito. Regra pura em `lib/auth/politica-mfa.ts`
+- MFA TOTP é **opcional e ligado por quem administra** — não é mais forçado por papel. Quem exige são duas políticas independentes que SOMAM: `platform_admins.mfa_required` (para o super-admin) e `organizations.settings.security.mfa_required` (com `mfa_required_min_role` escolhendo o nível mínimo — `admin` quando só o booleano legado existe — e `mfa_grace_days` de carência). O padrão de ambas é **não exigir**, e o `bootstrap-owner.ts` grava `false` explícito. Regra pura em `lib/auth/mfa-policy.ts`
   - **Por que mudou:** o gate era `isPlatformAdmin || role === "admin"`, sem opção, e o `install.sh` cria o dono como platform admin — então TODA instalação self-host recebia um bloqueador de tela cheia logo depois do onboarding, um passo que o wizard nunca anunciou. Decisão do dono do produto; segurança que expulsa o usuário na primeira tela não protege ninguém
   - **⚠️ CADASTRAR e PROVAR são perguntas diferentes.** A política decide o cadastro. Já `mfaEmDivida()` — o 403 `mfa_required` das rotas — NÃO consulta a política: quem TEM fator prova na sessão, sempre. Ligá-lo à política faria quem ativa a verificação por vontade própria ter o fator ignorado
   - Ligar/desligar vive em **Configurações › Segurança**; desligar o próprio fator exige sessão `aal2` (senão uma sessão roubada desliga a proteção com um clique)
 - Permissão por pipeline (`user_pipeline_access`) **NÃO** entra no MVP
 - Suporte temporário: todo handler mutante de `app/api/v1` declara `requireSupportWrite(`
   de `lib/impersonate/support.ts` **antes do efeito**. É guarda de efeito, não de papel — não substitui
-  `requireRole`/RBAC/MFA — e é cobrada pelo gate `tests/unit/suporte-cobertura-de-efeitos.test.ts`
+  `requireRole`/RBAC/MFA — e é cobrada pelo gate `tests/unit/support-effects-coverage.test.ts`
 
 ### Audit log
-- Toda mutação POST/PATCH/DELETE bem-sucedida → 1 entrada em `api_audit_log` (fire-and-forget). Cron que não fez nada **não** audita; o que fez, audita (`tests/unit/cron-audita-so-quando-ha-efeito.test.ts`)
+- Toda mutação POST/PATCH/DELETE bem-sucedida → 1 entrada em `api_audit_log` (fire-and-forget). Cron que não fez nada **não** audita; o que fez, audita (`tests/unit/cron-audita-only-when-ha-effect.test.ts`)
 - Append-only **no schema**: `anon`, `authenticated` e `service_role` sem GRANT de UPDATE/DELETE/TRUNCATE (migration 0258). Enumerar privilégio no dump não protege no Supabase real; só `revoke` explícito no apêndice
 - Retenção default 5 anos (`AUDIT_LOG_RETENTION_DAYS`), executada por `fn_expurgar_auditoria_vencida` (piso de 90 dias no corpo), via cron `data-retention`. Não há camada cold/S3
 - Falha de write em audit gera alerta Sentry, não bloqueia a mutação
-- Os comandos de conferência, o histórico e o argumento de por que o expurgo não é porta de adulteração: [`docs/doctrine/auditoria.md`](docs/doctrine/auditoria.md)
+- Os comandos de conferência, o histórico e o argumento de por que o expurgo não é porta de adulteração: [`docs/doctrine/audit.md`](docs/doctrine/audit.md)
 
 ### LGPD
 - Anonimização preferida sobre delete. Nome do contato vira `Cliente Anonimizado #N`
@@ -105,7 +105,7 @@ DeskcommCRM é um sistema operacional de vendas open source com agentes de IA na
 - Imagem NOWEB pinada por arquitetura (`latest-2026.7.2` x86, `noweb-arm-2026.7.2` ARM64); engine NOWEB default
 - Auth: env do WAHA recebe **hash SHA512 hex**; cliente envia plaintext em `X-Api-Key`. Webhooks: HMAC SHA512 com `crypto.timingSafeEqual`
 - Anti-banimento: throttle 1 msg/1.2s + jitter ≤800ms; campanha 1 msg/5s; janela de disparo 7h-22h (knob por canal)
-- STOP detection: uma regra só, em `lib/opt-out/deteccao.ts`, usada pela ingestão e pelo runtime. O Jev nunca bloqueia
+- STOP detection: uma regra só, em `lib/opt-out/detection.ts`, usada pela ingestão e pelo runtime. O Jev nunca bloqueia
 - Mídia: Storage primeiro, URL ao WAHA. Multi-device: assinar `message.any`. Grupos: só os ligados em Conexões › Grupos
 - Cron `recover-stuck-messages`: `sending` >5min vira `failed` + aviso na Central; **não toca `queued`** e não reenvia (envio em dobro é pior que não-envio)
 - Detalhe, motivos e medições: [`docs/doctrine/waha.md`](docs/doctrine/waha.md)
@@ -113,10 +113,10 @@ DeskcommCRM é um sistema operacional de vendas open source com agentes de IA na
 ### Marca própria (white-label)
 - **Uma imagem Docker serve todas as marcas.** Nada de `NEXT_PUBLIC_*` para marca, nada de `public/favicon.ico`, nada de imagem por revendedor — a imagem é pré-buildada e o `update.sh` regrava `APP_IMAGE` incondicionalmente
 - **O banco está ACIMA do `.env`.** `platform_branding` (instalação) e `organizations.settings.branding` (organização) são a fonte; `APP_NAME`/`APP_LOGO_URL`/`APP_ACCENT_HEX` são **semente e piso de rollback** (o `agent.sh` reverte a imagem, nunca o banco)
-- **Resolvedor NUNCA lança.** `lib/branding/instalacao.ts` e `lib/branding/saida.ts` degradam para o padrão do produto e seguem: `branding()` roda em `app/layout.tsx`, e um throw ali é 500 em todas as telas
-- **Saída sem DOM usa `marcaDaSaida()`** (`lib/branding/saida.ts`) — e-mail, remetente, ícone, `issuer` do MFA. Um hex e uma frente legível, tema **claro** sempre. Nunca passe `MarcaResolvida` a template de e-mail
-- **O PDF de LGPD NUNCA leva marca.** Ele nomeia o **controlador** (`organizations.legal_name`) e o DPO resolvido. Nomear ali o revendedor — que é operador — inverteria papéis num documento que responde a direito legal. Vigiado em `tests/unit/mapas-de-arquitetura.test.ts`
-- Vazamento de marca no código é vigiado por `tests/unit/branding.test.ts` (varre `app|components|lib|workers|hooks`), com allowlist que **só encolhe**. Contexto de venda em [`docs/white-label.md`](docs/white-label.md); mapa em `docs/architecture/marca-propria.architecture.json`
+- **Resolvedor NUNCA lança.** `lib/branding/installation.ts` e `lib/branding/exit.ts` degradam para o padrão do produto e seguem: `branding()` roda em `app/layout.tsx`, e um throw ali é 500 em todas as telas
+- **Saída sem DOM usa `marcaDaSaida()`** (`lib/branding/exit.ts`) — e-mail, remetente, ícone, `issuer` do MFA. Um hex e uma frente legível, tema **claro** sempre. Nunca passe `MarcaResolvida` a template de e-mail
+- **O PDF de LGPD NUNCA leva marca.** Ele nomeia o **controlador** (`organizations.legal_name`) e o DPO resolvido. Nomear ali o revendedor — que é operador — inverteria papéis num documento que responde a direito legal. Vigiado em `tests/unit/architecture-maps.test.ts`
+- Vazamento de marca no código é vigiado por `tests/unit/branding.test.ts` (varre `app|components|lib|workers|hooks`), com allowlist que **só encolhe**. Contexto de venda em [`docs/white-label.md`](docs/white-label.md); mapa em `docs/architecture/white-label.architecture.json`
 
 ### Doutrina DIRC (antes de adicionar campo)
 - **D**uplicar — vive aqui mesmo?
@@ -133,7 +133,7 @@ DeskcommCRM é um sistema operacional de vendas open source com agentes de IA na
     legado (ex.: `crm_lead_activities.type`), o CHECK **não** entra: a constraint faria o `update.sh`
     do clone quebrar, e a doutrina de migrations proíbe. Nesses casos o vocabulário vive só no
     TypeScript, o emissor usa **constante compartilhada, nunca string literal**, e a coluna fica
-    **fora** do invariante `tests/invariants/vocabulario-banco-x-typescript.test.ts` — que cobre
+    **fora** do invariante `tests/invariants/vocabulary-database-x-typescript.test.ts` — que cobre
     apenas colunas que JÁ têm CHECK. Ver o cabeçalho desse arquivo antes de "completar" o schema.
 - **Exceção deliberada ao anti-pattern 4 — lista de ids sem FK (`uuid[]`):** aceita só quando as TRÊS
   condições valem — conjunto pequeno e com teto na rota (≤ 20), sempre lido e escrito JUNTO com a
@@ -213,7 +213,7 @@ entra o `docker-compose.cloudflared.yml`:** desliga o Caddy e sobe o `cloudflare
 publica por `app:3000` num túnel *remotely-managed* (só `CLOUDFLARE_TUNNEL_TOKEN` no
 `.env`; hostnames e TLS no painel da Cloudflare). Nenhuma porta é publicada. O webhook
 global do WAHA perde o 403 do Caddy; quem recusa o que chega pela borda é o próprio app
-(`chegouPelaBorda`, `lib/http/ip-do-cliente.ts`). A assinatura do remetente é opcional e
+(`chegouPelaBorda`, `lib/http/customer-ip.ts`). A assinatura do remetente é opcional e
 desligada de fábrica (`/admin/sistema`). Não é suportado no single-server — o
 instalador recusa. Ver `docs/runbooks/deploy.md` §5.
 
@@ -240,7 +240,7 @@ reprova o retorno do padrão. Ver a doutrina abaixo.
 
 Lei completa em [`docs/doctrine/packaging.md`](docs/doctrine/packaging.md);
 decisões estruturais e o que foi recusado em
-[`docs/adr/0001-packaging-e-distribuicao.md`](docs/adr/0001-packaging-e-distribuicao.md).
+[`docs/adr/0001-packaging-and-distribution.md`](docs/adr/0001-packaging-and-distribution.md).
 O não-negociável, em quatro linhas:
 
 1. **Nenhum serviço de `docker-compose.prod.yml` constrói na máquina do
@@ -271,9 +271,9 @@ migração e vai para uma major.
 
 ## Extensões — DOUTRINA (NÃO NEGOCIÁVEL)
 
-Lei completa em [`docs/doctrine/extensoes.md`](docs/doctrine/extensoes.md); o
+Lei completa em [`docs/doctrine/extensions.md`](docs/doctrine/extensions.md); o
 contrato que existe hoje em
-[`docs/specs/extensoes-declarativas-v1.md`](docs/specs/extensoes-declarativas-v1.md).
+[`docs/specs/extensions-declarativas-v1.md`](docs/specs/extensions-declarativas-v1.md).
 A pergunta que decide o destino de uma mudança não é "isto serve a muita gente?",
 e sim **"se nenhuma organização ativar isto, a operação comum continua inteira?"**.
 O não-negociável:
@@ -292,7 +292,7 @@ O não-negociável:
 5. **Não anunciar o que não existe** (SDK, código isolado, marketplace público), e
    não extrair do núcleo recurso já distribuído sem equivalência e migração.
 6. **Módulo oficial com dados não põe tabela no baseline para todos**
-   ([ADR-0002](docs/adr/0002-tabelas-de-modulo-num-banco-so.md), aceita em 17/09/2026). Um banco
+   ([ADR-0002](docs/adr/0002-tables-of-module-in-a-database-only.md), aceita em 17/09/2026). Um banco
    só, schema `public`; as tabelas nascem por função provisionadora fixa do módulo, quando ele é
    **instalado na instância**. Ninguém opera segundo banco — é decisão do dono, e seria impossível
    com chave estrangeira para o núcleo.
@@ -338,7 +338,7 @@ pnpm vitest run lib/foo/bar.test.ts   # um arquivo; -t "nome" um caso; pnpm test
 - **Checks obrigatórios da `main`:** `verify, build-and-size, invariants, e2e, imagens-ok`. Reconfira na fonte: `gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")'`
 - Em PR que pula partes do e2e, o verde **não prova tela nenhuma**
 - Vermelho conhecido que não é seu: `lib/ai/dispatcher/rate-limit.test.ts` com `UPSTASH_*` no `.env.local` e Redis fora do ar
-- Procedimento completo (reconciliar falhas, e2e `FORA_DO_CI`, executor próprio, fila de merge): [`docs/doctrine/testes-e-gates.md`](docs/doctrine/testes-e-gates.md)
+- Procedimento completo (reconciliar falhas, e2e `FORA_DO_CI`, executor próprio, fila de merge): [`docs/doctrine/tests-and-gates.md`](docs/doctrine/tests-and-gates.md)
 
 ## QA Visual com Recursos Reais — DOUTRINA (produto self-host)
 
@@ -379,25 +379,25 @@ Receita completa, com os motivos e as medições: [`docs/doctrine/migrations.md`
 
 **Guias embutidos neste repositório** (`.claude/skills/`, espelho gerado de `.agents/skills/` — a
 mesma tabela vale para Codex, Cursor, OpenCode e Antigravity; ver `AGENTS.md`). Para tê-los em
-qualquer pasta, `bash scripts/instalar-guias.sh`; editando um guia numa branch, rode com `--fonte .`
+qualquer pasta, `bash scripts/install-guides.sh`; editando um guia numa branch, rode com `--fonte .`
 naquele clone — no Claude Code a skill GLOBAL vence a do projeto com o mesmo nome:
 
-- `deskcomm-instalar` — instalar, atualizar ou consertar a instalação numa VPS
-- `deskcomm-operacao` — usar o CRM no dia a dia, encontrar telas, fluxos e configurações pela interface
-- `deskcomm-curso` — atualizar aulas, traduções e capturas do curso a partir das mudanças do produto
-- `deskcomm-cliente-novo` — configurar o CRM para um cliente ou nicho (agentes, roteadores, follow-ups, conhecimento)
+- `deskcomm-install` — instalar, atualizar ou consertar a instalação numa VPS
+- `deskcomm-operations` — usar o CRM no dia a dia, encontrar telas, fluxos e configurações pela interface
+- `deskcomm-course` — atualizar aulas, traduções e capturas do curso a partir das mudanças do produto
+- `deskcomm-new-customer` — configurar o CRM para um cliente ou nicho (agentes, roteadores, follow-ups, conhecimento)
 - `deskcomm-saas` — revender o CRM como SaaS: planos, cobrança pela Stripe ou pelo Asaas, régua, contrato
-- `deskcomm-metricas` — desempenho, conversão, custo de IA, funil, relatório
+- `deskcomm-metrics` — desempenho, conversão, custo de IA, funil, relatório
 - `deskcomm-prompt` — afinar o prompt de um agente que não performa
-- `deskcomm-contribuir` — o espelho da triagem, antes do PR; fica quieto para o mantenedor
-- `deskcomm-extensao` — criar extensão em vez de PR no núcleo: régua de destino, contrato do pacote e envio
-- `deskcomm-doutrina` — as três regras que mais custam, antes de escrever código
+- `deskcomm-contribute` — o espelho da triagem, antes do PR; fica quieto para o mantenedor
+- `deskcomm-extension` — criar extensão em vez de PR no núcleo: régua de destino, contrato do pacote e envio
+- `deskcomm-doctrine` — as três regras que mais custam, antes de escrever código
 
 Os guias têm página pública em [deskcomm.com.br/guias](https://www.deskcomm.com.br/guias), escrita
 à mão em `deskcomm-site/conteudo/guias.ts`: guia criado, renomeado ou com comando novo pede a mesma
 mudança lá — senão a página ensina um guia que não existe. Ela e a de changelog saem do mesmo PR do
 `deskcomm-site`; enquanto as duas não responderem 200, vale o `curl` que abre a seção "A vitrine" de
-[`docs/doctrine/versionamento.md`](docs/doctrine/versionamento.md), não a frase acima.
+[`docs/doctrine/versioning.md`](docs/doctrine/versioning.md), não a frase acima.
 
 - `superpowers:brainstorming` — antes de implementar feature não-trivial
 - `superpowers:writing-plans` — pra task com mais de 1 etapa de DB/API
@@ -427,9 +427,9 @@ Antes de declarar uma task pronta:
 9. Env vars novas adicionadas em `.env.example` + `lib/env.ts`
 10. Doc atualizada se mudou contrato (PRD/spec)
 11. **Mudança de schema saiu como migration versionada (com `-- manifest:` no cabeçalho) + apêndice no baseline** (ver Doutrina de Migrations) — clones conseguem atualizar
-12. **Se tocou UI/fluxo de usuário: provado pela tela como um leigo faria**, em ambiente fresco estilo VPS, com evidência visual (ver Doutrina de QA Visual com Recursos Reais) — curl não conta. Quando o caminho passa por um agente de IA, o caso de aceite mede o **par** (a tela pelo agente + a ferramenta chamada direto, com o mesmo texto cru) e só conta como prova quando os dois concordam — emenda em [`docs/doctrine/prova-em-par.md`](docs/doctrine/prova-em-par.md) (#489)
-13. **Living System Checklist respondido** (lei em `docs/doctrine/sistema-vivo.md`; racional no manual `docs/doctrine/sistema-vivo/`) — a feature não é ilha: tem entrada + saída, emite atividade/log, aparece na tela, tem porta na navegação, tem mecanismo anti-morte, **declara seu laço de retorno** (invariante 7 — o que muda no sistema quando ela erra), e o mapa vivo (`docs/architecture/`) reflete peça nova com ≥2 arestas. Resposta que não **nomeia o artefato concreto** (consumidor real, tela real, log real) não conta
-14. **Tela nova tem porta** — declarada em **`lib/navigation/catalogo.ts`** (no `NAV_CATALOG`, com seu grupo), ou na allowlist de `tests/unit/navegacao-completude.test.ts` **com justificativa escrita**. Ter tela e ser alcançável são coisas diferentes: o CI reprova tela que existe mas em que só se chega digitando a URL.
+12. **Se tocou UI/fluxo de usuário: provado pela tela como um leigo faria**, em ambiente fresco estilo VPS, com evidência visual (ver Doutrina de QA Visual com Recursos Reais) — curl não conta. Quando o caminho passa por um agente de IA, o caso de aceite mede o **par** (a tela pelo agente + a ferramenta chamada direto, com o mesmo texto cru) e só conta como prova quando os dois concordam — emenda em [`docs/doctrine/paired-verification.md`](docs/doctrine/paired-verification.md) (#489)
+13. **Living System Checklist respondido** (lei em `docs/doctrine/living-system.md`; racional no manual `docs/doctrine/living-system/`) — a feature não é ilha: tem entrada + saída, emite atividade/log, aparece na tela, tem porta na navegação, tem mecanismo anti-morte, **declara seu laço de retorno** (invariante 7 — o que muda no sistema quando ela erra), e o mapa vivo (`docs/architecture/`) reflete peça nova com ≥2 arestas. Resposta que não **nomeia o artefato concreto** (consumidor real, tela real, log real) não conta
+14. **Tela nova tem porta** — declarada em **`lib/navigation/catalog.ts`** (no `NAV_CATALOG`, com seu grupo), ou na allowlist de `tests/unit/navigation-completeness.test.ts` **com justificativa escrita**. Ter tela e ser alcançável são coisas diferentes: o CI reprova tela que existe mas em que só se chega digitando a URL.
 
     ⚠️ Esta linha dizia `lib/navigation/registry.ts`, e quem a seguisse abria um
     arquivo **sem um único lugar onde declarar**: o `registry.ts` só deriva
@@ -438,19 +438,19 @@ Antes de declarar uma task pronta:
     declara é o catálogo. Para conferir sem acreditar nesta linha:
 
     ```bash
-    grep -c 'href:' lib/navigation/catalogo.ts lib/navigation/registry.ts
+    grep -c 'href:' lib/navigation/catalog.ts lib/navigation/registry.ts
     ```
 15. **Se tocou Dockerfile, compose ou setup kit: a mudança chega a quem já instalou** (lei em `docs/doctrine/packaging.md`) — nenhum serviço de produção ficou `build:`-only; variável nova tem default que não quebra `.env` antigo; a atualização não pede edição manual de arquivo; e, se mudou o que a imagem contém, o `update.sh` alcança essa peça. Rode `pnpm test:shell` — é o único gate que exercita o kit
 16. **Se o PR muda comportamento, procure a afirmação de estado sobre esse comportamento.** Só
     sobre o que você mudou, e só nos documentos de autoridade — não saia caçando pelo repo. A
     documentação afirma como o mundo *está*, e uma auditoria de 2026-08-14 achou **227
     afirmações desatualizadas em 393 medidas**
-    ([`docs/audits/2026-08-14-afirmacoes-de-estado.md`](docs/audits/2026-08-14-afirmacoes-de-estado.md)).
+    ([`docs/audits/2026-08-14-state-claims.md`](docs/audits/2026-08-14-state-claims.md)).
     Onde a afirmação puder virar **comando**, troque em vez de corrigir: um número corrigido
     envelhece de novo; um `rode isto para saber` não envelhece nunca
 
 17. **Se o PR muda comportamento visível a quem opera uma VPS, ele traz o seu fragmento em
-    `.changes/`** (lei em [`docs/doctrine/versionamento.md`](docs/doctrine/versionamento.md)).
+    `.changes/`** (lei em [`docs/doctrine/versioning.md`](docs/doctrine/versioning.md)).
     O fragmento declara **o efeito no operador** — `nada_mudou` / `capacidade_nova` /
     `exige_acao` —, nunca o número: o número é calculado a partir do conjunto, e é por isso
     que duas sessões paralelas não colidem mais. Confira com `pnpm release:conferir`.
@@ -466,7 +466,7 @@ Antes de declarar uma task pronta:
     estado ela está abre a seção. Lei: seção "A vitrine" de `versionamento.md`.
 
 18. **Se o PR muda comportamento, ele declara o destino: núcleo, extensão, ambos ou
-    infraestrutura** (lei em [`docs/doctrine/extensoes.md`](docs/doctrine/extensoes.md)), com a razão
+    infraestrutura** (lei em [`docs/doctrine/extensions.md`](docs/doctrine/extensions.md)), com a razão
     medida pela pergunta "se nenhuma organização ativar isto, a operação comum continua inteira?".
     "Ambos" traz o consumidor real do ponto novo do núcleo e a prova dos dois lados. Classificar como
     extensão não autoriza remover nem desligar o que já foi distribuído.

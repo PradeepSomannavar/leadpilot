@@ -1,20 +1,20 @@
 import Link from "next/link";
 
-import { SignInWithGoogle } from "@/components/auth/EntrarComGoogle";
+import { SignInWithGoogle } from "@/components/auth/SignInWithGoogle";
 import { SignupForm } from "@/components/auth/SignupForm";
 import { Button } from "@/components/ui/button";
-import { outputBranding } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/exit";
 import { verifyInviteToken } from "@/lib/auth/invite-token";
-import { signupMode } from "@/lib/auth/politica-de-cadastro";
+import { signupMode } from "@/lib/auth/registration-policy";
 import { createClient } from "@/lib/supabase/server";
-import { visitorLanguage } from "@/lib/i18n/idiomaAnonimo";
+import { visitorLanguage } from "@/lib/i18n/languageAnonimo";
 import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { readSignupView, initialSelectorPlan, plansInLinkCurrency } from "@/lib/cobranca/cadastro";
-import { selectLinkPlan } from "@/lib/cobranca/selecao-do-link";
-import { publicPageTitle } from "@/lib/i18n/titulo-da-tela-publica";
+import { readSignupView, initialSelectorPlan, plansInLinkCurrency } from "@/lib/billing/registration";
+import { selectLinkPlan } from "@/lib/billing/link-selection";
+import { publicPageTitle } from "@/lib/i18n/publishes-screen-title";
 
-// The browser tab uses the visitor's language, just like the page body (`lib/i18n/titulo-da-tela-publica.ts`).
+// The browser tab uses the visitor's language, just like the page body (`lib/i18n/publishes-screen-title.ts`).
 export const generateMetadata = () => publicPageTitle((t) => t("Create account"));
 
 /**

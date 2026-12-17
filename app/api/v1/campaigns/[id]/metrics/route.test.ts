@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import type { AuthUser } from "@/lib/auth/types";
-import type { CampaignCount } from "@/lib/campanhas/metricas";
+import type { CampaignCount } from "@/lib/campaigns/metrics";
 import { createClient } from "@/lib/supabase/server";
 
 import { GET } from "./route";

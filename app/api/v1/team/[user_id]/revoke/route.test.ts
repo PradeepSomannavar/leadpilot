@@ -5,7 +5,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
-import { recordControlChange } from "@/lib/inbox/atividade-de-comando";
+import { recordControlChange } from "@/lib/inbox/command-activity";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
@@ -17,7 +17,7 @@ vi.mock("@/lib/audit", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   audit: vi.fn(async () => undefined),
 }));
-vi.mock("@/lib/inbox/atividade-de-comando", () => ({
+vi.mock("@/lib/inbox/command-activity", () => ({
   recordControlChange: vi.fn(async () => undefined),
 }));
 

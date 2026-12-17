@@ -12,7 +12,7 @@ vi.mock("@/lib/notifications/push_client", () => ({
   syncPushSubscription: vi.fn(async () => {}),
 }));
 
-const BLOQUEIO = "O navegador bloqueou as notificações.";
+const BLOQUEIO = "The browser blocked notifications.";
 let NotificationPrefsClient: typeof NotificationPrefsClientType;
 
 beforeEach(async () => {

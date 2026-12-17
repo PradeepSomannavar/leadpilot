@@ -10,9 +10,9 @@ import { loadAuthUser } from "@/lib/auth/server";
 import { apiActiveOrganization } from "@/lib/auth/require-role";
 import { translate } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
-import { downloadHeader, signedDownloadUrl } from "@/lib/messaging/media/download-com-nome";
-import { MEDIA_LINK_TTL_S } from "@/lib/messaging/media/link-temporario";
-import { originalMessageFilename } from "@/lib/messaging/media/nome-de-arquivo";
+import { downloadHeader, signedDownloadUrl } from "@/lib/messaging/media/download-with-name";
+import { MEDIA_LINK_TTL_S } from "@/lib/messaging/media/link-temporary";
+import { originalMessageFilename } from "@/lib/messaging/media/file-name";
 import { isMediaPathInOrganization } from "@/lib/messaging/media/upload-validation";
 import { ConverterBusy, PLAYBACK_CAP_BYTES, toAacForPlayback } from "@/lib/messaging/media/voice-transcode";
 import {
@@ -24,8 +24,8 @@ import {
   type ChannelSessionRef,
 } from "@/lib/channels";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { downloadName } from "@/lib/messaging/media/nome-para-baixar";
-import { organizationTimeZone } from "@/lib/propostas/data-no-fuso";
+import { downloadName } from "@/lib/messaging/media/name-for-download";
+import { organizationTimeZone } from "@/lib/proposals/date-in-time-zone";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";

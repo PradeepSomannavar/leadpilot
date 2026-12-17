@@ -253,7 +253,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
             ) : null}
             <View style={styles.row}>
               {/* O valor "informado na conversa" vem só da pergunta de roteiro
-                  do tipo `cpf`, validada como CPF (`lib/lgpd/campos-personalizados.ts`):
+                  do tipo `cpf`, validada como CPF (`lib/lgpd/fields-custom.ts`):
                   é sempre CPF, mesmo numa organização de fora do Brasil. */}
               <Text style={styles.label}>
                   {data.contact.cpf_present || !data.contact.cpf_informado_na_conversa

@@ -2,8 +2,8 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requireRole } from "@/lib/auth/require-role";
-import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
-import { fetchFeedFromUrl } from "@/lib/catalogo/feed-remoto";
+import { organizationCurrency } from "@/lib/catalog/org-currency";
+import { fetchFeedFromUrl } from "@/lib/catalog/feed-remote";
 import { createClient } from "@/lib/supabase/server";
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
@@ -47,20 +47,20 @@ const fakeClient = { from: (table: string) => chain(table) };
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => fakeClient }));
-vi.mock("@/lib/instalacao/modulos", () => ({
+vi.mock("@/lib/installation/modules", () => ({
   isModuleEnabled: vi.fn(async (_db: unknown, moduleFlag: string) => moduleFlag === "catalogo_por_feed" && state.moduloLigado),
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
-vi.mock("@/lib/catalogo/feed-remoto", () => ({ fetchFeedFromUrl: vi.fn() }));
-vi.mock("@/lib/catalogo/moeda-da-org", () => ({ organizationCurrency: vi.fn(async () => "BRL") }));
-vi.mock("@/lib/catalogo/fotos-por-url", () => ({
+vi.mock("@/lib/catalog/feed-remote", () => ({ fetchFeedFromUrl: vi.fn() }));
+vi.mock("@/lib/catalog/org-currency", () => ({ organizationCurrency: vi.fn(async () => "BRL") }));
+vi.mock("@/lib/catalog/photos-by-url", () => ({
   storePhotosByUrl: vi.fn(async ({ produtoId: productId, urls }: { produtoId: string; urls: string[] }) => ({
     ok: true,
     caminhos: urls.map((url: string, i: number) => `${ORG_ID}/${productId}/${i}-${url.split("/").pop()}`),
   })),
 }));
-vi.mock("@/lib/catalogo/fotos-no-bucket", () => ({ deleteFromBucket: vi.fn(async () => undefined) }));
+vi.mock("@/lib/catalog/photos-in-bucket", () => ({ deleteFromBucket: vi.fn(async () => undefined) }));
 
 function request(body: unknown): NextRequest {
   return new NextRequest("http://localhost/api/v1/products/feed", {
@@ -266,7 +266,7 @@ describe("POST /api/v1/products/feed — proportional limit", () => {
     const body = (await res.json()) as { data: { recusa: string | null } };
 
     expect(res.status).toBe(200);
-    expect(body.data.recusa).toContain("11 de 12");
+    expect(body.data.recusa).toContain("11 of 12 active products");
   });
 
   it("applying a rejected sync returns 422 without writing anything", async () => {

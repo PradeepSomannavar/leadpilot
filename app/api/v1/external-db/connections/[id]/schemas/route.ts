@@ -5,12 +5,12 @@ import { type NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { openAccess } from "@/lib/external-db/acesso";
+import { openAccess } from "@/lib/external-db/access";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { accessResponse, ifModuleDisabled } from "../../../_falha";
+import { accessResponse, ifModuleDisabled } from "../../../_failure";
 
 export const dynamic = "force-dynamic";
 

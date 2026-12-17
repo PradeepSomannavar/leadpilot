@@ -5,16 +5,16 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { SearchAndSelect, errorMessage, type Option } from "@/components/crm-b2b/BuscarEEscolher";
-import { RelationshipFields, EMPTY_RELATIONSHIP, type Relationship } from "@/components/crm-b2b/CamposDoVinculo";
-import { EditRelationship, type RelationshipBeingEdited } from "@/components/crm-b2b/EditarVinculo";
-import { NewContact, type InitialContact } from "@/components/crm-b2b/NovoContato";
-import { AddEmailToContact } from "@/components/crm-b2b/JuntarEmailAoContato";
+import { SearchAndSelect, errorMessage, type Option } from "@/components/crm-b2b/SearchAndChoose";
+import { RelationshipFields, EMPTY_RELATIONSHIP, type Relationship } from "@/components/crm-b2b/LinkFields";
+import { EditRelationship, type RelationshipBeingEdited } from "@/components/crm-b2b/EditLink";
+import { NewContact, type InitialContact } from "@/components/crm-b2b/NewContact";
+import { AddEmailToContact } from "@/components/crm-b2b/MergeEmailOnContact";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
-import { phoneOrEmail } from "@/components/crm-b2b/telefone-ou-email";
+import { phoneOrEmail } from "@/components/crm-b2b/phone-ou-email";
 
 function opcaoDeEmpresa(linha: Record<string, unknown>): Option {
   return {

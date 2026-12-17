@@ -3,10 +3,10 @@ import type { EmailOtpType } from "@supabase/supabase-js";
 
 import { createClient } from "@/lib/supabase/server";
 import { ensureTenantForUser } from "@/lib/auth/provision";
-import { decideSignupInvitation } from "@/lib/auth/convite-no-signup";
-import { signupMode } from "@/lib/auth/politica-de-cadastro";
-import { applyInvitation } from "@/lib/auth/aplicar-convite";
-import { invalidateUser } from "@/lib/auth/cache-curto";
+import { decideSignupInvitation } from "@/lib/auth/invitation-in-signup";
+import { signupMode } from "@/lib/auth/registration-policy";
+import { applyInvitation } from "@/lib/auth/apply-invitation";
+import { invalidateUser } from "@/lib/auth/short-lived-cache";
 import { audit } from "@/lib/audit";
 import { env } from "@/lib/env";
 

@@ -570,7 +570,7 @@ TMP3="$(mktemp -d)"
 (
   MARCA="$TMP3/executou"
   mkdir -p "$TMP3/bin" "$TMP3/proj"
-  cp install.sh _common.sh _manifestos.sh _i18n.sh "$TMP3/"
+  cp install.sh _common.sh _manifests.sh _i18n.sh "$TMP3/"
   : > "$TMP3/proj/docker-compose.prod.yml"
   cat > "$TMP3/bin/docker" <<'STUBDOCKER'
 #!/usr/bin/env bash
@@ -867,7 +867,7 @@ else
 fi
 
 hc_dir="$(mktemp -d)"
-cp ./healthcheck.sh ./_common.sh ./_i18n.sh ./_manifestos.sh "$hc_dir/"
+cp ./healthcheck.sh ./_common.sh ./_i18n.sh ./_manifests.sh "$hc_dir/"
 printf 'NEXT_PUBLIC_SUPABASE_URL=\n' > "$hc_dir/.env"
 : > "$hc_dir/docker-compose.prod.yml"
 mkdir -p "$hc_dir/bin"
@@ -1448,7 +1448,7 @@ else
   printf '  ✗ SUPABASE_DB_PASS inválida passou (rc=%s)\n' "$prov_rc"; fail=1
 fi
 
-echo "e-mails de acesso: marca-emails.sh"
+echo "e-mails de acesso: brand-emails.sh"
 # WHY THIS BLOCK EXISTS: The account confirmation email is the FIRST
 # artifact a reseller customer receives, and it is assembled by a THIRD
 # PARTY process (the GoTrue). No app testing can achieve this — the
@@ -1462,7 +1462,7 @@ ME_TMP="$(mktemp -d)"
 
 # (1) Without token, 0 comes out and TEACHES the manual step. This is the common case:
 #     whoever creates the project on the panel and pastes the 4 credentials never had any tokens.
-saida_me="$(SUPABASE_ACCESS_TOKEN= bash ./marca-emails.sh --env /dev/null 2>&1)"; rc_me=$?
+saida_me="$(SUPABASE_ACCESS_TOKEN= bash ./brand-emails.sh --env /dev/null 2>&1)"; rc_me=$?
 if [ $rc_me -ne 0 ]; then
   printf '  ✗ sem token o script saiu %s — ele NÃO pode derrubar o install.sh\n' "$rc_me"; fail=1
 else
@@ -1484,7 +1484,7 @@ fi
 # (2) Supabase OWN (self-hosted) does not have a Management API: with token and
 #     everything, the right thing to do is teach the GoTrue way, not try a PATCH that doesn't exist.
 saida_me="$(SUPABASE_ACCESS_TOKEN=sbp_de_teste NEXT_PUBLIC_SUPABASE_URL=https://supabase.meucliente.com.br \
-            bash ./marca-emails.sh --env /dev/null 2>&1)"; rc_me=$?
+            bash ./brand-emails.sh --env /dev/null 2>&1)"; rc_me=$?
 if [ $rc_me -eq 0 ] && grep -q 'GOTRUE_MAILER_TEMPLATES' <<<"$saida_me"; then
   printf '  ✓ Supabase próprio: sai 0 e manda para o caminho do GoTrue\n'
 else
@@ -1499,7 +1499,7 @@ fi
 #      receive the HTML of the login screen and send THAT to the inbox.
 #      It happened on a real installation at 2026-09-09 and Gmail marked
 #      it as phishing. We scanned the entire kit because three scripts
-#      print these lines today (install.sh, marca-emails.sh,
+#      print these lines today (install.sh, brand-emails.sh,
 #      healthcheck.sh) and the fourth one that appears will not remember this paragraph.
 fora_do_contrato="$(grep -rhoE 'GOTRUE_MAILER_TEMPLATES_[A-Z]+=[^ "'"'"']*' ./*.sh \
                     | grep -vE '=(https?://|\$\{[A-Za-z_]+:-https?://)' || true)"
@@ -1519,10 +1519,10 @@ fi
 #      because the warning is plausible. This case ties both sides together.
 assinatura='token_hash={{ .TokenHash }}'
 if grep -qF "$assinatura" ./healthcheck.sh \
-   && grep -qF "$assinatura" ../lib/email/templates/acesso-gotrue.ts; then
+   && grep -qF "$assinatura" ../lib/email/templates/access-gotrue.ts; then
   printf '  ✓ a sonda do healthcheck procura a assinatura que o molde emite\n'
 else
-  printf '  ✗ healthcheck e lib/email/templates/acesso-gotrue.ts discordam da assinatura\n'; fail=1
+  printf '  ✗ healthcheck e lib/email/templates/access-gotrue.ts discordam da assinatura\n'; fail=1
 fi
 
 # (3) EMPTY: the models on the disk need to HAVE the placeholder, otherwise the
@@ -1540,7 +1540,7 @@ done
 #     <b>Top</b> & Cia` produced `Loja <lt;b>gt;Top…`. A raw `<b>` would
 #     inject markup into every reseller customer's email body.
 SUPABASE_ACCESS_TOKEN= APP_NAME='Loja <b>Top</b> & Cia' APP_ACCENT_HEX='#f2c94c' \
-  bash ./marca-emails.sh --env /dev/null --render-em "$ME_TMP/render" >/dev/null 2>&1
+  bash ./brand-emails.sh --env /dev/null --render-em "$ME_TMP/render" >/dev/null 2>&1
 rend="$ME_TMP/render/confirmation.html"
 if [ ! -f "$rend" ]; then
   printf '  ✗ --render-em não escreveu confirmation.html\n'; fail=1
@@ -1574,7 +1574,7 @@ fi
 # (5) The light/dark pair: dark accent must choose WHITE. Without this case,
 #     a `frente_sobre` that always returned "#171f15" would pass in the case (4).
 SUPABASE_ACCESS_TOKEN= APP_NAME='Marca Escura' APP_ACCENT_HEX='#0b3d2e' \
-  bash ./marca-emails.sh --env /dev/null --render-em "$ME_TMP/escuro" >/dev/null 2>&1
+  bash ./brand-emails.sh --env /dev/null --render-em "$ME_TMP/escuro" >/dev/null 2>&1
 if grep -q 'color: #ffffff' "$ME_TMP/escuro/confirmation.html" 2>/dev/null; then
   printf '  ✓ accent escuro (#0b3d2e) escolhe texto BRANCO\n'
 else
@@ -1584,7 +1584,7 @@ fi
 # (6) Invalid hex in .env cannot become broken CSS in email: it falls into
 #     the product's accent, which is the same floor as lib/branding/saida.ts.
 SUPABASE_ACCESS_TOKEN= APP_NAME='Marca Torta' APP_ACCENT_HEX='verde-limão' \
-  bash ./marca-emails.sh --env /dev/null --render-em "$ME_TMP/torto" >/dev/null 2>&1
+  bash ./brand-emails.sh --env /dev/null --render-em "$ME_TMP/torto" >/dev/null 2>&1
 if grep -q 'background: #506d48; background: #506d48' "$ME_TMP/torto/confirmation.html" 2>/dev/null; then
   printf '  ✓ APP_ACCENT_HEX inválido cai no accent do produto\n'
 else
@@ -1596,8 +1596,8 @@ rm -rf "$ME_TMP"
 
 # (7) The color VALIDATOR, at install.sh — the other end of the (4)-(6)
 #     cases. `v_hex` is narrow on purpose: it ONLY accepts `#` + 6 digits, which
-#     is the only form that `case` of `marca-emails.sh:125` recognizes. The app's
-#     `ehHexValido` (`lib/branding/rampa.ts:49`) accepts four more (`#abc`, `abc`,
+#     is the only form that `case` of `brand-emails.sh:125` recognizes. The app's
+#     `ehHexValido` (`lib/branding/ramp.ts:49`) accepts four more (`#abc`, `abc`,
 #     `aabbcc`), and letting them pass here would produce the worst outcome: the
 #     color of the dealer on the screen and the green of the product in the first
 #     email — split-brain that no one notices, because each half looks right on its own.
@@ -2032,17 +2032,17 @@ montar_vps() {
   local raiz="$1" pasta="$2"
   VPS_RAIZ="$raiz"; VPS_PROJ="$raiz/$pasta"; VPS_LOG="$raiz/docker.log"
   mkdir -p "$raiz/bin" "$VPS_PROJ"
-  # `marca-emails.sh` enters because install.sh INVOKES it at the end (step 7). Without
+  # `brand-emails.sh` enters because install.sh INVOKES it at the end (step 7). Without
   # him in the sandbox, that `bash` failed, `|| true` swallowed, and every scenario
   # I measured an installation in which the access email step simply did not
-  # happen — the easiest link to break without anyone seeing. `manutencao.sh` and
-  # the `manutencao/` folder come in for the SAME reason, and the list above was
+  # happen — the easiest link to break without anyone seeing. `maintenance.sh` and
+  # the `maintenance/` folder come in for the SAME reason, and the list above was
   # born short twice: `update.sh` loads them with `source` HARD, at the top, the
   # same as `_common.sh`. Without them here, the script dies on LINE 21 — before
   # any message — and every scenario reports "o update.sh nao chegou ao banco /
   # ao fim / ao up -d", which reads as a product defect and is a missing scenario.
-  cp install.sh update.sh backup.sh _common.sh _manifestos.sh _i18n.sh marca-emails.sh manutencao.sh "$raiz/"
-  cp -R manutencao "$raiz/"
+  cp install.sh update.sh backup.sh _common.sh _manifests.sh _i18n.sh brand-emails.sh maintenance.sh "$raiz/"
+  cp -R maintenance "$raiz/"
   : > "$VPS_PROJ/docker-compose.prod.yml"
   cat > "$raiz/bin/docker"
   # The body provided by each scenario continues to take care of compose/exec.
@@ -2132,7 +2132,7 @@ STUB
 # would hide the lock that the crontab double above exists to not have (it was
 # `cat >/dev/null` unconditional, and in a tty the suite never ended). With
 # answers, read from a file — it's the only way to exercise a QUESTION.
-# `SUPABASE_ACCESS_TOKEN=` in `env`: install.sh calls marca-emails.sh, and an
+# `SUPABASE_ACCESS_TOKEN=` in `env`: install.sh calls brand-emails.sh, and an
 # EXPORTED token in the shell of whoever runs the suite would enter the
 # scenario without anyone asking — the test would depend on the machine, and would
 # make a network call from a fake .env. The setting declares the environment itself.
@@ -3334,7 +3334,7 @@ echo "install.sh re-executado: deadlock no baseline faz o arquivo ser aplicado d
 # detected` with the app live left a `drop policy` without the following `create`
 # — measured on a real VPS in v1.27.3, by update.sh. There is only one function
 # (`reaplicar_baseline`, _common.sh), with its own suite at
-# tests/shell/baseline-reaplica-apos-disputa.test.sh; this case proves that the install.sh goes through it.
+# tests/shell/baseline-reaplica-after-contention.test.sh; this case proves that the install.sh goes through it.
 TMP_REAPLICA="$(mktemp -d)"
 (
   montar_vps "$TMP_REAPLICA" "crmreaplica" <<'STUB'
@@ -4028,7 +4028,7 @@ fi
 # Without `SUPABASE_ACCESS_TOKEN`, the Site URL for the project Supabase is
 # at `localhost:3000`, and the link from "esqueci minha senha" leads to a
 # machine that does not exist outside of the developer's laptop.
-# `marca-emails.sh` already warned — in the middle of a ten-minute log, ~200 lines
+# `brand-emails.sh` already warned — in the middle of a ten-minute log, ~200 lines
 # before a green screen written "Instalação concluída!". Nobody comes back to read it.
 #
 # What this scenario measures is the FINAL SCREEN: it has to name the missing step and
@@ -4055,7 +4055,7 @@ STUB
   fi
 
   # ⚠ MEASUREMENT IS ABOUT WHAT COMES AFTER THE FINAL SCREEN, and that is not
-  # detail. `marca-emails.sh` already prints "URL Configuration" and the
+  # detail. `brand-emails.sh` already prints "URL Configuration" and the
   # domain ~200 lines BEFORE — which is precisely the problem with this issue.
   # Looking for these strings in the ENTIRE output approves the defect:
   # measured, with the new block removed the scenario was green. Only the exit tail
@@ -4080,7 +4080,7 @@ STUB
 # reached by those who follow the README, and the above pending issue would be permanent.
 if ! grep -q 'SUPABASE_ACCESS_TOKEN|' ./install.sh; then
   printf '  ✗ a entrevista do install.sh não pergunta o SUPABASE_ACCESS_TOKEN\n'
-  printf '     (sem ele o marca-emails.sh sai calado e o Site URL fica em localhost)\n'
+  printf '     (sem ele o brand-emails.sh sai calado e o Site URL fica em localhost)\n'
   fail=1
 elif grep -qE '^\s*envq SUPABASE_ACCESS_TOKEN' ./install.sh; then
   # It opens the Management API, which creates and deletes projects. Storing
@@ -4095,7 +4095,7 @@ fi
 # ✓ GREEN OF EMAILS MUST PROVIDE THE SITE URL, not just the templates
 # ───────────────────────────────────────────────────────────────────────────
 #
-# `marca-emails.sh` declared success by rereading the MARKER — which proves the
+# `brand-emails.sh` declared success by rereading the MARKER — which proves the
 # MODELS and nothing else. `site_url` travels in the SAME PATCH and may not catch
 # on: the API accepts it and ignores it (the header of the script itself warns
 # against this), or the 4 step purposely preserves a Site URL that the operator
@@ -4109,11 +4109,11 @@ fi
 TMP_SITEURL="$(mktemp -d)"
 (
   KIT_AQUI="$PWD"
-  cp "$KIT_AQUI/marca-emails.sh" "$KIT_AQUI/_common.sh" "$KIT_AQUI/_manifestos.sh" "$TMP_SITEURL/" || exit 1
+  cp "$KIT_AQUI/brand-emails.sh" "$KIT_AQUI/_common.sh" "$KIT_AQUI/_manifests.sh" "$TMP_SITEURL/" || exit 1
   mkdir -p "$TMP_SITEURL/../supabase/templates" 2>/dev/null
   # Templates live in ../supabase/templates relative to the script.
   mkdir -p "$TMP_SITEURL/kit" "$TMP_SITEURL/supabase/templates"
-  cp "$KIT_AQUI/marca-emails.sh" "$KIT_AQUI/_common.sh" "$KIT_AQUI/_manifestos.sh" "$KIT_AQUI/_i18n.sh" "$TMP_SITEURL/kit/"
+  cp "$KIT_AQUI/brand-emails.sh" "$KIT_AQUI/_common.sh" "$KIT_AQUI/_manifests.sh" "$KIT_AQUI/_i18n.sh" "$TMP_SITEURL/kit/"
   cp "$KIT_AQUI/../supabase/templates/confirmation.html" \
      "$KIT_AQUI/../supabase/templates/recovery.html" "$TMP_SITEURL/supabase/templates/" || exit 1
 
@@ -4148,7 +4148,7 @@ STUB
     SUPABASE_ACCESS_TOKEN=sbp_de_teste \
     NEXT_PUBLIC_SUPABASE_URL=https://abcdefghijklm.supabase.co \
     NEXT_PUBLIC_APP_URL=https://crm.exemplo.com.br \
-    APP_NAME='Loja Teste' bash ./marca-emails.sh --env /dev/null 2>&1)"; rc=$?
+    APP_NAME='Loja Teste' bash ./brand-emails.sh --env /dev/null 2>&1)"; rc=$?
 
   # POSITIVE CONTROL: if the test doubles didn't take the script to the GREEN path, the
   # absence of pending issues below doesn't measure anything — it would measure a script that died.
@@ -4177,7 +4177,7 @@ rm -rf "$TMP_SITEURL"
 # And the final installation screen REPEATS the reason, instead of
 # discarding it: the pending file was already written and never read.
 if ! grep -q 'PENDENCIA_EMAIL"$' ./install.sh && ! grep -q 'sed .*PENDENCIA_EMAIL' ./install.sh; then
-  printf '  ✗ a tela final não mostra o motivo gravado pelo marca-emails.sh\n'; fail=1
+  printf '  ✗ a tela final não mostra o motivo gravado pelo brand-emails.sh\n'; fail=1
 else
   printf '  ✓ a tela final repete o motivo que o passo automático encontrou\n'
 fi
@@ -4202,7 +4202,7 @@ TMP_RASCUNHO="$(mktemp -d)"
 (
   KIT_AQUI="$PWD"
   cd "$TMP_RASCUNHO" || exit 1
-  cp "$KIT_AQUI/install.sh" "$KIT_AQUI/_common.sh" "$KIT_AQUI/_manifestos.sh" "$KIT_AQUI/_i18n.sh" . || exit 1
+  cp "$KIT_AQUI/install.sh" "$KIT_AQUI/_common.sh" "$KIT_AQUI/_manifests.sh" "$KIT_AQUI/_i18n.sh" . || exit 1
   INSTALL_SH_LIB=1 . ./install.sh >/dev/null 2>&1
   set +e   # install.sh connects `set -e`; here the probes need to be able to come out != 0
 

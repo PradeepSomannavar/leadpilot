@@ -4,13 +4,13 @@ import * as React from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useT } from "@/hooks/i18n/useT";
 import { AgentForm, type ChannelSessionLite } from "./AgentForm";
-import type { CoverageByPipeline } from "./FunisDoAgente";
-import type { CollectionMaterial } from "./BasesDoAgente";
-import type { AvailableSkill } from "@/lib/ai/skills/skills-do-agente";
+import type { CoverageByPipeline } from "./PipelinesAgent";
+import type { CollectionMaterial } from "./BasesAgent";
+import type { AvailableSkill } from "@/lib/ai/skills/skills-agent";
 import type { PipelineResponseItem } from "@/hooks/pipelines/usePipelines";
 import { TestPanel } from "./TestPanel";
 import { RunsTable } from "./RunsTable";
-import { CapabilityUsage } from "./UsoDasCapacidades";
+import { CapabilityUsage } from "./CapabilityUsage";
 import { VersionHistory } from "./VersionHistory";
 import { ProposalsPanel } from "./ProposalsPanel";
 import type { AgentRow } from "@/hooks/ai/useAgent";
@@ -28,7 +28,7 @@ interface Props {
   agent: AgentRow;
   draft: AgentVersionRow | null;
   published: AgentVersionRow | null;
-/** What hydrates the form — see `lib/ai/agents/versoes-da-tela.ts`. */
+/** What hydrates the form — see `lib/ai/agents/screen-versions.ts`. */
   base?: AgentVersionRow | null;
 /** Draft older than the published version: exists, but cannot be opened or published. */
   draftObsoleto?: AgentVersionRow | null;

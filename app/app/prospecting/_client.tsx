@@ -17,7 +17,7 @@ import {
   optOutFooter,
   MAX_OPT_OUT_TEXT_LENGTH,
   effectiveOptOutText,
-} from "@/lib/prospecting/rodape-de-saida";
+} from "@/lib/prospecting/exit-footer";
 import {
   UNSELECTED_REASON,
   CAMPAIGN_OFFERS,
@@ -33,19 +33,19 @@ import {
 } from "@/lib/prospecting/schema";
 import { normalizeTags } from "@/lib/contacts/tag-normalizada";
 import { ProspectingAgentBuilder, type CreatedProspectingAgent } from "./_create-agent";
-import { CandidateAudit, type OutreachPreview } from "./_auditoria-site";
-import { DownloadList } from "./_baixar-lista";
+import { CandidateAudit, type OutreachPreview } from "./_audit-site";
+import { DownloadList } from "./_download-list";
 import type { ProspectingAgentSetupInput } from "@/lib/prospecting/agent-setup-schema";
-import { DAILY_MEDIA_CAP_PER_NUMBER } from "@/lib/prospecting/midia-da-abordagem";
-import type { ProspectingPersonalization } from "@/lib/prospecting/personalizar";
+import { DAILY_MEDIA_CAP_PER_NUMBER } from "@/lib/prospecting/outreach-media";
+import type { ProspectingPersonalization } from "@/lib/prospecting/customize";
 import {
   scoreCandidate,
   type CampaignOffer,
-} from "@/lib/prospecting/estrategia-site";
-import { needsNetwork, effectiveSite } from "@/lib/prospecting/site-efetivo";
+} from "@/lib/prospecting/strategy-site";
+import { needsNetwork, effectiveSite } from "@/lib/prospecting/site-effective";
 import { archivedAt, visibleCampaigns } from "@/lib/prospecting/arquivamento";
-import { preparationOptions } from "@/lib/prospecting/opcoes-do-preparo";
-import { pendingPreview, validPreview } from "@/lib/prospecting/previa";
+import { preparationOptions } from "@/lib/prospecting/preparation-options";
+import { pendingPreview, validPreview } from "@/lib/prospecting/preview";
 
 /** Uma linha que a importação recusou — o número é o da planilha (1 = cabeçalho). */
 type RecusadaDaLinha = { linha: number; motivo: string; telefone?: string | null; detalhe?: string };
@@ -1420,7 +1420,7 @@ export function ProspectingClient() {
                 {campaign.error && (
                   <p role="alert" className="mt-4 rounded-md bg-destructive/10 p-3 text-sm">
                     {/* O motivo da pausa é gravado em português pelo worker
-                        (`lib/prospecting/motivo-da-pausa.ts`, #4170) e o
+                        (`lib/prospecting/pause-reason.ts`, #4170) e o
                         dicionário devolve o espanhol; texto fora do dicionário
                         volta como veio, então erro antigo não muda. */}
                     {t(campaign.error)}

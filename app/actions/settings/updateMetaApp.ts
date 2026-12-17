@@ -6,10 +6,10 @@ import { z } from "zod";
 
 import { invalidateMetaApp } from "@/lib/channels/meta/app";
 import { audit } from "@/lib/audit";
-import { operatorResponse } from "@/lib/erros/para-operador";
-import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
+import { operatorResponse } from "@/lib/errors/for-operator";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
 import { logger } from "@/lib/logger";
-import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
+import { requireAdminWriteOrReject } from "@/lib/auth/adminOuRejectionWrite";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
 

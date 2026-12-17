@@ -5,7 +5,7 @@ Evidence produced by **@QAVivo**. Two fronts: the **rehearsal** (completed, 9/9)
 
 ## Test result — 9/9 PASS
 
-`tests/capture-lgpd-ensaio-tenant-b.ts`, in the disposable tenant, with `store_redact`.
+`tests/capture-lgpd-trial-tenant-b.ts`, in the disposable tenant, with `store_redact`.
 
 | # | Verification | Result |
 |---|---|---|

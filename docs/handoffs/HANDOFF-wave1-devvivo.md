@@ -44,11 +44,11 @@ Own instance of Playwright (browser MCP was with QA), dev server for delivery on
 
 | # | Scenario | Result | Evidence |
 |---|---|---|---|
-| A | Assign lead to agent via card menu | Card goes from "No responsible" to `LA · Lia — AgendaPlus` | `wave-1-devvivo-dono-agente.png`, `wave-1-devvivo-card-agente.png` |
+| A | Assign lead to agent via card menu | Card goes from "No responsible" to `LA · Lia — AgendaPlus` | `wave-1-devvivo-owner-agent.png`, `wave-1-devvivo-card-agent.png` |
 | B | Agent is human’s equal | avatar **24×24px** (same as human), `font-family: IBM Plex Mono`, `background: rgba(0,0,0,0)` (hollow), `border 1px` + ring; no emoji, no "AI" badge | measured by `getComputedStyle`, not by eye |
 | C | Tooltip name · version | `Lia — AgendaPlus · v24` (version **published today**, resolved by join) | test log |
-| D | Transfer back | Returns to "No responsible" and persists | `wave-1-devvivo-revertido.png` |
-| E | Entire board | Humans (`EM`, `EA` filled) and agents (`LA`, `BE` hollow) side by side | `wave-1-devvivo-dono-agente.png` |
+| D | Transfer back | Returns to "No responsible" and persists | `wave-1-devvivo-reverted.png` |
+| E | Entire board | Humans (`EM`, `EA` filled) and agents (`LA`, `BE` hollow) side by side | `wave-1-devvivo-owner-agent.png` |
 
 Screenshots at `/private/tmp/claude-501/-Users-rafaelmelgaco-DeskcommCRM/9579c957-fb23-4342-9df1-c208137c2c03/scratchpad/` (I didn't write it at `evidence/`, which is from QA — copy there if you want to reference it in the official handoff).
 

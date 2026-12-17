@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { loadAuthUser } from "@/lib/auth/server";
 import { apiActiveOrganization } from "@/lib/auth/require-role";
-import { contactPair } from "@/lib/contacts/duplicados";
+import { contactPair } from "@/lib/contacts/duplicates";
 import { createClient } from "@/lib/supabase/server";
 
 const dismissals = vi.hoisted(() => ({ pares: new Set<string>(), chamadas: 0 }));
@@ -14,7 +14,7 @@ vi.mock("@/lib/auth/server", () => ({ loadAuthUser: vi.fn() }));
 vi.mock("@/lib/auth/require-role", () => ({ apiActiveOrganization: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => server.cliente }));
-vi.mock("@/lib/contacts/dispensar-par", () => ({
+vi.mock("@/lib/contacts/dismiss-pair", () => ({
   readDismissedPairs: async () => {
     dismissals.chamadas += 1;
     return new Set(dismissals.pares);

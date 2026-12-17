@@ -5,24 +5,24 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { updateBranding } from "@/app/actions/settings/updateBranding";
-import { LogoField } from "@/components/branding/CampoDeLogo";
-import { FaviconField } from "@/components/branding/CampoDoIconeDaAba";
+import { LogoField } from "@/components/branding/LogoField";
+import { FaviconField } from "@/components/branding/FieldOfTabIcon";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { brandingCss } from "@/lib/branding/css";
-import { isValidHex, K, normalizeHex } from "@/lib/branding/rampa";
-import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
+import { isValidHex, K, normalizeHex } from "@/lib/branding/ramp";
+import { PRODUCT_SCALE } from "@/lib/branding/product-schedule";
 import { resolveLayeredBranding } from "@/lib/branding/resolve";
 import { seedEnvelope } from "@/lib/branding/schema";
 import { platformBrandingSchema, type PlatformBrandingInput } from "@/lib/schemas/settings";
 
-import { BrandingState } from "./_estado";
-import { brandingNotices, type DistanceToRequestedColor } from "@/lib/branding/linguagem";
-import { ShadeStrip, type LegendItem } from "@/components/branding/TiraDeTons";
+import { BrandingState } from "./_state";
+import { brandingNotices, type DistanceToRequestedColor } from "@/lib/branding/language";
+import { ShadeStrip, type LegendItem } from "@/components/branding/ShadeStrip";
 import { useT } from "@/hooks/i18n/useT";
-import { WRITE_REJECTION_MESSAGE } from "@/lib/auth/recusa-de-escrita-de-admin";
+import { WRITE_REJECTION_MESSAGE } from "@/lib/auth/admin-write-rejection";
 
 export interface SavedBranding {
   readonly app_name: string | null;
@@ -248,7 +248,7 @@ export function BrandingForm({
 
           Measured NOW, across the call sites of `branding()`: none is a client
           component (there is a ratchet in
-          `tests/unit/marca-sem-divergencia-de-hidratacao.test.tsx`). Login
+          `tests/unit/branding-without-hidratacao-divergence.test.tsx`). Login
           now uses `marcaDaSaida(null)` to follow the installation brand;
           signup, initial setup, and legal text still use the environment
           value.

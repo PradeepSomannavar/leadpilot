@@ -21,7 +21,7 @@
 --     outro evento na mesma janela foi cancelado. O passo está barrado no
 --     handler, esperando esta coluna.
 --
--- Com ela, o anti-eco (`ehIcalUidNosso`, `lib/agenda/google/evento.ts`) deixa de
+-- Com ela, o anti-eco (`ehIcalUidNosso`, `lib/calendar/google/event.ts`) deixa de
 -- ser função pura sem consumidor e passa a filtrar na hora da escrita: evento
 -- que nós mesmos criamos não é reimportado como se fosse de terceiro.
 --

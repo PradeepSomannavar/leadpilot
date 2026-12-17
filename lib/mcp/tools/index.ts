@@ -34,7 +34,7 @@ import {
   crmAddCaseNote,
   crmCloseHumanCase,
   crmResumeAiAttendance,
-} from "./escalacao";
+} from "./escalation";
 import { crmRequestHumanHandoff } from "./handoff";
 import {
   crmSearchKnowledge,
@@ -42,13 +42,13 @@ import {
   crmListImprovementProposals,
   crmGetOrgMemory,
   crmSaveOrgMemory,
-} from "./evolucao";
+} from "./evolution";
 import { crmListContactOrders, crmSearchProducts } from "./comercio";
 import { crmGetProfessionalFeeContract, crmListProfessionalFeeInstallments } from "./honorarios";
-import { crmDescribeExternalData, crmQueryExternalData } from "./dados-externos";
-import { crmQueryRevenue } from "./receitas-externas";
+import { crmDescribeExternalData, crmQueryExternalData } from "./external-data";
+import { crmQueryRevenue } from "./external-recipes";
 import { crmListPrivacyRequests } from "./privacidade";
-import { crmGetProspectingSiteAudit } from "./prospeccao-site";
+import { crmGetProspectingSiteAudit } from "./prospecting-site";
 import {
   crmArchiveStage,
   crmCreateStage,
@@ -65,7 +65,7 @@ import {
   crmSetAutomationRuleActive,
   crmSetWebhookSourceActive,
   crmUpdateStage,
-} from "./operacao";
+} from "./operations";
 import {
   crmBookAppointment,
   crmCancelAppointment,
@@ -76,7 +76,7 @@ import {
   crmListEventTypes,
   crmRescheduleAppointment,
   crmSetAppointmentOutcome,
-} from "./agendamento";
+} from "./appointment";
 import {
   crmScheduleFollowup,
   crmEnrollFollowupFlow,
@@ -85,8 +85,8 @@ import {
   crmListAtRiskLeads,
   crmCloseDemand,
   crmProposeReactivation,
-} from "./retencao";
-import { crmDraftProposal, crmPrepareProposal } from "./propostas";
+} from "./retention";
+import { crmDraftProposal, crmPrepareProposal } from "./proposals";
 
 // Cast via `unknown` porque McpToolDefinition<TInput> nao e covariante
 // em TInput (handler usa TInput em posicao contravariante).

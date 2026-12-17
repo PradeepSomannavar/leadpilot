@@ -1,0 +1,129 @@
+"use client";
+
+import * as React from "react";
+import { useQuery } from "@tanstack/react-query";
+
+import { Button } from "@/components/ui/button";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
+import { useT } from "@/hooks/i18n/useT";
+import { apiClient } from "@/lib/api/client";
+import type { DailyDashboard as Painel } from "@/lib/calendar/daily-dashboard";
+
+/** O PAINEL DO DIA — leitura, e só leitura (issue #4029, saída 3). */
+export function DailyDashboard({ dia, fuso }: { dia: string; fuso: string }) {
+  const t = useT();
+  const locale = useLanguageTag();
+
+  const consulta = useQuery({
+    queryKey: ["agenda", "painel-do-dia", dia, fuso],
+    queryFn: async () => {
+      const resposta = await apiClient.get<{ data: Painel }>(
+        `/api/v1/agenda/painel-do-dia?dia=${encodeURIComponent(dia)}`,
+      );
+      return resposta.data;
+    },
+  });
+
+  const painel = consulta.data;
+  const hora = (instante: string) =>
+    new Date(instante).toLocaleTimeString(locale, { timeZone: fuso, hour: "2-digit", minute: "2-digit" });
+
+  return (
+    <section
+      aria-labelledby="painel-do-dia-titulo"
+      className="shrink-0 rounded-lg border border-border bg-surface p-4"
+      data-testid="painel-do-dia"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="painel-do-dia-titulo" className="font-medium">
+          {t("Day dashboard")}
+        </h2>
+        <p className="text-xs text-text-muted">
+          {t("Bookings per class on this day, in the organization's time zone.")}
+        </p>
+      </div>
+
+      {consulta.isError ? (
+        <div role="alert" className="space-y-2 pt-3">
+          <p>{t("We couldn't read the day dashboard.")}</p>
+          <Button variant="outline" size="sm" onClick={() => void consulta.refetch()}>
+            {t("Try again")}
+          </Button>
+        </div>
+      ) : null}
+
+      {consulta.isLoading ? <p className="pt-3 text-sm">{t("Loading…")}</p> : null}
+
+      {painel?.vazio ? (
+        <p className="pt-3 text-sm text-text-muted">{t("No class bookings on this day.")}</p>
+      ) : null}
+
+      {painel && !painel.vazio ? (
+        <div className="space-y-2 pt-3">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-text-muted">
+                  <th scope="col" className="py-1 pr-3 font-medium">
+                    {t("Class")}
+                  </th>
+                  <th scope="col" className="py-1 pr-3 font-medium">
+                    {t("Bookings")}
+                  </th>
+                  <th scope="col" className="py-1 pr-3 font-medium">
+                    {t("Expected people")}
+                  </th>
+                  <th scope="col" className="py-1 pr-3 font-medium">
+                    {t("Confirmed")}
+                  </th>
+                  <th scope="col" className="py-1 font-medium">
+                    {t("Confirmed (%)")}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {painel.linhas.map((linha) => (
+                  <tr key={linha.turmaId} className="border-t border-border">
+                    <td className="py-1 pr-3">
+                      <span className="font-medium">{linha.turma ?? t("Class")}</span>{" "}
+                      <span className="text-text-muted">
+                        {hora(linha.inicio)}–{hora(linha.fim)}
+                      </span>
+                      {linha.capacidade != null ? (
+                        <span className="text-text-muted">
+                          {" "}
+                          · {t("Capacity")} {linha.capacidade}
+                        </span>
+                      ) : null}
+                    </td>
+                    <td className="py-1 pr-3">{linha.reservas}</td>
+                    <td className="py-1 pr-3">{linha.pessoasEsperadas}</td>
+                    <td className="py-1 pr-3">{linha.confirmadas}</td>
+                    <td className="py-1">{linha.percentual == null ? "—" : `${linha.percentual}%`}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="border-t border-border font-medium">
+                  <td className="py-1 pr-3">{t("Day total")}</td>
+                  <td className="py-1 pr-3">{painel.totais.reservas}</td>
+                  <td className="py-1 pr-3">{painel.totais.pessoasEsperadas}</td>
+                  <td className="py-1 pr-3">{painel.totais.confirmadas}</td>
+                  <td className="py-1">{painel.totais.percentual == null ? "—" : `${painel.totais.percentual}%`}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          <p className="text-xs text-text-muted">
+            {t("Expected people adds up the people in pending and confirmed bookings; canceled bookings and no-shows are left out. Read-only.")}
+          </p>
+          {painel.truncado ? (
+            <p role="status" className="text-xs">
+              {t("The day exceeded the cap of 500 bookings: the totals cover only this read.")}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+    </section>
+  );
+}

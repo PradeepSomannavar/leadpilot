@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { requestPasswordReset } from "@/app/actions/auth/requestPasswordReset";
-import { NoReplyNotice, useSubmitWithTimeout } from "@/components/auth/teto-da-espera";
+import { NoReplyNotice, useSubmitWithTimeout } from "@/components/auth/wait-cap";
 
 export function ForgotPasswordForm() {
   const t = useT();

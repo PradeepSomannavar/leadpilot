@@ -3,14 +3,14 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
-import { createPipelineClone } from "@/lib/leads/clone-com-anexos";
-import { hideMetaProofInResponse } from "@/lib/leads/prova-meta-lead-submitted";
+import { createPipelineClone } from "@/lib/leads/clone-with-attachments";
+import { hideMetaProofInResponse } from "@/lib/leads/evidence-meta-lead-submitted";
 import { modoDeReabertura } from "@/lib/leads/reabertura";
 import {
   requiredFieldsRejection,
   pipelineSettings,
   validateRequiredFields,
-} from "@/lib/leads/campos-exigidos";
+} from "@/lib/leads/fields-exigidos";
 import { listPipelinesHandler } from "@/app/api/v1/pipelines/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { ApiError } from "@/lib/api/types";
@@ -27,14 +27,14 @@ import {
   destinationRecord,
   type PipelineStage,
   type CloneSource,
-} from "@/lib/leads/clonar-para-funil";
+} from "@/lib/leads/clonar-for-pipeline";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
 import { recordActivityFailure } from "@/lib/leads/activity-write-failure";
-import { closeRequest } from "@/lib/leads/encerramento";
+import { closeRequest } from "@/lib/leads/closing";
 import {
   sourceLossReason,
   recusaDeMotivoForaDoVocabulario,
-} from "@/lib/leads/motivo-da-perda";
+} from "@/lib/leads/loss-reason";
 import { cloneLeadSchema, validateRequest } from "@/lib/schemas";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";

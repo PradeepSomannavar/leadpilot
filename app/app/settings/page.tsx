@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { NAV_CATALOG } from "@/lib/navigation/catalogo";
+import { NAV_CATALOG } from "@/lib/navigation/catalog";
 import type { Metadata } from "next";
 import { NavHub } from "@/components/shell/NavHub";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { translate } from "@/lib/i18n/dicionario";
-import { enabledModules } from "@/lib/instalacao/modulos";
+import { enabledModules } from "@/lib/installation/modules";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";

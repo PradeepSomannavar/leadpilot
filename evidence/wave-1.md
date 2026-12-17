@@ -60,15 +60,15 @@ remember.
 
 | # | Scenario | Result | Evidence |
 |---|---|---|---|
-| 1 | Seed owner-agent **with** published version | **PASS** — `vazadoComAnel=true`, tooltip `Lia — AgendaPlus · v24`, no emoji, no "AI" badge | `wave-1-cenario-1-agente-com-versao.png` |
-| 1.2 | Owner-agent **no** published version — border requested by the conductor | **PASS** — tooltip `Bot Padrão E2E`, **no ` · v` hanging**, no `undefined`/`null`/`NaN` | `wave-1-cenario-1-agente-sem-versao.png` |
+| 1 | Seed owner-agent **with** published version | **PASS** — `vazadoComAnel=true`, tooltip `Lia — AgendaPlus · v24`, no emoji, no "AI" badge | `wave-1-scenario-1-agent-with-version.png` |
+| 1.2 | Owner-agent **no** published version — border requested by the conductor | **PASS** — tooltip `Bot Padrão E2E`, **no ` · v` hanging**, no `undefined`/`null`/`NaN` | `wave-1-scenario-1-agent-without-version.png` |
 | 1.3 | Agent is **peer** to human (§5): same size and weight | **PASS** — agent `24×24 peso 600` **==** human `24×24 peso 600` | measured via `getBoundingClientRect` + `getComputedStyle` |
-| 1.1 | Assign agent **via UI** | **PASS** — card becomes hollow with ring, correct tooltip | `wave-1-cenario-1-card-agente.png` |
-| 2 | "Responsible" filter lists agents **alongside** humans | **PASS** — menu: `Todos · Sem responsável · Eu · E2E Admin · E2E Agent · Lia — AgendaPlus v24` | `wave-1-cenario-2-filtro-aberto.png` |
-| 2.1 | Filtering by `Lia — AgendaPlus` returns **only** her leads | **PASS** — Rogério (Lia) visible; **Caio (another agent) disappeared**; human lead disappeared | `wave-1-cenario-2-filtrado-por-agente.png` |
-| 3 | Transfer **agent→human**, persists after reload | **PASS** — after `reload()`: `preenchido=true`, `aria="Responsável: E2E Manager"` | `wave-1-cenario-3-dono-humano.png` |
-| 3.1 | Transfer **human→agent**, persists after reload | **PASS** — after `reload()`: `vazadoComAnel=true`, tooltip `Lia — AgendaPlus · v24` | `wave-1-cenario-3-dono-agente.png` |
-| 4 | `viewer` **cannot** reassign | **PASS** — the action button **does not even exist** for the viewer | `wave-1-cenario-4-viewer.png` |
+| 1.1 | Assign agent **via UI** | **PASS** — card becomes hollow with ring, correct tooltip | `wave-1-scenario-1-card-agent.png` |
+| 2 | "Responsible" filter lists agents **alongside** humans | **PASS** — menu: `Todos · Sem responsável · Eu · E2E Admin · E2E Agent · Lia — AgendaPlus v24` | `wave-1-scenario-2-filter-open.png` |
+| 2.1 | Filtering by `Lia — AgendaPlus` returns **only** her leads | **PASS** — Rogério (Lia) visible; **Caio (another agent) disappeared**; human lead disappeared | `wave-1-scenario-2-filtered-by-agent.png` |
+| 3 | Transfer **agent→human**, persists after reload | **PASS** — after `reload()`: `preenchido=true`, `aria="Responsável: E2E Manager"` | `wave-1-scenario-3-owner-human.png` |
+| 3.1 | Transfer **human→agent**, persists after reload | **PASS** — after `reload()`: `vazadoComAnel=true`, tooltip `Lia — AgendaPlus · v24` | `wave-1-scenario-3-owner-agent.png` |
+| 4 | `viewer` **cannot** reassign | **PASS** — the action button **does not even exist** for the viewer | `wave-1-scenario-4-viewer.png` |
 | 6 | Fixture returned to "No responsible" **by UI itself** | **PASS** | — |
 
 > Scenario 2.1 discriminates **between agents**, not just agent-vs-human: filter by Lia
@@ -111,7 +111,7 @@ full of buttons. Wave 2 rebuilds the card — that's where it pays for itself, f
 
 ## Metro test — honest
 
-Looking at `wave-1-board-com-agente.png` from one meter:
+Looking at `wave-1-board-with-agent.png` from one meter:
 
 - **Owner: now it works.** Circle **hollowed with ring** (agent) against **filled disc**
 (human), same diameter and same position. The distinction is **geometric**, so
@@ -131,7 +131,7 @@ with owner-agent by **fixture derivative**, coming from manual testing.
 
 **Estava errado, nas duas pontas:**
 
-1. Agent-owners are **intentional seed** — ruler extended `scripts/seed-crm-vivo.ts`
+1. Agent-owners are **intentional seed** — ruler extended `scripts/seed-crm-live.ts`
 with the Wave 1 block, resolving the agent **by name** (not by uuid, to survive
 to a clone).
 2. That seed **already writes the trio** `owner_kind` / `owner_user_id` / `owner_agent_id` on

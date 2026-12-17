@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { rejectionResponse } from "@/lib/api/recusa";
+import { rejectionResponse } from "@/lib/api/rejection";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { archiveStage, updateStage } from "@/lib/leads/stage-operations";

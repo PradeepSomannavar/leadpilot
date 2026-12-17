@@ -8,13 +8,13 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { ok, fail } from "@/lib/api/wrappers";
 import { ApiError } from "@/lib/api/types";
 import { audit } from "@/lib/audit";
-import { serviceConfigSchema, blockServiceSchema } from "@/lib/agenda/servicos/regras";
-import { updateServiceSources, queryService, readService } from "@/lib/agenda/servicos/consulta";
-import { serviceRpc } from "@/lib/agenda/servicos/escrita";
-import { googleRpc } from "@/lib/agenda/google/sync-store";
+import { serviceConfigSchema, blockServiceSchema } from "@/lib/calendar/services/rules";
+import { updateServiceSources, queryService, readService } from "@/lib/calendar/services/query";
+import { serviceRpc } from "@/lib/calendar/services/write";
+import { googleRpc } from "@/lib/calendar/google/sync-store";
 import { translate } from "@/lib/i18n/dicionario";
 import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 
 export const dynamic = "force-dynamic";
 const querySchema = z.object({ event_type_id: z.uuid().optional(), de: z.iso.datetime({ offset: true }).optional(), ate: z.iso.datetime({ offset: true }).optional() })

@@ -25,10 +25,10 @@ import {
   synchronizeSearch,
 } from "@/lib/prospecting/store";
 import { ProspectingError } from "@/lib/prospecting/provider";
-import { organizationProvider } from "@/lib/prospecting/provedor";
-import { testProvider } from "@/lib/prospecting/provedor-teste";
+import { organizationProvider } from "@/lib/prospecting/provider-dispatcher";
+import { testProvider } from "@/lib/prospecting/provider-test";
 import { searchSchema } from "@/lib/prospecting/schema";
-import { forgetInternalDestinations } from "@/lib/automation/destinos-internos-autorizados";
+import { forgetInternalDestinations } from "@/lib/automation/internal-destinations-authorized";
 
 const ORG_LOCAL = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const ORG_WITHOUT_CHOICE = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";

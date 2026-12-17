@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { agentNames } from "@/lib/users/nome-do-atendente";
+import { agentNames } from "@/lib/users/attendant-name";
 import { MESSAGE_PROVIDERS } from "@/lib/channels/capabilities";
 import type { RoutingMode } from "@/lib/schemas/routing";
-import { memberLabel } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/attendant-label";
 
 export interface ChannelRoutingSettings {
   channels: Array<{

@@ -9,21 +9,21 @@ import type { NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { EMPTY_FILTER } from "@/lib/campanhas/audiencia";
+import { EMPTY_FILTER } from "@/lib/campaigns/audience";
 import {
   writeFields,
   decideContent,
   decideSpeed,
   rejectionPhrase,
   readChannelMode,
-} from "@/lib/campanhas/conteudo-do-canal";
-import { writePool } from "@/lib/campanhas/pool-de-numeros";
+} from "@/lib/campaigns/channel-content";
+import { writePool } from "@/lib/campaigns/number-pool";
 import {
   encodeCursor,
   createCampaignSchema,
   decodeCursor,
   listCampaignsSchema,
-} from "@/lib/campanhas/schemas";
+} from "@/lib/campaigns/schemas";
 import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";

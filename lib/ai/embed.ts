@@ -10,11 +10,11 @@ import {
   resolveEmbeddingKey,
   type EmbeddingKey,
   type EmbeddingPoint,
-} from "@/lib/ai/embeddings/chave";
+} from "@/lib/ai/embeddings/key";
 import { gatewayHeaders, type ModelId } from "@/lib/ai/gateway";
 import { logger } from "@/lib/logger";
 
-import { InvalidProviderModelPairError, validateProviderModelPair } from "@/lib/ai/par-provedor-modelo";
+import { InvalidProviderModelPairError, validateProviderModelPair } from "@/lib/ai/pair-provider-template";
 
 export interface EmbedOptions {
   organizationId: string;

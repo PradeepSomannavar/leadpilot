@@ -9,13 +9,13 @@ import { type NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { updateRecipesSchema, InvalidFixedParamsError, validateRecipeFixedParams, readRecipesFromDatabase } from "@/lib/external-db/receitas/instancias";
-import { receitaDe } from "@/lib/external-db/receitas/registro";
+import { updateRecipesSchema, InvalidFixedParamsError, validateRecipeFixedParams, readRecipesFromDatabase } from "@/lib/external-db/recipes/instances";
+import { receitaDe } from "@/lib/external-db/recipes/record";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { ifModuleDisabled } from "../../../_falha";
+import { ifModuleDisabled } from "../../../_failure";
 
 export const dynamic = "force-dynamic";
 

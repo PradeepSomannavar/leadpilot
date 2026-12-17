@@ -13,8 +13,8 @@ import {
   MAX_DEADLINE_MINUTES,
   MAX_RETURN_DEADLINE_MINUTES,
   MIN_DEADLINE_MINUTES,
-} from "@/lib/escalacao/devolucao-automatica";
-import { DEFAULT_SILENCE_DURATION_MINUTES } from "@/lib/escalacao/atendimento-manual";
+} from "@/lib/escalation/automatic-return";
+import { DEFAULT_SILENCE_DURATION_MINUTES } from "@/lib/escalation/customer-service-manual";
 import { ROUTING_MODES, VISIBILITY_MODES, type RoutingMode } from "@/lib/schemas/routing";
 import { useT } from "@/hooks/i18n/useT";
 

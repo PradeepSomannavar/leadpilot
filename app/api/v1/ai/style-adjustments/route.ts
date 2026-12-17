@@ -10,7 +10,7 @@ import {
   STYLE_ADJUSTMENTS,
   adjustmentFromPersistedKey,
   persistedAdjustmentKey,
-} from "@/lib/agent-engine/guardrails/ajustes-de-estilo-da-org";
+} from "@/lib/agent-engine/guardrails/adjustments-of-org-style";
 import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 

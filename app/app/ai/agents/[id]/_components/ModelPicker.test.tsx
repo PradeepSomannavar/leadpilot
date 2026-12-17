@@ -120,8 +120,8 @@ describe("ModelPicker — search, price and saved model", () => {
 
     const label = (icon.getAttribute("aria-label") ?? "").replace(/ /g, " ");
     expect(label).toContain("Price per 1 million tokens");
-    expect(label).toContain("Entrada US$ 0,10");
-    expect(label).toContain("Saída US$ 0,50");
+    expect(label).toContain("Income $0.10");
+    expect(label).toContain("Expense $0.50");
   });
 
   it("hovering over '$' shows the cost", async () => {
@@ -134,8 +134,8 @@ describe("ModelPicker — search, price and saved model", () => {
     await user.hover(within(luna).getByTestId("preco-do-modelo"));
 
     const tooltip = await screen.findByRole("tooltip");
-    expect(tooltip.textContent?.replace(/ /g, " ")).toMatch(/Entrada: US\$ 0,10/);
-    expect(tooltip.textContent?.replace(/ /g, " ")).toMatch(/Saída: US\$ 0,50/);
+    expect(tooltip.textContent?.replace(/ /g, " ")).toMatch(/Income: \$0\.10/);
+    expect(tooltip.textContent?.replace(/ /g, " ")).toMatch(/Expense: \$0\.50/);
   });
 
   it("unknown price says 'not provided' and zero says 'Free' — they are distinct", async () => {

@@ -3,10 +3,10 @@
 import WebSocket from "ws";
 import type { Socket } from "node:net";
 import { pcm16ToUlaw, ulawToPcm16 } from "@/lib/voip/ulaw";
-import { addResponseUsage, emptyUsage, type SessionUsage } from "./uso-da-sessao";
-import { turnWait } from "./espera-da-vez";
+import { addResponseUsage, emptyUsage, type SessionUsage } from "./session-usage";
+import { turnWait } from "./turn-wait";
 
-import type { VoiceCalendar, VoicePreparation } from "./agenda-da-voz";
+import type { VoiceCalendar, VoicePreparation } from "./voice-calendar";
 
 
 

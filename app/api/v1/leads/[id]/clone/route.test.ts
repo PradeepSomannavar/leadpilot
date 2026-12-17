@@ -32,7 +32,7 @@ vi.mock("@/lib/supabase/admin", () => ({
     },
   }),
 }));
-vi.mock("@/lib/atendimento/origem", () => ({
+vi.mock("@/lib/customer-service/source", () => ({
   observeServiceOrigin: vi.fn(async () => "api"),
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));

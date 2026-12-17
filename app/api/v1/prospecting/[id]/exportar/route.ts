@@ -11,7 +11,7 @@ import { withRequestId, fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import { organizationLanguage } from "@/lib/prospecting/idioma";
+import { organizationLanguage } from "@/lib/prospecting/language";
 import {
   LISTS,
   listCsv,
@@ -19,8 +19,8 @@ import {
   listFilename,
   listSummary,
   type ListChoice,
-} from "@/lib/prospecting/exportar";
-import { READ_CAP, readCampaignList } from "@/lib/prospecting/exportar-leitura";
+} from "@/lib/prospecting/export";
+import { READ_CAP, readCampaignList } from "@/lib/prospecting/export-read";
 
 export const dynamic = "force-dynamic";
 
@@ -112,7 +112,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   });
 
   // Render status in the ORGANIZATION'S language, matching outbound prospecting
-  // (`lib/prospecting/idioma.ts`).
+  // (`lib/prospecting/language.ts`).
   const idioma: Idioma = actor === "todas" ? await organizationLanguage(db, org) : "en";
   const csv = listCsv(exportedRows, {
     comSituacao: actor === "todas",

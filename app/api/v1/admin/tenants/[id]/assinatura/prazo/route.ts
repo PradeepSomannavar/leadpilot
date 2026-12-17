@@ -13,9 +13,9 @@ import {
   requirePlatformAdminWrite,
   type PlatformAdminContext,
 } from "@/lib/auth/requirePlatformAdmin";
-import { readTenantOrganization, reactivateIfSuspendedForBilling } from "@/lib/cobranca/dono";
+import { readTenantOrganization, reactivateIfSuspendedForBilling } from "@/lib/billing/owner";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const bodySchema = z.strictObject({ ate: z.string().datetime({ offset: true }) });

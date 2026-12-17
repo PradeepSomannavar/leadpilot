@@ -20,9 +20,9 @@ import {
   prepareAction,
   testAction,
   type Outcome,
-} from "@/lib/campanhas/acoes";
-import { scheduleSchema, testSchema } from "@/lib/campanhas/schemas";
-import { channelKnobs } from "@/lib/automation/janela-do-canal";
+} from "@/lib/campaigns/actions";
+import { scheduleSchema, testSchema } from "@/lib/campaigns/schemas";
+import { channelKnobs } from "@/lib/automation/channel-window";
 import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";

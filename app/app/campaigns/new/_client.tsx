@@ -12,24 +12,24 @@ import {
   useCreateCampaign,
   useCampaignTemplates,
   useAudiencePreview,
-} from "@/hooks/campanhas/useCampanhas";
+} from "@/hooks/campaigns/useCampaigns";
 import { channelLabel, useChannelSessions } from "@/hooks/channels/useChannelSessions";
 import { useT } from "@/hooks/i18n/useT";
-import { usePublishedAgents, useStages, usePipelines } from "@/hooks/campanhas/useDestinoDaCampanha";
-import { VariablePicker } from "@/components/variaveis/SeletorDeVariavel";
-import { PreviewWithValues } from "@/components/variaveis/PreviaComValores";
+import { usePublishedAgents, useStages, usePipelines } from "@/hooks/campaigns/useCampaignDestination";
+import { VariablePicker } from "@/components/variables/VariablePicker";
+import { PreviewWithValues } from "@/components/variables/PreviewWithValues";
 
 import {
   CampaignTemplate,
   incompleteVariables,
   type TemplateChoice,
-} from "../_components/ModeloDaCampanha";
+} from "../_components/CampaignTemplate";
 import {
   CampaignSpeed,
   broadcastVariables as buildBroadcastVariables,
   variablesBlockingBroadcast,
   type Speed,
-} from "../_components/VelocidadeDaCampanha";
+} from "../_components/CampaignSpeed";
 
 export function NewCampaign({ emailLigado: emailEnabled = false }: { emailLigado?: boolean }) {
   const t = useT();

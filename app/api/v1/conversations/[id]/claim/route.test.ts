@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { recordControlChange } from "@/lib/inbox/atividade-de-comando";
+import { recordControlChange } from "@/lib/inbox/command-activity";
 import { createClient } from "@/lib/supabase/server";
 
 import { POST } from "./route";
@@ -130,7 +130,7 @@ vi.mock("@/lib/auth/require-role", () => ({
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
-vi.mock("@/lib/inbox/atividade-de-comando", () => ({
+vi.mock("@/lib/inbox/command-activity", () => ({
   recordControlChange: vi.fn(async () => {}),
 }));
 

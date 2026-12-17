@@ -7,13 +7,13 @@ import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { invalidateSnapshot, resourceHasWork } from "@/lib/cron/piso-ocioso";
+import { invalidateSnapshot, resourceHasWork } from "@/lib/cron/floor-idle";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseAdminClient, runFollowupTick, type FollowupJobRequest, type TickSummary } from "@/lib/followup/engine";
 import { createSupabaseFollowupGateDb } from "@/lib/followup/agent-followup-gate";
-import { sendPendingFixedText } from "@/lib/followup/enviar-texto-fixo";
-import { closeExpiredScripts } from "@/lib/followup/atendimento";
+import { sendPendingFixedText } from "@/lib/followup/send-fixed-text";
+import { closeExpiredScripts } from "@/lib/followup/customer-service";
 import { createSupabaseSilenceSweepDb, runSilenceSweep } from "@/lib/followup/silence-sweep";
 import { authorizeCron } from "@/lib/auth/cron-auth";
 

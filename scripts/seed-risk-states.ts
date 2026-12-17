@@ -3,7 +3,7 @@
 import { createClient } from "@supabase/supabase-js";
 
 import { seedRiskStates } from "@/lib/leads/risk-seed";
-import { loadEnvLocal } from "./lib/env-de-teste";
+import { loadEnvLocal } from "./lib/test-env";
 
 function env(): Record<string, string> {
 

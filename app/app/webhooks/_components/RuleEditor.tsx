@@ -26,7 +26,7 @@ import {
   MIN_DAYS,
   GATILHO_DE_DATA_DO_FUNIL,
   dateTriggerConfig,
-} from "@/lib/automation/gatilho-de-data-do-funil";
+} from "@/lib/automation/trigger-of-pipeline-date";
 import {
   SILENCE_DIRECTIONS,
   GATILHO_ETAPA_PARADA,
@@ -34,18 +34,18 @@ import {
   staleStageConfig,
   silenceConfig,
   type SilenceDirection,
-} from "@/lib/automation/gatilhos-de-tempo";
+} from "@/lib/automation/time-triggers";
 import {
   MAX_LEAD_TIME_DAYS,
   birthdayConfig,
-} from "@/lib/automation/aniversario-do-contato";
-import { configWhenSavingFromScreen } from "@/lib/automation/config-ao-salvar";
+} from "@/lib/automation/contact-birthday";
+import { configWhenSavingFromScreen } from "@/lib/automation/config-on-save";
 import {
   MAX_PER_CONTACT_INTERVAL_HOURS,
   MIN_PER_CONTACT_INTERVAL_HOURS,
   screenIntervalHours,
   configIntervalHours,
-} from "@/lib/automation/limite-por-contato";
+} from "@/lib/automation/per-contact-limit";
 import {
   CHANGEABLE_DEAL_FIELDS,
   CONTACT_CONDITIONS,
@@ -57,7 +57,7 @@ import {
   type ConditionOp,
   type Conditions,
 } from "@/lib/automation/conditions";
-import { dealDateFields } from "@/lib/leads/campos-do-funil";
+import { dealDateFields } from "@/lib/leads/pipeline-fields";
 import {
   useCreateAutomationRule,
   useUpdateAutomationRule,
@@ -74,8 +74,8 @@ import {
 } from "./labels";
 import { useEnabledCapabilities, useEnabledModules } from "@/hooks/auth/AuthProvider";
 import { ActionConfigForm, defaultActionConfig, type ActionItem } from "./ActionConfigForm";
-import { StageFromAnyPipeline } from "./EtapaDeQualquerFunil";
-import { ContactConditionValue } from "./CondicaoDoContato";
+import { StageFromAnyPipeline } from "./AnyPipelineStage";
+import { ContactConditionValue } from "./ContactCondition";
 import { useT } from "@/hooks/i18n/useT";
 
 interface Props {

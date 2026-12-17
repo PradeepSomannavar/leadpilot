@@ -2,13 +2,13 @@
 
 import { headers } from "next/headers";
 
-import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
 import { createClient } from "@/lib/supabase/server";
 import { forgotPasswordSchema, type ForgotPasswordInput } from "@/lib/auth/schemas";
 import { audit, hashEmail } from "@/lib/audit";
 import { authRateLimited, AUTH_LIMITS } from "@/lib/auth/rate-limit";
 import { env } from "@/lib/env";
-import { withoutSmtpInInstallation } from "@/lib/email/estado";
+import { withoutSmtpInInstallation } from "@/lib/email/state";
 
 export type RequestPasswordResetResult =
   | { ok: true }

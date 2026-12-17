@@ -20,7 +20,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Robot, Plus, Trash, PencilSimple, FlowArrow } from "@/lib/ui/icons";
-import { AuthorshipBadge } from "@/components/operacao/SeloDeAutoria";
+import { AuthorshipBadge } from "@/components/operations/AuthorshipBadge";
 import {
   useAutomationRules,
   useUpdateAutomationRule,

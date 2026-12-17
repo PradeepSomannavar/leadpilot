@@ -12,7 +12,7 @@ import { duplicateAgentWithVersion } from "@/lib/ai/agents/duplicate";
 import {
   AGENT_NAME_IN_USE_CODE,
   isDuplicateAgentName,
-} from "@/lib/ai/agents/nome-repetido";
+} from "@/lib/ai/agents/name-repeated";
 
 const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

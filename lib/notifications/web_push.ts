@@ -5,9 +5,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
 import { env } from "@/lib/env";
 import { isVapidReady, publicVapidKey, vapidSubject } from "./vapid";
-import { isKnownPushService } from "./servicos-de-push";
+import { isKnownPushService } from "./push-services";
 import type { PushPayload } from "./push_payload";
-import { readLockScreen, redactForLockScreen } from "./tela-bloqueada";
+import { readLockScreen, redactForLockScreen } from "./lock-screen";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
@@ -69,7 +69,7 @@ async function enrollmentsThatSilenced(
 
 /**
  * O FUNIL: todo push do produto sai daqui, e só daqui (vigiado por
- * `tests/unit/push-sai-so-pelo-funil.test.ts`).
+ * `tests/unit/push-exits-only-through-pipeline.test.ts`).
  */
 async function sendAtEnrollments(
   admin: Admin,

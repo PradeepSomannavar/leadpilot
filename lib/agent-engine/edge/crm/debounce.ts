@@ -1,7 +1,7 @@
 
 import type pg from 'pg';
 
-import { deferredByReplyWindow } from '../../pacing/adiados-da-janela';
+import { deferredByReplyWindow } from '../../pacing/window-adiados';
 
 
 const COALESCING_JOB_SQL = `select id, payload from job_queue

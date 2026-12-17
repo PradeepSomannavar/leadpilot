@@ -1,11 +1,11 @@
 /** Zod schemas for /app/settings/* server actions and routes (EPIC-10). */
 import { z } from "zod";
 
-import { isValidHex } from "@/lib/branding/rampa";
+import { isValidHex } from "@/lib/branding/ramp";
 import { normalizeTags } from "@/lib/contacts/tag-normalizada";
 import { IDIOMAS } from "@/lib/i18n/idiomas";
-import { MAX_CUTOFF_DAYS } from "@/lib/kanban/recorte-de-encerrados";
-import { MAX_REOPEN_DAYS } from "@/lib/leads/janela-do-perdido";
+import { MAX_CUTOFF_DAYS } from "@/lib/kanban/closed-slice";
+import { MAX_REOPEN_DAYS } from "@/lib/leads/lost-window";
 import {
   SHORTCUT_ICONS,
   MAX_SHORTCUTS,
@@ -13,7 +13,7 @@ import {
   isTemplateAccepted,
   MAX_TEMPLATE_LENGTH,
   MAX_LABEL_LENGTH,
-} from "@/lib/leads/atalhos-do-card";
+} from "@/lib/leads/card-shortcuts";
 import {
   MAX_LOSS_CATEGORY_CHARACTERS,
   MAX_LOSS_CATEGORIES,
@@ -21,7 +21,7 @@ import {
 import { SUPPORTED_CURRENCIES } from "@/lib/money";
 
 import { conversationTagSchema } from "./messaging";
-import { showWhenSchema } from "./mostrar-quando";
+import { showWhenSchema } from "./show-when";
 
 const LOCALES = IDIOMAS;
 

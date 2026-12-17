@@ -7,9 +7,9 @@
 > on 2026-07-21 and should not be read as the current operational state. The
 > implemented presence, silence protection and recovery add-ons
 > linked/revised are in
-> `docs/architecture/ponte-agendamento-followup.md`; selection, identity,
+> `docs/architecture/bridge-appointment-followup.md`; selection, identity,
 > conflicts and synchronization limits Google are in
-> `docs/architecture/agenda-google-sync.architecture.json`.
+> `docs/architecture/calendar-google-sync.architecture.json`.
 
 ## 1. Objective
 
@@ -96,7 +96,7 @@ All with `id`, `type`, `label`, `position {x,y}`, `config` typed by Zod. Edges: 
   - Previous design, **discarded**: one shift `decide_timing` per waiting node. It would create a third state in `resolveWaitPhase` — indistinguishable from "I just joined" and "the wait is over" —, it would cost N model calls per follow-up instead of one, and there would be no way to pace the sequence. The code existed without a living producer (the engine treated `smart` as a fixed `max_ms`) until 2026-08-10.
 - **`condition`**: deterministic, without LLM. `{ checks: [{field, op, value}], combinator }` about enrollment lead/status/counters. Edges `cond_result: true|false`.
 - **`ai_classify`**: `{ classes: string[], grace_timeout_ms (obrigatório, min 15min), target: 'last_reply'|'summary', hint? }`. Semantics: enter → `status='waiting_reply'`; classifies when (a) inbound arrives or (b) timeout expires (therefore implicit class `no_reply`). Edges `class_match` per class + `no_reply` + fallback `always` (required in publish). Classification via `followup_turn` purpose `classify` (structured output).
-- **`action`**: `{ mode: 'ai_message', prompt_hint, fallback_template_id? } | { mode: 'template', template_id, template_values? }`. `template_values` tells where each variable (`{{1}}`, `{{2}}`…) of an approved model comes from — contact name or business field, resolved at the time of sending; variable without origin or empty skips the step with the reason (`lib/channels/meta/variaveis-do-fluxo.ts`). `ai_message` runs the complete `followup_turn` (with temporal re-entry block: "N days have passed, you promised X…"). If the 24-hour window is closed and without a fallback template → explicit failure of the node (goes to backoff/dead), **never** silent discard or eternal hold.
+- **`action`**: `{ mode: 'ai_message', prompt_hint, fallback_template_id? } | { mode: 'template', template_id, template_values? }`. `template_values` tells where each variable (`{{1}}`, `{{2}}`…) of an approved model comes from — contact name or business field, resolved at the time of sending; variable without origin or empty skips the step with the reason (`lib/channels/meta/flow-variables.ts`). `ai_message` runs the complete `followup_turn` (with temporal re-entry block: "N days have passed, you promised X…"). If the 24-hour window is closed and without a fallback template → explicit failure of the node (goes to backoff/dead), **never** silent discard or eternal hold.
 - **`end`**: `{ outcome: 'converted'|'exhausted'|'custom', note? }` — closes and saves outcome.
 
 ## 6. Publish (structural validation)

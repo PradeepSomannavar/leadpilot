@@ -6,10 +6,10 @@ import { createRuntimeSendChannel, type RuntimeSendChannel } from "@/lib/channel
 import { runBeforeSend } from "../guardrails/before-send";
 import { deriveLgpdFromContact, type LgpdContactFields } from "../guardrails/lgpd/legal-basis";
 import { assertApprovedReplyPg, assertApprovedReplyReceiptPg } from "@/lib/ai/replies/delivery";
-import { recordApprovedReplySent } from "@/lib/ai/decisao/afirmacao-de-fato";
+import { recordApprovedReplySent } from "@/lib/ai/decision/fact-claim";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
-import { withServiceJob } from "@/lib/atendimento/fronteira-server";
+import { StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
+import { withServiceJob } from "@/lib/customer-service/fronteira-server";
 import type { InboundTurnDeps } from "./inbound-turn";
 export function createApprovedReplyHandler(
   deps: Pick<InboundTurnDeps, "crmCfg" | "log" | "sleep"> & {

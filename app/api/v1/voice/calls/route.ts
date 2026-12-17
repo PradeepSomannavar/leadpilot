@@ -8,8 +8,8 @@ import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
-import { requireVoiceEnabled } from "@/lib/voice/guarda";
-import { resolveDialableNumber } from "@/lib/voice/numero-discavel";
+import { requireVoiceEnabled } from "@/lib/voice/guard";
+import { resolveDialableNumber } from "@/lib/voice/number-dialable";
 import { getWacallsClient, wacallsFriendlyError, isWacallsDisconnected } from "@/lib/wacalls/client";
 import { resolveWacallsSession } from "@/lib/wacalls/session";
 

@@ -1,8 +1,8 @@
-import { writeWithMarker, assistedModeMarker } from "@/lib/automation/parada-no-assistido";
-import { guardServiceEffect } from "@/lib/atendimento/fronteira-server";
-import { observeServiceOrigin } from "@/lib/atendimento/origem";
+import { writeWithMarker, assistedModeMarker } from "@/lib/automation/assisted-stop";
+import { guardServiceEffect } from "@/lib/customer-service/fronteira-server";
+import { observeServiceOrigin } from "@/lib/customer-service/source";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { scheduleNextReviewOnCard } from "@/lib/revisao-por-km/no-card";
+import { scheduleNextReviewOnCard } from "@/lib/mileage-review/no-card";
 import { logger } from "@/lib/logger";
 import { personalContactIds } from "@/app/api/v1/conversations/_handler";
 /**
@@ -20,22 +20,22 @@ import { translate } from "@/lib/i18n/dicionario";
 import { resolveOwnerPatch, type OwnerPatch, type OwnerPatchInput } from "@/lib/leads/owner-patch";
 import { emitLeadActivity, stageChangeReason } from "@/lib/leads/activity-emitter";
 import { readableList } from "@/lib/leads/activity-vocabulary";
-import { changedFields } from "@/lib/leads/campos-alterados";
-import { beforeAfterValues } from "@/lib/leads/valores-audit";
+import { changedFields } from "@/lib/leads/fields-changed";
+import { beforeAfterValues } from "@/lib/leads/values-audit";
 import {
   mentionsRecurrence,
   recurrenceToSave,
   type RecurrenceInPatch,
-} from "@/lib/leads/valor-recorrente";
-import { PIPELINE_CHANGE_REJECTION } from "@/lib/leads/clonar-para-funil";
+} from "@/lib/leads/value-recorrente";
+import { PIPELINE_CHANGE_REJECTION } from "@/lib/leads/clonar-for-pipeline";
 import {
   fieldsThatChanged,
   pipelinePatternDefs,
   patternError,
   patternRejections,
-} from "@/lib/leads/padrao-do-campo";
-import { testWithTimeout } from "@/lib/leads/padrao-do-campo-no-servidor";
-import { canonicalizePipelineOptions } from "@/lib/leads/opcao-do-campo-no-servidor";
+} from "@/lib/leads/field-padrao";
+import { testWithTimeout } from "@/lib/leads/padrao-of-field-in-server";
+import { canonicalizePipelineOptions } from "@/lib/leads/option-of-field-in-server";
 import {
   RESUME_STAGE_UNAVAILABLE_REJECTION,
   RESUME_OPEN_LEAD_REJECTION,
@@ -50,24 +50,24 @@ import {
   winReasonRejection,
   pipelineSettings,
   validateRequiredFields,
-} from "@/lib/leads/campos-exigidos";
-import { SPREADSHEET_SOURCE } from "@/lib/leads/planilha";
+} from "@/lib/leads/fields-exigidos";
+import { SPREADSHEET_SOURCE } from "@/lib/leads/spreadsheet";
 import { recordActivityFailure } from "@/lib/leads/activity-write-failure";
-import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
+import { organizationCurrency } from "@/lib/catalog/org-currency";
 import {
   deactivateDealRecurrence,
   dealRecurrence,
-} from "@/lib/financeiro/recorrencia-do-negocio";
+} from "@/lib/finance/deal-recurrence";
 import {
   decideLossReason,
   databaseLossReasonRejection,
-} from "@/lib/leads/motivo-da-perda";
-import { categoryReasons } from "@/lib/leads/motivos-de-perda-do-funil";
+} from "@/lib/leads/loss-reason";
+import { categoryReasons } from "@/lib/leads/pipeline-loss-reasons";
 import type { CreateLeadInput, UpdateLeadInput } from "@/lib/schemas";
-import { isAiMoveCorrection } from "@/lib/leads/correcao-humana";
-import { hideMetaProofInResponse, removeMetaLeadSubmittedProof } from "@/lib/leads/prova-meta-lead-submitted";
-import { isPipelineVisibilityRejection } from "@/lib/leads/recusa-da-visibilidade";
-import { stageEntryPosition } from "@/lib/kanban/entrada-na-etapa";
+import { isAiMoveCorrection } from "@/lib/leads/human-fix";
+import { hideMetaProofInResponse, removeMetaLeadSubmittedProof } from "@/lib/leads/evidence-meta-lead-submitted";
+import { isPipelineVisibilityRejection } from "@/lib/leads/visibility-rejection";
+import { stageEntryPosition } from "@/lib/kanban/entry-in-stage";
 
 type SB = SupabaseClient;
 
@@ -483,7 +483,7 @@ export async function getLeadHandler(
   // the HTTP route with a session client (RLS protects it) and MCP
   // tools with `createAdminClient()` (`lib/mcp/server.ts:39`), which
   // **bypasses RLS**. Without this line, an agent from one organization could READ another's deal
-  // — measured, not assumed: `tests/invariants/mcp-nao-alcanca-outro-tenant.test.ts`
+  // — measured, not assumed: `tests/invariants/mcp-not-reaches-other-tenant.test.ts`
   // failed here before this filter. This is anti-pattern 10 in CLAUDE.md.
   const { data, error } = await supabase
     .from("crm_leads")
@@ -657,7 +657,7 @@ export async function createLeadHandler(
 
   // ── SELECT-FIELD OPTION (#3508) — incoming value becomes the `value` ─────────
   //
-  // SAME rule as the record form (`lib/leads/campos-pesquisaveis`, via
+  // SAME rule as the record form (`lib/leads/fields-pesquisaveis`, via
   // `opcao-do-campo-no-servidor`): matches by `value`, `label`, or alias, ignoring
   // case, accents, and spaces, and stores the option's `value`. A non-match is
   // rejected with 422 `custom_field_value_not_in_list` — except during capture, which
@@ -683,7 +683,7 @@ export async function createLeadHandler(
 
   // ── DEFAULT (#2730) — field value must MATCH before the deal is created ───────
   //
-  // SAME rule as the form and API (`lib/leads/padrao-do-campo`): regex
+  // SAME rule as the form and API (`lib/leads/field-padrao`): regex
   // from `settings.fields[].padrao`, with the OWNER's wording in the rejection. It runs
   // BEFORE required-field validation because it checks what's already been entered —
   // "two" for "Children's ages" isn't a missing field; it's an invalid value.
@@ -1174,8 +1174,8 @@ export async function updateLeadHandler(
     // Runs AFTER mileage is written, and only when the pipeline declared the rule
     // (`pipelines.settings.revisao_por_km`) AND the installation enabled the
     // optional `revisao_por_km` module — the gate lives inside the module
-    // (`lib/revisao-por-km/no-card.ts`), not here. The calculation itself is in
-    // `lib/revisao-por-km/conta.ts`; this is only the entry point, in the organization's timezone.
+    // (`lib/mileage-review/no-card.ts`), not here. The calculation itself is in
+    // `lib/mileage-review/account.ts`; this is only the entry point, in the organization's timezone.
     // Failure here does NOT fail PATCH: mileage is already stored, and the projection is
     // a consequence — the log records that it didn't happen.
     if (editSettings !== undefined) {
@@ -1291,7 +1291,7 @@ export async function updateLeadHandler(
     //
     // BEFORE-AND-AFTER OF ONLY THE TYPED FIELDS WITHOUT PII goes to the audit since
     // #1755: `value_cents`, `currency`, `owner_user_id`, `owner_agent_id`, and
-    // `expected_close_date`, using the allowlist in `lib/leads/valores-audit.ts`
+    // `expected_close_date`, using the allowlist in `lib/leads/values-audit.ts`
     // — the same `{ antes, depois }` pair already written by `ai.budget_limit_changed`
     // and the from/to values recorded by `lead.moved` in
     // `from_stage_id`/`to_stage_id`.
@@ -1370,7 +1370,7 @@ export async function updateLeadHandler(
 
   // BEFORE AND AFTER FOR TYPED FIELDS, NOT TEXT (issue #1755).
   //
-  // The allowlist is in lib/leads/valores-audit.ts, alongside the explanation
+  // The allowlist is in lib/leads/values-audit.ts, alongside the explanation
   // for why it's an allowlist (append-only audit that the LGPD cascade doesn't rewrite).
   // Title, description, tags, and `custom_fields` are excluded by design —
   // `fields`, containing the NAMES, still records that they changed.
@@ -1416,7 +1416,7 @@ export interface MoveLeadAdminInput {
    * (canonical + `settings.lost_reasons` for the pipeline). A free-text value here
    * is not rejected by this function — the trigger rejects it, and the route returns the
    * business-rule rejection (`recusaDeMotivoDaPerdaPeloBanco`). Whether to
-   * require it is decided by `lib/leads/motivo-da-perda.ts`, same as other paths.
+   * require it is decided by `lib/leads/loss-reason.ts`, same as other paths.
    */
   lost_reason?: string | null;
   /**
@@ -1677,7 +1677,7 @@ export async function moveLeadHandler(
   // `lead.won` consumer (`comanda-do-ganho.handler.ts`). Organization isolation
   // doesn't come from RLS here: it comes from the deal's OWN `organization_id`,
   // supplied to both functions (and proven by
-  // `tests/invariants/recorrencia-do-negocio.test.ts`).
+  // `tests/invariants/deal-recurrence.test.ts`).
   //
   // ── Fail LOW ──────────────────────────────────────────────────────────────
   //

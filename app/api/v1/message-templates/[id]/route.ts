@@ -14,13 +14,13 @@ import { mediaSnapshotSchema, updateTemplateSchema } from "@/lib/schemas/templat
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
-import { organizationGroup } from "@/lib/templates/grupo-da-resposta";
-import { deleteTemplateMedia } from "@/lib/templates/midias-no-bucket";
+import { organizationGroup } from "@/lib/templates/reply-group";
+import { deleteTemplateMedia } from "@/lib/templates/media-in-bucket";
 import {
   checkMedia,
   doesMediaBelongToTemplate,
   type TemplateMedia,
-} from "@/lib/templates/midias";
+} from "@/lib/templates/media";
 
 export const dynamic = "force-dynamic";
 const COLS =

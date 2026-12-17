@@ -1,5 +1,5 @@
 import type pg from "pg";
-import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
+import type { ServiceBoundary } from "@/lib/customer-service/fronteira";
 
 
 export async function createFollowUpOrigin(pool: pg.Pool, org: string, contact: string): Promise<ServiceBoundary> {

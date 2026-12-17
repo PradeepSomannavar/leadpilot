@@ -7,7 +7,7 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { translate } from "@/lib/i18n/dicionario";
-import { groupLosses, type LossRow } from "@/lib/metrics/perdas";
+import { groupLosses, type LossRow } from "@/lib/metrics/losses";
 
 export const dynamic = "force-dynamic";
 

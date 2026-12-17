@@ -7,16 +7,16 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { CAMINHO_DO_CALLBACK, googleConfig, localOriginFromHeaders } from "@/lib/agenda/google/config";
-import { issueState } from "@/lib/agenda/google/estado";
-import { signBinding, NOME_DO_VINCULO, BINDING_TTL_S } from "@/lib/agenda/google/vinculo";
+import { CAMINHO_DO_CALLBACK, googleConfig, localOriginFromHeaders } from "@/lib/calendar/google/config";
+import { issueState } from "@/lib/calendar/google/state";
+import { signBinding, NOME_DO_VINCULO, BINDING_TTL_S } from "@/lib/calendar/google/link";
 import { cookieSecure } from "@/lib/supabase/cookie-secure";
 import { createClient } from "@/lib/supabase/server";
 import { isOpenMeetEnabled } from "@/lib/schemas/settings";
 import {
   MEET_OPEN_SPACE_SCOPE,
   buildConsentUrl,
-} from "@/lib/agenda/google/oauth";
+} from "@/lib/calendar/google/oauth";
 import { env } from "@/lib/env";
 import { withRequestId } from "@/lib/api/wrappers";
 

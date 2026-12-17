@@ -10,7 +10,7 @@
 --
 -- A modelagem óbvia seria trocar `reminder_minutes_before int` por uma lista e
 -- migrar o valor para dentro dela. Isso obrigaria a tela, a rota, a projeção de
--- `lib/agenda/consulta.ts` e todo clone a mudar de semântica ao mesmo tempo, e
+-- `lib/calendar/query.ts` e todo clone a mudar de semântica ao mesmo tempo, e
 -- deixaria a coluna antiga por anos como sinônimo da nova — a duplicação sem
 -- fonte declarada que o anti-pattern 2 nomeia.
 --

@@ -1,14 +1,14 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * /api/v1/settings/sons — organization-selected Central inbox notification sounds for
- * stage alerts and requests for a human. See `lib/notifications/sons-da-org.ts`.
+ * stage alerts and requests for a human. See `lib/notifications/org-sounds.ts`.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
 import { audit } from "@/lib/audit";
 import { fail, ok } from "@/lib/api/wrappers";
-import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/body-with-cap";
 import { requireRole } from "@/lib/auth/require-role";
 import { translate } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
@@ -19,7 +19,7 @@ import {
   audioExtension,
   sniffAudio,
   type SoundType,
-} from "@/lib/notifications/sons-da-org";
+} from "@/lib/notifications/org-sounds";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";

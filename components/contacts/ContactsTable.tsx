@@ -21,7 +21,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { TagChip } from "@/components/tags/ChipDeEtiqueta";
+import { TagChip } from "@/components/tags/TagChip";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -38,9 +38,9 @@ import { useContactTagVocabulary } from "@/hooks/contacts/useContactTagVocabular
 import { useDeleteContact, relationshipBlockMessage } from "@/hooks/contacts/useDeleteContact";
 import type { ContactOrderBy } from "@/lib/schemas/contacts";
 import type { Contact } from "@/lib/types/contacts";
-import { labelForTeam } from "@/lib/contacts/rotulo-do-contato";
+import { labelForTeam } from "@/lib/contacts/contact-label";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
-import { useNewConversationWithChannelChoice } from "@/components/channels/SeletorDeCanalParaConversa";
+import { useNewConversationWithChannelChoice } from "@/components/channels/ChannelPickerForConversation";
 import { EditContactDialog } from "@/components/contacts/EditContactDialog";
 
 interface Props {

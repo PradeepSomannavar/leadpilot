@@ -2,8 +2,8 @@ import { createHmac } from "node:crypto";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { validateGraphPartnerCredentials } from "@/lib/channels/graph-parceiro/validate-credentials";
-import { verifyGraphPartnerSignature } from "@/lib/channels/graph-parceiro/webhook";
+import { validateGraphPartnerCredentials } from "@/lib/channels/partner-graph/validate-credentials";
+import { verifyGraphPartnerSignature } from "@/lib/channels/partner-graph/webhook";
 
 
 afterEach(() => {

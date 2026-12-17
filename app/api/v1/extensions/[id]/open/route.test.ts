@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requireRole } from "@/lib/auth/require-role";
-import { EXTENSION_CAPABILITIES, CAPABILITY_PORT } from "@/lib/extensions/capacidades";
+import { EXTENSION_CAPABILITIES, CAPABILITY_PORT } from "@/lib/extensions/capabilities";
 import { loadExtensionGuide } from "@/lib/extensions/service";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 

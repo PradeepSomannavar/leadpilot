@@ -17,14 +17,14 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: deps.role }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: deps.support }));
 vi.mock("@/lib/audit", () => ({ audit: deps.audit }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: deps.admin }));
-vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: deps.modulo }));
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: deps.modulo }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: deps.rate }));
-vi.mock("@/lib/external-db/receitas/instancias", () => ({
+vi.mock("@/lib/external-db/recipes/instances", () => ({
   readRecipesFromDatabase: deps.receitas,
 }));
-vi.mock("@/lib/external-db/receitas/registro", () => ({ receitaDe: deps.receitaDe }));
-import type { receitaDe } from "@/lib/external-db/receitas/registro";
-vi.mock("@/lib/external-db/acesso", () => ({ openAccess: deps.acessar }));
+vi.mock("@/lib/external-db/recipes/record", () => ({ receitaDe: deps.receitaDe }));
+import type { receitaDe } from "@/lib/external-db/recipes/record";
+vi.mock("@/lib/external-db/access", () => ({ openAccess: deps.acessar }));
 
 import { POST } from "./route";
 

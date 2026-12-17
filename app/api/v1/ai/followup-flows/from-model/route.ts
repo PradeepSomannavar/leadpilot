@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * POST /api/v1/ai/followup-flows/from-model — installs a ready-made template from the
- * catalog (`lib/followup/modelos/`) as a DRAFT flow of the active organization.
+ * catalog (`lib/followup/templates/`) as a DRAFT flow of the active organization.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -12,7 +12,7 @@ import { audit } from "@/lib/audit";
 import { installTemplateSchema, triggerConfigSchema } from "@/lib/followup/api-schemas";
 import { flowGraphSchema } from "@/lib/followup/graph-schema";
 import { validateFlowForPublish } from "@/lib/followup/validate-publish";
-import { templateById } from "@/lib/followup/modelos";
+import { templateById } from "@/lib/followup/templates";
 import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";

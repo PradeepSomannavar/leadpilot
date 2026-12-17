@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { loadAuthUser } from "@/lib/auth/server";
-import { withoutSmtpInInstallation } from "@/lib/email/estado";
+import { withoutSmtpInInstallation } from "@/lib/email/state";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
@@ -13,7 +13,7 @@ import {
   supportsForcedUpdate,
 } from "@/lib/system/runtime-identity";
 import { extractChangelogRange } from "@/lib/system/changelog";
-import { isHostSnapshotStale } from "@/lib/system/retrato";
+import { isHostSnapshotStale } from "@/lib/system/snapshot";
 import {
   isRunStale,
   databaseRoundFromRow,

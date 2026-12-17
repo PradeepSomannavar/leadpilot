@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { deleteOrganizationOperationalDataAction } from "@/app/actions/settings/apagarDadosOperacionaisDaOrganizacao";
+import { deleteOrganizationOperationalDataAction } from "@/app/actions/settings/deleteOrganizationOperationalData";
 import {
   AlertDialog,
   AlertDialogAction,

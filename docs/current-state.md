@@ -23,7 +23,7 @@ audited_against: origin/main @ 789dfa6 (v1.0.0, 2026-07-29)
 > **Before acting on any line, review.** An audit on 2026-08-14 found
 > 40 outdated statements in this file alone — several saying something is missing that already was
 > done. The measurement commands for each are in
-> [`audits/2026-08-14-afirmacoes-de-estado.md`](audits/2026-08-14-afirmacoes-de-estado.md).
+> [`audits/2026-08-14-state-claims.md`](audits/2026-08-14-state-claims.md).
 >
 > Do you need the status now? Measure at the source. For what this document cites most:
 >
@@ -102,7 +102,7 @@ matches located in the repo):
   agent sends; RFC 9728/8414/7591/7636/8707/7009), optional delegate writing, revocation in
   closing and by LGPD. **Incomplete:** the callback does not reopen the turn (the next message of the
   customer already finds access); the organization's server is next door, as shared.
-  Guia: `docs/integracao/mcp-oauth-por-contato.md`.
+  Guia: `docs/integration/mcp-oauth-per-contact.md`.
 - **Status of WhatsApp by integration** — optional module `status_whatsapp`, switched off at the factory
   (call `/admin/sistema`). The MCP `crm_publish_whatsapp_status` tool publishes image by
   `publishStatus` of the channel. Measured on 10/11/2026 on a real test number (WAHA NOWEB): the list of
@@ -135,8 +135,8 @@ the governance contract for external AI agents.
 |---|---|---|
 | **Smart follow-up** (`docs/handoffs/HANDOFF.md`) | Waves 1–7 ✅; Wave 8 **in progress** (8.1 silence trigger ✅, 8.3 E2E journey ✅) | trigger `stage_change`, flywheel, and the closing of the 8.3 DoD/PRD checklist |
 | **Evolution of the harness** (`docs/handoffs/HANDOFF-harness-evolution.md`) | **COMPLETE EPIC** — Phases 0–4 have closed, the last (Evolution Dashboard) on 2026-07-27. Two more continuations delivered: agent pipeline mapping (Jul 27) and managing pipeline stages (Jul 28) | **an open test, and it belongs to the owner:** no one sent a real message from WhatsApp completing the complete cycle. 1 min recipe at the end of HANDOFF |
-| **Visible operation** (`docs/handoffs/HANDOFF-operacao-visivel.md`) | F1, F2(i), F2(ii), F3 ✅ localhost with evidence Playwright | proof on VPS after publishing (each feature requires double proof: localhost **and** VPS) |
-| **Human cases** (`docs/handoffs/HANDOFF-casos-humanos.md`) | Waves 1–6 ✅ and revised; Wave 7 (E2E trial) reported PARTIAL — stopped due to API limit, not bug | **TO BE CONFIRMED** closed: HANDOFF left the root for `docs/handoffs/`, which normally signals epic closed |
+| **Visible operation** (`docs/handoffs/HANDOFF-visible-operations.md`) | F1, F2(i), F2(ii), F3 ✅ localhost with evidence Playwright | proof on VPS after publishing (each feature requires double proof: localhost **and** VPS) |
+| **Human cases** (`docs/handoffs/HANDOFF-human-cases.md`) | Waves 1–6 ✅ and revised; Wave 7 (E2E trial) reported PARTIAL — stopped due to API limit, not bug | **TO BE CONFIRMED** closed: HANDOFF left the root for `docs/handoffs/`, which normally signals epic closed |
 | **Multimodal Inbox** (`docs/handoffs/HANDOFF-inbox-multimodal.md`) | Waves 0–3.1 ✅ with real proof (WhatsApp real, real media) | **TO BE CONFIRMED** the status of waves 4–6. **External locks worth revalidating:** key Google was gateway (real Gemini inaccessible) and credential Anthropic was placeholder (`last4 1234`) — the multimodal agent was only tested in OpenAI/gpt-4o |
 | **FG / Gale Phase** | Not started | The trigger was the approval of G6, which exists (`G6.approved`). The README **no longer lists** the FG Phase under "Next" — **TO CONFIRM** if it has gone out of scope or been absorbed |
 
@@ -172,9 +172,9 @@ nowhere. Meanwhile, `CLAUDE.md` stated that "the normal path does not build anyt
 VPS" — true for the app, false for the product.
 
 Solved by publishing `deskcomm-worker` and `deskcomm-scheduler` as images, with gate in
-`tests/unit/packaging-artefato-do-cliente.test.ts`. Law in
+`tests/unit/packaging-customer-artefato.test.ts`. Law in
 [`doctrine/packaging.md`](doctrine/packaging.md); decisions in
-[`adr/0001-packaging-e-distribuicao.md`](adr/0001-packaging-e-distribuicao.md).
+[`adr/0001-packaging-and-distribution.md`](adr/0001-packaging-and-distribution.md).
 
 **What remains open:** there is no *automated* upgrade test on a real VPS — the
 case U6 of [`testing/user-journey-map.md`](testing/user-journey-map.md), which was executed at
@@ -187,7 +187,7 @@ protection on 2026-08-13 and left this list on 2026-08-14.)*
 > running on the CI, on `SPECS_PARTE_4` of `e2e.yml`, alone in one part. Everything below that gives it like
 > out, or concluding that "`e2e` green does not prove fresh installation", is a record from before
 > of this date. One caveat remains valid: PR that does not reach `e2e` (rule in
-> `scripts/pr-alcanca-o-e2e.sh`) skips the parts, and there the green doesn't prove any screen. What
+> `scripts/pr-affects-e2e.sh`) skips the parts, and there the green doesn't prove any screen. What
 > stay out today if you don't read this document — measure:
 >
 > ```bash
@@ -279,7 +279,7 @@ evidence lives in `evidence/` (85, counting subfolders), `docs/evidence/` (18), 
 `loop/checkpoints/evidence/` (13) — **116** no total.
 Since #638 no HANDOFF is at the root: `git ls-files "HANDOFF*.md" | wc -l` returns 0,
 and they all live in `docs/handoffs/`, with an index at `docs/handoffs/README.md`. A test
-(`tests/unit/handoff-na-raiz-nao-volta.test.ts`) reprova a volta.
+(`tests/unit/handoff-in-root-not-return.test.ts`) reprova a volta.
 
 ### 4.9 State divergences in HANDOFFs 🟡
 
@@ -318,7 +318,7 @@ self-host is the `crond` of the `scheduler` service, and the list of routes live
    `grep -oE 'api/v1/cron/[a-z0-9-]+' docker/scheduler/entrypoint.sh | sort -u`). Each line
 discards the output of `curl` (`>/dev/null 2>&1`), so the result of the beat does not reach the
 scheduler log. Those who install without their own scheduler have a second way, which runs
-**part** of these tasks within the app process (`lib/relogio/executar.ts`).
+**part** of these tasks within the app process (`lib/clock/executar.ts`).
 The fence against a route that is created without scheduling is
 `tests/unit/cron-routes-scheduled.test.ts`: it compares the directory `app/api/v1/cron/` with
 this crontab in both directions — deprecate cron route without scheduling and scheduling
@@ -339,7 +339,7 @@ status of the last commit from `main` — while the project was connected, a mes
    the real WhatsApp proof that the harness epic left open, or stabilize security
    (rate limit) first of all?
 2. Did Phase FG (Vendaval) go out of scope? `G6.approved` exists and the README no longer lists it
-   "Next." Are `docs/vendaval-fusion-plan.md` and `docs/vendaval-vps-deploy-comandos.md` still valid?
+   "Next." Are `docs/vendaval-fusion-plan.md` and `docs/vendaval-vps-deploy-commands.md` still valid?
 3. Human Cases Wave 7 and Inbox Multimodal waves 4–6 closed? The HANDOFFs have been archived
    at `docs/handoffs/`, which suggests yes, but the internal text still says PARTIAL.
 4. Have the Anthropic credential and Google AI Studio direct key been provided?
@@ -387,4 +387,4 @@ Two lessons that are valid for anyone who maintains this document:
 
 ### Ad conversions: confirmation and reprocessing
 
-Sales integration offers Data Manager on new Google authorizations, preserves previous connections and tracks asynchronous protocols. Settings → Conversions shows temporary failures, test Meta and pending with reprocessing action. Contracts, limits and pilot roadmap: [ad conversions](runbooks/conversoes-de-anuncios.md). Web capture offers named links and script by number; Google rules per step, history and diagnostics are in Settings → Conversions. The tests and validation limits of this continuation are on the journey map. Actual delivery to platforms requires a rider with account credentials and receipts.
+Sales integration offers Data Manager on new Google authorizations, preserves previous connections and tracks asynchronous protocols. Settings → Conversions shows temporary failures, test Meta and pending with reprocessing action. Contracts, limits and pilot roadmap: [ad conversions](runbooks/ads-conversions.md). Web capture offers named links and script by number; Google rules per step, history and diagnostics are in Settings → Conversions. The tests and validation limits of this continuation are on the journey map. Actual delivery to platforms requires a rider with account credentials and receipts.

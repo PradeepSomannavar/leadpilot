@@ -26,6 +26,6 @@ project: DeskcommCRM
 
 **Front-end measurements per tool, never by eye** (`getBoundingClientRect`/`getComputedStyle` on Playwright). See `feedback_protocolo_execucao_visivel` in memory.
 
-**Cool room recipe (non-obvious):** database = `baseline.sql` in a Supabase location **pg15** (`config.toml major_version = 15`). It was already pg17, because of 9 `GRANT MAINTAIN` that `pg_dump` issued alone; today the person guarding the floor is `tests/unit/baseline-no-piso-do-postgres.test.ts`; `next build` + `next start` (production — `next dev` compiles too slowly and Turbopack breaks `cookies()`); **worktree with real `node_modules`, never symlink** (Turbopack rejects symlink "out of filesystem root") and **outside `/tmp`** (is cleaned up mid-session — commits each milestone). Details at [[project_invite_e2e_and_bugs]].
+**Cool room recipe (non-obvious):** database = `baseline.sql` in a Supabase location **pg15** (`config.toml major_version = 15`). It was already pg17, because of 9 `GRANT MAINTAIN` that `pg_dump` issued alone; today the person guarding the floor is `tests/unit/baseline-in-postgres-floor.test.ts`; `next build` + `next start` (production — `next dev` compiles too slowly and Turbopack breaks `cookies()`); **worktree with real `node_modules`, never symlink** (Turbopack rejects symlink "out of filesystem root") and **outside `/tmp`** (is cleaned up mid-session — commits each milestone). Details at [[project_invite_e2e_and_bugs]].
 
 ---

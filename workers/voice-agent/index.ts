@@ -10,8 +10,8 @@ import {
   type AriEvent,
 } from "@/lib/voip/ariClient";
 import { AudioSocketCallBridge } from "./audioSocketBridge";
-import { buildVoiceCalendar } from "./agenda-da-voz";
-import { channelRowIds, inboundAudioSocketUuid } from "./canal-de-entrada";
+import { buildVoiceCalendar } from "./voice-calendar";
+import { channelRowIds, inboundAudioSocketUuid } from "./entry-channel";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getActiveVoiceAgent } from "@/lib/ai/agents";
 import { resolveOrCreateCallerContact, type CallContact } from "@/lib/voip/resolve-caller";
@@ -20,14 +20,14 @@ import {
   shouldRejectPersonalCall,
   END_REASON_CONTACT_BLOCKED,
   END_REASON_CONTACT_PERSONAL,
-} from "./recusa-bloqueado";
-import { ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
-import { searchKnowledge, resolveAgentKnowledgeCollection } from "@/lib/ai/knowledge/busca";
-import { isOperating } from "@/lib/organizacao/operante";
-import { recordAiCall } from "@/lib/ai/usage/registrar-chamada";
+} from "./blocked-rejection";
+import { ensureConversationLead } from "@/lib/leads/lead-creation";
+import { searchKnowledge, resolveAgentKnowledgeCollection } from "@/lib/ai/knowledge/search";
+import { isOperating } from "@/lib/organization/operante";
+import { recordAiCall } from "@/lib/ai/usage/record-call";
 import { logger } from "@/lib/logger";
-import { publishMissedCall } from "@/lib/voip/evento-de-ligacao-perdida";
-import { callRow } from "./uso-da-sessao";
+import { publishMissedCall } from "@/lib/voip/missed-call-event";
+import { callRow } from "./session-usage";
 
 const supabaseAdmin = createAdminClient();
 

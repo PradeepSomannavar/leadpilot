@@ -100,7 +100,7 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   // A run that generated nothing is NOT a mutation, and doesn't audit — the law is in
-  // CLAUDE.md §Audit log, and `tests/unit/cron-audita-so-quando-ha-efeito.test.ts` …
+  // CLAUDE.md §Audit log, and `tests/unit/cron-audita-only-when-ha-effect.test.ts` …
   if (generated > 0) {
     await audit({
       action: "financeiro.recorrencia_gerada",

@@ -17,7 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { FieldWithVariables } from "@/components/variaveis/CampoComVariaveis";
+import { FieldWithVariables } from "@/components/variables/FieldWithVariables";
 import {
   Dialog,
   DialogContent,
@@ -29,7 +29,7 @@ import {
 import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import type { ReplyGroup, MessageTemplate } from "@/hooks/inbox/useMessageTemplates";
-import { readQuickReply } from "@/lib/inbox/resposta-rapida";
+import { readQuickReply } from "@/lib/inbox/quick-reply";
 import { useUploadTemplateMedia } from "@/hooks/templates/useUploadTemplateMedia";
 import {
   MAX_MEDIA,
@@ -38,7 +38,7 @@ import {
   isAudioMedia,
   audioMediaFrom,
   type TemplateMedia,
-} from "@/lib/templates/midias";
+} from "@/lib/templates/media";
 
 const TEMPLATES_KEY = ["message-templates"];
 

@@ -1,0 +1,308 @@
+"use client";
+import Link from "next/link";
+
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
+
+import { useT } from "@/hooks/i18n/useT";
+
+import { format, isBefore } from "date-fns";
+import * as React from "react";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+import { PersonAvatar } from "./PersonAvatar";
+import { trackColor } from "./palette";
+import { STATUS_LABEL } from "@/lib/calendar/types";
+
+import type { Appointment, Person, AppointmentState } from "./types";
+import { wallDate } from "@/lib/calendar/time-zone";
+
+/** As quatro divisões do histórico. */
+const ABAS = [
+  { id: "proximos", rotulo: "Upcoming" },
+  { id: "aguardando", rotulo: "Awaiting confirmation" },
+  { id: "passados", rotulo: "Past" },
+  { id: "cancelados", rotulo: "Canceled" },
+] as const;
+
+export type HistoryTab = (typeof ABAS)[number]["id"];
+
+/** A VARIANTE do selo por situação. O RÓTULO não mora aqui. */
+const VARIANTE_DA_SITUACAO: Record<
+  AppointmentState,
+  "default" | "neutral" | "success" | "warning" | "error"
+> = {
+  confirmed: "default",
+  pending: "warning",
+  cancelled: "neutral",
+  completed: "success",
+  no_show: "error",
+};
+
+function separar(agendamentos: Appointment[], agora: Date): Record<HistoryTab, Appointment[]> {
+  const vazio: Record<HistoryTab, Appointment[]> = {
+    proximos: [],
+    aguardando: [],
+    passados: [],
+    cancelados: [],
+  };
+  for (const a of agendamentos) {
+    // Cancelado sai das outras abas SEMPRE, mesmo sendo futuro: quem abre
+    // "Próximos" está perguntando o que vai acontecer, e um cancelado ali seria …
+    if (a.situacao === "cancelled") {
+      vazio.cancelados.push(a);
+      continue;
+    }
+    if (a.situacao === "pending") {
+      vazio.aguardando.push(a);
+      continue;
+    }
+    (isBefore(new Date(a.comeca), agora) ? vazio.passados : vazio.proximos).push(a);
+  }
+  return vazio;
+}
+
+/** Histórico — LISTA, não grade. */
+export function CalendarHistory({
+  agendamentos,
+  pessoas,
+  agora,
+  fuso,
+  onRemarcar,
+  onCancelar,
+  onRealizado,
+  onFaltou,
+  onConfirmar,
+  className,
+}: {
+  agendamentos: Appointment[];
+  pessoas: Person[];
+  agora: Date;
+  /**
+   * O fuso RESOLVIDO da organização. Sem ele a lista imprime o relógio do
+   * navegador e diverge da grade ao lado — a mesma tela dizendo duas horas …
+   */
+  fuso: string;
+  onRemarcar?: (id: string) => void;
+  onCancelar?: (id: string) => void;
+  /** Decisão 17: sem estes dois, `realizado` e `faltou` ficam SEM ESCRITOR. */
+  onRealizado?: (id: string) => void;
+  onFaltou?: (id: string) => void;
+  /**
+   * O MESMO defeito da Decisão 17, na transição de cima: `pending → confirmed`
+   * tem rota (`PATCH` aceita `status:
+   */
+  onConfirmar?: (id: string) => void;
+  className?: string;
+}) {
+  const localeDaData = useDateLocale();
+  const t = useT();
+  const [aba, setAba] = React.useState<HistoryTab>("proximos");
+  const grupos = React.useMemo(() => separar(agendamentos, agora), [agendamentos, agora]);
+  const daAba = grupos[aba];
+
+  return (
+    <div
+      data-testid="historico-da-agenda"
+      data-aba={aba}
+      className={cn("flex min-h-0 flex-col", className)}
+    >
+      <div
+        role="tablist"
+        aria-label={t("Filter the history")}
+        className="flex flex-wrap items-center gap-0.5 rounded-md border border-border bg-surface p-0.5"
+      >
+        {ABAS.map((a) => {
+          const n = grupos[a.id].length;
+          return (
+            <button
+              key={a.id}
+              role="tab"
+              type="button"
+              data-testid={`aba-${a.id}`}
+              aria-selected={aba === a.id}
+              onClick={() => setAba(a.id)}
+              className={cn(
+                "flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs transition-colors duration-fast ease-out",
+                "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500",
+                aba === a.id
+                  ? "bg-accent font-semibold text-accent-foreground"
+                  : "text-text-muted hover:bg-surface-elevated hover:text-text",
+              )}
+            >
+              <span>{t(a.rotulo)}</span>
+              {/* O contador vem SEMPRE, inclusive zero: "Cancelados 0" responde a
+                  pergunta sem gastar um clique, e some-lo faria a aba vazia
+                  parecer não carregada. */}
+              <span
+                data-testid={`contador-${a.id}`}
+                className={cn(
+                  "rounded-full px-1.5 text-[10px] tabular-nums",
+                  aba === a.id ? "bg-accent-foreground/20" : "bg-surface-elevated text-text-subtle",
+                )}
+              >
+                {n}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="mt-3 min-h-0 flex-1 overflow-auto rounded-lg border border-border bg-surface">
+        {daAba.length === 0 ? (
+          <p data-testid="historico-vazio" className="p-8 text-center text-sm text-text-muted">
+            {aba === "proximos" && t("Nothing booked from here on.")}
+            {aba === "aguardando" && t("No one waiting for confirmation.")}
+            {aba === "passados" && t("There are no completed appointments yet.")}
+            {aba === "cancelados" && t("No cancellations.")}
+          </p>
+        ) : (
+          <ul>
+            {daAba.map((a) => {
+              const pessoa = pessoas.find((p) => p.id === a.responsavelId);
+              const variante = VARIANTE_DA_SITUACAO[a.situacao];
+              const comeca = new Date(a.comeca);
+              return (
+                <li
+                  key={a.id}
+                  data-testid={`linha-${a.id}`}
+                  className="flex items-center gap-3 border-b border-border px-3 py-2.5 last:border-b-0"
+                >
+                  <span
+                    aria-hidden
+                    className="h-8 w-[3px] shrink-0 rounded-full"
+                    style={{ backgroundColor: trackColor(pessoa?.trilha ?? 1) }}
+                  />
+                  <div className="w-28 shrink-0">
+                    <div className="text-sm font-medium tabular-nums first-letter:uppercase">
+                      {format(wallDate(comeca, fuso), t("MMM d"), { locale: localeDaData })}
+                    </div>
+                    <div className="text-[11px] text-text-muted tabular-nums">
+                      {format(wallDate(comeca, fuso), "HH:mm")}
+                      {" – "}
+                      {format(wallDate(new Date(a.termina), fuso), "HH:mm")}
+                    </div>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    {/* `titulo` e `tipo` são DADO DO OPERADOR (o nome que ele
+                        cadastrou em Tipos de agendamento) e saem como ele
+                        escreveu. Só o fallback "Agendamento" é rótulo nosso, e
+                        esse traduz. */}
+                    <Link
+                      className="block truncate text-sm underline"
+                      href={`/app/agenda?compromisso=${a.id}`}
+                    >
+                      {a.quemSeraAtendido ?? a.titulo}
+                    </Link>
+                    <div className="truncate text-[11px] text-text-muted">
+                      {a.tipo || t("Appointment")}
+                      {pessoa ? ` · ${t("with")} ${pessoa.nome}` : ""}
+                    </div>
+                  </div>
+                  {pessoa && <PersonAvatar pessoa={pessoa} tamanho="sm" />}
+                  <Badge variant={variante} className="shrink-0">
+                    {t(STATUS_LABEL[a.situacao])}
+                  </Badge>
+                  <div className="flex shrink-0 items-center gap-1">
+                    {/*
+                      Ação por aba, e a lista de CADA aba tem razão própria.
+                      A primeira versão disto oferecia ação só em "próximos" e
+                      "aguardando", com o argumento de que remarcar o que já
+                      passou é ação sem sentido. O argumento vale para REMARCAR
+                      e eu o generalizei para todas — errado: o passado tem as
+                      duas ações mais importantes do histórico.
+                    */}
+                    {aba === "aguardando" && (
+                      // PRIMEIRO na ordem, e é deliberado: confirmar é o que se
+                      // faz com a maioria dos pedidos, e o que a pessoa procura …
+                      <Button
+                        variant="default"
+                        size="sm"
+                        data-testid={`confirmar-${a.id}`}
+                        disabled={!onConfirmar}
+                        onClick={() => onConfirmar?.(a.id)}
+                      >
+                        {t("Confirm")}
+                      </Button>
+                    )}
+                    {(aba === "proximos" || aba === "aguardando") && (
+                      <>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          data-testid={`remarcar-${a.id}`}
+                          disabled={!onRemarcar}
+                          title={
+                            onRemarcar
+                              ? undefined
+                              : t("Available once the calendar is connected")
+                          }
+                          onClick={() => onRemarcar?.(a.id)}
+                        >
+                          {t("Reschedule")}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          data-testid={`cancelar-${a.id}`}
+                          disabled={!onCancelar}
+                          title={
+                            onCancelar
+                              ? undefined
+                              : t("Available once the calendar is connected")
+                          }
+                          onClick={() => onCancelar?.(a.id)}
+                        >
+                          {t("Cancel")}
+                        </Button>
+                      </>
+                    )}
+                    {aba === "passados" &&
+                      a.situacao !== "completed" &&
+                      a.situacao !== "no_show" && (
+                        // Decisão 17. Só enquanto o desfecho NÃO foi registrado:
+                        <>
+                          {/*
+                          SEM `title` DE DESCULPA. Os dois diziam "Disponível
+                          quando a agenda estiver conectada" — falso, e pior que
+                          o silêncio: o PATCH de status não toca o Google. Quem
+                          lia acreditava que faltava conectar a agenda, quando
+                          faltava a fiação. A mesma frase já tinha sido removida
+                          de remarcar/cancelar, no mesmo componente; ficou nestes
+                          dois porque o conserto foi por instância.
+
+                          Se um dia o botão puder ficar cinza de novo, o motivo
+                          tem de ser verdadeiro.
+                        */}
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            data-testid={`realizado-${a.id}`}
+                            disabled={!onRealizado}
+                            onClick={() => onRealizado?.(a.id)}
+                          >
+                            {t("Completed")}
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            data-testid={`faltou-${a.id}`}
+                            disabled={!onFaltou}
+                            onClick={() => onFaltou?.(a.id)}
+                          >
+                            {t("No-show")}
+                          </Button>
+                        </>
+                      )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}

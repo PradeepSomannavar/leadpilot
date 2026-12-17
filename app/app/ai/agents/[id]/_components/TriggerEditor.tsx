@@ -13,8 +13,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useT } from "@/hooks/i18n/useT";
-import { PHONE_ADDRESS_BOOK_SOURCE } from "@/lib/leads/origem-do-contato";
-import { DEFAULT_TIME_ZONE } from "@/lib/tempo/fusos";
+import { PHONE_ADDRESS_BOOK_SOURCE } from "@/lib/leads/contact-source";
+import { DEFAULT_TIME_ZONE } from "@/lib/time/time-zones";
 
 export interface BusinessHoursValue {
   timezone: string;

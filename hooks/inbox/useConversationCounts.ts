@@ -4,7 +4,7 @@ import { apiClient } from "@/lib/api/client";
 import {
   type LabelMode,
   selectedMarkers,
-} from "@/lib/inbox/marcador-da-conversa";
+} from "@/lib/inbox/marker-of-the-conversation";
 
 export interface ConversationCounts {
   fila?: number;

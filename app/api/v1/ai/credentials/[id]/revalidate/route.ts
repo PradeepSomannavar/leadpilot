@@ -8,15 +8,15 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { byteaToBuffer, decryptKey } from "@/lib/crypto/aes_gcm";
 import { validateProviderKey } from "@/lib/ai/provider-validators";
-import { readCredentialBaseUrl } from "@/lib/ai/credenciais/guardar";
-import { closeSubscriptionNotice } from "@/lib/ai/credenciais/aviso-da-assinatura";
+import { readCredentialBaseUrl } from "@/lib/ai/credentials/store";
+import { closeSubscriptionNotice } from "@/lib/ai/credentials/subscription-notice";
 import {
   SubscriptionModelListError,
   listSubscriptionModels,
-} from "@/lib/ai/catalogo/modelos-da-assinatura";
-import { renewWithDatabaseLock } from "@/lib/ai/credenciais/login-codex";
-import { renewWithRefreshToken } from "@/lib/ai/pontos/pkce-da-assinatura";
-import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
+} from "@/lib/ai/catalog/subscription-templates";
+import { renewWithDatabaseLock } from "@/lib/ai/credentials/login-codex";
+import { renewWithRefreshToken } from "@/lib/ai/points/subscription-pkce";
+import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/points/providers";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { translate } from "@/lib/i18n/dicionario";

@@ -1,4 +1,4 @@
-import { titleContent, hasLongDescription } from "@/lib/prospecting/leitura-do-html";
+import { titleContent, hasLongDescription } from "@/lib/prospecting/html-read";
 
 
 

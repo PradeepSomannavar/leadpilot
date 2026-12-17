@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { args, fakeDb, filters, operation, filterValue, type FakeDb, type Chain, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
+import { args, fakeDb, filters, operation, filterValue, type FakeDb, type Chain, type Answer } from "@/tests/helpers/database-billing-false";
 
 const h = vi.hoisted(() => ({
   ator: "aaaaaaaa-0000-4000-8000-000000000001",
@@ -18,16 +18,16 @@ vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/auth/requirePlatformAdmin")>()),
   requirePlatformAdminWrite: h.escrita,
 }));
-vi.mock("@/lib/instalacao/modulos", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/instalacao/modulos")>()),
+vi.mock("@/lib/installation/modules", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/installation/modules")>()),
   isModuleEnabled: async (_db: unknown, moduleEnabled: string) => moduleEnabled === "cobranca" && h.ligada,
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.banco.cliente }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
-vi.mock("@/lib/cobranca/provedores", () => ({ adapter: () => h.adaptador }));
+vi.mock("@/lib/billing/providers", () => ({ adapter: () => h.adaptador }));
 
 import { PlatformAdminWriteDenied } from "@/lib/auth/requirePlatformAdmin";
-import { ProviderError } from "@/lib/cobranca/provedores/contrato";
+import { ProviderError } from "@/lib/billing/providers/contract";
 
 import { DELETE, PATCH, POST } from "./route";
 

@@ -23,7 +23,7 @@ on:
     inputs:
       major:
         # Major só por decisão explícita do dono — nenhum fragmento a produz
-        # (docs/doctrine/versionamento.md).
+        # (docs/doctrine/versioning.md).
         description: "Cortar como MAJOR (só quando o dono pedir)"
         type: boolean
         default: false
@@ -31,7 +31,7 @@ on:
     branches: [main]
 
 # O GITHUB_TOKEN aqui só clona e lê. Todo escopo de escrita vem do App, o que
-# mantém `tests/unit/workflows-tem-permissions.test.ts` sem entrada nova.
+# mantém `tests/unit/workflows-has-permissions.test.ts` sem entrada nova.
 permissions:
   contents: read
 
@@ -55,7 +55,7 @@ jobs:
           fetch-depth: 0
           token: ${{ steps.token.outputs.token }}
 
-      - uses: ./.github/actions/preparar-node
+      - uses: ./.github/actions/setup-node
         # O teto do preâmbulo mora aqui porque passo de composite action não
         # aceita `timeout-minutes`. Razão e medições: o cabeçalho da action.
         timeout-minutes: 5
@@ -131,7 +131,7 @@ jobs:
           # recusa `token` vazio, então cai no token do workflow (só leitura).
           token: ${{ steps.token.outputs.token || github.token }}
 
-      - uses: ./.github/actions/preparar-node
+      - uses: ./.github/actions/setup-node
         # O teto do preâmbulo mora aqui porque passo de composite action não
         # aceita `timeout-minutes`. Razão e medições: o cabeçalho da action.
         timeout-minutes: 5
@@ -422,7 +422,7 @@ jobs:
           VERSAO: ${{ steps.pendente.outputs.versao }}
         run: |
           set -euo pipefail
-          # A mesma sonda do runbook (docs/runbooks/ativar-packaging.md): token
+          # A mesma sonda do runbook (docs/runbooks/enable-packaging.md): token
           # anônimo de pull do próprio registro. Não usa o GITHUB_TOKEN de
           # propósito — o que interessa provar é que a imagem está alcançável
           # para QUEM INSTALA, e quem instala não tem credencial nossa.
@@ -493,7 +493,7 @@ jobs:
 
       # ─── A VERSÃO CHEGOU À VITRINE? ───────────────────────────────────────
       #
-      # Lei em docs/doctrine/versionamento.md, seção "A vitrine". A página de
+      # Lei em docs/doctrine/versioning.md, seção "A vitrine". A página de
       # changelog da LP (deskcomm-site) lê o CHANGELOG.md da `main` e revalida a
       # cada 10 min; somando o cache de 5 min do raw.githubusercontent.com, a
       # versão aparece em até ~15 min. Ninguém escreve release no site — por isso

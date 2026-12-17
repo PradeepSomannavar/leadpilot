@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { AdminShell } from "@/components/admin/AdminShell";
-import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
-import { enabledModules as loadEnabledModules } from "@/lib/instalacao/modulos";
-import { installationWithoutSmtp } from "@/lib/email/estado";
+import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
+import { enabledModules as loadEnabledModules } from "@/lib/installation/modules";
+import { installationWithoutSmtp } from "@/lib/email/state";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export default async function ProtectedAdminLayout({ children }: { children: ReactNode }) {

@@ -162,7 +162,7 @@ jobs:
   # ~2 min de runner a mais (preâmbulo + partida do vitest por parte).
   #
   # O KIT SE PARTE EM DOIS EM 03/11/2026: a parte 8 roda só
-  # `tests/shell/install-nao-deixa-temporario.test.sh`; a 7, cercas e o resto.
+  # `tests/shell/install-not-lets-temporary.test.sh`; a 7, cercas e o resto.
   # Medido nos jobs `verify-parte (7)` das 301 rodadas de ci.yml criadas de
   # 01 a 03/11: n=220 executaram até o fim — job mediana 8,8 min · p95 10,3 ·
   # máx 14,0; kit mediana 6,1 · p95 7,1 · máx 11,5; cercas 2,3 (máx 2,5);
@@ -182,6 +182,10 @@ jobs:
   # ~8 e ~7, os dois abaixo do orçamento de 12. Teste novo de kit cai na parte
   # 7 sozinho; se ela crescer, quem denuncia é o orçamento, por parte.
   verify-parte:
+    permissions:
+      contents: read
+      # The preview check reads changed PR files in this private repository.
+      pull-requests: read
     # Guarda de travamento. O DETECTOR de crescimento é o passo `Orçamento de
     # tempo` no fim de cada parte; a medição que justifica o número está em
     # `TETOS`, em tests/unit/preambulo-do-ci-nao-come-o-relogio.test.ts.
@@ -196,7 +200,9 @@ jobs:
       # Sem fail-fast: um vermelho numa parte não esconde o da outra.
       fail-fast: false
       matrix:
-        parte: [1, 2, 3, 4, 5, 6, 7, 8]
+        # The six product shards hit the 15-minute ceiling in LeadPilot run 49478738417.
+        # Split the same product project into twelve shards; keep both shell panels and lint.
+        parte: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     steps:
       - uses: actions/checkout@v7
 
@@ -236,7 +242,10 @@ jobs:
             echo "::warning::não consegui comparar a base da prévia com a ${GITHUB_BASE_REF:-main} — NÃO MEDIDO"; exit 0; }
           atraso=$(printf '%s' "$comp" | jq -r '.ahead_by // 0')
           printf '%s' "$comp" | jq -r '.files[]?.filename' | sort -u > /tmp/main-andou.txt
-          gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR}/files" --jq '.[].filename' 2>/dev/null | sort -u > /tmp/pr-toca.txt
+          if ! gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR}/files" --jq '.[].filename' 2>/dev/null | sort -u > /tmp/pr-toca.txt; then
+            echo "::warning::não consegui ler os arquivos do PR — comparação da prévia NÃO MEDIDA"
+            exit 0
+          fi
           cruzamento=$(comm -12 /tmp/main-andou.txt /tmp/pr-toca.txt)
           n=$(printf '%s' "$cruzamento" | grep -c . || true)
           {
@@ -267,7 +276,7 @@ jobs:
             echo "::warning::a comparação pode ter vindo truncada (${atraso} commits) — cruzamento vazio aqui é NÃO MEDIDO"
           fi
 
-      - uses: ./.github/actions/preparar-node
+      - uses: ./.github/actions/setup-node
         # O teto do preâmbulo mora aqui porque passo de composite action não
         # aceita `timeout-minutes`. Razão e medições: o cabeçalho da action.
         timeout-minutes: 5
@@ -278,9 +287,9 @@ jobs:
       # em segundos; dentro da suíte longa, o mesmo vermelho chegava aos 7–12
       # minutos. Rodam UMA vez: o passo de unit abaixo pula o projeto `cercas`.
       # Seleção e medições: o bloco `projects` de vitest.config.ts.
-      # Na parte 7, junto do kit bash: o porquê e a conta estão no cabeçalho do job.
+      # Na parte 13, junto do kit bash: o porquê e a conta estão no cabeçalho do job.
       - name: Cercas estruturais
-        if: matrix.parte == 7
+        if: matrix.parte == 13
         run: pnpm cercas
 
       - name: Typecheck
@@ -298,12 +307,13 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=8192
         run: pnpm typecheck
 
-      # Na parte 2, não na 1: o porquê e a conta estão no cabeçalho do job.
+      # Part 2 finished in 13 minutes with lint in run 49484607580. Run lint in
+      # its own part of the same required matrix to keep the 12-minute budget.
       - name: Lint
-        if: matrix.parte == 2
+        if: matrix.parte == 15
         run: pnpm lint
 
-      # Invariante 1 de docs/doctrine/restricao-de-canal.md: nenhuma feature
+      # Invariante 1 de docs/doctrine/channel-restriction.md: nenhuma feature
       # nomeia um provider. Step próprio (e não só dentro de `gov:verify`)
       # porque é o CI que gateia PR — `gov:verify` não é invocado por nenhum
       # workflow, e mecanismo que não roda no gate não protege nada.
@@ -341,7 +351,7 @@ jobs:
       #
       # O que sobra de verdade é o RUN envelhecer: o verify do #965 terminou em
       # 16/09 e segue verde. Isso não se conserta dentro do job — quem fecha é o
-      # vigia periódico (.github/workflows/vigia-de-colisao.yml).
+      # vigia periódico (.github/workflows/collision-vigia.yml).
 
       # E A ÁRVORE INTEIRA, fora de pull_request — porque lá o passo acima é
       # INERTE: em push HEAD é a própria base, nada foi "acrescentado", e ele sai
@@ -383,25 +393,25 @@ jobs:
           echo "OK — ${total} migrations na árvore, nenhum NNNN nem timestamp repetido."
 
       # `--project produto` é o `pnpm test:unit` MENOS as cercas, que já
-      # rodaram acima; `--shard` divide os arquivos entre as partes 1 a 6. Juntos
-      # são a suíte inteira, uma vez só. As partes 7 e 8 não rodam unit: são
-      # cercas e kit bash (cabeçalho do job). Localmente o comando continua sendo
+      # rodaram acima; `--shard` divide os arquivos entre as partes 1 a 12. Juntos
+      # são a suíte inteira, uma vez só. As partes 13 a 15 rodam as cercas,
+      # o kit bash e o lint. Localmente o comando continua sendo
       # `pnpm test:unit`, sem recorte.
-      - name: Unit tests (parte ${{ matrix.parte }}/6)
-        if: matrix.parte != 7 && matrix.parte != 8
-        run: pnpm test:unit --project produto --shard=${{ matrix.parte }}/6
+      - name: Unit tests (parte ${{ matrix.parte }}/12)
+        if: matrix.parte != 13 && matrix.parte != 14 && matrix.parte != 15
+        run: pnpm test:unit --project produto --shard=${{ matrix.parte }}/12
 
       # O MAPA DA SKILL COBRE O MENU? — aviso, nunca reprova.
       #
       # A skill deskcomm-operacao ensinava só parte das telas do menu
-      # porque nada comparava o menu (lib/navigation/catalogo.ts) com o
+      # porque nada comparava o menu (lib/navigation/catalog.ts) com o
       # mapa dela.
       # Este passo confere e AVISA (::warning); continue-on-error garante
       # o verde. Transformar em bloqueio é decisão do dono do produto.
       - name: Mapa da skill de operação cobre as telas do menu? (aviso)
         if: matrix.parte == 1 && github.event_name == 'pull_request'
         continue-on-error: true
-        run: bash .agents/skills/deskcomm-operacao/scripts/conferir-mapa.sh --ci
+        run: bash .agents/skills/deskcomm-operations/scripts/check-map.sh --ci
 
       # O ACERVO DE `.changes/` CABE NA TELA DA VPS? — e por que fora de PR.
       #
@@ -422,8 +432,8 @@ jobs:
       # por um número digitado. O teto já é lido do `agent.sh` pelo mesmo motivo.
       #
       # As duas metades da candidata que ficou no PR continuam em
-      # `tests/unit/changelog-cabe-na-tela-da-vps.test.ts`; que esta não sumiu de
-      # todo lugar é cobrado por `tests/unit/acervo-do-changelog-cobra-a-casa.test.ts`.
+      # `tests/unit/changelog-fits-in-screen-of-vps.test.ts`; que esta não sumiu de
+      # todo lugar é cobrado por `tests/unit/archive-of-changelog-charges-the-house.test.ts`.
       #
       # DEPOIS dos unit tests, e não antes como as outras cercas: este passo é o
       # único do job projetado para ficar vermelho DE VEZ EM QUANDO na `main` —
@@ -447,16 +457,16 @@ jobs:
       # escolher OpenRouter travava o instalador num laço, escolher OpenAI
       # deixava o .env pela metade — passaram por todos os checks verdes. 15s.
       #
-      # Em DOIS pedaços desde 03/11/2026: a parte 8 roda só o arquivo mais pesado
-      # do kit, a 7 roda as cercas e todo o resto. O porquê e a medida estão no
+      # Em DOIS pedaços desde 03/11/2026: a parte 14 roda só o arquivo mais pesado
+      # do kit, a 13 roda as cercas e todo o resto. O porquê e a medida estão no
       # cabeçalho do job. O corte é feito sobre o próprio `pnpm test:shell`
-      # (scripts/test-shell-parte.sh), então o package.json continua sendo a
-      # única lista e teste novo cai na parte 7 sem editar o CI.
+      # (scripts/test-shell-shard.sh), então o package.json continua sendo a
+      # única lista e teste novo cai na parte 13 sem editar o CI.
       - name: Kit self-host (bash)
-        if: matrix.parte == 7 || matrix.parte == 8
+        if: matrix.parte == 13 || matrix.parte == 14
         env:
-          KIT_PESADO: tests/shell/install-nao-deixa-temporario.test.sh
-        run: bash scripts/test-shell-parte.sh ${{ matrix.parte == 8 && 'so' || 'menos' }} "$KIT_PESADO"
+          KIT_PESADO: tests/shell/install-not-lets-temporary.test.sh
+        run: bash scripts/test-shell-shard.sh ${{ matrix.parte == 14 && 'so' || 'menos' }} "$KIT_PESADO"
 
       - name: Orçamento de tempo do verify-parte
         if: always()
@@ -528,7 +538,7 @@ jobs:
           # classifique os `cancelled` e só então recalibre.
           #
           # A catraca que impede este número de subir sem razão escrita está em
-          # tests/unit/preambulo-do-ci-nao-come-o-relogio.test.ts (`ORCAMENTOS`).
+          # tests/unit/preambulo-of-ci-not-come-the-clock.test.ts (`ORCAMENTOS`).
           ORCAMENTO_MIN: "12"
         run: |
           set -euo pipefail
@@ -611,7 +621,7 @@ jobs:
       - uses: actions/checkout@v7
         if: github.event_name == 'pull_request'
         with:
-          sparse-checkout: scripts/pr-mexe-no-piso-do-postgres.sh
+          sparse-checkout: scripts/pr-affects-postgres-floor.sh
           sparse-checkout-cone-mode: false
 
       - name: O PR alcança o piso do Postgres?
@@ -638,7 +648,7 @@ jobs:
           if [ "$n" -ge 3000 ]; then
             responde sim "lista cortada em ${n}"; exit 0
           fi
-          resposta=$(printf '%s\n' "$arquivos" | bash scripts/pr-mexe-no-piso-do-postgres.sh) || resposta=sim
+          resposta=$(printf '%s\n' "$arquivos" | bash scripts/pr-affects-postgres-floor.sh) || resposta=sim
           [ "$resposta" = "nao" ] || resposta=sim
           responde "$resposta" "${n} arquivo(s) no PR"
 
@@ -651,7 +661,7 @@ jobs:
     timeout-minutes: 45
     # 30 → 45 em 10/11/2026 (doc de decisão 302): cortada por relógio aos 30 min
     # no pg15 e no pg17, também na `main`. Razão inteira em
-    # tests/unit/preambulo-do-ci-nao-come-o-relogio.test.ts (TETOS).
+    # tests/unit/preambulo-of-ci-not-come-the-clock.test.ts (TETOS).
     # RUNNERS PRÓPRIOS (VPS `deskcomm-vps`, aprovados pelo dono em 12/11/2026).
     # Por quê: a fila do Actions (teto de jobs simultâneos) segura esta matriz,
     # que é a perna mais longa do CI. Dois runners numa VPS dedicada
@@ -663,11 +673,11 @@ jobs:
     # ausente — fica no `ubuntu-latest`. A TRAVA não mora aqui: num PR de fork o
     # GitHub roda o ci.yml do fork, que pode reescrever este `runs-on`. Quem
     # recusa fork e bot é o gancho de entrada no host
-    # (infra/executor-proprio/so-o-que-e-nosso.sh; ver o README de lá).
+    # (infra/custom-executor/only-the-that-and-our.sh; ver o README de lá).
     # Dois jobs no MESMO host dividem o daemon Docker e o usuário: porta e nome
     # de contêiner já são únicos nos scripts (porta do daemon, `$$`), o HOME é
     # do job (passo abaixo) e a limpeza no fim é `always()` aqui e no gancho de
-    # saída do host (infra/executor-proprio/limpa-depois.sh).
+    # saída do host (infra/custom-executor/clears-after.sh).
     # RISCO: se os dois runners caírem, estas pernas ESPERAM na fila (até o
     # GitHub desistir, ~24h) em vez de falhar — e o check `invariants` espera junto.
     # COMO DESLIGAR, sem PR: `gh variable set RUNNER_PROPRIO --body desligado`
@@ -691,7 +701,7 @@ jobs:
         pg: ${{ fromJSON(needs.invariants-alcance.outputs.majors) }}
     env:
       # Uma variável, os dois scripts: `scripts/test-db.sh` e
-      # `scripts/test-update-com-dados.sh` leem esta para escolher a imagem.
+      # `scripts/test-update-with-data.sh` leem esta para escolher a imagem.
       TEST_DB_IMAGE: pgvector/pgvector:pg${{ matrix.pg }}
     steps:
       - uses: actions/checkout@v7
@@ -703,7 +713,7 @@ jobs:
       # RUNNER_TEMP, que é do job e que os ganchos do host esvaziam: tira o
       # caminho ACIDENTAL de um job herdar cache do anterior. Não é barreira — o
       # runner está no grupo `docker` (equivale a root no host); o risco inteiro
-      # está em infra/executor-proprio/README.md.
+      # está em infra/custom-executor/README.md.
       # Custo: cache frio a cada job, pago no teto de 5 min do preâmbulo.
       - name: HOME próprio deste job (só no runner próprio)
         if: runner.environment == 'self-hosted'
@@ -714,7 +724,7 @@ jobs:
           echo "HOME=$casa" >> "$GITHUB_ENV"
           echo "HOME=$casa"
 
-      - uses: ./.github/actions/preparar-node
+      - uses: ./.github/actions/setup-node
         # O teto do preâmbulo mora aqui porque passo de composite action não
         # aceita `timeout-minutes`. Razão e medições: o cabeçalho da action.
         timeout-minutes: 5
@@ -725,12 +735,14 @@ jobs:
         # consultas/hora por IP — o executor próprio é um IP só.
         env:
           GH_TOKEN: ${{ github.token }}
+          # Optional CI-only source for a private copy with no GitHub fork parent.
+          CONFERENCIA_KIT_REPO: ${{ vars.CI_KIT_RELEASE_REPOSITORY }}
         run: pnpm test:db
 
       # O `update.sh` do cliente roda sobre um banco COM DADOS, e nenhum gate
       # exercitava isso: `test:db` aplica o baseline num banco VAZIO, então
       # constraint que só quebra com linha existente passava verde (é o achado
-      # que o cabeçalho de scripts/test-update-com-dados.sh mede). O script
+      # que o cabeçalho de scripts/test-update-with-data.sh mede). O script
       # existia desde 2026-08-27 e NENHUM workflow o chamava (issue #454): aqui
       # ele passa a ser gate, nas duas majors, pela mesma variável de imagem.
       - name: update.sh sobre banco COM DADOS (pg${{ matrix.pg }})

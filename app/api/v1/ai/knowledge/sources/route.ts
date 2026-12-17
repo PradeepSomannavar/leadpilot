@@ -14,14 +14,14 @@ import { apiActiveOrganization, requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseFaqMarkdown } from "@/lib/ai/rag/ingest/faq";
-import { hasEmbeddingKey } from "@/lib/ai/embeddings/chave";
+import { hasEmbeddingKey } from "@/lib/ai/embeddings/key";
 import {
   acceptsPastedText,
   canonicalizeSourceType,
   isQuestionAndAnswer,
   typeLabel,
-} from "@/lib/ai/rag/tipos-de-fonte";
-import { KNOWLEDGE_BUCKET } from "@/lib/ai/rag/ingest/documento";
+} from "@/lib/ai/rag/source-types";
+import { KNOWLEDGE_BUCKET } from "@/lib/ai/rag/ingest/document";
 import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";

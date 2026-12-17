@@ -4,17 +4,17 @@ import { join, sep } from "node:path";
 import ts from "typescript";
 import type pg from "pg";
 
-import { needsRefresh } from "@/lib/agenda/google/oauth";
-import { snapshotUtterances } from "@/lib/agent-engine/agent/conversa-do-caso/leitura";
-import { pendingDerivableMedia } from "@/lib/agent-engine/edge/crm/midia-derivavel";
-import { normalizeTimestamp } from "@/lib/ai/elegibilidade/gate";
-import { isPresent } from "@/lib/atendimento/presenca";
-import { scheduleAction } from "@/lib/channels/agenda-de-pausa";
+import { needsRefresh } from "@/lib/calendar/google/oauth";
+import { snapshotUtterances } from "@/lib/agent-engine/agent/case-conversation/read";
+import { pendingDerivableMedia } from "@/lib/agent-engine/edge/crm/media-derivavel";
+import { normalizeTimestamp } from "@/lib/ai/eligibility/gate";
+import { isPresent } from "@/lib/customer-service/presence";
+import { scheduleAction } from "@/lib/channels/pause-schedule";
 import { serializeValue } from "@/lib/external-db/montagem";
-import { dayOfValue } from "@/lib/followup/condicao-por-data";
-import { changedFields } from "@/lib/leads/campos-alterados";
+import { dayOfValue } from "@/lib/followup/condition-by-date";
+import { changedFields } from "@/lib/leads/fields-changed";
 import { deadlineDay } from "@/lib/lgpd/sla";
-import { databaseInstant } from "@/lib/tempo/agora";
+import { databaseInstant } from "@/lib/time/now";
 
 export const ARRIVAL = "2026-11-04T09:10:00.123Z";
 export const ARRIVAL_MS = Date.parse(ARRIVAL);
@@ -54,8 +54,8 @@ const sameInstante = (text: string | null): boolean =>
 export function dateSchedules(pool: pg.Pool): DateSchedule[] {
   return [
     {
-      nome: "midiaDerivavelPendente",
-      onde: "lib/agent-engine/edge/crm/midia-derivavel.ts:102",
+      nome: "pendingDerivableMedia",
+      onde: "lib/agent-engine/edge/crm/media-derivavel.ts:102",
       entrada: "consulta",
       exercitar: async () => {
         const pending = await pendingDerivableMedia(pool, {
@@ -67,15 +67,15 @@ export function dateSchedules(pool: pg.Pool): DateSchedule[] {
     },
     {
       nome: "databaseInstant",
-      onde: "lib/tempo/agora.ts:171",
+      onde: "lib/time/now.ts:171",
 
 
       entrada: "valor",
       exercitar: (valueRaw) => sameInstante(databaseInstant(valueRaw)),
     },
     {
-      nome: "falasDoSnapshot",
-      onde: "lib/agent-engine/agent/conversa-do-caso/leitura.ts:199",
+      nome: "snapshotUtterances",
+      onde: "lib/agent-engine/agent/case-conversation/read.ts:199",
       entrada: "valor",
       exercitar: (valueRaw) => {
         const speeches = snapshotUtterances(
@@ -87,7 +87,7 @@ export function dateSchedules(pool: pg.Pool): DateSchedule[] {
     },
     {
       nome: "normalizeTimestamp",
-      onde: "lib/ai/elegibilidade/gate.ts:238",
+      onde: "lib/ai/eligibility/gate.ts:238",
 
 
       entrada: "valor",
@@ -98,7 +98,7 @@ export function dateSchedules(pool: pg.Pool): DateSchedule[] {
     },
     {
       nome: "dayOfValue",
-      onde: "lib/followup/condicao-por-data.ts:62",
+      onde: "lib/followup/condition-by-date.ts:62",
       entrada: "valor",
       exercitar: (valueRaw) => {
         const day = dayOfValue(valueRaw);
@@ -106,8 +106,8 @@ export function dateSchedules(pool: pg.Pool): DateSchedule[] {
       },
     },
     {
-      nome: "estaPresente",
-      onde: "lib/atendimento/presenca.ts:84",
+      nome: "isPresent",
+      onde: "lib/customer-service/presence.ts:84",
 
 
       entrada: "valor",
@@ -115,8 +115,8 @@ export function dateSchedules(pool: pg.Pool): DateSchedule[] {
         isPresent(valueRaw as string | Date | null | undefined, new Date(ARRIVAL_MS + 60_000)),
     },
     {
-      nome: "acaoDaAgenda",
-      onde: "lib/channels/agenda-de-pausa.ts:70",
+      nome: "scheduleAction",
+      onde: "lib/channels/pause-schedule.ts:70",
       entrada: "valor",
       exercitar: (valueRaw) =>
         scheduleAction(
@@ -144,14 +144,14 @@ export function dateSchedules(pool: pg.Pool): DateSchedule[] {
     },
     {
       nome: "changedFields",
-      onde: "lib/leads/campos-alterados.ts:56",
+      onde: "lib/leads/fields-changed.ts:56",
       entrada: "valor",
       exercitar: (valueRaw) =>
         changedFields({ due_date: valueRaw }, { due_date: new Date(ARRIVAL_MS) }).length === 0,
     },
     {
       nome: "needsRefresh",
-      onde: "lib/agenda/google/oauth.ts:338",
+      onde: "lib/calendar/google/oauth.ts:338",
       entrada: "valor",
       exercitar: (valueRaw) =>
         needsRefresh(
@@ -175,17 +175,17 @@ export const NOT_LISTED: readonly { arquivo: string; motivo: string }[] = [
       "o `instanceof Date` ali é a régua do `'infinity'` do `run_after` (`Date | 'infinity'`), não teste de transporte: um número é recusado de propósito",
   },
   {
-    arquivo: "lib/auth/politica-mfa.ts",
+    arquivo: "lib/auth/mfa-policy.ts",
     motivo:
       "`dataValida` é helper PRIVADO sobre `organizations.settings` (jsonb escrito pelo app): o valor é string por construção e o `Date` é defensivo — a borda pública não recebe `unknown`",
   },
   {
-    arquivo: "lib/escalacao/atendimento-manual.ts",
+    arquivo: "lib/escalation/customer-service-manual.ts",
     motivo:
-      "consome `normalizeTimestamp` (lib/ai/elegibilidade/gate.ts, na lista) e só desembrulha o `Date` que ele devolve; não lê data crua",
+      "consome `normalizeTimestamp` (lib/ai/eligibility/gate.ts, na lista) e só desembrulha o `Date` que ele devolve; não lê data crua",
   },
   {
-    arquivo: "lib/followup/retorno-pg.ts",
+    arquivo: "lib/followup/postgres-return.ts",
     motivo:
       "helper privado `iso` do adaptador `pg` do retorno: normaliza na leitura da linha para o contrato string de `RetornoAgendado`, exercitado pelos testes do motor de follow-up",
   },
@@ -195,7 +195,7 @@ export const NOT_LISTED: readonly { arquivo: string; motivo: string }[] = [
       "helper privado `toIso` do adaptador `pg` do turno: mesma normalização de borda do irmão acima, para o contrato string de `EnrollmentRow`",
   },
   {
-    arquivo: "scripts/demandas-derivadas-de-arquivada.leitura.ts",
+    arquivo: "scripts/requests-archived-derivadas.read.ts",
     motivo:
       "leitor de PLANILHA (CSV de importação), não de banco: o valor chega string e o `Date` é defensivo para quem chamar com uma célula já convertida",
   },

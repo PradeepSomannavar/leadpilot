@@ -8,9 +8,9 @@ vi.mock("ai", () => ({
 }));
 
 let mockKey: () => unknown;
-vi.mock("@/lib/ai/embeddings/chave", async () => {
+vi.mock("@/lib/ai/embeddings/key", async () => {
   const real =
-    await vi.importActual<typeof import("@/lib/ai/embeddings/chave")>("@/lib/ai/embeddings/chave");
+    await vi.importActual<typeof import("@/lib/ai/embeddings/key")>("@/lib/ai/embeddings/key");
   return {
     ...real,
     resolveEmbeddingKey: async () => mockKey(),

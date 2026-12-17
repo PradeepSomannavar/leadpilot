@@ -15,7 +15,7 @@ import { createChannelSchema } from "@/lib/schemas/channels";
 import { createClient } from "@/lib/supabase/server";
 import { getWahaClient } from "@/lib/waha/client";
 import { translate } from "@/lib/i18n/dicionario";
-import { translatePlanLimit } from "@/lib/cobranca/limites";
+import { translatePlanLimit } from "@/lib/billing/limits";
 
 export const dynamic = "force-dynamic";
 

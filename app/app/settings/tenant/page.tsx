@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/SubScreenHeader";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
@@ -9,15 +9,15 @@ import { visibleArt15Subparagraphs, controllerArt15 } from "@/lib/legal/art15";
 import { supportedCurrencyOr } from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
 import { Art15Form } from "./_art15";
-import { CompanyCatalogForm } from "./_catalogo";
+import { CompanyCatalogForm } from "./_catalog";
 import { OrganizationDangerZone } from "./_danger-zone";
 import { CompanyInboxForm } from "./_inbox";
 import { TenantForm } from "./_form";
 import { CompanyInterfaceForm } from "./_interface";
-import { RetainedTextProfilesForm } from "./_permissoes";
-import { retainedTextRoles } from "@/lib/messaging/texto-retido";
-import { pipelineDealFields } from "@/lib/leads/compras-do-contato";
-import { enabledCapabilities } from "@/lib/organizacao/capacidades";
+import { RetainedTextProfilesForm } from "./_permissions";
+import { retainedTextRoles } from "@/lib/messaging/withheld-text";
+import { pipelineDealFields } from "@/lib/leads/contact-purchases";
+import { enabledCapabilities } from "@/lib/organization/capabilities";
 
 export const dynamic = "force-dynamic";
 

@@ -5,8 +5,8 @@
 | | |
 |---|---|
 | Stamp | `HEAD=feaf5be`, eight dependencies declared, **all clean** |
-| Apparatus | `tests/capture-wave-4-cenarios.ts` |
-| Support | `tests/ataque-sonda-ambiguo.ts` (ambiguous case probe attack) |
+| Apparatus | `tests/capture-wave-4-scenarios.ts` |
+| Support | `tests/ataque-probe-ambiguo.ts` (ambiguous case probe attack) |
 
 ## The apparatus was written BEFORE the code
 
@@ -20,12 +20,12 @@ as a sign (13.c) and the expired authorization (13.e).
 | # | Verification | Proof |
 |---|---|---|
 | 0 | Is there a REAL demonstration case? | measure the bench before building anything |
-| 13.a | the banner shows the proposal and the **two** buttons | ![card with the proposal](wave-4-13a-card-com-proposta.png) |
-| 13.b | **Approve** executes and the timeline records | human actor, legible motif, no raw identifier ![approval timeline](wave-4-13b-timeline-aprovacao.png) |
-| 13.c | **Ignore** ALSO registers — refusal is a sign | ![refusal timeline](wave-4-13c-timeline-recusa.png) |
-| 13.d | one action, **one** card | contact with 2 open businesses ![one contact, two businesses](wave-4-13d-um-contato-dois-negocios.png) |
-| 13.e | Expired authorization is **refused** (409) | ![authorization expired](wave-4-13e-autorizacao-vencida.png) |
-| 14 | lead without proposal shows normal status | ![card without proposal](wave-4-14-card-sem-proposta.png) |
+| 13.a | the banner shows the proposal and the **two** buttons | ![card with the proposal](wave-4-13a-card-with-proposal.png) |
+| 13.b | **Approve** executes and the timeline records | human actor, legible motif, no raw identifier ![approval timeline](wave-4-13b-timeline-approval.png) |
+| 13.c | **Ignore** ALSO registers — refusal is a sign | ![refusal timeline](wave-4-13c-timeline-rejection.png) |
+| 13.d | one action, **one** card | contact with 2 open businesses ![one contact, two businesses](wave-4-13d-one-contact-two-deals.png) |
+| 13.e | Expired authorization is **refused** (409) | ![authorization expired](wave-4-13e-expired-authorization.png) |
+| 14 | lead without proposal shows normal status | ![card without proposal](wave-4-14-card-without-proposal.png) |
 
 ## O que o aparato recusa medir
 

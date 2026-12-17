@@ -1,4 +1,4 @@
-import { resultsForReceipt } from "@/lib/automation/resultado-para-recibo";
+import { resultsForReceipt } from "@/lib/automation/result-for-receipt";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * POST /api/v1/automation-rules/runs/[runId]/resend — reruns ONLY the run rule's

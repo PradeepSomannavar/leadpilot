@@ -4,11 +4,11 @@ import { useState } from "react";
 
 import { useT } from "@/hooks/i18n/useT";
 import { recoverOrganization } from "@/app/actions/auth/recoverOrganization";
-import { NoReplyNotice, useSubmitWithTimeout } from "@/components/auth/teto-da-espera";
+import { NoReplyNotice, useSubmitWithTimeout } from "@/components/auth/wait-cap";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { SignupPlan } from "@/lib/cobranca/cadastro";
+import type { SignupPlan } from "@/lib/billing/registration";
 import { formatCents } from "@/lib/money";
 
 const MESSAGES: Record<string, string> = {

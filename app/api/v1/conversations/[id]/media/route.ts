@@ -8,11 +8,11 @@ import { type NextRequest } from "next/server";
 import { z } from "zod";
 
 import { fail, ok } from "@/lib/api/wrappers";
-import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/body-with-cap";
 import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { IDIOMA_PADRAO } from "@/lib/i18n/idiomas";
 import { extFromMime, MAX_MEDIA_BYTES } from "@/lib/messaging/media/types";
-import { cleanFilename } from "@/lib/messaging/media/nome-de-arquivo";
+import { cleanFilename } from "@/lib/messaging/media/file-name";
 import { validateOutboundMedia } from "@/lib/messaging/media/upload-validation";
 import { transcodeVoiceNote } from "@/lib/messaging/media/voice-transcode";
 import { createAdminClient } from "@/lib/supabase/admin";

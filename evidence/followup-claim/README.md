@@ -32,7 +32,7 @@ of the claim returning `claimed=0`, indistinguishable from "nothing expired".
 |---|---|
 | Rotation between organizations | migration **0146** — `row_number()` by org, then "position 1 of all orgs, then 2 of all". The previous form was `order by next_eval_at limit 20` **global** |
 | Rotation guard | `tests/invariants/followup-claim-justo.test.ts` (`49caf201`, 2026-08-10 15:18) — calls adapter from **production** (`createPgAdminClient`), not SQL rewritten for testing |
-| `claimed=0` ambiguous | field `claim_falhou` in `TickSummary` (`lib/followup/engine.ts:136`) + `logger.error` in catch; watched by `tests/unit/claim-falhou-nao-e-nada-vencido.test.ts` |
+| `claimed=0` ambiguous | field `claim_falhou` in `TickSummary` (`lib/followup/engine.ts:136`) + `logger.error` in catch; watched by `tests/unit/claim-falhou-is-not-nada-expired.test.ts` |
 
 **The proof — sabotage in the ORIGINAL form.** I extracted `supabase/baseline.sql:7414-7433` (the
 definition from before 0146, which remains in the dump) and reinstalled it on the test bench. Nothing

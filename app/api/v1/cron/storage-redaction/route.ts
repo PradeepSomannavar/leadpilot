@@ -5,7 +5,7 @@ import type { NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { drainStorageRedactionQueue } from "@/lib/lgpd/storage-redaction-queue";
 import { authorizeCron } from "@/lib/auth/cron-auth";
-import { idleResource } from "@/lib/cron/piso-ocioso";
+import { idleResource } from "@/lib/cron/floor-idle";
 
 export const dynamic = "force-dynamic";
 

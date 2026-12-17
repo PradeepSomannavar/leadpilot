@@ -4,19 +4,19 @@ import type { MouseEvent } from "react";
 import { useT } from "@/hooks/i18n/useT";
 import { cn } from "@/lib/utils";
 import { formatDealValue, DEFAULT_CURRENCY } from "@/lib/money";
-import { recurrenceLabel } from "@/lib/leads/valor-recorrente";
+import { recurrenceLabel } from "@/lib/leads/value-recorrente";
 import type { Lead } from "@/lib/types/leads";
 import type { Stage } from "@/lib/kanban/types";
 import { resolveCardState, stageAgeLabel, type CardInput } from "@/lib/kanban/card-state";
 import { KanbanCardActions } from "./KanbanCardActions";
 import { NextActionSlot } from "./NextActionSlot";
 import { ReactivationSlot } from "./ReactivationSlot";
-import { ConversationSlot } from "./ConversaSlot";
+import { ConversationSlot } from "./ConversationSlot";
 import { ScoreSlot } from "./ScoreSlot";
 import { OwnerBadge } from "./OwnerBadge";
-import { ContactOnCard } from "./ContatoNoCard";
-import { FilesOnCard } from "./ArquivosNoCard";
-import { TasksOnCard } from "./TarefasNoCard";
+import { ContactOnCard } from "./ContactInCard";
+import { FilesOnCard } from "./FilesInCard";
+import { TasksOnCard } from "./TasksInCard";
 
 export type SelectionGesture = "alterna" | "intervalo";
 

@@ -29,7 +29,7 @@
 --   * autoridade — `auth.uid()`, suporte de escrita, papel `admin` da
 --     organização ou platform_admin fora de sessão de suporte, e MFA comprovado,
 --     tudo ANTES de qualquer escrita (a porta 42501 que
---     `tests/invariants/lgpd-agenda-lock-order.test.ts` prova);
+--     `tests/invariants/lgpd-calendar-lock-order.test.ts` prova);
 --   * mutex — `fn_service_lock` antes do `for update`, na MESMA ordem da
 --     0229, para não inverter a espera com o resto do schema;
 --   * contrato de retorno — `{already_anonymized, anonymized_at}` com a data

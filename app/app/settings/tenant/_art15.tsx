@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import { art15SettingsSchema, notProvidedBy, type Art15Settings } from "@/lib/legal/art15";
-import { countryProfile } from "@/lib/legal/perfil-do-pais";
+import { countryProfile } from "@/lib/legal/country-profile";
 
 /** O que a tela pede: string sempre, `null` virando "" na entrada. */
 export type CompletedClauses = {

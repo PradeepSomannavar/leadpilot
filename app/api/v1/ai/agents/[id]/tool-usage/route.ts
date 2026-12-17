@@ -13,7 +13,7 @@ import {
   termsWithoutResults,
   type TermRow,
   type UsageRow,
-} from "@/lib/ai/agents/uso-de-capacidades";
+} from "@/lib/ai/agents/capabilities-usage";
 import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";
 import { translate } from "@/lib/i18n/dicionario";
 

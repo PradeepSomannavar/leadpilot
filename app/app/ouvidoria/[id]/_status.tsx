@@ -7,11 +7,11 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { changeReportStatus } from "@/app/actions/ouvidoria/mudar-status-manifestacao";
+import { changeReportStatus } from "@/app/actions/ombudsman/change-status-report";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
-import type { OmbudsmanStatus } from "@/lib/ouvidoria/registro";
+import type { OmbudsmanStatus } from "@/lib/ombudsman/record";
 
 const STATUS_ROTULO: Record<OmbudsmanStatus, string> = {
   recebida: "Received",

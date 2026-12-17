@@ -1,37 +1,37 @@
-import { assertCalendarEffectSupabase } from "@/lib/agenda/efeito";
-import { calendarProtectionSupabase } from "@/lib/agenda/protecao-followup";
+import { assertCalendarEffectSupabase } from "@/lib/calendar/effect";
+import { calendarProtectionSupabase } from "@/lib/calendar/protection-followup";
 import {
   CalendarSkipError,
   MOTIVO_DO_PULO,
   decideAtSend,
   readSendChoice,
   type SendChoice,
-} from "@/lib/agenda/escolha-no-envio";
+} from "@/lib/calendar/choice-in-send";
 
 import { registerAction } from "@/lib/automation/actions";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
-import { serviceForAutomation } from "@/lib/atendimento/origem-automacao";
-import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
-import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
-import { deferUntilWindowOpens } from "@/lib/automation/janela-do-canal";
+import { serviceForAutomation } from "@/lib/customer-service/automation-source";
+import { assertServiceBoundarySupabase } from "@/lib/customer-service/source";
+import type { ServiceBoundary } from "@/lib/customer-service/fronteira";
+import { deferUntilWindowOpens } from "@/lib/automation/channel-window";
 import { checkDailyLimit, spaceOutSend } from "@/lib/automation/throttle";
-import { reportSend, type SentMessage } from "@/lib/automation/desfecho-do-envio";
-import { formDataFromContext } from "@/lib/automation/dados-do-formulario";
-import { checkContactGuards } from "@/lib/automation/guarda-do-contato";
+import { reportSend, type SentMessage } from "@/lib/automation/send-outcome";
+import { formDataFromContext } from "@/lib/automation/form-data";
+import { checkContactGuards } from "@/lib/automation/contact-guard";
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
-import { generateFormOutreach } from "@/lib/agent-engine/agent/abordagem-de-formulario";
+import { generateFormOutreach } from "@/lib/agent-engine/agent/form-outreach";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { llmEdgeConfigFromEnv } from "@/lib/agent-engine/edge/llm/credentials";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
-import { authorizeContactForAi } from "@/lib/ai/elegibilidade/autorizacao";
-import { decideChannelPreGoLiveViaSupabase } from "@/lib/ai/elegibilidade/consulta-pre-go-live";
-import { errorMessage } from "@/lib/automation/actions/erro-legivel";
+import { authorizeContactForAi } from "@/lib/ai/eligibility/authorization";
+import { decideChannelPreGoLiveViaSupabase } from "@/lib/ai/eligibility/query-pre-go-live";
+import { errorMessage } from "@/lib/automation/actions/error-readable";
 import {
   commercialRequiresHumanViaSupabase,
   blocksDueToCommercialRestriction,
   commercialExcerptInOutput,
-} from "@/lib/escalacao/assunto-comercial";
+} from "@/lib/escalation/commercial-subject";
 import { triggerHandoff } from "@/lib/ai/handoff/orchestrator";
 
 const TYPE = "send_ai_message";

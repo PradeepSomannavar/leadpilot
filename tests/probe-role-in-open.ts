@@ -1,0 +1,71 @@
+import { createClient } from "@supabase/supabase-js";
+import { randomUUID } from "node:crypto";
+
+import { CREDS, stamp } from "./qa-helpers";
+import { loadEnvLocal } from "../scripts/lib/test-env";
+
+const env = loadEnvLocal();
+const RUN = randomUUID().slice(0, 6);
+
+async function signIn() {
+  const cli = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const r = await cli.auth.signInWithPassword({
+    email: (CREDS.users as Record<string, { email: string }>).manager!.email,
+    password: CREDS.password as string,
+  });
+  if (!r.data.session) throw new Error(`não autenticou: ${r.error?.message}`);
+  return { cli, token: r.data.session.access_token };
+}
+
+async function main(): Promise<void> {
+  stamp(["tests/probe-role-in-open.ts"]);
+  const MINUTES = Number(process.env.MINUTOS ?? "10");
+
+
+  const a = await signIn();
+  a.cli.realtime.setAuth(a.token);
+  const channel = a.cli.channel(`papel-receita-A-${RUN}`).on(
+    "postgres_changes",
+    { event: "INSERT", schema: "public", table: "crm_lead_activities" },
+    () => {},
+  );
+  const st = await new Promise<string>((r) => channel.subscribe((s) => r(s)));
+
+
+  const b = await signIn();
+  b.cli.realtime.connect();
+  await new Promise((r) => setTimeout(r, 2000));
+  b.cli.realtime.setAuth(b.token);
+  const channelB = b.cli.channel(`papel-receita-B-${RUN}`).on(
+    "postgres_changes",
+    { event: "INSERT", schema: "public", table: "crm_lead_activities" },
+    () => {},
+  );
+  const stB = await new Promise<string>((r) => channelB.subscribe((s) => r(s)));
+
+  console.info(
+    `\n=== DUAS ASSINATURAS ABERTAS — consulte agora ===\n` +
+      `  receita-A (minha)      canal "papel-receita-A-${RUN}"  → ${st}\n` +
+      `  receita-B (do DevVivo) canal "papel-receita-B-${RUN}"  → ${stB}\n\n` +
+      `  select claims_role::text, filters from realtime.subscription;\n\n` +
+      `  Os dois dizem SUBSCRIBED. Se um deles estiver registrado como anon, o\n` +
+      `  SUBSCRIBED é do cliente e não do servidor — e é isso que se quer ver.\n` +
+      `  Seguro abertas por ${MINUTES} minutos.`,
+  );
+
+  for (let m = 1; m <= MINUTES; m++) {
+    await new Promise((r) => setTimeout(r, 60_000));
+    console.info(`  [aberto há ${m}min de ${MINUTES}]`);
+  }
+  await a.cli.removeAllChannels();
+  await b.cli.removeAllChannels();
+  console.info("=== fechadas ===");
+  process.exit(0);
+}
+
+main().catch((err) => {
+  console.error("❌ sonda falhou:", err);
+  process.exit(1);
+});

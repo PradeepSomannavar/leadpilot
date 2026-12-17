@@ -25,7 +25,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
-import { WRITE_REJECTION_MESSAGE, isWriteRejection } from "@/lib/auth/recusa-de-escrita-de-admin";
+import { WRITE_REJECTION_MESSAGE, isWriteRejection } from "@/lib/auth/admin-write-rejection";
 import { copyToClipboard } from "@/lib/clipboard";
 
 interface Props {

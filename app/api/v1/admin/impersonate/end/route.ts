@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { invalidateSession, invalidateUser, cookieSession } from "@/lib/auth/cache-curto";
+import { invalidateSession, invalidateUser, cookieSession } from "@/lib/auth/short-lived-cache";
 import { cookieSecure } from "@/lib/supabase/cookie-secure";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";

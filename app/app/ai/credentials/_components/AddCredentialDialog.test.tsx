@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { AddCredentialDialog } from "./AddCredentialDialog";
-import type { ProviderWithKey } from "@/lib/ai/pontos/provedores";
+import type { ProviderWithKey } from "@/lib/ai/points/providers";
 
 const api = vi.hoisted(() => ({ post: vi.fn() }));
 /** Assert against `toast`, which displays the subscription provider notice (#2952). */
@@ -93,7 +93,7 @@ describe("AddCredentialDialog — provider guidance", () => {
     expect(api.post).not.toHaveBeenCalledWith("/api/v1/ai/credentials", expect.anything());
 
     // Explain the failure on the field the person just filled in.
-    expect(await screen.findByText(/não respondeu em \/models/)).toBeInTheDocument();
+    expect(await screen.findByText(/didn't respond at \/models/)).toBeInTheDocument();
   });
 
   it("creates the custom provider credential after the connectivity test succeeds", async () => {

@@ -14,7 +14,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import {
   readPersonalization,
   prospectingPersonalizationSchema,
-} from "@/lib/prospecting/personalizar";
+} from "@/lib/prospecting/customize";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";

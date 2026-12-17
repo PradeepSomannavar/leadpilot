@@ -6,7 +6,7 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
 import type { FollowupFlowPointerRow } from "@/hooks/followup/useFollowupFlows";
 import { FlowsList } from "../followups/_components/FlowsList";
-import { HowToUse } from "./_components/ComoUsar";
+import { HowToUse } from "./_components/HowToUse";
 
 export const dynamic = "force-dynamic";
 

@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { args, fakeDb, filters, operation, type FakeDb, type Chain, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
+import { args, fakeDb, filters, operation, type FakeDb, type Chain, type Answer } from "@/tests/helpers/database-billing-false";
 
 const h = vi.hoisted(() => ({
   ator: "aaaaaaaa-0000-4000-8000-000000000001",
@@ -17,8 +17,8 @@ vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/auth/requirePlatformAdmin")>()),
   requirePlatformAdminWrite: h.escrita,
 }));
-vi.mock("@/lib/instalacao/modulos", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/instalacao/modulos")>()),
+vi.mock("@/lib/installation/modules", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/installation/modules")>()),
   isModuleEnabled: async (_db: unknown, billingEnabled: string) => billingEnabled === "cobranca" && h.ligada,
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.banco.cliente }));

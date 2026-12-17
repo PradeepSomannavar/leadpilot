@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import * as PisoOcioso from "@/lib/cron/piso-ocioso";
+import * as PisoOcioso from "@/lib/cron/floor-idle";
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 
@@ -46,13 +46,13 @@ const customerFalse = { from: (table: string) => chain(table) };
 vi.mock("@/lib/auth/cron-auth", () => ({ authorizeCron: () => true }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => customerFalse }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-vi.mock("@/lib/catalogo/moeda-da-org", () => ({ organizationCurrency: vi.fn(async () => "BRL") }));
-vi.mock("@/lib/catalogo/feed-remoto", () => ({ fetchFeedFromUrl: vi.fn() }));
-vi.mock("@/lib/instalacao/modulos", () => ({
+vi.mock("@/lib/catalog/org-currency", () => ({ organizationCurrency: vi.fn(async () => "BRL") }));
+vi.mock("@/lib/catalog/feed-remote", () => ({ fetchFeedFromUrl: vi.fn() }));
+vi.mock("@/lib/installation/modules", () => ({
   isModuleEnabled: vi.fn(async (db: unknown, module: string) => module === "catalogo_por_feed" && state.moduloLigado),
 }));
 
-vi.mock("@/lib/cron/piso-ocioso", async (importOriginal) => {
+vi.mock("@/lib/cron/floor-idle", async (importOriginal) => {
   const original = await importOriginal<typeof PisoOcioso>();
   return {
     ...original,
@@ -63,7 +63,7 @@ vi.mock("@/lib/cron/piso-ocioso", async (importOriginal) => {
   };
 });
 
-import { fetchFeedFromUrl } from "@/lib/catalogo/feed-remoto";
+import { fetchFeedFromUrl } from "@/lib/catalog/feed-remote";
 
 const order = () => new NextRequest("http://localhost/api/v1/cron/catalog-feed-sync", { method: "GET" });
 const dataOf = async (response: Response) => ((await response.json()) as { data: Record<string, unknown> }).data;

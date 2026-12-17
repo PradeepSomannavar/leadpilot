@@ -6,7 +6,7 @@ import { platformAdminWriteFailure, requirePlatformAdmin } from "@/lib/auth/requ
 import { loadAuthUser, isMfaOutstandingStrict, activeOrganizationWithoutGate } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { invalidateUser } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/short-lived-cache";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { cookieSecure } from "@/lib/supabase/cookie-secure";

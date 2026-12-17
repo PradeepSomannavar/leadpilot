@@ -458,7 +458,7 @@ alter table public.agent_inbox_items
     -- entre duas chamadas calaria a IA sem nenhum sinal anterior.
     --
     -- Entra NESTA lista, e AQUI no fim, por duas razões distintas: bloco único
-    -- por constraint (#159), e porque `tests/unit/midia-nao-lida.test.ts` procura
+    -- por constraint (#159), e porque `tests/unit/media-not-read.test.ts` procura
     -- `'midia_nao_lida'` nos primeiros 2000 caracteres a partir do `add
     -- constraint` — um valor comentado inserido ACIMA dele empurra-o para fora da
     -- janela e reprova um teste que não tem nada a ver com o kind novo (medido:

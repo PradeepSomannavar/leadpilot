@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { args, fakeDb, operation, type FakeDb } from "@/tests/helpers/banco-falso-da-cobranca";
+import { args, fakeDb, operation, type FakeDb } from "@/tests/helpers/database-billing-false";
 
 const h = vi.hoisted(() => ({
   papel: vi.fn(),
@@ -12,15 +12,15 @@ const h = vi.hoisted(() => ({
   banco: undefined as unknown as FakeDb,
 }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: h.papel }));
-vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: async () => true }));
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: async () => true }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: async () => ({ allowed: h.taxaOk }) }));
-vi.mock("@/lib/cobranca/provedores", () => ({ adapter: () => ({ cancelarNoFim: h.cancelar }) }));
-vi.mock("@/lib/cobranca/sincronizar", () => ({ synchronize: h.sincronizar }));
+vi.mock("@/lib/billing/providers", () => ({ adapter: () => ({ cancelarNoFim: h.cancelar }) }));
+vi.mock("@/lib/billing/sync", () => ({ synchronize: h.sincronizar }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.banco.cliente }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
 
-import { ProviderError } from "@/lib/cobranca/provedores/contrato";
+import { ProviderError } from "@/lib/billing/providers/contract";
 
 import { POST } from "./route";
 

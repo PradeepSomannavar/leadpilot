@@ -7,17 +7,17 @@ let session: { telegram_bot_id: string | null; provider: string } | null = null;
 let contactExisting: { id: string } | null = null;
 let errorInsert: { code?: string; message: string } | null = null;
 
-vi.mock("@/lib/channels/pos-entrada", () => ({
+vi.mock("@/lib/channels/post-entry", () => ({
   applyPostInboundEffects: vi.fn(async () => undefined),
 }));
-vi.mock("@/lib/channels/marcar-conversa", () => ({
+vi.mock("@/lib/channels/mark-conversation", () => ({
   markConversationWithMessage: vi.fn(async () => undefined),
 }));
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 
 const { ingestTelegramInbound } = await import("@/lib/channels/bot/ingest");
-const { applyPostInboundEffects: applyEffectsPostEntry } = await import("@/lib/channels/pos-entrada");
-const { markConversationWithMessage: markConversationWithMessage } = await import("@/lib/channels/marcar-conversa");
+const { applyPostInboundEffects: applyEffectsPostEntry } = await import("@/lib/channels/post-entry");
+const { markConversationWithMessage: markConversationWithMessage } = await import("@/lib/channels/mark-conversation");
 
 function chain(table: string, op: string, payload?: unknown) {
   if (op === "insert" || op === "update") writes.push({ tabela: table, op, payload });

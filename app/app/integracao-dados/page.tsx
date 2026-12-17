@@ -1,8 +1,8 @@
 /** Integração de dados → lista de bancos externos conectados. */
 import { redirect } from "next/navigation";
 
-import { ConnectionsList } from "./_components/ListaDeConexoes";
-import type { ExternalConnectionRow } from "@/hooks/external-db/useConexoesExternas";
+import { ConnectionsList } from "./_components/ConnectionList";
+import type { ExternalConnectionRow } from "@/hooks/external-db/useExternalConnections";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { translate } from "@/lib/i18n/dicionario";

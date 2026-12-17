@@ -5,17 +5,17 @@ import type { NextRequest } from "next/server";
 import { authorizeCron } from "@/lib/auth/cron-auth";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { MODELS_DEV_SOURCE, syncNativeModels } from "@/lib/ai/catalogo/models-dev";
+import { MODELS_DEV_SOURCE, syncNativeModels } from "@/lib/ai/catalog/models-dev";
 import {
   OPENROUTER_SOURCE,
   translateCatalog,
   type OpenRouterModel,
-} from "@/lib/ai/catalogo/openrouter";
+} from "@/lib/ai/catalog/openrouter";
 import {
   SuspectCatalogError,
   planSync,
   type ExistingModel,
-} from "@/lib/ai/catalogo/sincronizar";
+} from "@/lib/ai/catalog/sync";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 

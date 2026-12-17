@@ -15,7 +15,7 @@ import {
   MIN_CAP_CENTS,
   normalizeBudgetMode,
   type BudgetMode,
-} from "@/lib/agent-engine/edge/llm/orcamento";
+} from "@/lib/agent-engine/edge/llm/budget";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { translate } from "@/lib/i18n/dicionario";

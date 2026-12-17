@@ -11,7 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { useT } from "@/hooks/i18n/useT";
 import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { apiClient } from "@/lib/api/client";
-import { contactName } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/contact-label";
 
 type Config = {
   ativa: boolean;

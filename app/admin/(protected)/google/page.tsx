@@ -1,9 +1,9 @@
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 
-import { environmentConfig, returnUrl, localOriginFromHeaders } from "@/lib/agenda/google/config";
+import { environmentConfig, returnUrl, localOriginFromHeaders } from "@/lib/calendar/google/config";
 import { loadAuthUser } from "@/lib/auth/server";
-import { tagDeIdioma } from "@/lib/i18n/datas";
+import { tagDeIdioma } from "@/lib/i18n/dates";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { GoogleForm } from "./_form";

@@ -15,7 +15,7 @@
 -- `ai_provider_credentials` faz com grant por coluna) pediria tabela própria
 -- ou revogar o SELECT da tabela `organizations` inteira, e fica para depois.
 --
--- Por que essas quatro colunas: é o padrão de `lib/ai/credenciais/guardar.ts`
+-- Por que essas quatro colunas: é o padrão de `lib/ai/credentials/store.ts`
 -- (`colunasCifradas`), que já é o caminho das chaves de provedor de IA. Mesma
 -- cifragem, mesma forma de `bytea`, mesmo `last4`. Reimplementar o formato aqui
 -- faria os dois caminhos divergirem no primeiro ajuste — e o ajuste que

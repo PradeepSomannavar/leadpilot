@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { emptyCasesNotice, readCaseAvailability } from "@/lib/ai/cases/liberacao-de-casos";
+import { emptyCasesNotice, readCaseAvailability } from "@/lib/ai/cases/cases-release";
 import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { CaseList } from "./_components/CaseList";

@@ -1,12 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { googlePushCandidates } from "@/lib/agenda/google/candidates";
-import { onlyFromActiveMembers } from "@/lib/agenda/google/membros";
-import { reconcileAppointment } from "@/lib/agenda/google/sync-executor";
+import { googlePushCandidates } from "@/lib/calendar/google/candidates";
+import { onlyFromActiveMembers } from "@/lib/calendar/google/members";
+import { reconcileAppointment } from "@/lib/calendar/google/sync-executor";
 import { withRequestId, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authorizeCron } from "@/lib/auth/cron-auth";
-import { idleResource } from "@/lib/cron/piso-ocioso";
+import { idleResource } from "@/lib/cron/floor-idle";
 export const dynamic = "force-dynamic";
 
 /** WHAT RUNS AFTER THE IDLE-FLOOR GATE (#3773), in file order. */

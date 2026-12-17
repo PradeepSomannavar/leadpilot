@@ -12,20 +12,20 @@ import {
   PRODUCTS_PER_PAGE,
   viewQuery,
   lastPage,
-} from "@/lib/catalogo/busca-da-tela";
-import { catalogPresentationEnabled } from "@/lib/catalogo/apresentacao-ligada";
-import { PHOTO_BUCKET, photoBelongsToProduct } from "@/lib/catalogo/fotos";
-import { feedSourceView } from "@/lib/catalogo/fonte-do-feed";
-import { tagDeIdioma } from "@/lib/i18n/datas";
+} from "@/lib/catalog/screen-search";
+import { catalogPresentationEnabled } from "@/lib/catalog/presentation-enabled";
+import { PHOTO_BUCKET, photoBelongsToProduct } from "@/lib/catalog/photos";
+import { feedSourceView } from "@/lib/catalog/feed-source";
+import { tagDeIdioma } from "@/lib/i18n/dates";
 import { translate } from "@/lib/i18n/dicionario";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
-import { organizationCapabilities } from "@/lib/organizacao/capacidades";
-import { PRODUCT_COLUMNS, type Product } from "@/lib/schemas/produtos";
+import { isModuleEnabled } from "@/lib/installation/modules";
+import { organizationCapabilities } from "@/lib/organization/capabilities";
+import { PRODUCT_COLUMNS, type Product } from "@/lib/schemas/products";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 import { ProductsClient } from "./_client";
-import { FeedSource } from "./_fonte-do-feed";
+import { FeedSource } from "./_feed-source";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Products" };

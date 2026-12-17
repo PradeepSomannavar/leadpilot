@@ -20,11 +20,11 @@ checking the data can trade one problem for another. This guide starts with diag
   enforced by the engine adds noise; adding jargon or "send this to the manager" causes vetoes and
   can break calendar use. See the full list in `references/anatomia-e-antipadroes.md`.
 - **Diagnose before rewriting.** Review runs, vetoes, handoffs, knowledge-base queries, and cost per
-  turn in `references/diagnostico.md`. Only then open the prompt.
+  turn in `references/diagnostics.md`. Only then open the prompt.
 - **Use the smallest conversation sample, with the user's knowledge.** Reading messages means
   reading other people's personal data. If necessary, inspect only a few conversations and only the
   relevant excerpts, on the installation, with the user's knowledge. Prefer aggregates (covered by
-  `deskcomm-metricas`).
+  `deskcomm-metrics`).
 - **Create a new version; never edit the published one.** Make the optimization a draft and test it
   with the same script before and after. The user clicks Publicar. Published versions are immutable
   and reversible.
@@ -39,7 +39,7 @@ the published version and date—metrics compare before and after that date.
 
 ## Step 1 — diagnosis
 
-Run the queries in `references/diagnostico.md`: recent vetoes by guardrail (if the veto is
+Run the queries in `references/diagnostics.md`: recent vetoes by guardrail (if the veto is
 `internal_vocabulary` or `promise`, the prompt is often the source); handoffs and cases (too many
 or too few handoffs); knowledge queries without hits (missing material vs. threshold); router
 errors (intents, not the prompt); turn cost and size; and messages outside business hours. Each
@@ -70,15 +70,15 @@ one line per change, linked to a diagnostic signal.
 
 ## Step 3 — before/after with the Testar button
 
-Prepare 5–8 niche-specific messages (scripts are in `deskcomm-cliente-novo`) covering the issue.
+Prepare 5–8 niche-specific messages (scripts are in `deskcomm-new-customer`) covering the issue.
 Run each through the Testar button on both the published version **and** the new draft; compare
 the text, attempted actions, and guardrails. Record the results in the "before/after" table in
-`references/diagnostico.md`. If the new version does not improve the problem, do not publish—return
+`references/diagnostics.md`. If the new version does not improve the problem, do not publish—return
 to diagnosis.
 
 ## Step 4 — publish (the user) and measure (you, later)
 
-The user clicks Publicar. Record the date and version. After 7–14 days, use `deskcomm-metricas` to
+The user clicks Publicar. Record the date and version. After 7–14 days, use `deskcomm-metrics` to
 compare handoffs, vetoes, cost per turn, and conversion before and after **the publication date**—
 the only evidence that the optimization helped. If results get worse, **Reverter** creates a
 version from the previous one in seconds.

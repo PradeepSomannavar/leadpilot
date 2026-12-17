@@ -6,7 +6,7 @@ import { z } from "zod";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
+import { organizationCurrency } from "@/lib/catalog/org-currency";
 import {
   COLUMNS_BY_ENTITY,
   ENTIDADES_DO_CATALOGO,
@@ -15,10 +15,10 @@ import {
   ehEntidadeDoCatalogo,
   readChange,
   hasCurrencyColumn,
-} from "@/lib/financeiro/catalogo";
+} from "@/lib/finance/catalog";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { translate } from "@/lib/i18n/dicionario";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 

@@ -13,11 +13,11 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { waitConfigSchema } from "@/lib/followup/graph-schema";
-import { WAIT_MODES, options } from "@/lib/followup/vocabulario";
-import type { WaitSchedule } from "@/lib/followup/espera-no-horario";
+import { WAIT_MODES, options } from "@/lib/followup/vocabulary";
+import type { WaitSchedule } from "@/lib/followup/wait-in-time";
 import { useT } from "@/hooks/i18n/useT";
 
-import { WaitTimeEditor } from "./HorarioDaEsperaEditor";
+import { WaitTimeEditor } from "./WaitEditorTime";
 import { msToMin, minToMs, type ConfigOf } from "./shared";
 
 export function WaitForm({

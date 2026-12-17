@@ -3,8 +3,8 @@ import { registerAction } from "@/lib/automation/actions";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
 import { audit } from "@/lib/audit";
 import { localDay, organizationTimeZone } from "@/lib/automation/cron-de-data";
-import { dealDateFields } from "@/lib/leads/campos-do-funil";
-import { contactOpenDeal } from "@/lib/leads/negocio-aberto-do-contato";
+import { dealDateFields } from "@/lib/leads/pipeline-fields";
+import { contactOpenDeal } from "@/lib/leads/open-contact-deal";
 import { logger } from "@/lib/logger";
 
 const TYPE = "set_lead_date_field";

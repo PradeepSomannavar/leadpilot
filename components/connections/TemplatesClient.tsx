@@ -7,8 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { DeleteTemplateDialog, type DeletionTarget } from "./DialogoDeApagarModelo";
-import { DefinitionForm, type TemplateBody, type TemplateBeingEdited } from "./FormularioDaDefinicao";
+import { DeleteTemplateDialog, type DeletionTarget } from "./DeleteTemplateDialog";
+import { DefinitionForm, type TemplateBody, type TemplateBeingEdited } from "./DefinitionForm";
 import {
   useSaveTemplateValues,
   useSyncTemplates,

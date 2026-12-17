@@ -9,7 +9,7 @@
 --    "revisar/alterar proposta só manager+"). A M0 abriu para `agent`, e com a
 --    tela nova um atendente reescreveria pela API REST o texto que vai para
 --    todo cliente. Nenhum código escreve nesta tabela como `agent` (medido:
---    só `lib/propostas/modelos/resolver.ts` a lia até este plano).
+--    só `lib/proposals/templates/resolver.ts` a lia até este plano).
 --
 -- Aditiva e idempotente; sem backfill (nome nulo cai no rótulo do código).
 

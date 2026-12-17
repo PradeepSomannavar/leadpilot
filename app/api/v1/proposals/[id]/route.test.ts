@@ -11,12 +11,12 @@ const mocks = vi.hoisted(() => ({
   resolverAvisoDeRevisaoSeProntaOuEncerrada: vi.fn(),
 }));
 
-vi.mock("@/lib/propostas/porta", () => ({ ifProposalsDisabled: vi.fn(async () => null) }));
+vi.mock("@/lib/proposals/entry-point", () => ({ ifProposalsDisabled: vi.fn(async () => null) }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: mocks.requireRole }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.createClient }));
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: mocks.requireSupportWrite }));
-vi.mock("@/lib/propostas/aviso-de-revisao", () => ({ resolveReviewNoticeIfReadyOrClosed: mocks.resolverAvisoDeRevisaoSeProntaOuEncerrada }));
+vi.mock("@/lib/proposals/review-notice", () => ({ resolveReviewNoticeIfReadyOrClosed: mocks.resolverAvisoDeRevisaoSeProntaOuEncerrada }));
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const ORG_ID = "22222222-2222-4222-8222-222222222222";

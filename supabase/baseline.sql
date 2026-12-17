@@ -5141,7 +5141,7 @@ alter table public.conversation_assignment_events enable row level security;
 -- `fn_conversation_assign`, which is `security definer`. The policy is dropped — on clones
 -- that already have it — by the 0279 block below, next to the revoke. Creating it here to
 -- drop it there would activate the old rule midway through every installation
--- (tests/unit/baseline-nao-constroi-o-que-derruba.test.ts); dropping it here would leave
+-- (tests/unit/baseline-not-constroi-the-that-takes-down.test.ts); dropping it here would leave
 -- the table without any policy for 20 thousand lines of DDL, which during `update.sh` on
 -- a live database is a window of empty reads on screen.
 
@@ -5432,7 +5432,7 @@ grant execute on function public.fn_can_view_conversation(uuid, uuid)
 -- version (without `or exists`) applied until the final one arrived, and the guest could not
 -- see the conversation during that interval. The 0661 block's `drop policy if exists`
 -- remains, and cleans up clones that received the old version. Guarded by
--- `tests/unit/baseline-nao-constroi-o-que-derruba.test.ts`.
+-- `tests/unit/baseline-not-constroi-the-that-takes-down.test.ts`.
 
 drop policy if exists "conversations_agent_write" on public.conversations;
 drop policy if exists "conversations_agent_insert" on public.conversations;
@@ -7570,7 +7570,7 @@ create policy "message_templates_write" on message_templates
 --
 -- ─── Por que fracionária (numeric) e não inteiro ────────────────────────────
 -- A posição nasce do VIZINHO (`depois_de`), não de um número mandado pela tela:
--- soltar entre duas respostas grava a média entre elas (`lib/templates/ordem.ts`)
+-- soltar entre duas respostas grava a média entre elas (`lib/templates/order.ts`)
 -- e só a linha arrastada é escrita — as vizinhas ficam intactas, e um PATCH de
 -- conteúdo não reescreve a lista. Inteiro exigiria renumerar a lista inteira a
 -- cada arrasto (e renumerar linha que o papel não pode escrever pela RLS).
@@ -9671,7 +9671,7 @@ create index if not exists idx_contacts_phone_lookup_pendente
   where phone_number is null;
 
 comment on column public.channel_sessions.provider is
-  'Canal desta sessão. Vocabulário espelhado em lib/channels/types.ts → ChannelProvider (cobrado por tests/invariants/vocabulario-banco-x-typescript.test.ts).';
+  'Canal desta sessão. Vocabulário espelhado em lib/channels/types.ts → ChannelProvider (cobrado por tests/invariants/vocabulary-database-x-typescript.test.ts).';
 
 -- ---- meta templates (migration 0088) ----
 -- Espelho idempotente da migration 0088. Racional completo no arquivo da
@@ -9971,7 +9971,7 @@ create index if not exists idx_contacts_avatar_refresh
 -- muda o comportamento do sistema quando ninguém está olhando: sem esta coluna,
 -- a tela mostra "Ativa" e não diz mais nada. O `api_audit_log` registra, mas
 -- nenhuma tela de configuração o lê — e log que não aparece é log morto
--- (docs/doctrine/sistema-vivo.md, invariante 3).
+-- (docs/doctrine/living-system.md, invariante 3).
 --
 -- ⚠️ NÃO HÁ COLUNA DE "QUAL AGENTE", E É DELIBERADO: `Actor.id` para `ai_agent`
 -- ainda não é chave estável de agente nos três caminhos — `lib/mcp/auth.ts`
@@ -10345,7 +10345,7 @@ alter table public.agent_inbox_items
     -- entre duas chamadas calaria a IA sem nenhum sinal anterior.
     --
     -- Entra NESTA lista, e AQUI no fim, por duas razões distintas: bloco único
-    -- por constraint (#159), e porque `tests/unit/midia-nao-lida.test.ts` procura
+    -- por constraint (#159), e porque `tests/unit/media-not-read.test.ts` procura
     -- `'midia_nao_lida'` nos primeiros 2000 caracteres a partir do `add
     -- constraint` — um valor comentado inserido ACIMA dele empurra-o para fora da
     -- janela e reprova um teste que não tem nada a ver com o kind novo (medido:
@@ -10375,7 +10375,7 @@ alter table public.agent_inbox_items
     -- saem por `pointers_armados = 0` em silêncio — `active` na tela, morto no
     -- motor. Entra NESTA lista e no FIM dela, pelas duas razões de sempre
     -- (bloco único por constraint, #159; e a janela de 2000 caracteres que
-    -- `tests/unit/midia-nao-lida.test.ts` varre a partir do `add constraint`).
+    -- `tests/unit/media-not-read.test.ts` varre a partir do `add constraint`).
     'followup_sem_agente',
     -- (migration 0339, doc 11 decisão B) O canal de WhatsApp em modo de teste
     -- SEM número autorizado não responde a ninguém — e o esquecimento é o
@@ -10405,7 +10405,7 @@ alter table public.agent_inbox_items
     -- viu nada, um pedido para falar com uma pessoa ou para parar de receber
     -- mensagens, e a empresa escolheu "Avisar a equipe". Um kind por pedido, e
     -- não `other`: a Central dá rótulo e destino por kind, e o `other` não leva
-    -- a uma conversa (lib/ai/inbox-destino.ts); e o aviso é um por CONVERSA e
+    -- a uma conversa (lib/ai/inbox-destination.ts); e o aviso é um por CONVERSA e
     -- pedido. O Jev só abre o aviso — quem passa a conversa é a regra de hoje
     -- ou uma pessoa, e quem bloqueia é só o STOP do próprio cliente. NESTA
     -- lista pelas razões de sempre (#159; a janela do `midia-nao-lida.test.ts`).
@@ -10530,7 +10530,7 @@ create unique index if not exists channel_sessions_phone_per_org_unique
 -- 8 tinham EXECUTE para anon — incluindo `fn_publish_ai_agent_version`, que
 -- ESCREVE e recebe o org por argumento sem checar membership.
 --
--- REGRA (vigiada por tests/invariants/hardening-definer-varredura.test.ts):
+-- REGRA (vigiada por tests/invariants/hardening-definer-sweep.test.ts):
 --   anon          → nenhuma definer de public executável, sem exceção;
 --   authenticated → definer VOLÁTIL só continua executável com call site de
 --                   sessão de usuário (emit_event, fn_conversation_assign,
@@ -11501,7 +11501,7 @@ create trigger ai_purpose_bindings_updated_at
   for each row execute function public.fn_set_updated_at();
 
 comment on table public.ai_purpose_bindings is
-  'Migration 0126: qual provedor/credencial/modelo cada ponto do sistema que usa IA deve usar, por organização. O catálogo dos pontos vive em lib/ai/pontos/registro.ts e o par é vigiado por tests/unit/pontos-de-ia-completude.test.ts.';
+  'Migration 0126: qual provedor/credencial/modelo cada ponto do sistema que usa IA deve usar, por organização. O catálogo dos pontos vive em lib/ai/points/record.ts e o par é vigiado por tests/unit/pontos-de-ia-completude.test.ts.';
 
 
 
@@ -12465,7 +12465,7 @@ notify pgrst, 'reload schema';
 -- arquivo cura isso, mas só para o que veio ANTES dele: um apêndice colocado
 -- depois fica exposto COM os `revoke` escritos e parecendo corretos. Defesa
 -- certa na ordem errada é exposição com gate verde.
--- Vigiado por `tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts`.
+-- Vigiado por `tests/unit/sweep-anon-and-the-latest-block.test.ts`.
 
 -- ---- relógio do banco para o agendamento do follow-up (migration 0147) ----
 -- Quem AGENDA gravava `next_eval_at` com o relógio do PROCESSO; quem RECLAMA
@@ -12757,7 +12757,7 @@ notify pgrst, 'reload schema';
 -- ficam para depois, de propósito: `job_queue`, `llm_calls`, `send_ledger`,
 -- `metrics` e afins são escritas pelo motor, e apertá-las no mesmo fôlego
 -- trocaria um furo de segurança por uma parada de produção. O gate que impede a
--- lista de crescer vem em `tests/invariants/rbac-config-ia-canais.test.ts`.
+-- lista de crescer vem em `tests/invariants/rbac-config-ai-channels.test.ts`.
 --
 -- FORMA: cada tabela vira PAR — SELECT só-tenancy (todo membro continua LENDO,
 -- inclusive o viewer, senão a tela quebra) + escrita com `fn_role_at_least`.
@@ -12925,7 +12925,7 @@ create policy tenant_isolation_ai_provider_credentials_write on public.ai_provid
 --
 -- Com grant por coluna, as três colunas do segredo ficam inalcançáveis pelo
 -- PostgREST e a view — que só lê as outras doze — continua funcionando. Medido
--- por controle positivo em tests/invariants/rbac-config-ia-canais.test.ts: a
+-- por controle positivo em tests/invariants/rbac-config-ai-channels.test.ts: a
 -- primeira versão desta migration revogava a tabela toda, e foi esse controle
 -- que reprovou.
 revoke select on public.ai_provider_credentials from authenticated, anon;
@@ -13105,7 +13105,7 @@ grant execute on function public.fn_aplicar_quadro_do_onboarding(uuid, uuid, tex
 -- de revogar e o devolve depois, então os revokes acima só sobrevivem porque
 -- rodam ANTES dela. Colar no fim do arquivo — o movimento natural de quem
 -- adiciona migration — desarmaria a cura para tudo que viesse depois. Vigiado
--- por `tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts`.
+-- por `tests/unit/sweep-anon-and-the-latest-block.test.ts`.
 create or replace function public.fn_definir_marca_da_organizacao(
   p_org   uuid,
   p_actor uuid,
@@ -13207,7 +13207,7 @@ notify pgrst, 'reload schema';
 --
 -- ⚠️ POR QUE A 0158 ENTRA NO APÊNDICE EM DOIS PEDAÇOS, E NÃO EM UM.
 --
--- `tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts` proíbe `create function` e
+-- `tests/unit/sweep-anon-and-the-latest-block.test.ts` proíbe `create function` e
 -- `grant ... to anon` DEPOIS do bloco da VARREDURA anon (logo abaixo). Mas
 -- `platform_branding` — a tabela que ganha a coluna `logo_path` — é criada no
 -- bloco da 0155, que vem DEPOIS da varredura, no fim do arquivo. Um bloco único
@@ -13316,7 +13316,7 @@ comment on function public.fn_definir_logo_da_organizacao(uuid, uuid, text) is
 --
 -- As três linhas de `logo_path` no `case` abaixo são a razão de a 0157 aparecer
 -- de novo. Sem elas, salvar nome/cor pela tela apaga o logo da organização, em
--- silêncio. Vigiado por `tests/invariants/marca-logo.test.ts`.
+-- silêncio. Vigiado por `tests/invariants/branding-logo.test.ts`.
 
 create or replace function public.fn_definir_marca_da_organizacao(
   p_org   uuid,
@@ -13457,7 +13457,7 @@ notify pgrst, 'reload schema';
 -- qualquer pessoa logada, e a organização vem por argumento.
 --
 -- ⚠️ E ENTRA ANTES DO BLOCO DA VARREDURA anon, que é de propósito o último do
--- arquivo. `tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts` proíbe QUALQUER
+-- arquivo. `tests/unit/sweep-anon-and-the-latest-block.test.ts` proíbe QUALQUER
 -- `create function` ancorado em início de linha depois dele, e o regex não
 -- distingue definer de invoker. É a mesma dança em dois blocos que a 0158 teve de
 -- fazer: a função aqui, o resto da migration no fim do arquivo.
@@ -13475,7 +13475,7 @@ as $$
 $$;
 
 comment on function public.fn_gasto_de_ia_do_mes(uuid) is
-  'Gasto de IA da organização no mês corrente, em centavos de DÓLAR (llm_calls.cost_cents vem de pricing.ts, que calcula em USD). É a ÚNICA definição de gasto do produto: o gate a chama dentro de SQL_ORCAMENTO (lib/agent-engine/edge/llm/orcamento.ts), a tela a chama por RPC e o painel de saúde por tenant a chama. O dashboard de plataforma (app/api/v1/admin/dashboard/kpis) AINDA lê ai_budgets.current_month_consumed_cents, um contador acumulado que nada zera, e por isso pode divergir — a divergência está declarada naquele arquivo e o alerta de lá nunca é critical. Query inline de sum(cost_cents) em outro lugar é uma segunda régua, e a segunda régua sempre diverge — vigiado por tests/unit/orcamento-uma-regua-de-gasto.test.ts. security invoker: recebe a organização por argumento e não valida membership, então definer aqui seria leitura cross-tenant.';
+  'Gasto de IA da organização no mês corrente, em centavos de DÓLAR (llm_calls.cost_cents vem de pricing.ts, que calcula em USD). É a ÚNICA definição de gasto do produto: o gate a chama dentro de SQL_ORCAMENTO (lib/agent-engine/edge/llm/budget.ts), a tela a chama por RPC e o painel de saúde por tenant a chama. O dashboard de plataforma (app/api/v1/admin/dashboard/kpis) AINDA lê ai_budgets.current_month_consumed_cents, um contador acumulado que nada zera, e por isso pode divergir — a divergência está declarada naquele arquivo e o alerta de lá nunca é critical. Query inline de sum(cost_cents) em outro lugar é uma segunda régua, e a segunda régua sempre diverge — vigiado por tests/unit/orcamento-uma-regua-de-gasto.test.ts. security invoker: recebe a organização por argumento e não valida membership, então definer aqui seria leitura cross-tenant.';
 
 revoke execute on function public.fn_gasto_de_ia_do_mes(uuid)
   from public, anon, authenticated;
@@ -13580,7 +13580,7 @@ notify pgrst, 'reload schema';
 -- ---- atribuição de anúncio: de qual campanha um contato do WhatsApp veio (migration 0164) ----
 --
 -- ⚠️ ENTRA ANTES DO BLOCO DA VARREDURA anon, pelo mesmo motivo das funções
--- acima: `tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts` proíbe `create
+-- acima: `tests/unit/sweep-anon-and-the-latest-block.test.ts` proíbe `create
 -- function` depois dele.
 -- ⚠️ A ORGANIZAÇÃO É PARÂMETRO OBRIGATÓRIO (issue #1248, migration 0344): o
 -- único limite era o `p_contact` que o CHAMADOR mandava, e a função é security
@@ -13770,7 +13770,7 @@ notify pgrst, 'reload schema';
 -- arquivo: `fn_conversation_assign` é recriada aqui e função criada depois da
 -- varredura nasce com EXECUTE para anon sem ninguém curar. Os revokes explícitos
 -- no fim deste bloco já fecham as duas origens, mas a ordem é a rede que pega o
--- próximo que esquecer. Vigiado por `tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts`.
+-- próximo que esquecer. Vigiado por `tests/unit/sweep-anon-and-the-latest-block.test.ts`.
 --
 -- Medido no HEAD 927dfa51: `lib/agent-engine/` NUNCA lê `assignee_kind` nem
 -- `assigned_to_user_id` (grep → rc=1), e `fn_conversation_assign` nunca tocou
@@ -14836,7 +14836,7 @@ alter table public.webhook_events_log
 --       em que alguém acrescentar "só uma policy de leitura".
 --
 -- ⚠️ `accent_hex` tem CHECK de REGEX, não de conjunto: ela NÃO entra na lista
--- `PARES` de `tests/invariants/vocabulario-banco-x-typescript.test.ts`, cujo
+-- `PARES` de `tests/invariants/vocabulary-database-x-typescript.test.ts`, cujo
 -- extrator só reconhece `= ANY (ARRAY[...])`. A doutrina "coluna nova com CHECK
 -- → uma linha ali" vale para CHECK de CONJUNTO.
 --
@@ -14911,7 +14911,7 @@ notify pgrst, 'reload schema';
 -- marca da instalação sumiria da fachada no dia do vencimento, sem ninguém tocar
 -- em nada, e "o logo sumiu" não apontaria para a causa.
 --
--- O que mantém a exceção contida, e o que `tests/invariants/marca-logo.test.ts`
+-- O que mantém a exceção contida, e o que `tests/invariants/branding-logo.test.ts`
 -- mede:
 --   * bucket EXCLUSIVO de logo — nada de conversa, export ou base de conhecimento
 --     mora aqui, então "público" não vaza histórico de cliente nenhum;
@@ -14921,7 +14921,7 @@ notify pgrst, 'reload schema';
 --   * caminho não-enumerável (`<prefixo>/<uuid v4>.<png|jpg>`);
 --   * `allowed_mime_types` é BACKSTOP, não a defesa — o Storage compara com o
 --     header que QUEM SOBE escolheu. Quem decide é o farejador de bytes em
---     `lib/branding/logo-arquivo.ts`.
+--     `lib/branding/logo-file.ts`.
 --
 -- Registrado em `docs/threat-model.md` ao lado da linha de `whatsapp-media`.
 --
@@ -14967,7 +14967,7 @@ alter table public.platform_branding
   );
 
 -- ⚠️ CHECK de REGEX, não de conjunto: fica FORA da lista `PARES` de
--- `tests/invariants/vocabulario-banco-x-typescript.test.ts`, cujo extrator só
+-- `tests/invariants/vocabulary-database-x-typescript.test.ts`, cujo extrator só
 -- reconhece `= ANY (ARRAY[...])` e estoura sobre regex. Mesma razão de
 -- `platform_branding_accent_hex`.
 
@@ -14980,7 +14980,7 @@ notify pgrst, 'reload schema';
 -- `supabase/migrations/20260814210000_0159_o_teto_que_vincula.sql` (o que o
 -- Supabase CLI aplica) e o FIM de `supabase/baseline.sql` (o que o kit self-host
 -- aplica, no `install.sh` e no `update.sh`).
--- `tests/unit/migracao-nao-arma-ninguem.test.ts` compara os dois textos: divergir
+-- `tests/unit/migracao-not-arms-nobody.test.ts` compara os dois textos: divergir
 -- significa que o self-hoster recebe um SQL diferente do que a migration afirma,
 -- e é justamente o par que ninguém confere lendo só um dos dois.
 
@@ -15095,12 +15095,12 @@ alter table public.ai_budgets
 --
 -- ⚠️ SÓ `ai_budgets_bloquear_precisa_de_teto` é CHECK cross-coluna / de domínio,
 -- e por isso fica FORA da lista `PARES` de
--- `tests/invariants/vocabulario-banco-x-typescript.test.ts` — mesma classificação
+-- `tests/invariants/vocabulary-database-x-typescript.test.ts` — mesma classificação
 -- que os CHECKs de regex da 0155/0157/0158.
 --
 -- `ai_budgets_enforcement_mode_check` É de vocabulário: um conjunto fechado com
 -- par em TypeScript (`ModoDeOrcamento`, em
--- `lib/agent-engine/edge/llm/orcamento.ts`), lido no caminho quente. Ele ESTÁ em
+-- `lib/agent-engine/edge/llm/budget.ts`), lido no caminho quente. Ele ESTÁ em
 -- `PARES`. Classificá-lo como domínio — o que este comentário e o MANIFEST
 -- fizeram — deixava a coluna fora do único gate que pega a classe: um valor novo
 -- entra num lado só, passa em typecheck/lint/unit, e aparece como 23514 em
@@ -15708,7 +15708,7 @@ create table if not exists public.calendar_appointments (
   -- O fuso em que a pessoa MARCOU. Guardado porque "quinta às 14h" é o que foi
   -- combinado; o instante UTC sozinho não sabe dizer isso depois de uma virada
   -- de horário de verão. Sem CHECK: a validação de fuso é do Intl, e o repo já
-  -- tem o lugar dela — `fusoValido` em lib/tempo/fusos.ts, aplicado no Zod.
+  -- tem o lugar dela — `fusoValido` em lib/time/time-zones.ts, aplicado no Zod.
   time_zone text not null default 'America/Sao_Paulo',
 
   status text not null default 'confirmed',
@@ -16761,7 +16761,7 @@ $pub$;
 --
 -- Este bloco dizia de si mesmo que era o ÚLTIMO do arquivo, e havia 24 apêndices
 -- depois dele. A cura deixou de alcançar tudo que veio no meio, e o gate
--- `tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts` só reprova quando um
+-- `tests/unit/sweep-anon-and-the-latest-block.test.ts` só reprova quando um
 -- desses blocos CRIA FUNÇÃO — o que levou 24 blocos para acontecer, com
 -- `fn_expurgar_nonces_de_oauth` (commit 75383e5a).
 --
@@ -16999,7 +16999,7 @@ update public.ai_knowledge_sources
  where source_type in ('policy', 'conversation', 'nuvemshop_catalog', 'catalog');
 
 comment on column public.ai_knowledge_sources.source_type is
-  'Vocabulário ABERTO (sem CHECK, precedente da 0127). A lista que a tela oferece vive em lib/ai/rag/tipos-de-fonte.ts: faq | documento | conversas | catalogo.';
+  'Vocabulário ABERTO (sem CHECK, precedente da 0127). A lista que a tela oferece vive em lib/ai/rag/source-types.ts: faq | documento | conversas | catalogo.';
 
 -- Nome vira identidade: batizar o que está sem nome e desempatar homônimos
 -- ANTES do índice único, senão o `update.sh` do clone morre aqui.
@@ -17521,7 +17521,7 @@ create trigger trg_platform_google_oauth_updated_at
 --
 -- GET /api/v1/conversations resolvia o nome do atendente via N chamadas ao
 -- GoTrue Admin API (uma por atendente único da página, medido em
--- lib/users/nome-do-atendente.ts: ~1,2s para 50 atendentes). Toda atribuição
+-- lib/users/attendant-name.ts: ~1,2s para 50 atendentes). Toda atribuição
 -- de conversa passa por fn_conversation_assign (claim/release/transfer e o
 -- roteamento automático) — grava o nome ali, uma vez, no mesmo UPDATE que
 -- grava o id, em vez de replicar a resolução em 4 call sites TS.
@@ -17662,10 +17662,10 @@ grant  execute on function public.fn_conversation_assign(uuid, uuid, uuid, text,
 --
 -- ## O que impede TS e SQL de divergirem
 --
--- `tests/invariants/comando-da-conversa-espelha-o-ts.test.ts` — produto cartesiano
+-- `tests/invariants/command-of-the-conversation-espelha-the-ts.test.ts` — produto cartesiano
 -- do espaço de entrada inteiro (o domínio de `status` é lido de `pg_constraint`,
 -- não digitado), comparado caso a caso com `comandoDaConversa()` de
--- `lib/inbox/comando-da-conversa.ts`. Status novo no CHECK que o corpus não cubra
+-- `lib/inbox/command-of-the-conversation.ts`. Status novo no CHECK que o corpus não cubra
 -- REPROVA, em vez de sair da conta em silêncio.
 --
 -- ## Duas funções, e a separação tem motivo
@@ -17703,7 +17703,7 @@ as $fn_comando$
 $fn_comando$;
 
 comment on function public.fn_comando_da_conversa(text, uuid, timestamptz, boolean, boolean, timestamptz)
-  is 'Quem manda na conversa. Espelho SQL de comandoDaConversa() (lib/inbox/comando-da-conversa.ts); as duas são casadas por tests/invariants/comando-da-conversa-espelha-o-ts.test.ts.';
+  is 'Quem manda na conversa. Espelho SQL de comandoDaConversa() (lib/inbox/command-of-the-conversation.ts); as duas são casadas por tests/invariants/comando-da-conversa-espelha-o-ts.test.ts.';
 
 create or replace function public.comando_da_conversa(c public.conversations)
 returns text
@@ -17811,7 +17811,7 @@ create index if not exists catalog_products_org_ativos_idx
 -- O cliente escreve "ifone 15 pro 256", e o catálogo diz "iPhone 15 Pro 256GB".
 -- Medido em 20 mil títulos: `ilike '%ifone 15%'` devolve ZERO linhas, e a
 -- similaridade da frase inteira não separa 128GB de 256GB — que é exatamente
--- onde o preço erra. A busca é por TOKEN (ver `lib/catalogo/busca.ts`), e o
+-- onde o preço erra. A busca é por TOKEN (ver `lib/catalog/search.ts`), e o
 -- trigrama serve a parte difusa dela.
 create index if not exists catalog_products_nome_trgm
   on public.catalog_products using gin (nome public.gin_trgm_ops);
@@ -18552,7 +18552,7 @@ comment on column public.crm_tasks.lead_id is
 -- contato devolveria SUCESSO, a contagem por tabela fecharia, o SLA de D+15
 -- seria marcado como cumprido, e o nome de quem exerceu o direito de
 -- apagamento continuaria legível. Nada erra e nada loga — é o modo de falha que
--- `tests/invariants/lgpd-cascata-alcanca-quem-guarda-pessoa.test.ts` existe
+-- `tests/invariants/lgpd-cascata-reaches-who-guard-person.test.ts` existe
 -- para pegar, e foi ELE que pegou esta tabela.
 --
 -- TRIGGER e não um passo dentro de `fn_lgpd_cascade_redact_contact`, pelo mesmo
@@ -18707,7 +18707,7 @@ as $$
           'lead_title', i.lead_title,
           'contact_id', i.contact_id,
           -- Os TRÊS campos crus, não um rótulo pronto: como esta pessoa se chama
-          -- na tela é decisão de `lib/contacts/rotulo-do-contato.ts`, e a cadeia
+          -- na tela é decisão de `lib/contacts/contact-label.ts`, e a cadeia
           -- já divergiu em seis arquivos uma vez.
           'contact_display_name', i.contact_display_name,
           'contact_name', i.contact_name,
@@ -20046,7 +20046,7 @@ begin
   -- `channel_session_id` é exatamente COMO a duplicata de WhatsApp nasce (dois
   -- cadastros, dois números, o mesmo número de atendimento), então recusar aqui
   -- fecharia o caminho dominante do recurso — medido: o caso ordinário do
-  -- `tests/e2e/juntar-contatos-duplicados.spec.ts` virava 409.
+  -- `tests/e2e/merge-contacts-duplicates.spec.ts` virava 409.
   -- Quem trata a colisão é o passo 5: `uniq_conversations_1to1_per_contact_session`
   -- levanta unique_violation, o repontamento cai para linha a linha, a conversa
   -- que não coube FICA na lápide e sai contada em `nao_repontado` — que a rota
@@ -21778,7 +21778,7 @@ grant execute on function public.fn_google_counts_for_conflicts(uuid,uuid,text) 
 --
 -- A lista desta guarda anda JUNTA com a do `create or replace` (aqui e na 0261):
 -- coluna nova na view entra nas duas, senão a passada seguinte derruba uma view
--- que já estava certa — e `scripts/test-update-com-dados.sh` fica vermelho nesse
+-- que já estava certa — e `scripts/test-update-with-data.sh` fica vermelho nesse
 -- caso, pelo OID.
 do $$
 begin
@@ -23031,7 +23031,7 @@ comment on column public.calendar_appointments.guest_email is
 -- grant não é servida pelo PostgREST de jeito nenhum — só o `service_role`, que
 -- vive no servidor. É mais restritivo que uma policy de tenant, não menos:
 -- não há regra para errar. Medido por
--- `tests/invariants/credencial-de-anuncios-e-server-side.test.ts`.
+-- `tests/invariants/credential-of-ads-and-server-side.test.ts`.
 create table if not exists public.ad_insights_connections (
   id uuid primary key default gen_random_uuid(),
   organization_id uuid not null references public.organizations(id) on delete cascade,
@@ -23443,7 +23443,7 @@ begin
  -- automática não sai dela. Vale para o worker de rodízio e para o handoff da IA,
  -- que entram por esta função; a atribuição MANUAL não passa aqui de propósito.
  -- Módulo `setores` desligado ⇒ a fila não manda (mesma leitura de
- -- lib/instalacao/modulos.ts: só `ligado` liga). Quem liga, usa e desliga não
+ -- lib/installation/modules.ts: só `ligado` liga). Quem liga, usa e desliga não
  -- fica com a fila velha gravada restringindo o rodízio sem tela que a mostre.
  if c.sector_id is not null
   and exists(select 1 from public.platform_config pc where pc.chave='MODULO_SETORES' and pc.valor='ligado')
@@ -24431,7 +24431,7 @@ alter table public.voice_calls enable row level security;
 -- Policy ALL que confere só a organização deixa QUALQUER membro escrever —
 -- inclusive `viewer`. Todo mundo da organização LÊ o histórico de ligações;
 -- quem ESCREVE é quem pode atender (`agent` para cima), o mesmo papel que as
--- rotas de voz exigem. Vigiado por `tests/invariants/rbac-config-ia-canais.test.ts`.
+-- rotas de voz exigem. Vigiado por `tests/invariants/rbac-config-ai-channels.test.ts`.
 drop policy if exists tenant_isolation_voice_calls_all on public.voice_calls;
 drop policy if exists voice_calls_select on public.voice_calls;
 drop policy if exists voice_calls_write on public.voice_calls;
@@ -25018,7 +25018,7 @@ notify pgrst, 'reload schema';
 --
 -- A lista mora no BANCO porque é o banco que escreve o status: quem emitir um
 -- tipo novo sem consumidor cai em
--- `tests/unit/evento-de-fato-nao-fica-pendente.test.ts`, que lê a lista daqui e
+-- `tests/unit/event-of-fact-not-stays-pending.test.ts`, que lê a lista daqui e
 -- a cobra exaustiva em relação ao que o código emite.
 create or replace function public.fn_event_log_e_registro(p_event_type text)
 returns boolean
@@ -25439,7 +25439,7 @@ notify pgrst, 'reload schema';
 -- 'pre_go_live' em `ai_gate_mode` em toda chamada — abrir o canal ao público
 -- limpava o `ai_gate` e deixava o marcador de teste para trás. Ficava inerte
 -- enquanto o canal estava aberto e virava armadilha na volta: o script CLI
--- (`scripts/ativar-gate-elegibilidade-ia.ts`, allowlist POR ORIGEM) escrevia só
+-- (`scripts/enable-gate-eligibility-ai.ts`, allowlist POR ORIGEM) escrevia só
 -- `{ai_gate}`, e o canal reaparecia em pré-go-live com a lista de testadores
 -- velha — enquanto o preflight do mesmo script prometia `autorizado` e o motor
 -- executava `fora_da_lista_de_teste`. Aqui `ai_gate_mode` recebe o modo REAL
@@ -25768,8 +25768,8 @@ notify pgrst, 'reload schema';
 --
 -- O que o CRM usa de um evento do Google é ocupado/livre (`starts_at`, `ends_at`,
 -- `transparency`, `status`); o título não tem consumidor nenhum na tela, vigiado
--- por `tests/unit/ocupacao-do-google-nao-expoe-titulo.test.ts` (leituras pela
--- tabela ou pela view) e por `tests/e2e/agenda-ocupacao-do-google-na-grade.spec.ts`.
+-- por `tests/unit/busy-time-of-google-not-exposes-title.test.ts` (leituras pela
+-- tabela ou pela view) e por `tests/e2e/calendar-busy-time-of-google-in-grade.spec.ts`.
 --
 -- Então o SELECT de `authenticated` sai da TABELA e volta COLUNA A COLUNA, sem
 -- `title`. Revogar coluna sem revogar a tabela não faz nada: o privilégio de TABELA
@@ -25797,7 +25797,7 @@ notify pgrst, 'reload schema';
 -- RLS de `calendar_connections` esconde essa conta de um colega que não é gestor;
 -- esta tabela e a view a entregam a todo membro. `external_event_id` também segue
 -- concedido, e `ical_uid` — que não é id do Google: é o UID RFC 5545 gerado pelo
--- sistema de quem criou o evento (`lib/agenda/google/evento.ts`) — é resíduo do
+-- sistema de quem criou o evento (`lib/calendar/google/event.ts`) — é resíduo do
 -- mesmo período do `title` (só o cron anterior à v1.17.0 o gravava) e, ao
 -- contrário dele, a ressincronização NÃO o limpa: o `on conflict` de
 -- `fn_google_calendar` não o põe no `set` (medido no invariante). Fica aberto, por
@@ -25873,7 +25873,7 @@ grant select (
 
 -- A MESMA guarda do bloco da reconciliação do Google (migration 0225), e
 -- repetida de propósito: este bloco é medido
--- SOZINHO por `tests/invariants/titulo-do-evento-pessoal-fora-do-alcance.test.ts`,
+-- SOZINHO por `tests/invariants/title-of-event-personal-outside-of-scope.test.ts`,
 -- sobre o estado da v1.26.0 (view com `e.*`), então a forma antiga tem de ser
 -- curada aqui também, sem depender do que veio antes no arquivo.
 do $$
@@ -26022,8 +26022,8 @@ as $$ select p_status not in ('cancelled', 'no_show') $$;
 
 comment on function public.fn_situacao_conta_como_atendimento(text) is
   'A agenda conta este status como atendimento? Espelho SQL de LIBERAM_O_HORARIO '
-  '(lib/agenda/ocupados.ts): o que libera o horário não faz cliente. Vigiado por '
-  'tests/invariants/cliente-nasce-do-agendamento.test.ts, que compara com '
+  '(lib/calendar/busy.ts): o que libera o horário não faz cliente. Vigiado por '
+  'tests/invariants/customer-appointment-is-created.test.ts, que compara com '
   'SITUACOES_QUE_OCUPAM para todo status do vocabulário.';
 
 revoke execute on function public.fn_situacao_conta_como_atendimento(text) from public, anon, authenticated;
@@ -26189,7 +26189,7 @@ revoke execute on function public.fn_recalcular_cliente_do_contato(uuid, uuid, b
 --     que a tela chama de "Somente leitura" — da PRÓPRIA organização gravava
 --     `first_service_at = '2019-01-01'` e devolvia `UPDATE 1`. Isso é "Cliente
 --     desde 2019" forjado; é o lead daquele contato passando a nascer no funil
---     de clientes (`lib/leads/nascimento-do-lead.ts` lê exatamente essa
+--     de clientes (`lib/leads/lead-creation.ts` lê exatamente essa
 --     coluna); e é `contact.tag_added` silenciado para sempre naquele contato,
 --     porque `client_recognized_at` nunca volta a null. O limite multi-tenant
 --     não caía — nada disso alcança outra organização —, mas dentro do tenant o
@@ -26381,7 +26381,7 @@ create trigger trg_agendamento_apagado_recalcula_cliente
 -- ────────────────────────────────────────────────────────────────────────────
 -- 6 · ligar e desligar — e classificar o histórico ao ligar
 -- ────────────────────────────────────────────────────────────────────────────
--- Chamada por app/actions/settings/definirClientePelaAgenda.ts com o client da
+-- Chamada por app/actions/settings/setCustomerFromAppointment.ts com o client da
 -- SESSÃO: `auth.uid()` é o que permite conferir papel aqui dentro. Nunca pelo
 -- admin client, e nunca com `.from('organizations').update` — a única policy de
 -- escrita da tabela é de platform admin, e o UPDATE de um admin de tenant casa
@@ -26406,7 +26406,7 @@ create trigger trg_agendamento_apagado_recalcula_cliente
 -- posta ou tirada à mão, não se mexe em nenhum dos três casos.
 --
 -- ⚠️ RELIGAR TIRA ETIQUETA, e a tela diz isso ANTES de confirmar
--- (components/agenda/ClientePelaAgenda.tsx) — `perderam_etiqueta` existe por isso.
+-- (components/calendar/CustomerFromAppointment.tsx) — `perderam_etiqueta` existe por isso.
 create or replace function public.fn_definir_cliente_pela_agenda(p_org uuid, p_ligado boolean)
 returns jsonb
 language plpgsql
@@ -26486,7 +26486,7 @@ begin
   -- O QUARTO NÚMERO EXISTE PARA A TELA NÃO MENTIR. Medido: numa organização
   -- cujo único contato TEM horário marcado, todos cancelados, o corpo era
   -- `{ganharam: 0, perderam: 0, clientes: 0}` — e a última frase de
-  -- `components/agenda/ClientePelaAgenda.tsx` dizia "Nenhum contato tinha
+  -- `components/calendar/CustomerFromAppointment.tsx` dizia "Nenhum contato tinha
   -- horário marcado ainda". Numa clínica com cancelamentos, que é o nicho que
   -- esta migration cita, essa é a primeira frase depois de ligar. Zero
   -- etiquetas novas tem QUATRO causas, e esta é a única que os outros três
@@ -26591,7 +26591,7 @@ begin
   -- `channel_session_id` é exatamente COMO a duplicata de WhatsApp nasce (dois
   -- cadastros, dois números, o mesmo número de atendimento), então recusar aqui
   -- fecharia o caminho dominante do recurso — medido: o caso ordinário do
-  -- `tests/e2e/juntar-contatos-duplicados.spec.ts` virava 409.
+  -- `tests/e2e/merge-contacts-duplicates.spec.ts` virava 409.
   -- Quem trata a colisão é o passo 5: `uniq_conversations_1to1_per_contact_session`
   -- levanta unique_violation, o repontamento cai para linha a linha, a conversa
   -- que não coube FICA na lápide e sai contada em `nao_repontado` — que a rota
@@ -27436,7 +27436,7 @@ grant  execute on function public.fn_tags_normalizar(text[], text, text, boolean
 -- The write function is definer and volatile: `authenticated` calls it through the user's session
 -- (POST app/api/v1/tags/vocabulario/route.ts, with cookie-based createClient), and
 -- therefore it is declared in AUTHENTICATED_PERMITIDO in the gate
--- tests/invariants/hardening-definer-varredura.test.ts — the exception names the call
+-- tests/invariants/hardening-definer-sweep.test.ts — the exception names the call
 -- site, it does not open the door.
 revoke execute on function public.fn_vocabulario_de_tags_operar(uuid, text, text, text, text) from public, anon;
 grant  execute on function public.fn_vocabulario_de_tags_operar(uuid, text, text, text, text) to authenticated, service_role;
@@ -27565,7 +27565,7 @@ revoke all on public.calendar_locations from anon;
 -- ---- transfer between pipelines is not a commercial loss (migration 0266) ----
 --
 -- Goes BEFORE the anon scan block, which is deliberately last in the file
--- (`tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts`). Appendix to 0266: the
+-- (`tests/unit/sweep-anon-and-the-latest-block.test.ts`). Appendix to 0266: the
 -- canonical `moved_to_another_pipeline` in the loss-reason trigger and the
 -- transfer excluded from the loss count in both metrics.
 
@@ -28004,8 +28004,8 @@ comment on column public.organizations.country is
   'O país DA ORGANIZAÇÃO (ISO-3166 alpha-2, maiúsculas; null = Brasil), de onde saem o rótulo e a '
   'validação do documento do contato, a lei citada no PDF de acesso ao titular, o calendário de dias '
   'úteis do prazo desse direito e os padrões de dado pessoal que o anonimizador redige antes de a '
-  'conversa ir para o modelo. Resolvido por lib/legal/perfil-do-pais.ts — nenhuma rota lê esta coluna '
-  'inline, pela mesma razão escrita em lib/catalogo/moeda-da-org.ts: duas leituras divergem no dia em '
+  'conversa ir para o modelo. Resolvido por lib/legal/country-profile.ts — nenhuma rota lê esta coluna '
+  'inline, pela mesma razão escrita em lib/catalog/org-currency.ts: duas leituras divergem no dia em '
   'que uma ganhar fallback e a outra não, e aqui a divergência prometeria a lei de um país com o prazo '
   'de outro. Sem default e sem backfill: null é o perfil brasileiro, o comportamento de antes da 0277. '
   'País só é oferecido no seletor quando a citação da lei dele já foi revisada por quem pode revisar.';
@@ -28727,7 +28727,7 @@ grant execute on function public.fn_extensions_installation_counts(uuid) to serv
 -- ---- support read-only mode locks: enumeration becomes a function (migration 0274) ----
 --
 -- Only the DEFINITION lives here, before the anon scan (new functions do not go
--- after it — tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts). The CALL is
+-- after it — tests/unit/sweep-anon-and-the-latest-block.test.ts). The CALL is
 -- the last block in the file, after every table: this makes a fresh installation
 -- reach the same set of locks as an update.
 --
@@ -28909,7 +28909,7 @@ grant execute on function public.fn_mark_conversation_message(uuid,text,text,tim
 --     release routes (app/api/v1/conversations/[id]/{claim,release,transfer}/route.ts) go through it,
 --     all using the SESSION client — which is why they continue
 --     working after this revoke (the invariant's positive control).
---   · the "Zona de perigo" reset (lib/settings/apagar-dados-operacionais.ts)
+--   · the "Zona de perigo" reset (lib/settings/delete-operational-data.ts)
 --     deletes `conversations`; all three tables disappear through CASCADE, which runs as the
 --     table owner, not as whoever deleted.
 -- Reproduced with: rg -n "agent_cases|agent_case_events|conversation_assignment_events" app lib hooks components workers scripts
@@ -28942,7 +28942,7 @@ drop policy if exists cae_insert on public.conversation_assignment_events;
 --      grep -nEi 'create (or replace )?function ("public"\.|public\.)?"?emit_event"?' supabase/baseline.sql | tail -1
 --    Copying the wrong one reintroduces revoked behavior — what 0224 did
 --    with `fn_service_event_origin` (see the header of
---    tests/unit/apendice-do-baseline-nao-diverge-da-cadeia.test.ts). The ONLY
+--    tests/unit/apendice-of-baseline-not-diverge-of-chain.test.ts). The ONLY
 --    change from the current body is the reserved type list.
 --
 --    Reservation ALONE closes nothing: it only blocks callers with `auth.uid()`, and
@@ -29150,7 +29150,7 @@ notify pgrst, 'reload schema';
 
 
 -- ---- Google Ads: gclid capture landing page (migration 0306) ----
--- `lib/plataformas-de-anuncio/registry.ts` (0213) already explained why `google_ads`
+-- `lib/ad-platforms/registry.ts` (0213) already explained why `google_ads`
 -- has no conversion transport: without a gclid extractor there is nothing to report.
 -- What was missing was the LANDING PAGE that captures the click and carries it into the
 -- WhatsApp conversation (Google Ads, unlike Meta, has no native
@@ -29605,7 +29605,7 @@ begin
   -- (`lib/ai/handoff/orchestrator.ts:339`) AND with `ref_kind='conversation'`
   -- (`lib/agent-engine/agent/inbound-turn.ts:4100`); `case_stale` is ALWAYS created
   -- with `ref_kind='agent_case'` (the cron route above, and the policy in
-  -- `lib/ai/inbox-destino.ts:38`). A predicate with only the first two branches
+  -- `lib/ai/inbox-destination.ts:38`). A predicate with only the first two branches
   -- matches ZERO stale-case notices — and matching zero rows is not an error: it is success
   -- with the text intact.
   --
@@ -29675,7 +29675,7 @@ notify pgrst, 'reload schema';
 -- All three obvious alternatives break LIVE consumers, and all three were
 -- measured before the table was written:
 --
---   · `conversation_notes` → `lerContinuidadeHumana` (lib/escalacao/
+--   · `conversation_notes` → `lerContinuidadeHumana` (lib/escalation/
 --     continuidade.ts) reads this table and `montarResumo` puts the text, literally,
 --     in the prompt for the agent who talks to the CUSTOMER. The operator's question
 --     would become an instruction to the AI — and the customer would read the consequence.
@@ -29757,7 +29757,7 @@ create table if not exists public.agent_case_chat_messages (
   -- POST IDEMPOTENCY, in the database and NOT in `idempotency_keys`: the helper
   -- `comIdempotencia` stores `response_body` (lib/api/idempotency.ts), which would be
   -- a copy of the answer about the person in a table OUTSIDE the LGPD cascade and
-  -- WITHOUT any purge (`grep -rn "idempotency_keys" app/api/v1/cron lib/retencao
+  -- WITHOUT any purge (`grep -rn "idempotency_keys" app/api/v1/cron lib/retention
   -- lib/lgpd` → empty). This unique handles double-clicks AND the race that the
   -- helper itself declares it does not cover.
   constraint agent_case_chat_messages_turno_unico
@@ -29882,7 +29882,7 @@ grant  execute on function public.fn_expurgar_conversa_do_caso_vencida(int,int) 
 -- only addition is the `agent_case_chat_messages` step. Postgres replaces the
 -- ENTIRE body in `create or replace` — deriving from the wrong version erases
 -- another delivery's step without a single error. The guard watching this is
--- `tests/invariants/cascata-lgpd-nao-encolhe.test.ts`.
+-- `tests/invariants/lgpd-cascade-does-not-shrink.test.ts`.
 CREATE OR REPLACE FUNCTION "public"."fn_lgpd_cascade_redact_contact"("p_organization_id" "uuid", "p_contact_id" "uuid", "p_request_id" "uuid") RETURNS "jsonb"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -30146,7 +30146,7 @@ begin
   -- (`lib/ai/handoff/orchestrator.ts:339`) AND with `ref_kind='conversation'`
   -- (`lib/agent-engine/agent/inbound-turn.ts:4100`); `case_stale` is ALWAYS created
   -- with `ref_kind='agent_case'` (the cron route above, and the policy in
-  -- `lib/ai/inbox-destino.ts:38`). A predicate with only the first two branches
+  -- `lib/ai/inbox-destination.ts:38`). A predicate with only the first two branches
   -- matches ZERO stale-case notices — and matching zero rows is not an error: it is success
   -- with the text intact.
   --
@@ -30274,7 +30274,7 @@ notify pgrst, 'reload schema';
 -- ─── WHY THE COLUMNS ARE NAMED `title`/`body`/`notes`/`content` ────────
 --
 -- Deliberately, not as a matter of taste — the same choice as 0281.
--- `tests/invariants/lgpd-cascata-alcanca-quem-guarda-pessoa.test.ts` only sees
+-- `tests/invariants/lgpd-cascata-reaches-who-guard-person.test.ts` only sees
 -- a table satisfying BOTH conditions: FK to `contacts` AND a column whose NAME
 -- matches the PII pattern (`…|notes|note|body|content|title|subject…`). A table
 -- with `resumo`/`motivo_texto`/`cliente_quer` — the previous design —
@@ -30347,7 +30347,7 @@ create table if not exists public.passagens_de_atendimento (
                      'legado_juridico','legado_etapa','legado_confianca','legado_teto',
                      'mcp_externo','runtime_nativo')),
   -- WHY it left automatic mode. This becomes a PHRASE on screen — the code is never
-  -- shown to a person (`lib/escalacao/passagem.ts` → `FRASE_DO_MOTIVO`).
+  -- shown to a person (`lib/escalation/handoff.ts` → `FRASE_DO_MOTIVO`).
   motivo_codigo    text not null check (motivo_codigo in (
                      'requested_human','suspected_optout','orcamento_de_ia','low_sentiment',
                      'low_confidence','critical_stage','legal_mention','refund_mention',
@@ -30364,13 +30364,13 @@ create table if not exists public.passagens_de_atendimento (
   title            text,
   -- `not null` because this is what the screen displays: a card without a body claims there
   -- is no context, when actually the assembly received nothing. The floor
-  -- lives in `lib/escalacao/briefing-da-passagem.ts` (`PISO_DO_BRIEFING`).
+  -- lives in `lib/escalation/handoff-briefing.ts` (`PISO_DO_BRIEFING`).
   body             text not null,
   notes            text,
   content          text,
 
   -- Structured, for the card's numbered list. It is NOT "loose free text": it is
-  -- validated by `tentativasDaPassagemSchema` (Zod, `lib/escalacao/passagem.ts`)
+  -- validated by `tentativasDaPassagemSchema` (Zod, `lib/escalation/handoff.ts`)
   -- BEFORE insert and read by a typed parser, never a raw path — the CHECK here
   -- guarantees only the outer shape, because that is what a CHECK can guarantee.
   tentativas       jsonb not null default '[]'::jsonb
@@ -30418,7 +30418,7 @@ alter table public.passagens_de_atendimento add column if not exists reconhecido
 -- name used here is the same one Postgres gives the inline CHECK in `create table`
 -- above, so the second application replaces rather than duplicates. Two
 -- constraints defining the same vocabulary make
--- `tests/invariants/vocabulario-banco-x-typescript.test.ts` REFUSE to measure —
+-- `tests/invariants/vocabulary-database-x-typescript.test.ts` REFUSE to measure —
 -- and it is right to refuse: choosing one would give a false verdict on all
 -- pairs.
 alter table public.passagens_de_atendimento
@@ -30574,7 +30574,7 @@ grant  execute on function public.fn_expurgar_passagens_vencidas(int,int) to ser
 -- rows with the same predicate. Postgres replaces the ENTIRE body in `create or
 -- replace`; deriving from the wrong version erases another delivery's step without a
 -- single error. The guard watching this is
--- `tests/invariants/cascata-lgpd-nao-encolhe.test.ts`.
+-- `tests/invariants/lgpd-cascade-does-not-shrink.test.ts`.
 CREATE OR REPLACE FUNCTION "public"."fn_lgpd_cascade_redact_contact"("p_organization_id" "uuid", "p_contact_id" "uuid", "p_request_id" "uuid") RETURNS "jsonb"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -30851,7 +30851,7 @@ begin
   -- (`lib/ai/handoff/orchestrator.ts:339`) AND with `ref_kind='conversation'`
   -- (`lib/agent-engine/agent/inbound-turn.ts:4100`); `case_stale` is ALWAYS created
   -- with `ref_kind='agent_case'` (the cron route above, and the policy in
-  -- `lib/ai/inbox-destino.ts:38`). A predicate with only the first two branches
+  -- `lib/ai/inbox-destination.ts:38`). A predicate with only the first two branches
   -- matches ZERO stale-case notices — and matching zero rows is not an error: it is success
   -- with the text intact.
   --
@@ -30988,7 +30988,7 @@ notify pgrst, 'reload schema';
 -- notified of anything.
 --
 -- This migration is the SCHEMA and RPCs for that notification. The screen enabling it is the next
--- wave; the engine sending it (`lib/escalacao/aviso-ao-suporte.ts`) lands in the
+-- wave; the engine sending it (`lib/escalation/notice-on-support.ts`) lands in the
 -- SAME commit as this file.
 --
 -- ─── DIRC DOCTRINE, answered ────────────────────────────────────────────
@@ -31153,7 +31153,7 @@ create table if not exists public.entregas_de_aviso_de_caso (
   channel_session_id  uuid references public.channel_sessions(id) on delete set null,
   status              text not null default 'pendente',
   tentativas          smallint not null default 0,
-  -- CLOSED vocabulary (lib/escalacao/vocabulario-do-aviso.ts), never the
+  -- CLOSED vocabulary (lib/escalation/notice-vocabulary.ts), never the
   -- provider's message: this is what the screen reads and the Central translates.
   erro_codigo         text,
   -- Raw transport text, truncated. The ONLY column in this table capable of
@@ -31502,7 +31502,7 @@ grant  execute on function public.fn_expurgar_avisos_de_caso_vencidos(int,int) t
 -- `agent_inbox_items` step. Postgres replaces the ENTIRE body in `create or replace`;
 -- deriving from the wrong version erases another delivery's step without a single
 -- error. The guard watching this is
--- `tests/invariants/cascata-lgpd-nao-encolhe.test.ts`.
+-- `tests/invariants/lgpd-cascade-does-not-shrink.test.ts`.
 CREATE OR REPLACE FUNCTION "public"."fn_lgpd_cascade_redact_contact"("p_organization_id" "uuid", "p_contact_id" "uuid", "p_request_id" "uuid") RETURNS "jsonb"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -31779,7 +31779,7 @@ begin
   -- (`lib/ai/handoff/orchestrator.ts:339`) AND with `ref_kind='conversation'`
   -- (`lib/agent-engine/agent/inbound-turn.ts:4100`); `case_stale` is ALWAYS created
   -- with `ref_kind='agent_case'` (the cron route above, and the policy in
-  -- `lib/ai/inbox-destino.ts:38`). A predicate with only the first two branches
+  -- `lib/ai/inbox-destination.ts:38`). A predicate with only the first two branches
   -- matches ZERO stale-case notices — and matching zero rows is not an error: it is success
   -- with the text intact.
   --
@@ -31890,7 +31890,7 @@ begin
   -- gate would be GREEN without this step. It is included because it is right, not because the
   -- gate requires it, and this is written here so the next session does not remove it
   -- thinking it ornamental. The guard watching it is
-  -- `tests/invariants/cascata-lgpd-nao-encolhe.test.ts`.
+  -- `tests/invariants/lgpd-cascade-does-not-shrink.test.ts`.
   --
   -- The link is through the CONVERSATION, like `agent_cases`: this table points to
   -- the case, and the case has no FK to `contacts`.
@@ -31950,7 +31950,7 @@ notify pgrst, 'reload schema';
 -- DERIVADO, byte a byte, de
 -- supabase/migrations/20260918130000_0293_a_passagem_se_reconhece_sozinha.sql
 -- (copiado por script, nunca redigitado — ver
--- tests/unit/apendice-do-baseline-nao-diverge-da-cadeia.test.ts).
+-- tests/unit/apendice-of-baseline-not-diverge-of-chain.test.ts).
 --
 -- ⚠️ ENTRA ANTES DO BLOCO DA VARREDURA anon, que é de propósito o último a
 -- criar função: este bloco CRIA duas, e a varredura proíbe `create function`
@@ -32511,7 +32511,7 @@ grant  execute on function public.fn_atrito_metrics(uuid, timestamptz, timestamp
 --
 -- O QUE MUDA
 --
--- 1. Permissões viram conjunto fechado, o mesmo de `lib/extensions/capacidades.ts`: lista não
+-- 1. Permissões viram conjunto fechado, o mesmo de `lib/extensions/capabilities.ts`: lista não
 --    vazia, sem repetição, sem valor desconhecido. A mesma regra dos dois lados.
 -- 2. As cinco chaves de loja passam a ser aceitas NO CATÁLOGO. No manifesto continuam
 --    recusadas: o pacote descreve o que faz, o catálogo revisado descreve de quem é.
@@ -32843,7 +32843,7 @@ notify pgrst, 'reload schema';
 --
 -- Singleton de escopo de INSTALAÇÃO, no mesmo desenho de `platform_meta_app`
 -- (0257) e `platform_google_oauth` (0201): um servidor SMTP atende os e-mails de
--- todas as empresas desta VPS. A Resend NÃO sai — `lib/email/roteador.ts` usa
+-- todas as empresas desta VPS. A Resend NÃO sai — `lib/email/router.ts` usa
 -- SMTP quando há SMTP e Resend quando não há, e as sete `SMTP_*` do `.env`
 -- seguem valendo como piso de rollback.
 --
@@ -33373,7 +33373,7 @@ begin
   -- (`lib/ai/handoff/orchestrator.ts:339`) E com `ref_kind='conversation'`
   -- (`lib/agent-engine/agent/inbound-turn.ts:4100`); `case_stale` nasce SEMPRE
   -- com `ref_kind='agent_case'` (a rota do cron acima, e a política em
-  -- `lib/ai/inbox-destino.ts:38`). Um predicado com só os dois primeiros braços
+  -- `lib/ai/inbox-destination.ts:38`). Um predicado com só os dois primeiros braços
   -- casa ZERO avisos de caso parado — e casar zero linha não é erro: é sucesso
   -- com o texto intacto.
   --
@@ -33484,7 +33484,7 @@ begin
   -- gate ficaria VERDE sem este passo. Ele entra porque é certo, não porque o
   -- gate cobra, e isto está escrito aqui para a próxima sessão não o remover
   -- achando que é ornamento. Quem o vigia é a catraca
-  -- `tests/invariants/cascata-lgpd-nao-encolhe.test.ts`.
+  -- `tests/invariants/lgpd-cascade-does-not-shrink.test.ts`.
   --
   -- O vínculo é pela CONVERSA, como o de `agent_cases`: esta tabela aponta para
   -- o caso, e o caso não tem FK para `contacts`.
@@ -34151,7 +34151,7 @@ create trigger trg_financial_entries_imutavel
 -- responderia a qualquer usuário logado qual é o número da próxima comanda de
 -- QUALQUER organização — que é exatamente o volume de vendas do vizinho, o
 -- vazamento que o comentário abaixo diz querer evitar. A varredura
--- `tests/invariants/definer-membership-varredura.test.ts` mede isso.
+-- `tests/invariants/definer-membership-sweep.test.ts` mede isso.
 create or replace function public.fn_proximo_numero_de_comanda(p_org uuid)
 returns bigint language plpgsql stable set search_path = public as $fn$
 -- ⚠️ `plpgsql` e NÃO `language sql`, por D7 da ADR-0002: `public.sales` é do
@@ -34845,7 +34845,7 @@ comment on column public.calendar_event_types.default_price_cents is
 -- tabela. `create or replace` da função inteira: ela percorre uma lista escrita
 -- à mão, e não há como acrescentar um passo sem reemiti-la.
 --
--- Vigiado por `tests/invariants/lgpd-cascata-alcanca-quem-guarda-pessoa.test.ts`,
+-- Vigiado por `tests/invariants/lgpd-cascata-reaches-who-guard-person.test.ts`,
 -- que deriva o escopo do CATÁLOGO (FK para contacts + coluna de PII) e lê o
 -- corpo REAL da função instalada — não uma lista de tabelas escrita ao lado.
 
@@ -35145,7 +35145,7 @@ begin
   -- (`lib/ai/handoff/orchestrator.ts:339`) E com `ref_kind='conversation'`
   -- (`lib/agent-engine/agent/inbound-turn.ts:4100`); `case_stale` nasce SEMPRE
   -- com `ref_kind='agent_case'` (a rota do cron acima, e a política em
-  -- `lib/ai/inbox-destino.ts:38`). Um predicado com só os dois primeiros braços
+  -- `lib/ai/inbox-destination.ts:38`). Um predicado com só os dois primeiros braços
   -- casa ZERO avisos de caso parado — e casar zero linha não é erro: é sucesso
   -- com o texto intacto.
   --
@@ -35256,7 +35256,7 @@ begin
   -- gate ficaria VERDE sem este passo. Ele entra porque é certo, não porque o
   -- gate cobra, e isto está escrito aqui para a próxima sessão não o remover
   -- achando que é ornamento. Quem o vigia é a catraca
-  -- `tests/invariants/cascata-lgpd-nao-encolhe.test.ts`.
+  -- `tests/invariants/lgpd-cascade-does-not-shrink.test.ts`.
   --
   -- O vínculo é pela CONVERSA, como o de `agent_cases`: esta tabela aponta para
   -- o caso, e o caso não tem FK para `contacts`.
@@ -36115,7 +36115,7 @@ begin
   -- (`lib/ai/handoff/orchestrator.ts:339`) E com `ref_kind='conversation'`
   -- (`lib/agent-engine/agent/inbound-turn.ts:4100`); `case_stale` nasce SEMPRE
   -- com `ref_kind='agent_case'` (a rota do cron acima, e a política em
-  -- `lib/ai/inbox-destino.ts:38`). Um predicado com só os dois primeiros braços
+  -- `lib/ai/inbox-destination.ts:38`). Um predicado com só os dois primeiros braços
   -- casa ZERO avisos de caso parado — e casar zero linha não é erro: é sucesso
   -- com o texto intacto.
   --
@@ -36226,7 +36226,7 @@ begin
   -- gate ficaria VERDE sem este passo. Ele entra porque é certo, não porque o
   -- gate cobra, e isto está escrito aqui para a próxima sessão não o remover
   -- achando que é ornamento. Quem o vigia é a catraca
-  -- `tests/invariants/cascata-lgpd-nao-encolhe.test.ts`.
+  -- `tests/invariants/lgpd-cascade-does-not-shrink.test.ts`.
   --
   -- O vínculo é pela CONVERSA, como o de `agent_cases`: esta tabela aponta para
   -- o caso, e o caso não tem FK para `contacts`.
@@ -36500,7 +36500,7 @@ create table if not exists public.campaigns (
   description text,
 
   -- Os nove estados da Spec 12 §7.1. As transições válidas vivem em
-  -- `lib/campanhas/maquina-de-estados.ts` — CHECK aqui guarda o VOCABULÁRIO, não a
+  -- `lib/campaigns/state-machine.ts` — CHECK aqui guarda o VOCABULÁRIO, não a
   -- ordem: uma matriz de transição em SQL exigiria trigger, e trigger que decide
   -- fluxo é lógica de produto fora do lugar onde ela é testável.
   status text not null default 'draft',
@@ -36958,7 +36958,7 @@ create table if not exists public.campaign_suppressions (
 comment on table public.campaign_suppressions is
   'Lista de exclusão da OPERAÇÃO: não mandar campanha para este endereço. Diferente do opt-out, que é do titular e vive em contacts.is_blocked — aqui não se mexe no cadastro nem no que o agente responde a quem escreve. Guarda hash, nunca o telefone.';
 comment on column public.campaign_suppressions.recipient_address_hash is
-  'SHA-256 do telefone normalizado (E.164). O mesmo cálculo mora em lib/campanhas/exclusoes.ts — mudar um lado sem o outro faz a lista parar de casar, em silêncio.';
+  'SHA-256 do telefone normalizado (E.164). O mesmo cálculo mora em lib/campaigns/deletions.ts — mudar um lado sem o outro faz a lista parar de casar, em silêncio.';
 
 create index if not exists idx_campaign_suppressions_org
   on public.campaign_suppressions (organization_id, created_at desc);
@@ -37191,7 +37191,7 @@ grant all on public.campaign_channel_sessions to service_role;
 -- ═══ `agent_id` — quem atende quem responde ═══
 --
 -- A dívida estava DECLARADA no repo desde antes desta entrega, em
--- `lib/ai/elegibilidade/campanha.ts`: "encaminhar por campanha exige levar o
+-- `lib/ai/eligibility/campaign.ts`: "encaminhar por campanha exige levar o
 -- agent_id (…) e o resolve-turn-agent respeitá-lo — não feito nesta entrega".
 -- O schema de lá já aceitava `agent_id` e o ignorava.
 --
@@ -38749,7 +38749,7 @@ notify pgrst, 'reload schema';
 -- demais (o índice é parcial em `is_merged_into is null`, então o conflito
 -- possível é só com um terceiro contato vivo, e nesse caso o vencedor não
 -- herda). O corpo é o mesmo da migration 0407 — os dois artefatos têm de
--- divergir juntos (tests/unit/apendice-do-baseline-nao-diverge-da-cadeia.test.ts).
+-- divergir juntos (tests/unit/apendice-of-baseline-not-diverge-of-chain.test.ts).
 CREATE OR REPLACE FUNCTION public.fn_mesclar_contatos(p_organization_id uuid, p_contato_principal uuid, p_contatos_secundarios uuid[])
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -38823,7 +38823,7 @@ begin
   -- `channel_session_id` é exatamente COMO a duplicata de WhatsApp nasce (dois
   -- cadastros, dois números, o mesmo número de atendimento), então recusar aqui
   -- fecharia o caminho dominante do recurso — medido: o caso ordinário do
-  -- `tests/e2e/juntar-contatos-duplicados.spec.ts` virava 409.
+  -- `tests/e2e/merge-contacts-duplicates.spec.ts` virava 409.
   -- Quem trata a colisão é o passo 5: `uniq_conversations_1to1_per_contact_session`
   -- levanta unique_violation, o repontamento cai para linha a linha, a conversa
   -- que não coube FICA na lápide e sai contada em `nao_repontado` — que a rota
@@ -39077,7 +39077,7 @@ notify pgrst, 'reload schema';
 -- Apêndice idempotente: o `update.sh` do clone re-executa este bloco inteiro a
 -- cada atualização. Quem aplica o prazo é ESTA função, chamada em lotes pelo
 -- cron `app/api/v1/cron/data-retention` — a declaração em
--- `lib/retencao/politica.ts` sem ela é decorativa, e o teste de guarda diz
+-- `lib/retention/policy.ts` sem ela é decorativa, e o teste de guarda diz
 -- isso. Padrão 365 / piso 90, decisão do dono (24/09/2026, PR #1577).
 -- O relógio é `coalesce(attempted_at, created_at)`: nunca contatado conta da
 -- criação, contatado conta da última tentativa. `queued`/`sending` nunca
@@ -39307,7 +39307,7 @@ comment on column public.messages.sent_on_behalf_of_user_id is
 -- já cobre a linha de `crm_leads`. SEM CHECK e SEM trigger de propósito: a
 -- obrigatoriedade é opt-in por funil (`settings.won_reason_required`) e o
 -- vocabulário é `settings.won_reasons`, ambos decididos no servidor
--- (`lib/leads/campos-exigidos.ts`) — uma CHECK aqui tornaria o motivo exigido
+-- (`lib/leads/fields-exigidos.ts`) — uma CHECK aqui tornaria o motivo exigido
 -- para todo install, inclusive os que nunca cadastraram lista nenhuma. A CHECK
 -- da PERDA (`crm_leads_lost_reason_required`) é de outra issue (#917) e não
 -- muda. Idempotente porque o `update.sh` do clone re-executa este bloco a cada
@@ -39316,7 +39316,7 @@ alter table public.crm_leads
   add column if not exists won_reason text;
 
 comment on column public.crm_leads.won_reason is
-  'Motivo do ganho (issue #1536, migration 0420): por que este negócio foi fechado como ganho. null quando ninguém informou. Texto livre por padrão; settings.won_reasons do funil transforma em lista e settings.won_reason_required liga a obrigatoriedade — as duas decididas no servidor (lib/leads/campos-exigidos.ts), nunca por CHECK: o ganho não tinha exigência nenhuma antes e não pode ganhar uma para o install inteiro.';
+  'Motivo do ganho (issue #1536, migration 0420): por que este negócio foi fechado como ganho. null quando ninguém informou. Texto livre por padrão; settings.won_reasons do funil transforma em lista e settings.won_reason_required liga a obrigatoriedade — as duas decididas no servidor (lib/leads/fields-exigidos.ts), nunca por CHECK: o ganho não tinha exigência nenhuma antes e não pode ganhar uma para o install inteiro.';
 
 -- ---- publicar agente com o provedor personalizado (migration 0418, #1642) ----
 -- Para `custom`, o modelo é conferido na lista que o PRÓPRIO endpoint devolveu
@@ -39619,7 +39619,7 @@ create trigger trg_apagar_rascunhos_ao_anonimizar
 create table if not exists public.jev_observacoes (
   id uuid primary key default gen_random_uuid(),
   organization_id uuid not null references public.organizations(id) on delete cascade,
-  -- `TAREFAS_DO_JEV` (lib/ai/decisao/tarefas.ts). Vocabulário ABERTO, sem CHECK:
+  -- `TAREFAS_DO_JEV` (lib/ai/decision/tasks.ts). Vocabulário ABERTO, sem CHECK:
   -- cada tarefa nova seria uma migration só para caber aqui.
   tarefa text not null,
   -- O estado da tarefa quando o Jev respondeu. Desligada não pergunta nada.
@@ -39647,7 +39647,7 @@ create table if not exists public.jev_observacoes (
 );
 
 comment on table public.jev_observacoes is
-  'O Jev ao lado do mecanismo de hoje, tarefa a tarefa: o rótulo de cada um e se concordaram. Sem texto de cliente. Escrita só pelo servidor (lib/ai/decisao); lida pelo cartão do Jev (GET /api/v1/ai/jev). Expurgada por fn_expurgar_observacoes_do_jev (cron data-retention).';
+  'O Jev ao lado do mecanismo de hoje, tarefa a tarefa: o rótulo de cada um e se concordaram. Sem texto de cliente. Escrita só pelo servidor (lib/ai/decision); lida pelo cartão do Jev (GET /api/v1/ai/jev). Expurgada por fn_expurgar_observacoes_do_jev (cron data-retention).';
 
 -- A leitura do cartão: uma organização, uma tarefa, os últimos 30 dias.
 create index if not exists jev_observacoes_org_tarefa_criada_idx
@@ -40689,7 +40689,7 @@ create policy "propostas: leitura por organizacao" on storage.objects
 -- DE ONDE veio, sem exigir que toda `crm_tasks` tenha origem — vocabulário
 -- ABERTO (sem CHECK), mesmo padrão de `crm_lead_activities.type` (CLAUDE.md
 -- doutrina de Migrations, exceção DIRC): o emissor usa a constante
--- compartilhada de `lib/tarefas/vocabulario-de-origem.ts`, nunca string solta.
+-- compartilhada de `lib/tasks/source-vocabulary.ts`, nunca string solta.
 alter table public.crm_tasks
   add column if not exists source_kind text;
 comment on column public.crm_tasks.source_kind is
@@ -40964,7 +40964,7 @@ notify pgrst, 'reload schema';
 
 -- ---- E1: followup automatico ao enviar (migration 0470) ----
 -- Onda E1 da spec de Propostas (2026-09-24): N2 (a proposta ENVIADA agenda um
--- retorno automático via lib/followup/retorno-crm.ts). `retorno_id` guarda QUAL
+-- retorno automático via lib/followup/return-crm.ts). `retorno_id` guarda QUAL
 -- retorno foi agendado, para cancelá-lo se o cliente decidir (aceita/recusada)
 -- antes da data marcada. `on delete set null`: se a linha do cron sumir, a
 -- proposta continua íntegra (o retorno já disparou ou foi cancelado por fora).
@@ -41538,7 +41538,7 @@ begin
   -- (`lib/ai/handoff/orchestrator.ts:339`) E com `ref_kind='conversation'`
   -- (`lib/agent-engine/agent/inbound-turn.ts:4100`); `case_stale` nasce SEMPRE
   -- com `ref_kind='agent_case'` (a rota do cron acima, e a política em
-  -- `lib/ai/inbox-destino.ts:38`). Um predicado com só os dois primeiros braços
+  -- `lib/ai/inbox-destination.ts:38`). Um predicado com só os dois primeiros braços
   -- casa ZERO avisos de caso parado — e casar zero linha não é erro: é sucesso
   -- com o texto intacto.
   --
@@ -41649,7 +41649,7 @@ begin
   -- gate ficaria VERDE sem este passo. Ele entra porque é certo, não porque o
   -- gate cobra, e isto está escrito aqui para a próxima sessão não o remover
   -- achando que é ornamento. Quem o vigia é a catraca
-  -- `tests/invariants/cascata-lgpd-nao-encolhe.test.ts`.
+  -- `tests/invariants/lgpd-cascade-does-not-shrink.test.ts`.
   --
   -- O vínculo é pela CONVERSA, como o de `agent_cases`: esta tabela aponta para
   -- o caso, e o caso não tem FK para `contacts`.
@@ -42156,7 +42156,7 @@ create trigger trg_redigir_b2b_ao_anonimizar
 
 -- ---- grupos de WhatsApp na inbox (migration 0482) ----
 -- Grupos de WhatsApp na inbox: histórico e resposta manual, IA nunca responde.
--- Spec: docs/superpowers/specs/2026-09-23-grupos-na-inbox-design.md
+-- Spec: docs/superpowers/specs/2026-09-23-groups-in-inbox-design.md
 
 -- 1. O contato que representa um grupo. Todo contato existente vira 'person' pelo default.
 alter table public.contacts add column if not exists kind text not null default 'person';
@@ -42203,7 +42203,7 @@ create table if not exists public.channel_session_groups (
 alter table public.channel_session_groups enable row level security;
 
 -- Só o service role ESCREVE (decidido na revisão final): o único escritor
--- legítimo é a API (`lib/grupos/servico.ts`), que confirma o filtro do WhatsApp
+-- legítimo é a API (`lib/groups/service.ts`), que confirma o filtro do WhatsApp
 -- antes de gravar e audita. Uma policy de escrita para gerente deixava o
 -- PostgREST ligar grupo sem filtro e sem auditoria, ou apontar
 -- `conversation_id` para uma conversa 1:1 (e a mensagem do grupo emitiria
@@ -42694,7 +42694,7 @@ grant execute on function public.fn_lgpd_cascade_redact_contact(uuid,uuid,uuid) 
 -- ambígua). Funções `language sql` não registram dependência, então o drop não
 -- arrasta `comando_da_conversa(c)`, que é recriada logo abaixo passando
 -- `c.is_group`. Espelho TS: `comandoDaConversa()` em
--- lib/inbox/comando-da-conversa.ts, casados por
+-- lib/inbox/command-of-the-conversation.ts, casados por
 -- tests/invariants/comando-da-conversa-espelha-o-ts.test.ts.
 drop function if exists public.fn_comando_da_conversa(text, uuid, timestamptz, boolean, boolean, timestamptz);
 create or replace function public.fn_comando_da_conversa(
@@ -42725,7 +42725,7 @@ as $fn_comando$
 $fn_comando$;
 
 comment on function public.fn_comando_da_conversa(text, uuid, timestamptz, boolean, boolean, timestamptz, boolean)
-  is 'Quem manda na conversa. Espelho SQL de comandoDaConversa() (lib/inbox/comando-da-conversa.ts); as duas são casadas por tests/invariants/comando-da-conversa-espelha-o-ts.test.ts. Grupo sem dono é aguardando (migration 0482).';
+  is 'Quem manda na conversa. Espelho SQL de comandoDaConversa() (lib/inbox/command-of-the-conversation.ts); as duas são casadas por tests/invariants/comando-da-conversa-espelha-o-ts.test.ts. Grupo sem dono é aguardando (migration 0482).';
 
 -- `comando_da_conversa` segue a forma da 0404 (issue #1571, upstream):
 -- SECURITY DEFINER para a contagem das abas não reavaliar a RLS de `contacts`
@@ -43367,7 +43367,7 @@ grant execute on function public.fn_lgpd_cascade_redact_contact(uuid,uuid,uuid) 
 -- Idempotente: `if not exists`, `create or replace`, `drop trigger if exists`.
 -- 0485 — A anonimização de LGPD alcança as SEÇÕES DE MÓDULO declaradas (D8 da ADR-0002, #1114)
 --
--- Lei: `docs/adr/0002-tabelas-de-modulo-num-banco-so.md`, D8:
+-- Lei: `docs/adr/0002-tables-of-module-in-a-database-only.md`, D8:
 --   "Anonimização e retenção alcançam as tabelas do módulo por SQL dinâmico protegido por
 --    `to_regclass`: onde o módulo não está instalado, pulam sem erro. Uma cascata que citasse
 --    a tabela pelo nome abortaria a anonimização inteira em toda instalação sem o módulo —
@@ -43414,7 +43414,7 @@ grant execute on function public.fn_lgpd_cascade_redact_contact(uuid,uuid,uuid) 
 --
 -- Reaplicável (tripla da casa): `if not exists`, `create or replace`, `drop trigger if exists`.
 -- O apêndice do `baseline.sql` entra ANTES do bloco da `VARREDURA anon` (0116), que proíbe
--- `create function` depois dela — ver `tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts`.
+-- `create function` depois dela — ver `tests/unit/sweep-anon-and-the-latest-block.test.ts`.
 
 create table if not exists public.modulo_secoes_lgpd (
   modulo text not null check (modulo ~ '^[a-z][a-z0-9_]{1,40}$'),
@@ -43513,14 +43513,14 @@ create trigger trg_lgpd_secoes_de_modulo
 --
 -- CÓPIA LITERAL do bloco da migration 0619 que cria
 -- `public.fn_financeiro_provisionar()` — e é cópia por geração, não por mão:
--- `tests/unit/apendice-do-baseline-nao-diverge-da-cadeia.test.ts` compara o
+-- `tests/unit/apendice-of-baseline-not-diverge-of-chain.test.ts` compara o
 -- corpo das funções escritas à mão no apêndice com a última definição da cadeia,
 -- e divergência ali é o defeito que o arquivo existe para pegar (a 0224
 -- sobrescreveu um conserto e nenhum gate viu).
 --
 -- A POSIÇÃO É SEMÂNTICA, e o motivo está no próprio arquivo: a marca da
 -- VARREDURA anon (migration 0116) é o ÚLTIMO bloco do baseline, e
--- `tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts` cobra isso no texto.
+-- `tests/unit/sweep-anon-and-the-latest-block.test.ts` cobra isso no texto.
 -- Nenhuma função pode ser criada DEPOIS dela, porque o `alter default
 -- privileges … to anon` do dump continua valendo e a função nasceria com
 -- `anon` no ACL sem nada depois para tirar.
@@ -44033,7 +44033,7 @@ begin
   -- `colunas_rotulo`, que grava o rótulo também sobre nulo e inventaria um
   -- motivo numa comanda nunca cancelada); `updated_at` recebe now(). Valor,
   -- status, datas e o vínculo com o contato ficam. Medido em
-  -- `tests/invariants/comanda-anonimizada-pela-secao.test.ts`.
+  -- `tests/invariants/service-order-anonymized-through-section.test.ts`.
   -- `do update`, e não `do nothing`: a declaração é desta função, e reaplicar o
   -- kit sobre um banco com a linha antiga a faz convergir.
   insert into public.modulo_secoes_lgpd
@@ -44066,7 +44066,7 @@ comment on function public.fn_financeiro_declarar_secoes_lgpd() is
 -- `financial_entries.sale_id → sales.id` com `on delete set null` (a 0351 a tinha;
 -- a main a traz como `financial_entries_sale_id_fkey`). Ela saiu do corpo da
 -- provisionadora porque o molde da onda 10 não deixa corpo de módulo alterar
--- tabela do núcleo — `tests/invariants/provisionadora-de-modulo.test.ts` acusava
+-- tabela do núcleo — `tests/invariants/module-provisionadora.test.ts` acusava
 -- `corpo não escreve fora do módulo: financial_entries`. Continua nascendo no
 -- provisionamento: a provisionadora CHAMA esta rotina.
 --
@@ -44132,7 +44132,7 @@ $topo$;
 -- A guarda é `to_regclass('public.sales')`, e não "módulo instalado": em banco NOVO
 -- a comanda não existe, a linha não nasce, e os testes que medem
 -- `modulos_instalados` VAZIA no banco novo continuam medindo o que dizem medir
--- (`tests/invariants/modulo-instalado.test.ts`). O `on conflict` deixa re-rodar a
+-- (`tests/invariants/installed-module.test.ts`). O `on conflict` deixa re-rodar a
 -- migration sem duplicar e sem religar um módulo que o dono suspendeu depois.
 insert into public.modulos_instalados (modulo, estado, instalado_por, reaplicado_em)
   select 'financeiro', 'ativo', null, now()
@@ -44589,7 +44589,7 @@ begin
     values (p_org, 'org_reativada', 'warn',
             'A conta foi reativada — há conversas para revisar',
             -- Só o fato: o que fazer é a orientação do aviso na tela
-            -- (lib/ai/inbox-destino.ts, org_reativada), que sabe das abas.
+            -- (lib/ai/inbox-destination.ts, org_reativada), que sabe das abas.
             case when v_conversas = 1
               then '1 conversa recebeu mensagem enquanto a conta estava suspensa.'
               else format('%s conversas receberam mensagem enquanto a conta estava suspensa.', v_conversas)
@@ -45513,7 +45513,7 @@ where body = '[mensagem anonimizada]'
 --    precedente é o `agent_inbox_routing_unique` do `routing_unassigned`. Com o
 --    status fora do índice, o "Reabrir" nunca encontra um segundo aberto, e o
 --    pedido novo sobre o mesmo aviso o REABRE em vez de abrir outro (o gravador,
---    lib/ai/decisao/pedidos.ts, faz o insert e trata o 23505). A busca antes da
+--    lib/ai/decision/requests.ts, faz o insert e trata o 23505). A busca antes da
 --    escrita, que havia antes, deixava dois drenos simultâneos abrirem dois.
 --    Antes do índice, os repetidos saem (fica o aberto, e o mais novo): só o
 --    banco de quem rodou este PR antes do conserto os tem, mas o `update.sh`
@@ -45543,7 +45543,7 @@ create unique index if not exists agent_inbox_jev_pedido_unico
 --    assuma E peça ao cliente o PARAR, e fechá-lo no primeiro passo sumiria
 --    com o lembrete de um pedido de descadastro antes do passo que o atende.
 --    No contato: bloqueado (`is_blocked` passa a true — o único escritor é o
---    STOP do próprio cliente, na entrada da mensagem, lib/channels/pos-entrada.ts;
+--    STOP do próprio cliente, na entrada da mensagem, lib/channels/post-entry.ts;
 --    ninguém da equipe bloqueia à mão), fecha o de parar de receber de todas
 --    as conversas dele.
 --    Gatilhos próprios, e não o de atribuição da 0228: aquele só dispara em
@@ -45599,12 +45599,12 @@ notify pgrst, 'reload schema';
 -- `inbound_debounce_ms` (janela de rajada, migration 0498 / PR #1997). A camada
 -- da app devolve 409 mas é a única cerca; esta é a segunda, defense-in-depth,
 -- aberta para a service key. O invariante
--- `tests/unit/trigger-imutavel-cobre-todas-as-colunas-de-conteudo.test.ts`
+-- `tests/unit/trigger-immutable-covers-all-the-columns-of-content.test.ts`
 -- compara a ÚLTIMA definição que vale contra o conjunto de conteúdo.
 create or replace function fn_ai_agent_version_content_immutable() returns trigger
 -- search_path fixo na PRÓPRIA definição: um create or replace sem a cláusula
 -- apaga o alter function ... set search_path da 0521 (invariante
--- tests/invariants/avisos-do-security-advisor.test.ts).
+-- tests/invariants/security-advisor-notices.test.ts).
 language plpgsql set search_path = '' as $fn$
 begin
   if old.status <> 'draft' and (
@@ -45695,7 +45695,7 @@ grant execute on function public.fn_service_status(uuid,uuid,text,bigint) to ser
 -- `ai_routers.config` semeava `'classifier_model', 'claude-haiku-4-5'`: id fixo
 -- do Anthropic num produto multi-provedor. Numa organização configurada na
 -- OpenRouter, ele vencia o padrão da organização (precedência 3 de
--- `decidirBinding`, `lib/ai/pontos/resolver.ts`) e ia para o endpoint errado —
+-- `decidirBinding`, `lib/ai/points/resolver.ts`) e ia para o endpoint errado —
 -- medido em 2026-10-02: 400 `claude-haiku-4-5 is not a valid model ID`, três
 -- vezes, e TODO turno caía no fallback do roteador. Na OpenRouter o modelo é
 -- `anthropic/claude-haiku-4.5`, com PONTO (catálogo público, 464 ids).
@@ -45821,7 +45821,7 @@ end $fn$;
 -- service_role) e o grant a PUBLIC que o Postgres dá a qualquer função ao
 -- criá-la. Revogar só de `public, anon` deixaria esta função — que ESCREVE —
 -- executável por qualquer usuário logado de QUALQUER organização.
--- `tests/invariants/hardening-definer-varredura.test.ts` cobra as duas origens.
+-- `tests/invariants/hardening-definer-sweep.test.ts` cobra as duas origens.
 revoke all on function public.fn_lead_anotar_campos(uuid, uuid, jsonb) from public, anon, authenticated;
 grant execute on function public.fn_lead_anotar_campos(uuid, uuid, jsonb) to service_role;
 
@@ -46554,7 +46554,7 @@ grant execute on function public.fn_authorize_ai_form_capture(uuid, uuid, uuid, 
 -- Issue #2063 (PR #2089). Espelho da migration 0648: o kit self-host aplica SÓ
 -- o baseline, e sem esta porta a opção da tela não tem como ser ligada.
 -- Corpo idêntico ao da cadeia de propósito — é o que
--- `tests/unit/apendice-do-baseline-nao-diverge-da-cadeia.test.ts` mede.
+-- `tests/unit/apendice-of-baseline-not-diverge-of-chain.test.ts` mede.
 create or replace function public.fn_definir_google_meet_acesso_aberto(p_org uuid,p_ligado boolean)
 returns jsonb language plpgsql security definer set search_path=public as $$
 declare v_atual boolean; v_linhas int;
@@ -47298,7 +47298,7 @@ grant  execute on function public.emit_event(text, text, uuid, jsonb, jsonb, uui
 -- sessão (`authenticated`), e a RLS de `llm_calls`, `messages` e `event_log`
 -- continua sendo quem isola a organização. `p_org` filtra de novo como defesa em
 -- profundidade — e, por ser invoker, um `p_org` alheio devolve zero, não o gasto
--- de outra empresa (vigiado por tests/invariants/uso-de-ia-agregado-no-banco.test.ts,
+-- de outra empresa (vigiado por tests/invariants/usage-of-ai-agregado-in-database.test.ts,
 -- que roda no job `invariants` do CI).
 --
 -- Não substitui `fn_gasto_de_ia_do_mes`: aquela é a régua do MÊS que o teto de
@@ -47568,8 +47568,8 @@ as $$
   --
   -- A comparação normaliza os DOIS lados com `lower(btrim(...))`: etiqueta é texto que o
   -- operador digita (`Fornecedor ` e `fornecedor` são a mesma), e é a MESMA normalização de
-  -- `contatoCarregaEtiqueta()` em `lib/metrics/mediana-e-recorte-por-etiqueta.ts` — o par
-  -- TS×SQL é comparado lado a lado em `tests/invariants/mediana-e-recorte-por-etiqueta.test.ts`.
+  -- `contatoCarregaEtiqueta()` em `lib/metrics/median-and-slice-by-tag.ts` — o par
+  -- TS×SQL é comparado lado a lado em `tests/invariants/median-and-slice-by-tag.test.ts`.
   contatos_excluidos as (
     select ct.id
     from public.contacts ct
@@ -47678,7 +47678,7 @@ as $$
       avg(extract(epoch from (fr.first_human_out - fr.first_in))) as avg_first_response_seconds,
       -- (0754) MEDIANA da 1ª resposta: o valor do MEIO da amostra ordenada (com
       -- tamanho par, `percentile_cont(0.5)` interpola os dois do meio — o mesmo de
-      -- `mediana()` em `lib/metrics/mediana-e-recorte-por-etiqueta.ts`). Grupo sem
+      -- `mediana()` em `lib/metrics/median-and-slice-by-tag.ts`). Grupo sem
       -- par válido não existe no agregado e o campo sai `null` (não medida), NUNCA 0.
       percentile_cont(0.5) within group (
         order by extract(epoch from (fr.first_human_out - fr.first_in))
@@ -48002,7 +48002,7 @@ alter table public.organizations
 
 -- ── B. a chave e o limite ────────────────────────────────────────────────────
 -- A régua SQL de "a cobrança está ligada": só `ligado` liga, como em
--- lib/instalacao/modulos.ts (linha ausente ou outro valor = desligada).
+-- lib/installation/modules.ts (linha ausente ou outro valor = desligada).
 create or replace function public.fn_cobranca_ligada()
 returns boolean
 language sql
@@ -48022,7 +48022,7 @@ grant execute on function public.fn_cobranca_ligada() to service_role;
 -- O limite do plano para um recurso. NULL = sem limite: chave desligada, org sem
 -- assinatura (isenta) ou plano sem teto. O recurso é conferido ANTES da chave,
 -- para um literal errado estourar em qualquer instalação. Vale o plano_id, nunca
--- o agendado (D-3). Os literais são RECURSOS_DO_PLANO (lib/cobranca/vocabulario.ts).
+-- o agendado (D-3). Os literais são RECURSOS_DO_PLANO (lib/billing/vocabulary.ts).
 create or replace function public.fn_limite_do_plano(p_org uuid, p_recurso text)
 returns integer
 language plpgsql
@@ -48113,7 +48113,7 @@ create trigger trg_membro_provisorio_so_pelo_servidor
 -- revoked_at que volta a nulo, provisório que vira definitivo, troca de org de um
 -- ativo. A trava consultiva faz duas entradas simultâneas não verem o mesmo
 -- "cabe mais um". PT402; a MENSAGEM `limite_do_plano:assentos:<teto>` é o
--- contrato com lib/cobranca/limites.ts; DETAIL {recurso, limite, em_uso}.
+-- contrato com lib/billing/limits.ts; DETAIL {recurso, limite, em_uso}.
 create or replace function public.fn_trava_assentos_do_plano()
 returns trigger
 language plpgsql
@@ -48538,7 +48538,7 @@ begin
               else 'A conta foi reativada — há agendamentos e follow-ups para revisar'
             end,
             -- Só o fato: o que fazer é a orientação do aviso na tela
-            -- (lib/ai/inbox-destino.ts, org_reativada), que sabe das abas.
+            -- (lib/ai/inbox-destination.ts, org_reativada), que sabe das abas.
             -- 0583: concat_ws pula o nulo; só conversas = o texto da 0501, byte a byte.
             concat_ws(' ',
               case when v_conversas = 1
@@ -48857,7 +48857,7 @@ grant execute on function public.fn_push_inscricoes_que_veem_a_conversa(uuid, uu
 -- instalação, porque a linha nunca existe. Então o corte segue o da ADR-0002 D3 ("o corte é por
 -- instalação"). A consequência disso é resolvida na TELA, e não aqui: o painel só aparece onde há
 -- dado da própria empresa — painel sem nenhuma ficha não é desenhado
--- (`components/modulos/FichasDoModulo.tsx`, com o caso que o prova em `FichasDoModulo.test.tsx`).
+-- (`components/modules/ModuleRecords.tsx`, com o caso que o prova em `FichasDoModulo.test.tsx`).
 
 -- ── O alvo da referência precisa de chave composta ──────────────────────────────────────────────
 --
@@ -49273,7 +49273,7 @@ begin
   -- `channel_session_id` é exatamente COMO a duplicata de WhatsApp nasce (dois
   -- cadastros, dois números, o mesmo número de atendimento), então recusar aqui
   -- fecharia o caminho dominante do recurso — medido: o caso ordinário do
-  -- `tests/e2e/juntar-contatos-duplicados.spec.ts` virava 409.
+  -- `tests/e2e/merge-contacts-duplicates.spec.ts` virava 409.
   -- Quem trata a colisão é o passo 5: `uniq_conversations_1to1_per_contact_session`
   -- levanta unique_violation, o repontamento cai para linha a linha, a conversa
   -- que não coube FICA na lápide e sai contada em `nao_repontado` — que a rota
@@ -49771,7 +49771,7 @@ create trigger trg_cobranca_trava_exclusao_com_assinatura_viva
 -- antes de sumir. Suspensão por COBRANÇA é recusada (`PT409`
 -- `organizacao_com_cobranca_pendente`): excluir a empresa deixaria a assinatura
 -- cobrando no provedor. Tipo nulo vale como administrativa (regra de
--- `lib/organizacao/operante.ts`). A rota confere o tipo antes de tocar em
+-- `lib/organization/operante.ts`). A rota confere o tipo antes de tocar em
 -- nada; aqui é conferido de novo porque `fn_suspender_organizacao` pode trocar
 -- o tipo entre a leitura da rota e esta transação.
 --
@@ -49791,7 +49791,7 @@ create trigger trg_cobranca_trava_exclusao_com_assinatura_viva
 -- tentativa morre (resposta perdida, processo reiniciado), a memória some: a
 -- lápide guarda os identificadores SEM SEGREDO (`inventario_externo`) e os
 -- membros, e a rota retoma a limpeza a partir dela quando há lápide sem
--- `organization.deletion_completed` (`lib/tenants/exclusao.ts`). Os logins
+-- `organization.deletion_completed` (`lib/tenants/deletion.ts`). Os logins
 -- removíveis são recalculados na hora por `fn_logins_sem_vinculo` — a mesma
 -- régua desta função, porque alguém pode ter ganho vínculo no intervalo.
 --
@@ -50560,7 +50560,7 @@ grant execute on function public.fn_lgpd_cascade_redact_contact(uuid,uuid,uuid) 
 -- os dois têm de sair com a mesma trava. A trava passa a cobrir a coluna nova
 -- porque a lista dela é escrita à mão: sem esta linha, uma versão publicada
 -- ficaria editável neste campo para a service key, e
--- `tests/unit/trigger-imutavel-cobre-todas-as-colunas-de-conteudo.test.ts`
+-- `tests/unit/trigger-immutable-covers-all-the-columns-of-content.test.ts`
 -- reprovaria.
 
 alter table public.ai_agent_versions
@@ -50572,7 +50572,7 @@ comment on column public.ai_agent_versions.handoff_legal_enabled is
 create or replace function fn_ai_agent_version_content_immutable() returns trigger
 -- search_path fixo na PRÓPRIA definição: um create or replace sem a cláusula
 -- apaga o alter function ... set search_path da 0521 (invariante
--- tests/invariants/avisos-do-security-advisor.test.ts).
+-- tests/invariants/security-advisor-notices.test.ts).
 language plpgsql set search_path = '' as $fn$
 begin
   if old.status <> 'draft' and (
@@ -50635,7 +50635,7 @@ notify pgrst, 'reload schema';
 -- e-commerce em TODA organização criada, e nenhuma delas nasce com
 -- `agent_stage_hint`. O passo "funil" do wizard troca esse quadro por um do ramo
 -- do negócio — a 0156 —, mas o mesmo passo tem "Pular por enquanto", e o
--- `pularQuadro` (`app/actions/onboarding/montarQuadro.ts`) só grava
+-- `pularQuadro` (`app/actions/onboarding/buildBoard.ts`) só grava
 -- `funil.skipped` no estado do onboarding: a decisão fica registrada e o funil
 -- fica mudo. Quem pula termina a instalação com `coberturaDoFunil()` em
 -- `mudo: true`, e o alarme só existe na página do agente — que quem pulou o
@@ -50645,7 +50645,7 @@ notify pgrst, 'reload schema';
 -- ═══ POR QUE O PULO, E NÃO O NASCIMENTO ═══
 --
 -- Semear já ligado (a opção 2 da issue) resolveria o caso trocando o contrato
--- da 0156: `tests/invariants/quadro-do-onboarding.test.ts` mede que o funil
+-- da 0156: `tests/invariants/onboarding-board.test.ts` mede que o funil
 -- nasce em `8|0` e é o PASSO que ensina — a própria pré-condição daquela
 -- entrega. Ligado no nascimento, quem completa o wizard e quem pula começam
 -- iguais e o passo deixa de ser o que muda o estado do mundo. Aqui o gatilho
@@ -51079,7 +51079,7 @@ grant execute on function public.fn_definir_carteira_do_cliente(uuid, uuid, uuid
 --   * é tudo ou nada: o recibo diz "passou" ou "não passou", nunca "algumas".
 --
 -- "Aberta" é a mesma lista da 9039 e de `STATUS_ENCERRADOS`
--- (`lib/inbox/comando-da-conversa.ts`): o complemento de closed/archived/resolved.
+-- (`lib/inbox/command-of-the-conversation.ts`): o complemento de closed/archived/resolved.
 
 create or replace function public.fn_passar_conversas_do_contato(
   p_org uuid,
@@ -51424,7 +51424,7 @@ $$;
 -- o passo 6c da cascata fazia quando a comanda ainda era função do núcleo:
 -- `cancel_reason = case when cancel_reason is null then null else '[redigido]' end`.
 -- Trocar o lugar do passo (da cascata para a seção declarada) não pode mudar a
--- saída de LGPD — é a régua escrita em `tests/invariants/comanda-anonimizada-pela-secao.test.ts`.
+-- saída de LGPD — é a régua escrita em `tests/invariants/service-order-anonymized-through-section.test.ts`.
 --
 -- Preservar o nulo NÃO apaga o efeito: a coluna preenchida continua recebendo o
 -- rótulo do contato anonimizado, e `colunas` (que vira nulo) também não muda.
@@ -51454,9 +51454,9 @@ $$;
 -- real com rótulo inventado a corrigir. A migration não backfilla nada: o que não
 -- existe não se conserta, e apagar dado real aqui seria adivinhar.
 --
--- Evidência: `tests/invariants/rotulo-da-secao-nao-inventa-o-nulo.test.ts` (efeito
+-- Evidência: `tests/invariants/label-of-section-not-invents-the-null.test.ts` (efeito
 -- no banco: nula continua nula, preenchida vira o rótulo) e
--- `tests/unit/rotulo-da-secao-de-lgpd-preserva-o-nulo.test.ts` (a última definição
+-- `tests/unit/label-of-section-of-lgpd-preserves-the-null.test.ts` (a última definição
 -- da cadeia e do baseline montam o `set` preservando o nulo; a 0619 segue intacta).
 
 create or replace function public.fn_lgpd_redigir_secoes_de_modulo()
@@ -51639,7 +51639,7 @@ notify pgrst, 'reload schema';
 -- 0644 — as cópias de skill editadas antes do #1960 voltam a apontar o
 -- catálogo (issue #1974). Bloco IDÊNTICO, linha a linha, ao da migration
 -- `20261011210004_0644_copias_antigas_de_skill_reconstroem_o_vinculo_com_o_catalogo.sql`
--- (`tests/unit/copias-antigas-de-skill-reconstruem-o-vinculo.test.ts` prende os
+-- (`tests/unit/copias-old-of-skill-reconstruem-the-link.test.ts` prende os
 -- dois à mesma letra). Não cria função, então entra aqui em cima da VARREDURA
 -- anon por ordem de apêndice, não por necessidade. Instalação nova roda sobre
 -- `skill_versions` vazia (no-op); instalação que atualiza cura as cópias da
@@ -51807,7 +51807,7 @@ notify pgrst, 'reload schema';
 -- IDÊNTICO, letra a letra, ao de
 -- `supabase/migrations/20261013000001_0651_pedido_lgpd_sem_email_vira_revisao_pendente.sql`
 -- (o racional inteiro mora no cabeçalho dela); preso por
--- `tests/invariants/pedido-lgpd-sem-email-vira-revisao-pendente.test.ts`. Não
+-- `tests/invariants/request-lgpd-without-email-becomes-review-pending.test.ts`. Não
 -- cria função, então fica antes da VARREDURA anon só por ordem de apêndice.
 -- Reaplicável: a troca do CHECK é pulada quando ele já aceita o estado, e
 -- pedido curado não está mais em `processing`.
@@ -51974,7 +51974,7 @@ comment on column public.lgpd_requests.export_claimed_at is
 -- ponto já é o rótulo novo.
 --
 -- O FORMATO (`Cliente Anonimizado #` + 8 dígitos hexadecimais) não muda: o
--- prefixo é o que `lib/escalacao/texto-do-aviso.ts` usa para não cortar o rótulo
+-- prefixo é o que `lib/escalation/notice-text.ts` usa para não cortar o rótulo
 -- no primeiro token, e o regex de 8 hex casava com o sufixo novo também.
 --
 -- ─── `messages.external_id` ─────────────────────────────────────────────────────────────────
@@ -51998,10 +51998,10 @@ comment on column public.lgpd_requests.export_claimed_at is
 -- `baseline.sql`, ANTES do bloco da VARREDURA anon (0116), que proíbe
 -- `create function` depois dela.
 --
--- Evidência: `tests/invariants/lgpd-rotulo-opaco-e-external-id.test.ts` (efeito
+-- Evidência: `tests/invariants/lgpd-label-opaco-and-external-id.test.ts` (efeito
 -- no banco: rótulo não deriva do id, mesmo valor em todas as tabelas,
 -- `external_id` zerado e a linha de pé) e
--- `tests/unit/cascata-lgpd-rotulo-opaco-e-external-id.test.ts` (a última
+-- `tests/unit/cascata-lgpd-label-opaco-and-external-id.test.ts` (a última
 -- definição do baseline e da cadeia são as que mudam).
 
 create or replace function public.fn_lgpd_rotulo_anonimizado(p_contact_id uuid)
@@ -52205,7 +52205,7 @@ begin
   -- e decisão PERMANECEM (a fila continua explicável), o conteúdo identificável
   -- sai. Alcança pelo vínculo do negócio com o contato (direto ou pela
   -- `crm_lead_links`), como os passos 4 e 5.
-  -- Gate: tests/invariants/cascata-lgpd-nao-encolhe.test.ts (catraca da lista).
+  -- Gate: tests/invariants/lgpd-cascade-does-not-shrink.test.ts (catraca da lista).
   update lead_field_proposals set
     trecho = v_anon_label,
     valor_proposto = null,
@@ -52674,7 +52674,7 @@ end $f$;
 -- tabela, coluna ou dado novo. Idempotente: `create or replace`. Os chamadores
 -- do app leem `PT409` e continuam lendo `40001`, porque o banco e a imagem não
 -- se atualizam no mesmo instante. Vigiado por
--- `tests/unit/recusa-permanente-nao-pede-repeticao.test.ts`.
+-- `tests/unit/rejection-permanent-not-requests-repetition.test.ts`.
 
 create or replace function public.fn_service_begin(p_org uuid,p_contact uuid,p_session uuid default null,p_observed jsonb default null)
 returns jsonb language plpgsql security definer set search_path=public as $$
@@ -53545,7 +53545,7 @@ grant  execute on function public.emit_event(text, text, uuid, jsonb, jsonb, uui
 -- POR QUE UMA FUNÇÃO NOVA E NÃO UM GROUP BY A MAIS NA 0103
 -- -------------------------------------------------------
 -- `fn_agent_tool_usage` alimenta `montarUsoDeCapacidades`
--- (lib/ai/agents/uso-de-capacidades.ts), que junta as linhas num `Map` por
+-- (lib/ai/agents/capabilities-usage.ts), que junta as linhas num `Map` por
 -- `tool_name`. Acrescentar `termo` ao GROUP BY dela produziria VÁRIAS linhas por
 -- tool, e o `Map` guardaria só a última: os totais da tela ficariam MENORES que a
 -- realidade, contando uma fatia de termo como se fosse o uso inteiro. A leitura
@@ -54900,7 +54900,7 @@ create policy tenant_isolation_conversation_participants_select
 
 do $f$ begin perform public.fn_aplicar_travas_de_suporte(); end $f$;
 
--- manifest: **O entregue e o lido da API oficial chegam ao destinatário da campanha (issue #2937).** `fn_campanha_sincroniza_ack` saía cedo quando `new.status is not distinct from old.status` e o gatilho escutava só `after update of status`: na API oficial o webhook de entrega/leitura mantém `messages.status = 'sent'` e grava apenas `delivered_at`/`read_at` (`lib/channels/meta/status-update.ts:23-31`), então o gatilho nem disparava ou saía no primeiro `if` — `campaign_recipients.delivered_at`/`read_at` ficavam nulos para sempre e as taxas de entrega/leitura da campanha, zeradas. A função passa a derivar o "status efetivo" dos carimbos quando o canal não muda o `status`, e o gatilho passa a escutar exatamente as três colunas que aquele ack toca (`status`, `delivered_at`, `read_at`). O caminho do canal não oficial (o `status` chega `delivered`/`read`, `lib/waha/ingest.ts`), a regra de "status analítico nunca retrocede" e o caminho de `failed` seguem idênticos. Gate: `tests/invariants/ack-da-api-oficial-alcanca-o-destinatario.test.ts` (vermelho na main, verde aqui).
+-- manifest: **O entregue e o lido da API oficial chegam ao destinatário da campanha (issue #2937).** `fn_campanha_sincroniza_ack` saía cedo quando `new.status is not distinct from old.status` e o gatilho escutava só `after update of status`: na API oficial o webhook de entrega/leitura mantém `messages.status = 'sent'` e grava apenas `delivered_at`/`read_at` (`lib/channels/meta/status-update.ts:23-31`), então o gatilho nem disparava ou saía no primeiro `if` — `campaign_recipients.delivered_at`/`read_at` ficavam nulos para sempre e as taxas de entrega/leitura da campanha, zeradas. A função passa a derivar o "status efetivo" dos carimbos quando o canal não muda o `status`, e o gatilho passa a escutar exatamente as três colunas que aquele ack toca (`status`, `delivered_at`, `read_at`). O caminho do canal não oficial (o `status` chega `delivered`/`read`, `lib/waha/ingest.ts`), a regra de "status analítico nunca retrocede" e o caminho de `failed` seguem idênticos. Gate: `tests/invariants/ack-of-api-official-reaches-the-recipient.test.ts` (vermelho na main, verde aqui).
 
 -- ---- o ack da API oficial alcança o destinatário da campanha (migration 0678, issue #2937) ----
 -- ─── O defeito, medido ──────────────────────────────────────────────────────
@@ -55060,7 +55060,7 @@ begin
  -- revisão nula.
  --
  -- A conversa ENCERRADA continua saindo cedo: quem reabre grupo é o ingest
- -- (`reabrirSeFechada`, em lib/grupos/ingest.ts), DEPOIS do insert, e carimbar
+ -- (`reabrirSeFechada`, em lib/groups/ingest.ts), DEPOIS do insert, e carimbar
  -- aqui poria a mensagem no episódio VELHO — a revisão sobe na reabertura.
  if c.is_group or coalesce(c.group_chat_id,'') like '%@g.us' then
    if c.status in ('closed','resolved','archived') then return; end if;
@@ -55185,14 +55185,14 @@ grant execute on function public.fn_service_inbound(uuid) to service_role;
 --     INICIAL do formulário de criação (`responsavelInicial = responsavelPadrao
 --     ?? NINGUEM`), enquanto `POST /api/v1/tasks` aceita a falta de propósito
 --     (contrato declarado em
---     `tests/unit/tarefas-responsavel-da-mesma-equipe.test.ts`: "sem
+--     `tests/unit/tasks-same-team-assignee.test.ts`: "sem
 --     responsável, a equipe nem é consultada"). Recortando só por
 --     responsável, numa organização em `own` o `with check` barraria esse insert
 --     — 500 na cara de quem escreveu o combinado — e, se passasse, a linha
 --     ficaria invisível até para o autor, porque `own` não abre nada sem dono.
 --   · entregar a tarefa a um colega. A tela oferece a EQUIPE INTEIRA no campo
 --     de responsável (`useAssignableMembers`) e a rota confere que o membro é da
---     organização (`lib/tarefas/responsavel.ts`). Com o criador enxergando o que
+--     organização (`lib/tasks/assignee.ts`). Com o criador enxergando o que
 --     criou, o agent continua podendo ENTREGAR trabalho a um colega — o que a
 --     #2902 pede é parar de EDITAR e EXCLUIR o que o outro escreveu, e isso é o
 --     que fica barrado (tarefa de B, criada por B: o agent A não lê, não edita,
@@ -55206,7 +55206,7 @@ grant execute on function public.fn_service_inbound(uuid) to service_role;
 --   · Painel de agenda (a rota e o realtime, que herda a policy de SELECT): o
 --     `agent` passa a ver a PRÓPRIA agenda; `viewer`, `manager` e `admin`
 --     seguem vendo a equipe inteira — o `viewer` continua lendo tudo, como
---     `tests/invariants/agenda-rls.test.ts` exige.
+--     `tests/invariants/calendar-rls.test.ts` exige.
 --   · Rota de tarefas (POST/PATCH/DELETE) e o selo do quadro do funil: mesmo
 --     recorte, pelo responsável. É o mesmo escopo que o kanban de negócios já
 --     aplica hoje com os cards.
@@ -55218,7 +55218,7 @@ grant execute on function public.fn_service_inbound(uuid) to service_role;
 --     já a honrava e a RLS recusava o que o RPC permitia.
 --   · Quem escreve por `service_role` NÃO muda nada: o motor de follow-up
 --     (`lib/followup/engine.ts`), a ação de automação `create_task`
---     (`ctx.admin`), o aviso ao dono (`lib/carteira/aviso-ao-dono.ts`) e a
+--     (`ctx.admin`), o aviso ao dono (`lib/portfolio/notice-on-owner.ts`) e a
 --     exportação LGPD (`lib/lgpd/export-collector.ts`) passam por
 --     `createAdminClient()` e BYPASSAM RLS.
 --   · ⚠️ COLISÃO DECLARADA — `fn_colegas_podem_mexer_na_agenda` (#978) — E
@@ -55242,7 +55242,7 @@ grant execute on function public.fn_service_inbound(uuid) to service_role;
 --         `agent` vê e escreve só o que é dele (mais a fila, em
 --         `own_and_unassigned`). É a restrição que a issue pede, e ela está
 --         medida em
---         `tests/invariants/visibilidade-na-agenda-e-nas-tarefas.test.ts`, nos
+--         `tests/invariants/visibility-in-calendar-and-in-tasks.test.ts`, nos
 --         dois lados.
 --
 --     O `or` entra DENTRO da conjunção de pertencimento nas policies de leitura
@@ -55257,7 +55257,7 @@ grant execute on function public.fn_service_inbound(uuid) to service_role;
 -- ─── Por que as policies de escrita mantêm o NOME e o FOR ALL ───────────────
 --
 -- Os nomes `calendar_appointments_write` e `crm_tasks_write` são cobrados pelo
--- catálogo de `tests/invariants/platform-admin-full-so-escreve.test.ts`
+-- catálogo de `tests/invariants/platform-admin-full-only-writes.test.ts`
 -- (policy viva com `fn_is_platform_admin_full` dentro, e sem a função pura), e
 -- os corpos abaixo conservam isso.
 --
@@ -55440,7 +55440,7 @@ create policy crm_tasks_write on public.crm_tasks
 -- da primeira, RECALCULA a expressão sobre a versão nova da linha e soma sobre o
 -- que a primeira gravou. Em REPEATABLE READ ou SERIALIZABLE a segunda recebe
 -- 40001 em vez de sobrescrever: falha alta, nunca dado perdido em silêncio.
--- O gate é `tests/invariants/add-tag-concorrente-nao-apaga.test.ts`, com duas
+-- O gate é `tests/invariants/add-tag-concurrent-not-deletes.test.ts`, com duas
 -- transações abertas sobre a mesma linha.
 --
 -- `EXCEPT` já é operação de conjunto: ele devolve cada etiqueta nova uma vez só,
@@ -55596,7 +55596,7 @@ $fn$;
 -- service_role) e o grant a PUBLIC que o Postgres dá a qualquer função ao
 -- criá-la. Revogar só de `public, anon` deixaria estas funções — que ESCREVEM —
 -- executáveis por qualquer usuário logado de QUALQUER organização.
--- `tests/invariants/hardening-definer-varredura.test.ts` cobra as duas origens.
+-- `tests/invariants/hardening-definer-sweep.test.ts` cobra as duas origens.
 revoke all on function public.fn_lead_adicionar_etiquetas(uuid, uuid, text[]) from public, anon, authenticated;
 revoke all on function public.fn_contato_adicionar_etiquetas(uuid, uuid, text[]) from public, anon, authenticated;
 grant execute on function public.fn_lead_adicionar_etiquetas(uuid, uuid, text[]) to service_role;
@@ -55698,7 +55698,7 @@ notify pgrst, 'reload schema';
 -- propósito o último do arquivo: `create function` depois dela nasceria com
 -- EXECUTE para anon e sem quem cure (o `alter default privileges` do corpo grava
 -- a concessão no catálogo, e a varredura só alcança o que veio antes). Vigiado
--- por `tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts`.
+-- por `tests/unit/sweep-anon-and-the-latest-block.test.ts`.
 --
 -- `security definer` com `search_path` fixo: o INSERT em `messages` chega tanto
 -- com a sessão do usuário quanto com o service role, e o carimbo do negócio não
@@ -57147,7 +57147,7 @@ notify pgrst, 'reload schema';
 -- (`create or replace`; `revoke`/`grant` repetidos com a ACL da ÚLTIMA
 -- definição de cada função, para não mexer em privilégio).
 --
--- Gate: `tests/invariants/reacao-nao-passa-pelos-gatilhos.test.ts` (a sonda
+-- Gate: `tests/invariants/reaction-not-passes-through-triggers.test.ts` (a sonda
 -- acima virada invariante: a conversa fecha, o evento não nasce e a revisão não
 -- anda).
 
@@ -57244,7 +57244,7 @@ notify pgrst, 'reload schema';
 --   * `trg_reply_inbound_revision` → +1 na revisão de contexto.
 --
 -- Medido no banco do `baseline.sql` antes deste bloco
--- (`tests/invariants/historico-importado-nao-dispara.test.ts`): a entrada
+-- (`tests/invariants/history-imported-not-triggers.test.ts`): a entrada
 -- importada nascia com `event_log` `["message.received"]` e `service_revision`
 -- carimbado; a saída importada, com `["message.sent"]`.
 --
@@ -57288,7 +57288,7 @@ notify pgrst, 'reload schema';
 -- (`create or replace`; `revoke`/`grant` repetidos com a ACL da última
 -- definição de cada função).
 --
--- Gate: `tests/invariants/historico-importado-nao-dispara.test.ts`.
+-- Gate: `tests/invariants/history-imported-not-triggers.test.ts`.
 
 create or replace function public.fn_demanda_abre_no_inbound()
 returns trigger language plpgsql security definer set search_path=public as $fn$
@@ -57427,7 +57427,7 @@ notify pgrst, 'reload schema';
 -- ---- estado da importação do histórico do WhatsApp (migration 0761, #999) ----
 --
 -- A importação traz do celular as conversas anteriores à conexão do número, em
--- RODADAS curtas que retomam de onde pararam (`lib/channels/historico/rodada.ts`).
+-- RODADAS curtas que retomam de onde pararam (`lib/channels/history/round.ts`).
 -- O cursor e os contadores precisam sobreviver entre uma rodada e outra, e a
 -- tela precisa ler o andamento: daí a tabela.
 --
@@ -57451,7 +57451,7 @@ notify pgrst, 'reload schema';
 -- Não cria função; fica ANTES das proteções do fim do arquivo (0325/0274), que
 -- precisam ver toda tabela de organização na primeira aplicação.
 --
--- Gate: `tests/invariants/importacoes-de-historico-rls.test.ts`.
+-- Gate: `tests/invariants/history-rls-imports.test.ts`.
 
 create table if not exists public.importacoes_de_historico (
   id uuid primary key default gen_random_uuid(),
@@ -59287,7 +59287,7 @@ notify pgrst,'reload schema';
 
 
 -- ---- o clique em anúncio some na anonimização (migration 0806, doc 199) ----
--- manifest: **O registro de clique em anúncio (`meta_ctwa_click_dispatches`) some quando o contato é anonimizado (#3128, doc 199 pergunta 2 = A).** A tabela guarda o `ctwa_clid`, que liga a pessoa ao anúncio em que ela clicou na Meta — dado pessoal. A anonimização não exclui o contato, então o `on delete cascade` da tabela nunca dispara num pedido do titular. O gatilho `trg_contacts_anonimizado_apaga_cliques_ctwa` APAGA as linhas do contato na virada de `is_anonymized` (o mesmo desenho de `fn_apaga_propostas_de_contato_anonimizado`): a porta por onde os dois caminhos de anonimização passam. Custo aceito no doc 199: se a Meta reenviar um clique antigo dessa pessoa, ele é contado de novo. Idempotente; espelhado no apêndice do `baseline.sql` logo depois do bloco da 0805. Gates: `tests/invariants/meta-lead-por-clique.test.ts` e a decisão em `tests/invariants/lgpd-redact-unificado-alcanca-pelo-catalogo.test.ts`.
+-- manifest: **O registro de clique em anúncio (`meta_ctwa_click_dispatches`) some quando o contato é anonimizado (#3128, doc 199 pergunta 2 = A).** A tabela guarda o `ctwa_clid`, que liga a pessoa ao anúncio em que ela clicou na Meta — dado pessoal. A anonimização não exclui o contato, então o `on delete cascade` da tabela nunca dispara num pedido do titular. O gatilho `trg_contacts_anonimizado_apaga_cliques_ctwa` APAGA as linhas do contato na virada de `is_anonymized` (o mesmo desenho de `fn_apaga_propostas_de_contato_anonimizado`): a porta por onde os dois caminhos de anonimização passam. Custo aceito no doc 199: se a Meta reenviar um clique antigo dessa pessoa, ele é contado de novo. Idempotente; espelhado no apêndice do `baseline.sql` logo depois do bloco da 0805. Gates: `tests/invariants/meta-lead-by-click.test.ts` e a decisão em `tests/invariants/lgpd-redact-unificado-reaches-through-catalog.test.ts`.
 create or replace function public.fn_apaga_cliques_ctwa_de_contato_anonimizado()
   returns trigger
   language plpgsql
@@ -59370,7 +59370,7 @@ create trigger trg_contacts_anonimizado_apaga_cliques_ctwa
 -- A prova de execução única, além do plano, está medida com uma sonda
 -- `volatile` que grava uma linha a cada execução: uma execução por subplano
 -- (o caso mais difícil — o planejador não pode memoizar nem pular uma volatile).
--- O invariante `tests/invariants/escopo-da-conversa-avaliado-uma-vez.test.ts`
+-- O invariante `tests/invariants/scope-of-the-conversation-evaluated-once.test.ts`
 -- cobra as duas pontas: o plano não chama `fn_can_view_conversation` por linha,
 -- e a sonda roda uma vez por consulta, não uma vez por conversa.
 --
@@ -59487,7 +59487,7 @@ REVOKE EXECUTE ON FUNCTION public.fn_role_at_least(uuid,text), public.fn_user_ro
 GRANT EXECUTE ON FUNCTION public.fn_role_at_least(uuid,text), public.fn_user_role_in_org(uuid) TO authenticated, service_role;
 
 -- ---- o telefone ganho alcança fn_upsert_wa_contact; a junção não emite (migration 0744) ----
--- manifest: **O telefone de ficha vazia passa a emitir `contact.phone_added` também em `fn_upsert_wa_contact` (#3315).** O gatilho "quando um contato ganhar um telefone" (0670) só rodava pelo PATCH de contatos e pela captura (`#3307`); `fn_upsert_wa_contact` preenchia `phone_number` de ficha vazia em silêncio. A função passa a chamar `public.emit_event('contact.phone_added', 'contact', …)` na MESMA transação e SÓ na transição de vazio para preenchido — `phone_number = v_alt` (promoção de grafia do MESMO número) NÃO emite, e `perform` não faz HTTP (doutrina: função de banco nunca faz HTTP). Trava a linha (`for update`) antes de ler o estado anterior, senão a corrida com outro webhook poderia medir o vazio que já não existe. **`fn_mesclar_contatos` NÃO emite, de propósito:** as duas fichas já existiam e o número já estava no CRM (na ficha do perdedor), então emitir repetiria a automação para a mesma pessoa e o mesmo número; além disso a junção roda sob a sessão do usuário (rota `/api/v1/contacts/merge`) e o `emit_event` recusa `contact.phone_added` vindo de `authenticated` (0670) — emitir ali quebraria a junção pela tela. Idempotente: `create or replace` com assinatura, `search_path` e grants INALTERADOS; espelho idêntico no apêndice do `baseline.sql`, antes da VARREDURA anon. Gates: `tests/invariants/telefone-ganho-nos-caminhos-sql.test.ts`.
+-- manifest: **O telefone de ficha vazia passa a emitir `contact.phone_added` também em `fn_upsert_wa_contact` (#3315).** O gatilho "quando um contato ganhar um telefone" (0670) só rodava pelo PATCH de contatos e pela captura (`#3307`); `fn_upsert_wa_contact` preenchia `phone_number` de ficha vazia em silêncio. A função passa a chamar `public.emit_event('contact.phone_added', 'contact', …)` na MESMA transação e SÓ na transição de vazio para preenchido — `phone_number = v_alt` (promoção de grafia do MESMO número) NÃO emite, e `perform` não faz HTTP (doutrina: função de banco nunca faz HTTP). Trava a linha (`for update`) antes de ler o estado anterior, senão a corrida com outro webhook poderia medir o vazio que já não existe. **`fn_mesclar_contatos` NÃO emite, de propósito:** as duas fichas já existiam e o número já estava no CRM (na ficha do perdedor), então emitir repetiria a automação para a mesma pessoa e o mesmo número; além disso a junção roda sob a sessão do usuário (rota `/api/v1/contacts/merge`) e o `emit_event` recusa `contact.phone_added` vindo de `authenticated` (0670) — emitir ali quebraria a junção pela tela. Idempotente: `create or replace` com assinatura, `search_path` e grants INALTERADOS; espelho idêntico no apêndice do `baseline.sql`, antes da VARREDURA anon. Gates: `tests/invariants/phone-win-in-caminhos-sql.test.ts`.
 
 create or replace function public.fn_upsert_wa_contact(
   p_org uuid, p_kind text, p_phone text, p_lid text, p_chat_id text, p_notify text
@@ -59625,7 +59625,7 @@ $constraint$;
 
 -- ---- vocabulário de etiquetas paginado e pesquisável (migration 0748, #2855) ----
 -- Antes da varredura de anon, como todo apêndice que cria função
--- (tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts).
+-- (tests/unit/sweep-anon-and-the-latest-block.test.ts).
 create or replace function public.fn_vocabulario_de_tags_pagina(
   p_org uuid, p_busca text default '', p_offset integer default 0, p_limit integer default 100
 ) returns jsonb language sql stable security invoker set search_path = public as $$
@@ -60064,8 +60064,8 @@ notify pgrst, 'reload schema';
 -- `create or replace` da versão de 5 argumentos; as de 3 e 4 argumentos só
 -- delegam e não mudam. O comentário da coluna `channel_session_id` (0241)
 -- dizia que publicar com NULL é sempre recusado: reescrito no fim. Idempotente.
--- Gates: `tests/invariants/rascunho-de-agente-sem-numero.test.ts`,
--- `tests/invariants/membro-de-roteador-sem-numero-nao-atende.test.ts`.
+-- Gates: `tests/invariants/draft-of-agent-without-number.test.ts`,
+-- `tests/invariants/member-of-router-without-number-not-serves.test.ts`.
 -- ============================================================================
 
 create or replace function public.fn_publish_ai_agent_version(
@@ -60251,7 +60251,7 @@ comment on column public.ai_agent_versions.channel_session_id is
 -- a IA e a equipe marcaram por dentro, e o resultado é marcação em dobro. O
 -- aviso leva cada `appointment.created`, `.rescheduled` e `.cancelled` ao
 -- WhatsApp do dono, e às 7h o resumo do dia. O motor mora em
--- `lib/agenda/aviso-de-agendamento.ts`, no MESMO commit que este arquivo.
+-- `lib/calendar/appointment-notice.ts`, no MESMO commit que este arquivo.
 --
 -- ─── DOUTRINA DIRC, respondida ────────────────────────────────────────────
 --
@@ -61412,7 +61412,7 @@ notify pgrst, 'reload schema';
 -- A policy desta forward-fix foi para o FIM do arquivo (bloco da migration 9214):
 -- a versão final referencia `conversations.sector_id`, que só nasce no apêndice
 -- da 9062. Reinstalá-la aqui também seria definição intermediária a cada update
--- (tests/unit/baseline-nao-constroi-o-que-derruba.test.ts).
+-- (tests/unit/baseline-not-constroi-the-that-takes-down.test.ts).
 
 -- O convite não amplia UPDATE/DELETE. Mantém o escopo anterior de quem já
 -- escrevia: owner, gestor e o modo de visibilidade configurado no banco.
@@ -61691,7 +61691,7 @@ grant execute on function public.fn_casos_parados_para_lembrar(integer) to servi
 -- destino tem a SUA linha de entrega — por isso a chave da idempotência ganha
 -- `alvo`. Uma unique só por evento faria o grupo e o número disputarem a mesma
 -- linha, e um deles nunca sairia. O motor mora em
--- `lib/agenda/aviso-de-agendamento.ts`, no MESMO commit.
+-- `lib/calendar/appointment-notice.ts`, no MESMO commit.
 --
 -- Reaplicação: tudo idempotente (`add column if not exists`, `drop … if
 -- exists` + `add`, índices novos com nome novo). Linhas existentes nascem
@@ -62186,7 +62186,7 @@ begin
   -- e decisão PERMANECEM (a fila continua explicável), o conteúdo identificável
   -- sai. Alcança pelo vínculo do negócio com o contato (direto ou pela
   -- `crm_lead_links`), como os passos 4 e 5.
-  -- Gate: tests/invariants/cascata-lgpd-nao-encolhe.test.ts (catraca da lista).
+  -- Gate: tests/invariants/lgpd-cascade-does-not-shrink.test.ts (catraca da lista).
   update lead_field_proposals set
     trecho = v_anon_label,
     valor_proposto = null,
@@ -62684,7 +62684,7 @@ declare
   -- PISO). Os números são repetidos aqui de propósito, como nas irmãs da 0587:
   -- a função vale para chamador que não passou pelo TypeScript (o `psql` da
   -- madrugada). O par SQL × TypeScript é medido em
-  -- `tests/unit/retencao-do-traco-do-turno.test.ts`.
+  -- `tests/unit/retention-of-turn-trace.test.ts`.
   v_dias int := greatest(coalesce(p_retencao_dias, 400), 100);
   v_limite int := least(greatest(coalesce(p_limite, 1000), 1), 10000);
   v_corte timestamptz := now() - make_interval(days => v_dias);
@@ -63225,7 +63225,7 @@ revoke execute on function public.fn_trava_canais_do_plano() from public, anon, 
 -- com a régua da 0809 e, havendo vaga, já TOMA a vaga (status `STARTING`) sob a
 -- mesma trava: conferir e tomar são um passo só.
 -- Sem vaga: PT402 `limite_do_plano:canais:<teto>`, o contrato que
--- `lib/cobranca/limites.ts` traduz para 409 `plan_limit_reached`.
+-- `lib/billing/limits.ts` traduz para 409 `plan_limit_reached`.
 --
 -- O que NÃO muda: número pareado (`FAILED` inclusive) e conexão em curso não
 -- passam pela conferência — reconectar um número que já é da empresa nunca é
@@ -63235,7 +63235,7 @@ revoke execute on function public.fn_trava_canais_do_plano() from public, anon, 
 --
 -- `fn_reserve_channel_connection` é o corpo da 0233 com UMA linha a mais, antes
 -- do `update ... set status='STARTING'`. Grants iguais aos dela.
--- Gate: `tests/invariants/cobranca-canais-reviver-respeita-vaga.test.ts`.
+-- Gate: `tests/invariants/billing-channels-reviver-respects-slot.test.ts`.
 -- Idempotente: `create or replace`. Sem BEGIN/COMMIT.
 -- ⚠️ ENTRA ANTES DO BLOCO DA VARREDURA anon: cria função.
 
@@ -63436,7 +63436,7 @@ $$;
 grant select, insert, update, delete on public.crm_leads to authenticated;
 grant all on public.crm_leads to service_role;
 
--- manifest: **A pessoa relacionada de um negócio aberto não abre outro negócio quando escreve (fatia 1 da #3669).** `fn_nascer_lead_da_conversa` devolvia NULL ("já existe") só quando o contato era o PRINCIPAL de um negócio aberto (`crm_leads.contact_id`). Quem estava ligado ao negócio como pessoa relacionada (`crm_lead_links`, `target_kind='contact'`, `link_kind='related'` — a lista "Pessoas relacionadas" do dossiê, #1506/#3083) ganhava um card novo na primeira mensagem, sem relação com o do cliente. Na venda B2B isso é o comprador, o gerente ou o fixo da loja escrevendo de outro número: medido numa carteira de ≈930 clientes, 36 cards "(2º número)" abertos à mão para contornar e 4 conversas num dia caindo em card novo. Agora a segunda consulta (só quando não há negócio aberto como principal) procura o contato entre as pessoas relacionadas de negócio ABERTO da mesma organização; achou, devolve NULL, e a ingestão registra `ja_existe` como já faz. Sem tabela nova: o vínculo é o que a #3083 já escreve. Sem índice novo: `idx_crm_lead_links_org_target (organization_id, target_kind, target_id)` cobre a busca. Assinatura, `security invoker`, advisory lock, moeda e grants INALTERADOS (cópia da 0400 com uma consulta a mais). Idempotente (`create or replace`); espelho idêntico no apêndice do `baseline.sql`, antes da VARREDURA anon. Prova em `tests/invariants/pessoa-relacionada-nao-abre-outro-negocio.test.ts`.
+-- manifest: **A pessoa relacionada de um negócio aberto não abre outro negócio quando escreve (fatia 1 da #3669).** `fn_nascer_lead_da_conversa` devolvia NULL ("já existe") só quando o contato era o PRINCIPAL de um negócio aberto (`crm_leads.contact_id`). Quem estava ligado ao negócio como pessoa relacionada (`crm_lead_links`, `target_kind='contact'`, `link_kind='related'` — a lista "Pessoas relacionadas" do dossiê, #1506/#3083) ganhava um card novo na primeira mensagem, sem relação com o do cliente. Na venda B2B isso é o comprador, o gerente ou o fixo da loja escrevendo de outro número: medido numa carteira de ≈930 clientes, 36 cards "(2º número)" abertos à mão para contornar e 4 conversas num dia caindo em card novo. Agora a segunda consulta (só quando não há negócio aberto como principal) procura o contato entre as pessoas relacionadas de negócio ABERTO da mesma organização; achou, devolve NULL, e a ingestão registra `ja_existe` como já faz. Sem tabela nova: o vínculo é o que a #3083 já escreve. Sem índice novo: `idx_crm_lead_links_org_target (organization_id, target_kind, target_id)` cobre a busca. Assinatura, `security invoker`, advisory lock, moeda e grants INALTERADOS (cópia da 0400 com uma consulta a mais). Idempotente (`create or replace`); espelho idêntico no apêndice do `baseline.sql`, antes da VARREDURA anon. Prova em `tests/invariants/person-related-not-opens-other-deal.test.ts`.
 -- ---- pessoa relacionada não abre outro negócio (migration 9045) ----
 --
 -- 9045 — A PESSOA RELACIONADA DE UM NEGÓCIO ABERTO NÃO ABRE OUTRO NEGÓCIO.
@@ -63533,13 +63533,13 @@ do $f$ begin perform public.fn_aplicar_travas_de_suporte(); end $f$;
 -- passa por esse ramo), ESTA função, que é quem o
 -- painel do Inbox dispara (`components/inbox/CRMSidePanel.tsx` → ação "move"
 -- em `POST /api/v1/leads/bulk` → `fn_mover_leads_em_lote`), e o nascimento
--- pela conversa (`lib/leads/nascimento-do-lead.ts` → `fn_nascer_lead_da_conversa`,
+-- pela conversa (`lib/leads/lead-creation.ts` → `fn_nascer_lead_da_conversa`,
 -- direto ou por `fn_nascer_lead_da_mensagem`), cujo insert nem citava a coluna
 -- e caía no DEFAULT 1000. Esse quarto é o que a issue nomeia primeiro ("quando
 -- uma conversa é iniciada"); com só os três primeiros no topo, o card nascido
 -- da conversa ficaria ABAIXO de todos os que entraram pelos outros caminhos.
 -- Fora do banco, o mesmo PR leva ao topo os dois caminhos TypeScript que
--- ainda gravavam o fim: o encerramento (`lib/leads/encerramento.ts` — `/win`,
+-- ainda gravavam o fim: o encerramento (`lib/leads/closing.ts` — `/win`,
 -- `/lose`, clone, retenção) e o "Mover para…"/seletor do dossiê do quadro.
 --
 -- Medido no Postgres local, numa coluna com três cards (1000, 2000, 3000),
@@ -63551,7 +63551,7 @@ do $f$ begin perform public.fn_aplicar_travas_de_suporte(); end $f$;
 -- O piso passa a ser o TOPO: `min(position_in_stage) − 1000` por card, na
 -- ordem do lote. É a mesma régua que a resposta rápida já usa desde a 0729
 -- ("a resposta NOVA nasce no topo — um passo acima da primeira") e a mesma que
--- o TypeScript passou a aplicar em `lib/kanban/entrada-na-etapa.ts`. Só a
+-- o TypeScript passou a aplicar em `lib/kanban/entry-in-stage.ts`. Só a
 -- ponta muda: continua UM `return query execute`, as posições continuam
 -- DISTINTAS entre os cards do lote (a razão de existir da 0209 — `midpoint`
 -- empata em NaN quando dois vizinhos têm o mesmo número) e a contagem continua
@@ -64427,7 +64427,7 @@ revoke all on function public.fn_vocabulario_de_tags_pagina(uuid,text,integer,in
 grant execute on function public.fn_vocabulario_de_tags_pagina(uuid,text,integer,integer) to authenticated, service_role;
 
 -- ---- a ficha guarda vários telefones (migration 9043, Spec 31 parte B1) ----
--- manifest: **A ficha guarda vários telefones, e juntar duas fichas não perde mais o segundo número (Spec 31, parte B1).** Tabela tenant-aware nova `contact_phones` (telefones extras, na forma canônica, com tipo `fixo|celular|outro`, WhatsApp `sim|nao|nao_sei`, rótulo, origem e o `lid` do WhatsApp daquele número), RLS (leitura por organização, escrita a partir de `agent`) e grants próprios; `contacts` ganha `phone_type` e `phone_whatsapp` (anuláveis), preenchidos por gatilho na gravação nova e, nas fichas que já existem, por um preenchimento que não mexe em `updated_at` (`WhatsApp = sim` quando a ficha tem mensagem RECEBIDA em canal WAHA ou `meta_cloud`). Funções puras `fn_telefone_canonico` (a regra de `canonicalPhoneBR`) e `fn_tipo_do_telefone`. **Um número, uma ficha viva:** dois gatilhos (`contacts` e `contact_phones`) com trava consultiva por organização e pela forma canônica recusam com 23505 o extra que repete o principal ou o extra de outra ficha viva (e o principal que repete um extra) — também na grafia sem o nono dígito; o par "gêmeo" entre dois principais segue aceito como hoje (a fusão por nono dígito e as importações nascem dele; ele aparece em Duplicados pelo motivo `telefone`). `fn_upsert_wa_contact` procura também nos extras (`lid` → principal → extra) e, achada pelo extra, não sobrescreve o `waha_lid`/`waha_chat_id` do principal: o `lid` de quem escreveu fica com o extra. `fn_mesclar_contatos`: o principal de cada absorvida vira extra da ficha que fica (com tipo, WhatsApp e `lid`), o extra repetido sai antes do repontamento (não entra em `nao_repontado`) e `custom_fields` passa a ser herdado sem sobrescrever a ficha que fica. LGPD: a cascata apaga os extras e as variantes deles entram na supressão da prospecção e na redação das mensagens de grupo (`fn_redigir_conversas_ao_anonimizar`). As três funções reescritas partem da ÚLTIMA definição de cada uma no baseline; assinaturas, `search_path` e grants inalterados. Espelho no apêndice do `supabase/baseline.sql`, antes da VARREDURA anon (cria função) e antes da chamada final das travas de suporte (cria tabela). Prova em `tests/invariants/ficha-com-varios-telefones.test.ts`.
+-- manifest: **A ficha guarda vários telefones, e juntar duas fichas não perde mais o segundo número (Spec 31, parte B1).** Tabela tenant-aware nova `contact_phones` (telefones extras, na forma canônica, com tipo `fixo|celular|outro`, WhatsApp `sim|nao|nao_sei`, rótulo, origem e o `lid` do WhatsApp daquele número), RLS (leitura por organização, escrita a partir de `agent`) e grants próprios; `contacts` ganha `phone_type` e `phone_whatsapp` (anuláveis), preenchidos por gatilho na gravação nova e, nas fichas que já existem, por um preenchimento que não mexe em `updated_at` (`WhatsApp = sim` quando a ficha tem mensagem RECEBIDA em canal WAHA ou `meta_cloud`). Funções puras `fn_telefone_canonico` (a regra de `canonicalPhoneBR`) e `fn_tipo_do_telefone`. **Um número, uma ficha viva:** dois gatilhos (`contacts` e `contact_phones`) com trava consultiva por organização e pela forma canônica recusam com 23505 o extra que repete o principal ou o extra de outra ficha viva (e o principal que repete um extra) — também na grafia sem o nono dígito; o par "gêmeo" entre dois principais segue aceito como hoje (a fusão por nono dígito e as importações nascem dele; ele aparece em Duplicados pelo motivo `telefone`). `fn_upsert_wa_contact` procura também nos extras (`lid` → principal → extra) e, achada pelo extra, não sobrescreve o `waha_lid`/`waha_chat_id` do principal: o `lid` de quem escreveu fica com o extra. `fn_mesclar_contatos`: o principal de cada absorvida vira extra da ficha que fica (com tipo, WhatsApp e `lid`), o extra repetido sai antes do repontamento (não entra em `nao_repontado`) e `custom_fields` passa a ser herdado sem sobrescrever a ficha que fica. LGPD: a cascata apaga os extras e as variantes deles entram na supressão da prospecção e na redação das mensagens de grupo (`fn_redigir_conversas_ao_anonimizar`). As três funções reescritas partem da ÚLTIMA definição de cada uma no baseline; assinaturas, `search_path` e grants inalterados. Espelho no apêndice do `supabase/baseline.sql`, antes da VARREDURA anon (cria função) e antes da chamada final das travas de suporte (cria tabela). Prova em `tests/invariants/record-with-multiple-phones.test.ts`.
 --
 -- Por que o "um número, uma ficha" mora no banco e não no código: são mais de
 -- dez escritores de telefone (rotas, ingestões WAHA/Meta/Zernio, importações,
@@ -65048,7 +65048,7 @@ begin
   -- `channel_session_id` é exatamente COMO a duplicata de WhatsApp nasce (dois
   -- cadastros, dois números, o mesmo número de atendimento), então recusar aqui
   -- fecharia o caminho dominante do recurso — medido: o caso ordinário do
-  -- `tests/e2e/juntar-contatos-duplicados.spec.ts` virava 409.
+  -- `tests/e2e/merge-contacts-duplicates.spec.ts` virava 409.
   -- Quem trata a colisão é o passo 5: `uniq_conversations_1to1_per_contact_session`
   -- levanta unique_violation, o repontamento cai para linha a linha, a conversa
   -- que não coube FICA na lápide e sai contada em `nao_repontado` — que a rota
@@ -65752,7 +65752,7 @@ begin
   -- e decisão PERMANECEM (a fila continua explicável), o conteúdo identificável
   -- sai. Alcança pelo vínculo do negócio com o contato (direto ou pela
   -- `crm_lead_links`), como os passos 4 e 5.
-  -- Gate: tests/invariants/cascata-lgpd-nao-encolhe.test.ts (catraca da lista).
+  -- Gate: tests/invariants/lgpd-cascade-does-not-shrink.test.ts (catraca da lista).
   update lead_field_proposals set
     trecho = v_anon_label,
     valor_proposto = null,
@@ -66129,7 +66129,7 @@ begin
  -- revisão nula.
  --
  -- A conversa ENCERRADA continua saindo cedo: quem reabre grupo é o ingest
- -- (`reabrirSeFechada`, em lib/grupos/ingest.ts), DEPOIS do insert, e carimbar
+ -- (`reabrirSeFechada`, em lib/groups/ingest.ts), DEPOIS do insert, e carimbar
  -- aqui poria a mensagem no episódio VELHO — a revisão sobe na reabertura.
  if c.is_group or coalesce(c.group_chat_id,'') like '%@g.us' then
    if c.status in ('closed','resolved','archived') then return; end if;
@@ -66411,7 +66411,7 @@ grant execute on function public.fn_importar_blueprint_de_respostas_rapidas(uuid
 notify pgrst, 'reload schema';
 
 -- ---- juntar fichas não herda o nome da absorvida (migration 9049, issue #3721) ----
--- manifest: **Ao juntar duas fichas, a que FICA não herda mais o nome da absorvida (#3721).** `fn_mesclar_contatos` fazia `name = coalesce(name, v_nome)` com o `name` dos perdedores, e `name` é o TÍTULO da ficha (`nomeDoContato`, lib/contacts/rotulo-do-contato.ts:105 — `name`, depois `display_name`, depois o número) e o que o `{{nome}}` das automações e das campanhas lê (lib/contacts/nome-da-agenda.ts:92-99). Medido na tela: A "Ana Cliente WhatsApp" (só `display_name`, veio da ingestão do WhatsApp) fica, B "Bruno Escritório Fixo" é absorvida, e o título de A vira "Bruno". Agora `name` não é herdado em caso nenhum — a identidade é de quem o operador escolheu para ficar — e o nome do perdedor vira histórico em `source_metadata.nomes_absorvidos` (`[{contato_id, name}]`, em `created_at, id`) e no jsonb de retorno da função, que a rota `/api/v1/contacts/merge` devolve na resposta (a auditoria `contact.merged` grava os ids, não o nome); o `name` original continua também na lápide. `display_name` (o rótulo do canal, não o nome digitado) segue herdado SÓ quando o vencedor já tem `name`: com `name` nulo o rótulo herdado viraria o título e o defeito voltaria pela outra porta. É a régua que a 0407 já aplicava a CPF e `consent` (:279-283) — campo que IDENTIFICA a pessoa não se herda. `social_identity`, `waha_lid`, `email`, `phone_number`, `birthdate`, `tags`, `custom_fields` e o telefone extra por absorvida (9043) ficam como estão; assinatura, `search_path`, `security definer` e grants INALTERADOS (`create or replace` preserva a ACL). Idempotente; espelho idêntico no apêndice do `supabase/baseline.sql`, antes da VARREDURA anon (0116). Prova em `tests/invariants/juntar-fichas-nao-herda-o-nome.test.ts`.
+-- manifest: **Ao juntar duas fichas, a que FICA não herda mais o nome da absorvida (#3721).** `fn_mesclar_contatos` fazia `name = coalesce(name, v_nome)` com o `name` dos perdedores, e `name` é o TÍTULO da ficha (`nomeDoContato`, lib/contacts/contact-label.ts:105 — `name`, depois `display_name`, depois o número) e o que o `{{nome}}` das automações e das campanhas lê (lib/contacts/calendar-name.ts:92-99). Medido na tela: A "Ana Cliente WhatsApp" (só `display_name`, veio da ingestão do WhatsApp) fica, B "Bruno Escritório Fixo" é absorvida, e o título de A vira "Bruno". Agora `name` não é herdado em caso nenhum — a identidade é de quem o operador escolheu para ficar — e o nome do perdedor vira histórico em `source_metadata.nomes_absorvidos` (`[{contato_id, name}]`, em `created_at, id`) e no jsonb de retorno da função, que a rota `/api/v1/contacts/merge` devolve na resposta (a auditoria `contact.merged` grava os ids, não o nome); o `name` original continua também na lápide. `display_name` (o rótulo do canal, não o nome digitado) segue herdado SÓ quando o vencedor já tem `name`: com `name` nulo o rótulo herdado viraria o título e o defeito voltaria pela outra porta. É a régua que a 0407 já aplicava a CPF e `consent` (:279-283) — campo que IDENTIFICA a pessoa não se herda. `social_identity`, `waha_lid`, `email`, `phone_number`, `birthdate`, `tags`, `custom_fields` e o telefone extra por absorvida (9043) ficam como estão; assinatura, `search_path`, `security definer` e grants INALTERADOS (`create or replace` preserva a ACL). Idempotente; espelho idêntico no apêndice do `supabase/baseline.sql`, antes da VARREDURA anon (0116). Prova em `tests/invariants/merge-records-not-inherits-the-name.test.ts`.
 -- 9049 — ao juntar fichas, o nome do PERDEDOR não vira o título da que fica
 -- (issue #3721).
 --
@@ -66419,9 +66419,9 @@ notify pgrst, 'reload schema';
 --
 -- `fn_mesclar_contatos` herdava do perdedor tudo o que o vencedor não tinha, e
 -- `name` estava nessa lista. `name` não é um campo qualquer: é o TÍTULO da
--- ficha (`nomeDoContato` em lib/contacts/rotulo-do-contato.ts:105 — `name`,
+-- ficha (`nomeDoContato` em lib/contacts/contact-label.ts:105 — `name`,
 -- depois `display_name`, depois o número) e é o que o `{{nome}}` das automações
--- e das campanhas lê (lib/contacts/nome-da-agenda.ts:92-99). Medido pelo
+-- e das campanhas lê (lib/contacts/calendar-name.ts:92-99). Medido pelo
 -- mantenedor na tela do #3671: a ficha A "Ana Cliente WhatsApp" (só
 -- `display_name`, chegou pela ingestão do WhatsApp) fica, a B "Bruno Escritório
 -- Fixo" é absorvida — e o título de A passa a ser "Bruno".
@@ -66553,7 +66553,7 @@ begin
   -- `channel_session_id` é exatamente COMO a duplicata de WhatsApp nasce (dois
   -- cadastros, dois números, o mesmo número de atendimento), então recusar aqui
   -- fecharia o caminho dominante do recurso — medido: o caso ordinário do
-  -- `tests/e2e/juntar-contatos-duplicados.spec.ts` virava 409.
+  -- `tests/e2e/merge-contacts-duplicates.spec.ts` virava 409.
   -- Quem trata a colisão é o passo 5: `uniq_conversations_1to1_per_contact_session`
   -- levanta unique_violation, o repontamento cai para linha a linha, a conversa
   -- que não coube FICA na lápide e sai contada em `nao_repontado` — que a rota
@@ -66981,7 +66981,7 @@ begin
   begin
     if to_regclass('public.ouvidoria_manifestacoes') is not null then
       comment on column public.ouvidoria_manifestacoes.protocolo is
-        'Protocolo da manifestação, GERADO NO SERVIDOR (lib/ouvidoria/registro.ts) — nunca aceito do cliente. Único POR ORGANIZAÇÃO (índice ouvidoria_manifestacoes_protocolo_org_idx); a forma OUV-AAAAMMDD-XXXXXXXX é cobrada pelo CHECK da coluna (9040).';
+        'Protocolo da manifestação, GERADO NO SERVIDOR (lib/ombudsman/record.ts) — nunca aceito do cliente. Único POR ORGANIZAÇÃO (índice ouvidoria_manifestacoes_protocolo_org_idx); a forma OUV-AAAAMMDD-XXXXXXXX é cobrada pelo CHECK da coluna (9040).';
       comment on column public.ouvidoria_manifestacoes.contact_id is
         'Contato do CRM que relatou, OPCIONAL. on delete set null: apagar ou anonimizar a pessoa NÃO apaga a manifestação nem o protocolo (decisão escrita no catálogo LGPD dos invariantes).';
       comment on column public.ouvidoria_manifestacoes.status is
@@ -67044,7 +67044,7 @@ comment on column public.ai_agent_versions.voz_quando is
 create or replace function fn_ai_agent_version_content_immutable() returns trigger
 -- search_path fixo na PRÓPRIA definição: um create or replace sem a cláusula
 -- apaga o alter function ... set search_path da 0521 (invariante
--- tests/invariants/avisos-do-security-advisor.test.ts).
+-- tests/invariants/security-advisor-notices.test.ts).
 language plpgsql set search_path = '' as $fn$
 begin
   if old.status <> 'draft' and (
@@ -67195,7 +67195,7 @@ notify pgrst,'reload schema';
 --   · `activate_kb_version` fica só com `service_role`, como a 0108 declara.
 --     A 0108 é uma das migrations que não aplicam sobre o baseline (ver
 --     MIGRATIONS_QUE_NAO_RODAM em
---     tests/invariants/baseline-e-cadeia-chegam-ao-mesmo-schema.test.ts), então
+--     tests/invariants/baseline-and-chain-arrive-on-same-schema.test.ts), então
 --     no caminho da cadeia o grant da 0010 sobrevivia; a 9083 reafirma a 0108.
 --   · `fn_crm_lead_close_on_stage` e `fn_validate_lost_reason_required`:
 --     0426/0513 revogam de `public,anon`. São funções de gatilho — disparo de
@@ -67203,11 +67203,11 @@ notify pgrst,'reload schema';
 --     service_role`, sem `anon`; a 9083 faz o mesmo na cadeia. O corpo do dump
 --     já traz esse estado (REVOKE de PUBLIC, sem GRANT a `anon`): um GRANT ali
 --     reabriria a função a cada atualização até este revoke chegar
---     (tests/invariants/update-nao-reabre-permissao.test.ts). O revoke abaixo
+--     (tests/invariants/update-not-reopens-permission.test.ts). O revoke abaixo
 --     fica para o clone antigo, que ainda tem a concessão.
 --
 -- Nenhum grant a `anon` neste bloco, então a posição em relação à VARREDURA
--- anon (tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts) é neutra.
+-- anon (tests/unit/sweep-anon-and-the-latest-block.test.ts) é neutra.
 revoke execute on function public.activate_kb_version(uuid, uuid) from public, anon, authenticated;
 grant  execute on function public.activate_kb_version(uuid, uuid) to service_role;
 
@@ -67409,12 +67409,12 @@ begin
   end if;
 
   -- O MODELO APROVADO é DESTA organização e DESTA conexão (migration 9094). A
-  -- mesma regra de `lib/channels/linha-do-espelho.ts`: a linha gravada para a
+  -- mesma regra de `lib/channels/espelho-row.ts`: a linha gravada para a
   -- conexão, ou a linha sem conexão da conta oficial dela. A FK composta já
   -- recusa o modelo de outro tenant, mas não sabe de conexão: sem isto, o
   -- envio sairia com uma definição que este número não tem. Se ele está
   -- APROVADO e tem uma variável só é pergunta da rota
-  -- (`lib/escalacao/modelo-do-aviso.ts`), e de novo do envio: o status muda
+  -- (`lib/escalation/notice-template.ts`), e de novo do envio: o status muda
   -- na plataforma sem passar por aqui.
   if p_modelo is not null then
     if p_channel is null or not exists (
@@ -67650,12 +67650,12 @@ begin
   end if;
 
   -- O MODELO APROVADO é DESTA organização e DESTA conexão (migration 9094). A
-  -- mesma regra de `lib/channels/linha-do-espelho.ts`: a linha gravada para a
+  -- mesma regra de `lib/channels/espelho-row.ts`: a linha gravada para a
   -- conexão, ou a linha sem conexão da conta oficial dela. A FK composta já
   -- recusa o modelo de outro tenant, mas não sabe de conexão: sem isto, o
   -- envio sairia com uma definição que este número não tem. Se ele está
   -- APROVADO e tem uma variável só é pergunta da rota
-  -- (`lib/escalacao/modelo-do-aviso.ts`), e de novo do envio: o status muda
+  -- (`lib/escalation/notice-template.ts`), e de novo do envio: o status muda
   -- na plataforma sem passar por aqui.
   if p_modelo is not null then
     if p_channel is null or not exists (
@@ -67711,7 +67711,7 @@ begin
   -- pessoa pode ser cliente da própria empresa (agência em que a equipe viaja
   -- pela agência). O número dela não vira INTERNO: o aviso sai e o que chega
   -- dele continua virando contato, conversa e atendimento — é a regra de
-  -- `lib/escalacao/numero-interno-de-aviso.ts`, que lê `whatsapp_e164` para
+  -- `lib/escalation/internal-notice-number.ts`, que lê `whatsapp_e164` para
   -- saber disto. Perguntar "as mensagens dele vão parar de chegar?" seria
   -- perguntar sobre uma consequência que NÃO acontece neste modo, então a
   -- pergunta não é feita — e a resposta volta para a rota, que a registra.
@@ -67941,12 +67941,12 @@ begin
   end if;
 
   -- O MODELO APROVADO é DESTA organização e DESTA conexão (migration 9094). A
-  -- mesma regra de `lib/channels/linha-do-espelho.ts`: a linha gravada para a
+  -- mesma regra de `lib/channels/espelho-row.ts`: a linha gravada para a
   -- conexão, ou a linha sem conexão da conta oficial dela. A FK composta já
   -- recusa o modelo de outro tenant, mas não sabe de conexão: sem isto, o
   -- envio sairia com uma definição que este número não tem. Se ele está
   -- APROVADO e tem uma variável só é pergunta da rota
-  -- (`lib/escalacao/modelo-do-aviso.ts`), e de novo do envio: o status muda
+  -- (`lib/escalation/notice-template.ts`), e de novo do envio: o status muda
   -- na plataforma sem passar por aqui.
   if p_modelo is not null then
     if p_channel is null or not exists (
@@ -68002,7 +68002,7 @@ begin
   -- pessoa pode ser cliente da própria empresa (agência em que a equipe viaja
   -- pela agência). O número dela não vira INTERNO: o aviso sai e o que chega
   -- dele continua virando contato, conversa e atendimento — é a regra de
-  -- `lib/escalacao/numero-interno-de-aviso.ts`, que lê `whatsapp_e164` para
+  -- `lib/escalation/internal-notice-number.ts`, que lê `whatsapp_e164` para
   -- saber disto. Perguntar "as mensagens dele vão parar de chegar?" seria
   -- perguntar sobre uma consequência que NÃO acontece neste modo, então a
   -- pergunta não é feita — e a resposta volta para a rota, que a registra.
@@ -68917,7 +68917,7 @@ alter table public.ai_agent_versions
 create or replace function fn_ai_agent_version_content_immutable() returns trigger
 -- search_path fixo na PRÓPRIA definição: um create or replace sem a cláusula
 -- apaga o alter function ... set search_path da 0521 (invariante
--- tests/invariants/avisos-do-security-advisor.test.ts).
+-- tests/invariants/security-advisor-notices.test.ts).
 language plpgsql set search_path = '' as $fn$
 begin
   if old.status <> 'draft' and (
@@ -68988,7 +68988,7 @@ notify pgrst, 'reload schema';
 -- como "uma pessoa assumiu" e marca como `failed`
 -- (`conversation_command_taken`) todo `inbound_turn`/`case_reply_turn` vivo
 -- daquela conversa — INCLUSIVE o turno que acabou de pedir a atribuição. A
--- partir daí `requireCurrentAutonomousTurn` (`lib/atendimento/fronteira-server.ts`)
+-- partir daí `requireCurrentAutonomousTurn` (`lib/customer-service/fronteira-server.ts`)
 -- recusa cada efeito seguinte com `StaleServiceBoundaryError`: a passagem
 -- (`performHumanHandoff`) e a mudança de etapa morrem sem rastro visível.
 --
@@ -69281,7 +69281,7 @@ comment on column public.ai_agent_versions.skill_names is
 create or replace function fn_ai_agent_version_content_immutable() returns trigger
 -- search_path fixo na PRÓPRIA definição: um create or replace sem a cláusula
 -- apaga o alter function ... set search_path da 0521 (invariante
--- tests/invariants/avisos-do-security-advisor.test.ts).
+-- tests/invariants/security-advisor-notices.test.ts).
 language plpgsql set search_path = '' as $fn$
 begin
   if old.status <> 'draft' and (
@@ -69338,7 +69338,7 @@ comment on column public.ai_agent_versions.image_vision_enabled is
   'Migration 9108. O agente vê as fotos que o cliente envia (descrição pela visão e '
   'imagem no turno). Desligado: recebe o aviso de que chegou uma imagem que não viu. '
   'Lido em lib/agent-engine/agent/agent-config.ts e no predicado '
-  'lib/messaging/media/leitura-adiada.ts:haLeitorDaDescricao.';
+  'lib/messaging/media/read-deferred.ts:haLeitorDaDescricao.';
 
 -- ---- Reserva de modelo configurável: reserve_provider + reserve_model (migration 9368) ----
 -- Espelho idêntico da 9368 (o porquê está no cabeçalho dela). Fica ANTES da
@@ -69374,7 +69374,7 @@ comment on column public.ai_agent_versions.reserve_provider is
   'cota (429), servidor (5xx) ou tempo esgotado — qualquer provedor já cadastrado. '
   'NULL (default) = sem reserva, comportamento de antes. Lido em '
   'lib/agent-engine/agent/agent-config.ts e decidido em '
-  'lib/ai/pontos/reserva-da-assinatura.ts (decidirQuedaDoModeloDeReserva).';
+  'lib/ai/points/subscription-fallback.ts (decidirQuedaDoModeloDeReserva).';
 
 comment on column public.ai_agent_versions.reserve_model is
   'Migration 9368. Modelo do provedor de reserva. Os dois campos são configurados '
@@ -69384,7 +69384,7 @@ comment on column public.ai_agent_versions.reserve_model is
 create or replace function fn_ai_agent_version_content_immutable() returns trigger
 -- search_path fixo na PRÓPRIA definição: um create or replace sem a cláusula
 -- apaga o alter function ... set search_path da 0521 (invariante
--- tests/invariants/avisos-do-security-advisor.test.ts).
+-- tests/invariants/security-advisor-notices.test.ts).
 language plpgsql set search_path = '' as $fn$
 begin
   if old.status <> 'draft' and (
@@ -69738,7 +69738,7 @@ notify pgrst, 'reload schema';
 -- inteira: o valor e a soma do dia passam a ser por DESTINATÁRIO, com a régua
 -- de `fn_can_view_lead`. Cria função, então mora ACIMA da VARREDURA anon.
 
--- manifest: **O push da etapa que avisa leva o valor e a soma do dia a quem PODE VER o negócio, e não mais só quando a organização escolhe «Todos veem tudo» (#3981).** O conteúdo do push era um só para a organização inteira, então o valor só podia entrar com `visibility_mode = 'all'` — numa carteira fechada (`own_and_unassigned`, o padrão), gerente e administrador nunca viam venda com valor, e o único remédio era abrir a visibilidade para todo atendente. O valor e a soma do dia passam a ser decididos por DESTINATÁRIO, com a régua que já existe para negócio (`fn_can_view_lead`, migrations 0036/9090): esta função avalia a MESMA regra para cada inscrito — põe o `sub` dele nos claims da transação, chama `fn_can_view_lead` e devolve as inscrições de quem vê. Nenhuma cópia da regra (papel, `visibility_mode`, dono, vínculo revogado) mora aqui, igual à `fn_push_inscricoes_que_veem_a_conversa` (0612). `ampla` diz se a pessoa vê a ORGANIZAÇÃO inteira (`fn_role_at_least(org, 'manager')`): só ela recebe a soma do dia, que é um número da organização; quem vê apenas a própria carteira recebe o valor do negócio sem a soma, e quem NÃO vê o negócio continua com a frase de antes. Visibilidade de negócio, policies de `crm_leads` e `visibility_mode` INALTERADOS. Negócio de outra organização ou inexistente: nenhuma inscrição. Só o service role executa; idempotente (`create or replace` + grants). Prova em `tests/invariants/push-da-etapa-a-quem-ve-o-negocio.test.ts`.
+-- manifest: **O push da etapa que avisa leva o valor e a soma do dia a quem PODE VER o negócio, e não mais só quando a organização escolhe «Todos veem tudo» (#3981).** O conteúdo do push era um só para a organização inteira, então o valor só podia entrar com `visibility_mode = 'all'` — numa carteira fechada (`own_and_unassigned`, o padrão), gerente e administrador nunca viam venda com valor, e o único remédio era abrir a visibilidade para todo atendente. O valor e a soma do dia passam a ser decididos por DESTINATÁRIO, com a régua que já existe para negócio (`fn_can_view_lead`, migrations 0036/9090): esta função avalia a MESMA regra para cada inscrito — põe o `sub` dele nos claims da transação, chama `fn_can_view_lead` e devolve as inscrições de quem vê. Nenhuma cópia da regra (papel, `visibility_mode`, dono, vínculo revogado) mora aqui, igual à `fn_push_inscricoes_que_veem_a_conversa` (0612). `ampla` diz se a pessoa vê a ORGANIZAÇÃO inteira (`fn_role_at_least(org, 'manager')`): só ela recebe a soma do dia, que é um número da organização; quem vê apenas a própria carteira recebe o valor do negócio sem a soma, e quem NÃO vê o negócio continua com a frase de antes. Visibilidade de negócio, policies de `crm_leads` e `visibility_mode` INALTERADOS. Negócio de outra organização ou inexistente: nenhuma inscrição. Só o service role executa; idempotente (`create or replace` + grants). Prova em `tests/invariants/push-of-stage-to-who-ve-the-deal.test.ts`.
 
 create or replace function public.fn_push_inscricoes_que_veem_o_negocio(
   p_org uuid,
@@ -70303,7 +70303,7 @@ grant execute on function public.fn_passar_conversas_do_contato(uuid, uuid, uuid
 -- `comando_da_conversa(c)` devolvia `automatico` para TODA conversa sem dono e
 -- sem trava, sem perguntar se a organização tem atendimento automático de pé. O
 -- TypeScript pergunta (`comandoDaConversa`, `automaticoDaOrg === false` →
--- `ninguem`, lib/inbox/comando-da-conversa.ts:249), e a Fila compensava no
+-- `ninguem`, lib/inbox/command-of-the-conversation.ts:249), e a Fila compensava no
 -- SERVIDOR (`comandosDaFila` pedia `aguardando` E `automatico`). As funções do
 -- BANCO que decidem pelo comando, não: `fn_definir_carteira_do_cliente` (#3642),
 -- `fn_conversa_que_continua` e a adoção de `fn_conversation_assign` filtram
@@ -70314,7 +70314,7 @@ grant execute on function public.fn_passar_conversas_do_contato(uuid, uuid, uuid
 -- ─── Onde a régua passa a ser UMA ──────────────────────────────────────────
 --
 -- `fn_org_tem_automatico` é o espelho SQL de `agenteAtende`
--- (lib/ai/agents/no-ar.ts) — a MESMA função que `/api/v1/ai/automatico-ativo` e
+-- (lib/ai/agents/in-air.ts) — a MESMA função que `/api/v1/ai/automatico-ativo` e
 -- `orgTemAutomatico` usam para o fato org-wide — e o wrapper rebaixa `automatico`
 -- para `ninguem` quando ela diz que não. `ninguem` entra no vocabulário do banco
 -- (era renomeação só de TS justamente porque o SQL não sabia responder); o lado
@@ -70335,7 +70335,7 @@ grant execute on function public.fn_passar_conversas_do_contato(uuid, uuid, uuid
 -- ─── LIMITE DECLARADO (a parte 2 da issue, NÃO fechada aqui) ────────────────
 --
 -- Isto responde pelo AGENTE na organização, não pelo NÚMERO da conversa. O
--- portão do dreno (`haQuemAtendaASessao`, lib/ai/agents/quem-atende-a-sessao.ts)
+-- portão do dreno (`haQuemAtendaASessao`, lib/ai/agents/who-serves-to-session.ts)
 -- também pergunta se a versão publicada é DA SESSÃO da conversa e se o canal está
 -- liberado no pré-go-live. Um agente publicado no número A com a conversa no
 -- número B ainda diz `automatico` aqui.
@@ -70365,7 +70365,7 @@ as $fn$
 $fn$;
 
 comment on function public.fn_org_tem_automatico(uuid)
-  is 'A organização tem atendimento automático de pé? Espelho SQL de agenteAtende() (lib/ai/agents/no-ar.ts): arquivado, pausado e agente sem versão publicada não atendem. Único lugar do BANCO que responde o fato org-wide do comando (issue #4012); casado por tests/invariants/comando-da-conversa-com-agente-no-ar.test.ts. Responde pelo AGENTE, não pelo número da conversa (a parte 2 da issue segue aberta).';
+  is 'A organização tem atendimento automático de pé? Espelho SQL de agenteAtende() (lib/ai/agents/in-air.ts): arquivado, pausado e agente sem versão publicada não atendem. Único lugar do BANCO que responde o fato org-wide do comando (issue #4012); casado por tests/invariants/comando-da-conversa-com-agente-no-ar.test.ts. Responde pelo AGENTE, não pelo número da conversa (a parte 2 da issue segue aberta).';
 
 -- O campo calculado: mesma assinatura, mesmo definer, parâmetro sem nome e o
 -- MESMO bit de trava do contato da 0645 — o que muda é só o rebaixamento de
@@ -70633,7 +70633,7 @@ create table if not exists public.crm_materiais (
 comment on table public.crm_materiais is
   'Material pronto da empresa (catálogo em PDF, tabela de preços, ficha) que o agente envia na conversa pelo caminho de mídia do handler (#4129). NÃO entra no RAG: é enviado, não lido. A tela de cadastro fica para a fatia seguinte.';
 comment on column public.crm_materiais.storage_path is
-  'Caminho em storage/crm-materiais, sempre <organization_id>/<uuid>.<ext>. Quem lê confere o prefixo (lib/materiais/materiais.ts) e o CHECK repete a regra no banco: a cópia por service role não tem RLS.';
+  'Caminho em storage/crm-materiais, sempre <organization_id>/<uuid>.<ext>. Quem lê confere o prefixo (lib/materials/materials.ts) e o CHECK repete a regra no banco: a cópia por service role não tem RLS.';
 comment on column public.crm_materiais.quando_enviar is
   'A frase que o modelo lê na descrição de send_message ao lado do id: em que situação este material deve ser enviado (#4129).';
 
@@ -70771,7 +70771,7 @@ declare
   v_telefone    text;
 begin
   -- (a) HÁ QUEM ATENDA ESTE NÚMERO? Espelho de `haQuemAtendaASessao`
-  -- (lib/ai/agents/quem-atende-a-sessao.ts): agente publicado na sessão, ou
+  -- (lib/ai/agents/who-serves-to-session.ts): agente publicado na sessão, ou
   -- roteador ativo nela cujo fallback/membro pode EXECUTAR (versão publicada,
   -- não arquivado, não pausado). Medir a existência da linha em
   -- `ai_router_members` deixaria o portão aberto para roteador de membros todos
@@ -70824,7 +70824,7 @@ begin
   end if;
 
   -- (b) O CANAL ESTÁ EM PRÉ-GO-LIVE? Espelho de `numeroPodeTestar`
-  -- (lib/ai/elegibilidade/pre-go-live.ts): a lista do canal é a ÚNICA
+  -- (lib/ai/eligibility/pre-go-live.ts): a lista do canal é a ÚNICA
   -- autorização positiva, e o nono dígito é comparado nas duas direções por
   -- `fn_telefone_variantes` — a mesma função que o resto do banco usa.
   select s.metadata
@@ -70890,7 +70890,7 @@ comment on function public.fn_automatico_da_conversa(uuid, uuid, uuid)
 -- `authenticated` EXPLÍCITO: o `ALTER DEFAULT PRIVILEGES` do projeto concede
 -- EXECUTE a `authenticated` em toda função nova de `public`, e o revoke de
 -- `public` não desfaz esse grant — medido por `has_function_privilege` na
--- varredura de definer (tests/invariants/definer-membership-varredura.test.ts).
+-- varredura de definer (tests/invariants/definer-membership-sweep.test.ts).
 revoke execute on function public.fn_automatico_da_conversa(uuid, uuid, uuid) from public, anon, authenticated;
 -- A régua é INTERNA: só os wrappers `comando_da_conversa` e
 -- `automatico_da_conversa` (ambos definer) a chamam. Expor ao `authenticated`
@@ -70979,14 +70979,14 @@ as $campo$
 $campo$;
 
 comment on function public.automatico_da_conversa(public.conversations)
-  is 'Campo calculado exposto pelo PostgREST: há agente que vai responder ESTA conversa? Alimenta o espelho TypeScript (comandoDaConversa, lib/inbox/comando-da-conversa.ts) para a tela não recalcular a mesma pergunta com outra régua. Issue #4012.';
+  is 'Campo calculado exposto pelo PostgREST: há agente que vai responder ESTA conversa? Alimenta o espelho TypeScript (comandoDaConversa, lib/inbox/command-of-the-conversation.ts) para a tela não recalcular a mesma pergunta com outra régua. Issue #4012.';
 
 revoke execute on function public.automatico_da_conversa(public.conversations) from public, anon;
 grant  execute on function public.automatico_da_conversa(public.conversations) to authenticated, service_role;
 
 notify pgrst, 'reload schema';
 -- ---- a marca de apagamento cobre todos os telefones do contato (migration 9241) ----
--- manifest: **A marca de apagamento cobre todos os telefones do contato.** `fn_lgpd_guardar_marca_de_apagamento` passa a gravar em `lgpd_marcas_de_apagamento` uma linha por telefone da ficha, o principal e os extras de `contact_phones`, cada uma com sal próprio, o HMAC dos dígitos e o `lid` daquele número; mesma tabela, mesma normalização, nada em claro, e `fn_titular_apagado_a_pedido` segue igual. Corpo novo, assinatura, `search_path`, `security definer`, gatilho e grants inalterados. Vale para as anonimizações feitas a partir desta versão. Idempotente; espelho no apêndice do `supabase/baseline.sql`, antes da VARREDURA anon (0116). Prova em `tests/invariants/lgpd-marca-de-apagamento.test.ts`.
+-- manifest: **A marca de apagamento cobre todos os telefones do contato.** `fn_lgpd_guardar_marca_de_apagamento` passa a gravar em `lgpd_marcas_de_apagamento` uma linha por telefone da ficha, o principal e os extras de `contact_phones`, cada uma com sal próprio, o HMAC dos dígitos e o `lid` daquele número; mesma tabela, mesma normalização, nada em claro, e `fn_titular_apagado_a_pedido` segue igual. Corpo novo, assinatura, `search_path`, `security definer`, gatilho e grants inalterados. Vale para as anonimizações feitas a partir desta versão. Idempotente; espelho no apêndice do `supabase/baseline.sql`, antes da VARREDURA anon (0116). Prova em `tests/invariants/lgpd-deletion-branding.test.ts`.
 --
 -- O gatilho roda no `update` do passo 1 da cascata, antes de o passo 1b apagar
 -- `contact_phones`: é por isso que os extras ainda estão aqui para serem lidos,
@@ -72892,7 +72892,7 @@ grant execute on function public.fn_lista_de_espera_ofertar(uuid, uuid, timestam
 notify pgrst, 'reload schema';
 
 -- ---- "Tornar principal" (migration 9048, Spec 31 parte B2) ----
--- manifest: **"Tornar principal" troca um telefone extra pelo principal numa operação só (Spec 31, parte B2, item 6).** Função `fn_tornar_telefone_principal(p_org, p_contato, p_extra)`: o extra vira `contacts.phone_number` levando tipo, WhatsApp e o `lid` dele; o principal antigo vira extra (origem `manual`) levando os dele. Numa transação, com a ficha travada, e na ordem que a regra "um número, uma ficha" (9043) aceita: o extra sai antes de o principal mudar, e o principal antigo entra como extra depois. `waha_chat_id` sai do `source_metadata` (era o chat do número antigo). SECURITY INVOKER: quem chama é a rota pela sessão do usuário, e a RLS de `contacts` e `contact_phones` vale; a rota exige papel `agent`. Recusa (`P0002`) extra que não é desta ficha, ficha mesclada ou anonimizada. Idempotente: `create or replace` + revoke/grant. Espelho no apêndice do `supabase/baseline.sql`, antes da VARREDURA anon. Prova em `tests/invariants/tornar-telefone-principal.test.ts`.
+-- manifest: **"Tornar principal" troca um telefone extra pelo principal numa operação só (Spec 31, parte B2, item 6).** Função `fn_tornar_telefone_principal(p_org, p_contato, p_extra)`: o extra vira `contacts.phone_number` levando tipo, WhatsApp e o `lid` dele; o principal antigo vira extra (origem `manual`) levando os dele. Numa transação, com a ficha travada, e na ordem que a regra "um número, uma ficha" (9043) aceita: o extra sai antes de o principal mudar, e o principal antigo entra como extra depois. `waha_chat_id` sai do `source_metadata` (era o chat do número antigo). SECURITY INVOKER: quem chama é a rota pela sessão do usuário, e a RLS de `contacts` e `contact_phones` vale; a rota exige papel `agent`. Recusa (`P0002`) extra que não é desta ficha, ficha mesclada ou anonimizada. Idempotente: `create or replace` + revoke/grant. Espelho no apêndice do `supabase/baseline.sql`, antes da VARREDURA anon. Prova em `tests/invariants/make-primary-phone.test.ts`.
 create or replace function public.fn_tornar_telefone_principal(p_org uuid, p_contato uuid, p_extra uuid)
 returns void
 language plpgsql
@@ -74213,7 +74213,7 @@ end $reaplicar$;
 -- `app_id`/`config_id`, que a issue ainda vai decidir onde guardar.
 --
 -- Nula, e NÃO backfill para 'token_manual': seria verdade INFERIDA, e a leitura
--- (`lib/channels/meta/origem-da-conexao.ts`) já a marca como `inferida: true`.
+-- (`lib/channels/meta/connection-source.ts`) já a marca como `inferida: true`.
 -- Backfill transformaria inferência em registro.
 --
 -- A coluna entra no gatilho da 9104 pelo mesmo motivo das outras: o admin da
@@ -74296,14 +74296,14 @@ revoke execute on function public.fn_channel_sessions_ligacao_ao_provedor_e_do_s
 -- o classificador trocando o agente. `origem` separa os dois mundos; `motivo` é
 -- vocabulário FECHADO porque a tabela tem contrato de "sem PII" desde a 0085
 -- (o par TypeScript é `MOTIVOS_DA_TRANSFERENCIA_DE_AGENTE`, em
--- `lib/agent-engine/agent/transferir-agente.ts`).
+-- `lib/agent-engine/agent/transfer-agent.ts`).
 --
 -- Idempotente nas duas pontas: `add column if not exists` para a base que já
 -- existe e `drop constraint if exists` + `add` porque o CHECK do dump nasceu sem
 -- nome (o Postgres o batiza de `ai_router_decisions_outcome_check`, o MESMO nome
 -- que a constraint daqui). Fica ACIMA da VARREDURA anon, como todo apêndice novo.
 -- IMPORTANTE — por que `= any (array[...])` e não `in (...)`:
--- a cerca `tests/unit/desfecho-da-captacao-um-vocabulario-so.test.ts` acha o
+-- a cerca `tests/unit/outcome-of-lead-capture-one-vocabulary-only.test.ts` acha o
 -- CHECK de `webhook_lead_captures.outcome` pela ÚLTIMA ocorrência, no
 -- `baseline.sql` inteiro, da grafia `outcome` + `in (...)`. Um apêndice novo, no fim do
 -- arquivo, com essa mesma grafia para OUTRA tabela cega a cerca (ela passa a
@@ -74372,7 +74372,7 @@ end $trilha_do_roteador$;
 -- `fn_nomes_dos_membros(p_org, p_ids)` devolve `(user_id, full_name, email)` de
 -- quem tem vínculo com `p_org` em `user_organizations`, inclusive com
 -- `revoked_at` preenchido (o nome segue no histórico de quem saiu) — a MESMA
--- regra de `membrosDaOrganizacao` (lib/users/nome-do-atendente.ts). Id de outra
+-- regra de `membrosDaOrganizacao` (lib/users/attendant-name.ts). Id de outra
 -- organização não tem linha; id repetido na lista não duplica linha. O nome vem
 -- de `auth.users.raw_user_meta_data ->> 'full_name'`, o campo que
 -- `fn_conversation_assign` já copia para `assigned_to_user_name`, sem trim e sem
@@ -74471,7 +74471,7 @@ comment on function public.fn_nomes_dos_membros(uuid,uuid[]) is
 --      colunas como falso. A chave ausente cai no default `own_and_unassigned`
 --      (G1-06a), pelo `coalesce` idêntico ao da 0036.
 --
--- O invariante `tests/invariants/escopo-de-leitura-do-negocio.test.ts` roda as
+-- O invariante `tests/invariants/scope-of-deal-read.test.ts` roda as
 -- DUAS formulações (a antiga, `fn_can_view_lead` linha a linha, e a nova, por
 -- conjunto) sobre a MESMA fixture e compara o conjunto linha a linha em seis
 -- combinações de papel e `visibility_mode` — plataforma, admin da organização,
@@ -75823,7 +75823,7 @@ begin
 
   -- Doc 301 = B (#4319): a IA no modo ASSISTIDO (ou a regra que rodou por causa
   -- dela) escreve com o cabeçalho `x-actor-operation-mode: assisted`
-  -- (`escritaComMarca`, lib/automation/parada-no-assistido.ts). O evento leva a
+  -- (`escritaComMarca`, lib/automation/assisted-stop.ts). O evento leva a
   -- marca e o motor de automação segura o que fala com o cliente. Forjar o
   -- cabeçalho só deixa a automação mais contida: não abre nada.
   if coalesce(nullif(current_setting('request.headers', true), '')::jsonb
@@ -75987,7 +75987,7 @@ comment on column public.ai_agent_versions.voz_quando is
   '(fala só quando o CLIENTE mandou áudio nesta mensagem — o default), '
   '''sempre'', ou ''quando_pede'' (fala quando o cliente mandou áudio OU pediu '
   'áudio por escrito / avisou que não consegue ler; quem pede texto continua '
-  'recebendo texto). Decidido em lib/agent-engine/agent/voz-do-turno.ts, com a '
+  'recebendo texto). Decidido em lib/agent-engine/agent/turn-voice.ts, com a '
   'leitura do turno em lib/agent-engine/agent/pedido-de-audio.ts.';
 
 -- ---- cobrança do revendedor: plano em real, dólar ou euro (migration 9332) ----
@@ -76029,7 +76029,7 @@ create unique index if not exists job_queue_historico_analise_unica_idx
 -- `is_personal`; mais a LGPD (`is_anonymized`, ficha fundida) e a recusa
 -- REGISTRADA de `consent.automated_service` (o atendimento por IA) ou
 -- `consent.profiling` (perfilamento, que é o que esta análise faz), nos dois
--- formatos de `lib/lgpd/recusa-registrada.ts` — `declined_at` da captação e
+-- formatos de `lib/lgpd/rejection-recorded.ts` — `declined_at` da captação e
 -- `granted: false` da ficha. Ausência de consentimento NÃO é recusa.
 -- `force_human` fica fora de propósito: é a conversa com a equipe (#3310), não
 -- um pedido do contato, e a análise não fala com ninguém.
@@ -76678,7 +76678,7 @@ begin
   -- secundários na ordem do array, que é a ordem da tela). O modo `for update`
   -- é o mesmo dos passos 2 e 3 — subir a trava de lugar não muda o modo nem
   -- cria lock novo: os passos 2 e 3 voltam a tocar linhas que ESTA sessão já
-  -- segura. Medido em `tests/invariants/fusao-fichas-uma-ordem-de-locks.test.ts`
+  -- segura. Medido em `tests/invariants/merge-records-one-order-of-locks.test.ts`
   -- (duas sessões: a passagem para humano e a fusão), VERMELHO antes dela.
   perform 1 from public.contacts
    where id = any(array[p_contato_principal]||p_contatos_secundarios)
@@ -76692,7 +76692,7 @@ begin
   -- `channel_session_id` é exatamente COMO a duplicata de WhatsApp nasce (dois
   -- cadastros, dois números, o mesmo número de atendimento), então recusar aqui
   -- fecharia o caminho dominante do recurso — medido: o caso ordinário do
-  -- `tests/e2e/juntar-contatos-duplicados.spec.ts` virava 409.
+  -- `tests/e2e/merge-contacts-duplicates.spec.ts` virava 409.
   -- Quem trata a colisão é o passo 5: `uniq_conversations_1to1_per_contact_session`
   -- levanta unique_violation, o repontamento cai para linha a linha, a conversa
   -- que não coube FICA na lápide e sai contada em `nao_repontado` — que a rota
@@ -77184,12 +77184,12 @@ create trigger trg_guard_vinculo_de_clone_do_lead before insert or update of sou
 -- state, meaning THIS appendix. Extending it here makes 0716 recreate it with
 -- the old list, causing Postgres to respond "cannot drop columns from view", taking down
 -- the entire migration. Since this is a QUEUE subset and the queue has only one consumer
--- (`lib/agenda/google/candidates.ts`), it lives in its own view, created in this
+-- (`lib/calendar/google/candidates.ts`), it lives in its own view, created in this
 -- migration and therefore able to evolve with `create or replace`.
 --
--- `status` and `ends_at` go at the END and are repeated by `lib/agenda/google/candidates.ts`
+-- `status` and `ends_at` go at the END and are repeated by `lib/calendar/google/candidates.ts`
 -- so the filter also applies before `limit 50`. `completed`/`no_show` do not
--- push (lib/agenda/laco.ts), and anything outside the sync window
+-- push (lib/calendar/loop.ts), and anything outside the sync window
 -- (`now()-interval '1 day'`, the `window_start` in `fn_google_calendar`) has nothing to
 -- change in Google.
 create or replace view public.calendar_service_google_push_queue with (security_invoker=true) as
@@ -77682,7 +77682,7 @@ grant  execute on function public.fn_previa_do_negocio_na_transferencia(uuid, uu
 notify pgrst, 'reload schema';
 
 -- ---- the AI usage cache rate only counts cacheable calls (migration 9366, #4362) ----
--- manifest: **A taxa de cache da tela Uso de IA conta só as chamadas ELEGÍVEIS a cache (#4362, segunda porta do aviso consertado no #4383).** `fn_uso_de_ia` devolvia só os totais de todas as `llm_calls`, então a taxa dividia o cache lido pelos tokens de entrada de chamadas que o provedor NUNCA guarda (entrada abaixo de 1.024 tokens: classificadores, conferência de campo, extrações curtas) — elas entravam no denominador sem chance de entrar no numerador. A função passa a devolver também `chamadas_cacheaveis`, `input_tokens_cacheaveis` e `cache_read_tokens_cacheaveis` (filtro `input_tokens >= 1024`), e a tela divide por eles; os totais de custo, tokens e latência não mudam de definição. O corte é o mesmo do aviso, escrito uma vez em `lib/ai/cache-de-prompt.ts`. Gate: `tests/unit/uso-de-ia-tela-honesta.test.ts`.
+-- manifest: **A taxa de cache da tela Uso de IA conta só as chamadas ELEGÍVEIS a cache (#4362, segunda porta do aviso consertado no #4383).** `fn_uso_de_ia` devolvia só os totais de todas as `llm_calls`, então a taxa dividia o cache lido pelos tokens de entrada de chamadas que o provedor NUNCA guarda (entrada abaixo de 1.024 tokens: classificadores, conferência de campo, extrações curtas) — elas entravam no denominador sem chance de entrar no numerador. A função passa a devolver também `chamadas_cacheaveis`, `input_tokens_cacheaveis` e `cache_read_tokens_cacheaveis` (filtro `input_tokens >= 1024`), e a tela divide por eles; os totais de custo, tokens e latência não mudam de definição. O corte é o mesmo do aviso, escrito uma vez em `lib/ai/cache-de-prompt.ts`. Gate: `tests/unit/ai-screen-honesta-usage.test.ts`.
 --
 -- Mirror of 9366 (the full rationale is in its header). Placed ABOVE the anon SCAN,
 -- because it creates a function, and before the 9243 block. Redefines the live function — the last version
@@ -78441,7 +78441,7 @@ grant execute on function public.fn_agencia_criar_cliente(uuid,uuid,text,text) t
 --                                the "Voltar à agência" banner would appear with its
 --                                button pointing to a route returning 404;
 --   · `fn_create_tenant_with_owner` → enablement during global creation is refused.
--- Only the value `ligado` enables it (the same rule as `lib/instalacao/modulos.ts`).
+-- Only the value `ligado` enables it (the same rule as `lib/installation/modules.ts`).
 create or replace function public.fn_agencias_ligado()
 returns boolean language sql stable security definer set search_path=public,pg_temp as $$
  select exists(select 1 from public.platform_config where chave='MODULO_AGENCIAS' and valor='ligado');
@@ -78649,7 +78649,7 @@ comment on table public.catalog_feed_sources is
 -- added `application/xml` and `text/xml` to that list (617635a5f7), and the
 -- bucket mirror fell behind: Inbox accepted the customer's XML and
 -- Storage rejected the material before any code ran.
--- `tests/invariants/crm-materiais-rls.test.ts:192` compares both lists.
+-- `tests/invariants/crm-materials-rls.test.ts:192` compares both lists.
 -- `update`, not `insert ... on conflict`: the bucket already exists for those who applied
 -- 9222; what is missing is the MIME list. Same pattern as 0310 (`ai-policy` + CSV).
 update storage.buckets
@@ -79270,7 +79270,7 @@ begin
   -- e decisão PERMANECEM (a fila continua explicável), o conteúdo identificável
   -- sai. Alcança pelo vínculo do negócio com o contato (direto ou pela
   -- `crm_lead_links`), como os passos 4 e 5.
-  -- Gate: tests/invariants/cascata-lgpd-nao-encolhe.test.ts (catraca da lista).
+  -- Gate: tests/invariants/lgpd-cascade-does-not-shrink.test.ts (catraca da lista).
   update lead_field_proposals set
     trecho = v_anon_label,
     valor_proposto = null,
@@ -79684,7 +79684,7 @@ grant select on table public.storage_redaction_queue to authenticated;
 -- a function goes BEFORE it — pushing it into the middle disarms the fix for everything
 -- that follows. (The file's last block calls the support locks,
 -- migration 0274, which creates no functions.)
--- Monitored by `tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts`.
+-- Monitored by `tests/unit/sweep-anon-and-the-latest-block.test.ts`.
 --
 -- 0108 revoked anon on a LIST of 8 functions, measured on a database installed from
 -- SCRATCH. Those UPDATING have another state: the `ALTER DEFAULT PRIVILEGES ... GRANT
@@ -79791,7 +79791,7 @@ create table if not exists public.platform_settings (
 );
 
 comment on table public.platform_settings is
-  'Configuração da INSTALAÇÃO (não do tenant) — linha única id=1. Hoje a política de cadastro e o COMPORTAMENTO (orçamento de IA, assinatura de webhook, divulgação de pagamento, conferência de promessa). Coluna nula = a instalação não opinou, e quem responde é o arquivo de ambiente. Lida/escrita apenas server-side (service_role); a ausência da linha significa o default. Ver lib/auth/politica-de-cadastro.ts e lib/instalacao/comportamento.ts.';
+  'Configuração da INSTALAÇÃO (não do tenant) — linha única id=1. Hoje a política de cadastro e o COMPORTAMENTO (orçamento de IA, assinatura de webhook, divulgação de pagamento, conferência de promessa). Coluna nula = a instalação não opinou, e quem responde é o arquivo de ambiente. Lida/escrita apenas server-side (service_role); a ausência da linha significa o default. Ver lib/auth/registration-policy.ts e lib/instalacao/comportamento.ts.';
 
 comment on column public.platform_settings.signup_mode is
   'aberto = qualquer pessoa cria conta em /signup (comportamento histórico). so_convite = só quem chega com convite válido; sem convite, /signup recusa com tela e /auth/confirm NÃO provisiona organização.';
@@ -80026,7 +80026,7 @@ comment on column public.channel_sessions.meta_webhook_override_em is
 -- the four pointing to `public.messages(id)` outside the sisters' `on delete set
 -- null` pattern (see 11337, 14759 and 19939). Result: in an organization that had
 -- sent a revised reply, the FIRST Danger zone delete
--- (`messages`, in `lib/settings/apagar-dados-operacionais.ts`) was rejected with
+-- (`messages`, in `lib/settings/delete-operational-data.ts`) was rejected with
 -- 23503 — `violates foreign key constraint "ai_reply_drafts_message_id_fkey"` —
 -- and the reset died without deleting anything. `set null`, not `cascade`: there are legitimate paths
 -- that delete a message for reasons unrelated to the reply (echo deduplication,
@@ -80065,7 +80065,7 @@ notify pgrst, 'reload schema';
 --      credential occupies four fields (ciphertext, iv, tag, last4) — the table
 --      would exceed 150 columns, and every new key would be an ALTER.
 --
---   2. ALL-OR-NOTHING. The header of `lib/branding/instalacao.ts` documents that
+--   2. ALL-OR-NOTHING. The header of `lib/branding/installation.ts` documents that
 --      a new singleton column is all-or-nothing by construction: new code on an
 --      old schema makes PostgREST return `42703` for the ENTIRE ROW, and all
 --      branding falls back to `.env`. In a row-based table that failure mode does not
@@ -80097,7 +80097,7 @@ notify pgrst, 'reload schema';
 -- ── `semeado_do_env` is not provenance decoration ───────────────────────────
 --
 -- It prevents `.env` from undoing a human choice, and the rule comes entirely
--- from `precisaSemear` in `lib/branding/instalacao.ts`: writing through the screen clears the
+-- from `precisaSemear` in `lib/branding/installation.ts`: writing through the screen clears the
 -- field, and a row with `semeado_do_env = false` is NEVER seeded again. Without this,
 -- the old `.env` value would overwrite what the person just entered on the next
 -- boot, and the field would appear not to work.
@@ -80577,14 +80577,14 @@ comment on column public.crm_metas.alvo is
 -- ORDER is not cosmetic: `fn_proteger_tabelas_de_organizacao()` (called further
 -- below, after the protections) scans tables with `organization_id` and WITHOUT RLS
 -- enabled and gives them tenancy-only `tenant_isolation_<t>_all` — the policy
--- rejected on NEW tables by `tests/invariants/rbac-config-ia-canais.test.ts`.
+-- rejected on NEW tables by `tests/invariants/rbac-config-ai-channels.test.ts`.
 -- Starting WITH RLS enabled makes the generator skip this table, as it skips its
 -- neighbors. `revoke … from anon` is the mandatory counterpart: the `alter default
 -- privileges` at the top of this file gives `anon` ALL on new tables.
 --
 -- Anonymization cascade step 5b, which redacts `trecho`/values, is in the
 -- CURRENT body of `fn_lgpd_cascade_redact_contact` (above), and the ratchet
--- `tests/invariants/cascata-lgpd-nao-encolhe.test.ts` guards the entry.
+-- `tests/invariants/lgpd-cascade-does-not-shrink.test.ts` guards the entry.
 
 create table if not exists public.lead_field_proposals (
   id uuid primary key default gen_random_uuid(),
@@ -80741,7 +80741,7 @@ do $f$ begin perform public.fn_reaplicar_modulos_instalados(); end $f$;
 --
 -- Self-healing and currently a no-op (the 119 organization tables in this baseline already
 -- have RLS enabled — measured and enforced by
--- tests/invariants/rls-completude-varredura.test.ts). It exists for the day
+-- tests/invariants/rls-completude-sweep.test.ts). It exists for the day
 -- a new appendix or module provisioner creates an organization table
 -- without protections: healing happens in the SAME run where the bug
 -- would arise. Deliberately BEFORE the 0274 call — support locks
@@ -80834,7 +80834,7 @@ revoke execute on function public.fn_is_platform_admin_full() from public, anon;
 grant execute on function public.fn_is_platform_admin_full() to authenticated, service_role;
 
 -- ---- grants explícitos das tabelas do apêndice (migration 9037) ----
--- manifest: **Privilégios explícitos, por tabela e por papel, nas 48 tabelas do apêndice que dependiam do default ACL (#3140, decisão 219 = A).** A partir de 30/10/2026 a Supabase deixa de conceder privilégio automático em tabela nova de `public`; uma tabela criada sem `GRANT` próprio fica inalcançável pela Data API. Em vez de reabrir o default amplo (recusado no #3521 e no #3612), cada tabela recebe o que o uso legítimo pede: `service_role` com select/insert/update/delete; `authenticated` só com os comandos para os quais a RLS da tabela tem policy permissiva (28 com as quatro — uma delas, `automation_rule_runs`, por exceção declarada no bloco —, 1 com select/insert, 13 só com select, 6 sem nada); `anon` com nada — nenhuma delas tem policy que um visitante satisfaça. TRUNCATE, REFERENCES e TRIGGER saem dos três papéis. O estado final é o mesmo com ou sem o corte do provedor, porque cada tabela começa por `revoke all`. Tudo num bloco `do` só: o `update.sh` roda sem transação única, e revoke e grant em comandos soltos abririam uma janela de `permission denied` para o app no ar. Ficam de fora, de propósito: `modulo_secoes_lgpd` (fechada a todos, inclusive `service_role` — ADR-0002 D8) e as 7 tabelas que os módulos opcionais criam em tempo de execução (honorários, vendas): elas nascem dentro das funções provisionadoras e pedem `grant` lá dentro, em recorte próprio. O corpo do baseline (`ALTER DEFAULT PRIVILEGES … ON TABLES`) não muda. Espelho no apêndice do `supabase/baseline.sql`, logo antes da chamada final das travas de suporte; prova em `tests/invariants/grants-explicitos-das-tabelas-do-apendice.test.ts`.
+-- manifest: **Privilégios explícitos, por tabela e por papel, nas 48 tabelas do apêndice que dependiam do default ACL (#3140, decisão 219 = A).** A partir de 30/10/2026 a Supabase deixa de conceder privilégio automático em tabela nova de `public`; uma tabela criada sem `GRANT` próprio fica inalcançável pela Data API. Em vez de reabrir o default amplo (recusado no #3521 e no #3612), cada tabela recebe o que o uso legítimo pede: `service_role` com select/insert/update/delete; `authenticated` só com os comandos para os quais a RLS da tabela tem policy permissiva (28 com as quatro — uma delas, `automation_rule_runs`, por exceção declarada no bloco —, 1 com select/insert, 13 só com select, 6 sem nada); `anon` com nada — nenhuma delas tem policy que um visitante satisfaça. TRUNCATE, REFERENCES e TRIGGER saem dos três papéis. O estado final é o mesmo com ou sem o corte do provedor, porque cada tabela começa por `revoke all`. Tudo num bloco `do` só: o `update.sh` roda sem transação única, e revoke e grant em comandos soltos abririam uma janela de `permission denied` para o app no ar. Ficam de fora, de propósito: `modulo_secoes_lgpd` (fechada a todos, inclusive `service_role` — ADR-0002 D8) e as 7 tabelas que os módulos opcionais criam em tempo de execução (honorários, vendas): elas nascem dentro das funções provisionadoras e pedem `grant` lá dentro, em recorte próprio. O corpo do baseline (`ALTER DEFAULT PRIVILEGES … ON TABLES`) não muda. Espelho no apêndice do `supabase/baseline.sql`, logo antes da chamada final das travas de suporte; prova em `tests/invariants/grants-explicitos-of-tables-of-apendice.test.ts`.
 --
 -- How the list was measured (on a baseline-installed database, using test:db):
 --   - tables the appendix creates in `public` without their own `grant … on public.<t>`: 56;
@@ -81267,7 +81267,7 @@ end $$;
 -- means "this stage has no calibrated probability" — reported separately by the forecast
 -- rule ("no probability" bucket), never silently disappearing as
 -- zero. `is_won`/`is_lost` count as 100 and 0 in the rule
--- (`lib/leads/previsao.ts`), not stored: storing here would be a second place
+-- (`lib/leads/forecast.ts`), not stored: storing here would be a second place
 -- where the same truth could diverge.
 alter table public.crm_stages
   add column if not exists win_probability smallint;
@@ -81283,7 +81283,7 @@ alter table public.crm_stages
 --
 -- Per-stage flag, disabled by default: a deal ENTERING a marked stage
 -- opens a notification in Central (kind `other`, ref `lead`, button «Abrir negócio»).
--- Read by `lib/leads/aviso-de-etapa.handler.ts`, on the event
+-- Read by `lib/leads/stage-notice.handler.ts`, on the event
 -- `lead.stage_changed`. Additive and idempotent: column with default, no
 -- existing rows to correct first.
 alter table public.crm_stages
@@ -81296,8 +81296,8 @@ notify pgrst, 'reload schema';
 
 -- ---- the Central notification sounds bucket (migration 0441) ----
 -- Private; only service_role reads and writes through route `app/api/v1/settings/sons`.
--- Ceiling and types match `lib/notifications/sons-da-org.ts` (1 MB, MP3/OGG/WAV),
--- checked by `tests/invariants/sons-dos-avisos.test.ts`. No policy on
+-- Ceiling and types match `lib/notifications/org-sounds.ts` (1 MB, MP3/OGG/WAV),
+-- checked by `tests/invariants/notice-sounds.test.ts`. No policy on
 -- `storage.objects`. Idempotent.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('org-sounds', 'org-sounds', false, 1048576, array['audio/mpeg', 'audio/ogg', 'audio/wav'])
@@ -81725,7 +81725,7 @@ alter table public.channel_knobs
 --
 -- The key is (organization, kind, TITLE): `event_dead` has two families that
 -- must coexist open in the same organization (AI that stopped
--- replying and media/automation — `lib/event-log/aviso-de-evento-morto.ts`),
+-- replying and media/automation — `lib/event-log/dead-letter-event-notice.ts`),
 -- so (organization, kind) alone would reject the second. The predicate is PARTIAL
 -- (`where status = 'open'`): in the key, `status` would keep ONE resolved row
 -- forever and reopening would die on the second cycle. Scope only `event_dead`
@@ -81775,7 +81775,7 @@ alter table public.ai_agent_versions
   check (inbound_debounce_ms is null or (inbound_debounce_ms >= 0 and inbound_debounce_ms <= 60000));
 
 -- ---- the organization's maps key (migration 0504) ----
--- WhatsApp pin → approximate street/city/region (lib/mapas/). Server-side only.
+-- WhatsApp pin → approximate street/city/region (lib/maps/). Server-side only.
 create table if not exists public.map_provider_credentials (
   id uuid primary key default gen_random_uuid(),
   organization_id uuid not null references public.organizations(id) on delete cascade,
@@ -82234,7 +82234,7 @@ create index if not exists event_log_processing_por_tipo_idx
 -- ---- paused-channel alert deduplication: partial unique index (migration 0589) ----
 -- One paused channel = one open alert, guaranteed by the database: two simultaneous
 -- pauses would read "none open" and insert two. The second INSERT
--- receives 23505 and `lib/channels/central-de-pausa.ts` treats it as "the other
+-- receives 23505 and `lib/channels/pause-center.ts` treats it as "the other
 -- round already opened one". The kind was added to the SINGLE
 -- `agent_inbox_items_kind_check` block; see the 0589 header for the full rationale.
 with repetidas as (
@@ -82454,7 +82454,7 @@ $pedido_sem_conector$;
 -- `ai_opt_out` starts disabled: a new contact is served by AI until someone
 -- enables it. Intentionally separate from `force_human` (handoff lock, cleared on
 -- return): returning control MUST NOT clear this flag.
--- manifest: **Contato "sempre atendimento humano" nasce no banco (issue 2379): `contacts.ai_opt_out` com default desligado e índice parcial — a marca PERMANENTE, separada da trava de handoff.** A devolução automática (`lib/escalacao/retomada.ts`, cron `handoff-devolucao`) limpava `contacts.force_human` e trazia a conversa de volta para a IA sem ninguém decidir; a coluna nova é o que ela passa a consultar antes de mexer em qualquer coisa. Quem marcou/quando fica na auditoria, sem coluna extra (mesma decisão do `is_personal`, spec 21 §3.6). Idempotente: `add column if not exists`, `create index if not exists`. Apêndice espelhado no fim do `baseline.sql`; `MANIFEST.md` é histórico e não recebe linha.
+-- manifest: **Contato "sempre atendimento humano" nasce no banco (issue 2379): `contacts.ai_opt_out` com default desligado e índice parcial — a marca PERMANENTE, separada da trava de handoff.** A devolução automática (`lib/escalation/resume.ts`, cron `handoff-devolucao`) limpava `contacts.force_human` e trazia a conversa de volta para a IA sem ninguém decidir; a coluna nova é o que ela passa a consultar antes de mexer em qualquer coisa. Quem marcou/quando fica na auditoria, sem coluna extra (mesma decisão do `is_personal`, spec 21 §3.6). Idempotente: `add column if not exists`, `create index if not exists`. Apêndice espelhado no fim do `baseline.sql`; `MANIFEST.md` é histórico e não recebe linha.
 
 -- 0624 — the permanent "always human service" lock (issue 2379).
 --
@@ -82651,7 +82651,7 @@ on conflict (model) do update set
 -- inbox message, so nothing to answer; the route returns
 -- `grupo_desligado`).
 --
--- Readers are group ingest (`lib/grupos/ingest.ts`), which routes the
+-- Readers are group ingest (`lib/groups/ingest.ts`), which routes the
 -- inbound message only if the switch is enabled, and the engine drain
 -- (`lib/agent-engine/edge/crm/drain.ts`), which stops skipping the event. Both
 -- reads use the SAME function (`grupoLiberaIa`, `=== true`) — divergence
@@ -82696,7 +82696,7 @@ notify pgrst, 'reload schema';
 --
 -- Sem RLS nova: a policy de `crm_tasks` isola por `organization_id`. A FK só
 -- garante que a demanda apontada existe; que ela é da organização de quem grava
--- é conferido nas rotas de criar e editar, em `lib/tarefas/demanda.ts`. Sem
+-- é conferido nas rotas de criar e editar, em `lib/tasks/request.ts`. Sem
 -- trigger. Idempotente (`add column if not exists`, `create index if not
 -- exists`), re-aplicável pelo `update.sh` de um clone.
 
@@ -82906,14 +82906,14 @@ notify pgrst, 'reload schema';
 -- (right after `create table public.passagens_de_atendimento`), not here:
 -- rebuilding the constraint in a second block is what
 -- `tests/unit/baseline-constraint-reconstruida.test.ts` rejects. Counterpart to
--- `MOTIVOS_DA_PASSAGEM`/`FRASE_DO_MOTIVO` in `lib/escalacao/passagem.ts`.
+-- `MOTIVOS_DA_PASSAGEM`/`FRASE_DO_MOTIVO` in `lib/escalation/handoff.ts`.
 
 -- ---- `restricao_comercial` handover reason (migration 9363) ----
 -- Same design as `verificacao_manual` above: the value was added to the SINGLE
 -- `passagens_de_atendimento_motivo_codigo_check` block and the inline `create
 -- table` CHECK, not here — rebuilding the constraint in a second block is what
 -- `tests/unit/baseline-constraint-reconstruida.test.ts` rejects. Counterpart to
--- `MOTIVOS_DA_PASSAGEM`/`FRASE_DO_MOTIVO` in `lib/escalacao/passagem.ts`.
+-- `MOTIVOS_DA_PASSAGEM`/`FRASE_DO_MOTIVO` in `lib/escalation/handoff.ts`.
 
 -- ---- external database engine and test warning (migration 0691) ----
 alter table public.external_db_connections
@@ -83067,7 +83067,7 @@ end $$;
 --
 -- The card capture now reaches is the CONTACT'S OPEN DEAL in the source's
 -- pipeline — the same one the `create_or_move_lead` action already looks for with the contact
--- trigger since #958 (`lib/leads/negocio-aberto-do-contato.ts`). One query
+-- trigger since #958 (`lib/leads/open-contact-deal.ts`). One query
 -- serves both consumers, and its supporting index already exists
 -- (`idx_crm_leads_org_contact`, on `organization_id` + `contact_id`): no
 -- new structure is needed, and two implementations of the same question diverge
@@ -83078,7 +83078,7 @@ end $$;
 -- Same rule as the sibling option (`update_existing_lead_on_capture`, 0683): rewriting
 -- an existing card is system-to-system integration, and the option can only be enabled for a source
 -- with a configured signature. The rule is enforced in the source PATCH
--- (`opcaoSemAssinatura`, in `lib/webhooks/assinatura-autorizacao.ts`), not in a
+-- (`opcaoSemAssinatura`, in `lib/webhooks/subscription-authorization.ts`), not in a
 -- CHECK, for the same reason as 0683: a CHECK would prevent REMOVING the secret from a
 -- source with the option enabled, while the screen promises "desligue primeiro".
 --
@@ -83202,8 +83202,8 @@ notify pgrst, 'reload schema';
 --
 -- CLOSED vocabulary: only what dispatch knows how to send exists. There are no legacy
 -- rows (the column is created here with default `text`, which every previous campaign
--- uses). Monitored by `tests/invariants/vocabulario-banco-x-typescript.test.ts`
--- against `MODOS_DA_MENSAGEM` in `lib/campanhas/tipos.ts`.
+-- uses). Monitored by `tests/invariants/vocabulary-database-x-typescript.test.ts`
+-- against `MODOS_DA_MENSAGEM` in `lib/campaigns/types.ts`.
 --
 -- Idempotent: `add column if not exists`, constraints recreated by name.
 
@@ -84102,15 +84102,15 @@ comment on column public.pacing_ledger.resposta is
   'true = resposta a quem escreveu: vale para o espaçamento, não para o teto do dia (warm-up/daily_message_limit), que conta só disparos (9061).';
 
 -- ---- neutral pipeline vocabulary (migration 9080) ----
--- New pipelines start with Contato/Negócio/Ganho/Perdido, not the store vocabulary from
+-- New pipelines start with Contact/Deal/Won/Lost, not the store vocabulary from
 -- CREATE TABLE above (doc 249, answer B). Only the DEFAULT: no existing row
 -- is rewritten. Idempotent. The rationale is in the migration header.
 alter table public.crm_pipelines
   alter column vocabulary set default jsonb_build_object(
-    'lead', 'Contato', 'lead_plural', 'Contatos',
-    'deal', 'Negócio', 'deal_plural', 'Negócios',
-    'won', 'Ganho', 'lost', 'Perdido',
-    'stage', 'Etapa', 'stage_plural', 'Etapas'
+    'lead', 'Contact', 'lead_plural', 'Contacts',
+    'deal', 'Deal', 'deal_plural', 'Deals',
+    'won', 'Won', 'lost', 'Lost',
+    'stage', 'Stage', 'stage_plural', 'Stages'
   );
 
 -- ---- friction metrics indexes (migration 0133) ----
@@ -84300,7 +84300,7 @@ comment on column public.llm_calls.prefixo_hash is
 -- ---- deferred media reading index (migration 9106) ----
 -- Photos stored without descriptions because no reader is available (MEDIA_VISION_WITHOUT_READER=defer):
 -- the `media-leitura-adiada` cron and turn drain find what to reopen without scanning
--- `messages`. The key name is in CHAVE_ADIADA (lib/messaging/media/leitura-adiada.ts).
+-- `messages`. The key name is in CHAVE_ADIADA (lib/messaging/media/read-deferred.ts).
 create index if not exists idx_messages_derivacao_adiada
   on public.messages (organization_id, conversation_id, created_at desc)
   where (metadata ? 'derivacao_adiada') and media_storage_path is not null;

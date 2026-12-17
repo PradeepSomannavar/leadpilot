@@ -3,16 +3,16 @@
  * a lead. The minimum role is therefore `agent`, not `manager`:
  */
 import { randomUUID } from "node:crypto";
-import { encodePage, readPage } from "@/lib/cadencias/paginacao";
-import { cadencesOn } from "@/lib/cadencias/modulo";
+import { encodePage, readPage } from "@/lib/cadences/pagination";
+import { cadencesOn } from "@/lib/cadences/module";
 
 import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { defaultConfig } from "@/lib/cadencias/exemplos";
-import { createCadenceSchema, listCadencesSchema } from "@/lib/cadencias/schemas";
+import { defaultConfig } from "@/lib/cadences/examples";
+import { createCadenceSchema, listCadencesSchema } from "@/lib/cadences/schemas";
 import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";

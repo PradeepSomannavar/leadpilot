@@ -3,14 +3,14 @@ const h = vi.hoisted(() => ({ signup: vi.fn(), audit: vi.fn(), plano: "11111111-
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ origin: "https://crm.example.test" }) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ auth: { signUp: h.signup } }) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
-vi.mock("@/lib/auth/politica-de-cadastro", () => ({ signupMode: async () => "aberto" }));
+vi.mock("@/lib/auth/registration-policy", () => ({ signupMode: async () => "aberto" }));
 vi.mock("@/lib/auth/rate-limit", () => ({ authRateLimited: async () => false, AUTH_LIMITS: { signup: {} } }));
-vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: async () => true }));
-vi.mock("@/lib/cobranca/cadastro", () => ({ signupRequiresPlanSelection: () => false,
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: async () => true }));
+vi.mock("@/lib/billing/registration", () => ({ signupRequiresPlanSelection: () => false,
   readSignupPlans: async () => ({ padraoId: h.plano, oferecidos: h.offered ? [{ id: h.plano, trial_dias: h.trial }] : [] }) }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit, hashEmail: () => "hash-de-teste" }));
 import { signUp } from "./signUp";
-import { verifySubscriptionSignupIntent } from "@/lib/cobranca/intencao-assinada";
+import { verifySubscriptionSignupIntent } from "@/lib/billing/signed-intent";
 const U = "22222222-2222-4222-8222-222222222222";
 const entrada = () => ({ org_name: "Empresa fictícia", email: "teste@example.test", password: "SenhaTeste2026!", password_confirm: "SenhaTeste2026!", cobranca_plan_id: h.plano, continuar_pagamento: true });
 beforeEach(() => {

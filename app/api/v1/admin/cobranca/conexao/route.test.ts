@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as RequirePlatformAdmin from "@/lib/auth/requirePlatformAdmin";
 
-import { args, fakeDb, operation, filterValue, type FakeDb, type Chain, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
+import { args, fakeDb, operation, filterValue, type FakeDb, type Chain, type Answer } from "@/tests/helpers/database-billing-false";
 
 const h = vi.hoisted(() => ({
   escrita: vi.fn(),
@@ -28,22 +28,22 @@ vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => ({
   ...(await importOriginal<typeof RequirePlatformAdmin>()),
   requirePlatformAdminWrite: h.escrita,
 }));
-vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: async () => h.ligada }));
-vi.mock("@/lib/cobranca/url", () => ({ billingWebhookUrl: () => h.url }));
-vi.mock("@/lib/cobranca/provedores/base-de-teste", () => ({ billingTestBase: () => null }));
-vi.mock("@/lib/cobranca/configuracao", () => ({
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: async () => h.ligada }));
+vi.mock("@/lib/billing/url", () => ({ billingWebhookUrl: () => h.url }));
+vi.mock("@/lib/billing/providers/test-base", () => ({ billingTestBase: () => null }));
+vi.mock("@/lib/billing/settings", () => ({
   installationProvider: async () => h.provedorAtual,
   providerKey: async () => h.chaveAntiga,
   webhookSecret: async () => h.segredoAntigo,
 }));
-vi.mock("@/lib/cobranca/provedores", () => ({
+vi.mock("@/lib/billing/providers", () => ({
   adapter: (_id: string, options?: { chave?: () => Promise<string | null> }) => {
     h.chaveUsada ??= options?.chave;
     return h.ad;
   },
   providerMode: async () => h.modoAnterior,
 }));
-vi.mock("@/lib/instalacao/config", () => ({
+vi.mock("@/lib/installation/config", () => ({
   saveFromScreen: h.gravar,
   revertToEnvironment: h.voltar,
   screenState: async () => ({ last4: "9999" }),
@@ -54,8 +54,8 @@ vi.mock("@/lib/crypto/aes_gcm", () => ({
     return {};
   },
 }));
-vi.mock("@/lib/cobranca/sincronizar", () => ({ applyDunning: h.regua }));
-vi.mock("@/lib/cobranca/emails", () => ({ notifyKeyChange: h.donos }));
+vi.mock("@/lib/billing/sync", () => ({ applyDunning: h.regua }));
+vi.mock("@/lib/billing/emails", () => ({ notifyKeyChange: h.donos }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.banco.cliente }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
@@ -290,7 +290,7 @@ describe("billing connection", () => {
   });
 
   it("provider unavailable while registering webhook: 503 and nothing saved", async () => {
-    const { ProviderError: ProviderError } = await import("@/lib/cobranca/provedores/contrato");
+    const { ProviderError: ProviderError } = await import("@/lib/billing/providers/contract");
     h.ad.prepararWebhook.mockRejectedValue(new ProviderError(503, "api_error", true));
     const res = await connect();
     expect((await providerError(res)).code).toBe("provedor_indisponivel");

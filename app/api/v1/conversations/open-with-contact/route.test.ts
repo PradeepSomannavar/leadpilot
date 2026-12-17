@@ -6,7 +6,7 @@ import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { openSharedContactConversation } from "@/lib/messaging/open-shared-contact-conversation";
 import { audit } from "@/lib/audit";
-import { recordControlChange } from "@/lib/inbox/atividade-de-comando";
+import { recordControlChange } from "@/lib/inbox/command-activity";
 
 import { POST } from "./route";
 
@@ -81,7 +81,7 @@ vi.mock("@/lib/api/auth-dual", () => ({
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-vi.mock("@/lib/inbox/atividade-de-comando", () => ({ recordControlChange: vi.fn(async () => undefined) }));
+vi.mock("@/lib/inbox/command-activity", () => ({ recordControlChange: vi.fn(async () => undefined) }));
 vi.mock("@/lib/messaging/open-shared-contact-conversation", () => ({
   openSharedContactConversation: vi.fn(),
 }));

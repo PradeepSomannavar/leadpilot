@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-import { testSupabaseCredentials } from "../../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../../scripts/lib/test-env";
 
 const REPAIR = "pnpm exec tsx scripts/seed-e2e-system-update.ts";
 

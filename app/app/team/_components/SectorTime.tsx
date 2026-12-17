@@ -1,0 +1,230 @@
+"use client";
+
+import { useState } from "react";
+
+import { useT } from "@/hooks/i18n/useT";
+import type { Sector } from "@/hooks/team/useSectors";
+import {
+  copyToWeekdays,
+  MAX_WINDOWS,
+  canCopyToWeekdays,
+  workingHoursSummary,
+  DAY_LABELS,
+} from "@/lib/calendar/working-hours-editor";
+import { OFFERED_TIME_ZONES, offeredTimeZoneOrDefault } from "@/lib/time/time-zones";
+import type { AvailabilitySchedule, ScheduleWindow } from "@/lib/schemas/routing";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Plus, Trash } from "@/lib/ui/icons";
+
+/** Horário do SETOR (migration 9062) — a janela em que o setor aceita conversa. */
+export function SectorHoursDialog({
+  setor,
+  open,
+  onOpenChange,
+  onSave,
+  isPending,
+  organizationTimezone,
+}: {
+  setor: Sector;
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  /** Devolve o horário como o SERVIDOR guardou — é daqui que o resumo lê. */
+  onSave: (schedule: AvailabilitySchedule) => Promise<AvailabilitySchedule | null>;
+  isPending: boolean;
+  organizationTimezone?: string;
+}) {
+  const t = useT();
+  const inicial = setor.schedule;
+  const fusoPadrao = offeredTimeZoneOrDefault(organizationTimezone);
+  const [timezone, setTimezone] = useState(inicial?.timezone || fusoPadrao);
+  const [windows, setWindows] = useState<ScheduleWindow[]>(inicial?.windows ?? []);
+  const [gravado, setGravado] = useState<{
+    rascunho: ScheduleWindow[];
+    timezone: string;
+    janelas: ScheduleWindow[];
+  } | null>(null);
+
+  const publicado =
+    gravado && gravado.rascunho === windows && gravado.timezone === timezone
+      ? gravado.janelas
+      : null;
+  const podeCopiar = canCopyToWeekdays(windows);
+  const podeAdicionar = windows.length < MAX_WINDOWS;
+
+  async function salvar() {
+    try {
+      const salvo = await onSave({ timezone, windows });
+      setGravado({
+        rascunho: windows,
+        timezone,
+        janelas: salvo?.windows ?? [],
+      });
+    } catch {
+      // O erro já virou toast no hook; o diálogo fica aberto.
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>
+            {t("Department hours")} {setor.name}
+          </DialogTitle>
+          <DialogDescription>
+            {t(
+              "Without windows, this department accepts conversations at any time. With windows, anyone arriving outside hours waits for opening — the conversation isn't discarded.",
+            )}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="fila-tz">{t("Time zone")}</Label>
+            <select
+              id="fila-tz"
+              value={timezone}
+              onChange={(e) => setTimezone(e.target.value)}
+              className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+            >
+              {OFFERED_TIME_ZONES.map((f) => (
+                <option key={f.codigo} value={f.codigo}>
+                  {f.rotulo} — {f.codigo}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-2">
+            {windows.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                {t("No windows: this department serves 24 hours, every day.")}
+              </p>
+            ) : null}
+            {windows.map((w, i) => (
+              <div key={i} data-testid="janela-da-fila" data-dow={w.dow} className="flex items-center gap-2">
+                <Select
+                  value={String(w.dow)}
+                  onValueChange={(v) =>
+                    setWindows((ws) => ws.map((x, j) => (j === i ? { ...x, dow: Number(v) } : x)))
+                  }
+                >
+                  <SelectTrigger className="w-[90px]" aria-label={t("Day of the week")}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {DAY_LABELS.map((d, idx) => (
+                      <SelectItem key={idx} value={String(idx)}>
+                        {d}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Input
+                  type="time"
+                  className="min-w-0 max-md:px-2"
+                  value={w.start}
+                  aria-label={t("Start")}
+                  onChange={(e) =>
+                    setWindows((ws) =>
+                      ws.map((x, j) => (j === i ? { ...x, start: e.target.value } : x)),
+                    )
+                  }
+                />
+                <Input
+                  type="time"
+                  className="min-w-0 max-md:px-2"
+                  value={w.end}
+                  aria-label={t("End")}
+                  onChange={(e) =>
+                    setWindows((ws) =>
+                      ws.map((x, j) => (j === i ? { ...x, end: e.target.value } : x)),
+                    )
+                  }
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t("Remove window")}
+                  onClick={() => setWindows((ws) => ws.filter((_, j) => j !== i))}
+                >
+                  <Trash size={16} />
+                </Button>
+              </div>
+            ))}
+
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={!podeAdicionar}
+                onClick={() =>
+                  setWindows((ws) => {
+                    // Primeiro dia da semana que ainda não tem janela; se todos
+                    // têm, segunda — a pessoa ajusta na hora.
+                    const ocupados = new Set(ws.map((x) => x.dow));
+                    const dow = [1, 2, 3, 4, 5, 6, 0].find((d) => !ocupados.has(d)) ?? 1;
+                    return [...ws, { dow, start: "09:00", end: "18:00" }];
+                  })
+                }
+              >
+                <Plus size={16} className="mr-1" />
+                {t("Add window")}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={!podeCopiar}
+                onClick={() => setWindows((ws) => copyToWeekdays(ws))}
+              >
+                {t("Copy these hours to the other weekdays")}
+              </Button>
+            </div>
+          </div>
+
+          {publicado ? (
+            <div className="rounded-md border bg-muted/40 p-3">
+              <p className="text-xs font-semibold">
+                {t("This is what was saved — check the days and times before leaving.")}
+              </p>
+              <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+                {workingHoursSummary(publicado, t).map((linha) => (
+                  <li key={linha}>{linha}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </div>
+
+        <DialogFooter>
+          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+            {t("Close")}
+          </Button>
+          <Button type="button" disabled={isPending} onClick={salvar}>
+            {t("Save hours")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

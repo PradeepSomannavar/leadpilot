@@ -8,13 +8,13 @@ import { z } from "zod";
 import { authenticatedSessionId, requireSupportWrite } from "@/lib/impersonate/support";
 import { NextResponse, type NextRequest } from "next/server";
 
-import { signBinding, NOME_DO_VINCULO, BINDING_TTL_S } from "@/lib/agenda/google/vinculo";
+import { signBinding, NOME_DO_VINCULO, BINDING_TTL_S } from "@/lib/calendar/google/link";
 
 import { requireRole } from "@/lib/auth/require-role";
 import { env } from "@/lib/env";
-import { CALLBACK_PATH, googleAdsConfig } from "@/lib/plataformas-de-anuncio/google/config";
-import { issueState } from "@/lib/plataformas-de-anuncio/google/estado";
-import { buildConsentUrl } from "@/lib/plataformas-de-anuncio/google/oauth";
+import { CALLBACK_PATH, googleAdsConfig } from "@/lib/ad-platforms/google/config";
+import { issueState } from "@/lib/ad-platforms/google/state";
+import { buildConsentUrl } from "@/lib/ad-platforms/google/oauth";
 import { cookieSecure } from "@/lib/supabase/cookie-secure";
 import { withRequestId } from "@/lib/api/wrappers";
 

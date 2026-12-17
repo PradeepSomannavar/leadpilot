@@ -16,7 +16,7 @@ vi.mock("@/lib/auth/require-role", () => ({
   }),
 }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
-vi.mock("@/lib/instalacao/modulos", () => ({
+vi.mock("@/lib/installation/modules", () => ({
   isModuleEnabled: async (_db: unknown, module: string) => {
     h.modulosPerguntados.push(module);
     return h.ligado;
@@ -24,7 +24,7 @@ vi.mock("@/lib/instalacao/modulos", () => ({
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
-vi.mock("@/lib/webhooks/url-publica", () => ({ installationPublicBase: () => "https://crm.exemplo.com.br" }));
+vi.mock("@/lib/webhooks/public-url", () => ({ installationPublicBase: () => "https://crm.exemplo.com.br" }));
 vi.mock("@/lib/channels/bot/connect", () => ({
   CHANNEL_LABEL: "Robô",
   findBotSession: async () => {

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import pg from "pg";
 
 import { isolateFollowUpFixture } from "./followup-isolamento";
-import { dbAnchoredClock } from "./followup-relogio";
+import { dbAnchoredClock } from "./followup-clock";
 import { runFollowupTick, type FollowupJobRequest, type TickDeps, type AdminClient } from "@/lib/followup/engine";
 import { completeTurnForEnrollment, createPgAdminClient } from "@/lib/followup/turn-bridge";
 import {

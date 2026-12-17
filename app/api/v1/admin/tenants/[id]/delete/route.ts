@@ -12,7 +12,7 @@ import {
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { deleteOrganization, InterruptedDeletion, RejectedDeletion } from "@/lib/tenants/exclusao";
+import { deleteOrganization, InterruptedDeletion, RejectedDeletion } from "@/lib/tenants/deletion";
 
 const bodySchema = z.object({
   /** Organization slug typed by the admin to confirm which organization they are deleting. */

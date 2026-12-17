@@ -20,7 +20,7 @@
 | | |
 |---|---|
 | Stamp | `HEAD=1ff6990`, five dependencies declared, **all clean** |
-| Apparatus | `tests/capture-wave-5-cenarios.ts` (normal mode and `SELFCHECK=1`) |
+| Apparatus | `tests/capture-wave-5-scenarios.ts` (normal mode and `SELFCHECK=1`) |
 
 > **Reposted after schema change.** The first score (15/0/0 in
 > `c8156e3`) was valid for the state in which the score columns lived in
@@ -78,8 +78,8 @@ different.**
 
 | proof | image |
 |---|---|
-| card with score 72 and track `morno` persisted | ![card with score](wave-5-tela-com-score-CASO-CONSTRUIDO.png) |
-| the pair: a card with a score next to one without | ![the pair](wave-5-tela-par-com-e-sem-score-CASO-CONSTRUIDO.png) |
+| card with score 72 and track `morno` persisted | ![card with score](wave-5-screen-with-score-case-CONSTRUIDO.png) |
+| the pair: a card with a score next to one without | ![the pair](wave-5-screen-pair-with-and-without-score-case-CONSTRUIDO.png) |
 
 Both were born from **constructed case**, and the file name says this: the data
 real does not have the zero/missing pair, and manufactured proof without the label suggests a flow

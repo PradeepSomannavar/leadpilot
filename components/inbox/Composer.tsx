@@ -19,7 +19,7 @@ import { AudioRecorder } from "@/components/inbox/composer/AudioRecorder";
 import { ReplyReviewPanel } from "@/components/inbox/composer/ReplyReviewPanel";
 import { DraftReplyButton } from "@/components/inbox/composer/DraftReplyButton";
 import { EmojiButton } from "@/components/inbox/composer/EmojiButton";
-import { attachmentSupportsCaption, captionIndex } from "@/components/inbox/media/legenda-do-anexo";
+import { attachmentSupportsCaption, captionIndex } from "@/components/inbox/media/attachment-legenda";
 import {
   MentionMenu,
   mentionOptions,
@@ -34,7 +34,7 @@ import { X } from "lucide-react";
 import { toast } from "sonner";
 import { useSendMessage } from "@/hooks/inbox/useSendMessage";
 import { useUploadMedia, type UploadDestination } from "@/hooks/inbox/useUploadMedia";
-import { useAssistedDraft } from "@/hooks/inbox/useRascunhoAssistido";
+import { useAssistedDraft } from "@/hooks/inbox/useDraftAssisted";
 import { clipboardImage } from "@/lib/inbox/clipboard-image";
 import {
   interpolateTemplate,
@@ -45,12 +45,12 @@ import {
 import {
   type DraftNotice,
   type MotivoDeRecusa,
-} from "@/lib/inbox/rascunho-sugerido";
+} from "@/lib/inbox/draft-suggested";
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
-import { continuationNotice } from "@/lib/channels/numero-do-atendente";
+import { continuationNotice } from "@/lib/channels/attendant-number";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
-import { mediaMime, type TemplateMedia } from "@/lib/templates/midias";
+import { mediaMime, type TemplateMedia } from "@/lib/templates/media";
 import {
   embedMentions,
   pruneMentions,
@@ -59,11 +59,11 @@ import {
 } from "@/lib/notifications/mentions";
 import { cn } from "@/lib/utils";
 import { resolveSharedContact } from "@/lib/messaging/contact-card";
-import { ToolsBar } from "@/components/inbox/composer/BarraDeRecursos";
-import { type Feature } from "@/lib/inbox/recursos";
-import { readSavedQuickReply } from "@/lib/inbox/resposta-rapida";
+import { ToolsBar } from "@/components/inbox/composer/FeaturesBar";
+import { type Feature } from "@/lib/inbox/features";
+import { readSavedQuickReply } from "@/lib/inbox/quick-reply";
 import type { Message } from "@/lib/types/messaging";
-import { ScheduledMessagesButton } from "./MensagensAgendadas";
+import { ScheduledMessagesButton } from "./ScheduledMessages";
 
 export interface ComposerHandle {
   focus: () => void;

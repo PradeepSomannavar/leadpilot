@@ -1,8 +1,8 @@
 /** Configurações › Sua empresa › Recursos opcionais. */
 import { redirect } from "next/navigation";
 
-import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
-import { FeatureRow } from "@/components/recursos-opcionais/LinhaDoRecurso";
+import { SubpageHeader } from "@/components/settings/SubScreenHeader";
+import { FeatureRow } from "@/components/optional-features/FeatureRow";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK, type Role } from "@/lib/auth/types";
 import { translate } from "@/lib/i18n/dicionario";
@@ -13,8 +13,8 @@ import {
   featureState,
   companyModuleEntryPoint,
   type OptionalFeature,
-} from "@/lib/recursos-opcionais/catalogo";
-import { companySources } from "@/lib/recursos-opcionais/estado";
+} from "@/lib/optional-features/catalog";
+import { companySources } from "@/lib/optional-features/state";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";

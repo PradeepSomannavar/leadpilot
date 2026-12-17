@@ -2,13 +2,13 @@
 
 import * as Sentry from "@sentry/nextjs";
 
-import { OUTPUT_NEUTRALS, type OutputBranding } from "@/lib/branding/saida";
+import { OUTPUT_NEUTRALS, type OutputBranding } from "@/lib/branding/exit";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { sendEmail } from "@/lib/email/roteador";
+import { sendEmail } from "@/lib/email/router";
 import { audit } from "@/lib/audit";
 import { env } from "@/lib/env";
-import { installationValue } from "@/lib/instalacao/config";
-import { lawCitation, DEFAULT_COUNTRY, countryProfile, type CountryProfile } from "@/lib/legal/perfil-do-pais";
+import { installationValue } from "@/lib/installation/config";
+import { lawCitation, DEFAULT_COUNTRY, countryProfile, type CountryProfile } from "@/lib/legal/country-profile";
 import { translate } from "@/lib/i18n/dicionario";
 import { deadlineDay, daysUntilDeadline, daysOverdue as calculateDaysOverdue, deadlineInBrazil } from "./sla";
 import type { LgpdRequest } from "./types";

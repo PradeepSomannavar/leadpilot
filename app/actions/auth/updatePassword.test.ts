@@ -66,7 +66,7 @@ vi.mock("@/lib/supabase/admin", () => ({
       }),
   }),
 }));
-vi.mock("@/lib/auth/cache-curto", () => ({ invalidateUser: m.invalidar }));
+vi.mock("@/lib/auth/short-lived-cache", () => ({ invalidateUser: m.invalidar }));
 // Ordinary recovery, not a support session: `permanentAccessError` lets it through.
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: async () => ({ support: null }) }));
 vi.mock("@/lib/logger", () => ({ logger: { error: m.logErro, warn: vi.fn(), info: vi.fn() } }));

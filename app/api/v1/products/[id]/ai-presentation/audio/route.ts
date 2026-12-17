@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { audit } from "@/lib/audit";
 import { fail, ok } from "@/lib/api/wrappers";
-import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/body-with-cap";
 import { requireRole } from "@/lib/auth/require-role";
 import {
   PRESENTATION_BUCKET,
@@ -14,9 +14,9 @@ import {
   publicCatalogProductPresentation,
   MAX_AUDIO_SIZE,
   type CatalogProductPresentationRow,
-} from "@/lib/catalogo/apresentacao";
-import { removeCatalogPresentationAudio } from "@/lib/catalogo/apresentacao-no-bucket";
-import { catalogPresentationEnabled } from "@/lib/catalogo/apresentacao-ligada";
+} from "@/lib/catalog/presentation";
+import { removeCatalogPresentationAudio } from "@/lib/catalog/presentation-in-bucket";
+import { catalogPresentationEnabled } from "@/lib/catalog/presentation-enabled";
 import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";

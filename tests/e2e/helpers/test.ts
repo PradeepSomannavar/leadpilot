@@ -6,7 +6,7 @@ import {
   REVEALED_NAVIGATION_METHODS,
   unrevealedBoxMessage,
   type ServerErrorEvidence,
-} from "./revelacao-nas-cargas";
+} from "./reveal-in-payloads";
 
 export * from "@playwright/test";
 export { REVEALED_NAVIGATION_METHODS };

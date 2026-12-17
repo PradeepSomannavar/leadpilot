@@ -1,11 +1,11 @@
-import { createAgencyClientSchema } from "@/lib/agencias/schema";
-import { ifAgenciesDisabled } from "@/lib/agencias/modulo";
+import { createAgencyClientSchema } from "@/lib/agencies/schema";
+import { ifAgenciesDisabled } from "@/lib/agencies/module";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { audit } from "@/lib/audit";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { type NextRequest } from "next/server";
-import { requireAgency } from "@/lib/agencias/require-agencia";
+import { requireAgency } from "@/lib/agencies/require-agency";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ok, fail } from "@/lib/api/wrappers";
 

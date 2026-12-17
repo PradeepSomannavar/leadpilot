@@ -30,8 +30,8 @@ import {
   requirePlatformAdminWrite,
 } from "./requirePlatformAdmin";
 import { canWriteAsPlatformAdmin } from "./types";
-import { requireAdminWriteOrReject } from "./escritaDeAdminOuRecusa";
-import { WRITE_REJECTION_MESSAGE, isWriteRejection } from "./recusa-de-escrita-de-admin";
+import { requireAdminWriteOrReject } from "./adminOuRejectionWrite";
+import { WRITE_REJECTION_MESSAGE, isWriteRejection } from "./admin-write-rejection";
 
 const row = (scope: string) => ({ user_id: "pa-1", scope, mfa_required: false, revoked_at: null });
 async function refusal(): Promise<unknown> {

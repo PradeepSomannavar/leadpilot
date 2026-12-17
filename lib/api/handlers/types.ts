@@ -1,10 +1,10 @@
 import type { ProspectingDelivery } from "@/lib/prospecting/guard";
 import type { AgentOperationContext } from "@/lib/ai/agents/operation";
 import type { ApprovedReplyContext } from "@/lib/ai/replies/delivery";
-import type { MeetingDeliveryContext, MeetingBookingContext } from "@/lib/agenda/meet-delivery";
-import type { ProactiveContext } from "@/lib/agenda/efeito";
-import type { ServiceOrigin } from "@/lib/atendimento/origem";
-import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
+import type { MeetingDeliveryContext, MeetingBookingContext } from "@/lib/calendar/meet-delivery";
+import type { ProactiveContext } from "@/lib/calendar/effect";
+import type { ServiceOrigin } from "@/lib/customer-service/source";
+import type { ServiceBoundary } from "@/lib/customer-service/fronteira";
 /** Shared types for `app/api/v1/<resource>/_handler.ts` core functions. */
 import type { Idioma } from "@/lib/i18n/idiomas";
 
@@ -78,7 +78,7 @@ export type Actor =
    *
    * `operation_mode` (doc 301 = B) é a marca HERDADA: a regra rodou por causa de
    * algo que a IA fez no modo assistido, e o que ela escreve leva a mesma marca
-   * (`marcaHerdadaDoEvento` em `lib/automation/parada-no-assistido.ts`).
+   * (`marcaHerdadaDoEvento` em `lib/automation/assisted-stop.ts`).
    */
   | { type: "webhook_source"; id: string; textoEscritoPelaIA?: true; agent_id?: string; operation_mode?: "assisted" };
 

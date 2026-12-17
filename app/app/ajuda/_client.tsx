@@ -4,9 +4,9 @@ import Link from "next/link";
 
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
-import { visibleBlocks } from "@/lib/ajuda/hub";
+import { visibleBlocks } from "@/lib/help/hub";
 import { interfaceDestinations } from "@/lib/navigation/interface";
-import { RoleBlock } from "./_papel";
+import { RoleBlock } from "./_role";
 
 export function HelpContent() {
   const t = useT();

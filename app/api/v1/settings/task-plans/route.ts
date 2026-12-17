@@ -12,7 +12,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { readPlansFromSettings, plansSchema } from "@/lib/tarefas/plano";
+import { readPlansFromSettings, plansSchema } from "@/lib/tasks/plan";
 
 export const dynamic = "force-dynamic";
 

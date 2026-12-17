@@ -3,14 +3,14 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit, isServiceRoleConfigured } from "@/lib/audit";
 import { generateRecoveryCodes, hashRecoveryCode } from "@/lib/auth/recovery-codes";
 import { sessionAal } from "@/lib/auth/server";
-import { invalidateUser } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/short-lived-cache";
 
 export type ConfirmMfaEnrollResult =
   | { ok: true; recovery_codes: string[] }

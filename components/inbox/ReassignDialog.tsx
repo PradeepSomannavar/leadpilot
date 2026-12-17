@@ -23,13 +23,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { channelLabel, useChannelSessions } from "@/hooks/channels/useChannelSessions";
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
-import { useContinueFromAnotherNumber } from "@/hooks/inbox/useContinuarPorOutroNumero";
-import { type ContactConversation, useContactConversations } from "@/hooks/inbox/useConversasDoContato";
-import { useTransferPreview } from "@/hooks/inbox/usePreviaDaTransferencia";
+import { useContinueFromAnotherNumber } from "@/hooks/inbox/useContinueByOtherNumber";
+import { type ContactConversation, useContactConversations } from "@/hooks/inbox/useContactConversations";
+import { useTransferPreview } from "@/hooks/inbox/useTransferPreview";
 import { useTransferConversation } from "@/hooks/inbox/useTransferConversation";
-import { channelName } from "@/lib/channels/estado";
-import { contactOtherNumbers } from "@/lib/inbox/outros-numeros";
-import { memberLabel } from "@/lib/users/rotulo-do-atendente";
+import { channelName } from "@/lib/channels/state";
+import { contactOtherNumbers } from "@/lib/inbox/other-numbers";
+import { memberLabel } from "@/lib/users/attendant-label";
 
 export type TransferTab = "atendente" | "numero";
 

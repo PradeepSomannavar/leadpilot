@@ -14,8 +14,8 @@ import {
   type PlatformAdminContext,
 } from "@/lib/auth/requirePlatformAdmin";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
-import { PLAN_COLUMNS, editPlanSchema } from "@/lib/schemas/cobranca-plano";
+import { isModuleEnabled } from "@/lib/installation/modules";
+import { PLAN_COLUMNS, editPlanSchema } from "@/lib/schemas/billing-plan";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 interface CurrentPlan {

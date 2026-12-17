@@ -8,7 +8,7 @@ import { ApiError } from "@/lib/api/types";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { translate } from "@/lib/i18n/dicionario";
-import { hideMetaProofInResponse } from "@/lib/leads/prova-meta-lead-submitted";
+import { hideMetaProofInResponse } from "@/lib/leads/evidence-meta-lead-submitted";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 import { updateLeadSchema, validateRequest } from "@/lib/schemas";

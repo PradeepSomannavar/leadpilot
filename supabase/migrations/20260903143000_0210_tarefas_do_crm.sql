@@ -129,7 +129,7 @@ comment on column public.crm_tasks.lead_id is
 -- contato devolveria SUCESSO, a contagem por tabela fecharia, o SLA de D+15
 -- seria marcado como cumprido, e o nome de quem exerceu o direito de
 -- apagamento continuaria legível. Nada erra e nada loga — é o modo de falha que
--- `tests/invariants/lgpd-cascata-alcanca-quem-guarda-pessoa.test.ts` existe
+-- `tests/invariants/lgpd-cascata-reaches-who-guard-person.test.ts` existe
 -- para pegar, e foi ELE que pegou esta tabela.
 --
 -- TRIGGER e não um passo dentro de `fn_lgpd_cascade_redact_contact`, pelo mesmo

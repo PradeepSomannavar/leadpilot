@@ -2,11 +2,11 @@
  * Shared helpers for onboarding Server Actions: resolve auth + active org +
  * admin client (we use service-role here because we do narrow targeted …
  */
-import { invalidateOrganization } from "@/lib/auth/cache-curto";
+import { invalidateOrganization } from "@/lib/auth/short-lived-cache";
 import { permanentAccessError, supportWriteError } from "@/lib/impersonate/support";
 import { loadAuthUser, resolveActiveOrg } from "@/lib/auth/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { isOperating } from "@/lib/organizacao/operante";
+import { isOperating } from "@/lib/organization/operante";
 import { redirect } from "next/navigation";
 import type { OnboardingState } from "@/lib/schemas/onboarding";
 

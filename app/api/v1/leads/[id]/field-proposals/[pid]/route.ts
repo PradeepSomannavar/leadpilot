@@ -12,13 +12,13 @@ import { audit } from "@/lib/audit";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { pipelineFields, fieldsByScope } from "@/lib/leads/campos-do-funil";
-import { pipelineSettings } from "@/lib/leads/campos-exigidos";
-import { checkExtractedField, expiredProposal } from "@/lib/leads/proposta-de-campos-por-documento";
+import { pipelineFields, fieldsByScope } from "@/lib/leads/pipeline-fields";
+import { pipelineSettings } from "@/lib/leads/fields-exigidos";
+import { checkExtractedField, expiredProposal } from "@/lib/leads/proposal-of-fields-by-document";
 import {
   rejectionMessage,
   type RecusaDePadrao,
-} from "@/lib/leads/padrao-do-campo";
+} from "@/lib/leads/field-padrao";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
 import type { CustomFieldDef } from "@/lib/schemas/settings";

@@ -3,7 +3,7 @@ import type { FetchedMedia } from "@/lib/messaging/media/types";
 import type { OutboundMedia } from "@/lib/waha/media-send";
 import type { TemplateContract } from "@/lib/channels/meta/template-contract";
 import type { DeviceContact } from "@/lib/waha/client";
-import type { NumberDefect } from "./defeito-do-numero";
+import type { NumberDefect } from "./number-issue";
 
 export type { OutboundMedia, DeviceContact };
 

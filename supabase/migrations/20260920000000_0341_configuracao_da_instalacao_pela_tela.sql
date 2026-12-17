@@ -18,7 +18,7 @@
 --      credencial ocupa quatro campos (ciphertext, iv, tag, last4) — a tabela
 --      passaria de 150 colunas, e cada chave nova seria um ALTER.
 --
---   2. O TUDO-OU-NADA. O cabeçalho de `lib/branding/instalacao.ts` documenta que
+--   2. O TUDO-OU-NADA. O cabeçalho de `lib/branding/installation.ts` documenta que
 --      coluna nova em singleton é tudo-ou-nada por construção: código novo sobre
 --      schema velho faz o PostgREST devolver `42703` para a LINHA INTEIRA, e a
 --      marca toda cai no `.env`. Numa tabela de linhas esse modo de falha não
@@ -50,7 +50,7 @@
 -- ── `semeado_do_env` não é enfeite de proveniência ───────────────────────────
 --
 -- É o que impede o `.env` de desfazer uma escolha humana, e a regra vem inteira
--- de `precisaSemear` em `lib/branding/instalacao.ts`: a escrita pela tela zera o
+-- de `precisaSemear` em `lib/branding/installation.ts`: a escrita pela tela zera o
 -- campo, e linha com `semeado_do_env = false` NUNCA é semeada de novo. Sem isso,
 -- o valor antigo do `.env` reescreveria no próximo boot o que a pessoa acabou de
 -- digitar, e o campo pareceria não funcionar.

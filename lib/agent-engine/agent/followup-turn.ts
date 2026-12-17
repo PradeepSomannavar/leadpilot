@@ -1,8 +1,8 @@
 import {claimOfJob,type JobClaim} from "../queue/claim";
 import {followUpSendResult} from "../edge/crm/send-ledger";
-import { parseServiceBoundary } from "@/lib/atendimento/fronteira";
-import { requireCurrentServiceBoundary } from "@/lib/atendimento/fronteira-server";
-import { InactiveOrgError } from "@/lib/organizacao/operante";
+import { parseServiceBoundary } from "@/lib/customer-service/fronteira";
+import { requireCurrentServiceBoundary } from "@/lib/customer-service/fronteira-server";
+import { InactiveOrgError } from "@/lib/organization/operante";
 /**
  * Handler do job `followup_turn` (F3-03; blueprint 1.3) — a peça BUILD da
  * continuidade. A F3-01 (cron persistente) dispara e a F3-02 (tool schedule_followup)
@@ -40,19 +40,19 @@ import {
 import { WahaChannelAdapter } from '../edge/channel/waha-adapter';
 import { applySendOutcome } from '../edge/crm/send-message';
 import { runBeforeSend } from '../guardrails/before-send';
-import { connectionDefinition } from '@/lib/channels/linha-do-espelho';
-import { windowState } from '@/lib/channels/janela';
+import { connectionDefinition } from '@/lib/channels/espelho-row';
+import { windowState } from '@/lib/channels/window';
 import { renderTemplateBody } from '@/lib/channels/meta/render-template';
-import { contactContext, renderFollowupText } from '@/lib/automation/texto-do-followup';
-import { classifyMediaWithCaption, type MediaTypeWithCaption } from '@/lib/messaging/media/midia-com-legenda';
+import { contactContext, renderFollowupText } from '@/lib/automation/followup-text';
+import { classifyMediaWithCaption, type MediaTypeWithCaption } from '@/lib/messaging/media/media-with-legenda';
 import { isStatusSendable } from '@/lib/channels/meta/template-binding';
 import { deriveTemplateContract } from '@/lib/channels/meta/template-contract';
 import {
   resolveTemplateVariables,
   templateVariablesSchema,
   type TemplateVariables,
-} from '@/lib/channels/meta/variaveis-do-fluxo';
-import { contactName } from '@/lib/contacts/rotulo-do-contato';
+} from '@/lib/channels/meta/flow-variables';
+import { contactName } from '@/lib/contacts/contact-label';
 import { isLayerEnabled, readOrganizationLayers } from '../guardrails/camadas-da-org';
 import { classifyPromise } from '../guardrails/promise/semantic';
 import { scheduleCronJob } from '../cron/scheduler';
@@ -66,16 +66,16 @@ import {
   type LeadCheckpointRow,
 } from './inbound-turn';
 import { isLeadInHandoff } from './human-handoff';
-import { CalendarSkipError, MOTIVO_DO_PULO, decideAtSend } from '@/lib/agenda/escolha-no-envio';
-import { flowChoicePg } from '@/lib/agenda/escolha-no-envio-leitura';
-import { calendarProtectionPg } from '@/lib/agenda/protecao-followup';
-import { applyPersonInControlToTurn } from '@/lib/followup/pessoa-no-comando-no-turno';
-import { allowSendWithOwner } from '@/lib/followup/envio-com-o-dono';
-import { organizationTimeZone } from './fuso-da-org';
+import { CalendarSkipError, MOTIVO_DO_PULO, decideAtSend } from '@/lib/calendar/choice-in-send';
+import { flowChoicePg } from '@/lib/calendar/choice-in-send-read';
+import { calendarProtectionPg } from '@/lib/calendar/protection-followup';
+import { applyPersonInControlToTurn } from '@/lib/followup/person-in-command-in-turn';
+import { allowSendWithOwner } from '@/lib/followup/send-with-the-owner';
+import { organizationTimeZone } from './org-time-zone';
 import {
   enrollmentPublishedFollowUp,
   nextFollowUpOpening,
-} from './janela-de-followup';
+} from './followup-window';
 import type { LeadStateRow } from './lead-state';
 import { loadReentryTemplate, pickReentryVariant } from './reentry-template';
 import {
@@ -84,11 +84,11 @@ import {
   type WaitToPlan,
   type RawWaitProposal,
 } from './followup-flow-classify';
-import { consultJevInFollowup } from '@/lib/ai/decisao/followup';
-import { sendWithConfigurableOptOut } from "@/lib/prospecting/saida-configuravel";
-import { wordingAllowedInWindow } from "@/lib/followup/variacoes-do-passo";
+import { consultJevInFollowup } from '@/lib/ai/decision/followup';
+import { sendWithConfigurableOptOut } from "@/lib/prospecting/exit-configurable";
+import { wordingAllowedInWindow } from "@/lib/followup/step-variations";
 import { loadRecentCopies, loadSpinningKnobs } from "../spinning/store";
-import { loadDealBlock } from './negocio-do-followup';
+import { loadDealBlock } from './followup-deal';
 
 
 const DAY_MS = 86_400_000;
@@ -413,7 +413,7 @@ export function createFollowupTurnHandler(deps: FollowupTurnDeps) {
     // pé, mas a checagem de atualidade só rodava no `complete` — DEPOIS do
     // envio. A mensagem de um fluxo apagado saía calada, e o job terminava
     // `done`. A MESMA régua do caminho inline (`enviarTextoFixoPendente`,
-    // `lib/followup/enviar-texto-fixo.ts`): inscrição existente, no MESMO nó, e
+    // `lib/followup/send-fixed-text.ts`): inscrição existente, no MESMO nó, e
     // em estado que anda (`active`/`waiting_reply`). Fora disso o turno termina
     // sem tocar a cadeia; o worker fecha o job como `done` no caminho normal.
     //
@@ -1271,7 +1271,7 @@ async function windowClosed(pool: pg.Pool, target: ReentrySendTarget, agora: Dat
  *
  * Ao unificar os dois chamadores numa função só, a razão do primeiro passou a
  * valer para o segundo em silêncio — e a escolha que a organização faz na tela
- * virava dado gravado e ignorado pelo motor. `tests/unit/camada-lida-no-motor.test.ts`
+ * virava dado gravado e ignorado pelo motor. `tests/unit/layer-read-in-engine.test.ts`
  * existe exatamente para isso, e o cabeçalho dele conta que uma sabotagem desta
  * linha deixou 13 testes verdes.
  *

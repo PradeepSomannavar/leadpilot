@@ -8,7 +8,7 @@ import { type NextRequest } from "next/server";
 import { z } from "zod";
 
 import { audit, isServiceRoleConfigured } from "@/lib/audit";
-import { recordControlChange } from "@/lib/inbox/atividade-de-comando";
+import { recordControlChange } from "@/lib/inbox/command-activity";
 import { ApiError } from "@/lib/api/types";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";

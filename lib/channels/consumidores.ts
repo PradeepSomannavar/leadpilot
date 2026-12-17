@@ -1,6 +1,6 @@
 import type { EventHandler } from "@/lib/event-log/dispatcher";
 
-import { pinRetryHandler } from "./zernio/pino-reintento.handler";
+import { pinRetryHandler } from "./zernio/pin-reintento.handler";
 
 export const CHANNEL_CONSUMERS: readonly EventHandler[] = [
   pinRetryHandler,

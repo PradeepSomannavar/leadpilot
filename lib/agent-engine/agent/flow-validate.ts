@@ -4,9 +4,9 @@ import type pg from 'pg';
 import type { Logger } from '../obs/logger';
 import type { ProviderRegistry } from '../edge/llm/providers';
 import { runModelCall, type LlmEdgeConfig } from '../edge/llm/run-model-call';
-import { hasResponseEvidence, valueMatchesType } from '@/lib/followup/captura-do-fluxo';
+import { hasResponseEvidence, valueMatchesType } from '@/lib/followup/flow-capture';
 import type { ContactFlowFieldType } from '@/lib/followup/graph-schema';
-import { extractJsonObjectFromText } from '@/lib/agent-engine/texto/extrair-json-do-texto';
+import { extractJsonObjectFromText } from '@/lib/agent-engine/text/extract-text-json';
 import type { AuxModelArgs } from './aux-model-args';
 
 

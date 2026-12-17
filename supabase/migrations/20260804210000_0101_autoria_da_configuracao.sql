@@ -9,7 +9,7 @@
 -- olhando; sem esta coluna, a tela mostra "Ativa" e não diz mais nada.
 --
 -- O `api_audit_log` já registra tudo — e nenhuma tela de configuração o lê. Log
--- que não aparece é log morto (docs/doctrine/sistema-vivo.md, invariante 3). Por
+-- que não aparece é log morto (docs/doctrine/living-system.md, invariante 3). Por
 -- isso a autoria mora na PRÓPRIA LINHA: o estado e a autoria do estado são lidos
 -- na mesma consulta, pela tela que já existe.
 --

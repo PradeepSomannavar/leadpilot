@@ -4,14 +4,14 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { joinWaitlist, waitlistConfig } from "@/lib/agenda/encaixe-supabase";
-import { waitlistConfigSchema, waitlistWindowsSchema } from "@/lib/agenda/lista-de-espera";
+import { joinWaitlist, waitlistConfig } from "@/lib/calendar/waitlist-offer-supabase";
+import { waitlistConfigSchema, waitlistWindowsSchema } from "@/lib/calendar/waitlist";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { contactName, type NameableContact } from "@/lib/contacts/rotulo-do-contato";
+import { contactName, type NameableContact } from "@/lib/contacts/contact-label";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 

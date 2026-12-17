@@ -4,7 +4,7 @@ import { useCallback, useRef, useState } from "react";
 
 import { apiClient } from "@/lib/api/client";
 import { useRealtimeChannel } from "@/hooks/realtime/useRealtimeChannel";
-import { useSafetyRefetch, type SafetyRefetch } from "@/hooks/realtime/useRefetchDeSeguranca";
+import { useSafetyRefetch, type SafetyRefetch } from "@/hooks/realtime/useSecurityRefetch";
 import type { TimelineItemView } from "@/lib/types/contacts";
 
 export interface LiveTimeline {

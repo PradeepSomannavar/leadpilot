@@ -1,4 +1,4 @@
-import { commercialRequiresHuman } from '@/lib/escalacao/assunto-comercial';
+import { commercialRequiresHuman } from '@/lib/escalation/commercial-subject';
 /** Preview is an execution policy of the real turn, never a simulated queue job. */
 import type pg from 'pg';
 import { hasOpenCaseForContact, openHumanCaseInputSchema } from './human-cases';
@@ -6,7 +6,7 @@ import type { ToolSet } from '../edge/llm/run-model-call';
 import type { LeadContext, LeadContextResult } from '../edge/crm/get-lead-context';
 import type { PublishedAgentConfig } from './agent-config';
 import type { LeadCheckpointRow } from './inbound-turn';
-import type { TracedTool } from './traco-do-turno';
+import type { TracedTool } from './turn-trace';
 import { agentCalendarTools, hasCalendarTool } from './inbound-turn';
 import {
   BEFORE_SEND_GATES,
@@ -28,13 +28,13 @@ import { isLayerEnabled, readOrganizationLayers } from '../guardrails/camadas-da
 import { loadDisclosureTemplate, countPriorAcceptedSends } from '../guardrails/disclosure/template';
 import { DEFAULT_CHANNEL_PROVIDER } from '@/lib/channels/capabilities';
 import { getToolByName } from '@/lib/mcp/tools';
-import { isRemoteRead } from '@/lib/mcp/servidor-externo/leitura-remota';
+import { isRemoteRead } from '@/lib/mcp/external-server/read-remote';
 import type { Logger } from '../obs/logger';
 import type { Citation } from '@/lib/ai/citations/types';
-import type { PreparedPhotos, PreparedMedia } from './fotos-do-produto';
-import type { MaterialAttachment, PreparedMaterial } from './materiais-da-empresa';
-import { urlImageFormat } from './imagem-por-url';
-import { countPayloadTokens } from '@/lib/ai/estimativa-de-tokens';
+import type { PreparedPhotos, PreparedMedia } from './product-photos';
+import type { MaterialAttachment, PreparedMaterial } from './company-materials';
+import { urlImageFormat } from './image-by-url';
+import { countPayloadTokens } from '@/lib/ai/token-estimate';
 import { renderNotesIndexBlock } from './lead-notes';
 
 export interface TurnPreview {

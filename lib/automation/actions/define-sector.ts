@@ -1,7 +1,7 @@
 
 import { registerAction } from "@/lib/automation/actions";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
-import { setConversationDepartment } from "@/lib/atendimento/setor-da-conversa";
+import { setConversationDepartment } from "@/lib/customer-service/sector-of-the-conversation";
 import { logger } from "@/lib/logger";
 
 

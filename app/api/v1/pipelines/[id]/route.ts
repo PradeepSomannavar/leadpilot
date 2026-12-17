@@ -22,7 +22,7 @@ import {
 } from "@/lib/pipelines/pipeline-editing";
 import { createClient } from "@/lib/supabase/server";
 
-import { databaseConflict, body, readDependencies, readPipelines } from "../_funis";
+import { databaseConflict, body, readDependencies, readPipelines } from "../_pipelines";
 import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";

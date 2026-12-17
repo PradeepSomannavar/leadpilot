@@ -1,4 +1,4 @@
-import type { CalendarProtection } from "@/lib/agenda/protecao-followup";
+import type { CalendarProtection } from "@/lib/calendar/protection-followup";
 
 
 export type RiskBucket = "critico" | "em_risco" | "em_voo" | "em_dia";

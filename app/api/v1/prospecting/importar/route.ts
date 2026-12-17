@@ -3,7 +3,7 @@ import { type NextRequest } from "next/server";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { ok, fail } from "@/lib/api/wrappers";
-import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/body-with-cap";
 import { audit } from "@/lib/audit";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import {
@@ -11,11 +11,11 @@ import {
   isCsvFilename,
   isXlsxFilename,
   parseImportFile,
-} from "@/lib/planilha/ler-arquivo";
+} from "@/lib/spreadsheet/read-file";
 import { ProspectingError } from "@/lib/prospecting/provider";
 import { spreadsheetImportFieldsSchema } from "@/lib/prospecting/schema";
-import type { ImportPreview } from "@/lib/prospecting/importacao-previa";
-import { readProspectingSpreadsheet, SPREADSHEET_MAX_ROWS } from "@/lib/prospecting/planilha";
+import type { ImportPreview } from "@/lib/prospecting/import-preview";
+import { readProspectingSpreadsheet, SPREADSHEET_MAX_ROWS } from "@/lib/prospecting/spreadsheet";
 import { importSpreadsheet, spreadsheetPreview } from "@/lib/prospecting/store";
 
 export const dynamic = "force-dynamic";

@@ -3,12 +3,12 @@ import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
-import { expirationPatch } from "@/lib/agenda/patch-de-expiracao";
+import { expirationPatch } from "@/lib/calendar/patch-de-expiracao";
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
 import { calendarSettingsSchema } from "@/lib/schemas/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { afterSlotReleased, sweepExpiredOffers } from "@/lib/agenda/encaixe-supabase";
+import { afterSlotReleased, sweepExpiredOffers } from "@/lib/calendar/waitlist-offer-supabase";
 import { authorizeCron } from "@/lib/auth/cron-auth";
 
 export const dynamic = "force-dynamic";

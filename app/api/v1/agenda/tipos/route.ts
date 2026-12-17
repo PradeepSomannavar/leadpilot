@@ -8,9 +8,9 @@ import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { listServiceTypes } from "@/lib/agenda/consulta";
-import { MAX_EXTRA_REMINDERS } from "@/lib/agenda/lembretes";
-import { reminderFilledVariables } from "@/lib/agenda/lembrete-por-modelo";
+import { listServiceTypes } from "@/lib/calendar/query";
+import { MAX_EXTRA_REMINDERS } from "@/lib/calendar/reminders";
+import { reminderFilledVariables } from "@/lib/calendar/reminder-by-template";
 import { carriesMessages } from "@/lib/channels/capabilities";
 import { translate } from "@/lib/i18n/dicionario";
 
@@ -56,7 +56,7 @@ const camposDoTipo = {
   reminder_channel_session_id: z.string().uuid().nullish(),
   /**
     * The approved template sent when the customer's 24-hour window has closed
-    * (`lib/agenda/lembrete-por-modelo.ts`). Null = same as before:
+    * (`lib/calendar/reminder-by-template.ts`). Null = same as before:
    */
   reminder_meta_template_id: z.string().uuid().nullish(),
   /**

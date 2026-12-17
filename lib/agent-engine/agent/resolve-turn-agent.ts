@@ -3,18 +3,18 @@ import type pg from 'pg';
 
 import { CLASSIFIER_CONTEXT_MESSAGES, MAX_CLASSIFIER_CONTEXT_MESSAGES, classifierContext } from '@/lib/ai/classifier-context';
 
-import { consultJevInRouter } from '@/lib/ai/decisao/roteador';
-import type { PointDependencies } from '@/lib/ai/decisao/ponto';
+import { consultJevInRouter } from '@/lib/ai/decision/router';
+import type { PointDependencies } from '@/lib/ai/decision/point';
 
 import type { Logger } from '../obs/logger';
 import type { LlmEdgeConfig } from '../edge/llm/run-model-call';
 import { hasUsualAi } from '../edge/llm/credentials';
-import { conversationCampaignAgent } from './agente-da-campanha';
+import { conversationCampaignAgent } from './campaign-agent';
 import { agentBySender } from './sender-routing';
 import { recordRouterDecision } from './router-decision-log';
 import { loadActiveRouter, type LoadedRouter, type RouterMember } from './router-config';
-import { routerBySender } from './transferir-agente';
-import type { ReceivedHandoff } from './passagem-do-roteador';
+import { routerBySender } from './transfer-agent';
+import type { ReceivedHandoff } from './router-handoff';
 import {
   chooseAgentForNumber,
   loadPublishedAgentConfig,
@@ -29,13 +29,13 @@ import {
   evaluateAgentByAudience,
   AudienceReadError,
   filterMembersByAudience,
-} from './publico-no-roteador';
-import { loadContactFacts, type ContactFacts } from './publico-do-gatilho';
+} from './publico-in-router';
+import { loadContactFacts, type ContactFacts } from './trigger-publico';
 import {
   loadContactCrmFacts,
   hasCrmFacts,
   type CrmFactsRead,
-} from './fatos-do-crm-do-contato';
+} from './facts-of-contact-crm';
 import { messageBody, type MessageBodyRow } from '../edge/crm/get-lead-context';
 
 

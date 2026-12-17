@@ -4,7 +4,7 @@
 // default) has its own File/FormData, which NextRequest cannot read. Same
 // finding as in `app/api/v1/products/import/route.test.ts`.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { requestWithSize } from "@/tests/helpers/pedido-com-tamanho";
+import { requestWithSize } from "@/tests/helpers/request-with-size";
 
 const deps = vi.hoisted(() => ({
   support: vi.fn(),
@@ -37,7 +37,7 @@ vi.mock("@/lib/prospecting/store", () => ({
 
 import { POST } from "./route";
 import { audit } from "@/lib/audit";
-import { buildPreview, type ReadWithReasons } from "@/lib/prospecting/importacao-previa";
+import { buildPreview, type ReadWithReasons } from "@/lib/prospecting/import-preview";
 
 const ORG_DA_AUTH = "99999999-9999-4999-8999-999999999999";
 const ORG_DO_FORMULARIO = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";

@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { browserTimeZone } from "@/hooks/reports/useActivityReport";
 import { apiClient } from "@/lib/api/client";
-import { dayWindow, type ReportByTag } from "@/lib/reports/etiquetas";
+import { dayWindow, type ReportByTag } from "@/lib/reports/tags";
 
 export function useTagReport(days: number) {
   const tz = browserTimeZone();

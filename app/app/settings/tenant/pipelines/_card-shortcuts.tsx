@@ -1,0 +1,216 @@
+"use client";
+
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useT } from "@/hooks/i18n/useT";
+import {
+  templateScheme,
+  SHORTCUT_ICONS,
+  MAX_SHORTCUTS,
+  templateRejectionReason,
+  MAX_LABEL_LENGTH,
+  type CardShortcut,
+  type ShortcutIcon,
+  type DialingMode,
+  type TemplateRejection,
+} from "@/lib/leads/card-shortcuts";
+import { Plus, Trash } from "@/lib/ui/icons";
+
+/** O CADASTRO DOS ATALHOS DO CARD (issue #3487) — Configurações › Funis. */
+
+type Tradutor = (texto: string) => string;
+
+function fraseDaRecusa(recusa: TemplateRejection, t: Tradutor): string {
+  switch (recusa) {
+    case "vazio":
+      return t("Enter the shortcut address.");
+    case "longo":
+      return t("The address is too long.");
+    case "invisivel":
+      return t("The address has an invisible character.");
+    case "sem_esquema":
+      return t("Start with tel:, http:// or https://.");
+    case "esquema_proibido":
+      return t("Only tel:, http:// and https:// are accepted.");
+    case "sem_destino":
+      return t("What comes after the scheme is missing.");
+    case "sem_barras":
+      return t("After the scheme, write // and the address.");
+    case "marcador_no_dominio":
+      return t("The domain must be fixed: use markers only after the first /.");
+  }
+  // Inalcançável: o switch cobre a união inteira. Existe para o dia em que um
+  // código novo entrar em `RecusaDoModelo` sem frase — aí o TypeScript acusa …
+  return "";
+}
+
+function rotuloDoIcone(icone: ShortcutIcon, t: Tradutor): string {
+  switch (icone) {
+    case "telefone":
+      return t("Phone");
+    case "carrinho":
+      return t("Cart");
+    case "link":
+      return t("Link");
+    case "boleto":
+      return t("Bank slip");
+    case "documento":
+      return t("Document");
+    case "mapa":
+      return t("Map");
+    case "email":
+      return t("Email");
+    case "site":
+      return t("Website");
+  }
+  return "";
+}
+
+export function ShortcutsEditor({
+  valor,
+  onChange,
+  podeEditar = true,
+}: {
+  valor: CardShortcut[];
+  onChange: (proximo: CardShortcut[]) => void;
+  podeEditar?: boolean;
+}) {
+  const t = useT();
+  const cheio = valor.length >= MAX_SHORTCUTS;
+
+  /**
+   * Troca UM campo da linha. O `Patch` é tipado, e não um `keyof AtalhoDoCard`
+   * com valor `string`:
+   */
+  function trocar(indice: number, patch: Partial<CardShortcut>) {
+    const atual = valor[indice];
+    if (!atual) return;
+    const proximo = [...valor];
+    proximo[indice] = { ...atual, ...patch };
+    onChange(proximo);
+  }
+
+  return (
+    <div className="space-y-2" data-testid="editor-de-atalhos">
+      <Label className="text-xs">{t("Card shortcuts")}</Label>
+      <p className="text-xs text-muted-foreground">
+        {t(
+          "Buttons on the deal card that open another system with the customer's data already filled in. They accept tel:, http:// and https://. Markers: {{telefone}}, {{nome}}, {{primeiro_nome}}, {{email}} and {{documento}}; custom fields go in as {{chave}}, {{lead.chave}} or {{contact.chave}}.",
+        )}
+      </p>
+
+      {valor.map((atalho, i) => {
+        const recusa = templateRejectionReason(atalho.url);
+        return (
+          <div
+            key={`atalho-${i}`}
+            className="grid gap-2 rounded-md border border-border p-2 lg:grid-cols-[1fr_9rem_2fr_auto]"
+            data-testid={`atalho-${i}`}
+          >
+            <Input
+              aria-label={`${t("Shortcut label")} ${i + 1}`}
+              placeholder={t("Label (Call)")}
+              maxLength={MAX_LABEL_LENGTH}
+              value={atalho.rotulo}
+              disabled={!podeEditar}
+              onChange={(e) => trocar(i, { rotulo: e.target.value })}
+            />
+            <Select
+              value={atalho.icone}
+              disabled={!podeEditar}
+              onValueChange={(icone) => trocar(i, { icone: icone as ShortcutIcon })}
+            >
+              <SelectTrigger aria-label={`${t("Shortcut icon")} ${i + 1}`}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SHORTCUT_ICONS.map((icone) => (
+                  <SelectItem key={icone} value={icone}>
+                    {rotuloDoIcone(icone, t)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Input
+              aria-label={`${t("Shortcut address")} ${i + 1}`}
+              placeholder={t("tel:{{telefone}} or https://…?customer={{erp_id}}")}
+              value={atalho.url}
+              disabled={!podeEditar}
+              aria-invalid={recusa !== null}
+              onChange={(e) => trocar(i, { url: e.target.value })}
+            />
+            {/*
+              A FORMA do telefone (2ª fatia da #3487) só faz sentido em `tel:`.
+              Num `https://…?fone={{telefone}}` o número é DADO, não alvo de
+              discagem, e tirar o `55` ali gravaria no ERP um telefone que não
+              é o do contato. Por isso o campo aparece condicionado ao esquema
+              do modelo, e não como coluna fixa de toda linha.
+
+              O padrão é `completo` (o E.164 de sempre): a linha que já estava
+              gravada continua discando como antes até alguém escolher.
+            */}
+            {templateScheme(atalho.url) === "tel:" && (
+              <div className="flex flex-wrap items-center gap-2 lg:col-span-4">
+                <Select
+                  value={atalho.discagem ?? "completo"}
+                  disabled={!podeEditar}
+                  onValueChange={(modo) => trocar(i, { discagem: modo as DialingMode })}
+                >
+                  <SelectTrigger
+                    aria-label={`${t("Shortcut dialing")} ${i + 1}`}
+                    className="w-64 text-xs"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="completo">{t("With the country code")}</SelectItem>
+                    <SelectItem value="sem_pais">{t("Without the country code (area code + number)")}</SelectItem>
+                  </SelectContent>
+                </Select>
+                <span className="text-xs text-muted-foreground">
+                  {t("Without the country code is what the PBX usually dials: area code + number.")}
+                </span>
+              </div>
+            )}
+            <button
+              type="button"
+              aria-label={`${t("Remove shortcut")} ${atalho.rotulo || i + 1}`}
+              className="justify-self-start rounded-md border border-border px-2 py-1 text-xs hover:bg-accent/10 disabled:opacity-50"
+              disabled={!podeEditar}
+              onClick={() => onChange(valor.filter((_, j) => j !== i))}
+            >
+              <Trash size={12} weight="regular" aria-hidden />
+            </button>
+            {recusa !== null && (
+              <p className="text-xs text-danger-fill lg:col-span-4" role="status">
+                {fraseDaRecusa(recusa, t)}
+              </p>
+            )}
+          </div>
+        );
+      })}
+
+      <button
+        type="button"
+        className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs hover:bg-accent/10 disabled:opacity-50"
+        disabled={!podeEditar || cheio}
+        onClick={() => onChange([...valor, { rotulo: "", icone: "link", url: "" }])}
+      >
+        <Plus size={12} weight="regular" aria-hidden />
+        {t("Add shortcut")}
+      </button>
+      {cheio && (
+        <p className="text-xs text-muted-foreground">
+          {t("The limit is six shortcuts per pipeline.")}
+        </p>
+      )}
+    </div>
+  );
+}

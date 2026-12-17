@@ -11,7 +11,7 @@
 # of the head of a PR. Each cut was a reimplementation of the same function — and
 # a rule that diverges eight times is the signature that it needs only ONE place.
 #
-# The pattern reference is `scripts/checar-colisao-de-migration.sh` (the
+# The pattern reference is `scripts/check-migration-collisions.sh` (the
 # #1269): the same anchor as NNNN, the same list of OPEN PRs (never the
 # wildcard refs/pull/*, which persists after closing), and the same "NÃO
 # MEDIDO" declared instead of silence. This file is the part that local

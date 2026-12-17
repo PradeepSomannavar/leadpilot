@@ -9,7 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { authorizeCron } from "@/lib/auth/cron-auth";
-import { idleResource } from "@/lib/cron/piso-ocioso";
+import { idleResource } from "@/lib/cron/floor-idle";
 import {
   assessRoundRobinDelivery,
   ROUND_ROBIN_RETURN_KEY,
@@ -18,7 +18,7 @@ import {
   recordRoundRobinReturn,
   type ConversationDeliveredToRoundRobin,
   type RoundRobinReturnMarkers,
-} from "@/lib/escalacao/devolucao-ao-rodizio";
+} from "@/lib/escalation/return-on-round-robin";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 

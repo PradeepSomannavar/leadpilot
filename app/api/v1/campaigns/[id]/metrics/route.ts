@@ -5,7 +5,7 @@ import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { progress, campaignRates, type CampaignCount } from "@/lib/campanhas/metricas";
+import { progress, campaignRates, type CampaignCount } from "@/lib/campaigns/metrics";
 import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 

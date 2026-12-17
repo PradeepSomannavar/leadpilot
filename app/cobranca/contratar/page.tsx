@@ -6,22 +6,22 @@ import { signOut } from "@/app/actions/auth/signOut";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { requireMfaProof, activeOrganizationWithoutGate, requireAuth } from "@/lib/auth/server";
-import { supportEmail } from "@/lib/branding/saida";
+import { supportEmail } from "@/lib/branding/exit";
 import {
   SUBSCRIPTION_SIGNUP_PATH, readSubscriptionSignupIntent, canContinueSubscriptionSignup, firstPaymentPending,
-} from "@/lib/cobranca/contratacao";
-import { installationProvider } from "@/lib/cobranca/configuracao";
-import { signupSuggestion } from "@/lib/cobranca/documento";
-import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
+} from "@/lib/billing/contratacao";
+import { installationProvider } from "@/lib/billing/settings";
+import { signupSuggestion } from "@/lib/billing/document";
+import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { logger } from "@/lib/logger";
 import { formatCents } from "@/lib/money";
-import { isOperating } from "@/lib/organizacao/operante";
+import { isOperating } from "@/lib/organization/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
-import type { BillingProvider } from "@/lib/cobranca/vocabulario";
-import { ContinuePayment } from "@/components/cobranca/ContinuarPagamento";
+import type { BillingProvider } from "@/lib/billing/vocabulary";
+import { ContinuePayment } from "@/components/billing/ContinuePayment";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Continue subscribing" };

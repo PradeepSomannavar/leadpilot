@@ -1,17 +1,17 @@
 import type {JobClaim} from "@/lib/agent-engine/queue/claim";
-import { assertCalendarEffectPg } from "@/lib/agenda/efeito";
-import { isFollowupCasRejected, parseServiceBoundary, StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
-import { requireCurrentServiceBoundary } from "@/lib/atendimento/fronteira-server";
+import { assertCalendarEffectPg } from "@/lib/calendar/effect";
+import { isFollowupCasRejected, parseServiceBoundary, StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
+import { requireCurrentServiceBoundary } from "@/lib/customer-service/fronteira-server";
 
 import type pg from "pg";
 
 import type { AdminClient, EnrollmentPatch } from "./engine";
-import { leadLabels } from "./etiquetas-do-lead";
+import { leadLabels } from "./lead-tags";
 import { flowGraphSchema } from "./graph-schema";
 import { ACTION_DEFERRED_EVENT, CLASSIFICATION_WAITING_EVENT, classEdgeMatch, selectEdge, type EnrollmentRow } from "./node-handlers";
 import { collectAdaptiveWaits, buildTimingPlan, type WaitProposal } from "./timing-plan";
-import { persistFollowupResponsePg } from "./persistir-resposta";
-import { contactContext } from "@/lib/automation/texto-do-followup";
+import { persistFollowupResponsePg } from "./persist-reply";
+import { contactContext } from "@/lib/automation/followup-text";
 
 
 export interface TurnBridgeAdminClient extends AdminClient {

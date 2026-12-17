@@ -1,6 +1,6 @@
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { isAgentServing } from "@/lib/ai/agents/no-ar";
+import { isAgentServing } from "@/lib/ai/agents/in-air";
 import {
   controllerArt15,
   type ControllerArt15,
@@ -11,10 +11,10 @@ import {
   countryProfile,
   type SupervisoryAuthority,
   type CountryProfile,
-} from "@/lib/legal/perfil-do-pais";
+} from "@/lib/legal/country-profile";
 import { logger } from "@/lib/logger";
 import { readableMentionText } from "@/lib/notifications/mentions";
-import { readableFields, graphQuestions, type ReadableField } from "@/lib/lgpd/campos-personalizados";
+import { readableFields, graphQuestions, type ReadableField } from "@/lib/lgpd/fields-custom";
 import { maskPhone } from "@/lib/lgpd/mask";
 import { phoneLookupVariants } from "@/lib/channels/phone-variants";
 import type { Json } from "@/lib/database.types";

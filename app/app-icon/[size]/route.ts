@@ -3,10 +3,10 @@ import { z } from "zod";
 
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { fail } from "@/lib/api/wrappers";
-import { generateAppIcon, readIconFile } from "@/lib/branding/icone-do-app";
-import { installationBranding } from "@/lib/branding/instalacao";
-import { outputBranding } from "@/lib/branding/saida";
-import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
+import { generateAppIcon, readIconFile } from "@/lib/branding/app-icon";
+import { installationBranding } from "@/lib/branding/installation";
+import { outputBranding } from "@/lib/branding/exit";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
 
 export const dynamic = "force-dynamic";
 const iconSize = z.enum(["180", "192", "512", "maskable"]);

@@ -5,7 +5,7 @@ import { ApiError } from "@/lib/api/types";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { toast } from "sonner";
 import { translate } from "@/lib/i18n/dicionario";
-import { currentLanguage } from "@/lib/i18n/IdiomaProvider";
+import { currentLanguage } from "@/lib/i18n/LanguageProvider";
 
 export function relationshipBlockMessage(
   details: Record<string, unknown> | undefined,

@@ -10,19 +10,19 @@ import { z } from "zod";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import type { ProviderWithKey } from "@/lib/ai/pontos/provedores";
-import { rotateCredential } from "@/lib/ai/credenciais/guardar";
-import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
-import { saveJevConfig, readJevConfig } from "@/lib/ai/decisao/config";
-import { credentialInUseByJev } from "@/lib/ai/decisao/credencial";
-import { JEV_SOURCES, credentialProvider } from "@/lib/ai/decisao/origem";
+import type { ProviderWithKey } from "@/lib/ai/points/providers";
+import { rotateCredential } from "@/lib/ai/credentials/store";
+import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/points/providers";
+import { saveJevConfig, readJevConfig } from "@/lib/ai/decision/config";
+import { credentialInUseByJev } from "@/lib/ai/decision/credential";
+import { JEV_SOURCES, credentialProvider } from "@/lib/ai/decision/source";
 import { logger } from "@/lib/logger";
 import {
   frozenVersions,
   blockingVersions,
   type BlockingVersion,
   type LinkedVersion,
-} from "@/lib/ai/credenciais/uso";
+} from "@/lib/ai/credentials/usage";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { translate } from "@/lib/i18n/dicionario";
 

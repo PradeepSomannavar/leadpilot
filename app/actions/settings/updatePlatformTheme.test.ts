@@ -13,15 +13,15 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("next/headers", () => ({ headers: mocks.headers }));
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
-vi.mock("@/lib/auth/escritaDeAdminOuRecusa", () => ({
+vi.mock("@/lib/auth/adminOuRejectionWrite", () => ({
   requireAdminWriteOrReject: mocks.requireAdminWriteOrReject,
 }));
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: mocks.loadAuthUser }));
-vi.mock("@/lib/instalacao/config", () => ({
+vi.mock("@/lib/installation/config", () => ({
   saveFromScreen: mocks.gravarPelaTela,
   revertToEnvironment: mocks.voltarAoAmbiente,
 }));
-vi.mock("@/lib/extensions/tema-da-plataforma", () => ({
+vi.mock("@/lib/extensions/platform-theme", () => ({
   PLATFORM_THEME_KEY: "APP_TEMA_DA_PLATAFORMA",
   checkPlatformTheme: mocks.conferirTemaDaPlataforma,
   invalidatePlatformTheme: mocks.invalidarTemaDaPlataforma,

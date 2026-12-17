@@ -9,7 +9,7 @@ import { z } from "zod";
 
 import { audit } from "@/lib/audit";
 import { fail, ok } from "@/lib/api/wrappers";
-import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/body-with-cap";
 import { requireRole } from "@/lib/auth/require-role";
 import {
   PHOTO_BUCKET,
@@ -18,8 +18,8 @@ import {
   sniffType,
   MAX_PHOTOS,
   MAX_PHOTO_SIZE,
-} from "@/lib/catalogo/fotos";
-import { deleteFromBucket } from "@/lib/catalogo/fotos-no-bucket";
+} from "@/lib/catalog/photos";
+import { deleteFromBucket } from "@/lib/catalog/photos-in-bucket";
 import { translate } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";

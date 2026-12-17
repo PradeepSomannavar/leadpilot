@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { readEnvelope, type EnvelopeReadResult } from "@/lib/webhooks/contrato";
+import { readEnvelope, type EnvelopeReadResult } from "@/lib/webhooks/contract";
 
 const text = z.string().nullish();
 

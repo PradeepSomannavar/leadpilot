@@ -7,7 +7,7 @@ import { z } from "zod";
 
 import { audit } from "@/lib/audit";
 import { recordTokenFailure, tokenFailureLimited } from "@/lib/auth/rate-limit";
-import { verifyCadenceLink } from "@/lib/cadencias/token";
+import { verifyCadenceLink } from "@/lib/cadences/token";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 

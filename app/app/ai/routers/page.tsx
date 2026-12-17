@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { RouterListItem } from "@/hooks/ai/useRouters";
 import { translate } from "@/lib/i18n/dicionario";
 import { RoutersClient } from "./_client";
-import { readRoutersState } from "./estado-dos-numeros";
+import { readRoutersState } from "./numbers-state";
 
 export const dynamic = "force-dynamic";
 

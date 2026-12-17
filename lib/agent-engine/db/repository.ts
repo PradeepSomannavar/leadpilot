@@ -2,7 +2,7 @@
 import type pg from 'pg';
 
 
-export type { InboxRefKind } from '@/lib/ai/inbox-destino';
+export type { InboxRefKind } from '@/lib/ai/inbox-destination';
 
 
 export type InboxKind =
@@ -83,7 +83,7 @@ export type InboxKind =
   | 'followup_sem_agente'
   // (migration 0500) O Jev percebeu, onde a regra de hoje não viu nada, um
   // pedido para falar com uma pessoa ou para parar de receber mensagens, e a
-  // empresa escolheu "Avisar a equipe" (`lib/ai/decisao/pedidos.ts`). Um por
+  // empresa escolheu "Avisar a equipe" (`lib/ai/decision/requests.ts`). Um por
   // conversa e pedido (índice único), com `ref_kind='conversation'`. Os dois
   // fecham com a conversa encerrada; o de falar com uma pessoa também quando
   // ela fica com uma pessoa (assumida ou passada); o de parar de receber, não —
@@ -112,7 +112,7 @@ export type InboxKind =
   // (`task_due`) e pede quando ela vence sem conclusão (`task_overdue`). Dois
   // kinds, e não um: quem lê a Central decide pelo rótulo se ainda dá tempo de
   // concluir ou se já é reagendamento — e o cron que os emite decide qual dos
-  // dois dispara pela MESMA lista (`lib/tarefas/preferencia-de-lembrete.ts`).
+  // dois dispara pela MESMA lista (`lib/tasks/reminder-preference.ts`).
   | 'task_due'
   | 'task_overdue'
   // (migration 9033, Spec 32) Dois avisos da recuperação das conversas da queda.

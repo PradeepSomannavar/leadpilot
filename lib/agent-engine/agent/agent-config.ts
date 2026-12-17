@@ -1,26 +1,26 @@
 
 import type pg from 'pg';
 
-import { readConfiguredNoticePhrase } from '@/lib/escalacao/frase-do-aviso-configurada';
+import { readConfiguredNoticePhrase } from '@/lib/escalation/notice-configured-phrase';
 
 import {
   readClosedOnNationalHoliday,
   readCustomerServiceWindow,
   type CustomerServiceWindow,
-} from './janela-de-atendimento';
+} from './customer-service-window';
 import {
   readHolidayAfterHoursNoticeText,
   readAfterHoursNoticeText,
-} from './aviso-fora-do-horario';
-import { readKeywordFilter } from './palavra-chave-do-gatilho';
-import { readKnowledgeMode } from './modo-de-conhecimento';
+} from './notice-time-outside';
+import { readKeywordFilter } from './word-trigger-key';
+import { readKnowledgeMode } from './knowledge-modo';
 import {
   evaluateAudience,
   loadContactFacts,
   readTriggerAudience,
   type AudienceDecision,
   type AgentAudience,
-} from './publico-do-gatilho';
+} from './trigger-publico';
 
 export interface PublishedAgentConfig {
   operationMode?: 'automatic' | 'assisted';

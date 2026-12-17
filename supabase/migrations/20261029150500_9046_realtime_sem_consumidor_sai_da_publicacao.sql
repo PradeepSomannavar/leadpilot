@@ -37,7 +37,7 @@
 --     fora é o broadcast `alerts-platform` (`lib/realtime/channels.ts`), que
 --     não é `postgres_changes` e não toca tabela nenhuma.
 --
--- O invariante `tests/unit/realtime-assinatura-tem-publicacao.test.ts` passa a
+-- O invariante `tests/unit/realtime-subscription-has-publication.test.ts` passa a
 -- cobrar a volta: se alguma tela voltar a assinar uma destas três, o teste
 -- reprova e a tabela tem que ser republicada. É a trava contra "tirei e alguém
 -- dependia" daqui a seis meses.

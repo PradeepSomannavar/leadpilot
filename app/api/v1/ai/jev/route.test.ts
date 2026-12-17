@@ -2,8 +2,8 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
-import { hasOrganizationCoverage } from "@/lib/ai/agents/quem-atende-a-sessao";
-import { FOLLOWUP_TASK } from "@/lib/ai/decisao/tarefas";
+import { hasOrganizationCoverage } from "@/lib/ai/agents/who-serves-to-session";
+import { FOLLOWUP_TASK } from "@/lib/ai/decision/tasks";
 import { resolvePointModel } from "@/lib/ai/gateway-binding";
 import { DEFAULT_SENTIMENT_THRESHOLD } from "@/lib/ai/prompts/sentiment";
 import { fail } from "@/lib/api/wrappers";
@@ -25,7 +25,7 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/ai/gateway-binding", () => ({ resolvePointModel: vi.fn() }));
 // The answering gate speaks `pg`, not supabase-js: the double answers for it.
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: vi.fn(() => ({ query: vi.fn() })) }));
-vi.mock("@/lib/ai/agents/quem-atende-a-sessao", () => ({ hasOrganizationCoverage: vi.fn() }));
+vi.mock("@/lib/ai/agents/who-serves-to-session", () => ({ hasOrganizationCoverage: vi.fn() }));
 // The router's "Does the company have the usual AI?" (decision B, doc 89). Default: it does.
 const { temIaDeSempre: hasMainAi } = vi.hoisted(() => ({ temIaDeSempre: vi.fn(async () => true) }));
 vi.mock("@/lib/agent-engine/edge/llm/credentials", async (original) => ({
@@ -573,21 +573,21 @@ describe("PATCH /api/v1/ai/jev", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("a Spanish admin gets both refusals in Spanish", async () => {
-    const inSpanish = {
+  it("both activation refusals fall back to English for a legacy es locale", async () => {
+    const legacyLocale = {
       ok: true,
       user: { id: USER_ID, idioma: "es" },
       org: { orgId: ORG, role: "admin" },
     } as unknown as Awaited<ReturnType<typeof requireRole>>;
 
-    vi.mocked(requireRole).mockResolvedValueOnce(inSpanish);
+    vi.mocked(requireRole).mockResolvedValueOnce(legacyLocale);
     const withoutKey = await patch({ ligado: true, aceite_lgpd: true });
-    expect(withoutKey.corpo.error.message).toMatch(/^Para activar Jev/);
+    expect(withoutKey.corpo.error.message).toMatch(/^To turn on Jev, paste its key in Credentials and wait for the key test to pass\./);
 
     fakeState.credenciais = [credencial()];
-    vi.mocked(requireRole).mockResolvedValueOnce(inSpanish);
+    vi.mocked(requireRole).mockResolvedValueOnce(legacyLocale);
     const withoutConsent = await patch({ ligado: true });
-    expect(withoutConsent.corpo.error.message).toMatch(/^Activar Jev envía/);
+    expect(withoutConsent.corpo.error.message).toMatch(/^Turning on Jev sends each client message, one at a time and without the rest of the conversation, to TypeSafe AI, in the United States\./);
   });
 
   it("turns on with key and consent: records who consented, through the admin client, without erasing the rest, and audits", async () => {
@@ -1101,7 +1101,7 @@ describe("Jev per task in the route", () => {
     expect((await patch({ tarefa: "roteador", estado: "decidindo" })).status).toBe(200);
   });
 
-  it("PATCH: the refusal to decide on the follow-up comes out in the requester's language", async () => {
+  it("PATCH: the follow-up refusal falls back to English for a legacy es locale", async () => {
     fakeState.settings = { jev: { ligado: true, modo: "observacao", aceite: OLD_CONSENT } };
     vi.mocked(requireRole).mockResolvedValueOnce({
       ok: true,
@@ -1110,7 +1110,7 @@ describe("Jev per task in the route", () => {
     } as unknown as Awaited<ReturnType<typeof requireRole>>);
     const refused = await patch({ tarefa: "followup", estado: "decidindo" });
     expect(refused.status).toBe(422);
-    expect(refused.corpo.error.message).toMatch(/^En esta versión, Jev solo observa esta tarea/);
+    expect(refused.corpo.error.message).toMatch(/^In this version, Jev only observes this task:/);
   });
 
   it("PATCH of one task: stores only it, mirrors mood into `modo` and audits with the task", async () => {

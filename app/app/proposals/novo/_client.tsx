@@ -29,8 +29,8 @@ import { useT } from "@/hooks/i18n/useT";
 import { localDateToday } from "@/lib/ai/pacing-knobs";
 import { apiClient } from "@/lib/api/client";
 import type { ApiSuccess } from "@/lib/api/wrappers";
-import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
-import { filterDeals } from "@/lib/propostas/filtrar-negocios";
+import { contactLabel } from "@/lib/contacts/contact-label";
+import { filterDeals } from "@/lib/proposals/filter-deals";
 
 export interface LeadOption {
   id: string;

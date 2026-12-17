@@ -3,7 +3,7 @@ import { expect, vi } from "vitest";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/auth/require-role";
 import type { AuthUser } from "@/lib/auth/types";
-import type { AuthorKind } from "@/lib/operacao/autoria";
+import type { AuthorKind } from "@/lib/operations/authorship";
 
 export const ORG_ID = "22222222-2222-4222-8222-222222222222";
 export const OTHER_ORG = "33333333-3333-4333-8333-333333333333";

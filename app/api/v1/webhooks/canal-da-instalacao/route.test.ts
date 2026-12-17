@@ -1,10 +1,10 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({ resolver: vi.fn(), processar: vi.fn(), warn: vi.fn(), error: vi.fn() }));
-vi.mock("@/lib/channels/entrada-da-instalacao", () => ({
+vi.mock("@/lib/channels/installation-entry", () => ({
   resolveInstallationInbound: h.resolver,
 }));
-vi.mock("../_entrada-do-canal", () => ({ processChannelInbound: h.processar }));
+vi.mock("../_channel-entry", () => ({ processChannelInbound: h.processar }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: h.warn, info: vi.fn(), error: h.error } }));
 

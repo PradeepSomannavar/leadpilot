@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import { randomId } from "@/lib/random-id";
 import type { Citation } from "@/lib/ai/citations/types";
-import type { CaseChatAuthorKind } from "@/lib/ai/conversa-do-caso/vocabulario";
+import type { CaseChatAuthorKind } from "@/lib/ai/case-conversation/vocabulary";
 
 export interface CaseChatMessage {
   id: string;

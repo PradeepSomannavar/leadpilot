@@ -34,7 +34,7 @@
 -- ─── POR QUE AS COLUNAS SE CHAMAM `title`/`body`/`notes`/`content` ────────
 --
 -- De propósito, e não por gosto — é a mesma escolha da 0281.
--- `tests/invariants/lgpd-cascata-alcanca-quem-guarda-pessoa.test.ts` só enxerga
+-- `tests/invariants/lgpd-cascata-reaches-who-guard-person.test.ts` só enxerga
 -- a tabela que satisfaz as DUAS condições: FK para `contacts` E coluna cujo NOME
 -- case o padrão de PII (`…|notes|note|body|content|title|subject…`). Uma tabela
 -- com `resumo`/`motivo_texto`/`cliente_quer` — que foi o desenho anterior —
@@ -108,7 +108,7 @@ create table if not exists public.passagens_de_atendimento (
                      'legado_juridico','legado_etapa','legado_confianca','legado_teto',
                      'mcp_externo','runtime_nativo')),
   -- POR QUE saiu do automático. É o que vira FRASE na tela — o código nunca
-  -- aparece para uma pessoa (`lib/escalacao/passagem.ts` → `FRASE_DO_MOTIVO`).
+  -- aparece para uma pessoa (`lib/escalation/handoff.ts` → `FRASE_DO_MOTIVO`).
   motivo_codigo    text not null check (motivo_codigo in (
                      'requested_human','suspected_optout','orcamento_de_ia','low_sentiment',
                      'low_confidence','critical_stage','legal_mention','refund_mention',
@@ -125,13 +125,13 @@ create table if not exists public.passagens_de_atendimento (
   title            text,
   -- `not null` porque é o que a tela mostra: um cartão sem corpo afirma que não
   -- há contexto, quando o que houve foi a montagem não ter recebido nada. O piso
-  -- mora em `lib/escalacao/briefing-da-passagem.ts` (`PISO_DO_BRIEFING`).
+  -- mora em `lib/escalation/handoff-briefing.ts` (`PISO_DO_BRIEFING`).
   body             text not null,
   notes            text,
   content          text,
 
   -- Estruturado, para a lista numerada do cartão. NÃO é "texto livre solto": é
-  -- validado por `tentativasDaPassagemSchema` (Zod, `lib/escalacao/passagem.ts`)
+  -- validado por `tentativasDaPassagemSchema` (Zod, `lib/escalation/handoff.ts`)
   -- ANTES do insert e lido por parser tipado, nunca por path cru — o CHECK aqui
   -- garante só a forma externa, porque é o que um CHECK consegue garantir.
   tentativas       jsonb not null default '[]'::jsonb
@@ -179,7 +179,7 @@ alter table public.passagens_de_atendimento add column if not exists reconhecido
 -- nome usado aqui é o mesmo que o Postgres dá ao CHECK inline do `create table`
 -- acima, então a segunda aplicação substitui em vez de duplicar. Duas
 -- constraints definindo o mesmo vocabulário fazem
--- `tests/invariants/vocabulario-banco-x-typescript.test.ts` se RECUSAR a medir —
+-- `tests/invariants/vocabulary-database-x-typescript.test.ts` se RECUSAR a medir —
 -- e ele está certo em se recusar: escolher uma daria veredito falso sobre todos
 -- os pares.
 alter table public.passagens_de_atendimento
@@ -335,7 +335,7 @@ grant  execute on function public.fn_expurgar_passagens_vencidas(int,int) to ser
 -- linhas com o mesmo predicado. O Postgres troca o corpo INTEIRO num `create or
 -- replace`; quem derivar da versão errada apaga o passo de outra entrega sem um
 -- único erro. A catraca que vigia isso é
--- `tests/invariants/cascata-lgpd-nao-encolhe.test.ts`.
+-- `tests/invariants/lgpd-cascade-does-not-shrink.test.ts`.
 CREATE OR REPLACE FUNCTION "public"."fn_lgpd_cascade_redact_contact"("p_organization_id" "uuid", "p_contact_id" "uuid", "p_request_id" "uuid") RETURNS "jsonb"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -612,7 +612,7 @@ begin
   -- (`lib/ai/handoff/orchestrator.ts:339`) E com `ref_kind='conversation'`
   -- (`lib/agent-engine/agent/inbound-turn.ts:4100`); `case_stale` nasce SEMPRE
   -- com `ref_kind='agent_case'` (a rota do cron acima, e a política em
-  -- `lib/ai/inbox-destino.ts:38`). Um predicado com só os dois primeiros braços
+  -- `lib/ai/inbox-destination.ts:38`). Um predicado com só os dois primeiros braços
   -- casa ZERO avisos de caso parado — e casar zero linha não é erro: é sucesso
   -- com o texto intacto.
   --

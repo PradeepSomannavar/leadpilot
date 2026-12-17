@@ -1,6 +1,6 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { contactPortfolio } from "@/lib/carteira/dono";
-import { REJECTION_REASON, rejectDealInAnotherPortfolio } from "@/lib/carteira/negocio-novo";
+import { contactPortfolio } from "@/lib/portfolio/owner";
+import { REJECTION_REASON, rejectDealInAnotherPortfolio } from "@/lib/portfolio/new-deal";
 import { translate } from "@/lib/i18n/dicionario";
 /** POST /api/v1/leads — creates a lead (handler in ./_handler.ts). */
 import { randomUUID } from "node:crypto";
@@ -13,7 +13,7 @@ import { selfOnly, type VisibilityMode } from "@/lib/auth/types";
 import {
   EXISTING_OPEN_DEAL_NOTICE,
   existingOpenDeal,
-} from "@/lib/leads/negocio-aberto-duplicado";
+} from "@/lib/leads/open-deal-duplicate";
 import { createLeadSchema, validateRequest, type CreateLeadInput } from "@/lib/schemas";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";

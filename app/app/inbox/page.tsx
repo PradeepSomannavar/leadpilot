@@ -6,8 +6,8 @@ import { loadAuthUser, resolveActiveOrg } from "@/lib/auth/server";
 import { InboxLayout } from "@/components/inbox/InboxLayout";
 import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
-import { readDraft, type DraftNotice } from "@/lib/inbox/rascunho-sugerido";
-import { loadSidebarModules } from "@/app/actions/inbox/modulosDaLateral";
+import { readDraft, type DraftNotice } from "@/lib/inbox/draft-suggested";
+import { loadSidebarModules } from "@/app/actions/inbox/sidebarModules";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Inbox" };

@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 import { NAV_GROUPS, searchable } from "@/lib/navigation/registry";
-import { DestinationPalette } from "@/components/shell/PaletaDeDestinos";
+import { DestinationPalette } from "@/components/shell/DestinationPalette";
 
 export function CommandPalette({
   open,

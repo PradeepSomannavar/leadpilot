@@ -5,9 +5,9 @@ import {
   RETORNO_MAX_AHEAD_MS_PADRAO,
   RETORNO_MIN_AHEAD_MS_PADRAO,
   RETORNO_STAGGER_WINDOW_MS_PADRAO,
-} from '@/lib/followup/janela';
+} from '@/lib/followup/window';
 import { openAIReasoningEffort } from '@/lib/agent-engine/edge/llm/providers';
-import { pollingIntervalFromEnv, backoffCapFromEnv } from '@/lib/agent-engine/queue/recuo';
+import { pollingIntervalFromEnv, backoffCapFromEnv } from '@/lib/agent-engine/queue/backoff';
 
 
 const envWarning = (message: string): void => {

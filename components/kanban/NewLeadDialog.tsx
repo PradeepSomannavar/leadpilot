@@ -31,19 +31,19 @@ import {
   EXISTING_OPEN_DEAL_NOTICE,
   openDealOnBoard,
   type ExistingOpenDeal,
-} from "@/lib/leads/negocio-aberto-duplicado";
+} from "@/lib/leads/open-deal-duplicate";
 import type { Lead } from "@/lib/types/leads";
 import { createLeadSchema, type CreateLeadInput } from "@/lib/schemas/leads";
-import { fieldsRequiredAtDestination, validateRequiredFields } from "@/lib/leads/campos-exigidos";
-import { readFormRecurrence } from "@/lib/leads/valor-recorrente";
+import { fieldsRequiredAtDestination, validateRequiredFields } from "@/lib/leads/fields-exigidos";
+import { readFormRecurrence } from "@/lib/leads/value-recorrente";
 import { CustomFieldsEditor } from "@/components/contacts/CustomFieldsEditor";
 import { DEFAULT_CURRENCY, parseCurrencyToCents, currencySymbol } from "@/lib/money";
-import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/contact-label";
 import type { Contact } from "@/lib/types/contacts";
-import { OpenConversationAfterSave } from "@/components/channels/AbrirConversaAposSalvar";
-import type { ConversationTarget } from "@/components/channels/SeletorDeCanalParaConversa";
-import { ValueEcho } from "./EcoDoValor";
-import { ContactPicker } from "./SeletorDeContato";
+import { OpenConversationAfterSave } from "@/components/channels/OpenConversationAfterSave";
+import type { ConversationTarget } from "@/components/channels/ChannelPickerForConversation";
+import { ValueEcho } from "./ValueEco";
+import { ContactPicker } from "./ContactPicker";
 
 interface FormShape {
   title: string;

@@ -13,10 +13,10 @@ import {
   type PlatformAdminContext,
 } from "@/lib/auth/requirePlatformAdmin";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { installationProvider } from "@/lib/cobranca/configuracao";
-import { ASAAS_CURRENCIES } from "@/lib/cobranca/vocabulario";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
-import { PLAN_COLUMNS, newPlanSchema } from "@/lib/schemas/cobranca-plano";
+import { installationProvider } from "@/lib/billing/settings";
+import { ASAAS_CURRENCIES } from "@/lib/billing/vocabulary";
+import { isModuleEnabled } from "@/lib/installation/modules";
+import { PLAN_COLUMNS, newPlanSchema } from "@/lib/schemas/billing-plan";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function POST(req: NextRequest) {

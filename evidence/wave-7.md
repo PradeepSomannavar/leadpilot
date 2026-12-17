@@ -8,7 +8,7 @@ record and human destiny.
 |---|---|
 | Parts | 1 table · 2 silent clock · 4 collection · 5 crossing observer |
 | Insured | 3 (board signing the table) — depends on real-time delivery |
-| Apparatus | `tests/sonda-worker-travessia.ts`, `scripts/seed-risk-states.ts` |
+| Apparatus | `tests/probe-worker-travessia.ts`, `scripts/seed-risk-states.ts` |
 
 ## The cycle, end to end
 
@@ -48,7 +48,7 @@ close"**.
 
 ## The grouping by day
 
-![long timeline grouped by day](wave7-agrupamento-por-dia.png)
+![long timeline grouped by day](wave7-grouping-by-day.png)
 
 That lead's dossier had **25 lines, 22 of them the identical block "E2E Manager ·
 2 shares"**. The grouping was correct (60s window, distinct episodes) and the
@@ -69,7 +69,7 @@ most common form. That's why the grouping starts from the items, not from the th
 
 ## The proposal card (scenario 23)
 
-![the card with the resumption proposal](wave7-card-reativacao.png)
+![the card with the resumption proposal](wave7-card-reactivation.png)
 
 Track ③ gains a fourth state. The precedence was
 `awaiting > reactivation > cooling > medidor`, and it separates **inform** from
@@ -91,7 +91,7 @@ deadline** is the same simulation of attention that the deadline exists to avoid
 Look, you need to know that the window closes, otherwise "I'll decide later" is indistinguishable from
 "I decided not to."
 
-![after deciding, the track no longer offers](wave7-card-reativacao-decidido.png)
+![after deciding, the track no longer offers](wave7-card-reactivation-decided.png)
 
 And the last item found a real defect: the server responded `accepted` and **o card
 continued offering the button**. The hook invalidated only `["board", pipelineId]`, and the
@@ -165,7 +165,7 @@ came into existence to reveal it.
 
 ## The safety net (outside the scope of the wave, and the most valuable piece of it)
 
-![the board recovering with the dead delivery](wave7-rede-de-seguranca.png)
+![the board recovering with the dead delivery](wave7-security-network.png)
 
 A play with three roles, and it responds to the only discovery of the day that came across
 three retractions intact: **when the delivery dies, no screen warns**.
@@ -189,7 +189,7 @@ screamed would always be turned off within the first week.
 | dossier · delivery **dead** | no | yes | 0 → **1** |
 | dossier · delivery **live** | yes | yes | 0 → 0 |
 
-![the dossier recovering with dead delivery — the line entered without reloading, and the divergence counter rose to 1](wave7-rede-dossie.png)
+![the dossier recovering with dead delivery — the line entered without reloading, and the divergence counter rose to 1](wave7-network-dossier.png)
 
 ### Three devices discarded before one worked
 
@@ -239,7 +239,7 @@ own name and caption — not over the old one.
 
 ### The exception that this rule did not provide for — and that I discovered by violating it
 
-The two network captures (`wave7-rede-de-seguranca.png` and `wave7-rede-dossie.png`)
+The two network captures (`wave7-security-network.png` and `wave7-network-dossier.png`)
 **were overwritten**, on 7/25, by order of the orchestrator. This contradicts the
 paragraph above in the letter, not in the spirit — the difference is **what changed**:
 
@@ -263,7 +263,7 @@ file is worse than replacing it.
 
 ## The worker window — and scenario 22 UNLOCKED
 
-![the cycle arriving on the screen alone](wave7-janela-do-worker.png)
+![the cycle arriving on the screen alone](wave7-worker-window.png)
 
 The entire cycle with the screen open and **no one touching anything**:
 

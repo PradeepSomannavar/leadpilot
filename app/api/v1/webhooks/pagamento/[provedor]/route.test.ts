@@ -1,10 +1,10 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { args, fakeDb, operation, type FakeDb, type Chain, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
+import { args, fakeDb, operation, type FakeDb, type Chain, type Answer } from "@/tests/helpers/database-billing-false";
 
-import { newNoticeToken } from "@/lib/pagamentos/assinatura";
-import type { Receipt } from "@/lib/pagamentos/registrar";
+import { newNoticeToken } from "@/lib/payments/subscription";
+import type { Receipt } from "@/lib/payments/record";
 
 const h = vi.hoisted(() => ({
   ligado: true,
@@ -20,7 +20,7 @@ vi.mock("@/lib/audit", () => ({
     h.auditorias.push(entrada);
   },
 }));
-vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: async () => h.ligado }));
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: async () => h.ligado }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({
   checkRateLimit: async (bucket: string) => {
     h.baldes.push(bucket);

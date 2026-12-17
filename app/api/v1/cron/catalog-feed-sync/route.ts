@@ -14,14 +14,14 @@ import {
   planRound,
   type CatalogProduct,
   planSummary,
-} from "@/lib/catalogo/feed";
-import { applyPlan, type FeedDatabase, type UpdateFields, type ProductRow } from "@/lib/catalogo/feed-aplicacao";
-import { NOTICE_REF } from "@/lib/catalogo/fonte-do-feed";
-import { fetchFeedFromUrl } from "@/lib/catalogo/feed-remoto";
-import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
-import { idleResource } from "@/lib/cron/piso-ocioso";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
-import { inactiveOrgIds } from "@/lib/organizacao/operante";
+} from "@/lib/catalog/feed";
+import { applyPlan, type FeedDatabase, type UpdateFields, type ProductRow } from "@/lib/catalog/feed-application";
+import { NOTICE_REF } from "@/lib/catalog/feed-source";
+import { fetchFeedFromUrl } from "@/lib/catalog/feed-remote";
+import { organizationCurrency } from "@/lib/catalog/org-currency";
+import { idleResource } from "@/lib/cron/floor-idle";
+import { isModuleEnabled } from "@/lib/installation/modules";
+import { inactiveOrgIds } from "@/lib/organization/operante";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -36,7 +36,7 @@ export const FAILURE_LIMIT = 3;
 
 /**
   * What runs AFTER the idle-floor gate, in file order — read by
- * `tests/unit/cron-passa-pelo-portao.test.ts`.
+ * `tests/unit/cron-passes-through-portao.test.ts`.
  */
 const PASSOS_DEPOIS_DO_PORTAO = ["try"] as const;
 void PASSOS_DEPOIS_DO_PORTAO;

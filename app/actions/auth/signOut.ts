@@ -1,16 +1,16 @@
 "use server";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
 import { createClient } from "@/lib/supabase/server";
 import {
   invalidateSession,
   invalidateUser,
   cookieSession,
   type SessionFromCookies,
-} from "@/lib/auth/cache-curto";
+} from "@/lib/auth/short-lived-cache";
 import { audit } from "@/lib/audit";
-import { endPushOnAllDevices } from "@/lib/notifications/encerrar-push-de-todos-os-aparelhos";
+import { endPushOnAllDevices } from "@/lib/notifications/close-push-of-all-the-devices";
 
 export async function signOut(): Promise<void> {
   const supabase = await createClient();

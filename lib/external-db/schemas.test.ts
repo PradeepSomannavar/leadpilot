@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { FILTER_LIMIT, ROW_LIMIT, DEFAULT_GRID_LIMIT, RESPONSE_BYTE_LIMIT } from "./limites";
+import { FILTER_LIMIT, ROW_LIMIT, DEFAULT_GRID_LIMIT, RESPONSE_BYTE_LIMIT } from "./limits";
 import { updateConnectionSchema, updateSourcesSchema, createConnectionSchema, leituraQuerySchema, TLS_MODES, engineDefaultPort } from "./schemas";
 
 const VALID = {

@@ -40,7 +40,7 @@
 --
 -- Isto é o PISO, não o teto. O enriquecimento por nicho — que é o que o item 7
 -- pede de verdade — vive onde o nicho EXISTE, vivo, em
--- `app/actions/onboarding/montarQuadro.ts`, e entra em commit próprio. Os dois
+-- `app/actions/onboarding/buildBoard.ts`, e entra em commit próprio. Os dois
 -- não competem: este garante que dá para marcar; aquele faz a clínica ver
 -- "Retorno" e a imobiliária ver "Visita".
 --

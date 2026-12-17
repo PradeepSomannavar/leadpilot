@@ -9,7 +9,7 @@
 -- (`lib/agent-engine/edge/crm/drain.ts`) filtra
 -- `event_type='ai_agent.dispatch_requested'`. Um evento-fato — que por
 -- definição não precisa de consumidor (é o que o cabeçalho de
--- `tests/unit/evento-comando-tem-consumidor.test.ts` já diz) — não é
+-- `tests/unit/event-command-has-consumer.test.ts` já diz) — não é
 -- selecionado por nenhum dos dois: a linha nasce `pending` e morre `pending`.
 --
 -- Medido numa instalação real (a da issue): 626 linhas `pending`, 8 tipos,
@@ -26,7 +26,7 @@
 --
 -- A lista mora no BANCO porque é o banco que escreve o status: quem emitir um
 -- tipo novo sem consumidor no futuro cai em
--- `tests/unit/evento-de-fato-nao-fica-pendente.test.ts`, que lê esta lista e a
+-- `tests/unit/event-of-fact-not-stays-pending.test.ts`, que lê esta lista e a
 -- cobra exaustiva em relação ao que o código emite.
 --
 -- O QUE ELA NÃO FAZ (de propósito)

@@ -54,7 +54,7 @@ afterAll(async () => {
 
 describe("seedPlatformPlaybook (boot do worker, self-host)", () => {
   it("clean state: loadPlaybook launches; seed 2x = +1 version, 1 pointer; loadPlaybook stops launching", async () => {
-    await expect(loadPlaybook(pool, ORG)).rejects.toThrow(/ponteiro da camada plataforma ausente/);
+    await expect(loadPlaybook(pool, ORG)).rejects.toThrow(/platform layer pointer missing/);
 
     const before = await platformState();
     expect(before.pointerVersionId).toBeNull();

@@ -1,9 +1,9 @@
 import { ImageResponse } from "next/og";
 
 import { isProductBranding } from "@/lib/branding";
-import { BRAND_COLORS, SYMBOL } from "@/lib/branding/desenho";
-import { iconLetter } from "@/lib/branding/icone";
-import { outputBranding, OUTPUT_NEUTRALS } from "@/lib/branding/saida";
+import { BRAND_COLORS, SYMBOL } from "@/lib/branding/design";
+import { iconLetter } from "@/lib/branding/icon";
+import { outputBranding, OUTPUT_NEUTRALS } from "@/lib/branding/exit";
 
 /** O ícone da aba, DESENHADO em runtime com a marca da instalação. */
 

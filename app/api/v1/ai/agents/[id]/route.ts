@@ -13,7 +13,7 @@ import {
   AGENT_NAME_IN_USE_CODE,
   AGENT_NAME_IN_USE,
   isDuplicateAgentName,
-} from "@/lib/ai/agents/nome-repetido";
+} from "@/lib/ai/agents/name-repeated";
 import { translate } from "@/lib/i18n/dicionario";
 import {
   agentPatchSchema,

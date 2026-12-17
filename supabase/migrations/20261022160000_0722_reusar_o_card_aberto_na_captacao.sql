@@ -22,7 +22,7 @@
 --
 -- O card que a captação passa a alcançar é o NEGÓCIO ABERTO DO CONTATO no funil
 -- da fonte — o mesmo que a ação `create_or_move_lead` já procura para o gatilho
--- de contato desde o #958 (`lib/leads/negocio-aberto-do-contato.ts`). A consulta
+-- de contato desde o #958 (`lib/leads/open-contact-deal.ts`). A consulta
 -- é uma só para os dois consumidores, e o índice que a serve já existe
 -- (`idx_crm_leads_org_contact`, em `organization_id` + `contact_id`): nenhuma
 -- estrutura nova é necessária, e duas implementações da mesma pergunta divergem
@@ -33,7 +33,7 @@
 -- Mesma régua da opção irmã (`update_existing_lead_on_capture`, 0683): reescrever
 -- um card que já existe é integração entre sistemas, e a opção só liga em fonte
 -- com assinatura configurada. A regra é exigida no PATCH da fonte
--- (`opcaoSemAssinatura`, em `lib/webhooks/assinatura-autorizacao.ts`), e não num
+-- (`opcaoSemAssinatura`, em `lib/webhooks/subscription-authorization.ts`), e não num
 -- CHECK, pelo mesmo motivo da 0683: um CHECK impediria REMOVER o segredo de uma
 -- fonte com a opção ligada, e a tela promete "desligue primeiro".
 --

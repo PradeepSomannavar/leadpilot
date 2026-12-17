@@ -1,0 +1,69 @@
+
+import { slotKey } from "@/lib/channels/meta/build-components";
+import { renderTemplateBody } from "@/lib/channels/meta/render-template";
+import { isStatusSendable } from "@/lib/channels/meta/template-binding";
+import { deriveTemplateContract } from "@/lib/channels/meta/template-contract";
+import { variableFillableByFlow } from "@/lib/channels/meta/flow-variables";
+
+export interface ChannelTemplateRow {
+  id: string;
+  name: string;
+  language: string;
+  status: string;
+  parameter_format: string | null;
+  components: unknown;
+}
+
+export interface ApprovedFlowTemplate {
+  /** `meta_templates.id` — o que o passo grava em `template_id`/`fallback_template_id`. */
+  id: string;
+  name: string;
+  language: string;
+
+  texto: string;
+
+  variaveis: TemplateVariable[];
+}
+
+export interface TemplateVariable {
+
+  chave: string;
+
+  marcador: string;
+
+  antes: string;
+  depois: string;
+  noCabecalho: boolean;
+}
+
+export function templatesSentByFlow(rows: ChannelTemplateRow[]): ApprovedFlowTemplate[] {
+  const output: ApprovedFlowTemplate[] = [];
+  for (const l of rows) {
+    if (!isStatusSendable(l.status)) continue;
+    const contract = deriveTemplateContract({
+      name: l.name,
+      language: l.language,
+      ...(l.parameter_format ? { parameter_format: l.parameter_format } : {}),
+      components: l.components as never,
+    });
+    if (contract.slots.some((slot) => !variableFillableByFlow(slot))) continue;
+    output.push({
+      id: l.id,
+      name: l.name,
+      language: l.language,
+      texto: renderTemplateBody(l.components, {}, {
+        name: l.name,
+        language: l.language,
+        ...(l.parameter_format ? { parameterFormat: l.parameter_format } : {}),
+      }),
+      variaveis: contract.slots.map((slot) => ({
+        chave: slotKey(slot.address, slot.key),
+        marcador: `{{${slot.key}}}`,
+        antes: slot.contextBefore,
+        depois: slot.contextAfter,
+        noCabecalho: slot.address.kind === "header",
+      })),
+    });
+  }
+  return output;
+}

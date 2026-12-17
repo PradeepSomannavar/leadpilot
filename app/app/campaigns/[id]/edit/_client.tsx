@@ -14,18 +14,18 @@ import {
   useEditCampaign,
   useCampaignTemplates,
   useAudiencePreview,
-} from "@/hooks/campanhas/useCampanhas";
+} from "@/hooks/campaigns/useCampaigns";
 import { channelLabel, useChannelSessions } from "@/hooks/channels/useChannelSessions";
 import { useT } from "@/hooks/i18n/useT";
-import { usePublishedAgents, useStages, usePipelines } from "@/hooks/campanhas/useDestinoDaCampanha";
-import { PreviewWithValues } from "@/components/variaveis/PreviaComValores";
-import { VariablePicker } from "@/components/variaveis/SeletorDeVariavel";
+import { usePublishedAgents, useStages, usePipelines } from "@/hooks/campaigns/useCampaignDestination";
+import { PreviewWithValues } from "@/components/variables/PreviewWithValues";
+import { VariablePicker } from "@/components/variables/VariablePicker";
 
 import {
   CampaignTemplate,
   incompleteVariables,
   type TemplateChoice,
-} from "../../_components/ModeloDaCampanha";
+} from "../../_components/CampaignTemplate";
 
 export function EditCampaign({ id }: { id: string }) {
   const t = useT();

@@ -3,16 +3,16 @@
  * cadence, for the "Activity" tab. …
  */
 import { randomUUID } from "node:crypto";
-import { encodePage, readPage, pageSchema } from "@/lib/cadencias/paginacao";
-import { cadencesOn } from "@/lib/cadencias/modulo";
+import { encodePage, readPage, pageSchema } from "@/lib/cadences/pagination";
+import { cadencesOn } from "@/lib/cadences/module";
 
 import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { enrollLeadSchema } from "@/lib/cadencias/schemas";
-import { visibleDeal } from "@/lib/cadencias/visibilidade";
+import { enrollLeadSchema } from "@/lib/cadences/schemas";
+import { visibleDeal } from "@/lib/cadences/visibility";
 import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";

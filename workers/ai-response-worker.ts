@@ -1,7 +1,7 @@
 import { recordLegacyNotice } from "@/lib/ai/agents/legacy-notice";
-import { serviceFromMessage } from "@/lib/atendimento/origem-mensagem";
-import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
-import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
+import { serviceFromMessage } from "@/lib/customer-service/message-source";
+import { assertServiceBoundarySupabase } from "@/lib/customer-service/source";
+import type { ServiceBoundary } from "@/lib/customer-service/fronteira";
 /**
  * ai-response-worker — pipeline that consumes `message.received` events and
  * produces an AI-generated outbound message + `message.send_requested` event.
@@ -11,7 +11,7 @@ import { generateText, type LanguageModel } from "ai";
 
 import { gatewayConfig, gatewayHeaders } from "@/lib/ai/gateway";
 import { embedText } from "@/lib/ai/embed";
-import { GOOGLE_EMBEDDING_MODEL } from "@/lib/ai/embeddings/chave";
+import { GOOGLE_EMBEDDING_MODEL } from "@/lib/ai/embeddings/key";
 import { getBudgetStatus, type BudgetStatus } from "@/lib/ai/budget/check";
 import {
   NOTICE_BODY,
@@ -23,17 +23,17 @@ import {
   decidePlanCap,
   HANDOFF_REASON_ORCAMENTO,
   PLAN_CAP_TITLE,
-} from "@/lib/agent-engine/edge/llm/orcamento";
+} from "@/lib/agent-engine/edge/llm/budget";
 import type { LlmKeySource } from "@/lib/agent-engine/edge/llm/credentials";
 import { computeCost } from "@/lib/ai/cost";
-import { currentSilence } from "@/lib/inbox/comando-da-conversa";
+import { currentSilence } from "@/lib/inbox/command-of-the-conversation";
 import { logInvocation } from "@/lib/ai/log-invocation";
-import { isEligibleForLegacyWorker, needsLegacyRecovery } from "@/lib/ai/agents/no-ar";
+import { isEligibleForLegacyWorker, needsLegacyRecovery } from "@/lib/ai/agents/in-air";
 import { renderSystemPrompt } from "@/lib/ai/render-system-prompt";
 import { triggerHandoff } from "@/lib/ai/handoff/orchestrator";
-import { decideConversationEligibilityViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
-import { authorizationTtlMs } from "@/lib/ai/elegibilidade/gate";
-import { doesHumanOwnerBlockAi, readAiWithOwnerMode } from "@/lib/ai/elegibilidade/ia-com-dono";
+import { decideConversationEligibilityViaSupabase } from "@/lib/ai/eligibility/query-supabase";
+import { authorizationTtlMs } from "@/lib/ai/eligibility/gate";
+import { doesHumanOwnerBlockAi, readAiWithOwnerMode } from "@/lib/ai/eligibility/ai-with-owner";
 import { checkG1, checkG3, checkG4Legal, checkG4Stage } from "@/lib/ai/handoff/triggers";
 import type {
   BotContext,

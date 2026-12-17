@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { outputBranding } from "@/lib/branding/saida";
-import { visitorLanguage } from "@/lib/i18n/idiomaAnonimo";
+import { outputBranding } from "@/lib/branding/exit";
+import { visitorLanguage } from "@/lib/i18n/languageAnonimo";
 import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 

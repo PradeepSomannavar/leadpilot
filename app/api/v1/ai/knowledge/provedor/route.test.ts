@@ -4,8 +4,8 @@ import {
   UnreadableKnowledgeBaseFamilyError,
   knowledgeBaseFamily,
   resolveEmbeddingKey,
-} from "@/lib/ai/embeddings/chave";
-import { enqueueAllMaterials } from "@/lib/ai/knowledge/reprepara-tudo";
+} from "@/lib/ai/embeddings/key";
+import { enqueueAllMaterials } from "@/lib/ai/knowledge/reprepara-all";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
@@ -16,8 +16,8 @@ vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn(async () => ({})) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-vi.mock("@/lib/ai/knowledge/reprepara-tudo", () => ({ enqueueAllMaterials: vi.fn() }));
-vi.mock("@/lib/ai/embeddings/chave", () => ({
+vi.mock("@/lib/ai/knowledge/reprepara-all", () => ({ enqueueAllMaterials: vi.fn() }));
+vi.mock("@/lib/ai/embeddings/key", () => ({
   resolveEmbeddingKey: vi.fn(),
   knowledgeBaseFamily: vi.fn(),
   UnreadableKnowledgeBaseFamilyError: class FamiliaDaBaseIlegivelError extends Error {},

@@ -13,13 +13,13 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useLoseLead } from "@/hooks/kanban/useUpdateLead";
-import { usePipelineLossReasons } from "@/hooks/kanban/useMotivosDePerdaDoFunil";
+import { usePipelineLossReasons } from "@/hooks/kanban/usePipelineLossReasons";
 import { lossReasonLabel } from "@/lib/schemas/leads";
 import {
   OTHER,
   isLossReasonAccepted,
   lossReasonOptions,
-} from "@/lib/leads/motivos-de-perda-do-funil";
+} from "@/lib/leads/pipeline-loss-reasons";
 
 interface LoseLeadDialogProps {
   open: boolean;

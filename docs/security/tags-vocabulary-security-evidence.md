@@ -11,7 +11,7 @@ Scope: supplement to PR #2855, revised 2026-10-14. Destination: core; pagination
 ## Reproducible runs
 
 ```sh
-pnpm exec vitest run --project produto tests/unit/tags-vocabulary.security.test.ts tests/unit/tags-busca-api.test.ts tests/unit/tags-paginadas-schema.test.ts
+pnpm exec vitest run --project produto tests/unit/tags-vocabulary.security.test.ts tests/unit/tags-search-api.test.ts tests/unit/tags-paginadas-schema.test.ts
 pnpm test:db tests/invariants/tags-paginadas.test.ts
 pnpm typecheck
 pnpm exec eslint tests/unit/tags-vocabulary.security.test.ts

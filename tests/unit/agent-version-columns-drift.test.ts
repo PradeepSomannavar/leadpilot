@@ -130,7 +130,7 @@ function sourcesOfCode(): Source[] {
 
       if (!/\.tsx?$/.test(entry.name)) continue;
       if (/\.test\.tsx?$/.test(entry.name) || entry.name.endsWith(".d.ts")) continue;
-      sources.push({ rel: relative(ROOT, absoluto), source: readFileSync(absoluto, "utf8") });
+      sources.push({ rel: relative(ROOT, absoluto).replaceAll("\\", "/"), source: readFileSync(absoluto, "utf8") });
     }
   };
   for (const root of RAIZES_OF_CODE) walk(join(ROOT, root));

@@ -1,0 +1,267 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
+import { toast } from "sonner";
+
+import ReadyMadeRecipes from "./ReadyMadeRecipes";
+import type { InstanciaDeReceita } from "@/lib/external-db/recipes/types";
+
+const deps = vi.hoisted(() => ({
+  useReceitasDaConexao: vi.fn(),
+  salvarReceitas: vi.fn(),
+  previewReceita: vi.fn(),
+}));
+
+vi.mock("@/hooks/external-db/useConnectionRecipes", () => ({
+  useConnectionRecipes: deps.useReceitasDaConexao,
+  saveRecipes: deps.salvarReceitas,
+  previewRecipe: deps.previewReceita,
+}));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
+vi.mock("@/lib/random-id", () => ({ randomId: () => "id-gerado" }));
+vi.mock("sonner", () => ({
+  toast: {
+    error: vi.fn(),
+    warning: vi.fn(),
+    info: vi.fn(),
+    success: vi.fn(),
+  },
+}));
+
+const INSTANCIA_TABELA: InstanciaDeReceita = {
+  id: "inst-td-1",
+  receita: "tabela-direta",
+  rotulo: "Meus imóveis CCT",
+  descricao: "JetEngine CCT publicados",
+  fixos: {
+    tabela: "wp_jet_cct_imovel",
+    coluna_id: "_ID",
+    coluna_titulo: "titulo",
+    campos: [
+      { chave: "preco", rotulo: "Selling price", coluna: "preco", tipo: "preco", filtro: "maximo" },
+      { chave: "quartos", rotulo: "Bedrooms", coluna: "quartos", tipo: "numero", filtro: "minimo" },
+    ],
+    so_mostrar_quando: { coluna: "cct_status", valor: "publish" },
+    esconder_quando: { coluna: "situacao", valores: ["vendido"] },
+  },
+  ativa: true,
+};
+
+function renderComQuery(receitas: InstanciaDeReceita[], canWrite = true) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  deps.useReceitasDaConexao.mockReturnValue({
+    data: { receitas },
+    isError: false,
+    refetch: vi.fn(async () => ({}) as { status: number }),
+  });
+  deps.salvarReceitas.mockResolvedValue({ receitas });
+  deps.previewReceita.mockResolvedValue({
+    instancia: { id: "inst-1", receita: "tabela-direta", rotulo: "Table" },
+    colunas: ["id", "titulo"],
+    linhas: [{ id: "1", titulo: "Apê" }],
+    linhas_devolvidas: 1,
+  });
+
+  const ui = <ReadyMadeRecipes connectionId="conn-1" motor="mysql" canWrite={canWrite} />;
+  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+}
+
+/** A tela de ESCOLHER a receita: clica "Adicionar receita" e escolhe a tabela direta. */
+async function adicionarReceitaTabelaDireta() {
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: /Add recipe/i }));
+  });
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: /Direct table \(any flat table\)/ }));
+  });
+}
+
+/** Salva e devolve os "fixos" que foram para o PUT. */
+async function salvarEObterFixos(): Promise<Record<string, unknown>> {
+  const botaoSalvar = screen.getByRole("button", { name: /Save/i });
+  await act(async () => {
+    fireEvent.click(botaoSalvar);
+  });
+  const args = deps.salvarReceitas.mock.calls[0]![1] as InstanciaDeReceita[];
+  return (args[0]!.fixos ?? {}) as Record<string, unknown>;
+}
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+describe("Ready-made recipes — direct table", () => {
+  it("choosing the tabela-direta recipe opens the table editor", async () => {
+    renderComQuery([], true);
+    await adicionarReceitaTabelaDireta();
+    // O editor da tabela direta pede tabela, coluna do id e coluna do título.
+    expect(screen.getByLabelText("Table")).toBeInTheDocument();
+    expect(screen.getByLabelText("Id column")).toBeInTheDocument();
+    expect(screen.getByLabelText("Title column")).toBeInTheDocument();
+    // E não pede tipo de post (é do WordPress).
+    expect(screen.queryByLabelText("Post type")).not.toBeInTheDocument();
+  });
+
+  it("the JetEngine CCT template fills table, columns and fields in 1 click", async () => {
+    renderComQuery([], true);
+    await adicionarReceitaTabelaDireta();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /JetEngine — custom content type \(CCT\)/ }));
+    });
+    expect(screen.getByLabelText("Table")).toHaveValue("wp_jet_cct_imovel");
+    expect(screen.getByLabelText("Id column")).toHaveValue("_ID");
+    expect(screen.getByLabelText("Title column")).toHaveValue("titulo");
+    // E traz os campos do imóvel.
+    expect(screen.getByDisplayValue("Selling price")).toBeInTheDocument();
+  });
+
+  it("applying the template asks before clearing existing input", async () => {
+    renderComQuery([], true);
+    await adicionarReceitaTabelaDireta();
+    // Digita algo na tabela.
+    await act(async () => {
+      fireEvent.input(screen.getByLabelText("Table"), {
+        target: { value: "minha_tabela" },
+      });
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /JetEngine/ }));
+    });
+    expect(screen.getByText("Switching templates erases what you filled in. Do you want to continue?")).toBeInTheDocument();
+    // Sem confirmação, nada muda.
+    expect(screen.getByLabelText("Table")).toHaveValue("minha_tabela");
+  });
+
+  it("add and remove a table field", async () => {
+    renderComQuery([], true);
+    await adicionarReceitaTabelaDireta();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Add field/i }));
+    });
+    // Aparece uma segunda linha de campo.
+    const grupos = screen.getAllByRole("group", { name: /Field/ });
+    expect(grupos).toHaveLength(2);
+    // Remove o primeiro.
+    await act(async () => {
+      fireEvent.click(
+        within(grupos[0]!).getByRole("button", { name: /Remove/i }),
+      );
+    });
+    const gruposDepois = screen.getAllByRole("group", { name: /Field/ });
+    expect(gruposDepois).toHaveLength(1);
+  });
+
+  it("the PUT carries tabela, coluna_id, coluna_titulo, campos, so_mostrar_quando and esconder_quando", async () => {
+    renderComQuery([], true);
+    await adicionarReceitaTabelaDireta();
+    await act(async () => {
+      fireEvent.input(screen.getByLabelText("Table"), {
+        target: { value: "wp_jet_cct_imovel" },
+      });
+    });
+    await act(async () => {
+      fireEvent.input(screen.getByLabelText("Id column"), {
+        target: { value: "_ID" },
+      });
+    });
+    await act(async () => {
+      fireEvent.input(screen.getByLabelText("Title column"), {
+        target: { value: "titulo" },
+      });
+    });
+    // Preenche o primeiro campo.
+    const grupo = screen.getAllByRole("group", { name: /Field/ })[0]!;
+    await act(async () => {
+      fireEvent.input(within(grupo).getByLabelText("Label"), {
+        target: { value: "Price" },
+      });
+    });
+    await act(async () => {
+      fireEvent.input(within(grupo).getByLabelText("Column in the table"), {
+        target: { value: "preco" },
+      });
+    });
+    await act(async () => {
+      // "Coluna" existe duas vezes (Só mostrar quando / Esconder quando); a primeira é a do "Só mostrar quando".
+      fireEvent.input(screen.getAllByLabelText("Column")[0]!, {
+        target: { value: "cct_status" },
+      });
+    });
+    await act(async () => {
+      fireEvent.input(screen.getByLabelText("Value"), {
+        target: { value: "publish" },
+      });
+    });
+
+    const fixos = await salvarEObterFixos();
+    expect(fixos.tabela).toBe("wp_jet_cct_imovel");
+    expect(fixos.coluna_id).toBe("_ID");
+    expect(fixos.coluna_titulo).toBe("titulo");
+    const campos = fixos.campos as Array<{ rotulo: string; coluna: string }>;
+    expect(campos.find((c) => c.rotulo === "Price")?.coluna).toBe("preco");
+    expect((fixos as { so_mostrar_quando?: { coluna: string; valor: string } }).so_mostrar_quando).toEqual({
+      coluna: "cct_status",
+      valor: "publish",
+    });
+  });
+
+  it("editing a saved instance loads the direct-table editor", async () => {
+    renderComQuery([INSTANCIA_TABELA], true);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Edit/i }));
+    });
+    expect(screen.getByLabelText("Table")).toHaveValue("wp_jet_cct_imovel");
+    expect(screen.getByLabelText("Id column")).toHaveValue("_ID");
+    expect(screen.getByLabelText("Title column")).toHaveValue("titulo");
+  });
+
+  it("the Igual filter appears for a text field, not for a number", async () => {
+    renderComQuery([], true);
+    await adicionarReceitaTabelaDireta();
+    await act(async () => {
+      fireEvent.input(screen.getByLabelText("Table"), {
+        target: { value: "wp_jet_cct_imovel" },
+      });
+    });
+    await act(async () => {
+      fireEvent.input(screen.getByLabelText("Id column"), {
+        target: { value: "_ID" },
+      });
+    });
+    await act(async () => {
+      fireEvent.input(screen.getByLabelText("Title column"), {
+        target: { value: "titulo" },
+      });
+    });
+    const grupo = screen.getAllByRole("group", { name: /Field/ })[0]!;
+    await act(async () => {
+      fireEvent.input(within(grupo).getByLabelText("Label"), {
+        target: { value: "Neighborhood" },
+      });
+    });
+    await act(async () => {
+      fireEvent.input(within(grupo).getByLabelText("Column in the table"), {
+        target: { value: "bairro" },
+      });
+    });
+    // Tipo texto: Contém e Igual aparecem.
+    await act(async () => {
+      fireEvent.click(within(grupo).getByLabelText("Type"));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("option", { name: /Text/ }));
+    });
+    const filtro = within(grupo).getByLabelText("Filter");
+    expect(filtro).toHaveValue("nenhum");
+    await act(async () => {
+      fireEvent.click(filtro);
+    });
+    expect(screen.getByRole("option", { name: /Equals/ })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /Contains/ })).toBeInTheDocument();
+    // Não aparece Mínimo/Máximo para texto.
+    expect(screen.queryByRole("option", { name: /Minimum/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /Maximum/ })).not.toBeInTheDocument();
+  });
+});

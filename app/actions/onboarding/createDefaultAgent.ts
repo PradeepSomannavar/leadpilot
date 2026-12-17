@@ -11,7 +11,7 @@ import { publishFirstVersion } from "@/lib/ai/agents/first-publication";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { aiAgentDefaultSchema, type PromptTemplate } from "@/lib/schemas/onboarding";
-import { publishOrgMemory } from "@/lib/ai/memoria-da-org";
+import { publishOrgMemory } from "@/lib/ai/organization-memory";
 import {
   requireOnboardingCtx,
   patchOnboardingState,
@@ -188,7 +188,7 @@ export async function createDefaultAgent(formData: FormData): Promise<CreateAgen
   await admin.from("event_log").insert({
     organization_id: ctx.orgId,
     event_type: "ai_agent.created",
-    // NOT NULL without a default — see `tests/unit/evento-de-publicacao-tem-dono.test.ts`.
+    // NOT NULL without a default — see `tests/unit/publication-has-owner-event.test.ts`.
     entity_kind: "ai_agent",
     payload: { agent_id: agent.id, source: "onboarding", published: publication.published },
   });

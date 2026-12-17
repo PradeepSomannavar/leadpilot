@@ -22,12 +22,12 @@ comment on column public.ai_agent_versions.image_vision_enabled is
   'Migration 9108. O agente vê as fotos que o cliente envia (descrição pela visão e '
   'imagem no turno). Desligado: recebe o aviso de que chegou uma imagem que não viu. '
   'Lido em lib/agent-engine/agent/agent-config.ts e no predicado '
-  'lib/messaging/media/leitura-adiada.ts:haLeitorDaDescricao.';
+  'lib/messaging/media/read-deferred.ts:haLeitorDaDescricao.';
 
 create or replace function fn_ai_agent_version_content_immutable() returns trigger
 -- search_path fixo na PRÓPRIA definição: um create or replace sem a cláusula
 -- apaga o alter function ... set search_path da 0521 (invariante
--- tests/invariants/avisos-do-security-advisor.test.ts).
+-- tests/invariants/security-advisor-notices.test.ts).
 language plpgsql set search_path = '' as $fn$
 begin
   if old.status <> 'draft' and (

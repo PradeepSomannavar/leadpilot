@@ -132,13 +132,13 @@ type EntryOfBrand = {
 
 const BRAND_FROZEN: Record<string, EntryOfBrand> = {
 
-  "lib/ai/pontos/pkce-da-assinatura.ts": {
+  "lib/ai/points/subscription-pkce.ts": {
     categoria: "PROTOCOLO",
     motivo:
       "`agent_name_hint` identifica o aplicativo auto-hospedado durante a autorização SIWC da OpenAI; não é o nome apresentado nas telas do CRM. O fluxo de login depende deste identificador de produto.",
     marcas: ["deskcommcrm"],
   },
-  "lib/webhooks/assinatura.ts": {
+  "lib/webhooks/subscription.ts": {
     categoria: "PROTOCOLO",
     motivo:
       "header que o webhook de ENTRADA exige de quem envia. Renomear invalida a assinatura de todo integrador já configurado, e o sintoma para ele é 401 sem explicação. A rota que confere e a tela que ensina importam ESTA constante — o literal não se repete mais em nenhuma das duas",
@@ -162,13 +162,13 @@ const BRAND_FROZEN: Record<string, EntryOfBrand> = {
       "nome do servidor MCP, que o cliente (Claude Desktop e afins) grava na própria configuração. Renomear derruba as conexões já configuradas de quem usa",
     marcas: ["deskcomm-crm"],
   },
-  "lib/mcp/servidor-externo/chamada.ts": {
+  "lib/mcp/external-server/call.ts": {
     categoria: "PROTOCOLO",
     motivo:
       "clientInfo do handshake `initialize` do MCP que este cliente manda ao servidor REMOTO: ele registra quem conectou e é comum haver regra de acesso por identificação do cliente lá do lado. Não é texto de interface — a tela nunca mostra — e renomear muda a identidade reportada no fio do protocolo. E os cabeçalhos `X-Deskcomm-Contato-*`/`X-Deskcomm-Canal` (#2147): o servidor externo FILTRA os dados do cliente da conversa por esses nomes exatos; renomear faz o servidor deixar de achar a identidade e, conforme a implementação dele, responder sem filtro",
     marcas: ["deskcomm-crm", "x-deskcomm-canal", "x-deskcomm-contato-id", "x-deskcomm-contato-telefone"],
   },
-  "lib/mcp/servidor-externo/externo.test.ts": {
+  "lib/mcp/external-server/external.test.ts": {
     categoria: "PROTOCOLO",
     motivo:
       "é a guarda do contrato acima (#2147): o teste de não-forjamento tenta passar os nomes `X-Deskcomm-*` por argumento de ferramenta, em caixas diferentes, e confere o que chega no fio. Trocar a string aqui desarmaria a prova de que o argumento não alcança o cabeçalho",
@@ -200,7 +200,7 @@ const BRAND_FROZEN: Record<string, EntryOfBrand> = {
       "User-Agent exigido pela Nuvemshop, que identifica a aplicação registrada na plataforma deles. Trocar pelo nome do revendedor descreveria uma aplicação que não existe lá",
     marcas: ["deskcommcrm"],
   },
-  "lib/agenda/google/evento.ts": {
+  "lib/calendar/google/event.ts": {
     categoria: "PROTOCOLO",
     motivo:
       "sufixo do `iCalUID` e prefixo das `extendedProperties` que GRAVAMOS dentro do Google Calendar do cliente. É por essa string que reconhecemos, meses depois, quais eventos daquela agenda vieram do CRM — e é o que impede o laço de eco. Trocar pela marca do revendedor faz todo evento já criado deixar de ser reconhecido, e o sintoma é compromisso fantasma ocupando horário, sem erro nenhum",
@@ -230,7 +230,7 @@ const BRAND_FROZEN: Record<string, EntryOfBrand> = {
     motivo: "o mesmo cookie de sessão, lido no servidor; tem de casar com o do browser",
     marcas: ["sb-deskcomm-auth"],
   },
-  "lib/supabase/identidade-validada.test.ts": {
+  "lib/supabase/identity-validated.test.ts": {
     categoria: "INFRA",
     motivo:
       "duplo de teste que monta o cookie de sessão para conferir que a chave do cache curto é o hash dos cookies. O nome tem de ser o mesmo de `lib/supabase/server.ts` e `browser.ts`, senão o teste validaria uma chave que produção nunca vê",
@@ -495,7 +495,7 @@ describe("brand ratchet on what GoTrue renders", () => {
     "supabase/config.toml": {
       categoria: "DEV",
       motivo:
-        "config do Supabase LOCAL (o `supabase start` de dev e do CI). NÃO embarca na imagem e NÃO alcança clone nenhum: um self-hoster usa um projeto na nuvem do Supabase, cuja config de auth vem do marca-emails.sh, ou um GoTrue próprio, que lê env. `project_id` ainda nomeia os contêineres locais (supabase_auth_deskcomm-crm) e os assuntos são o que a suíte local envia",
+        "config do Supabase LOCAL (o `supabase start` de dev e do CI). NÃO embarca na imagem e NÃO alcança clone nenhum: um self-hoster usa um projeto na nuvem do Supabase, cuja config de auth vem do brand-emails.sh, ou um GoTrue próprio, que lê env. `project_id` ainda nomeia os contêineres locais (supabase_auth_deskcomm-crm) e os assuntos são o que a suíte local envia",
       marcas: ["deskcomm-crm", "deskcommcrm", "deskcommcrm"],
     },
   };
@@ -541,7 +541,7 @@ describe("brand ratchet on what GoTrue renders", () => {
     expect(
       newValue,
       `Marca hardcoded em arquivo que o GoTrue renderiza.\n` +
-        `Use o placeholder __APP_NAME__ (quem substitui é hostgator-setup-kit/marca-emails.sh):\n` +
+        `Use o placeholder __APP_NAME__ (quem substitui é hostgator-setup-kit/brand-emails.sh):\n` +
         newValue.map((f) => `  ${f}  ${JSON.stringify(foundHere.get(f))}`).join("\n"),
     ).toEqual([]);
   });
@@ -599,7 +599,7 @@ const HOSTS_DECLARED: Record<string, EntryOfHost> = {
   "loja.exemplo": {
     categoria: "AMOSTRA",
     motivo:
-      "exemplo de LINK na prévia de variável (`lib/variaveis/previa.ts`): mostra a quem opera o formato do valor que entra no texto. O produto nunca faz requisição para este host — é amostra, no mesmo sentido do `wa.me` da tela de Conversões.",
+      "exemplo de LINK na prévia de variável (`lib/variables/preview.ts`): mostra a quem opera o formato do valor que entra no texto. O produto nunca faz requisição para este host — é amostra, no mesmo sentido do `wa.me` da tela de Conversões.",
   },
   "chatgpt.com": {
     categoria: "CONSOLE",
@@ -610,12 +610,12 @@ const HOSTS_DECLARED: Record<string, EntryOfHost> = {
   "fcm.googleapis.com": {
     categoria: "FORNECEDOR",
     motivo:
-      "serviço de push do Chrome, Edge Android, Opera e Samsung Internet: o servidor faz POST no endpoint da inscrição (`lib/notifications/web_push.ts`), e só hosts de `lib/notifications/servicos-de-push.ts` são aceitos. O destino é do fornecedor do navegador, não da instalação.",
+      "serviço de push do Chrome, Edge Android, Opera e Samsung Internet: o servidor faz POST no endpoint da inscrição (`lib/notifications/web_push.ts`), e só hosts de `lib/notifications/push-services.ts` são aceitos. O destino é do fornecedor do navegador, não da instalação.",
   },
   "updates.push.services.mozilla.com": {
     categoria: "FORNECEDOR",
     motivo:
-      "serviço de push do Firefox: o mesmo papel do FCM para inscrições feitas no Firefox, listado em `lib/notifications/servicos-de-push.ts`. Trocar pelo domínio do revendedor faria o aviso não chegar a aparelho nenhum.",
+      "serviço de push do Firefox: o mesmo papel do FCM para inscrições feitas no Firefox, listado em `lib/notifications/push-services.ts`. Trocar pelo domínio do revendedor faria o aviso não chegar a aparelho nenhum.",
   },
   "datamanager.googleapis.com": {
     categoria: "FORNECEDOR",
@@ -624,13 +624,13 @@ const HOSTS_DECLARED: Record<string, EntryOfHost> = {
   "meet.googleapis.com": {
     categoria: "FORNECEDOR",
     motivo:
-      "endpoint oficial da Google Meet REST API (`POST /v2/spaces`, em `lib/agenda/google/transport.ts`): é o DESTINO do request que cria a sala de reunião com acesso aberto (#2063), com o token da própria organização. Diferente de `meet.google.com` — que é o LINK de convite, e por isso entra como PLATAFORMA em CONFERÊNCIA —, este é host que o produto BUSCA: trocar pelo domínio do revendedor faria a chamada não chegar a lugar nenhum, e a sala nunca seria criada.",
+      "endpoint oficial da Google Meet REST API (`POST /v2/spaces`, em `lib/calendar/google/transport.ts`): é o DESTINO do request que cria a sala de reunião com acesso aberto (#2063), com o token da própria organização. Diferente de `meet.google.com` — que é o LINK de convite, e por isso entra como PLATAFORMA em CONFERÊNCIA —, este é host que o produto BUSCA: trocar pelo domínio do revendedor faria a chamada não chegar a lugar nenhum, e a sala nunca seria criada.",
   },
 
   "maps.google.com": {
     categoria: "PLATAFORMA",
     motivo:
-      "link de mapa que `lib/messaging/localizacao.ts` monta com as coordenadas do pino que o CLIENTE mandou pelo WhatsApp: é o que o atendente toca para ver o endereço de entrega e o que o agente lê. O código não chama o host; o celular abre o app de mapas. Trocar pelo domínio do revendedor não abriria mapa nenhum.",
+      "link de mapa que `lib/messaging/location.ts` monta com as coordenadas do pino que o CLIENTE mandou pelo WhatsApp: é o que o atendente toca para ver o endereço de entrega e o que o agente lê. O código não chama o host; o celular abre o app de mapas. Trocar pelo domínio do revendedor não abriria mapa nenhum.",
   },
 
   "brasilapi.com.br": {
@@ -642,7 +642,7 @@ const HOSTS_DECLARED: Record<string, EntryOfHost> = {
   "maps.googleapis.com": {
     categoria: "FORNECEDOR",
     motivo:
-      "endpoint da Geocoding API do Google (`lib/mapas/geocodificacao.ts`), chamado com a chave da PRÓPRIA organização para transformar as coordenadas do pino em rua e cidade aproximadas. É o destino do request: trocar pelo domínio do revendedor faria a chamada não chegar a lugar nenhum. Sem chave cadastrada, o código não fala com ele.",
+      "endpoint da Geocoding API do Google (`lib/maps/geocodificacao.ts`), chamado com a chave da PRÓPRIA organização para transformar as coordenadas do pino em rua e cidade aproximadas. É o destino do request: trocar pelo domínio do revendedor faria a chamada não chegar a lugar nenhum. Sem chave cadastrada, o código não fala com ele.",
   },
 
   "api.apify.com": {
@@ -654,7 +654,7 @@ const HOSTS_DECLARED: Record<string, EntryOfHost> = {
   "api.scavio.dev": {
     categoria: "FORNECEDOR",
     motivo:
-      "endpoint da API da Scavio que busca os lugares do Google Maps (`lib/prospecting/provedor-scavio.ts`), só para a organização que escolheu `scavio` em `settings.prospecting.provider`. É o destino do request, com a chave da PRÓPRIA organização — trocar pelo domínio do revendedor quebraria a chamada.",
+      "endpoint da API da Scavio que busca os lugares do Google Maps (`lib/prospecting/provider-scavio.ts`), só para a organização que escolheu `scavio` em `settings.prospecting.provider`. É o destino do request, com a chave da PRÓPRIA organização — trocar pelo domínio do revendedor quebraria a chamada.",
   },
 
   "s.whatsapp.net": {
@@ -671,12 +671,12 @@ const HOSTS_DECLARED: Record<string, EntryOfHost> = {
   "auth.openai.com": {
     categoria: "FORNECEDOR",
     motivo:
-      "endpoint de autorização OAuth da OpenAI usado pelo login por PKCE da assinatura (`lib/ai/pontos/pkce-da-assinatura.ts`): é onde o fluxo troca o code pelo token e renova o acesso. É o destino do request, iniciado pelo próprio usuário na tela de Sistema — trocar pelo domínio do revendedor faria o login não chegar a lugar nenhum.",
+      "endpoint de autorização OAuth da OpenAI usado pelo login por PKCE da assinatura (`lib/ai/points/subscription-pkce.ts`): é onde o fluxo troca o code pelo token e renova o acesso. É o destino do request, iniciado pelo próprio usuário na tela de Sistema — trocar pelo domínio do revendedor faria o login não chegar a lugar nenhum.",
   },
   "api.typesafe.ai": {
     categoria: "FORNECEDOR",
     motivo:
-      "endpoint do System One (`lib/ai/decisao/cliente.ts`) — o modelo que devolve decisão tipada em vez de texto, usado hoje no medidor de clima da conversa e na validação da chave dele (`GET /v1/models`, em lib/ai/provider-validators.ts). É o destino do request, com a chave da PRÓPRIA organização: trocar pelo domínio do revendedor faria a chamada não chegar a lugar nenhum. Mesma razão das outras entradas de FORNECEDOR, e vale registrar que a allowlist de egress deriva DESTA base (`baseDaApiDoJev()`), então esconder o nome aqui quebraria também a contenção de saída.",
+      "endpoint do System One (`lib/ai/decision/customer.ts`) — o modelo que devolve decisão tipada em vez de texto, usado hoje no medidor de clima da conversa e na validação da chave dele (`GET /v1/models`, em lib/ai/provider-validators.ts). É o destino do request, com a chave da PRÓPRIA organização: trocar pelo domínio do revendedor faria a chamada não chegar a lugar nenhum. Mesma razão das outras entradas de FORNECEDOR, e vale registrar que a allowlist de egress deriva DESTA base (`baseDaApiDoJev()`), então esconder o nome aqui quebraria também a contenção de saída.",
   },
   "api.anthropic.com": {
     categoria: "FORNECEDOR",
@@ -701,7 +701,7 @@ const HOSTS_DECLARED: Record<string, EntryOfHost> = {
   "api.elevenlabs.io": {
     categoria: "FORNECEDOR",
     motivo:
-      "endpoint da API do ElevenLabs nos três caminhos que falam com ela: síntese da voz do agente (`lib/ai/voz/sintetizar.ts`), transcrição pelo Scribe (`lib/messaging/media/transcription-elevenlabs.ts`) e validação da chave (`GET /v1/voices`, em lib/ai/provider-validators.ts). É o destino do request, com a chave da PRÓPRIA organização; trocar pelo domínio do revendedor faria a chamada não chegar.",
+      "endpoint da API do ElevenLabs nos três caminhos que falam com ela: síntese da voz do agente (`lib/ai/voice/sintetizar.ts`), transcrição pelo Scribe (`lib/messaging/media/transcription-elevenlabs.ts`) e validação da chave (`GET /v1/voices`, em lib/ai/provider-validators.ts). É o destino do request, com a chave da PRÓPRIA organização; trocar pelo domínio do revendedor faria a chamada não chegar.",
   },
   "router.requesty.ai": {
     categoria: "FORNECEDOR",
@@ -731,12 +731,12 @@ const HOSTS_DECLARED: Record<string, EntryOfHost> = {
   "oauth2.googleapis.com": {
     categoria: "FORNECEDOR",
     motivo:
-      "endpoint de token do OAuth do Google — o par de `accounts.google.com` no fluxo de autorização da agenda, e também do Google Ads (`lib/plataformas-de-anuncio/google/token.ts`).",
+      "endpoint de token do OAuth do Google — o par de `accounts.google.com` no fluxo de autorização da agenda, e também do Google Ads (`lib/ad-platforms/google/token.ts`).",
   },
   "googleads.googleapis.com": {
     categoria: "FORNECEDOR",
     motivo:
-      "endpoint da Google Ads API, para onde `lib/plataformas-de-anuncio/google/conversions.ts` reporta a venda de volta ao anúncio que trouxe o lead. Irmão de `graph.facebook.com` no eixo da Meta: é contrato do fornecedor, não escolha nossa — a conta de anúncios é do cliente, o domínio é do Google.",
+      "endpoint da Google Ads API, para onde `lib/ad-platforms/google/conversions.ts` reporta a venda de volta ao anúncio que trouxe o lead. Irmão de `graph.facebook.com` no eixo da Meta: é contrato do fornecedor, não escolha nossa — a conta de anúncios é do cliente, o domínio é do Google.",
   },
   "accounts.google.com": {
     categoria: "FORNECEDOR",
@@ -750,17 +750,17 @@ const HOSTS_DECLARED: Record<string, EntryOfHost> = {
   "api.stripe.com": {
     categoria: "FORNECEDOR",
     motivo:
-      "endpoint da API da Stripe (`lib/cobranca/provedores/stripe.ts`): é por onde o DONO da instalação cobra as empresas dele, com a chave da conta Stripe DELE. É o destino do request; trocar pelo domínio do revendedor faria a cobrança não chegar a lugar nenhum.",
+      "endpoint da API da Stripe (`lib/billing/providers/stripe.ts`): é por onde o DONO da instalação cobra as empresas dele, com a chave da conta Stripe DELE. É o destino do request; trocar pelo domínio do revendedor faria a cobrança não chegar a lugar nenhum.",
   },
   "api.asaas.com": {
     categoria: "FORNECEDOR",
     motivo:
-      "endpoint de PRODUÇÃO da API do Asaas (`lib/cobranca/provedores/asaas.ts`): Pix e boleto recorrentes com que o DONO da instalação cobra as empresas dele, com a chave da conta Asaas DELE. Destino do request, não marca.",
+      "endpoint de PRODUÇÃO da API do Asaas (`lib/billing/providers/asaas.ts`): Pix e boleto recorrentes com que o DONO da instalação cobra as empresas dele, com a chave da conta Asaas DELE. Destino do request, não marca.",
   },
   "api-sandbox.asaas.com": {
     categoria: "FORNECEDOR",
     motivo:
-      "endpoint do SANDBOX do Asaas (`lib/cobranca/provedores/asaas.ts`): a chave `$aact_hmlg_` do dono só funciona aqui, e é com ela que ele testa antes de publicar.",
+      "endpoint do SANDBOX do Asaas (`lib/billing/providers/asaas.ts`): a chave `$aact_hmlg_` do dono só funciona aqui, e é com ela que ele testa antes de publicar.",
   },
   "www.tiendanube.com": {
     categoria: "FORNECEDOR",
@@ -790,27 +790,27 @@ const HOSTS_DECLARED: Record<string, EntryOfHost> = {
   "elevenlabs.io": {
     categoria: "CONSOLE",
     motivo:
-      "painel onde o usuário gera a PRÓPRIA chave do ElevenLabs (`ondePegarAChave` de PROVEDORES_DE_SERVICO em lib/ai/pontos/provedores-de-servico.ts). Endereço do fornecedor, não nosso.",
+      "painel onde o usuário gera a PRÓPRIA chave do ElevenLabs (`ondePegarAChave` de PROVEDORES_DE_SERVICO em lib/ai/points/service-providers.ts). Endereço do fornecedor, não nosso.",
   },
   "console.typesafe.ai": {
     categoria: "CONSOLE",
     motivo:
-      "painel onde o usuário gera a PRÓPRIA chave do Jev (`ondePegarAChave` de PROVEDORES_DE_DECISAO em lib/ai/pontos/provedores.ts). Endereço do fornecedor, não nosso.",
+      "painel onde o usuário gera a PRÓPRIA chave do Jev (`ondePegarAChave` de PROVEDORES_DE_DECISAO em lib/ai/points/providers.ts). Endereço do fornecedor, não nosso.",
   },
   "platform.deepseek.com": {
     categoria: "CONSOLE",
     motivo:
-      "painel onde o usuário gera a PRÓPRIA chave da DeepSeek (`ondePegarAChave` em lib/ai/pontos/provedores.ts). Endereço do fornecedor, não nosso.",
+      "painel onde o usuário gera a PRÓPRIA chave da DeepSeek (`ondePegarAChave` em lib/ai/points/providers.ts). Endereço do fornecedor, não nosso.",
   },
   "cdn.deepseek.com": {
     categoria: "CONSOLE",
     motivo:
-      "documento do fornecedor: é a política de privacidade da DeepSeek que `fonteDoPais` (lib/ai/pontos/provedores.ts) cita como prova do país de processamento. A tela (`OndeOTextoEProcessado.tsx`) só monta o link com a URL deste catálogo — o produto NUNCA busca o host, quem abre é a pessoa que quer ler a fonte. Endereço do fornecedor, não nosso: trocar pelo domínio do revendedor faria o link não provar nada.",
+      "documento do fornecedor: é a política de privacidade da DeepSeek que `fonteDoPais` (lib/ai/points/providers.ts) cita como prova do país de processamento. A tela (`OndeOTextoEProcessado.tsx`) só monta o link com a URL deste catálogo — o produto NUNCA busca o host, quem abre é a pessoa que quer ler a fonte. Endereço do fornecedor, não nosso: trocar pelo domínio do revendedor faria o link não provar nada.",
   },
   "app.requesty.ai": {
     categoria: "CONSOLE",
     motivo:
-      "painel onde o usuário gera a PRÓPRIA chave da Requesty (`ondePegarAChave` em lib/ai/pontos/provedores.ts). Endereço do fornecedor, não nosso.",
+      "painel onde o usuário gera a PRÓPRIA chave da Requesty (`ondePegarAChave` em lib/ai/points/providers.ts). Endereço do fornecedor, não nosso.",
   },
   "myaccount.google.com": {
     categoria: "CONSOLE",
@@ -872,12 +872,12 @@ const HOSTS_DECLARED: Record<string, EntryOfHost> = {
   "www.cnpd.pt": {
     categoria: "AUTORIDADE",
     motivo:
-      "site oficial da Comissão Nacional de Proteção de Dados, a autoridade de controlo portuguesa (`autoridadeDeSupervisao` do perfil PT em lib/legal/perfil-do-pais.ts). Sai impresso no relatório de acesso do titular, alínea f) do art. 15.º, n.º 1 (#2354). O código nunca chama o host — quem o visita é o titular que vai reclamar —, e trocá-lo pelo domínio do revendedor mandaria a reclamação para quem é reclamado.",
+      "site oficial da Comissão Nacional de Proteção de Dados, a autoridade de controlo portuguesa (`autoridadeDeSupervisao` do perfil PT em lib/legal/country-profile.ts). Sai impresso no relatório de acesso do titular, alínea f) do art. 15.º, n.º 1 (#2354). O código nunca chama o host — quem o visita é o titular que vai reclamar —, e trocá-lo pelo domínio do revendedor mandaria a reclamação para quem é reclamado.",
   },
   "deskcomm.app": {
     categoria: "PROTOCOLO",
     motivo:
-      "sufixo do iCalUID gravado no Google Calendar do cliente (lib/agenda/google/evento.ts). Identificador de fio que reconhecemos meses depois — já congelado como PROTOCOLO pela catraca de marca.",
+      "sufixo do iCalUID gravado no Google Calendar do cliente (lib/calendar/google/event.ts). Identificador de fio que reconhecemos meses depois — já congelado como PROTOCOLO pela catraca de marca.",
   },
   "api.whatsapp.com": {
     categoria: "RECONHECIMENTO",
@@ -912,7 +912,7 @@ const HOSTS_DECLARED: Record<string, EntryOfHost> = {
   "fb.com": {
     categoria: "RECONHECIMENTO",
     motivo:
-      "apelido curto do Facebook publicado em `socials`: o rótulo da rede na 1ª mensagem sai do host (`lib/prospecting/sinais-da-empresa.ts`). Nunca chamado, nunca exibido como endereço — o prompt recebe `Facebook: <url>`.",
+      "apelido curto do Facebook publicado em `socials`: o rótulo da rede na 1ª mensagem sai do host (`lib/prospecting/company-signals.ts`). Nunca chamado, nunca exibido como endereço — o prompt recebe `Facebook: <url>`.",
   },
   "google.com": {
     categoria: "RECONHECIMENTO",

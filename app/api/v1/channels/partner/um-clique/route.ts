@@ -8,14 +8,14 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { isMfaOutstanding } from "@/lib/auth/server";
-import { outputBranding } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/exit";
 import {
   OneClickConnectionError,
   completeOneClickConnection,
   startOneClickConnection,
   type ConnectionContext,
-} from "@/lib/channels/conexao-um-clique";
-import { translatePlanLimit } from "@/lib/cobranca/limites";
+} from "@/lib/channels/one-click-connection";
+import { translatePlanLimit } from "@/lib/billing/limits";
 import { env } from "@/lib/env";
 import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
@@ -25,7 +25,7 @@ import { partnerEndpoint } from "@/lib/channels/connect";
 import {
   configuredInstallationPublicBase,
   localMachineAddress,
-} from "@/lib/webhooks/url-publica";
+} from "@/lib/webhooks/public-url";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

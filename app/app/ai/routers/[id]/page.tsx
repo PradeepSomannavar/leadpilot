@@ -7,7 +7,7 @@ import { listSelectableChannels } from "@/lib/channels/selectable";
 import { createClient } from "@/lib/supabase/server";
 import type { RouterDetailState } from "@/hooks/ai/useRouters";
 import { RouterEditorClient } from "./_client";
-import { numberLabel, type NumberWithoutRouter } from "../estado-dos-numeros";
+import { numberLabel, type NumberWithoutRouter } from "../numbers-state";
 
 export const dynamic = "force-dynamic";
 

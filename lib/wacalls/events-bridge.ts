@@ -2,7 +2,7 @@ import type pg from 'pg';
 
 import { phoneLookupVariants } from '@/lib/channels/phone-variants';
 import { emitAgentActivityForContact } from '@/lib/leads/agent-activity';
-import { callReasonInPortuguese } from '@/lib/wacalls/motivo-da-chamada';
+import { callReasonInPortuguese } from '@/lib/wacalls/call-reason';
 
 import type { Logger } from '../agent-engine/obs/logger';
 

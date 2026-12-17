@@ -9,7 +9,7 @@ import { type NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { encryptPassword } from "@/lib/external-db/credenciais";
+import { encryptPassword } from "@/lib/external-db/credentials";
 import { validateDatabaseHost } from "@/lib/external-db/guardas";
 import { createConnectionSchema } from "@/lib/external-db/schemas";
 import { translate } from "@/lib/i18n/dicionario";
@@ -17,7 +17,7 @@ import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
-import { ifModuleDisabled } from "../_falha";
+import { ifModuleDisabled } from "../_failure";
 
 export const dynamic = "force-dynamic";
 

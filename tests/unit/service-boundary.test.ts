@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   assertCurrentServiceBoundary,
   type CurrentServiceBoundary,
-} from "@/lib/atendimento/fronteira";
-import { guardServiceTools, withServiceJob } from "@/lib/atendimento/fronteira-server";
+} from "@/lib/customer-service/fronteira";
+import { guardServiceTools, withServiceJob } from "@/lib/customer-service/fronteira-server";
 import type { JobRow, Queryable } from "@/lib/agent-engine/queue/queue";
 
 const boundary: CurrentServiceBoundary = {

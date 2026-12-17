@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-import { chooseModelFromCatalog } from "@/lib/ai/agents/escolher-modelo";
+import { chooseModelFromCatalog } from "@/lib/ai/agents/choose-template";
 
 
 function loadEnv(): Record<string, string> {

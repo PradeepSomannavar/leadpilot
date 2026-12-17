@@ -2,15 +2,15 @@
 import { useEffect, type ReactNode } from "react";
 import { Sidebar } from "@/components/shell/Sidebar";
 import { TopBar } from "@/components/shell/TopBar";
-import { BottomBar } from "@/components/shell/BarraInferior";
-import { NavigationProgressBar } from "@/components/shell/BarraDeProgressoNavegacao";
-import { usePresenceSignal } from "@/hooks/atendimento/useSinalDePresenca";
+import { BottomBar } from "@/components/shell/BottomBar";
+import { NavigationProgressBar } from "@/components/shell/ProgressNavigationBar";
+import { usePresenceSignal } from "@/hooks/customer-service/usePresenceSignal";
 import { useInboundMessageAlerts } from "@/hooks/notifications/useInboundMessageAlerts";
 import { useInboundCallAlerts } from "@/hooks/calls/useInboundCallAlerts";
 import { useCrmAlerts } from "@/hooks/notifications/useCrmAlerts";
 import { useNotifyOpenFromServiceWorker } from "@/lib/notifications/notify_open";
 import { ensureNotifyServiceWorker } from "@/lib/notifications/service_worker";
-import { reservedSpaceStyle, useFooterOccupancy } from "@/lib/ui/rodape-ocupado";
+import { reservedSpaceStyle, useFooterOccupancy } from "@/lib/ui/footer-busy";
 
 interface AppShellProps {
   sidebarCollapsed: boolean;

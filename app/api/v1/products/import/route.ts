@@ -5,16 +5,16 @@ import { type NextRequest } from "next/server";
 
 import { audit } from "@/lib/audit";
 import { withRequestId, fail, ok } from "@/lib/api/wrappers";
-import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/body-with-cap";
 import { requireRole } from "@/lib/auth/require-role";
-import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
-import { codeKey, readSpreadsheet, type RowError } from "@/lib/catalogo/planilha";
-import { storePhotosByUrl } from "@/lib/catalogo/fotos-por-url";
-import { deleteFromBucket } from "@/lib/catalogo/fotos-no-bucket";
+import { organizationCurrency } from "@/lib/catalog/org-currency";
+import { codeKey, readSpreadsheet, type RowError } from "@/lib/catalog/spreadsheet";
+import { storePhotosByUrl } from "@/lib/catalog/photos-by-url";
+import { deleteFromBucket } from "@/lib/catalog/photos-in-bucket";
 import { translate } from "@/lib/i18n/dicionario";
 import { CSV_MAX_BYTES, CSV_MAX_DATA_ROWS, decodeCsv } from "@/lib/contacts/csv";
-import { organizationCapabilities } from "@/lib/organizacao/capacidades";
-import { PRODUCT_COLUMNS } from "@/lib/schemas/produtos";
+import { organizationCapabilities } from "@/lib/organization/capabilities";
+import { PRODUCT_COLUMNS } from "@/lib/schemas/products";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";

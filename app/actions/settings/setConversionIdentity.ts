@@ -1,0 +1,94 @@
+"use server";
+
+/**
+ * Saves the Meta identity requested by the rejection in #2098: the Page ID and
+ * WhatsApp Business account ID, both in `organizations.settings.conversions` …
+ */
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+
+import { audit } from "@/lib/audit";
+import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
+import { canManageCompany } from "@/lib/auth/can-administer-company";
+import { supportWriteError } from "@/lib/impersonate/support";
+import { META_ID_PATTERN } from "@/lib/ad-platforms/meta/identity";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+export type ConversionIdentityResult =
+  | { ok: true }
+  | {
+      ok: false;
+      error:
+        | "validation_failed"
+        | "unauthenticated"
+        | "forbidden_tenant"
+        | "forbidden_role"
+        | "mfa_required"
+        | "erro_ao_gravar";
+    };
+
+/** Meta ID: `FORMA_DO_ID_META` (5 to 64 digits), or empty to clear it. */
+const idMeta = z
+  .string()
+  .trim()
+  .refine((v) => v === "" || META_ID_PATTERN.test(v), "digits only, 5 to 64");
+
+const entradaSchema = z.object({
+  page_id: idMeta,
+  whatsapp_business_account_id: idMeta,
+});
+
+export type ConversionIdentityInput = z.infer<typeof entradaSchema>;
+
+export async function setConversionIdentity(
+  input: ConversionIdentityInput,
+): Promise<ConversionIdentityResult> {
+  // A Server Action is a public endpoint: the parameter type does not reach the server.
+  const entrada = entradaSchema.safeParse(input);
+  if (!entrada.success) return { ok: false, error: "validation_failed" };
+
+  const user = await loadAuthUser();
+  if (!user) return { ok: false, error: "unauthenticated" };
+  if (supportWriteError(user.support)) return { ok: false, error: "forbidden_role" };
+  const org = await resolveActiveOrg(user);
+  if (!org) return { ok: false, error: "forbidden_tenant" };
+  if (!canManageCompany(user, org)) return { ok: false, error: "forbidden_role" };
+  if (await isMfaOutstanding()) return { ok: false, error: "mfa_required" };
+
+  const admin = createAdminClient();
+  const { data: current, error: readError } = await admin
+    .from("organizations")
+    .select("settings")
+    .eq("id", org.orgId)
+    .maybeSingle();
+  if (readError) return { ok: false, error: "erro_ao_gravar" };
+
+  // `settings` is shared jsonb: read, merge, and write to preserve unrelated settings.
+  const settings = (current?.settings ?? {}) as Record<string, unknown>;
+  const conversions = (settings.conversions ?? {}) as Record<string, unknown>;
+  const pageId = entrada.data.page_id || null;
+  const wabaId = entrada.data.whatsapp_business_account_id || null;
+  const next = {
+    ...settings,
+    conversions: {
+      ...conversions,
+      meta_page_id: pageId,
+      meta_whatsapp_business_account_id: wabaId,
+    },
+  };
+
+  const { error } = await admin.from("organizations").update({ settings: next }).eq("id", org.orgId);
+  if (error) return { ok: false, error: "erro_ao_gravar" };
+
+  await audit({
+    action: "conversions.meta_identity_updated",
+    actorUserId: user.id,
+    organizationId: org.orgId,
+    resourceType: "organization",
+    resourceId: org.orgId,
+    metadata: { page_id: pageId, whatsapp_business_account_id: wabaId },
+  });
+
+  revalidatePath("/app/settings/conversoes");
+  return { ok: true };
+}

@@ -2,8 +2,8 @@
 
 import { createClient as createSupabaseClient, type SupabaseClient } from "@supabase/supabase-js";
 import { env } from "@/lib/env";
-import { serverFetch } from "@/lib/supabase/fetch-do-servidor";
-import { serverSupabaseUrl } from "@/lib/supabase/url-do-servidor";
+import { serverFetch } from "@/lib/supabase/server-fetch";
+import { serverSupabaseUrl } from "@/lib/supabase/server-url";
 
 let _admin: SupabaseClient | null = null;
 

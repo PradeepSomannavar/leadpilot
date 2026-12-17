@@ -3,7 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 
 import { useT } from "@/hooks/i18n/useT";
-import { distanceToDeadline } from "@/lib/lgpd/contagem-do-prazo";
+import { distanceToDeadline } from "@/lib/lgpd/deadline-count";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -96,7 +96,7 @@ function fmtRelative(iso: string, t: (texto: string) => string): string {
 }
 
 // O rótulo da coluna "Vence em" e o sinal de urgência que pinta a linha vêm de
-// `distanciaDoPrazo`, em `lib/lgpd/contagem-do-prazo.ts`.
+// `distanciaDoPrazo`, em `lib/lgpd/deadline-count.ts`.
 
 // ── Select options ────────────────────────────────────────────────────────────
 

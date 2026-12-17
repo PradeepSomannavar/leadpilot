@@ -30,7 +30,7 @@
 -- régua de `idx_contacts_org_personal`/`idx_contacts_org_ai_opt_out`.
 --
 -- Medido no CI pelo invariante ao lado
--- (`tests/invariants/contato-tipo-coluna.test.ts`): coluna existe com default
+-- (`tests/invariants/contact-type-column.test.ts`): coluna existe com default
 -- 'cliente' NOT NULL, contato novo nasce cliente sem informar, índice parcial
 -- existe, CHECK aceita `fornecedor` e recusa um terceiro valor, e contato
 -- fornecedor NÃO entra no predicado de stop do envio.

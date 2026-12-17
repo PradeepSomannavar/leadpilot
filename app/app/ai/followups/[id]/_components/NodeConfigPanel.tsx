@@ -11,7 +11,7 @@ import type { FollowupFlowSurface } from "@/lib/followup/api-schemas";
 import type { RFNode, RFNodeData } from "@/lib/followup/graph-mappers";
 import { Trash } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
-import { stagesByPipeline, stageName, useTriggerStages } from "@/hooks/followup/useEtapasDeGatilho";
+import { stagesByPipeline, stageName, useTriggerStages } from "@/hooks/followup/useTriggerStages";
 
 import { ActionForm } from "./forms/ActionForm";
 import { ClassifyForm } from "./forms/ClassifyForm";

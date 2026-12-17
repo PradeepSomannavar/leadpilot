@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type * as Destinatarios from "@/lib/notifications/destinatarios-da-mensagem";
+import type * as Destinatarios from "@/lib/notifications/message-recipients";
 
 const CONV = "33333333-3333-4333-8333-333333333333";
 const ORG = "22222222-2222-4222-8222-222222222222";
@@ -68,7 +68,7 @@ vi.mock("@/lib/supabase/admin", () => ({
     };
   },
 }));
-vi.mock("@/lib/notifications/destinatarios-da-mensagem", async (original) => ({
+vi.mock("@/lib/notifications/message-recipients", async (original) => ({
   ...(await original<typeof Destinatarios>()),
   loadMessageRecipients: (...args: unknown[]) => state.carregar(...args),
 }));

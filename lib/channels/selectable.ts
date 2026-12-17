@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { channelName } from "@/lib/channels/estado";
-import { readAiAccessMode, readTestNumbers } from "@/lib/ai/elegibilidade/pre-go-live";
-import type { ChannelAiAccess } from "@/lib/ai/elegibilidade/aviso-do-modo-de-teste";
+import { channelName } from "@/lib/channels/state";
+import { readAiAccessMode, readTestNumbers } from "@/lib/ai/eligibility/pre-go-live";
+import type { ChannelAiAccess } from "@/lib/ai/eligibility/test-mode-notice";
 
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "./archived";
 import { MESSAGE_PROVIDERS, capabilitiesOf, carriesMessages } from "./capabilities";

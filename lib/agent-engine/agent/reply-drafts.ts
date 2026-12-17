@@ -3,16 +3,16 @@ import type pg from "pg";
 import { z } from "zod";
 import { loadConversationAgentConfig, type PublishedAgentConfig } from "./agent-config";
 import { getLeadContext } from "../edge/crm/get-lead-context";
-import { organizationTimeZone } from "./fuso-da-org";
+import { organizationTimeZone } from "./org-time-zone";
 import { latestCheckpoint, runAgentPreview, type InboundTurnDeps } from "./inbound-turn";
 import { newPreviewResult } from "./preview";
-import { hasSuggestionForAttendant } from "./sugestao-de-resposta";
-import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
-import { parseServiceBoundary, assertCurrentServiceBoundary } from "@/lib/atendimento/fronteira";
+import { hasSuggestionForAttendant } from "./reply-suggestion";
+import type { ServiceBoundary } from "@/lib/customer-service/fronteira";
+import { parseServiceBoundary, assertCurrentServiceBoundary } from "@/lib/customer-service/fronteira";
 import {
   readCurrentServiceBoundary,
   withServiceBoundary,
-} from "@/lib/atendimento/fronteira-server";
+} from "@/lib/customer-service/fronteira-server";
 
 export const replyDraftSchema = z
   .object({

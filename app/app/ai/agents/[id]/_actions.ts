@@ -7,13 +7,13 @@ import { audit } from "@/lib/audit";
 import { loadAuthUser, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { scopeCode, scopeMessage, validateVersionScope } from "@/lib/ai/agents/escopo";
+import { scopeCode, scopeMessage, validateVersionScope } from "@/lib/ai/agents/scope";
 import {
   AGENT_NAME_IN_USE_CODE,
   AGENT_NAME_IN_USE,
   DRAFT_SAVED_NAME_UNCHANGED,
   isDuplicateAgentName,
-} from "@/lib/ai/agents/nome-repetido";
+} from "@/lib/ai/agents/name-repeated";
 import {
   agentMcpCreateSchema,
   agentMcpPatchSchema,
@@ -22,8 +22,8 @@ import {
   versionPatchSchema,
 } from "@/lib/ai/agents/validation";
 import { publishAgentVersion } from "@/lib/ai/agents/publish";
-import { chooseDisplayVersions } from "@/lib/ai/agents/versoes-da-tela";
-import { isToolIdAccepted } from "@/lib/mcp/servidor-externo/ids";
+import { chooseDisplayVersions } from "@/lib/ai/agents/screen-versions";
+import { isToolIdAccepted } from "@/lib/mcp/external-server/ids";
 import { VALID_TOOL_IDS } from "@/lib/mcp/tools";
 
 const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

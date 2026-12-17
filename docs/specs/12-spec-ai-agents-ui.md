@@ -125,7 +125,7 @@ Adds "AI Agents" item to the main sidebar, between "Pipelines" and "Settings", v
 - Status indicator in header is a Badge:
   - 🟢 `published_version_id != null && paused_at == null && draft inexistente` — just published
   - 🟡 `published_version_id != null && paused_at == null && draft existente` — publicado + draft pendente ("v3 publicada, v4 em rascunho")
-  - ⚪ `paused_at != null` (paused: only record `paused_at`, the version remains published and `published_version_id` remains) or `published_version_id == null` (never published). The living rule is `estadoDoAgente` in `lib/ai/agents/no-ar.ts`
+  - ⚪ `paused_at != null` (paused: only record `paused_at`, the version remains published and `published_version_id` remains) or `published_version_id == null` (never published). The living rule is `estadoDoAgente` in `lib/ai/agents/in-air.ts`
   - 🔴 version is invalid (credential deleted, session offline) — blocks publish
 
 ### 3.2 Tab: Configuration (main form)

@@ -8,14 +8,14 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { ensureConversation, isSessionReadyToSend } from "@/lib/automation/start-conversation";
 import { spaceOutSend } from "@/lib/automation/throttle";
-import { contactsOwningExtras } from "@/lib/channels/contato-por-telefone";
+import { contactsOwningExtras } from "@/lib/channels/contact-by-phone";
 import { phoneLookupVariants } from "@/lib/channels/phone-variants";
 import { authorizeCron } from "@/lib/auth/cron-auth";
-import { idleResource } from "@/lib/cron/piso-ocioso";
+import { idleResource } from "@/lib/cron/floor-idle";
 import { logger } from "@/lib/logger";
 import { truncate } from "@/lib/notifications/push_payload";
 import { sendPushToUser } from "@/lib/notifications/web_push";
-import { inactiveOrgIds, InactiveOrgError } from "@/lib/organizacao/operante";
+import { inactiveOrgIds, InactiveOrgError } from "@/lib/organization/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   TASK_REMINDER_LEAD_TIMES_MIN,
@@ -26,8 +26,8 @@ import {
   taskNoticeText,
   type ReminderPreference,
   type TaskNoticeType,
-} from "@/lib/tarefas/preferencia-de-lembrete";
-import { MY_TASKS_HREF } from "@/lib/tarefas/tipos";
+} from "@/lib/tasks/reminder-preference";
+import { MY_TASKS_HREF } from "@/lib/tasks/types";
 
 export const dynamic = "force-dynamic";
 

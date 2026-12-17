@@ -10,7 +10,7 @@ import {
   rejectPipelineChange,
   type PipelineStage,
   type CloneSource,
-} from "@/lib/leads/clonar-para-funil";
+} from "@/lib/leads/clonar-for-pipeline";
 import {
   COPYABLE_FIELDS,
   DEFAULT_RESUME_FIELDS,

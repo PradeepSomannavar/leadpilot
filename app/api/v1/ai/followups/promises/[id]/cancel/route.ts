@@ -9,7 +9,7 @@ import type { NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { cancelCallbackInCrm } from "@/lib/followup/retorno-crm";
+import { cancelCallbackInCrm } from "@/lib/followup/return-crm";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { translate } from "@/lib/i18n/dicionario";
 

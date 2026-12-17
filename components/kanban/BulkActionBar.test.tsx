@@ -24,7 +24,7 @@ vi.mock("@/hooks/inbox/useAssignableMembers", () => ({ useAssignableMembers: () 
 vi.mock("@/hooks/kanban/useBulkAction", () => ({
   useBulkAction: () => ({ mutate: bulkMutate, mutateAsync: bulkMutateAsync, isPending: false }),
 }));
-vi.mock("@/hooks/kanban/useMotivosDePerdaDoFunil", () => ({
+vi.mock("@/hooks/kanban/usePipelineLossReasons", () => ({
   usePipelineLossReasons: () => ["preço alto", "prazo curto"],
 }));
 vi.mock("@/hooks/kanban/useUpdateLead", () => ({

@@ -7,8 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
 import { ensureNotifyServiceWorker } from "@/lib/notifications/service_worker";
-import { appState, type DeviceEnvironment } from "@/lib/pwa/estado-da-instalacao";
-import { requestInstallation, useInstallationRequest } from "@/lib/pwa/pedido-de-instalacao";
+import { appState, type DeviceEnvironment } from "@/lib/pwa/installation-state";
+import { requestInstallation, useInstallationRequest } from "@/lib/pwa/installation-request";
 
 type Aparelho = Omit<DeviceEnvironment, "temPedido">;
 

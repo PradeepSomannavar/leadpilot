@@ -338,8 +338,8 @@ To be decided at `docs/specs/05-spec-ai-rag-handoff.md`:
 > Search reference (odysseus/hermes/openclaw + autopsy TomikCRM): `docs/research/followup-reference-mining.md`.
 >
 > **Existing contract (Tasks 6–7, 2026-09):** operational extension is in
-> `docs/architecture/ponte-agendamento-followup.md` e
-> `docs/architecture/agenda-google-sync.architecture.json`. O desenho de 2026-07
+> `docs/architecture/bridge-appointment-followup.md` e
+> `docs/architecture/calendar-google-sync.architecture.json`. O desenho de 2026-07
 > below remains engine reference, subject to current contracts.
 
 An appointment is linked to the contact and, optionally, the conversation, or is scheduled

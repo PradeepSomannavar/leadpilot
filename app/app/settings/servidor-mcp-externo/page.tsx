@@ -1,15 +1,15 @@
 import { redirect } from "next/navigation";
 
-import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/SubScreenHeader";
 import { requireMfaProof, isMfaOutstandingStrict, requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { translate } from "@/lib/i18n/dicionario";
 import {
   SHARED_CONNECTION,
   connectionWriteAllowlist,
   readWriteAllowlist,
-} from "@/lib/mcp/servidor-externo/escrita-liberada";
+} from "@/lib/mcp/external-server/write-released";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { ExternalMcpServerRegistration } from "./_components/CadastroDoServidorMcpExterno";
+import { ExternalMcpServerRegistration } from "./_components/ServerMcpExternalRegistration";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "External MCP server" };

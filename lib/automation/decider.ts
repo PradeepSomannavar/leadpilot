@@ -1,5 +1,5 @@
 
-import { extractJsonObjectFromText } from "@/lib/agent-engine/texto/extrair-json-do-texto";
+import { extractJsonObjectFromText } from "@/lib/agent-engine/text/extract-text-json";
 
 
 export interface DecisionOption {

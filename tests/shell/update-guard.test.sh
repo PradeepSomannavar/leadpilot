@@ -43,7 +43,7 @@ export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t.t GIT_COMMITTER_NAME=t GIT_COMMITT
 # failed 4 cases (measured). By deriving, it stops failing — the tests start
 # to agree among themselves on the wrong value, which is the family of the
 # test that measures itself. The protection didn't disappear: it changed place,
-# to `tests/unit/namespace-das-imagens.test.ts`, which asserts the literal ONCE
+# to `tests/unit/images-namespace.test.ts`, which asserts the literal ONCE
 # and checks that the compose, the example `.env` and the publication workflow
 # say the same. If you ended up here looking for namespace custody, this is it.
 NS="$(sed -n 's/^IMG_NS="\(.*\)"$/\1/p' "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../hostgator-setup-kit" && pwd)/_common.sh" | head -1)"
@@ -178,7 +178,7 @@ STUB
 # update.sh, not the suite runner's processor. Without the test double,
 # an Apple Silicon Mac (`arm64`) exited at the guard before all cases
 # (measured: 45 failed checks). ARM rejection has its own proof in
-# tests/shell/arquitetura-kit.test.sh; other `uname` uses call the real command.
+# tests/shell/architecture-kit.test.sh; other `uname` uses call the real command.
 cat > "$WORK/bin/uname" <<STUB
 #!/usr/bin/env bash
 [ "\$*" = "-m" ] && { printf 'x86_64\n'; exit 0; }
@@ -192,16 +192,16 @@ export PATH="$WORK/bin:$PATH"
 # ── Fake installation: git repo + kit + .env ─────────────────────────────
 PROJ="$WORK/deskcommcrm"
 mkdir -p "$PROJ/hostgator-setup-kit" "$PROJ/supabase"
-cp "$REPO_ROOT/hostgator-setup-kit/_common.sh" "$REPO_ROOT/hostgator-setup-kit/_manifestos.sh" "$REPO_ROOT/hostgator-setup-kit/_i18n.sh" \
+cp "$REPO_ROOT/hostgator-setup-kit/_common.sh" "$REPO_ROOT/hostgator-setup-kit/_manifests.sh" "$REPO_ROOT/hostgator-setup-kit/_i18n.sh" \
    "$REPO_ROOT/hostgator-setup-kit/update.sh" \
-   "$REPO_ROOT/hostgator-setup-kit/agent.sh" "$REPO_ROOT/hostgator-setup-kit/manutencao.sh" \
+   "$REPO_ROOT/hostgator-setup-kit/agent.sh" "$REPO_ROOT/hostgator-setup-kit/maintenance.sh" \
    "$PROJ/hostgator-setup-kit/"
 # The maintenance notice enters the fixture because `update.sh` loads it with
 # `source` HARD, as it does with `_common.sh`. Leaving it out does not give a
 # red that talks about maintenance: from 22 there are scattered red cases,
 # all saying "a atualizacao nao explicou nada" — because the script dies on the
 # 21 line, before any message. That's exactly what happened when writing this.
-cp -R "$REPO_ROOT/hostgator-setup-kit/manutencao" "$PROJ/hostgator-setup-kit/"
+cp -R "$REPO_ROOT/hostgator-setup-kit/maintenance" "$PROJ/hostgator-setup-kit/"
 # backup.sh of lies: leaves a trail. It's the "o script já começou a
 # mexer" milestone — the throwback guard is only valid if you abort BEFORE it.
 BACKUP_MARK="$WORK/backup-rodou"

@@ -12,7 +12,7 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/hooks/contacts/useUpdateContact", () => ({ useUpdateContact: () => useUpdate }));
-vi.mock("@/hooks/tags/useDefinirCorDaEtiqueta", () => ({
+vi.mock("@/hooks/tags/useSetTagColor", () => ({
   useSetTagColor: () => ({ definirCor: vi.fn(async () => true) }),
 }));
 vi.mock("@/hooks/contacts/useContactTagVocabulary", () => ({

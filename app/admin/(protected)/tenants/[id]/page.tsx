@@ -1,20 +1,20 @@
-import { AgencyCard } from "@/components/admin/tenants/CardDeAgencia";
+import { AgencyCard } from "@/components/admin/tenants/AgencyCard";
 import { requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { z } from "zod";
 
-import { AiTemplateCard, type TemplateAi } from "@/components/admin/tenants/CartaoDaIaDoMolde";
+import { AiTemplateCard, type TemplateAi } from "@/components/admin/tenants/CardOfTemplateAI";
 import {
   BillingCard,
   type CardSubscription,
   type CardPlan,
-} from "@/components/admin/tenants/CardDeCobranca";
-import { installationProvider } from "@/lib/cobranca/configuracao";
-import { requiresDocument, signupSuggestion } from "@/lib/cobranca/documento";
-import type { BillingProvider } from "@/lib/cobranca/vocabulario";
+} from "@/components/admin/tenants/BillingCard";
+import { installationProvider } from "@/lib/billing/settings";
+import { requiresDocument, signupSuggestion } from "@/lib/billing/document";
+import type { BillingProvider } from "@/lib/billing/vocabulary";
 import { loadAuthUser } from "@/lib/auth/server";
-import { tagDeIdioma } from "@/lib/i18n/datas";
+import { tagDeIdioma } from "@/lib/i18n/dates";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { TenantOverviewClient } from "./_client";

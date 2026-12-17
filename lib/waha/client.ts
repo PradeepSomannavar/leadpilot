@@ -4,8 +4,8 @@ import { describeWahaServer, type WahaServerCapabilities } from "@/lib/channels/
 
 import { logger } from "@/lib/logger";
 import { wahaPayloadSchema, type WahaPayload } from "@/lib/waha/envelope";
-import { classifyReachabilityFailure, explainReachabilityFailure } from "@/lib/net/alcance";
-import { MEDIA_TIMEOUT_CAP_MS } from "@/lib/waha/teto-de-midia";
+import { classifyReachabilityFailure, explainReachabilityFailure } from "@/lib/net/scope";
+import { MEDIA_TIMEOUT_CAP_MS } from "@/lib/waha/media-cap";
 
 export const IGNORED_CONVERSATIONS = {
   status: true,

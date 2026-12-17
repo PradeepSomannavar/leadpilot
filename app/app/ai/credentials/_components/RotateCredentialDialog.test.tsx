@@ -63,7 +63,7 @@ describe("RotateCredentialDialog — after key rotation", () => {
 
     await act(() => vi.advanceTimersByTimeAsync(3000));
     expect(screen.getByTestId("status")).toHaveTextContent(/^validated$/);
-    expect(warnings.success).toHaveBeenCalledWith("Validada — 1 modelos disponíveis.");
+    expect(warnings.success).toHaveBeenCalledWith("Validated — 1 models available.");
 
     // Stop refetching when the result arrives.
     const reads = api.get.mock.calls.length;

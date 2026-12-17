@@ -17,7 +17,7 @@ vi.mock("next/navigation", () => ({ redirect: vi.fn(), notFound: vi.fn() }));
 vi.mock("./_client", () => ({ RoutersClient: () => null }));
 
 import RoutersPage from "./page";
-import { readRoutersState, numberLabel } from "./estado-dos-numeros";
+import { readRoutersState, numberLabel } from "./numbers-state";
 import type { SelectableChannel } from "@/lib/channels/selectable";
 import type { RouterListItem } from "@/hooks/ai/useRouters";
 
@@ -127,7 +127,7 @@ describe("#4340 router list — reflect number state, not just the row", () => {
     expect(byId.get(VALID_ROUTER)?.is_active).toBe(true);
   // The NEW number, with no router, must appear with the notice.
     expect(props.numerosSemRoteador).toEqual([
-      { id: NEW_CHANNEL, rotulo: "Agendamento · 5511999990000" },
+      { id: NEW_CHANNEL, rotulo: "Appointment · 5511999990000" },
     ]);
   });
 

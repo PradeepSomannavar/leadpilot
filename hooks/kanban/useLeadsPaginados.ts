@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { boardKey } from "@/hooks/kanban/useBoard";
 import { apiClient } from "@/lib/api/client";
-import { type ListFilters, listFilterParams } from "@/lib/kanban/filtros-da-lista";
+import { type ListFilters, listFilterParams } from "@/lib/kanban/list-filters";
 import type { Lead } from "@/lib/types/leads";
 
 export const LEADS_PER_PAGE = 50;

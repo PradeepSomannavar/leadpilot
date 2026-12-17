@@ -10,7 +10,7 @@ import type {
   ChannelSessionHealth,
 } from '../../channel-adapter';
 
-import { signalTyping } from '@/lib/messaging/presenca';
+import { signalTyping } from '@/lib/messaging/presence';
 
 import { CrmTransportError, type CrmEdgeConfig } from '../crm/mcp-client';
 import { sendTurnMessage, SendToolError } from '../crm/send-message';

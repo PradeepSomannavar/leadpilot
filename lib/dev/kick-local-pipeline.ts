@@ -2,23 +2,23 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { env } from "@/lib/env";
 import { drainEventLog } from "@/lib/event-log/drain";
-import { withRequestOrigin } from "@/lib/event-log/origem-do-dreno";
+import { withRequestOrigin } from "@/lib/event-log/dreno-source";
 import { ensureHandlersRegistered } from "@/lib/event-log/register-handlers";
-import { contactAndTwinIds } from "@/lib/channels/contato-por-telefone";
-import { applyTextToFollowups } from "@/lib/followup/aplicar-inbound";
+import { contactAndTwinIds } from "@/lib/channels/contact-by-phone";
+import { applyTextToFollowups } from "@/lib/followup/apply-inbound";
 import {
   advanceActiveEnrollment,
   createSupabaseAdminClient,
   type TickDeps,
 } from "@/lib/followup/engine";
-import { sendPendingFixedText } from "@/lib/followup/enviar-texto-fixo";
-import { FOLLOWUP_LEAD_TRIGGER_HANDLER_KEY } from "@/lib/followup/gatilho-lead.handler";
-import { FOLLOWUP_RETURN_TRIGGER_HANDLER_KEY } from "@/lib/followup/gatilho-retorno.handler";
+import { sendPendingFixedText } from "@/lib/followup/send-fixed-text";
+import { FOLLOWUP_LEAD_TRIGGER_HANDLER_KEY } from "@/lib/followup/lead-trigger.handler";
+import { FOLLOWUP_RETURN_TRIGGER_HANDLER_KEY } from "@/lib/followup/return-trigger.handler";
 import type { EnrollmentRow } from "@/lib/followup/node-handlers";
 import { applyReactivityEvent, createSupabaseReactivityClient } from "@/lib/followup/reactivity";
 import { logger } from "@/lib/logger";
 
-export { sendPendingFixedText } from "@/lib/followup/enviar-texto-fixo";
+export { sendPendingFixedText } from "@/lib/followup/send-fixed-text";
 
 export type InboundSignal = {
   organizationId: string;

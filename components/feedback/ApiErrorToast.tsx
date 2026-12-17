@@ -3,9 +3,9 @@
 import { toast } from "sonner";
 import { useT } from "@/hooks/i18n/useT";
 import { translate } from "@/lib/i18n/dicionario";
-import { currentLanguage } from "@/lib/i18n/IdiomaProvider";
+import { currentLanguage } from "@/lib/i18n/LanguageProvider";
 import { ApiError } from "@/lib/api/types";
-import { failureKind } from "@/lib/api/retentativa";
+import { failureKind } from "@/lib/api/retry";
 
 type Variant = "error" | "warning" | "info";
 

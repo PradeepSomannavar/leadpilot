@@ -213,7 +213,7 @@ grant execute on function public.fn_definir_carteira_do_cliente(uuid, uuid, uuid
 --   * é tudo ou nada: o recibo diz "passou" ou "não passou", nunca "algumas".
 --
 -- "Aberta" é a mesma lista da 9039 e de `STATUS_ENCERRADOS`
--- (`lib/inbox/comando-da-conversa.ts`): o complemento de closed/archived/resolved.
+-- (`lib/inbox/command-of-the-conversation.ts`): o complemento de closed/archived/resolved.
 
 create or replace function public.fn_passar_conversas_do_contato(
   p_org uuid,

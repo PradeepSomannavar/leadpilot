@@ -18,13 +18,13 @@ import {
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { SourceStatusBadge, deriveBadgeStatus } from "@/components/ai/SourceStatusBadge";
-import { MaterialExcerptsDialog } from "@/components/ai/TrechosDoMaterialDialog";
-import { EditFaqDialog } from "@/components/ai/EditarFaqDialog";
+import { MaterialExcerptsDialog } from "@/components/ai/MaterialDialogExcerpts";
+import { EditFaqDialog } from "@/components/ai/EditFaqDialog";
 import {
   SOURCE_TYPE_BY_ID,
   canonicalizeSourceType,
   isQuestionAndAnswer,
-} from "@/lib/ai/rag/tipos-de-fonte";
+} from "@/lib/ai/rag/source-types";
 import type { SourceRow } from "@/hooks/ai/useKnowledgeSources";
 
 const ICON_BY_TYPE: Record<string, typeof HelpCircle> = {

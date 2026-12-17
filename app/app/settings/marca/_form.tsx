@@ -6,13 +6,13 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { updateOrganizationBranding } from "@/app/actions/settings/updateMarcaDaOrganizacao";
+import { updateOrganizationBranding } from "@/app/actions/settings/updateOrganizationBranding";
 import {
   connectOrganizationResendAccount,
   disconnectOrganizationResendAccount,
-} from "@/app/actions/settings/conectarContaResendDaOrganizacao";
-import { LogoField } from "@/components/branding/CampoDeLogo";
-import { ShadeStrip, type LegendItem } from "@/components/branding/TiraDeTons";
+} from "@/app/actions/settings/connectAccountOrganizationResend";
+import { LogoField } from "@/components/branding/LogoField";
+import { ShadeStrip, type LegendItem } from "@/components/branding/ShadeStrip";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -23,9 +23,9 @@ import {
   type Notice,
   type DistanceToRequestedColor,
   type Tone,
-} from "@/lib/branding/linguagem";
-import { isValidHex, K, normalizeHex } from "@/lib/branding/rampa";
-import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
+} from "@/lib/branding/language";
+import { isValidHex, K, normalizeHex } from "@/lib/branding/ramp";
+import { PRODUCT_SCALE } from "@/lib/branding/product-schedule";
 import {
   installationLayer,
   organizationLayer,
@@ -34,7 +34,7 @@ import {
   type InstallationRow,
 } from "@/lib/branding/resolve";
 import { organizationBrandingSchema } from "@/lib/schemas/settings";
-import { reportTip, type VocabularioDaEmpresa } from "@/lib/legal/dica-do-relatorio-de-dados";
+import { reportTip, type VocabularioDaEmpresa } from "@/lib/legal/tip-of-data-report";
 import { useT } from "@/hooks/i18n/useT";
 
 interface Props {
@@ -72,7 +72,7 @@ interface Props {
   };
   /**
    * O vocabulário da EMPRESA no país da organização (#2503): o rótulo do nome
-   * legal e o nome da lei, resolvidos do perfil (`lib/legal/perfil-do-pais`).
+   * legal e o nome da lei, resolvidos do perfil (`lib/legal/country-profile`).
    */
   readonly vocabulario: VocabularioDaEmpresa;
 }
@@ -227,7 +227,7 @@ export function OrganizationBrandingForm({ gravada, contaResend, instalacao, amb
   }, [derivada, derivadaEscura]);
 
   // A distância é medida a partir da COR DA PESSOA, que é a referência de quem
-  // lê. Ver `DistanciaAteSuaCor` em `lib/branding/linguagem.ts`.
+  // lê. Ver `DistanciaAteSuaCor` em `lib/branding/language.ts`.
   const distancia = useMemo<DistanceToRequestedColor>(() => {
     if (!degraus || degraus.suaCor === null) return { claro: null, escuro: null };
     const suaCor = degraus.suaCor;

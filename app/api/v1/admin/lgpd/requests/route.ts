@@ -7,7 +7,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { platformAdminWriteFailure, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
-import { computeRiskLevel } from "@/lib/lgpd/balde-de-sla";
+import { computeRiskLevel } from "@/lib/lgpd/sla-bucket";
 
 export const dynamic = "force-dynamic";
 

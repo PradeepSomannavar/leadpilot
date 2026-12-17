@@ -9,8 +9,8 @@ import {
   RESTRICTED_SEND_PREFIX,
   numberDefect,
   type NumberDefect,
-} from "./defeito-do-numero";
-import { isE2ESessionName } from "./sessoes-e2e";
+} from "./number-issue";
+import { isE2ESessionName } from "./sessions-e2e";
 
 export const HEALTHY_STATUS = "WORKING";
 
@@ -190,7 +190,7 @@ export async function listDisconnectedConnections(
     // quebrado que não quebrou.
     //
     // As DUAS réguas juntas, e a segunda veio medida no e2e
-    // (`tests/e2e/atender-pelo-celular.spec.ts`, caso A-6): um canal CAÍDO com
+    // (`tests/e2e/serve-through-mobile.spec.ts`, caso A-6): um canal CAÍDO com
     // apelido e sem número gravado continua sendo conexão de alguém e tem de
     // aparecer — a faixa é o único aviso dele. O que não é conexão de ninguém é
     // a linha que não tem nem número (o apelido cairia em "sem nome") nem nome.

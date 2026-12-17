@@ -14,10 +14,10 @@ import {
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import { useT } from "@/hooks/i18n/useT";
 import { internalTaskConfigSchema } from "@/lib/followup/graph-schema";
-import { TASK_PRIORITIES, type TaskPriority } from "@/lib/tarefas/tipos";
+import { TASK_PRIORITIES, type TaskPriority } from "@/lib/tasks/types";
 
 import type { ConfigOf } from "./shared";
-import { memberLabel } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/attendant-label";
 
 const PRIORITY_LABEL: Record<(typeof TASK_PRIORITIES)[number], string> = {
   low: "Low",

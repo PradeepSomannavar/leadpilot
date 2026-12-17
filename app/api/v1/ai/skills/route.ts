@@ -4,9 +4,9 @@ import { type NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { compareSkill, type ComparisonInput } from "@/lib/ai/skills/comparativo";
-import { hasCanonicalPointer } from "@/lib/ai/skills/ponteiro-canonico";
-import { hasNewCatalogVersion } from "@/lib/ai/skills/versao-nova-catalogo";
-import { agentsWithOwnLists } from "@/lib/ai/skills/skills-do-agente";
+import { hasCanonicalPointer } from "@/lib/ai/skills/pointer-canonical";
+import { hasNewCatalogVersion } from "@/lib/ai/skills/new-version-catalog";
+import { agentsWithOwnLists } from "@/lib/ai/skills/skills-agent";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { translate } from "@/lib/i18n/dicionario";

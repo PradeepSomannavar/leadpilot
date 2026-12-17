@@ -7,11 +7,11 @@ const deps = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { get: deps.get, post: vi.fn() } }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
-import { vetoReason } from "@/lib/agent-engine/agent/sugestao-de-resposta";
+import { vetoReason } from "@/lib/agent-engine/agent/reply-suggestion";
 import { ReplyReviewPanel } from "./ReplyReviewPanel";
 
 const GENERIC = "Check the agent's settings and try generating again.";
-const REWRITING = /Uma versão anterior desta sugestão foi barrada/;
+const REWRITING = /An earlier version of this suggestion was blocked/;
 
 const draft = (extra: Record<string, unknown> = {}) => ({
   id: "d1",
@@ -62,25 +62,25 @@ describe("The panel states WHICH veto blocked the suggestion (issue #2975)", () 
     [
       "contato bloqueado (opt-out)",
       "contato_bloqueado",
-      /não receber mensagens/,
-      /CONTRADIZ|sem apoio/,
+      /not to receive messages/,
+      /CONTRADICTS|no support/,
     ],
-    ["LGPD anonimizado", "lgpd_anonymized", /anonymized/, /CONTRADIZ|sem apoio/],
-    ["janela de 24h fechada", "messaging_window_closed", /janela de 24 horas/, /CONTRADIZ/],
-    ["promessa fora da tabela", "promise_out_of_table", /fora da tabela aprovada/, /CONTRADIZ/],
+    ["LGPD anonimizado", "lgpd_anonymized", /anonymized/, /CONTRADICTS|no support/],
+    ["janela de 24h fechada", "messaging_window_closed", /24-hour window/, /CONTRADICTS/],
+    ["promessa fora da tabela", "promise_out_of_table", /outside the approved table/, /CONTRADICTS/],
     [
       "#2231 afirmação CONTRADITA",
       "factual_claim_contradicted",
-      /CONTRADIZ/,
-      /sem apoio no material de referência/,
+      /CONTRADICTS/,
+      /no support in the reference material/,
     ],
     [
       "#2231 afirmação SEM APOIO",
       "factual_claim_unsupported",
-      /sem apoio no material de referência/,
-      /CONTRADIZ/,
+      /no support in the reference material/,
+      /CONTRADICTS/,
     ],
-    ["falha de geração", "generation_failed", /A geração da sugestão falhou/, /CONTRADIZ/],
+    ["falha de geração", "generation_failed", /Suggestion generation failed/, /CONTRADICTS/],
   ];
 
   it.each(FAMILIES)(
@@ -99,7 +99,7 @@ describe("The panel states WHICH veto blocked the suggestion (issue #2975)", () 
 
     expect(await screen.findByText("Suggestion to review")).toBeTruthy();
     const notice = screen.getByText(REWRITING);
-    expect(notice.textContent).toMatch(/janela de 24 horas/);
+    expect(notice.textContent).toMatch(/24-hour window/);
     expect(screen.queryByText(GENERIC)).toBeNull();
   });
 });
@@ -115,8 +115,8 @@ describe("A suggestion arriving after a blocked version warns in the panel (doc 
     ]);
 
     const noticeLocal = await screen.findByText(REWRITING);
-    expect(noticeLocal.textContent).toMatch(/sem apoio no material de referência/);
-    expect(noticeLocal.textContent).not.toMatch(/CONTRADIZ/);
+    expect(noticeLocal.textContent).toMatch(/not supported by the reference material/);
+    expect(noticeLocal.textContent).not.toMatch(/CONTRADICTS/);
     expect(screen.getByRole("button", { name: "Approve and send" })).toBeTruthy();
   });
 
@@ -146,7 +146,7 @@ describe("A suggestion arriving after a blocked version warns in the panel (doc 
 
     expect(await screen.findByText("Suggestion to review")).toBeTruthy();
     expect(screen.queryByText(REWRITING)).toBeNull();
-    expect(screen.queryByText(/ação que a prévia não reconhece/)).toBeNull();
+    expect(screen.queryByText(/action the preview does not recognize/)).toBeNull();
   });
 
   it("CONTROL: an unknown code while pending does not invent a reason", async () => {
@@ -168,9 +168,9 @@ describe("The blocked-version notice neither instructs action nor asserts unknow
       expect(noticeLocal2.textContent).toBe(
         `An earlier version of this suggestion was blocked: ${causeLocal}. Check it before sending.`,
       );
-      expect(noticeLocal2.textContent).not.toMatch(/gere de novo/i);
-      expect(noticeLocal2.textContent).not.toMatch(/nada foi enviado/i);
-      expect(noticeLocal2.textContent).not.toMatch(/é a reescrita/);
+      expect(noticeLocal2.textContent).not.toMatch(/regenerate/i);
+      expect(noticeLocal2.textContent).not.toMatch(/nothing was sent/i);
+      expect(noticeLocal2.textContent).not.toMatch(/is the rewrite/);
     },
   );
 
@@ -181,7 +181,13 @@ describe("The blocked-version notice neither instructs action nor asserts unknow
         draft({ status, original_body: "Temos o plano anual.", error_code: "factual_claim_unsupported" }),
       ]);
 
-      expect(await screen.findByText(/Reply approved: waiting to send/)).toBeTruthy();
+      expect(
+        await screen.findByText(
+          status === "approved"
+            ? "Reply approved: waiting to send"
+            : "Couldn't complete the suggestion or the send",
+        ),
+      ).toBeTruthy();
       expect(screen.queryByText(REWRITING)).toBeNull();
     },
   );

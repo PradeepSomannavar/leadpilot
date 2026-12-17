@@ -17,21 +17,21 @@ vi.mock("@/lib/api/auth-dual", () => ({
   }),
   tokenWriteLimit: async () => null,
 }));
-vi.mock("@/lib/api/corpo-com-teto", () => ({
+vi.mock("@/lib/api/body-with-cap", () => ({
   readSizeLimitedBody: async (req: Request) => ({ ok: true, corpo: req }),
 }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => ({}) }));
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
-vi.mock("@/lib/planilha/ler-arquivo", () => ({
+vi.mock("@/lib/spreadsheet/read-file", () => ({
   IMPORT_MAX_BYTES: 2 * 1024 * 1024,
   isCsvFilename: (n: string) => n.endsWith(".csv"),
   isXlsxFilename: (n: string) => n.endsWith(".xlsx"),
   parseImportFile: async () => ({ ok: true, sheet: {} }),
 }));
-vi.mock("@/lib/tabela-de-valores/planilha", () => ({
+vi.mock("@/lib/price-table/spreadsheet", () => ({
   readPriceTableSpreadsheet: () => ({ colunasIgnoradas: [] }),
 }));
-vi.mock("@/lib/tabela-de-valores/store", () => ({
+vi.mock("@/lib/price-table/store", () => ({
   fetchPriceTable: async () => ({ id: "tabela-1" }),
   // Preview of an already imported spreadsheet: no new rows.
   spreadsheetPreview: async () => ({

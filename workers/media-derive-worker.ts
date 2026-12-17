@@ -7,10 +7,10 @@ import type pg from "pg";
 
 import { extractPdfText } from "@/lib/ai/rag/extractors/pdf";
 import { callProvider } from "@/lib/ai/log-invocation";
-import { effectiveVision } from "@/lib/ai/pontos/capacidade-em-vigor";
-import { AUDIO_TRANSCRIPTION_POINT, IMAGE_VISION_POINT } from "@/lib/ai/pontos/registro";
+import { effectiveVision } from "@/lib/ai/points/capability-in-effective";
+import { AUDIO_TRANSCRIPTION_POINT, IMAGE_VISION_POINT } from "@/lib/ai/points/record";
 import { costCents, type TokenUsage } from "@/lib/agent-engine/edge/llm/pricing";
-import { modelCostOutsideEngine } from "@/lib/agent-engine/edge/llm/pricing-do-catalogo";
+import { modelCostOutsideEngine } from "@/lib/agent-engine/edge/llm/catalog-pricing";
 import {
   applyBudget,
   LlmBudgetExceededError,
@@ -18,8 +18,8 @@ import {
   outputCap,
   organizationOutputCap,
 } from "@/lib/agent-engine/edge/llm/run-model-call";
-import { normalizeBudgetKey } from "@/lib/agent-engine/edge/llm/orcamento";
-import { installationBudgetKey } from "@/lib/instalacao/comportamento";
+import { normalizeBudgetKey } from "@/lib/agent-engine/edge/llm/budget";
+import { installationBudgetKey } from "@/lib/installation/behavior";
 import {
   resolveOrgLlmConfig,
   type LlmEdgeConfig,
@@ -37,17 +37,17 @@ import {
   decideTranscription,
   type TranscriptionDecision,
   type TranscriptionOrigin,
-} from "@/lib/messaging/media/escada-de-transcricao";
+} from "@/lib/messaging/media/transcricao-ladder";
 import { TranscriptionTooLargeError, type TranscriptionProvider } from "@/lib/messaging/media/transcription";
 import { logger } from "@/lib/logger";
-import { validateProviderModelPair } from "@/lib/ai/par-provedor-modelo";
-import { reactToReferralCompletion } from "@/lib/escalacao/handoff-tecnico";
+import { validateProviderModelPair } from "@/lib/ai/pair-provider-template";
+import { reactToReferralCompletion } from "@/lib/escalation/technical-handoff";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { destinationRejectionReason } from "@/lib/automation/destinos-internos-autorizados";
-import { TECHNICAL_DETAIL } from "@/lib/event-log/aviso-de-evento-morto";
+import { destinationRejectionReason } from "@/lib/automation/internal-destinations-authorized";
+import { TECHNICAL_DETAIL } from "@/lib/event-log/dead-letter-event-notice";
 import { REDACTED_MESSAGE } from "@/lib/lgpd/cascata";
-import { readConversationPersonalStatus } from "@/lib/contacts/contato-pessoal";
-import { evaluateSpokenRequests } from "@/workers/media-derive-worker.pedidos";
+import { readConversationPersonalStatus } from "@/lib/contacts/personal-contact";
+import { evaluateSpokenRequests } from "@/workers/media-derive-worker.requests";
 
 export const MEDIA_DERIVE_CONSUMER_KEY = "media_derive_v1";
 const DRAIN_MAX_ATTEMPTS = 5;

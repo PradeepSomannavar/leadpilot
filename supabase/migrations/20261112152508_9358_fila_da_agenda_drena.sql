@@ -1,11 +1,11 @@
--- manifest: **A fila do push do Google drena: compromisso encerrado e cancelado já convergido saem da seleção (#4448, segunda porta).** `calendar_service_google_candidates` não filtrava `status` nem data, e o ramo `google_event_id is not null and google_conflict is null` da fila admitia TODO compromisso já publicado; na issue são 8 compromissos encerrados (6 `completed`, 1 `cancelled`, 1 `no_show`) presos a um ciclo de 5 minutos. A view da fila passa a exigir `status in ('pending','confirmed','cancelled')` — `completed`/`no_show` não empurram (lib/agenda/laco.ts) — e `ends_at` depois do INÍCIO da janela que o sync já usa (`now()-interval '1 day'`, a mesma de `window_start` em `fn_google_calendar`). O `cancelled` fica porque é ele que pede a remoção do evento no Google. `status` e `ends_at` entram no FIM da view (create or replace só aceita coluna nova no fim) e são o que `lib/agenda/google/candidates.ts` repete, para o filtro valer também antes do `limit 50`. Idempotente (`create or replace view`, ACL preservada; grants repetidos). Prova em `tests/invariants/agenda-google-fila-drena.test.ts` e `tests/invariants/agenda-google-recovery.test.ts`.
+-- manifest: **A fila do push do Google drena: compromisso encerrado e cancelado já convergido saem da seleção (#4448, segunda porta).** `calendar_service_google_candidates` não filtrava `status` nem data, e o ramo `google_event_id is not null and google_conflict is null` da fila admitia TODO compromisso já publicado; na issue são 8 compromissos encerrados (6 `completed`, 1 `cancelled`, 1 `no_show`) presos a um ciclo de 5 minutos. A view da fila passa a exigir `status in ('pending','confirmed','cancelled')` — `completed`/`no_show` não empurram (lib/calendar/loop.ts) — e `ends_at` depois do INÍCIO da janela que o sync já usa (`now()-interval '1 day'`, a mesma de `window_start` em `fn_google_calendar`). O `cancelled` fica porque é ele que pede a remoção do evento no Google. `status` e `ends_at` entram no FIM da view (create or replace só aceita coluna nova no fim) e são o que `lib/calendar/google/candidates.ts` repete, para o filtro valer também antes do `limit 50`. Idempotente (`create or replace view`, ACL preservada; grants repetidos). Prova em `tests/invariants/calendar-google-queue-drena.test.ts` e `tests/invariants/calendar-google-recovery.test.ts`.
 --
 -- 9358 — A FILA DO PUSH DRENA (#4448, segunda porta).
 --
 -- ═══ O defeito, medido ═══
 --
 -- O cron `agenda-google-push` roda a cada 5 minutos e seleciona por
--- `lib/agenda/google/candidates.ts`, que lê esta view com três ramos em OU:
+-- `lib/calendar/google/candidates.ts`, que lê esta view com três ramos em OU:
 --
 --   1. `needs_google_push` — há mudança local que ainda não foi ao Google;
 --   2. `google_event_id is not null and google_conflict is null` — "associação
@@ -25,7 +25,7 @@
 --
 --   * `status in ('pending','confirmed','cancelled')`. `completed` e `no_show`
 --     saem por DOUTRINA, não por gosto: `precisaEmpurrarAoGoogle`
---     (lib/agenda/laco.ts) já diz que o desfecho não empurra — "o evento lá fora
+--     (lib/calendar/loop.ts) já diz que o desfecho não empurra — "o evento lá fora
 --     já aconteceu; registrar aqui que a pessoa compareceu não muda nada no
 --     calendário dela". O `cancelled` FICA: é o único status que pede escrita
 --     externa (a remoção do evento).
@@ -60,7 +60,7 @@
 -- Postgres responder `cannot drop columns from view` (linha 987 da 0716), o que
 -- derruba a transação inteira dela — e com ela `fn_appointment_change`,
 -- `fn_google_appointment` e `fn_google_resolve`. O recorte é da FILA, e a fila tem
--- um consumidor só (`lib/agenda/google/candidates.ts`), então ele ganha view
+-- um consumidor só (`lib/calendar/google/candidates.ts`), então ele ganha view
 -- própria: nasce aqui, e é ela que pode evoluir com `create or replace`.
 --
 -- `status` e `ends_at` entram no FIM (create or replace só aceita coluna nova no

@@ -11,8 +11,8 @@ vi.mock("@/lib/supabase/server", () => ({
     auth: { getUser: async () => ({ data: { user: null } }) },
   }),
 }));
-vi.mock("@/lib/i18n/idiomaAnonimo", () => ({ visitorLanguage: async () => "pt-BR" }));
-vi.mock("@/lib/legal/operador", () => ({
+vi.mock("@/lib/i18n/languageAnonimo", () => ({ visitorLanguage: async () => "pt-BR" }));
+vi.mock("@/lib/legal/operator", () => ({
   resolverOperador: async () => ({
     sistema: "Marca da Revenda",
     nome: null,
@@ -21,7 +21,7 @@ vi.mock("@/lib/legal/operador", () => ({
     dpoEmail: null,
     politicaPropria: null,
     resolvido: false,
-    // Coluna vazia = Brasil (lib/legal/perfil-do-pais.ts). O vocabulário da
+    // Coluna vazia = Brasil (lib/legal/country-profile.ts). O vocabulário da
     // política em PT é coberto por `lgpd-rotulos-por-pais.test.tsx` (#2344).
     pais: null as string | null,
   }),

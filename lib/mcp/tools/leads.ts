@@ -10,10 +10,10 @@ import {
   resumeLeadHandler,
 } from "@/app/api/v1/leads/_handler";
 import { createLeadSchema, updateLeadSchema } from "@/lib/schemas/leads";
-import { checkCustomFields } from "../conferencia-de-campos";
-import { proposeDealFields } from "@/lib/leads/proposta-de-campos-por-documento";
+import { checkCustomFields } from "../fields-check";
+import { proposeDealFields } from "@/lib/leads/proposal-of-fields-by-document";
 import { audit } from "@/lib/audit";
-import { agentNamesWith } from "@/lib/users/nome-do-atendente";
+import { agentNamesWith } from "@/lib/users/attendant-name";
 import type { McpContext, McpToolDefinition } from "../types";
 import { ApiError } from "@/lib/api/types";
 

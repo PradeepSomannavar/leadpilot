@@ -9,7 +9,7 @@ import { isPublicPath } from "@/lib/auth/public-paths";
 import { McpAuthError } from "@/lib/mcp/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { META_CREATION_PROOF_KEY } from "@/lib/leads/prova-meta-lead-submitted";
+import { META_CREATION_PROOF_KEY } from "@/lib/leads/evidence-meta-lead-submitted";
 import { updateLeadHandler } from "../_handler";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));

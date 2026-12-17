@@ -18,13 +18,13 @@ import {
   type SourceRow,
 } from "@/hooks/ai/useKnowledgeSources";
 import { KnowledgeSourceCard } from "@/components/ai/KnowledgeSourceCard";
-import { NewMaterialDialog } from "@/components/ai/NovoMaterialDialog";
+import { NewMaterialDialog } from "@/components/ai/NewMaterialDialog";
 import {
   KnowledgeKey,
   type KeyState,
-} from "@/components/ai/ChaveDeConhecimento";
+} from "@/components/ai/KnowledgeKey";
 import { KnowledgeBaseStatus } from "@/components/ai/StatusDaBase";
-import type { AgentUsingKnowledge } from "@/lib/ai/knowledge/agentes-que-usam";
+import type { AgentUsingKnowledge } from "@/lib/ai/knowledge/agents-that-use";
 
 export type { AgentUsingKnowledge };
 

@@ -12,7 +12,7 @@ import {
   AgentTransferRejected,
   transferConversationAgent,
   type TransferRejectionCode,
-} from "@/lib/agent-engine/agent/transferir-agente";
+} from "@/lib/agent-engine/agent/transfer-agent";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";

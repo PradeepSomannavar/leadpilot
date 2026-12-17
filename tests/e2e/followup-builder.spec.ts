@@ -4,7 +4,7 @@ import * as path from "node:path";
 
 import { test, expect, type Page } from "./helpers/test";
 
-import { zoomTo } from "./utils/canvas-do-fluxo";
+import { zoomTo } from "./utils/flow-canvas";
 
 import { assertTenantOnlyAdmin } from "./utils/precondicao";
 import { generateTotp, msUntilNextTotpWindow } from "./utils/totp";

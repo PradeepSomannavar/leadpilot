@@ -8,13 +8,13 @@ import type { NextRequest } from "next/server";
 import { z } from "zod";
 
 import { ok, fail } from "@/lib/api/wrappers";
-import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/body-with-cap";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
-import { MAX_FOLLOWUP_FLOW_NAME } from "@/lib/followup/nome-da-copia";
+import { isModuleEnabled } from "@/lib/installation/modules";
+import { MAX_FOLLOWUP_FLOW_NAME } from "@/lib/followup/copies-name";
 import {
   MAX_FILE_SIZE,
   flowFileSchema,

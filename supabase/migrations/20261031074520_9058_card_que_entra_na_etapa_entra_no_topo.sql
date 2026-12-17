@@ -14,13 +14,13 @@
 -- passa por esse ramo), ESTA função, que é quem o
 -- painel do Inbox dispara (`components/inbox/CRMSidePanel.tsx` → ação "move"
 -- em `POST /api/v1/leads/bulk` → `fn_mover_leads_em_lote`), e o nascimento
--- pela conversa (`lib/leads/nascimento-do-lead.ts` → `fn_nascer_lead_da_conversa`,
+-- pela conversa (`lib/leads/lead-creation.ts` → `fn_nascer_lead_da_conversa`,
 -- direto ou por `fn_nascer_lead_da_mensagem`), cujo insert nem citava a coluna
 -- e caía no DEFAULT 1000. Esse quarto é o que a issue nomeia primeiro ("quando
 -- uma conversa é iniciada"); com só os três primeiros no topo, o card nascido
 -- da conversa ficaria ABAIXO de todos os que entraram pelos outros caminhos.
 -- Fora do banco, o mesmo PR leva ao topo os dois caminhos TypeScript que
--- ainda gravavam o fim: o encerramento (`lib/leads/encerramento.ts` — `/win`,
+-- ainda gravavam o fim: o encerramento (`lib/leads/closing.ts` — `/win`,
 -- `/lose`, clone, retenção) e o "Mover para…"/seletor do dossiê do quadro.
 --
 -- Medido no Postgres local, numa coluna com três cards (1000, 2000, 3000),
@@ -32,7 +32,7 @@
 -- O piso passa a ser o TOPO: `min(position_in_stage) − 1000` por card, na
 -- ordem do lote. É a mesma régua que a resposta rápida já usa desde a 0729
 -- ("a resposta NOVA nasce no topo — um passo acima da primeira") e a mesma que
--- o TypeScript passou a aplicar em `lib/kanban/entrada-na-etapa.ts`. Só a
+-- o TypeScript passou a aplicar em `lib/kanban/entry-in-stage.ts`. Só a
 -- ponta muda: continua UM `return query execute`, as posições continuam
 -- DISTINTAS entre os cards do lote (a razão de existir da 0209 — `midpoint`
 -- empata em NaN quando dois vizinhos têm o mesmo número) e a contagem continua

@@ -165,7 +165,7 @@ git config --global user.email "o-email-da-sua-conta@github.com"
 
 ```bash
 pnpm install
-bash .agents/skills/deskcomm-contribuir/scripts/armar-hooks.sh
+bash .agents/skills/deskcomm-contribute/scripts/install-hooks.sh
 ```
 
 The second command installs three git guards that prevent the most expensive mistakes: commit
@@ -193,7 +193,7 @@ documentation, `chore/...` for maintenance.
 ## 3. Upload the local database
 
 Source: the same script that CI uses, in
-[`receita-e2e-local.md`](../.agents/skills/deskcomm-contribuir/references/receita-e2e-local.md).
+[`receita-e2e-local.md`](../.agents/skills/deskcomm-contribute/references/local-e2e-recipe.md).
 
 ### 3.1 Why not "run migrations"
 
@@ -484,7 +484,7 @@ There is no need to memorize the entire `CLAUDE.md` on the first day. These are 
 | **The brand is not changed in the code** | Your installation's name and logo live in the database and on the Settings › Brand |
 
 If your piece is something alive in the system (lead, agent, follow-up, screen, worker), also answer the
-**Living System Checklist** at [`doctrine/sistema-vivo.md`](doctrine/sistema-vivo.md): all
+**Living System Checklist** at [`doctrine/living-system.md`](doctrine/living-system.md): all
 The piece has an entrance, exit, registration, screen, door and a way of not dying in silence.
 
 ### 8.4 The duty cycle
@@ -558,7 +558,7 @@ unsaved work has deleted fixes on this project more than once.
 Playwright is a robot that opens a real browser, clicks and reads the screen like a person would.
 In this project, it is **proof that the experiment works** — API call (`curl`) proves the
 server, not what the user sees. Source of income:
-[`receita-e2e-local.md`](../.agents/skills/deskcomm-contribuir/references/receita-e2e-local.md) and,
+[`receita-e2e-local.md`](../.agents/skills/deskcomm-contribute/references/local-e2e-recipe.md) and,
 above it, [`.github/workflows/e2e.yml`](../.github/workflows/e2e.yml) himself.
 
 ### 10.1 Prepare (once)
@@ -586,16 +586,16 @@ Test users have emails `e2e-admin@deskcomm.test`, `e2e-manager@…`, `e2e-agent@
 `scripts/seed-e2e-*.ts` rotate. The CI always runs these three:
 
 ```bash
-pnpm exec tsx scripts/seed-e2e-escalacao.ts
-pnpm exec tsx --env-file=.env.local scripts/seed-e2e-capacidades-ausentes.ts
+pnpm exec tsx scripts/seed-e2e-escalation.ts
+pnpm exec tsx --env-file=.env.local scripts/seed-e2e-capabilities-missing.ts
 pnpm exec tsx scripts/seed-e2e-followup-agent.ts
 ```
 
 ### 10.2 Rotate
 
 ```bash
-pnpm exec playwright test tests/e2e/credenciais-de-ia.spec.ts --reporter=list   # uma spec
-pnpm exec playwright test tests/e2e/credenciais-de-ia.spec.ts --headed          # vendo o navegador
+pnpm exec playwright test tests/e2e/ai-credentials.spec.ts --reporter=list   # uma spec
+pnpm exec playwright test tests/e2e/ai-credentials.spec.ts --headed          # vendo o navegador
 pnpm exec playwright test --ui                                                  # painel interativo
 pnpm exec playwright test tests/e2e/<spec>.spec.ts --trace on                   # grava o passo a passo
 pnpm exec playwright show-trace test-results/<pasta>/trace.zip                  # assiste à gravação
@@ -612,7 +612,7 @@ answer is the final line: `N passed`, `N failed`.
 ### 10.3 Write a spec
 
 Use a short spec that already exists as a template, for example
-[`tests/e2e/credenciais-de-ia.spec.ts`](../tests/e2e/credenciais-de-ia.spec.ts). The skeleton:
+[`tests/e2e/ai-credentials.spec.ts`](../tests/e2e/ai-credentials.spec.ts). The skeleton:
 
 ```ts
 /**
@@ -651,7 +651,7 @@ layout measurements via `getBoundingClientRect` / `getComputedStyle` prove. Noth
 priority (`[P0]` is first impression: login, onboarding, first lead).
 - **Place the spec in the CI**: add the name to one of the `SPECS_PARTE_N` lists of the
 `.github/workflows/e2e.yml` — or `FORA_DO_CI`, with the reason written, if it depends on
-WhatsApp, real email or store. Test `tests/unit/e2e-cobertura-completa.test.ts` fails spec
+WhatsApp, real email or store. Test `tests/unit/e2e-coverage-complete.test.ts` fails spec
 which is nowhere.
 - Run `pnpm typecheck` later: the spec is also TypeScript.
 
@@ -673,7 +673,7 @@ The screen test remains with whoever maintains the project — it is the public 
 Before opening, run the script that measures the same thing that the review will measure:
 
 ```bash
-bash .agents/skills/deskcomm-contribuir/scripts/pre-voo.sh
+bash .agents/skills/deskcomm-contribute/scripts/pre-voo.sh
 ```
 
 It points out: branch behind `main`, files that are not from the product (your brand, your
@@ -731,13 +731,13 @@ The `.agents/skills/` folder contains **guides** that the wizards load by themse
 
 | Guide | When it comes into action |
 |---|---|
-| `deskcomm-contribuir` | Contribute: PR ruler, pre-flight, sabotage, screen proof |
-| `deskcomm-doutrina` | Writing or reviewing code: the `CLAUDE.md` rules |
-| `sistema-vivo` | Create a new part of the system (screen, worker, metric…) |
-| `deskcomm-instalar` | Instalar numa VPS |
-| `deskcomm-prompt`, `deskcomm-metricas`, `deskcomm-cliente-novo`… | Operate and tune an installation |
+| `deskcomm-contribute` | Contribute: PR ruler, pre-flight, sabotage, screen proof |
+| `deskcomm-doctrine` | Writing or reviewing code: the `CLAUDE.md` rules |
+| `living-system` | Create a new part of the system (screen, worker, metric…) |
+| `deskcomm-install` | Instalar numa VPS |
+| `deskcomm-prompt`, `deskcomm-metrics`, `deskcomm-new-customer`… | Operate and tune an installation |
 
-In Claude Code, call by name with `/deskcomm-contribuir`; in the Codex, `$deskcomm-contribuir`; us
+In Claude Code, call by name with `/deskcomm-contribute`; in the Codex, `$deskcomm-contribute`; us
 Otherwise, ask in Portuguese ("I want to contribute to DeskcommCRM").
 
 Assistants also read the [`CLAUDE.md`](../CLAUDE.md) (Claude Code) or the
@@ -753,7 +753,7 @@ Assistants also read the [`CLAUDE.md`](../CLAUDE.md) (Claude Code) or the
 
 **Implement an issue:**
 
-> I want to resolve issue #<N> from DeskcommCRM. Load the guide `deskcomm-contribuir`. Before
+> I want to resolve issue #<N> from DeskcommCRM. Load the guide `deskcomm-contribute`. Before
 > codar: read the issue, the `CLAUDE.md` and the code it touches, and show me a short plan with the
 > files that will change and the test that will turn red without the fix. Only code after
 > I approve the plan.
@@ -761,13 +761,13 @@ Assistants also read the [`CLAUDE.md`](../CLAUDE.md) (Claude Code) or the
 **Write the test on the screen:**
 
 > Write a spec Playwright in `tests/e2e/` for the journey <descreva>, following chapter 10.3
-> from the booklet and the `tests/e2e/credenciais-de-ia.spec.ts` template. Assert values, not presence.
+> from the booklet and the `tests/e2e/ai-credentials.spec.ts` template. Assert values, not presence.
 > Register the spec in `SPECS_PARTE_N` of `e2e.yml` and the journey in `user-journey-map.md`. Rotate the
 > spec and show me the footer.
 
 **Review before PR:**
 
-> Rotate the pre-flight (`.agents/skills/deskcomm-contribuir/scripts/pre-voo.sh`) and the flight ladder
+> Rotate the pre-flight (`.agents/skills/deskcomm-contribute/scripts/pre-voo.sh`) and the flight ladder
 > chapter 9 of the booklet. For each item, show the command and output footer. Then write the
 > body of the PR with sections "what changes", "what I measured" and "what I DIDN'T measure".
 

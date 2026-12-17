@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useRealtimeChannel } from "@/hooks/realtime/useRealtimeChannel";
 import { readInterface } from "@/lib/navigation/interface";
-import { showOrganizationMismatchNotice } from "@/lib/auth/aviso-org-divergente";
+import { showOrganizationMismatchNotice } from "@/lib/auth/notice-org-mismatched";
 import type { ActiveOrg } from "@/lib/auth/types";
 const isDocumentHidden = () => document.visibilityState === "hidden";
 export function InterfaceRefresh({

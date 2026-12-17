@@ -16,7 +16,7 @@ Everything below runs **on the VPS, via SSH**, from within the installation fold
 `psql` is the one in the container: the VPS installed by the kit does not bring a client from Postgres
 on the host. Run this block once in the session and the following commands work
 copying and pasting. Why each line is in
-[`rodar-sql-na-vps.md`](./rodar-sql-na-vps.md).
+[`rodar-sql-na-vps.md`](run-sql-in-vps.md).
 
 ```bash
 P="$(find /root /opt /home /var/www -maxdepth 4 -name docker-compose.prod.yml 2>/dev/null | head -1)"

@@ -135,7 +135,7 @@ If you want to run the app as quickly as possible with the minimum possible:
 
 **What it is:** Backend-as-a-service. Here lives your Postgres, authentication, media storage and realtime. Without this, nothing works. **Free tier:** 500MB DB + 1GB storage + 50k MAU. Enough for dev and prototypes.
 
-> **Did you hit the ceiling?** What each quota does when it is exceeded (what appears on the screen and in the log), how to measure it in the panel and the outputs in order of cost — clean up, upgrade, self-host — are in the runbook [`runbooks/custo-e-cota-do-supabase.md`](runbooks/custo-e-cota-do-supabase.md), section 0.
+> **Did you hit the ceiling?** What each quota does when it is exceeded (what appears on the screen and in the log), how to measure it in the panel and the outputs in order of cost — clean up, upgrade, self-host — are in the runbook [`runbooks/cost-and-supabase-quota.md`](runbooks/cost-and-supabase-quota.md), section 0.
 
 ### Step by step
 
@@ -387,7 +387,7 @@ sender), the delivery goes through him; If there isn't one, leave via Resend. Th
 configuration, not by failure — the system doesn't try one and fall to the other, for the same
 invitation does not go out twice. Those who already run with Resend **do not need to change anything**:
 as long as SMTP is empty, everything continues as before. The rule lives in
-`lib/email/roteador.ts`.
+`lib/email/router.ts`.
 
 **Without either** the app goes up normally: the invitation shows the acceptance link in the
 own screen (for you to copy and send as you wish) and the export of LGPD is in

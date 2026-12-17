@@ -7,7 +7,7 @@ set -euo pipefail
 # without going through install.sh; installation already in progress in the same
 # process (install.sh) keeps the choice, already exported in DESKCOMM_IDIOMA_CLI.
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/_i18n.sh"
-source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/_manifestos.sh"
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/_manifests.sh"
 
 COMPOSE="docker-compose.prod.yml"
 COMPOSE_TRAEFIK="docker-compose.traefik.yml"
@@ -264,7 +264,7 @@ dc() {
   if ca_do_supabase_ok && [ -f docker-compose.supabase-ca.yml ]; then ca=(-f docker-compose.supabase-ca.yml); fi
   # Supabase self-hosted network on the SAME host: without this overlay, compose
   # recreates app/worker/scheduler only on CRM networks and `supabase-db` stops resolving.
-  if rede_do_supabase_ok && [ -f docker-compose.supabase-rede.yml ]; then ca+=(-f docker-compose.supabase-rede.yml); fi
+  if rede_do_supabase_ok && [ -f docker-compose.supabase-network.yml ]; then ca+=(-f docker-compose.supabase-network.yml); fi
   if [ "${SINGLE_SERVER:-0}" = "1" ]; then
     # #2099: the single-server also respects the hosting proxy. The two
     # branches were `if SINGLE_SERVER` → return BEFORE the selector, so the
@@ -298,8 +298,8 @@ dc_files() {
   if ca_do_supabase_ok && [ -f docker-compose.supabase-ca.yml ]; then
     sufixo=" -f docker-compose.supabase-ca.yml"
   fi
-  if rede_do_supabase_ok && [ -f docker-compose.supabase-rede.yml ]; then
-    sufixo="${sufixo} -f docker-compose.supabase-rede.yml"
+  if rede_do_supabase_ok && [ -f docker-compose.supabase-network.yml ]; then
+    sufixo="${sufixo} -f docker-compose.supabase-network.yml"
   fi
   if [ "${SINGLE_SERVER:-0}" = "1" ]; then
     # #2099: same junction as dc() — the -f list has to match what dc() actually
@@ -492,7 +492,7 @@ sincronizar_smtp_do_gotrue() {
     senha="${SMTP_PASSWORD:-}"; remetente="${SMTP_FROM_EMAIL:-}"; nome="${SMTP_FROM_NAME:-}"
   fi
   if [ -z "$host" ] || [ -z "$remetente" ]; then
-    # Without SMTP, the app sends via Resend (lib/email/roteador.ts) — and GoTrue can do it too.
+    # Without SMTP, the app sends via Resend (lib/email/router.ts) — and GoTrue can do it too.
     linha="$(resend_da_instalacao)" || return 1
     IFS="$sep" read -r senha remetente <<<"$linha"
     host=smtp.resend.com; porta=465; usuario=resend
@@ -510,7 +510,7 @@ sincronizar_smtp_do_gotrue() {
 # the GoTrue in the false `supabase-mail`, and the registration by invitation
 # would die in 500 "Error sending confirmation email" (measured on a VPS v1.85.0).
 #
-# Same precedence as valorDaInstalacao (lib/instalacao/config.ts), key by key: the
+# Same precedence as valorDaInstalacao (lib/installation/config.ts), key by key: the
 # `platform_config` line rules, even empty; without line, the .env; database that
 # did not respond, the .env. The screen secret is AES-256-GCM with AI_CRED_AES_KEY,
 # which lives in the app and not in the database: the Node in the app container opens
@@ -555,7 +555,7 @@ resend_da_instalacao() {
 # registration due to Supabase's revenue would be reopened in silence.
 #
 # The way the APP sees is in charge, in the same precedence as
-# lib/auth/politica-de-cadastro.ts: the `platform_settings` line (the
+# lib/auth/registration-policy.ts: the `platform_settings` line (the
 # `/admin/cadastro` screen); without line, the `SIGNUP_MODE` floor of the CRM's
 # `.env`; unrecognizable value on the floor is worth `aberto`. `so_convite` →
 # true, others → false. Using `aberto` when the line is missing would leave the
@@ -645,13 +645,13 @@ gravar_modelos_do_gotrue() {  # gravar_modelos_do_gotrue <.env of Supabase> <htt
   # it reads from its own configuration (`GOTRUE_MAILER_SUBJECTS_*`), and
   # without it it sends its pattern, in English — « Confirm Your Signup », «
   # Reset Your Password » — over the body in Portuguese. In the cloud,
-  # marca-emails.sh (`mailer_subjects_*`) records; on the single-server, no one recorded.
+  # brand-emails.sh (`mailer_subjects_*`) records; on the single-server, no one recorded.
   #
   # WITHOUT the brand, on purpose: the `APP_NAME` in the app's .env doesn't
   # yet exist when the installer comes by, and it's just the seed — a
   # reseller's brand lives in the database (`platform_branding`). A subject
   # with the product name would leak in his emails. The text is the pattern
-  # title (`lib/email/templates/acesso-gotrue.ts`). Value already present
+  # title (`lib/email/templates/access-gotrue.ts`). Value already present
   # dictates, as in the template: the subject that the operator wrote remains.
   for chave in GOTRUE_MAILER_SUBJECTS_CONFIRMATION GOTRUE_MAILER_SUBJECTS_RECOVERY; do
     [ -z "$(valor_do_env "$env_sb" "$chave")" ] || continue
@@ -668,7 +668,7 @@ gravar_modelos_do_gotrue() {  # gravar_modelos_do_gotrue <.env of Supabase> <htt
 }
 
 # ── The Site URL warning, ONCE, at update.sh without token ────────────────────
-# By topology, in the same order as marca-emails.sh. The cloud text
+# By topology, in the same order as brand-emails.sh. The cloud text
 # (Supabase panel + `export SUPABASE_ACCESS_TOKEN=sbp_...`) came
 # out in EVERY installation — and sent whoever has Supabase on their
 # own VPS to another account, behind a key that doesn't work there.
@@ -2532,7 +2532,7 @@ ler_rodada_do_banco() {
 #
 # This line is the ONLY namespace source for everything it runs — the kit's tests
 # read it instead of repeating the string. The person who checks it is
-# `tests/unit/namespace-das-imagens.test.ts`, who asserts this value and demands that
+# `tests/unit/images-namespace.test.ts`, who asserts this value and demands that
 # `docker-compose.prod.yml`, `.env.hostgator.example` and the `publish-image.yml`
 # matrix say the same. If you are a fork, that's where the list of what to exchange
 # together is — and, since 18/09/2026, YOUR fork's CI does not charge this amount: the
@@ -3141,7 +3141,7 @@ setup_event_log_drain_cron() {
   # Reproduced with a test double of `crontab` that leaves 1 in `-l`: without `|| true`, the
   # line following this block is never reached. Monitored by TWO
   # tests, on purpose:
-  # `tests/shell/cron-sem-crontab-previo.test.sh` measures each isolated
+  # `tests/shell/cron-without-crontab-prior.test.sh` measures each isolated
   # function, and the `cron numa VPS sem crontab nenhum` block from
   # `hostgator-setup-kit/test-validators.sh` (by @rafaelbatistazz) runs BOTH in the
   # same process — as `install.sh` does — and checks that both lines were recorded.

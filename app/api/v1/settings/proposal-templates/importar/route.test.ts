@@ -5,7 +5,7 @@
 // `formData().get() instanceof File` works. jsdom has two File realms,
 // and the route would return 400 "Nenhum arquivo foi enviado".)
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { requestWithSize } from "@/tests/helpers/pedido-com-tamanho";
+import { requestWithSize } from "@/tests/helpers/request-with-size";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const mocks: Record<string, any> = vi.hoisted(() => ({
@@ -19,12 +19,12 @@ const mocks: Record<string, any> = vi.hoisted(() => ({
   llmEdgeConfigFromEnv: vi.fn(() => ({})),
 }));
 
-vi.mock("@/lib/propostas/porta", () => ({ ifProposalsDisabled: vi.fn(async () => null) }));
+vi.mock("@/lib/proposals/entry-point", () => ({ ifProposalsDisabled: vi.fn(async () => null) }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: mocks.requireRole }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: mocks.requireSupportWrite }));
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/i18n/dicionario", () => ({ translate: mocks.traduzir }));
-vi.mock("@/lib/propostas/modelos/importar", () => ({ generateTemplateFromText: mocks.gerarModeloDoTexto }));
+vi.mock("@/lib/proposals/templates/import", () => ({ generateTemplateFromText: mocks.gerarModeloDoTexto }));
 vi.mock("@/lib/ai/rag/extractors/pdf", () => ({
   PdfExtractError: class PdfExtractError extends Error {},
   extractPdfText: mocks.extractPdfText,
@@ -86,7 +86,8 @@ describe("POST /api/v1/settings/proposal-templates/importar", () => {
   it(".docx → 415 with \"Salvar como\"", async () => {
     const res = await POST(await uploadedFile("proposta.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "x") as never);
     expect(res.status).toBe(415);
-    expect(await res.text()).toContain("I can't read Word files directly — in Word use \"Save as\" → PDF and send the PDF.");
+    const body = JSON.parse(await res.text()) as { error: { message: string } };
+    expect(body.error.message).toContain("I can't read Word files directly — in Word use \"Save as\" → PDF and send the PDF.");
     expect(mocks.gerarModeloDoTexto).not.toHaveBeenCalled();
   });
 

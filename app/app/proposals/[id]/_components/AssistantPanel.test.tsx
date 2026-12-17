@@ -24,7 +24,7 @@ describe("AssistantPanel — availability before clicking (N5)", () => {
     await waitFor(() =>
       expect(get).toHaveBeenCalledWith("/api/v1/proposals/prop-1/assistant/disponibilidade"),
     );
-    const campo = screen.getByPlaceholderText(/baixa 10%/i);
+    const campo = screen.getByPlaceholderText(/lower it 10%/i);
     expect(campo).toBeDisabled();
     expect(screen.getByText(/orçamento mensal de IA desta organização foi atingido/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Generate$/i })).toBeDisabled();
@@ -35,7 +35,7 @@ describe("AssistantPanel — availability before clicking (N5)", () => {
     await waitFor(() =>
       expect(get).toHaveBeenCalledWith("/api/v1/proposals/prop-1/assistant/disponibilidade"),
     );
-    expect(screen.getByPlaceholderText(/baixa 10%/i)).toBeEnabled();
+    expect(screen.getByPlaceholderText(/lower it 10%/i)).toBeEnabled();
   });
 });
 
@@ -57,9 +57,9 @@ describe("AssistantPanel — change preview (M4)", () => {
       },
     });
     render(<AssistantPanel propostaId="prop-1" revision={1} onAplicado={vi.fn()} />);
-    await waitFor(() => expect(screen.getByPlaceholderText(/baixa 10%/i)).toBeEnabled());
+    await waitFor(() => expect(screen.getByPlaceholderText(/lower it 10%/i)).toBeEnabled());
 
-    fireEvent.change(screen.getByPlaceholderText(/baixa 10%/i), { target: { value: "preenche o briefing" } });
+    fireEvent.change(screen.getByPlaceholderText(/lower it 10%/i), { target: { value: "preenche o briefing" } });
     fireEvent.click(screen.getByRole("button", { name: /^Generate$/i }));
 
     await waitFor(() => expect(screen.getByText(/project.name/)).toBeInTheDocument());

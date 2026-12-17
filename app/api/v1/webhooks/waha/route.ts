@@ -5,13 +5,13 @@ import type { NextRequest, NextResponse } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/archived";
-import { cameThroughEdge } from "@/lib/http/ip-do-cliente";
-import { loadInstallationBehavior } from "@/lib/instalacao/comportamento-servidor";
+import { cameThroughEdge } from "@/lib/http/customer-ip";
+import { loadInstallationBehavior } from "@/lib/installation/behavior-server";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { checkWahaContract, readWahaRouting } from "@/lib/waha/envelope";
-import { processWahaEvent, REDELIVERY_SECONDS } from "@/lib/waha/desfecho-do-webhook";
-import { forgetWebhookSession, webhookSession } from "@/lib/waha/sessao-do-webhook";
+import { processWahaEvent, REDELIVERY_SECONDS } from "@/lib/waha/webhook-outcome";
+import { forgetWebhookSession, webhookSession } from "@/lib/waha/webhook-session";
 import { authenticateWahaWebhook } from "@/lib/waha/webhook-auth";
 
 export const dynamic = "force-dynamic";
@@ -71,7 +71,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       )
       .eq("waha_session_name", sessionName);
   // 30 s memory per process: connection + decrypted secret. See
-  // lib/waha/sessao-do-webhook.ts — it used to be 2 database calls per event.
+  // lib/waha/webhook-session.ts — it used to be 2 database calls per event.
   const sessionCacheKey = `nome:${sessionName}`;
   const cached = await webhookSession(
     sessionCacheKey,

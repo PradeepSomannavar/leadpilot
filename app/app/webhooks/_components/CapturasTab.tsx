@@ -31,7 +31,7 @@ import {
   type LeadCaptureRow,
 } from "@/hooks/webhooks/useLeadCaptures";
 import { useWebhookSources } from "@/hooks/webhooks/useWebhookSources";
-import { LeadCaptureDetail } from "./CapturaDetail";
+import { LeadCaptureDetail } from "./CaptureDetail";
 import { useT } from "@/hooks/i18n/useT";
 
 const TODAS = "__todas__";

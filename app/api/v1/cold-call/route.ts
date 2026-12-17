@@ -3,7 +3,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
-import { contactName } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/contact-label";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
@@ -14,13 +14,13 @@ import {
   doNotCallReason,
   defaultScript,
   scriptSchema,
-} from "@/lib/cold-call/regras";
-import { ifColdCallDisabled } from "@/lib/cold-call/modulo";
-import { idBatches } from "@/lib/kanban/selecao";
+} from "@/lib/cold-call/rules";
+import { ifColdCallDisabled } from "@/lib/cold-call/module";
+import { idBatches } from "@/lib/kanban/selection";
 import { translate } from "@/lib/i18n/dicionario";
 import { posicaoEntre, pipelineSlug } from "@/lib/pipelines/pipeline-editing";
 import { createClient } from "@/lib/supabase/server";
-import { readPipelines } from "../pipelines/_funis";
+import { readPipelines } from "../pipelines/_pipelines";
 
 export const dynamic = "force-dynamic";
 

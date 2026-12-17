@@ -12,7 +12,7 @@ const h = vi.hoisted(() => ({
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: h.guard }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: h.apoio }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
-vi.mock("@/lib/branding/saida", () => ({ outputBranding: h.marca }));
+vi.mock("@/lib/branding/exit", () => ({ outputBranding: h.marca }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ from: h.from }) }));
 
 import { POST } from "@/app/api/v1/pipelines/importar/route";
@@ -22,7 +22,7 @@ import {
   pipelineBlueprint,
   type ExportableStage,
   type ExportablePipeline,
-} from "@/lib/templates/blueprint-de-funis";
+} from "@/lib/templates/pipelines-blueprint";
 
 const ORG = "c7d40000-0000-4000-8000-000000000041";
 const USER = "c7d40000-0000-4000-8000-000000000042";
@@ -212,10 +212,10 @@ describe("POST /pipelines/importar", () => {
     ]);
     expect(stages.map((stage) => stage.position)).toEqual([1000, 2000, 3000, 4000]);
     expect(stages.map((stage) => stage.slug)).toEqual([
-      "novo",
-      "em-andamento",
-      "ganho",
-      "perdido",
+      "new",
+      "in-progress",
+      "won",
+      "lost",
     ]);
     expect(stages.map((stage) => stage.color)).toEqual(["#22c55e", null, "#16a34a", null]);
     expect(stages.map((stage) => [stage.is_won, stage.is_lost])).toEqual([
@@ -340,7 +340,7 @@ describe("POST /pipelines/importar", () => {
 
     expect(res.status).toBe(422);
     const body = await res.json();
-    expect(body.error.message).toContain(`de 1 a ${BLUEPRINT_ITEM_CAP}`);
+    expect(body.error.message).toContain(`from 1 to ${BLUEPRINT_ITEM_CAP}`);
     expect(db.insertsDeFunil).toHaveLength(0);
   });
 

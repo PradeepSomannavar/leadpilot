@@ -5,7 +5,7 @@ import { useCallback } from "react";
 import { useActiveOrg, usePermission } from "@/hooks/auth/AuthProvider";
 import { useRealtimeChannel } from "@/hooks/realtime/useRealtimeChannel";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
-import { contactLabel, NO_NAME } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel, NO_NAME } from "@/lib/contacts/contact-label";
 import { deliverNotice } from "@/lib/notifications/deliver";
 import { isChannelEnabled } from "@/lib/notifications/prefs";
 import { createClient } from "@/lib/supabase/browser";

@@ -5,7 +5,7 @@
 -- que ela conhecia, enquanto o vocabulário vigente já tinha 18. Sumiram:
 --
 --   * `contact_proposal_expired` — criado pela 0124, a migration IMEDIATAMENTE
---     anterior. Emitido por `lib/contacts/proposta-de-dado.ts` quando um dado
+--     anterior. Emitido por `lib/contacts/data-proposal.ts` quando um dado
 --     que o cliente disse vence sem ninguém conferir.
 --   * `promise_unfulfilled`      — emitido por
 --     `lib/agent-engine/agent/operator-turn.ts` quando o agente promete e não

@@ -4,11 +4,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   PROVIDER_DISABLED_MESSAGE,
   isProviderDisabledForInstallation,
-} from "@/lib/ai/pontos/provedores-oferecidos";
-import { copyName } from "@/lib/followup/nome-da-copia";
+} from "@/lib/ai/points/providers-offered";
+import { copyName } from "@/lib/followup/copies-name";
 
 import { mcpAgentDraftRecords } from "./create-draft";
-import { legacyBodyAsCreateBody } from "./legado-para-versao";
+import { legacyBodyAsCreateBody } from "./legacy-for-version";
 import { agentMcpCreateSchema } from "./validation";
 
 export const DUPLICATE_AGENT_COLUMNS =

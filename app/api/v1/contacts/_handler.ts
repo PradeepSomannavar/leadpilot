@@ -2,32 +2,32 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { revokeContactAccess } from "@/lib/mcp/servidor-externo/do-agente/revogacao";
+import { revokeContactAccess } from "@/lib/mcp/external-server/agent/revocation";
 import { logger } from "@/lib/logger";
-import { observeServiceOrigin } from "@/lib/atendimento/origem";
+import { observeServiceOrigin } from "@/lib/customer-service/source";
 import { ApiError } from "@/lib/api/types";
 import type { Actor, HandlerCtx } from "@/lib/api/handlers/types";
 import { audit } from "@/lib/audit";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { roleAtLeast } from "@/lib/auth/types";
-import { isNotInterestedRejection } from "@/lib/lgpd/sem-interesse";
+import { isNotInterestedRejection } from "@/lib/lgpd/not-interested";
 import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-variants";
-import { findContactByPhone } from "@/lib/channels/contato-por-telefone";
+import { findContactByPhone } from "@/lib/channels/contact-by-phone";
 import {
   CPF_INDEX,
   EMAIL_INDEX,
   findContactByCpfHash,
   findContactByEmail,
   uniqueIndexName,
-} from "@/lib/contacts/conflito-unico";
+} from "@/lib/contacts/unique-conflict";
 import { cpfFieldsToWrite, hashCpf } from "@/lib/contacts/cpf";
 import type { Contact } from "@/lib/types/contacts";
-import { openNewContactConversation, type ContactCreationPort } from "@/lib/contacts/conversa-ao-criar";
+import { openNewContactConversation, type ContactCreationPort } from "@/lib/contacts/conversation-on-create";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
 import { readableList } from "@/lib/leads/activity-vocabulary";
 import { recordActivityFailure } from "@/lib/leads/activity-write-failure";
-import { assignSignupConversationToCreator } from "@/lib/contacts/conversa-do-criador";
+import { assignSignupConversationToCreator } from "@/lib/contacts/creator-conversation";
 import type {
   ContactCreate,
   ContactPatch,
@@ -35,20 +35,20 @@ import type {
   ContactListQueryParams,
 } from "@/lib/schemas";
 import { contactListQuerySchema } from "@/lib/schemas";
-import { singleValueArrayForOr } from "@/lib/inbox/marcador-da-conversa";
+import { singleValueArrayForOr } from "@/lib/inbox/marker-of-the-conversation";
 import {
   isSearchWorthQuerying,
   normalizeSearchTerm,
   termSafeForOr,
   termWithoutAccents,
-} from "@/lib/inbox/termo-de-busca";
+} from "@/lib/inbox/search-term";
 import {
   fieldsThatChanged,
   defsDoPadraoDaOrg,
   patternError,
   patternRejections,
-} from "@/lib/leads/padrao-do-campo";
-import { testWithTimeout } from "@/lib/leads/padrao-do-campo-no-servidor";
+} from "@/lib/leads/field-padrao";
+import { testWithTimeout } from "@/lib/leads/padrao-of-field-in-server";
 
 type SB = SupabaseClient;
 
@@ -174,7 +174,7 @@ export async function listContactsHandler(
     // and to record the merge, but it is no longer a person in the database.
     // The rest of the product already treats it that way: `contacts/duplicates`,
     // the capture webhook (`webhooks/in/[token]`), and both reads in
-    // `lib/channels/contato-por-telefone` filter on `is_merged_into is null`.
+    // `lib/channels/contact-by-phone` filter on `is_merged_into is null`.
     // This list was the ONLY place that did not filter it.
     //
     // Without this line, merges appear not to happen. In the UI on 2026-09-04,
@@ -243,7 +243,7 @@ export async function listContactsHandler(
     query = query.or(orParts.join(","));
   }
   // ⚠️ AND/OR (#1274). AND and OR are TWO strings distinguished by the
-  // operator, following the Inbox rules (`lib/inbox/marcador-da-conversa.ts`), with …
+  // operator, following the Inbox rules (`lib/inbox/marker-of-the-conversation.ts`), with …
   if (q.tag && q.tag.length > 1 && q.modo === "ou") {
     query = query.or(
       q.tag.map((marcador) => `tags.ov.${singleValueArrayForOr(marcador)}`).join(","),
@@ -534,7 +534,7 @@ export interface CreateContactResult {
 export interface CreateContactOptions {
   /**
    * Who is creating the contact, for the rule that creation opens a conversation
-   * (`lib/contacts/conversa-ao-criar.ts`). Defaults to `manual`:
+   * (`lib/contacts/conversation-on-create.ts`). Defaults to `manual`:
    */
   porta?: Extract<ContactCreationPort, "manual" | "prospeccao">;
 }
@@ -615,7 +615,7 @@ export async function createContactHandler(
   // The business function already returns the record with `cpf_available` and no CPF column.
   const contact = linkedLeadId ? (created as Contact) : mapContactResponse(created as ContactRow);
   // One source of truth for the rule that this entry point opens a conversation but CSV import does not:
-  // `lib/contacts/conversa-ao-criar.ts`.
+  // `lib/contacts/conversation-on-create.ts`.
   const conversation = await openNewContactConversation(createAdminClient(), {
     porta: options.porta ?? "manual",
     organizationId: ctx.organization_id,

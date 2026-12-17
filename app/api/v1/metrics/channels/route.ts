@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { buildRows, type RawChannelRow } from "@/lib/metrics/canais";
+import { buildRows, type RawChannelRow } from "@/lib/metrics/channels";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
 

@@ -1,7 +1,7 @@
 import { once } from "node:events";
 import { describe, expect, it } from "vitest";
 
-import { startPackageChild } from "../e2e/helpers/filho-do-pacote-lgpd";
+import { startPackageChild } from "../e2e/helpers/package-lgpd-filho";
 
 describe("manual package runner: own child only, joined before cleanup", () => {
   it("the deadline closes even a stopped child and only returns after closing their streams", async () => {

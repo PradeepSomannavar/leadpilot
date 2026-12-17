@@ -12,7 +12,7 @@
 -- zero em silêncio. Nada muda até alguém configurar.
 --
 -- Etapas `is_won` e `is_lost` valem implicitamente 100 e 0 NA REGRA
--- (`lib/leads/previsao.ts`), não gravado: o CHECK de ganho/perda já é o que
+-- (`lib/leads/forecast.ts`), não gravado: o CHECK de ganho/perda já é o que
 -- garante que as duas não acontecem juntas, e gravar a probabilidade ali seria
 -- um segundo lugar para a mesma verdade divergir.
 alter table public.crm_stages

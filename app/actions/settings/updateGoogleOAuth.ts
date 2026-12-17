@@ -3,12 +3,12 @@
 import { headers } from "next/headers";
 import { z } from "zod";
 
-import { invalidateGoogleCredential } from "@/lib/agenda/google/config";
-import { CLIENT_SECRET_FORMAT } from "@/lib/agenda/google/oauth";
+import { invalidateGoogleCredential } from "@/lib/calendar/google/config";
+import { CLIENT_SECRET_FORMAT } from "@/lib/calendar/google/oauth";
 import { audit } from "@/lib/audit";
-import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
-import { operatorResponse } from "@/lib/erros/para-operador";
-import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
+import { requireAdminWriteOrReject } from "@/lib/auth/adminOuRejectionWrite";
+import { operatorResponse } from "@/lib/errors/for-operator";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
 

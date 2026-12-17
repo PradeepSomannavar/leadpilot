@@ -11,9 +11,9 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle,
   AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from "@/components/ui/alert-dialog";
 import { useT } from "@/hooks/i18n/useT";
-import { useExamplePhone } from "@/hooks/contacts/useTelefoneExemplo";
+import { useExamplePhone } from "@/hooks/contacts/usePhoneExample";
 import { apiClient } from "@/lib/api/client";
-import { aiAccessUpdateSchema, type AiAccessMode } from "@/lib/ai/elegibilidade/pre-go-live";
+import { aiAccessUpdateSchema, type AiAccessMode } from "@/lib/ai/eligibility/pre-go-live";
 
 interface Access { mode: AiAccessMode; test_phone_numbers: string[] }
 

@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { ifAgenciesDisabled } from "@/lib/agencias/modulo";
+import { ifAgenciesDisabled } from "@/lib/agencies/module";
 import { z } from "zod";
 import { type NextRequest } from "next/server";
-import { requireAgency } from "@/lib/agencias/require-agencia";
+import { requireAgency } from "@/lib/agencies/require-agency";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { invalidateUser } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/short-lived-cache";
 export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const requestId = randomUUID();
   const disabled = await ifAgenciesDisabled(requestId);

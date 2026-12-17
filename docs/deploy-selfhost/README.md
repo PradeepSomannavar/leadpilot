@@ -11,7 +11,7 @@
 |---|---|
 | Linux VPS (2 vCPU / 4 GB+) with Docker | any provider |
 | A domain pointing to the VPS (A record) | your DNS |
-| Project **Supabase** (the free plan serves; follow the quota in Settings → Usage — see [cost runbook](../runbooks/custo-e-cota-do-supabase.md)) | supabase.com — is the Postgres+Auth+Storage of CRM |
+| Project **Supabase** (the free plan serves; follow the quota in Settings → Usage — see [cost runbook](../runbooks/cost-and-supabase-quota.md)) | supabase.com — is the Postgres+Auth+Storage of CRM |
 | Key **Anthropic** (or register BYOK later on the screen) | console.anthropic.com |
 | A number of WhatsApp for the agent | any chip/cell phone |
 
@@ -189,7 +189,7 @@ arriving with link to `https://SEU_DOMINIO/auth/confirm`.
 
 ```bash
 export SUPABASE_ACCESS_TOKEN=sbp_...      # supabase.com/dashboard/account/tokens
-bash hostgator-setup-kit/marca-emails.sh
+bash hostgator-setup-kit/brand-emails.sh
 ```
 
 It uploads the subject and body of the two emails **with the brand of your installation**
@@ -279,7 +279,7 @@ script.
 > This section mandated exactly that until 2026-09-10. If you followed the version
 > old, replace the two variables with the URLs above.
 
-`bash hostgator-setup-kit/marca-emails.sh --render-em <dir>` continua existindo
+`bash hostgator-setup-kit/brand-emails.sh --render-em <dir>` continua existindo
 to **inspect** the HTML first, or for those who prefer to serve the templates by
 your own — in your own HTTP path, never as a file path.
 

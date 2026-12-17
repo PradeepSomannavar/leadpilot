@@ -1,7 +1,7 @@
 import type { InterfaceSettings } from "@/lib/navigation/interface";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import type { OptionalModule } from "@/lib/instalacao/modulos";
-import type { OrganizationCapability } from "@/lib/organizacao/capacidades";
+import type { OptionalModule } from "@/lib/installation/modules";
+import type { OrganizationCapability } from "@/lib/organization/capabilities";
 
 
 export type Role = "viewer" | "agent" | "ai_operator" | "manager" | "admin";

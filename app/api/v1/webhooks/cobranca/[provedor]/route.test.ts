@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { args, fakeDb, operation, type FakeDb, type Chain, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
+import { args, fakeDb, operation, type FakeDb, type Chain, type Answer } from "@/tests/helpers/database-billing-false";
 
 const h = vi.hoisted(() => ({
   ligada: true,
@@ -13,9 +13,9 @@ const h = vi.hoisted(() => ({
   erro: vi.fn(),
   banco: undefined as unknown as FakeDb,
 }));
-vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: async () => h.ligada }));
-vi.mock("@/lib/cobranca/configuracao", () => ({ webhookSecret: async () => h.segredo }));
-vi.mock("@/lib/cobranca/provedores", () => ({ adapter: () => ({ verificarWebhook: () => h.sinal }) }));
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: async () => h.ligada }));
+vi.mock("@/lib/billing/settings", () => ({ webhookSecret: async () => h.segredo }));
+vi.mock("@/lib/billing/providers", () => ({ adapter: () => ({ verificarWebhook: () => h.sinal }) }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({
   checkRateLimit: async (bucket: string) => {
     h.baldes.push(bucket);

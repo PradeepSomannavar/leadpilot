@@ -3,7 +3,7 @@ import { startTransition, use, useEffect, useState, type ReactNode } from "react
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LoginForm } from "./LoginForm";
-import { WAIT_CAP_MS } from "./teto-da-espera";
+import { WAIT_CAP_MS } from "./wait-cap";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (value: string) => value }));
 vi.mock("@/app/actions/auth/signInWithPassword", () => ({ signInWithPassword: vi.fn() }));

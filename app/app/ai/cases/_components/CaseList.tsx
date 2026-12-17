@@ -11,7 +11,7 @@ import { EmptyState } from "@/components/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCases, type CaseListItem } from "@/hooks/ai/useCases";
-import type { EmptyCasesNotice } from "@/lib/ai/cases/liberacao-de-casos";
+import type { EmptyCasesNotice } from "@/lib/ai/cases/cases-release";
 import { STATUS_BADGE_VARIANT, STATUS_LABEL, caseTypeLabel } from "@/lib/ai/case-copy";
 import { CaretLeft, Robot } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
@@ -25,7 +25,7 @@ export function CaseList({
   heading?: ReactNode;
   /**
    * Why the queue is empty when NO agent in the organization can open a
-   * case (`lib/ai/cases/liberacao-de-casos`).
+   * case (`lib/ai/cases/cases-release`).
    */
   aviso?: EmptyCasesNotice | null;
 } = {}) {

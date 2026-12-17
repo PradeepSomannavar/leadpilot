@@ -6,10 +6,10 @@ vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/auth/requirePlatformAdmin")>()),
   requirePlatformAdminWrite: h.escrita,
 }));
-vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: async () => h.ligada }));
-vi.mock("@/lib/instalacao/config", () => ({ saveFromScreen: h.gravar }));
-vi.mock("@/lib/cobranca/configuracao", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/cobranca/configuracao")>()),
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: async () => h.ligada }));
+vi.mock("@/lib/installation/config", () => ({ saveFromScreen: h.gravar }));
+vi.mock("@/lib/billing/settings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/billing/settings")>()),
   gracePeriodDays: async () => 7,
 }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));

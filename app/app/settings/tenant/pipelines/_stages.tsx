@@ -29,9 +29,9 @@ import { useStageRates } from "@/hooks/pipelines/useWinRates";
 import { LEAD_STAGES, type LeadStage } from "@/lib/agent-engine/agent/lead-state";
 import { ApiError } from "@/lib/api/types";
 import { STEP_LABEL } from "@/lib/leads/agent-mapping";
-import type { StageRate } from "@/lib/metrics/taxa-da-etapa";
+import type { StageRate } from "@/lib/metrics/stage-rate";
 import { Archive, CaretDown, CaretUp, Plus, Warning } from "@/lib/ui/icons";
-import { AuthorshipBadge } from "@/components/operacao/SeloDeAutoria";
+import { AuthorshipBadge } from "@/components/operations/AuthorshipBadge";
 import { useT } from "@/hooks/i18n/useT";
 
 import { errorMessage } from "./_mapping";
@@ -966,7 +966,7 @@ function ProbabilidadeDaEtapa({
   const [rascunho, setRascunho] = useState(
     etapa.win_probability == null ? "" : String(etapa.win_probability),
   );
-  // Ganho e perda valem 100 e 0 na regra (`lib/leads/previsao.ts`): o número
+  // Ganho e perda valem 100 e 0 na regra (`lib/leads/forecast.ts`): o número
   // gravado ali seria lido por ninguém e entenderia mal quem lê a tela.
   const fixa = etapa.is_won || etapa.is_lost;
   // Escape chama `blur()`, e o blur confirma — com o rascunho DESTA renderização,

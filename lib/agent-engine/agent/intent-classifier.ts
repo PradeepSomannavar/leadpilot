@@ -1,12 +1,12 @@
 
 import type pg from 'pg';
 
-import { extractJsonObjectFromText } from '@/lib/agent-engine/texto/extrair-json-do-texto';
+import { extractJsonObjectFromText } from '@/lib/agent-engine/text/extract-text-json';
 import { classifierContext, type ClassifierContextMessage } from '@/lib/ai/classifier-context';
 
 import type { Logger } from '../obs/logger';
 import { runModelCall, type LlmEdgeConfig } from '../edge/llm/run-model-call';
-import { PROMPT_FACTS_HEADER, formatCrmFacts, type CrmFacts } from '@/lib/leads/fatos-do-crm-no-prompt';
+import { PROMPT_FACTS_HEADER, formatCrmFacts, type CrmFacts } from '@/lib/leads/facts-of-crm-in-prompt';
 import type { LoadedRouter, RouterMember } from './router-config';
 
 export interface IntentVerdict {

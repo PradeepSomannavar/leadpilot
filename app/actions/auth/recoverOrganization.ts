@@ -4,14 +4,14 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
-import { invalidateUser } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/short-lived-cache";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
 import { ensureTenantForUser } from "@/lib/auth/provision";
-import { decideSignupInvitation } from "@/lib/auth/convite-no-signup";
-import { signupMode } from "@/lib/auth/politica-de-cadastro";
+import { decideSignupInvitation } from "@/lib/auth/invitation-in-signup";
+import { signupMode } from "@/lib/auth/registration-policy";
 import { createRegistrationRequest, requestState } from "@/lib/auth/registration-requests";
-import { wasAccessRevoked } from "@/lib/auth/vinculo-revogado";
+import { wasAccessRevoked } from "@/lib/auth/revoked-membership";
 import { organizationNameSchema } from "@/lib/auth/schemas";
 import { audit } from "@/lib/audit";
 import { authRateLimited, AUTH_LIMITS } from "@/lib/auth/rate-limit";

@@ -5,8 +5,8 @@ import { loadCrmExtensions } from "@/lib/extensions/service";
 import { logger } from "@/lib/logger";
 import type { ExtensionGuideView } from "@/lib/extensions/view";
 import { translate } from "@/lib/i18n/dicionario";
-import { enabledModules } from "@/lib/instalacao/modulos";
-import { organizationCapabilities } from "@/lib/organizacao/capacidades";
+import { enabledModules } from "@/lib/installation/modules";
+import { organizationCapabilities } from "@/lib/organization/capabilities";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";

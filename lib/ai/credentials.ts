@@ -2,7 +2,7 @@
 import { byteaToBuffer, decryptKey } from "@/lib/crypto/aes_gcm";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { SUBSCRIPTION_PROVIDER, type ProviderWithKey } from "@/lib/ai/pontos/provedores";
+import { SUBSCRIPTION_PROVIDER, type ProviderWithKey } from "@/lib/ai/points/providers";
 
 export interface LoadedCredential {
   apiKey: string;

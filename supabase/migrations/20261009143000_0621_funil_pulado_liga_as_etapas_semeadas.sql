@@ -7,7 +7,7 @@
 -- e-commerce em TODA organização criada, e nenhuma delas nasce com
 -- `agent_stage_hint`. O passo "funil" do wizard troca esse quadro por um do ramo
 -- do negócio — a 0156 —, mas o mesmo passo tem "Pular por enquanto", e o
--- `pularQuadro` (`app/actions/onboarding/montarQuadro.ts`) só grava
+-- `pularQuadro` (`app/actions/onboarding/buildBoard.ts`) só grava
 -- `funil.skipped` no estado do onboarding: a decisão fica registrada e o funil
 -- fica mudo. Quem pula termina a instalação com `coberturaDoFunil()` em
 -- `mudo: true`, e o alarme só existe na página do agente — que quem pulou o
@@ -17,7 +17,7 @@
 -- ═══ POR QUE O PULO, E NÃO O NASCIMENTO ═══
 --
 -- Semear já ligado (a opção 2 da issue) resolveria o caso trocando o contrato
--- da 0156: `tests/invariants/quadro-do-onboarding.test.ts` mede que o funil
+-- da 0156: `tests/invariants/onboarding-board.test.ts` mede que o funil
 -- nasce em `8|0` e é o PASSO que ensina — a própria pré-condição daquela
 -- entrega. Ligado no nascimento, quem completa o wizard e quem pula começam
 -- iguais e o passo deixa de ser o que muda o estado do mundo. Aqui o gatilho

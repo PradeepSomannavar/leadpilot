@@ -2,15 +2,15 @@
 import { useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { PlatformModeBanner } from "./PlatformModeBanner";
-import { MissingSmtpNotice } from "./AvisoSemSmtp";
+import { MissingSmtpNotice } from "./NoticeWithoutSmtp";
 import { AdminSidebar } from "./AdminSidebar";
-import { AdminSearch } from "./BuscaDoAdmin";
+import { AdminSearch } from "./AdminSearch";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { List } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
-import type { OptionalModule } from "@/lib/instalacao/modulos";
+import type { OptionalModule } from "@/lib/installation/modules";
 
 interface AdminShellProps {
   userEmail: string;

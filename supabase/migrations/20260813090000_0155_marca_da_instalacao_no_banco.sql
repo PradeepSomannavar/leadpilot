@@ -64,14 +64,14 @@
 --
 -- `fallback_reason` guarda FORMA, nunca IDENTIDADE — nenhum hex de marca entra
 -- aí (mesma disciplina de `lib/branding/resolve.ts`). Quem escreve é
--- `lib/branding/instalacao.ts`, no caminho de render, e quem LIMPA é o mesmo
+-- `lib/branding/installation.ts`, no caminho de render, e quem LIMPA é o mesmo
 -- código quando a resolução volta a passar: alarme que não apaga sozinho ensina
 -- a ignorar alarme.
 --
 -- ─── `accent_hex`: CHECK de REGEX, não de conjunto ──────────────────────────
 --
 -- ⚠️ Esta coluna NÃO entra na lista `PARES` de
--- `tests/invariants/vocabulario-banco-x-typescript.test.ts`. Aquele invariante
+-- `tests/invariants/vocabulary-database-x-typescript.test.ts`. Aquele invariante
 -- extrai o vocabulário de um CHECK `= ANY (ARRAY[...])`; sobre um `~ '^#...'`
 -- ele não teria conjunto nenhum para comparar e estouraria. A doutrina "coluna
 -- nova com CHECK → uma linha ali" vale para CHECK de CONJUNTO; está escrito no
@@ -79,7 +79,7 @@
 -- "completa" o schema e quebra o gate.
 --
 -- Regex de 6 dígitos e minúsculo de propósito: é a forma que `normalizarHex`
--- (`lib/branding/rampa.ts`) emite. Aceitar `#FFF` aqui criaria duas grafias da
+-- (`lib/branding/ramp.ts`) emite. Aceitar `#FFF` aqui criaria duas grafias da
 -- mesma cor no banco e a comparação "mudou?" passaria a mentir.
 --
 -- ─── RLS LIGADA COM ZERO POLICIES + REVOKE EXPLÍCITO ────────────────────────

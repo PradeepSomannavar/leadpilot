@@ -20,7 +20,7 @@ const preview = vi.hoisted(() => ({
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (key: string) => key }));
-vi.mock("@/hooks/campanhas/useCampanhas", () => ({
+vi.mock("@/hooks/campaigns/useCampaigns", () => ({
   useCreateCampaign: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useAudiencePreview: () => preview,
 // QR-connected number: the form shows the text field, which is what this test exercises.
@@ -30,13 +30,13 @@ vi.mock("@/hooks/channels/useChannelSessions", () => ({
   useChannelSessions: () => ({ data: [], isLoading: false }),
   channelLabel: (c: { display_name?: string | null }) => c.display_name ?? "Unnamed number",
 }));
-vi.mock("@/hooks/campanhas/useDestinoDaCampanha", () => ({
+vi.mock("@/hooks/campaigns/useCampaignDestination", () => ({
   usePipelines: () => ({ data: [], isLoading: false }),
   useStages: () => ({ data: [], isLoading: false }),
   usePublishedAgents: () => ({ data: [], isLoading: false }),
 }));
 
-const WARNING = /bateu o teto de 20\.000 negócios desta prévia/;
+const WARNING = /The selection hit this preview's 20,000-deal cap/;
 
 describe("new campaign preview: the 20.000 limit warning", () => {
   beforeEach(() => {

@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { fakeDb, type FakeDb, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
+import { fakeDb, type FakeDb, type Answer } from "@/tests/helpers/database-billing-false";
 
 const h = vi.hoisted(() => ({
   autorizado: true,
@@ -27,7 +27,7 @@ vi.mock("@/lib/auth/require-role", () => ({
       : { ok: false, response: new Response("{}", { status: 403 }) },
 }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
-vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: async () => h.ligado }));
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: async () => h.ligado }));
 vi.mock("@/lib/env", () => ({
   env: {
     get NEXT_PUBLIC_APP_URL() {
@@ -43,7 +43,7 @@ vi.mock("@/lib/audit", () => ({
     h.auditorias.push(entrada);
   },
 }));
-vi.mock("@/lib/pagamentos/registrar", () => ({
+vi.mock("@/lib/payments/record", () => ({
   registerReceipt: async (_admin: unknown, entrada: unknown) => {
     h.chamadas.push(entrada);
     return h.resultado;
@@ -202,7 +202,7 @@ describe("POST /api/v1/conversations/[id]/pagamentos", () => {
     expect(await readMessage(await requestPayment({ provedor: "infinitepay", valor_cents: 15000, moeda: "USD" }))).toBe("Invalid request.");
 
     h.resultado = { ok: false, code: "internal_error", message: "Couldn't record the payment.", status: 500 };
-    expect(await readMessage(await requestPayment())).toBe("No fue posible registrar el pago.");
+    expect(await readMessage(await requestPayment())).toBe("Couldn't record the payment.");
   });
 
   it("passes through a 404 when recording rejects a conversation from another organization", async () => {

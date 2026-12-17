@@ -56,4 +56,4 @@ do $$ begin
 exception when duplicate_object then null; end $$;
 
 comment on column public.channel_sessions.provider is
-  'Canal desta sessão. Vocabulário espelhado em lib/channels/types.ts → ChannelProvider (cobrado por tests/invariants/vocabulario-banco-x-typescript.test.ts).';
+  'Canal desta sessão. Vocabulário espelhado em lib/channels/types.ts → ChannelProvider (cobrado por tests/invariants/vocabulary-database-x-typescript.test.ts).';

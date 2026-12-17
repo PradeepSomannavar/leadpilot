@@ -1,8 +1,8 @@
 
 import type pg from 'pg';
 
-import { isoDateInTimeZone } from '@/lib/propostas/data-no-fuso';
-import { isUsableTimeZone } from '@/lib/tempo/fusos';
+import { isoDateInTimeZone } from '@/lib/proposals/date-in-time-zone';
+import { isUsableTimeZone } from '@/lib/time/time-zones';
 
 export interface OrgMemoryEntry {
   id: string;

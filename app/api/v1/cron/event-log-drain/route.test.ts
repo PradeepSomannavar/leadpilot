@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server";
 
 const { drenar } = vi.hoisted(() => ({ drenar: vi.fn() }));
 
-vi.mock("@/lib/event-log/trava-do-dreno", () => ({
+vi.mock("@/lib/event-log/dreno-lock", () => ({
   drainExclusively: (...args: unknown[]) => drenar(...args),
 }));
 vi.mock("@/lib/event-log/register-handlers", () => ({ ensureHandlersRegistered: () => {} }));

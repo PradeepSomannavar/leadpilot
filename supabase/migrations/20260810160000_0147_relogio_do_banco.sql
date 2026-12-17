@@ -60,7 +60,7 @@
 -- O custo é pequeno e aceito porque quem quiser OUTRO instante continua
 -- passando valor explícito, e porque a regra está escrita no `comment on
 -- column` abaixo — quem for escrever o próximo insert lê a coluna, não esta
--- migration. A guarda `tests/invariants/followup-agendamento-do-banco.test.ts`
+-- migration. A guarda `tests/invariants/followup-database-appointment.test.ts`
 -- cobre o outro lado: reprova quem agendar "para agora" com o relógio do
 -- processo, por qualquer dos dois caminhos.
 --

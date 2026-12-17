@@ -14,7 +14,7 @@ const ALLOWED = [
   /^lib\/channels\//,
 
 
-  /^lib\/plataformas-de-anuncio\//,
+  /^lib\/ad-platforms\//,
 
   /^lib\/waha\//,
 

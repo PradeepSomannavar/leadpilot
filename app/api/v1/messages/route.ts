@@ -12,7 +12,7 @@ import { ApiError } from "@/lib/api/types";
 import { fail, ok } from "@/lib/api/wrappers";
 import { roleAtLeast } from "@/lib/auth/types";
 import { translate } from "@/lib/i18n/dicionario";
-import { takeOverConversationAfterSend } from "@/lib/inbox/assumir-conversa-apos-envio";
+import { takeOverConversationAfterSend } from "@/lib/inbox/take-over-conversation-after-send";
 import { WINDOW_SECONDS, WRITE_CAP, MAX_PER_ORGANIZATION } from "@/lib/mcp/rate-limit";
 import { openSharedContactConversation } from "@/lib/messaging/open-shared-contact-conversation";
 import {
@@ -20,7 +20,7 @@ import {
   recordSendByToken,
   holdSendByToken,
   type HeldSend,
-} from "@/lib/messaging/ritmo-do-envio-por-token";
+} from "@/lib/messaging/pace-of-send-by-token";
 import {
   sendMessageByPhoneSchema,
   validateRequest,
@@ -274,7 +274,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     const normalizedInput: SendMessageInput = { ...bodyFields, conversation_id: conversationId };
 
     // Number anti-ban brake (spacing + daily ceiling), token only:
-    // see the header of `lib/messaging/ritmo-do-envio-por-token.ts`.
+    // see the header of `lib/messaging/pace-of-send-by-token.ts`.
     const pacing = authz.via === "token" ? await paceDeps(createAdminClient()) : null;
     const securedSend: HeldSend = pacing
       ? await holdSendByToken(pacing, {

@@ -3,16 +3,16 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
-import { CampaignState } from "@/components/campanhas/EstadoDaCampanha";
+import { CampaignState } from "@/components/campaigns/CampaignState";
 import { EmptyState } from "@/components/empty";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useCampaigns } from "@/hooks/campanhas/useCampanhas";
+import { useCampaigns } from "@/hooks/campaigns/useCampaigns";
 import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import { Megaphone, Plus } from "@/lib/ui/icons";
-import { CAMPAIGN_STATUSES } from "@/lib/campanhas/tipos";
+import { CAMPAIGN_STATUSES } from "@/lib/campaigns/types";
 
 export function CampaignList() {
   const t = useT();

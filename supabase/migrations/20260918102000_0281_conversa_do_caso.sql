@@ -6,7 +6,7 @@
 -- As três alternativas óbvias quebram consumidores VIVOS, e as três foram
 -- medidas antes de a tabela ser escrita:
 --
---   · `conversation_notes` → `lerContinuidadeHumana` (lib/escalacao/
+--   · `conversation_notes` → `lerContinuidadeHumana` (lib/escalation/
 --     continuidade.ts) lê essa tabela e `montarResumo` põe o texto, literal,
 --     no prompt do agente que fala com o CLIENTE. A pergunta do atendente
 --     viraria ordem para a IA — e o cliente leria a consequência.
@@ -89,7 +89,7 @@ create table if not exists public.agent_case_chat_messages (
   -- A IDEMPOTÊNCIA DO POST, no banco e NÃO em `idempotency_keys`: o helper
   -- `comIdempotencia` grava `response_body` (lib/api/idempotency.ts), que seria
   -- uma cópia da resposta sobre a pessoa numa tabela FORA da cascata de LGPD e
-  -- SEM expurgo nenhum (`grep -rn "idempotency_keys" app/api/v1/cron lib/retencao
+  -- SEM expurgo nenhum (`grep -rn "idempotency_keys" app/api/v1/cron lib/retention
   -- lib/lgpd` → vazio). Esta unique resolve o clique duplo E a corrida que o
   -- próprio helper declara não cobrir.
   constraint agent_case_chat_messages_turno_unico
@@ -214,7 +214,7 @@ grant  execute on function public.fn_expurgar_conversa_do_caso_vencida(int,int) 
 -- único acréscimo é o passo de `agent_case_chat_messages`. O Postgres troca o
 -- corpo INTEIRO num `create or replace` — quem derivar da versão errada apaga
 -- o passo de outra entrega sem um único erro. A catraca que vigia isso é
--- `tests/invariants/cascata-lgpd-nao-encolhe.test.ts`.
+-- `tests/invariants/lgpd-cascade-does-not-shrink.test.ts`.
 CREATE OR REPLACE FUNCTION "public"."fn_lgpd_cascade_redact_contact"("p_organization_id" "uuid", "p_contact_id" "uuid", "p_request_id" "uuid") RETURNS "jsonb"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -478,7 +478,7 @@ begin
   -- (`lib/ai/handoff/orchestrator.ts:339`) E com `ref_kind='conversation'`
   -- (`lib/agent-engine/agent/inbound-turn.ts:4100`); `case_stale` nasce SEMPRE
   -- com `ref_kind='agent_case'` (a rota do cron acima, e a política em
-  -- `lib/ai/inbox-destino.ts:38`). Um predicado com só os dois primeiros braços
+  -- `lib/ai/inbox-destination.ts:38`). Um predicado com só os dois primeiros braços
   -- casa ZERO avisos de caso parado — e casar zero linha não é erro: é sucesso
   -- com o texto intacto.
   --

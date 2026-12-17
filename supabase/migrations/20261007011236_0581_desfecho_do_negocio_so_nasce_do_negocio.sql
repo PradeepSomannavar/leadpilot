@@ -10,7 +10,7 @@
 --
 -- Emissores conferidos antes de reservar (`git grep` em app/, lib/, workers/,
 -- scripts/): nenhum chamador do app emite estes quatro tipos por RPC;
--- `lib/leads/encerramento.ts` usa o nome só para a auditoria e deixa o evento
+-- `lib/leads/closing.ts` usa o nome só para a auditoria e deixa o evento
 -- para o gatilho de propósito. `fn_log_event` delega a `emit_event` e herda a
 -- regra.
 --

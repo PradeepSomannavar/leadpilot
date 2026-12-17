@@ -1,5 +1,5 @@
 "use client";
-import { isQueue as matchesQueue } from "@/lib/inbox/comando-da-conversa";
+import { isQueue as matchesQueue } from "@/lib/inbox/command-of-the-conversation";
 import { useEffect, useMemo, useCallback } from "react";
 import { useT } from "@/hooks/i18n/useT";
 import type { InfiniteData, UseInfiniteQueryResult } from "@tanstack/react-query";
@@ -7,17 +7,17 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Check } from "@/lib/ui/icons";
 import { useChannelSessions } from "@/hooks/channels/useChannelSessions";
-import { useConversationsWithMentions } from "@/hooks/inbox/useConversasComMencao";
-import { unmarkMentionedConversation } from "@/lib/notifications/mencao-na-lista";
+import { useConversationsWithMentions } from "@/hooks/inbox/useConversationsWithMencao";
+import { unmarkMentionedConversation } from "@/lib/notifications/mencao-in-list";
 
-import { useAutomationEnabled } from "@/hooks/ai/useAutomaticoAtivo";
-import { useMarkAsExample } from "@/hooks/inbox/useMarcarComoExemplo";
+import { useAutomationEnabled } from "@/hooks/ai/useAutomaticActive";
+import { useMarkAsExample } from "@/hooks/inbox/useMarkAsExample";
 
 import { ConversationListItem } from "./ConversationListItem";
 import { EmptyInbox } from "@/components/empty";
-import { EmptyByFilter } from "./EmptyPorFiltro";
-import { activeAuxiliaryFilters } from "@/lib/inbox/filtros-ativos";
-import { listFailureText } from "@/lib/inbox/falha-da-lista";
+import { EmptyByFilter } from "./EmptyByFilter";
+import { activeAuxiliaryFilters } from "@/lib/inbox/active-filters";
+import { listFailureText } from "@/lib/inbox/list-failure";
 import type {
   ConversationsFilters,
   ConversationWithContact,

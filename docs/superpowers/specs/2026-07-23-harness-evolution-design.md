@@ -92,7 +92,7 @@ Load on demand beyond prompt: `search_knowledge` (RAG), `read_skill_reference` (
 
 ## Phase 4 — Evolution Panel
 
-> **COMPLETED on 2026-07-27** (plan `docs/superpowers/plans/2026-07-27-harness-fase4-painel-evolucao.md`, 7 tasks). Delivered: `knowledge_searches` (migration 0086) + telemetry on `searchKnowledge`, the pipeline bridge no longer a stub, the pure aggregator `lib/ai/evolution/aggregate.ts`, the route `GET /api/v1/ai/evolution` and the screen `app/app/ai/evolution`.
+> **COMPLETED on 2026-07-27** (plan `docs/superpowers/plans/2026-07-27-harness-phase4-dashboard-evolution.md`, 7 tasks). Delivered: `knowledge_searches` (migration 0086) + telemetry on `searchKnowledge`, the pipeline bridge no longer a stub, the pure aggregator `lib/ai/evolution/aggregate.ts`, the route `GET /api/v1/ai/evolution` and the screen `app/app/ai/evolution`.
 >
 > **Three items in this section were OFF, by registered decision** (not due to forgetfulness):
 > - **judge verdicts over time** — the verdict is on evaluation dataset, not on actual tenant conversation; next to "business won" it would be read as business results;

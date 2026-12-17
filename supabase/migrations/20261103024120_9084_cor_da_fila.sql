@@ -17,7 +17,7 @@
 -- restauração e script — e uma cor malformada não quebra a tela, ela pinta
 -- errado em silêncio. O CHECK é a segunda porta e a única que vale fora da rota;
 -- as duas réguas são comparadas grafia por grafia em
--- `tests/invariants/setores-cor-da-fila.test.ts`.
+-- `tests/invariants/sectors-queue-color.test.ts`.
 --
 -- `null` é estado legítimo e é o DEFAULT de fato: fila sem cor continua com o
 -- visual de antes desta fatia, byte a byte. Não há `default` no banco de

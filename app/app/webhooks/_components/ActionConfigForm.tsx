@@ -5,8 +5,8 @@ import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { Input } from "@/components/ui/input";
-import { PreviewWithValues } from "@/components/variaveis/PreviaComValores";
-import { VariablePicker, type VariableShortcut } from "@/components/variaveis/SeletorDeVariavel";
+import { PreviewWithValues } from "@/components/variables/PreviewWithValues";
+import { VariablePicker, type VariableShortcut } from "@/components/variables/VariablePicker";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -30,10 +30,10 @@ import {
   DEFAULT_CHOICE,
   readSendChoice,
   type SendChoice,
-} from "@/lib/agenda/escolha-no-envio";
-import { ExistingAppointmentChoice } from "@/components/agenda/EscolhaQuandoHaCompromisso";
-import { dealDateFields, pipelineFields } from "@/lib/leads/campos-do-funil";
-import { pipelineReasons, lossReasonOptions } from "@/lib/leads/motivos-de-perda-do-funil";
+} from "@/lib/calendar/choice-in-send";
+import { ExistingAppointmentChoice } from "@/components/calendar/AppointmentConflictChoice";
+import { dealDateFields, pipelineFields } from "@/lib/leads/pipeline-fields";
+import { pipelineReasons, lossReasonOptions } from "@/lib/leads/pipeline-loss-reasons";
 import { lossReasonLabel } from "@/lib/schemas/leads";
 import { apiClient } from "@/lib/api/client";
 import { useAuth } from "@/hooks/auth/AuthProvider";
@@ -41,14 +41,14 @@ import {
   followupFlowsListQueryKey,
   type FollowupFlowPointerRow,
 } from "@/hooks/followup/useFollowupFlows";
-import type { TaskPlan } from "@/lib/tarefas/plano";
+import type { TaskPlan } from "@/lib/tasks/plan";
 import { CaretDown, CaretUp, Pause, Play, X } from "@/lib/ui/icons";
-import { memberLabel } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/attendant-label";
 import {
   GOOGLE_ADS_LABEL_FIELDS,
   GOOGLE_ADS_LABEL_FIELD_NAMES,
   type GoogleAdsLabelField,
-} from "@/lib/automation/etiquetas-google-ads";
+} from "@/lib/automation/tags-google-ads";
 
 /**
  * #2041 — uma pessoa fixa (a forma de sempre, sem `modo`) ou um rodízio, em que
@@ -1341,7 +1341,7 @@ function CallWebhookForm({
             origem apareceria para o cliente do revendedor — mesmo precedente
             do UpdatePanel, que aponta o CHANGELOG pelo nome do arquivo. */}
         <p className="text-xs text-muted-foreground">
-          {t("How the other system checks the signature and recognizes resends: integration guide at docs/integracao/webhooks-de-saida.md, in the project's documentation.")}
+          {t("How the other system checks the signature and recognizes resends: integration guide at docs/integration/exit-webhooks.md, in the project's documentation.")}
         </p>
       </div>
       {/* Opt-in do responsável (#1612) — DESLIGADO é o padrão, e a frase diz o

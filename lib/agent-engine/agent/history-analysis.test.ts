@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("../edge/llm/run-model-call", () => ({ runModelCall: mocks.runModelCall }));
-vi.mock("./abertura/checkpoint", () => ({ insertCheckpoint: mocks.insertCheckpoint }));
+vi.mock("./opening/checkpoint", () => ({ insertCheckpoint: mocks.insertCheckpoint }));
 vi.mock("./lead-state", () => ({ applyLeadStateUpdate: mocks.applyLeadStateUpdate }));
 vi.mock("@/lib/leads/score-writer", () => ({ recalculateLeadScore: mocks.recalculaScoreDoLead }));
 

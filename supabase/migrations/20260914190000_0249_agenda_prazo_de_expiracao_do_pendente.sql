@@ -26,7 +26,7 @@
 -- do teste — o apêndice do `baseline.sql` repete o mesmo corpo, e o `update.sh`
 -- de quem já rodava REMOVERIA a proteção que ele tinha. A verificação
 -- migration↔baseline não pega: o espelho fica fiel, carregando o defeito.
--- Vigiado por `tests/unit/mfa-nao-some-em-funcao-recriada.test.ts`.
+-- Vigiado por `tests/unit/mfa-not-some-in-function-recreated.test.ts`.
 
 create or replace function public.fn_agenda_settings(p_org uuid, p_config jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$

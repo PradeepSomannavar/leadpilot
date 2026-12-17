@@ -13,11 +13,11 @@ import { requireRole } from "@/lib/auth/require-role";
 import { env } from "@/lib/env";
 import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { logger } from "@/lib/logger";
-import { noticeUrl } from "@/lib/pagamentos/assinatura";
-import { registerReceipt } from "@/lib/pagamentos/registrar";
-import { RECEIPT_PROVIDERS, MAX_VALUE_CENTS } from "@/lib/pagamentos/vocabulario";
+import { noticeUrl } from "@/lib/payments/subscription";
+import { registerReceipt } from "@/lib/payments/record";
+import { RECEIPT_PROVIDERS, MAX_VALUE_CENTS } from "@/lib/payments/vocabulary";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 

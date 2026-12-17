@@ -7,7 +7,7 @@ import { ApiError } from "@/lib/api/types";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { dismissContactPair } from "@/lib/contacts/dispensar-par";
+import { dismissContactPair } from "@/lib/contacts/dismiss-pair";
 import { contactsDismissDuplicateSchema, validateRequest } from "@/lib/schemas";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 

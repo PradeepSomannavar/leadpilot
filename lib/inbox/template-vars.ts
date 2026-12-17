@@ -1,7 +1,7 @@
-import { contactName } from "@/lib/contacts/rotulo-do-contato";
-import type { TemplateMedia } from "@/lib/templates/midias";
-import { CONTACT_NAME_VARIABLES } from "@/lib/variaveis/catalogo";
-import { resolveVariables, type SendInstant } from "@/lib/variaveis/resolvedor";
+import { contactName } from "@/lib/contacts/contact-label";
+import type { TemplateMedia } from "@/lib/templates/media";
+import { CONTACT_NAME_VARIABLES } from "@/lib/variables/catalog";
+import { resolveVariables, type SendInstant } from "@/lib/variables/resolver";
 
 
 export interface TemplateContact {

@@ -2,7 +2,7 @@
 import type { InterfaceSettings } from "@/lib/navigation/interface";
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
-import type { InvitationStatus } from "@/lib/team/convite-status";
+import type { InvitationStatus } from "@/lib/team/invitation-status";
 
 export interface TeamInvite {
   id: string;

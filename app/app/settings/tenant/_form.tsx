@@ -16,12 +16,12 @@ import {
 } from "@/components/ui/select";
 import { updateTenant } from "@/app/actions/settings/updateTenant";
 import { useT } from "@/hooks/i18n/useT";
-import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
-import { VISIBLE_LANGUAGES } from "@/lib/i18n/registro";
+import { goToMfaChallenge } from "@/lib/auth/go-to-mfa-challenge";
+import { VISIBLE_LANGUAGES } from "@/lib/i18n/record";
 import { SUPPORTED_CURRENCIES, currencySymbol, type SupportedCurrency } from "@/lib/money";
-import { offeredCountries, countryProfile } from "@/lib/legal/perfil-do-pais";
+import { offeredCountries, countryProfile } from "@/lib/legal/country-profile";
 import { tenantSchema, type Locale, type TenantInput } from "@/lib/schemas/settings";
-import { OFFERED_TIME_ZONES } from "@/lib/tempo/fusos";
+import { OFFERED_TIME_ZONES } from "@/lib/time/time-zones";
 
 interface Props {
   initial: TenantInput;
@@ -35,7 +35,7 @@ interface Props {
   onSaved?: () => void;
 }
 
-// A mesma lista de toda tela de fuso — ver `lib/tempo/fusos.ts`.
+// A mesma lista de toda tela de fuso — ver `lib/time/time-zones.ts`.
 const TIMEZONES = OFFERED_TIME_ZONES.map((f) => f.codigo);
 
 export function TenantForm({ initial, onSave, onSaved }: Props) {

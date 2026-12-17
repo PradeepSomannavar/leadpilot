@@ -20,8 +20,8 @@
 -- turno — ninguém a vê e ninguém responde.
 --
 -- A régua NÃO é nova: é a MESMA que o dreno já aplica antes de gastar
--- (`lib/ai/agents/quem-atende-a-sessao.ts`, `haQuemAtendaASessao`) mais o
--- portão de pré-go-live (`lib/ai/elegibilidade/pre-go-live.ts`,
+-- (`lib/ai/agents/who-serves-to-session.ts`, `haQuemAtendaASessao`) mais o
+-- portão de pré-go-live (`lib/ai/eligibility/pre-go-live.ts`,
 -- `numeroPodeTestar`). O que muda é quem pode perguntá-la: até aqui só o
 -- TypeScript do worker, porque a resposta exigia ler `ai_agents`,
 -- `ai_agent_versions` e `ai_routers` — tabelas fora do alcance de um campo
@@ -32,7 +32,7 @@
 -- versão segue publicada, mas o turno sai na pausa antes de rodar
 -- (`inbound-turn.ts`). Agente pausado não responde, e prometer que responde é a
 -- mentira que esta migration fecha. É a mesma régua de `agenteAtende`
--- (`lib/ai/agents/no-ar.ts`), que `orgTemAutomatico` usa.
+-- (`lib/ai/agents/in-air.ts`), que `orgTemAutomatico` usa.
 --
 -- Custo: o wrapper passou a rodar 3 EXISTS + 1 leitura de metadata por linha
 -- `automatico`. Só as linhas que SERIAM `automatico` pagam (o `case` é o
@@ -61,7 +61,7 @@ declare
   v_telefone    text;
 begin
   -- (a) HÁ QUEM ATENDA ESTE NÚMERO? Espelho de `haQuemAtendaASessao`
-  -- (lib/ai/agents/quem-atende-a-sessao.ts): agente publicado na sessão, ou
+  -- (lib/ai/agents/who-serves-to-session.ts): agente publicado na sessão, ou
   -- roteador ativo nela cujo fallback/membro pode EXECUTAR (versão publicada,
   -- não arquivado, não pausado). Medir a existência da linha em
   -- `ai_router_members` deixaria o portão aberto para roteador de membros todos
@@ -114,7 +114,7 @@ begin
   end if;
 
   -- (b) O CANAL ESTÁ EM PRÉ-GO-LIVE? Espelho de `numeroPodeTestar`
-  -- (lib/ai/elegibilidade/pre-go-live.ts): a lista do canal é a ÚNICA
+  -- (lib/ai/eligibility/pre-go-live.ts): a lista do canal é a ÚNICA
   -- autorização positiva, e o nono dígito é comparado nas duas direções por
   -- `fn_telefone_variantes` — a mesma função que o resto do banco usa.
   select s.metadata
@@ -180,7 +180,7 @@ comment on function public.fn_automatico_da_conversa(uuid, uuid, uuid)
 -- `authenticated` EXPLÍCITO: o `ALTER DEFAULT PRIVILEGES` do projeto concede
 -- EXECUTE a `authenticated` em toda função nova de `public`, e o revoke de
 -- `public` não desfaz esse grant — medido por `has_function_privilege` na
--- varredura de definer (tests/invariants/definer-membership-varredura.test.ts).
+-- varredura de definer (tests/invariants/definer-membership-sweep.test.ts).
 revoke execute on function public.fn_automatico_da_conversa(uuid, uuid, uuid) from public, anon, authenticated;
 -- A régua é INTERNA: só os wrappers `comando_da_conversa` e
 -- `automatico_da_conversa` (ambos definer) a chamam. Expor ao `authenticated`
@@ -269,7 +269,7 @@ as $campo$
 $campo$;
 
 comment on function public.automatico_da_conversa(public.conversations)
-  is 'Campo calculado exposto pelo PostgREST: há agente que vai responder ESTA conversa? Alimenta o espelho TypeScript (comandoDaConversa, lib/inbox/comando-da-conversa.ts) para a tela não recalcular a mesma pergunta com outra régua. Issue #4012.';
+  is 'Campo calculado exposto pelo PostgREST: há agente que vai responder ESTA conversa? Alimenta o espelho TypeScript (comandoDaConversa, lib/inbox/command-of-the-conversation.ts) para a tela não recalcular a mesma pergunta com outra régua. Issue #4012.';
 
 revoke execute on function public.automatico_da_conversa(public.conversations) from public, anon;
 grant  execute on function public.automatico_da_conversa(public.conversations) to authenticated, service_role;

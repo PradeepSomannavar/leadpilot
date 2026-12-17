@@ -1,10 +1,10 @@
-import { originFromAutomationEvent } from "@/lib/atendimento/origem-automacao";
+import { originFromAutomationEvent } from "@/lib/customer-service/automation-source";
 
 import { registerAction } from "@/lib/automation/actions";
-import { markerInheritedFromEvent } from "@/lib/automation/parada-no-assistido";
-import { errorMessage } from "@/lib/automation/actions/erro-legivel";
+import { markerInheritedFromEvent } from "@/lib/automation/assisted-stop";
+import { errorMessage } from "@/lib/automation/actions/error-readable";
 import { ApiError } from "@/lib/api/types";
-import { contactName } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/contact-label";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { createLeadHandler, moveLeadHandler } from "@/app/api/v1/leads/_handler";
@@ -12,14 +12,14 @@ import {
   chooseDestinationStage,
   type PipelineStage,
   type CloneSource,
-} from "@/lib/leads/clonar-para-funil";
-import { createPipelineClone } from "@/lib/leads/clone-com-anexos";
+} from "@/lib/leads/clonar-for-pipeline";
+import { createPipelineClone } from "@/lib/leads/clone-with-attachments";
 
 
-import { SOURCE_COLUMNS, transferToPipeline } from "@/lib/leads/transfere-para-o-funil";
+import { SOURCE_COLUMNS, transferToPipeline } from "@/lib/leads/transfers-for-the-pipeline";
 
 
-import { contactOpenDeal } from "@/lib/leads/negocio-aberto-do-contato";
+import { contactOpenDeal } from "@/lib/leads/open-contact-deal";
 
 
 const REASON_OF_AUTOMATION = "Moved to another pipeline by the automation";

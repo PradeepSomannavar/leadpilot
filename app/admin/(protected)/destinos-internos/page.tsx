@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { loadAuthUser } from "@/lib/auth/server";
-import { internalDestinationsState } from "@/lib/automation/destinos-internos-autorizados";
+import { internalDestinationsState } from "@/lib/automation/internal-destinations-authorized";
 import { translate } from "@/lib/i18n/dicionario";
 
 import { InternalDestinationsForm } from "./_form";

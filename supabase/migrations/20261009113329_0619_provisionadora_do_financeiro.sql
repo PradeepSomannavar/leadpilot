@@ -19,7 +19,7 @@
 --     `%I`, dentro da transação do recibo;
 --   * `supabase/baseline.sql:33182` — `fn_reaplicar_modulos_instalados` a
 --     chama a cada atualização e suspende o módulo se ela falhar (D6);
---   * `tests/invariants/molde-de-provisionadora.ts` — o molde, que cobra a
+--   * `tests/invariants/provisionadora-template.ts` — o molde, que cobra a
 --     forma e o EFEITO.
 -- Só a PEÇA não existia. Esta migration é a peça.
 --
@@ -286,7 +286,7 @@ comment on table public.loyalty_ledger is
 
 -- A FK que o caixa perdeu (`financial_entries.sale_id → sales.id`, `on delete set
 -- null`) SAIU do corpo desta função: `financial_entries` é tabela do NÚCLEO, e o
--- molde da onda 10 (`tests/invariants/provisionadora-de-modulo.test.ts`) não deixa
+-- molde da onda 10 (`tests/invariants/module-provisionadora.test.ts`) não deixa
 -- o corpo de uma provisionadora alterar tabela do núcleo — a regra é o inverso,
 -- "FK do módulo para o núcleo", e vale para a FK nascer na tabela do módulo
 -- (`sale_items.sale_id → sales.id` está aqui embaixo).
@@ -466,7 +466,7 @@ comment on function public.fn_financeiro_provisionar() is
 -- está instalado — e `language sql`/`%rowtype` são validados na CRIAÇÃO e recusam com
 -- `relation does not exist` (medido em Postgres 15). Estes `create or replace` as passam
 -- a `plpgsql` com `record` e guarda `to_regclass`, e o apêndice do baseline é ESPELHO
--- delas (a régua de `tests/unit/apendice-do-baseline-nao-diverge-da-cadeia.test.ts`).
+-- delas (a régua de `tests/unit/apendice-of-baseline-not-diverge-of-chain.test.ts`).
 
 create or replace function public.fn_proximo_numero_de_comanda(p_org uuid)
 returns bigint language plpgsql stable set search_path = public as $fn$
@@ -1099,7 +1099,7 @@ begin
   -- `colunas_rotulo`, que grava o rótulo também sobre nulo e inventaria um
   -- motivo numa comanda nunca cancelada); `updated_at` recebe now(). Valor,
   -- status, datas e o vínculo com o contato ficam. Medido em
-  -- `tests/invariants/comanda-anonimizada-pela-secao.test.ts`.
+  -- `tests/invariants/service-order-anonymized-through-section.test.ts`.
   -- `do update`, e não `do nothing`: a declaração é desta função, e reaplicar o
   -- kit sobre um banco com a linha antiga a faz convergir.
   insert into public.modulo_secoes_lgpd
@@ -1132,7 +1132,7 @@ comment on function public.fn_financeiro_declarar_secoes_lgpd() is
 -- `financial_entries.sale_id → sales.id` com `on delete set null` (a 0351 a tinha;
 -- a main a traz como `financial_entries_sale_id_fkey`). Ela saiu do corpo da
 -- provisionadora porque o molde da onda 10 não deixa corpo de módulo alterar
--- tabela do núcleo — `tests/invariants/provisionadora-de-modulo.test.ts` acusava
+-- tabela do núcleo — `tests/invariants/module-provisionadora.test.ts` acusava
 -- `corpo não escreve fora do módulo: financial_entries`. Continua nascendo no
 -- provisionamento: a provisionadora CHAMA esta rotina.
 --
@@ -1198,7 +1198,7 @@ $topo$;
 -- A guarda é `to_regclass('public.sales')`, e não "módulo instalado": em banco NOVO
 -- a comanda não existe, a linha não nasce, e os testes que medem
 -- `modulos_instalados` VAZIA no banco novo continuam medindo o que dizem medir
--- (`tests/invariants/modulo-instalado.test.ts`). O `on conflict` deixa re-rodar a
+-- (`tests/invariants/installed-module.test.ts`). O `on conflict` deixa re-rodar a
 -- migration sem duplicar e sem religar um módulo que o dono suspendeu depois.
 insert into public.modulos_instalados (modulo, estado, instalado_por, reaplicado_em)
   select 'financeiro', 'ativo', null, now()

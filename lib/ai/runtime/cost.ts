@@ -1,8 +1,8 @@
 /** Cost computation for ai_agent_runs (S-13.08). */
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
-import { tierMultiplier } from "@/lib/ai/custo-escalonado";
-import { normalizeModelId } from "@/lib/ai/modelo-id";
+import { tierMultiplier } from "@/lib/ai/cost-escalonado";
+import { normalizeModelId } from "@/lib/ai/model-id";
 
 
 

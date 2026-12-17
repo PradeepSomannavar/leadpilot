@@ -1,11 +1,11 @@
-import { serviceForAutomation } from "@/lib/atendimento/origem-automacao";
+import { serviceForAutomation } from "@/lib/customer-service/automation-source";
 
 import { registerAction } from "@/lib/automation/actions";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
-import { startCustomerServiceFlow } from "@/lib/followup/atendimento";
+import { startCustomerServiceFlow } from "@/lib/followup/customer-service";
 import { enrollFollowupFlow } from "@/lib/followup/enroll";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 
 const TYPE = "start_message_flow";
 

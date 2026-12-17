@@ -2,8 +2,8 @@
 import { z } from 'zod';
 import type pg from 'pg';
 
-import { readableDuration, agendaRetorno } from '@/lib/followup/retorno';
-import { criaRetornoDbPg } from '@/lib/followup/retorno-pg';
+import { readableDuration, agendaRetorno } from '@/lib/followup/return';
+import { criaRetornoDbPg } from '@/lib/followup/postgres-return';
 import { emitAgentActivityForContact } from '@/lib/leads/agent-activity';
 
 import { findForbiddenKey, zodIssuesSummary } from './lead-state';

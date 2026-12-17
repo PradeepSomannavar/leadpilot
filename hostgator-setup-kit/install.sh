@@ -16,7 +16,7 @@ set -euo pipefail
 KIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 
 REPO_URL="${REPO_URL:-https://github.com/melgarafael/DeskcommCRM.git}"
-# One constant, two uses (the happy ending and the stuck ending) — and comecar.sh
+# One constant, two uses (the happy ending and the stuck ending) — and start.sh
 # has the twin. Link repeated by hand becomes divergent link in the first exchange.
 COMUNIDADE_URL="https://lp-comunidade.automatiklabs.com.br"
 REPO_DIR="${REPO_DIR:-deskcommcrm}"
@@ -42,7 +42,7 @@ dc() {
   local -a ca=()
   if ca_do_supabase_ok && [ -f docker-compose.supabase-ca.yml ]; then ca=(-f docker-compose.supabase-ca.yml); fi
   # Supabase network self-hosted on the same host (twin of _common.sh).
-  if rede_do_supabase_ok && [ -f docker-compose.supabase-rede.yml ]; then ca+=(-f docker-compose.supabase-rede.yml); fi
+  if rede_do_supabase_ok && [ -f docker-compose.supabase-network.yml ]; then ca+=(-f docker-compose.supabase-network.yml); fi
   if [ "${SINGLE_SERVER:-0}" = "1" ]; then
     # #2099: the hosting proxy overlay also applies to the single-server.
     case "${REVERSE_PROXY:-caddy}" in
@@ -66,8 +66,8 @@ dc_files() {
   if ca_do_supabase_ok && [ -f docker-compose.supabase-ca.yml ]; then
     sufixo=" -f docker-compose.supabase-ca.yml"
   fi
-  if rede_do_supabase_ok && [ -f docker-compose.supabase-rede.yml ]; then
-    sufixo="${sufixo} -f docker-compose.supabase-rede.yml"
+  if rede_do_supabase_ok && [ -f docker-compose.supabase-network.yml ]; then
+    sufixo="${sufixo} -f docker-compose.supabase-network.yml"
   fi
   if [ "${SINGLE_SERVER:-0}" = "1" ]; then
     case "${REVERSE_PROXY:-caddy}" in
@@ -285,9 +285,9 @@ v_email() {
 }
 
 # The brand color. It ONLY accepts `#` + 6 hex digits, and this narrowness is measured, I
-# don't like it: `marca-emails.sh:125` recognizes exactly this shape and falls silent into the
+# don't like it: `brand-emails.sh:125` recognizes exactly this shape and falls silent into the
 # green of the product in any other (`case "$ACCENT" in \#[0-9a-fA-F]x6`),
-# while `ehHexValido` of `lib/branding/rampa.ts:49` accepts four more shapes
+# while `ehHexValido` of `lib/branding/ramp.ts:49` accepts four more shapes
 # (`#abc`, `abc`, `aabbcc` in addition to `#aabbcc`) and paints the screen with
 # them. A loose validator would produce the worst possible outcome: the dealer's
 # color on the SCREEN and the product's green in the FIRST email his customer receives
@@ -1843,7 +1843,7 @@ esac
   printf '# imagem pública para trocar o texto por logo na sidebar. Ver lib/branding.ts.\n'
   printf '# APP_ACCENT_HEX é a SEMENTE da cor: o banco (platform_branding) manda depois\n'
   printf '# da primeira leitura. Nos e-mails de acesso depende da topologia: na NUVEM do\n'
-  printf '# Supabase quem empurra é o marca-emails.sh, lendo daqui, e o banco não alcança;\n'
+  printf '# Supabase quem empurra é o brand-emails.sh, lendo daqui, e o banco não alcança;\n'
   printf '# num Supabase PRÓPRIO o GoTrue busca /email-templates/ do app, que resolve a\n'
   printf '# marca pelo banco — e aí trocar em Configurações > Marca chega ao e-mail.\n'
   # Normalizes the choice of language BEFORE recording: the field accepts "1"/"2"
@@ -2130,7 +2130,7 @@ fi
 #
 # `|| true` as a seat belt: the script already promises to never leave anything other than
 # 0, and even so the installation cannot die because of the
-# email. What `marca-emails.sh` was unable to do alone,
+# email. What `brand-emails.sh` was unable to do alone,
 # repeated on the FINAL SCREEN with the domain already filled in.
 #
 # His warning has been around forever, and comes out ~200 lines before the end
@@ -2300,7 +2300,7 @@ PEND
 PENDENCIA_EMAIL="$(mktemp)"
 PENDENCIA_ARQUIVO="$PENDENCIA_EMAIL" \
   SUPABASE_ACCESS_TOKEN="${SUPABASE_ACCESS_TOKEN:-}" \
-  bash "$KIT_DIR/marca-emails.sh" --projeto "$PROJECT_DIR" || true
+  bash "$KIT_DIR/brand-emails.sh" --projeto "$PROJECT_DIR" || true
 
 # ── 8. Bootstrap from the 1st owner (creates in Auth + promotes via psql) ───────────────
 step "$(t "Criando o primeiro admin ({1})" "$OWNER_EMAIL")"
@@ -2404,7 +2404,7 @@ begin
     --   -> true
     --
     -- Como o INSERT abaixo não informava a coluna, TODA instalação nascia
-    -- exigindo TOTP do dono. lib/auth/politica-mfa.ts passou a LER essa coluna
+    -- exigindo TOTP do dono. lib/auth/mfa-policy.ts passou a LER essa coluna
     -- (antes o gate olhava só is_platform_admin), e o cabeçalho dele registra
     -- que o cadastro virou opcional exatamente para acabar com o bloqueador de
     -- tela cheia logo depois do onboarding — "segurança que expulsa o usuário na
@@ -2606,7 +2606,7 @@ fi
 # from show_recovery, which exists for those who stopped in the MIDDLE. Nothing is left
 # half done here: the config is saved and the stack is standing; the app needs to respond.
 if [ "${APP_SAUDAVEL:-0}" != 1 ]; then
-  # `tls_recusado` (lib/net/alcance.ts) = the app did not trust the certificate
+  # `tls_recusado` (lib/net/scope.ts) = the app did not trust the certificate
   # from its OWN domain. On a newly appointed domain it is the padlock that has
   # not yet come off (measured behind Coolify at 14/10/2026: the 1st request to
   # Let's Encrypt failed and the certificate came out ~3 min later). Telling people

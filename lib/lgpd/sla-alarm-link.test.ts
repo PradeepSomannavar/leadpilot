@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const sent = vi.hoisted(() => ({ html: "", text: "" }));
 vi.mock("@sentry/nextjs", () => ({ captureMessage: vi.fn() }));
-vi.mock("@/lib/email/roteador", () => ({
+vi.mock("@/lib/email/router", () => ({
   sendEmail: vi.fn(async (e: { html: string; text: string }) => {
     sent.html = e.html;
     sent.text = e.text;
@@ -11,7 +11,7 @@ vi.mock("@/lib/email/roteador", () => ({
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_APP_URL: "https://crm.test" } }));
-vi.mock("@/lib/instalacao/config", () => ({ installationValue: async () => ({ valor: "" }) }));
+vi.mock("@/lib/installation/config", () => ({ installationValue: async () => ({ valor: "" }) }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({ rpc: async () => ({ error: null }) }),
 }));

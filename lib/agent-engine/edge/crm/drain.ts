@@ -6,28 +6,28 @@ import { loadConversationAgentConfig, type PublishedAgentConfig } from '../../ag
 import { insertInboxItem } from '../../db/repository';
 import type { Logger } from '../../obs/logger';
 import { enqueueJob } from '../../queue/queue';
-import { isReplyWindowOpen, releaseWindowDeferredJob } from '../../pacing/adiados-da-janela';
+import { isReplyWindowOpen, releaseWindowDeferredJob } from '../../pacing/window-adiados';
 import { decideBurst, effectiveDebounce } from './debounce';
 import {
   effectiveInterval,
   runAfterWithInterval,
   lastAiReply,
-} from './intervalo-entre-respostas';
-import { deadEventNotice, AI_DID_NOT_RESPOND } from '@/lib/event-log/aviso-de-evento-morto';
-import { wakeEventLogLoop } from '@/lib/event-log/sinal-de-trabalho';
+} from './interval-between-replies';
+import { deadEventNotice, AI_DID_NOT_RESPOND } from '@/lib/event-log/dead-letter-event-notice';
+import { wakeEventLogLoop } from '@/lib/event-log/work-signal';
 import { channelDisabled } from '@/lib/channels/desativado';
 import { DERIVATION_WAIT_CAP_MS } from '@/lib/messaging/media/derivable';
 import {
   hasDescriptionReader,
   REOPEN_BATCH_SIZE,
   reopenDeferredRead,
-} from '@/lib/messaging/media/leitura-adiada';
-import { pendingDerivableMedia } from './midia-derivavel';
-import { hasSessionCoverage } from '@/lib/ai/agents/quem-atende-a-sessao';
-import { decideConversationEligibility } from '@/lib/ai/elegibilidade/consulta-pg';
-import { shouldYieldTurnToCallback } from '@/lib/followup/ceder-turno-ao-retorno';
-import { groupAllowsAi } from '@/lib/grupos/ia-no-grupo';
-import { isOperating } from '@/lib/organizacao/operante';
+} from '@/lib/messaging/media/read-deferred';
+import { pendingDerivableMedia } from './media-derivavel';
+import { hasSessionCoverage } from '@/lib/ai/agents/who-serves-to-session';
+import { decideConversationEligibility } from '@/lib/ai/eligibility/query-pg';
+import { shouldYieldTurnToCallback } from '@/lib/followup/ceder-turn-on-return';
+import { groupAllowsAi } from '@/lib/groups/group-ai';
+import { isOperating } from '@/lib/organization/operante';
 
 const DRAIN_CONSUMER = 'agent-engine';
 

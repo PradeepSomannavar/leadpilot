@@ -1,5 +1,5 @@
 import { env } from "@/lib/env";
-import { installationValue } from "@/lib/instalacao/config";
+import { installationValue } from "@/lib/installation/config";
 
 export function isVapidReady(): boolean {
   return env.VAPID_PUBLIC_KEY.trim().length > 0 && env.VAPID_PRIVATE_KEY.trim().length > 0;

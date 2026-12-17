@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { canCreateUserWithPassword } from "@/lib/auth/criar-pessoa-com-senha";
+import { canCreateUserWithPassword } from "@/lib/auth/create-person-with-password";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { translate } from "@/lib/i18n/dicionario";
 import { ROLE_RANK } from "@/lib/auth/types";
@@ -11,8 +11,8 @@ import { TeamMembersClient } from "./_components/TeamMembersClient";
 import { TeamInvitesClient } from "./_components/TeamInvitesClient";
 import { AttendantsClient } from "./_components/AttendantsClient";
 import { SectorsClient } from "./_components/SectorsClient";
-import { isUsableTimeZone } from "@/lib/tempo/fusos";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isUsableTimeZone } from "@/lib/time/time-zones";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";

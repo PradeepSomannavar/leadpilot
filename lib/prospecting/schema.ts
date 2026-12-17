@@ -1,14 +1,14 @@
 import { z } from "zod";
 
 import type { SiteEnrichment } from "@/lib/prospecting/site-classify";
-import type { SavedPreview } from "@/lib/prospecting/previa";
+import type { SavedPreview } from "@/lib/prospecting/preview";
 import {
   outreachMediaProblem,
-} from "@/lib/prospecting/midia-da-abordagem";
+} from "@/lib/prospecting/outreach-media";
 import {
   optOutTextProblem,
   MAX_OPT_OUT_TEXT_LENGTH,
-} from "@/lib/prospecting/rodape-de-saida";
+} from "@/lib/prospecting/exit-footer";
 import { normalizeTags, MAX_TAG_SIZE } from "@/lib/contacts/tag-normalizada";
 
 const LIMIT_DAILY = z.number().int().min(1).max(50);

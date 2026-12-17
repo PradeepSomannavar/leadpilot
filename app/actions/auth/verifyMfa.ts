@@ -5,12 +5,12 @@ import { redirect } from "next/navigation";
 
 import { safeNext } from "@/lib/auth/safe-next";
 
-import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
 import { createClient } from "@/lib/supabase/server";
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
 import { cookieSecure } from "@/lib/supabase/cookie-secure";
-import { trustThisDevice, TRUST_DAYS } from "@/lib/auth/dispositivo-confiavel";
+import { trustThisDevice, TRUST_DAYS } from "@/lib/auth/device-trusted";
 import { isMfaLockedByFailures, recordMfaFailure } from "@/lib/auth/rate-limit";
 
 export type VerifyMfaResult =

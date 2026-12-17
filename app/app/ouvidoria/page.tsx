@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
-import { listOmbudsmanReports } from "@/app/actions/ouvidoria/listar-manifestacoes";
+import { listOmbudsmanReports } from "@/app/actions/ombudsman/list-reports";
 import { translate } from "@/lib/i18n/dicionario";
-import { ombudsmanAccess } from "@/lib/ouvidoria/acesso";
-import { requestedStatus } from "@/lib/ouvidoria/tela";
+import { ombudsmanAccess } from "@/lib/ombudsman/access";
+import { requestedStatus } from "@/lib/ombudsman/screen";
 import { isOmbudsmanEnabled } from "@/lib/schemas/settings";
 import { createClient } from "@/lib/supabase/server";
 
-import { OmbudsmanInput } from "./_entrada";
-import { OmbudsmanReportsTable } from "./_tabela";
+import { OmbudsmanInput } from "./_entry";
+import { OmbudsmanReportsTable } from "./_table";
 
 /** A TELA DA OUVIDORIA (#3611, fatia 3) — a lista de manifestações. */
 export const dynamic = "force-dynamic";

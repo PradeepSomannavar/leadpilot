@@ -2,14 +2,14 @@
 
 This kit uploads **DeskcommCRM** to your HostGator VPS server. You have two paths:
 
-> **You don't even have a server yet?** Start with `comecar.sh` — it runs **on your computer**, before
+> **You don't even have a server yet?** Start with `start.sh` — it runs **on your computer**, before
 > de VPS exist, and answers the question that stops everyone at the beginning: *what do I need
 > hire?* He names the plan (VPS Turing, 2 vCPU / 4 GB — Cartesius can't handle the
 > WhatsApp), opens the page if you want, and returns the exact command in your case. After
 > a VPS exists, the path is `install.sh` from below.
 >
 > ```bash
-> bash comecar.sh
+> bash start.sh
 > ```
 
 > **Other accommodation?** The kit is made for HostGator (it is the project's partnership and the way
@@ -25,7 +25,7 @@ This kit uploads **DeskcommCRM** to your HostGator VPS server. You have two path
 2. Clone the repository (`git clone --depth 1 https://github.com/melgarafael/DeskcommCRM.git deskcommcrm`)
 and open the folder in **Claude Code, Codex, Cursor, OpenCode or Antigravity** inside the VPS —
 or just throw this folder in the chat: `CLAUDE.md` here will clone it and open the guide.
-3. Say: *"install DeskcommCRM for me"*. The `deskcomm-instalar` guide walks you through everything —
+3. Say: *"install DeskcommCRM for me"*. The `deskcomm-install` guide walks you through everything —
 create the database, generate the passwords, upload the CRM and help you connect WhatsApp.
 
 ## ⚙️ Manual way: one command
@@ -205,7 +205,7 @@ A wiki, a landing page, an n8n on the same server where the CRM already runs: **
 - ./caddy-sites:/etc/caddy/sites:ro
 ```
 
-The `import` path and the bind mount target are the same — and the `tests/unit/ponto-de-extensao-do-caddy.test.ts` ruler disapproves any of the two that changes alone, because if they diverge, Caddy continues validating and only warns in the log (then the file exists, the subdomain does not respond and no one explains).
+The `import` path and the bind mount target are the same — and the `tests/unit/point-of-caddy-extension.test.ts` ruler disapproves any of the two that changes alone, because if they diverge, Caddy continues validating and only warns in the log (then the file exists, the subdomain does not respond and no one explains).
 
 How to do it:
 

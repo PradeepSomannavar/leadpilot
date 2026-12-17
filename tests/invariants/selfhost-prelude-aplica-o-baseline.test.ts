@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { afterAll, describe, expect, it } from "vitest";
 
-import { sql } from "./psql-transporte";
+import { sql } from "./psql-transport";
 
 const ROOT = process.cwd();
 const PRELUDE = readFileSync(join(ROOT, "scripts", "selfhost-prelude.sql"), "utf8");

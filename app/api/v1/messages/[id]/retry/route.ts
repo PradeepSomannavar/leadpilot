@@ -10,10 +10,10 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { roleAtLeast } from "@/lib/auth/types";
-import { windowState } from "@/lib/channels/janela";
+import { windowState } from "@/lib/channels/window";
 import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { messageRetry } from "@/lib/messaging/reenvio";
+import { messageRetry } from "@/lib/messaging/retry";
 import type { SendMessageInput } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 

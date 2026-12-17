@@ -9,17 +9,17 @@ solving problems yourself.
 This file is the short script. The entire guide — every field the installer asks for, what happens
 if you skip each optional, domain and DNS per registrar, Supabase (token, free plan, own),
 hosting proxy, agency installing for client, and the catalog of problems with the command
-each — lives at `.agents/skills/deskcomm-instalar/SKILL.md` in the root of the repository.
+each — lives at `.agents/skills/deskcomm-install/SKILL.md` in the root of the repository.
 
 If you're only seeing this folder, clone the repository (the installer needs it anyway):
 
 ```bash
 git clone --depth 1 https://github.com/melgarafael/DeskcommCRM.git deskcommcrm
 cd deskcommcrm
-cat .agents/skills/deskcomm-instalar/SKILL.md
+cat .agents/skills/deskcomm-install/SKILL.md
 ```
 
-When Claude Code is opened inside the clone, the guide loads automatically (`.claude/skills/deskcomm-instalar`);
+When Claude Code is opened inside the clone, the guide loads automatically (`.claude/skills/deskcomm-install`);
 in Codex, Cursor, OpenCode and Antigravity too (`.agents/skills`). When this itinerary is the guide
 discordarem, vale o guia; quando o guia e `install.sh` discordarem, vale o instalador.
 
@@ -36,7 +36,7 @@ discordarem, vale o guia; quando o guia e `install.sh` discordarem, vale o insta
 ## What the person needs to have (ask for one at a time, when the time comes)
 
 - A **VPS server** (HostGator is the partnered and tested path; any VPS with Docker will do).
-Serverless: `bash comecar.sh` on her computer names the plan (2 vCPU / 4 GB) and opens the link.
+Serverless: `bash start.sh` on her computer names the plan (2 vCPU / 4 GB) and opens the link.
 - A **domain** (e.g. `crm.empresadela.com.br`) pointed to the server IP with an A record.
 Cloudflare: gray cloud until the padlock appears.
 - An account at **Supabase** (the bank). Prefer the **personal access token**
@@ -85,12 +85,12 @@ version"); `bash hostgator-setup-kit/update.sh` is the manual path, with backup 
 | no padlock / website does not open | `getent ahosts <domínio>` vs `curl -s https://api.ipify.org`; ports 80/443; `docker compose -f docker-compose.prod.yml restart caddy` |
 | app restarting in loop | `docker compose -f docker-compose.prod.yml logs app \| grep '\[env\] Falha de validação'` — says the missing variable |
 | "Unreachable network" in the bank | change the connection string to **Session pooler** |
-| "I forgot my password" with link to `localhost:3000` | Supabase in the cloud: `export SUPABASE_ACCESS_TOKEN=sbp_... && bash hostgator-setup-kit/marca-emails.sh`. Supabase on VPS (single-server) or on your own: the token is not useful — check `SITE_URL` and `ADDITIONAL_REDIRECT_URLS` on `.env` of Supabase (on the single-server, `.runtime/supabase/.env`) and RECREATE the auth, because `restart` does not reread the `.env`: single-server, `cd .runtime/supabase && docker compose up -d --no-deps auth` (the `dc_supabase` of the kit); himself, `docker compose up -d auth` in his Supabase folder |
+| "I forgot my password" with link to `localhost:3000` | Supabase in the cloud: `export SUPABASE_ACCESS_TOKEN=sbp_... && bash hostgator-setup-kit/brand-emails.sh`. Supabase on VPS (single-server) or on your own: the token is not useful — check `SITE_URL` and `ADDITIONAL_REDIRECT_URLS` on `.env` of Supabase (on the single-server, `.runtime/supabase/.env`) and RECREATE the auth, because `restart` does not reread the `.env`: single-server, `cd .runtime/supabase && docker compose up -d --no-deps auth` (the `dc_supabase` of the kit); himself, `docker compose up -d auth` in his Supabase folder |
 | esqueci a senha / perdi o autenticador | `bash hostgator-setup-kit/reset-password.sh <email>` / `bash hostgator-setup-kit/reset-mfa.sh <email>` |
 | Is everything up in the air? | `bash hostgator-setup-kit/healthcheck.sh` |
 
 The entire catalog (hosting proxy, Cloudflare, WAHA 401, QR, "user already exists", `update.sh`
-refusing, Windows) is in the guide: `.agents/skills/deskcomm-instalar/references/problemas-e-armadilhas.md`.
+refusing, Windows) is in the guide: `.agents/skills/deskcomm-install/references/issues-and-armadilhas.md`.
 
 ## What you DON'T do
 

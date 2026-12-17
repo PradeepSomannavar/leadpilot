@@ -1,10 +1,10 @@
 import { ResetPasswordForm } from "@/components/auth/ResetPasswordForm";
 import { createClient } from "@/lib/supabase/server";
-import { visitorLanguage } from "@/lib/i18n/idiomaAnonimo";
+import { visitorLanguage } from "@/lib/i18n/languageAnonimo";
 import { translate } from "@/lib/i18n/dicionario";
-import { publicPageTitle } from "@/lib/i18n/titulo-da-tela-publica";
+import { publicPageTitle } from "@/lib/i18n/publishes-screen-title";
 
-// The browser tab uses the visitor's language, just like the page body (`lib/i18n/titulo-da-tela-publica.ts`).
+// The browser tab uses the visitor's language, just like the page body (`lib/i18n/publishes-screen-title.ts`).
 export const generateMetadata = () => publicPageTitle((t) => t("New password"));
 
 export default async function ResetPasswordPage() {

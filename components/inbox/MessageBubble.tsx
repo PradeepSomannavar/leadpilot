@@ -18,27 +18,27 @@ import {
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Message } from "@/lib/types/messaging";
-import type { BubbleReaction } from "@/lib/inbox/reacoes-no-fio";
-import { readGroupMentions, textWithResolvedMentions } from "@/lib/messaging/mencoes-de-grupo";
-import { readGroupSender, senderLabel as groupSenderLabel } from "@/lib/messaging/remetente-de-grupo";
-import { messageFailureReason } from "@/lib/inbox/motivo-da-falha";
-import { senderFirstName } from "@/lib/inbox/nome-no-balao";
-import { appointmentHref, calendarJumpFromMessage } from "@/lib/inbox/pulo-da-agenda";
+import type { BubbleReaction } from "@/lib/inbox/reactions-in-thread";
+import { readGroupMentions, textWithResolvedMentions } from "@/lib/messaging/group-mencoes";
+import { readGroupSender, senderLabel as groupSenderLabel } from "@/lib/messaging/group-sender";
+import { messageFailureReason } from "@/lib/inbox/failure-reason";
+import { senderFirstName } from "@/lib/inbox/name-in-bubble";
+import { appointmentHref, calendarJumpFromMessage } from "@/lib/inbox/calendar-skip";
 import { CitationButton } from "@/components/ai/CitationButton";
 import { MediaRenderer } from "@/components/inbox/media/MediaRenderer";
 import { MediaUnavailable } from "@/components/inbox/media/MediaUnavailable";
 import { ContactCard } from "@/components/inbox/media/ContactCard";
 import { LocationCard } from "@/components/inbox/media/LocationCard";
-import { messageLocation } from "@/lib/messaging/localizacao";
-import { readTemplateButtons } from "@/lib/messaging/botoes-do-modelo";
-import { messageRetry } from "@/lib/messaging/reenvio";
+import { messageLocation } from "@/lib/messaging/location";
+import { readTemplateButtons } from "@/lib/messaging/template-buttons";
+import { messageRetry } from "@/lib/messaging/retry";
 import { ApiError } from "@/lib/api/types";
 import { resolveSharedContact } from "@/lib/messaging/contact-card";
-import { readMessageAd } from "@/lib/leads/atribuicao-de-anuncio";
-import { deletedMessageMarker, deletedMessageTextAppearsInInbox } from "@/lib/messaging/apagada";
-import { RetainedMessageText } from "@/components/inbox/TextoRetidoDaMensagem";
-import { AdCard } from "@/components/inbox/AnuncioCard";
-import { TextWithLinks } from "@/components/inbox/TextoComLinks";
+import { readMessageAd } from "@/lib/leads/ad-attribution";
+import { deletedMessageMarker, deletedMessageTextAppearsInInbox } from "@/lib/messaging/deleted";
+import { RetainedMessageText } from "@/components/inbox/WithheldMessageText";
+import { AdCard } from "@/components/inbox/AdCard";
+import { TextWithLinks } from "@/components/inbox/TextWithLinks";
 import {
   extractCitations,
   isAiGeneratedMessage,

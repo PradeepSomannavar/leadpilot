@@ -1,0 +1,85 @@
+import { createHash } from "node:crypto";
+import * as fs from "node:fs";
+
+import { chromium } from "@playwright/test";
+import { createClient } from "@supabase/supabase-js";
+
+import { BASE, CARD_ATTR, EVIDENCE, stamp, login } from "./qa-helpers";
+import { loadEnvLocal } from "../scripts/lib/test-env";
+
+const env = loadEnvLocal();
+const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
+  auth: { autoRefreshToken: false, persistSession: false },
+});
+
+const hash = (b: Buffer): string => createHash("sha1").update(b).digest("hex").slice(0, 12);
+
+async function main(): Promise<void> {
+  const { data: leads } = await admin
+    .from("crm_leads")
+    .select("id, title, position_in_stage, pipeline_id")
+    .limit(1)
+    .order("updated_at", { ascending: false });
+  const lead = leads?.[0];
+  if (!lead) throw new Error("sem lead para provocar");
+
+  const suffix = stamp([
+    "app/globals.css",
+    "components/kanban/KanbanCard.tsx",
+    "hooks/kanban/useBoard.ts",
+  ]);
+
+  const browser = await chromium.launch();
+  const reduzido = process.env.REDUCED === "1";
+  const page = await browser
+    .newContext({
+      viewport: { width: 1440, height: 900 },
+      reducedMotion: reduzido ? "reduce" : "no-preference",
+      colorScheme: "light",
+    })
+    .then((c) => c.newPage());
+  await login(page, "admin");
+  await page.goto(`${BASE}/app/pipelines/${lead.pipeline_id}`, { waitUntil: "networkidle" });
+
+  const card = page.locator(`[${CARD_ATTR}="${lead.id}"]`).first();
+  await card.waitFor({ state: "visible", timeout: 20_000 });
+
+  const repouso = await card.screenshot();
+  fs.writeFileSync(`${EVIDENCE}/sonda-pulso-repouso${suffix}.png`, repouso);
+
+
+
+  await admin
+    .from("crm_leads")
+    .update({ position_in_stage: Number(lead.position_in_stage ?? 1) + 0.001 })
+    .eq("id", lead.id);
+
+
+
+  const overlay = card.locator("[data-pulse]");
+  await overlay.waitFor({ state: "attached", timeout: 15_000 });
+  const counter = await overlay.getAttribute("data-pulse");
+
+  const during = await card.screenshot();
+  fs.writeFileSync(`${EVIDENCE}/sonda-pulso-durante${suffix}.png`, during);
+
+  await overlay.waitFor({ state: "detached", timeout: 15_000 });
+  const after = await card.screenshot();
+  fs.writeFileSync(`${EVIDENCE}/sonda-pulso-depois${suffix}.png`, after);
+
+  const equal = hash(during) === hash(after);
+  console.info(`overlay nasceu, data-pulse=${counter}`);
+  console.info(
+    `repouso(antes) ${hash(repouso)} · durante ${hash(during)} · depois ${hash(after)}`,
+  );
+  console.info(
+    equal
+      ? "FALHA  durante == depois: o overlay existe no DOM e o usuário não vê nada"
+      : "PASS   durante != depois: há sinal visível, e a única diferença é o overlay",
+  );
+
+  await browser.close();
+  if (equal) process.exitCode = 1;
+}
+
+void main();

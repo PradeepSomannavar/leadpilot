@@ -10,10 +10,10 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { loadReferencedStages } from "@/lib/followup/etapas-citadas";
-import { loadReferencedTemplates } from "@/lib/followup/modelos-citados";
+import { loadReferencedStages } from "@/lib/followup/stages-referenced";
+import { loadReferencedTemplates } from "@/lib/followup/templates-referenced";
 import { triggerConfigSchema, type FollowupFlowSurface } from "@/lib/followup/api-schemas";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import {
   anyChannelRequiresTemplateOutsideWindow,
   nextGraphNodes,

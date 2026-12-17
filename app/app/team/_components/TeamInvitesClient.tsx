@@ -34,7 +34,7 @@ import {
 } from "@/components/ui/dialog";
 import { ArrowsClockwise, Copy, DotsThree, Warning } from "@/lib/ui/icons";
 import { copyToClipboard } from "@/lib/clipboard";
-import type { InvitationStatus } from "@/lib/team/convite-status";
+import type { InvitationStatus } from "@/lib/team/invitation-status";
 import { roleLabel } from "@/lib/auth/types";
 
 interface Props {

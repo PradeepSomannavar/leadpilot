@@ -8,7 +8,7 @@ import { normalizePhoneBR } from "@/lib/channels/phone-variants";
 import type {
   AdAttribution,
   AdPlatform,
-} from "@/lib/leads/atribuicao-de-anuncio";
+} from "@/lib/leads/ad-attribution";
 
 export interface FieldMap {
   name?: string[];

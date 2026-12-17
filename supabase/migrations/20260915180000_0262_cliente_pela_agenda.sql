@@ -5,7 +5,7 @@
 -- cancelado e falta não contam; a etiqueta tirada à mão é respeitada; e quando o
 -- sistema põe a etiqueta, as automações enxergam.
 --
--- O PROBLEMA, medido pelo autor: `lib/leads/nascimento-do-lead.ts` abre um lead
+-- O PROBLEMA, medido pelo autor: `lib/leads/lead-creation.ts` abre um lead
 -- no funil `is_default` para TODO número que escreve. Num estúdio com 630
 -- contatos e a agenda inteira migrada, quem é cliente há anos entra no funil de
 -- captação a cada "oi" — e o funil de entrada deixa de significar "gente nova".
@@ -13,7 +13,7 @@
 --
 -- O GATILHO É O AGENDAMENTO, NÃO O COMPARECIMENTO: combinar hora já é relação
 -- estabelecida. Mas só o agendamento que CONTA — `fn_situacao_conta_como_atendimento`
--- é o espelho SQL de `LIBERAM_O_HORARIO` (lib/agenda/ocupados.ts): o que libera o
+-- é o espelho SQL de `LIBERAM_O_HORARIO` (lib/calendar/busy.ts): o que libera o
 -- horário (cancelado, falta) não faz cliente.
 --
 -- E A DATA É A DO COMBINADO, NÃO A DO HORÁRIO. `first_service_at` é
@@ -194,8 +194,8 @@ as $$ select p_status not in ('cancelled', 'no_show') $$;
 
 comment on function public.fn_situacao_conta_como_atendimento(text) is
   'A agenda conta este status como atendimento? Espelho SQL de LIBERAM_O_HORARIO '
-  '(lib/agenda/ocupados.ts): o que libera o horário não faz cliente. Vigiado por '
-  'tests/invariants/cliente-nasce-do-agendamento.test.ts, que compara com '
+  '(lib/calendar/busy.ts): o que libera o horário não faz cliente. Vigiado por '
+  'tests/invariants/customer-appointment-is-created.test.ts, que compara com '
   'SITUACOES_QUE_OCUPAM para todo status do vocabulário.';
 
 revoke execute on function public.fn_situacao_conta_como_atendimento(text) from public, anon, authenticated;
@@ -361,7 +361,7 @@ revoke execute on function public.fn_recalcular_cliente_do_contato(uuid, uuid, b
 --     que a tela chama de "Somente leitura" — da PRÓPRIA organização gravava
 --     `first_service_at = '2019-01-01'` e devolvia `UPDATE 1`. Isso é "Cliente
 --     desde 2019" forjado; é o lead daquele contato passando a nascer no funil
---     de clientes (`lib/leads/nascimento-do-lead.ts` lê exatamente essa
+--     de clientes (`lib/leads/lead-creation.ts` lê exatamente essa
 --     coluna); e é `contact.tag_added` silenciado para sempre naquele contato,
 --     porque `client_recognized_at` nunca volta a null. O limite multi-tenant
 --     não caía — nada disso alcança outra organização —, mas dentro do tenant o
@@ -553,7 +553,7 @@ create trigger trg_agendamento_apagado_recalcula_cliente
 -- ────────────────────────────────────────────────────────────────────────────
 -- 6 · ligar e desligar — e classificar o histórico ao ligar
 -- ────────────────────────────────────────────────────────────────────────────
--- Chamada por app/actions/settings/definirClientePelaAgenda.ts com o client da
+-- Chamada por app/actions/settings/setCustomerFromAppointment.ts com o client da
 -- SESSÃO: `auth.uid()` é o que permite conferir papel aqui dentro. Nunca pelo
 -- admin client, e nunca com `.from('organizations').update` — a única policy de
 -- escrita da tabela é de platform admin, e o UPDATE de um admin de tenant casa
@@ -578,7 +578,7 @@ create trigger trg_agendamento_apagado_recalcula_cliente
 -- posta ou tirada à mão, não se mexe em nenhum dos três casos.
 --
 -- ⚠️ RELIGAR TIRA ETIQUETA, e a tela diz isso ANTES de confirmar
--- (components/agenda/ClientePelaAgenda.tsx) — `perderam_etiqueta` existe por isso.
+-- (components/calendar/CustomerFromAppointment.tsx) — `perderam_etiqueta` existe por isso.
 create or replace function public.fn_definir_cliente_pela_agenda(p_org uuid, p_ligado boolean)
 returns jsonb
 language plpgsql
@@ -658,7 +658,7 @@ begin
   -- O QUARTO NÚMERO EXISTE PARA A TELA NÃO MENTIR. Medido: numa organização
   -- cujo único contato TEM horário marcado, todos cancelados, o corpo era
   -- `{ganharam: 0, perderam: 0, clientes: 0}` — e a última frase de
-  -- `components/agenda/ClientePelaAgenda.tsx` dizia "Nenhum contato tinha
+  -- `components/calendar/CustomerFromAppointment.tsx` dizia "Nenhum contato tinha
   -- horário marcado ainda". Numa clínica com cancelamentos, que é o nicho que
   -- esta migration cita, essa é a primeira frase depois de ligar. Zero
   -- etiquetas novas tem QUATRO causas, e esta é a única que os outros três
@@ -763,7 +763,7 @@ begin
   -- `channel_session_id` é exatamente COMO a duplicata de WhatsApp nasce (dois
   -- cadastros, dois números, o mesmo número de atendimento), então recusar aqui
   -- fecharia o caminho dominante do recurso — medido: o caso ordinário do
-  -- `tests/e2e/juntar-contatos-duplicados.spec.ts` virava 409.
+  -- `tests/e2e/merge-contacts-duplicates.spec.ts` virava 409.
   -- Quem trata a colisão é o passo 5: `uniq_conversations_1to1_per_contact_session`
   -- levanta unique_violation, o repontamento cai para linha a linha, a conversa
   -- que não coube FICA na lápide e sai contada em `nao_repontado` — que a rota

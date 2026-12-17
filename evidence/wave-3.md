@@ -5,8 +5,8 @@
 | | |
 |---|---|
 | Stamp | `HEAD=c0e29b1`, seven dependencies declared, **all clean** |
-| Apparatus | `tests/capture-wave-3-cenarios.ts` |
-| Support | `tests/prova-canal-agent-runs.ts` · `scripts/seed-e2e-tenant-b.ts` |
+| Apparatus | `tests/capture-wave-3-scenarios.ts` |
+| Support | `tests/evidence-channel-agent-runs.ts` · `scripts/seed-e2e-tenant-b.ts` |
 
 > The stamp states **which files the proof depends on**. If one is dirty, the
 > evidence is born marked `-ARVORE-SUJA` and accuses itself. The question is not "the HEAD
@@ -35,15 +35,15 @@
 
 | Proof | Image |
 |---|---|
-| Realtime, tab B before and after arrival | `wave-3-aba-b-antes.png` · `wave-3-aba-b-depois.png` |
-| Isolation: board from the other tenant | `wave-3-aba-c-outro-tenant.png` · `wave-3-c12-outro-tenant.png` |
-| Contact timeline with actor and motive | `wave-3-c10-timeline-contato.png` |
-| Inbox panel — the second surface | `wave-3-c10-painel-inbox.png` |
-| Inbox panel with reading failing | `wave-3-c10-painel-falha-de-leitura.png` |
+| Realtime, tab B before and after arrival | `wave-3-tab-b-before.png` · `wave-3-tab-b-after.png` |
+| Isolation: board from the other tenant | `wave-3-tab-c-other-tenant.png` · `wave-3-c12-other-tenant.png` |
+| Contact timeline with actor and motive | `wave-3-c10-timeline-contact.png` |
+| Inbox panel — the second surface | `wave-3-c10-dashboard-inbox.png` |
+| Inbox panel with reading failing | `wave-3-c10-dashboard-failure-of-read.png` |
 | The decision not to send, on the screen | `wave-3-c11-timeline-veto.png` |
-| Pulse: after remote arrival | `wave-3-c12-apos-pulso.png` |
-| Pulse: two arrivals in a row | `wave-3-c12d-duas-chegadas.png` |
-| Pulse with reduced movement | `wave-3-c12rm-movimento-reduzido.png` |
+| Pulse: after remote arrival | `wave-3-c12-after-pulse.png` |
+| Pulse: two arrivals in a row | `wave-3-c12d-two-chegadas.png` |
+| Pulse with reduced movement | `wave-3-c12rm-movement-reduzido.png` |
 
 ## The three states
 
@@ -83,12 +83,12 @@ append-only and audited is **product decision**, not wave closure convenience.
 
 ## Collateral finding: four dead channels
 
-`tests/prova-canal-agent-runs.ts` converted suspicion into fact, by **A/B in the same
+`tests/evidence-channel-agent-runs.ts` converted suspicion into fact, by **A/B in the same
 loading**: two channels, one session, one socket — what passes through the corrected path goes
 **with** identity, what opens direct connection goes **without**. Real trigger on the watched table,
 zero events, screen still, data restored.
 
-Capturas: `prova-canal-agent-runs-antes.png` · `prova-canal-agent-runs-depois.png`.
+Capturas: `evidence-channel-agent-runs-before.png` · `evidence-channel-agent-runs-after.png`.
 
 User impact: the executions screen promises live monitoring and triggers warnings that
 **never appear**. It is not an absent resource — it is a resource that appears to exist and lies for

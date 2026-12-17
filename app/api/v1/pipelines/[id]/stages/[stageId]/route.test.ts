@@ -174,7 +174,7 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
 
     expect(res.status).toBe(422);
     const body = (await res.json()) as { error: { message: string } };
-    expect(body.error.message).toContain("«Novo»");
+    expect(body.error.message).toContain("«New»");
     expect(db.escritas).toEqual([]);
   });
 
@@ -430,7 +430,7 @@ describe("DELETE /api/v1/pipelines/[id]/stages/[stageId]", () => {
     };
     // 2, not 3: the deal in «Cancelado» is not in this stage.
     expect(body.error.message).toContain("2 negócios");
-    expect(body.error.message).toContain("«Proposta»");
+    expect(body.error.message).toContain("«Proposal»");
     // ⭐ The SAME 2 arrives in `details` as a number. The UI uses it to ask
     // "where should the 2 deals go?" without parsing the message.
     expect(body.error.details?.negocios).toBe(2);
@@ -502,7 +502,7 @@ describe("DELETE /api/v1/pipelines/[id]/stages/[stageId]", () => {
       payload: { from_stage_id: "e2", to_stage_id: "e1", stage_archived: true },
     });
     // People read the reason: it names both columns and explains the move.
-    expect(rows[0]!.reason).toBe("Moved from Proposal to New (a etapa «Proposal» foi arquivada)");
+    expect(rows[0]!.reason).toBe("Moved from Proposal to New (the stage «Proposal» was archived)");
   });
 
   it("activity write fails → still returns 200 and warns in event_log", async () => {
@@ -615,7 +615,7 @@ describe("DELETE /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(db.tabelas.crm_stages.find((e) => e.id === "e2")?.is_archived).toBe(false);
 
     const body = (await res.json()) as { error: { message: string; details: { erro: string } } };
-    expect(body.error.message).toContain("«Proposta»");
+    expect(body.error.message).toContain("«Proposal»");
     expect(body.error.message).not.toContain("connection failure");
     expect(body.error.details.erro).toBe("connection failure");
   });

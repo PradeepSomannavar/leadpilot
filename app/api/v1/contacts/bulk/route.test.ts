@@ -181,7 +181,7 @@ vi.mock("@/lib/audit", () => ({
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
-vi.mock("@/lib/legal/perfil-do-pais", () => ({
+vi.mock("@/lib/legal/country-profile", () => ({
   organizationProfile: vi.fn(async () => ({
     documento: { valida: () => true, mensagemInvalido: "CPF inválido" },
     telefoneExemplo: "+5511999999999",
@@ -191,7 +191,7 @@ vi.mock("@/lib/legal/perfil-do-pais", () => ({
   // Without the constant in the fake, the batch's PATCH fails before writing.
   DEFAULT_COUNTRY: "BR",
 }));
-vi.mock("@/lib/atendimento/origem", () => ({ observeServiceOrigin: vi.fn(async () => null) }));
+vi.mock("@/lib/customer-service/source", () => ({ observeServiceOrigin: vi.fn(async () => null) }));
 
 let state: State;
 

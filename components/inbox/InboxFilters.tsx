@@ -23,21 +23,21 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { TagChip } from "@/components/tags/ChipDeEtiqueta";
-import { TagDot } from "@/components/tags/PontoDaEtiqueta";
+import { TagChip } from "@/components/tags/TagChip";
+import { TagDot } from "@/components/tags/TagPoint";
 import { channelLabel, useChannelSessions } from "@/hooks/channels/useChannelSessions";
 import {
   type LabelMode,
   selectedMarkers,
-} from "@/lib/inbox/marcador-da-conversa";
-import { termWithoutAccents } from "@/lib/inbox/termo-de-busca";
+} from "@/lib/inbox/marker-of-the-conversation";
+import { termWithoutAccents } from "@/lib/inbox/search-term";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useContactTagVocabulary } from "@/hooks/contacts/useContactTagVocabulary";
 import { useConversationTagVocabulary } from "@/hooks/inbox/useConversationTags";
 import { useConversationCounts } from "@/hooks/inbox/useConversationCounts";
-import { useAfterMount } from "@/hooks/ui/useDepoisDeMontar";
+import { useAfterMount } from "@/hooks/ui/useAfterMount";
 import { roleAtLeast, type Role, type VisibilityMode } from "@/lib/auth/types";
-import { AttendantPicker } from "@/components/inbox/SeletorDeAtendente";
+import { AttendantPicker } from "@/components/inbox/AttendantPicker";
 import type { Sector } from "@/hooks/team/useSectors";
 
 export type InboxTab = "unassigned" | "mine" | "all" | "closed" | "archived" | "ai";
@@ -158,7 +158,7 @@ export function InboxFilters({ value, onChange, filas: queuesOfOrganization }: P
    * adotar atropelaria quem continuou digitando.
    *
    * ⚠️ O QUE O TESTE ALCANÇA, E O QUE NÃO. Tirar este efeito reprova o primeiro
-   * caso de `tests/unit/limpar-filtros-limpa-o-campo.test.tsx` — medido. Já a
+   * caso de `tests/unit/clear-filters-clears-the-field.test.tsx` — medido. Já a
    * marca lá embaixo, no timer, NÃO é alcançada por teste determinístico: ela
    * defende a corrida entre o timer disparar e este efeito rodar, e nessa fresta
    * o teste nunca consegue digitar. Medido também: sabotá-la deixa os dois casos
@@ -266,8 +266,8 @@ export function InboxFilters({ value, onChange, filas: queuesOfOrganization }: P
    * impede a desmontagem. Ele não força abertura nenhuma — só não destrói o que
    * já está aberto.
    *
-   * Medido em `tests/unit/inbox-filtro-de-tag-tres-estados.test.tsx` e
-   * `tests/unit/inbox-filtro-de-tag-nao-desmonta.test.tsx`.
+   * Medido em `tests/unit/inbox-filter-of-tag-three-states.test.tsx` e
+   * `tests/unit/inbox-filter-of-tag-not-desmonta.test.tsx`.
    */
   const [lastVocabulary, setLastVocabulary] = useState<string[]>([]);
   if (tagVocabulary != null && tagVocabulary.length > 0 && tagVocabulary !== lastVocabulary) {
@@ -541,7 +541,7 @@ export function InboxFilters({ value, onChange, filas: queuesOfOrganization }: P
 
           `flex-wrap` + `gap-x-1` (#2745) — A FAIXA QUEBRA EM VEZ DE ESCONDER.
           Medido em browser real, com o CSS do produto compilado e a fonte
-          verdadeira (`tests/sonda-abas-inbox-1280.test.tsx`), as seis abas
+          verdadeira (`tests/probe-tabs-inbox-1280.test.tsx`), as seis abas
           somam 358px de rótulo+contagem e 378px com o gap de 4px; a coluna da
           lista vale de 240 (mínimo do arraste, `LIMITES_LISTA`) a 520px, e o
           padrão da faixa `xl` — a janela de 1280px da issue — é 272px. Sem

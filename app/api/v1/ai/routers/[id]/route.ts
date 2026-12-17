@@ -9,7 +9,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { translate } from "@/lib/i18n/dicionario";
-import { moveRouterToNumber } from "@/lib/ai/agents/mover-roteador-de-numero";
+import { moveRouterToNumber } from "@/lib/ai/agents/move-number-router";
 import { senderRoutesSchema } from "@/lib/ai/agents/sender-routes";
 import { MAX_CLASSIFIER_CONTEXT_MESSAGES } from "@/lib/ai/classifier-context";
 

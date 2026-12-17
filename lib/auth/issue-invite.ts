@@ -9,9 +9,9 @@ import { env } from "@/lib/env";
 import { audit } from "@/lib/audit";
 import { signInviteToken, INVITE_TTL_SECONDS } from "@/lib/auth/invite-token";
 import { buildInviteEmail } from "@/lib/email/templates/invite";
-import { organizationEmailLanguage } from "@/lib/email/idioma-da-organizacao";
-import { sendEmail, type EmailDeliveryError, type EmailTransport } from "@/lib/email/roteador";
-import { outputBranding } from "@/lib/branding/saida";
+import { organizationEmailLanguage } from "@/lib/email/organization-language";
+import { sendEmail, type EmailDeliveryError, type EmailTransport } from "@/lib/email/router";
+import { outputBranding } from "@/lib/branding/exit";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
-import { signupMode } from "@/lib/auth/politica-de-cadastro";
+import { signupMode } from "@/lib/auth/registration-policy";
 
 const admin = vi.hoisted(() => ({ createUser: vi.fn(), deleteUser: vi.fn(), from: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({
@@ -15,10 +15,10 @@ vi.mock("@/lib/supabase/admin", () => ({
 vi.mock("next/headers", () => ({ headers: vi.fn() }));
 // Mocked here rather than hitting the database: EVERY sign-up reads the policy,
 // and without the mock each case in this file would try a real connection.
-vi.mock("@/lib/auth/politica-de-cadastro", () => ({
+vi.mock("@/lib/auth/registration-policy", () => ({
   signupMode: vi.fn(async () => "aberto"),
 }));
-vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: vi.fn(async () => false) }));
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: vi.fn(async () => false) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/audit", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
@@ -142,7 +142,7 @@ describe("signUp — plan selection with billing enabled", () => {
     } as never);
     vi.mocked(createClient).mockResolvedValue({ auth: { signUp: providerSignUp } } as never);
     vi.mocked(signupMode).mockResolvedValue("aberto");
-    const { isModuleEnabled: isModuleEnabled } = await import("@/lib/instalacao/modulos");
+    const { isModuleEnabled: isModuleEnabled } = await import("@/lib/installation/modules");
     vi.mocked(isModuleEnabled).mockResolvedValue(true);
   });
 
@@ -389,7 +389,7 @@ describe("signUp — carries the sign-up language and time zone through to the c
     vi.mocked(createClient).mockResolvedValue({ auth: { signUp: providerSignUp } } as never);
     vi.mocked(signupMode).mockResolvedValue("aberto");
     // The suite above enables billing without disabling it: keep it off here.
-    const { isModuleEnabled: isModuleEnabled } = await import("@/lib/instalacao/modulos");
+    const { isModuleEnabled: isModuleEnabled } = await import("@/lib/installation/modules");
     vi.mocked(isModuleEnabled).mockResolvedValue(false);
   });
 
@@ -400,18 +400,18 @@ describe("signUp — carries the sign-up language and time zone through to the c
 
   it("⭐ saves sanitized hints under dedicated keys, not `locale`, which is a personal preference", async () => {
     const { signUp } = await import("./signUp");
-    const res = await signUp(entrada(), undefined, { idioma: "es", fuso: "America/Mexico_City" });
+    const res = await signUp(entrada(), undefined, { idioma: "en", fuso: "America/Mexico_City" });
     expect(res).toMatchObject({ ok: true });
     const data = storedData();
-    expect(data.idioma_do_cadastro).toBe("es");
+    expect(data.idioma_do_cadastro).toBe("en");
     expect(data.fuso_do_cadastro).toBe("America/Mexico_City");
     expect(data).not.toHaveProperty("locale");
     expect(data).not.toHaveProperty("timezone");
   });
 
-  it("drops tampered hints: an unsupported language and a nonexistent time zone", async () => {
+  it.each(["xx-<script>", "es"])("drops unsupported locale %s and a nonexistent time zone", async (idioma) => {
     const { signUp } = await import("./signUp");
-    await signUp(entrada(), undefined, { idioma: "xx-<script>", fuso: "America/Ciudad de México" });
+    await signUp(entrada(), undefined, { idioma, fuso: "America/Ciudad de México" });
     const data = storedData();
     expect(data).not.toHaveProperty("idioma_do_cadastro");
     expect(data).not.toHaveProperty("fuso_do_cadastro");

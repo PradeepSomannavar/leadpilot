@@ -2,11 +2,11 @@ import { createHmac } from "node:crypto";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { fakeDb as createFakeDb, operation, type FakeDb, type Chain } from "@/tests/helpers/banco-falso-da-cobranca";
+import { fakeDb as createFakeDb, operation, type FakeDb, type Chain } from "@/tests/helpers/database-billing-false";
 import {
   EXPECTED_EXAMPLE,
   leadAdsDelivery,
-} from "@/lib/leads/lead-ads/payload-de-exemplo";
+} from "@/lib/leads/lead-ads/example-payload";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const PAGE_ORG = "22222222-2222-4222-8222-222222222222";
@@ -34,7 +34,7 @@ vi.mock("@/lib/webhooks/secrets", () => ({
   decryptWebhookSecret: h.decifrar,
   encryptWebhookSecret: vi.fn(),
 }));
-vi.mock("@/lib/webhooks/captacao", () => ({
+vi.mock("@/lib/webhooks/lead-capture", () => ({
   recordLeadCapture: h.registrar,
   registrarCaptacaoRecusada: h.registrar,
 }));
@@ -46,7 +46,7 @@ vi.mock("@/app/api/v1/leads/_handler", () => ({
 vi.mock("@/lib/channels/meta/app", () => ({
   metaApp: h.app,
 }));
-vi.mock("@/lib/leads/lead-ads/respostas-na-meta", async (importOriginal) => {
+vi.mock("@/lib/leads/lead-ads/replies-in-meta", async (importOriginal) => {
   const original = (await importOriginal()) as Record<string, unknown>;
   return { ...original, fetchLeadAnswers: h.busca };
 });

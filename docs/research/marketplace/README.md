@@ -11,8 +11,8 @@
 | Front | Question |
 |---|---|
 | [01 — What impacts](01-o-que-impacta.md) | What existing bases condition the marketplace, and what they require or prohibit |
-| [02 — What will be impacted](02-o-que-sera-impactado.md) | What works today, changes behavior or is at risk of regression |
-| [03 — What could impact](03-o-que-pode-impactar.md) | What turns the epic into a problem: failures, attack, cost, impossible promises |
+| [02 — What will be impacted](02-the-that-will-be-impactado.md) | What works today, changes behavior or is at risk of regression |
+| [03 — What could impact](03-the-that-can-impactar.md) | What turns the epic into a problem: failures, attack, cost, impossible promises |
 
 The summary to follow without reading all three is in **PROG-030**, in the folder `Decisão Implementações`.
 The choices that depend on the product owner are in **DEC-007**.

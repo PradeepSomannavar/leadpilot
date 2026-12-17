@@ -4,21 +4,21 @@
  */
 import { redirect } from "next/navigation";
 
-import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/SubScreenHeader";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { installationBranding } from "@/lib/branding/instalacao";
-import { organizationBrandingFromSettings } from "@/lib/branding/organizacao";
-import { resendAccountStatus } from "@/lib/email/resend-da-organizacao";
-import { domainFromAddress } from "@/lib/email/dominio-de-envio";
+import { installationBranding } from "@/lib/branding/installation";
+import { organizationBrandingFromSettings } from "@/lib/branding/organization";
+import { resendAccountStatus } from "@/lib/email/organization-resend";
+import { domainFromAddress } from "@/lib/email/sending-domain";
 import { env } from "@/lib/env";
-import { countryProfile } from "@/lib/legal/perfil-do-pais";
+import { countryProfile } from "@/lib/legal/country-profile";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
 
 import { OrganizationBrandingForm } from "./_form";
-import { SendingDomain } from "./_dominio-de-envio";
+import { SendingDomain } from "./_sending-domain";
 
 export const metadata = { title: "Branding" };
 export const dynamic = "force-dynamic";

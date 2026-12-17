@@ -4,19 +4,19 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { audit } from "@/lib/audit";
 import { createMcpAgentDraft } from "@/lib/ai/agents/create-draft";
 import { publishAgentVersion } from "@/lib/ai/agents/publish";
-import { chooseProviderModel } from "@/lib/ai/agents/escolher-modelo";
-import { listSubscriptionModelsOrEmpty } from "@/lib/ai/catalogo/modelos-da-assinatura";
-import { defaultOnboardingCapabilities } from "@/lib/ai/agents/capacidades-padrao";
+import { chooseProviderModel } from "@/lib/ai/agents/choose-template";
+import { listSubscriptionModelsOrEmpty } from "@/lib/ai/catalog/subscription-templates";
+import { defaultOnboardingCapabilities } from "@/lib/ai/agents/capabilities-padrao";
 import { versionCreateSchema } from "@/lib/ai/agents/validation";
 import { lockRouter, writeRouterMembers } from "@/lib/ai/agents/router-members";
 import { platformKey } from "@/lib/ai/runtime/agent";
 import { PROVIDERS } from "@/lib/ai/agents/validation";
-import { isProviderOffered } from "@/lib/ai/pontos/provedores-oferecidos";
+import { isProviderOffered } from "@/lib/ai/points/providers-offered";
 import { capabilitiesOf } from "@/lib/channels/capabilities";
 import type { ChannelProvider } from "@/lib/channels/types";
 import { prospectingAgentSetupSchema, type ProspectingAgentSetupInput } from "./agent-setup-schema";
 import { agentSessionLock, agentSetupSessionSchema } from "./agent-session-schema";
-import { CONVERSATION_LANGUAGE, organizationLanguage } from "./idioma";
+import { CONVERSATION_LANGUAGE, organizationLanguage } from "./language";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 export class AgentSetupError extends Error {

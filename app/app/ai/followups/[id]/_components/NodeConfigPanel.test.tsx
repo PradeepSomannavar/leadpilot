@@ -23,8 +23,8 @@ vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
     // #2630 — pipeline stages come from a per-pipeline route (jsdom has no server);
     // this test measures the CONTROL, not stage loading.
 const PIPELINE_STAGE = "11111111-1111-4111-8111-111111111111";
-vi.mock("@/hooks/followup/useEtapasDeGatilho", async (importOriginal) => {
-  const real = await importOriginal<typeof import("@/hooks/followup/useEtapasDeGatilho")>();
+vi.mock("@/hooks/followup/useTriggerStages", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/hooks/followup/useTriggerStages")>();
   return {
     ...real,
     useTriggerStages: () => ({
@@ -189,7 +189,7 @@ describe("NodeConfigPanel — start when the card enters the stage (#2630)", () 
     const onSettingsChange = vi.fn();
     renderWith("trigger", { surface: "atendimento", onSettingsChange });
 
-    const checkbox = screen.getByRole("checkbox", { name: "Proposta enviada · Funil Comercial" });
+    const checkbox = screen.getByRole("checkbox", { name: "Sent proposal · Funil Comercial" });
     expect(checkbox).not.toBeChecked();
 
     await userEvent.setup({ delay: null }).click(checkbox);
@@ -207,7 +207,7 @@ describe("NodeConfigPanel — start when the card enters the stage (#2630)", () 
       onSettingsChange,
     });
 
-    const checkbox = screen.getByRole("checkbox", { name: "Proposta enviada · Funil Comercial" });
+    const checkbox = screen.getByRole("checkbox", { name: "Sent proposal · Funil Comercial" });
     expect(checkbox).toBeChecked();
 
     await userEvent.setup({ delay: null }).click(checkbox);

@@ -26,12 +26,12 @@ import {
 import type { ChannelProvider } from "@/lib/channels/capabilities";
 import { usePacingKnobs } from "@/hooks/channels/usePacingKnobs";
 import { AntiBanSheet } from "./AntiBanSheet";
-import { GroupsSheet } from "./GruposSheet";
+import { GroupsSheet } from "./GroupsSheet";
 import { PairingOptions } from "./PairingOptions";
-import { ChannelKnowledgeCollection } from "./ChannelAcervo";
-import { ChannelHistory } from "./ChannelHistorico";
+import { ChannelKnowledgeCollection } from "./ChannelArchive";
+import { ChannelHistory } from "./ChannelHistory";
 import { ChannelAiAccess } from "./ChannelAiAccess";
-import { IntegrationTarget } from "./ParaIntegrar";
+import { IntegrationTarget } from "./IntegrationInstructions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -56,12 +56,12 @@ import {
   Warning,
 } from "@/lib/ui/icons";
 import { channelDisabled } from "@/lib/channels/desativado";
-import { readChannelState } from "@/lib/channels/estado";
-import { templateSource } from "@/lib/channels/templates-fonte";
+import { readChannelState } from "@/lib/channels/state";
+import { templateSource } from "@/lib/channels/templates-source";
 import { useT } from "@/hooks/i18n/useT";
-import { PauseSchedule } from "@/components/connections/AgendaDePausa";
-import { RenameConnection } from "./RenomearConexao";
-import { NumberDefect, defectiveNumber } from "./DefeitoDoNumero";
+import { PauseSchedule } from "@/components/connections/PauseSchedule";
+import { RenameConnection } from "./RenameConnection";
+import { NumberDefect, defectiveNumber } from "./NumberIssue";
 
 type Variant = "success" | "warning" | "error" | "neutral";
 

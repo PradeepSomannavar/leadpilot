@@ -9,7 +9,7 @@ import { Check, Robot, Sparkle } from "@/lib/ui/icons";
 import { ChannelLogo } from "@/components/inbox/ChannelLogo";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { TagChip } from "@/components/tags/ChipDeEtiqueta";
+import { TagChip } from "@/components/tags/TagChip";
 import { OwnerBadge } from "@/components/kanban/OwnerBadge";
 import {
   conversationControl,
@@ -17,13 +17,13 @@ import {
   waitLabel,
   CONTROL_LABEL,
   CLOSED_STATUSES,
-} from "@/lib/inbox/comando-da-conversa";
+} from "@/lib/inbox/command-of-the-conversation";
 import { cn } from "@/lib/utils";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
-import { labelForTeam } from "@/lib/contacts/rotulo-do-contato";
+import { labelForTeam } from "@/lib/contacts/contact-label";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
-import { conversationChannelLabel } from "@/lib/channels/estado";
-import { shortTime as relativeTime } from "@/lib/i18n/hora-curta";
+import { conversationChannelLabel } from "@/lib/channels/state";
+import { shortTime as relativeTime } from "@/lib/i18n/time-short";
 
 interface Props {
   conversation: ConversationWithContact;

@@ -4,7 +4,7 @@
 --
 -- `agent_cases` é a entidade de escalação — o instante em que o sistema declara
 -- "isto precisa de gente" — e não emitia NADA no barramento. Grep por
--- `emit_event` em `lib/agent-engine/`, `lib/escalacao/` e `app/api/v1/ai/cases/`
+-- `emit_event` em `lib/agent-engine/`, `lib/escalation/` e `app/api/v1/ai/cases/`
 -- devolve zero linhas (controle positivo: a mesma sonda acha
 -- `lib/leads/agent-stage-sync.ts:308`). Nenhum consumidor podia reagir a um caso.
 --

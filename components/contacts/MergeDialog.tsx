@@ -15,21 +15,21 @@ import {
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
-import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/contact-label";
 import {
   useContactDuplicates,
   type DuplicateGroup,
 } from "@/hooks/contacts/useContactDuplicates";
 import { useMergeContacts } from "@/hooks/contacts/useMergeContacts";
-import { useDismissSimilarContact } from "@/hooks/contacts/useDispensarParecido";
+import { useDismissSimilarContact } from "@/hooks/contacts/useDismissSimilar";
 import { ApiError } from "@/lib/api/types";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
-import type { DuplicateReason } from "@/lib/contacts/duplicados";
-import { RecordComparison } from "@/components/contacts/ComparacaoDeFichas";
+import type { DuplicateReason } from "@/lib/contacts/duplicates";
+import { RecordComparison } from "@/components/contacts/RecordComparison";
 import {
   ConfirmMerge,
   notifyMergeResult,
-} from "@/components/contacts/ConfirmarJuncao";
+} from "@/components/contacts/ConfirmMerge";
 
 interface Props {
   open: boolean;

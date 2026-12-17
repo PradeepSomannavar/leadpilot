@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { ifNoticesDisabled } from "@/lib/avisos/modulo";
+import { ifNoticesDisabled } from "@/lib/notices/module";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";

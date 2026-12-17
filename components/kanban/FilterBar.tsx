@@ -14,12 +14,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { TagDot } from "@/components/tags/PontoDaEtiqueta";
+import { TagDot } from "@/components/tags/TagPoint";
 import { useUser } from "@/hooks/auth/AuthProvider";
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import { useAssignableAgents } from "@/hooks/kanban/useAssignableAgents";
 import type { Lead, OwnerKind } from "@/lib/types/leads";
-import { cardMarkers } from "@/lib/kanban/marcadores-do-card";
+import { cardMarkers } from "@/lib/kanban/card-markers";
 import { OwnerBadge } from "./OwnerBadge";
 import {
   agentOwnerFilter,
@@ -27,10 +27,10 @@ import {
   parseAgentOwnerFilter,
   type LeadFilters,
 } from "@/lib/kanban/filters";
-import { UNCATEGORIZED, reasonCategory, pipelineCategories } from "@/lib/leads/motivos-de-perda-do-funil";
+import { UNCATEGORIZED, reasonCategory, pipelineCategories } from "@/lib/leads/pipeline-loss-reasons";
 import { lossReasonLabel } from "@/lib/schemas/leads";
 import { cn } from "@/lib/utils";
-import { memberLabel } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/attendant-label";
 
 interface FilterBarProps {
   filters: LeadFilters;

@@ -6,8 +6,8 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
-import { calculateBump, type Fragment, parseFragment, nextVersion } from "../lib/release/fragmento";
-import { applyToChangelog, buildSection } from "../lib/release/montar-secao";
+import { calculateBump, type Fragment, parseFragment, nextVersion } from "../lib/release/fragment";
+import { applyToChangelog, buildSection } from "../lib/release/build-section";
 
 const ROOT = path.resolve(__dirname, "..");
 const DIR_FRAGMENTS = path.join(ROOT, ".changes");

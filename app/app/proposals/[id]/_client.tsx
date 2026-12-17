@@ -9,9 +9,9 @@ import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import type { ApiSuccess } from "@/lib/api/wrappers";
 import { formatCents } from "@/lib/money";
-import type { ProposalStatus } from "@/lib/propostas/tipos";
+import type { ProposalStatus } from "@/lib/proposals/types";
 import { AssistantPanel } from "./_components/AssistantPanel";
-import { DocumentCanvas } from "./_components/DocumentoCanvas";
+import { DocumentCanvas } from "./_components/DocumentCanvas";
 
 interface ProposalItem {
   id?: string;

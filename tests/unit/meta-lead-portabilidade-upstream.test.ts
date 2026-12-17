@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { extractMetaAttribution } from "@/lib/channels/atribuicao-de-anuncio-oficial";
-import { extractWahaAttribution } from "@/lib/waha/atribuicao-de-anuncio";
-import { buildClonePayload } from "@/lib/leads/clonar-para-funil";
+import { extractMetaAttribution } from "@/lib/channels/official-ad-attribution";
+import { extractWahaAttribution } from "@/lib/waha/ad-attribution";
+import { buildClonePayload } from "@/lib/leads/clonar-for-pipeline";
 import { buildContext } from "@/lib/automation/engine";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import {
   messageCtwaAnchor,
   hideMetaProofInResponse,
   removeMetaLeadSubmittedProof,
-} from "@/lib/leads/prova-meta-lead-submitted";
+} from "@/lib/leads/evidence-meta-lead-submitted";
 
 const click = "ctwa-atual";
 const proof = { platform: "meta_ads", source_type: "ad", ctwa_clid: click };

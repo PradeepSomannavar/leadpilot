@@ -12,13 +12,13 @@ const mocks: Record<string, any> = vi.hoisted(() => ({
   resolverItensDaProposta: vi.fn(),
 }));
 
-vi.mock("@/lib/propostas/porta", () => ({ ifProposalsDisabled: vi.fn(async () => null) }));
+vi.mock("@/lib/proposals/entry-point", () => ({ ifProposalsDisabled: vi.fn(async () => null) }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: mocks.requireRole }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: mocks.requireSupportWrite }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.createAdminClient }));
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/i18n/dicionario", () => ({ translate: mocks.traduzir }));
-vi.mock("@/lib/propostas/itens", () => ({ resolveProposalItems: mocks.resolverItensDaProposta }));
+vi.mock("@/lib/proposals/items", () => ({ resolveProposalItems: mocks.resolverItensDaProposta }));
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const ORG_ID = "22222222-2222-4222-8222-222222222222";

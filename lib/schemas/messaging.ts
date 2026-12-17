@@ -1,12 +1,12 @@
 /** Schemas Zod do EPIC-03 Inbox + Messaging. */
 import { z } from "zod";
-import { DATABASE_CONTROLS, type DatabaseControl } from "@/lib/inbox/comando-da-conversa";
+import { DATABASE_CONTROLS, type DatabaseControl } from "@/lib/inbox/command-of-the-conversation";
 import {
   MAX_FILTER_LABELS,
   LABEL_MODES,
-} from "@/lib/inbox/marcador-da-conversa";
-import { MIN_SEARCH_LENGTH, isSearchWorthQuerying } from "@/lib/inbox/termo-de-busca";
-import { MAX_FILENAME_LENGTH } from "@/lib/messaging/media/nome-de-arquivo";
+} from "@/lib/inbox/marker-of-the-conversation";
+import { MIN_SEARCH_LENGTH, isSearchWorthQuerying } from "@/lib/inbox/search-term";
+import { MAX_FILENAME_LENGTH } from "@/lib/messaging/media/file-name";
 
 export const conversationStatusSchema = z.enum([
   "open",

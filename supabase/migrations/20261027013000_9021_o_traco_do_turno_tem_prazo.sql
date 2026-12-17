@@ -37,7 +37,7 @@ declare
   -- PISO). Os números são repetidos aqui de propósito, como nas irmãs da 0587:
   -- a função vale para chamador que não passou pelo TypeScript (o `psql` da
   -- madrugada). O par SQL × TypeScript é medido em
-  -- `tests/unit/retencao-do-traco-do-turno.test.ts`.
+  -- `tests/unit/retention-of-turn-trace.test.ts`.
   v_dias int := greatest(coalesce(p_retencao_dias, 400), 100);
   v_limite int := least(greatest(coalesce(p_limite, 1000), 1), 10000);
   v_corte timestamptz := now() - make_interval(days => v_dias);

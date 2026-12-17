@@ -12,7 +12,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { createGroupSchema } from "@/lib/schemas/templates";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
-import { positionBetween } from "@/lib/templates/ordem";
+import { positionBetween } from "@/lib/templates/order";
 
 export const dynamic = "force-dynamic";
 const COLS = "id, organization_id, name, ordem, created_at, updated_at";

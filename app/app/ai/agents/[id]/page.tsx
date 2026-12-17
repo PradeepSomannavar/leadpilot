@@ -5,24 +5,24 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { listSelectableChannels } from "@/lib/channels/selectable";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { offeredProviderIds } from "@/lib/ai/pontos/provedores-oferecidos";
+import { offeredProviderIds } from "@/lib/ai/points/providers-offered";
 import type { AgentRow } from "@/hooks/ai/useAgent";
 import type { AgentVersionRow } from "@/hooks/ai/useAgentVersions";
 import type { CredentialRow } from "@/hooks/ai/useCredentials";
 
 import { LegacyRecovery } from "./_components/LegacyRecovery";
 import { AgentOperation } from "./_components/AgentOperation";
-import type { CollectionMaterial } from "./_components/BasesDoAgente";
+import type { CollectionMaterial } from "./_components/BasesAgent";
 import { AgentTabs } from "./_components/AgentTabs";
 import { AgentEditorClient } from "./_client";
 import type { PipelineResponseItem } from "@/hooks/pipelines/usePipelines";
 import { pipelineCoverage, type MappingStage } from "@/lib/leads/agent-mapping";
-import type { CoverageByPipeline } from "./_components/FunisDoAgente";
-import { readEnvironment } from "@/lib/instalacao/ambiente";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
-import { chooseDisplayVersions } from "@/lib/ai/agents/versoes-da-tela";
-import { isUsableTimeZone } from "@/lib/tempo/fusos";
-import { availableSkills } from "@/lib/ai/skills/skills-do-agente";
+import type { CoverageByPipeline } from "./_components/PipelinesAgent";
+import { readEnvironment } from "@/lib/installation/environment";
+import { isModuleEnabled } from "@/lib/installation/modules";
+import { chooseDisplayVersions } from "@/lib/ai/agents/screen-versions";
+import { isUsableTimeZone } from "@/lib/time/time-zones";
+import { availableSkills } from "@/lib/ai/skills/skills-agent";
 
 export const dynamic = "force-dynamic";
 
@@ -158,7 +158,7 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
       }
     : null;
 
-  // The rule lives in `lib/ai/agents/versoes-da-tela.ts` (pure and tested): draft
+  // The rule lives in `lib/ai/agents/screen-versions.ts` (pure and tested): draft
   // CURRENT > published > latest existing version.
   const { draft, published, base, draftObsoleto } = chooseDisplayVersions(
     versions,

@@ -2,9 +2,9 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
-import { CalendarEntry } from "@/components/agenda/EntradaDaAgenda";
-import { BookingLocation } from "@/components/agenda/EnderecoDaMarcacao";
-import { BookingLink } from "@/components/agenda/VinculoDaMarcacao";
+import { CalendarEntry } from "@/components/calendar/CalendarEntry";
+import { BookingLocation } from "@/components/calendar/BookingAddress";
+import { BookingLink } from "@/components/calendar/BookingLink";
 import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 
 import { useT } from "@/hooks/i18n/useT";
@@ -12,49 +12,49 @@ import { useT } from "@/hooks/i18n/useT";
 import { addDays, format, startOfDay, startOfMonth, startOfWeek } from "date-fns";
 import * as React from "react";
 
-import { GoogleConnectionNotice } from "./_components/AvisoDaConexaoGoogle";
-import { DealDatesLayer } from "./_components/CamadaDatasDosNegocios";
-import { GoogleConnectionCard } from "./_components/CartaoDaConexaoGoogle";
+import { GoogleConnectionNotice } from "./_components/ConnectionGoogleNotice";
+import { DealDatesLayer } from "./_components/LayerDealDates";
+import { GoogleConnectionCard } from "./_components/ConnectionGoogleCard";
 
-import { InteractiveCalendar } from "@/components/agenda/AgendaInterativa";
-import { DailyDashboard } from "@/components/agenda/PainelDoDia";
-import { GroupBookings } from "@/components/agenda/ReservasColetivas";
-import { PeopleFilter } from "@/components/agenda/FiltroDePessoas";
-import { CalendarHistory } from "@/components/agenda/HistoricoDaAgenda";
-import type { Appointment, AvailableSlot, CalendarView } from "@/components/agenda/tipos";
+import { InteractiveCalendar } from "@/components/calendar/CalendarInterativa";
+import { DailyDashboard } from "@/components/calendar/DailyDashboard";
+import { GroupBookings } from "@/components/calendar/BookingsGroup";
+import { PeopleFilter } from "@/components/calendar/PeopleFilter";
+import { CalendarHistory } from "@/components/calendar/CalendarHistory";
+import type { Appointment, AvailableSlot, CalendarView } from "@/components/calendar/types";
 import { EmptyCalendar } from "@/components/empty";
-import { locationLabel } from "@/lib/agenda/locais";
+import { locationLabel } from "@/lib/calendar/locais";
 import {
   MAX_TEAM_GUESTS,
   teamToSave,
   isOnCalendarOf,
-} from "@/lib/agenda/convidados-da-equipe";
-import { isSelectedDurationValid } from "@/lib/agenda/duracao-escolhida";
-import { anchorOnDashboardClose } from "@/lib/agenda/ancora-depois-de-marcar";
-import { localDayAnchor } from "@/lib/agenda/semana-semente";
-import { wallDate, localDayISO, partsInTimeZone } from "@/lib/agenda/fuso";
-import { visibleMonthWindow } from "@/lib/agenda/janela-do-mes-visivel";
-import type { LayerChoice } from "@/lib/agenda/preferencia-da-camada";
-import { setDealDatesLayer } from "@/app/actions/settings/definirCamadaDatasDosNegocios";
-import { isBoardAvailable } from "@/lib/agenda/quadro-por-profissional";
-import { daysInSlice, gridSlice as recorteDaGradeDe } from "@/lib/agenda/recorte-da-grade";
-import { resolveDashboardOwner } from "@/lib/agenda/responsavel-do-painel";
-import { useBookingLink } from "@/lib/agenda/vinculo-da-marcacao";
+} from "@/lib/calendar/team-guests";
+import { isSelectedDurationValid } from "@/lib/calendar/duration-selected";
+import { anchorOnDashboardClose } from "@/lib/calendar/post-booking-anchor";
+import { localDayAnchor } from "@/lib/calendar/week-seed";
+import { wallDate, localDayISO, partsInTimeZone } from "@/lib/calendar/time-zone";
+import { visibleMonthWindow } from "@/lib/calendar/visible-month-window";
+import type { LayerChoice } from "@/lib/calendar/layer-preference";
+import { setDealDatesLayer } from "@/app/actions/settings/setLayerDealDates";
+import { isBoardAvailable } from "@/lib/calendar/board-by-professional";
+import { daysInSlice, gridSlice as recorteDaGradeDe } from "@/lib/calendar/grade-slice";
+import { resolveDashboardOwner } from "@/lib/calendar/dashboard-assignee";
+import { useBookingLink } from "@/lib/calendar/booking-link";
 import { Button } from "@/components/ui/button";
-import { BookingPanel } from "@/components/agenda/PainelDeMarcacao";
+import { BookingPanel } from "@/components/calendar/BookingDashboard";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { useAppointments } from "@/hooks/agenda/useAgendamentos";
-import { useCalendarGridClosures } from "@/hooks/agenda/useFechamentosDaGrade";
-import { useAvailableSlots } from "@/hooks/agenda/useHorariosLivres";
-import { useBookAppointment } from "@/hooks/agenda/useMarcarAgendamento";
+import { useAppointments } from "@/hooks/calendar/useAppointments";
+import { useCalendarGridClosures } from "@/hooks/calendar/useFechamentosDaGrade";
+import { useAvailableSlots } from "@/hooks/calendar/useAvailableSlots";
+import { useBookAppointment } from "@/hooks/calendar/useMarkAppointment";
 import {
   useCancelAppointment,
   useRecordOutcome,
   useRescheduleAppointment,
-} from "@/hooks/agenda/useRemarcarAgendamento";
-import { useCalendarPeople } from "@/hooks/agenda/usePessoasDaAgenda";
+} from "@/hooks/calendar/useRescheduleAppointment";
+import { useCalendarPeople } from "@/hooks/calendar/useCalendarUsers";
 import { CalendarPlus, CaretLeft, CaretRight } from "@/lib/ui/icons";
-import type { PipelineWithDates } from "@/lib/agenda/datas-dos-negocios";
+import type { PipelineWithDates } from "@/lib/calendar/deal-dates";
 import { cn } from "@/lib/utils";
 
 const VIEWS: Array<{ id: CalendarView; rotulo: string }> = [
@@ -138,7 +138,7 @@ export function CalendarClient({
   // The appointment created during this opening of the panel. Use it to move the
   // grid into view however the panel closes; see `ancoraAoFecharPainel`.
   const [bookedAt, setBookedAt] = React.useState<string | null>(null);
-  // Who the appointment is for. See `lib/agenda/vinculo-da-marcacao.ts` for
+  // Who the appointment is for. See `lib/calendar/booking-link.ts` for
   // the full rule and why it is not simply "clear on close".
   const {
     vinculo: link,
@@ -261,7 +261,7 @@ export function CalendarClient({
   const [anchorDate, setAnchorDate] = React.useState(() => localDayAnchor(todayInOrganization));
 
   // Fetch real staff from the calendar's minimal list at `/api/v1/agenda/pessoas`
-  // (`ROTA_DA_LISTA_DE_PESSOAS`, `lib/agenda/lista-de-pessoas.ts`).
+  // (`ROTA_DA_LISTA_DE_PESSOAS`, `lib/calendar/people-list.ts`).
   const { data: staff = [] } = useCalendarPeople();
 
   // Show the board only with at least two staff members who have calendars (doc 307).
@@ -652,7 +652,7 @@ export function CalendarClient({
           visible` as `auto` when `overflow-y` is not `visible`, which would add
           a horizontal scrollbar right at the three-column breakpoint. With
           12px per side, 984px remain. `overflow-x-hidden` handles scrollbars
-          wider than 15px; `tests/e2e/agenda-painel-cabe-na-tela.spec.ts` still
+          wider than 15px; `tests/e2e/calendar-dashboard-fits-in-screen.spec.ts` still
           measures the panel against the Sheet, so real overflow still fails.
         */}
         <SheetContent

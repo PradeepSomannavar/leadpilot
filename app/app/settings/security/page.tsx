@@ -4,10 +4,10 @@ import {
   resolveActiveOrg,
   mfaRequirement,
 } from "@/lib/auth/server";
-import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/SubScreenHeader";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { companyRequiresMfa, companyPolicy, type MinimumMfaRole } from "@/lib/auth/politica-mfa";
-import { listTrustedDevices } from "@/lib/auth/dispositivo-confiavel";
+import { companyRequiresMfa, companyPolicy, type MinimumMfaRole } from "@/lib/auth/mfa-policy";
+import { listTrustedDevices } from "@/lib/auth/device-trusted";
 import { SecurityClient } from "./_client";
 import { translate } from "@/lib/i18n/dicionario";
 

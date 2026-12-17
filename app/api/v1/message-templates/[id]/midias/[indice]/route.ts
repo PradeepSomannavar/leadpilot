@@ -15,7 +15,7 @@ import {
   mediaMime,
   doesMediaBelongToTemplate,
   type TemplateMedia,
-} from "@/lib/templates/midias";
+} from "@/lib/templates/media";
 
 export const dynamic = "force-dynamic";
 

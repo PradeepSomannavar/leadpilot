@@ -38,7 +38,7 @@ import {
   DEFAULT_DRAFT_RETENTION_DAYS,
   MIN_DRAFT_RETENTION_DAYS,
   parseRetention,
-} from "@/lib/retencao/politica";
+} from "@/lib/retention/policy";
 import {
   sweepIncompleteRedactions,
   type CascadeClient,

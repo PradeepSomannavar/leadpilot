@@ -19,11 +19,11 @@ import {
   synchronizeConnectionHealth,
 } from "@/lib/channels/health";
 import { normalizeLanguage, type Idioma } from "@/lib/i18n/idiomas";
-import { isE2ESessionName } from "@/lib/channels/sessoes-e2e";
+import { isE2ESessionName } from "@/lib/channels/sessions-e2e";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authorizeCron } from "@/lib/auth/cron-auth";
-import { idleResource } from "@/lib/cron/piso-ocioso";
+import { idleResource } from "@/lib/cron/floor-idle";
 
 export const dynamic = "force-dynamic";
 

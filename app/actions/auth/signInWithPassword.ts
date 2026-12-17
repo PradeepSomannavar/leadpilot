@@ -5,12 +5,12 @@ import { redirect } from "next/navigation";
 
 import { safeNext } from "@/lib/auth/safe-next";
 
-import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
 import { createClient } from "@/lib/supabase/server";
 import { loginSchema, type LoginInput } from "@/lib/auth/schemas";
 import { audit, hashEmail } from "@/lib/audit";
-import { recognizeTrustedDevice } from "@/lib/auth/dispositivo-confiavel";
-import { invalidateUser } from "@/lib/auth/cache-curto";
+import { recognizeTrustedDevice } from "@/lib/auth/device-trusted";
+import { invalidateUser } from "@/lib/auth/short-lived-cache";
 import {
   authRateLimited,
   isAccountLockedByFailures,

@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LeadDossier } from "./LeadDossier";
-import { COLLAPSED_SECTIONS_KEY } from "./SecaoDoDossie";
+import { COLLAPSED_SECTIONS_KEY } from "./DossierSection";
 import type { Lead } from "@/lib/types/leads";
 
 const rowOfTime = vi.hoisted(() => ({ itens: [] as Array<{ id: string; type: string }> }));
@@ -27,16 +27,16 @@ vi.mock("@/hooks/leads/useLeadTimeline", () => ({
   }),
 }));
 
-vi.mock("@/hooks/leads/useContatosRelacionados", () => ({
+vi.mock("@/hooks/leads/useRelatedContacts", () => ({
   relatedContactsKey: (leadId: string | null) => ["contatos-relacionados", leadId],
   useRelatedContacts: () => ({ data: { data: [] }, isLoading: false, isError: false }),
 }));
 
-vi.mock("./ContatoDoNegocio", () => ({ DealContact: () => <div data-peca="contato" /> }));
+vi.mock("./DealContact", () => ({ DealContact: () => <div data-peca="contato" /> }));
 vi.mock("./LeadFieldsForm", () => ({ LeadFieldsForm: () => <div data-peca="campos" /> }));
-vi.mock("./TarefasDoNegocio", () => ({ DealTasks: () => <div data-peca="tarefas" /> }));
-vi.mock("./PropostasDoNegocio", () => ({ DealProposals: () => null }));
-vi.mock("./ConversaNoDossie", () => ({ DossierConversation: () => null }));
+vi.mock("./DealTasks", () => ({ DealTasks: () => <div data-peca="tarefas" /> }));
+vi.mock("./DealProposals", () => ({ DealProposals: () => null }));
+vi.mock("./ConversationInDossier", () => ({ DossierConversation: () => null }));
 vi.mock("./ScoreSlot", () => ({ ScoreSlot: () => null }));
 vi.mock("./OwnerBadge", () => ({ OwnerBadge: () => null }));
 vi.mock("./LeadTimeline", () => ({

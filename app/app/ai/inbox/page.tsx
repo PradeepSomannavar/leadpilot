@@ -1,12 +1,12 @@
 import { redirect } from "next/navigation";
 
-import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
+import { canManageCompany } from "@/lib/auth/can-administer-company";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 import { AgentInboxList } from "./_components/AgentInboxList";
-import { StalledCaseReminder } from "./_components/LembreteDeCasoParado";
+import { StalledCaseReminder } from "./_components/CaseStalledReminder";
 
 export const dynamic = "force-dynamic";
 

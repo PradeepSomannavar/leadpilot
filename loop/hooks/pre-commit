@@ -8,7 +8,7 @@ top="$(git rev-parse --show-toplevel)"
 # acima), e um checkout atrasado roda versões mais fracas deles sem ninguém ver.
 # Medido em 19/09/2026 nesta máquina: o checkout principal estava 3026 commits
 # atrás, com um freeze-invariants de 26 linhas contra 230 na `main`.
-"$top/loop/hooks/guard-hooks-atualizados.sh"
+"$top/loop/hooks/guard-hooks-updated.sh"
 "$top/loop/hooks/validate-features.sh"
 "$top/loop/hooks/check-migration-triple.sh"
 "$top/loop/hooks/guard-invariants.sh"

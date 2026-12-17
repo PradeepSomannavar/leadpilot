@@ -4,7 +4,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 
-import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/test-env";
 import type { RuntimeConfirmation } from "../../lib/system/runtime-identity";
 import type { Database } from "../../lib/database.types";
 import { confirmedRuntime } from "../helpers/runtime-confirmation";

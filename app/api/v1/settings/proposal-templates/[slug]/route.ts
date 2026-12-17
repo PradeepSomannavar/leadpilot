@@ -8,11 +8,11 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { translate } from "@/lib/i18n/dicionario";
-import { BASE_TEMPLATES } from "@/lib/propostas/modelos/catalogo-base";
-import { TEMPLATE_LABEL } from "@/lib/propostas/modelos/rotulos";
-import { validateTemplate } from "@/lib/propostas/modelos/validar-modelo";
-import { nextVersion, sectionSchema, sectionsToSave } from "@/lib/propostas/modelos/gravacao";
-import { ifProposalsDisabled } from "@/lib/propostas/porta";
+import { BASE_TEMPLATES } from "@/lib/proposals/templates/catalog-base";
+import { TEMPLATE_LABEL } from "@/lib/proposals/templates/labels";
+import { validateTemplate } from "@/lib/proposals/templates/validate-template";
+import { nextVersion, sectionSchema, sectionsToSave } from "@/lib/proposals/templates/recording";
+import { ifProposalsDisabled } from "@/lib/proposals/entry-point";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";

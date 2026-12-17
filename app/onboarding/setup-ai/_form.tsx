@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { createDefaultAgent, skipAi } from "@/app/actions/onboarding/createDefaultAgent";
 import type { PromptTemplate } from "@/lib/schemas/onboarding";
 import { cn } from "@/lib/utils";
-import { PROVIDER_BY_ID } from "@/lib/ai/pontos/provedores";
+import { PROVIDER_BY_ID } from "@/lib/ai/points/providers";
 
 /** O jeito de falar, não o "estilo de prompt". */
 /** "openrouter" no meio de uma frase é identificador vazando para a tela. */

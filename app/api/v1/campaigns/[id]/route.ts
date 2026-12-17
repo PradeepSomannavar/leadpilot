@@ -8,18 +8,18 @@ import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { loadCampaign } from "@/lib/campanhas/acoes";
-import { isEditable, isTerminal } from "@/lib/campanhas/maquina-de-estados";
-import { writePool, readExtraPool } from "@/lib/campanhas/pool-de-numeros";
+import { loadCampaign } from "@/lib/campaigns/actions";
+import { isEditable, isTerminal } from "@/lib/campaigns/state-machine";
+import { writePool, readExtraPool } from "@/lib/campaigns/number-pool";
 import {
   decideContent,
   decideSpeed,
   rejectionPhrase,
   readChannelMode,
-} from "@/lib/campanhas/conteudo-do-canal";
-import { campaignVariablesSchema } from "@/lib/campanhas/modelo";
-import { editCampaignSchema } from "@/lib/campanhas/schemas";
-import { isCampaignSpeed } from "@/lib/campanhas/tipos";
+} from "@/lib/campaigns/channel-content";
+import { campaignVariablesSchema } from "@/lib/campaigns/template";
+import { editCampaignSchema } from "@/lib/campaigns/schemas";
+import { isCampaignSpeed } from "@/lib/campaigns/types";
 import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";

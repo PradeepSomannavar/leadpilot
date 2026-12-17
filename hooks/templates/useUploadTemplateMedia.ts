@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { ApiError, type ApiErrorBody } from "@/lib/api/types";
-import type { TemplateMedia } from "@/lib/templates/midias";
+import type { TemplateMedia } from "@/lib/templates/media";
 
 export function useUploadTemplateMedia() {
   const qc = useQueryClient();

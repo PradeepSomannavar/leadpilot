@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
-import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/go-to-mfa-challenge";
 
 import { UpdatePanel } from "./UpdatePanel";
 import type { SystemVersion } from "@/hooks/system/useSystemVersion";
@@ -15,7 +15,7 @@ vi.mock("@/hooks/system/useSystemVersion", () => ({
   useSystemVersion: () => ({ data: dadosVersao.atual, isError: false }),
 }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { post: vi.fn(), get: vi.fn() } }));
-vi.mock("@/lib/auth/ir-ao-desafio-de-mfa", () => ({ goToMfaChallenge: vi.fn() }));
+vi.mock("@/lib/auth/go-to-mfa-challenge", () => ({ goToMfaChallenge: vi.fn() }));
 
 function renderTela(dados: SystemVersion) {
   dadosVersao.atual = dados;
@@ -111,7 +111,7 @@ describe("update screen — the 'sem SMTP' warning", () => {
     // O SMTP de /admin/email só chega ao serviço de login pelo update.sh
     // (`sincronizar_smtp_do_gotrue`); sem o passo, o aviso some e o e-mail segue sem sair.
     expect(screen.getByTestId("aviso-sem-smtp").textContent).toMatch(/update\.sh/);
-    // Sem SMTP, convite e LGPD ainda saem pela Resend (lib/email/roteador.ts):
+    // Sem SMTP, convite e LGPD ainda saem pela Resend (lib/email/router.ts):
     // o aviso fala do serviço de login, nunca de "nenhum e-mail".
     expect(screen.getByTestId("aviso-sem-smtp").textContent).not.toMatch(/e-mail nenhum/);
   });

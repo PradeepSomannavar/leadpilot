@@ -2,14 +2,14 @@
 import { z } from "zod";
 import { headers } from "next/headers";
 import { audit } from "@/lib/audit";
-import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
+import { requireAdminWriteOrReject } from "@/lib/auth/adminOuRejectionWrite";
 import { checkSmtpConfiguration } from "@/lib/email/smtp";
 import {
   SERVER_ADDRESS_FORMAT,
   SERVER_ADDRESS_MESSAGE,
   saveSmtpConfig,
 } from "@/lib/email/config";
-import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
 
 const schema = z.object({
   host: z

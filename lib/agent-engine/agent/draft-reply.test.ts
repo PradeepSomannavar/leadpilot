@@ -251,9 +251,9 @@ describe("the draft knows the salesperson's decision", () => {
       decision: "dismissed",
       at: "2026-07-25T10:00:00Z",
     });
-    expect(system).toContain("DESCARTOU");
+    expect(system).toContain("DISCARDED");
     expect(system).toContain("ligar para o Carlos amanhã");
-    expect(system).toMatch(/NÃO sugira/i);
+    expect(system).toMatch(/DON'T suggest/i);
   });
 
   it("an APPROVED proposal becomes an instruction to SUPPORT, not replace", async () => {
@@ -262,7 +262,7 @@ describe("the draft knows the salesperson's decision", () => {
       decision: "approved",
       at: "2026-07-25T10:00:00Z",
     });
-    expect(system).toContain("APROVOU");
+    expect(system).toContain("APPROVED");
     expect(system).toContain("enviar a proposta revisada");
   });
 
@@ -270,7 +270,7 @@ describe("the draft knows the salesperson's decision", () => {
 
 
     const system = await systemGenerated(null);
-    expect(system).not.toContain("DECISÃO DO VENDEDOR");
-    expect(system).toContain("[MODO RASCUNHO]");
+    expect(system).not.toContain("SALESPERSON'S DECISION");
+    expect(system).toContain("[DRAFT MODE]");
   });
 });

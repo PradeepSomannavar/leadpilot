@@ -1,10 +1,10 @@
 import { notFound } from "next/navigation";
 
-import { ModulesManager } from "@/components/modulos/ModulosManager";
+import { ModulesManager } from "@/components/modules/ModulesManager";
 import { loadAuthUser } from "@/lib/auth/server";
 import { translate } from "@/lib/i18n/dicionario";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
-import { listModules } from "@/lib/modulos/service";
+import { listModules } from "@/lib/modules/service";
 
 export const metadata = { title: "Installation modules" };
 export const dynamic = "force-dynamic";

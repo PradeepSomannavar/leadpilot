@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type * as Credenciais from "@/lib/channels/graph-parceiro/credentials";
+import type * as Credenciais from "@/lib/channels/partner-graph/credentials";
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
-vi.mock("@/lib/channels/graph-parceiro/credentials", async (original) => ({
+vi.mock("@/lib/channels/partner-graph/credentials", async (original) => ({
   ...(await original<typeof Credenciais>()),
   resolveGraphPartnerCreds: vi.fn(),
   graphPartnerGraphBase: () => "https://cloud.example.test/v1",
@@ -13,7 +13,7 @@ vi.mock("@/lib/channels/meta/send-template-for-session", () => ({
 }));
 
 import { datafyAdapter } from "@/lib/channels/adapters/datafy";
-import { resolveGraphPartnerCreds } from "@/lib/channels/graph-parceiro/credentials";
+import { resolveGraphPartnerCreds } from "@/lib/channels/partner-graph/credentials";
 import { sendTemplateForSession } from "@/lib/channels/meta/send-template-for-session";
 import type { OutboundEnvelope } from "@/lib/channels/types";
 

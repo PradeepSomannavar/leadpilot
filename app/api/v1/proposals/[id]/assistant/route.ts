@@ -9,10 +9,10 @@ import { env } from "@/lib/env";
 import { llmEdgeConfigFromEnv } from "@/lib/agent-engine/edge/llm/credentials";
 import { LlmBudgetExceededError, LlmProviderUnknownError, LlmModelNotEnabledError } from "@/lib/agent-engine/edge/llm/run-model-call";
 import { getSkillsPool } from "@/lib/ai/skills/db";
-import { generateChanges, type ProposalState } from "@/lib/propostas/assistente";
+import { generateChanges, type ProposalState } from "@/lib/proposals/assistant";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
-import { ifProposalsDisabled } from "@/lib/propostas/porta";
+import { ifProposalsDisabled } from "@/lib/proposals/entry-point";
 
 export const dynamic = "force-dynamic";
 const bodySchema = z.object({ instrucao: z.string().trim().min(1).max(500) });

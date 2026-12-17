@@ -6,7 +6,7 @@
 import { createClient } from "@supabase/supabase-js";
 
 import { bufToBytea, encryptKey } from "@/lib/crypto/aes_gcm";
-import { loadEnvLocal } from "../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "./lib/test-env";
 
 const env = loadEnvLocal();
 

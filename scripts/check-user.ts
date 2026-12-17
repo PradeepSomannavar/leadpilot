@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { loadEnvLocal } from "../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "./lib/test-env";
 
 async function main() {
   const env = loadEnvLocal();

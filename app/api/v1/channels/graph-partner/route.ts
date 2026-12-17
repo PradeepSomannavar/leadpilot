@@ -7,19 +7,19 @@ import { z } from "zod";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { graphPartnerChannelEnabled, GRAPH_PARTNER_LABEL } from "@/lib/channels/graph-parceiro/credentials";
+import { graphPartnerChannelEnabled, GRAPH_PARTNER_LABEL } from "@/lib/channels/partner-graph/credentials";
 import {
   findGraphPartnerSession,
   saveGraphPartnerSession,
   saveGraphPartnerSigningSecret,
-} from "@/lib/channels/graph-parceiro/session";
-import { validateGraphPartnerCredentials } from "@/lib/channels/graph-parceiro/validate-credentials";
-import { SECRET_PREFIX } from "@/lib/channels/graph-parceiro/webhook";
+} from "@/lib/channels/partner-graph/session";
+import { validateGraphPartnerCredentials } from "@/lib/channels/partner-graph/validate-credentials";
+import { SECRET_PREFIX } from "@/lib/channels/partner-graph/webhook";
 import { translate } from "@/lib/i18n/dicionario";
-import { translatePlanLimit } from "@/lib/cobranca/limites";
+import { translatePlanLimit } from "@/lib/billing/limits";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { decryptWebhookSecret, encryptWebhookSecret } from "@/lib/webhooks/secrets";
-import { installationPublicBase } from "@/lib/webhooks/url-publica";
+import { installationPublicBase } from "@/lib/webhooks/public-url";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

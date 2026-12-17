@@ -192,7 +192,7 @@ describe("webhooks trigger events — missing emissions (Task 3)", () => {
     expect(activity[0]!.organization_id).toBe(GOV_ORG);
     expect(activity[0]!.actor_kind).toBe("user");
     expect(activity[0]!.source_module).toBe("crm");
-    expect(String(activity[0]!.reason)).toMatch(/^Movido de .+ para .+$/);
+    expect(String(activity[0]!.reason)).toMatch(/^Moved from .+ to .+$/);
   });
 
   it("updateLeadHandler emits lead.tag_added only when there is NEW tag", async () => {

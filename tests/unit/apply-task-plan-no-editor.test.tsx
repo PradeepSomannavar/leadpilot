@@ -5,11 +5,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 vi.mock("@/lib/api/client", () => ({
   apiClient: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), put: vi.fn(), del: vi.fn() },
 }));
-vi.mock("@/lib/tarefas/plano", () => ({
+vi.mock("@/lib/tasks/plan", () => ({
   applyTaskPlan: vi.fn(async () => ({ ok: true, ja_aplicado: false, tarefa_ids: ["t1"] })),
 }));
 
-import { applyTaskPlan, type ApplicationRequest } from "@/lib/tarefas/plano";
+import { applyTaskPlan, type ApplicationRequest } from "@/lib/tasks/plan";
 import { apiClient } from "@/lib/api/client";
 import { getAction } from "@/lib/automation/actions";
 import type { ActionCtx } from "@/lib/automation/types";

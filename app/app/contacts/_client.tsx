@@ -19,18 +19,18 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useContactList } from "@/hooks/contacts/useContactList";
 import { useBulkContacts, type BulkContactAction } from "@/hooks/contacts/useBulkContacts";
-import { useBulkSelection } from "@/hooks/contacts/useSelecaoEmLote";
+import { useBulkSelection } from "@/hooks/contacts/useBulkSelection";
 import { ContactsTable } from "@/components/contacts/ContactsTable";
-import { BulkContactsBar } from "@/components/contacts/BarraDeContatosEmLote";
-import { TagDot } from "@/components/tags/PontoDaEtiqueta";
+import { BulkContactsBar } from "@/components/contacts/BulkContactsBar";
+import { TagDot } from "@/components/tags/TagPoint";
 import { NewContactDialog } from "@/components/contacts/NewContactDialog";
 import { ImportContactsDialog } from "@/components/contacts/ImportContactsDialog";
 import { SyncPhoneContactsDialog } from "@/components/contacts/SyncPhoneContactsDialog";
-import { CUSTOMER_TAG } from "@/lib/contacts/cliente";
-import { exportQuery, type ExportFormat } from "@/lib/contacts/exportar";
+import { CUSTOMER_TAG } from "@/lib/contacts/customer";
+import { exportQuery, type ExportFormat } from "@/lib/contacts/export";
 import { roleAtLeast } from "@/lib/auth/types";
-import { PHONE_ADDRESS_BOOK_SOURCE } from "@/lib/leads/origem-do-contato";
-import { type LabelMode } from "@/lib/inbox/marcador-da-conversa";
+import { PHONE_ADDRESS_BOOK_SOURCE } from "@/lib/leads/contact-source";
+import { type LabelMode } from "@/lib/inbox/marker-of-the-conversation";
 import { useActiveOrg, usePermission } from "@/hooks/auth/AuthProvider";
 import { MergeDialog } from "@/components/contacts/MergeDialog";
 import { EmptyContacts } from "@/components/empty";
@@ -45,7 +45,7 @@ const SOURCE_OPTIONS = [
   { value: "import_csv", label: "Imported (CSV)" },
   { value: PHONE_ADDRESS_BOOK_SOURCE, label: "Phone contacts" },
   // The two values ad attribution writes to `contacts.source`
-  // (`PlataformaDeAnuncio` in lib/leads/atribuicao-de-anuncio.ts).
+  // (`PlataformaDeAnuncio` in lib/leads/ad-attribution.ts).
   { value: "meta_ads", label: "Meta ad" },
   { value: "google_ads", label: "Google ad" },
 ];

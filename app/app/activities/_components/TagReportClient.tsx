@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/table";
 import { useT } from "@/hooks/i18n/useT";
 import { useTagReport } from "@/hooks/reports/useTagReport";
-import { readableWait, type TagRow } from "@/lib/reports/etiquetas";
+import { readableWait, type TagRow } from "@/lib/reports/tags";
 import { Tag } from "@/lib/ui/icons";
 
 /** THE QUESTION: what topic occupied the operation during this period? */

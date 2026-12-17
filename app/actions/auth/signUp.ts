@@ -2,12 +2,12 @@
 
 import { headers } from "next/headers";
 
-import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
-import { signupRequiresPlanSelection, readSignupPlans } from "@/lib/cobranca/cadastro";
-import { createSubscriptionSignupIntent } from "@/lib/cobranca/intencao-assinada";
+import { isModuleEnabled } from "@/lib/installation/modules";
+import { signupRequiresPlanSelection, readSignupPlans } from "@/lib/billing/registration";
+import { createSubscriptionSignupIntent } from "@/lib/billing/signed-intent";
 import {
   signupSchema,
   signupWithInvitationSchema,
@@ -15,8 +15,8 @@ import {
   type SignupWithInvitationInput,
 } from "@/lib/auth/schemas";
 import { verifyInviteToken } from "@/lib/auth/invite-token";
-import { createInvitationAccount, readGoTruePublicConfig } from "@/lib/auth/convite-no-gotrue";
-import { signupMode } from "@/lib/auth/politica-de-cadastro";
+import { createInvitationAccount, readGoTruePublicConfig } from "@/lib/auth/invitation-in-gotrue";
+import { signupMode } from "@/lib/auth/registration-policy";
 import { audit, hashEmail } from "@/lib/audit";
 import { authRateLimited, AUTH_LIMITS } from "@/lib/auth/rate-limit";
 import { env } from "@/lib/env";
@@ -24,7 +24,7 @@ import {
   CHAVE_FUSO_DO_CADASTRO,
   CHAVE_IDIOMA_DO_CADASTRO,
   signupHintsToStore,
-} from "@/lib/auth/perfil-da-empresa-nova";
+} from "@/lib/auth/new-company-profile";
 
 /** Sanitized hints under the keys provisioning reads. */
 function hintMetadata(pistas: { idioma?: string; fuso?: string } | undefined): Record<string, string> {

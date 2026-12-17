@@ -22,7 +22,7 @@ import {
 } from "@/lib/navigation/interface";
 import type { Role } from "@/lib/auth/types";
 import type { TeamMember } from "@/hooks/team/useTeamMembers";
-import { memberLabel } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/attendant-label";
 export function MemberInterfaceDialog({
   member,
   onClose,

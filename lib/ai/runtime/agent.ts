@@ -14,31 +14,31 @@ import {
   REQUESTY_ENDPOINT,
 } from "@/lib/agent-engine/edge/llm/providers";
 import { CredentialUnavailableError, loadCredential } from "@/lib/ai/credentials";
-import { readCodexLoginRenewingIfDue } from "@/lib/ai/credenciais/login-codex";
-import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
-import { SUBSCRIPTION_FALLBACK_PROVIDER } from "@/lib/ai/pontos/reserva-da-assinatura";
-import { fetchOrganizationDestination } from "@/lib/automation/destinos-internos-autorizados";
-import { decideConversationEligibilityViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
-import { authorizationTtlMs } from "@/lib/ai/elegibilidade/gate";
+import { readCodexLoginRenewingIfDue } from "@/lib/ai/credentials/login-codex";
+import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/points/providers";
+import { SUBSCRIPTION_FALLBACK_PROVIDER } from "@/lib/ai/points/subscription-fallback";
+import { fetchOrganizationDestination } from "@/lib/automation/internal-destinations-authorized";
+import { decideConversationEligibilityViaSupabase } from "@/lib/ai/eligibility/query-supabase";
+import { authorizationTtlMs } from "@/lib/ai/eligibility/gate";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { lastReceivedAddress } from "@/lib/channels/endereco-da-ultima-recebida";
+import { lastReceivedAddress } from "@/lib/channels/latest-inbound-address";
 import { audit } from "@/lib/audit";
 import type { McpAuthResult } from "@/lib/mcp/auth";
 import type { McpContext } from "@/lib/mcp/types";
 import { computeCostCents } from "./cost";
 
 
-import { InvalidProviderModelPairError, validateProviderModelPair } from "@/lib/ai/par-provedor-modelo";
+import { InvalidProviderModelPairError, validateProviderModelPair } from "@/lib/ai/pair-provider-template";
 import { finalizeRun } from "./finalize";
 import { sendFinalResponse } from "./finalize";
 import { finalizeHandoff } from "./handoff";
 import { loadHistoryWithBudget } from "./history";
 import { mintEphemeralToken, revokeEphemeralToken } from "./mcp_token";
-import { loadTurnExternalMcpServer } from "@/lib/mcp/servidor-externo/carregar";
-import { loadAgentServersForTurn } from "@/lib/mcp/servidor-externo/do-agente/carregar";
+import { loadTurnExternalMcpServer } from "@/lib/mcp/external-server/load";
+import { loadAgentServersForTurn } from "@/lib/mcp/external-server/agent/load";
 import { pickToolsFromMcp, type RuntimeHandoffSignal } from "./tools";
-import { enabledModules } from "@/lib/instalacao/modulos";
-import { organizationCapabilities } from "@/lib/organizacao/capacidades";
+import { enabledModules } from "@/lib/installation/modules";
+import { organizationCapabilities } from "@/lib/organization/capabilities";
 import { serializeSteps } from "./serialize";
 import {
   CHANNEL_SESSION_REF_COLUMNS,

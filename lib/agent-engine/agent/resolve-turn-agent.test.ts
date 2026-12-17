@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { TaskState } from '@/lib/ai/decisao/config';
-import type { JevChoice, JevInRouter } from '@/lib/ai/decisao/roteador';
+import type { TaskState } from '@/lib/ai/decision/config';
+import type { JevChoice, JevInRouter } from '@/lib/ai/decision/router';
 
 import { destinationAgent, verdictDestination, resolveConversationTurn, resolveTurnAgent } from './resolve-turn-agent';
 import type { PublishedAgentConfig } from './agent-config';

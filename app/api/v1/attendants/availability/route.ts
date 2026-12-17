@@ -4,10 +4,10 @@ import type { NextRequest } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ok, fail } from "@/lib/api/wrappers";
-import { isPresent } from "@/lib/atendimento/presenca";
+import { isPresent } from "@/lib/customer-service/presence";
 import { isServiceRoleConfigured } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { loadCustomerServiceRoster } from "@/lib/escalacao/atendentes";
+import { loadCustomerServiceRoster } from "@/lib/escalation/attendants";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -83,7 +83,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
         // as the first sector, so existing readers of this field do not lose data.
         sector_id: (sectorsByUser.get(r.user_id) ?? [])[0] ?? null,
         // PRESENCE is derived here, not in the client: the signal timeout lives in
-        // `lib/atendimento/presenca.ts`, and a screen recalculating it …
+        // `lib/customer-service/presence.ts`, and a screen recalculating it …
         present: isPresent(r.last_heartbeat_at, now),
       })),
       { requestId },
@@ -92,7 +92,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
 
   const admin = createAdminClient();
 
-  // The roster + load live in lib/escalacao/atendentes.ts because agent capacity
+  // The roster + load live in lib/escalation/attendants.ts because agent capacity
   // ("who can take this now?") reads exactly the same information.
   let roster;
   let sectorsByUser: Map<string, string[]>;

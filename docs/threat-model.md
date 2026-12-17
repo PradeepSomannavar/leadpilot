@@ -35,7 +35,7 @@ These are code reading conclusions.
 | `/team/accept-invite/:token` | HMAC-SHA256 + `timingSafeEqual` (`lib/auth/invite-token.ts`) | ❌ |
 | `/api/v1/health` | none (by design) | ❌ |
 | `/api/v1/webhooks/waha/:token` | HMAC-SHA512 + `timingSafeEqual` (`lib/waha/ingest.ts`) | ❌ |
-| `/api/v1/webhooks/waha` (global, no token) | internal network only: request with edge proxy mark receives 404 (`chegouPelaBorda`, `lib/http/ip-do-cliente.ts` — header rule, valid on kit proxies: Caddy, Traefik, Nginx Proxy Manager, Cloudflare tunnel); then the same HMAC. With the app port published directly, the layer that counts is the sender's signature (`/admin/sistema`) | ❌ |
+| `/api/v1/webhooks/waha` (global, no token) | internal network only: request with edge proxy mark receives 404 (`chegouPelaBorda`, `lib/http/customer-ip.ts` — header rule, valid on kit proxies: Caddy, Traefik, Nginx Proxy Manager, Cloudflare tunnel); then the same HMAC. With the app port published directly, the layer that counts is the sender's signature (`/admin/sistema`) | ❌ |
 | `/api/v1/webhooks/in/:token` | path token + optional signature | ✅ 60/min per token |
 | `/api/v1/webhooks/nuvemshop/*` | HMAC | ❌ |
 | `/api/v1/webhooks/cobranca/:provedor` | Stripe: `Stripe-Signature` (HMAC with time). Asaas: static token at `asaas-access-token` (sha256 + `timingSafeEqual`); the body is just a pointer and the decision comes from re-reading. Leaked token: the owner generates another one in Admin › Billing › Connection, "Test and connect" again | ✅ 120 refusals/min per IP; Asaas, valid warnings with no company identified (unknown client or failed read) 120/min per provider, global key (above, 200 no write) |
@@ -238,15 +238,15 @@ URLs is suitable.
 - Storage, and this is MEASURED and DECLARED rather than "not measured": `brand-logos` (migration
   0158) is the **only public bucket** in the repository — all others are born
 `public = false` (including `catalog-photos`, from the catalog photos, migration 0390), and
-the one who counts is `tests/invariants/marca-logo.test.ts`, who disapproves a second public bucket. The exception exists because the logo is rendered on `<img>` of the screen.
+the one who counts is `tests/invariants/branding-logo.test.ts`, who disapproves a second public bucket. The exception exists because the logo is rendered on `<img>` of the screen.
 **login**, served to those who do not have a session, and signed URL **wins**: the brand of the installation
 it would disappear from the facade alone on the due date. What contains it, and what
-  `tests/invariants/marca-logo.test.ts` fails when it no longer holds: an **exclusive** bucket
+  `tests/invariants/branding-logo.test.ts` fails when it no longer holds: an **exclusive** bucket
 logo (no conversation, export or knowledge base lives in it, so "public" doesn't
 leaks customer history), **zero policy** in `storage.objects` citing the bucket
 (`public = true` opens READING via endpoint `/object/public/...`; INSERT and DELETE
 continue only at `service_role`), **non-enumerable** path (`<prefixo>/<uuid v4>.<ext>`)
-and a ceiling of 512 KB. What goes in is decided by the **bytes** (`lib/branding/logo-arquivo.ts`),
+and a ceiling of 512 KB. What goes in is decided by the **bytes** (`lib/branding/logo-file.ts`),
 never by `Content-Type` — `allowed_mime_types` of the bucket and `file.type` on the route read the
 same string that whoever goes up chooses. **SVG is banned**: this repo does not define CSP (see item
 above about `next.config.ts`), and SVG navigated directly from the image address executes script.
@@ -282,7 +282,7 @@ New surface, all behind session + `requireRole("admin")` + `requireSupportWrite(
 
 Controles: the column `receitas` is OUTSIDE the view `external_db_connections_safe` (only `receitas_count` is exposed); the table prefix is included in the SQL quoted with a backtick (never raw); all value goes through placeholder `?`; validator `validarConsultaDeReceita` is the second lock (SELECT-only, without `;`/`--`/`INTO`/`SLEEP(`/etc.); the execution trace summarizes `linhas` (never the content — D8 scope rule).
 
-The recipe `wordpress-conteudo` (R2) can read, in addition to `posts`/`postmeta`, the **category tables** of WordPress (`terms`, `term_taxonomy`, `term_relationships`) — and only when the administrator has mapped a category. They go through the SAME list of released sources (`tabelaLiberada`/`colunasLiberadas`, in `lib/external-db/fontes.ts`), so the administrator needs to release them like any other table: whoever doesn't release them, receives `fonte_nao_liberada` and the query doesn't run. The content of the terms is provided by a third party (the website author), and it reaches the agent as a category NAME — the same regime as the rest of the recipe: the trail stores counts, never the content.
+The recipe `wordpress-conteudo` (R2) can read, in addition to `posts`/`postmeta`, the **category tables** of WordPress (`terms`, `term_taxonomy`, `term_relationships`) — and only when the administrator has mapped a category. They go through the SAME list of released sources (`tabelaLiberada`/`colunasLiberadas`, in `lib/external-db/sources.ts`), so the administrator needs to release them like any other table: whoever doesn't release them, receives `fonte_nao_liberada` and the query doesn't run. The content of the terms is provided by a third party (the website author), and it reaches the agent as a category NAME — the same regime as the rest of the recipe: the trail stores counts, never the content.
 
 **Honest conclusion:** this project's *security mechanisms* are above average for
 an open-source CRM — HMAC in constant time across the entire edge, fail-closed in crons, hash
@@ -297,12 +297,12 @@ built.
 
 ## 4.6 Servers MCP per agent and OAuth per contact (migration 9095)
 
-New surface. Guide: [`integracao/mcp-oauth-por-contato.md`](integracao/mcp-oauth-por-contato.md).
+New surface. Guide: [`integration/mcp-oauth-per-contact.md`](integration/mcp-oauth-per-contact.md).
 
 | Surface | Control | Test |
 |---|---|---|
-| Public routes `iniciar/:state` and `callback` | `state` single use, expires in 10 min, tied to contact and conversation; consumption before exchange; `error=` from AS only after consuming; end page without sensitive data, without script, `no-store` and `no-referrer`; rate limit per IP | `lib/mcp/servidor-externo/do-agente/oauth-por-contato.test.ts` |
-| Third-party tokens (`contato_mcp_credenciais`), key and `client_secret` (`ai_agent_mcp_servers`), `code_verifier` (`mcp_oauth_pedidos`) | AES-256-GCM with `AI_CRED_AES_KEY`; server-side only tables (RLS without policy, no GRANT for `anon`/`authenticated`); manual filter by `organization_id` + `servidor_id` + `contact_id` of the shift; token never in log, audit, `event_log` or tool response | `tests/invariants/servidores-mcp-por-agente-server-side.test.ts` + token marker in unit test |
+| Public routes `iniciar/:state` and `callback` | `state` single use, expires in 10 min, tied to contact and conversation; consumption before exchange; `error=` from AS only after consuming; end page without sensitive data, without script, `no-store` and `no-referrer`; rate limit per IP | `lib/mcp/external-server/agent/oauth-per-contact.test.ts` |
+| Third-party tokens (`contato_mcp_credenciais`), key and `client_secret` (`ai_agent_mcp_servers`), `code_verifier` (`mcp_oauth_pedidos`) | AES-256-GCM with `AI_CRED_AES_KEY`; server-side only tables (RLS without policy, no GRANT for `anon`/`authenticated`); manual filter by `organization_id` + `servidor_id` + `contact_id` of the shift; token never in log, audit, `event_log` or tool response | `tests/invariants/servers-mcp-by-agent-server-side.test.ts` + token marker in unit test |
 | Output to third party (MCP, discovery, DCR, token, revocation) | the same `fetchDeSaida`: textual proof, DNS without private range, `redirect: "manual"` within the allowlist of discovered hosts; S256 mandatory on registration | ditto |
 | Link sent by channel | is the installation short link (does not expose OAuth parameter). **Residual risk accepted:** whoever has the link in the 10 minutes and the third party's login links their OWN account to that contact — the same model as any "sign in" sent by message. The link is for single use and only serves the contact and conversation that generated it | — |
 | Delegated writing | off by default; only `oauth_por_contato`, only marked tool Written by admin, only with the shift contact token; goes through `wrapMcpTool` (audit, role, scope) | ditto |

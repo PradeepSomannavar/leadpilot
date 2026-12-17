@@ -1,25 +1,25 @@
-import type { TemplateVariables } from "@/lib/channels/meta/variaveis-do-fluxo";
+import type { TemplateVariables } from "@/lib/channels/meta/flow-variables";
 import type { JobClaim } from "@/lib/agent-engine/queue/claim";
-import { assertCalendarEffectSupabase } from "@/lib/agenda/efeito";
-import { CalendarSkipError } from "@/lib/agenda/escolha-no-envio";
-import { flowChoice } from "@/lib/agenda/escolha-no-envio-leitura";
-import { CalendarDeferredError } from "@/lib/agenda/protecao-followup";
-import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
-import { isFollowupCasRejected, StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
-import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
+import { assertCalendarEffectSupabase } from "@/lib/calendar/effect";
+import { CalendarSkipError } from "@/lib/calendar/choice-in-send";
+import { flowChoice } from "@/lib/calendar/choice-in-send-read";
+import { CalendarDeferredError } from "@/lib/calendar/protection-followup";
+import type { ServiceBoundary } from "@/lib/customer-service/fronteira";
+import { isFollowupCasRejected, StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
+import { assertServiceBoundarySupabase } from "@/lib/customer-service/source";
 /**
  * Follow-up flow engine — worker tick (Task 4.1). Orchestrates DB access
  * around the pure decisions in `node-handlers.ts`:
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { contactAndTwinIds } from "@/lib/channels/contato-por-telefone";
+import { contactAndTwinIds } from "@/lib/channels/contact-by-phone";
 import { applicationPort } from "@/lib/db";
 import { logger } from "@/lib/logger";
 
 import { flowGraphSchema, type FlowGraph, type FlowNode, type ReplySaveTo } from "./graph-schema";
-import { ENGINE_STEP_CAP } from "./custo-no-motor";
-import { previousSends, stepWordings, wordingsInRotationOrder } from "./variacoes-do-passo";
+import { ENGINE_STEP_CAP } from "./cost-in-engine";
+import { previousSends, stepWordings, wordingsInRotationOrder } from "./step-variations";
 import {
   ACTION_RECHECK_MS,
   BACKOFF_MS,
@@ -47,12 +47,12 @@ import { collectAdaptiveWaits, type AdaptiveWait, type TimingPlan } from "./timi
 import {
   recoveryExhaustedNotice,
   type RecoveryExhaustedNotice,
-} from "./no-show-recuperacao-esgotada";
-import { interpolarDestino, persistFollowupResponseSupabase } from "./persistir-resposta";
-import { singlePipelineForStages, referencedStageIds } from "./etapas-citadas";
-import { preSendDeviation } from "./condicao-antes-do-envio";
-import { leadLabels } from "./etiquetas-do-lead";
-import { createInternalTask as criarTarefaNoCrm } from "@/lib/tarefas/criar-tarefa";
+} from "./no-show-recovery-esgotada";
+import { interpolarDestino, persistFollowupResponseSupabase } from "./persist-reply";
+import { singlePipelineForStages, referencedStageIds } from "./stages-referenced";
+import { preSendDeviation } from "./condition-send-before";
+import { leadLabels } from "./lead-tags";
+import { createInternalTask as criarTarefaNoCrm } from "@/lib/tasks/create-task";
 import { moveLeadHandler } from "@/app/api/v1/leads/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { ApiError } from "@/lib/api/types";
@@ -60,9 +60,9 @@ import { getAction } from "@/lib/automation/actions";
 
 
 import "@/lib/automation/actions/add-tag";
-import { renderFollowupText } from "@/lib/automation/texto-do-followup";
+import { renderFollowupText } from "@/lib/automation/followup-text";
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { liveCallbackTime, reassessAfterCallback } from "./retorno-segura-o-fluxo";
+import { liveCallbackTime, reassessAfterCallback } from "./return-holds-the-flow";
 import { triggerConfigSchema } from "./api-schemas";
 
 

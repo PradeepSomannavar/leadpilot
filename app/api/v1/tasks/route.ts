@@ -9,22 +9,22 @@ import { z } from "zod";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { ifDepartmentsDisabled } from "@/lib/atendimento/setores-modulo";
+import { ifDepartmentsDisabled } from "@/lib/customer-service/sectors-module";
 import { requireRole } from "@/lib/auth/require-role";
 import { organizationTimeZone } from "@/lib/automation/cron-de-data";
 import { translate } from "@/lib/i18n/dicionario";
 import { applicationPort } from "@/lib/db";
 import { createClient } from "@/lib/supabase/server";
-import { recordTaskActivity } from "@/lib/tarefas/atividade";
-import { checkRequest } from "@/lib/tarefas/demanda";
-import { normalizeRule, nextOccurrence, recurrenceRuleSchema, ruleToSave } from "@/lib/tarefas/recorrencia";
-import { checkAssignee } from "@/lib/tarefas/responsavel";
+import { recordTaskActivity } from "@/lib/tasks/activity";
+import { checkRequest } from "@/lib/tasks/request";
+import { normalizeRule, nextOccurrence, recurrenceRuleSchema, ruleToSave } from "@/lib/tasks/recurrence";
+import { checkAssignee } from "@/lib/tasks/assignee";
 import {
   TASK_PRIORITIES,
   OPEN_TASK_STATUSES,
   TASK_STATUSES,
   type Task,
-} from "@/lib/tarefas/tipos";
+} from "@/lib/tasks/types";
 
 export const dynamic = "force-dynamic";
 
@@ -204,7 +204,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   if (parsed.data.demanda_id) {
     // The foreign key does not go through RLS: without this check, a request from
-    // another organization would save without error. The rule lives in `lib/tarefas/demanda.ts`.
+    // another organization would save without error. The rule lives in `lib/tasks/request.ts`.
     const verdict = await checkRequest(
       applicationPort(),
       authz.org.orgId,

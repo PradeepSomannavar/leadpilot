@@ -1,5 +1,5 @@
 
-import { ROW_LIMIT, DEFAULT_GRID_LIMIT } from "./limites";
+import { ROW_LIMIT, DEFAULT_GRID_LIMIT } from "./limits";
 import type { FilterOperator, ReadRequest } from "./types";
 
 export const DEFAULT_LIMIT = DEFAULT_GRID_LIMIT;

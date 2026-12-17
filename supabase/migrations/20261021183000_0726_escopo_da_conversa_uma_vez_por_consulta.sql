@@ -58,7 +58,7 @@
 -- A prova de execução única, além do plano, está medida com uma sonda
 -- `volatile` que grava uma linha a cada execução: uma execução por subplano
 -- (o caso mais difícil — o planejador não pode memoizar nem pular uma volatile).
--- O invariante `tests/invariants/escopo-da-conversa-avaliado-uma-vez.test.ts`
+-- O invariante `tests/invariants/scope-of-the-conversation-evaluated-once.test.ts`
 -- cobra as duas pontas: o plano não chama `fn_can_view_conversation` por linha,
 -- e a sonda roda uma vez por consulta, não uma vez por conversa.
 --

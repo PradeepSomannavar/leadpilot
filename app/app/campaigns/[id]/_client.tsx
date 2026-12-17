@@ -6,7 +6,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { CampaignState } from "@/components/campanhas/EstadoDaCampanha";
+import { CampaignState } from "@/components/campaigns/CampaignState";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -22,23 +22,23 @@ import {
   useCampaignTemplates,
   type CampaignAction,
   type CampaignDetails,
-} from "@/hooks/campanhas/useCampanhas";
-import { usePublishedAgents, usePipelines } from "@/hooks/campanhas/useDestinoDaCampanha";
+} from "@/hooks/campaigns/useCampaigns";
+import { usePublishedAgents, usePipelines } from "@/hooks/campaigns/useCampaignDestination";
 import { channelLabel, useChannelSessions } from "@/hooks/channels/useChannelSessions";
 import { useContactList } from "@/hooks/contacts/useContactList";
 import { useT } from "@/hooks/i18n/useT";
 import { ArrowBendUpLeft } from "@/lib/ui/icons";
-import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
-import { EXCLUSION_TEXT } from "@/lib/campanhas/tipos";
+import { contactLabel } from "@/lib/contacts/contact-label";
+import { EXCLUSION_TEXT } from "@/lib/campaigns/types";
 
-import { CampaignDetailTemplate } from "../_components/ModeloDaCampanhaNoDetalhe";
+import { CampaignDetailTemplate } from "../_components/CampaignTemplateInDetails";
 import {
   CampaignSpeed,
   minutesToSend,
   broadcastVariables as buildBroadcastVariables,
   variablesBlockingBroadcast,
   type Speed,
-} from "../_components/VelocidadeDaCampanha";
+} from "../_components/CampaignSpeed";
 
 export function CampaignDetail({ id }: { id: string }) {
   const t = useT();

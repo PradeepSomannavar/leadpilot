@@ -2,8 +2,8 @@
 
 import { useState, useTransition } from "react";
 
-import { updateBehavior } from "@/app/actions/settings/updateComportamento";
-import { updateInstallationModule } from "@/app/actions/settings/updateModuloDaInstalacao";
+import { updateBehavior } from "@/app/actions/settings/updateBehavior";
+import { updateInstallationModule } from "@/app/actions/settings/updateInstallationModule";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import {
@@ -15,13 +15,13 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/hooks/i18n/useT";
-import { entryPointPath, modulePlacement } from "@/lib/navigation/onde-o-modulo-aparece";
-import { WRITE_REJECTION_MESSAGE, isWriteRejection } from "@/lib/auth/recusa-de-escrita-de-admin";
+import { entryPointPath, modulePlacement } from "@/lib/navigation/where-the-module-appears";
+import { WRITE_REJECTION_MESSAGE, isWriteRejection } from "@/lib/auth/admin-write-rejection";
 import type {
   InstallationBudgetKey,
   InstallationBehavior,
-} from "@/lib/instalacao/comportamento";
-import type { OptionalModule, OPTIONAL_MODULES_BY_FLAG } from "@/lib/instalacao/modulos";
+} from "@/lib/installation/behavior";
+import type { OptionalModule, OPTIONAL_MODULES_BY_FLAG } from "@/lib/installation/modules";
 
 /**
  * Only modules this screen toggles — never "honorarios" (a table module,

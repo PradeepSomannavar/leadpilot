@@ -18,7 +18,7 @@
 #      simplesmente não o cria (não há 80/443 para publicar);
 #   2. sobe o `cloudflared`, que fala com `app:3000` pela rede interna.
 #   3. o `app` passa a ler o endereço de quem acessa do `cf-connecting-ip`
-#      (IP_DO_CLIENTE_HEADER, lib/http/ip-do-cliente.ts). A borda da
+#      (IP_DO_CLIENTE_HEADER, lib/http/customer-ip.ts). A borda da
 #      Cloudflare ACRESCENTA ao `x-forwarded-for` que recebe, em vez de
 #      substituí-lo como o Caddy faz; o `cf-connecting-ip` é ela quem escreve.
 #
@@ -49,7 +49,7 @@
 # No stack base o Caddy responde 403 a `/api/v1/webhooks/waha` (webhook global,
 # sem token na URL). Sem o Caddy, quem recusa é o próprio app: a rota global só
 # atende a rede interna e responde 404 ao que chega pela borda — o túnel marca
-# a requisição com `cf-connecting-ip` (`chegouPelaBorda`, lib/http/ip-do-cliente.ts).
+# a requisição com `cf-connecting-ip` (`chegouPelaBorda`, lib/http/customer-ip.ts).
 # Uma regra de WAF no painel é camada extra, opcional:
 #
 #   Security > WAF > Custom rules

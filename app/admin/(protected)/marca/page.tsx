@@ -1,23 +1,23 @@
 import { notFound } from "next/navigation";
 
-import { CustomCss } from "./_css-personalizado";
-import { PlatformTheme } from "./_tema-da-plataforma";
+import { CustomCss } from "./_custom-css";
+import { PlatformTheme } from "./_platform-theme";
 import { loadAuthUser } from "@/lib/auth/server";
 import {
   installationCustomCss,
   installationCustomDarkCss,
   validateCustomCss,
-} from "@/lib/branding/css-personalizado";
-import { installationBranding } from "@/lib/branding/instalacao";
+} from "@/lib/branding/custom-css";
+import { installationBranding } from "@/lib/branding/installation";
 import { layerLogo } from "@/lib/branding/logo";
-import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
+import { PRODUCT_SCALE } from "@/lib/branding/product-schedule";
 import { installationLayer, environmentLayer, resolveLayeredBranding } from "@/lib/branding/resolve";
 import { env } from "@/lib/env";
 import {
   platformThemeId,
   installedPlatformThemes,
-} from "@/lib/extensions/tema-da-plataforma";
-import { tagDeIdioma } from "@/lib/i18n/datas";
+} from "@/lib/extensions/platform-theme";
+import { tagDeIdioma } from "@/lib/i18n/dates";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { translate } from "@/lib/i18n/dicionario";
 

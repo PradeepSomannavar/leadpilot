@@ -6,8 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { CredentialRow } from "@/hooks/ai/useCredentials";
 import { translate } from "@/lib/i18n/dicionario";
-import { countBlockingUsage, type LinkedVersion } from "@/lib/ai/credenciais/uso";
-import { readJevConfig } from "@/lib/ai/decisao/config";
+import { countBlockingUsage, type LinkedVersion } from "@/lib/ai/credentials/usage";
+import { readJevConfig } from "@/lib/ai/decision/config";
 import {
   hasClassifyingWorkflow,
   hasQueryableRouter,
@@ -17,23 +17,23 @@ import {
   isTaskLayerDisabled,
   isTaskMissingWorkflow,
   isTaskMissingRouter,
-} from "@/lib/ai/decisao/tarefas";
+} from "@/lib/ai/decision/tasks";
 import { effectiveLayers } from "@/lib/agent-engine/guardrails/camadas-da-org";
 import { DEFAULT_CLASSIFIER_MODEL } from "@/lib/ai/gateway";
 import { resolvePointModel } from "@/lib/ai/gateway-binding";
-import { readEnvironment } from "@/lib/instalacao/ambiente";
+import { readEnvironment } from "@/lib/installation/environment";
 import { logger } from "@/lib/logger";
-import { createPkceSession, generateSiwcNonce, SIWC_DYNAMIC_CLIENT } from "@/lib/ai/pontos/pkce-da-assinatura";
-import { readCodexLogin } from "@/lib/ai/credenciais/login-codex";
-import { readOrCreateSiwcHostId } from "@/lib/ai/credenciais/host-siwc";
-import { issueState } from "@/lib/agenda/google/estado";
+import { createPkceSession, generateSiwcNonce, SIWC_DYNAMIC_CLIENT } from "@/lib/ai/points/subscription-pkce";
+import { readCodexLogin } from "@/lib/ai/credentials/login-codex";
+import { readOrCreateSiwcHostId } from "@/lib/ai/credentials/host-siwc";
+import { issueState } from "@/lib/calendar/google/state";
 import { env } from "@/lib/env";
-import { SUBSCRIPTION_PROVIDER, CONVERSATION_PROVIDERS } from "@/lib/ai/pontos/provedores";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { SUBSCRIPTION_PROVIDER, CONVERSATION_PROVIDERS } from "@/lib/ai/points/providers";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { tagDeIdioma } from "@/lib/i18n/datas";
+import { tagDeIdioma } from "@/lib/i18n/dates";
 import { CredentialsList } from "./_components/CredentialsList";
-import { CodexLoginPanel } from "./_components/PainelDeLoginCodex";
+import { CodexLoginPanel } from "./_components/LoginCodexDashboard";
 
 export const dynamic = "force-dynamic";
 

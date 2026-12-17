@@ -5,23 +5,23 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { deferUntilWindowOpens } from "@/lib/automation/janela-do-canal";
+import { deferUntilWindowOpens } from "@/lib/automation/channel-window";
 import { checkDailyLimit, spaceOutSend } from "@/lib/automation/throttle";
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
-import { allocateNumber } from "@/lib/propostas/numeracao";
-import { decideVersion } from "@/lib/propostas/versao";
-import { saveProposalPdf } from "@/lib/propostas/storage";
-import { buildProposalPdf } from "@/lib/propostas/pdf-da-proposta";
-import { buildProposalDocument } from "@/lib/propostas/documento/documento-da-proposta";
-import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
+import { allocateNumber } from "@/lib/proposals/numbering";
+import { decideVersion } from "@/lib/proposals/version";
+import { saveProposalPdf } from "@/lib/proposals/storage";
+import { buildProposalPdf } from "@/lib/proposals/proposal-pdf";
+import { buildProposalDocument } from "@/lib/proposals/document/proposal-document";
+import { contactLabel } from "@/lib/contacts/contact-label";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import { agendaRetornoNoCrm } from "@/lib/followup/retorno-crm";
-import { fetchOrganizationDefaults } from "@/lib/propostas/padroes-da-organizacao";
+import { agendaRetornoNoCrm } from "@/lib/followup/return-crm";
+import { fetchOrganizationDefaults } from "@/lib/proposals/organization-patterns";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { translate } from "@/lib/i18n/dicionario";
-import { ifProposalsDisabled } from "@/lib/propostas/porta";
-import { resolveReviewNoticeIfReadyOrClosed } from "@/lib/propostas/aviso-de-revisao";
+import { ifProposalsDisabled } from "@/lib/proposals/entry-point";
+import { resolveReviewNoticeIfReadyOrClosed } from "@/lib/proposals/review-notice";
 
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
@@ -204,7 +204,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
   let message: Awaited<ReturnType<typeof sendMessageHandler>>;
   try {
     // PDF generation uses the SAME function called by the UI preview
-    // (`lib/propostas/pdf-da-proposta.ts`):
+    // (`lib/proposals/proposal-pdf.ts`):
     const montagem = await buildProposalPdf(admin, authz.org.orgId, targetProposal, {
       numero: numberAndYear.numero,
       ano: numberAndYear.ano,

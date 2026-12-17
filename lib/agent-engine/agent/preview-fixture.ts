@@ -4,8 +4,8 @@
  */
 import { randomUUID } from 'node:crypto';
 import { createFakeRegistry } from '../edge/llm/providers';
-import { INTERNAL_CONSULTATION_MARKER } from './conversa-do-caso/contexto';
-import { HUMAN_REQUEST_INSTRUCTION } from './proposta-sob-pedido';
+import { INTERNAL_CONSULTATION_MARKER } from './case-conversation/context';
+import { HUMAN_REQUEST_INSTRUCTION } from './proposal-under-request';
 
 
 export const ASSISTED_SILENCE_SCENARIO = '[cenario-ui-silencio-3281]';

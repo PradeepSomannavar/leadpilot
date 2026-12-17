@@ -1,6 +1,6 @@
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
-import { INBOX_MINIMUM_ROLE } from "@/lib/ai/inbox-destino";
-import { outputBranding } from "@/lib/branding/saida";
+import { INBOX_MINIMUM_ROLE } from "@/lib/ai/inbox-destination";
+import { outputBranding } from "@/lib/branding/exit";
 import { eventChannelDisabled } from "@/lib/channels/desativado";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { NOTIFY_KINDS } from "./kinds";
@@ -11,10 +11,10 @@ import {
   sendStagePushToDealViewers,
   sendOrgPush,
 } from "./web_push";
-import { loadMessageRecipients, type MessageRecipients } from "./destinatarios-da-mensagem";
+import { loadMessageRecipients, type MessageRecipients } from "./message-recipients";
 import { logger } from "@/lib/logger";
 import { isVapidReady } from "./vapid";
-import { pushOrganization, centralNoticePush } from "./push-dos-avisos";
+import { pushOrganization, centralNoticePush } from "./notices-push";
 import {
   recipientScope,
   todaysWins,
@@ -22,10 +22,10 @@ import {
   dayRow,
   titleWithValue,
   dealValue,
-} from "./push-de-venda";
+} from "./sale-push";
 import { translate } from "@/lib/i18n/dicionario";
 import type { PushPayload } from "./push_payload";
-import { contactLabel, NO_NAME } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel, NO_NAME } from "@/lib/contacts/contact-label";
 
 export const WEB_PUSH_INBOUND_KEY = "web-push-inbound.v1";
 

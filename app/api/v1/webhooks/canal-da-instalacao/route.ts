@@ -6,11 +6,11 @@ import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
-import { resolveInstallationInbound } from "@/lib/channels/entrada-da-instalacao";
+import { resolveInstallationInbound } from "@/lib/channels/installation-entry";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { processChannelInbound } from "../_entrada-do-canal";
+import { processChannelInbound } from "../_channel-entry";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

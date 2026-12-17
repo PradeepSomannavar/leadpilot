@@ -19,8 +19,8 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 import { configureCredential, createSearch, synchronizeSearch } from "@/lib/prospecting/store";
 import { ProspectingError } from "@/lib/prospecting/provider";
-import { organizationProvider } from "@/lib/prospecting/provedor";
-import { scavioItem, scavioProvider } from "@/lib/prospecting/provedor-scavio";
+import { organizationProvider } from "@/lib/prospecting/provider-dispatcher";
+import { scavioItem, scavioProvider } from "@/lib/prospecting/provider-scavio";
 import { normalizeProspect, searchSchema } from "@/lib/prospecting/schema";
 
 const ORG_SCAVIO = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -30,7 +30,7 @@ const SEARCH_URL = "https://api.scavio.dev/api/v2/google/maps/search";
 
 
 const PAGE_REAL = JSON.parse(
-  readFileSync(join(process.cwd(), "tests/fixtures/scavio/maps-search-pagina.json"), "utf8"),
+  readFileSync(join(process.cwd(), "tests/fixtures/scavio/maps-search-page.json"), "utf8"),
 ) as { local_results: Record<string, unknown>[] };
 
 const SEARCH = searchSchema.parse({

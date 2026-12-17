@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useId, useState } from "react";
 import { useActiveOrg } from "@/hooks/auth/AuthProvider";
-import { currencyFieldExample, readCurrencyField, withoutCurrency, currencyFieldValue } from "@/lib/leads/campo-de-moeda";
+import { currencyFieldExample, readCurrencyField, withoutCurrency, currencyFieldValue } from "@/lib/leads/currency-field";
 import { DEFAULT_CURRENCY } from "@/lib/money";
 import { Input } from "@/components/ui/input";
-import { countryProfile } from "@/lib/legal/perfil-do-pais";
+import { countryProfile } from "@/lib/legal/country-profile";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
@@ -16,10 +16,10 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
-import { searchOptions, canonicalValue } from "@/lib/leads/campos-pesquisaveis";
+import { searchOptions, canonicalValue } from "@/lib/leads/fields-pesquisaveis";
 import { cn } from "@/lib/utils";
-import { visibleFields, type ShowWhen } from "@/lib/schemas/mostrar-quando";
-import { fieldMessage } from "@/lib/leads/padrao-do-campo";
+import { visibleFields, type ShowWhen } from "@/lib/schemas/show-when";
+import { fieldMessage } from "@/lib/leads/field-padrao";
 
 import { FileUploadCustomField } from "@/components/kanban/FileUploadCustomField";
 

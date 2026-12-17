@@ -2,8 +2,8 @@
 import { createHash, randomBytes } from "node:crypto";
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { EPHEMERAL_TOKEN_TTL_SEC } from "@/lib/ai/runtime/prazo-do-token-mcp";
-export { EPHEMERAL_TOKEN_TTL_SEC } from "@/lib/ai/runtime/prazo-do-token-mcp";
+import { EPHEMERAL_TOKEN_TTL_SEC } from "@/lib/ai/runtime/token-mcp-deadline";
+export { EPHEMERAL_TOKEN_TTL_SEC } from "@/lib/ai/runtime/token-mcp-deadline";
 
 export interface MintEphemeralTokenInput {
   readOnly?: boolean;

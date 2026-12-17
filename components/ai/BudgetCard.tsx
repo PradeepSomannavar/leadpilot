@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { MIN_CAP_CENTS } from "@/lib/agent-engine/edge/llm/orcamento";
+import { MIN_CAP_CENTS } from "@/lib/agent-engine/edge/llm/budget";
 import { useAiBudget, useUpdateBudget, type BudgetStatus } from "@/hooks/ai/useAiBudget";
 import { useT } from "@/hooks/i18n/useT";
 

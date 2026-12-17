@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
-import { FAILURE_PHRASES } from "@/lib/channels/frases-de-falha";
+import { FAILURE_PHRASES } from "@/lib/channels/failure-phrases";
 import { dispatchWahaEvent, type WahaEnvelope } from "@/lib/waha/ingest";
 import { ackToStatus } from "@/lib/types/messaging";
 

@@ -35,12 +35,12 @@ vi.mock("@/lib/prospecting/store", () => ({
   validateConfig: vi.fn(),
   withProspectingLock: vi.fn(),
 }));
-vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({
+vi.mock("@/lib/agent-engine/agent/form-outreach", () => ({
   generateFormOutreach: deps.generate,
 }));
 
 import { GET, POST } from "./route";
-import { generateFormOutreach } from "@/lib/agent-engine/agent/abordagem-de-formulario";
+import { generateFormOutreach } from "@/lib/agent-engine/agent/form-outreach";
 import { requireRole } from "@/lib/auth/require-role";
 import { audit } from "@/lib/audit";
 import { ProspectingError } from "@/lib/prospecting/provider";
@@ -311,7 +311,7 @@ describe("POST /api/v1/prospecting prever_abordagem without a contact", () => {
       dados: Record<string, string>;
     };
     expect(call.instrucao).toContain("Outreach strategy defined for this lead (follow the angle):");
-    expect(call.instrucao).toContain("Scenario: Site ok");
+    expect(call.instrucao).toContain("Scenario: Site OK");
   });
 
   it("preview generates FROM SCRATCH: even with a valid saved preview, does not send the draft and saves the agent", async () => {

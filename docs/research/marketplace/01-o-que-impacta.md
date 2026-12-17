@@ -132,7 +132,7 @@ Limits **outside** of `EXTENSION_LIMITS`, which also condition: mutation request
 
 ### 4.1 Navigation is static at compile time — **CONFIRMED**
 
-`NAV_CATALOG` is a frozen literal: `lib/navigation/catalogo.ts:105` opens the array and `:705` closes it with
+`NAV_CATALOG` is a frozen literal: `lib/navigation/catalog.ts:105` opens the array and `:705` closes it with
 `] as const satisfies readonly NavMetadata[]`. It's not a function, it doesn't take arguments, it doesn't query anything.
 
 ```bash
@@ -141,7 +141,7 @@ grep -rnE "await |async |supabase|createClient|fetch\(" lib/navigation/ | wc -l 
 
 Zero. **No file from `lib/navigation/` is asynchronous, plays a bank or makes a network.** An extension does not
 can add a port: the only way for a screen to appear in the menu is a commit to core, and
-`tests/unit/navegacao-completude.test.ts` fails the CI if a route is born outside of here (comment in
+`tests/unit/navigation-completeness.test.ts` fails the CI if a route is born outside of here (comment in
 `catalogo.ts:13-14`). The Extensions entry is itself a static line — `catalogo.ts:697`
 (`href: "/app/extensions"`).
 
@@ -189,7 +189,7 @@ grep -rn --include='*.ts' -i "extension" lib/ai lib/agent-engine
 # 6 linhas, TODAS em lib/ai/skills/package.ts sobre extensão de ARQUIVO (png/jpg/pdf) — falso positivo
 ```
 
-The spec confirms on the other side (`docs/specs/extensoes-declarativas-v1.md:159`): *"Does not create
+The spec confirms on the other side (`docs/specs/extensions-declarativas-v1.md:159`): *"Does not create
 AI, handoff, dispatch or new authority tools; These integrations belong to the milestones
 seguintes."*
 
@@ -216,11 +216,11 @@ at the no agent prompt.
 | Ask | Where | What is |
 |---|---|---|
 | Source | `.agents/skills/<nome>/SKILL.md` — 7 skills, 42 files (`find .agents/skills -type f \| wc -l` → 42) | open standard Agent Skills; frontmatter `name` + `description` (+ `metadata` free) |
-| Espelho | `.claude/skills/<nome>/` — as mesmas 7 | gerado por `pnpm skills:sync` (`scripts/sincronizar-skills.ts`, `package.json:33`) |
+| Espelho | `.claude/skills/<nome>/` — as mesmas 7 | gerado por `pnpm skills:sync` (`scripts/sync-skills.ts`, `package.json:33`) |
 | Portable shape | `.agents/skills/<nome>/agents/openai.yaml` — 1 per skill | (`diff -rq` shows that the mirror `.claude/` **doesn't** take the folder `agents/`) |
-| Gate | `tests/unit/skills-embutidas.test.ts` (229 lines) | fails divergent mirror, skill hidden by `.gitignore`, non-standard frontmatter, budget of 8,000 Codex characters and skill inside the image Docker |
-| Registration | `.agents/rules/deskcomm-guias.md` (`trigger: always_on`) | the "when to use each tab" table |
-| **Distribution** | **`scripts/instalar-guias.sh`** (280 lines) + `tests/shell/instalar-guias.test.sh` (21 cases) | `curl -fsSL …/scripts/instalar-guias.sh \| bash` maintains a **sparse clone of `main` in `~/.deskcomm/guias`** and links each `deskcomm-*` by symbolic link in `~/.claude/skills`, `~/.agents/skills` and `~/.gemini/config/skills` |
+| Gate | `tests/unit/bundled-skills.test.ts` (229 lines) | fails divergent mirror, skill hidden by `.gitignore`, non-standard frontmatter, budget of 8,000 Codex characters and skill inside the image Docker |
+| Registration | `.agents/rules/deskcomm-guides.md` (`trigger: always_on`) | the "when to use each tab" table |
+| **Distribution** | **`scripts/install-guides.sh`** (280 lines) + `tests/shell/install-guides.test.sh` (21 cases) | `curl -fsSL …/scripts/instalar-guias.sh \| bash` maintains a **sparse clone of `main` in `~/.deskcomm/guias`** and links each `deskcomm-*` by symbolic link in `~/.claude/skills`, `~/.agents/skills` and `~/.gemini/config/skills` |
 
 **This is the most reusable find in the inventory.** There already exists, proven by shell testing, a channel of
 distribution of project artifacts to the user's machine, with: no artifact overwriting
@@ -229,11 +229,11 @@ deletes what it created, and copy fallback where there is no symbolic link. A ne
 "create extension" **enters this path without building anything**.
 
 **What this requires:** new skill requires (a) folder in `.agents/skills/`, (b) `pnpm skills:sync` to
-the mirror, (c) line at `.agents/rules/deskcomm-guias.md`, (d) fit the budget of 8 000
+the mirror, (c) line at `.agents/rules/deskcomm-guides.md`, (d) fit the budget of 8 000
 added description characters, (and) the `--help` of `instalar-guias.sh` cites the guides **by name**
-(`scripts/instalar-guias.sh:7-9`) — adding one without updating there leaves the text lying.
+(`scripts/install-guides.sh:7-9`) — adding one without updating there leaves the text lying.
 
-**INFERRED:** `.agents/rules/deskcomm-guias.md:6`'s prose says *"guides for five situations"* and
+**INFERRED:** `.agents/rules/deskcomm-guides.md:6`'s prose says *"guides for five situations"* and
 lists 5 bullets + 2 at the end (7 skills on the disc). A new extension skill makes this "five" a
 status assertion expired (DoD 16). I didn't measure whether any gate reads this number.
 
@@ -249,12 +249,12 @@ static.** A public showcase is not born here without new work — or it is born 
 
 ### 5.3 The public "showcase" already exists, with that name, **and lives in another repository** — CONFIRMED
 
-`docs/doctrine/versionamento.md:198` opens the section **"The showcase"**: the LP in
+`docs/doctrine/versioning.md:198` opens the section **"The showcase"**: the LP in
 `www.deskcomm.com.br`, repository **`deskcomm-site`**, with `/changelog`, `/en/changelog`,
 `/es/changelog` (page per version in `/changelog/X.Y.Z`) and **`/guias`**. She reads `CHANGELOG.md`
 da `main` of this repo and revalidate every 10 minutes; no one writes a release on the website.
 
-The coupling is audited on both sides: `tests/unit/release-chega-na-lp.test.ts` keeps the SHAPE of the
+The coupling is audited on both sides: `tests/unit/release-arrives-in-lp.test.ts` keeps the SHAPE of the
 header `## [X.Y.Z] — AAAA-MM-DD` that `deskcomm-site/lib/changelog.ts` reads, and the job `cortar-tag`
 **fails the release** if the release does not appear on all three pages in ~35 attempts.
 
@@ -267,7 +267,7 @@ done
 ```
 
 **Evidence of how that page was proofed** (reusable as QA template for the new storefront):
-`evidence/lp-guias-changelog/2026-09-15/` — `prova.mjs` dirige Chromium em **3 idiomas × 10
+`evidence/lp-guides-changelog/2026-09-15/` — `prova.mjs` dirige Chromium em **3 idiomas × 10
 larguras** (360…1440 px), verifica vazamento de `undefined`/`NaN`/`[object Object]`, rolagem
 horizontal, `lang`/canonical, filter by audience, tabs by keyboard, copy button against the desktop
 transfer, and takes the ruler from `CHANGELOG.md` itself instead of a handwritten number. 533
@@ -314,7 +314,7 @@ and `lib/env.ts:80` — empty by default, and **lab**.
 
 ## 6. The laws that the epic cannot violate
 
-Each line cites `docs/doctrine/extensoes.md`'s non-negotiable and says what it **prohibits in
+Each line cites `docs/doctrine/extensions.md`'s non-negotiable and says what it **prohibits in
 practice** for a marketplace. All **CONFIRMED** (I read the file).
 
 | No. | What the law says | What is prohibited for the marketplace |
@@ -335,7 +335,7 @@ practice** for a marketplace. All **CONFIRMED** (I read the file).
 
 ### 6.1 No. 11 in detail — what the window can and cannot say
 
-The text (`docs/doctrine/extensoes.md:111-114`) nominally prohibits promising, before the test:
+The text (`docs/doctrine/extensions.md:111-114`) nominally prohibits promising, before the test:
 **SDK**, **isolated code execution**, **public marketplace** and **trials**. And define what
 To be called an extension, an extension candidate must have: *"installation, permissions,
 compatibility, update, retirement, and data preservation"* — declarative profile v1 has
@@ -373,13 +373,13 @@ accountant.
 - **DoD 18** (`CLAUDE.md:616`) — every epic PR declares target (core / extension / both /
 infrastructure) with the ratio measured by the root question. The showcase itself is **core or
 infrastructure**, never extension.
-- **DoD 14** (`CLAUDE.md:18` of the section) — new screen enters `NAV_CATALOG` (`lib/navigation/catalogo.ts`) or the allowlist with written justification.
+- **DoD 14** (`CLAUDE.md:18` of the section) — new screen enters `NAV_CATALOG` (`lib/navigation/catalog.ts`) or the allowlist with written justification.
 - **DoD 13 / living-system** — new part needs input, output, visible register, gate, anti-kill, loopback and ≥2 edges at `docs/architecture/`.
 - **DoD 12 / QA Visual** — install/activate/use journey has to be proven **onscreen**, on fresh bank of `baseline.sql` + `bootstrap-owner.ts`, with missing optional envs. `curl` doesn't count.
 - **DoD 17 / versioning** — fragment in `.changes/` declaring the effect on the operator.
 - **Packaging doctrine** — the storefront cannot request manual editing of `.env`/compose on the VPS; no new service can be `build:`-only.
 - **Migrations doctrine** — any new table (e.g. download counter) comes out as migration + idempotent appendage in `baseline.sql` + MANIFEST, with `revoke execute … from public, anon`.
-- **SCREENING 2-bis** (`triagem/TRIAGEM.md:137`) — already classifies PR by destination today; the same doctrine table, replicated. **Changing the ruler forces you to change both files.**
+- **SCREENING 2-bis** (`triage/TRIAGE.md:137`) — already classifies PR by destination today; the same doctrine table, replicated. **Changing the ruler forces you to change both files.**
 
 ---
 ## 7. To deliver X, the epic must touch Y
@@ -394,16 +394,16 @@ column says "does not exist".
 | **1b. Download count on the storefront** | **Does not exist** — `grep -rnwiE "rating\|avaliacao\|review\|download_count\|downloads\|install_count"` over the entire feature returns **1 line, and is a comment** (`components/extensions/ExtensionsManager.test.tsx:1334`) | Catalog server (separate process, SQLite — spec :98), **never** to VPS | DEC-004 §3: metric with published method; "downloads are not active users" printed on the panel |
 | **1c. Reviews / stars** | **Does not exist** (same command as above) | Catalog server + moderation | Non-neg. **11** (do not promise evaluations before the test) + DEC-004 §1 |
 | **1d. Rich page/description of each extension** | **Impossible with the current contract**: `ExtensionManifest` has no homepage, repository, author, screenshot, tags, changelog or README (`lib/extensions/manifest.ts:29-57`) | `lib/extensions/manifest.ts` (schema `.strict()`), `CatalogEntry`, the migration (persisted manifest is revalidated) and **all existing installation** | Non-neg. **6** (pointer exchange with precondition) + migrations doctrine (triple) |
-| **2. Doctrine + built-in skill that teaches how to create extension** | 7 skills in `.agents/skills/`; `deskcomm-contribuir` is the template (`references/` + `scripts/` + `agents/openai.yaml`); doctrine already written in `docs/doctrine/extensoes.md` | `.agents/skills/<nova>/SKILL.md`; `pnpm skills:sync`; `.agents/rules/deskcomm-guias.md`; `tests/unit/skills-embutidas.test.ts` (budget of 8,000 characters); `scripts/instalar-guias.sh` (the `--help` nominates the guides) | DoD 16 (the rules' "five situations" becomes an unsuccessful statement) |
-| **2a. Redirect PR-in-core contributor to extension** | `triagem/TRIAGEM.md:137` (2-bis) already classifies; `deskcomm-contribuir` is "the triage mirror" | `triagem/TRIAGEM.md` §2-bis **e** `docs/doctrine/extensoes.md` (the table is duplicated — changing one without the other causes them to diverge) | DoD 18 |
+| **2. Doctrine + built-in skill that teaches how to create extension** | 7 skills in `.agents/skills/`; `deskcomm-contribuir` is the template (`references/` + `scripts/` + `agents/openai.yaml`); doctrine already written in `docs/doctrine/extensions.md` | `.agents/skills/<nova>/SKILL.md`; `pnpm skills:sync`; `.agents/rules/deskcomm-guides.md`; `tests/unit/bundled-skills.test.ts` (budget of 8,000 characters); `scripts/install-guides.sh` (the `--help` nominates the guides) | DoD 16 (the rules' "five situations" becomes an unsuccessful statement) |
+| **2a. Redirect PR-in-core contributor to extension** | `triage/TRIAGE.md:137` (2-bis) already classifies; `deskcomm-contribuir` is "the triage mirror" | `triage/TRIAGE.md` §2-bis **e** `docs/doctrine/extensions.md` (the table is duplicated — changing one without the other causes them to diverge) | DoD 18 |
 | **2b. An SDK / package creation kit** | **Does not exist.** The only authoring artifact is the JSON of the manifest | — | Non-neg. **11** prohibits **announcing** SDK before the test |
-| **3. Excellent install/activate/use journey for laymen** | Implemented and proven: `ExtensionsManager.tsx`, `InstalledExtensionCard.tsx`, `ExtensionOperations.tsx`, `ExtensionGuide.tsx`; E2E `tests/e2e/extensoes-declarativas.spec.ts`, `extensoes-recuperacao.spec.ts`, `extensoes-versao.spec.ts` (J25/J26) | These components + `docs/testing/user-journey-map.md` (new journey) + visual evidence | DoD 12 (fresh bench from `baseline.sql`, missing optional envs) |
-| **3a. Navigation door to showcase** | `lib/navigation/catalogo.ts:697` already has `/app/extensions` (Organization group) | `NAV_CATALOG` (`catalogo.ts`) + `lib/navigation/registry.ts` (icon) + `tests/unit/navegacao-completude.test.ts` | DoD 14 |
+| **3. Excellent install/activate/use journey for laymen** | Implemented and proven: `ExtensionsManager.tsx`, `InstalledExtensionCard.tsx`, `ExtensionOperations.tsx`, `ExtensionGuide.tsx`; E2E `tests/e2e/extensions-declarativas.spec.ts`, `extensoes-recuperacao.spec.ts`, `extensoes-versao.spec.ts` (J25/J26) | These components + `docs/testing/user-journey-map.md` (new journey) + visual evidence | DoD 12 (fresh bench from `baseline.sql`, missing optional envs) |
+| **3a. Navigation door to showcase** | `lib/navigation/catalog.ts:697` already has `/app/extensions` (Organization group) | `NAV_CATALOG` (`catalogo.ts`) + `lib/navigation/registry.ts` (icon) + `tests/unit/navigation-completeness.test.ts` | DoD 14 |
 | **3b. Extension that appears outside the CRM hub** | **Does not exist**: `contributions` only accepts `crm_cards` (`manifest.ts:150-189`); navigation is 100% static | `manifest.ts` (`contributions` new), `lib/navigation/` (would no longer be static) and `checkCompatibility` | Non-neg. **1** (turning off cannot take the journey offline) + **2** |
-| **3c. Extension command in the VPS kit** | **None** (`grep -rn -i "extens" hostgator-setup-kit/` → 13 lines, all `create extension` from Postgres) | `hostgator-setup-kit/comecar.sh` and/or `diagnostico.sh`; `pnpm test:shell` is the only gate that exercises the kit | Packaging doctrine + DoD 15 |
+| **3c. Extension command in the VPS kit** | **None** (`grep -rn -i "extens" hostgator-setup-kit/` → 13 lines, all `create extension` from Postgres) | `hostgator-setup-kit/start.sh` and/or `diagnostico.sh`; `pnpm test:shell` is the only gate that exercises the kit | Packaging doctrine + DoD 15 |
 | **4. Extension with own data** | **Accepted and not built**: ADR-0002 (09/17/2026). `data.mode` only accepts `"none"` | Provisioner function `security definer` without parameter + test template with modules installed + provisioner invariant (none of this exists) | Non-neg. **9**; ADR-0002 D9 ("third party package still does not include SQL") |
-| **5. Extension executing code** | **Does not exist** in the product. There is experimental bench (Wasmtime / container) in `docs/research/extensoes/04` and `07`, and runbook in `experiments/extensoes/README.md` | choice of executor based on evidence (PROG-017 §7 and §14) | Non-neg. **11** prohibits promising isolated execution before the test |
-| **6. AI tool coming from extension** | **Does not exist**: catalog MCP by static import (`lib/mcp/tools/index.ts`) | `lib/mcp/tools/` integer (would no longer be static), `TETO_TOOLS_POR_AGENTE`, capacity packages (`lib/mcp/tools/pacotes.ts`) | Non-neg. **2** and **3** (installation does not authorize) |
+| **5. Extension executing code** | **Does not exist** in the product. There is experimental bench (Wasmtime / container) in `docs/research/extensoes/04` and `07`, and runbook in `experiments/extensions/README.md` | choice of executor based on evidence (PROG-017 §7 and §14) | Non-neg. **11** prohibits promising isolated execution before the test |
+| **6. AI tool coming from extension** | **Does not exist**: catalog MCP by static import (`lib/mcp/tools/index.ts`) | `lib/mcp/tools/` integer (would no longer be static), `TETO_TOOLS_POR_AGENTE`, capacity packages (`lib/mcp/tools/packages.ts`) | Non-neg. **2** and **3** (installation does not authorize) |
 | **7. AI skills distributed as an extension** | **Parallel system already exists**: `lib/ai/skills/package.ts` installs agent skill package `.zip` (limits: 64 files, 5 MiB total, 1 MiB per file, assets in closed list) | Reconcile two "third party package" models that are not spoken of today — the spec already states that *"Facilities and artifacts are not copies of skills"* (`extensoes-declarativas-v1.md:102`) | Non-neg. **11** (do not call an extension something that does not have the six attributes) |
 
 ### 7.1 The three things the epic cannot do without changing the contract
@@ -421,7 +421,7 @@ column says "does not exist".
 And there is a **fourth**, which is policy and not schema: changing the permission set between versions
 *"today it is impossible, because admission forces `["navigation.tasks"]`"* — and the spec already reserves the
 code `extension_permissions_changed` for when it stops being
-(`docs/specs/extensoes-declarativas-v1.md:86`).
+(`docs/specs/extensions-declarativas-v1.md:86`).
 
 ---
 
@@ -450,22 +450,22 @@ I assumed (INFERRED) that they live in migration and `lib/extensions/download.ts
    `instalada.ts`, `versao.ts`, `view.ts`, `vocabulario.ts`, `service.ts` (1 000+ linhas) por
 integer** — I only grouted symbols. SSRF guarding, DNS rebinding, and code list
 bank error **they were not audited by me**.
-6. **I haven't read `docs/research/extensoes/`**'s 10 reports in addition to `README.md`. In particular, the
+6. **I haven't read `docs/research/extensions/`**'s 10 reports in addition to `README.md`. In particular, the
 `01-o-que-impacta.md` from that folder answers a question similar to mine, in a SHA
 previous (`25edc35b0`), and I **did not reconcile** my findings with his.
-7. **I didn't open `deskcomm-site`.** Everything I say about the LP comes from `docs/doctrine/versionamento.md`,
-from `tests/unit/release-chega-na-lp.test.ts` and the evidence at `evidence/lp-guias-changelog/`.
+7. **I didn't open `deskcomm-site`.** Everything I say about the LP comes from `docs/doctrine/versioning.md`,
+from `tests/unit/release-arrives-in-lp.test.ts` and the evidence at `evidence/lp-guides-changelog/`.
 I didn't rotate the `curl` of the four pages; **I don't know if they answer 200 today**.
 8. **I have not read the internal decision documents** (PROG-016 to PROG-021, DEC-004). They are **out
-of this repository** and the doctrine says that what is valid for PR is the law in `docs/doctrine/extensoes.md`.
+of this repository** and the doctrine says that what is valid for PR is the law in `docs/doctrine/extensions.md`.
 Where I quote "PROG-017 §11" I am repeating the doctrinal pointer, not the content.
 9. **I didn't check the protection branch.** I repeat `CLAUDE.md`'s list; the command that measures it is
    `gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")'`.
-10. **I haven't read `scripts/sincronizar-skills.ts` nor `scripts/skills-embutidas/espelho.ts`.** I described the
+10. **I haven't read `scripts/sync-skills.ts` nor `scripts/bundled-skills/espelho.ts`.** I described the
 mirror by the test header and `diff -rq` of a single skill.
 11. **I didn't measure the stock of `.changes/`** (I only saw that the directory exists and has fragments), nor did I run it
     `pnpm release:conferir`.
 12. **I didn't evaluate performance at all** — not the cost of listing large catalogs, nor the effect of
 128 items per catalog on screen.
-13. **I haven't read `docs/architecture/extensoes-declarativas.architecture.json`**, which is the living map that
+13. **I haven't read `docs/architecture/extensions-declarativas.architecture.json`**, which is the living map that
     DoD 13 cobra.

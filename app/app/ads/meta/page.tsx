@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { translate } from "@/lib/i18n/dicionario";
-import { hasReadConnection } from "@/lib/plataformas-de-anuncio/credenciais-de-leitura";
+import { hasReadConnection } from "@/lib/ad-platforms/read-credentials";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { MetaAdsClient } from "./_components/MetaAdsClient";

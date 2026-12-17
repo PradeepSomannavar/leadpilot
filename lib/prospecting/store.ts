@@ -7,7 +7,7 @@ import { loadActiveRouter } from "@/lib/agent-engine/agent/router-config";
 import { loadPublishedAgentConfig } from "@/lib/agent-engine/agent/agent-config";
 import { createLeadSchema } from "@/lib/schemas/leads";
 import { logger } from "@/lib/logger";
-import { beginServiceAtOrigin } from "@/lib/atendimento/origem";
+import { beginServiceAtOrigin } from "@/lib/customer-service/source";
 import { capabilitiesOf } from "@/lib/channels/capabilities";
 import type { ChannelProvider } from "@/lib/channels/types";
 import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-variants";
@@ -31,28 +31,28 @@ import type {
   ExcludedRow,
   ExclusionReason,
   ImportPreview,
-} from "./importacao-previa";
-import { buildPreview, countReasons, emptySummary } from "./importacao-previa";
+} from "./import-preview";
+import { buildPreview, countReasons, emptySummary } from "./import-preview";
 import { audit } from "@/lib/audit";
 import { pureVerdict } from "./site-classify";
-import { candidateLinks } from "./links-do-candidato";
-import { applyLinks } from "@/lib/leads/links-de-contato";
-import { newContactSegment } from "@/lib/contacts/diagnostico-do-contato";
-import { defsDoPadraoDaOrg } from "@/lib/leads/padrao-do-campo";
-import { prospectingRequest } from "./pedido-da-prospeccao";
+import { candidateLinks } from "./candidate-links";
+import { applyLinks } from "@/lib/leads/contact-links";
+import { newContactSegment } from "@/lib/contacts/contact-diagnostics";
+import { defsDoPadraoDaOrg } from "@/lib/leads/field-padrao";
+import { prospectingRequest } from "./prospecting-request";
 import { noWhatsappReason } from "./whatsapp";
-import { organizationLanguage } from "./idioma";
+import { organizationLanguage } from "./language";
 import { isMediaPathInOrganization } from "@/lib/messaging/media/upload-validation";
 import {
   optOutWord,
   optOutTextProblemInLanguage,
   MAX_OPT_OUT_TEXT_LENGTH,
-} from "./rodape-de-saida";
+} from "./exit-footer";
 import {
   organizationProvider,
   providerRequiresOrganizationCredential,
   validateOrganizationCredential,
-} from "./provedor";
+} from "./provider-dispatcher";
 
 export interface Campaign {
   id: string;
@@ -856,7 +856,7 @@ export async function enqueueCandidates(
     await createCandidateFootprint(db, admin, org, c, config, p, triageLocal.contatoDaCampanha);
   }
 }
-import { assertChannelAvailable, campaignChannel } from "./canal-da-campanha";
+import { assertChannelAvailable, campaignChannel } from "./campaign-channel";
 export { assertChannelAvailable, campaignChannel };
 
 export async function activateCampaign(

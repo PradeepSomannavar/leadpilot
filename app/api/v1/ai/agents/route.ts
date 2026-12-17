@@ -14,17 +14,17 @@ import {
   AGENT_NAME_IN_USE_CODE,
   AGENT_NAME_IN_USE,
   isDuplicateAgentName,
-} from "@/lib/ai/agents/nome-repetido";
-import { scopeCode, scopeMessage, validateVersionScope } from "@/lib/ai/agents/escopo";
+} from "@/lib/ai/agents/name-repeated";
+import { scopeCode, scopeMessage, validateVersionScope } from "@/lib/ai/agents/scope";
 import { agentCreateSchema } from "@/lib/ai/guardrails-schema";
-import { legacyBodyAsCreateBody } from "@/lib/ai/agents/legado-para-versao";
-import { chooseModelFromCatalog } from "@/lib/ai/agents/escolher-modelo";
+import { legacyBodyAsCreateBody } from "@/lib/ai/agents/legacy-for-version";
+import { chooseModelFromCatalog } from "@/lib/ai/agents/choose-template";
 import { agentMcpCreateSchema } from "@/lib/ai/agents/validation";
 import {
   logModelResolution,
   resolveEffectivePair,
   type OrganizationLlm,
-} from "@/lib/ai/par-provedor-modelo";
+} from "@/lib/ai/pair-provider-template";
 import { logger } from "@/lib/logger";
 import { translate } from "@/lib/i18n/dicionario";
 

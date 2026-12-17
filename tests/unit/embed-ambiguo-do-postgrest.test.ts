@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { sourceFiles } from "./helpers/varrer-codigo";
+import { sourceFiles } from "./helpers/scan-code";
 
 const ROOT = join(__dirname, "..", "..");
 const BASELINE = readFileSync(join(ROOT, "supabase", "baseline.sql"), "utf8");

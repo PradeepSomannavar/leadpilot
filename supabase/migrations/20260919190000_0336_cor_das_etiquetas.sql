@@ -466,7 +466,7 @@ $$;
 -- A de escrita é definer e volátil: `authenticated` chama pela sessão do usuário
 -- (POST app/api/v1/tags/vocabulario/route.ts, com createClient de cookie), e por
 -- isso está declarada em AUTHENTICATED_PERMITIDO no gate
--- tests/invariants/hardening-definer-varredura.test.ts — a exceção nomeia o call
+-- tests/invariants/hardening-definer-sweep.test.ts — a exceção nomeia o call
 -- site, não abre a porta.
 --
 -- ⚠️ As duas linhas abaixo nomeiam a assinatura de CINCO argumentos desde a 0336

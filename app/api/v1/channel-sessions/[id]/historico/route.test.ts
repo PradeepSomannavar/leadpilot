@@ -6,7 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
 import { fail } from "@/lib/api/wrappers";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { calculatePreview, readHistorySession } from "@/lib/channels/historico/previa";
+import { calculatePreview, readHistorySession } from "@/lib/channels/history/preview";
 import { GET, POST } from "./route";
 
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: vi.fn() }));
@@ -14,7 +14,7 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn() }));
-vi.mock("@/lib/channels/historico/previa", () => ({ readHistorySession: vi.fn(), calculatePreview: vi.fn() }));
+vi.mock("@/lib/channels/history/preview", () => ({ readHistorySession: vi.fn(), calculatePreview: vi.fn() }));
 
 const org = "11111111-1111-4111-8111-111111111111";
 const otherOrg = "33333333-3333-4333-8333-333333333333";

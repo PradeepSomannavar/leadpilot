@@ -1,31 +1,31 @@
 /** Configurações → Distribuição de atendimento (issue #144). */
 import { redirect } from "next/navigation";
 
-import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/SubScreenHeader";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { DEFAULT_VISIBILITY_MODE, ROLE_RANK, type VisibilityMode } from "@/lib/auth/types";
 import { routingConfigSchema } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 import { loadChannelRoutingSettings } from "@/lib/routing/channel-policies";
-import { signatureConfig } from "@/lib/messaging/assinatura";
-import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
+import { signatureConfig } from "@/lib/messaging/subscription";
+import { canManageCompany } from "@/lib/auth/can-administer-company";
 import { customerRules, isPhoneForEmptyRecordEnabled, isProvidedNameEnabled, isDuplicateDetectionByNameEnabled } from "@/lib/schemas/settings";
-import { SignatureForm } from "./_assinatura-form";
-import { CustomerFromSale } from "./_clientePelaVenda";
+import { SignatureForm } from "./_subscription-form";
+import { CustomerFromSale } from "./_customerFromSale";
 import { ChannelRoutingForm } from "./_channels-form";
 import { CustomerServiceForm } from "./_form";
-import { EmptyRecordPhone } from "./_telefoneDeFichaVazia";
-import { ProvidedName } from "./_nomeInformado";
-import { DuplicatesByName } from "./_duplicadosPorNome";
-import { SatisfactionSurvey } from "./_pesquisaDeSatisfacao";
+import { EmptyRecordPhone } from "./_emptyRecordPhone";
+import { ProvidedName } from "./_providedName";
+import { DuplicatesByName } from "./_duplicatesByName";
+import { SatisfactionSurvey } from "./_satisfactionSearch";
 import {
   closeExpiredRequests,
   readSatisfactionOption,
   satisfactionSummary,
   type SatisfactionSummary,
-} from "@/lib/atendimento/satisfacao";
+} from "@/lib/customer-service/satisfaction";
 import { translate } from "@/lib/i18n/dicionario";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";

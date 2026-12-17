@@ -29,7 +29,7 @@ vi.mock("@/lib/supabase/admin", () => ({
     },
   }),
 }));
-vi.mock("@/lib/inbox/atividade-de-comando", () => ({
+vi.mock("@/lib/inbox/command-activity", () => ({
   recordControlChange: mocks.atividade,
 }));
 vi.mock("@/lib/supabase/server", () => ({

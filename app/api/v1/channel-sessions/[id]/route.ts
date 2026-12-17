@@ -12,9 +12,9 @@ import { CHANNEL_PROVIDER_SOCIAL, CHANNEL_PROVIDER_WAHA } from "@/lib/channels/c
 import { BOT_CHANNEL_PROVIDER, disconnectBotAtProvider } from "@/lib/channels/bot/connect";
 import { PARTNER_CHANNEL_PROVIDER, undoAtProvider } from "@/lib/channels/connect";
 import { resolveRemovedConnectionHealth } from "@/lib/channels/health";
-import { synchronizePauseNotice } from "@/lib/channels/central-de-pausa";
+import { synchronizePauseNotice } from "@/lib/channels/pause-center";
 import { undoNumberWebhook } from "@/lib/channels/meta/webhook-override";
-import { observedSessionNumber } from "@/lib/channels/numero-observado";
+import { observedSessionNumber } from "@/lib/channels/number-observado";
 import { deleteSocialSubscription } from "@/lib/channels/social/store";
 import { isChannelStatus } from "@/lib/schemas/channels";
 import { createAdminClient } from "@/lib/supabase/admin";

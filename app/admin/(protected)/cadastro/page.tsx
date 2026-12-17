@@ -1,13 +1,13 @@
 import { notFound } from "next/navigation";
 
 import { loadAuthUser } from "@/lib/auth/server";
-import { hasModeSwitchNotice } from "@/lib/auth/aviso-da-troca-de-modo";
-import { signupMode } from "@/lib/auth/politica-de-cadastro";
+import { hasModeSwitchNotice } from "@/lib/auth/mode-switch-notice";
+import { signupMode } from "@/lib/auth/registration-policy";
 import { listPendingRegistrationRequests } from "@/lib/auth/registration-requests";
 import { translate } from "@/lib/i18n/dicionario";
 
 import { RegistrationForm } from "./_form";
-import { PendingRequests } from "./_pedidos";
+import { PendingRequests } from "./_requests";
 
 export const metadata = { title: "Sign-up on the installation" };
 export const dynamic = "force-dynamic";

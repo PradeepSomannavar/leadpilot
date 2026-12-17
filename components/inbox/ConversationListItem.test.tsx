@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { ConversationListItem } from "./ConversationListItem";
-import { exampleConversation } from "./__fixtures__/conversa";
+import { exampleConversation } from "./__fixtures__/conversation";
 
 describe("ConversationListItem — group tag", () => {
   it("A group conversation has the group tag", () => {

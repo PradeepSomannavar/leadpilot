@@ -36,9 +36,9 @@ import {
   PROVIDERS_WITH_KEYS,
   SUBSCRIPTION_PROVIDER,
   type ProviderWithKey,
-} from "@/lib/ai/pontos/provedores";
-import { SERVICE_IDS, SERVICE_PROVIDERS } from "@/lib/ai/pontos/provedores-de-servico";
-import { describeValidationError } from "@/lib/ai/credenciais/erro-de-validacao";
+} from "@/lib/ai/points/providers";
+import { SERVICE_IDS, SERVICE_PROVIDERS } from "@/lib/ai/points/service-providers";
+import { describeValidationError } from "@/lib/ai/credentials/validation-error";
 import { useT } from "@/hooks/i18n/useT";
 
 /**
@@ -49,7 +49,7 @@ const SUBSCRIPTION_MESSAGE =
   "The ChatGPT account isn't registered by pasting a key: it connects through the login button in AI › Credentials.";
 
 const formSchema = z.object({
-  // Derive from the same lists as the route (`lib/ai/pontos/provedores.ts` and `provedores-de-servico.ts`).
+  // Derive from the same lists as the route (`lib/ai/points/providers.ts` and `provedores-de-servico.ts`).
   provider: z.enum([...IDS_WITH_KEYS, ...SERVICE_IDS]),
   // Let people paste only the key. If the name is blank, use the provider name
   // (see `onSubmit`): the database requires one, but users need not invent one.

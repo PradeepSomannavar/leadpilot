@@ -2,18 +2,18 @@
 import type { Queryable } from '../../queue/queue';
 import type { CrmEdgeConfig } from './mcp-client';
 import { deriveLgpdFromContact, type LgpdInput } from '../../guardrails/lgpd/legal-basis';
-import { localIsoWithOffset } from '@/lib/tempo/agora';
+import { localIsoWithOffset } from '@/lib/time/now';
 import { logger } from '@/lib/logger';
-import { contactName } from '@/lib/contacts/rotulo-do-contato';
-import { readGroupSender } from '@/lib/messaging/remetente-de-grupo';
+import { contactName } from '@/lib/contacts/contact-label';
+import { readGroupSender } from '@/lib/messaging/group-sender';
 
 
-import { senderFirstName } from '@/lib/inbox/nome-no-balao';
-import { frameMediaBody, MEDIA_FRAME_START, UNSEEN_IMAGE_MARKER } from './moldura-de-midia';
+import { senderFirstName } from '@/lib/inbox/name-in-bubble';
+import { frameMediaBody, MEDIA_FRAME_START, UNSEEN_IMAGE_MARKER } from './media-frame';
 
 
-import { countPayloadTokens } from '@/lib/ai/estimativa-de-tokens';
-export { CHARS_PER_TOKEN, countPayloadTokens } from '@/lib/ai/estimativa-de-tokens';
+import { countPayloadTokens } from '@/lib/ai/token-estimate';
+export { CHARS_PER_TOKEN, countPayloadTokens } from '@/lib/ai/token-estimate';
 
 
 export interface LeadContextKnobs {

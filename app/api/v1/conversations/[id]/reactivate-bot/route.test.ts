@@ -2,7 +2,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 
 import { requireRole } from "@/lib/auth/require-role";
-import { returnCustomerServiceToAgent } from "@/lib/escalacao/retomada";
+import { returnCustomerServiceToAgent } from "@/lib/escalation/resume";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createClient } from "@/lib/supabase/server";
 
@@ -11,7 +11,7 @@ import { POST } from "./route";
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn() }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
-vi.mock("@/lib/escalacao/retomada", () => ({ returnCustomerServiceToAgent: vi.fn() }));
+vi.mock("@/lib/escalation/resume", () => ({ returnCustomerServiceToAgent: vi.fn() }));
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CONVERSATION = "44444444-4444-4444-8444-444444444444";

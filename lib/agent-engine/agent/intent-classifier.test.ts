@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { buildCrmFacts } from '@/lib/leads/fatos-do-crm-no-prompt';
+import { buildCrmFacts } from '@/lib/leads/facts-of-crm-in-prompt';
 
 import { buildClassifierPrompt, parseIntentVerdict, classifyIntent } from './intent-classifier';
 
@@ -27,10 +27,10 @@ describe('buildClassifierPrompt', () => {
       { direction: 'outbound', body: 'Qual data prefere: a primeira ou a segunda?' },
     ]);
     const positions = [
-      'Contexto recente da conversa',
+      'Recent conversation context',
       'Lead: Quero marcar uma consulta',
-      'Agente: Qual data prefere: a primeira ou a segunda?',
-      'Mensagem do lead a classificar:\nPrimeira',
+      'Agent: Qual data prefere: a primeira ou a segunda?',
+      'Lead message to classify:\nPrimeira',
     ].map((excerpt) => p.indexOf(excerpt));
     expect(positions.every((i) => i >= 0)).toBe(true);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
@@ -61,7 +61,7 @@ describe('buildClassifierPrompt', () => {
       ['cpf 123.456.789-09', 'ana@exemplo.com'],
     ));
     expect(withData).toContain('This contact\'s CRM facts (OPEN deal and tags — context to decide the intent, NOT what to classify):');
-    expect(withData).toContain('- Pipeline "Vendas", etapa "Ligar [PHONE]": OPEN deal');
+    expect(withData).toContain('- Pipeline "Sales", etapa "Ligar [PHONE]": OPEN deal');
     expect(withData).not.toContain('98765');
     expect(withData).not.toContain('123.456.789-09');
     expect(withData).not.toContain('ana@exemplo.com');
@@ -117,7 +117,7 @@ describe('classifyIntent', () => {
       { tenantId: 'o1', leadId: 'l1', jobId: 'j1', router, signal: 'Primeira',
         recentMessages: [{ direction: 'outbound', body: 'Qual data prefere?' }] },
       { log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never, runModelCall } as never);
-    expect(runModelCall.mock.calls[0]![2].messages[0].content).toContain('Agente: Qual data prefere?');
+    expect(runModelCall.mock.calls[0]![2].messages[0].content).toContain('Agent: Qual data prefere?');
   });
 
   it('model failure returns null for caller fallback and does NOT throw', async () => {

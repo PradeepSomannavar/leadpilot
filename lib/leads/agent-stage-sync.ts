@@ -1,12 +1,12 @@
-import { observeServiceOrigin } from "@/lib/atendimento/origem";
+import { observeServiceOrigin } from "@/lib/customer-service/source";
 import type { RiskBucket } from "@/lib/leads/risk-radar";
 import {
   fieldsWithAttachment,
   requiredFieldsRejection,
   pipelineSettings,
   validateRequiredFields,
-} from "@/lib/leads/campos-exigidos";
-import { decideLossReason, databaseLossReasonRejection } from "@/lib/leads/motivo-da-perda";
+} from "@/lib/leads/fields-exigidos";
+import { decideLossReason, databaseLossReasonRejection } from "@/lib/leads/loss-reason";
 
 
 
@@ -94,8 +94,8 @@ import { emitLeadActivity } from "@/lib/leads/activity-emitter";
 import { recordActivityFailure } from "@/lib/leads/activity-write-failure";
 import { resolveActiveLeadForContact } from "@/lib/leads/active-lead";
 import { stageChangeReason } from "@/lib/leads/activity-emitter";
-import { canOperateInPipeline } from "./escopo-de-funil";
-import { readEntryPosition } from "@/lib/leads/posicao-de-entrada";
+import { canOperateInPipeline } from "./pipeline-scope";
+import { readEntryPosition } from "@/lib/leads/entry-posicao";
 
 export interface SyncResult {
   moveu: boolean;

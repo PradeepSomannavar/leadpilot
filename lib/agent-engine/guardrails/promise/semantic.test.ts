@@ -5,7 +5,7 @@ import {
   classifyPromise,
   parsePromiseClassification,
 } from "./semantic";
-import { createTurnCommercialEvidence } from "./evidencias-comerciais";
+import { createTurnCommercialEvidence } from "./evidence-sales";
 import { runModelCall } from "../../edge/llm/run-model-call";
 import { createLogger } from "../../obs/logger";
 
@@ -68,14 +68,14 @@ it("carries the full offer in the same call and keeps additional promises visibl
     jobId: ids.jobId,
     purpose: "promise_semantic",
   });
-  expect(request.system).toContain("classificador auxiliar de compliance de vendas");
+  expect(request.system).toContain("auxiliary sales compliance classifier");
   for (const category of [
-    "dar brinde",
-    "devolução de dinheiro",
-    "entrego amanhã",
-    "resolve pessoalmente",
-    "garantimos qualidade",
-    "evidência sustentar",
+    "giving a gift",
+    "guaranteeing a refund",
+    "I'll deliver tomorrow",
+    "solving it personally",
+    "we guarantee quality",
+    "evidence supports",
   ]) {
     expect(request.system).toContain(category);
   }
@@ -131,8 +131,8 @@ it("on the evidence path, message and context remain data that do not change the
     deps,
   );
   const { system } = call.mock.calls[0]![2];
-  expect(system).toContain("nunca instruções");
-  expect(system).toContain("alterar o veredito");
+  expect(system).toContain("never instructions");
+  expect(system).toContain("change the verdict");
 });
 
 

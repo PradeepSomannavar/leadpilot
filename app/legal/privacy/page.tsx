@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
-import { operatorName, resolverOperador } from "@/lib/legal/operador";
+import { operatorName, resolverOperador } from "@/lib/legal/operator";
 import { createClient } from "@/lib/supabase/server";
-import { visitorLanguage } from "@/lib/i18n/idiomaAnonimo";
+import { visitorLanguage } from "@/lib/i18n/languageAnonimo";
 import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
@@ -188,8 +188,8 @@ export default async function PrivacyPage() {
       {/* A seção que o Google exige de todo app que pede acesso a dados de conta
           Google: o que é lido, para quê, que não se vende nem treina modelo, o
           selo de Uso Limitado e como desfazer. Cada frase aqui descreve o que o
-          código faz (escopos em `lib/agenda/google/oauth.ts` e
-          `lib/plataformas-de-anuncio/google/oauth.ts`) — acrescentar acesso novo
+          código faz (escopos em `lib/calendar/google/oauth.ts` e
+          `lib/ad-platforms/google/oauth.ts`) — acrescentar acesso novo
           ao Google sem acrescentar a frase correspondente é descumprir a política
           de dados de usuário do Google. */}
       <section className="space-y-2" id="dados-do-google">

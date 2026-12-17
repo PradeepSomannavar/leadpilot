@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useT } from "@/hooks/i18n/useT";
 
-import { CONVERSATION_PROVIDERS } from "@/lib/ai/pontos/provedores";
+import { CONVERSATION_PROVIDERS } from "@/lib/ai/points/providers";
 import type { AgentVersionRow } from "@/hooks/ai/useAgentVersions";
 
 interface Props {

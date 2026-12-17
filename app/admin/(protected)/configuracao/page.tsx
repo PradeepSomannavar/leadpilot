@@ -5,8 +5,8 @@ import {
   INSTALLATION_CATALOG,
   type InstallationKey,
   type InstallationGroup,
-} from "@/lib/instalacao/catalogo";
-import { screenState, type ScreenState } from "@/lib/instalacao/config";
+} from "@/lib/installation/catalog";
+import { screenState, type ScreenState } from "@/lib/installation/config";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { translate } from "@/lib/i18n/dicionario";
 
@@ -68,7 +68,7 @@ export default async function Page() {
   const idioma = normalizeLanguage(user.locale);
 
   // One database read per key, in parallel. Intentionally uncached — see the
-  // header of `lib/instalacao/config.ts`:
+  // header of `lib/installation/config.ts`:
   const forThisScreen = INSTALLATION_CATALOG.filter((d) => (d.telaDona ?? "credenciais") === "credenciais");
 
   const rows: DisplayRow[] = await Promise.all(

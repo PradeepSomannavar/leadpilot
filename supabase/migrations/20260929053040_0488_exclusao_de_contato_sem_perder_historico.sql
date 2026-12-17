@@ -52,11 +52,11 @@
 -- nos DOIS lugares certos: o bloco da 0224 (`-- ---- Presença e recuperação
 -- (migration 0224) ----`) é EDITADO NO LUGAR com a mesma guarda, e a função nova
 -- vai no apêndice ANTES do bloco da `VARREDURA anon` (0116) — depois dela,
--- `tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts` reprova função criada.
+-- `tests/unit/sweep-anon-and-the-latest-block.test.ts` reprova função criada.
 --
--- Gates: `tests/invariants/contato-com-turno-de-followup-sai-inteiro.test.ts`
+-- Gates: `tests/invariants/contact-with-turn-of-followup-exits-entire.test.ts`
 -- (ficha inteira, recusa direta e ficha com compromisso) e
--- `tests/unit/contato-delete.test.ts` (a rota chama UMA função).
+-- `tests/unit/contact-delete.test.ts` (a rota chama UMA função).
 
 create or replace function public.fn_followup_generation_write()
 returns trigger language plpgsql security definer set search_path=public as $$

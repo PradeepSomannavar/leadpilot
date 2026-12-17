@@ -24,7 +24,7 @@
 -- na função; a reaplicação é o mesmo comando do fim do baseline.
 --
 -- Medido em banco pelo invariante estendido
--- (tests/invariants/platform-admin-full-so-escreve.test.ts): catálogo das 45
+-- (tests/invariants/platform-admin-full-only-writes.test.ts): catálogo das 45
 -- expressões vivas, conta global de escrita com a função pura em 0, comportamento
 -- do par de recurring_entries e o módulo honorários instalado dentro do teste.
 

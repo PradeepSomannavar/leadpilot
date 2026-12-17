@@ -2,11 +2,11 @@ import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
 import { MfaForm } from "@/components/auth/MfaForm";
-import { visitorLanguage } from "@/lib/i18n/idiomaAnonimo";
+import { visitorLanguage } from "@/lib/i18n/languageAnonimo";
 import { translate } from "@/lib/i18n/dicionario";
-import { publicPageTitle } from "@/lib/i18n/titulo-da-tela-publica";
+import { publicPageTitle } from "@/lib/i18n/publishes-screen-title";
 
-// The browser tab uses the visitor's language, just like the page body (`lib/i18n/titulo-da-tela-publica.ts`).
+// The browser tab uses the visitor's language, just like the page body (`lib/i18n/publishes-screen-title.ts`).
 export const generateMetadata = () => publicPageTitle((t) => t("Two-step verification"));
 
 export default async function MfaChallengePage({

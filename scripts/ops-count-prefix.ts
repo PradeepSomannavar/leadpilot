@@ -15,7 +15,7 @@ import { loadSkills, renderSkillIndex } from "@/lib/agent-engine/agent/skills";
 import { BLOCKED_TOOL_IDS } from "@/lib/agent-engine/edge/crm/mcp-tools";
 import { shapeToZodObject } from "@/lib/ai/runtime/tools";
 import { allTools } from "@/lib/mcp/tools";
-import { formatMeasurement, measurePrefix } from "./ops-count-prefix.leitura";
+import { formatMeasurement, measurePrefix } from "./ops-count-prefix.read";
 
 const Args = z.object({
   org: z.string().uuid(),

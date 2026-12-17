@@ -7,7 +7,7 @@ import { type NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { visibleCaseConversations, readTicket } from "@/lib/escalacao/chamados";
+import { visibleCaseConversations, readTicket } from "@/lib/escalation/tickets";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";

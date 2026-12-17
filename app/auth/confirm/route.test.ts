@@ -1,17 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-import { applyInvitation } from "@/lib/auth/aplicar-convite";
-import { decideSignupInvitation } from "@/lib/auth/convite-no-signup";
+import { applyInvitation } from "@/lib/auth/apply-invitation";
+import { decideSignupInvitation } from "@/lib/auth/invitation-in-signup";
 import { ensureTenantForUser } from "@/lib/auth/provision";
-import { signupMode } from "@/lib/auth/politica-de-cadastro";
+import { signupMode } from "@/lib/auth/registration-policy";
 import { createClient } from "@/lib/supabase/server";
 
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
-vi.mock("@/lib/auth/aplicar-convite", () => ({ applyInvitation: vi.fn() }));
-vi.mock("@/lib/auth/convite-no-signup", () => ({ decideSignupInvitation: vi.fn() }));
+vi.mock("@/lib/auth/apply-invitation", () => ({ applyInvitation: vi.fn() }));
+vi.mock("@/lib/auth/invitation-in-signup", () => ({ decideSignupInvitation: vi.fn() }));
 vi.mock("@/lib/auth/provision", () => ({ ensureTenantForUser: vi.fn(async () => undefined) }));
-vi.mock("@/lib/auth/politica-de-cadastro", () => ({ signupMode: vi.fn(async () => "aberto") }));
+vi.mock("@/lib/auth/registration-policy", () => ({ signupMode: vi.fn(async () => "aberto") }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_APP_URL: "http://localhost:3000" } }));
 

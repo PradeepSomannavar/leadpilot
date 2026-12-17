@@ -1,7 +1,7 @@
 
 import { z } from "zod";
 
-import { MAX_RETENTION_DAYS } from "@/lib/retencao/politica";
+import { MAX_RETENTION_DAYS } from "@/lib/retention/policy";
 
 const isProd = process.env.NODE_ENV === "production";
 
@@ -133,7 +133,7 @@ const schema = z.object({
   MEDIA_VISION_WITHOUT_READER: z.string().optional().default("defer"),
   JEV_API_BASE_URL: z.string().optional().default(""),
   // Endereço de TESTE da API do provedor de cobrança. Existe só para o dublê
-  // do e2e (tests/e2e/fixtures/provedor-de-cobranca.ts, porta 3995).
+  // do e2e (tests/e2e/fixtures/billing-provider.ts, porta 3995).
   COBRANCA_API_BASE_URL_TESTE: z.string().optional().default(""),
   IA_DESTINOS_INTERNOS_PERMITIDOS: z.string().optional().default(""),
 

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { anyChannelRequiresTemplateOutsideWindow, COUNTS_TOWARD_CAP, flowEngineCost, validateFlowForPublish } from './validate-publish';
-import { ENGINE_COST, ENGINE_STEP_CAP } from './custo-no-motor';
-import { referencedStageIds } from './etapas-citadas';
+import { ENGINE_COST, ENGINE_STEP_CAP } from './cost-in-engine';
+import { referencedStageIds } from './stages-referenced';
 import { flowGraphSchema, NODE_TYPES, type FlowGraph, type FlowNode, type FlowEdge } from './graph-schema';
 import { CHANNEL_CAPABILITIES, MESSAGE_PROVIDERS, NON_MESSAGING_PROVIDERS } from '../channels/capabilities';
 

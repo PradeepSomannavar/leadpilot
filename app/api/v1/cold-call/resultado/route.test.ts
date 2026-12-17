@@ -3,10 +3,10 @@ import { NextRequest } from "next/server";
 
 import { moveLeadHandler } from "@/app/api/v1/leads/_handler";
 import { requireRole } from "@/lib/auth/require-role";
-import { COLD_CALL_LOSS_REASONS } from "@/lib/cold-call/regras";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { COLD_CALL_LOSS_REASONS } from "@/lib/cold-call/rules";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import { closeRequest } from "@/lib/leads/encerramento";
+import { closeRequest } from "@/lib/leads/closing";
 import { createClient } from "@/lib/supabase/server";
 
 import { POST } from "./route";
@@ -14,11 +14,11 @@ import { POST } from "./route";
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({})) }));
-vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: vi.fn() }));
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/app/api/v1/leads/_handler", () => ({ moveLeadHandler: vi.fn(async () => undefined) }));
-vi.mock("@/lib/leads/encerramento", () => ({ closeRequest: vi.fn(async () => undefined) }));
+vi.mock("@/lib/leads/closing", () => ({ closeRequest: vi.fn(async () => undefined) }));
 vi.mock("@/lib/leads/activity-emitter", () => ({ emitLeadActivity: vi.fn(async () => ({ ok: true })) }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";

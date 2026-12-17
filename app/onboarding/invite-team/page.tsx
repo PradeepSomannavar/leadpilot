@@ -1,4 +1,4 @@
-import { emailConfigured } from "@/lib/email/roteador";
+import { emailConfigured } from "@/lib/email/router";
 import { InviteTeamForm } from "./_form";
 import { requireAuth } from "@/lib/auth/server";
 import { translate } from "@/lib/i18n/dicionario";

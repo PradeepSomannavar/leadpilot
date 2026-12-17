@@ -1,5 +1,5 @@
-import { outputBranding } from "@/lib/branding/saida";
-import { bridgeResponse } from "@/lib/auth/ponte-de-volta";
+import { outputBranding } from "@/lib/branding/exit";
+import { bridgeResponse } from "@/lib/auth/return-bridge";
 
 // Uma navegação externa de OAuth omite cookies de sessão sob SameSite=Strict.
 const BASE = "/app/connections?aba=sociais";

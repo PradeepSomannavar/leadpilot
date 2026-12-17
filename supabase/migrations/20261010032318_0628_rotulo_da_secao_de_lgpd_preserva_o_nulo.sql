@@ -21,7 +21,7 @@
 -- o passo 6c da cascata fazia quando a comanda ainda era função do núcleo:
 -- `cancel_reason = case when cancel_reason is null then null else '[redigido]' end`.
 -- Trocar o lugar do passo (da cascata para a seção declarada) não pode mudar a
--- saída de LGPD — é a régua escrita em `tests/invariants/comanda-anonimizada-pela-secao.test.ts`.
+-- saída de LGPD — é a régua escrita em `tests/invariants/service-order-anonymized-through-section.test.ts`.
 --
 -- Preservar o nulo NÃO apaga o efeito: a coluna preenchida continua recebendo o
 -- rótulo do contato anonimizado, e `colunas` (que vira nulo) também não muda.
@@ -51,9 +51,9 @@
 -- real com rótulo inventado a corrigir. A migration não backfilla nada: o que não
 -- existe não se conserta, e apagar dado real aqui seria adivinhar.
 --
--- Evidência: `tests/invariants/rotulo-da-secao-nao-inventa-o-nulo.test.ts` (efeito
+-- Evidência: `tests/invariants/label-of-section-not-invents-the-null.test.ts` (efeito
 -- no banco: nula continua nula, preenchida vira o rótulo) e
--- `tests/unit/rotulo-da-secao-de-lgpd-preserva-o-nulo.test.ts` (a última definição
+-- `tests/unit/label-of-section-of-lgpd-preserves-the-null.test.ts` (a última definição
 -- da cadeia e do baseline montam o `set` preservando o nulo; a 0619 segue intacta).
 
 create or replace function public.fn_lgpd_redigir_secoes_de_modulo()

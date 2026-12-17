@@ -1,14 +1,14 @@
 import type { FlowGraph, FlowEdge, FlowNode, NodeType } from './graph-schema';
 import type { FollowupFlowSurface, TriggerConfig } from './api-schemas';
 import { branchIdForCondition, nodeBranches } from './graph-schema';
-import { branchLabel } from './rotulo-do-ramo';
-import type { ValueNames } from './vocabulario';
-import type { ReferencedStage } from './etapas-citadas';
-import type { AccountTemplates } from './modelos-citados';
-import { recusaDeMotivoForaDoVocabulario } from '../leads/motivo-da-perda';
+import { branchLabel } from './branch-label';
+import type { ValueNames } from './vocabulary';
+import type { ReferencedStage } from './stages-referenced';
+import type { AccountTemplates } from './templates-referenced';
+import { recusaDeMotivoForaDoVocabulario } from '../leads/loss-reason';
 import { capabilitiesOf, carriesMessages, type ChannelProvider } from '../channels/capabilities';
-import { ENGINE_COST, ENGINE_STEP_CAP } from './custo-no-motor';
-import { isWaitScheduleValid } from './espera-no-horario';
+import { ENGINE_COST, ENGINE_STEP_CAP } from './cost-in-engine';
+import { isWaitScheduleValid } from './wait-in-time';
 
 /** Structural publish validator for follow-up flow graphs. */
 

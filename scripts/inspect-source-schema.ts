@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import * as fs from "fs";
-import { loadEnvLocal } from "../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "./lib/test-env";
 const envEffective = loadEnvLocal();
 const url = envEffective.NEXT_PUBLIC_SUPABASE_URL!.trim();
 const key = envEffective.SUPABASE_SERVICE_ROLE_KEY!.trim();

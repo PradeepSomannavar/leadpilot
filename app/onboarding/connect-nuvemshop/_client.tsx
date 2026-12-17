@@ -3,7 +3,7 @@
 import { useTransition } from "react";
 import { toast } from "sonner";
 import { useT } from "@/hooks/i18n/useT";
-import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/go-to-mfa-challenge";
 
 import { Button } from "@/components/ui/button";
 import { connectNuvemshop } from "@/app/actions/integrations/connectNuvemshop";
@@ -11,7 +11,7 @@ import {
   skipNuvemshop,
   markNuvemshopConfigured,
 } from "@/app/actions/onboarding/skipWhatsapp";
-import { useInstallationBranding } from "@/lib/branding/contexto";
+import { useInstallationBranding } from "@/lib/branding/context";
 
 export function ConnectNuvemshopClient() {
   const t = useT();

@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 import { VISIBILITY_MODES as MODOS_DE_VISIBILIDADE } from "@/lib/auth/types";
-import { MAX_DEADLINE_MINUTES, MAX_RETURN_DEADLINE_MINUTES, MIN_DEADLINE_MINUTES } from "@/lib/escalacao/devolucao-automatica";
-import { validTimeZone } from "@/lib/tempo/fusos";
+import { MAX_DEADLINE_MINUTES, MAX_RETURN_DEADLINE_MINUTES, MIN_DEADLINE_MINUTES } from "@/lib/escalation/automatic-return";
+import { validTimeZone } from "@/lib/time/time-zones";
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 

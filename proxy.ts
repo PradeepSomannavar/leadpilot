@@ -2,11 +2,11 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { cookieSecure } from "@/lib/supabase/cookie-secure";
 import { NextResponse, type NextRequest } from "next/server";
 import { env } from "@/lib/env";
-import { serverFetch } from "@/lib/supabase/fetch-do-servidor";
-import { serverSupabaseUrl } from "@/lib/supabase/url-do-servidor";
+import { serverFetch } from "@/lib/supabase/server-fetch";
+import { serverSupabaseUrl } from "@/lib/supabase/server-url";
 import { isPublicPath } from "@/lib/auth/public-paths";
-import { validateIdentity } from "@/lib/supabase/identidade-validada";
-import { NO_CSS_HEADER, NO_CSS_PARAM } from "@/lib/branding/sem-css-personalizado";
+import { validateIdentity } from "@/lib/supabase/identity-validated";
+import { NO_CSS_HEADER, NO_CSS_PARAM } from "@/lib/branding/without-custom-css";
 import {
   verifyImpersonateCookieEdge,
   IMPERSONATE_COOKIE_NAME_EDGE,

@@ -1,7 +1,7 @@
 
-import { originFromAutomationEvent } from "@/lib/atendimento/origem-automacao";
+import { originFromAutomationEvent } from "@/lib/customer-service/automation-source";
 import { registerAction } from "@/lib/automation/actions";
-import { googleAdsLabels } from "@/lib/automation/etiquetas-google-ads";
+import { googleAdsLabels } from "@/lib/automation/tags-google-ads";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
 
 type Destination = "card" | "contato";

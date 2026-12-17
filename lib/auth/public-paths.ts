@@ -1,4 +1,4 @@
-import { TOKEN_PORTS } from "@/lib/auth/portas-de-token";
+import { TOKEN_PORTS } from "@/lib/auth/token-entry-points";
 
 /**
  * Paths that bypass auth check in middleware.

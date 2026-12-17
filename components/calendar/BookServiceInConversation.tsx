@@ -1,0 +1,99 @@
+"use client";
+import * as React from "react";
+import { randomId } from "@/lib/random-id";
+import { useQueryClient } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { CalendarBlank } from "@/lib/ui/icons";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { showApiError } from "@/components/feedback/ApiErrorToast";
+import { useT } from "@/hooks/i18n/useT";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
+import { apiClient } from "@/lib/api/client";
+import { localDayISO } from "@/lib/calendar/time-zone";
+import { SERVICE_REASONS } from "@/lib/calendar/services/reasons";
+import type { ServiceAvailability } from "@/lib/calendar/services/query";
+
+type Service = { id: string; name: string; service_enabled?: boolean; requires_confirmation: boolean; booking_mode?: string };
+type Receipt = { id: string; status: string; starts_at: string; ends_at: string; time_zone: string; participant_name: string | null; google_publication: string; human_confirmation: string; deduplicated?: boolean };
+const PUBLICATION: Record<string, string> = { not_configured: "CRM only", pending: "Publishing pending", synced: "Published to Google", failed: "Publishing failed", conflict: "Conflict with Google", removed: "Removal confirmed in Google" };
+// 16px abaixo do md: o Safari do iPhone amplia a página ao focar campo menor.
+const field = "rounded-md border border-border bg-surface-elevated p-2 text-base md:text-sm w-full";
+
+/**
+ * O item do menu ⋯ (#3003). Só levanta a bandeira de quem o monta: a folha NÃO
+ * pode ser filha do menu.
+ */
+export function BookServiceItem({ onSelect }: { onSelect: () => void }) {
+  const t = useT();
+  // GUIA CURTA (#3003): o rótulo nomeia o gesto, não a consequência.
+  return <DropdownMenuItem data-testid="acao-reservar-servico" title={t("Books a time on the calendar for this contact, without sending them a message.")} onSelect={onSelect}>
+    <CalendarBlank size={16} aria-hidden className="mr-2" />{t("Book service")}
+  </DropdownMenuItem>;
+}
+
+/**
+ * Reserva pelo escritor normal. Não manda mensagem nem publica um agente.
+ * Controlada por quem a monta FORA do menu (ver `ItemReservarServico`).
+ */
+export function BookServiceInConversation({ contactId, conversationId, contactName, aberto, onAbertoChange }: { contactId: string; conversationId: string; contactName: string; aberto: boolean; onAbertoChange: (aberto: boolean) => void }) {
+  const t = useT(); const locale = useLanguageTag();
+  const qc = useQueryClient();
+  const peopleHint = React.useId();
+  const [services, setServices] = React.useState<Service[]>([]);
+  const [typeId, setTypeId] = React.useState("");
+  const [day, setDay] = React.useState(() => new Date().toISOString().slice(0, 10));
+  const [people, setPeople] = React.useState("");
+  const [availability, setAvailability] = React.useState<ServiceAvailability[] | null>(null);
+  const [selected, setSelected] = React.useState<ServiceAvailability | null>(null);
+  const [zone, setZone] = React.useState("America/Sao_Paulo");
+  const [busy, setBusy] = React.useState(false);
+  const [receipts, setReceipts] = React.useState<Receipt[] | null>(null);
+  const command = React.useRef<{ body: string; key: string } | null>(null);
+  async function execute(action: () => Promise<void>) { setBusy(true); try { await action(); } catch (e) { showApiError(e); } finally { setBusy(false); } }
+  async function consult() {
+    setSelected(null); setReceipts(null);
+    await apiClient.post("/api/v1/agenda/servicos/atualizar", { event_type_id: typeId });
+    const start = new Date(`${day}T00:00:00Z`);
+    const de = new Date(start.getTime() - 14 * 3600000), ate = new Date(start.getTime() + 38 * 3600000);
+    const result = (await apiClient.get<{ data: { fuso_da_regra: string; servico?: { availability: ServiceAvailability[] } } }>(`/api/v1/agenda/horarios-livres?event_type_id=${typeId}&de=${encodeURIComponent(de.toISOString())}&ate=${encodeURIComponent(ate.toISOString())}`)).data;
+    setZone(result.fuso_da_regra);
+    setAvailability((result.servico?.availability ?? []).filter((row) => localDayISO(new Date(row.starts_at), result.fuso_da_regra) === day));
+  }
+  // Cada abertura relê os serviços, como o clique no antigo botão fazia.
+  React.useEffect(() => {
+    if (!aberto) return;
+    apiClient.get<{ data: Service[] }>("/api/v1/agenda/tipos")
+      .then(({ data: rows }) => { const valid = rows.filter((r) => r.service_enabled); setServices(valid); setTypeId((atual) => atual || valid[0]?.id || ""); })
+      .catch(showApiError);
+  }, [aberto]);
+  return <Sheet open={aberto} onOpenChange={onAbertoChange}><SheetContent className="overflow-y-auto sm:max-w-lg"><SheetHeader><SheetTitle className="break-words">{services.find((s) => s.id === typeId)?.name ? <>{t("Schedule")} {services.find((s) => s.id === typeId)?.name}</> : t("Book service")}</SheetTitle></SheetHeader>
+      <div className="space-y-4 py-4"><p>{t("Responsible contact:")} {contactName}</p><p className="text-sm text-text-muted">{t("Checking doesn't book. Booking doesn't send a message or prove Google publishing.")}</p>
+        {services.length === 0 ? <p>{t("No service with an active schedule. Set it up in Calendar Settings.")}</p> : <>
+          <label className="block space-y-1">{t("Service")}<select aria-label={t("Service")} className={field} value={typeId} onChange={(e) => { setTypeId(e.target.value); setAvailability(null); setSelected(null); setReceipts(null); }}>{services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+          <label className="block space-y-1">{t("Date")}<input className={field} type="date" value={day} onChange={(e) => { setDay(e.target.value); setAvailability(null); setSelected(null); setReceipts(null); }}/></label>
+          <Button variant="outline" disabled={busy} onClick={() => void execute(consult)}>{t("Check times")}</Button>
+          {availability && <div role="group" aria-label={t("Service times")} className="space-y-2">{availability.map((s) => <Button key={s.starts_at} className="h-auto w-full justify-start whitespace-normal py-3" variant={selected?.starts_at === s.starts_at ? "default" : "outline"} disabled={!s.available || busy} onClick={() => setSelected(s)}>
+            {new Date(s.starts_at).toLocaleTimeString(locale, { timeZone: zone, hour: "2-digit", minute: "2-digit" })} · {s.available ? s.booking_mode === "individual" ? t("Individual per professional") : s.capacity_limit == null ? t("No automatic limit") : `${s.remaining_capacity} ${t("spots left")}` : t(SERVICE_REASONS[s.reason ?? ""] ?? "Not available")}
+          </Button>)}{availability.length === 0 && <p>{t("No time slots scheduled in this period.")}</p>}</div>}
+          <label className="block space-y-1">{t("People served (one per line)")}<textarea aria-label={t("People served (one per line)")} aria-describedby={peopleHint} className={field} value={people} onChange={(e) => setPeople(e.target.value)} placeholder={contactName}/><span id={peopleHint} className="block text-xs text-text-muted">{t("Leave empty to book for the contact themselves. Enter only people they asked for.")}</span></label>
+          <Button disabled={busy || !selected} onClick={() => void execute(async () => {
+            const names = people.split("\n").map((p) => p.trim()).filter(Boolean);
+            const input = { event_type_id: typeId, starts_at: selected!.starts_at, contact_id: contactId, conversation_id: conversationId,
+              expected_service_revision: selected!.service_revision, ...(names.length ? { participants: names } : {}) };
+            const signature = JSON.stringify(input);
+            if (command.current?.body !== signature) command.current = { body: signature, key: randomId() };
+            const result = (await apiClient.post<{ data: Receipt & { appointments?: Receipt[] } }>("/api/v1/agenda/agendamentos", input, { idempotencyKey: command.current.key })).data;
+            setReceipts(result.appointments ?? [result]); setSelected(null); void qc.invalidateQueries({ queryKey: ["agenda"] });
+          })}>{busy ? t("Booking…") : t("Book the chosen time")}</Button>
+        </>}
+        {receipts?.map((r) => <section key={r.id} className="space-y-2 rounded-md border p-3" aria-label={t("Booking receipt")}>
+          <p className="font-semibold">{r.participant_name ?? contactName} · {new Date(r.starts_at).toLocaleString(locale, { timeZone: r.time_zone })}</p>
+          <dl className="grid grid-cols-2 gap-2 text-sm"><dt>{t("CRM booking")}</dt><dd>{t(r.status === "pending" ? "Booked, awaiting confirmation" : r.status === "confirmed" ? "Confirmed" : r.status === "cancelled" ? "Canceled" : "Closed")}</dd>
+            <dt>{t("Human confirmation")}</dt><dd>{t(r.human_confirmation === "pending" ? "Pending" : r.human_confirmation === "not_required" ? "Not required for this service" : r.human_confirmation === "confirmed" ? "Confirmed by the team" : r.human_confirmation === "not_applicable" ? "Doesn't apply to a closed booking" : "Check the team's record")}</dd>
+            <dt>{t("Communication")}</dt><dd>{t("Not proven by the booking")}</dd><dt>{t("Google publishing")}</dt><dd>{t(PUBLICATION[r.google_publication] ?? "Publishing pending")}</dd></dl>
+          {r.deduplicated && <p className="text-xs">{t("Existing booking recovered, without creating another one.")}</p>}
+        </section>)}
+      </div>
+    </SheetContent></Sheet>;
+}

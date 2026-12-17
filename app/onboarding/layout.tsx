@@ -3,17 +3,17 @@ import { redirect } from "next/navigation";
 import { requireMfaProof, requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { loadOnboardingState } from "@/app/actions/onboarding/_shared";
 import { Stepper } from "./_components/Stepper";
-import { OtherOrganizations } from "./_components/OutrasOrganizacoes";
+import { OtherOrganizations } from "./_components/OtherOrganizations";
 import { SkipToEnd } from "./_components/SkipToEnd";
-import { ProductMark } from "@/components/branding/MarcaDoProduto";
+import { ProductMark } from "@/components/branding/ProductBranding";
 import { isProductBranding } from "@/lib/branding";
-import { installationBranding } from "@/lib/branding/instalacao";
-import { DRAWN_ICON, tabIcon } from "@/lib/branding/icone";
-import { outputBranding } from "@/lib/branding/saida";
+import { installationBranding } from "@/lib/branding/installation";
+import { DRAWN_ICON, tabIcon } from "@/lib/branding/icon";
+import { outputBranding } from "@/lib/branding/exit";
 import { storageBase } from "@/lib/branding/logo";
-import { visibleSteps } from "@/lib/onboarding/passos";
+import { visibleSteps } from "@/lib/onboarding/steps";
 import { env } from "@/lib/env";
-import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
+import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
 
 export default async function OnboardingLayout({ children }: { children: React.ReactNode }) {
   const user = await requireAuth();

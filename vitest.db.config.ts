@@ -15,7 +15,7 @@ export default defineConfig({
     fileParallelism: false,
 
 
-    setupFiles: ["./tests/db/banco-limpo-por-arquivo.ts"],
+    setupFiles: ["./tests/db/database-limpo-by-file.ts"],
 
 
     env: {

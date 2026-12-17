@@ -15,12 +15,12 @@ import {
 import { listMessagesHandler } from "@/app/api/v1/messages/_handler";
 import { ApiError } from "@/lib/api/types";
 import { audit } from "@/lib/audit";
-import { createDraft, MAX_WINDOW_HOURS, MAX_TEXT_LENGTH } from "@/lib/inbox/rascunho-sugerido";
-import { MEDIA_LINK_TTL_S } from "@/lib/messaging/media/link-temporario";
+import { createDraft, MAX_WINDOW_HOURS, MAX_TEXT_LENGTH } from "@/lib/inbox/draft-suggested";
+import { MEDIA_LINK_TTL_S } from "@/lib/messaging/media/link-temporary";
 import { getQueuePositions } from "@/lib/routing/queue";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { agentNamesWith } from "@/lib/users/nome-do-atendente";
-import { senderNamesWith } from "@/lib/users/nome-de-quem-enviou";
+import { agentNamesWith } from "@/lib/users/attendant-name";
+import { senderNamesWith } from "@/lib/users/who-sent-name";
 import type { McpToolDefinition } from "../types";
 
 /**
@@ -361,7 +361,7 @@ export const crmGetConversationHistory: McpToolDefinition<typeof historyInputSha
     // quem erra o uuid não ganha um veredito sobre existência, e as três
     // respostas — não existe, é de outra organização, é de outro cliente —
     // ficam byte a byte iguais. `ApiError` que não seja `404` sobe: infra não
-    // é limite de negócio (mesma regra de `lib/mcp/tools/agendamento.ts`).
+    // é limite de negócio (mesma regra de `lib/mcp/tools/appointment.ts`).
     if (ctx.contatoDoTurno) {
       let conv: { contact_id: string | null } | null = null;
       try {

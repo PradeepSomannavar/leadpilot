@@ -41,7 +41,7 @@
 -- `pipeline.settings.fields`, com chave livre (`customFieldSchema.key`): um
 -- CHECK fechado recusaria o primeiro funil que renomeasse um campo. O CHECK que
 -- existe confere a FORMA da chave (a mesma do schema) — o filtro de "só campos
--- do funil" é do SERVIDOR (`lib/leads/proposta-de-campos-por-documento.ts`),
+-- do funil" é do SERVIDOR (`lib/leads/proposal-of-fields-by-document.ts`),
 -- que lê o funil do próprio negócio em cada nascimento.
 --
 -- ═══ VALOR EM `jsonb`, NÃO EM `text` ═══
@@ -397,7 +397,7 @@ begin
   -- e decisão PERMANECEM (a fila continua explicável), o conteúdo identificável
   -- sai. Alcança pelo vínculo do negócio com o contato (direto ou pela
   -- `crm_lead_links`), como os passos 4 e 5.
-  -- Gate: tests/invariants/cascata-lgpd-nao-encolhe.test.ts (catraca da lista).
+  -- Gate: tests/invariants/lgpd-cascade-does-not-shrink.test.ts (catraca da lista).
   update lead_field_proposals set
     trecho = v_anon_label,
     valor_proposto = null,

@@ -10,7 +10,7 @@ import {
   type FakeDb,
   type Chain,
   type Answer,
-} from "@/tests/helpers/banco-falso-da-cobranca";
+} from "@/tests/helpers/database-billing-false";
 
 const h = vi.hoisted(() => ({
   registrar: vi.fn(async () => undefined),
@@ -25,7 +25,7 @@ vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({
   checkRateLimit: async () => ({ allowed: true }),
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-vi.mock("@/lib/webhooks/captacao", async (original) => ({
+vi.mock("@/lib/webhooks/lead-capture", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   recordLeadCapture: h.registrar,
 }));

@@ -45,11 +45,11 @@ All with ancestral merge commit from `origin/main` — verified by
 | [#3883](https://github.com/melgarafael/DeskcommCRM/pull/3883) | fix(rbac): reuse paper in visibility helpers | Embedded | `supabase/migrations/20261103032500_9090_visibilidade_papel_unico.sql:13` (`with actor as materialized`) · merge `7ecb7908a3` | Nothing to do. |
 | [#3979](https://github.com/melgarafael/DeskcommCRM/pull/3979) | fix(admin): add the entire period in the usage and cost panel | Embedded | `lib/admin/usage-pages.ts:2` (`lerPaginasDeUso`) · merge `4d052ccc71` | Nothing to do. |
 | [#3982](https://github.com/melgarafael/DeskcommCRM/pull/3982) | fix(pipeline): preserve the rereading period between redesigns | Embedded | `hooks/kanban/useBoard.ts:62` (`chaveDoQuadro`) · merge `632f5cd7c6` | Nothing to do. |
-| [#3987](https://github.com/melgarafael/DeskcommCRM/pull/3987) | fix(admin): explain the relationship between companies and conversations | Embedded | `app/api/v1/admin/tenants/_lista.ts:104` (`conversations_count`) · merge `63f4094404` | Nothing to do. |
+| [#3987](https://github.com/melgarafael/DeskcommCRM/pull/3987) | fix(admin): explain the relationship between companies and conversations | Embedded | `app/api/v1/admin/tenants/_list.ts:104` (`conversations_count`) · merge `63f4094404` | Nothing to do. |
 | [#3989](https://github.com/melgarafael/DeskcommCRM/pull/3989) | fix(onboarding): require the company indicated in the tab itself | Open Source PR | `app/actions/onboarding/acceptWelcome.ts:25` (`organization_changed`) · merge `74b2d3f62d` | Update issue line: already entered. |
 | [#3990](https://github.com/melgarafael/DeskcommCRM/pull/3990) | fix(avatar): check human access before signing the photo | Open Source PR | `app/api/v1/contacts/[id]/avatar/route.ts:111` (`navegador = true`) · merge `a57e9e1db4` | Update issue line: already entered. |
 | [#3994](https://github.com/melgarafael/DeskcommCRM/pull/3994) | fix(usage): identify dollar and unpriced calls in the panel and CSV | Open Source PR | `app/api/v1/admin/usage/route.ts:35` (`ai_unpriced_count`) · merge `25c9b47c21` | Update issue line: already entered. |
-| [#3996](https://github.com/melgarafael/DeskcommCRM/pull/3996) | feat(mcp): read media derivatives with explicit permission in the token | Open Source PR | `docs/mcp/derivados-do-historico.md:1` + scope on token · merge `40413e32da` | Update issue line: already entered. |
+| [#3996](https://github.com/melgarafael/DeskcommCRM/pull/3996) | feat(mcp): read media derivatives with explicit permission in the token | Open Source PR | `docs/mcp/history-derived.md:1` + scope on token · merge `40413e32da` | Update issue line: already entered. |
 | [#3997](https://github.com/melgarafael/DeskcommCRM/pull/3997) | fix(negocio): identify the card before confirming the loss | Open Source PR | `components/kanban/LoseLeadDialog.tsx:52` (`leadLabel`) · merge `f8851cb62d` | Update issue line: already entered. |
 | [#4001](https://github.com/melgarafael/DeskcommCRM/pull/4001) | fix(radar): remove closed business proposals from review | Open Source PR | `lib/leads/radar-de-risco.ts:524` (`candidatosARevisao`) · merge `d326fa6eee` | Update issue line: already entered. |
 | [#4002](https://github.com/melgarafael/DeskcommCRM/pull/4002) | fix(build): preserve canvas bindings installed in standalone | Open Source PR | `Dockerfile:76` (`cp -a node_modules/.pnpm/@napi-rs+canvas* …standalone`) · merge `7446ad90b2` | Update issue line: already entered. |
@@ -125,7 +125,7 @@ New block **after** the scan is not covered by it: the table/column arrives afte
 intermediate different from the end. The ruler that charges this lives in
 `tests/unit/apendice-do-baseline-espelha-a-migration.test.ts` (*"lives in the middle of the baseline,
 before the last scan block"*) and in
-`tests/invariants/grants-explicitos-das-tabelas-do-apendice.test.ts` (appendix table
+`tests/invariants/grants-explicitos-of-tables-of-apendice.test.ts` (appendix table
 without `grant` himself disapproves).
 
 Measured in two PRs open **today** (final hunk of `git diff merge-base..head -- supabase/baseline.sql`,

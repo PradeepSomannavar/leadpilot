@@ -4,8 +4,8 @@
  * A serialização dos tokens da marca em CSS — a única parte deste sistema que
  * escreve texto que o navegador executa. Falha FECHADA: na dúvida, `null`.
  */
-import { GRADES, stop } from "./rampa";
-import { isAllowedValueForm, isTokenName } from "./formas-de-valor";
+import { GRADES, stop } from "./ramp";
+import { isAllowedValueForm, isTokenName } from "./value-forms";
 import type { ResolvedColor } from "./resolve";
 
 export type CssCode =

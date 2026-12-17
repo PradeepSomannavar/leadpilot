@@ -14,7 +14,7 @@
 -- ## Por que NÃO fechar a demanda aqui
 --
 -- A doutrina é o contrário, e estava num lugar difícil de achar:
--- `docs/doctrine/sistema-vivo/05-unidade-de-demanda.md:77` — "O sistema não pode
+-- `docs/doctrine/living-system/05-request-unit.md:77` — "O sistema não pode
 -- ser o único a decidir que uma demanda acabou" — e a 0222 REMOVEU o fecho
 -- automático por conversa da 0138 (`drop trigger if exists
 -- trg_demanda_fecha_com_conversa`, sem nenhum `create` depois). Um gatilho que
@@ -57,7 +57,7 @@
 -- backfill. Mesmo texto no apêndice do `supabase/baseline.sql`, ANTES da VARREDURA
 -- anon (0116). Sem linha nova no `MANIFEST.md` (doutrina de 02/10/2026 — a
 -- descrição é a linha `-- manifest:` acima). Mantido sob gate por
--- `tests/unit/demanda-marca-proximo-passo-com-o-caso.test.ts`.
+-- `tests/unit/request-branding-next-step-with-the-case.test.ts`.
 -- ============================================================================
 
 create or replace function public.fn_demanda_marca_proximo_passo_com_o_caso()

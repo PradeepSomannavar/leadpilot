@@ -4,9 +4,9 @@ import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { authorizeCron } from "@/lib/auth/cron-auth";
-import { idleResource } from "@/lib/cron/piso-ocioso";
+import { idleResource } from "@/lib/cron/floor-idle";
 import { logger } from "@/lib/logger";
-import { revokeExpired } from "@/lib/mcp/servidor-externo/do-agente/revogacao";
+import { revokeExpired } from "@/lib/mcp/external-server/agent/revocation";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";

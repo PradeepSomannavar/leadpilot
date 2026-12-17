@@ -1,15 +1,15 @@
 import Link from "next/link";
 
-import { SignInWithGoogle } from "@/components/auth/EntrarComGoogle";
+import { SignInWithGoogle } from "@/components/auth/SignInWithGoogle";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { verifyInviteToken } from "@/lib/auth/invite-token";
-import { outputBranding } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/exit";
 import { createClient } from "@/lib/supabase/server";
-import { visitorLanguage } from "@/lib/i18n/idiomaAnonimo";
+import { visitorLanguage } from "@/lib/i18n/languageAnonimo";
 import { translate } from "@/lib/i18n/dicionario";
-import { publicPageTitle } from "@/lib/i18n/titulo-da-tela-publica";
+import { publicPageTitle } from "@/lib/i18n/publishes-screen-title";
 
-// The browser tab uses the visitor's language, just like the page body (`lib/i18n/titulo-da-tela-publica.ts`).
+// The browser tab uses the visitor's language, just like the page body (`lib/i18n/publishes-screen-title.ts`).
 export const generateMetadata = () => publicPageTitle((t) => t("Log in"));
 
 export default async function LoginPage({
@@ -87,7 +87,7 @@ export default async function LoginPage({
           {t(
             "This link came from Supabase's default email template, which doesn't lock down access on this installation — requesting another link won't fix it. Whoever administers the system needs to configure the email templates: on Supabase Cloud, with ",
           )}
-          <code>marca-emails.sh</code>
+          <code>brand-emails.sh</code>
           {t(
             "; on a self-hosted Supabase, pointing GOTRUE_MAILER_TEMPLATES_* to the app's /email-templates/ routes.",
           )}

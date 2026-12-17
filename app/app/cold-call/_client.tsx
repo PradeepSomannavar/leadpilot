@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
-import { ImportLeads } from "@/app/app/kanban/_components/ImportarLeads";
+import { ImportLeads } from "@/app/app/kanban/_components/ImportLeads";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ChatThread } from "@/components/inbox/ChatThread";
@@ -23,7 +23,7 @@ import { useTeamMembers } from "@/hooks/team/useTeamMembers";
 import { useVoiceSessionStatus } from "@/hooks/voice/useVoiceSessionStatus";
 import { apiClient } from "@/lib/api/client";
 import { copyToClipboard } from "@/lib/clipboard";
-import { filterCalls } from "@/lib/cold-call/filtrar-ligacoes";
+import { filterCalls } from "@/lib/cold-call/filter-calls";
 import { ROLE_RANK } from "@/lib/auth/types";
 import {
   acceptsCallOutcome,
@@ -37,9 +37,9 @@ import {
   DO_NOT_CALL_LABEL,
   type DoNotCallReason,
   type CallOutcome,
-} from "@/lib/cold-call/regras";
-import { unlockSounds, playAnswered, playDialing, playEnded, playRejected } from "@/lib/cold-call/sons";
-import { ColdCallGuide, hasSeenGuide } from "./_guia";
+} from "@/lib/cold-call/rules";
+import { unlockSounds, playAnswered, playDialing, playEnded, playRejected } from "@/lib/cold-call/sounds";
+import { ColdCallGuide, hasSeenGuide } from "./_guide";
 import {
   ArrowRight,
   CalendarCheck,
@@ -340,7 +340,7 @@ function Queue({
 
   const visible = useMemo(() => {
     const base = stage === "fila" ? queue : stage === "todos" ? leads : leads.filter((l) => l.etapa === stage);
-  // #4167: term matching belongs to `lib/cold-call/filtrar-ligacoes.ts`, outside
+  // #4167: term matching belongs to `lib/cold-call/filter-calls.ts`, outside
   // the component. Filtering by stage and owner still belongs to the screen.
     return filterCalls(base, search).filter((l) => !ownerId || l.responsavel_id === ownerId);
   }, [search, stage, queue, leads, ownerId]);

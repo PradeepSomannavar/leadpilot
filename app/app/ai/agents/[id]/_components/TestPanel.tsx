@@ -14,7 +14,7 @@ import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import { agentRunsKey } from "@/hooks/ai/useAgentRuns";
 import { useT } from "@/hooks/i18n/useT";
-import { useExamplePhone } from "@/hooks/contacts/useTelefoneExemplo";
+import { useExamplePhone } from "@/hooks/contacts/usePhoneExample";
 import type { AgentRow } from "@/hooks/ai/useAgent";
 import type { AgentVersionRow } from "@/hooks/ai/useAgentVersions";
 
@@ -22,10 +22,10 @@ import type { SelectableChannel as ChannelSessionLite } from "@/lib/channels/sel
 import {
   isChannelInTestMode,
   decideTestModeNotice,
-} from "@/lib/ai/elegibilidade/aviso-do-modo-de-teste";
-import { useChannelAiAccess } from "@/hooks/channels/useAcessoDaAiDoCanal";
+} from "@/lib/ai/eligibility/test-mode-notice";
+import { useChannelAiAccess } from "@/hooks/channels/useAccessOfChannelAi";
 
-import { TestModeNotice } from "./AvisoDoModoDeTeste";
+import { TestModeNotice } from "./TestModeNotice";
 import { RunTrace } from "./RunTrace";
 
 interface Props {
@@ -69,7 +69,7 @@ interface TestResponse {
       codigo?: string;
       duracao_ms?: number;
     }>;
-    /** See lib/ai/agents/avaliar-resposta-de-teste.ts. */
+    /** See lib/ai/agents/evaluate-test-reply.ts. */
     guardrails?: {
       passou: boolean;
   /** false = there was no text to evaluate (test without a response). */

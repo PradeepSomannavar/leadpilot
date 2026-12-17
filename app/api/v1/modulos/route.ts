@@ -1,6 +1,6 @@
 import { ok } from "@/lib/api/wrappers";
 import { extensionFailure, requireExtensionPlatform } from "@/lib/extensions/http";
-import { listModules } from "@/lib/modulos/service";
+import { listModules } from "@/lib/modules/service";
 
 export const dynamic = "force-dynamic";
 

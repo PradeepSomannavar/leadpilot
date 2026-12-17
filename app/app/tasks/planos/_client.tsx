@@ -23,11 +23,11 @@ import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import { randomId } from "@/lib/random-id";
 import { ArrowBendUpLeft } from "@/lib/ui/icons";
-import { PLAN_LIMITS } from "@/lib/tarefas/limites-do-plano";
-import type { PlanStep, TaskPlan } from "@/lib/tarefas/plano";
-import { explainPlanRejection, stepDueDatePhrase } from "@/lib/tarefas/recusa-do-plano";
-import { TASK_PRIORITIES, type TaskPriority } from "@/lib/tarefas/tipos";
-import { memberLabel } from "@/lib/users/rotulo-do-atendente";
+import { PLAN_LIMITS } from "@/lib/tasks/plan-limits";
+import type { PlanStep, TaskPlan } from "@/lib/tasks/plan";
+import { explainPlanRejection, stepDueDatePhrase } from "@/lib/tasks/plan-rejection";
+import { TASK_PRIORITIES, type TaskPriority } from "@/lib/tasks/types";
+import { memberLabel } from "@/lib/users/attendant-label";
 
 const CHAVE_DA_CONSULTA = ["settings", "task-plans"] as const;
 

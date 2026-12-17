@@ -1,16 +1,16 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { filterOutExcludedCandidates } from "@/lib/escalacao/devolucao-ao-rodizio";
+import { filterOutExcludedCandidates } from "@/lib/escalation/return-on-round-robin";
 import { logger } from "@/lib/logger";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import {
   decideRouting,
   resolveRoutingByNumber,
   type NumberRule,
-} from "@/lib/routing/decide";
-import { reasonNotToRoute, type CaseReason } from "@/lib/routing/caso-da-conversa";
-import { readAiWait, readAiQualification, waitDeadline } from "@/lib/routing/qualificacao-da-ia";
+} from "@/lib/routing/decides";
+import { reasonNotToRoute, type CaseReason } from "@/lib/routing/case-of-the-conversation";
+import { readAiWait, readAiQualification, waitDeadline } from "@/lib/routing/ai-qualification";
 import { loadEligibleAttendants, InvalidRoutingChannel, InvalidRoutingSector } from "@/lib/routing/eligibles";
 import { routingConfigSchema } from "@/lib/schemas/routing";
 

@@ -8,12 +8,12 @@ import {
   invalidateUser,
   cookieSession,
   type SessionFromCookies,
-} from "@/lib/auth/cache-curto";
+} from "@/lib/auth/short-lived-cache";
 import { audit } from "@/lib/audit";
-import { endPushOnAllDevices } from "@/lib/notifications/encerrar-push-de-todos-os-aparelhos";
+import { endPushOnAllDevices } from "@/lib/notifications/close-push-of-all-the-devices";
 import { cookies, headers } from "next/headers";
 import { logger } from "@/lib/logger";
-import { forgetTrustedDevices } from "@/lib/auth/dispositivo-confiavel";
+import { forgetTrustedDevices } from "@/lib/auth/device-trusted";
 
 /** Signing out of all devices also dismisses their alerts: */
 export async function signOutEverywhere(): Promise<void> {

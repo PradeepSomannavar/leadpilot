@@ -1,51 +1,51 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { throwIngestionFailure } from "@/lib/waha/falha-transitoria";
+import { throwIngestionFailure } from "@/lib/waha/failure-transient";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
-import { discardNeverPairedSession } from "@/lib/channels/descartar-sem-parear";
+import { discardNeverPairedSession } from "@/lib/channels/discard-without-pair";
 import { synchronizeConnectionHealth } from "@/lib/channels/health";
-import { markConversationWithMessage } from "@/lib/channels/marcar-conversa";
-import { saveMessageReaction } from "@/lib/channels/reacao";
-import { applyPostInboundEffects } from "@/lib/channels/pos-entrada";
-import { OPERATOR_WHATSAPP_SOURCE } from "@/lib/channels/origem-do-negocio";
-import { ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
+import { markConversationWithMessage } from "@/lib/channels/mark-conversation";
+import { saveMessageReaction } from "@/lib/channels/reaction";
+import { applyPostInboundEffects } from "@/lib/channels/post-entry";
+import { OPERATOR_WHATSAPP_SOURCE } from "@/lib/channels/deal-source";
+import { ensureConversationLead } from "@/lib/leads/lead-creation";
 import {
   CONTROL_OFF_REASON,
   pauseAiDurably,
   pauseAiForManualCustomerService,
   type PauseFailure,
-} from "@/lib/escalacao/atendimento-manual";
-import { agentAcceptsMobileCommand, readControlCommand } from "@/lib/escalacao/comando-de-canal";
-import { returnCustomerServiceToAgent } from "@/lib/escalacao/retomada";
+} from "@/lib/escalation/customer-service-manual";
+import { agentAcceptsMobileCommand, readControlCommand } from "@/lib/escalation/channel-command";
+import { returnCustomerServiceToAgent } from "@/lib/escalation/resume";
 import { getWahaClient } from "@/lib/waha/client";
 import { accelerateEventPipeline } from "@/lib/dev/kick-local-pipeline";
 import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
-import { stampContactAttribution, adMetadata } from "@/lib/leads/atribuicao-de-anuncio";
-import { messageCtwaAnchor } from "@/lib/leads/prova-meta-lead-submitted";
-import { extractWahaAttribution } from "@/lib/waha/atribuicao-de-anuncio";
-import { createGroupIngestDb, recordGroupMessage } from "@/lib/grupos/ingest";
-import type { GroupSender } from "@/lib/messaging/remetente-de-grupo";
-import { messagePreview } from "@/lib/messaging/previa-da-mensagem";
-import { CONTACT_DELETED_MESSAGE_PREVIEW } from "@/lib/messaging/texto-retido";
-import { locationBody, readLocation, type Location } from "@/lib/messaging/localizacao";
-import { withoutSignature } from "@/lib/messaging/assinatura";
+import { stampContactAttribution, adMetadata } from "@/lib/leads/ad-attribution";
+import { messageCtwaAnchor } from "@/lib/leads/evidence-meta-lead-submitted";
+import { extractWahaAttribution } from "@/lib/waha/ad-attribution";
+import { createGroupIngestDb, recordGroupMessage } from "@/lib/groups/ingest";
+import type { GroupSender } from "@/lib/messaging/group-sender";
+import { messagePreview } from "@/lib/messaging/message-preview";
+import { CONTACT_DELETED_MESSAGE_PREVIEW } from "@/lib/messaging/withheld-text";
+import { locationBody, readLocation, type Location } from "@/lib/messaging/location";
+import { withoutSignature } from "@/lib/messaging/subscription";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { ackToStatus } from "@/lib/types/messaging";
-import { channelFailurePhrase } from "@/lib/channels/frases-de-falha";
-import { emitDeliveryFailure, embedPhone, type ContactEmbed } from "@/lib/messaging/falha-de-entrega";
+import { channelFailurePhrase } from "@/lib/channels/failure-phrases";
+import { emitDeliveryFailure, embedPhone, type ContactEmbed } from "@/lib/messaging/delivery-failure";
 import type { WahaEnvelope, WahaPayload } from "@/lib/waha/envelope";
 import { bareWaMessageId, chatIdFromWaMessageId, wahaEchoExternalIds } from "@/lib/waha/message-id";
 import { logger } from "@/lib/logger";
 import { isNumberWarmedUp } from "@/lib/ai/pacing-knobs";
-import { cleanFilename } from "@/lib/messaging/media/nome-de-arquivo";
+import { cleanFilename } from "@/lib/messaging/media/file-name";
 import {
   isInternalNoticeNumber,
   recordIgnoredMessage,
   type NoticeChatIdentity,
-} from "@/lib/escalacao/numero-interno-de-aviso";
-import { consumeSupportReplyOnWhatsApp } from "@/lib/escalacao/resposta-whatsapp-ao-caso";
+} from "@/lib/escalation/internal-notice-number";
+import { consumeSupportReplyOnWhatsApp } from "@/lib/escalation/reply-whatsapp-on-case";
 
 export type Admin = ReturnType<typeof createAdminClient>;
 

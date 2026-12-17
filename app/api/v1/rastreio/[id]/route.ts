@@ -2,8 +2,8 @@ import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { clientIp, exitPage } from "@/lib/plataformas-de-anuncio/pagina-de-captura";
-import { linkDestination, type TrackableLink } from "@/lib/plataformas-de-anuncio/rastreio/links";
+import { clientIp, exitPage } from "@/lib/ad-platforms/capture-page";
+import { linkDestination, type TrackableLink } from "@/lib/ad-platforms/tracking/links";
 import { withRequestId } from "@/lib/api/wrappers";
 
 export const dynamic = "force-dynamic";

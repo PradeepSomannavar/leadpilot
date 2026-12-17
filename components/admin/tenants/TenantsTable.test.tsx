@@ -42,16 +42,16 @@ function montar(...data: AdminTenantRow[]) {
 }
 
 describe("row shortcuts — the three buttons", () => {
-  it("appear on every row, each with aria-label and title in Portuguese", () => {
+  it("appear on every row, each with an English aria-label and title", () => {
     montar(
       linha({}),
       linha({ id: "22222222-2222-4222-8222-222222222222", display_name: "Beta" }),
     );
 
     // Duas linhas × três botões — o "toda linha" da prova 1.
-    expect(screen.getAllByLabelText(/^Check the health of A/)).toHaveLength(2);
-    expect(screen.getAllByLabelText(/^Editar os dados de /)).toHaveLength(2);
-    expect(screen.getAllByLabelText(/^Suspender /)).toHaveLength(2);
+    expect(screen.getAllByLabelText(/^Check the health of (Acme|Beta)$/)).toHaveLength(2);
+    expect(screen.getAllByLabelText(/^Edit the data of (Acme|Beta)$/)).toHaveLength(2);
+    expect(screen.getAllByLabelText(/^Suspend (Acme|Beta)$/)).toHaveLength(2);
 
     const acompanhamento = screen.getByLabelText("Check the health of Acme");
     expect(acompanhamento).toHaveAttribute("title", "Check the health of Acme");
@@ -88,7 +88,7 @@ describe("the lifecycle button responds to the row's status", () => {
     );
 
     expect(screen.getByLabelText(/Reactivate/)).toBeInTheDocument();
-    expect(screen.queryByLabelText(/^Suspender/)).toBeNull();
+    expect(screen.queryByLabelText(/^Suspend /)).toBeNull();
   });
 
   it("suspension for nonpayment does NOT offer Reativar: the shortcut leads to the record", () => {
@@ -105,8 +105,8 @@ describe("the lifecycle button responds to the row's status", () => {
     );
 
     expect(screen.queryByLabelText(/Reactivate/)).toBeNull();
-    expect(screen.queryByLabelText(/^Suspender/)).toBeNull();
-    expect(screen.getByLabelText("Suspensa por falta de pagamento — Zeta")).toHaveAttribute(
+    expect(screen.queryByLabelText(/^Suspend /)).toBeNull();
+    expect(screen.getByLabelText("Suspended for non-payment — Zeta")).toHaveAttribute(
       "href",
       "/admin/tenants/77777777-7777-4777-8777-777777777777",
     );
@@ -115,10 +115,10 @@ describe("the lifecycle button responds to the row's status", () => {
   it("an active tenant keeps Suspender (and the list retains the other two)", () => {
     montar(linha({}));
 
-    expect(screen.getByLabelText(/^Suspend e/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Suspend Acme")).toBeInTheDocument();
     expect(screen.queryByLabelText(/Reactivate/)).toBeNull();
-    expect(screen.getByLabelText(/Assist/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Edit/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Check the health of Acme")).toBeInTheDocument();
+    expect(screen.getByLabelText("Edit the data of Acme")).toBeInTheDocument();
   });
 });
 
@@ -133,9 +133,9 @@ describe("redacted tenant", () => {
       }),
     );
 
-    expect(screen.queryByLabelText(/Assist/)).toBeNull();
-    expect(screen.queryByLabelText(/Edit/)).toBeNull();
-    expect(screen.queryByLabelText(/Suspender/)).toBeNull();
+    expect(screen.queryByLabelText(/^Check the health of /)).toBeNull();
+    expect(screen.queryByLabelText(/^Edit the data of /)).toBeNull();
+    expect(screen.queryByLabelText(/^Suspend /)).toBeNull();
     expect(screen.queryByLabelText(/Reactivate/)).toBeNull();
   });
 

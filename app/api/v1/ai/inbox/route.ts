@@ -10,8 +10,8 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { isNoticeVisibleTo, INBOX_MINIMUM_ROLE, resolveNoticeDestinations } from "@/lib/ai/inbox-destino";
-import { attachPaymentLink } from "@/lib/cobranca/central";
+import { isNoticeVisibleTo, INBOX_MINIMUM_ROLE, resolveNoticeDestinations } from "@/lib/ai/inbox-destination";
+import { attachPaymentLink } from "@/lib/billing/notification-center";
 import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";

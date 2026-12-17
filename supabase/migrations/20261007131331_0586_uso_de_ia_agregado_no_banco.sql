@@ -15,7 +15,7 @@
 -- sessão (`authenticated`), e a RLS de `llm_calls`, `messages` e `event_log`
 -- continua sendo quem isola a organização. `p_org` filtra de novo como defesa em
 -- profundidade — e, por ser invoker, um `p_org` alheio devolve zero, não o gasto
--- de outra empresa (vigiado por tests/invariants/uso-de-ia-agregado-no-banco.test.ts,
+-- de outra empresa (vigiado por tests/invariants/usage-of-ai-agregado-in-database.test.ts,
 -- que roda no job `invariants` do CI).
 --
 -- Não substitui `fn_gasto_de_ia_do_mes`: aquela é a régua do MÊS que o teto de

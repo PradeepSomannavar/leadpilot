@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { EditableField, SourceBadge } from "@/components/admin/CampoDaInstalacao";
+import { EditableField, SourceBadge } from "@/components/admin/InstallationField";
 import { Card } from "@/components/ui/card";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import type { DiagnosticReason } from "@/lib/instalacao/catalogo";
+import type { DiagnosticReason } from "@/lib/installation/catalog";
 
 import type { DisplayRow } from "./page";
 

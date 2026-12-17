@@ -1,27 +1,27 @@
-import { currentExecutionBoundary, currentExecutionJob } from '@/lib/atendimento/fronteira-server';
+import { currentExecutionBoundary, currentExecutionJob } from '@/lib/customer-service/fronteira-server';
 import { claimOfJob } from '@/lib/agent-engine/queue/claim';
 
 import type { Tool } from 'ai';
 
-import { loadTurnExternalMcpServer } from '@/lib/mcp/servidor-externo/carregar';
-import { loadAgentServersForTurn } from '@/lib/mcp/servidor-externo/do-agente/carregar';
+import { loadTurnExternalMcpServer } from '@/lib/mcp/external-server/load';
+import { loadAgentServersForTurn } from '@/lib/mcp/external-server/agent/load';
 import { pickToolsFromMcp, type RuntimeHandoffSignal } from '@/lib/ai/runtime/tools';
 import { mintEphemeralToken, revokeEphemeralToken } from '@/lib/ai/runtime/mcp_token';
 import {
   COVERED_BY_NATIVE_TOOL,
   HARNESS_IDS,
   harnessReason,
-} from '@/lib/mcp/tools/ferramentas-do-harness';
+} from '@/lib/mcp/tools/harness-tools';
 import type { McpAuthResult } from '@/lib/mcp/auth';
 import type { McpContext } from '@/lib/mcp/types';
-import { enabledModules } from '@/lib/instalacao/modulos';
-import { organizationCapabilities } from '@/lib/organizacao/capacidades';
+import { enabledModules } from '@/lib/installation/modules';
+import { organizationCapabilities } from '@/lib/organization/capabilities';
 import { filterToolsWithDisabledCallback } from '@/lib/followup/callback-policy';
 
 import type { Logger } from '../../obs/logger';
 import type { CrmEdgeConfig } from './mcp-client';
 import type { PublishedAgentConfig } from '../../agent/agent-config';
-import type { WriteEffect } from '@/lib/ai/runtime/efeito-das-escritas';
+import type { WriteEffect } from '@/lib/ai/runtime/writes-effect';
 
 
 export const BLOCKED_TOOL_IDS: ReadonlySet<string> = HARNESS_IDS;

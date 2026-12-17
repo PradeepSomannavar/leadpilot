@@ -8,8 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/hooks/i18n/useT";
-import { draftsKey, useAssistedDraft } from "@/hooks/inbox/useRascunhoAssistido";
-import { vetoReason } from "@/lib/agent-engine/agent/sugestao-de-resposta";
+import { draftsKey, useAssistedDraft } from "@/hooks/inbox/useDraftAssisted";
+import { vetoReason } from "@/lib/agent-engine/agent/reply-suggestion";
 export function ReplyReviewPanel({
   conversationId,
   disabled,

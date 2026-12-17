@@ -20,7 +20,7 @@ vi.mock("@/lib/channels/reactivate", () => ({
     return { error: null };
   },
 }));
-vi.mock("@/lib/ai/elegibilidade/pre-go-live", () => ({
+vi.mock("@/lib/ai/eligibility/pre-go-live", () => ({
   initialChannelMetadata: () => ({ pre_go_live: true }),
 }));
 

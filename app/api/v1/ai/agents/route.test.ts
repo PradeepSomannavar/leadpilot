@@ -19,7 +19,7 @@ vi.mock("@/lib/api/auth-dual", () => ({
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: deps.admin }));
 vi.mock("@/lib/audit", () => ({ audit: deps.audit }));
-vi.mock("@/lib/ai/agents/escopo", () => ({
+vi.mock("@/lib/ai/agents/scope", () => ({
   validateVersionScope: deps.escopo,
   scopeCode: () => "validation_failed",
   scopeMessage: () => "Invalid scope.",
@@ -199,7 +199,7 @@ describe("POST /api/v1/ai/agents — duplicate name in organization", () => {
     expect(second.status).toBe(409);
     expect((await second.json()).error).toEqual({
       code: "agent_name_taken",
-      message: "Ya existe un agente con este nombre.",
+      message: "An agent with this name already exists.",
     });
   });
 });

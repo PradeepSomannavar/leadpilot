@@ -4,13 +4,13 @@ import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
-import { todayInTimeZone } from "@/lib/agenda/semana-semente";
-import { readDailyDashboard } from "@/lib/agenda/painel-do-dia";
+import { todayInTimeZone } from "@/lib/calendar/week-seed";
+import { readDailyDashboard } from "@/lib/calendar/daily-dashboard";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
-import { isUsableTimeZone } from "@/lib/tempo/fusos";
+import { isUsableTimeZone } from "@/lib/time/time-zones";
 
 export const dynamic = "force-dynamic";
 

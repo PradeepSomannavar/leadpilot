@@ -10,7 +10,7 @@ the `.md` say what each one proves, against which commit, and what turned red.
 | How to regenerate | run the script again | **can't do it** |
 | Why | the code that produces it is still there | the code that produced that state **no longer exists** |
 | Overwrite | harmless | **destroys the only copy**, leaving no trace of what was there |
-| Example | `wave-2-board-depois.png` | `wave-0-board-antes.png` |
+| Example | `wave-2-board-after.png` | `wave-0-board-before.png` |
 
 The **"before" of a wave becomes history the moment the wave is committed.** From
 From there, that PNG is the only witness to a state that no one can rebuild anymore —
@@ -27,7 +27,7 @@ disposable artifact; Historical record is immutable in nature.
 **why**:
 
 ```
-[evidencia] RECUSADO sobrescrever "wave-0-board-antes.png": é evidência HISTÓRICA — o
+[evidencia] RECUSADO sobrescrever "wave-0-board-before.png": é evidência HISTÓRICA — o
 código que produziu aquele estado não existe mais, então este PNG é a única cópia e não
 pode ser regenerado.
 Se você realmente quer perder o "antes", rode com FORCE=1.
@@ -50,7 +50,7 @@ treated as evidence. The capturers:
 | `tests/capture-wave-1.ts` | the 4 scenarios of owner-agent + ax + avatar parity |
 | `tests/capture-wave-1-bulk.ts` | mass assignment on agent owner lead |
 | `tests/capture-wave-2.ts` | constant height gate, element budget, ax |
-| `tests/compose-antes-depois.ts` | the before/after side by side (scenario 8) |
+| `tests/compose-before-after.ts` | the before/after side by side (scenario 8) |
 
 `tests/capture-wave-2.ts` has two modes that audit the **instrument itself**:
 

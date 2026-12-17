@@ -5,13 +5,13 @@
 // multipart parser (undici). The same finding is documented in
 // app/api/v1/ai/skills/import/route.test.ts.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { requestWithSize } from "@/tests/helpers/pedido-com-tamanho";
+import { requestWithSize } from "@/tests/helpers/request-with-size";
 import { NextRequest } from "next/server";
 
 import { requireRole } from "@/lib/auth/require-role";
 import { audit } from "@/lib/audit";
-import { photoBelongsToProduct } from "@/lib/catalogo/fotos";
-import { readSpreadsheet } from "@/lib/catalogo/planilha";
+import { photoBelongsToProduct } from "@/lib/catalog/photos";
+import { readSpreadsheet } from "@/lib/catalog/spreadsheet";
 import { createClient } from "@/lib/supabase/server";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
@@ -255,7 +255,7 @@ describe("POST /api/v1/products/import — product codes are case-insensitive", 
       {
         linha: 2,
         motivo:
-          '"ip15": este código já está no catálogo escrito "IP15". Maiúsculas e minúsculas não mudam o código — escreva igual ao do catálogo para atualizar o produto.',
+          `"ip15": this code is already in the catalog, written "IP15". Upper and lower case don't change the code — write it the same way as in the catalog to update the product.`,
       },
     ]);
   });
@@ -344,7 +344,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 // The anti-SSRF guard resolves hostnames through DNS and is tested in its own
 // suite. Here, verify it is in the request path before any fetch.
-vi.mock("@/lib/messaging/media/url-de-midia-externa", () => ({
+vi.mock("@/lib/messaging/media/external-media-url", () => ({
   assertSafeMediaUrl: async (url: string) => {
     sonda.guardadas.push(url);
   },
@@ -453,7 +453,7 @@ describe("POST /api/v1/products/import — photo by URL", () => {
     expect(res.status).toBe(200);
     expect(body.data).toMatchObject({ criados: 1, atualizados: 0 });
     expect(body.data.erros).toEqual([
-      { linha: 2, motivo: `não consegui baixar a foto (HTTP 404): ${PHOTO_URL}` },
+      { linha: 2, motivo: `I couldn't download the photo (HTTP 404): ${PHOTO_URL}` },
     ]);
     // The rejected row never reaches the database, and nothing remains in the bucket.
     expect(upserts.flat().map((l) => l.codigo)).toEqual(["PERF"]);

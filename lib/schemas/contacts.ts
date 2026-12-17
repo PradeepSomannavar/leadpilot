@@ -7,8 +7,8 @@ import type { Idioma } from "@/lib/i18n/idiomas";
 import {
   MAX_FILTER_LABELS,
   LABEL_MODES,
-} from "@/lib/inbox/marcador-da-conversa";
-import { isValidCpf, DEFAULT_COUNTRY, type CountryProfile } from "@/lib/legal/perfil-do-pais";
+} from "@/lib/inbox/marker-of-the-conversation";
+import { isValidCpf, DEFAULT_COUNTRY, type CountryProfile } from "@/lib/legal/country-profile";
 
 export const PHONE_REGEX = /^\+\d{8,15}$/;
 

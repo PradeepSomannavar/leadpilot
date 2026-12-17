@@ -261,7 +261,7 @@ describe("PATCH /api/v1/agenda/agendamentos — edit the title (#3776)", () => {
     vi.mocked(updateAppointmentHandler).mockResolvedValue({ id: ID, title: "Follow-up" });
     const { PATCH } = await import("./route");
 
-    const res = await PATCH(patchReq({ id: ID, title: "  Retorno  " }));
+    const res = await PATCH(patchReq({ id: ID, title: "  Follow-up  " }));
 
     expect(res.status).toBe(200);
     expect(vi.mocked(updateAppointmentHandler).mock.calls[0]?.[2]).toEqual({

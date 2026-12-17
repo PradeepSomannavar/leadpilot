@@ -120,7 +120,7 @@ In drain `lib/event-log/drain.ts`, eligibility (`pending` and missing deadline o
 expired) is revalidated in the `UPDATE` that claims the line. Filter only on
 batch reading allows another drain to reschedule the event and an old reading
 ignore this postponement. Executable regression:
-`pnpm test:unit tests/unit/dreno-concorrente-nao-roda-gatilho-em-dobro.test.ts`.
+`pnpm test:unit tests/unit/dreno-concurrent-not-runs-trigger-in-double.test.ts`.
 
 ### 2.2 Indexes
 
@@ -553,7 +553,7 @@ await boss.start();
 > `X-Webhook-Delivery` — stable between retries and on Resend —, alongside
 > `X-Webhook-Attempt`, `X-Webhook-Timestamp` e `X-Webhook-Signature`. O
 > contract for the recipient is in
-> [`docs/integracao/webhooks-de-saida.md`](../integracao/webhooks-de-saida.md).
+> [`docs/integration/exit-webhooks.md`](../integration/exit-webhooks.md).
 
 ### 6.8 `rag-indexer-worker`
 
@@ -707,7 +707,7 @@ if (msg.status === 'sent' || msg.waha_message_id) {
   > **Actual state (#1529):** the key is `X-Webhook-Delivery` (uuid v5 of
   > event + rule + action position + rule action list), not the
   > `event_id` — see §6.7 and
-  > [`docs/integracao/webhooks-de-saida.md`](../integracao/webhooks-de-saida.md).
+  > [`docs/integration/exit-webhooks.md`](../integration/exit-webhooks.md).
 - **WAHA send:** WAHA accepts `idempotency_key` in `sendText` (if not, use `clientMessageId`).
 - **Embeddings:** chunk_id = `sha256(content + version)`; upsert idempotente.
 

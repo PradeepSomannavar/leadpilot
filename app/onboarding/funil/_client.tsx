@@ -6,11 +6,11 @@ import { useT } from "@/hooks/i18n/useT";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { applyBoard, skipBoard, type CurrentBoard } from "@/app/actions/onboarding/montarQuadro";
+import { applyBoard, skipBoard, type CurrentBoard } from "@/app/actions/onboarding/buildBoard";
 import { stepExplanation } from "@/lib/leads/agent-mapping";
-import { MAX_STAGES, MIN_STAGES, type PipelineProposal } from "@/lib/onboarding/proposta-de-funil";
-import { PACKAGES } from "@/lib/onboarding/pacotes-de-funil";
-import type { Suggestion } from "@/lib/onboarding/sugerir-funil";
+import { MAX_STAGES, MIN_STAGES, type PipelineProposal } from "@/lib/onboarding/pipeline-proposal";
+import { PACKAGES } from "@/lib/onboarding/pipeline-packages";
+import type { Suggestion } from "@/lib/onboarding/sugerir-pipeline";
 
 /** O quadro proposto, editável antes de existir. */
 export function BoardClient({

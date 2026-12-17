@@ -1,12 +1,12 @@
 import { notFound, redirect } from "next/navigation";
 
-import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/SubScreenHeader";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { cadencesEnabled } from "@/lib/cadencias/modulo";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { cadencesEnabled } from "@/lib/cadences/module";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { Configuration } from "./Configuracao";
+import { Configuration } from "./Settings";
 
 export const dynamic = "force-dynamic";
 export default async function Page() {

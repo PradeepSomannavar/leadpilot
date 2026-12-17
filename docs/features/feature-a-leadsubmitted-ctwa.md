@@ -40,11 +40,11 @@ inbound and creates an opportunity to send the card independently, preserving th
 
 1. The WAHA entry authenticates the webhook via the configured mechanism and deduplicates the message via
    `organization_id` and `external_id`. The parsers in
-   [`lib/waha/atribuicao-de-anuncio.ts`](../../lib/waha/atribuicao-de-anuncio.ts) and
-   [`lib/channels/atribuicao-de-anuncio-oficial.ts`](../../lib/channels/atribuicao-de-anuncio-oficial.ts)
+   [`lib/waha/ad-attribution.ts`](../../lib/waha/ad-attribution.ts) and
+   [`lib/channels/official-ad-attribution.ts`](../../lib/channels/official-ad-attribution.ts)
    distinguish `ctwa_clid` from the ad ID. Ingestion writes anchor `meta_ctwa_message_v1`
    in the message metadata, as
-   [`lib/leads/prova-meta-lead-submitted.ts`](../../lib/leads/prova-meta-lead-submitted.ts).
+   [`lib/leads/evidence-meta-lead-submitted.ts`](../../lib/leads/evidence-meta-lead-submitted.ts).
 2. The trigger `trg_record_meta_ctwa_click`, created by
    [migration 0805](../../supabase/migrations/20261026191002_0805_meta_lead_por_clique.sql),
    inserts `meta_ctwa_click_dispatches` **in the message transaction**. The line preserves organization,
@@ -57,9 +57,9 @@ contact, first message, `ctwa_clid`, reliable instant, activation epoch and `eve
    ([migration 0806](../../supabase/migrations/20261026191003_0806_clique_ctwa_some_na_anonimizacao.sql),
    decision doc 199). If Meta resends an old click from that person, it is counted again.
 3. The database mechanism emits `message.received`. The dispatcher records
-   [`conversoes.clique_meta`](../../lib/conversoes/clique-meta.handler.ts), which searches for the line in
+   [`conversoes.clique_meta`](../../lib/conversions/click-meta.handler.ts), which searches for the line in
    organization, validates the activation, makes a claim via RPC and sends it via
-   [transport Meta](../../lib/plataformas-de-anuncio/meta/conversions.ts). The legacy consumer
+   [transport Meta](../../lib/ad-platforms/meta/conversions.ts). The legacy consumer
    `lead.created` remains available for previous events and abstains when there is already a
    click line; there is no second sender for the same click.
 4. The `event_id` is `<id da linha>:LeadSubmitted`. Claim with token and lease, settlement and resend
@@ -87,12 +87,12 @@ grants restricted to `service_role` and explicit organization filters on the con
    provide `page_id` **or** `whatsapp_business_account_id`. The capture must receive the
    Actual CTWA evidence via WhatsApp's channel.
 2. An administrator of the active organization **Send LeadSubmitted by click CTWA to Meta** on
-   same screen. The [action](../../app/actions/settings/definirLeadSubmittedCausal.ts) uses the
+   same screen. The [action](../../app/actions/settings/setLeadSubmittedCausal.ts) uses the
    session organization, RBAC, MFA when required, read-only support lock,
    [RPC using database time](../../supabase/migrations/20261026191001_0804_ativacao_meta_lead_por_org.sql)
    and audit `conversions.meta_lead_birth_updated`. Disabling this switch does not disconnect the connection
    Meta nor the other events.
-3. The screen displays the [click history](../../lib/conversoes/historico-de-cliques.ts) and
+3. The screen displays the [click history](../../lib/conversions/click-history.ts) and
    allows you to request authorized reprocessing. Check the situation in the ledger and the response from
    Meta before considering a submission complete. Do not use test code to account
    real conversions.
@@ -128,7 +128,7 @@ interpret an HTTP 200 from the synthetic receiver as acceptance by Meta.
 6. Configuration: independent switch per organization, off by default, and Meta direct connection.
 7. Continuity: service and card follow their flows even if the conversion is not sent.
 8. Return: status and reason of the ledger guide a new attempt or correction of the connection.
-9. Live map: [ad conversions](../architecture/conversoes-de-anuncios.architecture.json).
+9. Live map: [ad conversions](../architecture/ads-conversions.architecture.json).
 
 ## Synthetic evidence and work still pending
 
@@ -140,8 +140,8 @@ interpret an HTTP 200 from the synthetic receiver as acceptance by Meta.
 Both runs use the **same functional SHA `4d76349977ed5196a90c00722c240ae4764af747`**;
 synthetic homologation is the combination of its effectively executed gates. THE
 [causal spec](../../tests/e2e/meta-lead-submitted-causal.spec.ts), the
-[click invariants](../../tests/invariants/meta-lead-por-clique.test.ts) and the
-[regression tests](../../tests/e2e/conversoes-reprocessamento.spec.ts) are the starting point
+[click invariants](../../tests/invariants/meta-lead-by-click.test.ts) and the
+[regression tests](../../tests/e2e/conversions-reprocessing.spec.ts) are the starting point
 for new validation after integration.
 
 **Not yet proven:** true CTWA campaign click → provider payload →

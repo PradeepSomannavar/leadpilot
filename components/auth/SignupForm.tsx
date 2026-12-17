@@ -7,8 +7,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 
 import { useT } from "@/hooks/i18n/useT";
-import { useIdioma } from "@/lib/i18n/IdiomaProvider";
-import { browserTimeZone } from "@/lib/tempo/fuso-do-navegador";
+import { useIdioma } from "@/lib/i18n/LanguageProvider";
+import { browserTimeZone } from "@/lib/time/browser-time-zone";
 import {
   signupSchema,
   signupWithInvitationSchema,
@@ -21,8 +21,8 @@ import { Label } from "@/components/ui/label";
 import { signUp } from "@/app/actions/auth/signUp";
 import { Eye, EyeSlash } from "@/lib/ui/icons";
 import { PasswordStrength } from "@/components/auth/PasswordStrength";
-import { NoReplyNotice, useSubmitWithTimeout } from "@/components/auth/teto-da-espera";
-import type { SignupPlan } from "@/lib/cobranca/cadastro";
+import { NoReplyNotice, useSubmitWithTimeout } from "@/components/auth/wait-cap";
+import type { SignupPlan } from "@/lib/billing/registration";
 import { formatCents } from "@/lib/money";
 
 export interface SignupInvitation {

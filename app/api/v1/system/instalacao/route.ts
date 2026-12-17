@@ -6,8 +6,8 @@ import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { listSelectableChannels } from "@/lib/channels/selectable";
-import { readInstallationSnapshot } from "@/lib/instalacao/retrato";
-import { verifyCredit } from "@/lib/instalacao/prova-de-credito";
+import { readInstallationSnapshot } from "@/lib/installation/snapshot";
+import { verifyCredit } from "@/lib/installation/credit-proof";
 import { loadCredential, CredentialUnavailableError } from "@/lib/ai/credentials";
 
 export const dynamic = "force-dynamic";

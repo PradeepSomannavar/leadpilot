@@ -3,8 +3,8 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { cookieSecure } from "@/lib/supabase/cookie-secure";
 import { cookies } from "next/headers";
 import { env } from "@/lib/env";
-import { serverFetch } from "@/lib/supabase/fetch-do-servidor";
-import { serverSupabaseUrl } from "@/lib/supabase/url-do-servidor";
+import { serverFetch } from "@/lib/supabase/server-fetch";
+import { serverSupabaseUrl } from "@/lib/supabase/server-url";
 
 function optionsOfCookie(sameSite: "strict" | "lax") {
   return {

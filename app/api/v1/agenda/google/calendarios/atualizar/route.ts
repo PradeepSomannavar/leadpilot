@@ -4,7 +4,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { refreshCatalog } from "@/lib/agenda/google/calendar-executor";
+import { refreshCatalog } from "@/lib/calendar/google/calendar-executor";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 export async function POST(req: Request) {

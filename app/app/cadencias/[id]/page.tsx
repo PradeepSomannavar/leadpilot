@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { cadencesOn } from "@/lib/cadencias/modulo";
+import { cadencesOn } from "@/lib/cadences/module";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { Builder } from "./_components/Construtor";
+import { Builder } from "./_components/Builder";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Cadence" };

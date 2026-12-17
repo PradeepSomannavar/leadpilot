@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import type { NextResponse } from "next/server";
 import type { User } from "@supabase/supabase-js";
 import { fail, type ApiError } from "@/lib/api/wrappers";
-import { PlatformAdminWriteDenied } from "@/lib/auth/recusa-de-escrita-de-admin";
+import { PlatformAdminWriteDenied } from "@/lib/auth/admin-write-rejection";
 import { safeNext } from "@/lib/auth/safe-next";
 import { isMfaOutstandingStrict } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";

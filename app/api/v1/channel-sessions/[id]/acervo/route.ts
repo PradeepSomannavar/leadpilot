@@ -5,7 +5,7 @@ import { z } from "zod";
 import { audit } from "@/lib/audit";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { readChannelArchive, saveChannelArchive } from "@/lib/channels/acervo-do-historico";
+import { readChannelArchive, saveChannelArchive } from "@/lib/channels/history-archive";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 

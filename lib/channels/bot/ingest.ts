@@ -1,11 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { isConversationChannel } from "@/lib/channels/canais-de-conversa";
+import { isConversationChannel } from "@/lib/channels/conversation-channels";
 import { logger } from "@/lib/logger";
 
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "../archived";
-import { markConversationWithMessage } from "../marcar-conversa";
-import { applyPostInboundEffects } from "../pos-entrada";
+import { markConversationWithMessage } from "../mark-conversation";
+import { applyPostInboundEffects } from "../post-entry";
 import { readTelegramUpdate, telegramIdentity, type TelegramInbound } from "./webhook";
 
 export const TELEGRAM_CHANNEL = "telegram";

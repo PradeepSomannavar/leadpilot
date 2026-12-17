@@ -3,7 +3,7 @@ import type pg from "pg";
 import { buildLeadActivityRow, type ActivityEvidence } from "@/lib/leads/activity-emitter";
 import { resolveActiveLeadForContact, type LeadCandidate } from "@/lib/leads/active-lead";
 import type { ActivityType } from "@/lib/leads/activity-vocabulary";
-import { canOperateInPipeline } from "@/lib/leads/escopo-de-funil";
+import { canOperateInPipeline } from "@/lib/leads/pipeline-scope";
 
 export interface AgentActivityInput {
   pool: pg.Pool;

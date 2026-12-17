@@ -8,16 +8,16 @@ import { cn } from "@/lib/utils";
 import { toggleSidebar } from "@/app/actions/shell/toggleSidebar";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { ConnectionHealthDot } from "@/components/connections/ConnectionHealthDot";
-import { CaseCounter } from "@/components/shell/ContadorDeCasos";
-import { QueueCounter } from "@/components/shell/ContadorDaFila";
-import { TaskCounter } from "@/components/shell/ContadorDeTarefas";
+import { CaseCounter } from "@/components/shell/CasesCounter";
+import { QueueCounter } from "@/components/shell/QueueCounter";
+import { TaskCounter } from "@/components/shell/TasksCounter";
 import { VersionFooter } from "@/components/shell/VersionFooter";
-import { ProductLogo, ProductMark } from "@/components/branding/MarcaDoProduto";
+import { ProductLogo, ProductMark } from "@/components/branding/ProductBranding";
 import { isProductBranding } from "@/lib/branding";
-import { useInstallationBranding } from "@/lib/branding/contexto";
+import { useInstallationBranding } from "@/lib/branding/context";
 import { FOOTER_GROUP, sidebarGroups } from "@/lib/navigation/registry";
 import { groupClass, itemClass } from "@/lib/navigation/classes-estaveis";
-import { usePrefetchOnIntent } from "@/hooks/navigation/prefetchPorIntencao";
+import { usePrefetchOnIntent } from "@/hooks/navigation/prefetchByIntent";
 
 const KEY_GROUPS_CLOSED = "sidebar-grupos-fechados";
 

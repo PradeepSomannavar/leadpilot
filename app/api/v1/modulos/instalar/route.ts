@@ -3,7 +3,7 @@ import { z } from "zod";
 import { ok } from "@/lib/api/wrappers";
 import { extensionFailure, operationKey, requireExtensionPlatform } from "@/lib/extensions/http";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { installModule } from "@/lib/modulos/service";
+import { installModule } from "@/lib/modules/service";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;

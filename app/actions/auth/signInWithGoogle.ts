@@ -3,8 +3,8 @@
 import { headers } from "next/headers";
 
 import { createGoogleSignInClient } from "@/lib/supabase/server";
-import { googleReturnUrl } from "@/lib/auth/entrada-com-google";
-import { googleProviderState } from "@/lib/auth/provedor-google";
+import { googleReturnUrl } from "@/lib/auth/google-sign-in";
+import { googleProviderState } from "@/lib/auth/google-provider";
 import { audit } from "@/lib/audit";
 import { env } from "@/lib/env";
 

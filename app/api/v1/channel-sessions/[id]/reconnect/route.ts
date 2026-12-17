@@ -5,10 +5,10 @@ import type { NextRequest } from "next/server";
 import { z } from "zod";
 
 import { assertWahaConnectionIdle, ChannelConnectionError, renameSessionForLimit } from "@/lib/channels/connect-waha";
-import { readKeepHistory } from "@/lib/channels/acervo-do-historico";
-import { sessionNameFitsWaha, canRenameWahaSession } from "@/lib/channels/nome-da-sessao";
+import { readKeepHistory } from "@/lib/channels/history-archive";
+import { sessionNameFitsWaha, canRenameWahaSession } from "@/lib/channels/session-name";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { syncGroupReception } from "@/lib/grupos/sincronizar-filtro";
+import { syncGroupReception } from "@/lib/groups/sync-filter";
 import { isMfaOutstanding } from "@/lib/auth/server";
 import { audit } from "@/lib/audit";
 import { ok, fail } from "@/lib/api/wrappers";
@@ -17,7 +17,7 @@ import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/arch
 import { createClient } from "@/lib/supabase/server";
 import { getWahaClient, wahaFriendlyError } from "@/lib/waha/client";
 import { translate } from "@/lib/i18n/dicionario";
-import { translatePlanLimit } from "@/lib/cobranca/limites";
+import { translatePlanLimit } from "@/lib/billing/limits";
 
 export const dynamic = "force-dynamic";
 

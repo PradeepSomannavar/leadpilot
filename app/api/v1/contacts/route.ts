@@ -20,7 +20,7 @@ import {
   validateRequest,
   type ContactCreate,
 } from "@/lib/schemas";
-import { organizationProfile } from "@/lib/legal/perfil-do-pais";
+import { organizationProfile } from "@/lib/legal/country-profile";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 

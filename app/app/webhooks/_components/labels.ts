@@ -3,8 +3,8 @@
  * de atividade (UI-T4) importa os mesmos mapas, nunca redeclara os textos.
  */
 import type { TRIGGER_EVENTS } from "@/lib/schemas/webhooks";
-import type { OptionalModule } from "@/lib/instalacao/modulos";
-import type { OrganizationCapability } from "@/lib/organizacao/capacidades";
+import type { OptionalModule } from "@/lib/installation/modules";
+import type { OrganizationCapability } from "@/lib/organization/capabilities";
 
 export type TriggerEvent = (typeof TRIGGER_EVENTS)[number];
 export type ActionType =

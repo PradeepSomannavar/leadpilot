@@ -1,4 +1,4 @@
-import { calendarTitle } from "@/lib/agenda/apresentacao";
+import { calendarTitle } from "@/lib/calendar/presentation";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 
@@ -7,21 +7,21 @@ import {
   missingGoogleConnectionRequirements,
   isGoogleConfigured,
   localOriginFromHeaders,
-} from "@/lib/agenda/google/config";
-import { pipelinesWithDateFields } from "@/lib/agenda/datas-dos-negocios";
-import { readLayerChoice } from "@/lib/agenda/preferencia-da-camada";
-import { calendarOwners } from "@/lib/agenda/donos-da-agenda";
-import { readExternalBusyTimes } from "@/lib/agenda/ocupacao-externa";
-import { PROVEDOR_GOOGLE } from "@/lib/agenda/tipos";
+} from "@/lib/calendar/google/config";
+import { pipelinesWithDateFields } from "@/lib/calendar/deal-dates";
+import { readLayerChoice } from "@/lib/calendar/layer-preference";
+import { calendarOwners } from "@/lib/calendar/calendar-owners";
+import { readExternalBusyTimes } from "@/lib/calendar/external-busy-time";
+import { PROVEDOR_GOOGLE } from "@/lib/calendar/types";
 import { requireAuth, resolveActiveOrg, sessionMetadata } from "@/lib/auth/server";
-import { todayInTimeZone, seedWeek } from "@/lib/agenda/semana-semente";
-import { isUsableTimeZone } from "@/lib/tempo/fusos";
-import { contactName, type NameableContact } from "@/lib/contacts/rotulo-do-contato";
+import { todayInTimeZone, seedWeek } from "@/lib/calendar/week-seed";
+import { isUsableTimeZone } from "@/lib/time/time-zones";
+import { contactName, type NameableContact } from "@/lib/contacts/contact-label";
 import { logger } from "@/lib/logger";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
 
-import type { Appointment as AgendamentoDaTela } from "@/components/agenda/tipos";
+import type { Appointment as AgendamentoDaTela } from "@/components/calendar/types";
 
 import { CalendarClient } from "./_client";
 
@@ -93,7 +93,7 @@ export default async function CalendarPage() {
   ]);
 
   /** Busy time from events the owner creates in Google rather than in this app. */
-  // The screen reads external busy time once via `lib/agenda/ocupacao-externa`,
+  // The screen reads external busy time once via `lib/calendar/external-busy-time`,
   // the same read the route uses.
   const { donos: owners, erro: ownersError } = await calendarOwners(activeOrg.orgId);
   if (ownersError) {

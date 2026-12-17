@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { closeArchivedChannelPauseNotice } from "@/lib/channels/central-de-pausa";
+import { closeArchivedChannelPauseNotice } from "@/lib/channels/pause-center";
 import type { WacallsClient } from "@/lib/wacalls/client";
 
 export interface UnpairResult {

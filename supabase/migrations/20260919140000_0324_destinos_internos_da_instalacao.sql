@@ -24,7 +24,7 @@
 -- ── O que ela guarda ────────────────────────────────────────────────────────
 --
 -- IPv4 exatos e faixas CIDR IPv4, já validados por quem grava
--- (`app/actions/settings/updateDestinosInternos.ts`). Não guarda NOME: a
+-- (`app/actions/settings/updateInternalDestinations.ts`). Não guarda NOME: a
 -- decisão compara o endereço que o nome RESOLVE com a lista (item 4 da
 -- #1004), então um nome na lista não autorizaria nada e só daria a impressão
 -- de que autoriza.

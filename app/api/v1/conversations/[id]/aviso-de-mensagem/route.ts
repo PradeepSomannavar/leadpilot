@@ -14,8 +14,8 @@ import { logger } from "@/lib/logger";
 import {
   loadMessageRecipients,
   userReceivesNotice,
-} from "@/lib/notifications/destinatarios-da-mensagem";
-import { readLockScreen } from "@/lib/notifications/tela-bloqueada";
+} from "@/lib/notifications/message-recipients";
+import { readLockScreen } from "@/lib/notifications/lock-screen";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 

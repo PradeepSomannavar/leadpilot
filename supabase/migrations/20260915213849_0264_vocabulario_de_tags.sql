@@ -56,9 +56,9 @@
 -- de outro tenant é recusado pelo banco, não pela rota.
 --
 -- ⚠️ Consequência de gate: definer VOLÁTIL concedida a `authenticated` cai em
--- `tests/invariants/hardening-definer-varredura.test.ts`; entra em
+-- `tests/invariants/hardening-definer-sweep.test.ts`; entra em
 -- `AUTHENTICATED_PERMITIDO` com o call site nomeado (a rota deste PR).
--- `tests/invariants/tags-vocabulario.test.ts` prova o que a exceção declara:
+-- `tests/invariants/tags-vocabulary.test.ts` prova o que a exceção declara:
 -- viewer/agent/anon recusados, cross-tenant sem efeito, e a junção sem
 -- duplicata.
 --
@@ -535,7 +535,7 @@ grant  execute on function public.fn_tags_normalizar(text[], text, text, boolean
 -- A de escrita é definer e volátil: `authenticated` chama pela sessão do usuário
 -- (POST app/api/v1/tags/vocabulario/route.ts, com createClient de cookie), e por
 -- isso está declarada em AUTHENTICATED_PERMITIDO no gate
--- tests/invariants/hardening-definer-varredura.test.ts — a exceção nomeia o call
+-- tests/invariants/hardening-definer-sweep.test.ts — a exceção nomeia o call
 -- site, não abre a porta.
 revoke execute on function public.fn_vocabulario_de_tags_operar(uuid, text, text, text) from public, anon;
 grant  execute on function public.fn_vocabulario_de_tags_operar(uuid, text, text, text) to authenticated, service_role;

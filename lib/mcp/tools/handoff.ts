@@ -1,4 +1,4 @@
-import { beginServiceAtOrigin, assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
+import { beginServiceAtOrigin, assertServiceBoundarySupabase } from "@/lib/customer-service/source";
 /** MCP special tool — crm_request_human_handoff v2 (Spec 11 §3.3 + G6-01). */
 import { z } from "zod";
 
@@ -7,12 +7,12 @@ import {
   type HandoffReason,
   type TriggerHandoffResult,
 } from "@/lib/ai/handoff/orchestrator";
-import { reasonCodeFromText } from "@/lib/escalacao/passagem";
+import { reasonCodeFromText } from "@/lib/escalation/handoff";
 import { loadEligibleAttendants, InvalidRoutingSector } from "@/lib/routing/eligibles";
-import { selectRoundRobin } from "@/lib/routing/decide";
+import { selectRoundRobin } from "@/lib/routing/decides";
 import { getQueuePosition } from "@/lib/routing/queue";
 import { logger } from "@/lib/logger";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import type { McpToolDefinition } from "../types";
 
 const inputShape = {

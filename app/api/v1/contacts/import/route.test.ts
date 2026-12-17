@@ -1,13 +1,13 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { requestWithSize } from "@/tests/helpers/pedido-com-tamanho";
+import { requestWithSize } from "@/tests/helpers/request-with-size";
 
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { hashCpf } from "@/lib/contacts/cpf";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import type { CountryProfile } from "@/lib/legal/perfil-do-pais";
-import { COUNTRY_PROFILES } from "@/lib/legal/perfil-do-pais";
+import type { CountryProfile } from "@/lib/legal/country-profile";
+import { COUNTRY_PROFILES } from "@/lib/legal/country-profile";
 import { createClient } from "@/lib/supabase/server";
 import { POST } from "./route";
 
@@ -199,7 +199,7 @@ describe("POST /api/v1/contacts/import — per-row outcomes", () => {
 
     expect(summary).toEqual({ total_linhas: 2, imported: 1, skipped_duplicates: 1, errors: [] });
     expect(db.tentativas).toHaveLength(1);
-    expect(db.tentativas[0]).toMatchObject({ name: "New", email: "nova@example.com" });
+    expect(db.tentativas[0]).toMatchObject({ name: "Nova", email: "nova@example.com" });
   });
 
   it("counts each row that repeats a contact already in the database", async () => {
@@ -361,7 +361,7 @@ describe("POST /api/v1/contacts/import — the spreadsheet follows the organizat
     const db = mockDatabase();
     const { corpo: body } = await importWithHeader("nome,telefone,cpf", [`Ana,${PHONE},111.111.111-11`]);
 
-    expect(body.data?.errors[0]?.motivo).toContain("Invalid CPF");
+    expect(body.data?.errors[0]?.motivo).toContain("invalid CPF");
     expect(db.tentativas).toHaveLength(0);
   });
 });
@@ -426,7 +426,7 @@ describe("POST /api/v1/contacts/import — bulk import does not open conversatio
   });
 
   it("uses the SAME rule at both entry points: only single-contact creation opens a conversation", async () => {
-    const { opensConversationOnCreate: opensConversationOnCreate } = await import("@/lib/contacts/conversa-ao-criar");
+    const { opensConversationOnCreate: opensConversationOnCreate } = await import("@/lib/contacts/conversation-on-create");
 
     expect(opensConversationOnCreate("importacao_csv")).toBe(false);
     expect(opensConversationOnCreate("manual")).toBe(true);

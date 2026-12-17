@@ -5,8 +5,8 @@ import { createOpenAI } from '@ai-sdk/openai';
 import type { LanguageModel } from 'ai';
 import { MockLanguageModelV3 } from 'ai/test';
 
-import { SUBSCRIPTION_PROVIDER } from '@/lib/ai/pontos/provedores';
-import { fetchOrganizationDestination } from '@/lib/automation/destinos-internos-autorizados';
+import { SUBSCRIPTION_PROVIDER } from '@/lib/ai/points/providers';
+import { fetchOrganizationDestination } from '@/lib/automation/internal-destinations-authorized';
 
 import { allowlistedFetch, buildAllowlist } from '../egress';
 import { withAnthropicCachingOnOpenRouter, type CallCache } from './cache-da-openrouter';

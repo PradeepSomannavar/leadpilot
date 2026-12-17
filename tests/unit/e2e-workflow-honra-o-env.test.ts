@@ -20,7 +20,7 @@ function firstIndex(pattern: RegExp): number {
   return COMMANDS.findIndex((l) => pattern.test(l));
 }
 
-const GENERATES_ENV = /pnpm (e2e:env|exec .*gerar-env-e2e)|bash scripts\/gerar-env-e2e\.sh/;
+const GENERATES_ENV = /pnpm (e2e:env|exec .*generate-e2e-env)|bash scripts\/generate-e2e-env\.sh/;
 const CONSUMES_ENV = /pnpm (test:e2e|e2e:build)|playwright test/;
 
 describe("e2e workflow honors the environment contract that the suite requires", () => {
@@ -31,7 +31,7 @@ describe("e2e workflow honors the environment contract that the suite requires",
 
   it("the script that generates the file exists and is in package.json", () => {
     expect(packageJson.scripts["e2e:env"]).toBeTruthy();
-    expect(fs.existsSync(path.join(ROOT, "scripts/gerar-env-e2e.sh"))).toBe(true);
+    expect(fs.existsSync(path.join(ROOT, "scripts/generate-e2e-env.sh"))).toBe(true);
   });
 
   it("some workflow step generates the .env.e2e BEFORE any step that consumes it", () => {

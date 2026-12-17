@@ -35,8 +35,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Clock, MagnifyingGlass, Trash } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
-import { statusLabel, statusTone } from "@/lib/followup/eventos-legiveis";
-import { statusCancelavel } from "@/lib/followup/vocabulario";
+import { statusLabel, statusTone } from "@/lib/followup/events-readable";
+import { statusCancelavel } from "@/lib/followup/vocabulary";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useFollowupFlows } from "@/hooks/followup/useFollowupFlows";
 import {

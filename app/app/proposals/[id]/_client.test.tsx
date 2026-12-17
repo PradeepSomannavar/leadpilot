@@ -90,11 +90,11 @@ describe("ProposalEditorClient — catalog price drift (N4)", () => {
       },
     });
     render(<ProposalEditorClient id="p1" podeEditar={true} />);
-    expect(await screen.findByText(/1 item mudou de preço no catálogo/i)).toBeInTheDocument();
+    expect(await screen.findByText(/1 item changed price in the catalog/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Update prices/i })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Keep$/i })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Ignore warning/i })).toBeInTheDocument();
-    expect(screen.getByText(/o preço do catálogo será aplicado de qualquer forma/i)).toBeInTheDocument();
+    expect(screen.getByText(/the catalog price will be applied either way/i)).toBeInTheDocument();
   });
 
   it("clicking 'Atualizar preços' replaces the item's preco_unitario_cents with the current catalog value locally (does not save automatically)", async () => {

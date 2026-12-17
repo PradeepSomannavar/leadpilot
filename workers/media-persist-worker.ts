@@ -18,7 +18,7 @@ import {
   DEFERRED_KEY,
   hasDescriptionReader,
   NO_READER_REASON,
-} from "@/lib/messaging/media/leitura-adiada";
+} from "@/lib/messaging/media/read-deferred";
 import { storagePathFor } from "@/lib/messaging/media/types";
 import { REDACTED_MESSAGE } from "@/lib/lgpd/cascata";
 import { logger } from "@/lib/logger";

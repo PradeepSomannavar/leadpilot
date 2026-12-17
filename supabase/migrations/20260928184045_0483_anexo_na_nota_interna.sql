@@ -54,7 +54,7 @@
 -- foi inventado. O anexo continua ancorado na conversa (mesmo RLS de sempre) e
 -- em `reply` nada muda — a bifurcação é do composer, lá em cima.
 --
--- Gate: tests/invariants/anexo-da-nota-interna-responde-a-lgpd.test.ts
+-- Gate: tests/invariants/attachment-of-nota-internal-replies-to-lgpd.test.ts
 -- (colunas, bucket, redação + fila com bucket certo, purga do órfão) e
 -- tests/unit/lgpd-exporta-o-que-redige.test.ts (export × redação).
 

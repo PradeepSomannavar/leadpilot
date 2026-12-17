@@ -12,23 +12,23 @@ import {
   CHANNEL_PROVIDER_TELEGRAM,
   CHANNEL_PROVIDER_ZERNIO,
 } from "./capabilities";
-import { graphPartnerChannelEnabled } from "./graph-parceiro/credentials";
-import { sessionGraphPartnerRefs } from "./graph-parceiro/session";
+import { graphPartnerChannelEnabled } from "./partner-graph/credentials";
+import { sessionGraphPartnerRefs } from "./partner-graph/session";
 import {
   SIGNATURE_HEADER,
   HEADER_TIMESTAMP,
   verifyGraphPartnerSignature,
-} from "./graph-parceiro/webhook";
+} from "./partner-graph/webhook";
 import { synchronizeConnectionHealth } from "./health";
 import { readMetaEnvelope } from "./meta/envelope";
-import { notifyTemplateStatus, noticeOutcome } from "./meta/aviso-do-modelo";
+import { notifyTemplateStatus, noticeOutcome } from "./meta/template-notice";
 import { ingestMetaAppContactSync, ingestMetaEcho, ingestMetaInbound } from "./meta/ingest";
 import {
   ANONYMIZED_CONTACT_REASON,
   DELETED_DATA_SUBJECT_REASON,
   askDeletedBatchDataSubjects,
   type BatchDeleted,
-} from "./meta/titular-apagado";
+} from "./meta/titular-deleted";
 import { parseMetaWebhook } from "./meta/webhook";
 import { samePhone } from "./phone-variants";
 import {
@@ -36,7 +36,7 @@ import {
   eventNotice,
   recordNotice,
   eventHealth,
-} from "./zernio/avisos";
+} from "./zernio/notices";
 import { applyZernioEdit, ingestZernioInbound } from "./zernio/ingest";
 import { readZernioEnvelope } from "./zernio/envelope";
 import {

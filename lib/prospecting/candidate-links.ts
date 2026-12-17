@@ -1,0 +1,88 @@
+import type pg from "pg";
+
+import { applyLinks, normalizeLink, type ContactLinks } from "@/lib/leads/contact-links";
+import { SOCIAL_NETWORK_DOMAINS, isAggregator, siteHost } from "./site-classify";
+import type { Prospect } from "./schema";
+
+export type CandidateLinkData =
+  | Partial<Pick<Prospect, "website" | "socials" | "maps_url">>
+  | null
+  | undefined;
+
+type TypeOfNetwork = (typeof SOCIAL_NETWORK_DOMAINS)[number][1];
+
+function networkOfHost(host: string): TypeOfNetwork | null {
+  for (const [domain, network] of SOCIAL_NETWORK_DOMAINS) {
+    if (host === domain || host.endsWith(`.${domain}`)) return network;
+  }
+  return null;
+}
+
+export function candidateLinks(data: CandidateLinkData): ContactLinks {
+  const links: ContactLinks = {};
+
+  const socialsRaw: unknown = data?.socials;
+  const socials: unknown[] = Array.isArray(socialsRaw) ? socialsRaw : [];
+  for (const raw of socials) {
+    const href = normalizeLink(typeof raw === "string" ? raw : null);
+    const host = siteHost(href);
+    const networkLocal = host ? networkOfHost(host) : null;
+    if (href && networkLocal && !links[networkLocal]) links[networkLocal] = href;
+  }
+
+  const site = normalizeLink(data?.website);
+  const hostOfSite = siteHost(site);
+  if (site && hostOfSite) {
+    const networkLocal2 = networkOfHost(hostOfSite);
+    if (networkLocal2) {
+      if (!links[networkLocal2]) links[networkLocal2] = site;
+    } else if (isAggregator(site)) {
+      links.outro = site;
+    } else {
+      links.site = site;
+    }
+  }
+
+  const maps = normalizeLink(data?.maps_url);
+  if (maps) links.google_meu_negocio = maps;
+
+  return links;
+}
+
+export async function completeContactLinks(
+  db: pg.PoolClient,
+  org: string,
+  contactId: string,
+  links: ContactLinks,
+): Promise<boolean> {
+  const newLocal = applyLinks({}, links);
+  const keysLocal = Object.keys(newLocal);
+  if (keysLocal.length === 0) return false;
+  const result = await db.query(
+    `update public.contacts
+        set custom_fields = $3::jsonb || coalesce(custom_fields, '{}'::jsonb), updated_at = now()
+      where organization_id = $1 and id = $2
+        and not is_anonymized and is_merged_into is null
+        and not (coalesce(custom_fields, '{}'::jsonb) ?& $4::text[])`,
+    [org, contactId, JSON.stringify(newLocal), keysLocal],
+  );
+  return (result.rowCount ?? 0) > 0;
+}
+
+export async function contactNeedsLinks(
+  db: pg.PoolClient,
+  org: string,
+  contactId: string,
+  links: ContactLinks,
+): Promise<boolean> {
+  const keysLocal2 = Object.keys(applyLinks({}, links));
+  if (keysLocal2.length === 0) return false;
+  const result = await db.query(
+    `select 1 from public.contacts
+      where organization_id = $1 and id = $2
+        and not is_anonymized and is_merged_into is null
+        and not (coalesce(custom_fields, '{}'::jsonb) ?& $3::text[])`,
+    [org, contactId, keysLocal2],
+  );
+  return result.rows.length > 0;
+}

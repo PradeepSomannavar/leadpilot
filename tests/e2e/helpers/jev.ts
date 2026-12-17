@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 
-import { testSupabaseCredentials } from "../../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../../scripts/lib/test-env";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 const SECRET_OF_DRENO = process.env.INTERNAL_SECRET ?? "e2e-placeholder-nao-e-segredo";
@@ -18,7 +18,7 @@ interface CredsOfJev {
 export function jevCredentials(): { orgId: string; webhookToken: string; sessao: string } {
   let c = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as CredsOfJev;
   if (!c.nascimento?.webhook_token) {
-    execFileSync("npx", ["tsx", "scripts/seed-e2e-nascimento-do-lead.ts"], { stdio: "inherit" });
+    execFileSync("npx", ["tsx", "scripts/seed-e2e-lead-creation.ts"], { stdio: "inherit" });
     c = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as CredsOfJev;
   }
   return { orgId: c.org_id, webhookToken: c.nascimento!.webhook_token, sessao: c.nascimento!.session_name };

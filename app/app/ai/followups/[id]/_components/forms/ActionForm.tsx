@@ -15,17 +15,17 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { FieldWithVariables } from "@/components/variaveis/CampoComVariaveis";
-import type { VariableSource, TemplateVariables } from "@/lib/channels/meta/variaveis-do-fluxo";
+import { FieldWithVariables } from "@/components/variables/FieldWithVariables";
+import type { VariableSource, TemplateVariables } from "@/lib/channels/meta/flow-variables";
 import { actionConfigSchema, MAX_STEP_VARIATIONS } from "@/lib/followup/graph-schema";
-import type { TemplateVariable } from "@/lib/followup/modelos-aprovados";
-import { ACTION_MODES, options, type ActionMode } from "@/lib/followup/vocabulario";
-import { pipelineFields, fieldsByScope } from "@/lib/leads/campos-do-funil";
+import type { TemplateVariable } from "@/lib/followup/approved-templates";
+import { ACTION_MODES, options, type ActionMode } from "@/lib/followup/vocabulary";
+import { pipelineFields, fieldsByScope } from "@/lib/leads/pipeline-fields";
 import { Plus, Trash } from "@/lib/ui/icons";
-import { isWildcard, catalogVariable, variablesFor } from "@/lib/variaveis/catalogo";
+import { isWildcard, catalogVariable, variablesFor } from "@/lib/variables/catalog";
 import { usePipelines } from "@/hooks/webhooks/useWebhookSources";
 import { useMessageTemplates } from "@/hooks/inbox/useMessageTemplates";
-import { useApprovedFlowTemplates } from "@/hooks/followup/useModelosAprovadosDoFluxo";
+import { useApprovedFlowTemplates } from "@/hooks/followup/useFlowApprovedTemplates";
 import { useT } from "@/hooks/i18n/useT";
 
 import type { ConfigOf } from "./shared";

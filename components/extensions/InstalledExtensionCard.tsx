@@ -26,19 +26,19 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/hooks/i18n/useT";
-import { useIdioma } from "@/lib/i18n/IdiomaProvider";
-import { settingsOnSave } from "@/lib/extensions/configuracao-da-tela";
+import { useIdioma } from "@/lib/i18n/LanguageProvider";
+import { settingsOnSave } from "@/lib/extensions/screen-settings";
 import {
   localize,
   type ExtensionConfiguration,
   type ExtensionManifest,
 } from "@/lib/extensions/manifest";
-import { readablePorts } from "@/lib/extensions/portas-legiveis";
-import type { ThemePalette } from "@/lib/extensions/tema";
+import { readablePorts } from "@/lib/extensions/entry-points-readable";
+import type { ThemePalette } from "@/lib/extensions/theme";
 import type { InstalledExtensionView } from "@/lib/extensions/view";
 import { BookOpen, CircleNotch, Lightbulb, ListChecks } from "@/lib/ui/icons";
 
-import { loseVisibility, activeOrganizations } from "./frases-de-versao";
+import { loseVisibility, activeOrganizations } from "./version-phrases";
 
 const ICONS: Record<ExtensionManifest["display"]["icon"], typeof ListChecks> = {
   ListChecks,

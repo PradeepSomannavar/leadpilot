@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { requestWithSize } from "@/tests/helpers/pedido-com-tamanho";
+import { requestWithSize } from "@/tests/helpers/request-with-size";
 import { NextRequest } from "next/server";
 
 const h = vi.hoisted(() => ({
@@ -16,7 +16,7 @@ const h = vi.hoisted(() => ({
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: h.guard }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: h.apoio }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
-vi.mock("@/lib/branding/saida", () => ({ outputBranding: h.marca }));
+vi.mock("@/lib/branding/exit", () => ({ outputBranding: h.marca }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ from: h.from, rpc: h.rpc }),
 }));
@@ -387,7 +387,7 @@ describe("POST /message-templates/importar", () => {
 
     expect(res.status).toBe(422);
     // The sentence carries the ceiling number: whoever has 201 replies reads the right cause.
-    expect((await res.json()).error.message).toContain(`de 1 a ${BLUEPRINT_ITEM_CAP}`);
+    expect((await res.json()).error.message).toContain(`from 1 to ${BLUEPRINT_ITEM_CAP}`);
     expect(db.inserts).toHaveLength(0);
     expect(h.rpc).not.toHaveBeenCalled();
   });

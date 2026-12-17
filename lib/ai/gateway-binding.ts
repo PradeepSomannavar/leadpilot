@@ -5,14 +5,14 @@ import { createOpenAI } from "@ai-sdk/openai";
 import type { LanguageModel } from "ai";
 
 import { DEEPSEEK_ENDPOINT, REQUESTY_ENDPOINT } from "@/lib/agent-engine/edge/llm/providers";
-import { fetchOrganizationDestination } from "@/lib/automation/destinos-internos-autorizados";
+import { fetchOrganizationDestination } from "@/lib/automation/internal-destinations-authorized";
 import { decryptKey, byteaToBuffer } from "@/lib/crypto/aes_gcm";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { chooseModelFromCatalog } from "./agents/escolher-modelo";
+import { chooseModelFromCatalog } from "./agents/choose-template";
 import { DEFAULT_CLASSIFIER_MODEL, OPENROUTER_BASE_URL, resolveLanguageModel, type ModelId } from "./gateway";
-import { logModelResolution, nativeModelProvider, validateProviderModelPair } from "./par-provedor-modelo";
+import { logModelResolution, nativeModelProvider, validateProviderModelPair } from "./pair-provider-template";
 
 export interface ResolvedModel {
   model: LanguageModel;

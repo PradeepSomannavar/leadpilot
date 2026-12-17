@@ -41,12 +41,12 @@ import {
   type WebhookSourceRow,
 } from "@/hooks/webhooks/useWebhookSources";
 import { usePermission } from "@/hooks/auth/AuthProvider";
-import { INBOUND_SIGNATURE_HEADER } from "@/lib/webhooks/assinatura";
+import { INBOUND_SIGNATURE_HEADER } from "@/lib/webhooks/subscription";
 import {
   generateFormHtml,
   webhookFormFieldsSchema,
   type WebhookFormField,
-} from "@/lib/webhooks/formulario";
+} from "@/lib/webhooks/form";
 import { useT } from "@/hooks/i18n/useT";
 import { WebhookFormFieldsEditor } from "./WebhookFormFieldsEditor";
 import { MetaLeadAds } from "./LeadAdsDaMeta";
@@ -540,7 +540,7 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
                 "Without a signature, anyone who finds the address can create leads. With it, the sender signs the raw request body with HMAC-SHA256 and sends the result in hexadecimal — plain hex, no prefix — in this header:",
               )}{" "}
               {/* O nome sai da constante, e não de uma string aqui: ele é
-                  contrato de fio (lib/webhooks/assinatura.ts), e a mesma
+                  contrato de fio (lib/webhooks/subscription.ts), e a mesma
                   constante é a que a rota de entrada confere. */}
               <code className="rounded-sm bg-muted px-1 py-0.5">
                 {INBOUND_SIGNATURE_HEADER}

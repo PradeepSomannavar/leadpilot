@@ -146,7 +146,7 @@ describe("4B — shift without ANY credentials (neither env nor BYOK)", () => {
 
 
     expect(turnError).not.toBeNull();
-    expect(turnError!.message).toMatch(/credencial LLM/);
+    expect(turnError!.message).toMatch(/LLM credential/);
     expect(turnError!.message).toMatch(/ai_provider_credentials|ANTHROPIC_API_KEY/);
 
 
@@ -155,7 +155,7 @@ describe("4B — shift without ANY credentials (neither env nor BYOK)", () => {
       [job.id],
     );
     expect(jobs[0]!.status).toBe("dead");
-    expect(jobs[0]!.last_error).toMatch(/credencial LLM/);
+    expect(jobs[0]!.last_error).toMatch(/LLM credential/);
 
 
     const { rows: inbox } = await pool.query(

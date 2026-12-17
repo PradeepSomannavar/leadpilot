@@ -509,7 +509,7 @@ describe("the documentation example", () => {
   it("docs/features/exemplos/produto-de-examlo.produto.json is a valid and publishable file", () => {
     const bruto = JSON.parse(
       readFileSync(
-        join(process.cwd(), "docs/features/exemplos/fluxo-de-exemplo.fluxo.json"),
+        join(process.cwd(), "docs/features/examples/example-flow.flow.json"),
         "utf8",
       ),
     );

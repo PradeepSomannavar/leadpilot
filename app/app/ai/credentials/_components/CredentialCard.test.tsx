@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { CredentialCard } from "./CredentialCard";
 import type { CredentialRow } from "@/hooks/ai/useCredentials";
-import { ON_DELETING_JEV_KEY } from "@/lib/ai/decisao/textos";
+import { ON_DELETING_JEV_KEY } from "@/lib/ai/decision/text";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("../_actions", () => ({ refreshCredentialsView: vi.fn() }));

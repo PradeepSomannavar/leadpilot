@@ -10,7 +10,7 @@ import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { createFollowupFlowSchema } from "@/lib/followup/api-schemas";
 import { translate } from "@/lib/i18n/dicionario";
 

@@ -1,13 +1,13 @@
 import { toast } from "sonner";
 
 import { translate } from "@/lib/i18n/dicionario";
-import { currentLanguage } from "@/lib/i18n/IdiomaProvider";
-import { noticeAddresses } from "@/lib/notifications/marca-do-aviso";
+import { currentLanguage } from "@/lib/i18n/LanguageProvider";
+import { noticeAddresses } from "@/lib/notifications/notice-branding";
 import { lockScreenContentWriteSchema, type LockScreenContent } from "@/lib/schemas/settings";
 import { emitNotification } from "./emit";
 import type { NotifyKind } from "./kinds";
 import { isChannelEnabled, type NotifyCategory } from "./prefs";
-import { redactForLockScreen } from "./tela-bloqueada";
+import { redactForLockScreen } from "./lock-screen";
 
 export interface DeliverNoticeInput {
   category: NotifyCategory;

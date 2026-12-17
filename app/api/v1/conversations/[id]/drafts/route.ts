@@ -16,7 +16,7 @@ import {
   MAX_WINDOW_HOURS,
   DEFAULT_WINDOW_HOURS,
   MAX_TEXT_LENGTH,
-} from "@/lib/inbox/rascunho-sugerido";
+} from "@/lib/inbox/draft-suggested";
 
 export const dynamic = "force-dynamic";
 

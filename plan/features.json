@@ -7,7 +7,7 @@
     "session_ritual": "Ler loop/LOOP.md e segui-lo à risca. Uma sessão = UMA feature. Maker≠checker: passes:true só com PASS do gov-verifier sob hash-check.",
     "phase_gate": "G<n> elegível só se loop/checkpoints/G<n-1>.approved existe. Fase completa → relatório de checkpoint → PARAR (gate humano).",
     "migration_doctrine": "Feature que toca schema segue a tripla do repo: supabase/migrations/<ts>_<NNNN>_<slug>.sql idempotente + apêndice em supabase/baseline.sql ('-- ---- ... (migration NNNN) ----') + linha em supabase/migrations/MANIFEST.md + lib/database.types.ts regenerado. Sequência NNNN validada contra TODAS as branches locais (a cadeia vendaval/F2-* pode ter migrations não mergeadas). Enforced por loop/hooks/check-migration-triple.sh.",
-    "provenance": "Backlog derivado de 7 eixos de feedbacks reais de usuários do sistema-modelo (TomikCRM), abstraídos por tema — ZERO PII neste repo. Spec-mãe: docs/specs/13-spec-governanca-atendimento.md (complementa 04 e 05, não duplica).",
+    "provenance": "Backlog derivado de 7 eixos de feedbacks reais de usuários do sistema-modelo (TomikCRM), abstraídos por tema — ZERO PII neste repo. Spec-mãe: docs/specs/13-spec-governance-customer-service.md (complementa 04 e 05, não duplica).",
     "smoke": "pnpm typecheck && pnpm lint && pnpm test:unit"
   },
   "features": [
@@ -770,7 +770,7 @@
       "id": "G6-04",
       "phase": "G6",
       "title": "Contrato de governança para agentes externos (spec 14)",
-      "description": "O artefato que a fase FG do Vendaval consome: docs/specs/14-contrato-governanca-agentes-externos.md no estilo do edge-contract (autocontido, refs arquivo:linha verificadas, proibições explícitas).",
+      "description": "O artefato que a fase FG do Vendaval consome: docs/specs/14-contract-governance-external-agents.md no estilo do edge-contract (autocontido, refs arquivo:linha verificadas, proibições explícitas).",
       "acceptance": [
         "Spec 14 documenta: as tools de governança (input/output exatos), semântica de assignee_kind e handoff, visibility_mode e o que um agente externo PODE ler, ai_dispatch_mode, e as proibições (ex.: nunca atribuir cross-org, nunca furar force_human/is_blocked).",
         "Toda referência de código com arquivo:linha verificada na data (cabeçalho com data de verificação, como o edge-contract do Vendaval).",

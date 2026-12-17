@@ -18,7 +18,7 @@
 --
 -- 1. Abre vocabulário: `jev_pedido_de_humano` e `jev_parar_de_receber` no CHECK
 --    de `agent_inbox_items.kind`. Um kind por pedido, e não `other`: a Central
---    dá rótulo e destino por kind (lib/ai/inbox-destino.ts) e o `other` não leva
+--    dá rótulo e destino por kind (lib/ai/inbox-destination.ts) e o `other` não leva
 --    a uma conversa. A LISTA VEM INTEIRA, derivada do `supabase/baseline.sql`
 --    no momento do commit: `add constraint` substitui, e uma lista parcial
 --    apagaria o aviso de outra feature em silêncio
@@ -87,7 +87,7 @@ alter table public.agent_inbox_items
 --    precedente é o `agent_inbox_routing_unique` do `routing_unassigned`. Com o
 --    status fora do índice, o "Reabrir" nunca encontra um segundo aberto, e o
 --    pedido novo sobre o mesmo aviso o REABRE em vez de abrir outro (o gravador,
---    lib/ai/decisao/pedidos.ts, faz o insert e trata o 23505). A busca antes da
+--    lib/ai/decision/requests.ts, faz o insert e trata o 23505). A busca antes da
 --    escrita, que havia antes, deixava dois drenos simultâneos abrirem dois.
 --    Antes do índice, os repetidos saem (fica o aberto, e o mais novo): só o
 --    banco de quem rodou este PR antes do conserto os tem, mas o `update.sh`
@@ -117,7 +117,7 @@ create unique index if not exists agent_inbox_jev_pedido_unico
 --    assuma E peça ao cliente o PARAR, e fechá-lo no primeiro passo sumiria
 --    com o lembrete de um pedido de descadastro antes do passo que o atende.
 --    No contato: bloqueado (`is_blocked` passa a true — o único escritor é o
---    STOP do próprio cliente, na entrada da mensagem, lib/channels/pos-entrada.ts;
+--    STOP do próprio cliente, na entrada da mensagem, lib/channels/post-entry.ts;
 --    ninguém da equipe bloqueia à mão), fecha o de parar de receber de todas
 --    as conversas dele.
 --    Gatilhos próprios, e não o de atribuição da 0228: aquele só dispara em

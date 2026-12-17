@@ -3,13 +3,13 @@
  * ADR-03: Zod no boundary de TODA API route (Spec 09 §12).
  */
 export * from "./_validate";
-export * from "./agenda";
+export * from "./calendar";
 export * from "./health";
 export * from "./leads";
 export * from "./contacts";
 export * from "./team";
 export * from "./onboarding";
 export * from "./messaging";
-export * from "./participantes-do-atendimento";
+export * from "./customer-service-participants";
 export * from "./routing";
 export * from "./webhooks";

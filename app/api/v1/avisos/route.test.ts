@@ -6,7 +6,7 @@ import { type ApiError } from "@/lib/api/wrappers";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
-import { ifNoticesDisabled } from "@/lib/avisos/modulo";
+import { ifNoticesDisabled } from "@/lib/notices/module";
 import { sendOrgPush } from "@/lib/notifications/web_push";
 
 import { POST } from "./route";
@@ -15,7 +15,7 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-vi.mock("@/lib/avisos/modulo", () => ({ ifNoticesDisabled: vi.fn(async () => null) }));
+vi.mock("@/lib/notices/module", () => ({ ifNoticesDisabled: vi.fn(async () => null) }));
 vi.mock("@/lib/notifications/web_push", () => ({
   sendOrgPush: vi.fn(async () => undefined),
 }));
@@ -199,7 +199,7 @@ describe("POST /api/v1/avisos", () => {
 
     const body = (await response.json()) as ApiError;
     expect(response.status).toBe(400);
-    expect(body.error.message).toContain("Publica ahora");
+    expect(body.error.message).toContain("Publish it now");
   });
 
   it("rejects a user who is not an admin", async () => {

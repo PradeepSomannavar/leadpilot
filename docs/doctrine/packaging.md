@@ -1,13 +1,13 @@
 # Packing and Distribution Doctrine
 
 > Architecture law for everything that runs on the disk of whoever installed DeskcommCRM: images,
-> composes, tags and the installation kit. Complement [`sistema-vivo.md`](./sistema-vivo.md) —
+> composes, tags and the installation kit. Complement [`sistema-vivo.md`](living-system.md) —
 > it's not an aspiration, it's an acceptance criterion. Tied to item 15 of the Definition of Done
 > (`CLAUDE.md`).
 
 This is the **law**. The deployment operational procedure lives in
 [`../runbooks/deploy.md`](../runbooks/deploy.md); structural decisions and what was
-declined, at [`../adr/0001-packaging-e-distribuicao.md`](../adr/0001-packaging-e-distribuicao.md).
+declined, at [`../adr/0001-packaging-and-distribution.md`](../adr/0001-packaging-and-distribution.md).
 When changing an invariant here, update both in the same session.
 
 | If you want… | Go to |
@@ -88,7 +88,7 @@ ran `pnpm install --frozen-lockfile` of 82 packages on the customer's VPS, and n
 `update.sh` never rebuilt it. The product's title feature was the only piece that did not
 received correction. Meanwhile, `CLAUDE.md` stated *"the normal path doesn't build anything
 on VPS"* — true for the app, false for the product.
-- **Verification:** `tests/unit/packaging-artefato-do-cliente.test.ts` fails service
+- **Verification:** `tests/unit/packaging-customer-artefato.test.ts` fails service
 `docker-compose.prod.yml` with `build:` and without `image:`.
 
 ### 2. Publication is an act of the IC, and carries origin
@@ -126,7 +126,7 @@ There he would hold everyone's release. A manifest proves distribution, not actu
   > two versions measure against the wrong ruler — double-check the source with the command above.
   >
   > The activation roadmap, with checks at each step, is in progress
-  > [`../runbooks/ativar-packaging.md`](../runbooks/ativar-packaging.md).
+  > [`../runbooks/enable-packaging.md`](../runbooks/enable-packaging.md).
 
   The gate matters because it has already failed: on 2026-08-12 a bump of `next` passed through the four
   mandatory and broke the image build at `main`, because the `next build` inside the
@@ -253,7 +253,7 @@ serves those who have access to the registry; support needs the answer from the 
 is `undefined` — it only exists when the process is born from a `npm`/`pnpm run`. All
 world installation reported `0.1.0`. A field that confidently answers the wrong value is
 worse than a missing field: it turns off the question.
-- **Verification:** `tests/unit/packaging-artefato-do-cliente.test.ts` proves that the version comes
+- **Verification:** `tests/unit/packaging-customer-artefato.test.ts` proves that the version comes
 from `APP_VERSION` (injected into the build via `ARG`) and deprecates the return to `npm_package_version`.
 Measured in the real app: with `APP_VERSION=9.9.9-teste` the endpoint responds `9.9.9-teste`; without her,
 `desconhecido` — never a plausible number.
@@ -298,7 +298,7 @@ project**. As the name clashes precisely between sister copies, the installer of
 first was "my password stopped working" — the account is different at the other database —, which
 sends the investigation the wrong way for hours. **The same project name is not
   identidade: only the tree is.**
-- **Check:** `tests/shell/dono-do-projeto.test.sh` (at `pnpm test:shell`) — covers
+- **Check:** `tests/shell/project-owner.test.sh` (at `pnpm test:shell`) — covers
 clean park, own park, someone else's park, **mixed** park (the measured case), folder
 moved, the escape, and the **three** call sites — `agent.sh`, `update.sh`, and `install.sh`.
 
@@ -319,7 +319,7 @@ installer turned off the guard himself; and ports 80/443 free, where the decisio
 `caddy` in the first line. In all three, `docker compose … up -d` climbed over the park
 production with the `.env` of the new folder.
 
-  Cobertura: `tests/shell/dono-do-projeto.test.sh` arrests the three call sites and ORDER in
+  Cobertura: `tests/shell/project-owner.test.sh` arrests the three call sites and ORDER in
 `install.sh` (the guard before config collection — refuse after booting seven
 answers is to make the person work to hear "no"). Sabotaging just the call
 `install.sh`: 2 failures, both expected. The "install from a SIBLING COPY" integration in
@@ -339,7 +339,7 @@ writing it to the file doesn't turn off anything (measured: blocks the same). It
   calls `<projeto do CRM>-supabase`, with its own private network. `install-single-server.sh`
   rotate both guards (CRM and Supabase, `recusar_supabase_de_outra_arvore`) before downloading
   or climb anything, and `update.sh` rotates Supabase. Covered by
-  `tests/shell/single-server-operacao.test.sh`, which also resolves the override with
+  `tests/shell/single-server-operations.test.sh`, which also resolves the override with
   `docker compose config` (zero `container_name`, only the gateway port, in loopback).
 
 ---
@@ -392,7 +392,7 @@ A version bump **cannot** require:
 ## Release checklist
 
 The cut and tag are generated by CI from the release PR, as per
-[`versionamento.md`](versionamento.md). **Do not** execute `git tag` or
+[`versioning.md`](versioning.md). **Do not** execute `git tag` or
 `gh release create` manually to publish this change.
 
 Verifiable, in order. No item is “check if everything is ok”.
@@ -429,7 +429,7 @@ from the database. It is the step that most hinders the debut of a new image.
        Bumpar ou confirmar que ficam — congelar sem revisar é como o `srh` ficou
        três versões atrás sem ninguém decidir isso
 [ ] 5. PR de release aprovado e merged na `main`; o CI cria `vX.Y.Z` a partir
-       desse commit, conforme `docs/doctrine/versionamento.md`
+       desse commit, conforme `docs/doctrine/versioning.md`
 [ ] 6. O run de publicação ficou verde:
        gh run list --workflow=publish-image.yml --limit 3
 [ ] 7. As QUATRO imagens existem E são públicas nesta versão, com AMD64 e ARM64:
@@ -464,7 +464,7 @@ from the database. It is the step that most hinders the debut of a new image.
 > `stable`. A conferência do item 8 tinha passado, verde e honesta, cinco minutos
 > antes do ato que a invalidou. **Verificação que roda antes do passo que pode
 > quebrá-la é verificação de nada.** O gatilho foi removido (guarda em
-> `tests/unit/packaging-artefato-do-cliente.test.ts`), e a conferência foi para
+> `tests/unit/packaging-customer-artefato.test.ts`), e a conferência foi para
 > depois — cinto e suspensório, porque o próximo jeito de republicar uma tag ainda
 > não foi inventado.
 
@@ -492,7 +492,7 @@ installed park** covers, and is the only one that the CI suite does not exercise
 | Layer | Artifact | Guarantees |
 |---|---|---|
 | CI (mechanical) | `imagens-ok` in `publish-image.yml` | broken image **fails merge** — check from `main` is required. Measure before trusting: `gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts'` |
-| CI (mechanical) | `tests/unit/packaging-artefato-do-cliente.test.ts` | `build:`-only service, upstream pin loose, `pull_policy` changed and version that lies disapprove |
+| CI (mechanical) | `tests/unit/packaging-customer-artefato.test.ts` | `build:`-only service, upstream pin loose, `pull_policy` changed and version that lies disapprove |
 | CI (mechanical) | `tests/shell/update-guard.test.sh` | update that does not pin the four images fails |
 | CI (mechanical) | `hostgator-setup-kit/test-validators.sh` | installation born in mobile tag fails |
 | Session Gate | item 15 of the Definition of Done (`CLAUDE.md`) | no image/compose/kit task closes without responding |

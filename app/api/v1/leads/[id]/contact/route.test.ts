@@ -5,15 +5,15 @@ import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createContactHandler } from "@/app/api/v1/contacts/_handler";
 import { fail } from "@/lib/api/wrappers";
-import { signupConversationOwner } from "@/lib/contacts/conversa-do-criador";
+import { signupConversationOwner } from "@/lib/contacts/creator-conversation";
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn(async () => ({ cookieClient: true })),
 }));
-vi.mock("@/lib/legal/perfil-do-pais", async () => {
-  const actual = await vi.importActual<typeof import("@/lib/legal/perfil-do-pais")>(
-    "@/lib/legal/perfil-do-pais",
+vi.mock("@/lib/legal/country-profile", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/legal/country-profile")>(
+    "@/lib/legal/country-profile",
   );
   return { ...actual, organizationProfile: vi.fn(async () => actual.countryProfile("BR")) };
 });

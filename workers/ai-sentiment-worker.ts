@@ -4,24 +4,24 @@ import { generateObject, type LanguageModel } from "ai";
 import { z } from "zod";
 
 import { costCents } from "@/lib/agent-engine/edge/llm/pricing";
-import { resolveConversationAgent } from "@/lib/ai/agents/agente-da-conversa";
-import { isAgentServing, needsLegacyRecovery } from "@/lib/ai/agents/no-ar";
-import { canSpendOnAi } from "@/lib/ai/budget/pode-gastar";
+import { resolveConversationAgent } from "@/lib/ai/agents/agent-of-the-conversation";
+import { isAgentServing, needsLegacyRecovery } from "@/lib/ai/agents/in-air";
+import { canSpendOnAi } from "@/lib/ai/budget/can-gastar";
 import { computeCost } from "@/lib/ai/cost";
-import { postNoticeToInbox, closeJevNotice } from "@/lib/ai/decisao/aviso";
-import { JEV_MODEL } from "@/lib/ai/decisao/cliente";
-import { measureMood, type MeasuredMood } from "@/lib/ai/decisao/clima";
-import { readJevConfig } from "@/lib/ai/decisao/config";
-import { consecutiveFailures } from "@/lib/ai/decisao/disjuntor";
-import { MOOD_KEYS, type MoodEngine } from "@/lib/ai/decisao/metadados-do-clima";
-import { notifyTeam, REQUEST_TASKS, type ObservedRequests } from "@/lib/ai/decisao/pedidos";
-import { effectiveTaskState, MOOD_TASK } from "@/lib/ai/decisao/tarefas";
-import { jevErrorCode } from "@/lib/ai/decisao/textos";
-import { decideConversationEligibilityViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
+import { postNoticeToInbox, closeJevNotice } from "@/lib/ai/decision/notice";
+import { JEV_MODEL } from "@/lib/ai/decision/customer";
+import { measureMood, type MeasuredMood } from "@/lib/ai/decision/mood";
+import { readJevConfig } from "@/lib/ai/decision/config";
+import { consecutiveFailures } from "@/lib/ai/decision/circuit-breaker";
+import { MOOD_KEYS, type MoodEngine } from "@/lib/ai/decision/mood-metadata";
+import { notifyTeam, REQUEST_TASKS, type ObservedRequests } from "@/lib/ai/decision/requests";
+import { effectiveTaskState, MOOD_TASK } from "@/lib/ai/decision/tasks";
+import { jevErrorCode } from "@/lib/ai/decision/text";
+import { decideConversationEligibilityViaSupabase } from "@/lib/ai/eligibility/query-supabase";
 import {
   authorizationTtlMs,
   type ConversationDecision,
-} from "@/lib/ai/elegibilidade/gate";
+} from "@/lib/ai/eligibility/gate";
 import { DEFAULT_CLASSIFIER_MODEL } from "@/lib/ai/gateway";
 import { resolvePointModel } from "@/lib/ai/gateway-binding";
 import { logInvocation, type LogInvocationInput } from "@/lib/ai/log-invocation";
@@ -32,7 +32,7 @@ import { REDACTED_MESSAGE } from "@/lib/lgpd/cascata";
 import { logger } from "@/lib/logger";
 import { aiDispatchModeSchema } from "@/lib/schemas/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { loadCurrentConversation, extractCustomerRequests } from "@/workers/ai-sentiment-worker.pedidos";
+import { loadCurrentConversation, extractCustomerRequests } from "@/workers/ai-sentiment-worker.requests";
 
 const SENTIMENT_MODEL = DEFAULT_CLASSIFIER_MODEL; // "anthropic/claude-haiku-4-5"
 const CLASSIFY_TIMEOUT_MS = 5_000;

@@ -14,14 +14,14 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import type { GoogleConnectionState } from "@/lib/plataformas-de-anuncio/google/estado-da-conexao";
+import type { GoogleConnectionState } from "@/lib/ad-platforms/google/connection-state";
 import {
   CONVERSION_CATEGORIES,
   type ConversionCategory,
   type SaleValueMode,
-} from "@/lib/conversoes/regras-google";
+} from "@/lib/conversions/google-rules";
 
-import { CreateGoogleAction } from "./_criarAcaoGoogle";
+import { CreateGoogleAction } from "./_createActionGoogle";
 
 const MODOS_DE_VALOR: Array<{ valor: SaleValueMode; rotulo: string }> = [
   { valor: "quando_houver", rotulo: "Send the sale; the value is sent when it's filled in" },

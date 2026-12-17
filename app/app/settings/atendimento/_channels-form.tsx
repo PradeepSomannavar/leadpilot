@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/hooks/i18n/useT";
-import { channelName } from "@/lib/channels/estado";
+import { channelName } from "@/lib/channels/state";
 import { MAX_AI_WAIT_MINUTES, MIN_AI_WAIT_MINUTES, ROUTING_MODES, type RoutingMode } from "@/lib/schemas/routing";
 import type { ChannelRoutingSettings } from "@/lib/routing/channel-policies";
 import { MODE_COPY } from "./_form";

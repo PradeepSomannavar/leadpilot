@@ -47,17 +47,17 @@ import { supportCallbackWriteAllowed } from "@/lib/impersonate/support";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { audit } from "@/lib/audit";
-import { PROVEDOR_GOOGLE } from "@/lib/agenda/tipos";
+import { PROVEDOR_GOOGLE } from "@/lib/calendar/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
-import { CAMINHO_DO_CALLBACK, googleConfig, localOriginFromHeaders } from "@/lib/agenda/google/config";
-import { verifyState } from "@/lib/agenda/google/estado";
-import { NOME_DO_VINCULO, isBindingValid } from "@/lib/agenda/google/vinculo";
+import { CAMINHO_DO_CALLBACK, googleConfig, localOriginFromHeaders } from "@/lib/calendar/google/config";
+import { verifyState } from "@/lib/calendar/google/state";
+import { NOME_DO_VINCULO, isBindingValid } from "@/lib/calendar/google/link";
 import { cookieSecure } from "@/lib/supabase/cookie-secure";
-import { missingScopes } from "@/lib/agenda/google/oauth";
-import { exchangeCodeForToken } from "@/lib/agenda/google/token";
-import { primaryCalendarAccount } from "@/lib/agenda/google/calendarios";
-import { classifyGoogleError } from "@/lib/agenda/google/erros";
+import { missingScopes } from "@/lib/calendar/google/oauth";
+import { exchangeCodeForToken } from "@/lib/calendar/google/token";
+import { primaryCalendarAccount } from "@/lib/calendar/google/calendars";
+import { classifyGoogleError } from "@/lib/calendar/google/errors";
 import { env } from "@/lib/env";
 
 import { withRequestId } from "@/lib/api/wrappers";
@@ -78,7 +78,7 @@ export const dynamic = "force-dynamic";
  * cookie is `SameSite=Strict` and doesn't travel with a cross-site initiator, so
  * `proxy.ts` saw no user and sent them to `/login`.
  *
- * MEASURED IN A BROWSER (`tests/e2e/agenda-google-volta-nao-desloga.spec.ts`), with
+ * MEASURED IN A BROWSER (`tests/e2e/calendar-google-return-not-desloga.spec.ts`), with
  * the user provably logged in one step earlier: they stopped at
  * `/login?next=%2Fapp%2Fagenda%3Ferro%3D...`. It was a deduction in the briefing; now it's
  * observation, in Chromium.

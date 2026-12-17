@@ -11,8 +11,8 @@ import {
   catalogProductPresentationPatchSchema,
   type CatalogProductPresentationRow,
   publicCatalogProductPresentation,
-} from "@/lib/catalogo/apresentacao";
-import { catalogPresentationEnabled } from "@/lib/catalogo/apresentacao-ligada";
+} from "@/lib/catalog/presentation";
+import { catalogPresentationEnabled } from "@/lib/catalog/presentation-enabled";
 import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";

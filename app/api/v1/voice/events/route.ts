@@ -10,7 +10,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { resolveWacallsSession } from "@/lib/wacalls/session";
 import { getWacallsClient } from "@/lib/wacalls/client";
-import { voiceSessionName } from "@/lib/wacalls/nome-da-sessao";
+import { voiceSessionName } from "@/lib/wacalls/session-name";
 import { env } from "@/lib/env";
 import { withRequestId } from "@/lib/api/wrappers";
 

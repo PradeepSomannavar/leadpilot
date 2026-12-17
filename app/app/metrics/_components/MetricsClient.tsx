@@ -6,16 +6,16 @@ import { useState } from "react";
 import { useAttendantMetrics, type AttendantMetric } from "@/hooks/metrics/useAttendantMetrics";
 import { EmptyState } from "@/components/empty/EmptyState";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatDuration } from "@/lib/metrics/canais";
+import { formatDuration } from "@/lib/metrics/channels";
 import { WarningOctagon } from "@/lib/ui/icons";
 import { FrictionPanel } from "./AtritoPanel";
-import { ChannelsPanel } from "./CanaisPanel";
-import { MonthlyGoalPanel, type GoalState } from "./MetaDoMesPanel";
-import { LossesPanel } from "./PerdasPanel";
-import { ForecastPanel } from "./PrevisaoPanel";
-import { TimeSeriesPanel } from "./SeriePanel";
-import { useMonthlyGoals } from "@/hooks/metrics/useMetasDoMes";
-import { monthWindow, localMonth } from "@/lib/metas/periodo";
+import { ChannelsPanel } from "./ChannelsPanel";
+import { MonthlyGoalPanel, type GoalState } from "./MonthlyGoalPanel";
+import { LossesPanel } from "./LossesPanel";
+import { ForecastPanel } from "./ForecastPanel";
+import { TimeSeriesPanel } from "./SeriesPanel";
+import { useMonthlyGoals } from "@/hooks/metrics/useMonthlyGoals";
+import { monthWindow, localMonth } from "@/lib/goals/period";
 import { useTeamMembers } from "@/hooks/team/useTeamMembers";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -33,7 +33,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { memberLabel } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/attendant-label";
 
 const ALL = "__all__";
 
@@ -58,7 +58,7 @@ export function MetricsClient({ canCompare, currentUserId }: Props) {
   const team = useTeamMembers({ enabled: canCompare });
 
   // A meta é MENSAL e a janela é o mês corrente de quem está olhando a tela
-  // (o mês é o dele, não um instante UTC — ver `lib/metas/periodo.ts`).
+  // (o mês é o dele, não um instante UTC — ver `lib/goals/period.ts`).
   const [janelaDaMeta] = useState(() => monthWindow(localMonth()));
   const metasDoMes = useMonthlyGoals(janelaDaMeta);
   const estadoDaMeta: GoalState = metasDoMes.isLoading

@@ -15,7 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useFollowupFlows } from "@/hooks/followup/useFollowupFlows";
 import type { FollowupFlowSurface } from "@/lib/followup/api-schemas";
 import { endConfigSchema } from "@/lib/followup/graph-schema";
-import { END_RESULTS, options, type EndResult } from "@/lib/followup/vocabulario";
+import { END_RESULTS, options, type EndResult } from "@/lib/followup/vocabulary";
 import { useT } from "@/hooks/i18n/useT";
 
 import type { ConfigOf } from "./shared";

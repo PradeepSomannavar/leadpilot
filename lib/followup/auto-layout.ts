@@ -5,8 +5,8 @@ import {
   type FlowNode,
   type NodeType,
 } from "./graph-schema";
-import { branchLabel } from "./rotulo-do-ramo";
-import type { ValueNames } from "./vocabulario";
+import { branchLabel } from "./branch-label";
+import type { ValueNames } from "./vocabulary";
 
 
 

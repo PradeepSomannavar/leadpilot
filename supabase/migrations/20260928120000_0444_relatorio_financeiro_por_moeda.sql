@@ -13,7 +13,7 @@
 -- O relatório sai por `/api/v1/reports/financeiro`, e a função tem `grant` para
 -- `authenticated` — qualquer sessão a chama por RPC. Mudar a forma ou o
 -- significado de `faturado_cents` numa minor quebraria quem já lê o campo
--- (docs/doctrine/versionamento.md). Então esta migration é ADITIVA:
+-- (docs/doctrine/versioning.md). Então esta migration é ADITIVA:
 --
 --   - assinatura, `returns jsonb`, `stable`, INVOKER, `search_path` e grants
 --     ficam iguais aos da 0356;
@@ -37,7 +37,7 @@
 -- `sum / nullif(count, 0)` em numeric, sem arredondar — o topo já sai
 -- fracionário hoje, e arredondar só no bloco mudaria a forma do número. Com uma
 -- moeda só, `por_moeda[X]` é idêntico ao topo, e o invariante
--- `tests/invariants/relatorio-financeiro-por-moeda.test.ts` prende isso.
+-- `tests/invariants/report-finance-by-currency.test.ts` prende isso.
 --
 -- A comissão e o item da comanda não têm moeda própria: herdam a da comanda
 -- pelo join com `comandas`, que é de onde o valor deles saiu.

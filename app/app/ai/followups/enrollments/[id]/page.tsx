@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 
-import { FollowupDossier } from "./_components/DossieDoFollowup";
+import { FollowupDossier } from "./_components/FollowupDossier";
 
 export const dynamic = "force-dynamic";
 

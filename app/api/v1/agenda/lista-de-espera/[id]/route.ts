@@ -5,14 +5,14 @@ import { type NextRequest } from "next/server";
 import { z } from "zod";
 
 import { updateAppointmentHandler } from "@/app/api/v1/agenda/agendamentos/_handler";
-import { acceptWaitlistOffer, declineWaitlistOffer } from "@/lib/agenda/encaixe";
-import { supabasePort } from "@/lib/agenda/encaixe-supabase";
+import { acceptWaitlistOffer, declineWaitlistOffer } from "@/lib/calendar/waitlist-offer";
+import { supabasePort } from "@/lib/calendar/waitlist-offer-supabase";
 import { ApiError } from "@/lib/api/types";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 

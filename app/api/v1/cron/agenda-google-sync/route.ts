@@ -1,12 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { refreshCatalog, syncCalendar } from "@/lib/agenda/google/calendar-executor";
-import { onlyFromActiveMembers } from "@/lib/agenda/google/membros";
-import { roundWindow, CONNECTION_BATCH_SIZE } from "@/lib/agenda/google/rodizio-de-conexoes";
+import { refreshCatalog, syncCalendar } from "@/lib/calendar/google/calendar-executor";
+import { onlyFromActiveMembers } from "@/lib/calendar/google/members";
+import { roundWindow, CONNECTION_BATCH_SIZE } from "@/lib/calendar/google/connections-round-robin";
 import { withRequestId, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authorizeCron } from "@/lib/auth/cron-auth";
-import { idleResource } from "@/lib/cron/piso-ocioso";
+import { idleResource } from "@/lib/cron/floor-idle";
 export const dynamic = "force-dynamic";
 /** The same deadline the RPC gives the calendar that failed (`sync_next_attempt_at` + 15 min). */
 const CATALOG_BACKOFF_MS = 15 * 60_000;

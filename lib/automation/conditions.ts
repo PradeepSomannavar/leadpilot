@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { ContactFacts } from "@/lib/automation/fatos-do-contato";
+import type { ContactFacts } from "@/lib/automation/contact-facts";
 import type { UpdateLeadInput } from "@/lib/schemas/leads";
 
 

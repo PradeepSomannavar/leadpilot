@@ -55,7 +55,7 @@
 --      colunas como falso. A chave ausente cai no default `own_and_unassigned`
 --      (G1-06a), pelo `coalesce` idêntico ao da 0036.
 --
--- O invariante `tests/invariants/escopo-de-leitura-do-negocio.test.ts` roda as
+-- O invariante `tests/invariants/scope-of-deal-read.test.ts` roda as
 -- DUAS formulações (a antiga, `fn_can_view_lead` linha a linha, e a nova, por
 -- conjunto) sobre a MESMA fixture e compara o conjunto linha a linha em seis
 -- combinações de papel e `visibility_mode` — plataforma, admin da organização,

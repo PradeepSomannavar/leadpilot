@@ -23,43 +23,43 @@ import { Info } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
 import Link from "next/link";
 
-import { TOOLS_PER_AGENT_CAP } from "@/lib/mcp/tools/selecao-por-pacote";
-import { SUBSCRIPTION_PROVIDER, CONVERSATION_PROVIDERS } from "@/lib/ai/pontos/provedores";
+import { TOOLS_PER_AGENT_CAP } from "@/lib/mcp/tools/selection-by-package";
+import { SUBSCRIPTION_PROVIDER, CONVERSATION_PROVIDERS } from "@/lib/ai/points/providers";
 
 import { ModelPicker, useModelMeta } from "./ModelPicker";
 import { INSTALLATION_KEY, CredentialPicker, STATUS_LABEL, findCredential } from "./CredentialPicker";
-import { channelStateLabel } from "@/lib/channels/estado";
-import { decideTestModeNotice } from "@/lib/ai/elegibilidade/aviso-do-modo-de-teste";
-import { TestModeNotice } from "./AvisoDoModoDeTeste";
-import { publicationBlock } from "@/lib/ai/agents/bloqueio-de-publicacao";
-import { sameDraft } from "@/lib/ai/agents/mesmo-rascunho";
+import { channelStateLabel } from "@/lib/channels/state";
+import { decideTestModeNotice } from "@/lib/ai/eligibility/test-mode-notice";
+import { TestModeNotice } from "./TestModeNotice";
+import { publicationBlock } from "@/lib/ai/agents/publication-block";
+import { sameDraft } from "@/lib/ai/agents/same-draft";
 import {
   AGENT_NAME_IN_USE_CODE,
   AGENT_NAME_IN_USE,
   DRAFT_SAVED_NAME_UNCHANGED,
-} from "@/lib/ai/agents/nome-repetido";
+} from "@/lib/ai/agents/name-repeated";
 import { ToolPicker, useToolCatalog } from "./ToolPicker";
 import { ArrivalScroll, type ScrollArrival } from "@/lib/ui/rolagem-de-chegada";
 import { TriggerEditor, type TriggerValue } from "./TriggerEditor";
 import { HandoffKeywordsInput } from "./HandoffKeywordsInput";
-import { SentimentThreshold } from "./LimiarDeSentimento";
-import { AgentVoice } from "./VozDoAgente";
+import { SentimentThreshold } from "./SentimentThreshold";
+import { AgentVoice } from "./AgentVoice";
 import { FollowupFlowPicker } from "./FollowupFlowPicker";
 import {
   FollowupWindowEditor,
   type FollowupWindowValue,
 } from "./FollowupWindowEditor";
-import { OperatorPanel } from "./PainelDoOperador";
-import { SecurityPanel } from "./PainelDeSeguranca";
-import { AgentKnowledgeBases, type CollectionMaterial } from "./BasesDoAgente";
-import { AgentSkills } from "./SkillsDoAgente";
-import type { AvailableSkill } from "@/lib/ai/skills/skills-do-agente";
-import { AgentPipelines, type CoverageByPipeline } from "./FunisDoAgente";
+import { OperatorPanel } from "./OperatorDashboard";
+import { SecurityPanel } from "./SecurityDashboard";
+import { AgentKnowledgeBases, type CollectionMaterial } from "./BasesAgent";
+import { AgentSkills } from "./SkillsAgent";
+import type { AvailableSkill } from "@/lib/ai/skills/skills-agent";
+import { AgentPipelines, type CoverageByPipeline } from "./PipelinesAgent";
 import { PublishConfirmDialog } from "./PublishConfirmDialog";
-import { MobileCommands } from "./ComandosDoCelular";
-import { NoticeText } from "./FraseDoAviso";
-import { ExternalServerInCustomerService } from "./ServidorExternoNoAtendimento";
-import { AgentMcpServers } from "./ServidoresMcpDoAgente";
+import { MobileCommands } from "./MobileCommands";
+import { NoticeText } from "./NoticePhrase";
+import { ExternalServerInCustomerService } from "./ExternalServerInCustomerService";
+import { AgentMcpServers } from "./AgentMcpServers";
 import {
   saveAgentDraftAction,
   publishAgentAction,
@@ -81,8 +81,8 @@ import { callbacksEnabled } from "@/lib/followup/callback-policy";
 import {
   ExistingAppointmentChoice,
   readSendChoice,
-} from "@/components/agenda/EscolhaQuandoHaCompromisso";
-import type { SendChoice } from "@/lib/agenda/escolha-no-envio";
+} from "@/components/calendar/AppointmentConflictChoice";
+import type { SendChoice } from "@/lib/calendar/choice-in-send";
 
 /**
  * The channel offered in the selector is exactly what `listSelectableChannels`
@@ -135,7 +135,7 @@ interface EditProps extends BaseProps {
   published: AgentVersionRow | null;
   /**
    * The version used to hydrate the form: current draft > published >
-   * most recent existing version. Decided in `lib/ai/agents/versoes-da-tela.ts`.
+   * most recent existing version. Decided in `lib/ai/agents/screen-versions.ts`.
    */
   base?: AgentVersionRow | null;
   /** Draft older than the published version — shown as a warning, never opened. */
@@ -1648,7 +1648,7 @@ export function AgentForm(props: Props) {
             />
             {/*
               #3813 — the missing SELECTOR: dispatch already read
-              `followup.quando_ha_compromisso` (`lib/agenda/
+              `followup.quando_ha_compromisso` (`lib/calendar/
               escolha-no-envio.ts`), but there was nowhere to select it here, so
               every follow-up deferred forever. The same control as the automation
               step, alongside `send_window` — this is the

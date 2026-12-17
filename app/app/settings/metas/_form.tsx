@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { setMonthlyGoal } from "@/app/actions/settings/definirMetaMensal";
+import { setMonthlyGoal } from "@/app/actions/settings/setMonthlyGoal";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";

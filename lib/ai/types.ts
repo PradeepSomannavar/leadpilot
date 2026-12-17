@@ -1,4 +1,4 @@
-import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
+import type { ServiceBoundary } from "@/lib/customer-service/fronteira";
 /** Shared shapes for the EPIC-06 AI/RAG pipeline. */
 
 export interface RagHit {
@@ -69,7 +69,7 @@ export type SkipReason =
    * = 'allowlist'`) e o contato NÃO foi autorizado por uma origem elegível
    * (webhook do Respondi, match de campanha, ação de automação, retomada manual)
    * — ou a autorização expirou. Este worker legado passa pela MESMA regra pura
-   * (`lib/ai/elegibilidade/gate.ts`) que o drain e o turno do agent-engine: não
+   * (`lib/ai/eligibility/gate.ts`) que o drain e o turno do agent-engine: não
    * pode existir um caminho alternativo que responda uma conversa não
    * autorizada. Também cai aqui quando a leitura da elegibilidade falha —
    * fail-closed, porque schema pela metade é exatamente quando não se quer a IA

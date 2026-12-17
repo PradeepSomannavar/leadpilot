@@ -2,7 +2,7 @@
 import type pg from 'pg';
 import { CLASSIFIER_CONTEXT_MESSAGES, MAX_CLASSIFIER_CONTEXT_MESSAGES } from '@/lib/ai/classifier-context';
 
-import { readTriggerAudience, type AgentAudience } from './publico-do-gatilho';
+import { readTriggerAudience, type AgentAudience } from './trigger-publico';
 
 export interface RouterMember {
   agentId: string;

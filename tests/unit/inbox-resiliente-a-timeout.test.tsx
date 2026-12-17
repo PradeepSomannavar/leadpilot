@@ -8,8 +8,8 @@ import {
   isRetryableStatus,
   isWriteRetryableStatus,
   failureKind,
-} from "@/lib/api/retentativa";
-import { listFailureText } from "@/lib/inbox/falha-da-lista";
+} from "@/lib/api/retry";
+import { listFailureText } from "@/lib/inbox/list-failure";
 import type { ConversationsFilters } from "@/hooks/inbox/useConversationsRealtime";
 
 
@@ -222,13 +222,13 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/hooks/channels/useChannelSessions", () => ({
   useChannelSessions: () => ({ data: [] }),
 }));
-vi.mock("@/hooks/ai/useAutomaticoAtivo", () => ({ useAutomationEnabled: () => ({ data: false }) }));
+vi.mock("@/hooks/ai/useAutomaticActive", () => ({ useAutomationEnabled: () => ({ data: false }) }));
 vi.mock("@/components/inbox/ConversationListItem", () => ({
   ConversationListItem: ({ conversation }: { conversation: { id: string } }) => (
     <div data-testid="linha">{conversation.id}</div>
   ),
 }));
-vi.mock("@/hooks/inbox/useMarcarComoExemplo", () => ({
+vi.mock("@/hooks/inbox/useMarkAsExample", () => ({
   useMarkAsExample: () => ({ alternar: () => undefined, salvando: false }),
 }));
 

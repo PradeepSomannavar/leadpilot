@@ -7,11 +7,11 @@ import { toast } from "sonner";
 import { checkSmtp, updateSmtp } from "@/app/actions/settings/smtp";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { EditableField, type InstallationRow } from "@/components/admin/CampoDaInstalacao";
+import { EditableField, type InstallationRow } from "@/components/admin/InstallationField";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
-import { WRITE_REJECTION_MESSAGE, isWriteRejection } from "@/lib/auth/recusa-de-escrita-de-admin";
+import { WRITE_REJECTION_MESSAGE, isWriteRejection } from "@/lib/auth/admin-write-rejection";
 import type { SmtpSecurity } from "@/lib/email/config";
 import type { Idioma } from "@/lib/i18n/idiomas";
 

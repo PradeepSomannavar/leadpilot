@@ -3,9 +3,9 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { env } from "@/lib/env";
-import { targetOf, classifyReachabilityFailure, type ReachabilityFailure } from "@/lib/net/alcance";
+import { targetOf, classifyReachabilityFailure, type ReachabilityFailure } from "@/lib/net/scope";
 import { validateRedisRestConfig } from "@/lib/redis-config";
-import { serverSupabaseUrl } from "@/lib/supabase/url-do-servidor";
+import { serverSupabaseUrl } from "@/lib/supabase/server-url";
 import { withRequestId } from "@/lib/api/wrappers";
 
 export const dynamic = "force-dynamic";
@@ -109,7 +109,7 @@ async function checkSupabase(): Promise<Check> {
       return {
         status: "down",
         latency_ms: Date.now() - t0,
-        error: "projeto_indisponivel (PGRST002/522/schema cache): reinicie o projeto no Supabase (Restart project) — ver docs/runbooks/supabase-compute-insuficiente-free.md",
+        error: "projeto_indisponivel (PGRST002/522/schema cache): reinicie o projeto no Supabase (Restart project) — ver docs/runbooks/supabase-compute-insufficient-free.md",
         reason: "projeto_indisponivel",
         target: targetOf(url),
       };

@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { ifAgenciesDisabled } from "@/lib/agencias/modulo";
+import { ifAgenciesDisabled } from "@/lib/agencies/module";
 import { z } from "zod";
 import { type NextRequest } from "next/server";
-import { agencySettingsSchema } from "@/lib/agencias/schema";
+import { agencySettingsSchema } from "@/lib/agencies/schema";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import {
   requirePlatformAdminWrite,

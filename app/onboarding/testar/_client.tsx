@@ -7,7 +7,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { markTestDone, skipTest } from "@/app/actions/onboarding/marcarTeste";
+import { markTestDone, skipTest } from "@/app/actions/onboarding/markTest";
 
 interface Props {
   nome: string | null;

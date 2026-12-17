@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { useActiveOrg } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 import { roleAtLeast } from "@/lib/auth/types";
-import { DEFAULT_COUNTRY, countryProfile } from "@/lib/legal/perfil-do-pais";
+import { DEFAULT_COUNTRY, countryProfile } from "@/lib/legal/country-profile";
 import {
   Dialog,
   DialogContent,
@@ -22,19 +22,19 @@ import { contactCreateSchemaForCountry, type ContactCreate } from "@/lib/schemas
 import type { Contact } from "@/lib/types/contacts";
 import { useCreateContact } from "@/hooks/contacts/useCreateContact";
 import { useContactTagVocabulary } from "@/hooks/contacts/useContactTagVocabulary";
-import { useSetTagColor } from "@/hooks/tags/useDefinirCorDaEtiqueta";
-import { OpenConversationAfterSave } from "@/components/channels/AbrirConversaAposSalvar";
-import type { ConversationTarget } from "@/components/channels/SeletorDeCanalParaConversa";
+import { useSetTagColor } from "@/hooks/tags/useSetTagColor";
+import { OpenConversationAfterSave } from "@/components/channels/OpenConversationAfterSave";
+import type { ConversationTarget } from "@/components/channels/ChannelPickerForConversation";
 import { useDefaultPipeline } from "@/hooks/pipelines/useDefaultPipeline";
-import { pipelineFields, fieldsByScope } from "@/lib/leads/campos-do-funil";
+import { pipelineFields, fieldsByScope } from "@/lib/leads/pipeline-fields";
 import { CustomFieldsEditor } from "@/components/contacts/CustomFieldsEditor";
-import { ContactTags } from "@/components/contacts/EtiquetasDoContato";
-import { AddressFields } from "@/components/contacts/CamposDeEndereco";
+import { ContactTags } from "@/components/contacts/ContactTags";
+import { AddressFields } from "@/components/contacts/AddressFields";
 import {
   ADDRESS_FIELDS,
   EMPTY_ADDRESS,
   type ContactAddress,
-} from "@/lib/contacts/endereco-por-cep";
+} from "@/lib/contacts/address-by-cep";
 
 
 interface FormShape {

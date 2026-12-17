@@ -3,11 +3,11 @@
 ## Before you start
 
 0. Open the repository in your code assistant (Claude Code, Codex, Cursor, OpenCode or
-   Antigravity): the `deskcomm-contribuir` guide (`.agents/skills/deskcomm-contribuir/SKILL.md`) measures,
+   Antigravity): the `deskcomm-contribute` guide (`.agents/skills/deskcomm-contribute/SKILL.md`) measures,
    before the PR, what triage measures after — stale branch, migration triple, fork mark in the
-   diff, release fragment — and arms the git hooks with `bash .agents/skills/deskcomm-contribuir/scripts/armar-hooks.sh`.
-   To have the guides in any folder: `bash scripts/instalar-guias.sh`. Going to **edit** a guide?
-   Run `bash scripts/instalar-guias.sh --fonte .` in your clone — in Claude Code the global skill
+   diff, release fragment — and arms the git hooks with `bash .agents/skills/deskcomm-contribute/scripts/install-hooks.sh`.
+   To have the guides in any folder: `bash scripts/install-guides.sh`. Going to **edit** a guide?
+   Run `bash scripts/install-guides.sh --fonte .` in your clone — in Claude Code the global skill
    beats the project one, and without it you would be testing the `main` version, not yours.
 1. Read [`CLAUDE.md`](CLAUDE.md) — non-negotiable conventions.
 2. Read [`ARCHITECTURE.md`](ARCHITECTURE.md) — the 1-page view.
@@ -87,7 +87,7 @@ When finishing an epic:
 5. **Touched an authority document?** Fix the state claims **of that** document —
    the ones saying what is active, what is missing, what points where. Do not go hunting in the
    others: the debt decays by itself if nobody feeds it. Measured findings, with the command for each,
-   in [`docs/audits/2026-08-14-afirmacoes-de-estado.md`](docs/audits/2026-08-14-afirmacoes-de-estado.md).
+   in [`docs/audits/2026-08-14-state-claims.md`](docs/audits/2026-08-14-state-claims.md).
 
 6. CI must pass before merge. Required: `verify`, `invariants` (RLS isolation),
 `build-and-size`, `e2e` and `imagens-ok`.
@@ -135,7 +135,7 @@ below exist so that this does not repeat.
    `git grep -nF '<route or action name>' -- app components hooks lib workers docker/scheduler`:
    for a route, search the path (`/api/v1/...`); for a server action, which has no path, search
    the exported name. Discard the hits in the file itself — the caller is what remains.
-   (Rule written in item 65 of [`triagem/TRIAGEM.md`](triagem/TRIAGEM.md).)
+   (Rule written in item 65 of [`triage/TRIAGE.md`](triage/TRIAGE.md).)
 
 ### If you are contributing from outside (fork) — read this
 

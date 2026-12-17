@@ -44,7 +44,7 @@ import {
 import { ROLES, type Role } from "@/lib/schemas/team";
 import { roleLabel } from "@/lib/auth/types";
 import { DotsThree } from "@/lib/ui/icons";
-import { memberLabel } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/attendant-label";
 
 interface Props {
   currentUserId: string;

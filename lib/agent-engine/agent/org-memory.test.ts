@@ -132,7 +132,7 @@ describe('renderOrgMemory', () => {
       [
         '=== organization memory (rules and learnings — they apply to EVERY conversation) ===',
         '--- aprendizados ---',
-        '- Programação: Sexta: Fulano.',
+        '- Schedule: Sexta: Fulano.',
       ].join('\n'),
     );
   });
@@ -144,6 +144,6 @@ describe('composeSystemPrompt', () => {
     const full = composeSystemPrompt({ playbookPrompt: 'P', orgMemoryBlock: 'M', skillIndex: 'S' });
     expect(full.indexOf('P')).toBeLessThan(full.indexOf('M'));
     expect(full.indexOf('M')).toBeLessThan(full.indexOf('S'));
-    expect(full).toContain('=== skills (índice — o corpo carrega no turno quando a situação dispara) ===');
+    expect(full).toContain('=== skills (index — the body loads in the turn when the situation triggers it) ===');
   });
 });

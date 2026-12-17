@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import * as fs from "node:fs";
 
 import { CREDS, EVIDENCE, login, shotPage } from "./qa-helpers";
-import { loadEnvLocal } from "../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../scripts/lib/test-env";
 
 const env = loadEnvLocal();
 const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {

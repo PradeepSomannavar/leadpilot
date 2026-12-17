@@ -1,6 +1,6 @@
 -- 0477 — a cascata de anonimização (LGPD) não alcançava crm_proposals.
 --
--- Achado por tests/invariants/lgpd-redact-unificado-alcanca-pelo-catalogo.test.ts
+-- Achado por tests/invariants/lgpd-redact-unificado-reaches-through-catalog.test.ts
 -- (issue #1504): o catálogo (`pg_constraint`) mede TODA tabela com FK para
 -- `contacts`, e `crm_proposals.contact_id` (nascida na 0466, D9) nunca
 -- ganhou decisão escrita. Sem este passo, anonimizar o contato devolvia
@@ -17,7 +17,7 @@
 --   briefing_json      — insumo estruturado do briefing (0472): descreve
 --                        o que o CLIENTE disse sobre o próprio negócio.
 --   resumo_comercial   — texto gerado na emissão a partir do briefing e do
---                        nome do destinatário (lib/propostas/resumo-comercial.ts).
+--                        nome do destinatário (lib/proposals/commercial-summary.ts).
 -- `template_slug_sugerido` NÃO entra: é o slug de um MODELO da plataforma ou
 -- da empresa, nunca dado do contato.
 --

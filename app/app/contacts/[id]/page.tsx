@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
-import { entityDashboards } from "@/lib/modulos/dados/paineis";
+import { isModuleEnabled } from "@/lib/installation/modules";
+import { entityDashboards } from "@/lib/modules/data/dashboards";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { ContactDetailClient } from "./_client";

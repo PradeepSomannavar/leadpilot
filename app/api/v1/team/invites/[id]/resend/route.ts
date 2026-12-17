@@ -9,7 +9,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { isServiceRoleConfigured } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { translate } from "@/lib/i18n/dicionario";
-import { resendInvitation, invitationStatus, type TeamInvitation } from "@/lib/team/convites";
+import { resendInvitation, invitationStatus, type TeamInvitation } from "@/lib/team/invitations";
 
 export const dynamic = "force-dynamic";
 

@@ -4,15 +4,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
 
 import { showApiError } from "@/components/feedback/ApiErrorToast";
-import { WonDealRankings } from "@/components/relatorios/rankings-de-negocios-ganhos";
+import { WonDealRankings } from "@/components/reports/deals-wins-rankings";
 import { useT } from "@/hooks/i18n/useT";
 import { localDateToday } from "@/lib/ai/pacing-knobs";
 import { apiClient } from "@/lib/api/client";
-import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/contact-label";
 import { formatCents } from "@/lib/money";
 
-import { LedgerEntryList, type Account, type LedgerEntry } from "./_lancamentos";
-import { memberLabel } from "@/lib/users/rotulo-do-atendente";
+import { LedgerEntryList, type Account, type LedgerEntry } from "./_entries";
+import { memberLabel } from "@/lib/users/attendant-label";
 
 type PaymentMethodSummary = { nome: string; quantidade: number; total_cents: number };
 type AttendantSummary = { attendant_user_id: string | null; itens: number; comissao_cents: number };

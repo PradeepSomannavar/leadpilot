@@ -2,7 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
-import type { DuplicateReason } from "@/lib/contacts/duplicados";
+import type { DuplicateReason } from "@/lib/contacts/duplicates";
 
 export interface DuplicateContact {
   id: string;

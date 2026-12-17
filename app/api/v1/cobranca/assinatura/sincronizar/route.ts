@@ -7,10 +7,10 @@ import { randomUUID } from "node:crypto";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { synchronize } from "@/lib/cobranca/sincronizar";
+import { synchronize } from "@/lib/billing/sync";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
-import { isOperating } from "@/lib/organizacao/operante";
+import { isModuleEnabled } from "@/lib/installation/modules";
+import { isOperating } from "@/lib/organization/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";

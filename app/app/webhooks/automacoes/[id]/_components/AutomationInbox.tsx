@@ -1,0 +1,341 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
+
+import { apiClient } from "@/lib/api/client";
+import { GATILHO_DE_DATA_DO_FUNIL } from "@/lib/automation/trigger-of-pipeline-date";
+import { GATILHO_ETAPA_PARADA, GATILHO_SILENCIO } from "@/lib/automation/time-triggers";
+import { VALUELESS_OPERATORS, changedFieldLabel } from "@/lib/automation/conditions";
+import { GOOGLE_ADS_LABEL_FIELDS, GOOGLE_ADS_LABEL_FIELD_NAMES } from "@/lib/automation/tags-google-ads";
+import type { BoxData, ScreenExtras, BoxKind } from "@/lib/automation/rule-design";
+import { pipelineFields } from "@/lib/leads/pipeline-fields";
+import { cn } from "@/lib/utils";
+import { useT } from "@/hooks/i18n/useT";
+import { useAgentsList } from "@/hooks/ai/useAgents";
+import type { FollowupFlowPointerRow } from "@/hooks/followup/useFollowupFlows";
+import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
+import { usePipelineStages, usePipelines, useWebhookSources } from "@/hooks/webhooks/useWebhookSources";
+import { useSectors } from "@/hooks/team/useSectors";
+import type { TaskPlan } from "@/lib/tasks/plan";
+import { CURATED_FIELDS, OP_LABELS, type CuratedField, type Op } from "@/app/app/webhooks/_components/RuleEditor";
+import { displayedConditionValue } from "@/app/app/webhooks/_components/ContactCondition";
+import { CONTACT_CONDITIONS } from "@/lib/automation/conditions";
+import { ACTION_LABELS, TRIGGER_LABELS, type ActionType, type TriggerEvent } from "@/app/app/webhooks/_components/labels";
+
+import { CONDITIONS_VISUAL, TRIGGER_VISUAL, actionVisual } from "./visual";
+import { memberLabel } from "@/lib/users/attendant-label";
+
+/**
+ * O que o canvas põe em cada caixa: os dados da regra mais o que é só de tela —
+ * `etapa` ("Quando", "Se", "Então · Ação 2") e `eventoDaRegra`, que a caixa de …
+ */
+export type DisplayData = BoxData & ScreenExtras;
+export type AutomationNode = Node<DisplayData, BoxKind>;
+
+const cfg = (c: Record<string, unknown>, k: string) => (typeof c[k] === "string" ? (c[k] as string) : "");
+
+/* ───────────── descrições que dependem de nomes cadastrados ───────────── */
+
+function DescricaoDoMover({ config }: { config: Record<string, unknown> }) {
+  const t = useT();
+  const { data: funis } = usePipelines();
+  const { data: quadro } = usePipelineStages(cfg(config, "pipeline_id") || null);
+  const funil = funis?.data?.find((p) => p.id === config.pipeline_id);
+  const etapa = quadro?.data?.stages.find((s) => s.id === config.stage_id);
+  if (!funil || !etapa) return <>{t("Choose the pipeline and stage")}</>;
+  return <>{`${funil.name} › ${etapa.name}`}</>;
+}
+
+// Exportada para o teste do modo novo (#3804): a frase da caixa é o que o
+// operador lê no editor, e é barato provar que ela não volta a "Escolha o atendente".
+export function AttendantDescription({ config }: { config: Record<string, unknown> }) {
+  const t = useT();
+  const { data: membros } = useAssignableMembers(true);
+  const nomeDe = (userId: unknown) => {
+    const membro = membros?.find((m) => m.user_id === userId);
+    return membro ? memberLabel(membro, t) : null;
+  };
+  // #2041 — no rodízio, a caixa mostra a fila na ordem em vez de uma pessoa só.
+  if (config.modo === "rodizio") {
+    const fila = Array.isArray(config.fila) ? (config.fila as Array<{ user_id?: unknown }>) : [];
+    const nomes = fila.map((p) => nomeDe(p.user_id)).filter((n): n is string => n !== null);
+    return <>{nomes.length ? `${t("Rotation")}: ${nomes.join(", ")}` : t("Choose who joins the rotation")}</>;
+  }
+  // #3804 — no destino dinâmico a pessoa só é conhecida no disparo: a caixa diz
+  // QUEM decide e com quem a regra conta se ninguém do negócio puder receber.
+  if (config.modo === "destino") {
+    const destinos = Array.isArray(config.destinos) ? (config.destinos as unknown[]) : [];
+    const nomes = destinos
+      .map((d) => (d === "responsavel_do_negocio" ? t("Deal owner") : d === "dono_da_carteira" ? t("Contact's portfolio owner") : null))
+      .filter((n): n is string => n !== null);
+    const fallback = config.fallback as { modo?: unknown; user_id?: unknown; fila?: unknown } | undefined;
+    const quemDoFallback =
+      fallback?.modo === "rodizio"
+        ? t("Rotation")
+        : (nomeDe(fallback?.user_id) ?? t("Choose the agent"));
+    return (
+      <>
+        {`${nomes.length ? nomes.join(" · ") : t("Choose at least one destination")} — ${t("fallback")}: ${quemDoFallback}`}
+      </>
+    );
+  }
+  return <>{nomeDe(config.user_id) ?? t("Choose the agent")}</>;
+}
+
+function DescricaoDaMensagemPelaIa({ config }: { config: Record<string, unknown> }) {
+  const t = useT();
+  const { data: agentes } = useAgentsList();
+  const agente = agentes?.find((a) => a.id === config.agent_id);
+  const instrucao = cfg(config, "instruction").trim();
+  return <>{`${agente ? agente.name : t("Choose the agent")}${instrucao ? ` · ${instrucao}` : ""}`}</>;
+}
+
+/** Mesma chave e mesma busca do seletor de fluxo do editor: o cache é um só. */
+function DescricaoDoFluxo({ config }: { config: Record<string, unknown> }) {
+  const t = useT();
+  const { data } = useQuery({
+    queryKey: ["followup", "flows", "list"],
+    queryFn: async () => {
+      const res = await apiClient.get<{ data: FollowupFlowPointerRow[] }>("/api/v1/ai/followup-flows");
+      return res.data;
+    },
+  });
+  const fluxo = (data ?? []).find((f) => f.id === config.flow_pointer_id);
+  return <>{fluxo ? fluxo.name : t("Choose the follow-up flow")}</>;
+}
+
+/** Mesma chave e mesma busca do seletor de plano do editor. */
+function DescricaoDoPlano({ config }: { config: Record<string, unknown> }) {
+  const t = useT();
+  const { data } = useQuery({
+    queryKey: ["settings", "task-plans"],
+    queryFn: async () =>
+      (await apiClient.get<{ data: { planos: TaskPlan[] } }>("/api/v1/settings/task-plans")).data,
+  });
+  const plano = data?.planos.find((p) => p.id === config.plano_id);
+  return <>{plano ? plano.nome : t("Choose the task plan")}</>;
+}
+
+/** #3727 — a data do comparecimento no campo escolhido: o RÓTULO, não a chave. */
+function DescricaoDaDataDoAtendimento({ config }: { config: Record<string, unknown> }) {
+  const t = useT();
+  const { data: funis } = usePipelines();
+  const funil = funis?.data?.find((p) => p.id === config.pipeline_id);
+  const campo = funil
+    ? pipelineFields(funil.settings ?? null).find((c) => c.key === cfg(config, "campo"))
+    : undefined;
+  if (!funil) return <>{t("Choose the pipeline and the date field")}</>;
+  if (!campo) return <>{t("Choose the date field")}</>;
+  return <>{`${funil.name} › ${campo.label}`}</>;
+}
+
+/**
+ * #3881 — o cartão mostra o NOME do setor. Sem caso, a caixa caía no `tipo`
+ * cru (« define_sector ») em todo idioma;
+ */
+function DescricaoDoSetor({ config }: { config: Record<string, unknown> }) {
+  const t = useT();
+  const { data } = useSectors();
+  const setor = data?.data.find((s) => s.id === config.sector_id);
+  return <>{setor ? setor.name : t("Choose the department")}</>;
+}
+
+/** A configuração automática também fica legível na caixa da ação salva. */
+export function TagDescription({ tipo, config }: { tipo: string; config: Record<string, unknown> }) {
+  const t = useT();
+  const tags = Array.isArray(config.tags) ? (config.tags as unknown[]).map(String) : [];
+  const campos = tipo === "add_tag" && Array.isArray(config.google_ads_fields)
+    ? GOOGLE_ADS_LABEL_FIELDS.filter((campo) => (config.google_ads_fields as unknown[]).includes(campo))
+    : [];
+  const partes = [...tags];
+  if (campos.length) partes.push(`Google Ads: ${campos.map((campo) => t(GOOGLE_ADS_LABEL_FIELD_NAMES[campo])).join(", ")}`);
+  return <>{partes.length ? partes.join(", ") : t("Write at least one tag")}</>;
+}
+
+function DescricaoDaAcao({ tipo, config }: { tipo: string; config: Record<string, unknown> }) {
+  const t = useT();
+  switch (tipo as ActionType) {
+    case "create_or_move_lead":
+      return <DescricaoDoMover config={config} />;
+    case "assign_owner":
+      return <AttendantDescription config={config} />;
+    case "send_ai_message":
+      return <DescricaoDaMensagemPelaIa config={config} />;
+    case "start_message_flow":
+      return <DescricaoDoFluxo config={config} />;
+    case "apply_task_plan":
+      return <DescricaoDoPlano config={config} />;
+    case "send_whatsapp_message": {
+      const texto = cfg(config, "template").trim();
+      return <>{texto ? `“${texto}”` : t("Write the message")}</>;
+    }
+    // O e-mail de saída não tinha caso: o cartão caía no `tipo` cru e dizia « send_email » em todo idioma.
+    case "send_email": {
+      const assunto = cfg(config, "assunto").trim();
+      return <>{assunto ? `“${assunto}”` : t("Write the email")}</>;
+    }
+    // #2642 — mesmo defeito do e-mail: sem caso, o cartão dizia « notify_team » cru.
+    case "notify_team":
+      return <>{t("Team WhatsApp")}</>;
+    case "add_tag":
+    case "remove_tag":
+      return <TagDescription tipo={tipo} config={config} />;
+    case "call_webhook":
+      return <>{cfg(config, "url").trim() || t("Enter the address")}</>;
+    case "create_task": {
+      const titulo = cfg(config, "titulo").trim() || t("Untitled");
+      const dias = typeof config.vence_em_dias === "number" ? config.vence_em_dias : 0;
+      return <>{`${titulo} · ${dias ? `${t("due on")} ${dias} ${dias === 1 ? t("day") : t("days")}` : t("due today")}`}</>;
+    }
+    // #3727 — sem caso, a caixa cairia no `tipo` cru (« set_lead_date_field »).
+    case "set_lead_date_field":
+      return <DescricaoDaDataDoAtendimento config={config} />;
+    // #3881 — mesmo defeito: sem caso, a caixa dizia « define_sector ».
+    case "define_sector":
+      return <DescricaoDoSetor config={config} />;
+  }
+  return <>{tipo}</>;
+}
+
+function DescricaoDoGatilho({ dados }: { dados: Extract<BoxData, { kind: "gatilho" }> }) {
+  const t = useT();
+  const { data: fontes } = useWebhookSources();
+  const { data: funis } = usePipelines();
+  const evento = dados.evento as TriggerEvent | "";
+  if (!evento) return <>{t("Choose what triggers the automation")}</>;
+  const rotulo = t(TRIGGER_LABELS[evento] ?? evento);
+  let detalhe = "";
+  if (evento === "lead.created") {
+    const fonte = fontes?.data?.find((f) => f.id === dados.tela.fonte);
+    detalhe = dados.tela.fonte ? (fonte ? fonte.name : t("Source removed")) : t("Any source");
+  } else if (evento === GATILHO_DE_DATA_DO_FUNIL) {
+    const funil = funis?.data?.find((p) => p.id === dados.tela.data.pipeline_id);
+    const campo = funil ? pipelineFields(funil.settings ?? null).find((c) => c.key === dados.tela.data.campo) : undefined;
+    detalhe = campo ? `${campo.label} · N = ${dados.tela.data.dias}` : t("Choose the pipeline and the date field");
+  } else if (evento === GATILHO_SILENCIO || evento === GATILHO_ETAPA_PARADA) {
+    detalhe = `N = ${dados.tela.tempo.dias}`;
+  }
+  return <>{detalhe ? `${rotulo} · ${detalhe}` : rotulo}</>;
+}
+
+function DescricaoDasCondicoes({ dados, evento }: { dados: Extract<BoxData, { kind: "condicoes" }>; evento: string }) {
+  const t = useT();
+  const { data: funis } = usePipelines();
+  const padrao = funis?.data?.find((p) => p.is_default) ?? funis?.data?.[0] ?? null;
+  const { data: quadro } = usePipelineStages(padrao?.id ?? null);
+  // `is_empty`/`is_not_empty` não pedem valor: contá-los por `value.trim()`
+  // dizia "nenhuma condição completa" para uma caixa que TEM condição — e a …
+  const completas = dados.linhas.filter((l) => l.field.trim() && (VALUELESS_OPERATORS.has(l.op) || l.value.trim()));
+  // O grupo do topo não é desenhável: a caixa diz o que é, em vez de mentir.
+  if (dados.grupoPreservado) return <>{t("Group of conditions that this canvas does not edit")}</>;
+  if (completas.length === 0) return <>{t("No complete condition: runs on every event")}</>;
+  // As condições do contato (#3814) valem em qualquer gatilho:
+  const campos: CuratedField[] = [
+    ...(CURATED_FIELDS[evento as TriggerEvent] ?? []),
+    ...CONTACT_CONDITIONS,
+  ];
+  const primeira = completas[0]!;
+  const campo = campos.find((c) => c.value === primeira.field);
+  const op = t(campo?.lista && primeira.op === "contains" ? "has the tag" : OP_LABELS[primeira.op as Op]);
+  const valor =
+    campo?.kind === "stage"
+      ? (quadro?.data?.stages.find((s) => s.id === primeira.value)?.name ?? primeira.value)
+      : campo?.kind === "sim_nao"
+        ? displayedConditionValue(primeira.value, t)
+        : primeira.op === "campo_alterado"
+          ? t(changedFieldLabel(primeira.value))
+          : primeira.value;
+  // `esta vazio`/`esta preenchido` não pedem valor: a frase termina no operador,
+  // sem o trecho do valor — montá-lo dizia « Nome do lead está vazio “” » (#2727).
+  const alvo = `${campo ? t(campo.label) : primeira.field} ${op}`;
+  const frase = VALUELESS_OPERATORS.has(primeira.op) ? alvo : `${alvo} “${valor}”`;
+  return <>{completas.length > 1 ? `${frase} (+${completas.length - 1})` : frase}</>;
+}
+
+/* ───────────── a caixa ───────────── */
+
+/**
+ * O cartão de uma caixa do designer: o MESMO desenho do cartão do construtor de
+ * follow-up (`NodeCard`), com a etapa da fila em cima do título.
+ */
+export function AutomationBox({ id, data, selected }: NodeProps<AutomationNode>) {
+  const t = useT();
+  const problemas = data.problemas ?? [];
+  const temProblema = problemas.length > 0;
+  const visual =
+    data.kind === "gatilho" ? TRIGGER_VISUAL : data.kind === "condicoes" ? CONDITIONS_VISUAL : actionVisual(data.acao.type);
+  const Icone = visual.icon;
+  const titulo =
+    data.kind === "gatilho"
+      ? t("Trigger")
+      : data.kind === "condicoes"
+        ? t("Terms")
+        : data.acao.type === "ai_decide"
+          ? t("The AI decides")
+          : t(ACTION_LABELS[data.acao.type as ActionType] ?? data.acao.type);
+  const opcoes =
+    data.kind === "acao" && data.acao.type === "ai_decide" && Array.isArray(data.acao.config.opcoes)
+      ? (data.acao.config.opcoes as Array<{ rotulo?: unknown; acao?: { type?: unknown } | null }>)
+      : null;
+
+  return (
+    <div
+      className={cn(
+        "w-56 rounded-md border border-l-4 border-border bg-surface shadow-sm transition-shadow",
+        visual.borderClassName,
+        selected && "ring-2 ring-accent-500 ring-offset-1 ring-offset-bg",
+        temProblema && "border-error ring-2 ring-error ring-offset-1 ring-offset-bg",
+      )}
+      data-testid={`caixa-${id}`}
+      title={temProblema ? problemas.map((p) => t(p.mensagem)).join("; ") : undefined}
+    >
+      {data.kind !== "gatilho" && <Handle type="target" position={Position.Top} />}
+      <div className="flex items-start gap-2 px-3 py-2">
+        <span className={cn("mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full", visual.chipClassName)}>
+          <Icone size={14} aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          {data.etapa ? (
+            <p className="text-[10px] font-medium uppercase tracking-wide text-text-muted">{data.etapa}</p>
+          ) : null}
+          <p className="line-clamp-2 break-words text-sm font-medium text-text">{titulo}</p>
+          <p className="line-clamp-2 break-words text-xs text-text-muted">
+            {data.kind === "gatilho" ? (
+              <DescricaoDoGatilho dados={data} />
+            ) : data.kind === "condicoes" ? (
+              <DescricaoDasCondicoes dados={data} evento={data.eventoDaRegra ?? ""} />
+            ) : data.acao.type === "ai_decide" ? (
+              t("Today this step can only be edited through the API")
+            ) : (
+              <DescricaoDaAcao tipo={data.acao.type} config={data.acao.config} />
+            )}
+          </p>
+        </div>
+      </div>
+      {data.kind === "condicoes" && (
+        <p className="border-t border-border/60 px-3 py-1.5 text-xs italic text-text-muted">
+          {t("If it doesn't match, nothing happens.")}
+        </p>
+      )}
+      {opcoes && (
+        <ul className="border-t border-border/60 px-3 py-1.5" data-testid={`caixa-${id}-opcoes`}>
+          {opcoes.map((o, i) => (
+            <li key={i} className="line-clamp-2 break-words text-xs text-text-muted">
+              {`${typeof o.rotulo === "string" ? o.rotulo : "—"} → ${
+                typeof o.acao?.type === "string" ? t(ACTION_LABELS[o.acao.type as ActionType] ?? o.acao.type) : "—"
+              }`}
+            </li>
+          ))}
+        </ul>
+      )}
+      {temProblema && (
+        <p className="border-t border-error/30 px-3 py-1.5 text-xs leading-snug text-error-fg" data-testid={`caixa-${id}-problema`}>
+          {t(problemas[0]!.mensagem)}
+          {problemas.length > 1 ? ` (+${problemas.length - 1})` : ""}
+        </p>
+      )}
+      <Handle type="source" position={Position.Bottom} />
+    </div>
+  );
+}

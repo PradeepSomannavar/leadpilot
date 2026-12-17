@@ -49,7 +49,7 @@ function ehPortugues(t: string): boolean {
 // Optional vocabulary rule (pass 3): words seen in catalog Portuguese keys but never in English values.
 let SO_PT: Set<string> | null = null;
 if (process.env.DETECT_VOCAB) {
-  const cat = JSON.parse(readFileSync(join(process.argv[3]!, "lib/i18n/traducoes/en.json"), "utf8")) as Record<string, string>;
+  const cat = JSON.parse(readFileSync(join(process.argv[3]!, "lib/i18n/translations/en.json"), "utf8")) as Record<string, string>;
   const ws = (x: string) => x.toLowerCase().split(/[^\p{L}]+/u).filter((w) => w.length >= 2);
   const pv = new Set<string>(), ev = new Set<string>();
   for (const [k, v] of Object.entries(cat)) { ws(k).forEach((w) => pv.add(w)); ws(v).forEach((w) => ev.add(w)); }

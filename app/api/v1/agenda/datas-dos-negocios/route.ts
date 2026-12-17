@@ -4,15 +4,15 @@ import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { layerItems, type DealWithDates } from "@/lib/agenda/datas-dos-negocios";
+import { layerItems, type DealWithDates } from "@/lib/calendar/deal-dates";
 import { translate } from "@/lib/i18n/dicionario";
-import { dealDateFields } from "@/lib/leads/campos-do-funil";
-import { RANGE_LIMIT } from "@/lib/kanban/calendario-do-funil";
+import { dealDateFields } from "@/lib/leads/pipeline-fields";
+import { RANGE_LIMIT } from "@/lib/kanban/pipeline-calendar";
 import {
   INVALID_CALENDAR_DATE_CODE,
   dealDatesQuerySchema,
   calendarRejection,
-} from "@/lib/schemas/agenda";
+} from "@/lib/schemas/calendar";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";

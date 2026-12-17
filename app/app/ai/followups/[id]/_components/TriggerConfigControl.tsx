@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useUpdateTriggerConfig } from "@/hooks/followup/useFollowupFlow";
-import { stagesByPipeline, stageName, useTriggerStages } from "@/hooks/followup/useEtapasDeGatilho";
+import { stagesByPipeline, stageName, useTriggerStages } from "@/hooks/followup/useTriggerStages";
 import {
   DEFAULT_THRESHOLD_MINUTES as DEFAULT_RETORNO_MINUTES,
   THRESHOLD_UNITS,
@@ -29,8 +29,8 @@ import {
   limiarValido,
   thresholdMinutes,
   type ThresholdUnit,
-} from "@/lib/followup/gap-de-retorno";
-import { MAX_REENTRY_PAUSE_MINUTES } from "@/lib/followup/pausa-de-reentrada";
+} from "@/lib/followup/return-gap";
+import { MAX_REENTRY_PAUSE_MINUTES } from "@/lib/followup/reentrada-pause";
 import { normalizeTag } from "@/lib/contacts/tag-normalizada";
 
 /** `trigger_config` control for the pointer (Task 8.5) — how the flow starts. */

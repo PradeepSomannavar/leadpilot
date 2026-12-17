@@ -14,7 +14,7 @@ import ts from "C:/Users/Asus/DeskcommCRM/node_modules/typescript/lib/typescript
 
 const [raiz, lista, ...flags] = process.argv.slice(2);
 const ESCREVER = flags.includes("--write");
-const en = JSON.parse(readFileSync(join(raiz, "lib/i18n/traducoes/en.json"), "utf8")) as Record<string, string>;
+const en = JSON.parse(readFileSync(join(raiz, "lib/i18n/translations/en.json"), "utf8")) as Record<string, string>;
 if (process.env.EXTRA_CATALOG) Object.assign(en, JSON.parse(readFileSync(process.env.EXTRA_CATALOG, "utf8")));
 
 const PH = /\{([a-zA-Z_][\w]*)\}/g;

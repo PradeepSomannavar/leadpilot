@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
@@ -87,7 +87,7 @@ describe("TeamMembersClient — role selector (G2-02)", () => {
     renderClient({ canManage: false });
     expect(await screen.findByText("agente@example.com")).toBeInTheDocument();
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
-    expect(screen.getByText("Agent")).toBeInTheDocument();
+    expect(within(screen.getByRole("cell", { name: "Agent" })).getByText("Agent")).toBeInTheDocument();
     expect(screen.getByText("Custom")).toBeInTheDocument();
   });
 
@@ -100,7 +100,7 @@ describe("TeamMembersClient — role selector (G2-02)", () => {
     const user = userEvent.setup();
     renderClient();
 
-    const trigger = await screen.findByRole("combobox", { name: /Papel de Agente/i });
+    const trigger = await screen.findByRole("combobox", { name: "Role of Agent" });
     expect(trigger).toHaveTextContent("Agent");
     await user.click(trigger);
     await user.click(await screen.findByRole("option", { name: "Manager" }));
@@ -129,7 +129,7 @@ describe("TeamMembersClient — role selector (G2-02)", () => {
     const user = userEvent.setup();
     renderClient();
 
-    const trigger = await screen.findByRole("combobox", { name: /Papel de Agente/i });
+    const trigger = await screen.findByRole("combobox", { name: "Role of Agent" });
     await user.click(trigger);
     await user.click(await screen.findByRole("option", { name: "Read only" }));
 
@@ -141,7 +141,7 @@ describe("TeamMembersClient — role selector (G2-02)", () => {
 });
 
 describe("TeamMembersClient — mobile card", () => {
-  it("the header disappears below md and Última atividade carries the label in the attribute", async () => {
+  it("the header disappears below md and Last activity carries the label in the attribute", async () => {
     vi.mocked(apiClient.get).mockResolvedValue({
       data: members().map((m) => ({ ...m, last_sign_in_at: "2026-10-20T12:00:00Z" })),
     });
@@ -149,7 +149,7 @@ describe("TeamMembersClient — mobile card", () => {
     await screen.findByText("agente@example.com");
 
     expect(container.querySelector("thead")).toHaveClass("max-md:hidden");
-    const comRotulo = container.querySelectorAll('td[data-rotulo="Última atividade"]');
+    const comRotulo = container.querySelectorAll('td[data-rotulo="Last activity"]');
     expect(comRotulo).toHaveLength(2);
     expect(comRotulo[0]).toHaveClass("max-md:before:content-[attr(data-rotulo)]");
   });

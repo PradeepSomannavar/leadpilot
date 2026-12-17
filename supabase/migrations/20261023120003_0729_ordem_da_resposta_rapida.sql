@@ -12,7 +12,7 @@
 --
 -- ─── Por que fracionária (numeric) e não inteiro ────────────────────────────
 -- A posição nasce do VIZINHO (`depois_de`), não de um número mandado pela tela:
--- soltar entre duas respostas grava a média entre elas (`lib/templates/ordem.ts`)
+-- soltar entre duas respostas grava a média entre elas (`lib/templates/order.ts`)
 -- e só a linha arrastada é escrita — as vizinhas ficam intactas, e um PATCH de
 -- conteúdo não reescreve a lista. Inteiro exigiria renumerar a lista inteira a
 -- cada arrasto (e renumerar linha que o papel não pode escrever pela RLS).

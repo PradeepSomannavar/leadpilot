@@ -1,0 +1,278 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+
+
+const envMock = vi.hoisted(() => ({ JEV_API_BASE_URL: "" as string | undefined, OPENROUTER_BASE_URL: "" as string | undefined }));
+vi.mock("@/lib/env", () => ({
+  get env() {
+    return envMock;
+  },
+}));
+
+
+const database = vi.hoisted(() => ({
+  settings: null as Record<string, unknown> | null,
+  linha: null as Record<string, unknown> | null,
+  erro: null as { name: string; message: string } | null,
+  chamadas: [] as Array<[string, ...unknown[]]>,
+}));
+
+vi.mock("@/lib/supabase/admin", () => ({
+  createAdminClient: () => ({
+    from: (table: string) => {
+      database.chamadas.push(["from", table]);
+      const chain: Record<string, unknown> = {};
+      for (const method of ["select", "eq", "not", "order", "limit"]) {
+        chain[method] = (...args: unknown[]) => {
+          database.chamadas.push([method, ...args]);
+          return chain;
+        };
+      }
+      chain.maybeSingle = async () =>
+        table === "organizations"
+          ? { data: database.settings === null ? null : { settings: database.settings }, error: null }
+          : { data: database.linha, error: database.erro };
+      return chain;
+    },
+  }),
+}));
+
+vi.mock("@/lib/crypto/aes_gcm", () => ({
+  byteaToBuffer: (v: unknown) => v,
+  decryptKey: (c: { ciphertext: unknown }) => `decifrada:${String(c.ciphertext)}`,
+}));
+
+vi.mock("@/lib/logger", () => ({
+  logger: { warn: () => undefined, info: () => undefined, error: () => undefined, debug: () => undefined },
+}));
+
+import { decide } from "@/lib/ai/decision/customer";
+import { TYPESAFE_MODEL, OPENROUTER_MODEL, sourceModel, DEFAULT_SOURCE, credentialProvider } from "@/lib/ai/decision/source";
+import { decideAtPoint, taskDestination } from "@/lib/ai/decision/point";
+import { MOOD_TASK } from "@/lib/ai/decision/tasks";
+import { validateTypeSafeKey } from "@/lib/ai/provider-validators";
+
+const ORG = "11111111-1111-4111-8111-111111111111";
+const CREDENTIAL = {
+  api_key_encrypted: "cifra",
+  api_key_iv: "iv",
+  api_key_tag: "tag",
+};
+const SENTIMENT_POINT = "sentiment_classify";
+
+
+const ENABLED = {
+  jev: {
+    ligado: true,
+    modo: "observacao",
+    aceite: { em: "2026-09-23T12:00:00.000Z", por: "22222222-2222-4222-8222-222222222222" },
+  },
+};
+
+const QUESTIONS = {
+  clima: { tipo: "score", instrucao: "Qual o clima?", criterios: ["péssimo", "neutro", "ótimo"] },
+} as const;
+
+const VALID_BODY = {
+  model: TYPESAFE_MODEL,
+  answers: {
+    clima: {
+      type: "score",
+      score: 1.4,
+      legend: { "0": "péssimo", "1": "neutro", "2": "ótimo" },
+      probabilities: { "0": 0.1, "1": 0.4, "2": 0.5 },
+      confidence: 0.82,
+    },
+  },
+  usage: { input_tokens: 412, output_tokens: 0 },
+};
+
+
+function httpResponse(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+interface Request {
+  url: string;
+  corpo: { model?: string };
+}
+
+
+function capturingFetch(requests: Request[], response: Response = httpResponse(200, VALID_BODY)) {
+  return vi.fn(async (input: string | URL | RequestInfo, init?: RequestInit) => {
+    requests.push({ url: String(input), corpo: JSON.parse(String(init?.body ?? "{}")) as { model?: string } });
+    return response;
+  });
+}
+
+beforeEach(() => {
+  envMock.JEV_API_BASE_URL = "";
+  envMock.OPENROUTER_BASE_URL = "";
+  database.settings = ENABLED;
+  database.linha = null;
+  database.erro = null;
+  database.chamadas.length = 0;
+});
+
+describe("vocabulary of both origins", () => {
+  it("each origin has its own model name; OpenRouter uses the prefixed name", () => {
+    expect(sourceModel("typesafe")).toBe(TYPESAFE_MODEL);
+    expect(sourceModel("openrouter")).toBe(OPENROUTER_MODEL);
+    // O nome da TypeSafe NÃO pode vazar para a OpenRouter: é o 400 medido.
+    expect(OPENROUTER_MODEL).not.toBe(TYPESAFE_MODEL);
+    expect(OPENROUTER_MODEL.startsWith("typesafe/")).toBe(true);
+  });
+
+  it("each origin consumes its provider credential; OpenRouter reuses the conversation credential", () => {
+    expect(credentialProvider("typesafe")).toBe("typesafe");
+    expect(credentialProvider("openrouter")).toBe("openrouter");
+
+    expect(DEFAULT_SOURCE).toBe("typesafe");
+  });
+});
+
+describe("deciding — URL and model name come from the ORIGIN", () => {
+  it("TypeSafe origin (default): TypeSafe base and pinned name", async () => {
+    const requests: Request[] = [];
+    const r = await decide(
+      { chave: "tsk_x", estado: "cliente: adorei!", perguntas: QUESTIONS },
+      { fetchImpl: capturingFetch(requests) },
+    );
+    expect(r.ok).toBe(true);
+    expect(requests[0]!.url).toBe("https://api.typesafe.ai/v1/systemone");
+    expect(requests[0]!.corpo.model).toBe("jev-1.13.0");
+  });
+
+  it("OpenRouter origin: OpenRouter base and PREFIXED name (preventing the recurring 400)", async () => {
+    const requests: Request[] = [];
+    const r = await decide(
+      { chave: "sk-or-x", estado: "cliente: adorei!", perguntas: QUESTIONS, origem: "openrouter" },
+      { fetchImpl: capturingFetch(requests) },
+    );
+    expect(r.ok).toBe(true);
+    expect(requests[0]!.url).toBe("https://openrouter.ai/api/v1/systemone");
+    expect(requests[0]!.corpo.model).toBe("typesafe/jev-1.13");
+
+    expect(requests[0]!.corpo.model).not.toBe("jev-1.13.0");
+  });
+});
+
+describe("the conversation key goes where the conversation goes", () => {
+  it("with OPENROUTER_BASE_URL set to a custom gateway, Jev through OpenRouter uses THAT host", async () => {
+    envMock.OPENROUTER_BASE_URL = "https://gateway.interno.exemplo/v1";
+    try {
+      const requests: Request[] = [];
+      await decide(
+        { chave: "sk-gw-x", estado: "cliente: adorei!", perguntas: QUESTIONS, origem: "openrouter" },
+        { fetchImpl: capturingFetch(requests) },
+      );
+      expect(requests[0]!.url).toBe("https://gateway.interno.exemplo/v1/systemone");
+
+      const fromTypesafe: Request[] = [];
+      await decide(
+        { chave: "tsk_x", estado: "cliente: adorei!", perguntas: QUESTIONS },
+        { fetchImpl: capturingFetch(fromTypesafe) },
+      );
+      expect(fromTypesafe[0]!.url).toBe("https://api.typesafe.ai/v1/systemone");
+    } finally {
+      envMock.OPENROUTER_BASE_URL = "";
+    }
+  });
+});
+
+describe("destinoDasTarefas — reads the credential of the chosen ORIGIN", () => {
+  it("OpenRouter origin: reads the conversation openrouter credential and returns the origin", async () => {
+    database.settings = { jev: { ...ENABLED.jev, origem: "openrouter" } };
+    database.linha = CREDENTIAL;
+    const destination = await taskDestination(ORG, []);
+
+    expect(destination).toBeNull();
+
+    const sentimentDestination = await taskDestination(ORG, [MOOD_TASK]);
+    expect(sentimentDestination).not.toBeNull();
+    expect(sentimentDestination!.chave).toBe("decifrada:cifra");
+    expect(sentimentDestination!.origem).toBe("openrouter");
+    expect(database.chamadas).toContainEqual(["eq", "provider", "openrouter"]);
+    expect(database.chamadas).not.toContainEqual(["eq", "provider", "typesafe"]);
+  });
+
+  it("TypeSafe origin (default): still reads the typesafe credential as before", async () => {
+    database.linha = CREDENTIAL;
+    const destination = await taskDestination(ORG, [MOOD_TASK]);
+    expect(destination!.origem).toBe("typesafe");
+    expect(database.chamadas).toContainEqual(["eq", "provider", "typesafe"]);
+    expect(database.chamadas).not.toContainEqual(["eq", "provider", "openrouter"]);
+  });
+
+  it("unit end-to-end: the read origin directs the call to OpenRouter with the prefixed name", async () => {
+    database.settings = { jev: { ...ENABLED.jev, origem: "openrouter" } };
+    database.linha = CREDENTIAL;
+    const requests: Request[] = [];
+    const r = await decideAtPoint(
+      { ponto: SENTIMENT_POINT, organizationId: ORG, estado: "cliente: adorei!", perguntas: QUESTIONS },
+      { fetchImpl: capturingFetch(requests) },
+    );
+    expect(r.ok).toBe(true);
+    expect(requests[0]!.url).toBe("https://openrouter.ai/api/v1/systemone");
+    expect(requests[0]!.corpo.model).toBe("typesafe/jev-1.13");
+  });
+});
+
+describe("validateTypeSafeKey — proves the key on each origin CORRECT path", () => {
+  const calls: string[] = [];
+
+  function fetchByUrl(responses: Record<string, number>) {
+    return vi.fn(async (url: string) => {
+      calls.push(url);
+      const key = Object.keys(responses).find((k) => url.endsWith(k));
+      return {
+        ok: (responses[key ?? ""] ?? 404) < 400,
+        status: responses[key ?? ""] ?? 404,
+        json: async () => ({ models: [{ name: TYPESAFE_MODEL }] }),
+      } as unknown as Response;
+    });
+  }
+
+  beforeEach(() => {
+    calls.length = 0;
+  });
+
+  it("TypeSafe origin: proves at /v1/models on the TypeSafe base", async () => {
+    const fetchImpl = fetchByUrl({ "/v1/models": 200 });
+    vi.stubGlobal("fetch", fetchImpl);
+    const r = await validateTypeSafeKey("tsk_x");
+    expect(r.ok).toBe(true);
+    expect(calls).toEqual(["https://api.typesafe.ai/v1/models"]);
+    vi.unstubAllGlobals();
+  });
+
+  it("OpenRouter origin: proves at /v1/key because its public catalog proves nothing", async () => {
+    const fetchImpl = fetchByUrl({ "/v1/key": 200 });
+    vi.stubGlobal("fetch", fetchImpl);
+    const r = await validateTypeSafeKey("sk-or-x", "openrouter");
+    expect(r.ok).toBe(true);
+    expect(calls).toEqual(["https://openrouter.ai/api/v1/key"]);
+    vi.unstubAllGlobals();
+  });
+
+  it("decisive case: public catalog 200 + rejected key — rejection wins", async () => {
+
+
+    const fetchImpl = fetchByUrl({ "/v1/key": 401, "/v1/models": 200 });
+    vi.stubGlobal("fetch", fetchImpl);
+    const r = await validateTypeSafeKey("chave_de_qualquer_um", "openrouter");
+    expect(r).toEqual({ ok: false, error: "auth_failed_401" });
+    expect(calls).not.toContain("https://openrouter.ai/api/v1/models");
+    vi.unstubAllGlobals();
+  });
+
+  it("both origins reject an invalid key with the SAME code and neither returns ok", async () => {
+    vi.stubGlobal("fetch", fetchByUrl({ "/v1/models": 401, "/v1/key": 401 }));
+    expect(await validateTypeSafeKey("ruim")).toEqual({ ok: false, error: "auth_failed_401" });
+    expect(await validateTypeSafeKey("ruim", "openrouter")).toEqual({ ok: false, error: "auth_failed_401" });
+    vi.unstubAllGlobals();
+  });
+});

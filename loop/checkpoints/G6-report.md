@@ -43,7 +43,7 @@ Current consumers don't go bankrupt. queue_position uses the SAME queue ordering
 inbox (G5-03), with tool↔inbox coherence test. LGPD: only id+name, zero email/phone.
 
 **Gate "spec 14 published with file:line refs checked"** — G6-04:
-`docs/specs/14-contrato-governanca-agentes-externos.md` (edge-contract style,
+`docs/specs/14-contract-governance-external-agents.md` (edge-contract style,
 header "Verified on 2026-07-18 against gov/G6 @ddcc511"). Document the 8 tools
 governance with exact I/O of real schemas, assignee_kind, handoff, visibility_mode
 + what the external agent reads, ai_dispatch_mode, and prohibitions (cross-org,
@@ -101,7 +101,7 @@ Those that phase G6 ADDRESSED (INB-10/12/13/14) are already closed.
 ## 5. What the NEXT phase (FG do Vendaval) needs
 
 - **Approval of this checkpoint (`loop/checkpoints/G6.approved`) — which IS the FG trigger.**
-- Spec 14 (`docs/specs/14-contrato-governanca-agentes-externos.md`) is the input
+- Spec 14 (`docs/specs/14-contract-governance-external-agents.md`) is the input
   straight from FG-01: section §7 lists what Vendaval does on his side (set
   ai_dispatch_mode='external', consume event_log pending, handoff v2, respect the
   prohibitions).

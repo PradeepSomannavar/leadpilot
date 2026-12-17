@@ -5,12 +5,12 @@ import { z } from "zod";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { readReadCredential } from "@/lib/plataformas-de-anuncio/credenciais-de-leitura";
-import { readCampaigns, readInsights } from "@/lib/plataformas-de-anuncio/meta/insights";
-import { buildCampaignTable } from "@/lib/plataformas-de-anuncio/meta/tabela-de-campanhas";
+import { readReadCredential } from "@/lib/ad-platforms/read-credentials";
+import { readCampaigns, readInsights } from "@/lib/ad-platforms/meta/insights";
+import { buildCampaignTable } from "@/lib/ad-platforms/meta/campaigns-table";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { failureResponse, noConnectionResponse } from "../_falha";
+import { failureResponse, noConnectionResponse } from "../_failure";
 
 export const dynamic = "force-dynamic";
 

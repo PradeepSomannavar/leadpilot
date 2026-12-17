@@ -9,11 +9,11 @@
 -- O status `personal` em `campaign_recipients` é SAÍDA PRÓPRIA, não `opted_out`:
 -- reutilizar `opted_out` inflaria a taxa "pediu para parar" com quem nunca pediu
 -- (D7 do plano). Entra no CHECK aqui e em `STATUS_DO_DESTINATARIO` +
--- `TERMINAIS_DE_DESPACHO` (`lib/campanhas/tipos.ts`) juntos — um lado sem o
+-- `TERMINAIS_DE_DESPACHO` (`lib/campaigns/types.ts`) juntos — um lado sem o
 -- outro é `23514` num caminho pouco exercitado.
 --
 -- Medido no CI pelo invariante ao lado
--- (`tests/invariants/contato-pessoal-coluna.test.ts`): coluna existe com default
+-- (`tests/invariants/personal-contact-column.test.ts`): coluna existe com default
 -- false, índice parcial existe, CHECK aceita `personal`.
 
 alter table public.contacts

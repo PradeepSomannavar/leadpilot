@@ -94,7 +94,7 @@ import type { ActiveOrg, AuthUser } from "@/lib/auth/types";
 
 import type * as HttpModule from "./http";
 
-import { UNREADABLE_PACKAGE_REASON } from "./instalada";
+import { UNREADABLE_PACKAGE_REASON } from "./installed";
 import {
   configureExtension,
   listExtensions,

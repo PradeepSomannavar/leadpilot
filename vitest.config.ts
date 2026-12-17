@@ -1,7 +1,7 @@
 import { defineConfig } from "vitest/config";
 import path from "node:path";
 
-import { selectGuards } from "./vitest.cercas";
+import { selectGuards } from "./vitest.fences";
 
 
 
@@ -29,9 +29,11 @@ export default defineConfig({
       "tests/invariants/**",
       "tests/mysql/**",
       "tests/journeys/**",
+      // These migration-tool suites use node:test and run with node --test.
+      "tools/english-migration/*.test.mjs",
 
 
-      "experiments/extensoes/**",
+      "experiments/extensions/**",
     ],
 
 

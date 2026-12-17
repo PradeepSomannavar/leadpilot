@@ -2,19 +2,19 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { headers } from "next/headers";
 import { Toaster } from "sonner";
-import { browserBarColors } from "@/lib/branding/barra-do-navegador";
-import { InstallationBrandingProvider } from "@/lib/branding/contexto";
+import { browserBarColors } from "@/lib/branding/browser-bar";
+import { InstallationBrandingProvider } from "@/lib/branding/context";
 import { brandingCss } from "@/lib/branding/css";
-import { tabIcon, iconSuffix } from "@/lib/branding/icone";
-import { installationCustomStylesheet } from "@/lib/branding/folha-personalizada";
-import { NO_CSS_HEADER } from "@/lib/branding/sem-css-personalizado";
+import { tabIcon, iconSuffix } from "@/lib/branding/icon";
+import { installationCustomStylesheet } from "@/lib/branding/custom-stylesheet";
+import { NO_CSS_HEADER } from "@/lib/branding/without-custom-css";
 import {
   installationBranding,
   fallbackReason,
   recordBrandingState,
   type BrandingRow,
-} from "@/lib/branding/instalacao";
-import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
+} from "@/lib/branding/installation";
+import { PRODUCT_SCALE } from "@/lib/branding/product-schedule";
 import {
   installationLayer,
   environmentLayer,
@@ -26,7 +26,7 @@ import { logger } from "@/lib/logger";
 import { ThemeProvider } from "@/lib/theme";
 import { Providers } from "./providers";
 import { PublicEnvScript } from "./public-env-script";
-import { PlatformThemeStyle } from "./tema-da-plataforma";
+import { PlatformThemeStyle } from "./platform-theme";
 import "./globals.css";
 
 // Fontes versionadas em app/fonts/ (origem e licença no README de lá):
@@ -155,7 +155,7 @@ async function EstiloDaMarca() {
 
 /**
  * CSS visual, escopado e validado do administrador da instalação. `?sem_css=1`
- * desliga a folha para quem pediu (ver `lib/branding/sem-css-personalizado.ts`).
+ * desliga a folha para quem pediu (ver `lib/branding/without-custom-css.ts`).
  */
 async function EstiloCssPersonalizado() {
   const desligada = (await headers()).get(NO_CSS_HEADER) === "1";
@@ -202,7 +202,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <EstiloDaMarca />
         {/* O tema da plataforma (#3790) entre a marca e o CSS personalizado: a
             marca dá a cor de ação, o tema as superfícies, e o CSS do operador
-            fala por último. Ver `app/tema-da-plataforma.tsx`. */}
+            fala por último. Ver `app/platform-theme.tsx`. */}
         <PlatformThemeStyle />
         <EstiloCssPersonalizado />
         {/* Config pública do Supabase + marca resolvida, em runtime (imagem
@@ -243,7 +243,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             direito para o inferior direito.
 
             `mobileOffset` sobe o aviso acima do que o rodapé já ocupa — a barra
-            de abas do celular (`components/shell/BarraInferior.tsx`) mora
+            de abas do celular (`components/shell/BottomBar.tsx`) mora
             exatamente onde o aviso cairia. O número vem do contrato
             (`--rodape-ocupado`), não de uma constante aqui: é a mesma variável
             que o `<main>` desconta, então os dois nunca discordam. Quando não

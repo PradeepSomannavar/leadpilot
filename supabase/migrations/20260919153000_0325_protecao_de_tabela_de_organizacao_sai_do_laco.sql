@@ -2,7 +2,7 @@
 -- SEM PARÂMETRO — o mecanismo que a ADR-0002 (D5) exige para que uma tabela
 -- criada DEPOIS do baseline nasça protegida.
 --
--- Lei: docs/adr/0002-tabelas-de-modulo-num-banco-so.md, decisão D5:
+-- Lei: docs/adr/0002-tables-of-module-in-a-database-only.md, decisão D5:
 --   "Essas rotinas saem do laço do baseline para funções sem parâmetro,
 --    chamadas pelo baseline e pela provisionadora."
 --
@@ -43,7 +43,7 @@
 --     relrowsecurity = false · anon com SELECT · authenticated com INSERT · 0 policies
 --
 -- e nenhuma das 119 tabelas do baseline está nesse estado (a linha "sem RLS
--- ligada = 0" acima, que `tests/invariants/rls-completude-varredura.test.ts` já
+-- ligada = 0" acima, que `tests/invariants/rls-completude-sweep.test.ts` já
 -- cobra como invariante obrigatório). Então a varredura sobre `not
 -- relrowsecurity` é, por construção, **no-op no baseline de hoje** e **exata**
 -- para a tabela de módulo de amanhã.

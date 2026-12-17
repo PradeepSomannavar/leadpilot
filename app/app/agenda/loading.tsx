@@ -1,4 +1,4 @@
-import { CalendarLoadingView } from "@/components/agenda/estados";
+import { CalendarLoadingView } from "@/components/calendar/states";
 
 /**
  * The loading skeleton matches the calendar grid, with seven columns and

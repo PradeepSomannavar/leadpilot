@@ -12,7 +12,7 @@ import { openConversationWithContactSchema, validateRequest } from "@/lib/schema
 import { createAdminClient } from "@/lib/supabase/admin";
 import { translate } from "@/lib/i18n/dicionario";
 import { IDIOMA_PADRAO } from "@/lib/i18n/idiomas";
-import { takeOverConversationWithEffects } from "@/lib/inbox/assumir-conversa";
+import { takeOverConversationWithEffects } from "@/lib/inbox/take-over-conversation";
 
 export const dynamic = "force-dynamic";
 

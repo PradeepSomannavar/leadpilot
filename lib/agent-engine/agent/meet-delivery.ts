@@ -7,15 +7,15 @@ import { createRuntimeSendChannel, type RuntimeSendChannel } from "@/lib/channel
 import type { Logger } from "../obs/logger";
 import { runBeforeSend } from "../guardrails/before-send";
 import { deriveLgpdFromContact, type LgpdContactFields } from "../guardrails/lgpd/legal-basis";
-import { withServiceJob } from "@/lib/atendimento/fronteira-server";
-import { parseServiceBoundary, StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
+import { withServiceJob } from "@/lib/customer-service/fronteira-server";
+import { parseServiceBoundary, StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
 import {
   assertMeetingDeliveryPg,
   assertMeetingDeliveryReceiptPg,
   MeetingDeliveryBlockedError,
-} from "@/lib/agenda/meet-delivery";
-import { meetVideoUrl } from "@/lib/agenda/google/meet";
-import { appointmentText, type DeliveryReason } from "@/lib/agenda/texto-do-compromisso";
+} from "@/lib/calendar/meet-delivery";
+import { meetVideoUrl } from "@/lib/calendar/google/meet";
+import { appointmentText, type DeliveryReason } from "@/lib/calendar/appointment-text";
 import { normalizeLanguage, type Idioma } from "@/lib/i18n/idiomas";
 
 export function createMeetDeliveryHandler(deps: {

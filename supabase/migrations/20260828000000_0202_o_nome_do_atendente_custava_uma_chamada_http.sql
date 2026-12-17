@@ -3,7 +3,7 @@
 -- ─── O sintoma ───────────────────────────────────────────────────────────────
 -- Toda chamada a GET /api/v1/conversations (a listagem do Inbox) resolve o nome
 -- do atendente de cada linha com `comNomeDoAtendente()` → `nomesDosAtendentes()`
--- (lib/users/nome-do-atendente.ts), que dispara UMA REQUISIÇÃO HTTP ao GoTrue
+-- (lib/users/attendant-name.ts), que dispara UMA REQUISIÇÃO HTTP ao GoTrue
 -- Admin API (`admin.auth.admin.getUserById`) por ID ÚNICO de atendente na
 -- página — mesmo dedupado, mesmo quando a tela não vai mostrar o nome (o badge
 -- só aparece quando há mais de um dono distinto na página). O próprio arquivo já
@@ -32,7 +32,7 @@
 --    passariam a falhar com `is not unique`) passa a resolver o nome por
 --    subquery contra `auth.users` no mesmo UPDATE que grava o id.
 --
--- O lado do app (`lib/users/com-nome-do-atendente.ts`) passa a ler a coluna já
+-- O lado do app (`lib/users/with-attendant-name.ts`) passa a ler a coluna já
 -- presente na linha em vez de chamar `nomesDosAtendentes()` para toda a página —
 -- mudança companion no TypeScript, fora desta migration (mesmo commit).
 -- `nomesDosAtendentes()` continua existindo, agora só como fallback para o caso

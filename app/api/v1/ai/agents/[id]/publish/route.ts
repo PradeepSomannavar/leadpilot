@@ -8,7 +8,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { publishSchema, PUBLISH_ERROR_CODES } from "@/lib/ai/agents/validation";
-import { isToolIdAccepted } from "@/lib/mcp/servidor-externo/ids";
+import { isToolIdAccepted } from "@/lib/mcp/external-server/ids";
 import { VALID_TOOL_IDS } from "@/lib/mcp/tools";
 import { publishAgentVersion } from "@/lib/ai/agents/publish";
 import { translate } from "@/lib/i18n/dicionario";
@@ -113,7 +113,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     .insert({
       organization_id: organizationId,
       event_type: "ai_agent.published",
-      // NOT NULL with no default — see `tests/unit/evento-de-publicacao-tem-dono.test.ts`.
+      // NOT NULL with no default — see `tests/unit/publication-has-owner-event.test.ts`.
       entity_kind: "ai_agent",
       payload: {
         agent_id: result.agent_id,

@@ -4,7 +4,7 @@ import { join, relative, resolve } from "node:path";
 
 const ROOT = resolve(__dirname, "../..");
 const FOLDER = join(ROOT, "app/app/ai/agents");
-const PHRASE_IN_ENGLISH = /(t|translate)\("[^"]*agents?[ ".,]/i;
+const PHRASE_IN_PORTUGUESE = /(t|translate)\("[^"]*\bagentes?\b/i;
 
 function filesOfScreen(folder: string): string[] {
   return readdirSync(folder, { withFileTypes: true }).flatMap((e) => {
@@ -18,19 +18,29 @@ describe("AI Agents: Screen Text Says Agent", () => {
   const files = filesOfScreen(FOLDER);
 
   it("scan reaches screen (guard against empty probe)", () => {
-    expect(files.map((a) => relative(FOLDER, a))).toEqual(
+    expect(files.map((a) => relative(FOLDER, a).replaceAll("\\", "/"))).toEqual(
       expect.arrayContaining(["_components/AgentRowMenu.tsx", "[id]/_components/AgentForm.tsx"]),
     );
   });
 
-  it('no t("…agent…") left in the folder', () => {
+  it('screen copy uses English "agent", not Portuguese "agente"', () => {
     const sobras = files.flatMap((file) =>
       readFileSync(file, "utf-8")
         .split("\n")
         .flatMap((row, i) =>
-          PHRASE_IN_ENGLISH.test(row) ? [`${relative(ROOT, file)}:${i + 1}: ${row.trim()}`] : [],
+          PHRASE_IN_PORTUGUESE.test(row) ? [`${relative(ROOT, file)}:${i + 1}: ${row.trim()}`] : [],
         ),
     );
     expect(sobras).toEqual([]);
+  });
+
+  it("the language guard rejects Portuguese singular and plural copy", () => {
+    expect(PHRASE_IN_PORTUGUESE.test('t("Editar agente")')).toBe(true);
+    expect(PHRASE_IN_PORTUGUESE.test('translate("Agentes de IA", language)')).toBe(true);
+  });
+
+  it("the language guard accepts the English migration terminology", () => {
+    expect(PHRASE_IN_PORTUGUESE.test('t("Edit agent")')).toBe(false);
+    expect(PHRASE_IN_PORTUGUESE.test('translate("AI agents", language)')).toBe(false);
   });
 });

@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { readAttribution } from "@/lib/conversoes/leitura-da-atribuicao";
+import { readAttribution } from "@/lib/conversions/attribution-read";
 
 import {
   matchClickRef,
   createClickRef,
-} from "@/lib/plataformas-de-anuncio/google/captura-de-clique";
-import { extractAndStampGoogleAttribution } from "@/lib/plataformas-de-anuncio/google/atribuicao";
+} from "@/lib/ad-platforms/google/click-capture";
+import { extractAndStampGoogleAttribution } from "@/lib/ad-platforms/google/attribution";
 
 const ORG = "11111111-1111-1111-1111-111111111111";
 const CONTACT = "33333333-3333-3333-3333-333333333333";

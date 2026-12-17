@@ -1,0 +1,1386 @@
+{
+  "ticket": "W3-02",
+  "status": "moves-complete-locally-verified-ci-billing-blocked",
+  "baseCommit": "cb207580735c481bc522f29a549f524424799e65",
+  "branch": "en/W3-02-paths",
+  "mapMoves": 7183,
+  "plannedChunks": 51,
+  "completedChunks": [
+    {
+      "id": "001",
+      "entries": [
+        1,
+        10
+      ],
+      "moves": 10,
+      "movedTrackedFiles": 287,
+      "moduleSpecifierEdits": 107,
+      "physicalPathEdits": 204,
+      "typecheckExit": 0,
+      "focusedTests": {
+        "files": 4,
+        "passed": 40,
+        "failed": 0
+      },
+      "preservationAudit": {
+        "changedCodeFiles": 81,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      }
+    },
+    {
+      "id": "002",
+      "entries": [
+        11,
+        20
+      ],
+      "moves": 10,
+      "movedTrackedFiles": 311,
+      "moduleSpecifierEdits": 12,
+      "physicalPathEdits": 37,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 21,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      }
+    },
+    {
+      "id": "003",
+      "entries": [
+        21,
+        30
+      ],
+      "moves": 10,
+      "movedTrackedFiles": 43,
+      "moduleSpecifierEdits": 0,
+      "physicalPathEdits": 20,
+      "manualSplitPathRepairs": 5,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 6,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      }
+    },
+    {
+      "id": "004",
+      "entries": [
+        31,
+        40
+      ],
+      "moves": 10,
+      "movedTrackedFiles": 231,
+      "moduleSpecifierEdits": 0,
+      "physicalPathEdits": 385,
+      "manualSplitPathRepairs": 8,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 23,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All ten destinations present and old roots absent; calendar evidence guard remains active."
+    },
+    {
+      "id": "005",
+      "entries": [
+        41,
+        50
+      ],
+      "moves": 10,
+      "movedTrackedFiles": 70,
+      "physicalPathEdits": 75,
+      "manualSplitPathRepairs": 6,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 13,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All ten destinations present and old roots absent."
+    },
+    {
+      "id": "006",
+      "entries": [
+        51,
+        60
+      ],
+      "moves": 10,
+      "movedTrackedFiles": 104,
+      "physicalPathEdits": 90,
+      "manualSplitPathRepairs": 12,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 17,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All ten destinations present and old roots absent."
+    },
+    {
+      "id": "007",
+      "entries": [
+        61,
+        70
+      ],
+      "moves": 10,
+      "movedTrackedFiles": 72,
+      "physicalPathEdits": 41,
+      "manualSplitPathRepairs": 3,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 5,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All ten destinations present and old roots absent."
+    },
+    {
+      "id": "008",
+      "entries": [
+        71,
+        80
+      ],
+      "moves": 10,
+      "movedTrackedFiles": 38,
+      "physicalPathEdits": 34,
+      "manualSplitPathRepairs": 2,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 6,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All ten destinations present and old roots absent."
+    },
+    {
+      "id": "009",
+      "entries": [
+        81,
+        90
+      ],
+      "moves": 10,
+      "movedTrackedFiles": 223,
+      "physicalPathEdits": 148,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 5,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All ten destinations present and old roots absent."
+    },
+    {
+      "id": "010",
+      "entries": [
+        91,
+        100
+      ],
+      "moves": 10,
+      "movedTrackedFiles": 81,
+      "moduleSpecifierEdits": 73,
+      "physicalPathEdits": 97,
+      "typecheckExit": 0,
+      "shellSyntax": {
+        "files": 4,
+        "exit": 0,
+        "command": "Git Bash -n",
+        "scope": "Parsing only; not the full shell suite."
+      },
+      "preservationAudit": {
+        "changedCodeFiles": 39,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All ten destinations present and old roots absent."
+    },
+    {
+      "id": "011",
+      "entries": [
+        101,
+        110
+      ],
+      "moves": 10,
+      "movedTrackedFiles": 263,
+      "moduleSpecifierEdits": 1101,
+      "physicalPathEdits": 184,
+      "manualSplitPathRepairs": 12,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 626,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All ten destinations present and old roots absent."
+    },
+    {
+      "id": "012",
+      "entries": [
+        111,
+        120
+      ],
+      "moves": 10,
+      "movedTrackedFiles": 171,
+      "moduleSpecifierEdits": 994,
+      "physicalPathEdits": 315,
+      "manualSplitPathRepairs": 4,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 623,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All ten destinations present and old roots absent."
+    },
+    {
+      "id": "013",
+      "entries": [
+        121,
+        130
+      ],
+      "moves": 10,
+      "movedTrackedFiles": 146,
+      "moduleSpecifierEdits": 513,
+      "physicalPathEdits": 175,
+      "manualSplitPathRepairs": 5,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 356,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All ten destinations present and old roots absent."
+    },
+    {
+      "id": "014",
+      "entries": [
+        131,
+        140
+      ],
+      "moves": 10,
+      "movedTrackedFiles": 56,
+      "moduleSpecifierEdits": 244,
+      "physicalPathEdits": 83,
+      "manualSplitPathRepairs": 5,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 195,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All ten destinations present and old roots absent."
+    },
+    {
+      "id": "015",
+      "entries": [
+        141,
+        150
+      ],
+      "moves": 10,
+      "movedTrackedFiles": 51,
+      "moduleSpecifierEdits": 2,
+      "physicalPathEdits": 97,
+      "manualPostApplyRepairs": 4,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 9,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "skillIdAuthorization": "Invocation IDs renamed with their folders; loader assertions stayed strict; generated .claude/skills mirrors removed and regenerated with pnpm skills:sync.",
+      "physicalDestinationCheck": "All ten destinations present and old roots absent."
+    },
+    {
+      "id": "016",
+      "entries": [
+        151,
+        160
+      ],
+      "moves": 10,
+      "movedTrackedFiles": 48,
+      "moduleSpecifierEdits": 8,
+      "physicalPathEdits": 66,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 12,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "skillIdAuthorization": "Operations, metrics and living-system ids renamed with their folders; obsolete mirrors removed and regenerated.",
+      "postApplyChecks": {
+        "skillsMirrorTest": "99/99 passed",
+        "contributorShellTest": "112/112 passed in Git Bash",
+        "installGuidesShellTest": "17/80 failed on this Windows host: Git Bash ln -s copies instead of linking, so -L assertions and copy/link-specific cases cannot pass; inherited platform limitation, not a regression."
+      },
+      "physicalDestinationCheck": "All ten destinations present and old roots absent."
+    },
+    {
+      "id": "017",
+      "entries": [
+        161,
+        170
+      ],
+      "moves": 10,
+      "movedTrackedFiles": 35,
+      "moduleSpecifierEdits": 0,
+      "physicalPathEdits": 21,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 2,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "b853cbf0a1"
+    },
+    {
+      "id": "018",
+      "entries": [
+        171,
+        180
+      ],
+      "moves": 10,
+      "movedTrackedFiles": 83,
+      "moduleSpecifierEdits": 0,
+      "physicalPathEdits": 141,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 7,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "f79aa0848c",
+      "preparedManualRepairs": "approved patch"
+    },
+    {
+      "id": "019",
+      "entries": [
+        181,
+        190
+      ],
+      "moves": 10,
+      "movedTrackedFiles": 109,
+      "moduleSpecifierEdits": 231,
+      "physicalPathEdits": 86,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 144,
+        "nonLiteralSyntaxChanges": 1,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "d9b8d45114",
+      "preparedManualRepairs": "approved patch",
+      "note": "Reviewed non-literal change in tests/sonda-tailwind-4-antes-depois.ts: before/after folder mapping preserved via explicit conditional."
+    },
+    {
+      "id": "020",
+      "entries": [
+        191,
+        200
+      ],
+      "moves": 10,
+      "movedTrackedFiles": 105,
+      "moduleSpecifierEdits": 471,
+      "physicalPathEdits": 146,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 294,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "1a7e18e7f6",
+      "preparedManualRepairs": "approved patch"
+    },
+    {
+      "id": "021",
+      "entries": [
+        201,
+        210
+      ],
+      "moves": 10,
+      "movedTrackedFiles": 78,
+      "moduleSpecifierEdits": 163,
+      "physicalPathEdits": 48,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 103,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "ce5f4cd286",
+      "preparedManualRepairs": "approved patch"
+    },
+    {
+      "id": "022",
+      "entries": [
+        211,
+        220
+      ],
+      "moves": 10,
+      "movedTrackedFiles": 78,
+      "moduleSpecifierEdits": 84,
+      "physicalPathEdits": 60,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 64,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "5aba25b11b",
+      "preparedManualRepairs": "approved patch",
+      "note": "Mover redirected bare barrel imports to the moved directory; restored the three bare imports to the still-present conversa-do-caso.ts barrel."
+    },
+    {
+      "id": "023",
+      "entries": [
+        221,
+        230
+      ],
+      "moves": 10,
+      "movedTrackedFiles": 20,
+      "moduleSpecifierEdits": 0,
+      "physicalPathEdits": 2,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 2,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "ef53e6e5e7",
+      "preparedManualRepairs": "approved patch",
+      "note": "Skill mirror regenerated after source reference rename."
+    },
+    {
+      "id": "024",
+      "entries": [
+        231,
+        480
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 427,
+      "physicalPathEdits": 203,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 324,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "6e44f065e8"
+    },
+    {
+      "id": "025",
+      "entries": [
+        481,
+        730
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 794,
+      "physicalPathEdits": 160,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 485,
+        "nonLiteralSyntaxChanges": 5,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "6dc99a54f6",
+      "note": "Course map is the only structural change: 63 module IDs mapped to English lesson filenames, 39 moved now and 24 pending chunk 026; all literal changes map to moves or the map. Skill reference paths repaired and mirrors regenerated; tests/unit/skills-embutidas.test.ts 99/99.",
+      "courseFilenameMap": "explicit module-id to English-filename map"
+    },
+    {
+      "id": "026",
+      "entries": [
+        731,
+        980
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 104,
+      "physicalPathEdits": 306,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 105,
+        "nonLiteralSyntaxChanges": 4,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "aefba8fc92",
+      "note": "Seed map (52 of 72 files) plus the remaining 24 lesson files. Four reviewed structural files: lesson.ts maps, update.ts seed lookup and English exclusion regex, seed-demo.ts seed resolution, jornada.test.ts drops the filename-equals-niche-id assertion. Validation also repaired stale references missed by the path mover: exportacao.test.ts fixture folders, build.ts page/style/demos assets, language.ts Spanish catalogs, and the shell overlay/script names. Course suite matches baseline; typecheck 0; skills 99/99.",
+      "courseFilenameMap": "explicit module-id to English-filename map"
+    },
+    {
+      "id": "027",
+      "entries": [
+        981,
+        1230
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 0,
+      "physicalPathEdits": 167,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 6,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "0ed63165e9f12dce66c69907eb98c859c1eb6386"
+    },
+    {
+      "id": "028",
+      "entries": [
+        1231,
+        1480
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 0,
+      "physicalPathEdits": 309,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 8,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "a30cf0681b88739d10ee96d4984db0f0a518b9da"
+    },
+    {
+      "id": "029",
+      "entries": [
+        1481,
+        1730
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 0,
+      "physicalPathEdits": 206,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 12,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "9e5fc18f02c6458bb39dfd800078a2e57a8258e6"
+    },
+    {
+      "id": "030",
+      "entries": [
+        1731,
+        1980
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 0,
+      "physicalPathEdits": 174,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 6,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "c074a6d1065753ca7eeab4e5a729892989815426"
+    },
+    {
+      "id": "031",
+      "entries": [
+        1981,
+        2230
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 1031,
+      "physicalPathEdits": 242,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 648,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "f473e17b09",
+      "note": "Hooks, kit scripts, extensions, infra, calendar and agent-engine. The move audit was clean; a follow-up commit repaired bare-name and shell-variable references the mover cannot see: _manifests.sh, maintenance.sh, brand-emails.sh, start.sh/diagnose.sh/extension.sh usage, kit and shell test paths, login copy, DESCRIPTION_READERS keys, caller-map/agenda-name/branding/media-reader/blank-bubble/occupancy tests, and evidence capture filenames. Typecheck 0; targeted unit only shows the recorded Windows failures; four shell tests fail identically at parent f57c0199e6 because jq and Python are absent."
+    },
+    {
+      "id": "032",
+      "entries": [
+        2231,
+        2480
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 1963,
+      "physicalPathEdits": 396,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 1205,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "0e52ab0ee0af9823ae0f0541602a59755b4e2908",
+      "note": "Move commit 0e52ab0ee0; source-reading repairs 1ea7461aa4. Initial move preservation audit is literal-only; follow-up changes are mapped paths and two mapped filename regexes, not runtime contract changes. Repaired DESCRIPTION_READERS, caller and branding maps, image-capability/custom-CSS import assertions, negative import guards, and split path filenames query-pg.ts/query-supabase.ts/requests.ts. Typecheck and scoped ESLint exit 0. Across 10 targeted files after repairs: 119 passed, one pre-existing Portuguese handoff-prompt assertion failed, confirmed in baseline-index.json. Full lint/unit/build/shell remain deferred to W3-02 end."
+    },
+    {
+      "id": "033",
+      "entries": [
+        2481,
+        2730
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 1637,
+      "physicalPathEdits": 300,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 973,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "1d4ca4381f0ebc69e61f22f91cd098b651770ec9",
+      "note": "Initial typecheck caught the stale lib/campaigns/rodada.ts key in empresas-paradas-sem-lista-de-ids; repaired it to round.ts. Also repaired caller/reader/random-id/phone-address-book path maps, email template filename, session-name and support-notice source readers, campaign reply split path. Final typecheck exit 0; preservation exit 0 (973 code files, zero non-literal changes, zero URL/route changes); all 250 destinations verified. Targeted unit: 71 passed, 8 failed; all 8 failure titles match baseline-index.json (7 email language assertions and 1 Windows phone-address-book path comparison). No runtime strings or fixtures translated."
+    },
+    {
+      "id": "034",
+      "entries": [
+        2731,
+        2980
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 1988,
+      "physicalPathEdits": 451,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 1363,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 1
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "1ea63e00aac1bd60a640e0112d34a28053a7acc5",
+      "note": "Final typecheck exit 0; 12 targeted files, 156/156 tests pass. Preservation: 1363 changed code files, zero non-literal changes; raw audit exit 1 solely because the test title beginning /legal embeds lib/legal/operator.ts instead of operador.ts. Reviewed exact diff: /legal itself is unchanged and no external URL or route changed. Retained raw audit and flagged-file evidence. Repaired caller/reader/random-id maps, followup scheduling filename keys, split source-reader filenames, delete-of-graph/country-profile import regexes, and automatic-entry-in-pipeline negative guard. Runtime contract strings and fixtures unchanged. Full lint/unit/build/shell deferred to W3-02 end."
+    },
+    {
+      "id": "035",
+      "entries": [
+        2981,
+        3230
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 1384,
+      "physicalPathEdits": 385,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 876,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "bf751ba2c071a6ba772f96a9b1617f197177b998",
+      "note": "Move commit 92fe596162; reference repairs bf751ba2c0. Repaired media reader map including its self-path, branding path, retention policy/API-version split source paths, evolution platform-control fixtures and MCP tool exclusions. Latest typecheck and scoped ESLint exit 0; targeted unit 73/73 across 6 files. Separate follow-up audit: 6 code files, zero non-literal or URL/route changes. Full suite checks and link repairs remain deferred until W3-02 end."
+    },
+    {
+      "id": "036",
+      "entries": [
+        3231,
+        3480
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 884,
+      "physicalPathEdits": 460,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 859,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "31f5f339be85dcda676657037547a5d2edd6846d",
+      "note": "Final typecheck exit 0; scripts-only tsc exit 2 with 11 diagnostics, all present in recorded W3-01 baseline after filename normalization (baseline 15, no introduced diagnostics). Preservation exit 0: 859 code files, zero non-literal or URL/route changes; all 250 destinations verified. Targeted unit after repaired path regexes: 388 passed and 11 existing LGPD language assertions failed, matching baseline-index titles; 21 files total. Four targeted shell suites pass. Guide installer has exactly the same 17/80 failures on detached parent f90a4455d2, no introduced failure labels. Skills sync faithful. Repaired shell fixture/CI mount paths, script basename entrypoint, split source-reader paths, PDF/LGPD fixture filenames, import regexes and maps. Preserved PDF probe container destination and invocation; only host mount path moved. Full lint/unit/build/shell remain for ticket end."
+    },
+    {
+      "id": "037",
+      "entries": [
+        3481,
+        3730
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 122,
+      "physicalPathEdits": 76,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 130,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "3cda24d9f2333557449285e5f1126561ce5a3e2f",
+      "note": "Final typecheck and preservation exit 0; 130 changed code files, zero non-literal or URL/route changes; all destinations verified. Repaired Python module imports using aliases that preserve local/runtime names, fixture filenames, shell add-on refs, media-reader map and shutdown source filename. Python85 tests: same13 failures+22 errors as clean parent62a2dd7799; shell111/112, same parent failure. Unit first120files:64 baseline failures and one missed _history.tsx read repaired (5/5 recheck). Batch04:272/272 pass. Batch05 interrupted by user cadence change;06-07 not started. Course76pass/100 baseline failures. User now requires NO per-chunk unit/build/shell suites; defer those to W3-02 end. Keep typecheck/reference/preservation/destination checks per chunk."
+    },
+    {
+      "id": "038",
+      "entries": [
+        3731,
+        3980
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 0,
+      "physicalPathEdits": 5,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 1,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "4f2561b1c290370cfd5bbc9b613da2ab7fbf0602",
+      "note": "250 test-file moves verified. Static parallel full/base/bare/escaped reference review found stale turn-language scanner self-exclusion; updated source and test filenames to turn-language.ts and turn-language.test.ts. Final typecheck and preservation exit0 (one literal-only code file, no URL/route changes). SQL/manifest edits only mapped test-path citations. Per user cadence, no unit/build/shell suites run; deferred to end of W3-02."
+    },
+    {
+      "id": "039",
+      "entries": [
+        3981,
+        4230
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 0,
+      "physicalPathEdits": 5,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 2,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "249c4c5d415b69bf4433bc40a3389b1e7aa72167",
+      "note": "250 test-file moves, all destinations verified. Static parallel review repaired branding exemption key lib/mcp/external-server/external.test.ts. Final typecheck and preservation exit0: two changed code files, no non-literal or URL/route changes. Nonblocking comment-only citations deferred to final cleanup. Per user cadence no unit/build/shell suites; final ticket gate pending."
+    },
+    {
+      "id": "040",
+      "entries": [
+        4231,
+        4480
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 0,
+      "physicalPathEdits": 232,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 9,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "1f7e65c24803eb16e66bfd3d9683175c877297a8",
+      "note": "All250 destinations verified. Static parallel review repaired120 E2E filenames in workflow lists preserving entire mapped spec-token sequence/order/membership; zero stale chunk040 spec tokens. Repaired4 calendar-spec exemption keys and identity-validated.test.ts branding key. Final typecheck and preservation exit0:9 code files, no non-literal or URL/route changes. Skills sync faithful. User cadence: no unit/build/shell suites; final gate deferred to W3-02 end."
+    },
+    {
+      "id": "041",
+      "entries": [
+        4481,
+        4730
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 0,
+      "physicalPathEdits": 336,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 9,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "11732a501717f7bb697410b2c1a54b42c37c451b",
+      "note": "250 destinations verified. Repaired78 workflow spec names preserving full mapped token order/membership and optional-features split spec read. Full/base/bare static review completed directly after agent usage limit. Final typecheck and preservation exit0:9 changed code files, zero non-literal or URL/route changes. No per-chunk tests/build/shell suites."
+    },
+    {
+      "id": "042",
+      "entries": [
+        4731,
+        4980
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 0,
+      "physicalPathEdits": 282,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 8,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "4ef5a82c90c5fbff872d699fba4db3578cbf2f71",
+      "note": "250 invariant-file moves verified. Parallel full/base/bare scans plus moved-file self-reference scan found no executable stale paths; remaining prose citations deferred. Typecheck/preservation exit0:8 changed code files, zero non-literal or URL/route changes. No test suites run per user cadence."
+    },
+    {
+      "id": "043",
+      "entries": [
+        4981,
+        5230
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 0,
+      "physicalPathEdits": 310,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 8,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "9685f2441afa682206213709696eb80a0baaac9e",
+      "note": "250 moves verified, repaired split session-name invariant filename. Parallel full/base/bare/moved-file scans found no additional executable stale references; remaining comments deferred. Final typecheck/preservation exit0:8 changed code files, no non-literal or URL/route changes. Skills sync faithful. No tests/build/shell suites."
+    },
+    {
+      "id": "044",
+      "entries": [
+        5231,
+        5480
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 0,
+      "physicalPathEdits": 120,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 3,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "42bcd7a636adbf58395bc40c11b573cf97f3002a",
+      "note": "250 unit-test moves verified. Static filename/escaped-regex/self-reference scan found prose citations only; deferred to cleanup. Typecheck/preservation exit0:3 changed code files, zero non-literal or URL/route changes. No test suites run."
+    },
+    {
+      "id": "045",
+      "entries": [
+        5481,
+        5730
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 0,
+      "physicalPathEdits": 76,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 4,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "870b32eb935d61f8085b65a8efdabe12e5383b3a",
+      "note": "250 destinations verified. Static filename/escaped-regex/self-reference scan clean. Typecheck/preservation exit0:4 changed code files, zero non-literal or URL/route changes. No per-chunk test suites."
+    },
+    {
+      "id": "046",
+      "entries": [
+        5731,
+        5980
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 0,
+      "physicalPathEdits": 102,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 9,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "a086e154956ee50309bcdfb37f309c0bed2c8be9",
+      "note": "250 destinations verified. Static review found nonblocking prose/diagnostic citations only. Typecheck/preservation exit0:9 code files, zero non-literal or URL/route changes. No test suites run."
+    },
+    {
+      "id": "047",
+      "entries": [
+        5981,
+        6230
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 0,
+      "physicalPathEdits": 87,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 7,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "c54f22c4fb4996218b201072802b959ba3093d0b",
+      "note": "250 destinations verified. Repaired two release-fragment guard filename exemption keys; static scan clean afterward. Typecheck/preservation exit0:7 changed code files, zero non-literal or URL/route changes. No per-chunk test suites."
+    },
+    {
+      "id": "048",
+      "entries": [
+        6231,
+        6480
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 0,
+      "physicalPathEdits": 85,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 6,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "ec9bfb78e9e5a10b409c7dbc023aca6d275f66c2",
+      "note": "250 destinations verified; static filename/escaped-regex/self-reference scan clean. Typecheck/preservation exit0:6 code files, zero non-literal or URL/route changes. No per-chunk test suites."
+    },
+    {
+      "id": "049",
+      "entries": [
+        6481,
+        6730
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 0,
+      "physicalPathEdits": 172,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 8,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "76ecdb3e5b40377e742f3c2fc4845a8ee203da33",
+      "note": "250 destinations verified. Repaired3 PR-guard filename exemption keys; remaining prose citation deferred. Typecheck/preservation exit0:8 changed code files, zero non-literal or URL/route changes. No per-chunk tests."
+    },
+    {
+      "id": "050",
+      "entries": [
+        6731,
+        6980
+      ],
+      "moves": 250,
+      "movedTrackedFiles": 250,
+      "moduleSpecifierEdits": 0,
+      "physicalPathEdits": 81,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 7,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "0085e91e0baf8e1d69c009d549d6ab4d57904139",
+      "note": "250 destinations verified; static filename/escaped-regex/self-reference scan clean. Typecheck/preservation exit0:7 changed code files, zero non-literal or URL/route changes. No per-chunk test suites."
+    },
+    {
+      "id": "051",
+      "entries": [
+        6981,
+        7183
+      ],
+      "moves": 203,
+      "movedTrackedFiles": 203,
+      "moduleSpecifierEdits": 0,
+      "physicalPathEdits": 65,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 2,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All destinations present and old roots absent.",
+      "commit": "138c3f69d953ce5827056f48f138a19ddd1fcf7d",
+      "note": "203 destinations verified; static filename/escaped-regex/self-reference scan clean. Typecheck/preservation exit0:2 code files, zero non-literal or URL/route changes. All51 move chunks accepted. W3-02 NOT complete: final link cleanup and consolidated verification gate remain. No per-chunk test suites."
+    }
+  ],
+  "driverRegressionTests": {
+    "passed": 10,
+    "failed": 0
+  },
+  "driverLint": "Repository ESLint ignores these tool files; warnings disclosed, not counted as a lint pass.",
+  "nextChunk": 52,
+  "skillIdAuthorization": "User explicitly selected 'Rename IDs too (Recommended)' on 2026-12-09: migrate corresponding skill invocation IDs and all activation references with folders, regenerate mirrors, and keep loader checks strict.",
+  "cleanup": {
+    "relativeReferenceReplacements": 398,
+    "evidenceCitationReplacements": 306,
+    "directoryLinkRepairs": 2,
+    "changedExternalURLFiles": 0,
+    "baselineBrokenLinks": 88,
+    "currentBrokenLinks": 88,
+    "introducedBrokenLinks": 0,
+    "skillMirrors": "synchronized"
+  },
+  "finalGates": {
+    "typecheck": "pass, exit 0",
+    "lint": "pass, exit 0 with invocation-only --ignore-pattern test-results/**; initial unfiltered run had 159 errors exclusively in ignored local migration helpers, zero outside those artifacts",
+    "unit": "NOT COMPLETE. Original full run cancelled; shard lanes then hit two-hour limits. Shards 1-4 timed out, 5-8 produced complete reports (9,996 tests: 9,686 passed, 293 failed, 13 pending). 225 failed assertions matched baseline automatically; parallel review isolated five stale-reference test files, repaired and rerun 102/102 passed. Unfinished coverage now uses an 88-batch resumable file queue; completed observations retained",
+    "build": "standard Turbopack build failed on existing external node_modules junction",
+    "webpack": "pass, exit 0 via next build --webpack; standard Turbopack build remains blocked by the external node_modules junction",
+    "shell": "standard fail-fast run exit 1 on two update-guard permission-600 assertions, reproduced identically on baseline. Remaining 61 commands: 43 passed, 17 failed, one timed out. Baseline comparison completed 18/18: contributor and merge tests pass on baseline; other 16 also fail or time out there. Merge regression repaired and rerun passes; hook failures now match the four baseline missing-jq cases. Contributor session identity reference repaired after baseline comparison; full contributor rerun still required",
+    "e2eAndDatabase": "not run in this file-move phase"
+  },
+  "evidence": "Ignored test-results/english-migration/w3-02 contains chunk manifests, per-stage exits and raw logs.",
+  "extensionlessReferenceRepairs": {
+    "files": ["loop/hooks/pre-commit", ".agents/skills/deskcomm-contribute/scripts/hooks/pre-commit", "infra/custom-executor/Dockerfile"],
+    "mirrors": "synchronized",
+    "installedExecutorHookPath": "preserved",
+    "regressionProof": "isolated pre-fix snapshot fails 3/3; repaired snapshot passes 3/3",
+    "driverAndReferenceTests": "18 passed, zero failed, including installer/operations shell references. Latest isolated snapshot proof: pre-fix 4 failed/8, post-fix 8 passed/8",
+    "targetedLint": "pass with --no-ignore on new migration test",
+    "hookShellSyntax": "pass for both repaired dispatchers",
+    "affectedShellReruns": {
+      "mergeAutoCommit": "pass, 19/19 cases; previously 8 failed",
+      "hooksDoNotFlagMain": "54/58 passed; previously 38/58. Four remaining failures match baseline missing-jq cases",
+      "contributor": "pass, 112/112 after session-hook identity-script repair; baseline also passes 112/112"
+    }
+  },
+  "parallelAuditRepairs": {
+    "executorInstaller": "mapped repository source filenames repaired; installed vaga.sh/instalar.sh and systemd commands preserved",
+    "contributorPreflight": "operations check-map executable reference repaired",
+    "operationsScripts": "catalog.ts and interface-map.md physical references repaired in check-map.sh and search.sh",
+    "skillMirrors": "synchronized",
+    "shellSyntax": "pass for all four edited shell scripts",
+    "operationsMenuSmoke": "exit 0, 77 output lines",
+    "operationsMapCheck": "repository/catalog/map discovery restored; reports 64 documentation discrepancies among 76 menu entries, not repaired as part of path-only fixes",
+    "executorInstallAndImageBuild": "not executed; requires dedicated Ubuntu/root/Docker"
+  },
+  "unitRecovery": {
+    "nodeRunnerBoundary": "Vitest excludes tools/english-migration/*.test.mjs because these are node:test suites; both run separately with node --test, 18/18 passed",
+    "reviewedPathRepairs": "five test files: BookingDashboard.tsx, SubScreenHeader.tsx, opt-out/detection import regex, paired-verification.md link regex, extensions/catalog.json",
+    "focusedRerun": "five files, 102 passed, zero failed, exit 0",
+    "courseAdminMenu": "mapped physical filename repaired to navigation.ts; existing Windows URL-path conversion defect remains outside scope",
+    "targetedLint": "zero errors, six existing unused-argument warnings",
+    "remainingQueue": "two single-worker lanes; 32 files per batch, fifteen-minute per-batch ceiling, graceful ninety-minute lane budget. Do not restart completed batches",
+    "failureCapture": "raw timed-out shard logs/exits and completed JSON reports retained; no timeout counted as passed"
+  },
+  "finalTreeVerification": {
+    "orderedMovesReplayed": 7183,
+    "originalTrackedFiles": 11812,
+    "expectedMappedFiles": 11812,
+    "currentTrackedFiles": 11817,
+    "missingMoveSources": 0,
+    "missingMappedFiles": 0,
+    "additionalFiles": [
+      "docs/english-migration/RESUME-W3-02.md",
+      "docs/english-migration/verification/w3-02.json",
+      "tools/english-migration/extensionless-paths.test.mjs",
+      "tools/english-migration/move-paths.mjs",
+      "tools/english-migration/move-paths.test.mjs"
+    ],
+    "scope": "tracked-path inventory only; generated skill mirror paths derived from source moves. Does not claim behavior or test success"
+  },
+  "additionalAuditRepairs": {
+    "scripts": [
+      "scripts/generate-extensions-catalog.ts: mapped catalog.json and store.json references",
+      "scripts/evidence-webhooks.ts: mapped webhooks-history-and-ai output directory"
+    ],
+    "catalogCheck": "tsx generator --conferir exit 0, 3 packages, revision 1; no catalog regeneration",
+    "nodeRegressionTests": "20 passed, zero failed",
+    "targetedLint": "zero errors, five pre-existing warnings across edited script/test files",
+    "guardTestFilesRepaired": [
+      "tests/unit/admin-write-requires-scope-full.test.ts",
+      "tests/unit/architecture-maps.test.ts",
+      "tests/unit/custom-executor-only-runs-the-that-and-our.test.ts",
+      "tests/unit/exit-document-webhooks.test.ts",
+      "tests/unit/field-customizado-file.test.ts",
+      "tests/unit/footer-busy-contract.test.ts",
+      "tests/unit/handoff-in-root-not-return.test.ts",
+      "tests/unit/name-of-calendar-never-goes-on-customer.test.ts",
+      "tests/unit/providers-x-registry.test.ts",
+      "tests/unit/published-flow-does-not-open-empty.test.ts",
+      "tests/unit/support-effects-coverage.test.ts",
+      "tests/unit/threshold-of-sentiment-configurable-through-screen.test.ts"
+    ],
+    "guardExecution": "12-file rerun: 472 tests, initially 463 passed/9 failed. Repaired two remaining architecture-reference failures; architecture followup 348/348 passed. Combined latest result 465 passed/7 failed; all seven match cached baseline (six executor subprocess cases and one Windows path-separator comparison). No assertions weakened",
+    "webhookBrowserScript": "not executed: requires app and seeded test credentials"
+  },
+  "latestUnitCheckpoint": {
+    "queueBatchesCompleted": 47,
+    "queueBatchesPlanned": 88,
+    "observedTestFiles": 2428,
+    "expectedTestFiles": 3705,
+    "observedAssertions": 26373,
+    "passedAssertions": 25818,
+    "failedAssertions": 529,
+    "pendingAssertions": 26,
+    "automaticallyMatchedBaselineFailures": 430,
+    "remainingFiles": 1277,
+    "acceptance": "partial diagnostic only; queues resumed from unfinished batches; remaining failures under review"
+  },
+  "architectureFollowup": {
+    "resellerMirrors": "14 mapped .architecture.json references repaired, preserving fragment IDs",
+    "guardPrefixes": "four mapped architecture-file prefixes repaired without dropping checks",
+    "budgetVoiceLabel": "mapped physical basename turn-voice restored in existing voice node; no nodes/edges changed",
+    "testResult": "348 passed, zero failed, exit 0"
+  },
+  "registryAndEvidenceFollowup": {
+    "registryFixtureGuards": "7 files, 215 passed/2 failed; both remaining failures exactly match cached Windows baseline",
+    "preservedContracts": "workflow job IDs, conditions, permissions, unmapped synthetic basenames, and fixture payloads unchanged",
+    "evidenceCitations": "seven bare links repaired in HANDOFF-atrito-index.md; evidence citation guard passes 79/79",
+    "historicalEvidenceProtection": "six mapped protected filenames restored; seventh unchanged. Actual helper guard exercised in isolated VM with filesystem stubs; all seven reject overwrite and FORCE=1 still opts in",
+    "historicalEvidenceRegressionProof": "isolated old helper fails 6/8 checks; repaired helper passes 8/8, no real images written",
+    "nodeToolSuites": "28 passed, zero failed",
+    "jevSyntheticImport": "mapped ../../escalacao/passagem to ../../escalation/handoff only; rerun passes, synthetic export symbol/payload unchanged",
+    "defaultTimeoutReruns": "4 files, 19 passed/3 failed. Conflict-marker and Jev tests pass; knobs scan and first board render still cross 15s, followed by duplicate DOM failure",
+    "diagnostic60sTimeout": "same two test files, same assertions, all 8 pass with invocation-only --testTimeout=60000; expensive assertions took 16.3s and 18.0s. This is not a default-timeout pass and is not overlaid onto standard gate results",
+    "lint": "targeted lint zero errors; diff check passes"
+  },
+  "latestRecovery": {
+    "observedFilesBeforeNewestLanes": 2937,
+    "expectedFiles": 3705,
+    "assertions": {"total":31735,"passed":31155,"failed":554,"pending":26},
+    "timedOutBatches": [64,65],
+    "retryPolicy": "raw timeout evidence retained; batches 64/65 explicitly superseded by eight eight-file retries 89-96; no inventory files omitted",
+    "queueState": "lane 2 completed all 47 active batches including its timeout retries; lane 1 has 45 completed batches, retry 93 running and 95 not started at latest checkpoint. Completed work retained; aggregation/baseline comparison running separately",
+    "projectionEvidenceReads": "three mapped JSON filename references repaired",
+    "projectionLayoutRerun": "24 passed, one default-timeout layout failure; complete JSON retained",
+    "layout60sDiagnostic": "interrupted by user without complete report, not passed"
+  },
+  "finalCoverage": {
+    "expectedFiles": 3705,
+    "observedFiles": 3705,
+    "missingFiles": 0,
+    "unfinishedBatches": 0,
+    "assertions": {"total":40311,"passed":39520,"failed":765,"pending":26},
+    "method": "complete retained shards, queue observations and explicit post-repair standard-timeout overrides; Node tool suites executed separately",
+    "lastFixtureRepair": "stop-reason guard now expects mapped failing/action.ts; assertion unchanged otherwise",
+    "lastDefaultRerun": "five files, 19 passed/4 failed. Fixture-path and tag tests now pass. Remaining failures: knobs scan, first archived-board render plus late-render DOM fallout, first layout import",
+    "diagnosticTimeoutRun": "same three remaining files pass all 11 assertions with invocation-only --testTimeout=60000; default timeout unchanged and standard gate remains FAIL",
+    "courseManualBaselineMatch": "optional-features.json title maps from recursos-opcionais.json; exact original assertion failed in W3-01 baseline. One added course-map coverage test explains 101 to 102 assertions; original module files/IDs retained",
+    "latestBaselineComparison": "complete, exit 0: 760 automatically matched baseline failures, one manually proven renamed course title baseline failure, four default-timeout/render failures. Zero missing baseline files; one explicit added course-map completeness assertion",
+    "refreshedTypecheck": "pass, exit 0 after latest fixes",
+    "refreshedProjectLint": "pass, exit 0 after latest fixes; invocation-only exclusion of ignored local test-results helpers, no repository rules changed",
+    "readiness": "NOT READY: refreshed typecheck and project lint pass, but normal unit gate retains 761 baseline failures and four timeout/render failures; DB/E2E not run. No acceptance/merge/release claim"
+  },
+  "deadlineContinuation": {
+    "uncontendedDefaultRerun": "three files, normal 15s threshold: nine passed/two failed. Knobs and layout now pass; archived board first-import timeout and late-render DOM failure remain",
+    "threadPoolDiagnostic": "board still fails two/five at unchanged 15s threshold; alternative pool not a fix",
+    "localTestEdits": "no timeout raised, assertions unchanged",
+    "draftPR": "https://github.com/PradeepSomannavar/leadpilot/pull/58",
+    "base": "feat/english-code",
+    "draftAuthorization": "user explicitly approved Linux CI via draft PR; never merge while unaccepted",
+    "actionsSetting": "initially disabled; user explicitly approved enabling private repository Actions and consuming CI minutes. Enabled successfully via GitHub API",
+    "ciTrigger": "checkpoint push will synchronize draft PR after Actions enabled; workflow results pending",
+    "releaseReadiness": "not claimed; downstream migration stages still unverified"
+  },
+  "linuxCI": {
+    "run": 48949253241,
+    "head": "4a0a8e7b614623b5fa99a2e49cd8f61946db5bec",
+    "conclusion": "failure",
+    "lint": "pass on Linux without local artifact exclusions",
+    "selfHostShell": "verify-parte (8) PASS, complete canonical shell step",
+    "baselineInstallReapply": "PG15 and PG17 baseline install/update phases passed; full test:db stopped at latest-release discovery, not an invariants-suite pass",
+    "releaseDiscoveryBlocker": "private repository is not a GitHub fork (parent null) and has no release; helper cannot discover latest release; no automatic release or upstream changes authorized",
+    "structural": "failed: predominantly exact cached W3-01 assertion failures; additional real script-launch references found in skill-operations test, fixed",
+    "unitJobs": "parts 2-6 cancelled at existing 15-minute job ceiling; not passes. Part 1 stopped before typecheck in preview-base metadata step",
+    "previewMetadata": "failed without useful emitted diagnostic; local authenticated PR file listing succeeds, so cause not yet established; no guard disabled",
+    "linuxFoundRepairs": "skill test now launches scripts/search.sh and scripts/check-map.sh. Evidence guard positive control restored as literal path, three obsolete quarantine entries removed without changing scanner breadth",
+    "focusedValidation": "Git Bash exposed explicitly on PATH: two files, 10 passed, zero failed/skipped; targeted lint zero errors",
+    "status": "draft remains unaccepted; next push will synchronize and retrigger existing CI, no claim all environment failures resolved"
+  },
+  "privateCICompatibility": {
+    "authorization": "user explicitly approved a separate minimal CI compatibility fix after second Linux run",
+    "scope": "infrastructure; no CRM behavior, gate assertions, job/test budgets, upstream branches, or releases changed",
+    "secondLinuxRun": 48951088107,
+    "secondRunResult": "failure; Linux lint and full shell job pass again. Operations/evidence path failures eliminated. 77 visible FAIL summaries match baseline assertions; two additional summaries are pre-existing empty suites confirmed against original source. Cancelled unit shards not claimed as complete",
+    "previewAccess": "verify-parte grants contents:read and pull-requests:read only; failed PR-files API explicitly warns not measured instead of silently terminating advisory step",
+    "releaseConfiguration": "CI_KIT_RELEASE_REPOSITORY repository Actions variable configured to melgarafael/DeskcommCRM; passed to CLI as CONFERENCIA_KIT_REPO, owner/repository validation and explicit-source failure closed",
+    "tagSource": "same explicitly configured repository for release discovery and historical tag fetches; unset setting preserves previous discovery",
+    "tests": "37/37 Node tool checks; 33/33 existing workflow guards; shell syntax pass and targeted ESLint pass",
+    "regressionProof": "nine new tests: old snapshot eight failures, repaired snapshot all nine pass",
+    "configurationSurface": "docs/english-migration/PRIVATE-CI.md and repository Settings / Secrets and variables / Actions / Variables",
+    "remaining": "Linux CI rerun required; baseline structural failures and unit job budget overruns intentionally not bypassed"
+  },
+  "thirdLinuxRun": {
+    "run": 48962814370,
+    "head": "462062c69075057567a89b7be70c3b4f6077c853",
+    "conclusion": "failure",
+    "compatibility": "preview metadata PASS; Linux typecheck, channel provider leak audit, role audit and migration-collision check PASS. Linux lint and full self-host shell job PASS",
+    "database": "explicit release-source blocker resolved; PG15 and PG17 suites execute 670 files each: 615 pass/55 fail, 104 failed assertions of 5437, one skipped and one expected failure. No clean database-suite claim",
+    "introducedPhysicalRefs": "three invariant files had five missing mapped fixture/type targets; repaired only their readers, preserving SQL and 37/116 assertion contracts",
+    "otherDatabaseFailures": "not yet baseline-classified. Includes language/assertion mismatches and stale symbol-pointer registry; no schema or test assertion changed in response",
+    "nodeRegressionTests": "39/39 pass, zero skipped",
+    "targetedLint": "pass on edited invariant/read-reference tests",
+    "focusedDatabaseRerun": "Recovery rerun reached Vitest after successful install/reapply and isolation checks for checkout, v1.145.0 and v1.63.0. RBAC three tests and visibility one test PASS, preserving underlying 37/116 SQL contracts. Calendar two pass/ten fail on stale constant-name strings. Overall six pass/ten fail, zero pending; no missing-source errors remain",
+    "calendarBaselineProof": "Original W3-01 calendar test and original types reproduced two passes/ten failures, zero pending, with all ten first-line error messages identical to current. Only physical source pointer relocated; unchanged DB harness/current independently audited path-only SQL baseline used. This is focused diagnostic evidence, not a clean full baseline-suite execution",
+    "unitShardBudgets": "some completed with failures, others cancelled at original job budget; no timeout increase",
+    "baselineSql": "independent full-diff audit: 260 hunks, 267 paired lines, 270 physical path replacements only; 198 ordinary comments, 48 PLpgSQL comments, 21 metadata lines across 19 COMMENT ON statements. No schema structure, RLS, grant or executable function logic change found; file and stored descriptive metadata are not byte-identical"
+  },
+  "fourthLinuxRun": {
+    "run": 48967197464,
+    "head": "cdf641a228247650e35ef80b5e945fd0b78876eb",
+    "conclusion": "failure",
+    "databaseBothMajors": "PG15 and PG17 each: 670 files, 617 pass/53 fail; 5449 assertions, 5337 pass/110 fail/one expected failure/one skipped",
+    "repairConfirmation": "Three RBAC test failures and one visibility test failure disappear on both majors. Calendar source now loads and contributes ten failures reproduced from original baseline sources. No other added failed assertion summaries compared with third Linux run",
+    "remainingGates": "Structural: 11 failed/3671 passed/two skipped assertions. Product part5: 68 failed/6812 passed; other five parts cancelled at original budgets. Required aggregates fail as designed",
+    "baselineFollowup": "COMPLETE: exact cb207580 original worktree, original SQL/helper/config, PG17, only 53 failing files. 110 failed/363 passed of 473, zero skipped; per-file collection and failure counts match fourth Linux run. 105 messages exact after physical path mapping, five match after explicit reporter-class/generated-UUID normalization. No unmatched current or extra baseline failures",
+    "baselineLimits": "Local Windows/Node24 + Git Bash with Linux Docker PG17 and shared dependencies, not fresh Linux CI or full baseline suite. Comparison is assertion identity/first-line failure message, not entire stacks or received payloads. PG15 baseline not separately rerun",
+    "acceptance": "NOT ACCEPTED; no merge, W3-03 implementation or release readiness claim"
+  },
+  "localDiskRecovery": {
+    "failure": "C: exhausted during focused DB run; Docker engine then became unavailable",
+    "authorization": "user approved removing only this worktree's generated .next output and disposable session fixtures, preserving source/reports/data; no Docker prune authorized or run",
+    "cleanup": "verified .next is an ordinary directory, not a link; removed only that generated build tree",
+    "spaceRecovered": "about 7.6 GB free afterward",
+    "preserved": "source, commits, all raw reports, checkpoints, SQL fixtures and user data",
+    "docker": "Recovered after docker desktop start reported already running; Linux engine responded and focused real DB retry completed",
+    "impact": "old successful webpack build evidence retained, generated output removed. Local DB execution recovered; remaining calendar failures reproduced diagnostically from baseline sources, full database suite still not green"
+  },
+  "reconciliationCheckpoint": {
+    "authorization": "User explicitly approved bringing inherited test reconciliation forward as a separate checkpoint before W3-03; test-only changes, no assertion weakening or timeout increase",
+    "database": "Three focused panels covered 54 unique invariant files. Latest-result overlay: 54 files / 477 assertions pass; not a full-matrix rerun",
+    "unit": "Seven focused panels covered 64 unique unit files. Latest-result overlay: 63 files pass, 1097/1099 assertions pass; two updater locale-matrix timeout failures remain. Panel06: 6 files/221 assertions pass; panel07: 4 files/64 assertions pass",
+    "windowsLimit": "When the reconciliation runner adds Git awk to the Windows path, two updater locale-matrix tests consume the fixed 15-second budget. No timeout was raised; Linux CI remains authoritative for that matrix",
+    "lint": "All 117 changed test files: zero errors; seven import-type/unused-type warnings on unchanged lines",
+    "typecheck": "PASS: isolated NODE_OPTIONS=--max-old-space-size=8192 pnpm typecheck completed exit 0. Earlier 4 GB and 6 GB attempts exhausted the Node heap (exit 134); the premature 6 GB pass statement was corrected",
+    "scopeReview": "Only tests, paired date-registry test helper and checkpoint documents changed. AST expect-call count 3283 before/3301 after; no file lost an expect call. Counts supplement, not replace, diff review",
+    "reviewAgents": "Both additional read-only agents failed at provider usage limit without reports; no completed review claimed",
+    "remaining": "The fourth Linux CI run still lists inherited unit failures outside these panels, and the full PG15/PG17 and unit aggregates have not been rerun after these edits",
+    "acceptance": "NOT ACCEPTED; no merge or W3-03 implementation"
+  },
+  "reconciliationFollowup": {
+    "pushedCheckpoint": "0dff26da51; PR58 comment7691576433",
+    "linuxCI": "Run49239279927 completed on0dff26da51; see reconciliationLinuxRun for final results. Follow-up push hold ended",
+    "scope": "11 further test-only files; no runtime, schema, prompt or gate changes",
+    "tests": "Panel08 initially54/55; network-message mismatch fixed and rerun in panel09(118/118). Latest results for11 current files:155/155 assertions pass",
+    "unitOverlay": "Panels01-09:75 unique files,74 pass,1252/1254 assertions pass; two Windows updater locale timeouts remain. Not a full-suite rerun",
+    "typecheck": "PASS: follow-up NODE_OPTIONS=--max-old-space-size=8192 pnpm typecheck exit0",
+    "lint": "11 changed tests:0 errors/2 import-type warnings on unchanged lines",
+    "review": "Full diff and whitespace check reviewed; all changed tests have retained passing evidence newer than last edit",
+    "localeCohorts": "Separate English-only contract audit required; only en registered/catalogued, Spanish removed before W1 (verification/README.md59). No locale assertions weakened in this follow-up"
+  },
+  "reconciliationLinuxRun": {
+    "run": 49239279927,
+    "head": "0dff26da51dd583c5608f91ada84a901632100d8",
+    "status": "completed",
+    "conclusion": "failure",
+    "database": "PG15 and PG17 each:670 files pass,5448 assertions pass,one expected failure,one skipped(5450 total);update-with-data preserves10 rows;all204 isolation checks pass for checkout/v1.148.0/v1.63.0",
+    "structural": "360 files pass,3700 assertions pass,two skipped;updater23/23,hydration22/22,ai-agents4/4",
+    "otherPasses": "Linux typecheck,lint,channel/role audits,migration collision check,both shell panels",
+    "productPart2": "19 failed/539 passed files;56 failed/5952 passed/one expected failure assertions",
+    "productPart4": "24 failed/533 passed files;47 failed/5545 passed assertions",
+    "productPart6": "18 failed/538 passed/one skipped files;30 failed/6241 passed/one skipped assertions",
+    "budgets": "Completed product parts2/4/6 exceed unchanged12-minute budget(13-14min);parts1/3/5 cancelled at15-minute ceiling",
+    "watch": "Initial local watcher timed out after30min without cancelling GitHub jobs;resumed watcher/final API snapshot confirm final result",
+    "acceptance": "NOT ACCEPTED;product aggregates remain red"
+  },
+  "reconciliationPanel10": {
+    "scope": "6 test files only",
+    "tests": "6/6 files,37/37 assertions pass",
+    "typecheck": "8GB pnpm typecheck exit0",
+    "lint": "0 errors/one unchanged unused-import warning",
+    "review": "All95 expect calls retained;no runtime/schema/prompt/gate changes"
+  },
+  "reconciliationPanels11to14": {
+    "scope": "10 further test-only files; no application/schema/prompt/gate/timeout changes",
+    "tests": "Latest retained results10/10 files,191/191 assertions pass; initial failed panels retained",
+    "typecheck": "NODE_OPTIONS=--max-old-space-size=8192 pnpm typecheck exit0",
+    "lint": "10 files,0 errors,0 warnings",
+    "review": "Full diff/whitespace reviewed;expect calls450->451,no file loses a call;all changed tests have newer passing evidence",
+    "nextLinuxRun": "49341023322 on pushed ee207f797d is in progress; hold next push until completed"
+  },
+  "reconciliationSecondLinuxRun": {
+    "run": 49341023322,
+    "head": "ee207f797d50c2170c5feaf84cabceeb79025477",
+    "status": "completed",
+    "conclusion": "cancelled",
+    "pg15": "670files pass,5448assertions pass,one expected failure,one skip;update-with-data passes",
+    "pg17": "669files pass/one fail;5447assertions pass/one fail/one expected failure/one skip",
+    "pg17Failure": "Unchanged metrics-cortam-through-window.test.ts473:fn_channel_metrics short44.707ms not<long42.765ms;scan counts6<451pass",
+    "comparison": "Test and baseline byte-identical to first reconciliation run where same PG17 case passed29.2ms<50.0ms. Timing variability observed;not a current matrix pass or authorization to relax assertion",
+    "focusedReplay": "db04 stopped before collection on release discovery. db05 with supported explicit kit pinv1.148.0 passes unchangedPG17file4/4;channel6scans/100.7ms versus451/141.7ms,attendant6/51.7ms versus451/137.3ms;all204isolationchecks retained/pass. Not replacement full CI verdict",
+    "product": "All6 product jobs cancelled and budget checks fail;part1 log reports cancellation at15min;no completed-suite result",
+    "other": "Structural/shell panels pass"
+  },
+  "reconciliationPanel15": {
+    "scope": "3 test files only;country/provider/model-price copy",
+    "tests": "3files41/41assertions pass",
+    "lint": "0errors0warnings",
+    "review": "100expect calls preserved;numeric prices/unknown country/custom endpoint controls retained;runtimeIncome/Expensecopyunchanged",
+    "typecheck": "8GB standard pnpm typecheck exit0"
+  },
+  "reconciliationThirdLinuxRun": {
+    "run": 49349077727,
+    "head": "c1522d975aeb089fd77ddd8537262522bd4554f6",
+    "status": "completed",
+    "conclusion": "cancelled",
+    "database": "PG15/PG17 each: 670 files / 5448 assertions pass, one expected failure / one skip; update-with-data preserves 10 rows on both; invariants aggregate passes",
+    "structural": "360 files / 3700 assertions pass, two skips; both shell panels pass",
+    "product": "All six shards cancel at 15 minutes; unchanged 12-minute budget fails; verify aggregate fails; no completed product-suite verdict",
+    "partialObservations": "89 failing files / 201 failed assertions reported before cancellation, not full totals",
+    "timing": "Prior unchanged PG17 timing failure does not reproduce; no assertion or timeout changes",
+    "evidence": "Retained final API snapshot, PG logs, eight verify logs and partial-failure inventory under linux-reconciliation-third-*"
+  },
+  "reconciliationPanel16": {
+    "scope": "Five test files only: classifier/CRM facts, external recipes and unassigned follow-up notices",
+    "tests": "5 files / 98 assertions pass",
+    "lint": "Zero errors / zero warnings",
+    "review": "All 256 expect calls retained; full diff/whitespace reviewed; raw messages, verdicts, SQL, identifiers, caps and trigger values unchanged",
+    "typecheck": "Standard 8 GB pnpm typecheck exit 0",
+    "unresolved": "Media-wait cohort left untouched: nonexistent-organization error before expected LLM-config boundary is not established as language drift"
+  },
+  "reconciliationFifthLinuxRun": {
+    "run": 49478738417,
+    "head": "4cc7c7775efba4e5ba6a77fec27925d7acd852bb",
+    "database": "PG15 and PG17 pass; invariants aggregate passes",
+    "structural": "Both structural/shell jobs pass",
+    "product": "All six product shards hit the 15-minute ceiling; verify fails",
+    "partialObservations": "81 failing files and 168 failed tests reported before cancellation, not full totals",
+    "imageRun": 49478738344,
+    "imageFailure": "The worker probe returned ok:true, carregado:true and the English readiness marker on both architectures; the workflow matched the obsolete Portuguese marker",
+    "evidence": "Final job snapshots, job logs and partial inventory retained locally under linux-reconciliation-fifth-*"
+  },
+  "ciShardingCheckpoint": {
+    "commit": "6507570bbfd09f1bff0f0b4fd55c52ad883d40e8",
+    "authorization": "User approved a separate CI-only checkpoint for product sharding and the translated worker-image probe marker",
+    "scope": "Twelve product shards instead of six; same project, aggregate and shell coverage. Budget remains 12 minutes; ceiling remains 15 minutes. The image probe requires the actual English marker and retains the other boot checks",
+    "localVerification": "41 focused workflow guard tests, scoped ESLint, diff check and standard 8 GB typecheck pass",
+    "ciRun": 49484607580,
+    "imageRun": 49484607599,
+    "imageResult": "imagens-ok passed, including app and background image jobs on amd64 and arm64",
+    "shardInventory": "Vitest sequencer assigned 3345 product files across twelve shards; zero duplicates, missing or extra files",
+    "ciProductResult": "All 12 product shards finished, with 36434 tests passed, 191 failed across 95 files, one expected failure and one skip. Part 2 took 13 minutes and failed the 12-minute budget; verify remains red",
+    "ciProductEvidence": "Retained per-shard summaries and GitHub logs under linux-twelve-shards-*"
+  },
+  "reconciliationCloseout": {
+    "commit": "1d654e66f275b9deb1bc73eb9d40ec98c604ac7b",
+    "movesCommit": "89f7d805881916f8950d3bb9e9f55efd9bc61007",
+    "scope": "Test/fixture reconciliation after the ordered moves: English-only course contract, English LGPD snapshots and Art. 15(3) assertions, translated default pipeline vocabulary in migration 9080 and the baseline appendix, glossary-aligned interface guard, LGPD PDF helper trailing-slash portability, and reading production files once in the generated-column invariant scan. No timeout increased and no error assertion removed",
+    "decisions": "User chose: course follows the English-only app (the es output directory still separates captures; Spanish demo excerpts stay); the database default vocabulary is translated now with no UPDATE; the interface guard follows the glossary (pipeline allowed, kanban forbidden)",
+    "focused": "Split unit batches and isolated reruns cover the CI failure ledger. Isolated reruns pass archived-pipeline-board-in-read 5/5, layout-app-suspension-before-of-onboarding 3/3 and the other 14 isolated files; text-outside-of-translation-in-sequences passes 5/5; LGPD fixture consumers pass (lgpd-text-continues-the-country 18/18, lgpd-titular-copies 23/23). release-arrives-in-lp.test.ts failed 5/6 locally on its Windows/bash execFileSync step and is outside the CI failure ledger",
+    "remainingUntouched": "0 of the 94 files in the 12-shard CI failure list; all 95 ci-failed-files.txt entries touched. 94 of 95 ledger files have a fresh local passing run on the final tree",
+    "courseLanguageException": "Latest unpatched Windows run of course/language.test.ts passes 4/6; it fails only on catalog-path resolution via new URL(import.meta.url).pathname. A temporary local-only fileURLToPath edit verified the English-only assertions 6/6 and was reverted (not committed)",
+    "localFullUnitNote": "The full local unit run (local-full-unit-89f7d805-v2.json) recorded 40331 tests / 40084 passed / 229 failed across 57 files before the focused reconciliation reruns. Remaining STILL-BAD files are 17 tracked files: course/language.test.ts (Windows path only) and 16 files outside the CI ledger with inherited Windows/bash/symlink/tooling or cold-import timeout failures",
+    "localDb": "Final focused batch (local-db-focused-89f7d805.json): 7 files / 94 tests, 93 passed / 1 failed; the failure was a 20-second execFile child cold-start timeout in catalog-operations-persistida-real.test.ts, which passed 19/19 isolated (local-db-catalog-isolated.json). The earlier 79-file batch (local-db-remaining-89f7d805.json) was 548 tests / 547 passed / 1 failed; its failure in columns-generated-not-are-writes.test.ts was fixed by reading production files into a map once and passed 4/4 in the final focused batch, alongside onboarding-board.test.ts 8/8. The full 670-file DB matrix was not rerun locally",
+    "localShell": "Scripts 1-2 pass; scripts 3-4 fail only on Windows permission-mode (600) assertions, with script 4 also recording a runner timeout; script 5 rerun has 338 passing checks and 2 failures, both Windows chmod (600/644). Parallel scripts 6-64 ran 59 files: 48 pass / 11 fail; all 11 are environment-only because the identical shell/kit tree passed Linux CI 49358773529 at ancestor 3128ad3975 and git diff 3128ad3975..HEAD over tests/shell, scripts, hostgator-setup-kit and compose files is empty",
+    "localLint": "pnpm exec eslint . --ignore-pattern test-results/: exit 0, 0 errors, 1051 warnings across 8813 files. Raw pnpm lint also scans the git-ignored test-results CJS helpers, which do not exist in a CI checkout",
+    "localGuardLints": "pnpm lint:channels exit 0 (37 known-debt files, none new); pnpm lint:role-rank exit 0",
+    "localTypecheck": "PASS: NODE_OPTIONS=--max-old-space-size=8192 pnpm typecheck exit 0",
+    "localBuild": "Standard Turbopack pnpm build exits 1 because the worktree node_modules is an external junction (Could not find the Next.js package); fallback production build pnpm exec next build --webpack exits 0 with retained log and exit JSON",
+    "ci": "CI 49484607580 on 6507570bbf is the last complete Linux baseline: PG15/PG17 invariants and shell/structural jobs passed; image run 49484607599 passed amd64/arm64; all 12 product shards finished 36434 passed / 191 failed in 95 files, one expected failure and one skip; verify was red only because shard 2 took 13 minutes against the 12-minute budget. Runs 49509404181 and 49509404133 on 89f7d80588 failed in 2-3 seconds with zero steps due GitHub billing/spending limit. No remote verify evidence exists for 89f7d80588 or 1d654e66f2",
+    "acceptance": "Local closeout accepted on measured evidence with the GitHub Actions billing gap explicit; merge into feat/english-code proceeds on this record. This is not a claim of green remote CI; rerun verify when billing is restored"
+  },
+  "readiness": "All 51 move chunks complete; local verification and closeout recorded at 1d654e66f2 with explicit GitHub Actions billing gap (no remote verify for that commit). W3-02 proceeds to merge into feat/english-code on the local record; W3-03 and release validation have not started."
+}

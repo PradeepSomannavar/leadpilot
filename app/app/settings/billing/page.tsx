@@ -1,15 +1,15 @@
 import { redirect } from "next/navigation";
 
-import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/SubScreenHeader";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { supportEmail } from "@/lib/branding/saida";
+import { supportEmail } from "@/lib/branding/exit";
 import { Card } from "@/components/ui/card";
-import { SubscriptionActions } from "@/components/cobranca/AcoesDaAssinatura";
-import { SubscriptionPanel } from "@/components/cobranca/PainelDaAssinatura";
-import { readSubscriptionDashboard } from "@/lib/cobranca/painel";
+import { SubscriptionActions } from "@/components/billing/SubscriptionActions";
+import { SubscriptionPanel } from "@/components/billing/SubscriptionDashboard";
+import { readSubscriptionDashboard } from "@/lib/billing/dashboard";
 import { translate } from "@/lib/i18n/dicionario";
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";

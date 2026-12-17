@@ -1,26 +1,26 @@
-import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
+import type { ServiceBoundary } from "@/lib/customer-service/fronteira";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import { evaluateConditions, usesContactFacts, type Conditions } from "@/lib/automation/conditions";
-import { loadContactFacts } from "@/lib/automation/fatos-do-contato";
-import { hydratePipelineFields } from "@/lib/automation/campos-do-render";
-import { attachRenderOptions } from "@/lib/automation/opcoes-do-render";
+import { loadContactFacts } from "@/lib/automation/contact-facts";
+import { hydratePipelineFields } from "@/lib/automation/render-fields";
+import { attachRenderOptions } from "@/lib/automation/render-options";
 import { getAction } from "@/lib/automation/actions";
-import { doesActionPause, notifyPausedActions, MOTIVO_PARADA_NO_ASSISTIDO } from "@/lib/automation/parada-no-assistido";
-import { executionFailureForReceipt, resultsForReceipt } from "@/lib/automation/resultado-para-recibo";
-import { configIntervalHours } from "@/lib/automation/limite-por-contato";
+import { doesActionPause, notifyPausedActions, MOTIVO_PARADA_NO_ASSISTIDO } from "@/lib/automation/assisted-stop";
+import { executionFailureForReceipt, resultsForReceipt } from "@/lib/automation/result-for-receipt";
+import { configIntervalHours } from "@/lib/automation/per-contact-limit";
 import type { ActionResultDetail } from "@/lib/automation/types";
 import { audit } from "@/lib/audit";
-import { eventRule } from "@/lib/automation/gatilho-de-data-do-funil";
+import { eventRule } from "@/lib/automation/trigger-of-pipeline-date";
 import {
   actionsThatCloseLoop,
   EXPECTED_ENTITY_BY_TRIGGER,
   LEAD_TRIGGER_EVENTS,
 } from "@/lib/schemas/webhooks";
 import { logger } from "@/lib/logger";
-import { readSendChoice } from "@/lib/agenda/escolha-no-envio";
-import { hideMetaProofInResponse } from "@/lib/leads/prova-meta-lead-submitted";
+import { readSendChoice } from "@/lib/calendar/choice-in-send";
+import { hideMetaProofInResponse } from "@/lib/leads/evidence-meta-lead-submitted";
 
 export const AUTOMATION_CONSUMER_KEY = "automation-rules";
 

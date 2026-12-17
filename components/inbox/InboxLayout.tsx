@@ -6,52 +6,52 @@ import { useAuth, usePermission } from "@/hooks/auth/AuthProvider";
 import { useSectors } from "@/hooks/team/useSectors";
 import { roleAtLeast } from "@/lib/auth/types";
 import { useBulkConversations, type BulkAction } from "@/hooks/inbox/useBulkConversations";
-import { useBulkSelection } from "@/hooks/inbox/useSelecaoEmLote";
-import { windowState } from "@/lib/channels/janela";
+import { useBulkSelection } from "@/hooks/inbox/useBulkSelection";
+import { windowState } from "@/lib/channels/window";
 import { rejectsVoiceNote } from "@/lib/channels/capabilities";
-import { closedWindowReason, contactReason } from "@/lib/inbox/motivo-do-envio-bloqueado";
-import { composerLockedUntilTakeover } from "@/lib/inbox/bloqueio-ate-assumir";
-import { ClosedWindowNotice } from "@/components/inbox/JanelaFechadaAviso";
-import { OfflineNumber } from "@/components/inbox/NumeroForaDoAr";
+import { closedWindowReason, contactReason } from "@/lib/inbox/send-block-reason";
+import { composerLockedUntilTakeover } from "@/lib/inbox/block-until-take-over";
+import { ClosedWindowNotice } from "@/components/inbox/ClosedWindowNotice";
+import { OfflineNumber } from "@/components/inbox/NumberOffline";
 import { useClaimConversation } from "@/hooks/inbox/useClaimConversation";
 import { useCloseConversation } from "@/hooks/inbox/useCloseConversation";
 import { useMarkAsRead } from "@/hooks/inbox/useMarkAsRead";
-import { saveRememberedFilters, readRememberedFilters } from "@/lib/inbox/filtros-lembrados";
+import { saveRememberedFilters, readRememberedFilters } from "@/lib/inbox/filters-lembrados";
 import {
   useConversationsRealtime,
   type ConversationsFilters,
   type ConversationWithContact,
 } from "@/hooks/inbox/useConversationsRealtime";
 import { useConversation, isNotFound } from "@/hooks/inbox/useConversation";
-import { useConversationParticipants } from "@/hooks/inbox/useParticipantesDaConversa";
+import { useConversationParticipants } from "@/hooks/inbox/useConversationParticipants";
 import { useConversationParticipantsRealtime } from "@/hooks/inbox/useParticipacoesRealtime";
 import { ConversationList } from "./ConversationList";
-import { BulkActionsBar } from "./BarraDeAcoesEmLote";
+import { BulkActionsBar } from "./BulkActionsBar";
 import { InboxFilters, type InboxFiltersValue, type InboxTab } from "./InboxFilters";
 import { ChatThread } from "./ChatThread";
 import { Composer, type ComposerHandle } from "./Composer";
 import { ConversationHeader } from "./ConversationHeader";
-import { StartConversationButton } from "./PainelIniciarConversa";
+import { StartConversationButton } from "./DashboardStartConversation";
 import { RetentionNotice } from "./RetentionNotice";
 import { CRMSidePanel } from "./CRMSidePanel";
-import type { SidebarModule } from "@/lib/inbox/modulos-da-lateral";
+import type { SidebarModule } from "@/lib/inbox/sidebar-modules";
 import type { Message as ConversationMensagem } from "@/lib/types/messaging";
 import { InboxKeyboardShortcuts } from "./InboxKeyboardShortcuts";
 
 import { ShortcutsHelpDialog } from "./ShortcutsHelpDialog";
-import { ForwardDialog } from "./EncaminharDialog";
-import { useForwardMessage } from "@/hooks/inbox/useEncaminharMensagem";
+import { ForwardDialog } from "./ForwardDialog";
+import { useForwardMessage } from "@/hooks/inbox/useForwardMessage";
 import { OpenConversationProvider } from "@/hooks/notifications/OpenConversationContext";
 import { CaretLeft, ChatCircle, IdentificationCard, MagnifyingGlass, X } from "@/lib/ui/icons";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
-import { queueControls } from "@/lib/inbox/comando-da-conversa";
-import { toggleContactPanel } from "@/app/actions/inbox/togglePainelDoContato";
-import type { DraftNotice } from "@/lib/inbox/rascunho-sugerido";
-import { isSearchWorthQuerying } from "@/lib/inbox/termo-de-busca";
-import { useAutomationEnabled } from "@/hooks/ai/useAutomaticoAtivo";
-import { useVisibleHeight } from "@/lib/ui/altura-visivel";
+import { queueControls } from "@/lib/inbox/command-of-the-conversation";
+import { toggleContactPanel } from "@/app/actions/inbox/toggleContactDashboard";
+import type { DraftNotice } from "@/lib/inbox/draft-suggested";
+import { isSearchWorthQuerying } from "@/lib/inbox/search-term";
+import { useAutomationEnabled } from "@/hooks/ai/useAutomaticActive";
+import { useVisibleHeight } from "@/lib/ui/visible-height";
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import {
   RECORD_LIMITS,

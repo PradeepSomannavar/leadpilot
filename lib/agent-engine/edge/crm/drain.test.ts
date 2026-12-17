@@ -2,12 +2,12 @@ import { expect, it, vi } from 'vitest';
 import type pg from 'pg';
 
 import { DERIVABLE_TYPES } from '@/lib/messaging/media/derivable';
-import { ISO_8601_ANCHOR, REOPEN_BATCH_SIZE } from '@/lib/messaging/media/leitura-adiada';
+import { ISO_8601_ANCHOR, REOPEN_BATCH_SIZE } from '@/lib/messaging/media/read-deferred';
 
 import { drainTick } from './drain';
 
 const { acordarLacoDeEventLog: wakeEventLogLoop } = vi.hoisted(() => ({ acordarLacoDeEventLog: vi.fn() }));
-vi.mock('@/lib/event-log/sinal-de-trabalho', () => ({ wakeEventLogLoop: wakeEventLogLoop }));
+vi.mock('@/lib/event-log/work-signal', () => ({ wakeEventLogLoop: wakeEventLogLoop }));
 
 const knobs = { batchSize: 10, intervalMs: 0, idleIntervalMs: 0, debounceMs: 0, reapTimeoutMs: 60000 };
 const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never;

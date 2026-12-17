@@ -5,7 +5,7 @@ import {
   EXPECTED_EXAMPLE,
   META_DOCUMENTED_PAYLOAD,
   leadAdsDelivery,
-} from "./payload-de-exemplo";
+} from "./example-payload";
 
 describe("lerLeadsDoFormularioMeta", () => {
   it("reads documented Meta payload: identity, answers and signal timestamp", () => {

@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import type { ConnectionState } from "@/lib/conversoes/estado-da-conexao";
+import type { ConnectionState } from "@/lib/conversions/connection-state";
 
 /**
  * Cada recusa vira uma frase que diz O QUE FAZER. `cifra_indisponivel` é a que

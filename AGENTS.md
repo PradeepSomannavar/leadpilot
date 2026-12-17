@@ -34,10 +34,10 @@ Playwright 1 · Sentry 11 · WAHA 2026.7.2 (engine NOWEB) · Upstash Redis · Ve
 (`@ai-sdk/anthropic|openai|google`).
 
 > As majors acima são verificadas contra o `package.json` por
-> [`tests/unit/agents-md-versoes.test.ts`](tests/unit/agents-md-versoes.test.ts) — declare **só a
+> [`tests/unit/agents-md-versions.test.ts`](tests/unit/agents-md-versions.test.ts) — declare **só a
 > major**; afirmar minor em prosa cria débito que nenhum gate cobre e trava bump do Dependabot.
 > Um teste irmão,
-> [`tests/unit/documentacao-aponta-para-o-que-existe.test.ts`](tests/unit/documentacao-aponta-para-o-que-existe.test.ts),
+> [`tests/unit/documentation-points-to-for-the-that-exists.test.ts`](tests/unit/documentation-points-to-for-the-that-exists.test.ts),
 > reprova todo path citado aqui que não exista no disco.
 
 ## Architecture & Data Flow
@@ -53,7 +53,7 @@ Playwright 1 · Sentry 11 · WAHA 2026.7.2 (engine NOWEB) · Upstash Redis · Ve
 - **Auth** — Supabase Auth + `@supabase/ssr`, cookie `SameSite=Strict`. Sempre `getUser()` no
   server; **nunca** `getSession()`. MFA TOTP é opcional e ligado por quem administra
   (duas políticas que somam: plataforma e organização), regra pura em
-  `lib/auth/politica-mfa.ts`.
+  `lib/auth/mfa-policy.ts`.
 - **Filas** — event sourcing leve: `event_log` + workers drenados por cron. Trigger Postgres
   **nunca** faz HTTP.
 - **IA** — Vercel AI Gateway (Anthropic primário; embeddings pela OpenAI ou pelo Google, escolha da organização), RAG por tenant,
@@ -122,7 +122,7 @@ Contrato completo em [`docs/specs/07-spec-events-workers.md`](docs/specs/07-spec
 | `workers/`              | Workers de `event_log` + crons                                                                                  |
 | `components/`, `hooks/` | React compartilhado; convenções nos README de cada pasta                                                        |
 | `supabase/migrations/`  | Schema versionado (`MANIFEST.md` = histórico); `supabase/baseline.sql` é o que o self-host aplica              |
-| `hostgator-setup-kit/`  | Kit de instalação/atualização da VPS (`install.sh`, `update.sh`, `diagnostico.sh`, `healthcheck.sh`)            |
+| `hostgator-setup-kit/`  | Kit de instalação/atualização da VPS (`install.sh`, `update.sh`, `diagnose.sh`, `healthcheck.sh`)            |
 | `scripts/`              | CLIs de operação e QA — ver `scripts/README.md`                                                                 |
 | `tests/`                | `unit/`, `invariants/`, `e2e/`, `shell/`, `journeys/`, `fixtures/`                                              |
 | `docs/`                 | Doutrina, PRDs, specs, regras de negócio, runbooks, design system — entrada em `docs/index.md`                  |
@@ -199,25 +199,25 @@ git show origin/main:.github/workflows/e2e.yml | grep -A4 'FORA_DO_CI:'
 
 O repositório embute guias em `.agents/skills/` (lidos por Codex, Cursor, OpenCode, Antigravity;
 o Claude Code lê o espelho em `.claude/skills/`). Carregue o guia quando o pedido casar, mesmo que
-a pessoa não saiba que ele existe — `tests/unit/skills-embutidas.test.ts` exige que este arquivo
+a pessoa não saiba que ele existe — `tests/unit/bundled-skills.test.ts` exige que este arquivo
 cite cada um:
 
 **Os cinco são checks obrigatórios** na branch protection da `main` — medido em 2026-08-14 @ `741c4ec8` (o comando exige permissão de **admin** no repositório: com token de contribuidor ele devolve `404`, medido em 2026-09-13):
 | Situação                                                                            | Guia                    |
 | ----------------------------------------------------------------------------------- | ----------------------- |
-| Instalar, atualizar ou consertar a instalação numa VPS; domínio, Supabase, WhatsApp | `deskcomm-instalar`     |
-| Usar o CRM no dia a dia; encontrar telas, fluxos e configurações pela interface     | `deskcomm-operacao`     |
-| Atualizar aulas, traduções e capturas do curso com as mudanças do produto           | `deskcomm-curso`        |
-| Configurar o CRM para um cliente ou nicho: agentes, roteadores, follow-ups, base    | `deskcomm-cliente-novo` |
+| Instalar, atualizar ou consertar a instalação numa VPS; domínio, Supabase, WhatsApp | `deskcomm-install`     |
+| Usar o CRM no dia a dia; encontrar telas, fluxos e configurações pela interface     | `deskcomm-operations`     |
+| Atualizar aulas, traduções e capturas do curso com as mudanças do produto           | `deskcomm-course`        |
+| Configurar o CRM para um cliente ou nicho: agentes, roteadores, follow-ups, base    | `deskcomm-new-customer` |
 | Revender como SaaS: planos, cobrança pela Stripe ou Asaas, régua, contrato          | `deskcomm-saas`         |
-| Desempenho, conversão, custo de IA, funil, relatório                                | `deskcomm-metricas`     |
+| Desempenho, conversão, custo de IA, funil, relatório                                | `deskcomm-metrics`     |
 | O agente responde errado, passa tudo para humano, não usa a agenda; afinar o prompt | `deskcomm-prompt`       |
-| Contribuir: corrigir bug, abrir ou atualizar PR, migration, conflito com a `main`   | `deskcomm-contribuir`   |
-| Criar extensão/plugin/módulo de nicho, ou transformar um PR de nicho em pacote      | `deskcomm-extensao`     |
-| Escrever ou revisar código aqui                                                     | `deskcomm-doutrina`     |
+| Contribuir: corrigir bug, abrir ou atualizar PR, migration, conflito com a `main`   | `deskcomm-contribute`   |
+| Criar extensão/plugin/módulo de nicho, ou transformar um PR de nicho em pacote      | `deskcomm-extension`     |
+| Escrever ou revisar código aqui                                                     | `deskcomm-doctrine`     |
 
-O gate de arquitetura de qualquer peça que atende pessoas é a skill `sistema-vivo` (lei em
-[`docs/doctrine/sistema-vivo.md`](docs/doctrine/sistema-vivo.md)).
+O gate de arquitetura de qualquer peça que atende pessoas é a skill `living-system` (lei em
+[`docs/doctrine/living-system.md`](docs/doctrine/living-system.md)).
 
 ## Code Conventions & Common Patterns
 
@@ -272,7 +272,7 @@ Contar no arquivo responde "o arquivo menciona", não "o banco faz".
 `app|components|lib|workers|hooks` e reprova (a allowlist só encolhe). A marca resolve do banco
 (`platform_branding`, `organizations.settings.branding`); `APP_NAME`/`APP_LOGO_URL`/`APP_ACCENT_HEX`
 no `.env` são semente e piso de rollback. Fora do DOM (e-mail, ícone, `issuer` do MFA) use
-`marcaDaSaida()` de `lib/branding/saida.ts`. O resolvedor **nunca lança** — ele roda em
+`marcaDaSaida()` de `lib/branding/exit.ts`. O resolvedor **nunca lança** — ele roda em
 `app/layout.tsx` e um throw ali é 500 em todas as telas. O PDF de LGPD não leva marca: ele nomeia
 o controlador (`organizations.legal_name`) e o DPO.
 
@@ -295,7 +295,7 @@ o controlador (`organizations.legal_name`) e o DPO.
 **Anti-patterns proibidos** — string que deveria ser FK (lista `uuid[]` pequena, lida junto com a
 linha e conferida no handler é exceção escrita em `CLAUDE.md`, seção Modelagem); duplicação sem source of truth declarado;
 feature nomeando um provider de canal (gate `pnpm lint:channels`); tela nova sem porta declarada em
-`lib/navigation/registry.ts` (gate `tests/unit/navegacao-completude.test.ts`); `getSession()` no
+`lib/navigation/registry.ts` (gate `tests/unit/navigation-completeness.test.ts`); `getSession()` no
 server; segredo em query string; `throw` cru na borda da API.
 
 ## Important Files
@@ -399,7 +399,7 @@ numa VPS **é** o produto. Toda feature nova, ou fix de comportamento visível, 
 pela tela como um usuário leigo faria, em ambiente fresco estilo VPS, com evidência visual.
 `curl` não conta como prova de UX. Quando o caminho passa por um agente de IA, o caso de aceite
 mede o **par** (tela pelo agente + ferramenta chamada direto, com o mesmo texto cru) e só conta
-quando os dois concordam: [`docs/doctrine/prova-em-par.md`](docs/doctrine/prova-em-par.md). Mapa de jornadas:
+quando os dois concordam: [`docs/doctrine/paired-verification.md`](docs/doctrine/paired-verification.md). Mapa de jornadas:
 [`docs/testing/user-journey-map.md`](docs/testing/user-journey-map.md).
 
 Cada linha abaixo traz o comando que a mede — **rode o comando em vez de citar número**. Este
@@ -412,7 +412,7 @@ cabeçalho passava a mentir por todos eles.
   `invariants` do CI**. Quantos: `git ls-files 'tests/invariants/*.test.ts' | wc -l`.
 - Specs Playwright em `tests/e2e/`, quase todas no CI (via `e2e.yml`, **obrigatório**), em todo PR que
   alcança o que elas medem — PR só de documentação/teste de outra suíte pula as partes
-  (`scripts/pr-alcanca-o-e2e.sh`), e ali o `e2e` verde não prova tela. As que
+  (`scripts/pr-affects-e2e.sh`), e ali o `e2e` verde não prova tela. As que
   ficam de fora estão declaradas em `FORA_DO_CI`, **com o motivo escrito ao lado**. Esta linha
   já afirmou "menos uma" depois de deixarem de ser uma — por isso não conta mais. A issue #63,
   que originou a discussão, está **fechada** e o título dela descreve um estado que já não vale.
@@ -428,7 +428,7 @@ sed -n '/^## Definition of Done/,/^Um staff engineer/p' CLAUDE.md | grep -cE '^[
 Em resumo: typecheck/lint zerados, testes relevantes verdes, RLS testada se tocou tabela
 tenant-aware, `audit()` se houve mutação, Zod em todo input externo, migration + baseline +
 `-- manifest:` da tripla se mudou schema, prova visual se mudou UI, `pnpm test:shell` se tocou packaging,
-Living System Checklist respondido (lei em `docs/doctrine/sistema-vivo.md`) e mapa vivo em
+Living System Checklist respondido (lei em `docs/doctrine/living-system.md`) e mapa vivo em
 `docs/architecture/` atualizado para peça nova.
 
 ## Limitações conhecidas
@@ -449,7 +449,7 @@ itens envelhecem em ritmos diferentes, e o cabeçalho passava a mentir por todos
   ```
 
   Gate não substitui prova: se você mexeu numa jornada, a prova pela tela continua sendo sua
-  (DoD 12). E o gate só vale em PR que alcança o `e2e` (regra em `scripts/pr-alcanca-o-e2e.sh`):
+  (DoD 12). E o gate só vale em PR que alcança o `e2e` (regra em `scripts/pr-affects-e2e.sh`):
   o que pula as partes sai com `e2e` verde sem ter provado tela nenhuma, a da instalação fresca
   inclusive. O número e a contagem que ficavam aqui eram de uma fotografia de agosto.
 - Rate limit HTTP: `lib/auth/rate-limit.ts` cobre **login, signup, recuperação de senha e
@@ -496,9 +496,9 @@ itens envelhecem em ritmos diferentes, e o cabeçalho passava a mentir por todos
 - Nunca logue segredo, token, CPF, telefone ou e-mail. Sentry tem `beforeSend` que
   higieniza — não confie nele como única camada.
 - Não commite screenshot/dump com dado real de cliente.
-- Descadastro (STOP): quem bloqueia é só a regra de `lib/opt-out/deteccao.ts`, quando o próprio cliente
-  manda o STOP (não há bloqueio à mão no produto — `lib/channels/pos-entrada.ts` é o único escritor); o Jev
-  (`lib/ai/decisao/pedidos.ts`) só é perguntado onde ela disse não, e nunca bloqueia ninguém — no
+- Descadastro (STOP): quem bloqueia é só a regra de `lib/opt-out/detection.ts`, quando o próprio cliente
+  manda o STOP (não há bloqueio à mão no produto — `lib/channels/post-entry.ts` é o único escritor); o Jev
+  (`lib/ai/decision/requests.ts`) só é perguntado onde ela disse não, e nunca bloqueia ninguém — no
   máximo abre um aviso na Central ("Avisar a equipe").
 
 ## Packaging — se você tocou `Dockerfile*`, `docker-compose*.yml` ou `hostgator-setup-kit/`
@@ -519,8 +519,8 @@ Lei completa em [`docs/doctrine/packaging.md`](docs/doctrine/packaging.md). O n�
 
 ## Extensões — se sua mudança muda comportamento
 
-Lei completa em [`docs/doctrine/extensoes.md`](docs/doctrine/extensoes.md); contrato vigente em
-[`docs/specs/extensoes-declarativas-v1.md`](docs/specs/extensoes-declarativas-v1.md). Declare o
+Lei completa em [`docs/doctrine/extensions.md`](docs/doctrine/extensions.md); contrato vigente em
+[`docs/specs/extensions-declarativas-v1.md`](docs/specs/extensions-declarativas-v1.md). Declare o
 destino (núcleo, extensão, ambos ou infraestrutura) respondendo: **se nenhuma organização ativar
 isto, a operação comum continua inteira?** O não-negociável:
 
@@ -534,7 +534,7 @@ isto, a operação comum continua inteira?** O não-negociável:
 - **Não anuncie SDK, código isolado ou marketplace público**, e não extraia do núcleo recurso já
   distribuído sem equivalência e migração.
 - **Módulo oficial com dados não põe tabela no baseline para todos**
-  ([ADR-0002](docs/adr/0002-tabelas-de-modulo-num-banco-so.md)): um banco só, `public`, tabelas criadas
+  ([ADR-0002](docs/adr/0002-tables-of-module-in-a-database-only.md)): um banco só, `public`, tabelas criadas
   por função provisionadora fixa quando o módulo é instalado na instância.
 
 ## Critério de conclusão
@@ -548,26 +548,26 @@ regra de packaging acima se mudou o artefato que o self-hoster instala.
 
 O repositório embute guias em `.agents/skills/` — lidos por Codex, Cursor, OpenCode e
 Antigravity; o Claude Code lê o espelho em `.claude/skills/` (`pnpm skills:sync` regrava, e
-`tests/unit/skills-embutidas.test.ts` reprova divergência). Carregue o guia quando o pedido
+`tests/unit/bundled-skills.test.ts` reprova divergência). Carregue o guia quando o pedido
 casar, mesmo que a pessoa não saiba que ele existe. Fora de um clone (ou num clone antigo),
-`bash scripts/instalar-guias.sh` liga os guias nas pastas globais dos cinco CLIs:
+`bash scripts/install-guides.sh` liga os guias nas pastas globais dos cinco CLIs:
 
 | situação | guia |
 |---|---|
-| instalar, atualizar ou consertar a instalação numa VPS; domínio, Supabase, WhatsApp que não conecta | `deskcomm-instalar` |
-| configurar o CRM para um cliente ou nicho: agentes, roteadores, follow-ups, base de conhecimento | `deskcomm-cliente-novo` |
+| instalar, atualizar ou consertar a instalação numa VPS; domínio, Supabase, WhatsApp que não conecta | `deskcomm-install` |
+| configurar o CRM para um cliente ou nicho: agentes, roteadores, follow-ups, base de conhecimento | `deskcomm-new-customer` |
 | revender como SaaS: painel do dono, planos, cobrança pela Stripe ou pelo Asaas, régua, contrato com o cliente final | `deskcomm-saas` |
-| desempenho, conversão, custo de IA, funil, relatório | `deskcomm-metricas` |
-| atualizar aulas, traduções e capturas do curso com as mudanças do produto | `deskcomm-curso` |
+| desempenho, conversão, custo de IA, funil, relatório | `deskcomm-metrics` |
+| atualizar aulas, traduções e capturas do curso com as mudanças do produto | `deskcomm-course` |
 | o agente responde errado, passa tudo para humano, não usa a agenda; melhorar o prompt | `deskcomm-prompt` |
-| contribuir: corrigir bug, abrir ou atualizar PR, migration, conflito com a `main` | `deskcomm-contribuir` — que fica quieto quando `bash .agents/skills/deskcomm-contribuir/scripts/quem-sou.sh` responde `mantenedor` |
-| escrever ou revisar código aqui | `deskcomm-doutrina` (as três regras que mais custam) e `sistema-vivo` (o gate de arquitetura) |
+| contribuir: corrigir bug, abrir ou atualizar PR, migration, conflito com a `main` | `deskcomm-contribute` — que fica quieto quando `bash .agents/skills/deskcomm-contribute/scripts/who-sou.sh` responde `mantenedor` |
+| escrever ou revisar código aqui | `deskcomm-doctrine` (as três regras que mais custam) e `living-system` (o gate de arquitetura) |
 
 Os guias têm vitrine pública em [deskcomm.com.br/guias](https://www.deskcomm.com.br/guias) (pt-BR,
 en, es), escrita à mão no repositório `deskcomm-site` (`conteudo/guias.ts`). Guia criado,
 renomeado ou com comando novo → o PR avisa que aquela página precisa acompanhar. Ela sai do mesmo
 PR do `deskcomm-site` que a página de changelog; quem quiser saber se já está no ar usa o `curl` da
-seção "A vitrine" em [`docs/doctrine/versionamento.md`](docs/doctrine/versionamento.md).
+seção "A vitrine" em [`docs/doctrine/versioning.md`](docs/doctrine/versioning.md).
 
 ## Regra final — não invente
 
@@ -580,13 +580,13 @@ que é `INFERIDO`.
 **Release** — mudança de comportamento visível a quem opera uma VPS traz o fragmento em
 `.changes/` declarando o **efeito no operador** (`nada_mudou` / `capacidade_nova` / `exige_acao`),
 nunca o número. O número é calculado a partir do conjunto; confira com `pnpm release:conferir` e
-corte com `pnpm release:cortar`. Régua e porquê: [`docs/doctrine/versionamento.md`](docs/doctrine/versionamento.md).
+corte com `pnpm release:cortar`. Régua e porquê: [`docs/doctrine/versioning.md`](docs/doctrine/versioning.md).
 Quem instalou lê o [`CHANGELOG.md`](CHANGELOG.md) antes de rodar `update.sh` — mudança que exige
 ação manual aparece sob "⚠️ Requer atenção".
 Toda versão publicada aparece também em [deskcomm.com.br/changelog](https://www.deskcomm.com.br/changelog)
 (pt-BR, en, es): a LP lê o `CHANGELOG.md` da `main`, ninguém escreve release no site, e o último
 passo do corte reprova se a versão não chegou lá. Mudar o cabeçalho `## [X.Y.Z] — AAAA-MM-DD` quebra
-essa página — ver "A vitrine" em `docs/doctrine/versionamento.md`. Enquanto as três páginas não
+essa página — ver "A vitrine" em `docs/doctrine/versioning.md`. Enquanto as três páginas não
 responderem 200, esse passo reprova TODO corte; o `curl` que mede isso abre aquela seção.
 
 **Regra final — não invente.** Este repositório tem PRDs, specs, regras de negócio e doutrina

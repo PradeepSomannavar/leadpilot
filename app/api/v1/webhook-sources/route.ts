@@ -6,14 +6,14 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
-import { rejectionResponse } from "@/lib/api/recusa";
+import { rejectionResponse } from "@/lib/api/rejection";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import {
   createAutomaticIntake,
   listAutomaticIntakes,
   type OperationsDeps,
-} from "@/lib/operacao/entradas-automaticas";
+} from "@/lib/operations/automatic-entries";
 import { createWebhookSourceSchema } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";

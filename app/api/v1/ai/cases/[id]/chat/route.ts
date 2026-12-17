@@ -6,12 +6,12 @@ import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
-import { replyAboutCase } from "@/lib/agent-engine/agent/conversa-do-caso";
+import { replyAboutCase } from "@/lib/agent-engine/agent/case-conversation";
 import {
   buildDataBlock,
   buildSystemPrompt,
   neutralPersona,
-} from "@/lib/agent-engine/agent/conversa-do-caso/contexto";
+} from "@/lib/agent-engine/agent/case-conversation/context";
 import {
   snapshotUtterances,
   readCase,
@@ -19,13 +19,13 @@ import {
   readTeamDecisions,
   readCaseEvents,
   readCustomerServiceMemory,
-} from "@/lib/agent-engine/agent/conversa-do-caso/leitura";
+} from "@/lib/agent-engine/agent/case-conversation/read";
 import {
   poolReader,
   resolvePersona,
   type ConversationPersona,
-} from "@/lib/agent-engine/agent/conversa-do-caso/persona";
-import { organizationFacts } from "@/lib/agent-engine/agent/fatos-da-organizacao";
+} from "@/lib/agent-engine/agent/case-conversation/persona";
+import { organizationFacts } from "@/lib/agent-engine/agent/organization-facts";
 import { loadOrgMemory, renderOrgMemory } from "@/lib/agent-engine/agent/org-memory";
 import { requestTurnDeps } from "@/lib/agent-engine/agent/request-deps";
 import {
@@ -38,18 +38,18 @@ import {
   searchKnowledge,
   resolveAgentKnowledgeCollection,
   type SearchHit,
-} from "@/lib/ai/knowledge/busca";
+} from "@/lib/ai/knowledge/search";
 import type { Citation } from "@/lib/ai/citations/types";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
-import { parseServiceBoundary, assertCurrentServiceBoundary } from "@/lib/atendimento/fronteira";
-import { readCurrentServiceBoundary } from "@/lib/atendimento/fronteira-server";
+import { parseServiceBoundary, assertCurrentServiceBoundary } from "@/lib/customer-service/fronteira";
+import { readCurrentServiceBoundary } from "@/lib/customer-service/fronteira-server";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
-import { caseConversationReason } from "@/lib/ai/conversa-do-caso/motivo";
+import { caseConversationReason } from "@/lib/ai/case-conversation/reason";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { contactName } from "@/lib/contacts/rotulo-do-contato";
-import { visibleCaseConversations } from "@/lib/escalacao/chamados";
+import { contactName } from "@/lib/contacts/contact-label";
+import { visibleCaseConversations } from "@/lib/escalation/tickets";
 import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";

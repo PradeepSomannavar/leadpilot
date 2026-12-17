@@ -1,6 +1,6 @@
-import { TrackableLinks } from "./_linksRastreaveis";
-import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
-import { listLinks, linkMetrics } from "@/lib/plataformas-de-anuncio/rastreio/links";
+import { TrackableLinks } from "./_linksTrackable";
+import { SubpageHeader } from "@/components/settings/SubScreenHeader";
+import { listLinks, linkMetrics } from "@/lib/ad-platforms/tracking/links";
 /**
  * Configurações → Conversões. Onde o dono do tráfego conecta a conta de anúncios
  * e vê quais vendas foram (ou não foram) reportadas de volta.
@@ -15,50 +15,50 @@ import {
   readConnectionState,
   readPendingSends,
   READABLE_REASON,
-} from "@/lib/conversoes/estado-da-conexao";
+} from "@/lib/conversions/connection-state";
 import { listSelectableChannels } from "@/lib/channels/selectable";
 import { translate } from "@/lib/i18n/dicionario";
 import {
   UTM_KEYS,
   buildSiteSourceCode,
   MAX_CODE_LENGTH,
-} from "@/lib/leads/origem-do-site";
+} from "@/lib/leads/site-source";
 import { formatCentsBRL } from "@/lib/money";
 import {
   missingGoogleAdsConnectionRequirements,
   isGoogleAdsConfigured,
-} from "@/lib/plataformas-de-anuncio/google/config";
-import { readGoogleConnectionState } from "@/lib/plataformas-de-anuncio/google/estado-da-conexao";
-import { readCaptureState } from "@/lib/plataformas-de-anuncio/landing-config";
+} from "@/lib/ad-platforms/google/config";
+import { readGoogleConnectionState } from "@/lib/ad-platforms/google/connection-state";
+import { readCaptureState } from "@/lib/ad-platforms/landing-config";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { ReprocessConversion } from "./_reprocessar";
-import { DealLink } from "./_linkDoNegocio";
-import { DeliveryHistory } from "./_historico";
-import { ClickHistory } from "./_historicoCliques";
-import { readClickHistory } from "@/lib/conversoes/historico-de-cliques";
-import { GoogleDiagnostics } from "./_diagnostico";
+import { ReprocessConversion } from "./_reprocess";
+import { DealLink } from "./_dealLink";
+import { DeliveryHistory } from "./_history";
+import { ClickHistory } from "./_historyClicks";
+import { readClickHistory } from "@/lib/conversions/click-history";
+import { GoogleDiagnostics } from "./_diagnostics";
 import {
   readGoogleDiagnostics,
   readFilters,
   readHistory,
   eventLabel,
-} from "@/lib/conversoes/historico";
-import { UtmCaptureForm } from "./_formCapturaDeUtm";
+} from "@/lib/conversions/history";
+import { UtmCaptureForm } from "./_formUtmCapture";
 import { ConversionsForm } from "./_form";
 import { GoogleConversionsForm } from "./_formGoogle";
-import { ConversionIdentity } from "./_identidadeDaMeta";
-import { SaleByChannel } from "./_vendaPeloCanal";
-import { SourceByTime } from "./_origemPorHorario";
+import { ConversionIdentity } from "./_metaIdentity";
+import { SaleByChannel } from "./_saleThroughChannel";
+import { SourceByTime } from "./_sourceByTime";
 import { LeadSubmittedCausal } from "./_leadSubmittedCausal";
-import { metaLeadActivation } from "@/lib/conversoes/ativacao-lead-meta";
-import { channelSalesEnabled } from "@/lib/conversoes/venda-pelo-canal";
-import { isTimeBasedSourceEnabled } from "@/lib/leads/origem-por-horario";
-import { metaIdentity } from "@/lib/plataformas-de-anuncio/meta/identidade";
-import { GoogleConversionRules, type OpenStage } from "./_regrasGoogle";
-import { listGoogleRules } from "@/lib/conversoes/regras-google";
-import { MetaConversionRules } from "./_regrasMeta";
-import { listMetaRules } from "@/lib/conversoes/regras-meta";
+import { metaLeadActivation } from "@/lib/conversions/activation-lead-meta";
+import { channelSalesEnabled } from "@/lib/conversions/sale-through-channel";
+import { isTimeBasedSourceEnabled } from "@/lib/leads/source-by-time";
+import { metaIdentity } from "@/lib/ad-platforms/meta/identity";
+import { GoogleConversionRules, type OpenStage } from "./_googleRules";
+import { listGoogleRules } from "@/lib/conversions/google-rules";
+import { MetaConversionRules } from "./_metaRules";
+import { listMetaRules } from "@/lib/conversions/meta-rules";
 
 export const metadata = { title: "Conversions" };
 export const dynamic = "force-dynamic";

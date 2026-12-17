@@ -8,8 +8,8 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { readGroupMentions, textWithResolvedMentions } from "@/lib/messaging/mencoes-de-grupo";
-import { messagePreview } from "@/lib/messaging/previa-da-mensagem";
+import { readGroupMentions, textWithResolvedMentions } from "@/lib/messaging/group-mencoes";
+import { messagePreview } from "@/lib/messaging/message-preview";
 import { createClient } from "@/lib/supabase/server";
 
 interface Ctx { params: Promise<{ id: string }> }

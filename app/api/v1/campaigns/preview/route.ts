@@ -6,10 +6,10 @@ import type { NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { verifyCampaignTemplate } from "@/lib/campanhas/modelo-da-conexao";
-import { previewAudience, type PreparedTemplate } from "@/lib/campanhas/preparacao";
-import { previewSchema } from "@/lib/campanhas/schemas";
-import { EXCLUSION_TEXT } from "@/lib/campanhas/tipos";
+import { verifyCampaignTemplate } from "@/lib/campaigns/connection-template";
+import { previewAudience, type PreparedTemplate } from "@/lib/campaigns/preparation";
+import { previewSchema } from "@/lib/campaigns/schemas";
+import { EXCLUSION_TEXT } from "@/lib/campaigns/types";
 import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest): Promise<Response> {
   // Support guard on a handler that does NOT write: the gate
-  // `tests/unit/suporte-cobertura-de-efeitos.test.ts` measures by METHOD, not by …
+  // `tests/unit/support-effects-coverage.test.ts` measures by METHOD, not by …
   const denied = await requireSupportWrite();
   if (denied) return denied;
 

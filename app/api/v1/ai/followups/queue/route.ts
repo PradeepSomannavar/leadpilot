@@ -4,9 +4,9 @@ import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { queuedPromiseStatus } from "@/lib/followup/retorno";
+import { queuedPromiseStatus } from "@/lib/followup/return";
 import { createClient } from "@/lib/supabase/server";
-import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/contact-label";
 import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";

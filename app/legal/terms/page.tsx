@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 
-import { operatorName, resolverOperador } from "@/lib/legal/operador";
+import { operatorName, resolverOperador } from "@/lib/legal/operator";
 import { createClient } from "@/lib/supabase/server";
-import { visitorLanguage } from "@/lib/i18n/idiomaAnonimo";
+import { visitorLanguage } from "@/lib/i18n/languageAnonimo";
 import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";

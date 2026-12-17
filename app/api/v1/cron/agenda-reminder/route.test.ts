@@ -9,9 +9,9 @@ import {
   DEFAULT_CHANNEL_PROVIDER,
   MESSAGE_PROVIDERS,
 } from "@/lib/channels/capabilities";
-import { channelAcceptsFreeTextNow } from "@/lib/channels/janela";
+import { channelAcceptsFreeTextNow } from "@/lib/channels/window";
 
-import { decideReminderSender } from "@/lib/agenda/remetente-do-lembrete";
+import { decideReminderSender } from "@/lib/calendar/reminder-sender";
 import { pendingReminderOffsets, isDue, buildReminder } from "./route";
 
 const MIN = 60_000;
@@ -116,7 +116,7 @@ describe("montarLembrete", () => {
       molde: "Oi {{primeiro_nome}}! {{titulo}} {{dia}} às {{hora}} em {{endereco}}. {{foo}}",
       tipoNome: "Consultation",
     });
-    expect(text).toBe("Oi Ian! Atendimento segunda-feira, 31/08 às 09:45 em Sala 2. {{foo}}");
+    expect(text).toBe("Oi Ian! Support Monday, 08/31 às 09:45 em Sala 2. {{foo}}");
   });
 
   it("a blank template falls back to the default sentence", () => {
@@ -147,7 +147,7 @@ describe("montarLembrete — the meeting link (Google Meet)", () => {
   it("a ready link goes into the default sentence", () => {
     const text = buildReminder({ ...base, linkDaReuniao: { estado: "pronto", url: MEET } });
     expect(text).toContain("14:00");
-    expect(text).toContain(`Link da reunião: ${MEET}`);
+    expect(text).toContain(`Meeting link: ${MEET}`);
   });
 
   it("pending link: invents no URL and says it arrives through the conversation", () => {
@@ -162,7 +162,7 @@ describe("montarLembrete — the meeting link (Google Meet)", () => {
       molde: "Oi {{primeiro_nome}}! Nossa reunião é {{quando}}: {{link}}",
       linkDaReuniao: { estado: "pronto", url: MEET },
     });
-    expect(text).toBe(`Oi Maria! Nossa reunião é terça-feira, 10/11 às 14:00: ${MEET}`);
+    expect(text).toBe(`Oi Maria! Nossa reunião é Tuesday, 11/10 at 14:00: ${MEET}`);
   });
 
   it("a template WITHOUT {{link}} gets the link at the end — an online meeting never goes out without a way in", () => {
@@ -171,7 +171,7 @@ describe("montarLembrete — the meeting link (Google Meet)", () => {
       molde: "Oi {{primeiro_nome}}! Até {{hora}}.",
       linkDaReuniao: { estado: "pronto", url: MEET },
     });
-    expect(text).toBe(`Oi Maria! Até 14:00.\nLink da reunião: ${MEET}`);
+    expect(text).toBe(`Oi Maria! Até 14:00.\nMeeting link: ${MEET}`);
   });
 
   it("an in-person meeting stays the same: no link line", () => {
@@ -190,7 +190,7 @@ describe("isolation between organizations (structural)", () => {
   });
 
   it("resolves the channel INSIDE the appointment's organization", () => {
-    const senderSource = readFileSync(join(__dirname, "../../../../../lib/agenda/remetente-do-lembrete.ts"), "utf8");
+    const senderSource = readFileSync(join(__dirname, "../../../../../lib/calendar/reminder-sender.ts"), "utf8");
     const channelLookup = senderSource.slice(senderSource.indexOf('.from("channel_sessions")'));
     expect(senderSource).toContain('.from("channel_sessions")');
     expect(channelLookup.slice(0, 400)).toContain('.eq("organization_id", org)');
@@ -425,7 +425,7 @@ describe("the route chooses the channel BEFORE the stamp and records the skip (#
   });
 
   it("reads conversations.last_inbound_at INSIDE the organization — the window is arithmetic, not a guess", () => {
-    const senderSource = readFileSync(join(__dirname, "../../../../../lib/agenda/remetente-do-lembrete.ts"), "utf8");
+    const senderSource = readFileSync(join(__dirname, "../../../../../lib/calendar/reminder-sender.ts"), "utf8");
     const lookupSource = senderSource.slice(senderSource.indexOf('.select("channel_session_id, last_inbound_at")'));
     expect(lookupSource.slice(0, 700)).toContain("last_inbound_at");
     expect(lookupSource.slice(0, 700)).toContain('.eq("organization_id", org)');
@@ -433,7 +433,7 @@ describe("the route chooses the channel BEFORE the stamp and records the skip (#
   });
 
   it("chooses by capability, naming no provider (doctrine invariant 1)", () => {
-    expect(readFileSync(join(__dirname, "../../../../../lib/agenda/remetente-do-lembrete.ts"), "utf8")).toContain("channelAcceptsFreeTextNow");
+    expect(readFileSync(join(__dirname, "../../../../../lib/calendar/reminder-sender.ts"), "utf8")).toContain("channelAcceptsFreeTextNow");
     for (const provider of MESSAGE_PROVIDERS) expect(source).not.toContain(`"${provider}"`);
   });
 });

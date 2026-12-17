@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-import { isModuleEnabled } from "@/lib/instalacao/modulos";
-import { serviceRpc } from "@/lib/agenda/servicos/escrita";
+import { isModuleEnabled } from "@/lib/installation/modules";
+import { serviceRpc } from "@/lib/calendar/services/write";
 
 import { POST } from "./route";
 
@@ -14,8 +14,8 @@ vi.mock("@/lib/api/auth-dual", () => ({
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({})) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: vi.fn() }));
-vi.mock("@/lib/agenda/servicos/escrita", () => ({ serviceRpc: vi.fn(async () => ({ id: "r-1" })) }));
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: vi.fn() }));
+vi.mock("@/lib/calendar/services/write", () => ({ serviceRpc: vi.fn(async () => ({ id: "r-1" })) }));
 
 function postRequest(input: Record<string, unknown>) {
   return new NextRequest("http://localhost/api/v1/agenda/servicos", {

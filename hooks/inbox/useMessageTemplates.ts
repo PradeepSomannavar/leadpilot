@@ -2,8 +2,8 @@
 import { usePermission } from "@/hooks/auth/AuthProvider";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
-import type { ReplyGroup } from "@/lib/templates/grupos";
-import type { TemplateMedia } from "@/lib/templates/midias";
+import type { ReplyGroup } from "@/lib/templates/groups";
+import type { TemplateMedia } from "@/lib/templates/media";
 
 export type { ReplyGroup };
 

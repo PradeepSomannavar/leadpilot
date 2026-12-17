@@ -11,12 +11,12 @@
 Logo text is already converted to paths: no file is font dependent.
 
 **These SVGs are the source; the app DOES NOT read them.** The geometry is copied to
-`lib/branding/desenho.ts` and is drawn inline by `components/branding/MarcaDoProduto.tsx`
+`lib/branding/design.ts` and is drawn inline by `components/branding/ProductBranding.tsx`
 (sidebar, entrance facade) and `app/icon.tsx` (tab icon) — and only appears
 when no one has configured their own brand (`marcaEhADoProduto`, at `lib/branding.ts`).
 A `.svg` in `public/` would be served at every dealer's installation, which is the leak
 that `tests/unit/branding.test.ts` exists to prevent. As you review artwork, update the
-three files here **and** `desenho.ts`; `tests/unit/marca-do-produto.test.tsx` snake
+three files here **and** `desenho.ts`; `tests/unit/product-branding.test.tsx` snake
 Make sure the colors on both sides match.
 
 The READMEs (pt, en, es) use the files directly, in an `<picture>` that switches to the
@@ -27,17 +27,17 @@ Test by screen (2026-09-08, Supabase `baseline.sql` cool site, mark without conf
 
 | Image | What it shows |
 |---|---|
-| `evidence/marca/crm-login-claro.png` | Entrance facade with logo, light theme |
-| `evidence/marca/crm-login-escuro.png` | The same facade in the dark: light sage and name in cream |
-| `evidence/marca/crm-sidebar-aberta.png` | Expanded sidebar with the logo |
-| `evidence/marca/crm-sidebar-aberta-escura.png` | Expanded sidebar in dark mode |
-| `evidence/marca/crm-sidebar-recolhida.png` | Collapsed bar (64px) with only the symbol |
-| `evidence/marca/crm-sidebar-recolhida-escura.png` | Barra recolhida no escuro |
-| `evidence/marca/favicon-produto.png` | `/icon` generated at runtime with the symbol |
-| `evidence/marca/crm-login-revendedor.png` | Negative control: with `platform_branding.app_name` stored, the facade has no illustration |
-| `evidence/marca/favicon-revendedor.png` | Negative control: favicon returns to initial over accent color |
-| `evidence/marca/lp-cabecalho.png` | LP header (`deskcomm-site`) with logo |
-| `evidence/marca/lp-rodape.png` | LP footer with the symbol |
+| `evidence/branding/crm-login-light.png` | Entrance facade with logo, light theme |
+| `evidence/branding/crm-dark-login.png` | The same facade in the dark: light sage and name in cream |
+| `evidence/branding/crm-open-sidebar.png` | Expanded sidebar with the logo |
+| `evidence/branding/crm-open-dark-sidebar.png` | Expanded sidebar in dark mode |
+| `evidence/branding/crm-sidebar-recolhida.png` | Collapsed bar (64px) with only the symbol |
+| `evidence/branding/crm-sidebar-dark-recolhida.png` | Barra recolhida no escuro |
+| `evidence/branding/favicon-product.png` | `/icon` generated at runtime with the symbol |
+| `evidence/branding/crm-login-reseller.png` | Negative control: with `platform_branding.app_name` stored, the facade has no illustration |
+| `evidence/branding/favicon-reseller.png` | Negative control: favicon returns to initial over accent color |
+| `evidence/branding/lp-header.png` | LP header (`deskcomm-site`) with logo |
+| `evidence/branding/lp-footer.png` | LP footer with the symbol |
 
 ## Social preview (Open Graph)
 

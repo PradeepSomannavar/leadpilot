@@ -7,7 +7,7 @@ import type { Contact } from "@/lib/types/contacts";
 import {
   type LabelMode,
   selectedMarkers,
-} from "@/lib/inbox/marcador-da-conversa";
+} from "@/lib/inbox/marker-of-the-conversation";
 
 interface ListResponse {
   data: Contact[];

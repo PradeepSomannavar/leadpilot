@@ -6,7 +6,7 @@ import {
   capabilityPermission,
   type ExtensionCapability,
   type ExtensionPermission,
-} from "./capacidades";
+} from "./capabilities";
 
 import { ExtensionError } from "./errors";
 import { parseStrictJson } from "./strict-json";
@@ -15,7 +15,7 @@ import {
   THEME_PALETTES,
   type ThemePalette,
   type ExtensionTheme,
-} from "./tema";
+} from "./theme";
 
 export const EXTENSION_LIMITS = {
   packageBytes: 64 * 1_024,

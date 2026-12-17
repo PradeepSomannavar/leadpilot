@@ -11,8 +11,8 @@ import {
   findSimilarByName,
   suggestedPrimary,
   type ContactForDeduplication,
-} from "@/lib/contacts/duplicados";
-import { readDismissedPairs } from "@/lib/contacts/dispensar-par";
+} from "@/lib/contacts/duplicates";
+import { readDismissedPairs } from "@/lib/contacts/dismiss-pair";
 import { translate } from "@/lib/i18n/dicionario";
 import { isDuplicateDetectionByNameEnabled } from "@/lib/schemas/settings";
 import { createAdminClient } from "@/lib/supabase/admin";

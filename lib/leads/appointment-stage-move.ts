@@ -1,8 +1,8 @@
-import { observeServiceOrigin } from "@/lib/atendimento/origem";
+import { observeServiceOrigin } from "@/lib/customer-service/source";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
-import { readEntryPosition } from "@/lib/leads/posicao-de-entrada";
+import { readEntryPosition } from "@/lib/leads/entry-posicao";
 import { emitLeadActivity, stageChangeReason } from "@/lib/leads/activity-emitter";
 import { recordActivityFailure } from "@/lib/leads/activity-write-failure";
 import {
@@ -10,8 +10,8 @@ import {
   requiredFieldsRejection,
   pipelineSettings,
   validateRequiredFields,
-} from "@/lib/leads/campos-exigidos";
-import type { Transition } from "@/lib/agenda/laco";
+} from "@/lib/leads/fields-exigidos";
+import type { Transition } from "@/lib/calendar/loop";
 
 
 export const STAGE_SLUG_BY_TRANSITION: Partial<Record<Transition, string>> = {

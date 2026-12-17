@@ -21,11 +21,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { WindowBadge } from "@/components/inbox/JanelaSelo";
+import { WindowBadge } from "@/components/inbox/WindowBadge";
 import { ChannelLogo } from "@/components/inbox/ChannelLogo";
 import { Phone, MagnifyingGlass, DotsThree, Pause, Archive, EyeSlash, UserCircle, UsersThree, Robot, Check, DownloadSimple, CalendarCheck } from "@/lib/ui/icons";
 import { useAuth } from "@/hooks/auth/AuthProvider";
-import { NewConversationTask } from "@/components/inbox/NovaTarefaDaConversa";
+import { NewConversationTask } from "@/components/inbox/NewTaskOfTheConversation";
 import { useClaimConversation } from "@/hooks/inbox/useClaimConversation";
 import { useReleaseConversation } from "@/hooks/inbox/useReleaseConversation";
 import {
@@ -40,24 +40,24 @@ import {
 } from "@/hooks/inbox/useCloseConversation";
 import { useResumeAiAttendance } from "@/hooks/inbox/useResumeAiAttendance";
 import { usePauseAiAttendance } from "@/hooks/inbox/usePauseAiAttendance";
-import { useAiWithOwner } from "@/hooks/inbox/useIaComDono";
-import { useAutomationEnabled } from "@/hooks/ai/useAutomaticoAtivo";
+import { useAiWithOwner } from "@/hooks/inbox/useAIWithOwner";
+import { useAutomationEnabled } from "@/hooks/ai/useAutomaticActive";
 import { OwnerBadge } from "@/components/kanban/OwnerBadge";
-import { PortfolioBanner } from "@/components/inbox/FaixaDaCarteira";
-import { conversationControl, REASON_LABEL } from "@/lib/inbox/comando-da-conversa";
+import { PortfolioBanner } from "@/components/inbox/PortfolioBanner";
+import { conversationControl, REASON_LABEL } from "@/lib/inbox/command-of-the-conversation";
 import { ReassignDialog } from "@/components/inbox/ReassignDialog";
 import { SnoozeButton } from "@/components/inbox/SnoozeButton";
-import { InvitationDialog, ConversationParticipants } from "@/components/inbox/ParticipantesDaConversa";
-import { MoveToQueueDialog, MoveToQueueItem } from "@/components/inbox/MoverParaFila";
+import { InvitationDialog, ConversationParticipants } from "@/components/inbox/ConversationParticipants";
+import { MoveToQueueDialog, MoveToQueueItem } from "@/components/inbox/MoveForQueue";
 import { DialButton } from "@/components/voice/DialButton";
 import { VideoCallButton } from "@/components/inbox/VideoCallButton";
-import { BookServiceItem, BookServiceInConversation } from "@/components/agenda/ReservarServicoNaConversa";
-import { contactReason } from "@/lib/inbox/motivo-do-envio-bloqueado";
+import { BookServiceItem, BookServiceInConversation } from "@/components/calendar/BookServiceInConversation";
+import { contactReason } from "@/lib/inbox/send-block-reason";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
-import { labelForTeam } from "@/lib/contacts/rotulo-do-contato";
+import { labelForTeam } from "@/lib/contacts/contact-label";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
-import { useReplyAddress } from "@/hooks/inbox/useEnderecoDaResposta";
-import { conversationChannelLabel } from "@/lib/channels/estado";
+import { useReplyAddress } from "@/hooks/inbox/useReplyAddress";
+import { conversationChannelLabel } from "@/lib/channels/state";
 
 interface Props {
   conversation: ConversationWithContact;
@@ -364,7 +364,7 @@ export function ConversationHeader({
             "archived"`, o gate de `podeMarcarPessoal`, o `null` que o
             `VideoCallButton` devolve sem servidor) — nada aqui é recalculado
             pela barra, senão a regra viveria em dois lugares e divergiria na
-            primeira mudança. `tests/unit/inbox-barra-enxuta-3003.test.tsx`
+            primeira mudança. `tests/unit/inbox-bar-enxuta-3003.test.tsx`
             falha se uma ação sair da tela sem estar aqui, e falha de novo se
             sair daqui sem estar na tela.
 

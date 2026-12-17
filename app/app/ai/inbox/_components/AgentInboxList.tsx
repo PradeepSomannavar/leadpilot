@@ -17,9 +17,9 @@ import {
   type AgentInboxItem,
 } from "@/hooks/ai/useAgentInbox";
 import { kindLabel, SEVERITY_LABEL, type AgentInboxSeverity } from "@/lib/ai/agent-inbox-copy";
-import { safePaymentLink } from "@/lib/cobranca/link";
+import { safePaymentLink } from "@/lib/billing/link";
 // TYPE only: the module is server-side (logger); the literal below is checked against it.
-import type { REF_DO_AVISO_DE_PARADA } from "@/lib/automation/parada-no-assistido";
+import type { REF_DO_AVISO_DE_PARADA } from "@/lib/automation/assisted-stop";
 import { Bell, Check } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
 import { ApiError } from "@/lib/api/types";

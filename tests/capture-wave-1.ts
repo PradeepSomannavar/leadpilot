@@ -5,7 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 import * as fs from "node:fs";
 
 import { CREDS, EVIDENCE, cardLocator, gotoBoard, login, shotCard, shotPage } from "./qa-helpers";
-import { loadEnvLocal } from "../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../scripts/lib/test-env";
 
 
 const LEAD = "Marina Costa — clareamento";

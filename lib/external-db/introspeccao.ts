@@ -1,7 +1,7 @@
 
 import type pg from "pg";
 
-import { query } from "./conexao";
+import { query } from "./connection";
 import type { ExternalTable } from "./types";
 
 interface CatalogRow {

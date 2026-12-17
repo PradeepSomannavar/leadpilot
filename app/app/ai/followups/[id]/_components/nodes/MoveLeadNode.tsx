@@ -6,7 +6,7 @@ import type { FlowNode } from "@/lib/followup/graph-schema";
 import type { RFNode } from "@/lib/followup/graph-mappers";
 import { useT } from "@/hooks/i18n/useT";
 import { lossReasonLabel } from "@/lib/schemas/leads";
-import { useFlowStages } from "../EtapasDoFluxo";
+import { useFlowStages } from "../FlowStages";
 import { NODE_VISUALS, describeNodeConfig } from "./nodeVisuals";
 import { NodeCard } from "./NodeCard";
 

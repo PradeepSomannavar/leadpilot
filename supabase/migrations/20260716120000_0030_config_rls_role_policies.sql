@@ -2,7 +2,7 @@
 -- (defesa em profundidade da matriz spec 13 §4; padrão fn_role_at_least já
 -- usado em api_tokens/lgpd_requests/merge_queue).
 --
--- Alvos (auditoria em docs/specs/13-spec-governanca-atendimento.md §4.1):
+-- Alvos (auditoria em docs/specs/13-spec-governance-customer-service.md §4.1):
 --   * crm_pipelines / crm_stages — "pipelines (config)": read org-flat,
 --     WRITE manager+ (era org-flat: qualquer membro escrevia config).
 --   * conversations — viewer é read-only: WRITE agent+. SELECT permanece

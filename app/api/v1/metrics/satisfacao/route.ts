@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { closeExpiredRequests, satisfactionSummary } from "@/lib/atendimento/satisfacao";
+import { closeExpiredRequests, satisfactionSummary } from "@/lib/customer-service/satisfaction";
 import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 

@@ -4,12 +4,12 @@
  */
 import { z } from "zod";
 import { normalizeTags, MAX_TAG_SIZE } from "@/lib/contacts/tag-normalizada";
-import { isRemoteToolId } from "@/lib/mcp/servidor-externo/ids";
-import { SEND_CHOICES } from "@/lib/agenda/escolha-no-envio";
+import { isRemoteToolId } from "@/lib/mcp/external-server/ids";
+import { SEND_CHOICES } from "@/lib/calendar/choice-in-send";
 import { VALID_TOOL_IDS } from "@/lib/mcp/tools/catalog";
-import { TOOLS_PER_AGENT_CAP } from "@/lib/mcp/tools/selecao-por-pacote";
-import { AUDIENCE_CAP } from "@/lib/agent-engine/agent/publico-do-gatilho";
-import { PROVIDER_IDS } from "@/lib/ai/pontos/provedores";
+import { TOOLS_PER_AGENT_CAP } from "@/lib/mcp/tools/selection-by-package";
+import { AUDIENCE_CAP } from "@/lib/agent-engine/agent/trigger-publico";
+import { PROVIDER_IDS } from "@/lib/ai/points/providers";
 
 
 export const PROVIDERS = PROVIDER_IDS;
@@ -127,7 +127,7 @@ const versionShapeSchema = z
     tool_ids: z
       .array(z.string().min(1).max(120))
       // O mesmo teto que a tela mostra ("13 de 20") é o que o servidor recusa —
-      // ver `lib/mcp/tools/selecao-por-pacote.ts` para o porquê do número.
+      // ver `lib/mcp/tools/selection-by-package.ts` para o porquê do número.
       .max(TOOLS_PER_AGENT_CAP)
       .default([])
       // Catálogo compilado OU ferramenta remota escolhida pelo agente (item 6,

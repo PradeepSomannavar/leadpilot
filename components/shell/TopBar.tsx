@@ -1,6 +1,6 @@
 "use client";
 import { AlertsBell } from "./AlertsBell";
-import { FeaturedProposalNotice } from "./AvisoDePropostaEmDestaque";
+import { FeaturedProposalNotice } from "./NoticeOfProposalInHighlight";
 import { MobileSidebar } from "./MobileSidebar";
 import { TenantSwitcher } from "./TenantSwitcher";
 import { UserMenu } from "./UserMenu";

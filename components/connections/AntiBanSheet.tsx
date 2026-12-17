@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { OFFERED_TIME_ZONES } from "@/lib/tempo/fusos";
+import { OFFERED_TIME_ZONES } from "@/lib/time/time-zones";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,7 @@ import { Switch } from "@/components/ui/switch";
 import { useUpdatePacingKnobs, type PacingKnobsItem } from "@/hooks/channels/usePacingKnobs";
 import { localDateToday, overrideValue } from "@/lib/ai/pacing-knobs";
 import { ApiError } from "@/lib/api/types";
-import { channelName } from "@/lib/channels/estado";
+import { channelName } from "@/lib/channels/state";
 import { useT } from "@/hooks/i18n/useT";
 
 interface Props {

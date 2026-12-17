@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { useActiveOrg } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 import { roleAtLeast } from "@/lib/auth/types";
-import { DEFAULT_COUNTRY, countryProfile } from "@/lib/legal/perfil-do-pais";
+import { DEFAULT_COUNTRY, countryProfile } from "@/lib/legal/country-profile";
 import {
   Dialog,
   DialogContent,
@@ -28,8 +28,8 @@ import { normalizeTags } from "@/lib/contacts/tag-normalizada";
 import {
   ADDRESS_FIELDS,
   type ContactAddress,
-} from "@/lib/contacts/endereco-por-cep";
-import { fieldsThatChanged, rejectionMessage, patternRejections } from "@/lib/leads/padrao-do-campo";
+} from "@/lib/contacts/address-by-cep";
+import { fieldsThatChanged, rejectionMessage, patternRejections } from "@/lib/leads/field-padrao";
 import {
   contactPatchSchemaForCountry,
   CONTACT_TYPES,
@@ -39,10 +39,10 @@ import {
 import { useUpdateContact } from "@/hooks/contacts/useUpdateContact";
 import { useContactTagVocabulary } from "@/hooks/contacts/useContactTagVocabulary";
 import { CustomFieldsEditor, type CustomFieldDef } from "@/components/contacts/CustomFieldsEditor";
-import { AddressFields } from "@/components/contacts/CamposDeEndereco";
+import { AddressFields } from "@/components/contacts/AddressFields";
 
-import { ContactTags } from "@/components/contacts/EtiquetasDoContato";
-import { useSetTagColor } from "@/hooks/tags/useDefinirCorDaEtiqueta";
+import { ContactTags } from "@/components/contacts/ContactTags";
+import { useSetTagColor } from "@/hooks/tags/useSetTagColor";
 import type { Contact } from "@/lib/types/contacts";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 

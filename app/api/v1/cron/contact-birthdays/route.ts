@@ -3,14 +3,14 @@ import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
 
-import { partsInTimeZone } from "@/lib/agenda/fuso";
+import { partsInTimeZone } from "@/lib/calendar/time-zone";
 import { ok, fail } from "@/lib/api/wrappers";
 import {
   noticeBirthday,
   birthdayYear,
   targetBirthdays,
   birthdayConfig,
-} from "@/lib/automation/aniversario-do-contato";
+} from "@/lib/automation/contact-birthday";
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -231,7 +231,7 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
     // A run that emitted nothing is NOT a mutation, so it isn't audited — the rule is in
-    // CLAUDE.md §Audit log, and `tests/unit/cron-audita-so-quando-ha-efeito.test.ts` …
+    // CLAUDE.md §Audit log, and `tests/unit/cron-audita-only-when-ha-effect.test.ts` …
   if (emitidos > 0) {
     await audit({
       action: "contact.aniversario_emitido",

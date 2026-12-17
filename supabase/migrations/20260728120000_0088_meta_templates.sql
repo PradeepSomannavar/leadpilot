@@ -21,7 +21,7 @@
 -- momento, e o sync o gravaria. Com CHECK, o INSERT falharia e o `update.sh` de
 -- um clone quebraria — o que a doutrina de migrations do repo proíbe
 -- explicitamente. Mesmo raciocínio de `crm_lead_activities.type` (ver o cabeçalho
--- de tests/invariants/vocabulario-banco-x-typescript.test.ts, que cobre APENAS
+-- de tests/invariants/vocabulary-database-x-typescript.test.ts, que cobre APENAS
 -- colunas que JÁ têm CHECK). O vocabulário conhecido vive no TypeScript.
 --
 -- ── `parameter_format` TEM CHECK, e isso também é decisão ────────────────

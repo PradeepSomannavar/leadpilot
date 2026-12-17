@@ -15,10 +15,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { SearchAndSelect, errorMessage, type Option } from "@/components/crm-b2b/BuscarEEscolher";
-import { RelationshipFields, EMPTY_RELATIONSHIP, type Relationship } from "@/components/crm-b2b/CamposDoVinculo";
-import { AddPersonWithContact } from "@/components/crm-b2b/AdicionarPessoaComContato";
-import { EditRelationship, type RelationshipBeingEdited } from "@/components/crm-b2b/EditarVinculo";
+import { SearchAndSelect, errorMessage, type Option } from "@/components/crm-b2b/SearchAndChoose";
+import { RelationshipFields, EMPTY_RELATIONSHIP, type Relationship } from "@/components/crm-b2b/LinkFields";
+import { AddPersonWithContact } from "@/components/crm-b2b/AddPersonWithContact";
+import { EditRelationship, type RelationshipBeingEdited } from "@/components/crm-b2b/EditLink";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 import { ROLE_RANK } from "@/lib/auth/types";

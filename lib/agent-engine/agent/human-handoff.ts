@@ -1,21 +1,21 @@
-import { guardServiceEffect } from "@/lib/atendimento/fronteira-server";
+import { guardServiceEffect } from "@/lib/customer-service/fronteira-server";
 
 import { z } from 'zod';
 import type pg from 'pg';
 
-import { customerServiceExpectation } from '@/lib/escalacao/disponibilidade';
-import { contactCardFieldsInDatabase } from '@/lib/leads/campos-do-resumo-da-passagem';
-import { HANDOFF_NOTICE_EVENT, HANDOFF_EPISODE_MARKER, HANDOFF_REQUEST_MARKER } from '@/lib/escalacao/aviso-de-handoff';
+import { customerServiceExpectation } from '@/lib/escalation/availability';
+import { contactCardFieldsInDatabase } from '@/lib/leads/fields-of-handoff-summary';
+import { HANDOFF_NOTICE_EVENT, HANDOFF_EPISODE_MARKER, HANDOFF_REQUEST_MARKER } from '@/lib/escalation/handoff-notice';
 import {
   TECHNICAL_HANDOFF_KEY,
   pendingTriggerReferral,
   turnWithoutCustomerInput,
-} from '@/lib/escalacao/handoff-tecnico';
+} from '@/lib/escalation/technical-handoff';
 import {
   buildHandoffBriefing,
   type HandoffBriefing,
   type BriefingCheckpoint,
-} from '@/lib/escalacao/briefing-da-passagem';
+} from '@/lib/escalation/handoff-briefing';
 import {
   shortNoticeBody,
   customerNoticeLine,
@@ -23,20 +23,20 @@ import {
   type HandoffNoticeOutcome,
   type RecordedHandoffReason,
   type HandoffSource,
-} from '@/lib/escalacao/passagem';
+} from '@/lib/escalation/handoff';
 import { translate } from '@/lib/i18n/dicionario';
 import { normalizeLanguage, type Idioma } from '@/lib/i18n/idiomas';
-import { internalContactSql } from '@/lib/contacts/tags-internas';
+import { internalContactSql } from '@/lib/contacts/internal-tags';
 import { CONVERSATION_TERMINAL_STATUSES } from '@/lib/schemas';
-import { isLikelyOptOut } from '@/lib/opt-out/deteccao';
+import { isLikelyOptOut } from '@/lib/opt-out/detection';
 import { emitAgentActivityForContact } from '@/lib/leads/agent-activity';
 
-import type { NoticeOutcome } from './aviso-de-escalacao';
+import type { NoticeOutcome } from './escalation-notice';
 
 import type { Logger } from '../obs/logger';
 import { cancelPendingCronsForLead } from '../cron/scheduler';
 import { findForbiddenKey, zodIssuesSummary } from './lead-state';
-import type { TurnDeclaration } from './declaracao';
+import type { TurnDeclaration } from './declaration';
 
 
 const SILENCE_INFINITY = 'infinity';
@@ -166,7 +166,7 @@ export function isBotReply(
 
 /**
  * True se a última mensagem do lead SUGERE opt-out. A regra mora em
- * `lib/opt-out/deteccao.ts` — a MESMA que a ingestão usa para gravar o bloqueio …
+ * `lib/opt-out/detection.ts` — a MESMA que a ingestão usa para gravar o bloqueio …
  */
 export function detectAmbiguousOptOut(message: string): boolean {
   return isLikelyOptOut(message);

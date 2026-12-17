@@ -2,13 +2,13 @@ import { redirect } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
-import { outputBranding } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/exit";
 import { RecoverOrganizationForm } from "@/components/auth/RecoverOrganizationForm";
-import { signupMode } from "@/lib/auth/politica-de-cadastro";
+import { signupMode } from "@/lib/auth/registration-policy";
 import { requestState } from "@/lib/auth/registration-requests";
 import { translate } from "@/lib/i18n/dicionario";
-import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
-import { readSignupView, initialSelectorPlan } from "@/lib/cobranca/cadastro";
+import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
+import { readSignupView, initialSelectorPlan } from "@/lib/billing/registration";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**

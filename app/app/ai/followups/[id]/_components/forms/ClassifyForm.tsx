@@ -18,7 +18,7 @@ import {
   WAIT_FOR_RESPONSE,
   options,
   type ClassificationTarget,
-} from "@/lib/followup/vocabulario";
+} from "@/lib/followup/vocabulary";
 import { useT } from "@/hooks/i18n/useT";
 
 import { msToMin, minToMs, type ConfigOf } from "./shared";

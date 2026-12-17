@@ -1,4 +1,4 @@
--- manifest: **A assinatura do ChatGPT desconectada vira UM aviso na Central, e ele se fecha sozinho quando o login volta (issue #3371).** No cliente Obralivre o `401 · Provided authentication token is expired` apareceu em 107 turnos seguidos, ~26 h sem a IA responder e a Central de avisos vazia: quem olhava a operação não tinha por que suspeitar da conta. A migration só ACRESCENTA `assinatura_desconectada` ao vocabulário fechado de `agent_inbox_items.kind` (drop/re-add preservando os 42 valores vigentes, padrão da 0105/0655 — esta passa a ser a última que a reconstrói) e cria o índice único parcial que garante "um incidente = um aviso": 107 turnos não podem virar 107 itens. A regra que abre/fecha mora em `lib/ai/credenciais/assinatura-desconectada.ts` (pura) + `lib/ai/credenciais/aviso-da-assinatura.ts` (banco): o seam abre com `severity='critical'` quando o 401 vem com sinal de expiração E a renovação foi recusada, e a rota de revalidate fecha o MESMO item quando o login volta. Auto-curativa e idempotente: a lista só CRESCE, e a dedupe antes do índice resolve qualquer duplicata aberta de uma rodada anterior.
+-- manifest: **A assinatura do ChatGPT desconectada vira UM aviso na Central, e ele se fecha sozinho quando o login volta (issue #3371).** No cliente Obralivre o `401 · Provided authentication token is expired` apareceu em 107 turnos seguidos, ~26 h sem a IA responder e a Central de avisos vazia: quem olhava a operação não tinha por que suspeitar da conta. A migration só ACRESCENTA `assinatura_desconectada` ao vocabulário fechado de `agent_inbox_items.kind` (drop/re-add preservando os 42 valores vigentes, padrão da 0105/0655 — esta passa a ser a última que a reconstrói) e cria o índice único parcial que garante "um incidente = um aviso": 107 turnos não podem virar 107 itens. A regra que abre/fecha mora em `lib/ai/credentials/subscription-disconnected.ts` (pura) + `lib/ai/credentials/subscription-notice.ts` (banco): o seam abre com `severity='critical'` quando o 401 vem com sinal de expiração E a renovação foi recusada, e a rota de revalidate fecha o MESMO item quando o login volta. Auto-curativa e idempotente: a lista só CRESCE, e a dedupe antes do índice resolve qualquer duplicata aberta de uma rodada anterior.
 
 -- Drop ANTES do add, no MESMO arquivo: a constraint existe desde a 0050 (CHECK
 -- de coluna, nome automático). Num clone que aplica a CADEIA, o add sem drop
@@ -65,7 +65,7 @@ alter table public.agent_inbox_items
     -- entre duas chamadas calaria a IA sem nenhum sinal anterior.
     --
     -- Entra NESTA lista, e AQUI no fim, por duas razões distintas: bloco único
-    -- por constraint (#159), e porque `tests/unit/midia-nao-lida.test.ts` procura
+    -- por constraint (#159), e porque `tests/unit/media-not-read.test.ts` procura
     -- `'midia_nao_lida'` nos primeiros 2000 caracteres a partir do `add
     -- constraint` — um valor comentado inserido ACIMA dele empurra-o para fora da
     -- janela e reprova um teste que não tem nada a ver com o kind novo (medido:
@@ -95,7 +95,7 @@ alter table public.agent_inbox_items
     -- saem por `pointers_armados = 0` em silêncio — `active` na tela, morto no
     -- motor. Entra NESTA lista e no FIM dela, pelas duas razões de sempre
     -- (bloco único por constraint, #159; e a janela de 2000 caracteres que
-    -- `tests/unit/midia-nao-lida.test.ts` varre a partir do `add constraint`).
+    -- `tests/unit/media-not-read.test.ts` varre a partir do `add constraint`).
     'followup_sem_agente',
     -- (migration 0339, doc 11 decisão B) O canal de WhatsApp em modo de teste
     -- SEM número autorizado não responde a ninguém — e o esquecimento é o
@@ -125,7 +125,7 @@ alter table public.agent_inbox_items
     -- viu nada, um pedido para falar com uma pessoa ou para parar de receber
     -- mensagens, e a empresa escolheu "Avisar a equipe". Um kind por pedido, e
     -- não `other`: a Central dá rótulo e destino por kind, e o `other` não leva
-    -- a uma conversa (lib/ai/inbox-destino.ts); e o aviso é um por CONVERSA e
+    -- a uma conversa (lib/ai/inbox-destination.ts); e o aviso é um por CONVERSA e
     -- pedido. O Jev só abre o aviso — quem passa a conversa é a regra de hoje
     -- ou uma pessoa, e quem bloqueia é só o STOP do próprio cliente. NESTA
     -- lista pelas razões de sempre (#159; a janela do `midia-nao-lida.test.ts`).

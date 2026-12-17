@@ -5,7 +5,7 @@ import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { SiteAudit } from "@/components/prospecting/AuditoriaDoSite";
+import { SiteAudit } from "@/components/prospecting/SiteAudit";
 import { safePublicLink, type ProspectEnrichment } from "@/lib/prospecting/schema";
 
 function BusinessLink({ value, label }: { value: string | null; label?: string }) {

@@ -14,7 +14,7 @@ import {
 import { costReportedByOpenRouter } from '@/lib/agent-engine/edge/llm/pricing';
 import { stablePrefixHash } from '@/lib/agent-engine/edge/llm/stable-prefix';
 
-import { didNextStepReadCache } from './lib/cache-do-laco';
+import { didNextStepReadCache } from './lib/loop-cache';
 
 const DB_URL = process.env.SMOKE_DB_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54329/postgres';
 const MODEL = process.env.SMOKE_MODEL ?? 'claude-haiku-4-5';

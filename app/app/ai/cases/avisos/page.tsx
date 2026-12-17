@@ -8,8 +8,8 @@ import { translate } from "@/lib/i18n/dicionario";
 import { isTransferNoticeEnabled } from "@/lib/schemas/settings";
 import { createClient } from "@/lib/supabase/server";
 
-import { TransferNotice } from "./_components/AvisoDeTransferencia";
-import { WhatsAppNotice } from "./_components/AvisoNoWhatsApp";
+import { TransferNotice } from "./_components/TransferNotice";
+import { WhatsAppNotice } from "./_components/NoticeInWhatsApp";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "WhatsApp alert" };

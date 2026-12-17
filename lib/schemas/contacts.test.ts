@@ -8,8 +8,8 @@ import {
   isValidCpf,
   lgpdAnonymizeSchema,
 } from "./contacts";
-import { countryProfile } from "@/lib/legal/perfil-do-pais";
-import { isFieldVisible, visibleFields, showWhenSchema } from "./mostrar-quando";
+import { countryProfile } from "@/lib/legal/country-profile";
+import { isFieldVisible, visibleFields, showWhenSchema } from "./show-when";
 import { customFieldSchema } from "./settings";
 
 describe("isValidCpf", () => {

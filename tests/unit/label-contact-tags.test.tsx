@@ -1,0 +1,57 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
+import { CRMSidePanel } from "@/components/inbox/CRMSidePanel";
+
+const CONTACT = "c0000000-0000-4000-8000-000000000001";
+
+const conversation = {
+  id: "cv-1",
+  organization_id: "org-1",
+  contact_id: CONTACT,
+  tags: [],
+  contacts: { id: CONTACT, display_name: "Fulana", name: null, phone_number: "5511999", tags: [] },
+} as unknown as React.ComponentProps<typeof CRMSidePanel>["conversation"];
+
+const get = vi.fn();
+vi.mock("@/lib/api/client", () => ({
+  apiClient: { get: (...args: unknown[]) => get(...args), post: vi.fn(), patch: vi.fn() },
+}));
+vi.mock("@/hooks/pipelines/useDefaultPipeline", () => ({
+  useDefaultPipeline: () => ({ data: null, isError: false }),
+}));
+vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+vi.mock("@/hooks/inbox/useConversationTags", () => ({
+  useUpdateConversationTags: () => ({ mutate: vi.fn(), isPending: false }),
+  useConversationTagVocabulary: () => ({ data: [] }),
+}));
+vi.mock("@/hooks/contacts/useContactTagVocabulary", () => ({
+  useContactTagVocabulary: () => ({ data: [] }),
+}));
+vi.mock("@/hooks/contacts/useUpdateContact", () => ({
+  useUpdateContact: () => ({ mutate: vi.fn(), isPending: false }),
+}));
+
+
+vi.mock("@/components/inbox/RequestTasks", () => ({ RequestTasks: () => null }));
+vi.mock("@/hooks/auth/AuthProvider", () => ({ useAuth: () => ({ user: { support: null } }) }));
+
+beforeEach(() => {
+  get.mockReset();
+  get.mockResolvedValue({ data: { leads: [], orders: [], activities: [], demandas: [], fatos: [], historico: [] } });
+});
+
+describe("inbox panel — the tag button tells you who the tag is from", () => {
+  it("the button is called 'Contact Tags', not just 'Tag'", async () => {
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <CRMSidePanel conversation={conversation} />
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByRole("button", { name: "Contact tags" })).toBeTruthy();
+
+    expect(screen.queryByRole("button", { name: "Tag" })).toBeNull();
+  });
+});

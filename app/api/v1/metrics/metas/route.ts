@@ -9,8 +9,8 @@ import { z } from "zod";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { translate } from "@/lib/i18n/dicionario";
-import { type DealWithValue, splitPeriodValues } from "@/lib/metrics/valores-do-periodo";
-import { readPaginated } from "@/lib/supabase/pagina";
+import { type DealWithValue, splitPeriodValues } from "@/lib/metrics/period-values";
+import { readPaginated } from "@/lib/supabase/page";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";

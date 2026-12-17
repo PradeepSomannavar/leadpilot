@@ -169,9 +169,9 @@ describe("AI with owner: disable", () => {
 
 describe("AI with owner: rejections (contact lock and closed conversation)", () => {
   it.each([
-    ["force_human", { force_human: true, ai_opt_out: false, is_blocked: false }, "humano obrigatório"],
-    ["ai_opt_out", { force_human: false, ai_opt_out: true, is_blocked: false }, "não falar com a IA"],
-    ["is_blocked", { force_human: false, ai_opt_out: false, is_blocked: true }, "bloqueado"],
+    ["force_human", { force_human: true, ai_opt_out: false, is_blocked: false }, "human-required"],
+    ["ai_opt_out", { force_human: false, ai_opt_out: true, is_blocked: false }, "not to talk to the AI"],
+    ["is_blocked", { force_human: false, ai_opt_out: false, is_blocked: true }, "blocked"],
   ])("contact with %s: 409 and nothing is written", async (_name, contact, snippet) => {
     const state = mockClient(withOwner({ contacts: contact }));
     const res = await callRoute({ ligado: true });

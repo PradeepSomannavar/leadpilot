@@ -59,8 +59,8 @@ describe('applyScheduleFollowup — stacking guard (1 pending per lead)', () => 
     const p = fakePool([{ id: 'x', promised_at: null }]);
     const res = await applyScheduleFollowup(p.db, CFG, IDS, VALID);
     if (res.ok) throw new Error('esperava falha');
-    expect(res.error.message.toLowerCase()).toContain('absoluta');
-    expect(res.error.message).toContain('amanhã');
+    expect(res.error.message.toLowerCase()).toContain('absolute');
+    expect(res.error.message).toContain('tomorrow');
   });
 });
 

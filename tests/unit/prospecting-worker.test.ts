@@ -18,17 +18,17 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@/app/api/v1/messages/_handler", () => ({ sendMessageHandler: mocks.send }));
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
-vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({
+vi.mock("@/lib/agent-engine/agent/form-outreach", () => ({
   generateFormOutreach: mocks.generate,
 }));
 vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({ llmEdgeConfigFromEnv: () => ({}) }));
-vi.mock("@/lib/atendimento/origem", () => ({
+vi.mock("@/lib/customer-service/source", () => ({
   assertServiceBoundarySupabase: mocks.boundary,
   beginServiceAtOrigin: vi.fn(),
 }));
-vi.mock("@/lib/atendimento/fronteira", () => ({ parseServiceBoundary: (x: unknown) => x }));
-vi.mock("@/lib/ai/elegibilidade/autorizacao", () => ({ authorizeContactForAi: mocks.authorize }));
-vi.mock("@/lib/ai/elegibilidade/consulta-pre-go-live", () => ({
+vi.mock("@/lib/customer-service/fronteira", () => ({ parseServiceBoundary: (x: unknown) => x }));
+vi.mock("@/lib/ai/eligibility/authorization", () => ({ authorizeContactForAi: mocks.authorize }));
+vi.mock("@/lib/ai/eligibility/query-pre-go-live", () => ({
   decideChannelPreGoLiveViaSupabase: mocks.preflight,
 }));
 vi.mock("@/lib/prospecting/guard", () => ({
@@ -57,8 +57,8 @@ vi.mock("@/lib/agent-engine/pacing/engine", () => ({
 vi.mock("@/lib/env", () => ({ env: {} }));
 
 
-vi.mock("@/lib/organizacao/operante", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/organizacao/operante")>()),
+vi.mock("@/lib/organization/operante", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/organization/operante")>()),
   inactiveOrgIds: mocks.paradas,
 }));
 vi.mock("@/lib/prospecting/store", () => ({
@@ -69,11 +69,11 @@ vi.mock("@/lib/prospecting/store", () => ({
 }));
 
 
-vi.mock("@/lib/prospecting/preparo", () => ({ prepareCandidates: mocks.preparo }));
+vi.mock("@/lib/prospecting/preparation", () => ({ prepareCandidates: mocks.preparo }));
 import { sendNextCandidate, tickProspecting } from "@/lib/prospecting/worker";
-import { optOutFooter } from "@/lib/prospecting/rodape-de-saida";
+import { optOutFooter } from "@/lib/prospecting/exit-footer";
 import { ProspectingError } from "@/lib/prospecting/provider";
-import { InactiveOrgError } from "@/lib/organizacao/operante";
+import { InactiveOrgError } from "@/lib/organization/operante";
 import { withProspectingLock } from "@/lib/prospecting/store";
 import type { Campaign } from "@/lib/prospecting/store";
 const id = "10000000-0000-4000-8000-000000000001";

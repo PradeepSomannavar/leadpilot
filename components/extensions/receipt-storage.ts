@@ -1,4 +1,4 @@
-import { isOperationType, type ExtensionOperationKind } from "@/lib/extensions/vocabulario";
+import { isOperationType, type ExtensionOperationKind } from "@/lib/extensions/vocabulary";
 
 export type PendingReceipt = {
   id: string;

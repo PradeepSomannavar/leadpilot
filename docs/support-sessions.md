@@ -42,9 +42,9 @@ the entire target during restricted support. New states from another session are
 independent. Approval is not presumed based on the time elapsed.
 
 Sources: migration0220, `lib/impersonate/support.ts`, `lib/auth/server.ts`,
-`tests/invariants/suporte-temporario.test.ts`, `tests/invariants/suporte-auditoria.test.ts` and
-`tests/e2e/suporte-temporario.spec.ts`. The effects fence has an inventory gate
-at `tests/unit/suporte-cobertura-de-efeitos.test.ts`; the surface of definers
+`tests/invariants/support-temporary.test.ts`, `tests/invariants/support-audit.test.ts` and
+`tests/e2e/support-temporary.spec.ts`. The effects fence has an inventory gate
+at `tests/unit/support-effects-coverage.test.ts`; the surface of definers
 is checked in the catalog applied by the existing hardening gate.
 
 Living system: entry by organization detail; output to context/cache;

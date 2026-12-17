@@ -1,0 +1,57 @@
+import type { FlexibleSchema } from "ai";
+import type { z } from "zod";
+import { describe, expect, it } from "vitest";
+
+import {
+  AGENT_TOOL_DEFS,
+  SCHEDULE_FOLLOWUP_WITH_DEAL,
+} from "@/lib/agent-engine/agent/inbound-turn";
+import { schemaForProvider } from "@/lib/agent-engine/edge/llm/stable-prefix";
+import { shapeToZodObject } from "@/lib/ai/runtime/tools";
+import { allTools } from "@/lib/mcp/tools";
+import { COVERED_BY_NATIVE_TOOL } from "@/lib/mcp/tools/harness-tools";
+
+const TOOLS: ReadonlyArray<{
+  nome: string;
+  description: string;
+  schema: FlexibleSchema<unknown>;
+}> = [
+  ...allTools.map((t) => ({
+    nome: t.name,
+    description: t.description,
+    schema: shapeToZodObject(t.inputSchema as Record<string, z.ZodTypeAny>),
+  })),
+  ...Object.entries(AGENT_TOOL_DEFS).map(([name, d]) => ({
+    nome: name,
+    description: d.description,
+    schema: d.inputSchema,
+  })),
+  {
+    nome: "schedule_followup",
+    description: SCHEDULE_FOLLOWUP_WITH_DEAL.description,
+    schema: SCHEDULE_FOLLOWUP_WITH_DEAL.inputSchema,
+  },
+];
+
+describe("no tool mentions one that leaves the shift by name", () => {
+  it("void guard: scan reaches catalog and natives", () => {
+    expect(allTools.length).toBeGreaterThan(50);
+    expect(TOOLS.map((f) => f.nome)).toContain("crm_book_appointment");
+    expect(TOOLS.map((f) => f.nome)).toContain("crm_list_at_risk_leads");
+    expect(TOOLS.map((f) => f.nome)).toContain("send_message");
+  });
+
+  it("⭐ description and .describe do not name tool covered by native", async () => {
+    const quotes: string[] = [];
+    for (const f of TOOLS) {
+      const text = JSON.stringify({
+        description: f.description,
+        schema: await schemaForProvider(f.schema, { semPadrao: false }),
+      });
+      for (const coberta of Object.keys(COVERED_BY_NATIVE_TOOL)) {
+        if (coberta !== f.nome && text.includes(coberta)) quotes.push(`${f.nome} → ${coberta}`);
+      }
+    }
+    expect(quotes, "troque o nome pelo conceito (ex.: 'a ferramenta de agendar retorno')").toEqual([]);
+  });
+});

@@ -2,13 +2,13 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import type { FlowStages } from "../EtapasDoFluxo";
+import type { FlowStages } from "../FlowStages";
 import { MoveLeadForm } from "./MoveLeadForm";
 import type { ConfigOf } from "./shared";
 
   /** Stages visible to the builder, replaced by the test — no react-query or network. */
 let flowStages: FlowStages = { etapas: [], carregando: false, falhou: false, nomes: {} };
-vi.mock("../EtapasDoFluxo", () => ({ useFlowStages: () => flowStages }));
+vi.mock("../FlowStages", () => ({ useFlowStages: () => flowStages }));
 
 beforeAll(() => {
   Element.prototype.hasPointerCapture ??= () => false;
@@ -111,7 +111,7 @@ describe("MoveLeadForm — loss reason", () => {
     const saved = renderizar({ stage_id: LOSS, lost_reason: "No budget" });
 
     await user.click(screen.getByRole("combobox", { name: "Destination stage" }));
-    await user.click(await screen.findByRole("option", { name: "Proposta · Vendas" }));
+    await user.click(await screen.findByRole("option", { name: "Proposal · Sales" }));
 
     expect(saved.at(-1)).toEqual({ stage_id: COMMON });
   });
@@ -122,7 +122,7 @@ describe("MoveLeadForm — loss reason", () => {
     const saved = renderizar({ stage_id: LOSS, lost_reason: "No budget" });
 
     await user.click(screen.getByRole("combobox", { name: "Destination stage" }));
-    await user.click(await screen.findByRole("option", { name: "Perdido 2 · Vendas" }));
+    await user.click(await screen.findByRole("option", { name: "Perdido 2 · Sales" }));
 
     expect(saved.at(-1)).toEqual({ stage_id: LOSS_SAME_PIPELINE, lost_reason: "No budget" });
   });
@@ -133,7 +133,7 @@ describe("MoveLeadForm — loss reason", () => {
     const saved = renderizar({ stage_id: LOSS, lost_reason: "No budget" });
 
     await user.click(screen.getByRole("combobox", { name: "Destination stage" }));
-    await user.click(await screen.findByRole("option", { name: "Perdido · Suporte" }));
+    await user.click(await screen.findByRole("option", { name: "Lost · Suporte" }));
 
     expect(saved.at(-1)).toEqual({ stage_id: LOSS_OTHER_PIPELINE });
   });

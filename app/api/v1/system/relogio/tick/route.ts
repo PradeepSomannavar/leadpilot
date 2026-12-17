@@ -8,7 +8,7 @@ import { audit } from "@/lib/audit";
 import { loadAuthUser } from "@/lib/auth/server";
 import { requireRole } from "@/lib/auth/require-role";
 import { env } from "@/lib/env";
-import { runClockTick } from "@/lib/relogio/executar";
+import { runClockTick } from "@/lib/clock/executar";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;

@@ -10,7 +10,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { translate } from "@/lib/i18n/dicionario";
 import { IDIOMA_PADRAO } from "@/lib/i18n/idiomas";
 import { validateRequest } from "@/lib/schemas";
-import { consumeDraft } from "@/lib/inbox/rascunho-sugerido";
+import { consumeDraft } from "@/lib/inbox/draft-suggested";
 
 export const dynamic = "force-dynamic";
 

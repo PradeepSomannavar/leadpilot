@@ -8,8 +8,8 @@ import { format } from "date-fns";
 import { ShieldCheck, PencilSimple, LockOpen } from "@/lib/ui/icons";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card } from "@/components/ui/card";
-import { ModuleRecords } from "@/components/modulos/FichasDoModulo";
-import { TagChip } from "@/components/tags/ChipDeEtiqueta";
+import { ModuleRecords } from "@/components/modules/ModuleRecords";
+import { TagChip } from "@/components/tags/TagChip";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,38 +34,38 @@ import {
   useMarkAlwaysHumanContact,
   useUnmarkAlwaysHumanContact,
 } from "@/hooks/contacts/useAlwaysHumanContact";
-import { useUndoNotInterested } from "@/hooks/contacts/useSemInteresse";
-import { MarkNotInterestedButton } from "@/components/contacts/BotaoMarcarSemInteresse";
-import { recordedRejection } from "@/lib/lgpd/recusa-registrada";
-import { readNotInterestedRejection } from "@/lib/lgpd/sem-interesse";
-import { useAdHierarchy } from "@/hooks/contacts/useHierarquiaDoAnuncio";
+import { useUndoNotInterested } from "@/hooks/contacts/useNotInterested";
+import { MarkNotInterestedButton } from "@/components/contacts/MarkNotInterestedButton";
+import { recordedRejection } from "@/lib/lgpd/rejection-recorded";
+import { readNotInterestedRejection } from "@/lib/lgpd/not-interested";
+import { useAdHierarchy } from "@/hooks/contacts/useAdHierarchy";
 import { useContactTagVocabulary } from "@/hooks/contacts/useContactTagVocabulary";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useDefaultPipeline } from "@/hooks/pipelines/useDefaultPipeline";
-import { pipelineFields, fieldsByScope } from "@/lib/leads/campos-do-funil";
-import { canonicalPipelineTags } from "@/lib/contacts/etiquetas";
+import { pipelineFields, fieldsByScope } from "@/lib/leads/pipeline-fields";
+import { canonicalPipelineTags } from "@/lib/contacts/tags";
 import { ROLE_RANK, roleAtLeast } from "@/lib/auth/types";
 import { TimelineView } from "@/components/contacts/TimelineView";
 import { EditContactDialog } from "@/components/contacts/EditContactDialog";
-import { MergeWithAnotherRecord } from "@/components/contacts/JuntarComOutraFicha";
-import { PortfolioCard } from "@/components/contacts/CartaoDaCarteira";
+import { MergeWithAnotherRecord } from "@/components/contacts/MergeWithOtherRecord";
+import { PortfolioCard } from "@/components/contacts/PortfolioCard";
 import { AnonymizeDialog } from "@/components/contacts/AnonymizeDialog";
-import { SourceLevels } from "@/components/contacts/NiveisDaOrigem";
-import { DataProposals } from "@/components/contacts/PropostasDeDado";
-import { ContactScripts } from "@/components/contacts/RoteirosDoContato";
-import { ContactRecentPurchases } from "@/components/contacts/UltimasCompras";
-import { DossierConversation } from "@/components/kanban/ConversaNoDossie";
-import { contactName, labelForTeam } from "@/lib/contacts/rotulo-do-contato";
-import { PHONE_ADDRESS_BOOK_SOURCE, contactSource } from "@/lib/leads/origem-do-contato";
+import { SourceLevels } from "@/components/contacts/SourceNiveis";
+import { DataProposals } from "@/components/contacts/DataProposals";
+import { ContactScripts } from "@/components/contacts/ContactScripts";
+import { ContactRecentPurchases } from "@/components/contacts/LatestPurchases";
+import { DossierConversation } from "@/components/kanban/ConversationInDossier";
+import { contactName, labelForTeam } from "@/lib/contacts/contact-label";
+import { PHONE_ADDRESS_BOOK_SOURCE, contactSource } from "@/lib/leads/contact-source";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
-import { RecordPhones } from "@/components/contacts/TelefonesDaFicha";
+import { RecordPhones } from "@/components/contacts/RecordPhones";
 import { DialButton } from "@/components/voice/DialButton";
-import { LinksList } from "@/components/contacts/ListaDeLinks";
-import { ContactMcpGrants } from "@/components/contacts/AcessosMcpDoContato";
-import { ContactPerson } from "@/components/crm-b2b/PessoaDoContato";
-import { linksToDisplay } from "@/lib/leads/links-de-contato";
-import { ContactDiagnostics } from "@/components/contacts/DiagnosticoDoContato";
-import { canEditDiagnostic } from "@/lib/contacts/diagnostico-do-contato";
+import { LinksList } from "@/components/contacts/LinkList";
+import { ContactMcpGrants } from "@/components/contacts/ContactMcpAccess";
+import { ContactPerson } from "@/components/crm-b2b/ContactPerson";
+import { linksToDisplay } from "@/lib/leads/contact-links";
+import { ContactDiagnostics } from "@/components/contacts/ContactDiagnostics";
+import { canEditDiagnostic } from "@/lib/contacts/contact-diagnostics";
 
 interface Props {
   contactId: string;
@@ -152,7 +152,7 @@ export function ContactDetailClient({
     (user.is_platform_admin && !user.support) ||
     (activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager);
 
-  // One decision, one place (lib/contacts/rotulo-do-contato.ts). This screen was
+  // One decision, one place (lib/contacts/contact-label.ts). This screen was
   // one of TWO that ignored the phone number:
   const displayName = labelForTeam(contact, t);
 
@@ -239,7 +239,7 @@ export function ContactDetailClient({
                 and the person clicking is accountable for the decision. */}
             {/* Confirmation before clicking: no product path manually blocks
                 again (the only writer of is_blocked=true is the customer's own STOP,
-                in lib/channels/pos-entrada.ts), so a mistaken click
+                in lib/channels/post-entry.ts), so a mistaken click
                 beside "Editar" would reopen a channel only the customer
                 can close again. */}
             {contact.is_blocked && isAdmin && (

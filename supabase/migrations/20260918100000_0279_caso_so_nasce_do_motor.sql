@@ -34,7 +34,7 @@
 --     release (app/api/v1/conversations/[id]/{claim,release,transfer}/route.ts),
 --     todas com o client de SESSÃO — e é por isso que elas continuam
 --     funcionando depois deste revoke (controle positivo do invariante).
---   · o reset da "Zona de perigo" (lib/settings/apagar-dados-operacionais.ts)
+--   · o reset da "Zona de perigo" (lib/settings/delete-operational-data.ts)
 --     apaga `conversations`; as três tabelas somem por CASCADE, que roda como o
 --     dono da tabela e não como quem apagou.
 -- Refeito por: rg -n "agent_cases|agent_case_events|conversation_assignment_events" app lib hooks components workers scripts
@@ -68,7 +68,7 @@ drop policy if exists cae_insert on public.conversation_assignment_events;
 --      grep -nEi 'create (or replace )?function ("public"\.|public\.)?"?emit_event"?' supabase/baseline.sql | tail -1
 --    Copiar a errada reintroduz comportamento revogado — foi o que a 0224 fez
 --    com `fn_service_event_origin` (ver o cabeçalho de
---    tests/unit/apendice-do-baseline-nao-diverge-da-cadeia.test.ts). A ÚNICA
+--    tests/unit/apendice-of-baseline-not-diverge-of-chain.test.ts). A ÚNICA
 --    mudança em relação ao corpo vigente é a lista de tipos reservados.
 --
 --    A reserva SOZINHA não fecha nada: ela só barra quem tem `auth.uid()`, e

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { TYPE_LABEL } from "@/lib/messaging/previa-da-mensagem";
+import { TYPE_LABEL } from "@/lib/messaging/message-preview";
 
 import { NOTIFY_KINDS } from "./kinds";
 import { NOTIFY_UI_CATEGORIES } from "./prefs";

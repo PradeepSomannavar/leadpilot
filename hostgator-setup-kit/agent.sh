@@ -300,10 +300,10 @@ if [ -n "$LATEST_TAG" ] && [ "$LATEST_TAG" != "$CURRENT" ]; then
   # `[` and `]`, and escaping that in awk is where it goes wrong. Installation
   # outside of release (CURRENT is a SHA) never works, it ends up in the entire cut
   # file, and the app declares that it did not reach it. KEEP on a single physical
-  # line: `lib/release/cabe-na-tela.ts` reads the ceiling AND `-v cur=` from here by
+  # line: `lib/release/fits-in-screen.ts` reads the ceiling AND `-v cur=` from here by
   # single-line regex and EXPLODES if it is broken. There are two readers, with
   # different actors — the test charged by the PR AUTHOR
-  # (tests/unit/changelog-cabe-na-tela-da-vps.test.ts) and the one charged by the HOUSE (pnpm
+  # (tests/unit/changelog-fits-in-screen-of-vps.test.ts) and the one charged by the HOUSE (pnpm
   # release:acervo-cabe, outside pull_request) —, but the measurement criterion is the same: two
   # copies of the number would be two sources of truth, and the one that ages is always the copy.
   CHANGELOG="$(git show "${LATEST_TAG}:CHANGELOG.md" 2>/dev/null | awk -v cur="## [${CURRENT#v}]" 'index($0, cur) == 1 { print; exit } { print }' | head -c 30000 || true)"

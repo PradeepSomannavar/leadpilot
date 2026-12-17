@@ -1,6 +1,6 @@
 -- 0601 — COBRANÇA DO REVENDEDOR, PR 3a: o webhook, os avisos e a reconciliação
---        (spec docs/superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md §2.4, §2.5, §8, §11)
--- manifest: **Cobrança do revendedor, PR 3a: o webhook, os avisos e a reconciliação.** (A) `webhook_events_log_provider_check` ganha `stripe` e `asaas`, editado no bloco único do baseline (alargamento puro, issue #159). (B) `uniq_webhook_events_log_cobranca`: `(provider, external_id)` único só para os provedores de cobrança — a rota do webhook trata o `23505` (linha `processed` responde 200; `received` reemite o sinal). A linha de cobrança nasce com `organization_id` nulo e corpo `{id,type}`, invisível ao tenant pela própria policy. Apêndice antes da VARREDURA anon, depois do bloco do PR 2. (C) `agent_inbox_items_kind_check` ganha `cobranca` no bloco único do baseline (lista completa; esta passa a ser a última migration que a reconstrói): avisos da régua à empresa, sem referência, e o de 80% do teto de IA do plano, com `ref_kind='plano'`; os dois abrem Plano e cobrança, só para o admin. (D) `fn_cobranca_reconciliaveis()` — o predicado único de quem a reconciliação relê (§8): o cron filtra `precisa_reler` e a Visão geral lê `max(relida_em)` do mesmo conjunto; INVOKER, EXECUTE só do `service_role`. (E) `cobranca_assinaturas.link_de_pagamento` (o link em aberto da última releitura; faixa, hub, Central e e-mail leem dele, nenhuma tela chama o provedor) e três funções INVOKER, EXECUTE só do `service_role`: `fn_cobranca_registrar_aviso` grava `ultimo_aviso` e o item `cobranca` da Central na mesma transação (o mesmo aviso da mesma dívida ganha uma vez; o novo fecha o anterior), `fn_cobranca_avisar_teto_de_ia` (um aviso de 80% por org por mês, com trava consultiva) e `fn_cobranca_suspender_se_devendo` (trava a linha e só suspende quem AINDA deve: o pagamento gravado no meio vence). (F) `cobranca_planos.oferecido_ao_cliente` (padrão true): o plano que a empresa pode escolher sozinha; false = só o dono atribui (plano negociado). (G) gatilho `trg_cobranca_trava_exclusao_com_assinatura_viva` (`BEFORE DELETE` em `organizations`): a empresa com assinatura viva no provedor — mais de uma não terminal, ou uma que não cancela no fim do período, pelo que a última releitura gravou — não sai do banco (`PT409 organizacao_com_assinatura_viva`), por qualquer caminho de exclusão; pendência do recorte do #1967. Gate da 0601: `tests/invariants/cobranca-exclusao-com-assinatura-viva.test.ts`, `tests/invariants/cobranca-plano-oferecido.test.ts`, `tests/invariants/cobranca-avisos.test.ts`, `tests/invariants/cobranca-reconciliacao.test.ts`, `tests/unit/kind-check-migration-x-baseline.test.ts`, `tests/invariants/vocabulario-banco-x-typescript.test.ts`, `tests/invariants/cobranca-webhook-e-avisos.test.ts`.
+--        (spec docs/superpowers/specs/2026-09-29-billing-of-reseller-design.md §2.4, §2.5, §8, §11)
+-- manifest: **Cobrança do revendedor, PR 3a: o webhook, os avisos e a reconciliação.** (A) `webhook_events_log_provider_check` ganha `stripe` e `asaas`, editado no bloco único do baseline (alargamento puro, issue #159). (B) `uniq_webhook_events_log_cobranca`: `(provider, external_id)` único só para os provedores de cobrança — a rota do webhook trata o `23505` (linha `processed` responde 200; `received` reemite o sinal). A linha de cobrança nasce com `organization_id` nulo e corpo `{id,type}`, invisível ao tenant pela própria policy. Apêndice antes da VARREDURA anon, depois do bloco do PR 2. (C) `agent_inbox_items_kind_check` ganha `cobranca` no bloco único do baseline (lista completa; esta passa a ser a última migration que a reconstrói): avisos da régua à empresa, sem referência, e o de 80% do teto de IA do plano, com `ref_kind='plano'`; os dois abrem Plano e cobrança, só para o admin. (D) `fn_cobranca_reconciliaveis()` — o predicado único de quem a reconciliação relê (§8): o cron filtra `precisa_reler` e a Visão geral lê `max(relida_em)` do mesmo conjunto; INVOKER, EXECUTE só do `service_role`. (E) `cobranca_assinaturas.link_de_pagamento` (o link em aberto da última releitura; faixa, hub, Central e e-mail leem dele, nenhuma tela chama o provedor) e três funções INVOKER, EXECUTE só do `service_role`: `fn_cobranca_registrar_aviso` grava `ultimo_aviso` e o item `cobranca` da Central na mesma transação (o mesmo aviso da mesma dívida ganha uma vez; o novo fecha o anterior), `fn_cobranca_avisar_teto_de_ia` (um aviso de 80% por org por mês, com trava consultiva) e `fn_cobranca_suspender_se_devendo` (trava a linha e só suspende quem AINDA deve: o pagamento gravado no meio vence). (F) `cobranca_planos.oferecido_ao_cliente` (padrão true): o plano que a empresa pode escolher sozinha; false = só o dono atribui (plano negociado). (G) gatilho `trg_cobranca_trava_exclusao_com_assinatura_viva` (`BEFORE DELETE` em `organizations`): a empresa com assinatura viva no provedor — mais de uma não terminal, ou uma que não cancela no fim do período, pelo que a última releitura gravou — não sai do banco (`PT409 organizacao_com_assinatura_viva`), por qualquer caminho de exclusão; pendência do recorte do #1967. Gate da 0601: `tests/invariants/billing-deletion-with-subscription-live.test.ts`, `tests/invariants/billing-plan-offered.test.ts`, `tests/invariants/billing-notices.test.ts`, `tests/invariants/billing-reconciliacao.test.ts`, `tests/unit/kind-check-migration-x-baseline.test.ts`, `tests/invariants/vocabulary-database-x-typescript.test.ts`, `tests/invariants/billing-webhook-and-notices.test.ts`.
 --
 -- ── A causa ───────────────────────────────────────────────────────────────────
 -- A cobrança passa a falar com um provedor de pagamento (Stripe nesta PR; o
@@ -23,7 +23,7 @@
 -- Idempotente (`drop constraint if exists` + `add`, `if not exists`, `create or
 -- replace`); sem BEGIN/COMMIT.
 -- Toda função nova perde EXECUTE de public, anon e authenticated.
--- Gates: tests/invariants/cobranca-webhook-e-avisos.test.ts, cobranca-reconciliacao.test.ts, cobranca-avisos.test.ts, cobranca-plano-oferecido.test.ts, cobranca-exclusao-com-assinatura-viva.test.ts.
+-- Gates: tests/invariants/billing-webhook-and-notices.test.ts, cobranca-reconciliacao.test.ts, cobranca-avisos.test.ts, cobranca-plano-oferecido.test.ts, cobranca-exclusao-com-assinatura-viva.test.ts.
 
 -- ── A. o arquivo do webhook aceita os provedores de cobrança ─────────────────
 -- Lista COMPLETA do bloco único do baseline (0151, alargado pela 0387) mais
@@ -115,7 +115,7 @@ alter table public.agent_inbox_items
     -- entre duas chamadas calaria a IA sem nenhum sinal anterior.
     --
     -- Entra NESTA lista, e AQUI no fim, por duas razões distintas: bloco único
-    -- por constraint (#159), e porque `tests/unit/midia-nao-lida.test.ts` procura
+    -- por constraint (#159), e porque `tests/unit/media-not-read.test.ts` procura
     -- `'midia_nao_lida'` nos primeiros 2000 caracteres a partir do `add
     -- constraint` — um valor comentado inserido ACIMA dele empurra-o para fora da
     -- janela e reprova um teste que não tem nada a ver com o kind novo (medido:
@@ -145,7 +145,7 @@ alter table public.agent_inbox_items
     -- saem por `pointers_armados = 0` em silêncio — `active` na tela, morto no
     -- motor. Entra NESTA lista e no FIM dela, pelas duas razões de sempre
     -- (bloco único por constraint, #159; e a janela de 2000 caracteres que
-    -- `tests/unit/midia-nao-lida.test.ts` varre a partir do `add constraint`).
+    -- `tests/unit/media-not-read.test.ts` varre a partir do `add constraint`).
     'followup_sem_agente',
     -- (migration 0339, doc 11 decisão B) O canal de WhatsApp em modo de teste
     -- SEM número autorizado não responde a ninguém — e o esquecimento é o
@@ -175,7 +175,7 @@ alter table public.agent_inbox_items
     -- viu nada, um pedido para falar com uma pessoa ou para parar de receber
     -- mensagens, e a empresa escolheu "Avisar a equipe". Um kind por pedido, e
     -- não `other`: a Central dá rótulo e destino por kind, e o `other` não leva
-    -- a uma conversa (lib/ai/inbox-destino.ts); e o aviso é um por CONVERSA e
+    -- a uma conversa (lib/ai/inbox-destination.ts); e o aviso é um por CONVERSA e
     -- pedido. O Jev só abre o aviso — quem passa a conversa é a regra de hoje
     -- ou uma pessoa, e quem bloqueia é só o STOP do próprio cliente. NESTA
     -- lista pelas razões de sempre (#159; a janela do `midia-nao-lida.test.ts`).

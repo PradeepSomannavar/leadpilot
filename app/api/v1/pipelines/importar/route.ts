@@ -5,11 +5,11 @@
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
-import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/body-with-cap";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { outputBranding } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/exit";
 import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
@@ -24,8 +24,8 @@ import {
   copyName,
   type PipelineBlueprintStage,
   type DestinationPipeline,
-} from "@/lib/templates/blueprint-de-funis";
-import { readPipelines } from "../_funis";
+} from "@/lib/templates/pipelines-blueprint";
+import { readPipelines } from "../_pipelines";
 
 export const dynamic = "force-dynamic";
 

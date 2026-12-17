@@ -1,9 +1,9 @@
-import { calendarProtectionSupabase, type CalendarProtection } from "@/lib/agenda/protecao-followup";
-import { fetchInBatches } from "@/lib/supabase/em-lotes";
+import { calendarProtectionSupabase, type CalendarProtection } from "@/lib/calendar/protection-followup";
+import { fetchInBatches } from "@/lib/supabase/in-batches";
 import type { Role } from "@/lib/auth/types";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { contactName, type NameableContact } from "@/lib/contacts/rotulo-do-contato";
+import { contactName, type NameableContact } from "@/lib/contacts/contact-label";
 
 import {
   classifyRisk,

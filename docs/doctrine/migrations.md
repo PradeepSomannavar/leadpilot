@@ -32,7 +32,7 @@ work, where 0336 could already be reserved by an open PR (#1273).
 
 `checar` measures the file that you **already** added: without new migration, it responds
 `OK — nenhuma migration acrescentada` and it doesn't give a number. Create the file with a provisional number
-and turn; or, to allocate earlier, use the enumeration of what is in flight at `triagem/TRIAGEM.md`
+and turn; or, to allocate earlier, use the enumeration of what is in flight at `triage/TRIAGE.md`
 (failure mode 37). The ceiling is the main **more** everything in flight, in NNNN **and** in timestamp.
 
 The file name starts with **timestamp**, and timestamp and `NNNN` may disagree: in
@@ -44,7 +44,7 @@ instruction was wrong, not him. Sort by number, never by listing.
 **And the free number today may be taken when your PR comes in.** The collision only appears
 when SECOND schema PR is merged — measured on 9/19/2026: **11 PRs opens collided
 with `main` with the five mandatory green checks**. `verify` **already executes** the guard
-(`pnpm checar:colisao-de-migration`, the alias of `scripts/checar-colisao-de-migration.sh` —
+(`pnpm checar:colisao-de-migration`, the alias of `scripts/check-migration-collisions.sh` —
 searching for the file name in `ci.yml` returns zero and lies), and even so the 12 passed:
 each one measured the `main` of the day it ran — the `verify` of the #965 ended on 9/16 and remains green.
 That's why there are two more layers: the CI fails when **a number of this PR was taken** by
@@ -70,7 +70,7 @@ To see what's taken now, including what hasn't yet been merged:
    grant  execute on function public.fn_x(...) to <só quem precisa>;
    ```
 
-There are two distinct origins of `EXECUTE`, and treating just one leaves the function exposed with the green gate: **(A)** the direct grant to `anon` from `ALTER DEFAULT PRIVILEGES ... GRANT ALL ON FUNCTIONS TO anon` of the baseline, which is valid for every function created after it — that is, for every new appendage — and which `revoke from public` **does not** remove; **(B)** the grant to `PUBLIC` that Postgres gives to any function when creating it, which `revoke from anon` **does not** remove. Without both, PostgREST exposes the function as RPC reachable by the anon key, which goes to the browser. Watched by `tests/invariants/hardening-definer-varredura.test.ts`, which scans all `security definer` of `public` (issue #128 — the previous version checked a fixed list of 6, and 8 of 25 were exposed).
+There are two distinct origins of `EXECUTE`, and treating just one leaves the function exposed with the green gate: **(A)** the direct grant to `anon` from `ALTER DEFAULT PRIVILEGES ... GRANT ALL ON FUNCTIONS TO anon` of the baseline, which is valid for every function created after it — that is, for every new appendage — and which `revoke from public` **does not** remove; **(B)** the grant to `PUBLIC` that Postgres gives to any function when creating it, which `revoke from anon` **does not** remove. Without both, PostgREST exposes the function as RPC reachable by the anon key, which goes to the browser. Watched by `tests/invariants/hardening-definer-sweep.test.ts`, which scans all `security definer` of `public` (issue #128 — the previous version checked a fixed list of 6, and 8 of 25 were exposed).
 
 10. **Reading the baseline with `grep` in the entire file measures the WRONG definition.**
 `baseline.sql` is dump + appendix, so the same function appears **several

@@ -6,28 +6,28 @@ import {
   ApprovedReplyReceiptPersistenceError,
   prepareApprovedReplySupabase,
 } from "@/lib/ai/replies/delivery";
-import { assertMeetingDeliverySupabase } from "@/lib/agenda/meet-delivery";
-import { CalendarDeferredError } from "@/lib/agenda/protecao-followup";
-import { CalendarSkipError, MOTIVO_DO_PULO } from "@/lib/agenda/escolha-no-envio";
-import { assertCalendarEffectSupabase, guardCalendarEffect } from "@/lib/agenda/efeito";
-import { JUMP_KEY, jumpSnapshot } from "@/lib/inbox/pulo-da-agenda";
-import { hasSameBoundary, StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
-import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
+import { assertMeetingDeliverySupabase } from "@/lib/calendar/meet-delivery";
+import { CalendarDeferredError } from "@/lib/calendar/protection-followup";
+import { CalendarSkipError, MOTIVO_DO_PULO } from "@/lib/calendar/choice-in-send";
+import { assertCalendarEffectSupabase, guardCalendarEffect } from "@/lib/calendar/effect";
+import { JUMP_KEY, jumpSnapshot } from "@/lib/inbox/calendar-skip";
+import { hasSameBoundary, StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
+import { assertServiceBoundarySupabase } from "@/lib/customer-service/source";
 import {
   currentExecutionAgentOperation,
   currentExecutionBoundary,
   guardServiceEffect,
-} from "@/lib/atendimento/fronteira-server";
+} from "@/lib/customer-service/fronteira-server";
 import { logger } from "@/lib/logger";
 /** Core handlers for messages (list + send). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ApiError } from "@/lib/api/types";
-import { decideChannelPreGoLiveViaSupabase } from "@/lib/ai/elegibilidade/consulta-pre-go-live";
+import { decideChannelPreGoLiveViaSupabase } from "@/lib/ai/eligibility/query-pre-go-live";
 import type { Actor, HandlerCtx } from "@/lib/api/handlers/types";
 import { audit, isServiceRoleConfigured } from "@/lib/audit";
 import { translate } from "@/lib/i18n/dicionario";
-import { assertOrgIsOperating } from "@/lib/organizacao/operante";
+import { assertOrgIsOperating } from "@/lib/organization/operante";
 import {
   CHANNEL_SESSION_REF_COLUMNS,
   DEFAULT_CHANNEL_PROVIDER,
@@ -37,22 +37,22 @@ import {
 } from "@/lib/channels";
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/archived";
 import { channelDisabled } from "@/lib/channels/desativado";
-import { definitionButtons } from "@/lib/channels/botoes-da-definicao";
-import { verifyDefinition } from "@/lib/channels/conferir-definicao";
-import { TEMPLATE_BUTTONS_KEY } from "@/lib/messaging/botoes-do-modelo";
-import { windowState } from "@/lib/channels/janela";
+import { definitionButtons } from "@/lib/channels/definition-buttons";
+import { verifyDefinition } from "@/lib/channels/check-definition";
+import { TEMPLATE_BUTTONS_KEY } from "@/lib/messaging/template-buttons";
+import { windowState } from "@/lib/channels/window";
 import {
   METADATA_NAME_KEY,
   cleanFilename,
   outboundAttachmentName,
-} from "@/lib/messaging/media/nome-de-arquivo";
+} from "@/lib/messaging/media/file-name";
 import { isMediaPathOwnedBy } from "@/lib/messaging/media/upload-validation";
-import { assertSafeMediaUrl } from "@/lib/messaging/media/url-de-midia-externa";
+import { assertSafeMediaUrl } from "@/lib/messaging/media/external-media-url";
 import {
   safeFilename,
   outboundDocumentName,
-} from "@/lib/messaging/media/nome-para-envio";
-import { withoutDerivationKeys } from "@/lib/messaging/media/leitura-adiada";
+} from "@/lib/messaging/media/name-for-send";
+import { withoutDerivationKeys } from "@/lib/messaging/media/read-deferred";
 import {
   buildVcard,
   normalizePhoneForDisplay,
@@ -68,18 +68,18 @@ import {
   continuationMessage,
   numberOverview,
   numberVerdict,
-} from "@/lib/channels/numero-do-atendente";
-import { emitDeliveryFailure } from "@/lib/messaging/falha-de-entrega";
-import { messagePreview } from "@/lib/messaging/previa-da-mensagem";
-import { maskRetainedText, retainedTextRoles } from "@/lib/messaging/texto-retido";
-import { requestThrottledRetry, throttledRetryApplies } from "@/lib/messaging/reenvio-desacelerado";
-import { channelRequestedWait } from "@/lib/channels/erro-da-plataforma";
-import { applySignature, signatureConfig, signatureLine } from "@/lib/messaging/assinatura";
-import { aiAgentName } from "@/lib/messaging/nome-do-agente-de-ia";
-import { contactName } from "@/lib/contacts/rotulo-do-contato";
-import { agentNames } from "@/lib/users/nome-do-atendente";
+} from "@/lib/channels/attendant-number";
+import { emitDeliveryFailure } from "@/lib/messaging/delivery-failure";
+import { messagePreview } from "@/lib/messaging/message-preview";
+import { maskRetainedText, retainedTextRoles } from "@/lib/messaging/withheld-text";
+import { requestThrottledRetry, throttledRetryApplies } from "@/lib/messaging/retry-desacelerado";
+import { channelRequestedWait } from "@/lib/channels/platform-error";
+import { applySignature, signatureConfig, signatureLine } from "@/lib/messaging/subscription";
+import { aiAgentName } from "@/lib/messaging/name-ai-agent";
+import { contactName } from "@/lib/contacts/contact-label";
+import { agentNames } from "@/lib/users/attendant-name";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { lastReceivedAddress } from "@/lib/channels/endereco-da-ultima-recebida";
+import { lastReceivedAddress } from "@/lib/channels/latest-inbound-address";
 import type { Message } from "@/lib/types/messaging";
 
 type SB = SupabaseClient;

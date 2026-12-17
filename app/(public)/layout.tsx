@@ -1,9 +1,9 @@
-import { ProductLogo } from "@/components/branding/MarcaDoProduto";
+import { ProductLogo } from "@/components/branding/ProductBranding";
 import { isProductBranding } from "@/lib/branding";
-import { outputBranding } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/exit";
 import { createClient } from "@/lib/supabase/server";
-import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
-import { visitorLanguage } from "@/lib/i18n/idiomaAnonimo";
+import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
+import { visitorLanguage } from "@/lib/i18n/languageAnonimo";
 
 /** The shell for access screens — login, sign-up, recovery, MFA, and access confirmation. */
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
@@ -33,7 +33,7 @@ export default async function PublicLayout({ children }: { children: React.React
                 `branding()`: it describes the image actually shown, and using a
                 name from another source would describe a brand other than the one in the logo.
 
-                The `data-testid` is read by `tests/e2e/marca-logo.spec.ts`, which proves
+                The `data-testid` is read by `tests/e2e/branding-logo.spec.ts`, which proves
                 that the COMPANY logo does not leak here. Without it, the spec fell back to the
                 "first <img> on the page", and a negative assertion with a broad selector
                 passes on its own as soon as another image appears on screen.

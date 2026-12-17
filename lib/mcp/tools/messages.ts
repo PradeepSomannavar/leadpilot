@@ -7,10 +7,10 @@ import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import {
   conversationChannel,
   prepareCompanyMaterial,
-} from "@/lib/agent-engine/agent/materiais-da-empresa";
-import { copyMaterialInStorage } from "@/lib/materiais/copiar-no-storage";
+} from "@/lib/agent-engine/agent/company-materials";
+import { copyMaterialInStorage } from "@/lib/materials/copy-in-storage";
 import { sendMessageSchema } from "@/lib/schemas/messaging";
-import { paceDeps, recordSendByToken, holdSendByToken } from "@/lib/messaging/ritmo-do-envio-por-token";
+import { paceDeps, recordSendByToken, holdSendByToken } from "@/lib/messaging/pace-of-send-by-token";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { McpToolDefinition } from "../types";
 

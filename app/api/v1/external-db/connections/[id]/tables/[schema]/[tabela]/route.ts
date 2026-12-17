@@ -5,16 +5,16 @@ import { type NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { openAccess } from "@/lib/external-db/acesso";
-import { SourceNotAllowedError } from "@/lib/external-db/dialeto";
-import { InvalidReadError } from "@/lib/external-db/leitura";
+import { openAccess } from "@/lib/external-db/access";
+import { SourceNotAllowedError } from "@/lib/external-db/dialect";
+import { InvalidReadError } from "@/lib/external-db/read";
 import { leituraQuerySchema } from "@/lib/external-db/schemas";
 import type { ReadRequest } from "@/lib/external-db/types";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { accessResponse, ifModuleDisabled } from "../../../../../_falha";
+import { accessResponse, ifModuleDisabled } from "../../../../../_failure";
 
 export const dynamic = "force-dynamic";
 

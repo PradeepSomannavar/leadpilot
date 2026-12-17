@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
 import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
-import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/body-with-cap";
 import { fail, ok } from "@/lib/api/wrappers";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { audit } from "@/lib/audit";
@@ -14,16 +14,16 @@ import {
   isCsvFilename,
   isXlsxFilename,
   parseImportFile,
-} from "@/lib/planilha/ler-arquivo";
-import { fileKey } from "@/lib/tabela-de-valores/importacao";
-import { readPriceTableSpreadsheet } from "@/lib/tabela-de-valores/planilha";
+} from "@/lib/spreadsheet/read-file";
+import { fileKey } from "@/lib/price-table/import";
+import { readPriceTableSpreadsheet } from "@/lib/price-table/spreadsheet";
 import {
   hasFileBeenImported,
   fetchPriceTable,
   importPriceTable,
   spreadsheetPreview,
-} from "@/lib/tabela-de-valores/store";
-import { TABLE_MAX_ROWS } from "@/lib/tabela-de-valores/tipos";
+} from "@/lib/price-table/store";
+import { TABLE_MAX_ROWS } from "@/lib/price-table/types";
 
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "no-store" };

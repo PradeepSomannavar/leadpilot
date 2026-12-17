@@ -11,7 +11,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { publishOrgMemory } from "@/lib/ai/memoria-da-org";
+import { publishOrgMemory } from "@/lib/ai/organization-memory";
 import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";

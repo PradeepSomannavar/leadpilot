@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import type pg from 'pg';
 
-import { extractJsonFromText } from '@/lib/agent-engine/texto/extrair-json-do-texto';
+import { extractJsonFromText } from '@/lib/agent-engine/text/extract-text-json';
 
 import type { Logger } from '../obs/logger';
 import type { ProviderRegistry } from '../edge/llm/providers';

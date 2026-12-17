@@ -4,8 +4,8 @@ import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { translate } from "@/lib/i18n/dicionario";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
-import { buildKeyState } from "@/lib/ai/embeddings/estado";
-import { listAgentsUsingKnowledge } from "@/lib/ai/knowledge/agentes-que-usam";
+import { buildKeyState } from "@/lib/ai/embeddings/state";
+import { listAgentsUsingKnowledge } from "@/lib/ai/knowledge/agents-that-use";
 import type { SourceRow } from "@/hooks/ai/useKnowledgeSources";
 import { KnowledgeCollectionClient } from "./_client";
 

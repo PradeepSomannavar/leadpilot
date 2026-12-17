@@ -1,21 +1,21 @@
 
 import { registerAction } from "@/lib/automation/actions";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
-import { loadTeamSummary } from "@/lib/automation/resumo-do-evento";
-import { sendInstant } from "@/lib/automation/instante-do-envio";
+import { loadTeamSummary } from "@/lib/automation/event-summary";
+import { sendInstant } from "@/lib/automation/send-instante";
 import { renderTemplate } from "@/lib/automation/template";
 import {
   organizationSenderFromSettings,
   NO_ORGANIZATION_SENDER,
   type OrganizationSender,
-} from "@/lib/email/remetente-da-organizacao";
+} from "@/lib/email/organization-sender";
 import {
   loadResendAccount,
   sendThroughOrganizationAccount,
-} from "@/lib/email/resend-da-organizacao";
-import { sendEmail, type EmailDeliveryError } from "@/lib/email/roteador";
+} from "@/lib/email/organization-resend";
+import { sendEmail, type EmailDeliveryError } from "@/lib/email/router";
 import { logger } from "@/lib/logger";
-import { recordedRejection } from "@/lib/lgpd/recusa-registrada";
+import { recordedRejection } from "@/lib/lgpd/rejection-recorded";
 import { checkRateLimit, peekRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 
 

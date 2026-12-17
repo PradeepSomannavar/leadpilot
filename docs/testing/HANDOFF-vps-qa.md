@@ -71,7 +71,7 @@ the bugs found in the root cause.
   a Supabase pg17 issued alone left the file, and the floor returned to pg15 — the same writing
   at the top of this page and what `baseline.sql` actually demands (`security_invoker` in view). Who
   guard both ends (`config.toml` and `scripts/test-db.sh`) is
-  `tests/unit/baseline-no-piso-do-postgres.test.ts`; pg17 coverage became a matrix in the job
+  `tests/unit/baseline-in-postgres-floor.test.ts`; pg17 coverage became a matrix in the job
   `invariants` (#454).
 
 ## Pending finds (complete map at `docs/testing/user-journey-map.md`)

@@ -17,7 +17,7 @@
 -- no dia do vencimento, sem ninguém tocar em nada, e o sintoma ("o logo sumiu")
 -- não apontaria para a causa.
 --
--- O que mantém a exceção contida, e o que `tests/invariants/marca-logo.test.ts`
+-- O que mantém a exceção contida, e o que `tests/invariants/branding-logo.test.ts`
 -- mede:
 --   * bucket EXCLUSIVO de logo — nada de conversa, export ou base de conhecimento
 --     mora aqui, então "público" não vaza histórico de cliente nenhum;
@@ -28,7 +28,7 @@
 --     organização não dá o caminho do arquivo dela;
 --   * `allowed_mime_types` é BACKSTOP, não a defesa — o Storage compara com o
 --     header que QUEM SOBE escolheu. Quem decide é o farejador de bytes em
---     `lib/branding/logo-arquivo.ts`.
+--     `lib/branding/logo-file.ts`.
 --
 -- Registrado em `docs/threat-model.md` ao lado da linha de `whatsapp-media`.
 --
@@ -56,7 +56,7 @@
 --
 -- ─── Onde este bloco entra no `baseline.sql` (e por que em DOIS pedaços) ───
 --
--- `tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts` proíbe `create function` e
+-- `tests/unit/sweep-anon-and-the-latest-block.test.ts` proíbe `create function` e
 -- `grant ... to anon` DEPOIS do bloco da varredura (`-- ---- VARREDURA anon:`).
 -- Mas `platform_branding` é criada num bloco que vem DEPOIS dela (a 0155 é o
 -- último bloco do arquivo). Um bloco único, em qualquer posição, quebraria uma
@@ -118,7 +118,7 @@ alter table public.platform_branding
   );
 
 -- ⚠️ CHECK de REGEX, não de conjunto: fica FORA da lista `PARES` de
--- `tests/invariants/vocabulario-banco-x-typescript.test.ts`, cujo extrator só
+-- `tests/invariants/vocabulary-database-x-typescript.test.ts`, cujo extrator só
 -- reconhece `= ANY (ARRAY[...])` e estoura sobre regex. Mesma razão de
 -- `platform_branding_accent_hex`.
 
@@ -209,7 +209,7 @@ comment on function public.fn_definir_logo_da_organizacao(uuid, uuid, text) is
 --
 -- Sem as três linhas de `logo_path` abaixo, salvar nome/cor pela tela apaga o
 -- logo da organização — em silêncio, com a tela dizendo "salvo". Sabotá-las tem
--- de reprovar `tests/invariants/marca-logo.test.ts` e só ele.
+-- de reprovar `tests/invariants/branding-logo.test.ts` e só ele.
 
 create or replace function public.fn_definir_marca_da_organizacao(
   p_org   uuid,

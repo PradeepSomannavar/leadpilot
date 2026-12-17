@@ -1,14 +1,14 @@
 "use client";
 
 import { useT } from "@/hooks/i18n/useT";
-import { WRITE_REJECTION_MESSAGE, isWriteRejection } from "@/lib/auth/recusa-de-escrita-de-admin";
+import { WRITE_REJECTION_MESSAGE, isWriteRejection } from "@/lib/auth/admin-write-rejection";
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { updateGoogleOAuth } from "@/app/actions/settings/updateGoogleOAuth";
-import { hasValidClientSecretFormat } from "@/lib/agenda/google/oauth";
+import { hasValidClientSecretFormat } from "@/lib/calendar/google/oauth";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";

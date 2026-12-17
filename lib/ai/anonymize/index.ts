@@ -1,6 +1,6 @@
 
 
-import { countryProfile, type CountryPiiPattern, type CountryProfile } from "@/lib/legal/perfil-do-pais";
+import { countryProfile, type CountryPiiPattern, type CountryProfile } from "@/lib/legal/country-profile";
 
 import { FIRST_NAMES_PT_BR } from "./pt-br-first-names";
 

@@ -5,33 +5,33 @@ import {
   pauseAiForManualCustomerService,
   type PauseFailure,
   type UnsavedPauseReason,
-} from "@/lib/escalacao/atendimento-manual";
-import { stampContactAttribution, adMetadata } from "@/lib/leads/atribuicao-de-anuncio";
-import { messageCtwaAnchor } from "@/lib/leads/prova-meta-lead-submitted";
+} from "@/lib/escalation/customer-service-manual";
+import { stampContactAttribution, adMetadata } from "@/lib/leads/ad-attribution";
+import { messageCtwaAnchor } from "@/lib/leads/evidence-meta-lead-submitted";
 import {
   isInternalNoticeNumber,
   recordIgnoredMessage,
-} from "@/lib/escalacao/numero-interno-de-aviso";
-import { consumeSupportReplyOnWhatsApp } from "@/lib/escalacao/resposta-whatsapp-ao-caso";
+} from "@/lib/escalation/internal-notice-number";
+import { consumeSupportReplyOnWhatsApp } from "@/lib/escalation/reply-whatsapp-on-case";
 import { logger } from "@/lib/logger";
 
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "../archived";
-import { extractMetaAttribution } from "../atribuicao-de-anuncio-oficial";
-import { applyPostInboundEffects } from "../pos-entrada";
-import { findContactByPhone, findContactByPhoneWithAnonymization } from "../contato-por-telefone";
-import { markConversationWithMessage } from "../marcar-conversa";
-import { saveMessageReaction } from "../reacao";
+import { extractMetaAttribution } from "../official-ad-attribution";
+import { applyPostInboundEffects } from "../post-entry";
+import { findContactByPhone, findContactByPhoneWithAnonymization } from "../contact-by-phone";
+import { markConversationWithMessage } from "../mark-conversation";
+import { saveMessageReaction } from "../reaction";
 import { canonicalPhoneBR, phoneLookupVariants } from "../phone-variants";
 import type { ChannelTenantScope } from "../types";
-import { cleanFilename } from "@/lib/messaging/media/nome-de-arquivo";
-import { messagePreview } from "@/lib/messaging/previa-da-mensagem";
+import { cleanFilename } from "@/lib/messaging/media/file-name";
+import { messagePreview } from "@/lib/messaging/message-preview";
 import type {
   AppContactSyncEvent,
   InboundMessageEvent,
   OutboundEchoEvent,
   ReactionEvent,
 } from "./webhook";
-import { ANONYMIZED_CONTACT_REASON, DELETED_DATA_SUBJECT_REASON, type BatchDeleted } from "./titular-apagado";
+import { ANONYMIZED_CONTACT_REASON, DELETED_DATA_SUBJECT_REASON, type BatchDeleted } from "./titular-deleted";
 
 type Admin = SupabaseClient;
 

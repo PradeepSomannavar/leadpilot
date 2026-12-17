@@ -4,15 +4,15 @@ import { headers } from "next/headers";
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
-import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
+import { requireAdminWriteOrReject } from "@/lib/auth/adminOuRejectionWrite";
 import { loadAuthUser } from "@/lib/auth/server";
 import {
   PLATFORM_THEME_KEY,
   checkPlatformTheme,
   invalidatePlatformTheme,
-} from "@/lib/extensions/tema-da-plataforma";
-import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
-import { saveFromScreen, revertToEnvironment } from "@/lib/instalacao/config";
+} from "@/lib/extensions/platform-theme";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
+import { saveFromScreen, revertToEnvironment } from "@/lib/installation/config";
 
 export type UpdatePlatformThemeResult = { ok: true } | { ok: false; error: string };
 

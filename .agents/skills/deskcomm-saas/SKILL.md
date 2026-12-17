@@ -17,9 +17,9 @@ The source of truth is the guides in this repository's `docs/saas/` directory:
 |---|---|
 | Full journey, business model, owner dashboard, first customer, cost per customer | `docs/saas/README.md` |
 | Installing on a VPS with Coolify and the database on that VPS; updates; backups | `docs/saas/coolify.md` |
-| Plans, Stripe or Asaas, dunning schedule, plan changes, invoices, manual workflow | `docs/saas/cobranca.md` |
-| Contract and LGPD for the end customer | `docs/saas/contrato-e-lgpd.md` |
-| Teaching scripts | `docs/saas/aulas/` |
+| Plans, Stripe or Asaas, dunning schedule, plan changes, invoices, manual workflow | `docs/saas/billing.md` |
+| Contract and LGPD for the end customer | `docs/saas/contract-and-lgpd.md` |
+| Teaching scripts | `docs/saas/lessons/` |
 
 **Read the relevant guide before responding.** If this file conflicts with a guide, the guide takes
 precedence; if the guide conflicts with the code, the code takes precedence: read the relevant code
@@ -35,8 +35,8 @@ and explain the discrepancy.
    into chat, do not use it; ask them to generate a new one with the provider and revoke the exposed key.
 4. **Use a production key only after a test purchase succeeds.** Never enter `sk_live_`, `rk_live_`,
    or `$aact_prod_` before then, not even "just for testing".
-5. Installation, updates, and repairs belong to `deskcomm-instalar`; setting up a client's
-    agents for a client by niche belong to `deskcomm-cliente-novo`. Hand off when the request is
+5. Installation, updates, and repairs belong to `deskcomm-install`; setting up a client's
+    agents for a client by niche belong to `deskcomm-new-customer`. Hand off when the request is
     about that setup.
 
 ## First: understand where the user is
@@ -45,10 +45,10 @@ Ask one question at a time, skipping anything already clear:
 
 | Question | If the answer is… | Go to |
 |---|---|---|
-| Is the CRM installed? | No | `docs/saas/coolify.md` (or `deskcomm-instalar`) |
+| Is the CRM installed? | No | `docs/saas/coolify.md` (or `deskcomm-install`) |
 | Which version is installed? | Not sure | Ask them to run `curl -s https://SEU_DOMINIO/api/v1/health` and read `"version"`. Stripe billing requires 1.78.0 or later; Asaas requires 1.79.0 or later. Update first if the version is older. |
 | Has a customer already been created in the dashboard? | No | `docs/saas/README.md`, steps 3 and 4 |
-| Will billing run inside the system? | Yes | `docs/saas/cobranca.md` |
+| Will billing run inside the system? | Yes | `docs/saas/billing.md` |
 | How will customers pay? | Pix or boleto | Asaas |
 | | Automatic card payments | Stripe |
 | | Another method | Manual workflow at the end of `cobranca.md` |
@@ -90,7 +90,7 @@ Ask one question at a time, skipping anything already clear:
 
 ## Contract and LGPD
 
-Before the first paying customer, direct the user to `docs/saas/contrato-e-lgpd.md`. Three common
+Before the first paying customer, direct the user to `docs/saas/contract-and-lgpd.md`. Three common
 mistakes:
 
 - The client company is the **controller**; the reseller is the **processor**. The LGPD report
@@ -104,5 +104,5 @@ mistakes:
 - Deployed version: `curl -s https://SEU_DOMINIO/api/v1/health` (`"version"` field).
 - CRM availability: `curl -sSI https://SEU_DOMINIO/app | head -1` returns `HTTP/2 307`. The root
   returns `200` because it is a public page.
-- Plan-change rules: top comment in `lib/cobranca/troca.ts`.
-- Billing providers: `lib/cobranca/provedores/`.
+- Plan-change rules: top comment in `lib/billing/switch.ts`.
+- Billing providers: `lib/billing/providers/`.

@@ -20,7 +20,7 @@
 --
 -- A coluna nasce sem default e sem UPDATE de backfill. Toda linha que existe
 -- hoje nasceu do formulário, então `token_manual` seria verdade — mas é verdade
--- INFERIDA, e a leitura (`lib/channels/meta/origem-da-conexao.ts`) já a marca
+-- INFERIDA, e a leitura (`lib/channels/meta/connection-source.ts`) já a marca
 -- como `inferida: true`. Backfill transformaria inferência em registro, e a
 -- partir daí ninguém distinguiria "nasceu do formulário" de "a 9328 carimbou".
 --

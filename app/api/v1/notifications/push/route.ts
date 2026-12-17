@@ -12,9 +12,9 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { readLockScreen } from "@/lib/notifications/tela-bloqueada";
+import { readLockScreen } from "@/lib/notifications/lock-screen";
 import { isVapidReady, publicVapidKey } from "@/lib/notifications/vapid";
-import { isKnownPushService } from "@/lib/notifications/servicos-de-push";
+import { isKnownPushService } from "@/lib/notifications/push-services";
 import { translate } from "@/lib/i18n/dicionario";
 import { NOTIFY_UI_CATEGORIES } from "@/lib/notifications/prefs";
 

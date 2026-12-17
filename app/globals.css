@@ -254,11 +254,11 @@
    uma subárvore (`initial`/`revert` a deixam sem valor, não com o valor de
    cima), então redeclarar é obrigação da linguagem, não escolha. O conjunto
    redeclarado é EXATAMENTE o que `[data-theme="dark"]` sobrescreve — 59
-   props — e um teste (`tests/unit/branding-tema-claro-escopavel.test.ts`)
+   props — e um teste (`tests/unit/branding-scoped-light-theme.test.ts`)
    reprova quando os dois divergem; sem ele a cópia envelhece calada.
 
    Por que a seletor NÃO é `:root, [data-theme="light"]`, que seria a forma
-   óbvia: `extrairRegua` (lib/branding/contraste.ts) acha o bloco claro por
+   óbvia: `extrairRegua` (lib/branding/contrast.ts) acha o bloco claro por
    igualdade exata de seletor (`r.seletor === ":root"`), e a lista o quebraria
    — a régua inteira, e com ela os 37 testes de contraste, deixariam de ser
    extraídos.
@@ -348,7 +348,7 @@
   --ring: var(--color-accent-500);
   /* ---- Agenda · cor de pessoa (espelho do :root) -----------------------
    * Espelhado aqui porque o tema escuro sobrescreve estas oito chaves, e
-   * `tests/unit/branding-tema-claro-escopavel.test.ts` exige que este bloco
+   * `tests/unit/branding-scoped-light-theme.test.ts` exige que este bloco
    * cubra EXATAMENTE o que o escuro cobre: uma subárvore `data-theme="light"`
    * dentro de página escura herdaria os valores escuros, e a amostra de cor
    * mentiria sobre a cor que a pessoa tem.
@@ -487,9 +487,9 @@
 
    Os três blocos de token acima (`:root`, `[data-theme="light"]`,
    `[data-theme="dark"]`) ficam onde estão, sem layer e sem renomear. Não é
-   preferência: `extrairRegua` (lib/branding/contraste.ts) acha o bloco claro
+   preferência: `extrairRegua` (lib/branding/contrast.ts) acha o bloco claro
    por igualdade EXATA de seletor (`r.seletor === ":root"`), e
-   `tests/unit/branding-tema-claro-escopavel.test.ts` compara prop a prop os
+   `tests/unit/branding-scoped-light-theme.test.ts` compara prop a prop os
    blocos claro e escuro. Mover qualquer um deles para dentro de `@theme`
    quebraria os dois.
 
@@ -653,7 +653,7 @@
    atrás do indicador de home no iOS em tela cheia.
 
    Por que utilitário e não classe arbitrária espalhada: a faixa de baixo já tem
-   DONO — o contrato de `lib/ui/rodape-ocupado.tsx`. Este utilitário é o piso
+   DONO — o contrato de `lib/ui/footer-busy.tsx`. Este utilitário é o piso
    dele para quando não há peça fixa registrada; quando há, quem decide é o
    `estiloDaReserva()`, que também soma a área segura ao `max()`. Duas medidas
    para a mesma coisa foi exatamente o defeito da issue #1305. */
@@ -902,7 +902,7 @@
      troca com `[data-theme]`, o par claro/escuro sai de um `var()` só — não há
      mais bloco `[data-theme="dark"]` exclusivo da barra (era o segundo caminho
      pelo qual uma cor fixa voltava). O guarda é
-     `tests/unit/barra-de-rolagem-do-tema.test.ts`. */
+     `tests/unit/bar-of-theme-rolagem.test.ts`. */
   * {
     scrollbar-width: thin;
     scrollbar-color: var(--color-border) transparent;
@@ -1003,7 +1003,7 @@
    justamente na faixa onde ela desenha. Borda com `box-sizing: border-box`
    desenha para dentro da própria caixa e não depende do overflow do pai.
    Provado na tela nos três cenários (claro, escuro, reduce) —
-   `evidence/wave3-pulso/`. */
+   `evidence/wave3-pulse/`. */
 @keyframes deskcomm-card-pulse {
   from {
     border-color: var(--color-accent);
@@ -1433,7 +1433,7 @@
    duas telas e não nas outras duas lê como defeito, não como linguagem.
 
    O sinal de que a navegação está em curso já existe e é honesto:
-   `components/shell/BarraDeProgressoNavegacao.tsx`.
+   `components/shell/ProgressNavigationBar.tsx`.
 
    Para construir isto depois, o caminho é tirar o `h-full` da raiz das páginas
    (fazendo o `<main>` ser `flex flex-col` e as páginas `flex-1`), e só então o
@@ -1444,7 +1444,7 @@
    O primitivo era `animate-pulse bg-primary/10`, e `bg-primary/10` dá **1,146:1
    sobre branco**: o esqueleto era invisível — a tela parecia vazia, não
    carregando. A medição não é minha; está na tabela de
-   `components/agenda/estados.tsx:34-44`, que contornou o problema localmente e
+   `components/calendar/states.tsx:34-44`, que contornou o problema localmente e
    registrou, com razão, que consertar o primitivo era item de produto e não
    conserto de passagem (113 usos em 51 arquivos). Aqui ele sobe para o
    primitivo. A tabela, sobre superfície branca:

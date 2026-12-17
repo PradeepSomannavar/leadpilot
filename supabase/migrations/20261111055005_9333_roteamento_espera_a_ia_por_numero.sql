@@ -1,6 +1,6 @@
 -- 9333_roteamento_espera_a_ia_por_numero — #3966, sobre o #4238 de @webtecnica.
 --
--- manifest: **A conversa pode esperar a IA qualificar antes de ir para a fila — como OPÇÃO DO NÚMERO, desligada de fábrica, com prazo máximo (#3966; mecanismo do #4238 de @webtecnica, adaptado pela decisão do dono no doc 311).** Com rodízio ou carga, a conversa é distribuída no NASCIMENTO e a atribuição cala o agente de IA (`conversa_de_humano`). Coluna nova `channel_routing_policies.ai_wait_minutes` (nula = desligada; 15 a 10080 = liga a espera e é o prazo máximo dela), gravada por `fn_set_channel_ai_wait` com as mesmas guardas de `fn_set_channel_routing` (gestor, suporte com escrita, MFA provada). Com a opção ligada, o `routing-worker` guarda o pedido até o prazo em vez de distribuir, e `fn_routing_assignment_changed` passa a pedir o roteamento quando `last_handoff_at` muda — a passagem para humano traz a conversa de volta UMA vez (`fn_request_channel_routing` deduplica). O ramo novo do gatilho só é verdadeiro no número que ligou a opção: desligada, o gatilho decide como antes. Passado o prazo sem a IA passar a conversa, ela entra na distribuição e a Central recebe o kind novo `routing_ia_wait_expired` (constraint `agent_inbox_items_kind_check` reconstruída com o vocabulário completo do baseline). Gate: `tests/invariants/roteamento-espera-a-qualificacao.test.ts`.
+-- manifest: **A conversa pode esperar a IA qualificar antes de ir para a fila — como OPÇÃO DO NÚMERO, desligada de fábrica, com prazo máximo (#3966; mecanismo do #4238 de @webtecnica, adaptado pela decisão do dono no doc 311).** Com rodízio ou carga, a conversa é distribuída no NASCIMENTO e a atribuição cala o agente de IA (`conversa_de_humano`). Coluna nova `channel_routing_policies.ai_wait_minutes` (nula = desligada; 15 a 10080 = liga a espera e é o prazo máximo dela), gravada por `fn_set_channel_ai_wait` com as mesmas guardas de `fn_set_channel_routing` (gestor, suporte com escrita, MFA provada). Com a opção ligada, o `routing-worker` guarda o pedido até o prazo em vez de distribuir, e `fn_routing_assignment_changed` passa a pedir o roteamento quando `last_handoff_at` muda — a passagem para humano traz a conversa de volta UMA vez (`fn_request_channel_routing` deduplica). O ramo novo do gatilho só é verdadeiro no número que ligou a opção: desligada, o gatilho decide como antes. Passado o prazo sem a IA passar a conversa, ela entra na distribuição e a Central recebe o kind novo `routing_ia_wait_expired` (constraint `agent_inbox_items_kind_check` reconstruída com o vocabulário completo do baseline). Gate: `tests/invariants/routing-wait-to-qualification.test.ts`.
 --
 -- ─── O defeito, medido por @webtecnica no #4238 ─────────────────────────────
 --
@@ -8,7 +8,7 @@
 -- em conversations) emite `conversation.routing_requested` e o `routing-worker`
 -- entrega a conversa a uma pessoa em menos de 1 min — antes de a IA qualificar.
 -- A atribuição grava `assignee_kind = 'user'` e o gate da IA cala o agente com o
--- motivo `conversa_de_humano` (`lib/ai/elegibilidade/gate.ts`): a própria fila
+-- motivo `conversa_de_humano` (`lib/ai/eligibility/gate.ts`): a própria fila
 -- desligava a IA que deveria qualificar.
 --
 -- ─── O que mudou em relação ao #4238 (doc 311, alternativa A) ───────────────

@@ -16,7 +16,7 @@
 --     do atendimento em produção sem trilha.
 --
 -- A lista agora cobre TODAS as colunas de conteúdo da tabela. O invariante
--- `tests/unit/trigger-imutavel-cobre-todas-as-colunas-de-conteudo.test.ts`
+-- `tests/unit/trigger-immutable-covers-all-the-columns-of-content.test.ts`
 -- compara a lista da trigger (a ÚLTIMA definição que vale, no baseline) contra
 -- o conjunto de conteúdo, para a próxima coluna não repetir o esquecimento.
 --
@@ -27,7 +27,7 @@
 create or replace function fn_ai_agent_version_content_immutable() returns trigger
 -- search_path fixo na PRÓPRIA definição: um create or replace sem a cláusula
 -- apaga o alter function ... set search_path da 0521 (invariante
--- tests/invariants/avisos-do-security-advisor.test.ts).
+-- tests/invariants/security-advisor-notices.test.ts).
 language plpgsql set search_path = '' as $fn$
 begin
   if old.status <> 'draft' and (

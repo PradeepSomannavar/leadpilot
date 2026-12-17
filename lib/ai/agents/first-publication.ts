@@ -1,7 +1,7 @@
 import { listSelectableChannels, type SelectableChannel } from "@/lib/channels/selectable";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { defaultOnboardingCapabilities } from "./capacidades-padrao";
-import { chooseProviderModel } from "./escolher-modelo";
+import { defaultOnboardingCapabilities } from "./capabilities-padrao";
+import { chooseProviderModel } from "./choose-template";
 import { platformKey } from "@/lib/ai/runtime/agent";
 import { publishAgentVersion } from "./publish";
 interface OnboardingAgent {

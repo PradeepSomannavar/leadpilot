@@ -1,4 +1,4 @@
--- manifest: **O negócio aberto do contato acompanha o dono da conversa na porta única da atribuição (#4019, PR #4046 de @webtecnica; decisão do mantenedor: B do doc 178, reafirmada no doc 267).** A régua que vivia nas telas (`sincronizarNegocioAbertoDoContato`, removido) desce para `fn_conversation_assign`, na MESMA transação da troca de dono, e passa a valer também para MCP e chamada direta (na automação, só preenche negócio sem dono). Só `p_reason = 'transfer'` leva um negócio que já tem responsável; `claim` (Assumir, Iniciar conversa, quem responde assume), `routing`, `handoff` e os demais só dão dono a negócio SEM responsável — nunca tiram de um colega. Com sessão, a escrita fica dentro do que a RLS de `crm_leads` já permite a quem clicou (`fn_can_view_lead` sobre o responsável atual E sobre o novo): na visibilidade padrão, o Atendente que transfere para uma colega continua sem levar o negócio. A troca de carteira e a passagem de conversas do contato (`fn_definir_carteira_do_cliente`, `fn_passar_conversas_do_contato`) entram com `'transfer'` e sem sessão: são recriadas passando `p_negocio_so_sem_dono => true`, e não levam negócio que já tem responsável (#2591). Só um negócio aberto é tocado; zero não cria card; mais de um não é tocado. 8º argumento `p_negocio_so_sem_dono` (default `false`) exige o `drop` da assinatura de 7. Idempotente; espelho no `baseline.sql` antes da VARREDURA anon. Gate: `tests/invariants/negocio-aberto-acompanha-o-dono.test.ts`.
+-- manifest: **O negócio aberto do contato acompanha o dono da conversa na porta única da atribuição (#4019, PR #4046 de @webtecnica; decisão do mantenedor: B do doc 178, reafirmada no doc 267).** A régua que vivia nas telas (`sincronizarNegocioAbertoDoContato`, removido) desce para `fn_conversation_assign`, na MESMA transação da troca de dono, e passa a valer também para MCP e chamada direta (na automação, só preenche negócio sem dono). Só `p_reason = 'transfer'` leva um negócio que já tem responsável; `claim` (Assumir, Iniciar conversa, quem responde assume), `routing`, `handoff` e os demais só dão dono a negócio SEM responsável — nunca tiram de um colega. Com sessão, a escrita fica dentro do que a RLS de `crm_leads` já permite a quem clicou (`fn_can_view_lead` sobre o responsável atual E sobre o novo): na visibilidade padrão, o Atendente que transfere para uma colega continua sem levar o negócio. A troca de carteira e a passagem de conversas do contato (`fn_definir_carteira_do_cliente`, `fn_passar_conversas_do_contato`) entram com `'transfer'` e sem sessão: são recriadas passando `p_negocio_so_sem_dono => true`, e não levam negócio que já tem responsável (#2591). Só um negócio aberto é tocado; zero não cria card; mais de um não é tocado. 8º argumento `p_negocio_so_sem_dono` (default `false`) exige o `drop` da assinatura de 7. Idempotente; espelho no `baseline.sql` antes da VARREDURA anon. Gate: `tests/invariants/open-deal-tracks-the-owner.test.ts`.
 --
 -- 9208 — O NEGÓCIO ABERTO DO CONTATO ACOMPANHA O DONO DA CONVERSA (#4019).
 --
@@ -52,14 +52,14 @@
 -- Assinatura nova (8º argumento com default) = função NOVA: sem o `drop` da de
 -- 7 argumentos, ela sobreviveria como SOBRECARGA e toda chamada de 6/7
 -- argumentos receberia "function ... is not unique". A lista congelada de
--- `tests/invariants/hardening-definer-varredura.test.ts` acompanha.
+-- `tests/invariants/hardening-definer-sweep.test.ts` acompanha.
 --
 -- O resto do corpo é o da 9103: guarda de suporte, papel, elegibilidade do
 -- destino, visibilidade da conversa (0685/9017), o número que segue o vendedor
 -- (9039), a conversa que continua (9054) e a origem do turno (9103).
 --
 -- Idempotente. Espelho no `supabase/baseline.sql`, ANTES da varredura de anon.
--- Gate: `tests/invariants/negocio-aberto-acompanha-o-dono.test.ts`.
+-- Gate: `tests/invariants/open-deal-tracks-the-owner.test.ts`.
 
 drop function if exists public.fn_conversation_assign(uuid, uuid, uuid, text, uuid, boolean, uuid);
 

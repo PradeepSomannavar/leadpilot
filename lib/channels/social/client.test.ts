@@ -20,7 +20,7 @@ describe("social provider boundary", () => {
   });
   it("never includes upstream error bodies or credentials in errors", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("secret-body", { status: 403 })));
-    await expect(socialRequest("test-key", "profiles")).rejects.toThrow("Acesso recusado");
+    await expect(socialRequest("test-key", "profiles")).rejects.toThrow("Access refused");
     expect(fetch).toHaveBeenCalledWith(
       expect.any(String),
       expect.objectContaining({ redirect: "error", cache: "no-store" }),

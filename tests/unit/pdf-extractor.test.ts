@@ -54,10 +54,10 @@ describe("extractPdfText", () => {
 
   it("throws PdfExtractError when the PDF is valid but has no text", async () => {
     const { extractPdfText, PdfExtractError } = await import("@/lib/ai/rag/extractors/pdf");
-    await expect(extractPdfText(fixture("sample-sem-texto.pdf"))).rejects.toBeInstanceOf(
+    await expect(extractPdfText(fixture("sample-without-text.pdf"))).rejects.toBeInstanceOf(
       PdfExtractError,
     );
-    await expect(extractPdfText(fixture("sample-sem-texto.pdf"))).rejects.toThrow(/image-only/);
+    await expect(extractPdfText(fixture("sample-without-text.pdf"))).rejects.toThrow(/image-only/);
   });
 
   it("throws PdfExtractError when buffer is not PDF", async () => {
@@ -71,7 +71,7 @@ describe("extractPdfText", () => {
 
 
     const { extractPdfText, PdfExtractError } = await import("@/lib/ai/rag/extractors/pdf");
-    await expect(extractPdfText(fixture("sample-corrompido.pdf"))).rejects.toBeInstanceOf(
+    await expect(extractPdfText(fixture("sample-corrupted.pdf"))).rejects.toBeInstanceOf(
       PdfExtractError,
     );
   });
@@ -117,10 +117,10 @@ describe("extractPdfText — strategy `processo-a-parte`", () => {
 
   it("PDF without text and corrupted PDF fail with PdfExtractError, as in process", async () => {
     const { extractPdfText, PdfExtractError } = await import("@/lib/ai/rag/extractors/pdf");
-    await expect(extractPdfText(fixture("sample-sem-texto.pdf"), PART)).rejects.toThrow(
+    await expect(extractPdfText(fixture("sample-without-text.pdf"), PART)).rejects.toThrow(
       /image-only/,
     );
-    await expect(extractPdfText(fixture("sample-corrompido.pdf"), PART)).rejects.toBeInstanceOf(
+    await expect(extractPdfText(fixture("sample-corrupted.pdf"), PART)).rejects.toBeInstanceOf(
       PdfExtractError,
     );
     await expect(extractPdfText(Buffer.from("isto não é um pdf"), PART)).rejects.toBeInstanceOf(

@@ -1,9 +1,9 @@
 import { redirect } from "next/navigation";
 
-import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/SubScreenHeader";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
-import { pipelineFields } from "@/lib/leads/campos-do-funil";
-import type { PipelineFieldForLabel } from "@/lib/propostas/documento/rotulos-das-variaveis";
+import { pipelineFields } from "@/lib/leads/pipeline-fields";
+import type { PipelineFieldForLabel } from "@/lib/proposals/document/variables-labels";
 import { createClient } from "@/lib/supabase/server";
 import { TemplateEditor } from "./_client";
 

@@ -24,11 +24,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useT } from "@/hooks/i18n/useT";
-import { useIdioma } from "@/lib/i18n/IdiomaProvider";
+import { useIdioma } from "@/lib/i18n/LanguageProvider";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import { readablePorts } from "@/lib/extensions/portas-legiveis";
+import { readablePorts } from "@/lib/extensions/entry-points-readable";
 import { localize, type CatalogEntry, type ExtensionManifest } from "@/lib/extensions/manifest";
-import { compareVersions } from "@/lib/extensions/versao";
+import { compareVersions } from "@/lib/extensions/version";
 import {
   BookOpen,
   CheckCircle,
@@ -41,7 +41,7 @@ import {
   X,
 } from "@/lib/ui/icons";
 
-import { remainActive, usedBeforeRemoval } from "./frases-de-versao";
+import { remainActive, usedBeforeRemoval } from "./version-phrases";
 
 const CATEGORY_VALUES = ["all", "productivity", "sales", "service"] as const;
 export type CategoryFilter = (typeof CATEGORY_VALUES)[number];

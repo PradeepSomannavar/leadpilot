@@ -8,7 +8,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createClient } from "@/lib/supabase/server";
 import { getWacallsClient, wacallsFriendlyError } from "@/lib/wacalls/client";
 import { resolveVoiceCall } from "@/lib/wacalls/calls";
-import { declineSipCall } from "@/lib/voip/recusar-chamada-sip";
+import { declineSipCall } from "@/lib/voip/reject-call-sip";
 
 export const dynamic = "force-dynamic";
 

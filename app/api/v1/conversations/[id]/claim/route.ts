@@ -3,7 +3,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
-import { takeOverConversationWithEffects } from "@/lib/inbox/assumir-conversa";
+import { takeOverConversationWithEffects } from "@/lib/inbox/take-over-conversation";
 import { ApiError } from "@/lib/api/types";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";

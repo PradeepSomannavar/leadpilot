@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { calculateBump, InvalidFragment, parseFragment } from "@/lib/release/fragmento";
+import { calculateBump, InvalidFragment, parseFragment } from "@/lib/release/fragment";
 
 const DIR = path.join(process.cwd(), ".changes");
 
@@ -17,7 +17,7 @@ const NAME_VALIDO = /^[a-z0-9][a-z0-9-]*\.md$/;
 
 describe(".changes/ fragments are in shape to reach the screen", () => {
   it("the directory exists — without it the release cut has nowhere to read it", () => {
-    expect(fs.existsSync(DIR), ".changes/ sumiu: veja docs/doctrine/versionamento.md").toBe(true);
+    expect(fs.existsSync(DIR), ".changes/ sumiu: veja docs/doctrine/versioning.md").toBe(true);
   });
 
   it.each(files())("%s is readable, valid and named in kebab-case", (file) => {

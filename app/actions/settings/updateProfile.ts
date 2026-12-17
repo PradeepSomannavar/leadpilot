@@ -3,8 +3,8 @@
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 
-import { operatorResponse } from "@/lib/erros/para-operador";
-import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
+import { operatorResponse } from "@/lib/errors/for-operator";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
 import { createClient } from "@/lib/supabase/server";
 import { audit } from "@/lib/audit";
 import {
@@ -12,7 +12,7 @@ import {
   NO_LANGUAGE_PREFERENCE,
   type ProfileInput,
 } from "@/lib/schemas/settings";
-import { invalidateUser } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/short-lived-cache";
 import { resolveActiveOrg, loadAuthUser } from "@/lib/auth/server";
 
 export type UpdateProfileResult =

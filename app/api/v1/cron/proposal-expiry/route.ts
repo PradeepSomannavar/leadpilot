@@ -11,8 +11,8 @@ import { emitLeadActivity } from "@/lib/leads/activity-emitter";
 import { authorizeCron } from "@/lib/auth/cron-auth";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { isoDateInTimeZone } from "@/lib/propostas/data-no-fuso";
-import { DEFAULT_TIME_ZONE, isUsableTimeZone } from "@/lib/tempo/fusos";
+import { isoDateInTimeZone } from "@/lib/proposals/date-in-time-zone";
+import { DEFAULT_TIME_ZONE, isUsableTimeZone } from "@/lib/time/time-zones";
 
 export const dynamic = "force-dynamic";
 

@@ -11,7 +11,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import {
   createPriceTable,
   listPriceTables,
-} from "@/lib/tabela-de-valores/store";
+} from "@/lib/price-table/store";
 
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "no-store" };

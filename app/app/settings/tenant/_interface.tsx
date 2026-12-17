@@ -3,12 +3,12 @@
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
-import { updateCompanyInterface } from "@/app/actions/settings/atualizarInterfaceDaEmpresa";
+import { updateCompanyInterface } from "@/app/actions/settings/updateCompanyInterface";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { InterfaceEditor } from "@/components/team/InterfaceEditor";
 import { useT } from "@/hooks/i18n/useT";
-import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/go-to-mfa-challenge";
 import type { Role } from "@/lib/auth/types";
 import { readInterface, MAX_PURCHASE_FIELDS, type InterfaceSettings } from "@/lib/navigation/interface";
 import type { CustomFieldDef } from "@/lib/schemas/settings";

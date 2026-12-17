@@ -3,16 +3,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
-import { readOmbudsmanReport } from "@/app/actions/ouvidoria/ler-manifestacao";
+import { readOmbudsmanReport } from "@/app/actions/ombudsman/read-report";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { localeDeData } from "@/lib/i18n/datas";
+import { localeDeData } from "@/lib/i18n/dates";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import { ombudsmanAccess } from "@/lib/ouvidoria/acesso";
-import type { OmbudsmanChannel, OmbudsmanStatus } from "@/lib/ouvidoria/registro";
-import { nextStatuses } from "@/lib/ouvidoria/transicao";
+import { ombudsmanAccess } from "@/lib/ombudsman/access";
+import type { OmbudsmanChannel, OmbudsmanStatus } from "@/lib/ombudsman/record";
+import { nextStatuses } from "@/lib/ombudsman/transition";
 
 import { ChangeStatus } from "./_status";
 

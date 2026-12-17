@@ -1,15 +1,15 @@
-import { readServiceBoundarySupabase } from "@/lib/atendimento/origem";
-import { meetingDeliverySchema, meetingAuthorizationCurrent } from "@/lib/agenda/google/meet";
-import { conflictSchema } from "@/lib/agenda/google/sync-model";
+import { readServiceBoundarySupabase } from "@/lib/customer-service/source";
+import { meetingDeliverySchema, meetingAuthorizationCurrent } from "@/lib/calendar/google/meet";
+import { conflictSchema } from "@/lib/calendar/google/sync-model";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ok, fail } from "@/lib/api/wrappers";
-import { tagDeIdioma } from "@/lib/i18n/datas";
+import { tagDeIdioma } from "@/lib/i18n/dates";
 import { translate } from "@/lib/i18n/dicionario";
-import { googleRpc } from "@/lib/agenda/google/sync-store";
+import { googleRpc } from "@/lib/calendar/google/sync-store";
 
 export async function GET(_req: Request, context: { params: Promise<{ id: string }> }) {
   const requestId = randomUUID();

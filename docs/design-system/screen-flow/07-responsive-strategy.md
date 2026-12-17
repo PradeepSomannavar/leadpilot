@@ -8,7 +8,7 @@ date: 2026-04-28
 
 # 07 — Responsive Strategy
 
-> How each surface responds to each breakpoint. **The attendant on the cell phone is a first class surface**: the app installed is the PWA of the same Next.js, on the same routes `/app` ([ADR-0006](../../adr/0006-app-no-celular-e-a-pwa-do-mesmo-next.md)). Heavy configuration remains designed for the large screen, but never locked on the cell phone.
+> How each surface responds to each breakpoint. **The attendant on the cell phone is a first class surface**: the app installed is the PWA of the same Next.js, on the same routes `/app` ([ADR-0006](../../adr/0006-app-in-mobile-and-to-pwa-of-same-next.md)). Heavy configuration remains designed for the large screen, but never locked on the cell phone.
 >
 > *Until 10/20/2026 this line said that mobile was not the focus and that the cell phone would only be read/quick response on some screens. ADR-0006 changed this premise; The principles below continue to apply.*
 
@@ -45,8 +45,8 @@ command no, each line below comes with the way to reconfirm:
 | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | 1 | **Not met, and the code disagrees with the paper.** The actual default is mobile-first (`sm:`/`md:` overriding the default); `max-md:` appears in a handful of places | `grep -rlE '\b(sm\|md\|lg):' app components \| wc -l` vs `grep -rl 'max-md:' app components \| wc -l` |
 | 2 | Complied with CASCA (`<body>`, `AppShell`, `Sidebar`) and fixed height screens. Loose screens still use `vh` | `grep -rn 'h-screen\|100vh' app components --include='*.tsx'` |
-| 3 | Fulfilled by the contract of `lib/ui/rodape-ocupado.tsx` and the `viewportFit: "cover"` of `app/layout.tsx` — **without that key, `env(safe-area-inset-*)` returns zero and the CSS is written without effect** | `grep -rn 'safe-area-inset' app components lib` |
-| 4 | Fulfilled on the shell and on the four cell surfaces. Measurement per screen, with a list of what is left and why, at `evidence/celular-quase-nativo-20261005/LEIA.md` | `pnpm playwright test tests/e2e/celular-cabe-na-tela.spec.ts` |
+| 3 | Fulfilled by the contract of `lib/ui/footer-busy.tsx` and the `viewportFit: "cover"` of `app/layout.tsx` — **without that key, `env(safe-area-inset-*)` returns zero and the CSS is written without effect** | `grep -rn 'safe-area-inset' app components lib` |
+| 4 | Fulfilled on the shell and on the four cell surfaces. Measurement per screen, with a list of what is left and why, at `evidence/mobile-almost-native-20261005/READ.md` | `pnpm playwright test tests/e2e/mobile-fits-in-screen.spec.ts` |
 | 5 | **NOT fulfilled, by decision** — see below | `grep -rn 'hello-pangea' components/kanban` |
 | 6 | Fulfilled: `/admin/**` was outside the scope of delivery | — |
 

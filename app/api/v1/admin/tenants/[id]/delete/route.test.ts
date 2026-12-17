@@ -29,12 +29,12 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
-vi.mock("@/lib/tenants/exclusao", async (importOriginal) => ({
+vi.mock("@/lib/tenants/deletion", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   deleteOrganization: h.excluir,
 }));
 
-import { InterruptedDeletion, RejectedDeletion } from "@/lib/tenants/exclusao";
+import { InterruptedDeletion, RejectedDeletion } from "@/lib/tenants/deletion";
 
 import { POST } from "./route";
 

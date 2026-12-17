@@ -3,7 +3,7 @@
  * os agentes, o Inbox e o funil já escrevem (issue #852, fatia S4).
  */
 import Link from "next/link";
-import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/SubScreenHeader";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { tagsPageQuerySchema, tagsPageResultSchema } from "@/lib/schemas/tags";
@@ -16,8 +16,8 @@ import { organizationTeamTags, organizationInternalTags } from "@/lib/schemas/se
 import type { VocabularyRow } from "@/lib/schemas/tags";
 import { createClient } from "@/lib/supabase/server";
 
-import { TagsPanel } from "./_painel";
-import { InternalTagsForm } from "./_tags-internas-form";
+import { TagsPanel } from "./_dashboard";
+import { InternalTagsForm } from "./_internal-tags-form";
 
 export const metadata = { title: "Tags" };
 export const dynamic = "force-dynamic";

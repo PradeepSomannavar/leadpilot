@@ -3,12 +3,12 @@ import { redirect } from "next/navigation";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { hasCanonicalPointer } from "@/lib/ai/skills/ponteiro-canonico";
-import { hasNewCatalogVersion } from "@/lib/ai/skills/versao-nova-catalogo";
+import { hasCanonicalPointer } from "@/lib/ai/skills/pointer-canonical";
+import { hasNewCatalogVersion } from "@/lib/ai/skills/new-version-catalog";
 import { compareSkill, type ComparisonInput } from "@/lib/ai/skills/comparativo";
 import type { SkillsState } from "@/hooks/ai/useSkills";
 import { translate } from "@/lib/i18n/dicionario";
-import { agentsWithOwnLists } from "@/lib/ai/skills/skills-do-agente";
+import { agentsWithOwnLists } from "@/lib/ai/skills/skills-agent";
 import { SkillsClient } from "./_client";
 
 export const dynamic = "force-dynamic";

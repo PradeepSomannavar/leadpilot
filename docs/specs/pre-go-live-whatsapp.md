@@ -35,7 +35,7 @@ other metadata keys and does not modify contacts or history. RUN only
 to service_role; the API resolves tenant/session role, never the body.
 
 The allowlist BY ORIGIN continues by script
-(`scripts/ativar-gate-elegibilidade-ia.ts`), which writes `ai_gate` and `ai_gate_mode`
+(`scripts/enable-gate-eligibility-ai.ts`), which writes `ai_gate` and `ai_gate_mode`
 in the SAME instruction: the target is valid in both fields, so connect the gate by source
 does not return the channel to test mode with the old list. The script preflight
 promises the verdict that `gate.ts` executes.
@@ -64,7 +64,7 @@ A request already delivered to the provider cannot be collected using this metho
 
 - `pre-go-live.test.ts`, `gate.test.ts`, `consulta-supabase.test.ts`, `drain.test.ts`: elegibilidade e compatibilidade.
 - `ai-access/route.test.ts`: RBAC, tenant, validation, failures and auditing without numbers.
-- `tests/invariants/pre-go-live-canal.test.ts`: real baseline database, privileges, isolation, removal, first conversation and update without loss of metadata. Opening to the public returns `ai_gate_mode="open"`.
+- `tests/invariants/pre-go-live-channel.test.ts`: real baseline database, privileges, isolation, removal, first conversation and update without loss of metadata. Opening to the public returns `ai_gate_mode="open"`.
 - `gate-volta-a-autorizacao-por-origem.test.ts`: new screen ORDER → open to public → gate by origin, with the engine agreeing with the script preflight (issue #602).
 - `tests/e2e/pre-go-live-whatsapp.spec.ts`: real bootstrap/auth/DB and interface, including reload and mobile viewport.
 - `messages-handler-desfechos.test.ts`: bloqueio no sink e envio humano preservado.

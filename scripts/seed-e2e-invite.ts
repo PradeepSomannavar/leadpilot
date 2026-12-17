@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { createClient } from "@supabase/supabase-js";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { announceTarget, testSupabaseCredentials } from "./lib/env-de-teste";
+import { announceTarget, testSupabaseCredentials } from "./lib/test-env";
 
 const credentials = testSupabaseCredentials();
 announceTarget("seed-e2e-invite", credentials);

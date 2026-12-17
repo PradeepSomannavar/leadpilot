@@ -2,13 +2,13 @@
 
 import { useState, useTransition } from "react";
 
-import { updateInternalDestinations } from "@/app/actions/settings/updateDestinosInternos";
+import { updateInternalDestinations } from "@/app/actions/settings/updateInternalDestinations";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/hooks/i18n/useT";
-import { WRITE_REJECTION_MESSAGE, isWriteRejection } from "@/lib/auth/recusa-de-escrita-de-admin";
+import { WRITE_REJECTION_MESSAGE, isWriteRejection } from "@/lib/auth/admin-write-rejection";
 
 interface Props {
   readonly listaInicial: readonly string[];

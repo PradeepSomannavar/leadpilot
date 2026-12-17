@@ -15,7 +15,7 @@ import {
   recordQaEvidence,
   pageOverflow,
   type Creds,
-} from "./qa-l12-comum";
+} from "./qa-l12-common";
 
 const SUFFIX = `${Date.now()}`.slice(-7);
 
@@ -351,7 +351,7 @@ test("quick response uses nameless reservation and preserves the name filled in 
   test.setTimeout(150_000);
   const { createServer } = await import("node:http");
   const { mkdirSync } = await import("node:fs");
-  const { loadEnvLocal: loadEnvLocal } = await import("../../scripts/lib/env-de-teste");
+  const { loadEnvLocal: loadEnvLocal } = await import("../../scripts/lib/test-env");
   const { loginAsAdmin: loginHowAdmin, readCredentials: readCreds } = await import("./helpers/login-admin");
   const cc = creds();
   const environment = loadEnvLocal();

@@ -14,7 +14,7 @@
 --
 -- ─── O protocolo é do SERVIDOR, por duas cercas ─────────────────────────────
 --
--- 1. O CHECK só admite a forma que `lib/ouvidoria/registro.ts` emite
+-- 1. O CHECK só admite a forma que `lib/ombudsman/record.ts` emite
 --    (`OUV-AAAAMMDD-XXXXXXXX`, 8 dígitos hexadecimais maiúsculos): protocolo
 --    digitado à mão é recusado pelo banco, não só ignorado pela camada de cima.
 -- 2. O índice único é POR ORGANIZAÇÃO (`organization_id, protocolo`).
@@ -24,7 +24,7 @@
 -- O contato é OPCIONAL e, quando existe, é uma referência ao CRM com
 -- `on delete set null`: anonimizar a pessoa preserva a manifestação e o
 -- protocolo. A decisão de LGPD está em
--- `tests/invariants/lgpd-redact-unificado-alcanca-pelo-catalogo.test.ts`.
+-- `tests/invariants/lgpd-redact-unificado-reaches-through-catalog.test.ts`.
 --
 -- ─── Corte de 30/10/2026 ────────────────────────────────────────────────────
 --
@@ -88,7 +88,7 @@ begin
   begin
     if to_regclass('public.ouvidoria_manifestacoes') is not null then
       comment on column public.ouvidoria_manifestacoes.protocolo is
-        'Protocolo da manifestação, GERADO NO SERVIDOR (lib/ouvidoria/registro.ts) — nunca aceito do cliente. Único POR ORGANIZAÇÃO (índice ouvidoria_manifestacoes_protocolo_org_idx); a forma OUV-AAAAMMDD-XXXXXXXX é cobrada pelo CHECK da coluna (9040).';
+        'Protocolo da manifestação, GERADO NO SERVIDOR (lib/ombudsman/record.ts) — nunca aceito do cliente. Único POR ORGANIZAÇÃO (índice ouvidoria_manifestacoes_protocolo_org_idx); a forma OUV-AAAAMMDD-XXXXXXXX é cobrada pelo CHECK da coluna (9040).';
       comment on column public.ouvidoria_manifestacoes.contact_id is
         'Contato do CRM que relatou, OPCIONAL. on delete set null: apagar ou anonimizar a pessoa NÃO apaga a manifestação nem o protocolo (decisão escrita no catálogo LGPD dos invariantes).';
       comment on column public.ouvidoria_manifestacoes.status is

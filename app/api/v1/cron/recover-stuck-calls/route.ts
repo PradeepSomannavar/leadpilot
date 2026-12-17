@@ -5,7 +5,7 @@ import type { NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { authorizeCron } from "@/lib/auth/cron-auth";
-import { idleResource } from "@/lib/cron/piso-ocioso";
+import { idleResource } from "@/lib/cron/floor-idle";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -93,7 +93,7 @@ export async function recoverStuckCalls(
 
 /**
   * WHAT RUNS AFTER THE IDLE-FLOOR GATE, in file order.
-  * `tests/unit/cron-passa-pelo-portao.test.ts` compares this list with the AST.
+  * `tests/unit/cron-passes-through-portao.test.ts` compares this list with the AST.
  */
 const PASSOS_DEPOIS_DO_PORTAO = [
   "let result",

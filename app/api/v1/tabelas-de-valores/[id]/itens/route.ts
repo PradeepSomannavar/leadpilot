@@ -10,7 +10,7 @@ import {
   fetchPriceTable,
   readItemByCode,
   listTableItems,
-} from "@/lib/tabela-de-valores/store";
+} from "@/lib/price-table/store";
 
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "no-store" };

@@ -10,7 +10,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { translate } from "@/lib/i18n/dicionario";
 import { MESSAGE_PROVIDERS } from "@/lib/channels/capabilities";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
-import { releaseSessionDeferredJobs } from "@/lib/agent-engine/pacing/adiados-da-janela";
+import { releaseSessionDeferredJobs } from "@/lib/agent-engine/pacing/window-adiados";
 import { logger } from "@/lib/logger";
 import {
   pacingKnobsUpdateSchema,

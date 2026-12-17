@@ -3,7 +3,7 @@
 import { useT } from "@/hooks/i18n/useT";
 import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useMemo, useState } from "react";
-import { OFFERED_TIME_ZONES, offeredTimeZoneOrDefault } from "@/lib/tempo/fusos";
+import { OFFERED_TIME_ZONES, offeredTimeZoneOrDefault } from "@/lib/time/time-zones";
 
 import {
   useAttendants,
@@ -67,11 +67,11 @@ import {
   canCopyToWeekdays,
   workingHoursSummary,
   DAY_LABELS,
-} from "@/lib/agenda/editor-de-jornada";
-import { memberLabel } from "@/lib/users/rotulo-do-atendente";
+} from "@/lib/calendar/working-hours-editor";
+import { memberLabel } from "@/lib/users/attendant-label";
 
 /**
- * Os rótulos da semana vêm de `lib/agenda/editor-de-jornada` — a MESMA fonte do
+ * Os rótulos da semana vêm de `lib/calendar/working-hours-editor` — a MESMA fonte do
  * resumo do que foi publicado.
  */
 const DOW_LABELS: readonly string[] = DAY_LABELS;
@@ -162,7 +162,7 @@ function SectorCell({
 
 /**
  * ⚠️ JANELA VAZIA NÃO É "24/7" — a mesma coluna significa COISAS OPOSTAS nos dois
- * sistemas que a leem, e isto está medido em `lib/agenda/horarios-livres.ts:214`:
+ * sistemas que a leem, e isto está medido em `lib/calendar/available-slots.ts:214`:
  */
 /** O fuso ao lado do resumo da jornada, só quando ele difere do da organização. */
 export function summaryTimeZone(

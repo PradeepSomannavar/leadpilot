@@ -3,7 +3,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
  * GET    /api/v1/ai/followup-flows/:id — full pointer (draft_graph,
  * trigger_config, handoff_policy) — any org member. …
  */
-import { flowDraft } from "@/lib/followup/rascunho";
+import { flowDraft } from "@/lib/followup/draft";
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 

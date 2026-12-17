@@ -11,35 +11,35 @@ import {
 import { DEFAULT_VISIBILITY_MODE, roleAtLeast, type VisibilityMode } from "@/lib/auth/types";
 import { isCustomerByCalendarEnabled, isCustomerBySaleEnabled } from "@/lib/schemas/settings";
 import { AuthProvider } from "@/hooks/auth/AuthProvider";
-import { TagColorsProvider } from "@/components/tags/CoresDasEtiquetas";
+import { TagColorsProvider } from "@/components/tags/TagsColors";
 import { AppShell } from "./_components/AppShell";
-import { OrganizationBrandingStyle } from "./_components/EstiloDaMarcaDaOrganizacao";
-import { ExtensionThemeStyle } from "./_components/EstiloDoTemaDaExtensao";
+import { OrganizationBrandingStyle } from "./_components/OrganizationBrandStyle";
+import { ExtensionThemeStyle } from "./_components/ExtensionThemeStyle";
 import { MfaEnrollGate } from "@/components/auth/MfaEnrollGate";
 import { brandingCss, ORGANIZATION_SCOPE } from "@/lib/branding/css";
-import { extensionThemeCss, rawThemeRow, applicableTheme } from "@/lib/extensions/tema";
-import { installationBranding } from "@/lib/branding/instalacao";
-import { resolveOrganizationBranding } from "@/lib/branding/organizacao";
+import { extensionThemeCss, rawThemeRow, applicableTheme } from "@/lib/extensions/theme";
+import { installationBranding } from "@/lib/branding/installation";
+import { resolveOrganizationBranding } from "@/lib/branding/organization";
 import { env } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { enabledModules } from "@/lib/instalacao/modulos";
-import { enabledCapabilities } from "@/lib/organizacao/capacidades";
-import { isTelephonyInUse } from "@/lib/telefonia/em-uso";
-import { isOperating } from "@/lib/organizacao/operante";
+import { enabledModules } from "@/lib/installation/modules";
+import { enabledCapabilities } from "@/lib/organization/capabilities";
+import { isTelephonyInUse } from "@/lib/telephony/in-usage";
+import { isOperating } from "@/lib/organization/operante";
 import {
   ImpersonateBanner,
 } from "@/components/app/ImpersonateBanner";
-import { ConnectionDownBanner } from "@/components/app/ConexaoCaidaBanner";
-import { BillingBand } from "@/components/cobranca/FaixaDaCobranca";
-import { TopBanners } from "@/components/shell/FaixasDeCima";
-import { billingBand, type BillingBand as Faixa } from "@/lib/cobranca/faixa";
+import { ConnectionDownBanner } from "@/components/app/DownConnectionBanner";
+import { BillingBand } from "@/components/billing/BillingBanner";
+import { TopBanners } from "@/components/shell/TopBanners";
+import { billingBand, type BillingBand as Faixa } from "@/lib/billing/banner";
 import { logger } from "@/lib/logger";
-import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
+import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
 import { listDisconnectedConnections, type DisconnectedConnection } from "@/lib/channels/health";
 import { VoiceCallProvider } from "@/components/voice/VoiceCallContext";
-import { FooterOccupancyProvider } from "@/lib/ui/rodape-ocupado";
-import { wasAccessRevoked } from "@/lib/auth/vinculo-revogado";
+import { FooterOccupancyProvider } from "@/lib/ui/footer-busy";
+import { wasAccessRevoked } from "@/lib/auth/revoked-membership";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await loadAuthUser();
@@ -217,7 +217,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     // O idioma envolve a árvore inteira e recebe o código PRONTO — ele não
-    // pergunta quem está logado. Ver `lib/i18n/IdiomaProvider`:
+    // pergunta quem está logado. Ver `lib/i18n/LanguageProvider`:
     <IdiomaProvider locale={user.idioma}>
     <AuthProvider user={user} activeOrg={activeOrg}>
       {/*

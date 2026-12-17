@@ -2,14 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 import { requireRole } from "@/lib/auth/require-role";
-import { lastReceivedAddress } from "@/lib/channels/endereco-da-ultima-recebida";
+import { lastReceivedAddress } from "@/lib/channels/latest-inbound-address";
 import { createClient } from "@/lib/supabase/server";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 // The test channel "canal-com-chat" replies using the last inbound address;
 // the real channel-specific rule lives in the channel endpoint.
-vi.mock("@/lib/channels/endereco-da-ultima-recebida", () => ({
+vi.mock("@/lib/channels/latest-inbound-address", () => ({
   lastReceivedAddress: vi.fn(async () => null),
   replyViaLastReceived: (p: string | null | undefined) => p === "canal-com-chat",
 }));

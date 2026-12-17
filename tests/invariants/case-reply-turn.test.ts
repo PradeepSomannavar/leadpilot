@@ -166,7 +166,7 @@ describe("case_reply_turn — agent re-entry by human response", () => {
 
     const opening = input.buildOpening({ previous: null, leadState: null, context: fakeLeadContext(), notesIndexBlock: "—" });
     expect(opening).toContain("cliente liberado no sistema X");
-    expect(opening).toContain("Repasse essa conclusão ao lead");
+    expect(opening).toContain("Pass this conclusion on to the lead");
     expect(opening).toContain("send_message");
   });
 

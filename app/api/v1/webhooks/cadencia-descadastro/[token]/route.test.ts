@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { signCadenceLink } from "@/lib/cadencias/token";
+import { signCadenceLink } from "@/lib/cadences/token";
 import { GET, HEAD, POST } from "./route";
 
 const mocks = vi.hoisted(() => ({ rpc: vi.fn(), falha: vi.fn(), limitado: vi.fn(), audit: vi.fn() }));

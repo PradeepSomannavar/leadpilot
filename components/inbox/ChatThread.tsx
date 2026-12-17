@@ -10,22 +10,22 @@ import { format, isToday, isYesterday } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MessageBubble } from "./MessageBubble";
-import { splitReactions } from "@/lib/inbox/reacoes-no-fio";
-import { termWithoutAccents } from "@/lib/inbox/termo-de-busca";
+import { splitReactions } from "@/lib/inbox/reactions-in-thread";
+import { termWithoutAccents } from "@/lib/inbox/search-term";
 import { NoteCard } from "./NoteCard";
-import { ConversationHandoffCard } from "./PassagemCard";
+import { ConversationHandoffCard } from "./HandoffCard";
 import { useThreadAutoScroll } from "@/hooks/inbox/useThreadAutoScroll";
 import { useMessagesRealtime } from "@/hooks/inbox/useMessagesRealtime";
 import { useConversationNotes } from "@/hooks/inbox/useConversationNotes";
-import { useConversationHandoffs } from "@/hooks/inbox/usePassagensDaConversa";
+import { useConversationHandoffs } from "@/hooks/inbox/useConversationHandoffs";
 import { useClaimConversation } from "@/hooks/inbox/useClaimConversation";
 import { useDeleteNote } from "@/hooks/inbox/useDeleteNote";
-import { useEditMessage } from "@/hooks/inbox/useAlterarMensagem";
+import { useEditMessage } from "@/hooks/inbox/useChangeMessage";
 import { useDebugToggle } from "@/hooks/ai/useDebugToggle";
 import { useActiveOrg, useUser } from "@/hooks/auth/AuthProvider";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { capabilitiesOf, carriesMessages, type ChannelProvider } from "@/lib/channels/capabilities";
-import { buildHandoffCards, type HandoffCard } from "@/lib/escalacao/cartao-da-passagem";
+import { buildHandoffCards, type HandoffCard } from "@/lib/escalation/handoff-card";
 import type { Message, Note } from "@/lib/types/messaging";
 
 interface Props {

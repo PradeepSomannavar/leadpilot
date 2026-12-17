@@ -10,7 +10,7 @@ import {
   evaluateExpensiveContext,
   INPUT_TOKEN_LIMIT,
   TURN_PURPOSES,
-} from "@/lib/ai/usage/agente-caro";
+} from "@/lib/ai/usage/agent-expensive";
 import { translate } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
 import { UsageDashboardClient } from "./_client";

@@ -6,39 +6,39 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { auditMcpToolCall } from "@/lib/mcp/audit";
 import { McpAuthError, ensureRole, ensureScope } from "@/lib/mcp/auth";
 import type { McpAuthResult } from "@/lib/mcp/auth";
-import { callRejection, rejectionLabel } from "@/lib/mcp/desfecho-da-chamada";
+import { callRejection, rejectionLabel } from "@/lib/mcp/call-outcome";
 import { logger } from "@/lib/logger";
 import { allTools, getToolByName } from "@/lib/mcp/tools";
 import {
   defineAgentServerTools,
   defineRemoteTools,
   accessRequestTool,
-} from "@/lib/mcp/tools/externo";
-import type { BuiltExternalMcpServer } from "@/lib/mcp/servidor-externo/carregar";
-import type { AgentServerForTurn } from "@/lib/mcp/servidor-externo/do-agente/carregar";
-import { serverChoices, remoteChoices } from "@/lib/mcp/servidor-externo/ids";
-import { markRemoteRead } from "@/lib/mcp/servidor-externo/leitura-remota";
-import { summarizeWriteArguments } from "@/lib/mcp/servidor-externo/auditoria-da-escrita";
-import { writeNotAllowedRejection } from "@/lib/mcp/servidor-externo/escrita-liberada";
+} from "@/lib/mcp/tools/external";
+import type { BuiltExternalMcpServer } from "@/lib/mcp/external-server/load";
+import type { AgentServerForTurn } from "@/lib/mcp/external-server/agent/load";
+import { serverChoices, remoteChoices } from "@/lib/mcp/external-server/ids";
+import { markRemoteRead } from "@/lib/mcp/external-server/read-remote";
+import { summarizeWriteArguments } from "@/lib/mcp/external-server/write-audit";
+import { writeNotAllowedRejection } from "@/lib/mcp/external-server/write-released";
 import { catalogEntry, fromDisabledCapability, fromDisabledModule } from "@/lib/mcp/tools/catalog";
-import type { OrganizationCapability } from "@/lib/organizacao/capacidades";
-import type { OptionalModule } from "@/lib/instalacao/modulos";
+import type { OrganizationCapability } from "@/lib/organization/capabilities";
+import type { OptionalModule } from "@/lib/installation/modules";
 import { sanitizePlaceholderUuids } from "@/lib/mcp/uuid-de-aterro";
-import { capabilityRejectionForModel } from "@/lib/mcp/recusa-para-o-modelo";
-import { resultSizeBytes } from "@/lib/mcp/resultado-bytes";
+import { capabilityRejectionForModel } from "@/lib/mcp/rejection-for-the-template";
+import { resultSizeBytes } from "@/lib/mcp/result-bytes";
 import type { McpContext, McpToolDefinition } from "@/lib/mcp/types";
 import { resolveActiveLeadForContact, type LeadCandidate } from "@/lib/leads/active-lead";
-import { canCallTool, rejectionForModel } from "@/lib/leads/escopo-de-funil";
-import { isWriteAllowedInTurn } from "./escopo-das-escritas";
-import type { WriteOutcome, WriteEffect } from "./efeito-das-escritas";
-import { SCHEDULING_WRITES } from "./recibos-de-agendamento";
+import { canCallTool, rejectionForModel } from "@/lib/leads/pipeline-scope";
+import { isWriteAllowedInTurn } from "./writes-scope";
+import type { WriteOutcome, WriteEffect } from "./writes-effect";
+import { SCHEDULING_WRITES } from "./appointment-receipts";
 import {
   dealWriteKey,
   createDealWriteQueue,
   UnresolvedDealWriteError,
   DEAL_WRITE_TIMEOUT_MS,
-} from "./escritas-do-negocio";
-import { guardServiceEffect } from "@/lib/atendimento/fronteira-server";
+} from "./deal-writes";
+import { guardServiceEffect } from "@/lib/customer-service/fronteira-server";
 
 export interface RuntimeHandoffSignal {
   triggered: boolean;
