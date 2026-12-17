@@ -1,6 +1,17 @@
-# W3-02 checkpoint - all 51 moves accepted, final verification pending
+# W3-02 checkpoint - all 51 moves complete, locally verified (CI billing blocked)
 
-## Latest decisions and checkpoint after CI `49484607580`
+## Final local verification and acceptance (2026-12-17)
+
+- **Paths complete.** All 51 chunks were applied in order: 7,183 map moves replayed, 11,812 original tracked files accounted for, 0 missing sources and 0 missing destinations. The final reconciliation test commit is `1d654e66f2` on top of `89f7d80588`. No move chunk was replayed during reconciliation; the only non-test edits were the recorded decisions (translated pipeline default in migration 9080/baseline and the LGPD PDF helper trailing-slash portability fix).
+- **CI baseline.** CI `49484607580` on `6507570bbf` completed all 12 product shards: 36,434 passed, 191 failed across the retained failed-file ledger, one expected failure and one skip; `verify` remained red because shard 2 exceeded the 12-minute budget. PG15/PG17 invariants (670 files / 5,448 assertions each plus update-with-data), structural/shell jobs and image run `49484607599` (amd64 and arm64) passed. This run predates `89f7d80588`.
+- **Reconciliation evidence.** All files in the CI failed-file ledger were reconciled without removing assertions, raising the 15-second test timeout, or changing runtime behavior. 94 of 95 ledger files have a fresh local passing run on the final tree. `course/language.test.ts` passes 6/6 with a temporary local-only `fileURLToPath` correction (not committed); the untouched final tree fails two tests locally only because Windows resolves catalog paths from `new URL(import.meta.url).pathname`. The English-only assertions themselves were verified by that 6/6 run.
+- **Focused local reruns.** Changed unit/invariant files have fresh passes; isolated reruns include the board 5/5 and layout 3/3. `text-outside-of-translation-in-sequences` passes 5/5. LGPD fixture consumers pass (`lgpd-text-continues-the-country` 18/18, `lgpd-titular-copies` 23/23). Remaining inherited local failures are Windows path/shell/tooling or cold-import 15-second timeouts. `release-arrives-in-lp.test.ts` overran locally and was not in the CI-failed ledger; it was left unchanged.
+- **Focused database.** Final focused batch: 7 files / 94 tests, 93 passed. The one failure was the 20-second `execFile` child cold-start timeout in `catalog-operations-persistida-real.test.ts`, which then passed 19/19 in isolation. The earlier 79-file batch was 547/548; its one failure was `columns-generated-not-are-writes.test.ts`, fixed by reading the production files into a map once, and that file passed 4/4 in the final focused batch (with `onboarding-board.test.ts` 8/8). This is not a claim that the full 670-file DB matrix ran.
+- **Shell.** Scripts 1–2 pass. Scripts 3–4 fail only on Windows permission-mode (`600`) assertions; script 4's runner entry also recorded a timeout. Script 5's rerun has 338 passing checks and 2 failures, both Windows chmod mode (`600`/`644`). Parallel scripts 6–64: 48 pass / 11 fail; all 11 parallel failures are environment-only because the identical shell/kit tree passed Linux CI `49358773529` at ancestor `3128ad3975` and `git diff 3128ad3975..HEAD` for `tests/shell`, `scripts`, `hostgator-setup-kit` and the compose files is empty.
+- **Static checks and build.** `NODE_OPTIONS=--max-old-space-size=8192 pnpm typecheck` exit 0. `pnpm exec eslint . --ignore-pattern test-results/` exit 0 (0 errors, 1,051 warnings across 8,813 files). `pnpm lint:channels` exit 0 and `pnpm lint:role-rank` exit 0. Standard Turbopack `pnpm build` fails resolving the external `node_modules` junction; the fallback `pnpm exec next build --webpack` production build completed with exit 0 (log and exit JSON retained locally).
+- **Closing status under CI billing block.** GitHub Actions runs `49509404181` and `49509404133` failed in 2–3 seconds with zero steps due the account billing/spending limit. No remote `verify` result exists for `89f7d80588` or `1d654e66f2`. Local closeout therefore rests on the measured evidence above plus the prior Linux CI baseline, with this gap explicit; W3-02 merges into `feat/english-code` on that basis and remote `verify` must be rerun when billing is restored. This is not a claim of green remote CI.
+
+## Decisions and checkpoint after CI `49484607580` (historical)
 
 - User decisions (2026-12-15): the course follows the English-only app;
   the database default vocabulary is translated now; the interface guard
@@ -40,11 +51,25 @@
 - Pending commits from the previous session: `77afc95927` (panels 22–25),
   `f967e6eb1f` (lint into part 15) and `96479d7f5d` (batches 26–31). The
   decision fixes and batch 32–37 edits are the current working tree.
-- Next: inspect batch 37, fix only real regressions, rerun affected files,
-  run scoped lint plus the isolated 8 GB typecheck, commit/push, then run
-  the 15-part CI. W3-02 remains unaccepted until `verify` is green.
+- Pushed `89f7d80588` (plus the three earlier local commits). CI
+  `49509404181` and image run `49509404133` started at 09:36Z and every job
+  failed in 2–3 seconds with **zero steps**:
+  "The job was not started because recent account payments have failed or
+  your spending limit needs to be increased." This is GitHub billing, not a
+  product signal. The same annotation previously hit only `invariants`.
+  The owner must fix **Billing & plans** before any `verify` result exists.
+- Local `pnpm lint` over the whole tree includes the git-ignored
+  `test-results/` helpers and therefore reports their CJS errors; the CI
+  checkout has no such directory. The meaningful local command is
+  `pnpm exec eslint . --ignore-pattern test-results/`: exit 0, zero errors,
+  1,051 warnings on the final tree. The isolated 8 GB `pnpm typecheck`
+  passed.
+- Superseded by the final local verification section above: focused DB
+  checks, scoped ESLint, guard lints, 8 GB typecheck and the webpack
+  production build completed; local closeout is recorded with the GitHub
+  billing gap explicit. W3-03 may start after merge.
 
-## Test reconciliation checkpoint (in progress)
+## Earlier reconciliation checkpoint (historical)
 
 - The first 12-shard product run (`49484607580`) completed all product
   collections: 36,434 passed, 191 failed in 95 files. Part 2 exceeded

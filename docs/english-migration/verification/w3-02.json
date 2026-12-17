@@ -1,6 +1,6 @@
 {
   "ticket": "W3-02",
-  "status": "moves-complete-final-verification-in-progress",
+  "status": "moves-complete-locally-verified-ci-billing-blocked",
   "baseCommit": "cb207580735c481bc522f29a549f524424799e65",
   "branch": "en/W3-02-paths",
   "mapMoves": 7183,
@@ -1364,5 +1364,23 @@
     "ciProductResult": "All 12 product shards finished, with 36434 tests passed, 191 failed across 95 files, one expected failure and one skip. Part 2 took 13 minutes and failed the 12-minute budget; verify remains red",
     "ciProductEvidence": "Retained per-shard summaries and GitHub logs under linux-twelve-shards-*"
   },
-  "readiness": "All 51 move chunks complete. W3-02 acceptance is pending full product and image verification; W3-03 and release validation have not started."
+  "reconciliationCloseout": {
+    "commit": "1d654e66f275b9deb1bc73eb9d40ec98c604ac7b",
+    "movesCommit": "89f7d805881916f8950d3bb9e9f55efd9bc61007",
+    "scope": "Test/fixture reconciliation after the ordered moves: English-only course contract, English LGPD snapshots and Art. 15(3) assertions, translated default pipeline vocabulary in migration 9080 and the baseline appendix, glossary-aligned interface guard, LGPD PDF helper trailing-slash portability, and reading production files once in the generated-column invariant scan. No timeout increased and no error assertion removed",
+    "decisions": "User chose: course follows the English-only app (the es output directory still separates captures; Spanish demo excerpts stay); the database default vocabulary is translated now with no UPDATE; the interface guard follows the glossary (pipeline allowed, kanban forbidden)",
+    "focused": "Split unit batches and isolated reruns cover the CI failure ledger. Isolated reruns pass archived-pipeline-board-in-read 5/5, layout-app-suspension-before-of-onboarding 3/3 and the other 14 isolated files; text-outside-of-translation-in-sequences passes 5/5; LGPD fixture consumers pass (lgpd-text-continues-the-country 18/18, lgpd-titular-copies 23/23). release-arrives-in-lp.test.ts failed 5/6 locally on its Windows/bash execFileSync step and is outside the CI failure ledger",
+    "remainingUntouched": "0 of the 94 files in the 12-shard CI failure list; all 95 ci-failed-files.txt entries touched. 94 of 95 ledger files have a fresh local passing run on the final tree",
+    "courseLanguageException": "Latest unpatched Windows run of course/language.test.ts passes 4/6; it fails only on catalog-path resolution via new URL(import.meta.url).pathname. A temporary local-only fileURLToPath edit verified the English-only assertions 6/6 and was reverted (not committed)",
+    "localFullUnitNote": "The full local unit run (local-full-unit-89f7d805-v2.json) recorded 40331 tests / 40084 passed / 229 failed across 57 files before the focused reconciliation reruns. Remaining STILL-BAD files are 17 tracked files: course/language.test.ts (Windows path only) and 16 files outside the CI ledger with inherited Windows/bash/symlink/tooling or cold-import timeout failures",
+    "localDb": "Final focused batch (local-db-focused-89f7d805.json): 7 files / 94 tests, 93 passed / 1 failed; the failure was a 20-second execFile child cold-start timeout in catalog-operations-persistida-real.test.ts, which passed 19/19 isolated (local-db-catalog-isolated.json). The earlier 79-file batch (local-db-remaining-89f7d805.json) was 548 tests / 547 passed / 1 failed; its failure in columns-generated-not-are-writes.test.ts was fixed by reading production files into a map once and passed 4/4 in the final focused batch, alongside onboarding-board.test.ts 8/8. The full 670-file DB matrix was not rerun locally",
+    "localShell": "Scripts 1-2 pass; scripts 3-4 fail only on Windows permission-mode (600) assertions, with script 4 also recording a runner timeout; script 5 rerun has 338 passing checks and 2 failures, both Windows chmod (600/644). Parallel scripts 6-64 ran 59 files: 48 pass / 11 fail; all 11 are environment-only because the identical shell/kit tree passed Linux CI 49358773529 at ancestor 3128ad3975 and git diff 3128ad3975..HEAD over tests/shell, scripts, hostgator-setup-kit and compose files is empty",
+    "localLint": "pnpm exec eslint . --ignore-pattern test-results/: exit 0, 0 errors, 1051 warnings across 8813 files. Raw pnpm lint also scans the git-ignored test-results CJS helpers, which do not exist in a CI checkout",
+    "localGuardLints": "pnpm lint:channels exit 0 (37 known-debt files, none new); pnpm lint:role-rank exit 0",
+    "localTypecheck": "PASS: NODE_OPTIONS=--max-old-space-size=8192 pnpm typecheck exit 0",
+    "localBuild": "Standard Turbopack pnpm build exits 1 because the worktree node_modules is an external junction (Could not find the Next.js package); fallback production build pnpm exec next build --webpack exits 0 with retained log and exit JSON",
+    "ci": "CI 49484607580 on 6507570bbf is the last complete Linux baseline: PG15/PG17 invariants and shell/structural jobs passed; image run 49484607599 passed amd64/arm64; all 12 product shards finished 36434 passed / 191 failed in 95 files, one expected failure and one skip; verify was red only because shard 2 took 13 minutes against the 12-minute budget. Runs 49509404181 and 49509404133 on 89f7d80588 failed in 2-3 seconds with zero steps due GitHub billing/spending limit. No remote verify evidence exists for 89f7d80588 or 1d654e66f2",
+    "acceptance": "Local closeout accepted on measured evidence with the GitHub Actions billing gap explicit; merge into feat/english-code proceeds on this record. This is not a claim of green remote CI; rerun verify when billing is restored"
+  },
+  "readiness": "All 51 move chunks complete; local verification and closeout recorded at 1d654e66f2 with explicit GitHub Actions billing gap (no remote verify for that commit). W3-02 proceeds to merge into feat/english-code on the local record; W3-03 and release validation have not started."
 }

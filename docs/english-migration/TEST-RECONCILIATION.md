@@ -445,3 +445,67 @@ same byte on Linux and a valid mixed separator for Node's `fs.readFile`
 on Windows. `reconcile-unit-39` then found one assertion still expecting
 the Portuguese Art. 15(3) sentence and email line; it now asserts the
 English renderer text, and `reconcile-unit-40` passed both files.
+
+## Final local verification (2026-12-17)
+
+Commit `1d654e66f2` closes the reconciliation test changes on top of
+`89f7d80588`. The tree was verified locally while GitHub Actions is
+blocked by the account billing/spending limit; no claim is made that a
+remote `verify` run exists for either commit.
+
+- **Unit reconciliation ledger.** `status-summary.cjs` over every retained
+  Vitest JSON: 94 of 95 files in `ci-failed-files.txt` have a fresh local
+  passing run on the final tree. The sole exception is
+  `course/language.test.ts`: the latest unpatched Windows run passes 4/6
+  and fails only on catalog-path resolution through
+  `new URL(import.meta.url).pathname`. A temporary local-only
+  `fileURLToPath` edit verified the English-only assertions 6/6 and was
+  reverted (not committed). All 94 files in the 12-shard product failure
+  list are covered and none remains untouched.
+- **Focused reruns.** Isolated reruns of the cold-import timeout files
+  passed (`archived-pipeline-board-in-read` 5/5,
+  `layout-app-suspension-before-of-onboarding` 3/3, plus the other 14
+  isolated files; `release-arrives-in-lp.test.ts` failed 5/6 locally on a
+  Windows/bash `execFileSync` step and is outside the CI failure ledger).
+  The latest batches pass the vocabulary guard, calendar reactivity,
+  channel-query, click-history, demo follow-ups, draft/obsolete and
+  calendar-name files. The full local unit run from 2026-12-15 (40,331
+  tests / 229 failed in 57 files) predates these reruns; remaining local
+  failures are inherited Windows path/shell/tooling and cold-import
+  timeouts, not CI-failed files.
+- **Database invariants.** Final focused batch:
+  `local-db-focused-89f7d805.json` = 7 files / 94 tests, 93 passed. Its
+  sole failure was a 20-second `execFile` child cold-start timeout in
+  `catalog-operations-persistida-real.test.ts`; the isolated rerun passed
+  19/19. The earlier 79-file batch
+  (`local-db-remaining-89f7d805.json`) was 547/548; its one failure was
+  `columns-generated-not-are-writes.test.ts`, fixed by reading production
+  files into a map once, and that file passed 4/4 in the final focused
+  batch alongside `onboarding-board.test.ts` 8/8. No timeout was raised
+  and the full 670-file matrix was not rerun locally.
+- **Shell/kit.** Scripts 1–2 pass. Scripts 3–4 fail only on Windows
+  permission-mode (`600`) assertions (script 4 runner entry also recorded
+  a timeout). Script 5's rerun recorded 338 passing checks and 2 failures,
+  both Windows chmod modes (`600`/`644`). Parallel scripts 6–64: 48 pass /
+  11 fail; all 11 are environment-only because the same shell/kit tree
+  passed Linux CI `49358773529` at ancestor `3128ad3975` and
+  `git diff 3128ad3975..HEAD` over `tests/shell`, `scripts`,
+  `hostgator-setup-kit` and the compose files is empty.
+- **Static gates.** `pnpm exec eslint . --ignore-pattern test-results/`
+  exit 0 (0 errors, 1,051 warnings across 8,813 files);
+  `pnpm lint:channels` exit 0; `pnpm lint:role-rank` exit 0;
+  `NODE_OPTIONS=--max-old-space-size=8192 pnpm typecheck` exit 0.
+  Standard Turbopack `pnpm build` exits 1 because this worktree's
+  `node_modules` is an external junction (`Could not find the Next.js
+  package`); `pnpm exec next build --webpack` completed the production
+  build with exit 0 and its log/exit JSON are retained under
+  `test-results/english-migration/w3-02/`.
+- **CI status.** Run `49484607580` (commit `6507570bbf`, before
+  `89f7d80588`) remains the last complete Linux baseline: PG15/PG17
+  invariants and shell/structural jobs passed, image run `49484607599`
+  passed on amd64/arm64, and all 12 product shards completed with 36,434
+  passed / 191 failed in 95 files, one expected failure and one skip;
+  `verify` was red only because shard 2 took 13 minutes against the
+  12-minute budget. Runs `49509404181` and `49509404133` on `89f7d80588`
+  failed in 2–3 seconds with zero steps due to GitHub billing. Remote CI
+  must be rerun for `1d654e66f2` when billing is restored.
