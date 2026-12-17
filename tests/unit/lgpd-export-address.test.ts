@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { createRequire } from "node:module";
-import { dirname, join, sep } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 
@@ -68,7 +68,8 @@ import { renderLgpdPdf } from "@/lib/lgpd/pdf-renderer";
 
 async function textDoPdf(bytes: Uint8Array | Buffer): Promise<string> {
   const fonts =
-    join(dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json")), "standard_fonts") + sep;
+    join(dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json")), "standard_fonts")
+      .replaceAll("\\", "/") + "/";
   const task = getDocument({ data: new Uint8Array(bytes), standardFontDataUrl: fonts });
   const document = await task.promise;
   try {

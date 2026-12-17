@@ -108,11 +108,12 @@ describe("generated columns", () => {
   it("no production path writes to a generated column", async () => {
     const cols = await columnsGenerated();
     const files = filesOfProduction();
+    const contents = new Map(files.map((file) => [file, fs.readFileSync(path.join(process.cwd(), file), "utf8")]));
     const violations: string[] = [];
 
     for (const c of cols) {
       for (const file of files) {
-        const content = fs.readFileSync(path.join(process.cwd(), file), "utf8");
+        const content = contents.get(file)!;
         for (const row of writesInFile(content, c.coluna)) {
           const accept = DEBT_ACCEPT.some((d) => d.arquivo === file && d.coluna === c.coluna);
           if (!accept) {

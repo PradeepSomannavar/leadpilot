@@ -352,7 +352,7 @@ describe("CERCA — whoever writes a bond, role or state of organization invalid
         if (!/\.tsx?$/.test(entry) || entry.includes(".test.")) continue;
         const source = readFileSync(pathLocal, "utf8");
         if (!WRITES_METADATA.test(source)) continue;
-        const relativo = path.relative(ROOT, pathLocal);
+        const relativo = path.relative(ROOT, pathLocal).replaceAll("\\", "/");
         seen.push(relativo);
         if (OUT.has(relativo)) continue;
         if (!source.includes("@/lib/auth/short-lived-cache") || !/invalidateUser\(/.test(source)) {
@@ -383,9 +383,9 @@ describe("CERCA — whoever writes a bond, role or state of organization invalid
         if (!entry.endsWith(".ts") || entry.includes(".test.")) continue;
         const source = readFileSync(pathLocal, "utf8");
         if (!CHANGES_STATE_OF_ORG.test(source)) continue;
-        seen.push(path.relative(ROOT, pathLocal));
+        seen.push(path.relative(ROOT, pathLocal).replaceAll("\\", "/"));
         if (!source.includes("@/lib/auth/short-lived-cache") || !/invalidateOrganization\(/.test(source)) {
-          problematicos.push(path.relative(ROOT, pathLocal));
+          problematicos.push(path.relative(ROOT, pathLocal).replaceAll("\\", "/"));
         }
       }
     };

@@ -64,6 +64,15 @@ describe("create flow", () => {
 });
 
 describe("delete stream", () => {
+  it("in English: the title with the name and the button", async () => {
+    render(
+      inIdioma("en", <DeleteFollowupFlowButton flowId={FLOW.id} flowName={FLOW.name} />),
+    );
+    await userEvent.setup({ delay: null }).click(screen.getByRole("button", { name: "Delete" }));
+    const dialogo = screen.getByRole("alertdialog");
+    expect(dialogo.textContent).toContain("Delete “Recuperar carrito”?");
+    expect(within(dialogo).getByRole("button", { name: "Delete" })).toBeTruthy();
+  });
 });
 
 describe("the list card", () => {
@@ -88,7 +97,9 @@ describe("ready-made models", () => {
 });
 
 describe("the « Queue » tab on the page", () => {
-
-
-
+  it("goes through t(), and in English stays « Queue »", () => {
+    const src = readFileSync("app/app/ai/followups/page.tsx", "utf8");
+    expect(src).toMatch(/<TabsTrigger value="fila">\{t\("Queue"\)\}<\/TabsTrigger>/);
+    expect(translate("Queue", "en")).toBe("Queue");
+  });
 });

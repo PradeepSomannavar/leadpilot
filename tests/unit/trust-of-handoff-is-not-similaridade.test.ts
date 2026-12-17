@@ -81,7 +81,7 @@ describe("the entire class: lack of measurement does not become zero in AI paths
 
     expect(files.length, "a varredura não encontrou arquivo nenhum — sonda morta").toBeGreaterThan(50);
     expect(
-      files.some((f) => f.endsWith("workers/ai-response-worker.ts")),
+      files.some((f) => f.replaceAll("\\", "/").endsWith("workers/ai-response-worker.ts")),
       "o arquivo que originou esta cerca precisa estar no conjunto varrido",
     ).toBe(true);
   });

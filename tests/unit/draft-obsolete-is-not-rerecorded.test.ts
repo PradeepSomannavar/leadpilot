@@ -332,7 +332,7 @@ describe("no production caller decides the published by guess", () => {
         p !== "lib/ai/agents/screen-versions.ts" &&
         readFileSync(join(root, p), "utf8").includes("chooseDisplayVersions("),
     )
-    .map((p) => relative(".", p));
+    .map((p) => relative(".", p).replaceAll("\\", "/"));
 
   it("the probe sees something (positive control)", () => {
     expect(files.length, "a varredura não achou chamador nenhum: sonda cega").toBeGreaterThan(0);

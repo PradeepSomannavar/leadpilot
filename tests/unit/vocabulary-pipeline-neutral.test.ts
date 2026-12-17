@@ -56,7 +56,7 @@ describe("funnel's default vocabulary is neutral (9080)", () => {
 
   it("migration 9080 writes the same default, describes itself and does not rewrite any line", () => {
     const name = readdirSync(join(ROOT, "supabase/migrations")).find((f) => /^\d{14}_9080_/.test(f));
-    expect(name, "migration 9080 ausente").toBeTruthy();
+    expect(name, "migration 9080 missing").toBeTruthy();
     const migration = read(`supabase/migrations/${name}`);
     expect(migration).toMatch(/^-- manifest:\s*\S/m);
     expect(definitions(migration).map((d) => d.valor)).toEqual([NEUTRAL]);

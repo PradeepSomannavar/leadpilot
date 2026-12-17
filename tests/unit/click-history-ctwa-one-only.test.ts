@@ -103,7 +103,7 @@ describe("CTWA click history is one, read after disclosure (#4618)", () => {
     const withTestid = files(ROOT_APP, ".tsx").filter((file) =>
       readFileSync(file, "utf8").includes(`data-testid="${TESTID}"`),
     );
-    expect(withTestid.map((file) => file.slice(ROOT.length + 1))).toEqual([
+    expect(withTestid.map((file) => file.slice(ROOT.length + 1).replaceAll("\\", "/"))).toEqual([
       COMPONENT_PANEL,
     ]);
 

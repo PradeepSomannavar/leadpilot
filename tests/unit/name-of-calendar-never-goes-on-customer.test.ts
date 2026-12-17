@@ -117,6 +117,7 @@ describe("who reads the column", () => {
     const citam = ["app", "lib", "components", "hooks", "workers"]
       .flatMap((d) => files(d))
       .filter((f) => readFileSync(f, "utf8").includes("address_book_name"))
+      .map((f) => f.replaceAll("\\", "/"))
       .sort();
     expect(citam).toEqual(Object.keys(WHO_READS_CALENDAR).sort());
   });

@@ -267,8 +267,8 @@ describe("crossing screen → route: the screen does not send a field that the r
   const route = ast(ROUTE_TYPES);
   const screen = ast(SCREEN);
   const fieldsOfType = keysOfConstante(route, "camposDoTipo");
-  const onlyInPatch = keysOfExtend(route, "alterarSchema");
-  const onlyInCreation = keysOfExtend(route, "criarComRascunhoSchema");
+  const onlyInPatch = keysOfExtend(route, "updateSchema");
+  const onlyInCreation = keysOfExtend(route, "createDraftSchema");
 
   it("CONTROL: both ends were actually read", () => {
     expect(fieldsOfType.length, "camposDoTipo veio vazio — o leitor de AST cegou").toBeGreaterThan(5);
@@ -280,12 +280,12 @@ describe("crossing screen → route: the screen does not send a field that the r
     ).not.toContain("is_active");
   });
 
-  it("CONTROL: alterSchema's `.extend` was read, and did not bring `is_active`", () => {
-    expect(onlyInPatch, "`.extend` do alterarSchema veio vazio — o leitor de AST cegou").toContain("id");
+  it("CONTROL: updateSchema's `.extend` was read, and did not bring `is_active`", () => {
+    expect(onlyInPatch, "`.extend` do updateSchema veio vazio — o leitor de AST cegou").toContain("id");
     expect(onlyInPatch).not.toContain("is_active");
   });
 
-  it("PATCH: every key sent is accepted by `alterarSchema`", () => {
+  it("PATCH: every key sent is accepted by `updateSchema`", () => {
 
 
     const accepted = new Set([...fieldsOfType, ...onlyInPatch]);
@@ -299,7 +299,7 @@ describe("crossing screen → route: the screen does not send a field that the r
     ).toEqual([]);
   });
 
-  it("POST: every key sent upon creation is accepted by `criarSchema`", () => {
+  it("POST: every key sent upon creation is accepted by `createSchema`", () => {
     const accepted = new Set([...fieldsOfType, ...onlyInCreation]);
     const sent = keysSent(screen, "post", "/api/v1/agenda/tipos");
     expect(sent.length).toBeGreaterThan(1);
@@ -310,7 +310,7 @@ describe("crossing screen → route: the screen does not send a field that the r
     expect(onlyInCreation).toContain("service_draft");
     expect(onlyInCreation).not.toContain("is_active");
     expect([...fieldsOfType, ...onlyInPatch]).not.toContain("service_draft");
-    expect(readFileSync(ROUTE_TYPES, "utf8")).toContain("criarComRascunhoSchema.safeParse");
+    expect(readFileSync(ROUTE_TYPES, "utf8")).toContain("createDraftSchema.safeParse");
   });
 
   it("the Reactivate button points to a route that EXISTS", () => {

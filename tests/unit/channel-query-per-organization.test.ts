@@ -51,7 +51,7 @@ function queries(source: string, file: string): Query[] {
     const withTerminal = source.slice(i, end2 === -1 ? source.length : end2);
 
     out.push({
-      arquivo: path.relative(ROOT, file),
+      arquivo: path.relative(ROOT, file).replaceAll("\\", "/"),
       funcao: functionThatContem(source, i),
       linha: source.slice(0, i).split("\n").length,
       filtros: columnsFiltradas(chain),

@@ -57,7 +57,7 @@ const ESCRITORES = ["lib", "app"]
 
 describe("demo track vocabulary", () => {
   it("the instrument finds the motor writers (control)", () => {
-    const relativos = ESCRITORES.map((a) => path.relative(ROOT, a));
+    const relativos = ESCRITORES.map((a) => path.relative(ROOT, a).replaceAll("\\", "/"));
     expect(relativos).toEqual(
       expect.arrayContaining(["lib/followup/engine.ts", "lib/followup/turn-bridge.ts", "lib/followup/reactivity.ts"]),
     );

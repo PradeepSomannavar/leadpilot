@@ -17,10 +17,10 @@ describe("language of real photographs", () => {
     vi.stubEnv("CURSO_IDIOMA", "pt-BR");
     vi.stubEnv("CURSO_SAIDA", "");
     expect(captureLanguage()).toBe("pt-BR");
-    expect(outputDirectory()).toMatch(/course\/saida$/);
+    expect(outputDirectory()).toMatch(/course[\\/]saida$/);
     expect(interfaceText("Take over")).toBe("Take over");
     vi.stubEnv("CURSO_IDIOMA", "es");
-    expect(outputDirectory()).toMatch(/course\/saida\/es$/);
+    expect(outputDirectory()).toMatch(/course[\\/]saida[\\/]es$/);
     // English-only app: the `es` directory only separates captures; labels stay English.
     expect(interfaceText("Take over")).toBe("Take over");
   });
@@ -49,17 +49,17 @@ describe("language of real photographs", () => {
     expect(targetText("Helena Prado")).toBe("Helena Prado");
     expect(targetText("^Fila", true)).toBe("^Cola");
     expect(localizedSelector('button[aria-label="Assumir"]:has-text("Fechar")')).toBe(
-      'button[aria-label="Asumir"]:has-text("Cerrar")',
+      'button[aria-label="Take over"]:has-text("Close")',
     );
     expect(localizedSelector('[aria-label^="Responsável:"]')).toBe('[aria-label^="Responsable:"]');
     expect(localizedSelector('[aria-label="Posição 1 na fila"]')).toBe(
       '[aria-label="Posición 1 en la cola"]',
     );
     expect(localizedSelector('div:text-matches("^Meta do mês", "i")')).toBe(
-      'div:text-matches("^Meta del mes", "i")',
+      'div:text-matches("^Monthly goal", "i")',
     );
     expect(localizedSelector("div:text-matches('^Trilha de auditoria')")).toBe(
-      "div:text-matches('^Pista de auditoría')",
+      "div:text-matches('^Audit trail')",
     );
     expect(localizedSelector('[data-testid="assumir-conversa"]')).toBe(
       '[data-testid="assumir-conversa"]',

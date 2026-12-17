@@ -48,9 +48,9 @@ describe("0156 · the board mounted on onboarding", () => {
                from public.crm_pipelines where id = '${pipeline}'::uuid;`),
       );
     const { org, pipeline } = createTenant("inv-9080-vocab");
-    expect(vocab(pipeline)).toBe("Contato|Negócio|Ganho|Perdido");
+    expect(vocab(pipeline)).toBe("Contact|Deal|Won|Lost");
     expect(apply(org, pipeline)).toContain('"ok": true');
-    expect(vocab(pipeline)).toBe("Contato|Negócio|Ganho|Perdido");
+    expect(vocab(pipeline)).toBe("Contact|Deal|Won|Lost");
   });
 
   it("changes the entire board and teaches the destination of each column", () => {
