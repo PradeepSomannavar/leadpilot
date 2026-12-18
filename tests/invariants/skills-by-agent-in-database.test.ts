@@ -33,7 +33,7 @@ it("existing version is born with skill_names NULL and the engine loader reads i
 it("PUBLISHED version refuses to change the list of skills, and the value remains the same", async () => {
   const f = await replyFixture(pool);
   await expect(
-    pool.query("update ai_agent_versions set skill_names = '{agendamento}' where id = $1", [f.version]),
+    pool.query("update ai_agent_versions set skill_names = '{scheduling}' where id = $1", [f.version]),
   ).rejects.toThrow(/imutável/);
   expect(await skillsOfVersion(f.version)).toEqual({ status: "published", skill_names: null });
 });
@@ -61,10 +61,10 @@ it("draft with its own public list, and the loader returns the list", async () =
   );
 
   await pool.query("update ai_agent_versions set skill_names = '{}' where id = $1", [draft]);
-  await pool.query("update ai_agent_versions set skill_names = '{agendamento}' where id = $1", [draft]);
+  await pool.query("update ai_agent_versions set skill_names = '{scheduling}' where id = $1", [draft]);
   await pool.query("select * from fn_publish_ai_agent_version($1,$2,$3,false)", [f.org, f.agent, draft]);
 
-  expect(await skillsOfVersion(draft)).toEqual({ status: "published", skill_names: ["agendamento"] });
+  expect(await skillsOfVersion(draft)).toEqual({ status: "published", skill_names: ["scheduling"] });
   const config = await loadAgentVersionConfig(pool, f.org, f.agent, draft);
-  expect(config?.skillNames).toEqual(["agendamento"]);
+  expect(config?.skillNames).toEqual(["scheduling"]);
 });

@@ -9,9 +9,9 @@ import {
 } from "@/lib/navigation/interface";
 import { sidebarGroups, searchable, hubSections } from "@/lib/navigation/registry";
 import { signInviteToken, verifyInviteToken } from "@/lib/auth/invite-token";
-const complete = { preset: "completa" } as const;
-const simplified = { preset: "simplificada" } as const;
-const granular = { preset: "completa", destinos: ["/app/products"] } as const;
+const complete = { preset: "full" } as const;
+const simplified = { preset: "simplified" } as const;
+const granular = { preset: "full", destinations: ["/app/products"] } as const;
 const hrefs = (settings: unknown, role: "agent" | "admin" = "admin", platform = false) =>
   interfaceDestinations(settings, platform, role).map((d) => d.href);
 describe("interface por vínculo é apresentação", () => {
@@ -61,21 +61,21 @@ describe("interface por vínculo é apresentação", () => {
   });
   it("escrita recusa arbitrário/vazio; leitura remove obsoleto e degrada sem lançar", () => {
     expect(
-      interfaceSettingsSchema.safeParse({ preset: "completa", destinos: ["https://evil.test"] })
+      interfaceSettingsSchema.safeParse({ preset: "full", destinations: ["https://evil.test"] })
         .success,
     ).toBe(false);
-    expect(interfaceSettingsSchema.safeParse({ preset: "completa", destinos: [] }).success).toBe(
+    expect(interfaceSettingsSchema.safeParse({ preset: "full", destinations: [] }).success).toBe(
       false,
     );
-    expect(readInterface({ preset: "simplificada", destinos: ["/removed", "/app/tasks"] })).toEqual({
-      settings: { preset: "simplificada", destinos: ["/app/tasks"] },
+    expect(readInterface({ preset: "simplified", destinations: ["/removed", "/app/tasks"] })).toEqual({
+      settings: { preset: "simplified", destinations: ["/app/tasks"] },
       needsAdjustment: true,
     });
-    expect(readInterface({ preset: "simplificada", destinos: ["/removed"] }).settings).toEqual(
+    expect(readInterface({ preset: "simplified", destinations: ["/removed"] }).settings).toEqual(
       complete,
     );
     expect(
-      interfaceHasDestination({ preset: "completa", destinos: ["/app/ai/credentials"] }, "agent"),
+      interfaceHasDestination({ preset: "full", destinations: ["/app/ai/credentials"] }, "agent"),
     ).toBe(false);
   });
   it("token novo preserva escolha, token antigo omite e usa default na leitura", () => {

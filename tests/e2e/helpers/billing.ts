@@ -10,7 +10,7 @@ export const db = createClient(credentials.url, credentials.serviceRole, { auth:
 export const password = `Local-${randomUUID()}!`;
 
 export const BILLING_KEYS = [
-  "MODULO_COBRANCA", "COBRANCA_PROVEDOR", "COBRANCA_TOLERANCIA_DIAS",
+  "MODULE_BILLING", "BILLING_PROVIDER", "BILLING_GRACE_PERIOD_DAYS",
   "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "ASAAS_API_KEY", "ASAAS_WEBHOOK_TOKEN",
 ] as const;
 
@@ -98,12 +98,12 @@ export async function countAuditEntries(action: string, org: string): Promise<nu
 
 export type KeySnapshot = Array<Record<string, unknown>>;
 export async function snapshotKeys(): Promise<KeySnapshot> {
-  const r = await db.from("platform_config").select("*").in("chave", [...BILLING_KEYS]);
+  const r = await db.from("platform_config").select("*").in("key", [...BILLING_KEYS]);
   if (r.error) throw r.error;
   return r.data as KeySnapshot;
 }
 export async function restoreKeys(photo: KeySnapshot): Promise<void> {
-  const clears = await db.from("platform_config").delete().in("chave", [...BILLING_KEYS]);
+  const clears = await db.from("platform_config").delete().in("key", [...BILLING_KEYS]);
   if (clears.error) throw clears.error;
   if (photo.length > 0) {
     const returns = await db.from("platform_config").insert(photo);

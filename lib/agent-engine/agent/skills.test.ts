@@ -196,22 +196,22 @@ describe('skills without matcher — explicit use only, never automatic routing 
 
 describe('skillsDoAgente (per-agent skills, 9107)', () => {
   const all = [
-    skill('agendamento', { any_keywords: ['horário'] }),
-    skill('objecao-preco', { any_keywords: ['caro'] }),
+    skill('scheduling', { any_keywords: ['horário'] }),
+    skill('price_objection', { any_keywords: ['caro'] }),
     skill('visita', { any_keywords: ['visita'] }),
   ];
 
   it('null means all in the same order, matching previous behavior', () => {
     expect(agentSkills(all, null).map((s) => s.name)).toEqual([
-      'agendamento',
-      'objecao-preco',
+      'scheduling',
+      'price_objection',
       'visita',
     ]);
   });
 
   it('a list means selected skills only, without reordering', () => {
-    expect(agentSkills(all, ['visita', 'agendamento']).map((s) => s.name)).toEqual([
-      'agendamento',
+    expect(agentSkills(all, ['visita', 'scheduling']).map((s) => s.name)).toEqual([
+      'scheduling',
       'visita',
     ]);
   });
@@ -234,13 +234,13 @@ describe('skillsDoAgente (per-agent skills, 9107)', () => {
   it('script pulls a skill OUTSIDE the agent list', () => {
     const ofAgentLocal = agentSkills(all, ['visita']);
     const matchedLocal = matchSkills(ofAgentLocal, 'quero uma visita').matched;
-    expect(skillsLoadedByScript(all, ['objecao-preco'], matchedLocal).map((s) => s.name)).toEqual([
-      'objecao-preco',
+    expect(skillsLoadedByScript(all, ['price_objection'], matchedLocal).map((s) => s.name)).toEqual([
+      'price_objection',
     ]);
   });
 
   it('script with an empty agent list still pulls its named skill', () => {
-    expect(skillsLoadedByScript(all, ['agendamento'], []).map((s) => s.name)).toEqual(['agendamento']);
+    expect(skillsLoadedByScript(all, ['scheduling'], []).map((s) => s.name)).toEqual(['scheduling']);
   });
 
   it('script: nonexistent names disappear and already-matched skills do not repeat', () => {

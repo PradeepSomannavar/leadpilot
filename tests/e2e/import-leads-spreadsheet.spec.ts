@@ -102,10 +102,10 @@ test("import a spreadsheet without choosing a stage (there is no such selector) 
 
 test("Invalid CNPJ entered fails via API before creating company, person or contact", async ({ page }) => {
   await login(page, creds.users.manager!.email);
-  const flag = "MODULO_CRM_B2B";
-  const previous = await admin.from("platform_config").select("valor").eq("chave", flag).maybeSingle();
+  const flag = "MODULE_CRM_B2B";
+  const previous = await admin.from("platform_config").select("value").eq("key", flag).maybeSingle();
   expect(previous.error).toBeNull();
-  expect((await admin.from("platform_config").upsert({ chave: flag, valor: "ligado" }, { onConflict: "chave" })).error).toBeNull();
+  expect((await admin.from("platform_config").upsert({ key: flag, value: "enabled" }, { onConflict: "key" })).error).toBeNull();
   const name = `CNPJ inválido lote ${SUFFIX}`;
   const person = `Pessoa recusada ${SUFFIX}`;
   let batchId: string | undefined;
@@ -135,8 +135,8 @@ test("Invalid CNPJ entered fails via API before creating company, person or cont
   } finally {
     if (batchId) expect((await admin.from("import_batches").delete().eq("id", batchId).eq("organization_id", creds.org_id)).error).toBeNull();
     const restaurado = previous.data
-      ? await admin.from("platform_config").update({ valor: previous.data.valor }).eq("chave", flag)
-      : await admin.from("platform_config").delete().eq("chave", flag);
+      ? await admin.from("platform_config").update({ value: previous.data.value }).eq("key", flag)
+      : await admin.from("platform_config").delete().eq("key", flag);
     expect(restaurado.error).toBeNull();
   }
 });

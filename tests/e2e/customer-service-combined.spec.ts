@@ -91,7 +91,7 @@ test("invitation arrives in Minhas, allows response and revocation removes acces
   }
 
   try {
-    const org = await insert("organizations", { slug: `conjunto-${prefix}`, display_name: `Conjunto ${prefix}`, legal_name: "Organização sintética", onboarded_at: new Date().toISOString(), settings: { visibility_mode: "own" }, interface_settings: { preset: "completa", bloquearAteAssumir: true } });
+    const org = await insert("organizations", { slug: `conjunto-${prefix}`, display_name: `Conjunto ${prefix}`, legal_name: "Organização sintética", onboarded_at: new Date().toISOString(), settings: { visibility_mode: "own" }, interface_settings: { preset: "full", lockUntilTakeover: true } });
     organizations.push(org);
     const neighbor = await insert("organizations", { slug: `conjunto-vizinha-${prefix}`, display_name: "Vizinha sintética", legal_name: "Vizinha sintética", onboarded_at: new Date().toISOString(), settings: { visibility_mode: "own" } });
     organizations.push(neighbor);

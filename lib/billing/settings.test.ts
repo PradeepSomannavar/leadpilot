@@ -25,21 +25,21 @@ describe("Dunning tolerance (D-5: default 7, range 5 to 30)", () => {
     [ofDatabase("sete"), 7],
     [ofEnv("12"), 7],
   ] as const)("%j → %i days", async (row, days) => {
-    if (row) values.set("COBRANCA_TOLERANCIA_DIAS", row);
+    if (row) values.set("BILLING_GRACE_PERIOD_DAYS", row);
     expect(await gracePeriodDays()).toBe(days);
   });
 });
 
 describe("Provider and credentials are valid only from screen configuration in the database, never .env", () => {
   it("Provider saved through Connections", async () => {
-    values.set("COBRANCA_PROVEDOR", ofDatabase("stripe"));
+    values.set("BILLING_PROVIDER", ofDatabase("stripe"));
     expect(await installationProvider()).toBe("stripe");
   });
 
   it("An unknown provider or one from .env is invalid", async () => {
-    values.set("COBRANCA_PROVEDOR", ofDatabase("mercadopago"));
+    values.set("BILLING_PROVIDER", ofDatabase("mercadopago"));
     expect(await installationProvider()).toBeNull();
-    values.set("COBRANCA_PROVEDOR", ofEnv("stripe"));
+    values.set("BILLING_PROVIDER", ofEnv("stripe"));
     expect(await installationProvider()).toBeNull();
   });
 

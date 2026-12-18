@@ -14,7 +14,7 @@ import { PATCH } from "./route";
 const user = "f2210000-0000-4000-8000-000000000001";
 const org = "f2210000-0000-4000-8000-000000000002";
 const ctx = { params: Promise.resolve({ user_id: user }) };
-const request = (settings: unknown = { preset: "simplificada" }) =>
+const request = (settings: unknown = { preset: "simplified" }) =>
   new NextRequest("http://local/api/v1/team/member/interface", {
     method: "PATCH",
     body: JSON.stringify({ interface_settings: settings }),
@@ -37,8 +37,8 @@ it("gate admin nega ao atendente", async () => {
   expect(mocks.from).not.toHaveBeenCalled();
 });
 it("destino arbitrário ou vazio não chega ao banco", async () => {
-  for (const destinos of [[], ["/arbitrary"]])
-    expect((await PATCH(request({ preset: "completa", destinos }), ctx)).status).toBe(400);
+  for (const destinations of [[], ["/arbitrary"]])
+    expect((await PATCH(request({ preset: "full", destinations }), ctx)).status).toBe(400);
   expect(mocks.from).not.toHaveBeenCalled();
 });
 it("membro fora da org não é encontrado nem auditado", async () => {
@@ -65,7 +65,7 @@ it("escrita filtra org, membro ativo e papel vigente; emite auditoria", async ()
       .fn()
       .mockResolvedValueOnce({ data: { role: "agent" }, error: null })
       .mockResolvedValueOnce({
-        data: { id: user, user_id: user, interface_settings: { preset: "simplificada" } },
+        data: { id: user, user_id: user, interface_settings: { preset: "simplified" } },
         error: null,
       }),
   };

@@ -40,8 +40,8 @@ test("[P0] Asaas: connect, sign with CPF/CNPJ, pay with Pix and cancel while mai
     expect(billingDoublePort(), "o servidor sob teste não nasceu apontado para o dublê").toBe(3995);
     double = await startBillingProvider({ porta: billingDoublePort() });
     const call = await db.from("platform_config").upsert(
-      { chave: "MODULO_COBRANCA", valor: "ligado", eh_segredo: false, semeado_do_env: false },
-      { onConflict: "chave" },
+      { key: "MODULE_BILLING", value: "enabled", is_secret: false, seeded_from_env: false },
+      { onConflict: "key" },
     );
     if (call.error) throw call.error;
 
@@ -82,11 +82,11 @@ test("[P0] Asaas: connect, sign with CPF/CNPJ, pay with Pix and cancel while mai
     const html = await page.content();
     expect(html.includes(KEY), "a chave apareceu na tela").toBe(false);
     expect(html.includes(token), "no modo automático o token do webhook nunca aparece na tela").toBe(false);
-    const saved = await db.from("platform_config").select("chave, eh_segredo, last4, valor").in("chave", ["ASAAS_API_KEY", "ASAAS_WEBHOOK_TOKEN", "COBRANCA_PROVEDOR"]);
+    const saved = await db.from("platform_config").select("key, is_secret, last4, value").in("key", ["ASAAS_API_KEY", "ASAAS_WEBHOOK_TOKEN", "BILLING_PROVIDER"]);
     if (saved.error) throw saved.error;
-    expect(saved.data.find((g) => g.chave === "ASAAS_API_KEY")).toMatchObject({ eh_segredo: true, last4: KEY.slice(-4), valor: null });
-    expect(saved.data.find((g) => g.chave === "ASAAS_WEBHOOK_TOKEN")).toMatchObject({ eh_segredo: true, valor: null });
-    expect(saved.data.find((g) => g.chave === "COBRANCA_PROVEDOR")?.valor).toBe("asaas");
+    expect(saved.data.find((g) => g.key === "ASAAS_API_KEY")).toMatchObject({ is_secret: true, last4: KEY.slice(-4), value: null });
+    expect(saved.data.find((g) => g.key === "ASAAS_WEBHOOK_TOKEN")).toMatchObject({ is_secret: true, value: null });
+    expect(saved.data.find((g) => g.key === "BILLING_PROVIDER")?.value).toBe("asaas");
     expect(JSON.stringify(saved.data).includes(KEY), "a chave ficou em claro no banco").toBe(false);
     await page.screenshot({ path: `${EVIDENCE}/conexao-asaas-modo-de-teste.png`, fullPage: true });
 

@@ -53,7 +53,7 @@ test.beforeAll(async () => {
     const org = await insert("organizations", { slug: `avisos-${randomUUID()}`, legal_name: `Avisos ${n}`, display_name: `Avisos ${n}`, onboarded_at: new Date().toISOString(), settings: { visibility_mode: "own_and_unassigned" } });
     orgs.push(org);
     if (n === 0) for (const u of users) {
-      const { error } = await db.from("user_organizations").insert({ organization_id: org, user_id: u.id, role: u.role === "other" ? "agent" : u.role, accepted_at: new Date().toISOString(), ...(u.role === "agent" ? { interface_settings: { preset: "simplificada", destinos: ["/app/ai/inbox"] } } : {}) });
+      const { error } = await db.from("user_organizations").insert({ organization_id: org, user_id: u.id, role: u.role === "other" ? "agent" : u.role, accepted_at: new Date().toISOString(), ...(u.role === "agent" ? { interface_settings: { preset: "simplified", destinations: ["/app/ai/inbox"] } } : {}) });
       if (error) throw error;
     }
     const session = await insert("channel_sessions", { organization_id: org, waha_session_name: `avisos-${randomUUID()}`, display_name: "Canal avisos", status: "STOPPED", webhook_secret_encrypted: "\\x00" });

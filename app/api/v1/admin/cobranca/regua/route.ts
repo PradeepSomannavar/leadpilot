@@ -1,6 +1,6 @@
 /**
  * PATCH /api/v1/admin/cobranca/regua — the only writer of
- * `COBRANCA_TOLERANCIA_DIAS` (reseller billing spec §7g, §10, D-5). …
+ * `BILLING_GRACE_PERIOD_DAYS` (reseller billing spec §7g, §10, D-5). …
  */
 import { randomUUID } from "node:crypto";
 
@@ -43,7 +43,7 @@ export async function PATCH(req: NextRequest) {
   }
   const next = body.data.tolerancia_dias;
   const de = await gracePeriodDays();
-  const saved = await saveFromScreen("COBRANCA_TOLERANCIA_DIAS", String(next), { ehSegredo: false, ator: ctx.user.id });
+  const saved = await saveFromScreen("BILLING_GRACE_PERIOD_DAYS", String(next), { ehSegredo: false, ator: ctx.user.id });
   if (!saved.ok) return fail("internal_error", "Couldn't save the dunning schedule.", 500, { requestId });
   void audit({
     action: "cobranca.regua_salva",

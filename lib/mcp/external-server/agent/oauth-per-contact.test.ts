@@ -270,7 +270,7 @@ beforeEach(async () => {
       { id: CONTACT_B, organization_id: ORG, is_anonymized: false },
     ],
 
-    platform_config: [{ chave: "MODULO_MCP_POR_AGENTE", valor: "ligado" }],
+    platform_config: [{ key: "MODULE_PER_AGENT_MCP", value: "enabled" }],
   });
 });
 
@@ -338,13 +338,13 @@ function build(servers: AgentServerForTurn[], contact?: string) {
 
 describe("módulo opcional disabled (doc 252)", () => {
   it("the turno nãthe monta server of the agent, nem the of chave nem the of OAuth", async () => {
-    database.tabelas.platform_config = [{ chave: "MODULO_MCP_POR_AGENTE", valor: "desligado" }];
+    database.tabelas.platform_config = [{ key: "MODULE_PER_AGENT_MCP", value: "disabled" }];
     expect(await payload(CONTACT_A, CONVERSATION_A)).toEqual([]);
     database.tabelas.platform_config = [];
     expect(await payload(CONTACT_A, CONVERSATION_A)).toEqual([]);
     expect(stub.chamadas).toEqual([]);
 
-    database.tabelas.platform_config = [{ chave: "MODULO_MCP_POR_AGENTE", valor: "ligado" }];
+    database.tabelas.platform_config = [{ key: "MODULE_PER_AGENT_MCP", value: "enabled" }];
     expect((await payload(CONTACT_A, CONVERSATION_A)).map((s) => s.estado)).toEqual(["sem_autorizacao"]);
   });
 });

@@ -193,7 +193,7 @@ describe("rules by NUMBER (channel) — issue #2331", () => {
   it("real worker: conversation WITH sector belongs to queue — non-queue number's default destination doesn't receive it", async () => {
     await disponibilizar(ana);
     await disponibilizar(bruno);
-    await query("insert into platform_config (chave, valor) values ('MODULO_SETORES','ligado') on conflict (chave) do update set valor='ligado'");
+    await query("insert into platform_config (key, value) values ('MODULE_SECTORS','enabled') on conflict (key) do update set value='enabled'");
     const queue = (await query(
       "insert into attendant_sectors (organization_id, name) values ($1, 'Fila do worker') returning id",
       [org],
@@ -211,14 +211,14 @@ describe("rules by NUMBER (channel) — issue #2331", () => {
     expect((await query("select assigned_to_user_id from conversations where organization_id=$1 and id=$2", [org, conv])).rows[0].assigned_to_user_id).toBe(ana);
 
 
-    await query("delete from platform_config where chave='MODULO_SETORES'");
+    await query("delete from platform_config where key='MODULE_SECTORS'");
     await query("update conversations set sector_id=null where organization_id=$1 and id=$2", [org, conv]);
   });
 
   it("real worker: module sectors OFF — the queue recorded in the conversation is not valid and the default destination receives it, as in main", async () => {
     await disponibilizar(ana);
     await disponibilizar(bruno);
-    await query("delete from platform_config where chave='MODULO_SETORES'");
+    await query("delete from platform_config where key='MODULE_SECTORS'");
     const queue = (await query(
       "insert into attendant_sectors (organization_id, name) values ($1, 'Fila desligada') returning id",
       [org],

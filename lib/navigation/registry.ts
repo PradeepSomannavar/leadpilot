@@ -126,7 +126,7 @@ export function sidebarGroups(
     items: NAV_DESTINATIONS.filter(
       (d) =>
         d.group === group.id &&
-        movesToSidebar(d, !!settings?.destinos) &&
+        movesToSidebar(d, !!settings?.destinations) &&
         visible.has(d.href),
     ),
   })).filter(

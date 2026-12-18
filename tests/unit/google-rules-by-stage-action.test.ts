@@ -110,7 +110,7 @@ describe("save conversion rules per step", () => {
     expect(upserts[0]!.linhas[0]).toMatchObject({
       organization_id: "org-autenticada",
       stage_id: A,
-      event_name: `Etapa:${A}`,
+      event_name: `stage:${A}`,
       google_action_id: "42",
     });
     expect(mock.audit).toHaveBeenCalledOnce();
@@ -118,7 +118,7 @@ describe("save conversion rules per step", () => {
   it("the migrated qualification keeps the name QualifiedLead and the one that disappears from the list is turned off, not deleted", async () => {
     existing = [
       { stage_id: A, event_name: "QualifiedLead", label: "Antiga", google_action_id: "9" },
-      { stage_id: LEGADA, event_name: `Etapa:${LEGADA}`, label: "X", google_action_id: "8" },
+      { stage_id: LEGADA, event_name: `stage:${LEGADA}`, label: "X", google_action_id: "8" },
     ];
     expect(await saveGoogleConversionRules([rule(A)])).toEqual({ ok: true });
     expect(upserts[0]!.linhas[0]).toMatchObject({ stage_id: A, event_name: "QualifiedLead" });
@@ -129,7 +129,7 @@ describe("save conversion rules per step", () => {
   });
   it("turning off an existing rule with no action preserves the recorded action (NOT NULL columns)", async () => {
     existing = [
-      { stage_id: A, event_name: `Etapa:${A}`, label: "Antiga", google_action_id: "9" },
+      { stage_id: A, event_name: `stage:${A}`, label: "Antiga", google_action_id: "9" },
     ];
     await saveGoogleConversionRules([
       rule(A, { enabled: false, google_action_id: "", label: "" }),

@@ -113,7 +113,7 @@ describe("loadAuthUser — permission failure does not become 'no organization'"
 
         org_status: null,
         suspended_kind: null,
-        interface_settings: { preset: "completa" },
+        interface_settings: { preset: "full" },
         senha_provisoria: false,
       },
     ]);

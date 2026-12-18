@@ -22,7 +22,7 @@ function evidence(name: string): string {
 const suffix = randomUUID().slice(0, 6);
 const NAME_MYSQL = `Conexão E2E mysql ${suffix}`;
 const NAME_PG = `Conexão E2E pg ${suffix}`;
-const KEY_MODULE = "MODULO_BANCO_EXTERNO";
+const KEY_MODULE = "MODULE_EXTERNAL_DATABASE";
 
 test.use({ viewport: { width: 1600, height: 900 } });
 test.describe.configure({ timeout: 300_000 });
@@ -63,12 +63,12 @@ async function orgId(): Promise<string> {
 test.beforeAll(async () => {
   creds = readCredentials();
 
-  const mod = await db.from("platform_config").select("valor").eq("chave", KEY_MODULE).maybeSingle();
+  const mod = await db.from("platform_config").select("value").eq("key", KEY_MODULE).maybeSingle();
   if (mod.error) throw mod.error;
-  moduleBefore = (mod.data?.valor as string | null) ?? null;
+  moduleBefore = (mod.data?.value as string | null) ?? null;
   const call = await db
     .from("platform_config")
-    .upsert({ chave: KEY_MODULE, valor: "ligado", eh_segredo: false, semeado_do_env: false }, { onConflict: "chave" });
+    .upsert({ key: KEY_MODULE, value: "enabled", is_secret: false, seeded_from_env: false }, { onConflict: "key" });
   if (call.error) throw call.error;
 
   idMysql = await seedConnection({
@@ -84,11 +84,11 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await db.from("external_db_connections").delete().in("id", [idMysql, idPg]);
   if (moduleBefore === null) {
-    await db.from("platform_config").delete().eq("chave", KEY_MODULE);
+    await db.from("platform_config").delete().eq("key", KEY_MODULE);
   } else {
     await db.from("platform_config").upsert(
-      { chave: KEY_MODULE, valor: moduleBefore, eh_segredo: false, semeado_do_env: false },
-      { onConflict: "chave" },
+      { key: KEY_MODULE, value: moduleBefore, is_secret: false, seeded_from_env: false },
+      { onConflict: "key" },
     );
   }
 });

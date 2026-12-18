@@ -351,7 +351,7 @@ const PROOF_OWN: readonly Exception[] = [
       "linhas semeadas, para o verde não vir de vácuo. A escrita direta por " +
       "authenticated é recusada (só o service_role grava), anon sem privilégio, e " +
       "o CHECK prende `storage_path` ao prefixo da organização. Fica fora de " +
-      "TABLES porque o arquivo também mede o BUCKET (`crm-materiais` privado, sem " +
+      "TABLES porque o arquivo também mede o BUCKET (`crm_materials` privado, sem " +
       "policy em storage.objects) no mesmo molde do `catalog-photos`.",
   },
   {

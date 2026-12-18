@@ -12,7 +12,7 @@ import {
 } from "./theme";
 
 
-export const PLATFORM_THEME_KEY = "APP_TEMA_DA_PLATAFORMA";
+export const PLATFORM_THEME_KEY = "APP_PLATFORM_THEME";
 
 const TTL_MEMO_MS = 30_000;
 

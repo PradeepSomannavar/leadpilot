@@ -53,7 +53,7 @@ describe("authorized reprocessing", () => {
     });
   });
   it("accepts event from a configured step (0436)", async () => {
-    const stage = "Etapa:11111111-1111-4111-8111-111111111111";
+    const stage = "stage:11111111-1111-4111-8111-111111111111";
     const answer = await POST(
       new Request(`https://example.test?event_name=${encodeURIComponent(stage)}`, {
         method: "POST",
@@ -70,7 +70,7 @@ describe("authorized reprocessing", () => {
   it("refuses step with malformed identifier", async () => {
     expect(
       (
-        await POST(new Request("https://example.test?event_name=Etapa:1%27%3B--", { method: "POST" }), {
+        await POST(new Request("https://example.test?event_name=stage:1%27%3B--", { method: "POST" }), {
           params: Promise.resolve({ id }),
         })
       ).status,

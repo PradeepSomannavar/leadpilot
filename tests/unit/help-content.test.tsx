@@ -37,8 +37,8 @@ function urls() {
 describe("Help content follows the menu context", () => {
   it("delegates to the real filter with the same five parameters as the Sidebar", () => {
     const settings = navegacao.combineInterfaces(
-      { preset: "completa", destinos: ["/app/ajuda", "/app/contacts", "/app/kanban"] },
-      { preset: "completa", destinos: ["/app/ajuda", "/app/contacts"] },
+      { preset: "full", destinations: ["/app/ajuda", "/app/contacts", "/app/kanban"] },
+      { preset: "full", destinations: ["/app/ajuda", "/app/contacts"] },
     );
     const modules = ["crm_b2b", "propostas"] as const;
     const capabilities: NonNullable<ActiveOrg["capacidades_ligadas"]> = ["propostas"];
@@ -51,17 +51,17 @@ describe("Help content follows the menu context", () => {
   });
 
   it("the exchange A → B does not preserve shortcuts from the previous organization", () => {
-    authRef.activeOrg!.interface_settings = { preset: "completa", destinos: ["/app/ajuda", "/app/contacts"] };
+    authRef.activeOrg!.interface_settings = { preset: "full", destinations: ["/app/ajuda", "/app/contacts"] };
     const view = render(<HelpContent />);
     expect(urls()).toEqual(["/app/contacts"]);
     authRef.activeOrg = { orgId: "org-b", name: "Outra organização sintética", role: "agent",
-      interface_settings: { preset: "completa", destinos: ["/app/ajuda", "/app/inbox"] } };
+      interface_settings: { preset: "full", destinations: ["/app/ajuda", "/app/inbox"] } };
     view.rerender(<HelpContent />);
     expect(urls()).toEqual(["/app/inbox"]);
   });
 
   it("no visible shortcuts keeps the page and omits empty sections", () => {
-    authRef.activeOrg!.interface_settings = { preset: "completa", destinos: ["/app/ajuda"] };
+    authRef.activeOrg!.interface_settings = { preset: "full", destinations: ["/app/ajuda"] };
     render(<HelpContent />);
     expect(screen.getByRole("heading", { level: 1, name: "Help" })).toBeInTheDocument();
 

@@ -387,7 +387,7 @@ describe("Causal Birth LeadSubmitted", () => {
         await metaLeadCreationConversionHandler.handle(
           row({
             event_type: "ad_conversion.retry_requested",
-            payload: { event_name: `MetaEtapa:${MESSAGE}` },
+            payload: { event_name: `meta_stage:${MESSAGE}` },
           }),
         )
       ).status,

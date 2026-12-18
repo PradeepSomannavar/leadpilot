@@ -10,14 +10,14 @@ function ofDatabase(v: InstallationValue): string | null {
 }
 
 export async function gracePeriodDays(): Promise<number> {
-  const raw = ofDatabase(await installationValue("COBRANCA_TOLERANCIA_DIAS"));
+  const raw = ofDatabase(await installationValue("BILLING_GRACE_PERIOD_DAYS"));
   const days = raw === null ? Number.NaN : Number(raw);
   if (!Number.isInteger(days)) return DEFAULT_GRACE_PERIOD_DAYS;
   return Math.min(MAX_GRACE_PERIOD_DAYS, Math.max(MIN_GRACE_PERIOD_DAYS, days));
 }
 
 export async function installationProvider(): Promise<BillingProvider | null> {
-  const rawLocal = ofDatabase(await installationValue("COBRANCA_PROVEDOR"));
+  const rawLocal = ofDatabase(await installationValue("BILLING_PROVIDER"));
   return BILLING_PROVIDERS.find((p) => p === rawLocal) ?? null;
 }
 

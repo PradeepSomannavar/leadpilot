@@ -848,7 +848,7 @@ test.describe("LeadSubmitted causal by WAHA webhook", () => {
       event_id: eventId,
     });
 
-    const otherEvents = ["Purchase", "QualifiedLead", `MetaEtapa:${randomUUID()}`];
+    const otherEvents = ["Purchase", "QualifiedLead", `meta_stage:${randomUUID()}`];
     for (const event_name of otherEvents) {
       const { error } = await db.from("ad_conversion_dispatches").insert({
         organization_id: creds.org_id,

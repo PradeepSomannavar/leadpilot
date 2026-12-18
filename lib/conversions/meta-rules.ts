@@ -57,13 +57,13 @@ export function recommendedMetaEvent(
   return null;
 }
 
-const DEFAULT_OF_EVENT_OF_STAGE_META = /^MetaEtapa:[0-9a-f-]{36}$/;
+const DEFAULT_OF_EVENT_OF_STAGE_META = /^meta_stage:[0-9a-f-]{36}$/;
 
-export function metaStageEvent(stageId: string): `MetaEtapa:${string}` {
-  return `MetaEtapa:${stageId}`;
+export function metaStageEvent(stageId: string): `meta_stage:${string}` {
+  return `meta_stage:${stageId}`;
 }
 
-export function isMetaStageEvent(nameLocal: unknown): nameLocal is `MetaEtapa:${string}` {
+export function isMetaStageEvent(nameLocal: unknown): nameLocal is `meta_stage:${string}` {
   return typeof nameLocal === "string" && DEFAULT_OF_EVENT_OF_STAGE_META.test(nameLocal);
 }
 

@@ -13,7 +13,7 @@ const db = createClient(credentials.url, credentials.serviceRole, {
   auth: { persistSession: false },
 });
 
-const KEY_MODULE = "MODULO_CRM_B2B";
+const KEY_MODULE = "MODULE_CRM_B2B";
 const WAIT = 30_000;
 const EVIDENCE = "evidence/2026-11-09-b2b-links-through-screen";
 const suffix = Date.now().toString(36).slice(-5);
@@ -44,8 +44,8 @@ async function module(value: "ligado" | "desligado") {
   const r = await db
     .from("platform_config")
     .upsert(
-      { chave: KEY_MODULE, valor: value, eh_segredo: false, semeado_do_env: false },
-      { onConflict: "chave" },
+      { key: KEY_MODULE, value: value === "ligado" ? "enabled" : value === "desligado" ? "disabled" : value, is_secret: false, seeded_from_env: false },
+      { onConflict: "key" },
     );
   if (r.error) throw r.error;
 }
@@ -55,11 +55,11 @@ test.beforeAll(async ({ browser }, testInfo) => {
   creds = readCredentials();
   const current = await db
     .from("platform_config")
-    .select("valor")
-    .eq("chave", KEY_MODULE)
+    .select("value")
+    .eq("key", KEY_MODULE)
     .maybeSingle();
   if (current.error) throw current.error;
-  moduleBefore = (current.data?.valor as string | null) ?? null;
+  moduleBefore = (current.data?.value as string | null) ?? null;
 
   const org = await db.from("organizations").select("id").eq("slug", "e2e-test-org").single();
   if (org.error ?? !org.data) throw org.error ?? new Error('organização "e2e-test-org" não encontrada');
@@ -123,7 +123,7 @@ test.afterAll(async () => {
   await db.from("people").delete().eq("id", personId);
   await db.from("companies").delete().eq("id", companyId);
   if (moduleBefore === null) {
-    await db.from("platform_config").delete().eq("chave", KEY_MODULE);
+    await db.from("platform_config").delete().eq("key", KEY_MODULE);
   } else {
     await module(moduleBefore as "ligado" | "desligado");
   }

@@ -265,14 +265,14 @@ describe("POST /api/v1/team/users — create without an invite (#3876)", () => {
   });
 
   it("the membership is born marked, with role, interface and the admin's authorship", async () => {
-    const res = await POST(request({ interface_settings: { preset: "simplificada" }, role: "manager" }));
+    const res = await POST(request({ interface_settings: { preset: "simplified" }, role: "manager" }));
     expect(res.status).toBe(201);
     const admin = h.admin as ReturnType<typeof adminFake>;
     expect(admin.insercao.payload).toMatchObject({
       organization_id: ORG,
       user_id: NEW_ID,
       role: "manager",
-      interface_settings: { preset: "simplificada" },
+      interface_settings: { preset: "simplified" },
       invited_by: ADMIN_ID,
       senha_provisoria: true,
     });

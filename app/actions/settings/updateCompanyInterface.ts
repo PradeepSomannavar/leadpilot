@@ -47,11 +47,11 @@ export async function updateCompanyInterface(input: InterfaceSettings): Promise<
   }
 
   // THE MENU NEVER WRITES THE INBOX LOCK (#3012): both share a field,
-  // and this card carries the `bloquearAteAssumir` value from when the page MOUNTED.
-  const { bloquearAteAssumir: _doInput, ...menu } = parsed.data;
+  // and this card carries the `lockUntilTakeover` value from when the page MOUNTED.
+  const { lockUntilTakeover: _doInput, ...menu } = parsed.data;
   return saveInterface(activeOrg.orgId, authUser.id, (saved) => ({
     ...menu,
-    ...(savedLock(saved) ? { bloquearAteAssumir: true } : {}),
+    ...(savedLock(saved) ? { lockUntilTakeover: true } : {}),
   }));
 }
 
@@ -72,13 +72,13 @@ export async function updateLockUntilTakeover(isEnabled: boolean): Promise<Compa
   if (await isMfaOutstanding()) return { ok: false, error: "mfa_required" };
 
   return saveInterface(activeOrg.orgId, authUser.id, (saved) => {
-    const { bloquearAteAssumir: _previous, ...menu } = readInterface(saved).settings;
-    return entrada.data ? { ...menu, bloquearAteAssumir: true } : menu;
+    const { lockUntilTakeover: _previous, ...menu } = readInterface(saved).settings;
+    return entrada.data ? { ...menu, lockUntilTakeover: true } : menu;
   });
 }
 
 function savedLock(raw: unknown): boolean {
-  return typeof raw === "object" && raw !== null && (raw as Record<string, unknown>).bloquearAteAssumir === true;
+  return typeof raw === "object" && raw !== null && (raw as Record<string, unknown>).lockUntilTakeover === true;
 }
 
 async function saveInterface(

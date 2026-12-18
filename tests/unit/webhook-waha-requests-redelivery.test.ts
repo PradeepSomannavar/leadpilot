@@ -45,6 +45,10 @@ function query(table: string, op: Op["op"], values?: Record<string, unknown>) {
     return { data: null, error: null };
   };
   const q: Record<string, unknown> = {};
+  q.or = (filter: string) => {
+    record.filtros.push(["or", filter]);
+    return q;
+  };
   for (const f of ["eq", "neq", "like", "lt", "is", "in"]) {
     q[f] = (col: string, v: unknown) => {
       record.filtros.push([`${f}:${col}`, v]);
@@ -154,7 +158,7 @@ describe.each(ROUTES)("route $name", ({ chamar: call }) => {
     expect(response.status).toBe(503);
     expect(response.headers.get("Retry-After")).toBe("5");
     expect(outcomesRecorded()).toEqual([
-      expect.objectContaining({ status: "error", error_message: expect.stringMatching(/^transitoria:/) }),
+      expect.objectContaining({ status: "error", error_message: expect.stringMatching(/^transient:/) }),
     ]);
   });
 
@@ -193,14 +197,14 @@ const noticesOpen = () =>
   ops.filter((o) => o.tabela === "agent_inbox_items" && o.op === "insert").map((o) => o.valores);
 
 describe("cron webhook-replay", () => {
-  it("only reads `transitoria:` lines from WAHA in `error`, older than wait", async () => {
+  it("only reads current and legacy transient WAHA errors older than the wait", async () => {
     await replay();
     const reading = ops.find((o) => o.tabela === "webhook_events_log" && o.op === "select");
     expect(reading?.filtros).toEqual(
       expect.arrayContaining([
         ["eq:provider", "waha"],
         ["eq:status", "error"],
-        ["like:error_message", "transitoria:%"],
+        ["or", "error_message.like.transient:%,error_message.like.transitoria:%"],
         ["lt:received_at", expect.any(String)],
       ]),
     );

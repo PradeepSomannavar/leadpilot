@@ -4,7 +4,7 @@ import { logger } from "@/lib/logger";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { processWahaEvent } from "@/lib/waha/webhook-outcome";
 import { checkWahaContract, type WahaRouting } from "@/lib/waha/envelope";
-import { TRANSIENT_PREFIX } from "@/lib/waha/failure-transient";
+import { LEGACY_TRANSIENT_PREFIX, TRANSIENT_PREFIX } from "@/lib/waha/failure-transient";
 
 import { markWebhookArchiveDead } from "./webhook-file";
 
@@ -99,7 +99,7 @@ export async function replayWebhookArchive(
     .select("id, organization_id, channel_session_id, payload_parsed, attempts, error_message")
     .eq("provider", "waha")
     .eq("status", "error")
-    .like("error_message", `${TRANSIENT_PREFIX}%`)
+    .or(`error_message.like.${TRANSIENT_PREFIX}%,error_message.like.${LEGACY_TRANSIENT_PREFIX}%`)
     .lt("received_at", cutoff)
     .order("received_at", { ascending: true })
     .limit(BATCH);

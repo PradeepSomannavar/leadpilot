@@ -77,7 +77,7 @@ export function readFilters(raw: Record<string, string | undefined>): HistoryFil
   return {
     periodo: one(PERIODS, raw.periodo, "30d"),
     situacao: one(STATUSES, raw.situacao, "todas"),
-    evento: /^(Purchase|QualifiedLead|LeadSubmitted|(Meta)?Etapa:[0-9a-f-]{36})$/.test(event)
+    evento: /^(Purchase|QualifiedLead|LeadSubmitted|(meta_)?stage:[0-9a-f-]{36})$/.test(event)
       ? event
       : "",
     plataforma: one(["", "google_ads", "meta_ads"] as const, raw.plataforma, ""),

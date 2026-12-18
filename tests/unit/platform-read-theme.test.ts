@@ -216,6 +216,6 @@ describe("what the Brand screen offers, and what the action gives", () => {
 
     mocks.valorDaInstalacao.mockResolvedValue({ valor: INSTALLATION.id, fonte: "banco" });
     expect(await platformThemeId()).toBe(INSTALLATION.id);
-    expect(mocks.valorDaInstalacao).toHaveBeenCalledWith("APP_TEMA_DA_PLATAFORMA");
+    expect(mocks.valorDaInstalacao).toHaveBeenCalledWith("APP_PLATFORM_THEME");
   });
 });

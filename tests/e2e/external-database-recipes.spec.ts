@@ -11,7 +11,7 @@ import { createClient } from "@supabase/supabase-js";
 const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, { auth: { persistSession: false } });
 
-const KEY_MODULE = "MODULO_BANCO_EXTERNO";
+const KEY_MODULE = "MODULE_EXTERNAL_DATABASE";
 const WAIT = 30_000;
 
 const suffix = Date.now().toString(36).slice(-4);
@@ -45,12 +45,12 @@ async function readConnection(): Promise<{ db_type: string; receitas: unknown[] 
 test.beforeAll(async () => {
   creds = readCredentials();
 
-  const mod = await db.from("platform_config").select("valor").eq("chave", KEY_MODULE).maybeSingle();
+  const mod = await db.from("platform_config").select("value").eq("key", KEY_MODULE).maybeSingle();
   if (mod.error) throw mod.error;
-  moduleBefore = (mod.data?.valor as string | null) ?? null;
+  moduleBefore = (mod.data?.value as string | null) ?? null;
   const call = await db
     .from("platform_config")
-    .upsert({ chave: KEY_MODULE, valor: "ligado", eh_segredo: false, semeado_do_env: false }, { onConflict: "chave" });
+    .upsert({ key: KEY_MODULE, value: "enabled", is_secret: false, seeded_from_env: false }, { onConflict: "key" });
   if (call.error) throw call.error;
 
   const org = await db.from("organizations").select("id").eq("slug", "e2e-test-org").single();
@@ -82,11 +82,11 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await db.from("external_db_connections").delete().eq("id", connectionId);
   if (moduleBefore === null) {
-    await db.from("platform_config").delete().eq("chave", KEY_MODULE);
+    await db.from("platform_config").delete().eq("key", KEY_MODULE);
   } else {
     await db.from("platform_config").upsert(
-      { chave: KEY_MODULE, valor: moduleBefore, eh_segredo: false, semeado_do_env: false },
-      { onConflict: "chave" },
+      { key: KEY_MODULE, value: moduleBefore, is_secret: false, seeded_from_env: false },
+      { onConflict: "key" },
     );
   }
 });

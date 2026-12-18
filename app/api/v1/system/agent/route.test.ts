@@ -83,9 +83,9 @@ beforeEach(() => {
         update: (patch: Record<string, unknown>) => {
           const applyPatch = async () => {
             const onlyTheRound =
-              "disputa_de_banco" in patch ||
-              "retentativas_do_banco" in patch ||
-              "passada_do_banco" in patch;
+              "database_lock_contention" in patch ||
+              "database_retries" in patch ||
+              "database_pass" in patch;
             const error =
               (onlyTheRound ? roundWriteError : null) ?? updateErrorByTable[table] ?? null;
             if (!error) updates.push({ table, ...patch });
@@ -229,11 +229,11 @@ describe("POST /api/v1/system/agent", () => {
   it("run_progress saves the step without closing the run", async () => {
     runRow = { id: RUN_ID, status: "dispatched", dispatched_at: new Date().toISOString() };
     const { POST } = await import("./route");
-    const res = await POST(req({ kind: "run_progress", run_id: RUN_ID, step: "banco" }));
+    const res = await POST(req({ kind: "run_progress", run_id: RUN_ID, step: "database" }));
     expect(res.status).toBe(200);
     expect(lastUpdate("system_update_runs")).toMatchObject({
       table: "system_update_runs",
-      last_step: "banco",
+      last_step: "database",
     });
     expect(lastUpdate("system_update_runs")?.status).toBeUndefined();
   });
@@ -242,7 +242,7 @@ describe("POST /api/v1/system/agent", () => {
     runRow = { id: RUN_ID, status: "dispatched", dispatched_at: new Date().toISOString() };
     updateErrorByTable.system_update_runs = { message: "conexão caiu" };
     const { POST } = await import("./route");
-    const res = await POST(req({ kind: "run_progress", run_id: RUN_ID, step: "banco" }));
+    const res = await POST(req({ kind: "run_progress", run_id: RUN_ID, step: "database" }));
     expect(res.status).toBe(500);
   });
 
@@ -275,9 +275,9 @@ describe("POST /api/v1/system/agent", () => {
         run_id: RUN_ID,
         status: "success",
         log_tail: "ok",
-        disputa_de_banco: true,
-        retentativas_do_banco: 2,
-        passada_do_banco: 3,
+        database_lock_contention: true,
+        database_retries: 2,
+        database_pass: 3,
       }),
     );
 
@@ -285,15 +285,15 @@ describe("POST /api/v1/system/agent", () => {
     const writes = updates.filter((u) => u.table === "system_update_runs");
     expect(writes).toHaveLength(2);
     expect(writes[0]).toMatchObject({
-      disputa_de_banco: true,
-      retentativas_do_banco: 2,
-      passada_do_banco: 3,
+      database_lock_contention: true,
+      database_retries: 2,
+      database_pass: 3,
     });
     expect(writes[1]).toMatchObject({ status: "success" });
   });
 
   it("a run column rejected by the database does NOT prevent the outcome: the run still closes", async () => {
-    roundWriteError = { message: "column system_update_runs.passada_do_banco does not exist" };
+    roundWriteError = { message: "column system_update_runs.database_pass does not exist" };
     runRow = { id: RUN_ID, status: "dispatched", dispatched_at: new Date().toISOString() };
     const { POST } = await import("./route");
     const res = await POST(
@@ -302,9 +302,9 @@ describe("POST /api/v1/system/agent", () => {
         run_id: RUN_ID,
         status: "success",
         log_tail: "ok",
-        disputa_de_banco: true,
-        retentativas_do_banco: 2,
-        passada_do_banco: 3,
+        database_lock_contention: true,
+        database_retries: 2,
+        database_pass: 3,
       }),
     );
 
@@ -330,7 +330,7 @@ describe("POST /api/v1/system/agent", () => {
   it("run_progress returns 500 when reading the run fails, never 404", async () => {
     runReadError = { message: "conexão caiu" };
     const { POST } = await import("./route");
-    const res = await POST(req({ kind: "run_progress", run_id: RUN_ID, step: "banco" }));
+    const res = await POST(req({ kind: "run_progress", run_id: RUN_ID, step: "database" }));
     expect(res.status).toBe(500);
     expect(updates).toEqual([]);
   });

@@ -31,7 +31,7 @@ function customerOfService() {
     from: (table: string) => {
       if (table === "platform_config") {
         if (database.modulo === "erro") throw new Error("banco fora do ar");
-        return chainLocal(table, [{ chave: "MODULO_LOGIN_CODEX", valor: database.modulo }], null);
+        return chainLocal(table, [{ key: "MODULE_CODEX_LOGIN", value: database.modulo }], null);
       }
       if (table === "modulos_instalados") return chainLocal(table, [], null);
       if (table === "ai_agent_versions") {

@@ -73,7 +73,7 @@ test.describe("billing — against Stripe for real, in test mode", () => {
       if (v.error) throw v.error;
       const pa = await db.from("platform_admins").insert({ user_id: owner.id, granted_by: owner.id, scope: "full", mfa_required: false, reason: "E2E Stripe real" });
       if (pa.error) throw pa.error;
-      const league = await db.from("platform_config").upsert({ chave: "MODULO_COBRANCA", valor: "ligado", eh_segredo: false, semeado_do_env: false }, { onConflict: "chave" });
+      const league = await db.from("platform_config").upsert({ key: "MODULE_BILLING", value: "enabled", is_secret: false, seeded_from_env: false }, { onConflict: "key" });
       if (league.error) throw league.error;
 
       await signIn(page, owner.email);

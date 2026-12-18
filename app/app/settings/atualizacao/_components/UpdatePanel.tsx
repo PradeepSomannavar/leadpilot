@@ -77,8 +77,8 @@ function comandoDeVolta(fromVersion: string | undefined): string {
 
 const PASSOS = [
   { chave: "backup", texto: "Backing up your data" },
-  { chave: "codigo", texto: "Downloading the new version" },
-  { chave: "banco", texto: "Updating the database" },
+  { chave: "code", texto: "Downloading the new version" },
+  { chave: "database", texto: "Updating the database" },
   { chave: "app", texto: "Restarting the system" },
 ] as const;
 

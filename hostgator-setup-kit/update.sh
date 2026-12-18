@@ -367,7 +367,7 @@ if [ "${SINGLE_SERVER:-0}" = "1" ]; then
   atualizar_supabase_single_server || die "This VPS's Supabase didn't start (error above). I did NOT touch the CRM's database."
 fi
 
-[ -n "${DESKCOMM_AGENT_REPORT:-}" ] && eval "${DESKCOMM_AGENT_REPORT_CMD}" codigo
+[ -n "${DESKCOMM_AGENT_REPORT:-}" ] && eval "${DESKCOMM_AGENT_REPORT_CMD}" code
 
 # ── 4. database: schema + data corrections (schema BEFORE the app) ──────────────
 # The baseline is idempotent and self-healing. Re-applying to a base that ALREADY
@@ -692,7 +692,7 @@ fi
 # missing ones and, if she can't, keeps the CRM stopped. Leaving before her would leave the
 # trap upload the app without rules — empty screen for everyone.
 [ -z "$BANCO_RESTANTE" ] || die "The database did NOT finish clean and repeating won't cure the errors above: the migration did NOT arrive. The update STOPS here."
-[ -n "${DESKCOMM_AGENT_REPORT:-}" ] && eval "${DESKCOMM_AGENT_REPORT_CMD}" banco
+[ -n "${DESKCOMM_AGENT_REPORT:-}" ] && eval "${DESKCOMM_AGENT_REPORT_CMD}" database
 
 # ── 4.5 Access emails, for those who were already installed ────────────────────
 # Only WITH the token in the environment, and therefore two things:

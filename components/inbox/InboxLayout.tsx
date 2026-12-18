@@ -692,7 +692,7 @@ export function InboxLayout({
               janelaFechada={motivoDaJanela}
               disabled={selectedConversation.status === "closed"}
               aguardandoAssumir={composerLockedUntilTakeover({
-                ligada: activeOrg?.interface_settings?.bloquearAteAssumir === true,
+                ligada: activeOrg?.interface_settings?.lockUntilTakeover === true,
                 donoDaConversa: selectedConversation.assigned_to_user_id,
                 atendenteId: user.id,
                 participanteAtivo: participatesOfService,

@@ -71,7 +71,7 @@ async function ensureOwnerUser(): Promise<string> {
     email_confirm: true,
 
 
-    user_metadata: { full_name: "Dono", locale: APP_LOCALE },
+    user_metadata: { full_name: "Owner", locale: APP_LOCALE },
   });
   if (error || !data?.user) throw new Error(`criar dono: ${error?.message}`);
   console.log(`[bootstrap] dono criado: ${data.user.id}`);
@@ -96,6 +96,7 @@ async function ensureOrg(ownerId: string): Promise<string> {
       display_name: ORG_NAME,
       legal_name: ORG_NAME,
       locale: APP_LOCALE,
+      interface_settings: { preset: "full" },
       created_by: ownerId,
     } as never)
     .select("id")

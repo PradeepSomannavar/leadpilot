@@ -34,7 +34,7 @@ export async function applyInvitation(params: {
 
   invalidateUser(userId);
   const { data: result, error } = await admin.rpc("fn_accept_team_invite", {
-    p_interface_settings: payload.interface_settings ?? { preset: "completa" },
+    p_interface_settings: payload.interface_settings ?? { preset: "full" },
     p_user: userId,
     p_org: payload.organization_id,
     p_role: payload.role,

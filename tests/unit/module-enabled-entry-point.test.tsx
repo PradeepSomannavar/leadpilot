@@ -31,7 +31,7 @@ describe("connected module lights up the door even in the simplified preset", ()
 
   it.each(WITH_PORT)("%s: the door appears with the simplified preset", (mod) => {
     const port = portLocal(mod)!;
-    const seen = interfaceDestinations({ preset: "simplificada" }, false, "admin", [mod]).map(
+    const seen = interfaceDestinations({ preset: "simplified" }, false, "admin", [mod]).map(
       (d) => d.href,
     );
     expect(seen).toContain(port);
@@ -39,7 +39,7 @@ describe("connected module lights up the door even in the simplified preset", ()
 
   it.each(WITH_PORT)("%s: OFF the door remains off (negative control)", (mod) => {
     const port = portLocal(mod)!;
-    const seen = interfaceDestinations({ preset: "simplificada" }, false, "admin", []).map(
+    const seen = interfaceDestinations({ preset: "simplified" }, false, "admin", []).map(
       (d) => d.href,
     );
     expect(seen).not.toContain(port);
@@ -54,7 +54,7 @@ describe("connected module lights up the door even in the simplified preset", ()
       .map((d) => d.href)
       .filter((h) => h !== port);
     const seen = interfaceDestinations(
-      { preset: "completa", destinos: chosen as never },
+      { preset: "full", destinations: chosen as never },
       false,
       "admin",
       [mod],
@@ -68,7 +68,7 @@ describe("connected module lights up the door even in the simplified preset", ()
     const onlyOfAdmin = CATALOG.find((d) => d.modulo && d.minRole === "admin");
     const mod = onlyOfAdmin?.modulo;
     if (!onlyOfAdmin || !mod) return;
-    const seen = interfaceDestinations({ preset: "simplificada" }, false, "viewer", [
+    const seen = interfaceDestinations({ preset: "simplified" }, false, "viewer", [
       mod,
     ]).map((d) => d.href);
     expect(seen).not.toContain(onlyOfAdmin.href);
@@ -175,17 +175,17 @@ describe("module port exception survives production path", () => {
 
   it("⭐ company in simplified preset: the port of the connected module appears", () => {
     const port = portLocal("crm_b2b")!;
-    expect(seen({ preset: "simplificada" }, null, "crm_b2b")).toContain(port);
+    expect(seen({ preset: "simplified" }, null, "crm_b2b")).toContain(port);
   });
 
   it("⭐ link in simplified preset: ditto", () => {
     const port = portLocal("crm_b2b")!;
-    expect(seen(null, { preset: "simplificada" }, "crm_b2b")).toContain(port);
+    expect(seen(null, { preset: "simplified" }, "crm_b2b")).toContain(port);
   });
 
   it("⭐ BOTH in the simplified preset: ditto", () => {
     const port = portLocal("crm_b2b")!;
-    expect(seen({ preset: "simplificada" }, { preset: "simplificada" }, "crm_b2b")).toContain(
+    expect(seen({ preset: "simplified" }, { preset: "simplified" }, "crm_b2b")).toContain(
       port,
     );
   });
@@ -197,7 +197,7 @@ describe("module port exception survives production path", () => {
     const chosen = getAllowedNavigationItems(false, "admin")
       .map((d) => d.href)
       .filter((h) => h !== port);
-    expect(seen({ preset: "completa", destinos: chosen }, null, "crm_b2b")).not.toContain(
+    expect(seen({ preset: "full", destinations: chosen }, null, "crm_b2b")).not.toContain(
       port,
     );
   });
@@ -205,7 +205,7 @@ describe("module port exception survives production path", () => {
   it("module OFF does not appear through this port (negative control)", () => {
     const port = portLocal("crm_b2b")!;
     const without = interfaceDestinations(
-      combineInterfaces({ preset: "simplificada" }, null),
+      combineInterfaces({ preset: "simplified" }, null),
       false,
       "admin",
       [],

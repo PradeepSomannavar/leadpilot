@@ -69,7 +69,7 @@ export function DeliveryHistory({
     ...regras.map((r) => ({ valor: r.eventName, rotulo: r.label })),
   ];
   const rotuloVisivel = (evento: string) => {
-    if (!evento.startsWith("MetaEtapa:")) return t(eventLabel(evento, regras));
+    if (!evento.startsWith("meta_stage:")) return t(eventLabel(evento, regras));
     const nome = regras.find((r) => r.eventName === evento)?.label;
     return nome ? `${t("Entry into stage")} ${nome}` : t("Entry into stage");
   };

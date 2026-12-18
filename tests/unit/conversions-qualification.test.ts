@@ -226,13 +226,13 @@ describe("qualification by stage", () => {
   });
 
   it("new step rule uses the event name itself and the action itself", async () => {
-    config = { ...config!, event_name: `Etapa:${STAGE}`, google_action_id: "77" };
+    config = { ...config!, event_name: `stage:${STAGE}`, google_action_id: "77" };
     expect(await qualificationConversionHandler.handle(row)).toMatchObject({ status: "ok" });
     expect(mocks.enviar).toHaveBeenCalledWith(
       expect.objectContaining({ google: expect.objectContaining({ conversionActionId: "77" }) }),
-      expect.objectContaining({ evento: `Etapa:${STAGE}`, eventoId: `lead:Etapa:${STAGE}` }),
+      expect.objectContaining({ evento: `stage:${STAGE}`, eventoId: `lead:stage:${STAGE}` }),
     );
-    expect(records[`Etapa:${STAGE}`]).toMatchObject({ status: "sent", google_action_id: "77" });
+    expect(records[`stage:${STAGE}`]).toMatchObject({ status: "sent", google_action_id: "77" });
   });
   it("rule off does not send", async () => {
     config = { ...config!, enabled: false };
@@ -255,7 +255,7 @@ describe("qualification by stage", () => {
       await saleConversionHandler.handle({
         ...row,
         event_type: "ad_conversion.retry_requested",
-        payload: { event_name: `Etapa:${STAGE}` },
+        payload: { event_name: `stage:${STAGE}` },
       }),
     ).toMatchObject({ detail: "outro_evento" });
   });

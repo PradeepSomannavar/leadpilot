@@ -133,17 +133,17 @@ export function TeamMembersClient({ currentUserId, canManage }: Props) {
                       aria-label={`${t("Interface for")} ${memberLabel(m, t)}`}
                       onClick={() => setInterfaceMember(m)}
                     >
-                      {m.interface_settings?.destinos
+                      {m.interface_settings?.destinations
                         ? t("Custom")
-                        : m.interface_settings?.preset === "simplificada"
+                        : m.interface_settings?.preset === "simplified"
                           ? t("Simplified")
                           : t("Full")}
                     </Button>
                   ) : (
                     <span>
-                      {m.interface_settings?.destinos
+                      {m.interface_settings?.destinations
                         ? t("Custom")
-                        : m.interface_settings?.preset === "simplificada"
+                        : m.interface_settings?.preset === "simplified"
                           ? t("Simplified")
                           : t("Full")}
                     </span>

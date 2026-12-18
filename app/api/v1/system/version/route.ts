@@ -65,7 +65,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
   const { data: run, error: runError } = await db
     .from("system_update_runs")
     .select(
-      "id, status, last_step, dispatched_at, finished_at, from_version, to_version, log_tail, disputa_de_banco, retentativas_do_banco, passada_do_banco, requested_by",
+      "id, status, last_step, dispatched_at, finished_at, from_version, to_version, log_tail, database_lock_contention, database_retries, database_pass, requested_by",
     )
     .order("dispatched_at", { ascending: false })
     .limit(1)

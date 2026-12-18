@@ -2,7 +2,7 @@ import { failureSupersededByRuntime, type RuntimeIdentity } from "@/lib/system/r
 
 
 export type RunStatus = "dispatched" | "success" | "failed" | "failed_rolled_back";
-export type RunStep = "backup" | "codigo" | "banco";
+export type RunStep = "backup" | "code" | "database";
 
 export const RUN_STALE_AFTER_MS = 15 * 60 * 1000;
 
@@ -62,21 +62,21 @@ export type DatabaseRound = {
 export function databaseRoundFromRow(
   row:
     | {
-        disputa_de_banco?: boolean | null;
-        retentativas_do_banco?: number | null;
-        passada_do_banco?: number | null;
+        database_lock_contention?: boolean | null;
+        database_retries?: number | null;
+        database_pass?: number | null;
       }
     | null
     | undefined,
 ): DatabaseRound | null {
   if (!row) return null;
-  if (typeof row.disputa_de_banco !== "boolean") return null;
-  if (typeof row.retentativas_do_banco !== "number") return null;
-  if (typeof row.passada_do_banco !== "number") return null;
+  if (typeof row.database_lock_contention !== "boolean") return null;
+  if (typeof row.database_retries !== "number") return null;
+  if (typeof row.database_pass !== "number") return null;
   return {
-    disputa: row.disputa_de_banco,
-    retentativas: row.retentativas_do_banco,
-    passada: row.passada_do_banco,
+    disputa: row.database_lock_contention,
+    retentativas: row.database_retries,
+    passada: row.database_pass,
   };
 }
 

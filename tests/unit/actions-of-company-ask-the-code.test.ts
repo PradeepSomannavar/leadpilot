@@ -61,7 +61,7 @@ import { updateTenant } from "@/app/actions/settings/updateTenant";
 const ACTIONS: Array<[string, () => Promise<{ ok: boolean; error?: string }>]> = [
   ["connectNuvemshop", () => connectNuvemshop()],
   ["disconnectNuvemshop", () => disconnectNuvemshop()],
-  ["atualizarInterfaceDaEmpresa", () => updateCompanyInterface({ preset: "completa" })],
+  ["atualizarInterfaceDaEmpresa", () => updateCompanyInterface({ preset: "full" })],
   ["atualizarBloqueioAteAssumir", () => updateLockUntilTakeover(true)],
   ["atualizarLembreteDeCasoParado", () => updateStalledCaseReminder({ ligado: true, intervaloHoras: 24, teto: 3 })],
   ["conectarLoginCodex", () => connectCodexLogin({ codigo: "x", codeVerifier: "v".repeat(43) })],

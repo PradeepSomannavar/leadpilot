@@ -356,7 +356,7 @@ describe("GET /api/v1/system/version", () => {
     runRow = {
       id: "55555555-5555-4555-8555-555555555555",
       status: "failed_rolled_back",
-      last_step: "banco",
+      last_step: "database",
       dispatched_at: new Date().toISOString(),
       from_version: "1.0.0",
       to_version: "1.1.0",
@@ -385,9 +385,9 @@ describe("GET /api/v1/system/version", () => {
       from_version: "1.0.0",
       to_version: "1.1.0",
       log_tail: "deadlock detected … 2ª passada fechou",
-      disputa_de_banco: true,
-      retentativas_do_banco: 1,
-      passada_do_banco: 2,
+      database_lock_contention: true,
+      database_retries: 1,
+      database_pass: 2,
     };
     vi.mocked(loadAuthUser).mockResolvedValue(OWNER as never);
     const { GET } = await import("../version/route");
@@ -406,14 +406,14 @@ describe("GET /api/v1/system/version", () => {
     runRow = {
       id: "55555555-5555-4555-8555-555555555555",
       status: "success",
-      last_step: "codigo",
+      last_step: "code",
       dispatched_at: new Date().toISOString(),
       from_version: "1.0.0",
       to_version: "1.1.0",
       log_tail: "",
-      disputa_de_banco: null,
-      retentativas_do_banco: null,
-      passada_do_banco: null,
+      database_lock_contention: null,
+      database_retries: null,
+      database_pass: null,
     };
     vi.mocked(loadAuthUser).mockResolvedValue(OWNER as never);
     const { GET } = await import("../version/route");
@@ -427,7 +427,7 @@ describe("GET /api/v1/system/version", () => {
     runRow = {
       id: "55555555-5555-4555-8555-555555555555",
       status: "failed_rolled_back",
-      last_step: "banco",
+      last_step: "database",
       dispatched_at: new Date().toISOString(),
       from_version: "1.0.0",
       to_version: "1.1.0",
@@ -445,7 +445,7 @@ describe("GET /api/v1/system/version", () => {
     runRow = {
       id: "66666666-6666-4666-8666-666666666666",
       status: "failed_rolled_back",
-      last_step: "banco",
+      last_step: "database",
       dispatched_at: "2026-08-28T01:47:53.000Z",
       finished_at: "2026-08-28T01:51:52.000Z",
       from_version: "1.0.0",
@@ -469,7 +469,7 @@ describe("GET /api/v1/system/version", () => {
     runRow = {
       id: "88888888-8888-4888-8888-888888888888",
       status: "failed_rolled_back",
-      last_step: "codigo",
+      last_step: "code",
       dispatched_at: "2026-09-13T15:40:00.000Z",
       finished_at: "2026-09-13T15:43:00.000Z",
       from_version: "1c9a46a1",
@@ -642,7 +642,7 @@ describe("GET /api/v1/system/version", () => {
     runRow = {
       id: "77777777-7777-4777-8777-777777777777",
       status: "success",
-      last_step: "banco",
+      last_step: "database",
       dispatched_at: new Date(now - 7 * 60 * 1000).toISOString(),
       finished_at: new Date(now - 5 * 60 * 1000).toISOString(),
       from_version: "1.0.0",
@@ -675,7 +675,7 @@ describe("GET /api/v1/system/version", () => {
     runRow = {
       id: "77777777-7777-4777-8777-777777777777",
       status: "success",
-      last_step: "banco",
+      last_step: "database",
       dispatched_at: new Date(now - 20 * 60 * 1000).toISOString(),
       finished_at: new Date(now - 16 * 60 * 1000).toISOString(),
       from_version: "1.0.0",
@@ -697,7 +697,7 @@ describe("GET /api/v1/system/version", () => {
     runRow = {
       id: "77777777-7777-4777-8777-777777777777",
       status: "success",
-      last_step: "banco",
+      last_step: "database",
       dispatched_at: "2026-09-11T13:58:00.000Z",
       finished_at: "2026-09-11T14:00:00.000Z",
       from_version: "1.0.0",
@@ -736,7 +736,7 @@ describe("GET /api/v1/system/version", () => {
     runRow = {
       id: "77777777-7777-4777-8777-777777777777",
       status: "failed_rolled_back",
-      last_step: "banco",
+      last_step: "database",
       dispatched_at: "2026-08-28T01:47:53.000Z",
       finished_at: null,
       from_version: "1.0.0",
@@ -754,7 +754,7 @@ describe("GET /api/v1/system/version", () => {
     runRow = {
       id: "55555555-5555-4555-8555-555555555555",
       status: "dispatched",
-      last_step: "banco",
+      last_step: "database",
       dispatched_at: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
     };
     vi.mocked(loadAuthUser).mockResolvedValue(OWNER as never);

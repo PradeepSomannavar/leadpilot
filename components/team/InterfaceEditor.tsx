@@ -26,7 +26,7 @@ export function InterfaceEditor({
   const t = useT();
   const id = useId();
   const selected = new Set<string>(
-    value.destinos ?? interfaceDestinations(value, false, role).map((d) => d.href),
+    value.destinations ?? interfaceDestinations(value, false, role).map((d) => d.href),
   );
   const options = getAllowedNavigationItems(false, role).filter((d) => !isEssential(d, role));
   return (
@@ -40,8 +40,8 @@ export function InterfaceEditor({
         onChange={(e) => onChange({ preset: e.target.value as InterfaceSettings["preset"] })}
         className="h-10 w-full rounded-md border bg-background px-3 text-sm max-md:min-h-11"
       >
-        <option value="completa">{t("Full")}</option>
-        <option value="simplificada">{t("Simplified")}</option>
+        <option value="full">{t("Full")}</option>
+        <option value="simplified">{t("Simplified")}</option>
       </select>
       <p className="text-xs text-muted-foreground">{t("Switching profiles restores your default selection. The admin still has access to profile, security, and team settings.")}</p>
       {readInterface(value).needsAdjustment && (
@@ -49,7 +49,7 @@ export function InterfaceEditor({
       )}
       <details>
         <summary className="cursor-pointer text-sm font-medium max-md:py-3">
-          {t("Customize visible areas")}{value.destinos ? t(" (custom)") : ""}
+          {t("Customize visible areas")}{value.destinations ? t(" (custom)") : ""}
         </summary>
         <div className="mt-3 max-h-64 space-y-4 overflow-y-auto">
           {NAV_GROUPS.map((group) => {
@@ -75,7 +75,7 @@ export function InterfaceEditor({
                         else next.delete(d.href);
                         onChange({
                           preset: value.preset,
-                          destinos: [...next] as NavDestinationId[],
+                          destinations: [...next] as NavDestinationId[],
                         });
                       }}
                       className="md:mt-1"
@@ -88,7 +88,7 @@ export function InterfaceEditor({
           })}
         </div>
       </details>
-      {!interfaceHasDestination(value, role) || value.destinos?.length === 0 ? (
+      {!interfaceHasDestination(value, role) || value.destinations?.length === 0 ? (
         <p role="alert" className="text-sm text-destructive">{t("Select at least one work area allowed for the role.")}</p>
       ) : null}
     </fieldset>

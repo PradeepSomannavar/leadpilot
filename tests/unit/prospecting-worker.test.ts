@@ -1061,8 +1061,8 @@ describe("tick × automatic preparation (B2)", () => {
           in: (cLocal: string, keys: string[]) =>
             table === "platform_config"
               ? Promise.resolve({
-                  data: keys.includes("MODULO_CONFERIR_WHATSAPP")
-                    ? [{ chave: "MODULO_CONFERIR_WHATSAPP", valor: "ligado" }]
+                  data: keys.includes("MODULE_VERIFY_WHATSAPP")
+                    ? [{ key: "MODULE_VERIFY_WHATSAPP", value: "enabled" }]
                     : [],
                   error: null,
                 })

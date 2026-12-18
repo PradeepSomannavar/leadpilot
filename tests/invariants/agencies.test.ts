@@ -23,7 +23,7 @@ beforeEach(async () => {
   ];
 
   await db.query(
-    "insert into platform_config(chave,valor) values('MODULO_AGENCIAS','ligado') on conflict (chave) do update set valor='ligado'",
+    "insert into platform_config(key,value) values('MODULE_AGENCIES','enabled') on conflict (key) do update set value='enabled'",
   );
   await db.query("insert into auth.users(id,email) values($1,$2)", [
     actor,
@@ -73,7 +73,7 @@ afterEach(async () => {
       ]);
       await db.query("delete from auth.sessions where user_id=$1", [actor]);
       await db.query("delete from auth.users where id=$1", [actor]);
-      await db.query("delete from platform_config where chave='MODULO_AGENCIAS'");
+      await db.query("delete from platform_config where key='MODULE_AGENCIES'");
       await db.query("commit");
     }
   } finally {
@@ -439,7 +439,7 @@ describe("branches: real authorization at the bank", () => {
 
   async function turnModule() {
     await db.query("reset role");
-    await db.query("delete from platform_config where chave='MODULO_AGENCIAS'");
+    await db.query("delete from platform_config where key='MODULE_AGENCIES'");
     await db.query("set local role authenticated");
   }
   it("module turned off: the open session disappears immediately and the agency does not read the client", async () => {
@@ -476,7 +476,7 @@ describe("branches: real authorization at the bank", () => {
     expect((await db.query("select count(*)::int n from agencia_configuracoes")).rows[0].n).toBe(1);
     expect((await db.query("select count(*)::int n from agencia_clientes")).rows[0].n).toBe(1);
     await db.query("reset role");
-    await db.query("update platform_config set valor='desligado' where chave='MODULO_AGENCIAS'");
+    await db.query("update platform_config set value='disabled' where key='MODULE_AGENCIES'");
     await db.query("set local role authenticated");
     expect((await db.query("select count(*)::int n from agencia_configuracoes")).rows[0].n).toBe(0);
     expect((await db.query("select count(*)::int n from agencia_clientes")).rows[0].n).toBe(0);

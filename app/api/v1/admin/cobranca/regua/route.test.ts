@@ -34,7 +34,7 @@ describe("billing dunning schedule", () => {
   it("⭐ saves the grace period and audits the before/after values", async () => {
     const res = await save({ tolerancia_dias: 10 });
     expect((await res.json()).data).toEqual({ tolerancia_dias: 10 });
-    expect(h.gravar).toHaveBeenCalledWith("COBRANCA_TOLERANCIA_DIAS", "10", { ehSegredo: false, ator: "dono" });
+    expect(h.gravar).toHaveBeenCalledWith("BILLING_GRACE_PERIOD_DAYS", "10", { ehSegredo: false, ator: "dono" });
     expect(h.audit).toHaveBeenCalledWith(expect.objectContaining({ action: "cobranca.regua_salva", metadata: { de: 7, para: 10 } }));
   });
 

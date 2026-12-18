@@ -41,7 +41,7 @@ describe("updateModuloDaInstalacao", () => {
   it("with the screens available, service playbooks can be ENABLED", async () => {
     expect(await updateInstallationModule({ modulo: "fluxos_atendimento", ligado: true })).toEqual({ ok: true });
     expect(deps.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({ chave: "MODULO_FLUXOS_DE_ATENDIMENTO", valor: "ligado" }),
+      expect.objectContaining({ key: "MODULE_CUSTOMER_SERVICE_FLOWS", value: "enabled" }),
       expect.anything(),
     );
   });
@@ -84,7 +84,7 @@ describe("the billing setting", () => {
   it("enabling saves the setting and releases nothing (release only happens when disabling)", async () => {
     expect(await updateInstallationModule({ modulo: "cobranca", ligado: true })).toEqual({ ok: true });
     expect(deps.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({ chave: "MODULO_COBRANCA", valor: "ligado" }),
+      expect.objectContaining({ key: "MODULE_BILLING", value: "enabled" }),
       expect.anything(),
     );
     expect(deps.rpc).not.toHaveBeenCalled();
@@ -93,7 +93,7 @@ describe("the billing setting", () => {
   it("disabling releases suspended organizations BEFORE saving the setting and audits the count", async () => {
     expect(await updateInstallationModule({ modulo: "cobranca", ligado: false })).toEqual({ ok: true });
     expect(deps.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({ chave: "MODULO_COBRANCA", valor: "desligado" }),
+      expect.objectContaining({ key: "MODULE_BILLING", value: "disabled" }),
       expect.anything(),
     );
     expect(deps.rpc).toHaveBeenCalledWith("fn_cobranca_liberar_suspensoes", { p_ator: "eu" });

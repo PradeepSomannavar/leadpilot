@@ -14,7 +14,7 @@ const ignore = (detail: string): HandlerResult => ({
 
 async function send(
   row: EventRow,
-  event: `MetaEtapa:${string}`,
+  event: `meta_stage:${string}`,
   occurredIn: string,
   eventMeta: string,
 ): Promise<HandlerResult> {

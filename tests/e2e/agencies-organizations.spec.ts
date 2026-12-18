@@ -24,9 +24,9 @@ test("agency creates client, enters, returns and loses delegation when disabled"
   const operator = await browser.newContext({ baseURL: testInfo.project.use.baseURL });
   operator.on("page", waitForRevealOnLoads);
   const clientIds: string[] = [];
-  const before = await db.from("platform_config").select("valor").eq("chave", "MODULO_AGENCIAS").maybeSingle();
+  const before = await db.from("platform_config").select("value").eq("key", "MODULE_AGENCIES").maybeSingle();
   if (before.error) throw before.error;
-  const modulebefore = (before.data?.valor as string | null) ?? null;
+  const modulebefore = (before.data?.value as string | null) ?? null;
   try {
     await assertServerOwner(readCredentials().users.dono!.email);
     const user = await db.auth.admin.createUser({ email, password, email_confirm: true });
@@ -55,7 +55,7 @@ test("agency creates client, enters, returns and loses delegation when disabled"
       });
     if (member.error) throw member.error;
     await loginAsOwner(page, readCredentials());
-    await db.from("platform_config").delete().eq("chave", "MODULO_AGENCIAS");
+    await db.from("platform_config").delete().eq("key", "MODULE_AGENCIES");
     await page.goto(`/admin/tenants/${agency}`);
     await expect(
       page.getByRole("heading", { name: "Client organization management", exact: true }),
@@ -64,8 +64,8 @@ test("agency creates client, enters, returns and loses delegation when disabled"
     const enable = await db
       .from("platform_config")
       .upsert(
-        { chave: "MODULO_AGENCIAS", valor: "ligado", eh_segredo: false, semeado_do_env: false },
-        { onConflict: "chave" },
+        { key: "MODULE_AGENCIES", value: "enabled", is_secret: false, seeded_from_env: false },
+        { onConflict: "key" },
       );
     if (enable.error) throw enable.error;
     await page.goto(`/admin/tenants/${agency}`);
@@ -145,13 +145,13 @@ test("agency creates client, enters, returns and loses delegation when disabled"
       })
       .toBe(true);
   } finally {
-    if (modulebefore === null) await db.from("platform_config").delete().eq("chave", "MODULO_AGENCIAS");
+    if (modulebefore === null) await db.from("platform_config").delete().eq("key", "MODULE_AGENCIES");
     else
       await db
         .from("platform_config")
         .upsert(
-          { chave: "MODULO_AGENCIAS", valor: modulebefore, eh_segredo: false, semeado_do_env: false },
-          { onConflict: "chave" },
+          { key: "MODULE_AGENCIES", value: modulebefore, is_secret: false, seeded_from_env: false },
+          { onConflict: "key" },
         );
     await operator.close();
     await page.goto("about:blank");

@@ -1,5 +1,6 @@
 
-export const TRANSIENT_PREFIX = "transitoria:";
+export const TRANSIENT_PREFIX = "transient:";
+export const LEGACY_TRANSIENT_PREFIX = "transitoria:";
 
 export interface DatabaseError {
   code?: string | null;
