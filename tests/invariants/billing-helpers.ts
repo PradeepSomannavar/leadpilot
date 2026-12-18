@@ -57,11 +57,12 @@ export function result(call: string): Record<string, unknown> {
 
 export function billingKey(state: "ligado" | "desligado" | "ausente"): void {
   if (state === "ausente") {
-    sql(`delete from public.platform_config where chave = 'MODULO_COBRANCA';`);
+    sql(`delete from public.platform_config where key = 'MODULE_BILLING';`);
     return;
   }
-  sql(`insert into public.platform_config (chave, valor) values ('MODULO_COBRANCA', '${state}')
-         on conflict (chave) do update set valor = excluded.valor;`);
+  const value = state === "ligado" ? "enabled" : "disabled";
+  sql(`insert into public.platform_config (key, value) values ('MODULE_BILLING', '${value}')
+         on conflict (key) do update set value = excluded.value;`);
 }
 
 export interface TestPlan {

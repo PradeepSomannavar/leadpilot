@@ -65,7 +65,8 @@ apply_baseline() {
   docker run --rm --network host \
     -v "$ROOT_DIR/supabase/baseline.sql:/tmp/deskcomm-baseline.sql:ro" \
     postgres:15-alpine \
-    psql "$db_url" -v ON_ERROR_STOP=1 -f /tmp/deskcomm-baseline.sql
+    psql "$db_url" -v ON_ERROR_STOP=1 -f /tmp/deskcomm-baseline.sql \
+      -c 'select key, is_secret from public.platform_config limit 0; select contact_tags(c) from public.conversations c limit 0;'
 }
 
 case "${1:-}" in

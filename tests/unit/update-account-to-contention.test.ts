@@ -52,9 +52,9 @@ describe("reading the bank line does not invent what is missing", () => {
     expect(databaseRoundFromRow({})).toBeNull();
     expect(
       databaseRoundFromRow({
-        disputa_de_banco: true,
-        retentativas_do_banco: null,
-        passada_do_banco: null,
+        database_lock_contention: true,
+        database_retries: null,
+        database_pass: null,
       }),
     ).toBeNull();
   });
@@ -62,20 +62,21 @@ describe("reading the bank line does not invent what is missing", () => {
   it("measured line becomes the state that the screen tells", () => {
     expect(
       databaseRoundFromRow({
-        disputa_de_banco: true,
-        retentativas_do_banco: 1,
-        passada_do_banco: 2,
+        database_lock_contention: true,
+        database_retries: 1,
+        database_pass: 2,
       }),
     ).toEqual({ disputa: true, retentativas: 1, passada: 2 });
   });
 });
 
 describe("round columns exist in all three places", () => {
-  const columns = ["disputa_de_banco", "retentativas_do_banco", "passada_do_banco"];
+  const columns = ["database_lock_contention", "database_retries", "database_pass"];
+  const legacyColumns = ["disputa_de_banco", "retentativas_do_banco", "passada_do_banco"];
   const root = process.cwd();
 
   it("versioned migration + idempotent baseline appendix + generated types", () => {
-    const migrations = readdirSync(join(root, "supabase", "migrations")).filter((name) =>
+    const migrations = readdirSync(join(root, "supabase", "legacy-migrations")).filter((name) =>
       name.includes("_0276_"),
     );
     expect(migrations).toHaveLength(1);
@@ -84,14 +85,16 @@ describe("round columns exist in all three places", () => {
     expect(file).toBeTruthy();
 
     const migration = readFileSync(
-      join(root, "supabase", "migrations", file ?? ""),
+      join(root, "supabase", "legacy-migrations", file ?? ""),
       "utf8",
     );
     const baseline = readFileSync(join(root, "supabase", "baseline.sql"), "utf8");
     const types = readFileSync(join(root, "lib", "database.types.ts"), "utf8");
 
-    for (const column of columns) {
+    for (const column of legacyColumns) {
       expect(migration).toContain(column);
+    }
+    for (const column of columns) {
       expect(baseline).toContain(column);
       expect(types).toContain(column);
     }
@@ -99,7 +102,7 @@ describe("round columns exist in all three places", () => {
 
   it("the MANIFEST carries the round as a load, not as an option", () => {
     const manifest = readFileSync(
-      join(root, "supabase", "migrations", "MANIFEST.md"),
+      join(root, "supabase", "legacy-migrations", "MANIFEST.md"),
       "utf8",
     );
 
@@ -110,7 +113,7 @@ describe("round columns exist in all three places", () => {
 
 describe("the wire between the kit and the route speaks the SAME language", () => {
   const root = process.cwd();
-  const namesOfRoute = ["disputa_de_banco", "retentativas_do_banco", "passada_do_banco"];
+  const namesOfRoute = ["database_lock_contention", "database_retries", "database_pass"];
 
   it("the kit prints the three keys with the route names, flat", () => {
     const common = readFileSync(join(root, "hostgator-setup-kit", "_common.sh"), "utf8");

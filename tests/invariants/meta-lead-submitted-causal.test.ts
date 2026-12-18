@@ -277,7 +277,7 @@ describe("LeadSubmitted: causal proof in the bank", () => {
       insert into public.ad_conversion_dispatches(organization_id,lead_id,platform,event_name,status)
         select '${GOV_ORG}',id,'meta_ads','Purchase','sent' from public.crm_leads where contact_id='${CONTACT}';
       insert into public.ad_conversion_dispatches(organization_id,lead_id,platform,event_name,status)
-        select '${GOV_ORG}',id,'meta_ads','MetaEtapa:${GOV_STAGE}','sent' from public.crm_leads where contact_id='${CONTACT}';
+        select '${GOV_ORG}',id,'meta_ads','meta_stage:${GOV_STAGE}','sent' from public.crm_leads where contact_id='${CONTACT}';
       insert into public.ad_conversion_dispatches(organization_id,lead_id,platform,event_name,status)
         select '${GOV_ORG}',id,'google_ads','QualifiedLead','sent' from public.crm_leads where contact_id='${CONTACT}';
       select 'coexistem=' || count(*) from public.ad_conversion_dispatches

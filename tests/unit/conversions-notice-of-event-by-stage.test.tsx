@@ -38,7 +38,7 @@ const ID_DO_NOTICE = `aviso-evento-fora-do-canal-${STAGE.id}`;
 const rule = (goalEvent: MetaEvent, enabled = true): MetaConversionRule => ({
   id: "r1",
   stageId: STAGE.id,
-  eventName: `MetaEtapa:${STAGE.id}`,
+  eventName: `meta_stage:${STAGE.id}`,
   metaEvent: goalEvent,
   enabled,
   configuredAt: "2026-01-01T00:00:00Z",

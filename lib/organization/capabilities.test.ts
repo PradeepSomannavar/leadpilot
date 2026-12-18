@@ -54,7 +54,7 @@ describe("capacidadesLigadas — apresentaçãthe of the catálogo", () => {
 
 function dbThatReturns(
   result: { data: unknown; error: unknown } | Error,
-  keys: Array<{ chave: string; valor: string }> = [{ chave: "MODULO_PROPOSTAS", valor: "ligado" }],
+  keys: Array<{ key: string; value: string }> = [{ key: "MODULE_PROPOSALS", value: "enabled" }],
   /** `true` = esta organização salvou o tronco SIP (telefonia em uso). */
   root = false,
 ) {
@@ -86,13 +86,13 @@ describe("capacidadesDaOrganizacao — failure fechada", () => {
     expect(from).toHaveBeenCalledWith("platform_config");
     expect(eq).toHaveBeenCalledWith("id", "org-1");
   });
-  it("⭐ company ligada, instalaçãthe without the row MODULO_PROPOSTAS: none", async () => {
+  it("⭐ company ligada, instalaçãthe without the row MODULE_PROPOSALS: none", async () => {
     const { db } = dbThatReturns({ data: { settings: { proposals: { enabled: true } } }, error: null }, []);
     expect(await organizationCapabilities(db, "org-1")).toEqual([]);
   });
-  it("company ligada, instalaçãthe with MODULO_PROPOSTAS = disabled: none", async () => {
+  it("company ligada, instalaçãthe with MODULE_PROPOSALS = disabled: none", async () => {
     const { db } = dbThatReturns({ data: { settings: { proposals: { enabled: true } } }, error: null }, [
-      { chave: "MODULO_PROPOSTAS", valor: "desligado" },
+      { key: "MODULE_PROPOSALS", value: "disabled" },
     ]);
     expect(await organizationCapabilities(db, "org-1")).toEqual([]);
   });

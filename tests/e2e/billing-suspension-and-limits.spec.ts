@@ -10,7 +10,7 @@ const db = createClient(credentials.url, credentials.serviceRole, { auth: { pers
 const password = `Local-${randomUUID()}!`;
 const suffix = randomUUID().slice(0, 8);
 const EVIDENCE = "evidence/billing-plans-and-limits";
-const KEY = "MODULO_COBRANCA";
+const KEY = "MODULE_BILLING";
 const NAME_OF_PLAN = `Básico E2E ${suffix}`;
 
 async function insert(table: string, value: Record<string, unknown>): Promise<string> {
@@ -65,7 +65,7 @@ test("the owner creates the plan, the limits are valid on the screen, and the de
   const contexts: BrowserContext[] = [];
   let planId: string | null = null;
   let failureOfScenario: unknown;
-  const keyBefore = await db.from("platform_config").select("valor, eh_segredo, semeado_do_env").eq("chave", KEY).maybeSingle();
+  const keyBefore = await db.from("platform_config").select("value, is_secret, seeded_from_env").eq("key", KEY).maybeSingle();
   if (keyBefore.error) throw keyBefore.error;
 
   try {
@@ -93,8 +93,8 @@ test("the owner creates the plan, the limits are valid on the screen, and the de
     });
     if (admins.error) throw admins.error;
     const call = await db.from("platform_config").upsert(
-      { chave: KEY, valor: "ligado", eh_segredo: false, semeado_do_env: false },
-      { onConflict: "chave" },
+      { key: KEY, value: "enabled", is_secret: false, seeded_from_env: false },
+      { onConflict: "key" },
     );
     if (call.error) throw call.error;
 
@@ -181,8 +181,8 @@ test("the owner creates the plan, the limits are valid on the screen, and the de
     await page.screenshot({ path: `${EVIDENCE}/sistema-desligar-libera.png`, fullPage: true });
     await switchValue.click();
     await expect
-      .poll(async () => (await db.from("platform_config").select("valor").eq("chave", KEY).single()).data?.valor)
-      .toBe("desligado");
+      .poll(async () => (await db.from("platform_config").select("value").eq("key", KEY).single()).data?.value)
+      .toBe("disabled");
     expect((await stateOfOrg(orgB)).status).toBe("active");
     await page.goto("/admin/dashboard");
     await expect(page.getByRole("link", { name: "Billing" })).toHaveCount(0);
@@ -198,12 +198,12 @@ test("the owner creates the plan, the limits are valid on the screen, and the de
       const returns = keyBefore.data
         ? await db.from("platform_config").upsert(
             {
-              chave: KEY, valor: keyBefore.data.valor,
-              eh_segredo: keyBefore.data.eh_segredo, semeado_do_env: keyBefore.data.semeado_do_env,
+              key: KEY, value: keyBefore.data.value,
+              is_secret: keyBefore.data.is_secret, seeded_from_env: keyBefore.data.seeded_from_env,
             },
-            { onConflict: "chave" },
+            { onConflict: "key" },
           )
-        : await db.from("platform_config").delete().eq("chave", KEY);
+        : await db.from("platform_config").delete().eq("key", KEY);
       if (returns.error) throw returns.error;
       for (const org of orgs) {
         const r = await db.from("organizations").delete().eq("id", org);

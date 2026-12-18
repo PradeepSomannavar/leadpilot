@@ -35,7 +35,7 @@ const heartbeat = z.object({
 const runProgress = z.object({
   kind: z.literal("run_progress"),
   run_id: z.string().uuid(),
-  step: z.enum(["backup", "codigo", "banco"]),
+  step: z.enum(["backup", "code", "database"]),
 });
 
 const runResult = z.object({
@@ -45,9 +45,9 @@ const runResult = z.object({
   log_tail: z.string().max(16_000),
   // What the database round reported about itself: whether the system was busy, how many
   // retries it took, and which pass it closed in.
-  disputa_de_banco: z.boolean().optional(),
-  retentativas_do_banco: z.number().int().min(0).optional(),
-  passada_do_banco: z.number().int().min(1).optional(),
+  database_lock_contention: z.boolean().optional(),
+  database_retries: z.number().int().min(0).optional(),
+  database_pass: z.number().int().min(1).optional(),
 });
 
 /** The rollback nobody requested (#2757). */
@@ -66,23 +66,23 @@ async function saveDatabaseRound(
   db: ReturnType<typeof createAdminClient>,
   payload: {
     run_id: string;
-    disputa_de_banco?: boolean;
-    retentativas_do_banco?: number;
-    passada_do_banco?: number;
+    database_lock_contention?: boolean;
+    database_retries?: number;
+    database_pass?: number;
   },
 ): Promise<void> {
   const measured =
-    payload.disputa_de_banco !== undefined ||
-    payload.retentativas_do_banco !== undefined ||
-    payload.passada_do_banco !== undefined;
+    payload.database_lock_contention !== undefined ||
+    payload.database_retries !== undefined ||
+    payload.database_pass !== undefined;
   if (!measured) return;
 
   const { error } = await db
     .from("system_update_runs")
     .update({
-      disputa_de_banco: payload.disputa_de_banco ?? null,
-      retentativas_do_banco: payload.retentativas_do_banco ?? null,
-      passada_do_banco: payload.passada_do_banco ?? null,
+      database_lock_contention: payload.database_lock_contention ?? null,
+      database_retries: payload.database_retries ?? null,
+      database_pass: payload.database_pass ?? null,
     })
     .eq("id", payload.run_id);
 

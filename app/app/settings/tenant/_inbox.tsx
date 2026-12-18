@@ -21,7 +21,7 @@ interface Props {
  */
 export function CompanyInboxForm({ initial }: Props) {
   const t = useT();
-  const [ligado, setLigado] = useState(() => readInterface(initial).settings.bloquearAteAssumir === true);
+  const [ligado, setLigado] = useState(() => readInterface(initial).settings.lockUntilTakeover === true);
   const [isPending, startTransition] = useTransition();
 
   function salvar() {

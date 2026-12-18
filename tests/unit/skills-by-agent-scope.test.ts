@@ -24,7 +24,7 @@ type Row = Record<string, unknown>;
 
 const PONTEIROS: Row[] = [
   { organization_id: ORG, name: "visita-ao-imovel" },
-  { organization_id: null, name: "agendamento" },
+  { organization_id: null, name: "scheduling" },
   { organization_id: OTHER_ORG, name: "so-da-vizinha" },
 ];
 
@@ -88,8 +88,8 @@ describe("version schema", () => {
   it("[] passes (none) and repeated turns into a", () => {
     expect(versionCreateSchema.parse({ ...BASE, skill_names: [] }).skill_names).toEqual([]);
     expect(
-      versionCreateSchema.parse({ ...BASE, skill_names: ["agendamento", " agendamento "] }).skill_names,
-    ).toEqual(["agendamento"]);
+      versionCreateSchema.parse({ ...BASE, skill_names: ["scheduling", " scheduling "] }).skill_names,
+    ).toEqual(["scheduling"]);
   });
 
   it("more than 100 names, or empty name, is rejected", () => {
@@ -113,13 +113,13 @@ describe("validarEscopoDaVersao — skill_names", () => {
 
   it("org skill and platform skill (not installed) pass", async () => {
     expect(
-      await validateVersionScope(db(), ORG, { skill_names: ["visita-ao-imovel", "agendamento"] }),
+      await validateVersionScope(db(), ORG, { skill_names: ["visita-ao-imovel", "scheduling"] }),
     ).toEqual({ ok: true });
   });
 
   it("non-existent name, or from ANOTHER organization, is refused with the field and the absent", async () => {
     const r = await validateVersionScope(db(), ORG, {
-      skill_names: ["agendamneto", "so-da-vizinha", "agendamento"],
+      skill_names: ["agendamneto", "so-da-vizinha", "scheduling"],
     });
     expect(r).toEqual({ ok: false, campo: "skill_names", ausentes: ["agendamneto", "so-da-vizinha"] });
     if (r.ok) return;
@@ -141,9 +141,9 @@ describe("PATCH /ai/agents/:id/versions/:vid — skill_names", () => {
   }
 
   it("writes the list when names exist", async () => {
-    const r = await patch({ skill_names: ["agendamento"] });
+    const r = await patch({ skill_names: ["scheduling"] });
     expect(r.status).toBe(200);
-    expect(writes).toEqual([{ tabela: "ai_agent_versions", valor: { skill_names: ["agendamento"] } }]);
+    expect(writes).toEqual([{ tabela: "ai_agent_versions", valor: { skill_names: ["scheduling"] } }]);
   });
 
   it("write null (return to all)", async () => {
@@ -178,7 +178,7 @@ describe("createMcpAgentDraft — canonical creation also checks", () => {
   const body = (skill_names: string[] | null) => ({ name: "Agent", version: { ...BASE, skill_names } });
 
   it("non-existent name throws skill_scope_invalid before any INSERT", async () => {
-    const { db, sqls } = dbFalse(["agendamento"]);
+    const { db, sqls } = dbFalse(["scheduling"]);
     await expect(
       createMcpAgentDraft(db, { orgId: ORG, userId: USER }, body(["agendamneto"])),
     ).rejects.toThrow("skill_scope_invalid");
@@ -186,8 +186,8 @@ describe("createMcpAgentDraft — canonical creation also checks", () => {
   });
 
   it("existing name (including platform) normally creates", async () => {
-    const { db, sqls } = dbFalse(["agendamento"]);
-    await createMcpAgentDraft(db, { orgId: ORG, userId: USER }, body(["agendamento"]));
+    const { db, sqls } = dbFalse(["scheduling"]);
+    await createMcpAgentDraft(db, { orgId: ORG, userId: USER }, body(["scheduling"]));
     expect(sqls.some((s) => s.startsWith("insert into ai_agent_versions"))).toBe(true);
   });
 

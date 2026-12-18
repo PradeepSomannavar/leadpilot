@@ -82,7 +82,7 @@ beforeEach(() => {
 describe("TeamMembersClient — role selector (G2-02)", () => {
   it("a non-admin sees no role selector (badge only)", async () => {
     const rows = members();
-    rows[1]!.interface_settings = { preset: "completa", destinos: ["/app/tasks"] };
+    rows[1]!.interface_settings = { preset: "full", destinations: ["/app/tasks"] };
     vi.mocked(apiClient.get).mockResolvedValue({ data: rows });
     renderClient({ canManage: false });
     expect(await screen.findByText("agente@example.com")).toBeInTheDocument();

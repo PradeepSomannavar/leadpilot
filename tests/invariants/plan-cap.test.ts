@@ -31,9 +31,9 @@ function runBudget(org: string): void {
 function callBilling(enabled: boolean): void {
   sql(
     enabled
-      ? `insert into public.platform_config (chave, valor) values ('MODULO_COBRANCA', 'ligado')
+      ? `insert into public.platform_config (key, value) values ('MODULE_BILLING', 'enabled')
            on conflict (chave) do update set valor = excluded.valor;`
-      : `delete from public.platform_config where chave = 'MODULO_COBRANCA';`,
+      : `delete from public.platform_config where key = 'MODULE_BILLING';`,
   );
 }
 

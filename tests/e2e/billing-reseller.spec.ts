@@ -33,7 +33,7 @@ test("[P0] first charge: connect, sign, delay, suspend and return alone when pay
     const padrao = await db.from("cobranca_planos").select("id", { count: "exact", head: true }).eq("padrao_no_cadastro", true).is("arquivado_em", null);
     expect(padrao.count, "já existe plano do cadastro: outra spec vazou estado").toBe(0);
     double = await startBillingProvider({ porta: billingDoublePort() });
-    const clears = await db.from("platform_config").delete().eq("chave", "MODULO_COBRANCA");
+    const clears = await db.from("platform_config").delete().eq("key", "MODULE_BILLING");
     if (clears.error) throw clears.error;
 
     const owner = await createPerson("dono", suffix);
@@ -56,10 +56,10 @@ test("[P0] first charge: connect, sign, delay, suspend and return alone when pay
     expect(responseOfRescue.status()).toBe(200);
     await expect(switchValue).toBeEnabled();
     await expect.poll(async () => {
-      const recorded = await db.from("platform_config").select("valor").eq("chave", "MODULO_COBRANCA").maybeSingle();
+      const recorded = await db.from("platform_config").select("value").eq("key", "MODULE_BILLING").maybeSingle();
       expect(recorded.error).toBeNull();
-      return recorded.data?.valor;
-    }).toBe("ligado");
+      return recorded.data?.value;
+    }).toBe("enabled");
     await expect(page.getByText(/Empresas que já existem ficam isentas/)).toBeVisible();
     await page.screenshot({ path: `${EVIDENCE}/sistema-cobranca-ligada.png`, fullPage: true });
     await page.goto("/admin/dashboard");
@@ -75,9 +75,9 @@ test("[P0] first charge: connect, sign, delay, suspend and return alone when pay
     await expect(page.getByText(`…${KEY.slice(-4)}`).first()).toBeVisible();
     expect(await page.content()).not.toContain(KEY);
     expect(double.urlDoWebhook()).toBe(`${process.env.NEXT_PUBLIC_APP_URL}/api/v1/webhooks/cobranca/stripe`);
-    const saved = await db.from("platform_config").select("*").eq("chave", "STRIPE_SECRET_KEY").single();
+    const saved = await db.from("platform_config").select("*").eq("key", "STRIPE_SECRET_KEY").single();
     if (saved.error) throw saved.error;
-    expect(saved.data).toMatchObject({ eh_segredo: true, last4: KEY.slice(-4), valor: null });
+    expect(saved.data).toMatchObject({ is_secret: true, last4: KEY.slice(-4), value: null });
     expect(JSON.stringify(saved.data)).not.toContain(KEY);
     const auditConnection = await db.from("api_audit_log").select("metadata").eq("action", "cobranca.provedor_conectado").order("created_at", { ascending: false }).limit(1).single();
     expect(JSON.stringify(auditConnection.data?.metadata ?? null)).not.toContain(KEY);
@@ -86,7 +86,7 @@ test("[P0] first charge: connect, sign, delay, suspend and return alone when pay
     await page.getByRole("tab", { name: "Dunning schedule" }).click();
     await page.getByLabel("Grace days").fill("5");
     await page.getByRole("button", { name: "Save dunning schedule" }).click();
-    await expect.poll(async () => (await db.from("platform_config").select("valor").eq("chave", "COBRANCA_TOLERANCIA_DIAS").maybeSingle()).data?.valor).toBe("5");
+    await expect.poll(async () => (await db.from("platform_config").select("value").eq("key", "BILLING_GRACE_PERIOD_DAYS").maybeSingle()).data?.value).toBe("5");
 
     await page.getByRole("tab", { name: "Plans" }).click();
     for (const [name, price] of [[ESSENTIAL, "49,90"], [PROFESSIONAL, "99,90"]] as const) {

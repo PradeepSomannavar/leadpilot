@@ -586,8 +586,8 @@ fi
 TAIL="$(esc "$(tail -40 "$LOG" || true)")" || true
 
 # What the database round counted from itself — three FLAT fields, with the
-# names the route reads (`disputa_de_banco`, `retentativas_do_banco`,
-# `passada_do_banco`). Empty = not measured: the three arrive absent and the
+# names the route reads (`database_lock_contention`, `database_retries`,
+# `database_pass`). Empty = not measured: the three arrive absent and the
 # screen goes silent, instead of stating zero. The body is assembled in pieces
 # because the missing field does not become `null` or a loose comma at the end.
 RODADA_DO_BANCO="$(ler_rodada_do_banco 2>/dev/null || true)"

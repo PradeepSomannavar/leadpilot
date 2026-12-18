@@ -59,7 +59,7 @@ describe("Idle-threshold gate", () => {
     });
     await resourceHasWork("webhook_replay", 1_000, { query } as unknown as GateDatabase);
     const sql = String(parameters[0] ?? "").replace(/\s+/g, " ");
-    expect(sql).toContain("status = 'error' and error_message like 'transitoria:%'");
+    expect(sql).toContain("status = 'error' and (error_message like 'transient:%' or error_message like 'transitoria:%')");
     expect(sql).toContain("status = 'received' and valid_signature and provider = any($1::text[])");
     expect(sql).not.toContain("interval '6 hours'");
     expect(parameters[1]).toEqual([[...REPLY_FIRST_CHANNELS]]);
@@ -174,7 +174,7 @@ describe("Idle-threshold gate", () => {
     const signal = sql.slice(sql.indexOf("from followup_enrollments"), sql.indexOf(") as followup,"));
 
     const baseline = readFileSync(join(__dirname, "..", "..", "supabase", "baseline.sql"), "utf8");
-    const start = baseline.lastIndexOf("create or replace function fn_claim_due_followup_enrollments");
+    const start = baseline.lastIndexOf("CREATE OR REPLACE FUNCTION public.fn_claim_due_followup_enrollments");
     expect(start).toBeGreaterThan(0);
     const claim = baseline.slice(start, baseline.indexOf("$$;", start));
 
@@ -182,7 +182,7 @@ describe("Idle-threshold gate", () => {
       /organizations/.test(claim),
     );
     const withoutSpace = (text: string) => text.replace(/\s+/g, "");
-    for (const condition of ["'active','waiting_reply','dormente'", "next_eval_at<=now()", "claimed_until"]) {
+    for (const condition of ["'active','waiting_reply','dormant'", "next_eval_at<=now()", "claimed_until"]) {
       expect(withoutSpace(claim)).toContain(condition);
       expect(withoutSpace(signal)).toContain(condition);
     }

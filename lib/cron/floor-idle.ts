@@ -74,7 +74,7 @@ select
   (
     exists (
       select 1 from webhook_events_log
-       where status = 'error' and error_message like 'transitoria:%'
+       where status = 'error' and (error_message like 'transient:%' or error_message like 'transitoria:%')
     )
     or exists (
       select 1 from webhook_events_log
@@ -84,7 +84,7 @@ select
   ) as webhook_replay,
   exists (
     select 1 from followup_enrollments e
-     where e.status in ('active', 'waiting_reply', 'dormente')
+     where e.status in ('active', 'waiting_reply', 'dormant')
        and e.next_eval_at <= now()
        and (e.claimed_until is null or e.claimed_until < now())
        and exists (select 1 from organizations o where o.id = e.organization_id and o.status = 'active')

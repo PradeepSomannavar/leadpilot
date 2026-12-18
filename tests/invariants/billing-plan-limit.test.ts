@@ -43,7 +43,7 @@ describe("fn_cobranca_ligada and fn_limite_do_plano", () => {
     expect(enabled()).toBe("false");
     billingKey("desligado");
     expect(enabled()).toBe("false");
-    sql(`update public.platform_config set valor = 'LIGADO' where chave = 'MODULO_COBRANCA';`);
+    sql(`update public.platform_config set value = 'LIGADO' where key = 'MODULE_BILLING';`);
     expect(enabled()).toBe("false");
     billingKey("ligado");
     expect(enabled()).toBe("true");

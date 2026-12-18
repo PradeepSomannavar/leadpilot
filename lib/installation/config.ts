@@ -10,14 +10,14 @@ import { needsSeeding, resolver, type RowStatus, type Source } from "./config-re
 
 
 interface RawRow {
-  chave: string;
-  valor: string | null;
+  key: string;
+  value: string | null;
   ciphertext: string | null;
   iv: string | null;
   tag: string | null;
   last4: string | null;
-  eh_segredo: boolean;
-  semeado_do_env: boolean;
+  is_secret: boolean;
+  seeded_from_env: boolean;
 }
 
 export interface InstallationValue {
@@ -60,15 +60,15 @@ function openEnvelope(row: RawRow): string | null {
       tag: byteaToBuffer(row.tag),
     });
   } catch (error) {
-    notice(row.chave, "the stored secret didn't open", error);
+    notice(row.key, "the stored secret didn't open", error);
     return null;
   }
 }
 
 function plaintext(row: RawRow): RowStatus {
   return {
-    valor: row.eh_segredo ? openEnvelope(row) : row.valor,
-    semeadoDoEnv: row.semeado_do_env,
+    valor: row.is_secret ? openEnvelope(row) : row.value,
+    semeadoDoEnv: row.seeded_from_env,
   };
 }
 
@@ -76,8 +76,8 @@ async function readRow(key: string): Promise<RawRow | null | "erro"> {
   try {
     const { data, error } = await createAdminClient()
       .from("platform_config")
-      .select("chave, valor, ciphertext, iv, tag, last4, eh_segredo, semeado_do_env")
-      .eq("chave", key)
+      .select("key, value, ciphertext, iv, tag, last4, is_secret, seeded_from_env")
+      .eq("key", key)
 
 
 
@@ -136,9 +136,9 @@ export async function saveFromScreen(
   options: { ehSegredo: boolean; ator: string | null },
 ): Promise<WriteResult> {
   const row: Record<string, unknown> = {
-    chave: key,
-    eh_segredo: options.ehSegredo,
-    semeado_do_env: false,
+    key,
+    is_secret: options.ehSegredo,
+    seeded_from_env: false,
     updated_by: options.ator,
     updated_at: new Date().toISOString(),
   };
@@ -150,7 +150,7 @@ export async function saveFromScreen(
       row.iv = bufToBytea(envelope.iv);
       row.tag = bufToBytea(envelope.tag);
       row.last4 = envelope.last4;
-      row.valor = null;
+      row.value = null;
     } catch (error) {
       return {
         ok: false,
@@ -159,7 +159,7 @@ export async function saveFromScreen(
       };
     }
   } else {
-    row.valor = value;
+    row.value = value;
     row.ciphertext = null;
     row.iv = null;
     row.tag = null;
@@ -169,7 +169,7 @@ export async function saveFromScreen(
   try {
 
 
-    const { error } = await createAdminClient().from("platform_config").upsert(row, { onConflict: "chave" });
+    const { error } = await createAdminClient().from("platform_config").upsert(row, { onConflict: "key" });
     if (error) return { ok: false, motivo: "banco_recusou", detalhe: error.message };
     return { ok: true };
   } catch (error) {
@@ -184,7 +184,7 @@ export async function saveFromScreen(
 
 export async function revertToEnvironment(key: string): Promise<WriteResult> {
   try {
-    const { error } = await createAdminClient().from("platform_config").delete().eq("chave", key);
+    const { error } = await createAdminClient().from("platform_config").delete().eq("key", key);
     if (error) return { ok: false, motivo: "banco_recusou", detalhe: error.message };
     return { ok: true };
   } catch (error) {
@@ -203,9 +203,9 @@ export async function saveIfAbsent(
   options: { ehSegredo: boolean },
 ): Promise<string | null> {
   const row: Record<string, unknown> = {
-    chave: key,
-    eh_segredo: options.ehSegredo,
-    semeado_do_env: false,
+    key,
+    is_secret: options.ehSegredo,
+    seeded_from_env: false,
   };
   if (options.ehSegredo) {
     try {
@@ -219,12 +219,12 @@ export async function saveIfAbsent(
       return null;
     }
   } else {
-    row.valor = value;
+    row.value = value;
   }
   try {
     const { error } = await createAdminClient()
       .from("platform_config")
-      .upsert(row, { onConflict: "chave", ignoreDuplicates: true });
+      .upsert(row, { onConflict: "key", ignoreDuplicates: true });
     if (error) {
       notice(key, "the database refused the write", error.message);
       return null;

@@ -20,7 +20,7 @@ const nav = (page: Page) => page.getByRole("navigation", { name: "Main navigatio
 async function customize(page: Page, email: string, only?: string) {
   await page.getByRole("button", { name: `Interface de ${email}`, exact: true }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Interface profile").selectOption("simplificada");
+  await dialog.getByLabel("Interface profile").selectOption("simplified");
   if (only) {
     await dialog.getByText("Customize visible areas", { exact: false }).click();
     for (const checkbox of await dialog.getByRole("checkbox").all())
@@ -111,7 +111,7 @@ test("interface per member updates live, preserves form and invitation applies s
     expect(
       (
         await member.request.patch(`/api/v1/team/${users[1]}/interface`, {
-          data: { interface_settings: { preset: "completa" } },
+          data: { interface_settings: { preset: "full" } },
         })
       ).status(),
     ).toBe(403);
@@ -142,7 +142,7 @@ test("interface per member updates live, preserves form and invitation applies s
     await member.screenshot({ path: `${evidence}/interface-mobile.png` });
     await page.goto("/app/team/invite");
     await page.getByLabel("Emails").fill(emails[3]!);
-    await page.getByLabel("Interface profile").selectOption("simplificada");
+    await page.getByLabel("Interface profile").selectOption("simplified");
     await page.getByText("Customize visible areas", { exact: false }).click();
     for (const checkbox of await page.getByRole("checkbox").all())
       if (await checkbox.isChecked()) await checkbox.uncheck();
@@ -167,8 +167,8 @@ test("interface per member updates live, preserves form and invitation applies s
       .eq("user_id", users[3])
       .single();
     expect(persisted.data?.interface_settings).toEqual({
-      preset: "simplificada",
-      destinos: ["/app/tasks"],
+      preset: "simplified",
+      destinations: ["/app/tasks"],
     });
     await page.goto("/app/team");
     await customize(page, emails[3]!, "Products");

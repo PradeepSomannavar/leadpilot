@@ -184,6 +184,17 @@ psql_install() {
 # it reads has received, instead of relying on the position of the lines in this script.
 aplicar_baseline() {
   psql_install < "$BASELINE"
+  # Both passes must expose the English schema and preserve restricted RPC grants.
+  psql_install <<'SQL'
+do $verify$
+begin
+  perform key, is_secret from public.platform_config limit 0;
+  perform public.contact_tags(c) from public.conversations c limit 0;
+  if has_function_privilege('anon', 'public.activate_kb_version(uuid,uuid)', 'execute') then
+    raise exception 'Anonymous role can activate knowledge base versions';
+  end if;
+end $verify$;
+SQL
   psql_install <<'SQL'
 set client_min_messages = warning;
 create schema if not exists test_db;

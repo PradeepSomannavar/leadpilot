@@ -34,20 +34,20 @@ describe("Help respects the same interface as the menu", () => {
 
   it("the choice of company and relationship continues to be an intersection", () => {
     const settings = combineInterfaces(
-      { preset: "completa", destinos: ["/app/ajuda", "/app/inbox", "/app/contacts"] },
-      { preset: "completa", destinos: ["/app/ajuda", "/app/inbox", "/app/kanban"] },
+      { preset: "full", destinations: ["/app/ajuda", "/app/inbox", "/app/contacts"] },
+      { preset: "full", destinations: ["/app/ajuda", "/app/inbox", "/app/kanban"] },
     );
     expect(hrefs(blocks("agent", settings))).toEqual(["/app/inbox"]);
   });
 
   it("an explicit choice does not reopen the hidden configuration for the manager", () => {
     expect(hrefs(blocks("manager", {
-      preset: "completa", destinos: ["/app/ajuda", "/app/contacts"],
+      preset: "full", destinations: ["/app/ajuda", "/app/contacts"],
     }))).toEqual(["/app/contacts"]);
   });
 
   it("a selection without Help shortcuts is legitimate empty, no empty block", () => {
-    expect(blocks("viewer", { preset: "completa", destinos: ["/app/ajuda"] })).toEqual([]);
+    expect(blocks("viewer", { preset: "full", destinations: ["/app/ajuda"] })).toEqual([]);
   });
 
   it("the AI block disappears when none of its targets are visible", () => {

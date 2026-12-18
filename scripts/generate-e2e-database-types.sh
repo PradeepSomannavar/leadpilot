@@ -53,7 +53,7 @@ for (const tabela of new Set([...exigidas, "lead_field_proposals"])) {
 }
 const conversa = tabelas.find((m) => nome(m) === "conversations");
 const row = conversa?.type.members?.find((m) => nome(m) === "Row")?.type.members;
-if (!row?.some((m) => nome(m) === "tags_do_contato")) throw new Error("Campo computado conversations.Row.tags_do_contato ausente.");
+if (!row?.some((m) => nome(m) === "contact_tags")) throw new Error("Missing computed field conversations.Row.contact_tags.");
 JS
 mv "$temporario" "$destino/database.types.ts"
 python3 - "$destino" "$tipos_cli_observada" "$@" <<'PY'
@@ -76,7 +76,7 @@ prova = {
     "baseline_sha256": hashlib.sha256(Path("supabase/baseline.sql").read_bytes()).hexdigest(),
     "types_sha256": hashlib.sha256((destino / "database.types.ts").read_bytes()).hexdigest(),
     "tables_required": sys.argv[3:] + ["lead_field_proposals"],
-    "computed_fields_required": ["conversations.tags_do_contato"],
+    "computed_fields_required": ["conversations.contact_tags"],
     "product_generated_file_modified": False,
 }
 (destino / "origem.json").write_text(json.dumps(prova, indent=2) + "\n")

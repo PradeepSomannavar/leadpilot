@@ -56,7 +56,7 @@ beforeEach(async () => {
   );
 
 
-  await query("insert into platform_config (chave, valor) values ('MODULO_SETORES','ligado') on conflict (chave) do update set valor='ligado'");
+  await query("insert into platform_config (key, value) values ('MODULE_SECTORS','enabled') on conflict (key) do update set value='enabled'");
 });
 
 describe("service queue: destination and time (9062)", () => {
@@ -140,7 +140,7 @@ describe("service queue: destination and time (9062)", () => {
       queue,
     ]);
     await prepararConversation(queue);
-    await query("delete from platform_config where chave='MODULO_SETORES'");
+    await query("delete from platform_config where key='MODULE_SECTORS'");
 
     expect(await claim(ana)).toBe("assigned");
   });

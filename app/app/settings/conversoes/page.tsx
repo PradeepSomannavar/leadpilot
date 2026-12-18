@@ -455,7 +455,7 @@ export default async function ConversionsPage({
                           </DealLink>
                         </td>
                         <td className="p-3">
-                          {p.evento.startsWith("MetaEtapa:")
+                          {p.evento.startsWith("meta_stage:")
                             ? [
                                 t("Entry into stage"),
                                 rotulosDeEtapa.find((r) => r.eventName === p.evento)?.label,

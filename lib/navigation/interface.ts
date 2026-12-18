@@ -9,14 +9,14 @@ const ids = NAV_CATALOG.map((d) => d.href);
 /** A preferência da ORGANIZAÇÃO, no mesmo jsonb que já existe (`interface_settings`). */
 export const interfaceSettingsSchema = z
   .object({
-    preset: z.enum(["completa", "simplificada"]),
-    destinos: z
+    preset: z.enum(["full", "simplified"]),
+    destinations: z
       .array(z.enum(ids as [NavDestinationId, ...NavDestinationId[]]))
       .min(1)
       .max(ids.length)
       .transform((values) => ids.filter((id) => values.includes(id)))
       .optional(),
-    compras_campos: z
+    purchase_fields: z
       .array(z.string().min(1).max(40))
       .max(3)
       .transform((values) => [...new Set(values)])
@@ -25,13 +25,13 @@ export const interfaceSettingsSchema = z
      * A caixa de mensagem do Inbox fica BLOQUEADA até o atendente assumir a
      * conversa (#3012).
      */
-    bloquearAteAssumir: z.boolean().optional(),
+    lockUntilTakeover: z.boolean().optional(),
   })
   .strict();
 export type InterfaceSettings = z.infer<typeof interfaceSettingsSchema>;
 
 export const MAX_PURCHASE_FIELDS = 3;
-export const FULL_INTERFACE: InterfaceSettings = { preset: "completa" };
+export const FULL_INTERFACE: InterfaceSettings = { preset: "full" };
 const SIMPLIFIED: readonly NavDestinationId[] = [
   "/app/inbox",
   "/app/agenda",
@@ -88,30 +88,30 @@ export function readInterface(raw: unknown): {
   if (raw == null) return { settings: FULL_INTERFACE, needsAdjustment: false };
   if (typeof raw !== "object") return { settings: FULL_INTERFACE, needsAdjustment: true };
   const value = raw as Record<string, unknown>;
-  const destinations = Array.isArray(value.destinos)
-    ? ids.filter((id) => (value.destinos as unknown[]).includes(id))
+  const destinations = Array.isArray(value.destinations)
+    ? ids.filter((id) => (value.destinations as unknown[]).includes(id))
     : undefined;
-  const purchases = Array.isArray(value.compras_campos)
-    ? (value.compras_campos as unknown[]).filter((k): k is string => typeof k === "string")
+  const purchases = Array.isArray(value.purchase_fields)
+    ? (value.purchase_fields as unknown[]).filter((k): k is string => typeof k === "string")
     : undefined;
   const parsed = interfaceSettingsSchema.safeParse({
     preset: value.preset,
-    ...(destinations ? { destinos: destinations } : {}),
-    ...(purchases ? { compras_campos: purchases } : {}),
+    ...(destinations ? { destinations: destinations } : {}),
+    ...(purchases ? { purchase_fields: purchases } : {}),
 
-    ...(value.bloquearAteAssumir === true ? { bloquearAteAssumir: true } : {}),
+    ...(value.lockUntilTakeover === true ? { lockUntilTakeover: true } : {}),
   });
   if (!parsed.success) return { settings: FULL_INTERFACE, needsAdjustment: true };
   return {
     settings: parsed.data,
     needsAdjustment:
-      (!!destinations && destinations.length !== (value.destinos as unknown[]).length) ||
-      (!!purchases && purchases.length !== parsed.data.compras_campos?.length),
+      (!!destinations && destinations.length !== (value.destinations as unknown[]).length) ||
+      (!!purchases && purchases.length !== parsed.data.purchase_fields?.length),
   };
 }
 
 export function interfacePurchaseFields(raw: unknown): string[] {
-  return readInterface(raw).settings.compras_campos ?? [];
+  return readInterface(raw).settings.purchase_fields ?? [];
 }
 export function interfaceDestinations(
   raw: unknown,
@@ -123,10 +123,10 @@ export function interfaceDestinations(
   const { settings } = readInterface(raw);
   const allowed = getAllowedNavigationItems(platform, role, modules, capabilities);
   const chosen =
-    settings.destinos ?? (settings.preset === "simplificada" ? SIMPLIFIED : undefined);
+    settings.destinations ?? (settings.preset === "simplified" ? SIMPLIFIED : undefined);
 
   const ofModuleEnabled = (d: NavMetadata): boolean =>
-    settings.destinos === undefined && !!d.modulo && !!modules && modules.includes(d.modulo);
+    settings.destinations === undefined && !!d.modulo && !!modules && modules.includes(d.modulo);
   return allowed.filter(
     (d) =>
       isEssential(d, role, platform) ||
@@ -153,7 +153,7 @@ export function interfaceHome(raw: unknown, platform: boolean, role: Role | null
 
 
 function setChosen(s: InterfaceSettings): readonly NavDestinationId[] | undefined {
-  return s.destinos ?? (s.preset === "simplificada" ? SIMPLIFIED : undefined);
+  return s.destinations ?? (s.preset === "simplified" ? SIMPLIFIED : undefined);
 }
 
 
@@ -166,21 +166,21 @@ export function combineInterfaces(ofCompany: unknown, ofLink: unknown): Interfac
   const sCompany = readInterface(ofCompany).settings;
   const sLink = readInterface(ofLink).settings;
 
-  const fromOrganization: Pick<InterfaceSettings, "bloquearAteAssumir"> =
-    sCompany.bloquearAteAssumir ? { bloquearAteAssumir: true } : {};
+  const fromOrganization: Pick<InterfaceSettings, "lockUntilTakeover"> =
+    sCompany.lockUntilTakeover ? { lockUntilTakeover: true } : {};
   const company = setChosen(sCompany);
   const link = setChosen(sLink);
 
-  const purchases = sCompany.compras_campos ?? sLink.compras_campos;
-  const withPurchases = purchases ? { compras_campos: purchases } : {};
+  const purchases = sCompany.purchase_fields ?? sLink.purchase_fields;
+  const withPurchases = purchases ? { purchase_fields: purchases } : {};
   if (!company && !link) return { ...FULL_INTERFACE, ...withPurchases, ...fromOrganization };
 
 
-  const onlyPreset = sCompany.destinos === undefined && sLink.destinos === undefined;
-  if (onlyPreset) return { preset: "simplificada", ...withPurchases, ...fromOrganization };
+  const onlyPreset = sCompany.destinations === undefined && sLink.destinations === undefined;
+  if (onlyPreset) return { preset: "simplified", ...withPurchases, ...fromOrganization };
 
   const onlyOne = company ?? link;
-  if (!company || !link) return { preset: "completa", destinos: [...(onlyOne as readonly NavDestinationId[])], ...withPurchases, ...fromOrganization };
+  if (!company || !link) return { preset: "full", destinations: [...(onlyOne as readonly NavDestinationId[])], ...withPurchases, ...fromOrganization };
   const common = company.filter((id) => link.includes(id));
-  return { preset: "completa", destinos: [...(common.length > 0 ? common : ONLY_O_ESSENTIAL)], ...withPurchases, ...fromOrganization };
+  return { preset: "full", destinations: [...(common.length > 0 ? common : ONLY_O_ESSENTIAL)], ...withPurchases, ...fromOrganization };
 }

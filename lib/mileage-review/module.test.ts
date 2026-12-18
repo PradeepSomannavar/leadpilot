@@ -53,22 +53,22 @@ describe("Mileage review — only ligado enables", () => {
     expect(await isMileageReviewEnabled()).toBe(false);
   });
 
-  it("MODULO_REVISAO_POR_KM with ligado enables", async () => {
-    const { cliente: customerLocal } = customerWith({ data: [{ chave: "MODULO_REVISAO_POR_KM", valor: "ligado" }], error: null });
+  it("MODULE_MILEAGE_SERVICE with ligado enables", async () => {
+    const { cliente: customerLocal } = customerWith({ data: [{ key: "MODULE_MILEAGE_SERVICE", value: "enabled" }], error: null });
     vi.mocked(createAdminClient).mockReturnValue(customerLocal as never);
     expect(await isMileageReviewEnabled()).toBe(true);
   });
 
   it("Unexpected sim, true or desligado values disable", async () => {
     for (const value of ["sim", "true", "desligado", null]) {
-      const { cliente: customerLocal2 } = customerWith({ data: [{ chave: "MODULO_REVISAO_POR_KM", valor: value }], error: null });
+      const { cliente: customerLocal2 } = customerWith({ data: [{ key: "MODULE_MILEAGE_SERVICE", value: value }], error: null });
       vi.mocked(createAdminClient).mockReturnValue(customerLocal2 as never);
       expect(await isMileageReviewEnabled()).toBe(false);
     }
   });
 
   it("Another enabled module does not enable this one", async () => {
-    const { cliente: customerLocal3 } = customerWith({ data: [{ chave: "MODULO_COLD_CALL", valor: "ligado" }], error: null });
+    const { cliente: customerLocal3 } = customerWith({ data: [{ key: "MODULE_COLD_CALL", value: "enabled" }], error: null });
     vi.mocked(createAdminClient).mockReturnValue(customerLocal3 as never);
     expect(await isMileageReviewEnabled()).toBe(false);
   });

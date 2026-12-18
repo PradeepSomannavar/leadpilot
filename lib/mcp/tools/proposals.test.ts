@@ -96,7 +96,7 @@ function buildWorldOfTool(opts?: WorldOpts) {
     from: vi.fn(function (this: any, table: string) {
       // Doc 79: a capacidade da empresa só vale com o módulo da INSTALAÇÃO ligado.
       if (table === "platform_config") {
-        return { select: () => ({ in: async () => ({ data: [{ chave: "MODULO_PROPOSTAS", valor: "ligado" }], error: null }) }) };
+        return { select: () => ({ in: async () => ({ data: [{ key: "MODULE_PROPOSALS", value: "enabled" }], error: null }) }) };
       }
       if (table === "organizations") {
         const response = { data: { settings, timezone: opts?.fusoDaOrganizacao ?? null, currency: opts?.moedaDaOrganizacao ?? "BRL" }, error: null };

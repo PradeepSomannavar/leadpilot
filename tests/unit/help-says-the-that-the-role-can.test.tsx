@@ -72,8 +72,8 @@ describe("the block appears on the screen with the role of whoever is looking", 
 
 
     authRef.activeOrg!.interface_settings = {
-      preset: "completa",
-      destinos: ["/app/ajuda", "/app/kanban"],
+      preset: "full",
+      destinations: ["/app/ajuda", "/app/kanban"],
     };
     render(<HelpContent />);
     expect(screen.getByTestId("ajuda-do-papel")).toBeInTheDocument();

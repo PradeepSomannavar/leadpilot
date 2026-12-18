@@ -275,12 +275,12 @@ rodar
 check "fechou de primeira: o arquivo diz sem disputa" grep -q '^disputa=0$' "$WORK/rodada.txt"
 check "  zero retentativa" grep -q '^retentativas=0$' "$WORK/rodada.txt"
 check "  fechou na passada 1" grep -q '^passada=1$' "$WORK/rodada.txt"
-check "  e o que vai à rota já sai com os nomes PLANOS dela" e_igual "$(cat "$WORK/rodada-json")" '"disputa_de_banco":false,"retentativas_do_banco":0,"passada_do_banco":1'
+check "  e o que vai à rota já sai com os nomes PLANOS dela" e_igual "$(cat "$WORK/rodada-json")" '"database_lock_contention":false,"database_retries":0,"database_pass":1'
 
 novo_caso rodada-com-disputa
 roteiro 1 "$DEADLOCK"; roteiro 2 "$BENIGNO"
 rodar
-check "com disputa: diz que houve e em qual passada fechou" e_igual "$(cat "$WORK/rodada-json")" '"disputa_de_banco":true,"retentativas_do_banco":1,"passada_do_banco":2'
+check "com disputa: diz que houve e em qual passada fechou" e_igual "$(cat "$WORK/rodada-json")" '"database_lock_contention":true,"database_retries":1,"database_pass":2'
 
 novo_caso rodada-esgotou
 roteiro 1 "$DEADLOCK"; roteiro 2 "$DEADLOCK"; roteiro 3 "$DEADLOCK"

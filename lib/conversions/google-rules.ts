@@ -44,10 +44,10 @@ export type SaleValueMode = (typeof SALE_VALUE_MODES)[number];
 
 export const LEGACY_QUALIFICATION_EVENT = "QualifiedLead";
 
-const DEFAULT_OF_EVENT_OF_STAGE = /^Etapa:[0-9a-f-]{36}$/;
+const DEFAULT_OF_EVENT_OF_STAGE = /^stage:[0-9a-f-]{36}$/;
 
-export function stageEvent(stageId: string): `Etapa:${string}` {
-  return `Etapa:${stageId}`;
+export function stageEvent(stageId: string): `stage:${string}` {
+  return `stage:${stageId}`;
 }
 
 export function isStageEvent(name: unknown): name is string {

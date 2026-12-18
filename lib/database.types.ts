@@ -362,91 +362,39 @@ export type Database = {
           },
         ];
       };
-      agencia_clientes: {
-        Row: { agencia_id: string; created_at: string; organization_id: string };
-        ComputedFields: never;
-        Insert: { agencia_id: string; created_at?: string; organization_id: string };
-        Update: { agencia_id?: string; created_at?: string; organization_id?: string };
-        Relationships: [
-          {
-            foreignKeyName: "agencia_clientes_agencia_id_fkey";
-            columns: ["agencia_id"];
-            isOneToOne: false;
-            referencedRelation: "agencia_configuracoes";
-            referencedColumns: ["organization_id"];
-          },
-          {
-            foreignKeyName: "agencia_clientes_organization_id_fkey";
-            columns: ["organization_id"];
-            isOneToOne: true;
-            referencedRelation: "organizations";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
-      agencia_configuracoes: {
-        Row: {
-          clientes_inclusos: boolean;
-          habilitada: boolean;
-          limite_clientes: number;
-          organization_id: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          clientes_inclusos?: boolean;
-          habilitada?: boolean;
-          limite_clientes?: number;
-          organization_id: string;
-        };
-        Update: {
-          clientes_inclusos?: boolean;
-          habilitada?: boolean;
-          limite_clientes?: number;
-          organization_id?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "agencia_configuracoes_organization_id_fkey";
-            columns: ["organization_id"];
-            isOneToOne: true;
-            referencedRelation: "organizations";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
-      agencia_criacoes: {
+      agency_client_creations: {
         Row: {
           actor_user_id: string;
-          chave: string;
-          cliente_id: string;
+          client_id: string;
+          idempotency_key: string;
           organization_id: string;
-          pedido: NonNullable<Json>;
+          request: NonNullable<Json>;
         };
         ComputedFields: never;
         Insert: {
           actor_user_id: string;
-          chave: string;
-          cliente_id: string;
+          client_id: string;
+          idempotency_key: string;
           organization_id: string;
-          pedido: NonNullable<Json>;
+          request: NonNullable<Json>;
         };
         Update: {
           actor_user_id?: string;
-          chave?: string;
-          cliente_id?: string;
+          client_id?: string;
+          idempotency_key?: string;
           organization_id?: string;
-          pedido?: NonNullable<Json>;
+          request?: NonNullable<Json>;
         };
         Relationships: [
           {
-            foreignKeyName: "agencia_criacoes_cliente_id_fkey";
-            columns: ["cliente_id"];
+            foreignKeyName: "agency_client_creations_client_id_fkey";
+            columns: ["client_id"];
             isOneToOne: false;
             referencedRelation: "organizations";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "agencia_criacoes_organization_id_fkey";
+            foreignKeyName: "agency_client_creations_organization_id_fkey";
             columns: ["organization_id"];
             isOneToOne: false;
             referencedRelation: "organizations";
@@ -454,10 +402,44 @@ export type Database = {
           },
         ];
       };
-      agencia_sessoes: {
+      agency_clients: {
+        Row: {
+          agency_id: string;
+          created_at: string;
+          organization_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          agency_id: string;
+          created_at?: string;
+          organization_id: string;
+        };
+        Update: {
+          agency_id?: string;
+          created_at?: string;
+          organization_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "agency_clients_agency_id_fkey";
+            columns: ["agency_id"];
+            isOneToOne: false;
+            referencedRelation: "agency_settings";
+            referencedColumns: ["organization_id"];
+          },
+          {
+            foreignKeyName: "agency_clients_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: true;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      agency_sessions: {
         Row: {
           actor_user_id: string;
-          agencia_id: string;
+          agency_id: string;
           auth_session_id: string;
           created_at: string;
           ended_at: string | null;
@@ -468,7 +450,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           actor_user_id: string;
-          agencia_id: string;
+          agency_id: string;
           auth_session_id: string;
           created_at?: string;
           ended_at?: string | null;
@@ -478,7 +460,7 @@ export type Database = {
         };
         Update: {
           actor_user_id?: string;
-          agencia_id?: string;
+          agency_id?: string;
           auth_session_id?: string;
           created_at?: string;
           ended_at?: string | null;
@@ -488,16 +470,46 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "agencia_sessoes_agencia_id_fkey";
-            columns: ["agencia_id"];
+            foreignKeyName: "agency_sessions_agency_id_fkey";
+            columns: ["agency_id"];
             isOneToOne: false;
-            referencedRelation: "agencia_configuracoes";
+            referencedRelation: "agency_settings";
             referencedColumns: ["organization_id"];
           },
           {
-            foreignKeyName: "agencia_sessoes_organization_id_fkey";
+            foreignKeyName: "agency_sessions_organization_id_fkey";
             columns: ["organization_id"];
             isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      agency_settings: {
+        Row: {
+          client_limit: number;
+          clients_included: boolean;
+          enabled: boolean;
+          organization_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          client_limit?: number;
+          clients_included?: boolean;
+          enabled?: boolean;
+          organization_id: string;
+        };
+        Update: {
+          client_limit?: number;
+          clients_included?: boolean;
+          enabled?: boolean;
+          organization_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "agency_settings_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: true;
             referencedRelation: "organizations";
             referencedColumns: ["id"];
           },
@@ -661,65 +673,65 @@ export type Database = {
           agent_id: string | null;
           blocker: string;
           closed_at: string | null;
-          cobrancas_na_espera: number;
           context_snapshot: NonNullable<Json>;
           conversation_id: string;
           created_at: string;
-          espera_desde: string | null;
           followup_attempts: number;
           id: string;
           kind: string;
           lead_id: string | null;
           opened_at: string;
           organization_id: string;
+          reminders_while_waiting: number;
           source: string;
           status: string;
           summary: string;
           title: string;
           updated_at: string;
+          waiting_since: string | null;
         };
         ComputedFields: never;
         Insert: {
           agent_id?: string | null;
           blocker: string;
           closed_at?: string | null;
-          cobrancas_na_espera?: number;
           context_snapshot?: NonNullable<Json>;
           conversation_id: string;
           created_at?: string;
-          espera_desde?: string | null;
           followup_attempts?: number;
           id?: string;
           kind?: string;
           lead_id?: string | null;
           opened_at?: string;
           organization_id: string;
+          reminders_while_waiting?: number;
           source?: string;
           status?: string;
           summary: string;
           title: string;
           updated_at?: string;
+          waiting_since?: string | null;
         };
         Update: {
           agent_id?: string | null;
           blocker?: string;
           closed_at?: string | null;
-          cobrancas_na_espera?: number;
           context_snapshot?: NonNullable<Json>;
           conversation_id?: string;
           created_at?: string;
-          espera_desde?: string | null;
           followup_attempts?: number;
           id?: string;
           kind?: string;
           lead_id?: string | null;
           opened_at?: string;
           organization_id?: string;
+          reminders_while_waiting?: number;
           source?: string;
           status?: string;
           summary?: string;
           title?: string;
           updated_at?: string;
+          waiting_since?: string | null;
         };
         Relationships: [
           {
@@ -761,7 +773,7 @@ export type Database = {
           kind: string;
           legacy_recovery_code: string | null;
           organization_id: string | null;
-          para_user_id: string | null;
+          recipient_user_id: string | null;
           ref_id: string | null;
           ref_kind: string | null;
           resolved_at: string | null;
@@ -779,7 +791,7 @@ export type Database = {
           kind: string;
           legacy_recovery_code?: string | null;
           organization_id?: string | null;
-          para_user_id?: string | null;
+          recipient_user_id?: string | null;
           ref_id?: string | null;
           ref_kind?: string | null;
           resolved_at?: string | null;
@@ -796,7 +808,7 @@ export type Database = {
           kind?: string;
           legacy_recovery_code?: string | null;
           organization_id?: string | null;
-          para_user_id?: string | null;
+          recipient_user_id?: string | null;
           ref_id?: string | null;
           ref_kind?: string | null;
           resolved_at?: string | null;
@@ -826,9 +838,7 @@ export type Database = {
           created_at: string;
           error_code: string | null;
           error_message: string | null;
-          ferramentas: NonNullable<Json>;
-          ferramentas_truncadas: boolean;
-          historico_mensagens: number | null;
+          history_message_count: number | null;
           id: string;
           is_dry_run: boolean;
           job_id: string | null;
@@ -843,6 +853,8 @@ export type Database = {
           status: string;
           tokens_in: number;
           tokens_out: number;
+          tools: NonNullable<Json>;
+          tools_truncated: boolean;
           updated_at: string;
         };
         ComputedFields: never;
@@ -856,9 +868,7 @@ export type Database = {
           created_at?: string;
           error_code?: string | null;
           error_message?: string | null;
-          ferramentas?: NonNullable<Json>;
-          ferramentas_truncadas?: boolean;
-          historico_mensagens?: number | null;
+          history_message_count?: number | null;
           id?: string;
           is_dry_run?: boolean;
           job_id?: string | null;
@@ -873,6 +883,8 @@ export type Database = {
           status: string;
           tokens_in?: number;
           tokens_out?: number;
+          tools?: NonNullable<Json>;
+          tools_truncated?: boolean;
           updated_at?: string;
         };
         Update: {
@@ -885,9 +897,7 @@ export type Database = {
           created_at?: string;
           error_code?: string | null;
           error_message?: string | null;
-          ferramentas?: NonNullable<Json>;
-          ferramentas_truncadas?: boolean;
-          historico_mensagens?: number | null;
+          history_message_count?: number | null;
           id?: string;
           is_dry_run?: boolean;
           job_id?: string | null;
@@ -902,11 +912,107 @@ export type Database = {
           status?: string;
           tokens_in?: number;
           tokens_out?: number;
+          tools?: NonNullable<Json>;
+          tools_truncated?: boolean;
           updated_at?: string;
         };
         Relationships: [
           {
             foreignKeyName: "agent_turn_traces_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      ai_agent_mcp_servers: {
+        Row: {
+          agent_id: string;
+          api_key_encrypted: string | null;
+          api_key_iv: string | null;
+          api_key_last4: string | null;
+          api_key_tag: string | null;
+          auth_mode: string;
+          created_at: string;
+          created_by: string | null;
+          delegated_write: boolean;
+          endpoint: string;
+          id: string;
+          is_active: boolean;
+          name: string;
+          oauth_client_id: string | null;
+          oauth_client_secret_encrypted: string | null;
+          oauth_client_secret_iv: string | null;
+          oauth_client_secret_tag: string | null;
+          oauth_metadata: NonNullable<Json>;
+          organization_id: string;
+          requested_scopes: string[];
+          retention_after_close_hours: number;
+          slug: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          agent_id: string;
+          api_key_encrypted?: string | null;
+          api_key_iv?: string | null;
+          api_key_last4?: string | null;
+          api_key_tag?: string | null;
+          auth_mode?: string;
+          created_at?: string;
+          created_by?: string | null;
+          delegated_write?: boolean;
+          endpoint: string;
+          id?: string;
+          is_active?: boolean;
+          name: string;
+          oauth_client_id?: string | null;
+          oauth_client_secret_encrypted?: string | null;
+          oauth_client_secret_iv?: string | null;
+          oauth_client_secret_tag?: string | null;
+          oauth_metadata?: NonNullable<Json>;
+          organization_id: string;
+          requested_scopes?: string[];
+          retention_after_close_hours?: number;
+          slug: string;
+          updated_at?: string;
+        };
+        Update: {
+          agent_id?: string;
+          api_key_encrypted?: string | null;
+          api_key_iv?: string | null;
+          api_key_last4?: string | null;
+          api_key_tag?: string | null;
+          auth_mode?: string;
+          created_at?: string;
+          created_by?: string | null;
+          delegated_write?: boolean;
+          endpoint?: string;
+          id?: string;
+          is_active?: boolean;
+          name?: string;
+          oauth_client_id?: string | null;
+          oauth_client_secret_encrypted?: string | null;
+          oauth_client_secret_iv?: string | null;
+          oauth_client_secret_tag?: string | null;
+          oauth_metadata?: NonNullable<Json>;
+          organization_id?: string;
+          requested_scopes?: string[];
+          retention_after_close_hours?: number;
+          slug?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "ai_agent_mcp_servers_agent_id_fkey";
+            columns: ["agent_id"];
+            isOneToOne: false;
+            referencedRelation: "ai_agents";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "ai_agent_mcp_servers_organization_id_fkey";
             columns: ["organization_id"];
             isOneToOne: false;
             referencedRelation: "organizations";
@@ -1081,10 +1187,17 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "ai_agent_version_channels_numero_da_org_fk";
+            foreignKeyName: "ai_agent_version_channels_org_channel_fk";
             columns: ["organization_id", "channel_session_id"];
             isOneToOne: false;
             referencedRelation: "channel_sessions";
+            referencedColumns: ["organization_id", "id"];
+          },
+          {
+            foreignKeyName: "ai_agent_version_channels_org_version_fk";
+            columns: ["organization_id", "agent_version_id"];
+            isOneToOne: false;
+            referencedRelation: "ai_agent_versions";
             referencedColumns: ["organization_id", "id"];
           },
           {
@@ -1093,13 +1206,6 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "organizations";
             referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "ai_agent_version_channels_versao_da_org_fk";
-            columns: ["organization_id", "agent_version_id"];
-            isOneToOne: false;
-            referencedRelation: "ai_agent_versions";
-            referencedColumns: ["organization_id", "id"];
           },
         ];
       };
@@ -1121,7 +1227,6 @@ export type Database = {
           id: string;
           image_vision_enabled: boolean;
           inbound_debounce_ms: number | null;
-          reply_min_interval_ms: number | null;
           knowledge_source_ids: string[];
           max_steps: number;
           model: string;
@@ -1135,6 +1240,9 @@ export type Database = {
           provider: string;
           provisioning_origin: string | null;
           published_at: string | null;
+          reply_min_interval_ms: number | null;
+          reserve_model: string | null;
+          reserve_provider: string | null;
           skill_names: string[] | null;
           split_max_chars: number;
           split_messages: boolean;
@@ -1146,6 +1254,8 @@ export type Database = {
           trigger_config: NonNullable<Json>;
           version_number: number;
           video_frames_enabled: boolean;
+          voice_enabled: boolean;
+          voice_reply_mode: string;
         };
         ComputedFields: never;
         Insert: {
@@ -1165,7 +1275,6 @@ export type Database = {
           id?: string;
           image_vision_enabled?: boolean;
           inbound_debounce_ms?: number | null;
-          reply_min_interval_ms?: number | null;
           knowledge_source_ids?: string[];
           max_steps?: number;
           model: string;
@@ -1179,6 +1288,9 @@ export type Database = {
           provider: string;
           provisioning_origin?: string | null;
           published_at?: string | null;
+          reply_min_interval_ms?: number | null;
+          reserve_model?: string | null;
+          reserve_provider?: string | null;
           skill_names?: string[] | null;
           split_max_chars?: number;
           split_messages?: boolean;
@@ -1190,6 +1302,8 @@ export type Database = {
           trigger_config?: NonNullable<Json>;
           version_number: number;
           video_frames_enabled?: boolean;
+          voice_enabled?: boolean;
+          voice_reply_mode?: string;
         };
         Update: {
           agent_id?: string;
@@ -1208,7 +1322,6 @@ export type Database = {
           id?: string;
           image_vision_enabled?: boolean;
           inbound_debounce_ms?: number | null;
-          reply_min_interval_ms?: number | null;
           knowledge_source_ids?: string[];
           max_steps?: number;
           model?: string;
@@ -1222,6 +1335,9 @@ export type Database = {
           provider?: string;
           provisioning_origin?: string | null;
           published_at?: string | null;
+          reply_min_interval_ms?: number | null;
+          reserve_model?: string | null;
+          reserve_provider?: string | null;
           skill_names?: string[] | null;
           split_max_chars?: number;
           split_messages?: boolean;
@@ -1233,6 +1349,8 @@ export type Database = {
           trigger_config?: NonNullable<Json>;
           version_number?: number;
           video_frames_enabled?: boolean;
+          voice_enabled?: boolean;
+          voice_reply_mode?: string;
         };
         Relationships: [
           {
@@ -2183,7 +2301,6 @@ export type Database = {
       };
       ai_router_decisions: {
         Row: {
-          agente_anterior_id: string | null;
           agent_id: string | null;
           confidence: number | null;
           conversation_id: string | null;
@@ -2191,16 +2308,16 @@ export type Database = {
           id: string;
           intent_name: string | null;
           job_id: string | null;
-          motivo: string | null;
           organization_id: string;
-          origem: string;
           outcome: string;
+          previous_agent_id: string | null;
+          reason: string | null;
+          requested_by: string | null;
           router_id: string | null;
-          solicitado_por: string | null;
+          source: string;
         };
         ComputedFields: never;
         Insert: {
-          agente_anterior_id?: string | null;
           agent_id?: string | null;
           confidence?: number | null;
           conversation_id?: string | null;
@@ -2208,15 +2325,15 @@ export type Database = {
           id?: string;
           intent_name?: string | null;
           job_id?: string | null;
-          motivo?: string | null;
           organization_id: string;
-          origem?: string;
           outcome: string;
+          previous_agent_id?: string | null;
+          reason?: string | null;
+          requested_by?: string | null;
           router_id?: string | null;
-          solicitado_por?: string | null;
+          source?: string;
         };
         Update: {
-          agente_anterior_id?: string | null;
           agent_id?: string | null;
           confidence?: number | null;
           conversation_id?: string | null;
@@ -2224,12 +2341,13 @@ export type Database = {
           id?: string;
           intent_name?: string | null;
           job_id?: string | null;
-          motivo?: string | null;
           organization_id?: string;
-          origem?: string;
           outcome?: string;
+          previous_agent_id?: string | null;
+          reason?: string | null;
+          requested_by?: string | null;
           router_id?: string | null;
-          solicitado_por?: string | null;
+          source?: string;
         };
         Relationships: [
           {
@@ -2244,6 +2362,13 @@ export type Database = {
             columns: ["organization_id"];
             isOneToOne: false;
             referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "ai_router_decisions_previous_agent_id_fkey";
+            columns: ["previous_agent_id"];
+            isOneToOne: false;
+            referencedRelation: "ai_agents";
             referencedColumns: ["id"];
           },
           {
@@ -2311,7 +2436,7 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "ai_router_members_flow_pointer_mesma_org";
+            foreignKeyName: "ai_router_members_flow_pointer_same_org";
             columns: ["organization_id", "flow_pointer_id"];
             isOneToOne: false;
             referencedRelation: "followup_flow_pointers";
@@ -2325,7 +2450,7 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "ai_router_members_pipeline_mesma_org";
+            foreignKeyName: "ai_router_members_pipeline_same_org";
             columns: ["organization_id", "pipeline_id"];
             isOneToOne: false;
             referencedRelation: "crm_pipelines";
@@ -2339,7 +2464,7 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "ai_router_members_stage_mesma_org";
+            foreignKeyName: "ai_router_members_stage_same_org";
             columns: ["organization_id", "stage_id"];
             isOneToOne: false;
             referencedRelation: "crm_stages";
@@ -2353,12 +2478,12 @@ export type Database = {
           config: NonNullable<Json>;
           created_at: string;
           created_by: string | null;
+          customer_handoff_message: string | null;
           fallback_agent_id: string | null;
           id: string;
           is_active: boolean;
           name: string;
           organization_id: string;
-          passagem_ao_cliente: string | null;
           updated_at: string;
         };
         ComputedFields: never;
@@ -2367,12 +2492,12 @@ export type Database = {
           config?: NonNullable<Json>;
           created_at?: string;
           created_by?: string | null;
+          customer_handoff_message?: string | null;
           fallback_agent_id?: string | null;
           id?: string;
           is_active?: boolean;
           name: string;
           organization_id: string;
-          passagem_ao_cliente?: string | null;
           updated_at?: string;
         };
         Update: {
@@ -2380,12 +2505,12 @@ export type Database = {
           config?: NonNullable<Json>;
           created_at?: string;
           created_by?: string | null;
+          customer_handoff_message?: string | null;
           fallback_agent_id?: string | null;
           id?: string;
           is_active?: boolean;
           name?: string;
           organization_id?: string;
-          passagem_ao_cliente?: string | null;
           updated_at?: string;
         };
         Relationships: [
@@ -2539,6 +2664,177 @@ export type Database = {
           },
         ];
       };
+      appointment_notice_deliveries: {
+        Row: {
+          appointment_id: string | null;
+          attempts: number;
+          body_hash: string | null;
+          channel_session_id: string | null;
+          created_at: string;
+          day: string | null;
+          destination: string;
+          error_code: string | null;
+          event_id: string | null;
+          event_type: string | null;
+          external_id: string | null;
+          id: string;
+          kind: string;
+          lead_time_minutes: number | null;
+          organization_id: string;
+          reminded_start_at: string | null;
+          sent_at: string | null;
+          status: string;
+          target: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          appointment_id?: string | null;
+          attempts?: number;
+          body_hash?: string | null;
+          channel_session_id?: string | null;
+          created_at?: string;
+          day?: string | null;
+          destination: string;
+          error_code?: string | null;
+          event_id?: string | null;
+          event_type?: string | null;
+          external_id?: string | null;
+          id?: string;
+          kind?: string;
+          lead_time_minutes?: number | null;
+          organization_id: string;
+          reminded_start_at?: string | null;
+          sent_at?: string | null;
+          status?: string;
+          target?: string;
+          updated_at?: string;
+        };
+        Update: {
+          appointment_id?: string | null;
+          attempts?: number;
+          body_hash?: string | null;
+          channel_session_id?: string | null;
+          created_at?: string;
+          day?: string | null;
+          destination?: string;
+          error_code?: string | null;
+          event_id?: string | null;
+          event_type?: string | null;
+          external_id?: string | null;
+          id?: string;
+          kind?: string;
+          lead_time_minutes?: number | null;
+          organization_id?: string;
+          reminded_start_at?: string | null;
+          sent_at?: string | null;
+          status?: string;
+          target?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "appointment_notice_deliveries_appointment_id_fkey";
+            columns: ["appointment_id"];
+            isOneToOne: false;
+            referencedRelation: "calendar_appointments";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "appointment_notice_deliveries_appointment_id_fkey";
+            columns: ["appointment_id"];
+            isOneToOne: false;
+            referencedRelation: "calendar_google_reconcilable_appointments";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "appointment_notice_deliveries_appointment_id_fkey";
+            columns: ["appointment_id"];
+            isOneToOne: false;
+            referencedRelation: "calendar_service_google_candidates";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "appointment_notice_deliveries_appointment_id_fkey";
+            columns: ["appointment_id"];
+            isOneToOne: false;
+            referencedRelation: "calendar_service_google_push_queue";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "appointment_notice_deliveries_channel_session_id_fkey";
+            columns: ["channel_session_id"];
+            isOneToOne: false;
+            referencedRelation: "channel_sessions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "appointment_notice_deliveries_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      appointment_notice_settings: {
+        Row: {
+          channel_session_id: string | null;
+          created_at: string;
+          created_by: string | null;
+          destination_group: string | null;
+          destination_phone: string | null;
+          enabled: boolean;
+          organization_id: string;
+          remind_before: boolean;
+          updated_at: string;
+          updated_by: string | null;
+          uses_case_notice_number: boolean;
+        };
+        ComputedFields: never;
+        Insert: {
+          channel_session_id?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          destination_group?: string | null;
+          destination_phone?: string | null;
+          enabled?: boolean;
+          organization_id: string;
+          remind_before?: boolean;
+          updated_at?: string;
+          updated_by?: string | null;
+          uses_case_notice_number?: boolean;
+        };
+        Update: {
+          channel_session_id?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          destination_group?: string | null;
+          destination_phone?: string | null;
+          enabled?: boolean;
+          organization_id?: string;
+          remind_before?: boolean;
+          updated_at?: string;
+          updated_by?: string | null;
+          uses_case_notice_number?: boolean;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "appointment_notice_settings_channel_session_id_fkey";
+            columns: ["channel_session_id"];
+            isOneToOne: false;
+            referencedRelation: "channel_sessions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "appointment_notice_settings_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: true;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       appointment_recovery_receipts: {
         Row: {
           appointment_id: string;
@@ -2594,6 +2890,13 @@ export type Database = {
             columns: ["appointment_id"];
             isOneToOne: false;
             referencedRelation: "calendar_service_google_candidates";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "appointment_recovery_receipts_appointment_id_fkey";
+            columns: ["appointment_id"];
+            isOneToOne: false;
+            referencedRelation: "calendar_service_google_push_queue";
             referencedColumns: ["id"];
           },
           {
@@ -2699,35 +3002,45 @@ export type Database = {
             referencedRelation: "attendant_sectors";
             referencedColumns: ["organization_id", "id"];
           },
+          {
+            foreignKeyName: "attendant_sector_members_organization_id_user_id_fkey";
+            columns: ["organization_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "user_organizations";
+            referencedColumns: ["organization_id", "user_id"];
+          },
         ];
       };
       attendant_sectors: {
         Row: {
+          color: string | null;
           created_at: string;
           description: string | null;
           id: string;
           name: string;
           organization_id: string;
-          schedule: Json;
+          schedule: NonNullable<Json>;
           updated_at: string;
         };
         ComputedFields: never;
         Insert: {
+          color?: string | null;
           created_at?: string;
           description?: string | null;
           id?: string;
           name: string;
           organization_id: string;
-          schedule?: Json;
+          schedule?: NonNullable<Json>;
           updated_at?: string;
         };
         Update: {
+          color?: string | null;
           created_at?: string;
           description?: string | null;
           id?: string;
           name?: string;
           organization_id?: string;
-          schedule?: Json;
+          schedule?: NonNullable<Json>;
           updated_at?: string;
         };
         Relationships: [
@@ -2740,7 +3053,7 @@ export type Database = {
           },
         ];
       };
-      automation_rodizio_atribuicoes: {
+      automation_round_robin_assignments: {
         Row: {
           created_at: string;
           event_id: string | null;
@@ -2774,21 +3087,21 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "automation_rodizio_atribuicoes_lead_id_fkey";
+            foreignKeyName: "automation_round_robin_assignments_lead_id_fkey";
             columns: ["lead_id"];
             isOneToOne: false;
             referencedRelation: "crm_leads";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "automation_rodizio_atribuicoes_organization_id_fkey";
+            foreignKeyName: "automation_round_robin_assignments_organization_id_fkey";
             columns: ["organization_id"];
             isOneToOne: false;
             referencedRelation: "organizations";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "automation_rodizio_atribuicoes_rule_id_fkey";
+            foreignKeyName: "automation_round_robin_assignments_rule_id_fkey";
             columns: ["rule_id"];
             isOneToOne: false;
             referencedRelation: "automation_rules";
@@ -2990,7 +3303,7 @@ export type Database = {
           id: string;
           job_id: string;
           organization_id: string;
-          tipo_envio: string | null;
+          send_type: string | null;
           trace: NonNullable<Json>;
           vetoed_code: string | null;
           vetoed_gate: string | null;
@@ -3003,7 +3316,7 @@ export type Database = {
           id?: string;
           job_id: string;
           organization_id: string;
-          tipo_envio?: string | null;
+          send_type?: string | null;
           trace: NonNullable<Json>;
           vetoed_code?: string | null;
           vetoed_gate?: string | null;
@@ -3015,7 +3328,7 @@ export type Database = {
           id?: string;
           job_id?: string;
           organization_id?: string;
-          tipo_envio?: string | null;
+          send_type?: string | null;
           trace?: NonNullable<Json>;
           vetoed_code?: string | null;
           vetoed_gate?: string | null;
@@ -3047,6 +3360,202 @@ export type Database = {
             columns: ["organization_id"];
             isOneToOne: false;
             referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      billing_plans: {
+        Row: {
+          ai_cap_usd_cents: number | null;
+          archived_at: string | null;
+          billing_interval: string;
+          created_at: string;
+          currency: string;
+          default_at_signup: boolean;
+          id: string;
+          max_channels: number | null;
+          max_seats: number | null;
+          name: string;
+          offered_to_customer: boolean;
+          price_cents: number;
+          trial_days: number;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          ai_cap_usd_cents?: number | null;
+          archived_at?: string | null;
+          billing_interval: string;
+          created_at?: string;
+          currency?: string;
+          default_at_signup?: boolean;
+          id?: string;
+          max_channels?: number | null;
+          max_seats?: number | null;
+          name: string;
+          offered_to_customer?: boolean;
+          price_cents: number;
+          trial_days?: number;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          ai_cap_usd_cents?: number | null;
+          archived_at?: string | null;
+          billing_interval?: string;
+          created_at?: string;
+          currency?: string;
+          default_at_signup?: boolean;
+          id?: string;
+          max_channels?: number | null;
+          max_seats?: number | null;
+          name?: string;
+          offered_to_customer?: boolean;
+          price_cents?: number;
+          trial_days?: number;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [];
+      };
+      billing_subscriptions: {
+        Row: {
+          cancel_at_period_end: boolean;
+          change_amount_cents: number | null;
+          change_id: string | null;
+          change_payment_ref: string | null;
+          change_payment_url: string | null;
+          change_reserved_until: string | null;
+          change_status: string | null;
+          checkout_expires_at: string | null;
+          checkout_session_id: string | null;
+          checkout_url: string | null;
+          created_at: string;
+          grace_until: string | null;
+          initial_payment_pending: boolean;
+          last_error: string | null;
+          last_error_at: string | null;
+          last_notice: string | null;
+          last_notice_at: string | null;
+          last_provider_read_at: string | null;
+          live_subscription_count: number;
+          mode: string | null;
+          next_due_at: string | null;
+          organization_id: string;
+          paid_period_started_at: string | null;
+          past_due_since: string | null;
+          payment_link: string | null;
+          pending_change_plan_id: string | null;
+          plan_id: string;
+          provider: string | null;
+          provider_customer_id: string | null;
+          provider_subscription_id: string | null;
+          scheduled_plan_id: string | null;
+          status: string;
+          trial_ends_at: string | null;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          cancel_at_period_end?: boolean;
+          change_amount_cents?: number | null;
+          change_id?: string | null;
+          change_payment_ref?: string | null;
+          change_payment_url?: string | null;
+          change_reserved_until?: string | null;
+          change_status?: string | null;
+          checkout_expires_at?: string | null;
+          checkout_session_id?: string | null;
+          checkout_url?: string | null;
+          created_at?: string;
+          grace_until?: string | null;
+          initial_payment_pending?: boolean;
+          last_error?: string | null;
+          last_error_at?: string | null;
+          last_notice?: string | null;
+          last_notice_at?: string | null;
+          last_provider_read_at?: string | null;
+          live_subscription_count?: number;
+          mode?: string | null;
+          next_due_at?: string | null;
+          organization_id: string;
+          paid_period_started_at?: string | null;
+          past_due_since?: string | null;
+          payment_link?: string | null;
+          pending_change_plan_id?: string | null;
+          plan_id: string;
+          provider?: string | null;
+          provider_customer_id?: string | null;
+          provider_subscription_id?: string | null;
+          scheduled_plan_id?: string | null;
+          status?: string;
+          trial_ends_at?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          cancel_at_period_end?: boolean;
+          change_amount_cents?: number | null;
+          change_id?: string | null;
+          change_payment_ref?: string | null;
+          change_payment_url?: string | null;
+          change_reserved_until?: string | null;
+          change_status?: string | null;
+          checkout_expires_at?: string | null;
+          checkout_session_id?: string | null;
+          checkout_url?: string | null;
+          created_at?: string;
+          grace_until?: string | null;
+          initial_payment_pending?: boolean;
+          last_error?: string | null;
+          last_error_at?: string | null;
+          last_notice?: string | null;
+          last_notice_at?: string | null;
+          last_provider_read_at?: string | null;
+          live_subscription_count?: number;
+          mode?: string | null;
+          next_due_at?: string | null;
+          organization_id?: string;
+          paid_period_started_at?: string | null;
+          past_due_since?: string | null;
+          payment_link?: string | null;
+          pending_change_plan_id?: string | null;
+          plan_id?: string;
+          provider?: string | null;
+          provider_customer_id?: string | null;
+          provider_subscription_id?: string | null;
+          scheduled_plan_id?: string | null;
+          status?: string;
+          trial_ends_at?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "billing_subscriptions_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: true;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "billing_subscriptions_pending_change_plan_id_fkey";
+            columns: ["pending_change_plan_id"];
+            isOneToOne: false;
+            referencedRelation: "billing_plans";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "billing_subscriptions_plan_id_fkey";
+            columns: ["plan_id"];
+            isOneToOne: false;
+            referencedRelation: "billing_plans";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "billing_subscriptions_scheduled_plan_id_fkey";
+            columns: ["scheduled_plan_id"];
+            isOneToOne: false;
+            referencedRelation: "billing_plans";
             referencedColumns: ["id"];
           },
         ];
@@ -3291,9 +3800,11 @@ export type Database = {
           service_occurrence_id?: string | null;
           service_operation_key?: string | null;
           service_operation_request?: Json | null;
+          service_party_size?: number;
           service_publication_mode?: string | null;
           service_requires_confirmation?: boolean | null;
           service_rule_revision?: number | null;
+          service_space_id?: string | null;
           source?: string;
           starts_at?: string;
           starts_at_marked_at?: string | null;
@@ -3380,6 +3891,20 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "calendar_service_google_candidates";
             referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "calendar_appointments_rescheduled_from_id_fkey";
+            columns: ["rescheduled_from_id"];
+            isOneToOne: false;
+            referencedRelation: "calendar_service_google_push_queue";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "calendar_appointments_service_space_fk";
+            columns: ["organization_id", "service_space_id"];
+            isOneToOne: false;
+            referencedRelation: "calendar_resources";
+            referencedColumns: ["organization_id", "id"];
           },
           {
             foreignKeyName: "calendar_service_appointment_destination_fk";
@@ -3625,9 +4150,9 @@ export type Database = {
           destination_calendar_id: string | null;
           duration_minutes: number;
           id: string;
+          include_deal_data: boolean;
           is_active: boolean;
           location_details: string | null;
-          levar_dados_do_negocio: boolean;
           location_kind: string;
           minimum_notice_minutes: number;
           name: string;
@@ -3665,9 +4190,9 @@ export type Database = {
           destination_calendar_id?: string | null;
           duration_minutes?: number;
           id?: string;
+          include_deal_data?: boolean;
           is_active?: boolean;
           location_details?: string | null;
-          levar_dados_do_negocio?: boolean;
           location_kind?: string;
           minimum_notice_minutes?: number;
           name: string;
@@ -3704,9 +4229,9 @@ export type Database = {
           destination_calendar_id?: string | null;
           duration_minutes?: number;
           id?: string;
+          include_deal_data?: boolean;
           is_active?: boolean;
           location_details?: string | null;
-          levar_dados_do_negocio?: boolean;
           location_kind?: string;
           minimum_notice_minutes?: number;
           name?: string;
@@ -3875,25 +4400,25 @@ export type Database = {
       };
       calendar_oauth_nonces: {
         Row: {
-          expira_em: string;
+          expires_at: string;
           nonce: string;
           organization_id: string;
-          usado_em: string;
+          used_at: string;
           user_id: string;
         };
         ComputedFields: never;
         Insert: {
-          expira_em: string;
+          expires_at: string;
           nonce: string;
           organization_id: string;
-          usado_em?: string;
+          used_at?: string;
           user_id: string;
         };
         Update: {
-          expira_em?: string;
+          expires_at?: string;
           nonce?: string;
           organization_id?: string;
-          usado_em?: string;
+          used_at?: string;
           user_id?: string;
         };
         Relationships: [
@@ -3912,9 +4437,11 @@ export type Database = {
           created_at: string;
           id: string;
           is_active: boolean;
+          kind: string;
           name: string;
           organization_id: string;
           revision: number;
+          sector: string | null;
         };
         ComputedFields: never;
         Insert: {
@@ -3922,18 +4449,22 @@ export type Database = {
           created_at?: string;
           id?: string;
           is_active?: boolean;
+          kind?: string;
           name: string;
           organization_id: string;
           revision?: number;
+          sector?: string | null;
         };
         Update: {
           capacity?: number;
           created_at?: string;
           id?: string;
           is_active?: boolean;
+          kind?: string;
           name?: string;
           organization_id?: string;
           revision?: number;
+          sector?: string | null;
         };
         Relationships: [
           {
@@ -4022,6 +4553,13 @@ export type Database = {
             columns: ["organization_id", "publication_appointment_id"];
             isOneToOne: false;
             referencedRelation: "calendar_service_google_candidates";
+            referencedColumns: ["organization_id", "id"];
+          },
+          {
+            foreignKeyName: "calendar_service_block_publication_org_fk";
+            columns: ["organization_id", "publication_appointment_id"];
+            isOneToOne: false;
+            referencedRelation: "calendar_service_google_push_queue";
             referencedColumns: ["organization_id", "id"];
           },
           {
@@ -4606,22 +5144,22 @@ export type Database = {
           agent_id: string | null;
           audience_filter: NonNullable<Json>;
           audience_version: number;
-          base_legal: string;
           cancelled_at: string | null;
           channel_session_id: string | null;
           completed_at: string | null;
           content_version: number;
           created_at: string;
           created_by: string | null;
+          daily_cap: number | null;
           description: string | null;
           email_subject: string | null;
           failed_at: string | null;
           failure_code: string | null;
           failure_detail: string | null;
+          hourly_cap: number | null;
           id: string;
-          intervalo_segundos: number | null;
-          janela_fim_hora: number | null;
-          janela_inicio_hora: number | null;
+          interval_seconds: number | null;
+          legal_basis: string;
           lia_ref: string | null;
           message_body: string | null;
           message_mode: string;
@@ -4630,6 +5168,7 @@ export type Database = {
           paused_at: string | null;
           pipeline_id: string | null;
           prepared_at: string | null;
+          provider_broadcast_id: string | null;
           provider_template_language: string | null;
           provider_template_name: string | null;
           provider_template_variables: NonNullable<Json>;
@@ -4637,37 +5176,37 @@ export type Database = {
           snapshot_eligible: number;
           snapshot_excluded: number;
           snapshot_total: number;
+          speed: string;
           split_messages: boolean;
           stage_id: string | null;
           started_at: string | null;
           status: string;
-          teto_diario: number | null;
-          teto_horario: number | null;
           updated_at: string;
           updated_by: string | null;
-          velocidade: string;
+          window_end_hour: number | null;
+          window_start_hour: number | null;
         };
         ComputedFields: never;
         Insert: {
           agent_id?: string | null;
           audience_filter?: NonNullable<Json>;
           audience_version?: number;
-          base_legal: string;
           cancelled_at?: string | null;
           channel_session_id?: string | null;
           completed_at?: string | null;
           content_version?: number;
           created_at?: string;
           created_by?: string | null;
+          daily_cap?: number | null;
           description?: string | null;
           email_subject?: string | null;
           failed_at?: string | null;
           failure_code?: string | null;
           failure_detail?: string | null;
+          hourly_cap?: number | null;
           id?: string;
-          intervalo_segundos?: number | null;
-          janela_fim_hora?: number | null;
-          janela_inicio_hora?: number | null;
+          interval_seconds?: number | null;
+          legal_basis: string;
           lia_ref?: string | null;
           message_body?: string | null;
           message_mode?: string;
@@ -4676,6 +5215,7 @@ export type Database = {
           paused_at?: string | null;
           pipeline_id?: string | null;
           prepared_at?: string | null;
+          provider_broadcast_id?: string | null;
           provider_template_language?: string | null;
           provider_template_name?: string | null;
           provider_template_variables?: NonNullable<Json>;
@@ -4683,36 +5223,36 @@ export type Database = {
           snapshot_eligible?: number;
           snapshot_excluded?: number;
           snapshot_total?: number;
+          speed?: string;
           split_messages?: boolean;
           stage_id?: string | null;
           started_at?: string | null;
           status?: string;
-          teto_diario?: number | null;
-          teto_horario?: number | null;
           updated_at?: string;
           updated_by?: string | null;
-          velocidade?: string;
+          window_end_hour?: number | null;
+          window_start_hour?: number | null;
         };
         Update: {
           agent_id?: string | null;
           audience_filter?: NonNullable<Json>;
           audience_version?: number;
-          base_legal?: string;
           cancelled_at?: string | null;
           channel_session_id?: string | null;
           completed_at?: string | null;
           content_version?: number;
           created_at?: string;
           created_by?: string | null;
+          daily_cap?: number | null;
           description?: string | null;
           email_subject?: string | null;
           failed_at?: string | null;
           failure_code?: string | null;
           failure_detail?: string | null;
+          hourly_cap?: number | null;
           id?: string;
-          intervalo_segundos?: number | null;
-          janela_fim_hora?: number | null;
-          janela_inicio_hora?: number | null;
+          interval_seconds?: number | null;
+          legal_basis?: string;
           lia_ref?: string | null;
           message_body?: string | null;
           message_mode?: string;
@@ -4721,6 +5261,7 @@ export type Database = {
           paused_at?: string | null;
           pipeline_id?: string | null;
           prepared_at?: string | null;
+          provider_broadcast_id?: string | null;
           provider_template_language?: string | null;
           provider_template_name?: string | null;
           provider_template_variables?: NonNullable<Json>;
@@ -4728,15 +5269,15 @@ export type Database = {
           snapshot_eligible?: number;
           snapshot_excluded?: number;
           snapshot_total?: number;
+          speed?: string;
           split_messages?: boolean;
           stage_id?: string | null;
           started_at?: string | null;
           status?: string;
-          teto_diario?: number | null;
-          teto_horario?: number | null;
           updated_at?: string;
           updated_by?: string | null;
-          velocidade?: string;
+          window_end_hour?: number | null;
+          window_start_hour?: number | null;
         };
         Relationships: [
           {
@@ -4776,47 +5317,208 @@ export type Database = {
           },
         ];
       };
+      case_notice_deliveries: {
+        Row: {
+          attempts: number;
+          body_hash: string | null;
+          case_id: string;
+          channel_session_id: string | null;
+          created_at: string;
+          destination: string;
+          error_code: string | null;
+          error_detail: string | null;
+          external_id: string | null;
+          id: string;
+          organization_id: string;
+          sent_at: string | null;
+          status: string;
+          update_event_id: string | null;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          attempts?: number;
+          body_hash?: string | null;
+          case_id: string;
+          channel_session_id?: string | null;
+          created_at?: string;
+          destination: string;
+          error_code?: string | null;
+          error_detail?: string | null;
+          external_id?: string | null;
+          id?: string;
+          organization_id: string;
+          sent_at?: string | null;
+          status?: string;
+          update_event_id?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          attempts?: number;
+          body_hash?: string | null;
+          case_id?: string;
+          channel_session_id?: string | null;
+          created_at?: string;
+          destination?: string;
+          error_code?: string | null;
+          error_detail?: string | null;
+          external_id?: string | null;
+          id?: string;
+          organization_id?: string;
+          sent_at?: string | null;
+          status?: string;
+          update_event_id?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "case_notice_deliveries_case_id_fkey";
+            columns: ["case_id"];
+            isOneToOne: false;
+            referencedRelation: "agent_cases";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "case_notice_deliveries_channel_session_id_fkey";
+            columns: ["channel_session_id"];
+            isOneToOne: false;
+            referencedRelation: "channel_sessions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "case_notice_deliveries_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "entrega_atualizacao_do_mesmo_caso";
+            columns: ["organization_id", "case_id", "update_event_id"];
+            isOneToOne: false;
+            referencedRelation: "agent_case_events";
+            referencedColumns: ["organization_id", "case_id", "id"];
+          },
+        ];
+      };
+      case_notice_settings: {
+        Row: {
+          channel_session_id: string | null;
+          created_at: string;
+          created_by: string | null;
+          destination_jid: string | null;
+          destination_mode: string;
+          destination_phone: string;
+          enabled: boolean;
+          ignored_messages: number;
+          label: string | null;
+          last_ignored_message_at: string | null;
+          organization_id: string;
+          template_id: string | null;
+          updated_at: string;
+          updated_by: string | null;
+          whatsapp_reply_enabled: boolean;
+        };
+        ComputedFields: never;
+        Insert: {
+          channel_session_id?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          destination_jid?: string | null;
+          destination_mode?: string;
+          destination_phone: string;
+          enabled?: boolean;
+          ignored_messages?: number;
+          label?: string | null;
+          last_ignored_message_at?: string | null;
+          organization_id: string;
+          template_id?: string | null;
+          updated_at?: string;
+          updated_by?: string | null;
+          whatsapp_reply_enabled?: boolean;
+        };
+        Update: {
+          channel_session_id?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          destination_jid?: string | null;
+          destination_mode?: string;
+          destination_phone?: string;
+          enabled?: boolean;
+          ignored_messages?: number;
+          label?: string | null;
+          last_ignored_message_at?: string | null;
+          organization_id?: string;
+          template_id?: string | null;
+          updated_at?: string;
+          updated_by?: string | null;
+          whatsapp_reply_enabled?: boolean;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "case_notice_settings_channel_session_id_fkey";
+            columns: ["channel_session_id"];
+            isOneToOne: false;
+            referencedRelation: "channel_sessions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "case_notice_settings_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: true;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "case_notice_settings_template_org_fkey";
+            columns: ["organization_id", "template_id"];
+            isOneToOne: false;
+            referencedRelation: "meta_templates";
+            referencedColumns: ["organization_id", "id"];
+          },
+        ];
+      };
       catalog_feed_sources: {
         Row: {
-          ativo: boolean;
+          consecutive_failures: number;
           created_at: string;
-          falhas_seguidas: number;
-          formato: string;
+          field_mapping: NonNullable<Json>;
+          format: string;
           id: string;
-          mapeamento: Json;
+          is_active: boolean;
+          last_error: string | null;
+          last_read_at: string | null;
+          last_summary: Json | null;
           organization_id: string;
-          ultima_leitura_em: string | null;
-          ultimo_erro: string | null;
-          ultimo_resumo: Json | null;
           updated_at: string;
           url: string;
         };
         ComputedFields: never;
         Insert: {
-          ativo?: boolean;
+          consecutive_failures?: number;
           created_at?: string;
-          falhas_seguidas?: number;
-          formato?: string;
+          field_mapping?: NonNullable<Json>;
+          format?: string;
           id?: string;
-          mapeamento?: Json;
+          is_active?: boolean;
+          last_error?: string | null;
+          last_read_at?: string | null;
+          last_summary?: Json | null;
           organization_id: string;
-          ultima_leitura_em?: string | null;
-          ultimo_erro?: string | null;
-          ultimo_resumo?: Json | null;
           updated_at?: string;
           url: string;
         };
         Update: {
-          ativo?: boolean;
+          consecutive_failures?: number;
           created_at?: string;
-          falhas_seguidas?: number;
-          formato?: string;
+          field_mapping?: NonNullable<Json>;
+          format?: string;
           id?: string;
-          mapeamento?: Json;
+          is_active?: boolean;
+          last_error?: string | null;
+          last_read_at?: string | null;
+          last_summary?: Json | null;
           organization_id?: string;
-          ultima_leitura_em?: string | null;
-          ultimo_erro?: string | null;
-          ultimo_resumo?: Json | null;
           updated_at?: string;
           url?: string;
         };
@@ -4899,70 +5601,70 @@ export type Database = {
       };
       catalog_products: {
         Row: {
-          ativo: boolean;
-          capacidade: string | null;
-          categoria: string | null;
-          codigo: string;
-          controla_estoque: boolean;
+          brand: string | null;
+          capacity: string | null;
+          category: string | null;
+          code: string;
+          cost_cents: number | null;
           created_at: string;
-          custo_cents: number | null;
-          descricao: string | null;
-          fotos: string[];
+          currency: string;
+          description: string | null;
+          external_id: string | null;
           id: string;
-          id_externo: string | null;
-          imagem_url: string | null;
-          marca: string | null;
-          moeda: string;
-          nome: string;
+          image_url: string | null;
+          is_active: boolean;
+          name: string;
           organization_id: string;
-          origem: string;
-          preco_cents: number;
-          quantidade: number;
+          photos: string[];
+          price_cents: number;
+          quantity: number;
+          source: string;
+          tracks_inventory: boolean;
           updated_at: string;
         };
         ComputedFields: never;
         Insert: {
-          ativo?: boolean;
-          capacidade?: string | null;
-          categoria?: string | null;
-          codigo: string;
-          controla_estoque?: boolean;
+          brand?: string | null;
+          capacity?: string | null;
+          category?: string | null;
+          code: string;
+          cost_cents?: number | null;
           created_at?: string;
-          custo_cents?: number | null;
-          descricao?: string | null;
-          fotos?: string[];
+          currency?: string;
+          description?: string | null;
+          external_id?: string | null;
           id?: string;
-          id_externo?: string | null;
-          imagem_url?: string | null;
-          marca?: string | null;
-          moeda?: string;
-          nome: string;
+          image_url?: string | null;
+          is_active?: boolean;
+          name: string;
           organization_id: string;
-          origem?: string;
-          preco_cents: number;
-          quantidade?: number;
+          photos?: string[];
+          price_cents: number;
+          quantity?: number;
+          source?: string;
+          tracks_inventory?: boolean;
           updated_at?: string;
         };
         Update: {
-          ativo?: boolean;
-          capacidade?: string | null;
-          categoria?: string | null;
-          codigo?: string;
-          controla_estoque?: boolean;
+          brand?: string | null;
+          capacity?: string | null;
+          category?: string | null;
+          code?: string;
+          cost_cents?: number | null;
           created_at?: string;
-          custo_cents?: number | null;
-          descricao?: string | null;
-          fotos?: string[];
+          currency?: string;
+          description?: string | null;
+          external_id?: string | null;
           id?: string;
-          id_externo?: string | null;
-          imagem_url?: string | null;
-          marca?: string | null;
-          moeda?: string;
-          nome?: string;
+          image_url?: string | null;
+          is_active?: boolean;
+          name?: string;
           organization_id?: string;
-          origem?: string;
-          preco_cents?: number;
-          quantidade?: number;
+          photos?: string[];
+          price_cents?: number;
+          quantity?: number;
+          source?: string;
+          tracks_inventory?: boolean;
           updated_at?: string;
         };
         Relationships: [
@@ -5069,19 +5771,19 @@ export type Database = {
       channel_knobs: {
         Row: {
           allow_sunday: boolean | null;
-          atraso_maximo_ms: number | null;
-          atraso_minimo_ms: number | null;
-          atraso_notar_ms: number | null;
           channel_session_id: string;
           created_at: string;
           health_knobs: Json | null;
           jitter_max_ms: number | null;
-          ms_por_caractere: number | null;
+          max_delay_ms: number | null;
+          min_delay_ms: number | null;
+          ms_per_character: number | null;
+          notice_delay_ms: number | null;
           number_activated_at: string;
           organization_id: string;
-          prospeccao_dias: number[];
-          resposta_end_hour: number | null;
-          resposta_start_hour: number | null;
+          prospecting_days: number[];
+          reply_end_hour: number | null;
+          reply_start_hour: number | null;
           spinning_knobs: Json | null;
           throttle_ms: number | null;
           timezone: string | null;
@@ -5093,19 +5795,19 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           allow_sunday?: boolean | null;
-          atraso_maximo_ms?: number | null;
-          atraso_minimo_ms?: number | null;
-          atraso_notar_ms?: number | null;
           channel_session_id: string;
           created_at?: string;
           health_knobs?: Json | null;
           jitter_max_ms?: number | null;
-          ms_por_caractere?: number | null;
+          max_delay_ms?: number | null;
+          min_delay_ms?: number | null;
+          ms_per_character?: number | null;
+          notice_delay_ms?: number | null;
           number_activated_at?: string;
           organization_id: string;
-          prospeccao_dias?: number[];
-          resposta_end_hour?: number | null;
-          resposta_start_hour?: number | null;
+          prospecting_days?: number[];
+          reply_end_hour?: number | null;
+          reply_start_hour?: number | null;
           spinning_knobs?: Json | null;
           throttle_ms?: number | null;
           timezone?: string | null;
@@ -5116,19 +5818,19 @@ export type Database = {
         };
         Update: {
           allow_sunday?: boolean | null;
-          atraso_maximo_ms?: number | null;
-          atraso_minimo_ms?: number | null;
-          atraso_notar_ms?: number | null;
           channel_session_id?: string;
           created_at?: string;
           health_knobs?: Json | null;
           jitter_max_ms?: number | null;
-          ms_por_caractere?: number | null;
+          max_delay_ms?: number | null;
+          min_delay_ms?: number | null;
+          ms_per_character?: number | null;
+          notice_delay_ms?: number | null;
           number_activated_at?: string;
           organization_id?: string;
-          prospeccao_dias?: number[];
-          resposta_end_hour?: number | null;
-          resposta_start_hour?: number | null;
+          prospecting_days?: number[];
+          reply_end_hour?: number | null;
+          reply_start_hour?: number | null;
           spinning_knobs?: Json | null;
           throttle_ms?: number | null;
           timezone?: string | null;
@@ -5311,6 +6013,7 @@ export type Database = {
       };
       channel_session_groups: {
         Row: {
+          ai_replies: boolean;
           channel_session_id: string;
           contact_id: string | null;
           conversation_id: string | null;
@@ -5319,7 +6022,6 @@ export type Database = {
           enabled_at: string | null;
           enabled_by_user_id: string | null;
           group_chat_id: string;
-          ia_responde: boolean;
           id: string;
           organization_id: string;
           subject: string | null;
@@ -5327,6 +6029,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          ai_replies?: boolean;
           channel_session_id: string;
           contact_id?: string | null;
           conversation_id?: string | null;
@@ -5335,13 +6038,13 @@ export type Database = {
           enabled_at?: string | null;
           enabled_by_user_id?: string | null;
           group_chat_id: string;
-          ia_responde?: boolean;
           id?: string;
           organization_id: string;
           subject?: string | null;
           updated_at?: string;
         };
         Update: {
+          ai_replies?: boolean;
           channel_session_id?: string;
           contact_id?: string | null;
           conversation_id?: string | null;
@@ -5350,7 +6053,6 @@ export type Database = {
           enabled_at?: string | null;
           enabled_by_user_id?: string | null;
           group_chat_id?: string;
-          ia_responde?: boolean;
           id?: string;
           organization_id?: string;
           subject?: string | null;
@@ -5507,11 +6209,12 @@ export type Database = {
           is_warmup_complete: boolean | null;
           last_health_check_at: string | null;
           last_status_change_at: string;
+          meta_connection_origin: string | null;
           meta_phone_number_id: string | null;
           meta_token_encrypted: string | null;
           meta_waba_id: string | null;
-          meta_webhook_override_em: string | null;
-          meta_webhook_override_erro: string | null;
+          meta_webhook_override_at: string | null;
+          meta_webhook_override_error: string | null;
           meta_webhook_override_uri: string | null;
           metadata: NonNullable<Json>;
           organization_id: string;
@@ -5519,6 +6222,8 @@ export type Database = {
           provider: string;
           status: string;
           status_reason: string | null;
+          telegram_bot_id: string | null;
+          telegram_token_encrypted: string | null;
           updated_at: string;
           wacalls_jid: string | null;
           wacalls_paired_at: string | null;
@@ -5529,9 +6234,9 @@ export type Database = {
           webhook_path_token: string;
           webhook_secret_encrypted: string;
           zernio_account_id: string | null;
-          zernio_credencial_da_instalacao: boolean;
           zernio_profile_id: string | null;
           zernio_token_encrypted: string | null;
+          zernio_uses_installation_credential: boolean;
           zernio_webhook_id: string | null;
         };
         ComputedFields: never;
@@ -5550,11 +6255,12 @@ export type Database = {
           is_warmup_complete?: never;
           last_health_check_at?: string | null;
           last_status_change_at?: string;
+          meta_connection_origin?: string | null;
           meta_phone_number_id?: string | null;
           meta_token_encrypted?: string | null;
           meta_waba_id?: string | null;
-          meta_webhook_override_em?: string | null;
-          meta_webhook_override_erro?: string | null;
+          meta_webhook_override_at?: string | null;
+          meta_webhook_override_error?: string | null;
           meta_webhook_override_uri?: string | null;
           metadata?: NonNullable<Json>;
           organization_id: string;
@@ -5562,6 +6268,8 @@ export type Database = {
           provider?: string;
           status?: string;
           status_reason?: string | null;
+          telegram_bot_id?: string | null;
+          telegram_token_encrypted?: string | null;
           updated_at?: string;
           wacalls_jid?: string | null;
           wacalls_paired_at?: string | null;
@@ -5572,9 +6280,9 @@ export type Database = {
           webhook_path_token?: string;
           webhook_secret_encrypted: string;
           zernio_account_id?: string | null;
-          zernio_credencial_da_instalacao?: boolean;
           zernio_profile_id?: string | null;
           zernio_token_encrypted?: string | null;
+          zernio_uses_installation_credential?: boolean;
           zernio_webhook_id?: string | null;
         };
         Update: {
@@ -5592,11 +6300,12 @@ export type Database = {
           is_warmup_complete?: never;
           last_health_check_at?: string | null;
           last_status_change_at?: string;
+          meta_connection_origin?: string | null;
           meta_phone_number_id?: string | null;
           meta_token_encrypted?: string | null;
           meta_waba_id?: string | null;
-          meta_webhook_override_em?: string | null;
-          meta_webhook_override_erro?: string | null;
+          meta_webhook_override_at?: string | null;
+          meta_webhook_override_error?: string | null;
           meta_webhook_override_uri?: string | null;
           metadata?: NonNullable<Json>;
           organization_id?: string;
@@ -5604,6 +6313,8 @@ export type Database = {
           provider?: string;
           status?: string;
           status_reason?: string | null;
+          telegram_bot_id?: string | null;
+          telegram_token_encrypted?: string | null;
           updated_at?: string;
           wacalls_jid?: string | null;
           wacalls_paired_at?: string | null;
@@ -5614,9 +6325,9 @@ export type Database = {
           webhook_path_token?: string;
           webhook_secret_encrypted?: string;
           zernio_account_id?: string | null;
-          zernio_credencial_da_instalacao?: boolean;
           zernio_profile_id?: string | null;
           zernio_token_encrypted?: string | null;
+          zernio_uses_installation_credential?: boolean;
           zernio_webhook_id?: string | null;
         };
         Relationships: [
@@ -5628,202 +6339,6 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
-      };
-      cobranca_assinaturas: {
-        Row: {
-          assinaturas_vivas: number;
-          cancela_no_fim: boolean;
-          checkout_expira_em: string | null;
-          checkout_sessao_id: string | null;
-          checkout_url: string | null;
-          created_at: string;
-          estado: string;
-          link_de_pagamento: string | null;
-          modo: string | null;
-          organization_id: string;
-          pagamento_inicial_pendente: boolean;
-          periodo_pago_desde: string | null;
-          plano_agendado_id: string | null;
-          plano_id: string;
-          plano_troca_pendente_id: string | null;
-          prazo_extra_ate: string | null;
-          provedor: string | null;
-          provedor_assinatura_id: string | null;
-          provedor_cliente_id: string | null;
-          proximo_vencimento: string | null;
-          relida_em: string | null;
-          trial_ate: string | null;
-          troca_id: string | null;
-          troca_pagamento_ref: string | null;
-          troca_pagamento_url: string | null;
-          troca_reserva_ate: string | null;
-          troca_status: string | null;
-          troca_valor_cents: number | null;
-          ultimo_aviso: string | null;
-          ultimo_aviso_em: string | null;
-          ultimo_erro: string | null;
-          ultimo_erro_em: string | null;
-          updated_at: string;
-          vencida_desde: string | null;
-        };
-        ComputedFields: never;
-        Insert: {
-          assinaturas_vivas?: number;
-          cancela_no_fim?: boolean;
-          checkout_expira_em?: string | null;
-          checkout_sessao_id?: string | null;
-          checkout_url?: string | null;
-          created_at?: string;
-          estado?: string;
-          link_de_pagamento?: string | null;
-          modo?: string | null;
-          organization_id: string;
-          pagamento_inicial_pendente?: boolean;
-          periodo_pago_desde?: string | null;
-          plano_agendado_id?: string | null;
-          plano_id: string;
-          plano_troca_pendente_id?: string | null;
-          prazo_extra_ate?: string | null;
-          provedor?: string | null;
-          provedor_assinatura_id?: string | null;
-          provedor_cliente_id?: string | null;
-          proximo_vencimento?: string | null;
-          relida_em?: string | null;
-          trial_ate?: string | null;
-          troca_id?: string | null;
-          troca_pagamento_ref?: string | null;
-          troca_pagamento_url?: string | null;
-          troca_reserva_ate?: string | null;
-          troca_status?: string | null;
-          troca_valor_cents?: number | null;
-          ultimo_aviso?: string | null;
-          ultimo_aviso_em?: string | null;
-          ultimo_erro?: string | null;
-          ultimo_erro_em?: string | null;
-          updated_at?: string;
-          vencida_desde?: string | null;
-        };
-        Update: {
-          assinaturas_vivas?: number;
-          cancela_no_fim?: boolean;
-          checkout_expira_em?: string | null;
-          checkout_sessao_id?: string | null;
-          checkout_url?: string | null;
-          created_at?: string;
-          estado?: string;
-          link_de_pagamento?: string | null;
-          modo?: string | null;
-          organization_id?: string;
-          pagamento_inicial_pendente?: boolean;
-          periodo_pago_desde?: string | null;
-          plano_agendado_id?: string | null;
-          plano_id?: string;
-          plano_troca_pendente_id?: string | null;
-          prazo_extra_ate?: string | null;
-          provedor?: string | null;
-          provedor_assinatura_id?: string | null;
-          provedor_cliente_id?: string | null;
-          proximo_vencimento?: string | null;
-          relida_em?: string | null;
-          trial_ate?: string | null;
-          troca_id?: string | null;
-          troca_pagamento_ref?: string | null;
-          troca_pagamento_url?: string | null;
-          troca_reserva_ate?: string | null;
-          troca_status?: string | null;
-          troca_valor_cents?: number | null;
-          ultimo_aviso?: string | null;
-          ultimo_aviso_em?: string | null;
-          ultimo_erro?: string | null;
-          ultimo_erro_em?: string | null;
-          updated_at?: string;
-          vencida_desde?: string | null;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "cobranca_assinaturas_organization_id_fkey";
-            columns: ["organization_id"];
-            isOneToOne: true;
-            referencedRelation: "organizations";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "cobranca_assinaturas_plano_agendado_id_fkey";
-            columns: ["plano_agendado_id"];
-            isOneToOne: false;
-            referencedRelation: "cobranca_planos";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "cobranca_assinaturas_plano_id_fkey";
-            columns: ["plano_id"];
-            isOneToOne: false;
-            referencedRelation: "cobranca_planos";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "cobranca_assinaturas_plano_troca_pendente_id_fkey";
-            columns: ["plano_troca_pendente_id"];
-            isOneToOne: false;
-            referencedRelation: "cobranca_planos";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
-      cobranca_planos: {
-        Row: {
-          arquivado_em: string | null;
-          created_at: string;
-          id: string;
-          intervalo: string;
-          max_assentos: number | null;
-          max_canais: number | null;
-          moeda: string;
-          nome: string;
-          oferecido_ao_cliente: boolean;
-          padrao_no_cadastro: boolean;
-          preco_cents: number;
-          teto_ia_usd_cents: number | null;
-          trial_dias: number;
-          updated_at: string;
-          updated_by: string | null;
-        };
-        ComputedFields: never;
-        Insert: {
-          arquivado_em?: string | null;
-          created_at?: string;
-          id?: string;
-          intervalo: string;
-          max_assentos?: number | null;
-          max_canais?: number | null;
-          moeda?: string;
-          nome: string;
-          oferecido_ao_cliente?: boolean;
-          padrao_no_cadastro?: boolean;
-          preco_cents: number;
-          teto_ia_usd_cents?: number | null;
-          trial_dias?: number;
-          updated_at?: string;
-          updated_by?: string | null;
-        };
-        Update: {
-          arquivado_em?: string | null;
-          created_at?: string;
-          id?: string;
-          intervalo?: string;
-          max_assentos?: number | null;
-          max_canais?: number | null;
-          moeda?: string;
-          nome?: string;
-          oferecido_ao_cliente?: boolean;
-          padrao_no_cadastro?: boolean;
-          preco_cents?: number;
-          teto_ia_usd_cents?: number | null;
-          trial_dias?: number;
-          updated_at?: string;
-          updated_by?: string | null;
-        };
-        Relationships: [];
       };
       companies: {
         Row: {
@@ -5998,198 +6513,64 @@ export type Database = {
           },
         ];
       };
-      config_aviso_de_agendamento: {
-        Row: {
-          atualizado_por: string | null;
-          channel_session_id: string | null;
-          created_at: string;
-          criado_por: string | null;
-          ligado: boolean;
-          lembrar_antes: boolean;
-          organization_id: string;
-          telefone_destino: string | null;
-          updated_at: string;
-          usa_numero_do_aviso_de_caso: boolean;
-        };
-        ComputedFields: never;
-        Insert: {
-          atualizado_por?: string | null;
-          channel_session_id?: string | null;
-          created_at?: string;
-          criado_por?: string | null;
-          ligado?: boolean;
-          lembrar_antes?: boolean;
-          organization_id: string;
-          telefone_destino?: string | null;
-          updated_at?: string;
-          usa_numero_do_aviso_de_caso?: boolean;
-        };
-        Update: {
-          atualizado_por?: string | null;
-          channel_session_id?: string | null;
-          created_at?: string;
-          criado_por?: string | null;
-          ligado?: boolean;
-          lembrar_antes?: boolean;
-          organization_id?: string;
-          telefone_destino?: string | null;
-          updated_at?: string;
-          usa_numero_do_aviso_de_caso?: boolean;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "config_aviso_de_agendamento_channel_session_id_fkey";
-            columns: ["channel_session_id"];
-            isOneToOne: false;
-            referencedRelation: "channel_sessions";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "config_aviso_de_agendamento_organization_id_fkey";
-            columns: ["organization_id"];
-            isOneToOne: true;
-            referencedRelation: "organizations";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
-      config_aviso_de_caso: {
-        Row: {
-          atualizado_por: string | null;
-          channel_session_id: string | null;
-          created_at: string;
-          criado_por: string | null;
-          destino_jid: string | null;
-          /** `fixo` (default) ou `responsavel` — ver #3803. */
-          destino_modo: string;
-          ligado: boolean;
-          mensagens_ignoradas: number;
-          /** Modelo aprovado que leva o aviso pela conexão que só manda modelo (9094). */
-          modelo_id: string | null;
-          organization_id: string;
-          resposta_whatsapp_habilitada: boolean;
-          rotulo: string | null;
-          telefone_destino: string;
-          ultima_mensagem_ignorada_em: string | null;
-          updated_at: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          atualizado_por?: string | null;
-          channel_session_id?: string | null;
-          created_at?: string;
-          criado_por?: string | null;
-          destino_jid?: string | null;
-          destino_modo?: string;
-          ligado?: boolean;
-          mensagens_ignoradas?: number;
-          modelo_id?: string | null;
-          organization_id: string;
-          resposta_whatsapp_habilitada?: boolean;
-          rotulo?: string | null;
-          telefone_destino: string;
-          ultima_mensagem_ignorada_em?: string | null;
-          updated_at?: string;
-        };
-        Update: {
-          atualizado_por?: string | null;
-          channel_session_id?: string | null;
-          created_at?: string;
-          criado_por?: string | null;
-          destino_jid?: string | null;
-          destino_modo?: string;
-          ligado?: boolean;
-          mensagens_ignoradas?: number;
-          modelo_id?: string | null;
-          organization_id?: string;
-          resposta_whatsapp_habilitada?: boolean;
-          rotulo?: string | null;
-          telefone_destino?: string;
-          ultima_mensagem_ignorada_em?: string | null;
-          updated_at?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "config_aviso_de_caso_channel_session_id_fkey";
-            columns: ["channel_session_id"];
-            isOneToOne: false;
-            referencedRelation: "channel_sessions";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "config_aviso_de_caso_modelo_org_fkey";
-            columns: ["organization_id", "modelo_id"];
-            isOneToOne: false;
-            referencedRelation: "meta_templates";
-            referencedColumns: ["organization_id", "id"];
-          },
-          {
-            foreignKeyName: "config_aviso_de_caso_organization_id_fkey";
-            columns: ["organization_id"];
-            isOneToOne: true;
-            referencedRelation: "organizations";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
       contact_field_proposals: {
         Row: {
-          campo: string;
           contact_id: string;
           conversation_id: string | null;
           decided_at: string | null;
           decided_by_user_id: string | null;
+          excerpt: string | null;
           expires_at: string;
+          field: string;
           id: string;
           message_id: string | null;
-          motivo_recusa: string | null;
           organization_id: string;
+          previous_value: string | null;
           proposed_at: string;
           proposed_by_agent_id: string | null;
+          proposed_value: string;
+          rejection_reason: string | null;
           status: string;
-          trecho: string | null;
           updated_at: string;
-          valor_anterior: string | null;
-          valor_proposto: string;
         };
         ComputedFields: never;
         Insert: {
-          campo: string;
           contact_id: string;
           conversation_id?: string | null;
           decided_at?: string | null;
           decided_by_user_id?: string | null;
+          excerpt?: string | null;
           expires_at: string;
+          field: string;
           id?: string;
           message_id?: string | null;
-          motivo_recusa?: string | null;
           organization_id: string;
+          previous_value?: string | null;
           proposed_at?: string;
           proposed_by_agent_id?: string | null;
+          proposed_value: string;
+          rejection_reason?: string | null;
           status?: string;
-          trecho?: string | null;
           updated_at?: string;
-          valor_anterior?: string | null;
-          valor_proposto: string;
         };
         Update: {
-          campo?: string;
           contact_id?: string;
           conversation_id?: string | null;
           decided_at?: string | null;
           decided_by_user_id?: string | null;
+          excerpt?: string | null;
           expires_at?: string;
+          field?: string;
           id?: string;
           message_id?: string | null;
-          motivo_recusa?: string | null;
           organization_id?: string;
+          previous_value?: string | null;
           proposed_at?: string;
           proposed_by_agent_id?: string | null;
+          proposed_value?: string;
+          rejection_reason?: string | null;
           status?: string;
-          trecho?: string | null;
           updated_at?: string;
-          valor_anterior?: string | null;
-          valor_proposto?: string;
         };
         Relationships: [
           {
@@ -6229,16 +6610,102 @@ export type Database = {
           },
         ];
       };
+      contact_mcp_credentials: {
+        Row: {
+          access_token_encrypted: string | null;
+          access_token_iv: string | null;
+          access_token_tag: string | null;
+          contact_id: string;
+          created_at: string;
+          expires_at: string | null;
+          id: string;
+          last_used_at: string | null;
+          organization_id: string;
+          refresh_token_encrypted: string | null;
+          refresh_token_iv: string | null;
+          refresh_token_tag: string | null;
+          revoke_after: string | null;
+          revoked_at: string | null;
+          scopes: string[];
+          server_id: string;
+          updated_at: string;
+          version: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          access_token_encrypted?: string | null;
+          access_token_iv?: string | null;
+          access_token_tag?: string | null;
+          contact_id: string;
+          created_at?: string;
+          expires_at?: string | null;
+          id?: string;
+          last_used_at?: string | null;
+          organization_id: string;
+          refresh_token_encrypted?: string | null;
+          refresh_token_iv?: string | null;
+          refresh_token_tag?: string | null;
+          revoke_after?: string | null;
+          revoked_at?: string | null;
+          scopes?: string[];
+          server_id: string;
+          updated_at?: string;
+          version?: number;
+        };
+        Update: {
+          access_token_encrypted?: string | null;
+          access_token_iv?: string | null;
+          access_token_tag?: string | null;
+          contact_id?: string;
+          created_at?: string;
+          expires_at?: string | null;
+          id?: string;
+          last_used_at?: string | null;
+          organization_id?: string;
+          refresh_token_encrypted?: string | null;
+          refresh_token_iv?: string | null;
+          refresh_token_tag?: string | null;
+          revoke_after?: string | null;
+          revoked_at?: string | null;
+          scopes?: string[];
+          server_id?: string;
+          updated_at?: string;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "contact_mcp_credentials_contact_id_fkey";
+            columns: ["contact_id"];
+            isOneToOne: false;
+            referencedRelation: "contacts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "contact_mcp_credentials_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "contact_mcp_credentials_server_id_fkey";
+            columns: ["server_id"];
+            isOneToOne: false;
+            referencedRelation: "ai_agent_mcp_servers";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       contact_phones: {
         Row: {
           contact_id: string;
           created_at: string;
           id: string;
+          label: string | null;
           organization_id: string;
-          origem: string;
           phone_number: string;
-          rotulo: string | null;
-          tipo: string;
+          source: string;
+          type: string;
           updated_at: string;
           wa_lid: string | null;
           whatsapp: string;
@@ -6248,11 +6715,11 @@ export type Database = {
           contact_id: string;
           created_at?: string;
           id?: string;
+          label?: string | null;
           organization_id: string;
-          origem?: string;
           phone_number: string;
-          rotulo?: string | null;
-          tipo?: string;
+          source?: string;
+          type: string;
           updated_at?: string;
           wa_lid?: string | null;
           whatsapp?: string;
@@ -6261,11 +6728,11 @@ export type Database = {
           contact_id?: string;
           created_at?: string;
           id?: string;
+          label?: string | null;
           organization_id?: string;
-          origem?: string;
           phone_number?: string;
-          rotulo?: string | null;
-          tipo?: string;
+          source?: string;
+          type?: string;
           updated_at?: string;
           wa_lid?: string | null;
           whatsapp?: string;
@@ -6289,14 +6756,9 @@ export type Database = {
       };
       contacts: {
         Row: {
+          accent_insensitive_search: string | null;
+          accent_insensitive_search_without_address_book: string | null;
           address_book_name: string | null;
-          city: string | null;
-          complement: string | null;
-          district: string | null;
-          number: string | null;
-          state: string | null;
-          street: string | null;
-          zip_code: string | null;
           ai_authorized_at: string | null;
           ai_authorized_reason: string | null;
           ai_opt_out: boolean;
@@ -6307,11 +6769,10 @@ export type Database = {
           birthday_md: number | null;
           blocked_at: string | null;
           blocked_reason: string | null;
-          carteira_definida_em: string | null;
-          carteira_origem: string | null;
-          carteira_user_id: string | null;
+          city: string | null;
           client_recognized_at: string | null;
           client_tag_by_system: string | null;
+          complement: string | null;
           consent: NonNullable<Json>;
           contact_type: string;
           cpf_encrypted: string | null;
@@ -6320,6 +6781,7 @@ export type Database = {
           created_by_user_id: string | null;
           custom_fields: NonNullable<Json>;
           display_name: string | null;
+          district: string | null;
           email: string | null;
           email_normalized: string | null;
           first_service_at: string | null;
@@ -6335,6 +6797,7 @@ export type Database = {
           merged_at: string | null;
           name: string | null;
           name_lookup_at: string | null;
+          number: string | null;
           organization_id: string;
           person_id: string | null;
           phone_label: string | null;
@@ -6342,24 +6805,25 @@ export type Database = {
           phone_number: string | null;
           phone_type: string | null;
           phone_whatsapp: string | null;
+          portfolio_assigned_at: string | null;
+          portfolio_source: string | null;
+          portfolio_user_id: string | null;
           social_identity: string | null;
           source: string;
           source_metadata: NonNullable<Json>;
+          state: string | null;
+          street: string | null;
           tags: string[];
           updated_at: string;
           wa_identity: string | null;
           wa_lid: string | null;
+          zip_code: string | null;
         };
         ComputedFields: never;
         Insert: {
+          accent_insensitive_search?: never;
+          accent_insensitive_search_without_address_book?: never;
           address_book_name?: string | null;
-          city?: string | null;
-          complement?: string | null;
-          district?: string | null;
-          number?: string | null;
-          state?: string | null;
-          street?: string | null;
-          zip_code?: string | null;
           ai_authorized_at?: string | null;
           ai_authorized_reason?: string | null;
           ai_opt_out?: boolean;
@@ -6370,11 +6834,10 @@ export type Database = {
           birthday_md?: never;
           blocked_at?: string | null;
           blocked_reason?: string | null;
-          carteira_definida_em?: string | null;
-          carteira_origem?: string | null;
-          carteira_user_id?: string | null;
+          city?: string | null;
           client_recognized_at?: string | null;
           client_tag_by_system?: string | null;
+          complement?: string | null;
           consent?: NonNullable<Json>;
           contact_type?: string;
           cpf_encrypted?: string | null;
@@ -6383,6 +6846,7 @@ export type Database = {
           created_by_user_id?: string | null;
           custom_fields?: NonNullable<Json>;
           display_name?: string | null;
+          district?: string | null;
           email?: string | null;
           email_normalized?: never;
           first_service_at?: string | null;
@@ -6398,6 +6862,7 @@ export type Database = {
           merged_at?: string | null;
           name?: string | null;
           name_lookup_at?: string | null;
+          number?: string | null;
           organization_id: string;
           person_id?: string | null;
           phone_label?: string | null;
@@ -6405,23 +6870,24 @@ export type Database = {
           phone_number?: string | null;
           phone_type?: string | null;
           phone_whatsapp?: string | null;
+          portfolio_assigned_at?: string | null;
+          portfolio_source?: string | null;
+          portfolio_user_id?: string | null;
           social_identity?: string | null;
           source?: string;
           source_metadata?: NonNullable<Json>;
+          state?: string | null;
+          street?: string | null;
           tags?: string[];
           updated_at?: string;
           wa_identity?: never;
           wa_lid?: never;
+          zip_code?: string | null;
         };
         Update: {
+          accent_insensitive_search?: never;
+          accent_insensitive_search_without_address_book?: never;
           address_book_name?: string | null;
-          city?: string | null;
-          complement?: string | null;
-          district?: string | null;
-          number?: string | null;
-          state?: string | null;
-          street?: string | null;
-          zip_code?: string | null;
           ai_authorized_at?: string | null;
           ai_authorized_reason?: string | null;
           ai_opt_out?: boolean;
@@ -6432,11 +6898,10 @@ export type Database = {
           birthday_md?: never;
           blocked_at?: string | null;
           blocked_reason?: string | null;
-          carteira_definida_em?: string | null;
-          carteira_origem?: string | null;
-          carteira_user_id?: string | null;
+          city?: string | null;
           client_recognized_at?: string | null;
           client_tag_by_system?: string | null;
+          complement?: string | null;
           consent?: NonNullable<Json>;
           contact_type?: string;
           cpf_encrypted?: string | null;
@@ -6445,6 +6910,7 @@ export type Database = {
           created_by_user_id?: string | null;
           custom_fields?: NonNullable<Json>;
           display_name?: string | null;
+          district?: string | null;
           email?: string | null;
           email_normalized?: never;
           first_service_at?: string | null;
@@ -6460,6 +6926,7 @@ export type Database = {
           merged_at?: string | null;
           name?: string | null;
           name_lookup_at?: string | null;
+          number?: string | null;
           organization_id?: string;
           person_id?: string | null;
           phone_label?: string | null;
@@ -6467,13 +6934,19 @@ export type Database = {
           phone_number?: string | null;
           phone_type?: string | null;
           phone_whatsapp?: string | null;
+          portfolio_assigned_at?: string | null;
+          portfolio_source?: string | null;
+          portfolio_user_id?: string | null;
           social_identity?: string | null;
           source?: string;
           source_metadata?: NonNullable<Json>;
+          state?: string | null;
+          street?: string | null;
           tags?: string[];
           updated_at?: string;
           wa_identity?: never;
           wa_lid?: never;
+          zip_code?: string | null;
         };
         Relationships: [
           {
@@ -6621,7 +7094,9 @@ export type Database = {
           created_by_name: string | null;
           created_by_user_id: string | null;
           id: string;
+          media_expired_at: string | null;
           media_mime: string | null;
+          media_retention_days: number | null;
           media_size_bytes: number | null;
           media_storage_path: string | null;
           organization_id: string;
@@ -6634,7 +7109,9 @@ export type Database = {
           created_by_name?: string | null;
           created_by_user_id?: string | null;
           id?: string;
+          media_expired_at?: string | null;
           media_mime?: string | null;
+          media_retention_days?: number | null;
           media_size_bytes?: number | null;
           media_storage_path?: string | null;
           organization_id: string;
@@ -6646,7 +7123,9 @@ export type Database = {
           created_by_name?: string | null;
           created_by_user_id?: string | null;
           id?: string;
+          media_expired_at?: string | null;
           media_mime?: string | null;
+          media_retention_days?: number | null;
           media_size_bytes?: number | null;
           media_storage_path?: string | null;
           organization_id?: string;
@@ -6728,10 +7207,10 @@ export type Database = {
           bot_silenced_until: string | null;
           channel: string;
           channel_session_id: string;
+          contact_human_lock: boolean;
           contact_id: string;
-          contato_trava_humano: boolean;
           created_at: string;
-          current_demanda_id: string | null;
+          current_request_id: string | null;
           group_chat_id: string | null;
           id: string;
           is_group: boolean;
@@ -6761,11 +7240,12 @@ export type Database = {
           usable_for_rag: boolean;
           usable_for_rag_marked_at: string | null;
           usable_for_rag_marked_by: string | null;
-          comando_da_conversa: string | null;
-          automatico_da_conversa: boolean | null;
-          tags_do_contato: string[] | null;
+          contact_tags: string[] | null;
+          conversation_control: string | null;
+          conversation_has_automatic_agent: boolean | null;
         };
-        ComputedFields: "comando_da_conversa" | "automatico_da_conversa" | "tags_do_contato";
+        ComputedFields:
+          "contact_tags" | "conversation_control" | "conversation_has_automatic_agent";
         Insert: {
           active_agent_set_at?: string | null;
           active_agent_transfer_at?: string | null;
@@ -6779,10 +7259,10 @@ export type Database = {
           bot_silenced_until?: string | null;
           channel?: string;
           channel_session_id: string;
+          contact_human_lock?: boolean;
           contact_id: string;
-          contato_trava_humano?: boolean;
           created_at?: string;
-          current_demanda_id?: string | null;
+          current_request_id?: string | null;
           group_chat_id?: string | null;
           id?: string;
           is_group?: boolean;
@@ -6826,10 +7306,10 @@ export type Database = {
           bot_silenced_until?: string | null;
           channel?: string;
           channel_session_id?: string;
+          contact_human_lock?: boolean;
           contact_id?: string;
-          contato_trava_humano?: boolean;
           created_at?: string;
-          current_demanda_id?: string | null;
+          current_request_id?: string | null;
           group_chat_id?: string | null;
           id?: string;
           is_group?: boolean;
@@ -6883,10 +7363,10 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "conversations_current_demanda_id_fkey";
-            columns: ["current_demanda_id"];
+            foreignKeyName: "conversations_current_request_id_fkey";
+            columns: ["current_request_id"];
             isOneToOne: false;
-            referencedRelation: "demandas";
+            referencedRelation: "requests";
             referencedColumns: ["id"];
           },
           {
@@ -6894,6 +7374,109 @@ export type Database = {
             columns: ["organization_id"];
             isOneToOne: false;
             referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "conversations_sector_fk";
+            columns: ["organization_id", "sector_id"];
+            isOneToOne: false;
+            referencedRelation: "attendant_sectors";
+            referencedColumns: ["organization_id", "id"];
+          },
+        ];
+      };
+      crm_agent_materials: {
+        Row: {
+          agent_id: string;
+          created_at: string;
+          material_id: string;
+          organization_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          agent_id: string;
+          created_at?: string;
+          material_id: string;
+          organization_id: string;
+        };
+        Update: {
+          agent_id?: string;
+          created_at?: string;
+          material_id?: string;
+          organization_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "crm_agent_materials_agent_id_fkey";
+            columns: ["agent_id"];
+            isOneToOne: false;
+            referencedRelation: "ai_agents";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "crm_agent_materials_material_id_fkey";
+            columns: ["material_id"];
+            isOneToOne: false;
+            referencedRelation: "crm_materials";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "crm_agent_materials_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      crm_goals: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          metric: string;
+          organization_id: string;
+          period: string;
+          pipeline_id: string | null;
+          target: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          metric?: string;
+          organization_id: string;
+          period: string;
+          pipeline_id?: string | null;
+          target: number;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          metric?: string;
+          organization_id?: string;
+          period?: string;
+          pipeline_id?: string | null;
+          target?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "crm_goals_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "crm_goals_pipeline_id_fkey";
+            columns: ["pipeline_id"];
+            isOneToOne: false;
+            referencedRelation: "crm_pipelines";
             referencedColumns: ["id"];
           },
         ];
@@ -7271,9 +7854,9 @@ export type Database = {
           pipeline_id: string;
           position_in_stage: number;
           recurring_months: number | null;
-          recurring_period: "monthly" | null;
+          recurring_period: string | null;
           recurring_value_cents: number | null;
-          retomado_de_lead_id: string | null;
+          resumed_from_lead_id: string | null;
           source: string;
           source_metadata: NonNullable<Json>;
           stage_changed_at: string | null;
@@ -7309,9 +7892,9 @@ export type Database = {
           pipeline_id: string;
           position_in_stage?: number;
           recurring_months?: number | null;
-          recurring_period?: "monthly" | null;
+          recurring_period?: string | null;
           recurring_value_cents?: number | null;
-          retomado_de_lead_id?: string | null;
+          resumed_from_lead_id?: string | null;
           source?: string;
           source_metadata?: NonNullable<Json>;
           stage_changed_at?: string | null;
@@ -7346,9 +7929,9 @@ export type Database = {
           pipeline_id?: string;
           position_in_stage?: number;
           recurring_months?: number | null;
-          recurring_period?: "monthly" | null;
+          recurring_period?: string | null;
           recurring_value_cents?: number | null;
-          retomado_de_lead_id?: string | null;
+          resumed_from_lead_id?: string | null;
           source?: string;
           source_metadata?: NonNullable<Json>;
           stage_changed_at?: string | null;
@@ -7385,17 +7968,17 @@ export type Database = {
           },
           {
             foreignKeyName: "crm_leads_pipeline_id_fkey";
-            columns: ["pipeline_id"];
+            columns: ["organization_id", "pipeline_id"];
             isOneToOne: false;
             referencedRelation: "crm_pipelines";
-            referencedColumns: ["id"];
+            referencedColumns: ["organization_id", "id"];
           },
           {
             foreignKeyName: "crm_leads_stage_id_fkey";
-            columns: ["stage_id"];
+            columns: ["organization_id", "pipeline_id", "stage_id"];
             isOneToOne: false;
             referencedRelation: "crm_stages";
-            referencedColumns: ["id"];
+            referencedColumns: ["organization_id", "pipeline_id", "id"];
           },
           {
             foreignKeyName: "crm_leads_webhook_source_id_fkey";
@@ -7413,61 +7996,60 @@ export type Database = {
           },
           {
             foreignKeyName: "fk_crm_leads_retomado_de_lead";
-            columns: ["retomado_de_lead_id"];
+            columns: ["resumed_from_lead_id"];
             isOneToOne: false;
             referencedRelation: "crm_leads";
             referencedColumns: ["id"];
           },
         ];
       };
-      crm_metas: {
+      crm_materials: {
         Row: {
-          alvo: number;
+          caption: string;
           created_at: string;
-          created_by: string | null;
           id: string;
-          indicador: string;
+          is_active: boolean;
+          mime: string;
+          name: string;
           organization_id: string;
-          periodo: string;
-          pipeline_id: string | null;
+          size_bytes: number;
+          storage_path: string;
           updated_at: string;
+          when_to_send: string;
         };
         ComputedFields: never;
         Insert: {
-          alvo: number;
+          caption?: string;
           created_at?: string;
-          created_by?: string | null;
           id?: string;
-          indicador?: string;
+          is_active?: boolean;
+          mime: string;
+          name: string;
           organization_id: string;
-          periodo: string;
-          pipeline_id?: string | null;
+          size_bytes: number;
+          storage_path: string;
           updated_at?: string;
+          when_to_send?: string;
         };
         Update: {
-          alvo?: number;
+          caption?: string;
           created_at?: string;
-          created_by?: string | null;
           id?: string;
-          indicador?: string;
+          is_active?: boolean;
+          mime?: string;
+          name?: string;
           organization_id?: string;
-          periodo?: string;
-          pipeline_id?: string | null;
+          size_bytes?: number;
+          storage_path?: string;
           updated_at?: string;
+          when_to_send?: string;
         };
         Relationships: [
           {
-            foreignKeyName: "crm_metas_organization_id_fkey";
+            foreignKeyName: "crm_materials_organization_id_fkey";
             columns: ["organization_id"];
             isOneToOne: false;
             referencedRelation: "organizations";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "crm_metas_pipeline_id_fkey";
-            columns: ["pipeline_id"];
-            isOneToOne: false;
-            referencedRelation: "crm_pipelines";
             referencedColumns: ["id"];
           },
         ];
@@ -7531,20 +8113,20 @@ export type Database = {
       };
       crm_proposal_counters: {
         Row: {
-          ano: number;
+          last_number: number;
           organization_id: string;
-          ultimo_numero: number;
+          year: number;
         };
         ComputedFields: never;
         Insert: {
-          ano: number;
+          last_number?: number;
           organization_id: string;
-          ultimo_numero?: number;
+          year: number;
         };
         Update: {
-          ano?: number;
+          last_number?: number;
           organization_id?: string;
-          ultimo_numero?: number;
+          year?: number;
         };
         Relationships: [
           {
@@ -7559,40 +8141,40 @@ export type Database = {
       crm_proposal_items: {
         Row: {
           created_at: string;
-          desconto_cents: number;
-          descricao: string;
+          description: string;
+          discount_cents: number;
           id: string;
           organization_id: string;
           position: number;
-          preco_unitario_cents: number | null;
           product_id: string | null;
           proposal_id: string;
-          quantidade: number;
+          quantity: number;
+          unit_price_cents: number | null;
         };
         ComputedFields: never;
         Insert: {
           created_at?: string;
-          desconto_cents?: number;
-          descricao: string;
+          description: string;
+          discount_cents?: number;
           id?: string;
           organization_id: string;
           position: number;
-          preco_unitario_cents?: number | null;
           product_id?: string | null;
           proposal_id: string;
-          quantidade?: number;
+          quantity?: number;
+          unit_price_cents?: number | null;
         };
         Update: {
           created_at?: string;
-          desconto_cents?: number;
-          descricao?: string;
+          description?: string;
+          discount_cents?: number;
           id?: string;
           organization_id?: string;
           position?: number;
-          preco_unitario_cents?: number | null;
           product_id?: string | null;
           proposal_id?: string;
-          quantidade?: number;
+          quantity?: number;
+          unit_price_cents?: number | null;
         };
         Relationships: [
           {
@@ -7620,134 +8202,134 @@ export type Database = {
       };
       crm_proposals: {
         Row: {
-          ano: number | null;
           briefing_json: Json | null;
-          condicoes: string | null;
+          commercial_summary: string | null;
           contact_id: string | null;
           conversation_id: string | null;
           created_at: string;
+          currency: string;
           decided_at: string | null;
           decided_by_user_id: string | null;
           decision_reason: string | null;
-          destinatario_nome: string | null;
           drafted_by_agent_id: string | null;
+          edited_sections: Json | null;
+          followup_job_id: string | null;
           id: string;
+          last_send_failure: string | null;
           lead_id: string | null;
+          lead_time_business_days: number | null;
           message_id: string | null;
-          moeda: string;
-          numero: number | null;
+          number: number | null;
           organization_id: string;
-          pagamento: string | null;
+          payment: string | null;
           pdf_path: string | null;
-          prazo_dias_uteis: number | null;
           pricing_status: string;
+          recipient_name: string | null;
           rendered_snapshot: Json | null;
-          resumo_comercial: string | null;
-          retorno_id: string | null;
+          replaces_id: string | null;
           revision: number;
-          secoes_editadas: Json | null;
           sent_at: string | null;
           sent_by_user_id: string | null;
           status: string;
-          substitui_id: string | null;
+          suggested_template_slug: string | null;
           template_slug: string | null;
-          template_slug_sugerido: string | null;
           template_snapshot: Json | null;
           template_version: number | null;
-          titulo: string;
+          terms: string | null;
+          title: string;
           total_cents: number;
-          ultima_falha_envio: string | null;
           updated_at: string;
           valid_until: string | null;
-          versao: number;
+          version: number;
           version_reason: string | null;
+          year: number | null;
         };
         ComputedFields: never;
         Insert: {
-          ano?: number | null;
           briefing_json?: Json | null;
-          condicoes?: string | null;
+          commercial_summary?: string | null;
           contact_id?: string | null;
           conversation_id?: string | null;
           created_at?: string;
+          currency?: string;
           decided_at?: string | null;
           decided_by_user_id?: string | null;
           decision_reason?: string | null;
-          destinatario_nome?: string | null;
           drafted_by_agent_id?: string | null;
+          edited_sections?: Json | null;
+          followup_job_id?: string | null;
           id?: string;
+          last_send_failure?: string | null;
           lead_id?: string | null;
+          lead_time_business_days?: number | null;
           message_id?: string | null;
-          moeda?: string;
-          numero?: number | null;
+          number?: number | null;
           organization_id: string;
-          pagamento?: string | null;
+          payment?: string | null;
           pdf_path?: string | null;
-          prazo_dias_uteis?: number | null;
           pricing_status?: string;
+          recipient_name?: string | null;
           rendered_snapshot?: Json | null;
-          resumo_comercial?: string | null;
-          retorno_id?: string | null;
+          replaces_id?: string | null;
           revision?: number;
-          secoes_editadas?: Json | null;
           sent_at?: string | null;
           sent_by_user_id?: string | null;
           status?: string;
-          substitui_id?: string | null;
+          suggested_template_slug?: string | null;
           template_slug?: string | null;
-          template_slug_sugerido?: string | null;
           template_snapshot?: Json | null;
           template_version?: number | null;
-          titulo: string;
+          terms?: string | null;
+          title: string;
           total_cents?: number;
-          ultima_falha_envio?: string | null;
           updated_at?: string;
           valid_until?: string | null;
-          versao?: number;
+          version?: number;
           version_reason?: string | null;
+          year?: number | null;
         };
         Update: {
-          ano?: number | null;
           briefing_json?: Json | null;
-          condicoes?: string | null;
+          commercial_summary?: string | null;
           contact_id?: string | null;
           conversation_id?: string | null;
           created_at?: string;
+          currency?: string;
           decided_at?: string | null;
           decided_by_user_id?: string | null;
           decision_reason?: string | null;
-          destinatario_nome?: string | null;
           drafted_by_agent_id?: string | null;
+          edited_sections?: Json | null;
+          followup_job_id?: string | null;
           id?: string;
+          last_send_failure?: string | null;
           lead_id?: string | null;
+          lead_time_business_days?: number | null;
           message_id?: string | null;
-          moeda?: string;
-          numero?: number | null;
+          number?: number | null;
           organization_id?: string;
-          pagamento?: string | null;
+          payment?: string | null;
           pdf_path?: string | null;
-          prazo_dias_uteis?: number | null;
           pricing_status?: string;
+          recipient_name?: string | null;
           rendered_snapshot?: Json | null;
-          resumo_comercial?: string | null;
-          retorno_id?: string | null;
+          replaces_id?: string | null;
           revision?: number;
-          secoes_editadas?: Json | null;
           sent_at?: string | null;
           sent_by_user_id?: string | null;
           status?: string;
-          substitui_id?: string | null;
+          suggested_template_slug?: string | null;
           template_slug?: string | null;
-          template_slug_sugerido?: string | null;
           template_snapshot?: Json | null;
           template_version?: number | null;
-          titulo?: string;
+          terms?: string | null;
+          title?: string;
           total_cents?: number;
-          ultima_falha_envio?: string | null;
           updated_at?: string;
           valid_until?: string | null;
-          versao?: number;
+          version?: number;
           version_reason?: string | null;
+          year?: number | null;
         };
         Relationships: [
           {
@@ -7772,6 +8354,13 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
+            foreignKeyName: "crm_proposals_followup_job_id_fkey";
+            columns: ["followup_job_id"];
+            isOneToOne: false;
+            referencedRelation: "cron_jobs";
+            referencedColumns: ["id"];
+          },
+          {
             foreignKeyName: "crm_proposals_lead_id_fkey";
             columns: ["lead_id"];
             isOneToOne: false;
@@ -7793,15 +8382,8 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "crm_proposals_retorno_id_fkey";
-            columns: ["retorno_id"];
-            isOneToOne: false;
-            referencedRelation: "cron_jobs";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "crm_proposals_substitui_id_fkey";
-            columns: ["substitui_id"];
+            foreignKeyName: "crm_proposals_replaces_id_fkey";
+            columns: ["replaces_id"];
             isOneToOne: false;
             referencedRelation: "crm_proposals";
             referencedColumns: ["id"];
@@ -7811,7 +8393,6 @@ export type Database = {
       crm_stages: {
         Row: {
           agent_stage_hint: string | null;
-          avisar_na_central: boolean;
           color: string | null;
           created_at: string;
           description: string | null;
@@ -7823,6 +8404,7 @@ export type Database = {
           last_change_actor_kind: string | null;
           last_change_at: string | null;
           name: string;
+          notify_in_inbox: boolean;
           organization_id: string;
           pipeline_id: string;
           position: number;
@@ -7834,7 +8416,6 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           agent_stage_hint?: string | null;
-          avisar_na_central?: boolean;
           color?: string | null;
           created_at?: string;
           description?: string | null;
@@ -7846,6 +8427,7 @@ export type Database = {
           last_change_actor_kind?: string | null;
           last_change_at?: string | null;
           name: string;
+          notify_in_inbox?: boolean;
           organization_id: string;
           pipeline_id: string;
           position: number;
@@ -7856,7 +8438,6 @@ export type Database = {
         };
         Update: {
           agent_stage_hint?: string | null;
-          avisar_na_central?: boolean;
           color?: string | null;
           created_at?: string;
           description?: string | null;
@@ -7868,6 +8449,7 @@ export type Database = {
           last_change_actor_kind?: string | null;
           last_change_at?: string | null;
           name?: string;
+          notify_in_inbox?: boolean;
           organization_id?: string;
           pipeline_id?: string;
           position?: number;
@@ -7886,10 +8468,10 @@ export type Database = {
           },
           {
             foreignKeyName: "crm_stages_pipeline_id_fkey";
-            columns: ["pipeline_id"];
+            columns: ["organization_id", "pipeline_id"];
             isOneToOne: false;
             referencedRelation: "crm_pipelines";
-            referencedColumns: ["id"];
+            referencedColumns: ["organization_id", "id"];
           },
         ];
       };
@@ -7899,13 +8481,15 @@ export type Database = {
           contact_id: string | null;
           created_at: string;
           created_by: string | null;
-          demanda_id: string | null;
           description: string | null;
           due_date: string | null;
           id: string;
           lead_id: string | null;
           organization_id: string;
           priority: string;
+          recurrence: Json | null;
+          recurrence_source_id: string | null;
+          request_id: string | null;
           source_kind: string | null;
           status: string;
           title: string;
@@ -7917,13 +8501,15 @@ export type Database = {
           contact_id?: string | null;
           created_at?: string;
           created_by?: string | null;
-          demanda_id?: string | null;
           description?: string | null;
           due_date?: string | null;
           id?: string;
           lead_id?: string | null;
           organization_id: string;
           priority?: string;
+          recurrence?: Json | null;
+          recurrence_source_id?: string | null;
+          request_id?: string | null;
           source_kind?: string | null;
           status?: string;
           title: string;
@@ -7934,13 +8520,15 @@ export type Database = {
           contact_id?: string | null;
           created_at?: string;
           created_by?: string | null;
-          demanda_id?: string | null;
           description?: string | null;
           due_date?: string | null;
           id?: string;
           lead_id?: string | null;
           organization_id?: string;
           priority?: string;
+          recurrence?: Json | null;
+          recurrence_source_id?: string | null;
+          request_id?: string | null;
           source_kind?: string | null;
           status?: string;
           title?: string;
@@ -7955,13 +8543,6 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "crm_tasks_demanda_id_fkey";
-            columns: ["demanda_id"];
-            isOneToOne: false;
-            referencedRelation: "demandas";
-            referencedColumns: ["id"];
-          },
-          {
             foreignKeyName: "crm_tasks_lead_id_fkey";
             columns: ["lead_id"];
             isOneToOne: false;
@@ -7973,6 +8554,20 @@ export type Database = {
             columns: ["organization_id"];
             isOneToOne: false;
             referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "crm_tasks_recurrence_source_id_fkey";
+            columns: ["recurrence_source_id"];
+            isOneToOne: false;
+            referencedRelation: "crm_tasks";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "crm_tasks_request_id_fkey";
+            columns: ["request_id"];
+            isOneToOne: false;
+            referencedRelation: "requests";
             referencedColumns: ["id"];
           },
         ];
@@ -8056,46 +8651,95 @@ export type Database = {
           },
         ];
       };
-      demanda_conversas: {
+      customer_service_handoffs: {
         Row: {
+          acknowledged_at: string | null;
+          acknowledged_by: string | null;
+          attempts: NonNullable<Json>;
+          body: string;
+          case_id: string | null;
+          contact_id: string;
+          content: string | null;
           conversation_id: string;
-          demanda_id: string;
+          created_at: string;
+          customer_notified: boolean | null;
+          engine: string;
+          id: string;
+          notes: string | null;
+          notice_reason_code: string | null;
           organization_id: string;
-          service_revision: number | null;
-          vinculada_em: string;
+          origin: string;
+          reason_code: string;
+          reminder_count: number;
+          title: string | null;
         };
         ComputedFields: never;
         Insert: {
+          acknowledged_at?: string | null;
+          acknowledged_by?: string | null;
+          attempts?: NonNullable<Json>;
+          body: string;
+          case_id?: string | null;
+          contact_id: string;
+          content?: string | null;
           conversation_id: string;
-          demanda_id: string;
+          created_at?: string;
+          customer_notified?: boolean | null;
+          engine: string;
+          id?: string;
+          notes?: string | null;
+          notice_reason_code?: string | null;
           organization_id: string;
-          service_revision?: number | null;
-          vinculada_em?: string;
+          origin: string;
+          reason_code: string;
+          reminder_count?: number;
+          title?: string | null;
         };
         Update: {
+          acknowledged_at?: string | null;
+          acknowledged_by?: string | null;
+          attempts?: NonNullable<Json>;
+          body?: string;
+          case_id?: string | null;
+          contact_id?: string;
+          content?: string | null;
           conversation_id?: string;
-          demanda_id?: string;
+          created_at?: string;
+          customer_notified?: boolean | null;
+          engine?: string;
+          id?: string;
+          notes?: string | null;
+          notice_reason_code?: string | null;
           organization_id?: string;
-          service_revision?: number | null;
-          vinculada_em?: string;
+          origin?: string;
+          reason_code?: string;
+          reminder_count?: number;
+          title?: string | null;
         };
         Relationships: [
           {
-            foreignKeyName: "demanda_conversas_conversation_id_fkey";
+            foreignKeyName: "customer_service_handoffs_case_id_fkey";
+            columns: ["case_id"];
+            isOneToOne: false;
+            referencedRelation: "agent_cases";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "customer_service_handoffs_contact_id_fkey";
+            columns: ["contact_id"];
+            isOneToOne: false;
+            referencedRelation: "contacts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "customer_service_handoffs_conversation_id_fkey";
             columns: ["conversation_id"];
             isOneToOne: false;
             referencedRelation: "conversations";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "demanda_conversas_demanda_id_fkey";
-            columns: ["demanda_id"];
-            isOneToOne: false;
-            referencedRelation: "demandas";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "demanda_conversas_organization_id_fkey";
+            foreignKeyName: "customer_service_handoffs_organization_id_fkey";
             columns: ["organization_id"];
             isOneToOne: false;
             referencedRelation: "organizations";
@@ -8103,98 +8747,64 @@ export type Database = {
           },
         ];
       };
-      demandas: {
+      customer_service_satisfaction: {
         Row: {
-          aberta_em: string;
-          agent_case_id: string | null;
-          assunto: string | null;
-          contact_id: string;
+          answered_at: string | null;
+          asked_at: string;
+          contact_id: string | null;
+          conversation_id: string;
           created_at: string;
-          desfecho: string | null;
-          dono_kind: string;
-          dono_user_id: string | null;
-          encerrada_por: string | null;
-          estado: string;
-          fechada_em: string | null;
+          expires_at: string;
           id: string;
-          lead_id: string | null;
           organization_id: string;
-          origem: string;
-          prazo_em: string | null;
-          proximo_passo: string | null;
-          proximo_passo_em: string | null;
-          revision: number;
-          updated_at: string;
+          reply_message_id: string | null;
+          score: number | null;
+          status: string;
         };
         ComputedFields: never;
         Insert: {
-          aberta_em?: string;
-          agent_case_id?: string | null;
-          assunto?: string | null;
-          contact_id: string;
+          answered_at?: string | null;
+          asked_at?: string;
+          contact_id?: string | null;
+          conversation_id: string;
           created_at?: string;
-          desfecho?: string | null;
-          dono_kind?: string;
-          dono_user_id?: string | null;
-          encerrada_por?: string | null;
-          estado?: string;
-          fechada_em?: string | null;
+          expires_at: string;
           id?: string;
-          lead_id?: string | null;
           organization_id: string;
-          origem?: string;
-          prazo_em?: string | null;
-          proximo_passo?: string | null;
-          proximo_passo_em?: string | null;
-          revision?: number;
-          updated_at?: string;
+          reply_message_id?: string | null;
+          score?: number | null;
+          status?: string;
         };
         Update: {
-          aberta_em?: string;
-          agent_case_id?: string | null;
-          assunto?: string | null;
-          contact_id?: string;
+          answered_at?: string | null;
+          asked_at?: string;
+          contact_id?: string | null;
+          conversation_id?: string;
           created_at?: string;
-          desfecho?: string | null;
-          dono_kind?: string;
-          dono_user_id?: string | null;
-          encerrada_por?: string | null;
-          estado?: string;
-          fechada_em?: string | null;
+          expires_at?: string;
           id?: string;
-          lead_id?: string | null;
           organization_id?: string;
-          origem?: string;
-          prazo_em?: string | null;
-          proximo_passo?: string | null;
-          proximo_passo_em?: string | null;
-          revision?: number;
-          updated_at?: string;
+          reply_message_id?: string | null;
+          score?: number | null;
+          status?: string;
         };
         Relationships: [
           {
-            foreignKeyName: "demandas_agent_case_id_fkey";
-            columns: ["agent_case_id"];
-            isOneToOne: false;
-            referencedRelation: "agent_cases";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "demandas_contact_id_fkey";
+            foreignKeyName: "customer_service_satisfaction_contact_id_fkey";
             columns: ["contact_id"];
             isOneToOne: false;
             referencedRelation: "contacts";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "demandas_lead_id_fkey";
-            columns: ["lead_id"];
+            foreignKeyName: "customer_service_satisfaction_conversation_id_fkey";
+            columns: ["conversation_id"];
             isOneToOne: false;
-            referencedRelation: "crm_leads";
+            referencedRelation: "conversations";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "demandas_organization_id_fkey";
+            foreignKeyName: "customer_service_satisfaction_organization_id_fkey";
             columns: ["organization_id"];
             isOneToOne: false;
             referencedRelation: "organizations";
@@ -8259,186 +8869,6 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "disclosure_template_versions_organization_id_fkey";
-            columns: ["organization_id"];
-            isOneToOne: false;
-            referencedRelation: "organizations";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
-      entregas_de_aviso_de_agendamento: {
-        Row: {
-          appointment_id: string | null;
-          channel_session_id: string | null;
-          corpo_hash: string | null;
-          created_at: string;
-          destino: string;
-          degrau_minutos: number | null;
-          dia: string | null;
-          enviado_em: string | null;
-          erro_codigo: string | null;
-          event_id: string | null;
-          evento: string | null;
-          external_id: string | null;
-          id: string;
-          inicio_lembrado: string | null;
-          organization_id: string;
-          status: string;
-          tentativas: number;
-          tipo: string;
-          updated_at: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          appointment_id?: string | null;
-          channel_session_id?: string | null;
-          corpo_hash?: string | null;
-          created_at?: string;
-          destino: string;
-          degrau_minutos?: number | null;
-          dia?: string | null;
-          enviado_em?: string | null;
-          erro_codigo?: string | null;
-          event_id?: string | null;
-          evento?: string | null;
-          external_id?: string | null;
-          id?: string;
-          inicio_lembrado?: string | null;
-          organization_id: string;
-          status?: string;
-          tentativas?: number;
-          tipo?: string;
-          updated_at?: string;
-        };
-        Update: {
-          appointment_id?: string | null;
-          channel_session_id?: string | null;
-          corpo_hash?: string | null;
-          created_at?: string;
-          destino?: string;
-          degrau_minutos?: number | null;
-          dia?: string | null;
-          enviado_em?: string | null;
-          erro_codigo?: string | null;
-          event_id?: string | null;
-          evento?: string | null;
-          external_id?: string | null;
-          id?: string;
-          inicio_lembrado?: string | null;
-          organization_id?: string;
-          status?: string;
-          tentativas?: number;
-          tipo?: string;
-          updated_at?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "entregas_de_aviso_de_agendamento_appointment_id_fkey";
-            columns: ["appointment_id"];
-            isOneToOne: false;
-            referencedRelation: "calendar_appointments";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "entregas_de_aviso_de_agendamento_appointment_id_fkey";
-            columns: ["appointment_id"];
-            isOneToOne: false;
-            referencedRelation: "calendar_google_reconcilable_appointments";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "entregas_de_aviso_de_agendamento_appointment_id_fkey";
-            columns: ["appointment_id"];
-            isOneToOne: false;
-            referencedRelation: "calendar_service_google_candidates";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "entregas_de_aviso_de_agendamento_channel_session_id_fkey";
-            columns: ["channel_session_id"];
-            isOneToOne: false;
-            referencedRelation: "channel_sessions";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "entregas_de_aviso_de_agendamento_organization_id_fkey";
-            columns: ["organization_id"];
-            isOneToOne: false;
-            referencedRelation: "organizations";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
-      entregas_de_aviso_de_caso: {
-        Row: {
-          case_id: string;
-          channel_session_id: string | null;
-          corpo_hash: string | null;
-          created_at: string;
-          destino: string;
-          enviado_em: string | null;
-          erro_codigo: string | null;
-          erro_detalhe: string | null;
-          external_id: string | null;
-          id: string;
-          organization_id: string;
-          status: string;
-          tentativas: number;
-          update_event_id: string | null;
-          updated_at: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          case_id: string;
-          channel_session_id?: string | null;
-          corpo_hash?: string | null;
-          created_at?: string;
-          destino: string;
-          enviado_em?: string | null;
-          erro_codigo?: string | null;
-          erro_detalhe?: string | null;
-          external_id?: string | null;
-          id?: string;
-          organization_id: string;
-          status?: string;
-          tentativas?: number;
-          update_event_id?: string | null;
-          updated_at?: string;
-        };
-        Update: {
-          case_id?: string;
-          channel_session_id?: string | null;
-          corpo_hash?: string | null;
-          created_at?: string;
-          destino?: string;
-          enviado_em?: string | null;
-          erro_codigo?: string | null;
-          erro_detalhe?: string | null;
-          external_id?: string | null;
-          id?: string;
-          organization_id?: string;
-          status?: string;
-          tentativas?: number;
-          update_event_id?: string | null;
-          updated_at?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "entregas_de_aviso_de_caso_case_id_fkey";
-            columns: ["case_id"];
-            isOneToOne: false;
-            referencedRelation: "agent_cases";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "entregas_de_aviso_de_caso_channel_session_id_fkey";
-            columns: ["channel_session_id"];
-            isOneToOne: false;
-            referencedRelation: "channel_sessions";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "entregas_de_aviso_de_caso_organization_id_fkey";
             columns: ["organization_id"];
             isOneToOne: false;
             referencedRelation: "organizations";
@@ -8778,8 +9208,8 @@ export type Database = {
           host: string;
           id: string;
           label: string;
-          last_test_aviso: string | null;
           last_test_error: string | null;
+          last_test_notice: string | null;
           last_test_ok: boolean | null;
           last_tested_at: string | null;
           max_filters: number;
@@ -8790,7 +9220,7 @@ export type Database = {
           password_iv: string;
           password_tag: string;
           port: number;
-          receitas: NonNullable<Json>;
+          recipes: NonNullable<Json>;
           source_mode: string;
           sources: NonNullable<Json>;
           ssl_mode: string;
@@ -8809,8 +9239,8 @@ export type Database = {
           host: string;
           id?: string;
           label: string;
-          last_test_aviso?: string | null;
           last_test_error?: string | null;
+          last_test_notice?: string | null;
           last_test_ok?: boolean | null;
           last_tested_at?: string | null;
           max_filters?: number;
@@ -8821,7 +9251,7 @@ export type Database = {
           password_iv: string;
           password_tag: string;
           port?: number;
-          receitas?: NonNullable<Json>;
+          recipes?: NonNullable<Json>;
           source_mode?: string;
           sources?: NonNullable<Json>;
           ssl_mode?: string;
@@ -8839,8 +9269,8 @@ export type Database = {
           host?: string;
           id?: string;
           label?: string;
-          last_test_aviso?: string | null;
           last_test_error?: string | null;
+          last_test_notice?: string | null;
           last_test_ok?: boolean | null;
           last_tested_at?: string | null;
           max_filters?: number;
@@ -8851,7 +9281,7 @@ export type Database = {
           password_iv?: string;
           password_tag?: string;
           port?: number;
-          receitas?: NonNullable<Json>;
+          recipes?: NonNullable<Json>;
           source_mode?: string;
           sources?: NonNullable<Json>;
           ssl_mode?: string;
@@ -9290,6 +9720,13 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
+            foreignKeyName: "followup_enrollments_appointment_id_fkey";
+            columns: ["appointment_id"];
+            isOneToOne: false;
+            referencedRelation: "calendar_service_google_push_queue";
+            referencedColumns: ["id"];
+          },
+          {
             foreignKeyName: "followup_enrollments_contact_id_fkey";
             columns: ["contact_id"];
             isOneToOne: false;
@@ -9432,41 +9869,41 @@ export type Database = {
       };
       golden_candidates: {
         Row: {
+          confirmed_stage: string | null;
           created_at: string;
-          estagio_confirmado: string | null;
-          estagio_sugerido: string | null;
-          fonte: string;
           id: string;
           job_id: string;
           lead_id: string | null;
-          motivo: string | null;
           organization_id: string;
+          reason: string | null;
           skill: string | null;
+          source: string;
+          suggested_stage: string | null;
         };
         ComputedFields: never;
         Insert: {
+          confirmed_stage?: string | null;
           created_at?: string;
-          estagio_confirmado?: string | null;
-          estagio_sugerido?: string | null;
-          fonte: string;
           id?: string;
           job_id: string;
           lead_id?: string | null;
-          motivo?: string | null;
           organization_id: string;
+          reason?: string | null;
           skill?: string | null;
+          source: string;
+          suggested_stage?: string | null;
         };
         Update: {
+          confirmed_stage?: string | null;
           created_at?: string;
-          estagio_confirmado?: string | null;
-          estagio_sugerido?: string | null;
-          fonte?: string;
           id?: string;
           job_id?: string;
           lead_id?: string | null;
-          motivo?: string | null;
           organization_id?: string;
+          reason?: string | null;
           skill?: string | null;
+          source?: string;
+          suggested_stage?: string | null;
         };
         Relationships: [
           {
@@ -9644,6 +10081,100 @@ export type Database = {
             foreignKeyName: "google_ads_landing_pages_organization_id_fkey";
             columns: ["organization_id"];
             isOneToOne: true;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      history_imports: {
+        Row: {
+          channel_session_id: string;
+          conversations_processed: number;
+          created_at: string;
+          created_by: string | null;
+          cursor: NonNullable<Json>;
+          days: number | null;
+          error: string | null;
+          existing_messages: number;
+          exit_event_id: string | null;
+          expected_number: string | null;
+          id: string;
+          media_downloaded: number;
+          media_unavailable: number;
+          messages_saved: number;
+          messages_skipped: number;
+          organization_id: string;
+          origin: string;
+          preview: Json | null;
+          scope: string;
+          since_at: string | null;
+          status: string;
+          until_at: string | null;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          channel_session_id: string;
+          conversations_processed?: number;
+          created_at?: string;
+          created_by?: string | null;
+          cursor?: NonNullable<Json>;
+          days?: number | null;
+          error?: string | null;
+          existing_messages?: number;
+          exit_event_id?: string | null;
+          expected_number?: string | null;
+          id?: string;
+          media_downloaded?: number;
+          media_unavailable?: number;
+          messages_saved?: number;
+          messages_skipped?: number;
+          organization_id: string;
+          origin?: string;
+          preview?: Json | null;
+          scope?: string;
+          since_at?: string | null;
+          status?: string;
+          until_at?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          channel_session_id?: string;
+          conversations_processed?: number;
+          created_at?: string;
+          created_by?: string | null;
+          cursor?: NonNullable<Json>;
+          days?: number | null;
+          error?: string | null;
+          existing_messages?: number;
+          exit_event_id?: string | null;
+          expected_number?: string | null;
+          id?: string;
+          media_downloaded?: number;
+          media_unavailable?: number;
+          messages_saved?: number;
+          messages_skipped?: number;
+          organization_id?: string;
+          origin?: string;
+          preview?: Json | null;
+          scope?: string;
+          since_at?: string | null;
+          status?: string;
+          until_at?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "history_imports_channel_session_id_fkey";
+            columns: ["channel_session_id"];
+            isOneToOne: false;
+            referencedRelation: "channel_sessions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "history_imports_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
             referencedRelation: "organizations";
             referencedColumns: ["id"];
           },
@@ -9842,82 +10373,6 @@ export type Database = {
           },
         ];
       };
-      importacoes_de_historico: {
-        Row: {
-          channel_session_id: string;
-          conversas_feitas: number;
-          created_at: string;
-          criada_por: string | null;
-          cursor: NonNullable<Json>;
-          dias: number;
-          erro: string | null;
-          id: string;
-          mensagens_existentes: number;
-          mensagens_gravadas: number;
-          mensagens_ignoradas: number;
-          midias_baixadas: number;
-          midias_indisponiveis: number;
-          organization_id: string;
-          previa: Json | null;
-          status: string;
-          updated_at: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          channel_session_id: string;
-          conversas_feitas?: number;
-          created_at?: string;
-          criada_por?: string | null;
-          cursor?: NonNullable<Json>;
-          dias: number;
-          erro?: string | null;
-          id?: string;
-          mensagens_existentes?: number;
-          mensagens_gravadas?: number;
-          mensagens_ignoradas?: number;
-          midias_baixadas?: number;
-          midias_indisponiveis?: number;
-          organization_id: string;
-          previa?: Json | null;
-          status?: string;
-          updated_at?: string;
-        };
-        Update: {
-          channel_session_id?: string;
-          conversas_feitas?: number;
-          created_at?: string;
-          criada_por?: string | null;
-          cursor?: NonNullable<Json>;
-          dias?: number;
-          erro?: string | null;
-          id?: string;
-          mensagens_existentes?: number;
-          mensagens_gravadas?: number;
-          mensagens_ignoradas?: number;
-          midias_baixadas?: number;
-          midias_indisponiveis?: number;
-          organization_id?: string;
-          previa?: Json | null;
-          status?: string;
-          updated_at?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "importacoes_de_historico_channel_session_id_fkey";
-            columns: ["channel_session_id"];
-            isOneToOne: false;
-            referencedRelation: "channel_sessions";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "importacoes_de_historico_organization_id_fkey";
-            columns: ["organization_id"];
-            isOneToOne: false;
-            referencedRelation: "organizations";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
       incidents: {
         Row: {
           acknowledged_at: string | null;
@@ -9975,68 +10430,96 @@ export type Database = {
           },
         ];
       };
-      jev_observacoes: {
+      installed_modules: {
         Row: {
-          concordou: boolean | null;
-          confianca_jev: number | null;
-          conversation_id: string | null;
-          created_at: string;
-          estado: string;
-          id: string;
-          intencao_atual: string | null;
-          intencao_jev: string | null;
-          job_id: string | null;
-          latencia_ms: number | null;
-          message_id: string | null;
-          modelo: string | null;
-          organization_id: string;
-          probabilidade_jev: number | null;
-          rotulo_atual: string | null;
-          rotulo_jev: string | null;
-          tarefa: string;
+          installed_at: string;
+          installed_by: string | null;
+          module: string;
+          reapplied_at: string | null;
+          status: string;
+          suspension_reason: string | null;
         };
         ComputedFields: never;
         Insert: {
-          concordou?: never;
-          confianca_jev?: number | null;
-          conversation_id?: string | null;
-          created_at?: string;
-          estado: string;
-          id?: string;
-          intencao_atual?: string | null;
-          intencao_jev?: string | null;
-          job_id?: string | null;
-          latencia_ms?: number | null;
-          message_id?: string | null;
-          modelo?: string | null;
-          organization_id: string;
-          probabilidade_jev?: number | null;
-          rotulo_atual?: string | null;
-          rotulo_jev?: string | null;
-          tarefa: string;
+          installed_at?: string;
+          installed_by?: string | null;
+          module: string;
+          reapplied_at?: string | null;
+          status?: string;
+          suspension_reason?: string | null;
         };
         Update: {
-          concordou?: never;
-          confianca_jev?: number | null;
+          installed_at?: string;
+          installed_by?: string | null;
+          module?: string;
+          reapplied_at?: string | null;
+          status?: string;
+          suspension_reason?: string | null;
+        };
+        Relationships: [];
+      };
+      jev_observations: {
+        Row: {
+          agreed: boolean | null;
+          conversation_id: string | null;
+          created_at: string;
+          current_intent: string | null;
+          current_label: string | null;
+          id: string;
+          jev_confidence: number | null;
+          jev_intent: string | null;
+          jev_label: string | null;
+          jev_probability: number | null;
+          job_id: string | null;
+          latency_ms: number | null;
+          message_id: string | null;
+          model: string | null;
+          organization_id: string;
+          status: string;
+          task: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          agreed?: never;
           conversation_id?: string | null;
           created_at?: string;
-          estado?: string;
+          current_intent?: string | null;
+          current_label?: string | null;
           id?: string;
-          intencao_atual?: string | null;
-          intencao_jev?: string | null;
+          jev_confidence?: number | null;
+          jev_intent?: string | null;
+          jev_label?: string | null;
+          jev_probability?: number | null;
           job_id?: string | null;
-          latencia_ms?: number | null;
+          latency_ms?: number | null;
           message_id?: string | null;
-          modelo?: string | null;
+          model?: string | null;
+          organization_id: string;
+          status: string;
+          task: string;
+        };
+        Update: {
+          agreed?: never;
+          conversation_id?: string | null;
+          created_at?: string;
+          current_intent?: string | null;
+          current_label?: string | null;
+          id?: string;
+          jev_confidence?: number | null;
+          jev_intent?: string | null;
+          jev_label?: string | null;
+          jev_probability?: number | null;
+          job_id?: string | null;
+          latency_ms?: number | null;
+          message_id?: string | null;
+          model?: string | null;
           organization_id?: string;
-          probabilidade_jev?: number | null;
-          rotulo_atual?: string | null;
-          rotulo_jev?: string | null;
-          tarefa?: string;
+          status?: string;
+          task?: string;
         };
         Relationships: [
           {
-            foreignKeyName: "jev_observacoes_organization_id_fkey";
+            foreignKeyName: "jev_observations_organization_id_fkey";
             columns: ["organization_id"];
             isOneToOne: false;
             referencedRelation: "organizations";
@@ -10046,86 +10529,86 @@ export type Database = {
       };
       jev_router_decisions: {
         Row: {
-          agent_id_esperado: string | null;
-          agent_id_final: string | null;
-          confianca_final: number | null;
           context_message_count: number;
           conversation_id: string | null;
           created_at: string;
-          custo_incompleto: boolean;
-          custo_jev_cents: number | null;
-          custo_tradicional_cents: number | null;
+          expected_agent_id: string | null;
+          fallback_reason: string | null;
+          final_agent_id: string | null;
+          final_confidence: number | null;
+          final_intent: string | null;
           id: string;
-          intent_final: string | null;
-          intent_jev: string | null;
-          intent_tradicional: string | null;
+          incomplete_cost: boolean;
+          jev_cost_cents: number | null;
+          jev_intent: string | null;
+          jev_model: string | null;
           job_id: string | null;
           message_id: string | null;
-          modelo_jev: string | null;
-          modo: string;
-          motivo_reserva: string | null;
+          mode: string;
           organization_id: string;
-          origem: string;
-          revisado_em: string | null;
-          revisado_por: string | null;
-          revisao: string | null;
+          origin: string;
+          review: string | null;
+          reviewed_at: string | null;
+          reviewed_by: string | null;
           router_id: string;
-          tempo_total_ms: number;
+          total_time_ms: number;
+          traditional_cost_cents: number | null;
+          traditional_intent: string | null;
         };
         ComputedFields: never;
         Insert: {
-          agent_id_esperado?: string | null;
-          agent_id_final?: string | null;
-          confianca_final?: number | null;
           context_message_count: number;
           conversation_id?: string | null;
           created_at?: string;
-          custo_incompleto?: boolean;
-          custo_jev_cents?: number | null;
-          custo_tradicional_cents?: number | null;
+          expected_agent_id?: string | null;
+          fallback_reason?: string | null;
+          final_agent_id?: string | null;
+          final_confidence?: number | null;
+          final_intent?: string | null;
           id?: string;
-          intent_final?: string | null;
-          intent_jev?: string | null;
-          intent_tradicional?: string | null;
+          incomplete_cost?: boolean;
+          jev_cost_cents?: number | null;
+          jev_intent?: string | null;
+          jev_model?: string | null;
           job_id?: string | null;
           message_id?: string | null;
-          modelo_jev?: string | null;
-          modo: string;
-          motivo_reserva?: string | null;
+          mode: string;
           organization_id: string;
-          origem: string;
-          revisado_em?: string | null;
-          revisado_por?: string | null;
-          revisao?: string | null;
+          origin: string;
+          review?: string | null;
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
           router_id: string;
-          tempo_total_ms: number;
+          total_time_ms: number;
+          traditional_cost_cents?: number | null;
+          traditional_intent?: string | null;
         };
         Update: {
-          agent_id_esperado?: string | null;
-          agent_id_final?: string | null;
-          confianca_final?: number | null;
           context_message_count?: number;
           conversation_id?: string | null;
           created_at?: string;
-          custo_incompleto?: boolean;
-          custo_jev_cents?: number | null;
-          custo_tradicional_cents?: number | null;
+          expected_agent_id?: string | null;
+          fallback_reason?: string | null;
+          final_agent_id?: string | null;
+          final_confidence?: number | null;
+          final_intent?: string | null;
           id?: string;
-          intent_final?: string | null;
-          intent_jev?: string | null;
-          intent_tradicional?: string | null;
+          incomplete_cost?: boolean;
+          jev_cost_cents?: number | null;
+          jev_intent?: string | null;
+          jev_model?: string | null;
           job_id?: string | null;
           message_id?: string | null;
-          modelo_jev?: string | null;
-          modo?: string;
-          motivo_reserva?: string | null;
+          mode?: string;
           organization_id?: string;
-          origem?: string;
-          revisado_em?: string | null;
-          revisado_por?: string | null;
-          revisao?: string | null;
+          origin?: string;
+          review?: string | null;
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
           router_id?: string;
-          tempo_total_ms?: number;
+          total_time_ms?: number;
+          traditional_cost_cents?: number | null;
+          traditional_intent?: string | null;
         };
         Relationships: [
           {
@@ -10313,14 +10796,14 @@ export type Database = {
           contact_id: string;
           conversation_id: string | null;
           created_at: string;
-          declaracao: Json | null;
-          demanda_id: string | null;
-          demanda_revision: number | null;
+          declaration: Json | null;
           id: string;
           job_id: string | null;
           next_action: string | null;
           objections: NonNullable<Json>;
           organization_id: string;
+          request_id: string | null;
+          request_revision: number | null;
           rolling_summary: string;
           seq: number;
           service_revision: number | null;
@@ -10331,14 +10814,14 @@ export type Database = {
           contact_id: string;
           conversation_id?: string | null;
           created_at?: string;
-          declaracao?: Json | null;
-          demanda_id?: string | null;
-          demanda_revision?: number | null;
+          declaration?: Json | null;
           id?: string;
           job_id?: string | null;
           next_action?: string | null;
           objections?: NonNullable<Json>;
           organization_id: string;
+          request_id?: string | null;
+          request_revision?: number | null;
           rolling_summary?: string;
           seq?: never;
           service_revision?: number | null;
@@ -10348,14 +10831,14 @@ export type Database = {
           contact_id?: string;
           conversation_id?: string | null;
           created_at?: string;
-          declaracao?: Json | null;
-          demanda_id?: string | null;
-          demanda_revision?: number | null;
+          declaration?: Json | null;
           id?: string;
           job_id?: string | null;
           next_action?: string | null;
           objections?: NonNullable<Json>;
           organization_id?: string;
+          request_id?: string | null;
+          request_revision?: number | null;
           rolling_summary?: string;
           seq?: never;
           service_revision?: number | null;
@@ -10376,13 +10859,6 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "lead_checkpoints_demanda_id_fkey";
-            columns: ["demanda_id"];
-            isOneToOne: false;
-            referencedRelation: "demandas";
-            referencedColumns: ["id"];
-          },
-          {
             foreignKeyName: "lead_checkpoints_job_id_fkey";
             columns: ["job_id"];
             isOneToOne: false;
@@ -10396,66 +10872,73 @@ export type Database = {
             referencedRelation: "organizations";
             referencedColumns: ["id"];
           },
+          {
+            foreignKeyName: "lead_checkpoints_request_id_fkey";
+            columns: ["request_id"];
+            isOneToOne: false;
+            referencedRelation: "requests";
+            referencedColumns: ["id"];
+          },
         ];
       };
       lead_field_proposals: {
         Row: {
           attachment_id: string | null;
-          campo: string;
           conversation_id: string | null;
           decided_at: string | null;
           decided_by_user_id: string | null;
+          excerpt: string | null;
           expires_at: string;
+          field: string;
           id: string;
           lead_id: string;
-          motivo_recusa: string | null;
           organization_id: string;
+          previous_value: Json | null;
           proposed_at: string;
           proposed_by_agent_id: string | null;
+          proposed_value: Json | null;
+          rejection_reason: string | null;
           status: string;
-          trecho: string | null;
           updated_at: string;
-          valor_anterior: Json | null;
-          valor_proposto: Json | null;
         };
         ComputedFields: never;
         Insert: {
           attachment_id?: string | null;
-          campo: string;
           conversation_id?: string | null;
           decided_at?: string | null;
           decided_by_user_id?: string | null;
+          excerpt?: string | null;
           expires_at: string;
+          field: string;
           id?: string;
           lead_id: string;
-          motivo_recusa?: string | null;
           organization_id: string;
+          previous_value?: Json | null;
           proposed_at?: string;
           proposed_by_agent_id?: string | null;
+          proposed_value?: Json | null;
+          rejection_reason?: string | null;
           status?: string;
-          trecho?: string | null;
           updated_at?: string;
-          valor_anterior?: Json | null;
-          valor_proposto?: Json | null;
         };
         Update: {
           attachment_id?: string | null;
-          campo?: string;
           conversation_id?: string | null;
           decided_at?: string | null;
           decided_by_user_id?: string | null;
+          excerpt?: string | null;
           expires_at?: string;
+          field?: string;
           id?: string;
           lead_id?: string;
-          motivo_recusa?: string | null;
           organization_id?: string;
+          previous_value?: Json | null;
           proposed_at?: string;
           proposed_by_agent_id?: string | null;
+          proposed_value?: Json | null;
+          rejection_reason?: string | null;
           status?: string;
-          trecho?: string | null;
           updated_at?: string;
-          valor_anterior?: Json | null;
-          valor_proposto?: Json | null;
         };
         Relationships: [
           {
@@ -10652,35 +11135,35 @@ export type Database = {
           },
         ];
       };
-      lgpd_marcas_de_apagamento: {
+      lgpd_erasure_tombstones: {
         Row: {
           created_at: string;
           id: string;
-          marca_lid: string | null;
-          marca_telefone: string | null;
+          lid_fingerprint: string | null;
           organization_id: string;
-          sal: string;
+          phone_fingerprint: string | null;
+          salt: string;
         };
         ComputedFields: never;
         Insert: {
           created_at?: string;
           id?: string;
-          marca_lid?: string | null;
-          marca_telefone?: string | null;
+          lid_fingerprint?: string | null;
           organization_id: string;
-          sal: string;
+          phone_fingerprint?: string | null;
+          salt: string;
         };
         Update: {
           created_at?: string;
           id?: string;
-          marca_lid?: string | null;
-          marca_telefone?: string | null;
+          lid_fingerprint?: string | null;
           organization_id?: string;
-          sal?: string;
+          phone_fingerprint?: string | null;
+          salt?: string;
         };
         Relationships: [
           {
-            foreignKeyName: "lgpd_marcas_de_apagamento_organization_id_fkey";
+            foreignKeyName: "lgpd_erasure_tombstones_organization_id_fkey";
             columns: ["organization_id"];
             isOneToOne: false;
             referencedRelation: "organizations";
@@ -10778,32 +11261,32 @@ export type Database = {
           agent_id: string | null;
           cache_read_tokens: number;
           cache_write_tokens: number;
-          chars_ferramentas: number | null;
-          chars_mensagens: number | null;
-          chars_sistema: number | null;
           contact_id: string | null;
           cost_cents: number | null;
           created_at: string;
-          entrada_do_primeiro_passo: number | null;
           error_code: string | null;
           error_message: string | null;
+          first_step_input_tokens: number | null;
           http_status: number | null;
           id: string;
           input_tokens: number;
           job_id: string | null;
           latency_ms: number | null;
           legacy_invocation_id: string | null;
+          media_parts: number | null;
+          message_chars: number | null;
           model: string;
           organization_id: string;
-          origem_da_escolha: string | null;
           output_tokens: number;
-          partes_de_midia: number | null;
-          passos: number | null;
-          prefixo_hash: string | null;
+          prefix_hash: string | null;
           preview_run_id: string | null;
           provider: string;
           purpose: string;
+          selection_origin: string | null;
           status: string;
+          steps: number | null;
+          system_chars: number | null;
+          tool_chars: number | null;
           variant_id: string | null;
         };
         ComputedFields: never;
@@ -10811,64 +11294,64 @@ export type Database = {
           agent_id?: string | null;
           cache_read_tokens?: number;
           cache_write_tokens?: number;
-          chars_ferramentas?: number | null;
-          chars_mensagens?: number | null;
-          chars_sistema?: number | null;
           contact_id?: string | null;
           cost_cents?: number | null;
           created_at?: string;
-          entrada_do_primeiro_passo?: number | null;
           error_code?: string | null;
           error_message?: string | null;
+          first_step_input_tokens?: number | null;
           http_status?: number | null;
           id?: string;
           input_tokens?: number;
           job_id?: string | null;
           latency_ms?: number | null;
           legacy_invocation_id?: string | null;
+          media_parts?: number | null;
+          message_chars?: number | null;
           model: string;
           organization_id: string;
-          origem_da_escolha?: string | null;
           output_tokens?: number;
-          partes_de_midia?: number | null;
-          passos?: number | null;
-          prefixo_hash?: string | null;
+          prefix_hash?: string | null;
           preview_run_id?: string | null;
           provider: string;
           purpose?: string;
+          selection_origin?: string | null;
           status?: string;
+          steps?: number | null;
+          system_chars?: number | null;
+          tool_chars?: number | null;
           variant_id?: string | null;
         };
         Update: {
           agent_id?: string | null;
           cache_read_tokens?: number;
           cache_write_tokens?: number;
-          chars_ferramentas?: number | null;
-          chars_mensagens?: number | null;
-          chars_sistema?: number | null;
           contact_id?: string | null;
           cost_cents?: number | null;
           created_at?: string;
-          entrada_do_primeiro_passo?: number | null;
           error_code?: string | null;
           error_message?: string | null;
+          first_step_input_tokens?: number | null;
           http_status?: number | null;
           id?: string;
           input_tokens?: number;
           job_id?: string | null;
           latency_ms?: number | null;
           legacy_invocation_id?: string | null;
+          media_parts?: number | null;
+          message_chars?: number | null;
           model?: string;
           organization_id?: string;
-          origem_da_escolha?: string | null;
           output_tokens?: number;
-          partes_de_midia?: number | null;
-          passos?: number | null;
-          prefixo_hash?: string | null;
+          prefix_hash?: string | null;
           preview_run_id?: string | null;
           provider?: string;
           purpose?: string;
+          selection_origin?: string | null;
           status?: string;
+          steps?: number | null;
+          system_chars?: number | null;
+          tool_chars?: number | null;
           variant_id?: string | null;
         };
         Relationships: [
@@ -10944,6 +11427,81 @@ export type Database = {
           },
         ];
       };
+      mcp_oauth_requests: {
+        Row: {
+          code_verifier_encrypted: string;
+          code_verifier_iv: string;
+          code_verifier_tag: string;
+          contact_id: string;
+          conversation_id: string | null;
+          created_at: string;
+          expires_at: string;
+          id: string;
+          organization_id: string;
+          scopes: string[];
+          server_id: string;
+          used_at: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          code_verifier_encrypted: string;
+          code_verifier_iv: string;
+          code_verifier_tag: string;
+          contact_id: string;
+          conversation_id?: string | null;
+          created_at?: string;
+          expires_at: string;
+          id: string;
+          organization_id: string;
+          scopes?: string[];
+          server_id: string;
+          used_at?: string | null;
+        };
+        Update: {
+          code_verifier_encrypted?: string;
+          code_verifier_iv?: string;
+          code_verifier_tag?: string;
+          contact_id?: string;
+          conversation_id?: string | null;
+          created_at?: string;
+          expires_at?: string;
+          id?: string;
+          organization_id?: string;
+          scopes?: string[];
+          server_id?: string;
+          used_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "mcp_oauth_requests_contact_id_fkey";
+            columns: ["contact_id"];
+            isOneToOne: false;
+            referencedRelation: "contacts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "mcp_oauth_requests_conversation_id_fkey";
+            columns: ["conversation_id"];
+            isOneToOne: false;
+            referencedRelation: "conversations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "mcp_oauth_requests_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "mcp_oauth_requests_server_id_fkey";
+            columns: ["server_id"];
+            isOneToOne: false;
+            referencedRelation: "ai_agent_mcp_servers";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       merge_queue: {
         Row: {
           candidates: string[];
@@ -10997,8 +11555,8 @@ export type Database = {
           created_at: string;
           id: string;
           name: string;
-          ordem: number;
           organization_id: string;
+          sort_order: number;
           updated_at: string;
         };
         ComputedFields: never;
@@ -11006,16 +11564,16 @@ export type Database = {
           created_at?: string;
           id?: string;
           name: string;
-          ordem?: number;
           organization_id: string;
+          sort_order?: number;
           updated_at?: string;
         };
         Update: {
           created_at?: string;
           id?: string;
           name?: string;
-          ordem?: number;
           organization_id?: string;
+          sort_order?: number;
           updated_at?: string;
         };
         Relationships: [
@@ -11033,14 +11591,14 @@ export type Database = {
           body: string;
           created_at: string;
           created_by_user_id: string | null;
-          grupo_id: string | null;
+          group_id: string | null;
           id: string;
-          midias: NonNullable<Json>;
-          mostrar_na_barra: boolean;
-          ordem: number;
+          media: NonNullable<Json>;
           organization_id: string;
           owner_user_id: string | null;
           shortcut: string | null;
+          show_in_toolbar: boolean;
+          sort_order: number;
           title: string;
           updated_at: string;
         };
@@ -11049,14 +11607,14 @@ export type Database = {
           body: string;
           created_at?: string;
           created_by_user_id?: string | null;
-          grupo_id?: string | null;
+          group_id?: string | null;
           id?: string;
-          midias?: NonNullable<Json>;
-          mostrar_na_barra?: boolean;
-          ordem?: number;
+          media?: NonNullable<Json>;
           organization_id: string;
           owner_user_id?: string | null;
           shortcut?: string | null;
+          show_in_toolbar?: boolean;
+          sort_order?: number;
           title: string;
           updated_at?: string;
         };
@@ -11064,21 +11622,21 @@ export type Database = {
           body?: string;
           created_at?: string;
           created_by_user_id?: string | null;
-          grupo_id?: string | null;
+          group_id?: string | null;
           id?: string;
-          midias?: NonNullable<Json>;
-          mostrar_na_barra?: boolean;
-          ordem?: number;
+          media?: NonNullable<Json>;
           organization_id?: string;
           owner_user_id?: string | null;
           shortcut?: string | null;
+          show_in_toolbar?: boolean;
+          sort_order?: number;
           title?: string;
           updated_at?: string;
         };
         Relationships: [
           {
-            foreignKeyName: "message_templates_grupo_fkey";
-            columns: ["organization_id", "grupo_id"];
+            foreignKeyName: "message_templates_group_fkey";
+            columns: ["organization_id", "group_id"];
             isOneToOne: false;
             referencedRelation: "message_template_groups";
             referencedColumns: ["organization_id", "id"];
@@ -11102,8 +11660,6 @@ export type Database = {
           conversation_id: string;
           created_at: string;
           delivered_at: string | null;
-          demanda_id: string | null;
-          demanda_revision: number | null;
           direction: string;
           edited_at: string | null;
           error_code: string | null;
@@ -11120,6 +11676,8 @@ export type Database = {
           organization_id: string;
           read_at: string | null;
           reply_to_message_id: string | null;
+          request_id: string | null;
+          request_revision: number | null;
           revoked_at: string | null;
           sent_at: string;
           sent_by_user_id: string | null;
@@ -11142,8 +11700,6 @@ export type Database = {
           conversation_id: string;
           created_at?: string;
           delivered_at?: string | null;
-          demanda_id?: string | null;
-          demanda_revision?: number | null;
           direction: string;
           edited_at?: string | null;
           error_code?: string | null;
@@ -11160,6 +11716,8 @@ export type Database = {
           organization_id: string;
           read_at?: string | null;
           reply_to_message_id?: string | null;
+          request_id?: string | null;
+          request_revision?: number | null;
           revoked_at?: string | null;
           sent_at?: string;
           sent_by_user_id?: string | null;
@@ -11181,8 +11739,6 @@ export type Database = {
           conversation_id?: string;
           created_at?: string;
           delivered_at?: string | null;
-          demanda_id?: string | null;
-          demanda_revision?: number | null;
           direction?: string;
           edited_at?: string | null;
           error_code?: string | null;
@@ -11199,6 +11755,8 @@ export type Database = {
           organization_id?: string;
           read_at?: string | null;
           reply_to_message_id?: string | null;
+          request_id?: string | null;
+          request_revision?: number | null;
           revoked_at?: string | null;
           sent_at?: string;
           sent_by_user_id?: string | null;
@@ -11241,13 +11799,6 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "messages_demanda_id_fkey";
-            columns: ["demanda_id"];
-            isOneToOne: false;
-            referencedRelation: "demandas";
-            referencedColumns: ["id"];
-          },
-          {
             foreignKeyName: "messages_organization_id_fkey";
             columns: ["organization_id"];
             isOneToOne: false;
@@ -11259,6 +11810,13 @@ export type Database = {
             columns: ["reply_to_message_id"];
             isOneToOne: false;
             referencedRelation: "messages";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "messages_request_id_fkey";
+            columns: ["request_id"];
+            isOneToOne: false;
+            referencedRelation: "requests";
             referencedColumns: ["id"];
           },
         ];
@@ -11635,64 +12193,78 @@ export type Database = {
         };
         Relationships: [];
       };
-      modulo_secoes_lgpd: {
+      module_lgpd_sections: {
         Row: {
-          colunas: string[];
-          colunas_agora: string[];
-          colunas_redigidas: string[];
-          colunas_rotulo: string[];
-          ligacao: string;
-          modulo: string;
-          tabela: string;
+          columns: string[];
+          label_columns: string[];
+          link_predicate: string;
+          module: string;
+          redacted_columns: string[];
+          table_name: string;
+          timestamp_columns: string[];
         };
         ComputedFields: never;
         Insert: {
-          colunas?: string[];
-          colunas_agora?: string[];
-          colunas_redigidas?: string[];
-          colunas_rotulo?: string[];
-          ligacao: string;
-          modulo: string;
-          tabela: string;
+          columns?: string[];
+          label_columns?: string[];
+          link_predicate: string;
+          module: string;
+          redacted_columns?: string[];
+          table_name: string;
+          timestamp_columns?: string[];
         };
         Update: {
-          colunas?: string[];
-          colunas_agora?: string[];
-          colunas_redigidas?: string[];
-          colunas_rotulo?: string[];
-          ligacao?: string;
-          modulo?: string;
-          tabela?: string;
+          columns?: string[];
+          label_columns?: string[];
+          link_predicate?: string;
+          module?: string;
+          redacted_columns?: string[];
+          table_name?: string;
+          timestamp_columns?: string[];
         };
         Relationships: [];
       };
-      modulos_instalados: {
+      notices: {
         Row: {
-          estado: string;
-          instalado_em: string;
-          instalado_por: string | null;
-          modulo: string;
-          motivo_suspensao: string | null;
-          reaplicado_em: string | null;
+          author_id: string | null;
+          body: string;
+          created_at: string;
+          expires_at: string | null;
+          id: string;
+          organization_id: string;
+          publish_at: string;
+          title: string;
         };
         ComputedFields: never;
         Insert: {
-          estado?: string;
-          instalado_em?: string;
-          instalado_por?: string | null;
-          modulo: string;
-          motivo_suspensao?: string | null;
-          reaplicado_em?: string | null;
+          author_id?: string | null;
+          body: string;
+          created_at?: string;
+          expires_at?: string | null;
+          id?: string;
+          organization_id: string;
+          publish_at?: string;
+          title: string;
         };
         Update: {
-          estado?: string;
-          instalado_em?: string;
-          instalado_por?: string | null;
-          modulo?: string;
-          motivo_suspensao?: string | null;
-          reaplicado_em?: string | null;
+          author_id?: string | null;
+          body?: string;
+          created_at?: string;
+          expires_at?: string | null;
+          id?: string;
+          organization_id?: string;
+          publish_at?: string;
+          title?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "notices_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       nuvemshop_products: {
         Row: {
@@ -11998,23 +12570,23 @@ export type Database = {
         Row: {
           enabled: boolean;
           organization_id: string;
-          risco_aceito_em: string | null;
-          risco_aceito_por: string | null;
+          risk_accepted_at: string | null;
+          risk_accepted_by: string | null;
           updated_at: string;
         };
         ComputedFields: never;
         Insert: {
           enabled?: boolean;
           organization_id: string;
-          risco_aceito_em?: string | null;
-          risco_aceito_por?: string | null;
+          risk_accepted_at?: string | null;
+          risk_accepted_by?: string | null;
           updated_at?: string;
         };
         Update: {
           enabled?: boolean;
           organization_id?: string;
-          risco_aceito_em?: string | null;
-          risco_aceito_por?: string | null;
+          risk_accepted_at?: string | null;
+          risk_accepted_by?: string | null;
           updated_at?: string;
         };
         Relationships: [
@@ -12120,6 +12692,9 @@ export type Database = {
       };
       organizations: {
         Row: {
+          case_reminder_cap: number;
+          case_reminder_enabled: boolean;
+          case_reminder_interval_hours: number;
           cnpj: string | null;
           country: string | null;
           created_at: string;
@@ -12127,17 +12702,14 @@ export type Database = {
           currency: string;
           display_name: string;
           dpo_email: string | null;
+          external_mcp_key_encrypted: string | null;
+          external_mcp_key_iv: string | null;
+          external_mcp_key_last4: string | null;
+          external_mcp_key_tag: string | null;
           id: string;
           interface_settings: NonNullable<Json>;
           legal_name: string;
-          lembrete_caso_intervalo_horas: number;
-          lembrete_caso_ligado: boolean;
-          lembrete_caso_teto: number;
           locale: string;
-          mcp_externo_chave_encrypted: string | null;
-          mcp_externo_chave_iv: string | null;
-          mcp_externo_chave_last4: string | null;
-          mcp_externo_chave_tag: string | null;
           media_retention_days: number;
           media_retention_enforced: boolean;
           meta_lead_birth_enabled_at: string | null;
@@ -12157,6 +12729,9 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          case_reminder_cap?: number;
+          case_reminder_enabled?: boolean;
+          case_reminder_interval_hours?: number;
           cnpj?: string | null;
           country?: string | null;
           created_at?: string;
@@ -12164,17 +12739,14 @@ export type Database = {
           currency?: string;
           display_name: string;
           dpo_email?: string | null;
+          external_mcp_key_encrypted?: string | null;
+          external_mcp_key_iv?: string | null;
+          external_mcp_key_last4?: string | null;
+          external_mcp_key_tag?: string | null;
           id?: string;
           interface_settings?: NonNullable<Json>;
           legal_name: string;
-          lembrete_caso_intervalo_horas?: number;
-          lembrete_caso_ligado?: boolean;
-          lembrete_caso_teto?: number;
           locale?: string;
-          mcp_externo_chave_encrypted?: string | null;
-          mcp_externo_chave_iv?: string | null;
-          mcp_externo_chave_last4?: string | null;
-          mcp_externo_chave_tag?: string | null;
           media_retention_days?: number;
           media_retention_enforced?: boolean;
           meta_lead_birth_enabled_at?: string | null;
@@ -12193,6 +12765,9 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          case_reminder_cap?: number;
+          case_reminder_enabled?: boolean;
+          case_reminder_interval_hours?: number;
           cnpj?: string | null;
           country?: string | null;
           created_at?: string;
@@ -12200,17 +12775,14 @@ export type Database = {
           currency?: string;
           display_name?: string;
           dpo_email?: string | null;
+          external_mcp_key_encrypted?: string | null;
+          external_mcp_key_iv?: string | null;
+          external_mcp_key_last4?: string | null;
+          external_mcp_key_tag?: string | null;
           id?: string;
           interface_settings?: NonNullable<Json>;
           legal_name?: string;
-          lembrete_caso_intervalo_horas?: number;
-          lembrete_caso_ligado?: boolean;
-          lembrete_caso_teto?: number;
           locale?: string;
-          mcp_externo_chave_encrypted?: string | null;
-          mcp_externo_chave_iv?: string | null;
-          mcp_externo_chave_last4?: string | null;
-          mcp_externo_chave_tag?: string | null;
           media_retention_days?: number;
           media_retention_enforced?: boolean;
           meta_lead_birth_enabled_at?: string | null;
@@ -12273,79 +12845,27 @@ export type Database = {
           },
         ];
       };
-      ouvidoria_manifestacoes: {
-        Row: {
-          canal: string;
-          contact_id: string | null;
-          created_at: string;
-          id: string;
-          organization_id: string;
-          protocolo: string;
-          status: string;
-          texto: string;
-          updated_at: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          canal: string;
-          contact_id?: string | null;
-          created_at?: string;
-          id?: string;
-          organization_id: string;
-          protocolo: string;
-          status?: string;
-          texto: string;
-          updated_at?: string;
-        };
-        Update: {
-          canal?: string;
-          contact_id?: string | null;
-          created_at?: string;
-          id?: string;
-          organization_id?: string;
-          protocolo?: string;
-          status?: string;
-          texto?: string;
-          updated_at?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "ouvidoria_manifestacoes_contact_id_fkey";
-            columns: ["contact_id"];
-            isOneToOne: false;
-            referencedRelation: "contacts";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "ouvidoria_manifestacoes_organization_id_fkey";
-            columns: ["organization_id"];
-            isOneToOne: false;
-            referencedRelation: "organizations";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
       pacing_ledger: {
         Row: {
           channel_session_id: string;
           id: string;
+          is_reply: boolean;
           organization_id: string;
-          resposta: boolean;
           sent_at: string;
         };
         ComputedFields: never;
         Insert: {
           channel_session_id: string;
           id?: string;
+          is_reply?: boolean;
           organization_id: string;
-          resposta?: boolean;
           sent_at?: string;
         };
         Update: {
           channel_session_id?: string;
           id?: string;
+          is_reply?: boolean;
           organization_id?: string;
-          resposta?: boolean;
           sent_at?: string;
         };
         Relationships: [
@@ -12358,102 +12878,6 @@ export type Database = {
           },
           {
             foreignKeyName: "pacing_ledger_organization_id_fkey";
-            columns: ["organization_id"];
-            isOneToOne: false;
-            referencedRelation: "organizations";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
-      passagens_de_atendimento: {
-        Row: {
-          aviso_motivo_codigo: string | null;
-          body: string;
-          caso_id: string | null;
-          cliente_avisado: boolean | null;
-          cobrancas: number;
-          contact_id: string;
-          content: string | null;
-          conversation_id: string;
-          criado_em: string;
-          id: string;
-          motivo_codigo: string;
-          motor: string;
-          notes: string | null;
-          organization_id: string;
-          origem: string;
-          reconhecido_em: string | null;
-          reconhecido_por: string | null;
-          tentativas: NonNullable<Json>;
-          title: string | null;
-        };
-        ComputedFields: never;
-        Insert: {
-          aviso_motivo_codigo?: string | null;
-          body: string;
-          caso_id?: string | null;
-          cliente_avisado?: boolean | null;
-          cobrancas?: number;
-          contact_id: string;
-          content?: string | null;
-          conversation_id: string;
-          criado_em?: string;
-          id?: string;
-          motivo_codigo: string;
-          motor: string;
-          notes?: string | null;
-          organization_id: string;
-          origem: string;
-          reconhecido_em?: string | null;
-          reconhecido_por?: string | null;
-          tentativas?: NonNullable<Json>;
-          title?: string | null;
-        };
-        Update: {
-          aviso_motivo_codigo?: string | null;
-          body?: string;
-          caso_id?: string | null;
-          cliente_avisado?: boolean | null;
-          cobrancas?: number;
-          contact_id?: string;
-          content?: string | null;
-          conversation_id?: string;
-          criado_em?: string;
-          id?: string;
-          motivo_codigo?: string;
-          motor?: string;
-          notes?: string | null;
-          organization_id?: string;
-          origem?: string;
-          reconhecido_em?: string | null;
-          reconhecido_por?: string | null;
-          tentativas?: NonNullable<Json>;
-          title?: string | null;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "passagens_de_atendimento_caso_id_fkey";
-            columns: ["caso_id"];
-            isOneToOne: false;
-            referencedRelation: "agent_cases";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "passagens_de_atendimento_contact_id_fkey";
-            columns: ["contact_id"];
-            isOneToOne: false;
-            referencedRelation: "contacts";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "passagens_de_atendimento_conversation_id_fkey";
-            columns: ["conversation_id"];
-            isOneToOne: false;
-            referencedRelation: "conversations";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "passagens_de_atendimento_organization_id_fkey";
             columns: ["organization_id"];
             isOneToOne: false;
             referencedRelation: "organizations";
@@ -12500,6 +12924,77 @@ export type Database = {
           },
           {
             foreignKeyName: "payment_methods_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      payment_receipts: {
+        Row: {
+          amount_cents: number;
+          conversation_id: string | null;
+          created_at: string;
+          currency: string;
+          external_id: string | null;
+          id: string;
+          lead_id: string | null;
+          notification_token_hash: string;
+          organization_id: string;
+          paid_at: string | null;
+          provider: string;
+          status: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount_cents: number;
+          conversation_id?: string | null;
+          created_at?: string;
+          currency?: string;
+          external_id?: string | null;
+          id?: string;
+          lead_id?: string | null;
+          notification_token_hash: string;
+          organization_id: string;
+          paid_at?: string | null;
+          provider: string;
+          status?: string;
+          updated_at?: string;
+        };
+        Update: {
+          amount_cents?: number;
+          conversation_id?: string | null;
+          created_at?: string;
+          currency?: string;
+          external_id?: string | null;
+          id?: string;
+          lead_id?: string | null;
+          notification_token_hash?: string;
+          organization_id?: string;
+          paid_at?: string | null;
+          provider?: string;
+          status?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "payment_receipts_conversation_id_fkey";
+            columns: ["conversation_id"];
+            isOneToOne: false;
+            referencedRelation: "conversations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "payment_receipts_lead_id_fkey";
+            columns: ["lead_id"];
+            isOneToOne: false;
+            referencedRelation: "crm_leads";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "payment_receipts_organization_id_fkey";
             columns: ["organization_id"];
             isOneToOne: false;
             referencedRelation: "organizations";
@@ -12701,41 +13196,41 @@ export type Database = {
       };
       platform_config: {
         Row: {
-          chave: string;
           ciphertext: string | null;
-          eh_segredo: boolean;
+          is_secret: boolean;
           iv: string | null;
+          key: string;
           last4: string | null;
-          semeado_do_env: boolean;
+          seeded_from_env: boolean;
           tag: string | null;
           updated_at: string;
           updated_by: string | null;
-          valor: string | null;
+          value: string | null;
         };
         ComputedFields: never;
         Insert: {
-          chave: string;
           ciphertext?: string | null;
-          eh_segredo?: boolean;
+          is_secret?: boolean;
           iv?: string | null;
+          key: string;
           last4?: string | null;
-          semeado_do_env?: boolean;
+          seeded_from_env?: boolean;
           tag?: string | null;
           updated_at?: string;
           updated_by?: string | null;
-          valor?: string | null;
+          value?: string | null;
         };
         Update: {
-          chave?: string;
           ciphertext?: string | null;
-          eh_segredo?: boolean;
+          is_secret?: boolean;
           iv?: string | null;
+          key?: string;
           last4?: string | null;
-          semeado_do_env?: boolean;
+          seeded_from_env?: boolean;
           tag?: string | null;
           updated_at?: string;
           updated_by?: string | null;
-          valor?: string | null;
+          value?: string | null;
         };
         Relationships: [];
       };
@@ -12794,40 +13289,51 @@ export type Database = {
       };
       platform_settings: {
         Row: {
-          divulgacao_de_pagamento: string | null;
-          exigir_assinatura_no_webhook: boolean | null;
+          ai_budget: string | null;
+          ai_template_org_id: string | null;
           id: number;
           internal_destinations: string[] | null;
-          orcamento_de_ia: string | null;
-          promessa_semantica: boolean | null;
+          payment_disclosure: string | null;
+          require_webhook_signature: boolean | null;
+          semantic_promise: boolean | null;
           signup_mode: string;
           updated_at: string;
           updated_by: string | null;
         };
         ComputedFields: never;
         Insert: {
-          divulgacao_de_pagamento?: string | null;
-          exigir_assinatura_no_webhook?: boolean | null;
+          ai_budget?: string | null;
+          ai_template_org_id?: string | null;
           id?: number;
           internal_destinations?: string[] | null;
-          orcamento_de_ia?: string | null;
-          promessa_semantica?: boolean | null;
+          payment_disclosure?: string | null;
+          require_webhook_signature?: boolean | null;
+          semantic_promise?: boolean | null;
           signup_mode?: string;
           updated_at?: string;
           updated_by?: string | null;
         };
         Update: {
-          divulgacao_de_pagamento?: string | null;
-          exigir_assinatura_no_webhook?: boolean | null;
+          ai_budget?: string | null;
+          ai_template_org_id?: string | null;
           id?: number;
           internal_destinations?: string[] | null;
-          orcamento_de_ia?: string | null;
-          promessa_semantica?: boolean | null;
+          payment_disclosure?: string | null;
+          require_webhook_signature?: boolean | null;
+          semantic_promise?: boolean | null;
           signup_mode?: string;
           updated_at?: string;
           updated_by?: string | null;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "platform_settings_ai_template_org_id_fkey";
+            columns: ["ai_template_org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       platform_smtp_settings: {
         Row: {
@@ -12991,6 +13497,167 @@ export type Database = {
           },
         ];
       };
+      price_table_imports: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          file_key: string;
+          file_name: string | null;
+          id: string;
+          organization_id: string;
+          price_table_id: string;
+          rows_accepted: number;
+          rows_read: number;
+          rows_rejected: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          file_key: string;
+          file_name?: string | null;
+          id?: string;
+          organization_id: string;
+          price_table_id: string;
+          rows_accepted?: number;
+          rows_read?: number;
+          rows_rejected?: number;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          file_key?: string;
+          file_name?: string | null;
+          id?: string;
+          organization_id?: string;
+          price_table_id?: string;
+          rows_accepted?: number;
+          rows_read?: number;
+          rows_rejected?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "price_table_imports_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "price_table_imports_price_table_fk";
+            columns: ["price_table_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "price_tables";
+            referencedColumns: ["id", "organization_id"];
+          },
+        ];
+      };
+      price_table_items: {
+        Row: {
+          brl_limit_price_cents: number | null;
+          brl_starting_price_cents: number | null;
+          code: string;
+          created_at: string;
+          description: string;
+          id: string;
+          note: string | null;
+          organization_id: string;
+          price_table_id: string;
+          unit: string | null;
+          updated_at: string;
+          us_limit_price_cents: number | null;
+          us_starting_price_cents: number | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          brl_limit_price_cents?: number | null;
+          brl_starting_price_cents?: number | null;
+          code: string;
+          created_at?: string;
+          description: string;
+          id?: string;
+          note?: string | null;
+          organization_id: string;
+          price_table_id: string;
+          unit?: string | null;
+          updated_at?: string;
+          us_limit_price_cents?: number | null;
+          us_starting_price_cents?: number | null;
+        };
+        Update: {
+          brl_limit_price_cents?: number | null;
+          brl_starting_price_cents?: number | null;
+          code?: string;
+          created_at?: string;
+          description?: string;
+          id?: string;
+          note?: string | null;
+          organization_id?: string;
+          price_table_id?: string;
+          unit?: string | null;
+          updated_at?: string;
+          us_limit_price_cents?: number | null;
+          us_starting_price_cents?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "price_table_items_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "price_table_items_price_table_fk";
+            columns: ["price_table_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "price_tables";
+            referencedColumns: ["id", "organization_id"];
+          },
+        ];
+      };
+      price_tables: {
+        Row: {
+          active: boolean;
+          created_at: string;
+          created_by: string | null;
+          description: string | null;
+          id: string;
+          name: string;
+          organization_id: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          active?: boolean;
+          created_at?: string;
+          created_by?: string | null;
+          description?: string | null;
+          id?: string;
+          name: string;
+          organization_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          active?: boolean;
+          created_at?: string;
+          created_by?: string | null;
+          description?: string | null;
+          id?: string;
+          name?: string;
+          organization_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "price_tables_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       promise_table_pointers: {
         Row: {
           organization_id: string;
@@ -13060,10 +13727,10 @@ export type Database = {
           base_slug: string | null;
           base_version: number | null;
           created_at: string;
-          descricao: string | null;
+          description: string | null;
           id: string;
           is_active: boolean;
-          nome: string | null;
+          name: string | null;
           organization_id: string;
           section_order: string[];
           sections: NonNullable<Json>;
@@ -13076,10 +13743,10 @@ export type Database = {
           base_slug?: string | null;
           base_version?: number | null;
           created_at?: string;
-          descricao?: string | null;
+          description?: string | null;
           id?: string;
           is_active?: boolean;
-          nome?: string | null;
+          name?: string | null;
           organization_id: string;
           section_order?: string[];
           sections?: NonNullable<Json>;
@@ -13091,10 +13758,10 @@ export type Database = {
           base_slug?: string | null;
           base_version?: number | null;
           created_at?: string;
-          descricao?: string | null;
+          description?: string | null;
           id?: string;
           is_active?: boolean;
-          nome?: string | null;
+          name?: string | null;
           organization_id?: string;
           section_order?: string[];
           sections?: NonNullable<Json>;
@@ -13348,9 +14015,9 @@ export type Database = {
           created_at: string;
           endpoint: string;
           id: string;
+          muted_types: string[];
           organization_id: string;
           p256dh: string;
-          tipos_calados: string[];
           updated_at: string;
           user_id: string;
         };
@@ -13360,9 +14027,9 @@ export type Database = {
           created_at?: string;
           endpoint: string;
           id?: string;
+          muted_types?: string[];
           organization_id: string;
           p256dh: string;
-          tipos_calados?: string[];
           updated_at?: string;
           user_id: string;
         };
@@ -13371,9 +14038,9 @@ export type Database = {
           created_at?: string;
           endpoint?: string;
           id?: string;
+          muted_types?: string[];
           organization_id?: string;
           p256dh?: string;
-          tipos_calados?: string[];
           updated_at?: string;
           user_id?: string;
         };
@@ -13394,10 +14061,12 @@ export type Database = {
           amount_cents: number;
           created_at: string;
           created_by_user_id: string | null;
+          crm_lead_id: string | null;
           currency: string;
           day_of_month: number;
-          desativada_pela_perda: boolean;
           direction: string;
+          disabled_on_loss: boolean;
+          ends_on: string | null;
           id: string;
           is_active: boolean;
           name: string;
@@ -13411,10 +14080,12 @@ export type Database = {
           amount_cents: number;
           created_at?: string;
           created_by_user_id?: string | null;
+          crm_lead_id?: string | null;
           currency?: string;
           day_of_month: number;
-          desativada_pela_perda?: boolean;
           direction: string;
+          disabled_on_loss?: boolean;
+          ends_on?: string | null;
           id?: string;
           is_active?: boolean;
           name: string;
@@ -13427,10 +14098,12 @@ export type Database = {
           amount_cents?: number;
           created_at?: string;
           created_by_user_id?: string | null;
+          crm_lead_id?: string | null;
           currency?: string;
           day_of_month?: number;
-          desativada_pela_perda?: boolean;
           direction?: string;
+          disabled_on_loss?: boolean;
+          ends_on?: string | null;
           id?: string;
           is_active?: boolean;
           name?: string;
@@ -13450,6 +14123,13 @@ export type Database = {
             columns: ["account_plan_id"];
             isOneToOne: false;
             referencedRelation: "account_plans";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "recurring_entries_crm_lead_id_fkey";
+            columns: ["crm_lead_id"];
+            isOneToOne: false;
+            referencedRelation: "crm_leads";
             referencedColumns: ["id"];
           },
           {
@@ -13623,6 +14303,246 @@ export type Database = {
         };
         Relationships: [];
       };
+      request_conversations: {
+        Row: {
+          conversation_id: string;
+          linked_at: string;
+          organization_id: string;
+          request_id: string;
+          service_revision: number | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          conversation_id: string;
+          linked_at?: string;
+          organization_id: string;
+          request_id: string;
+          service_revision?: number | null;
+        };
+        Update: {
+          conversation_id?: string;
+          linked_at?: string;
+          organization_id?: string;
+          request_id?: string;
+          service_revision?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "request_conversations_conversation_id_fkey";
+            columns: ["conversation_id"];
+            isOneToOne: false;
+            referencedRelation: "conversations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "request_conversations_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "request_conversations_request_id_fkey";
+            columns: ["request_id"];
+            isOneToOne: false;
+            referencedRelation: "requests";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      requests: {
+        Row: {
+          agent_case_id: string | null;
+          closed_at: string | null;
+          closed_by: string | null;
+          contact_id: string;
+          created_at: string;
+          due_at: string | null;
+          id: string;
+          lead_id: string | null;
+          next_step: string | null;
+          next_step_at: string | null;
+          opened_at: string;
+          organization_id: string;
+          origin: string;
+          outcome: string | null;
+          owner_kind: string;
+          owner_user_id: string | null;
+          revision: number;
+          status: string;
+          subject: string | null;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          agent_case_id?: string | null;
+          closed_at?: string | null;
+          closed_by?: string | null;
+          contact_id: string;
+          created_at?: string;
+          due_at?: string | null;
+          id?: string;
+          lead_id?: string | null;
+          next_step?: string | null;
+          next_step_at?: string | null;
+          opened_at?: string;
+          organization_id: string;
+          origin?: string;
+          outcome?: string | null;
+          owner_kind?: string;
+          owner_user_id?: string | null;
+          revision?: number;
+          status?: string;
+          subject?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          agent_case_id?: string | null;
+          closed_at?: string | null;
+          closed_by?: string | null;
+          contact_id?: string;
+          created_at?: string;
+          due_at?: string | null;
+          id?: string;
+          lead_id?: string | null;
+          next_step?: string | null;
+          next_step_at?: string | null;
+          opened_at?: string;
+          organization_id?: string;
+          origin?: string;
+          outcome?: string | null;
+          owner_kind?: string;
+          owner_user_id?: string | null;
+          revision?: number;
+          status?: string;
+          subject?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "requests_agent_case_id_fkey";
+            columns: ["agent_case_id"];
+            isOneToOne: false;
+            referencedRelation: "agent_cases";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "requests_contact_id_fkey";
+            columns: ["contact_id"];
+            isOneToOne: false;
+            referencedRelation: "contacts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "requests_lead_id_fkey";
+            columns: ["lead_id"];
+            isOneToOne: false;
+            referencedRelation: "crm_leads";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "requests_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      scheduled_messages: {
+        Row: {
+          body: string;
+          channel_session_id: string;
+          claimed_until: string | null;
+          contact_id: string;
+          conversation_id: string;
+          created_at: string;
+          created_by_user_id: string | null;
+          id: string;
+          message_id: string | null;
+          organization_id: string;
+          reason: string | null;
+          scheduled_at: string;
+          status: string;
+          title: string | null;
+          updated_at: string;
+          when_disconnected: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          body: string;
+          channel_session_id: string;
+          claimed_until?: string | null;
+          contact_id: string;
+          conversation_id: string;
+          created_at?: string;
+          created_by_user_id?: string | null;
+          id?: string;
+          message_id?: string | null;
+          organization_id: string;
+          reason?: string | null;
+          scheduled_at: string;
+          status?: string;
+          title?: string | null;
+          updated_at?: string;
+          when_disconnected?: string;
+        };
+        Update: {
+          body?: string;
+          channel_session_id?: string;
+          claimed_until?: string | null;
+          contact_id?: string;
+          conversation_id?: string;
+          created_at?: string;
+          created_by_user_id?: string | null;
+          id?: string;
+          message_id?: string | null;
+          organization_id?: string;
+          reason?: string | null;
+          scheduled_at?: string;
+          status?: string;
+          title?: string | null;
+          updated_at?: string;
+          when_disconnected?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "scheduled_messages_channel_session_id_fkey";
+            columns: ["channel_session_id"];
+            isOneToOne: false;
+            referencedRelation: "channel_sessions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scheduled_messages_contact_id_fkey";
+            columns: ["contact_id"];
+            isOneToOne: false;
+            referencedRelation: "contacts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scheduled_messages_conversation_id_fkey";
+            columns: ["conversation_id"];
+            isOneToOne: false;
+            referencedRelation: "conversations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scheduled_messages_message_id_fkey";
+            columns: ["message_id"];
+            isOneToOne: false;
+            referencedRelation: "messages";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scheduled_messages_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       send_ledger: {
         Row: {
           body_hash: string;
@@ -13632,6 +14552,7 @@ export type Database = {
           id: string;
           job_id: string;
           last_error: string | null;
+          media_storage_path: string | null;
           organization_id: string;
           seq: number;
           status: string;
@@ -13646,6 +14567,7 @@ export type Database = {
           id?: string;
           job_id: string;
           last_error?: string | null;
+          media_storage_path?: string | null;
           organization_id: string;
           seq: number;
           status?: string;
@@ -13659,6 +14581,7 @@ export type Database = {
           id?: string;
           job_id?: string;
           last_error?: string | null;
+          media_storage_path?: string | null;
           organization_id?: string;
           seq?: number;
           status?: string;
@@ -13880,48 +14803,48 @@ export type Database = {
       };
       system_update_runs: {
         Row: {
+          database_lock_contention: boolean | null;
+          database_pass: number | null;
+          database_retries: number | null;
           dispatched_at: string;
-          disputa_de_banco: boolean | null;
           finished_at: string | null;
           force_requested: boolean;
           from_version: string;
           id: string;
           last_step: string | null;
           log_tail: string;
-          passada_do_banco: number | null;
           requested_by: string | null;
-          retentativas_do_banco: number | null;
           status: string;
           to_version: string;
         };
         ComputedFields: never;
         Insert: {
+          database_lock_contention?: boolean | null;
+          database_pass?: number | null;
+          database_retries?: number | null;
           dispatched_at?: string;
-          disputa_de_banco?: boolean | null;
           finished_at?: string | null;
           force_requested?: boolean;
           from_version?: string;
           id?: string;
           last_step?: string | null;
           log_tail?: string;
-          passada_do_banco?: number | null;
           requested_by?: string | null;
-          retentativas_do_banco?: number | null;
           status?: string;
           to_version?: string;
         };
         Update: {
+          database_lock_contention?: boolean | null;
+          database_pass?: number | null;
+          database_retries?: number | null;
           dispatched_at?: string;
-          disputa_de_banco?: boolean | null;
           finished_at?: string | null;
           force_requested?: boolean;
           from_version?: string;
           id?: string;
           last_step?: string | null;
           log_tail?: string;
-          passada_do_banco?: number | null;
           requested_by?: string | null;
-          retentativas_do_banco?: number | null;
           status?: string;
           to_version?: string;
         };
@@ -14117,7 +15040,7 @@ export type Database = {
       user_organizations: {
         Row: {
           accepted_at: string | null;
-          calendar_trilha: number | null;
+          calendar_track: number | null;
           created_at: string;
           id: string;
           interface_settings: NonNullable<Json>;
@@ -14127,17 +15050,15 @@ export type Database = {
           provisional_until_handover: boolean;
           revoked_at: string | null;
           role: string;
-          /** Senha definida por quem administra e ainda não trocada (#3876). */
-          senha_provisoria: boolean;
+          temporary_password: boolean;
           updated_at: string;
           user_id: string;
-          /** WhatsApp PESSOAL do membro, E.164 — destino do aviso no modo `responsavel` (#3803). */
           whatsapp_e164: string | null;
         };
         ComputedFields: never;
         Insert: {
           accepted_at?: string | null;
-          calendar_trilha?: number | null;
+          calendar_track?: number | null;
           created_at?: string;
           id?: string;
           interface_settings?: NonNullable<Json>;
@@ -14147,14 +15068,14 @@ export type Database = {
           provisional_until_handover?: boolean;
           revoked_at?: string | null;
           role: string;
-          senha_provisoria?: boolean;
+          temporary_password?: boolean;
           updated_at?: string;
           user_id: string;
           whatsapp_e164?: string | null;
         };
         Update: {
           accepted_at?: string | null;
-          calendar_trilha?: number | null;
+          calendar_track?: number | null;
           created_at?: string;
           id?: string;
           interface_settings?: NonNullable<Json>;
@@ -14164,7 +15085,7 @@ export type Database = {
           provisional_until_handover?: boolean;
           revoked_at?: string | null;
           role?: string;
-          senha_provisoria?: boolean;
+          temporary_password?: boolean;
           updated_at?: string;
           user_id?: string;
           whatsapp_e164?: string | null;
@@ -14590,6 +15511,9 @@ export type Database = {
           last_change_actor_kind: string | null;
           last_change_at: string | null;
           last_received_at: string | null;
+          meta_lead_retrieval: boolean;
+          meta_page_id: string | null;
+          meta_page_token_encrypted: string | null;
           name: string;
           organization_id: string;
           path_token: string;
@@ -14614,6 +15538,9 @@ export type Database = {
           last_change_actor_kind?: string | null;
           last_change_at?: string | null;
           last_received_at?: string | null;
+          meta_lead_retrieval?: boolean;
+          meta_page_id?: string | null;
+          meta_page_token_encrypted?: string | null;
           name: string;
           organization_id: string;
           path_token: string;
@@ -14637,6 +15564,9 @@ export type Database = {
           last_change_actor_kind?: string | null;
           last_change_at?: string | null;
           last_received_at?: string | null;
+          meta_lead_retrieval?: boolean;
+          meta_page_id?: string | null;
+          meta_page_token_encrypted?: string | null;
           name?: string;
           organization_id?: string;
           path_token?: string;
@@ -14760,20 +15690,9 @@ export type Database = {
           google_sync_error: string | null;
           google_synced_at: string | null;
           google_synced_local_revision: number;
-          guest_email: string | null;
           id: string;
           location_details: string | null;
           location_kind: string;
-          meeting_attempts: number;
-          meeting_delivery: NonNullable<Json>;
-          meeting_delivery_job_id: string | null;
-          meeting_last_error: string | null;
-          meeting_next_attempt_at: string | null;
-          meeting_ready_at: string | null;
-          meeting_received_at: string | null;
-          meeting_request_id: string | null;
-          meeting_requested_at: string | null;
-          meeting_state: string;
           meeting_url: string | null;
           needs_google_push: boolean | null;
           notes: string | null;
@@ -14783,29 +15702,12 @@ export type Database = {
           outcome_source_kind: string | null;
           outcome_user_id: string | null;
           owner_user_id: string | null;
-          participant_key: string | null;
-          participant_name: string | null;
           reminder_sent_at: string | null;
-          reminder_sent_offsets_minutes: number[];
           rescheduled_from_id: string | null;
           revision: number;
           revision_started_at: string;
-          service_block: boolean;
-          service_booking_mode: string | null;
-          service_capacity_limit: number | null;
-          service_capacity_rule: string | null;
-          service_confirmed_at: string | null;
-          service_confirmed_by_user_id: string | null;
-          service_destination_calendar_id: string | null;
-          service_occurrence_id: string | null;
-          service_operation_key: string | null;
-          service_operation_request: Json | null;
-          service_publication_mode: string | null;
-          service_requires_confirmation: boolean | null;
-          service_rule_revision: number | null;
           source: string;
           starts_at: string;
-          starts_at_marked_at: string | null;
           status: string;
           time_zone: string;
           title: string;
@@ -14842,20 +15744,9 @@ export type Database = {
           google_sync_error?: string | null;
           google_synced_at?: string | null;
           google_synced_local_revision?: number | null;
-          guest_email?: string | null;
           id?: string | null;
           location_details?: string | null;
           location_kind?: string | null;
-          meeting_attempts?: number | null;
-          meeting_delivery?: Json | null;
-          meeting_delivery_job_id?: string | null;
-          meeting_last_error?: string | null;
-          meeting_next_attempt_at?: string | null;
-          meeting_ready_at?: string | null;
-          meeting_received_at?: string | null;
-          meeting_request_id?: string | null;
-          meeting_requested_at?: string | null;
-          meeting_state?: string | null;
           meeting_url?: string | null;
           needs_google_push?: boolean | null;
           notes?: string | null;
@@ -14865,29 +15756,12 @@ export type Database = {
           outcome_source_kind?: string | null;
           outcome_user_id?: string | null;
           owner_user_id?: string | null;
-          participant_key?: string | null;
-          participant_name?: string | null;
           reminder_sent_at?: string | null;
-          reminder_sent_offsets_minutes?: number[] | null;
           rescheduled_from_id?: string | null;
           revision?: number | null;
           revision_started_at?: string | null;
-          service_block?: boolean | null;
-          service_booking_mode?: string | null;
-          service_capacity_limit?: number | null;
-          service_capacity_rule?: string | null;
-          service_confirmed_at?: string | null;
-          service_confirmed_by_user_id?: string | null;
-          service_destination_calendar_id?: string | null;
-          service_occurrence_id?: string | null;
-          service_operation_key?: string | null;
-          service_operation_request?: Json | null;
-          service_publication_mode?: string | null;
-          service_requires_confirmation?: boolean | null;
-          service_rule_revision?: number | null;
           source?: string | null;
           starts_at?: string | null;
-          starts_at_marked_at?: string | null;
           status?: string | null;
           time_zone?: string | null;
           title?: string | null;
@@ -14923,20 +15797,9 @@ export type Database = {
           google_sync_error?: string | null;
           google_synced_at?: string | null;
           google_synced_local_revision?: number | null;
-          guest_email?: string | null;
           id?: string | null;
           location_details?: string | null;
           location_kind?: string | null;
-          meeting_attempts?: number | null;
-          meeting_delivery?: Json | null;
-          meeting_delivery_job_id?: string | null;
-          meeting_last_error?: string | null;
-          meeting_next_attempt_at?: string | null;
-          meeting_ready_at?: string | null;
-          meeting_received_at?: string | null;
-          meeting_request_id?: string | null;
-          meeting_requested_at?: string | null;
-          meeting_state?: string | null;
           meeting_url?: string | null;
           needs_google_push?: boolean | null;
           notes?: string | null;
@@ -14946,29 +15809,12 @@ export type Database = {
           outcome_source_kind?: string | null;
           outcome_user_id?: string | null;
           owner_user_id?: string | null;
-          participant_key?: string | null;
-          participant_name?: string | null;
           reminder_sent_at?: string | null;
-          reminder_sent_offsets_minutes?: number[] | null;
           rescheduled_from_id?: string | null;
           revision?: number | null;
           revision_started_at?: string | null;
-          service_block?: boolean | null;
-          service_booking_mode?: string | null;
-          service_capacity_limit?: number | null;
-          service_capacity_rule?: string | null;
-          service_confirmed_at?: string | null;
-          service_confirmed_by_user_id?: string | null;
-          service_destination_calendar_id?: string | null;
-          service_occurrence_id?: string | null;
-          service_operation_key?: string | null;
-          service_operation_request?: Json | null;
-          service_publication_mode?: string | null;
-          service_requires_confirmation?: boolean | null;
-          service_rule_revision?: number | null;
           source?: string | null;
           starts_at?: string | null;
-          starts_at_marked_at?: string | null;
           status?: string | null;
           time_zone?: string | null;
           title?: string | null;
@@ -15011,13 +15857,6 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "calendar_appointments_meeting_delivery_job_id_fkey";
-            columns: ["meeting_delivery_job_id"];
-            isOneToOne: false;
-            referencedRelation: "job_queue";
-            referencedColumns: ["id"];
-          },
-          {
             foreignKeyName: "calendar_appointments_organization_id_fkey";
             columns: ["organization_id"];
             isOneToOne: false;
@@ -15053,18 +15892,11 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "calendar_service_appointment_destination_fk";
-            columns: ["organization_id", "service_destination_calendar_id"];
+            foreignKeyName: "calendar_appointments_rescheduled_from_id_fkey";
+            columns: ["rescheduled_from_id"];
             isOneToOne: false;
-            referencedRelation: "calendar_connection_calendars";
-            referencedColumns: ["organization_id", "id"];
-          },
-          {
-            foreignKeyName: "calendar_service_occurrence_fk";
-            columns: ["organization_id", "service_occurrence_id"];
-            isOneToOne: false;
-            referencedRelation: "calendar_service_occurrences";
-            referencedColumns: ["organization_id", "id"];
+            referencedRelation: "calendar_service_google_push_queue";
+            referencedColumns: ["id"];
           },
         ];
       };
@@ -15200,8 +16032,8 @@ export type Database = {
           host: string;
           id: string;
           label: string;
-          last_test_aviso: string | null;
           last_test_error: string | null;
+          last_test_notice: string | null;
           last_test_ok: boolean | null;
           last_tested_at: string | null;
           max_filters: number;
@@ -15228,8 +16060,8 @@ export type Database = {
           host?: string | null;
           id?: string | null;
           label?: string | null;
-          last_test_aviso?: string | null;
           last_test_error?: string | null;
+          last_test_notice?: string | null;
           last_test_ok?: boolean | null;
           last_tested_at?: string | null;
           max_filters?: number | null;
@@ -15255,8 +16087,8 @@ export type Database = {
           host?: string | null;
           id?: string | null;
           label?: string | null;
-          last_test_aviso?: string | null;
           last_test_error?: string | null;
+          last_test_notice?: string | null;
           last_test_ok?: boolean | null;
           last_tested_at?: string | null;
           max_filters?: number | null;
@@ -15334,47 +16166,30 @@ export type Database = {
       };
     };
     Functions: {
-      fn_create_contact_for_lead: {
-        Args: { p_organization_id: string; p_lead_id: string; p_contact: Json };
-        Returns: Json;
-      };
-
-      fn_enqueue_historico_analise: {
-        Args: { p_importacao: string; p_limite: number; p_org: string };
-        Returns: number;
-      };
-      fn_historico_analise_candidatos: {
-        Args: { p_importacao: string; p_org: string };
-        Returns: {
-          caracteres: number;
-          contact_id: string;
-          conversation_id: string;
-          job_status: string;
-          motivo: string;
-          ultima_mensagem_em: string;
-        }[];
-      };
-      fn_historico_analise_motivo_para_pular: {
-        Args: { p_contato: string; p_importacao: string; p_org: string };
-        Returns: string;
-      };
-      fn_previa_historico_analise: {
-        Args: { p_importacao: string; p_limite: number; p_org: string };
-        Returns: Json;
-      };
-      fn_resumo_historico_analise: {
-        Args: { p_importacao: string; p_org: string };
-        Returns: Json;
-      };
       activate_kb_version: {
         Args: { p_agent_id: string; p_version_id: string };
         Returns: undefined;
       };
-      comando_da_conversa: {
+      contact_tags: {
+        Args: {
+          c: Omit<
+            Database["public"]["Tables"]["conversations"]["Row"],
+            Database["public"]["Tables"]["conversations"]["ComputedFields"]
+          >;
+        };
+        Returns: string[];
+      };
+      conversation_control: {
         Args: { "": Database["public"]["Tables"]["conversations"]["Row"] };
         Returns: {
           error: true;
-        } & "the function public.comando_da_conversa with parameter or with a single unnamed json/jsonb parameter, but no matches were found in the schema cache";
+        } & "the function public.conversation_control with parameter or with a single unnamed json/jsonb parameter, but no matches were found in the schema cache";
+      };
+      conversation_has_automatic_agent: {
+        Args: { "": Database["public"]["Tables"]["conversations"]["Row"] };
+        Returns: {
+          error: true;
+        } & "the function public.conversation_has_automatic_agent with parameter or with a single unnamed json/jsonb parameter, but no matches were found in the schema cache";
       };
       decrypt_cpf: { Args: { p_contact_id: string }; Returns: string };
       emit_event: {
@@ -15389,6 +16204,7 @@ export type Database = {
         Returns: string;
       };
       encrypt_cpf: { Args: { p_plaintext: string }; Returns: string };
+      f_unaccent: { Args: { p_texto: string }; Returns: string };
       fn_accept_team_invite:
         | {
             Args: {
@@ -15417,45 +16233,15 @@ export type Database = {
         Args: { p_from: string; p_limit?: number; p_org: string; p_to: string; p_tz?: string };
         Returns: Json;
       };
-      fn_agencia_abrir_cliente: {
-        Args: { p_agencia: string; p_cliente: string };
-        Returns: string;
-      };
-      fn_agencia_autoridade: {
-        Args: { p_actor: string; p_agencia: string };
-        Returns: boolean;
-      };
-      fn_agencia_criar_cliente: {
+      fn_agencies_enabled: { Args: Record<PropertyKey, never>; Returns: boolean };
+      fn_agency_authority: { Args: { p_actor: string; p_agencia: string }; Returns: boolean };
+      fn_agency_can_manage: { Args: { p_agencia: string }; Returns: boolean };
+      fn_agency_create_client: {
         Args: { p_agencia: string; p_chave: string; p_nome: string; p_slug: string };
         Returns: Json;
       };
-      fn_agencia_encerrar_sessao: {
-        Args: Record<PropertyKey, never>;
-        Returns: Json;
-      };
-      fn_agencia_pode_gerir: { Args: { p_agencia: string }; Returns: boolean };
-      fn_agenda_conexoes_google_do_dono: {
-        Args: { p_org: string; p_owner: string };
-        Returns: {
-          last_sync_at: string;
-          status: string;
-        }[];
-      };
-      fn_agenda_minutes: {
-        Args: { p_default: number; p_key: string; p_settings: Json };
-        Returns: number;
-      };
-      fn_agenda_ocupacao_google_do_dono: {
-        Args: { p_ate: string; p_de: string; p_org: string; p_owner: string };
-        Returns: {
-          connection_status: string;
-          ends_at: string;
-          starts_at: string;
-          status: string;
-          transparency: string;
-        }[];
-      };
-      fn_agenda_settings: { Args: { p_config: Json; p_org: string }; Returns: Json };
+      fn_agency_end_session: { Args: Record<PropertyKey, never>; Returns: Json };
+      fn_agency_open_client: { Args: { p_agencia: string; p_cliente: string }; Returns: string };
       fn_agent_legacy_notice: {
         Args: { p_agent: string; p_body: string; p_code: string; p_org: string; p_title: string };
         Returns: boolean;
@@ -15470,7 +16256,7 @@ export type Database = {
           ultima_vez: string;
         }[];
       };
-      fn_agent_tool_usage_por_termo: {
+      fn_agent_tool_usage_by_term: {
         Args: { p_agent_id: string; p_organization_id: string; p_since: string };
         Returns: {
           falhas: number;
@@ -15480,12 +16266,18 @@ export type Database = {
           ultima_vez: string;
         }[];
       };
-      fn_agora: { Args: Record<PropertyKey, never>; Returns: string };
-      fn_apagar_contato_com_historico: {
-        Args: { p_contact_id: string; p_organization_id: string };
-        Returns: boolean;
+      fn_ai_template_llm: { Args: Record<PropertyKey, never>; Returns: Json };
+      fn_ai_usage: {
+        Args: {
+          p_agent_id?: string;
+          p_ate: string;
+          p_desde: string;
+          p_org: string;
+          p_purpose?: string;
+        };
+        Returns: Json;
       };
-      fn_aplicar_quadro_do_onboarding: {
+      fn_apply_onboarding_board: {
         Args: {
           p_etapas: Json;
           p_nome: string;
@@ -15495,7 +16287,7 @@ export type Database = {
         };
         Returns: Json;
       };
-      fn_aplicar_travas_de_suporte: { Args: Record<PropertyKey, never>; Returns: undefined };
+      fn_apply_support_guards: { Args: Record<PropertyKey, never>; Returns: undefined };
       fn_appointment_change: {
         Args: { p_id: string; p_org: string; p_patch: Json; p_revision: number };
         Returns: Json;
@@ -15520,25 +16312,6 @@ export type Database = {
         Returns: boolean;
       };
       fn_appointment_recover: { Args: { p_event: string; p_org: string }; Returns: Json };
-      fn_arquivos_da_organizacao: {
-        Args: { p_apos_bucket?: string; p_apos_nome?: string; p_limite?: number; p_org: string };
-        Returns: {
-          bucket_id: string;
-          name: string;
-        }[];
-      };
-      fn_atrito_jaccard: { Args: { a: string; b: string }; Returns: number };
-      fn_atrito_metrics: {
-        Args: {
-          p_abandono_horas?: number;
-          p_espera_horas?: number;
-          p_from: string;
-          p_org: string;
-          p_repeticao_min?: number;
-          p_to: string;
-        };
-        Returns: Json;
-      };
       fn_attendant_metrics: {
         Args: {
           p_excluir_etiqueta?: string;
@@ -15560,27 +16333,102 @@ export type Database = {
         };
         Returns: boolean;
       };
-      fn_automation_rodizio_atribuir: {
+      fn_automation_assign_round_robin: {
         Args: { p_event?: string; p_lead: string; p_org: string; p_rule: string };
         Returns: Json;
       };
       fn_autonomous_turn_revoked: { Args: { p_job: string; p_org: string }; Returns: boolean };
-      fn_buscar_trechos_das_fontes: {
-        Args: {
-          p_embedding: string;
-          p_embedding_model?: string;
-          p_k?: number;
-          p_organization_id: string;
-          p_source_ids: string[];
-          p_threshold?: number;
-        };
+      fn_billing_enabled: { Args: Record<PropertyKey, never>; Returns: boolean };
+      fn_billing_lift_suspensions: { Args: { p_ator: string }; Returns: number };
+      fn_billing_notify_ai_cap: {
+        Args: { p_corpo: string; p_org: string; p_titulo: string };
+        Returns: boolean;
+      };
+      fn_billing_reconcilable_subscriptions: {
+        Args: Record<PropertyKey, never>;
         Returns: {
-          chunk_id: string;
-          content: string;
-          knowledge_source_id: string;
-          metadata: Json;
-          similarity: number;
-          source_name: string;
+          last_provider_read_at: string;
+          organization_id: string;
+          precisa_reler: boolean;
+        }[];
+      };
+      fn_billing_record_notice: {
+        Args: {
+          p_aviso: string;
+          p_corpo: string;
+          p_desde: string;
+          p_org: string;
+          p_severidade: string;
+          p_titulo: string;
+        };
+        Returns: boolean;
+      };
+      fn_billing_suspend_if_overdue: { Args: { p_motivo: string; p_org: string }; Returns: Json };
+      fn_cadence_create_task: {
+        Args: {
+          p_assigned_to: string;
+          p_due_date: string;
+          p_enrollment_id: string;
+          p_organization_id: string;
+          p_passo_id: string;
+          p_processamento_id: string;
+          p_titulo: string;
+        };
+        Returns: Json;
+      };
+      fn_cadence_email_hash: {
+        Args: { p_email: string; p_organization_id: string };
+        Returns: string;
+      };
+      fn_cadence_enroll: {
+        Args: {
+          p_actor: string;
+          p_cadence_id: string;
+          p_lead_id: string;
+          p_organization_id: string;
+          p_rastreio_consentido: boolean;
+        };
+        Returns: Json;
+      };
+      fn_cadence_record_open: {
+        Args: { p_enrollment_id: string; p_organization_id: string; p_passo_id: string };
+        Returns: boolean;
+      };
+      fn_cadence_reserve_recipient: {
+        Args: {
+          p_enrollment_id: string;
+          p_organization_id: string;
+          p_passo_id: string;
+          p_processamento_id: string;
+        };
+        Returns: Json;
+      };
+      fn_cadences_claim: { Args: { p_agora: string }; Returns: Json };
+      fn_cadences_configure: {
+        Args: { p_enabled: boolean; p_organization_id: string };
+        Returns: boolean;
+      };
+      fn_cadences_provision: { Args: Record<PropertyKey, never>; Returns: undefined };
+      fn_cadencia_descadastrar: { Args: { p_destinatario_id: string }; Returns: Json };
+      fn_calendar_minutes: {
+        Args: { p_default: number; p_key: string; p_settings: Json };
+        Returns: number;
+      };
+      fn_calendar_owner_google_busy_time: {
+        Args: { p_ate: string; p_de: string; p_org: string; p_owner: string };
+        Returns: {
+          connection_status: string;
+          ends_at: string;
+          starts_at: string;
+          status: string;
+          transparency: string;
+        }[];
+      };
+      fn_calendar_owner_google_connections: {
+        Args: { p_org: string; p_owner: string };
+        Returns: {
+          last_sync_at: string;
+          status: string;
         }[];
       };
       fn_calendar_service_assert_actor: {
@@ -15607,6 +16455,8 @@ export type Database = {
           p_now?: string;
           p_org: string;
           p_owner?: string;
+          p_party?: number;
+          p_space?: string;
           p_start: string;
           p_type: string;
         };
@@ -15645,7 +16495,15 @@ export type Database = {
         Returns: boolean;
       };
       fn_calendar_service_preview: {
-        Args: { p_now?: string; p_org: string; p_owner?: string; p_starts: Json; p_type: string };
+        Args: {
+          p_now?: string;
+          p_org: string;
+          p_owner?: string;
+          p_party?: number;
+          p_space?: string;
+          p_starts: Json;
+          p_type: string;
+        };
         Returns: Json;
       };
       fn_calendar_service_read: { Args: { p_org: string; p_type: string }; Returns: Json };
@@ -15657,6 +16515,7 @@ export type Database = {
         Args: { p_org: string; p_owner?: string; p_type: string };
         Returns: Json;
       };
+      fn_calendar_settings: { Args: { p_config: Json; p_org: string }; Returns: Json };
       fn_can_view_appointment: {
         Args: { p_org: string; p_owner_user_id: string };
         Returns: boolean;
@@ -15670,22 +16529,8 @@ export type Database = {
         Args: { p_assigned_to: string; p_created_by: string; p_org: string };
         Returns: boolean;
       };
-      fn_caso_na_fronteira_atual: {
-        Args: { p_case: string; p_org: string };
-        Returns: boolean;
-      };
-      fn_casos_parados_para_lembrar: {
-        Args: { p_limite?: number };
-        Returns: {
-          cobrancas_na_espera: number;
-          followup_attempts: number;
-          id: string;
-          opened_at: string;
-          organization_id: string;
-          teto: number;
-          title: string;
-        }[];
-      };
+      fn_canonical_phone: { Args: { p_telefone: string }; Returns: string };
+      fn_case_at_current_boundary: { Args: { p_case: string; p_org: string }; Returns: boolean };
       fn_channel_metrics: {
         Args: { p_from: string; p_org: string; p_owner?: string; p_to: string };
         Returns: Json;
@@ -15701,6 +16546,11 @@ export type Database = {
         };
         Returns: string;
       };
+      fn_check_capacity_on_channel_revival: {
+        Args: { p_canal: string; p_org: string };
+        Returns: undefined;
+      };
+      fn_check_installed_modules: { Args: Record<PropertyKey, never>; Returns: undefined };
       fn_claim_due_followup_enrollments: {
         Args: { p_lease_seconds: number; p_limit: number };
         Returns: {
@@ -15739,65 +16589,19 @@ export type Database = {
       };
       fn_claim_meta_ctwa_click: { Args: { p_click: string; p_org: string }; Returns: Json };
       fn_claim_meta_lead_submitted: { Args: { p_lead: string; p_org: string }; Returns: Json };
-      fn_cobranca_avisar_teto_de_ia: {
-        Args: { p_corpo: string; p_org: string; p_titulo: string };
-        Returns: boolean;
-      };
-      fn_cobranca_liberar_suspensoes: { Args: { p_ator: string }; Returns: number };
-      fn_cobranca_ligada: { Args: Record<PropertyKey, never>; Returns: boolean };
-      fn_cobranca_reconciliaveis: {
-        Args: Record<PropertyKey, never>;
-        Returns: {
-          organization_id: string;
-          precisa_reler: boolean;
-          relida_em: string;
-        }[];
-      };
-      fn_cobranca_registrar_aviso: {
-        Args: {
-          p_aviso: string;
-          p_corpo: string;
-          p_desde: string;
-          p_org: string;
-          p_severidade: string;
-          p_titulo: string;
-        };
-        Returns: boolean;
-      };
-      fn_cobranca_suspender_se_devendo: {
-        Args: { p_motivo: string; p_org: string };
-        Returns: Json;
-      };
-      fn_colegas_podem_mexer_na_agenda: { Args: { p_org: string }; Returns: boolean };
-      fn_comando_da_conversa: {
-        Args: {
-          p_agora: string;
-          p_assigned_to_user_id: string;
-          p_bot_silenced_until: string;
-          p_force_human: boolean;
-          p_is_blocked: boolean;
-          p_is_group?: boolean;
-          p_status: string;
-        };
-        Returns: string;
-      };
-      fn_conferir_modulos_instalados: { Args: Record<PropertyKey, never>; Returns: undefined };
-      fn_configurar_pre_go_live_canal: {
+      fn_close_expired_scripts: { Args: { p_limite?: number }; Returns: number };
+      fn_compile_module_data: { Args: { p_artifact_id: string }; Returns: Json };
+      fn_configure_channel_pre_go_live: {
         Args: { p_canal: string; p_modo: string; p_numeros: string[]; p_org: string };
         Returns: number;
       };
-      fn_contar_mensagem_ignorada: { Args: { p_org: string }; Returns: undefined };
-      fn_contato_adicionar_etiquetas: {
+      fn_contact_add_tags: {
         Args: { p_contato: string; p_etiquetas: string[]; p_org: string };
         Returns: Json;
       };
-      fn_contato_pessoal_remove_trechos_do_rag: {
-        Args: { p_contact: string; p_org: string };
-        Returns: number;
-      };
-      fn_conversa_remove_trechos_do_rag: {
-        Args: { p_conversation: string; p_org: string };
-        Returns: number;
+      fn_contact_remove_tags: {
+        Args: { p_contato: string; p_etiquetas: string[]; p_org: string };
+        Returns: Json;
       };
       fn_conversation_assign: {
         Args: {
@@ -15807,7 +16611,7 @@ export type Database = {
           p_negocio_so_sem_dono?: boolean;
           p_organization_id: string;
           p_reason: string;
-          p_source_job_id?: string | null;
+          p_source_job_id?: string;
           p_to_user_id: string;
         };
         Returns: {
@@ -15823,10 +16627,10 @@ export type Database = {
           bot_silenced_until: string | null;
           channel: string;
           channel_session_id: string;
+          contact_human_lock: boolean;
           contact_id: string;
-          contato_trava_humano: boolean;
           created_at: string;
-          current_demanda_id: string | null;
+          current_request_id: string | null;
           group_chat_id: string | null;
           id: string;
           is_group: boolean;
@@ -15864,6 +16668,26 @@ export type Database = {
           isSetofReturn: true;
         };
       };
+      fn_conversation_control: {
+        Args: {
+          p_agora: string;
+          p_assigned_to_user_id: string;
+          p_bot_silenced_until: string;
+          p_force_human: boolean;
+          p_is_blocked: boolean;
+          p_is_group?: boolean;
+          p_status: string;
+        };
+        Returns: string;
+      };
+      fn_conversation_has_automatic_agent: {
+        Args: { p_channel_session_id: string; p_contato_id: string; p_organization_id: string };
+        Returns: boolean;
+      };
+      fn_conversation_removes_rag_chunks: {
+        Args: { p_conversation: string; p_org: string };
+        Returns: number;
+      };
       fn_conversation_scope: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -15872,149 +16696,70 @@ export type Database = {
           sees_unassigned: boolean;
         }[];
       };
-      fn_corpos_de_lembrete_validos: { Args: { p_corpos: Json }; Returns: boolean };
+      fn_conversation_sector_scope: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          organization_id: string;
+          sector_id: string;
+        }[];
+      };
+      fn_conversation_tags_in_use: {
+        Args: { p_org: string };
+        Returns: {
+          tag: string;
+        }[];
+      };
+      fn_count_ignored_message: { Args: { p_org: string }; Returns: undefined };
+      fn_create_contact_for_lead: {
+        Args: { p_contact: Json; p_lead_id: string; p_organization_id: string };
+        Returns: Json;
+      };
+      fn_create_lead_from_conversation: {
+        Args: {
+          p_contact: string;
+          p_org: string;
+          p_pipeline: string;
+          p_source: string;
+          p_source_metadata?: Json;
+          p_stage: string;
+          p_tags?: string[];
+          p_title: string;
+        };
+        Returns: string;
+      };
+      fn_create_lead_from_message: {
+        Args: {
+          p_contact: string;
+          p_conversation: string;
+          p_message: string;
+          p_org: string;
+          p_pipeline: string;
+          p_source: string;
+          p_source_metadata: Json;
+          p_stage: string;
+          p_tags: string[];
+          p_title: string;
+        };
+        Returns: string;
+      };
       fn_create_tenant_with_owner: {
         Args: { p_actor: string; p_hash: string; p_key: string; p_request: Json };
         Returns: Json;
       };
+      fn_data_subject_erased_on_request: {
+        Args: { p_lid: string; p_org: string; p_telefone: string };
+        Returns: boolean;
+      };
+      fn_data_subjects_erased_on_request: {
+        Args: { p_org: string; p_telefones: string[] };
+        Returns: string[];
+      };
       fn_decrypt_oauth: { Args: { ciphertext: string }; Returns: string };
-      fn_definir_aviso_de_agendamento: {
-        Args: {
-          p_channel: string;
-          p_confirma_contato?: boolean;
-          p_ligado: boolean;
-          p_org: string;
-          p_telefone: string;
-          p_usa_numero_do_aviso_de_caso: boolean;
-        };
-        Returns: Json;
-      };
-      fn_definir_lembrete_do_aviso_de_agendamento: {
-        Args: {
-          p_lembrar: boolean;
-          p_org: string;
-        };
+      fn_delete_contact_with_history: {
+        Args: { p_contact_id: string; p_organization_id: string };
         Returns: boolean;
       };
-      fn_definir_aviso_de_caso: {
-        Args: {
-          p_channel: string;
-          p_confirma_contato?: boolean;
-          p_destino_modo?: string;
-          p_ligado: boolean;
-          p_modelo?: string | null;
-          p_org: string;
-          p_responsaveis?: Json | null;
-          p_resposta_whatsapp_habilitada?: boolean;
-          p_rotulo: string;
-          p_telefone: string;
-        };
-        Returns: Json;
-      };
-      fn_definir_canal_desativado: {
-        Args: { p_canal: string; p_desativado: boolean; p_org: string };
-        Returns: number;
-      };
-      fn_definir_carteira_do_cliente: {
-        Args: {
-          // Nulo = o SISTEMA (#3514): só com `p_origem: "automacao"`, que a
-          // função exige e recusa a quem chega com ator.
-          p_actor: string | null;
-          p_contact: string;
-          p_dono: string;
-          p_org: string;
-          p_origem?: string;
-        };
-        Returns: string;
-      };
-      fn_definir_cliente_pela_agenda: { Args: { p_ligado: boolean; p_org: string }; Returns: Json };
-      fn_definir_colegas_podem_mexer_na_agenda: {
-        Args: { p_ligado: boolean; p_org: string };
-        Returns: Json;
-      };
-      fn_definir_google_meet_acesso_aberto: {
-        Args: { p_ligado: boolean; p_org: string };
-        Returns: Json;
-      };
-      fn_definir_logo_da_organizacao: {
-        Args: { p_actor: string; p_org: string; p_path: string };
-        Returns: number;
-      };
-      fn_definir_logo_por_tema_da_organizacao: {
-        Args: { p_actor: string; p_org: string; p_path: string; p_tema: string };
-        Returns: number;
-      };
-      fn_definir_marca_da_organizacao: {
-        Args: { p_actor: string; p_marca: Json; p_org: string };
-        Returns: number;
-      };
-      fn_definir_meta_lead_birth: { Args: { p_enabled: boolean; p_org: string }; Returns: string };
-      fn_definir_pausa_de_canal: {
-        Args: {
-          p_agenda: string;
-          p_canal: string;
-          p_desativado: boolean;
-          p_org: string;
-          p_origem: string;
-        };
-        Returns: number;
-      };
-      fn_degraus_de_lembrete_validos: { Args: { p_degraus: number[] }; Returns: boolean };
-      fn_demanda_encerrar: {
-        Args: {
-          p_actor: string;
-          p_demanda: string;
-          p_desfecho: string;
-          p_expected: number;
-          p_org: string;
-        };
-        Returns: {
-          aberta_em: string;
-          agent_case_id: string | null;
-          assunto: string | null;
-          contact_id: string;
-          created_at: string;
-          desfecho: string | null;
-          dono_kind: string;
-          dono_user_id: string | null;
-          encerrada_por: string | null;
-          estado: string;
-          fechada_em: string | null;
-          id: string;
-          lead_id: string | null;
-          organization_id: string;
-          origem: string;
-          prazo_em: string | null;
-          proximo_passo: string | null;
-          proximo_passo_em: string | null;
-          revision: number;
-          updated_at: string;
-        };
-        SetofOptions: {
-          from: "*";
-          to: "demandas";
-          isOneToOne: true;
-          isSetofReturn: false;
-        };
-      };
-      fn_encerrar_roteiros_vencidos: { Args: { p_limite?: number }; Returns: number };
-      fn_encrypt_oauth: { Args: { plaintext: string }; Returns: string };
-      fn_end_support: { Args: { p_actor: string; p_session: string }; Returns: Json };
-      fn_enfileirar_midia_vencida: { Args: { p_limite?: number }; Returns: Json };
-      fn_estampar_atribuicao_de_anuncio: {
-        Args: { p_contact: string; p_metadata: Json; p_org: string; p_platform: string };
-        Returns: undefined;
-      };
-      fn_estornar_comanda: {
-        Args: { p_motivo: string; p_org: string; p_sale: string };
-        Returns: Json;
-      };
-      fn_event_log_e_registro: { Args: { p_event_type: string }; Returns: boolean };
-      fn_evento_visivel_ao_atendente: {
-        Args: { p_entity_id: string; p_entity_kind: string; p_org: string; p_payload: Json };
-        Returns: boolean;
-      };
-      fn_excluir_organizacao: {
+      fn_delete_organization: {
         Args: {
           p_actor: string;
           p_confirmacao: string;
@@ -16024,65 +16769,17 @@ export type Database = {
         };
         Returns: Json;
       };
-      fn_expurgar_auditoria_vencida: {
-        Args: { p_limite?: number; p_retencao_dias?: number };
+      fn_encrypt_oauth: { Args: { plaintext: string }; Returns: string };
+      fn_end_support: { Args: { p_actor: string; p_session: string }; Returns: Json };
+      fn_enqueue_expired_media: { Args: { p_limite?: number }; Returns: Json };
+      fn_enqueue_history_analysis: {
+        Args: { p_importacao: string; p_limite: number; p_org: string };
         Returns: number;
       };
-      fn_expurgar_avisos_de_agendamento_vencidos: {
-        Args: { p_limite?: number; p_retencao_dias?: number };
-        Returns: number;
-      };
-      fn_expurgar_avisos_de_caso_vencidos: {
-        Args: { p_limite?: number; p_retencao_dias?: number };
-        Returns: number;
-      };
-      fn_expurgar_candidatos_do_golden: {
-        Args: { p_limite?: number; p_retencao_dias?: number };
-        Returns: number;
-      };
-      fn_expurgar_checkpoints_superados: {
-        Args: { p_limite?: number; p_retencao_dias?: number };
-        Returns: number;
-      };
-      fn_expurgar_conversa_do_caso_vencida: {
-        Args: { p_limite?: number; p_retencao_dias?: number };
-        Returns: number;
-      };
-      fn_expurgar_copias_enviadas_vencidas: {
-        Args: { p_limite?: number; p_retencao_dias?: number };
-        Returns: number;
-      };
-      fn_expurgar_espelho_da_agenda: {
-        Args: { p_limite?: number; p_retencao_dias?: number };
-        Returns: number;
-      };
-      fn_expurgar_nonces_de_oauth: {
-        Args: { p_limite?: number; p_retencao_dias?: number };
-        Returns: number;
-      };
-      fn_expurgar_observacoes_do_jev: {
-        Args: { p_limite?: number; p_retencao_dias?: number };
-        Returns: number;
-      };
-      fn_expurgar_passagens_vencidas: {
-        Args: { p_limite?: number; p_retencao_dias?: number };
-        Returns: number;
-      };
-      fn_expurgar_prospeccao_vencida: {
-        Args: { p_limite?: number; p_retencao_dias?: number };
-        Returns: number;
-      };
-      fn_expurgar_ritmo_de_envio_vencido: {
-        Args: { p_limite?: number; p_retencao_dias?: number };
-        Returns: number;
-      };
-      fn_expurgar_telemetria_de_ia_vencida: {
-        Args: { p_limite?: number; p_retencao_dias?: number };
-        Returns: number;
-      };
-      fn_expurgar_traco_do_turno_vencido: {
-        Args: { p_limite?: number; p_retencao_dias?: number };
-        Returns: number;
+      fn_event_log_is_record_only: { Args: { p_event_type: string }; Returns: boolean };
+      fn_event_visible_to_attendant: {
+        Args: { p_entity_id: string; p_entity_kind: string; p_org: string; p_payload: Json };
+        Returns: boolean;
       };
       fn_extensions_admit_catalog: {
         Args: { p_actor: string; p_digest: string; p_operation: string; p_snapshot: Json };
@@ -16133,7 +16830,7 @@ export type Database = {
           installation_id: string;
         }[];
       };
-      fn_extensions_permissoes_validas: { Args: { p_permissions: Json }; Returns: boolean };
+      fn_extensions_permissions_valid: { Args: { p_permissions: Json }; Returns: boolean };
       fn_extensions_prepare_install: {
         Args: {
           p_actor: string;
@@ -16164,7 +16861,17 @@ export type Database = {
         };
         Returns: Json;
       };
-      fn_finalizar_comanda: {
+      fn_fees_provision: { Args: Record<PropertyKey, never>; Returns: undefined };
+      fn_file_removal_queue: {
+        Args: {
+          p_bucket: string;
+          p_caminho: string;
+          p_organization_id: string;
+          p_request_id: string;
+        };
+        Returns: undefined;
+      };
+      fn_finalize_tab: {
         Args: {
           p_loyalty_points?: number;
           p_org: string;
@@ -16173,9 +16880,14 @@ export type Database = {
         };
         Returns: Json;
       };
-      fn_financeiro_declarar_secoes_lgpd: { Args: Record<PropertyKey, never>; Returns: undefined };
-      fn_financeiro_ligar_caixa_a_comanda: { Args: Record<PropertyKey, never>; Returns: undefined };
-      fn_financeiro_provisionar: { Args: Record<PropertyKey, never>; Returns: undefined };
+      fn_finance_declare_lgpd_sections: { Args: Record<PropertyKey, never>; Returns: undefined };
+      fn_finance_link_register_to_tab: { Args: Record<PropertyKey, never>; Returns: undefined };
+      fn_finance_provision: { Args: Record<PropertyKey, never>; Returns: undefined };
+      fn_finance_report: { Args: { p_ate: string; p_de: string; p_org: string }; Returns: Json };
+      fn_find_continuing_conversation: {
+        Args: { p_conversation_id: string; p_organization_id: string; p_user_id: string };
+        Returns: string;
+      };
       fn_finish_channel_connection: {
         Args: {
           p_created?: boolean;
@@ -16216,9 +16928,20 @@ export type Database = {
         Args: { p_id: string; p_org: string; p_patch: Json; p_revision: number };
         Returns: number;
       };
-      fn_followup_turno_descartado: { Args: { p_job: string; p_org: string }; Returns: boolean };
-      fn_gasto_de_ia_do_mes: { Args: { p_org: string }; Returns: number };
-      fn_go_live_solta_numero_formado: { Args: Record<PropertyKey, never>; Returns: number };
+      fn_followup_turn_discarded: { Args: { p_job: string; p_org: string }; Returns: boolean };
+      fn_friction_jaccard: { Args: { a: string; b: string }; Returns: number };
+      fn_friction_metrics: {
+        Args: {
+          p_abandono_horas?: number;
+          p_espera_horas?: number;
+          p_from: string;
+          p_org: string;
+          p_repeticao_min?: number;
+          p_to: string;
+        };
+        Returns: Json;
+      };
+      fn_go_live_release_warmed_up_number: { Args: Record<PropertyKey, never>; Returns: number };
       fn_google_appointment: {
         Args: { p_action: string; p_args?: Json; p_id: string; p_org: string };
         Returns: Json;
@@ -16262,52 +16985,76 @@ export type Database = {
         Args: { p_destination: string; p_org: string; p_revisions: Json; p_sources: string[] };
         Returns: undefined;
       };
-      fn_honorarios_parcela_pagar: {
-        Args: {
-          p_account_id: string;
-          p_account_plan_id?: string;
-          p_org: string;
-          p_parcela: string;
-        };
+      fn_handoff_returned: {
+        Args: { p_conversation_id: string; p_organization_id: string };
+        Returns: number;
+      };
+      fn_history_analysis_candidates: {
+        Args: { p_importacao: string; p_org: string };
+        Returns: {
+          caracteres: number;
+          contact_id: string;
+          conversation_id: string;
+          job_status: string;
+          reason: string;
+          ultima_mensagem_em: string;
+        }[];
+      };
+      fn_history_analysis_preview: {
+        Args: { p_importacao: string; p_limite: number; p_org: string };
         Returns: Json;
       };
-      fn_honorarios_provisionar: { Args: Record<PropertyKey, never>; Returns: undefined };
-      fn_ouvidoria_provisionar: { Args: Record<PropertyKey, never>; Returns: undefined };
+      fn_history_analysis_skip_reason: {
+        Args: { p_contato: string; p_importacao: string; p_org: string };
+        Returns: string;
+      };
+      fn_history_analysis_summary: { Args: { p_importacao: string; p_org: string }; Returns: Json };
+      fn_import_quick_reply_blueprint: { Args: { p_itens: Json; p_org: string }; Returns: Json };
+      fn_install_module: {
+        Args: { p_actor: string; p_modulo: string; p_operation: string };
+        Returns: Json;
+      };
       fn_is_platform_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       fn_is_platform_admin_full: { Args: Record<PropertyKey, never>; Returns: boolean };
-      fn_lead_adicionar_etiquetas: {
+      fn_lead_add_tags: {
         Args: { p_etiquetas: string[]; p_lead: string; p_org: string };
         Returns: Json;
       };
-      fn_lead_anotar_campos: {
+      fn_lead_record_fields: {
         Args: { p_campos: Json; p_lead: string; p_org: string };
         Returns: Json;
       };
-      fn_ler_retorno_de_caso: {
-        Args: {
-          p_case: string;
-          p_config_revision: string;
-          p_event: string;
-          p_org: string;
-        };
+      fn_lead_remove_tags: {
+        Args: { p_etiquetas: string[]; p_lead: string; p_org: string };
         Returns: Json;
+      };
+      fn_lead_scope: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          org_wide_read: boolean;
+          organization_id: string;
+          sees_unassigned: boolean;
+        }[];
       };
       fn_lgpd_anonymize_contact: {
         Args: { p_contact_id: string; p_organization_id: string };
         Returns: Json;
       };
+      fn_lgpd_anonymized_label: { Args: { p_contact_id: string }; Returns: string };
       fn_lgpd_cascade_redact_contact: {
         Args: { p_contact_id: string; p_organization_id: string; p_request_id: string };
         Returns: Json;
       };
-      fn_lgpd_redigir_tool_calls: { Args: { p_tool_calls: Json }; Returns: Json };
-      fn_lgpd_rotulo_anonimizado: { Args: { p_contact_id: string }; Returns: string };
-      fn_limite_do_plano: { Args: { p_org: string; p_recurso: string }; Returns: number };
+      fn_lgpd_redact_tool_calls: { Args: { p_tool_calls: Json }; Returns: Json };
       fn_log_event: {
         Args: { p_event_type: string; p_organization_id: string; p_payload?: Json };
         Returns: string;
       };
-      fn_logins_sem_vinculo: { Args: { p_users: string[] }; Returns: string[] };
+      fn_loyalty_balance: { Args: { p_contact: string; p_org: string }; Returns: number };
+      fn_make_phone_primary: {
+        Args: { p_contato: string; p_extra: string; p_org: string };
+        Returns: undefined;
+      };
       fn_mark_conversation_message: {
         Args: { p_at: string; p_conv: string; p_direction: string; p_preview: string };
         Returns: undefined;
@@ -16348,8 +17095,16 @@ export type Database = {
         Returns: undefined;
       };
       fn_meet_observe: { Args: { p_args: Json; p_id: string; p_org: string }; Returns: undefined };
+      fn_member_names: {
+        Args: { p_ids: string[]; p_org: string };
+        Returns: {
+          email: string;
+          full_name: string;
+          user_id: string;
+        }[];
+      };
       fn_member_role_in_org: { Args: { p_org: string; p_user: string }; Returns: string };
-      fn_mesclar_contatos: {
+      fn_merge_contacts: {
         Args: {
           p_contato_principal: string;
           p_contatos_secundarios: string[];
@@ -16357,25 +17112,9 @@ export type Database = {
         };
         Returns: Json;
       };
-      fn_meta_ctwa_click_enviado_legado: {
-        Args: { p_clid: string; p_org: string };
-        Returns: boolean;
-      };
-      fn_metricas_links_rastreaveis: {
-        Args: { p_org: string };
-        Returns: {
-          clicks: number;
-          contacts: number;
-          leads: number;
-          link_id: string;
-        }[];
-      };
-      fn_modulo_dados_compilar: { Args: { p_artifact_id: string }; Returns: Json };
-      fn_modulo_instalar: {
-        Args: { p_actor: string; p_modulo: string; p_operation: string };
-        Returns: Json;
-      };
-      fn_mover_leads_em_lote: {
+      fn_meta_ctwa_click_legacy_sent: { Args: { p_clid: string; p_org: string }; Returns: boolean };
+      fn_monthly_ai_spend: { Args: { p_org: string }; Returns: number };
+      fn_move_leads_in_batch: {
         Args: {
           p_lead_ids: string[];
           p_lost_reason?: string;
@@ -16388,61 +17127,63 @@ export type Database = {
           pipeline_id: string;
         }[];
       };
-      fn_nascer_lead_da_conversa: {
-        Args: {
-          p_contact: string;
-          p_org: string;
-          p_pipeline: string;
-          p_source: string;
-          p_source_metadata?: Json;
-          p_stage: string;
-          p_tags?: string[];
-          p_title: string;
-        };
-        Returns: string;
+      fn_next_tab_number: { Args: { p_org: string }; Returns: number };
+      fn_normalize_tags: {
+        Args: { p_de: string; p_para: string; p_remover: boolean; p_tags: string[] };
+        Returns: string[];
       };
-      fn_nascer_lead_da_mensagem: {
-        Args: {
-          p_contact: string;
-          p_conversation: string;
-          p_message: string;
-          p_org: string;
-          p_pipeline: string;
-          p_source: string;
-          p_source_metadata: Json;
-          p_stage: string;
-          p_tags: string[];
-          p_title: string;
-        };
-        Returns: string;
+      fn_now: { Args: Record<PropertyKey, never>; Returns: string };
+      fn_ombudsman_provision: { Args: Record<PropertyKey, never>; Returns: undefined };
+      fn_org_has_automatic_agent: { Args: { p_organization_id: string }; Returns: boolean };
+      fn_org_operational: { Args: { p_org: string }; Returns: boolean };
+      fn_organization_files: {
+        Args: { p_apos_bucket?: string; p_apos_nome?: string; p_limite?: number; p_org: string };
+        Returns: {
+          bucket_id: string;
+          name: string;
+        }[];
       };
-      fn_numero_da_transferencia: {
+      fn_pay_fee_installment: {
+        Args: {
+          p_account_id: string;
+          p_account_plan_id?: string;
+          p_org: string;
+          p_parcela: string;
+        };
+        Returns: Json;
+      };
+      fn_personal_contact_removes_rag_chunks: {
+        Args: { p_contact: string; p_org: string };
+        Returns: number;
+      };
+      fn_pgrst_reject_gateway_replay: { Args: Record<PropertyKey, never>; Returns: undefined };
+      fn_phone_type: { Args: { p_telefone: string }; Returns: string };
+      fn_phone_variants: { Args: { p_telefone: string }; Returns: string[] };
+      fn_plan_limit: { Args: { p_org: string; p_recurso: string }; Returns: number };
+      fn_platform_create_tenant_with_owner: {
+        Args: { p_actor: string; p_hash: string; p_key: string; p_request: Json };
+        Returns: Json;
+      };
+      fn_platform_support_callback_write_allowed: {
+        Args: { p_actor?: string; p_org: string; p_session?: string };
+        Returns: boolean;
+      };
+      fn_platform_support_context: { Args: Record<PropertyKey, never>; Returns: Json };
+      fn_preview_deal_on_transfer: {
         Args: { p_conversation_id: string; p_organization_id: string; p_to_user_id: string };
-        Returns: string;
+        Returns: {
+          leva: boolean;
+          owner_user_id: string;
+          tem_negocio: boolean;
+        }[];
       };
-      fn_conversa_que_continua: {
-        Args: { p_conversation_id: string; p_organization_id: string; p_user_id: string };
-        Returns: string;
-      };
-      fn_org_operante: { Args: { p_org: string }; Returns: boolean };
-      fn_org_parada_descarta_fila: { Args: { p_org: string }; Returns: undefined };
-      fn_passagem_devolvida: {
-        Args: { p_conversation_id: string; p_organization_id: string };
-        Returns: number;
-      };
-      fn_passar_conversas_do_contato: {
-        Args: { p_contact: string; p_dono: string; p_org: string };
-        Returns: number;
-      };
-      fn_pgrst_recusar_replay_do_gateway: { Args: Record<PropertyKey, never>; Returns: undefined };
-      fn_podar_fila_de_jobs: {
+      fn_proposal_allocate_number: { Args: { p_ano: number; p_org: string }; Returns: number };
+      fn_protect_organization_tables: { Args: Record<PropertyKey, never>; Returns: undefined };
+      fn_protect_provisioned_module: { Args: Record<PropertyKey, never>; Returns: undefined };
+      fn_prune_job_queue: {
         Args: { p_limite?: number; p_retencao_dias?: number };
         Returns: number;
       };
-      fn_proposta_aloca_numero: { Args: { p_ano: number; p_org: string }; Returns: number };
-      fn_proteger_modulo_provisionado: { Args: Record<PropertyKey, never>; Returns: undefined };
-      fn_proteger_tabelas_de_organizacao: { Args: Record<PropertyKey, never>; Returns: undefined };
-      fn_proximo_numero_de_comanda: { Args: { p_org: string }; Returns: number };
       fn_publish_ai_agent_version:
         | {
             Args: { p_agent_id: string; p_org_id: string; p_version_id: string };
@@ -16486,7 +17227,67 @@ export type Database = {
         Args: { p_created_by: string; p_graph: Json; p_org: string; p_pointer: string };
         Returns: string;
       };
-      fn_push_inscricoes_que_veem_a_conversa: {
+      fn_purge_calendar_mirror: {
+        Args: { p_limite?: number; p_retencao_dias?: number };
+        Returns: number;
+      };
+      fn_purge_expired_ai_telemetry: {
+        Args: { p_limite?: number; p_retencao_dias?: number };
+        Returns: number;
+      };
+      fn_purge_expired_appointment_notices: {
+        Args: { p_limite?: number; p_retencao_dias?: number };
+        Returns: number;
+      };
+      fn_purge_expired_audit: {
+        Args: { p_limite?: number; p_retencao_dias?: number };
+        Returns: number;
+      };
+      fn_purge_expired_case_conversation: {
+        Args: { p_limite?: number; p_retencao_dias?: number };
+        Returns: number;
+      };
+      fn_purge_expired_case_notices: {
+        Args: { p_limite?: number; p_retencao_dias?: number };
+        Returns: number;
+      };
+      fn_purge_expired_handoffs: {
+        Args: { p_limite?: number; p_retencao_dias?: number };
+        Returns: number;
+      };
+      fn_purge_expired_outbound_copies: {
+        Args: { p_limite?: number; p_retencao_dias?: number };
+        Returns: number;
+      };
+      fn_purge_expired_pacing_ledger: {
+        Args: { p_limite?: number; p_retencao_dias?: number };
+        Returns: number;
+      };
+      fn_purge_expired_prospecting: {
+        Args: { p_limite?: number; p_retencao_dias?: number };
+        Returns: number;
+      };
+      fn_purge_expired_turn_traces: {
+        Args: { p_limite?: number; p_retencao_dias?: number };
+        Returns: number;
+      };
+      fn_purge_golden_candidates: {
+        Args: { p_limite?: number; p_retencao_dias?: number };
+        Returns: number;
+      };
+      fn_purge_jev_observations: {
+        Args: { p_limite?: number; p_retencao_dias?: number };
+        Returns: number;
+      };
+      fn_purge_oauth_nonces: {
+        Args: { p_limite?: number; p_retencao_dias?: number };
+        Returns: number;
+      };
+      fn_purge_superseded_checkpoints: {
+        Args: { p_limite?: number; p_retencao_dias?: number };
+        Returns: number;
+      };
+      fn_push_subscriptions_that_can_view_conversation: {
         Args: { p_conversation: string; p_org: string };
         Returns: {
           auth: string;
@@ -16496,20 +17297,33 @@ export type Database = {
           user_id: string;
         }[];
       };
-      fn_reaplicar_modulos_instalados: { Args: Record<PropertyKey, never>; Returns: undefined };
-      fn_reativar_organizacao: {
+      fn_push_subscriptions_that_can_view_deal: {
+        Args: { p_lead: string; p_org: string };
+        Returns: {
+          ampla: boolean;
+          auth: string;
+          endpoint: string;
+          id: string;
+          p256dh: string;
+          user_id: string;
+        }[];
+      };
+      fn_reactivate_organization: {
         Args: { p_ator: string; p_kind_exigido: string; p_org: string };
         Returns: Json;
       };
-      fn_recalcular_cliente_do_contato: {
+      fn_read_case_return: {
+        Args: { p_case: string; p_config_revision: string; p_event: string; p_org: string };
+        Returns: Json;
+      };
+      fn_reapply_installed_modules: { Args: Record<PropertyKey, never>; Returns: undefined };
+      fn_recalculate_contact_customer_status: {
         Args: { p_contact: string; p_emitir: boolean; p_org: string };
         Returns: string;
       };
-      fn_registrar_jid_do_aviso: { Args: { p_jid: string; p_org: string }; Returns: undefined };
-      fn_relatorio_financeiro: {
-        Args: { p_ate: string; p_de: string; p_org: string };
-        Returns: Json;
-      };
+      fn_record_notice_jid: { Args: { p_jid: string; p_org: string }; Returns: undefined };
+      fn_reminder_bodies_valid: { Args: { p_corpos: Json }; Returns: boolean };
+      fn_reminder_steps_valid: { Args: { p_degraus: number[] }; Returns: boolean };
       fn_reply_action: {
         Args: {
           p_action: string;
@@ -16601,9 +17415,79 @@ export type Database = {
         };
         Returns: boolean;
       };
+      fn_reply_to_case_via_whatsapp:
+        | {
+            Args: {
+              p_action: string;
+              p_body: string;
+              p_case: string;
+              p_message_key: string;
+              p_org: string;
+              p_phone_variants: string[];
+              p_session: string;
+            };
+            Returns: string;
+          }
+        | {
+            Args: {
+              p_action: string;
+              p_body: string;
+              p_case: string;
+              p_message_key: string;
+              p_org: string;
+              p_phone_variants: string[];
+              p_session: string;
+              p_update_event: string;
+            };
+            Returns: string;
+          };
       fn_request_channel_routing: {
         Args: { p_conversation: string; p_org: string };
         Returns: undefined;
+      };
+      fn_request_close: {
+        Args: {
+          p_actor: string;
+          p_demanda: string;
+          p_desfecho: string;
+          p_expected: number;
+          p_org: string;
+        };
+        Returns: {
+          agent_case_id: string | null;
+          closed_at: string | null;
+          closed_by: string | null;
+          contact_id: string;
+          created_at: string;
+          due_at: string | null;
+          id: string;
+          lead_id: string | null;
+          next_step: string | null;
+          next_step_at: string | null;
+          opened_at: string;
+          organization_id: string;
+          origin: string;
+          outcome: string | null;
+          owner_kind: string;
+          owner_user_id: string | null;
+          revision: number;
+          status: string;
+          subject: string | null;
+          updated_at: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "requests";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      fn_request_conversion_retry:
+        | { Args: { p_lead: string; p_org: string }; Returns: boolean }
+        | { Args: { p_event: string; p_lead: string; p_org: string }; Returns: boolean };
+      fn_request_meta_ctwa_click_retry: {
+        Args: { p_click: string; p_org: string };
+        Returns: boolean;
       };
       fn_reserve_channel_connection: {
         Args: {
@@ -16615,6 +17499,7 @@ export type Database = {
         };
         Returns: Json;
       };
+      fn_resolve_expired_reminder_notices: { Args: Record<PropertyKey, never>; Returns: number };
       fn_resolve_inbound_number: {
         Args: { p_number: string };
         Returns: {
@@ -16624,30 +17509,36 @@ export type Database = {
           routing_mode: string;
         }[];
       };
-      fn_resolver_avisos_de_lembrete_expirados: {
-        Args: Record<PropertyKey, never>;
-        Returns: number;
-      };
-      fn_responder_caso_por_whatsapp: {
-        Args: {
-          p_action: string;
-          p_body: string;
-          p_case: string;
-          p_message_key: string;
-          p_org: string;
-          p_phone_variants: string[];
-          p_session: string;
-          p_update_event?: string | null;
-        };
-        Returns: string;
-      };
+      fn_reverse_tab: { Args: { p_motivo: string; p_org: string; p_sale: string }; Returns: Json };
       fn_role_at_least: { Args: { p_min: string; p_org: string }; Returns: boolean };
       fn_routing_unassigned_notice: {
         Args: { p_conversation: string; p_org: string; p_reason: string };
         Returns: undefined;
       };
-      fn_saldo_de_fidelidade: { Args: { p_contact: string; p_org: string }; Returns: number };
-      fn_semear_tipos_de_agendamento: { Args: { p_organization_id: string }; Returns: number };
+      fn_satisfaction_close_expired: { Args: { p_org?: string }; Returns: number };
+      fn_satisfaction_summary: {
+        Args: { p_ate?: string; p_de?: string; p_org: string };
+        Returns: Json;
+      };
+      fn_search_source_chunks: {
+        Args: {
+          p_embedding: string;
+          p_embedding_model?: string;
+          p_k?: number;
+          p_organization_id: string;
+          p_source_ids: string[];
+          p_threshold?: number;
+        };
+        Returns: {
+          chunk_id: string;
+          content: string;
+          knowledge_source_id: string;
+          metadata: Json;
+          similarity: number;
+          source_name: string;
+        }[];
+      };
+      fn_seed_appointment_types: { Args: { p_organization_id: string }; Returns: number };
       fn_service_begin: {
         Args: { p_contact: string; p_observed?: Json; p_org: string; p_session?: string };
         Returns: Json;
@@ -16683,10 +17574,10 @@ export type Database = {
           bot_silenced_until: string | null;
           channel: string;
           channel_session_id: string;
+          contact_human_lock: boolean;
           contact_id: string;
-          contato_trava_humano: boolean;
           created_at: string;
-          current_demanda_id: string | null;
+          current_request_id: string | null;
           group_chat_id: string | null;
           id: string;
           is_group: boolean;
@@ -16725,8 +17616,53 @@ export type Database = {
         };
       };
       fn_session_mfa_proven: { Args: Record<PropertyKey, never>; Returns: boolean };
+      fn_set_appointment_notice: {
+        Args: {
+          p_channel: string;
+          p_confirma_contato?: boolean;
+          p_grupo?: string;
+          p_ligado: boolean;
+          p_org: string;
+          p_telefone: string;
+          p_usa_numero_do_aviso_de_caso: boolean;
+        };
+        Returns: Json;
+      };
+      fn_set_appointment_notice_reminder: {
+        Args: { p_lembrar: boolean; p_org: string };
+        Returns: boolean;
+      };
+      fn_set_case_notice: {
+        Args: {
+          p_channel: string;
+          p_confirma_contato?: boolean;
+          p_destino_modo?: string;
+          p_ligado: boolean;
+          p_modelo?: string;
+          p_org: string;
+          p_responsaveis?: Json;
+          p_resposta_whatsapp_habilitada?: boolean;
+          p_rotulo: string;
+          p_telefone: string;
+        };
+        Returns: Json;
+      };
       fn_set_channel_ai_wait: {
         Args: { p_channel: string; p_minutes: number; p_org: string };
+        Returns: number;
+      };
+      fn_set_channel_disabled: {
+        Args: { p_canal: string; p_desativado: boolean; p_org: string };
+        Returns: number;
+      };
+      fn_set_channel_pause: {
+        Args: {
+          p_agenda: string;
+          p_canal: string;
+          p_desativado: boolean;
+          p_org: string;
+          p_origem: string;
+        };
         Returns: number;
       };
       fn_set_channel_routing: {
@@ -16738,6 +17674,35 @@ export type Database = {
           p_reset?: boolean;
           p_users: string[];
         };
+        Returns: Json;
+      };
+      fn_set_customer_from_calendar: { Args: { p_ligado: boolean; p_org: string }; Returns: Json };
+      fn_set_customer_portfolio: {
+        Args: {
+          p_actor: string;
+          p_contact: string;
+          p_dono: string;
+          p_org: string;
+          p_origem?: string;
+        };
+        Returns: string;
+      };
+      fn_set_google_meet_open_access: { Args: { p_ligado: boolean; p_org: string }; Returns: Json };
+      fn_set_meta_lead_birth: { Args: { p_enabled: boolean; p_org: string }; Returns: string };
+      fn_set_organization_branding: {
+        Args: { p_actor: string; p_marca: Json; p_org: string };
+        Returns: number;
+      };
+      fn_set_organization_logo: {
+        Args: { p_actor: string; p_org: string; p_path: string };
+        Returns: number;
+      };
+      fn_set_organization_logo_by_theme: {
+        Args: { p_actor: string; p_org: string; p_path: string; p_tema: string };
+        Returns: number;
+      };
+      fn_set_teammates_can_edit_calendar: {
+        Args: { p_ligado: boolean; p_org: string };
         Returns: Json;
       };
       fn_settle_meta_ctwa_click: {
@@ -16762,13 +17727,21 @@ export type Database = {
         };
         Returns: boolean;
       };
-      fn_situacao_conta_como_atendimento: { Args: { p_status: string }; Returns: boolean };
-      fn_solicitar_reenvio_conversao:
-        | { Args: { p_lead: string; p_org: string }; Returns: boolean }
-        | { Args: { p_event: string; p_lead: string; p_org: string }; Returns: boolean };
-      fn_solicitar_reenvio_meta_ctwa_click: {
-        Args: { p_click: string; p_org: string };
-        Returns: boolean;
+      fn_stalled_cases_due_for_reminder: {
+        Args: { p_limite?: number };
+        Returns: {
+          followup_attempts: number;
+          id: string;
+          opened_at: string;
+          organization_id: string;
+          reminders_while_waiting: number;
+          teto: number;
+          title: string;
+        }[];
+      };
+      fn_stamp_ad_attribution: {
+        Args: { p_contact: string; p_metadata: Json; p_org: string; p_platform: string };
+        Returns: undefined;
       };
       fn_start_support: {
         Args: {
@@ -16781,6 +17754,8 @@ export type Database = {
         };
         Returns: string;
       };
+      fn_status_counts_as_customer_service: { Args: { p_status: string }; Returns: boolean };
+      fn_stopped_org_discards_queue: { Args: { p_org: string }; Returns: undefined };
       fn_support_callback_write_allowed: {
         Args: { p_actor?: string; p_org: string; p_session?: string };
         Returns: boolean;
@@ -16788,24 +17763,53 @@ export type Database = {
       fn_support_context: { Args: Record<PropertyKey, never>; Returns: Json };
       fn_support_storage_write_allowed: { Args: { p_name: string }; Returns: boolean };
       fn_support_write_allowed: { Args: { p_org: string }; Returns: boolean };
-      fn_suspender_organizacao: {
+      fn_suspend_organization: {
         Args: { p_ator: string; p_kind: string; p_motivo: string; p_org: string };
         Returns: Json;
       };
-      fn_tags_de_conversa_em_uso: {
+      fn_tag_vocabulary: {
         Args: { p_org: string };
         Returns: {
+          cor: string;
+          description: string;
+          em_regras: number;
+          no_vocabulario: boolean;
           tag: string;
+          uso_em_contatos: number;
+          uso_em_conversas: number;
+          uso_em_leads: number;
         }[];
       };
-      fn_tags_normalizar: {
-        Args: { p_de: string; p_para: string; p_remover: boolean; p_tags: string[] };
-        Returns: string[];
+      fn_tag_vocabulary_apply_operation: {
+        Args: { p_acao: string; p_cor?: string; p_destino: string; p_org: string; p_tag: string };
+        Returns: Json;
       };
-      fn_telefone_variantes: { Args: { p_telefone: string }; Returns: string[] };
-      fn_titular_apagado_a_pedido: {
-        Args: { p_lid: string; p_org: string; p_telefone: string };
-        Returns: boolean;
+      fn_tag_vocabulary_page: {
+        Args: { p_busca?: string; p_limit?: number; p_offset?: number; p_org: string };
+        Returns: Json;
+      };
+      fn_teammates_can_edit_calendar: { Args: { p_org: string }; Returns: boolean };
+      fn_trackable_link_metrics: {
+        Args: { p_org: string };
+        Returns: {
+          clicks: number;
+          contacts: number;
+          leads: number;
+          link_id: string;
+        }[];
+      };
+      fn_transfer_contact_conversations: {
+        Args: { p_contact: string; p_dono: string; p_org: string };
+        Returns: number;
+      };
+      fn_transfer_number: {
+        Args: { p_conversation_id: string; p_organization_id: string; p_to_user_id: string };
+        Returns: string;
+      };
+      fn_unlinked_logins: { Args: { p_users: string[] }; Returns: string[] };
+      fn_upsert_imported_wa_conversation: {
+        Args: { p_contact: string; p_last_message_at: string; p_org: string; p_session: string };
+        Returns: string;
       };
       fn_upsert_wa_contact: {
         Args: {
@@ -16822,45 +17826,24 @@ export type Database = {
         Args: { p_contact: string; p_org: string; p_session: string };
         Returns: string;
       };
-      fn_upsert_wa_conversation_importada: {
-        Args: { p_contact: string; p_last_message_at: string; p_org: string; p_session: string };
-        Returns: string;
-      };
       fn_user_org_ids: { Args: Record<PropertyKey, never>; Returns: string[] };
       fn_user_role_in: { Args: { p_org: string }; Returns: number };
       fn_user_role_in_org: { Args: { p_org: string }; Returns: string };
-      fn_uso_de_ia: {
+      fn_waitlist_declare_lgpd_sections: { Args: Record<PropertyKey, never>; Returns: undefined };
+      fn_waitlist_make_offer: {
         Args: {
-          p_agent_id?: string;
-          p_ate: string;
-          p_desde: string;
+          p_espera: string;
+          p_expira: string;
+          p_fim: string;
+          p_fuso: string;
+          p_inicio: string;
           p_org: string;
-          p_purpose?: string;
+          p_owner: string;
+          p_vaga_fim: string;
         };
         Returns: Json;
       };
-      fn_vaga_ao_reviver_canal: { Args: { p_org: string; p_canal: string }; Returns: undefined };
-      fn_vocabulario_de_tags: {
-        Args: { p_org: string };
-        Returns: {
-          cor: string;
-          descricao: string;
-          em_regras: number;
-          no_vocabulario: boolean;
-          tag: string;
-          uso_em_contatos: number;
-          uso_em_conversas: number;
-          uso_em_leads: number;
-        }[];
-      };
-      fn_vocabulario_de_tags_operar: {
-        Args: { p_acao: string; p_cor?: string; p_destino: string; p_org: string; p_tag: string };
-        Returns: Json;
-      };
-      fn_vocabulario_de_tags_pagina: {
-        Args: { p_busca?: string; p_limit?: number; p_offset?: number; p_org: string };
-        Returns: Json;
-      };
+      fn_waitlist_provision: { Args: Record<PropertyKey, never>; Returns: undefined };
       fn_wake_channel_routing: { Args: { p_channel?: string; p_org: string }; Returns: undefined };
       midpoint: { Args: { p_next: number; p_prev: number }; Returns: number };
       retrieve_top_k_chunks: {
@@ -16881,15 +17864,7 @@ export type Database = {
       };
       show_limit: { Args: Record<PropertyKey, never>; Returns: number };
       show_trgm: { Args: { "": string }; Returns: string[] };
-      tags_do_contato: {
-        Args: {
-          c: Omit<
-            Database["public"]["Tables"]["conversations"]["Row"],
-            Database["public"]["Tables"]["conversations"]["ComputedFields"]
-          >;
-        };
-        Returns: string[];
-      };
+      unaccent: { Args: { "": string }; Returns: string };
     };
     Enums: {
       [_ in never]: never;

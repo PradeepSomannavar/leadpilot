@@ -14,7 +14,7 @@ const BRAND = `${Date.now()}`.slice(-7);
 const CONTACT = `Cliente Comercial ${BRAND}`;
 const TITULO = `Proposta de reforma completa da cozinha e da área de serviço ${BRAND}`;
 const LAUNCH = `Aluguel da sala ${BRAND}`;
-const KEY_MODULE = "MODULO_PROPOSTAS";
+const KEY_MODULE = "MODULE_PROPOSALS";
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: "pt-BR" });
 
@@ -49,12 +49,12 @@ test.describe("sales and money on mobile", () => {
 
     execFileSync("npx", ["tsx", "scripts/seed-e2e-radar.ts"], { stdio: "inherit" });
 
-    const mod = await admin.from("platform_config").select("valor").eq("chave", KEY_MODULE).maybeSingle();
+    const mod = await admin.from("platform_config").select("value").eq("key", KEY_MODULE).maybeSingle();
     if (mod.error) throw mod.error;
-    moduleBefore = (mod.data?.valor as string | null) ?? null;
+    moduleBefore = (mod.data?.value as string | null) ?? null;
     const call = await admin
       .from("platform_config")
-      .upsert({ chave: KEY_MODULE, valor: "ligado", eh_segredo: false, semeado_do_env: false }, { onConflict: "chave" });
+      .upsert({ key: KEY_MODULE, value: "enabled", is_secret: false, seeded_from_env: false }, { onConflict: "key" });
     if (call.error) throw call.error;
 
     const org = await admin.from("organizations").select("settings").eq("id", c.org_id).single();
@@ -146,13 +146,13 @@ test.describe("sales and money on mobile", () => {
       checks("devolver organizations.settings", await admin.from("organizations").update({ settings: returned }).eq("id", c.org_id));
     }
     if (moduleBefore === null) {
-      checks("devolver platform_config", await admin.from("platform_config").delete().eq("chave", KEY_MODULE));
+      checks("devolver platform_config", await admin.from("platform_config").delete().eq("key", KEY_MODULE));
     } else {
       checks(
         "devolver platform_config",
         await admin
           .from("platform_config")
-          .upsert({ chave: KEY_MODULE, valor: moduleBefore, eh_segredo: false, semeado_do_env: false }, { onConflict: "chave" }),
+          .upsert({ key: KEY_MODULE, value: moduleBefore, is_secret: false, seeded_from_env: false }, { onConflict: "key" }),
       );
     }
 

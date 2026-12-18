@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-const BUCKET = "propostas";
+const BUCKET = "proposals";
 
 /** Upload + signed URL — mesmo padrão de `workers/lgpd-export-worker.ts` (bucket lgpd-exports). */
 export async function saveProposalPdf(

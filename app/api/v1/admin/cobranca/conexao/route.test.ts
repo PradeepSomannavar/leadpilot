@@ -123,7 +123,7 @@ describe("billing connection", () => {
     expect(h.gravar.mock.calls.map((c) => [c[0], c[2].ehSegredo])).toEqual([
       ["STRIPE_SECRET_KEY", true],
       ["STRIPE_WEBHOOK_SECRET", true],
-      ["COBRANCA_PROVEDOR", false],
+      ["BILLING_PROVIDER", false],
     ]);
     expect(h.audit).toHaveBeenCalledWith(expect.objectContaining({
       action: "cobranca.provedor_conectado", metadata: { provedor: "stripe", modo: "teste", last4_antigo: "9999", last4_novo: "0001", webhook: "automatico" },
@@ -315,7 +315,7 @@ describe("billing connection through Asaas (PR 3b)", () => {
     expect(h.gravar.mock.calls.map((c) => [c[0], c[2].ehSegredo])).toEqual([
       ["ASAAS_API_KEY", true],
       ["ASAAS_WEBHOOK_TOKEN", true],
-      ["COBRANCA_PROVEDOR", false],
+      ["BILLING_PROVIDER", false],
     ]);
     expect(h.confirmar).toHaveBeenCalledOnce();
   });
@@ -334,7 +334,7 @@ describe("billing connection through Asaas (PR 3b)", () => {
     expect(h.gravar.mock.calls.map((c) => [c[0], c[1], c[2].ehSegredo])).toEqual([
       ["ASAAS_API_KEY", ASAAS_KEY, true],
       ["ASAAS_WEBHOOK_TOKEN", TOKEN_ASAAS, true],
-      ["COBRANCA_PROVEDOR", "asaas", false],
+      ["BILLING_PROVIDER", "asaas", false],
     ]);
     expect(h.audit).toHaveBeenCalledWith(expect.objectContaining({
       action: "cobranca.provedor_conectado",

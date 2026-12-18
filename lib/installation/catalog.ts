@@ -115,7 +115,7 @@ export const INSTALLATION_CATALOG: readonly InstallationKey[] = [
 
 
   {
-    chave: "COBRANCA_PROVEDOR",
+    chave: "BILLING_PROVIDER",
     rotulo: "Your customers' billing provider",
     explicacao:
       "How the companies in this installation pay for the subscription. It's chosen when you connect the key in Billing › Connection.",
@@ -125,7 +125,7 @@ export const INSTALLATION_CATALOG: readonly InstallationKey[] = [
     telaDona: "cobranca",
   },
   {
-    chave: "COBRANCA_TOLERANCIA_DIAS",
+    chave: "BILLING_GRACE_PERIOD_DAYS",
     rotulo: "Grace days before suspending",
     explicacao:
       "How many days after the due date the company can still use the system before being suspended. From 5 to 30; the default is 7.",

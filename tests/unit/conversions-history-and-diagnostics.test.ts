@@ -57,7 +57,7 @@ describe("history filters coming from the URL", () => {
     });
   });
   it("accepts ledger events", () => {
-    expect(readFilters({ evento: `Etapa:${STAGE}` }).evento).toBe(`Etapa:${STAGE}`);
+    expect(readFilters({ evento: `stage:${STAGE}` }).evento).toBe(`stage:${STAGE}`);
     expect(readFilters({ evento: "QualifiedLead" }).evento).toBe("QualifiedLead");
   });
 });
@@ -76,9 +76,9 @@ describe("one line situation", () => {
     expect(periodStart("tudo", now)).toBeNull();
   });
   it("event label uses rule name", () => {
-    const rules = [{ eventName: `Etapa:${STAGE}`, label: "Quote sent" }];
+    const rules = [{ eventName: `stage:${STAGE}`, label: "Quote sent" }];
     expect(eventLabel("Purchase", rules)).toBe("Purchase");
-    expect(eventLabel(`Etapa:${STAGE}`, rules)).toBe("Quote sent");
+    expect(eventLabel(`stage:${STAGE}`, rules)).toBe("Quote sent");
     expect(eventLabel("QualifiedLead", [])).toBe("Qualified lead");
   });
 });

@@ -4,7 +4,7 @@ import { safeFilename } from '@/lib/messaging/media/name-for-send';
 import { MAX_MEDIA_BYTES } from '@/lib/messaging/media/types';
 
 
-export const MATERIALS_BUCKET = 'crm-materiais';
+export const MATERIALS_BUCKET = 'crm_materials';
 
 
 export const CONVERSATION_BUCKET = 'whatsapp-media';

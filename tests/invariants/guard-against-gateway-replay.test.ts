@@ -11,7 +11,7 @@ function sqlstateOfStores(headersJson: string | null): string {
     do $t$
     begin
       ${set}
-      perform public.fn_pgrst_recusar_replay_do_gateway();
+      perform public.fn_pgrst_reject_gateway_replay();
       insert into guarda_resultado values ('00000');
     exception when others then
       insert into guarda_resultado values (sqlstate);
@@ -35,7 +35,7 @@ describe("0237 — Supabase gateway replay guard", () => {
              has_function_privilege('authenticated', p.oid, 'EXECUTE'),
              has_function_privilege('service_role', p.oid, 'EXECUTE')
         from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-       where n.nspname = 'public' and p.proname = 'fn_pgrst_recusar_replay_do_gateway';
+       where n.nspname = 'public' and p.proname = 'fn_pgrst_reject_gateway_replay';
     `).trim();
     expect(row).toBe("f|t|t|t");
   });

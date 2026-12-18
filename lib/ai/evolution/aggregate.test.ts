@@ -27,7 +27,7 @@ describe('aggregateEvolution', () => {
       ...base(),
       memoryEntries: [{ created_at: '2026-07-01T10:00:00Z', title: 'Nunca prometer prazo' }],
       proposalsApplied: [{ applied_at: '2026-07-03T09:00:00Z', type: 'playbook_bullet', content: 'Confirmar por escrito' }],
-      skillInstalls: [{ updated_at: '2026-07-02T08:00:00Z', name: 'objecao-preco' }],
+      skillInstalls: [{ updated_at: '2026-07-02T08:00:00Z', name: 'price_objection' }],
     });
 
     expect(p.learned.memory_entries).toBe(1);
@@ -40,7 +40,7 @@ describe('aggregateEvolution', () => {
   it("daily series covers ALL interval days including empty ones", () => {
     const p = aggregateEvolution({
       ...base(),
-      skillActivations: [{ created_at: '2026-07-02T12:00:00Z', skill_name: 'agendamento' }],
+      skillActivations: [{ created_at: '2026-07-02T12:00:00Z', skill_name: 'scheduling' }],
     });
 
 
@@ -50,7 +50,7 @@ describe('aggregateEvolution', () => {
       { day: '2026-07-02', value: 1 },
       { day: '2026-07-03', value: 0 },
     ]);
-    expect(p.activity.by_skill).toEqual({ agendamento: 1 });
+    expect(p.activity.by_skill).toEqual({ scheduling: 1 });
   });
 
   it("counts near misses only for no-hit searches whose best candidate is BELOW threshold", () => {
@@ -170,13 +170,13 @@ describe('aggregateEvolution', () => {
     const p = aggregateEvolution({
       ...base(),
       routerDecisions: [
-        { created_at: '2026-07-01T10:00:00Z', outcome: 'classified', intent_name: 'agendamento' },
+        { created_at: '2026-07-01T10:00:00Z', outcome: 'classified', intent_name: 'scheduling' },
         { created_at: '2026-07-01T11:00:00Z', outcome: 'no_match', intent_name: null },
         { created_at: '2026-07-01T12:00:00Z', outcome: 'classifier_failed', intent_name: null },
       ],
     });
 
-    expect(p.activity.by_intent).toEqual({ agendamento: 1 });
+    expect(p.activity.by_intent).toEqual({ scheduling: 1 });
     expect(p.gaps.router_no_match).toBe(1);
     expect(p.gaps.router_failed).toBe(1);
   });
@@ -187,13 +187,13 @@ describe('aggregateEvolution', () => {
       skillActivations: [
         { created_at: '2026-07-02T12:00:00Z', skill_name: '__proto__' },
         { created_at: '2026-07-02T13:00:00Z', skill_name: 'constructor' },
-        { created_at: '2026-07-02T14:00:00Z', skill_name: 'agendamento' },
+        { created_at: '2026-07-02T14:00:00Z', skill_name: 'scheduling' },
       ],
     });
 
     expect(p.activity.by_skill['__proto__']).toBe(1);
     expect(p.activity.by_skill['constructor']).toBe(1);
-    expect(p.activity.by_skill['agendamento']).toBe(1);
+    expect(p.activity.by_skill['scheduling']).toBe(1);
   });
 
   it("a number turn WITHOUT a router (null router_id) creates no router gap or activity (#4340)", () => {

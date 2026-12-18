@@ -63,7 +63,7 @@ describe('candidate for the golden set becomes a label line', () => {
         leadId: LEAD,
         jobId: JOB,
         candidates: [
-          { skill: 'objecao-preco', reason: 'probe_matched_without_hard_match' },
+          { skill: 'price_objection', reason: 'probe_matched_without_hard_match' },
           { skill: 'reativacao-d30', reason: 'probe_matched_without_hard_match' },
         ],
       },
@@ -78,7 +78,7 @@ describe('candidate for the golden set becomes a label line', () => {
       expect(row.params.slice(0, 3)).toEqual([ORG, LEAD, JOB]);
     }
     expect(rows[0]!.params.slice(3)).toEqual([
-      'objecao-preco',
+      'price_objection',
       'probe_matched_without_hard_match',
     ]);
     expect(rows[1]!.params.slice(3)).toEqual([
@@ -152,7 +152,7 @@ describe('candidate for the golden set becomes a label line', () => {
           tenantId: ORG,
           leadId: LEAD,
           jobId: JOB,
-          candidates: [{ skill: 'objecao-preco', reason: 'probe_matched_without_hard_match' }],
+          candidates: [{ skill: 'price_objection', reason: 'probe_matched_without_hard_match' }],
         },
         log,
       ),

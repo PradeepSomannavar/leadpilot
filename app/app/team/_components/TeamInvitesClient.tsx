@@ -121,9 +121,9 @@ export function TeamInvitesClient({ canManage }: Props) {
                       <Badge variant="secondary">{t(roleLabel(inv.role))}</Badge>
                     </TableCell>
                     <TableCell className="text-sm max-md:hidden">
-                      {inv.interface_settings?.destinos
+                      {inv.interface_settings?.destinations
                         ? t("Custom")
-                        : inv.interface_settings?.preset === "simplificada"
+                        : inv.interface_settings?.preset === "simplified"
                           ? t("Simplified")
                           : t("Full")}
                     </TableCell>

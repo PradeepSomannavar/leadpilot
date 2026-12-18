@@ -6,11 +6,11 @@ vi.mock("sonner", () => ({ toast: { info: mocks.toast, warning: mocks.aviso } })
 vi.mock("@/hooks/realtime/useRealtimeChannel", () => ({ useRealtimeChannel: mocks.realtime }));
 vi.mock("@/lib/auth/reload-tab", () => ({ reloadTab: mocks.recarregar }));
 import { InterfaceRefresh } from "./InterfaceRefresh";
-const a = { orgId: "a", name: "A", role: "agent" as const, interface_settings: { preset: "completa" as const } };
+const a = { orgId: "a", name: "A", role: "agent" as const, interface_settings: { preset: "full" as const } };
 const fetcher = vi.fn();
 beforeEach(() => { vi.clearAllMocks(); vi.stubGlobal("fetch", fetcher); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-const response = (org: string, preset = "simplificada") => ({ ok: true, json: async () => ({ data: { organization_id: org, signature: JSON.stringify({ preset }) } }) });
+const response = (org: string, preset = "simplified") => ({ ok: true, json: async () => ({ data: { organization_id: org, signature: JSON.stringify({ preset }) } }) });
 it("invalidation during a stale read triggers a fresh read without waiting for polling", async () => {
   let resolveOld!: (value: ReturnType<typeof response>) => void;
   fetcher.mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve; }))
@@ -23,7 +23,7 @@ it("invalidation during a stale read triggers a fresh read without waiting for p
   });
   expect(fetcher).toHaveBeenCalledTimes(1);
   expect(mocks.refresh).not.toHaveBeenCalled();
-  await act(async () => { resolveOld(response("a", "completa")); });
+  await act(async () => { resolveOld(response("a", "full")); });
   await waitFor(() => expect(mocks.refresh).toHaveBeenCalledOnce());
   expect(fetcher).toHaveBeenCalledTimes(2);
   expect(mocks.toast).toHaveBeenCalledOnce();
@@ -45,7 +45,7 @@ it("pending invalidation for A does not reread or interfere with B's in-flight q
   await act(async () => { mocks.realtime.mock.lastCall![0].onChange({}); });
   expect(fetcher).toHaveBeenCalledTimes(2);
   expect(mocks.refresh).not.toHaveBeenCalled();
-  await act(async () => { resolveB(response("b", "completa")); });
+  await act(async () => { resolveB(response("b", "full")); });
   await waitFor(() => expect(mocks.refresh).toHaveBeenCalledOnce());
   expect(fetcher).toHaveBeenCalledTimes(3);
 });
@@ -97,7 +97,7 @@ it("#2335 — a session change in another tab NOTIFIES, without silent refresh o
       data: {
         organization_id: "b",
         organization_name: "B",
-        signature: JSON.stringify({ preset: "completa" }),
+        signature: JSON.stringify({ preset: "full" }),
       },
     }),
   });

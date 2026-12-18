@@ -9,8 +9,8 @@ vi.mock("next/link", () => ({
 }));
 
 const SKILLS = [
-  { name: "agendamento", description: "Marca horário." },
-  { name: "objecao-preco", description: "Quando acham caro." },
+  { name: "scheduling", description: "Marca horário." },
+  { name: "price_objection", description: "Quando acham caro." },
 ];
 
 function build(value: string[] | null) {
@@ -29,19 +29,19 @@ describe("SkillsDoAgente", () => {
   it("unchecking 'all' writes the list with ALL checked, not empty", () => {
     const { onChange } = build(null);
     fireEvent.click(screen.getByTestId("skills-todas"));
-    expect(onChange).toHaveBeenCalledWith(["agendamento", "objecao-preco"]);
+    expect(onChange).toHaveBeenCalledWith(["scheduling", "price_objection"]);
   });
 
   it("mark 'all' back writes null", () => {
-    const { onChange } = build(["agendamento"]);
+    const { onChange } = build(["scheduling"]);
     fireEvent.click(screen.getByTestId("skills-todas"));
     expect(onChange).toHaveBeenCalledWith(null);
   });
 
   it("with its own list, deselecting a skill saves the list without it", () => {
-    const { onChange } = build(["agendamento", "objecao-preco"]);
-    fireEvent.click(screen.getByTestId("skill-objecao-preco"));
-    expect(onChange).toHaveBeenCalledWith(["agendamento"]);
+    const { onChange } = build(["scheduling", "price_objection"]);
+    fireEvent.click(screen.getByTestId("skill-price_objection"));
+    expect(onChange).toHaveBeenCalledWith(["scheduling"]);
   });
 
   it("empty list is said on the screen: the agent does not carry any skills", () => {
@@ -54,9 +54,9 @@ describe("SkillsDoAgente", () => {
   });
 
   it("marked name that no longer exists appears flagged and unmarked with one click", () => {
-    const { onChange } = build(["agendamento", "skill-renomeada"]);
+    const { onChange } = build(["scheduling", "skill-renomeada"]);
     expect(screen.getByTestId("skill-skill-renomeada-inexistente").textContent).toContain("selected, but it no longer exists — unselect it to save again");
     fireEvent.click(screen.getByTestId("skill-skill-renomeada"));
-    expect(onChange).toHaveBeenCalledWith(["agendamento"]);
+    expect(onChange).toHaveBeenCalledWith(["scheduling"]);
   });
 });

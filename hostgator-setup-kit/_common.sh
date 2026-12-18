@@ -519,9 +519,9 @@ sincronizar_smtp_do_gotrue() {
 resend_da_instalacao() {
   local sep=$'\x1f' linhas chave eh valor ct iv tag
   local api="${RESEND_API_KEY:-}" de="${RESEND_FROM_EMAIL:-}"
-  linhas="$(psql_run -tA -F "$sep" -c "select chave, eh_segredo, coalesce(valor,''),
+  linhas="$(psql_run -tA -F "$sep" -c "select key, is_secret, coalesce(value,''),
       coalesce(encode(ciphertext,'hex'),''), coalesce(encode(iv,'hex'),''), coalesce(encode(tag,'hex'),'')
-    from public.platform_config where chave in ('RESEND_API_KEY','RESEND_FROM_EMAIL')" 2>/dev/null)" || linhas=""
+    from public.platform_config where key in ('RESEND_API_KEY','RESEND_FROM_EMAIL')" 2>/dev/null)" || linhas=""
   while IFS="$sep" read -r chave eh valor ct iv tag; do
     if [ "$eh" = t ]; then
       valor="$(printf '%s %s %s' "$ct" "$iv" "$tag" | (cd "${PROJECT_DIR:-$PWD}" && dc exec -T app node -e \
@@ -2515,13 +2515,13 @@ ler_rodada_do_banco() {
   case "$retentativas" in ''|*[!0-9]*) return 0 ;; esac
   case "$passada" in ''|*[!0-9]*) return 0 ;; esac
   [ "$passada" -ge 1 ] || return 0
-  # The three keys come out FLAT and with the route names (`disputa_de_banco`,
-  # `retentativas_do_banco`, `passada_do_banco`), ready to enter the body of the
+  # The three keys come out FLAT and with the route names (`database_lock_contention`,
+  # `database_retries`, `database_pass`), ready to enter the body of the
   # `run_result`: it is the `app/api/v1/system/agent/route.ts` contract. The file
   # for this function speaks the language of the kit; the border speaks of the API
   # — and this is where the two got confused, with the route's `z.object` SILENTLY
   # discarding the nested object and recording the three null columns in every round.
-  printf '"disputa_de_banco":%s,"retentativas_do_banco":%s,"passada_do_banco":%s\n' \
+  printf '"database_lock_contention":%s,"database_retries":%s,"database_pass":%s\n' \
     "$([ "$disputa" = "1" ] && printf true || printf false)" "$retentativas" "$passada"
 }
 

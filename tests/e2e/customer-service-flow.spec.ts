@@ -48,7 +48,7 @@ test.use({ viewport: { width: 1600, height: 900 } });
 test.describe.configure({ timeout: 300_000 });
 
 test.afterAll(async () => {
-  await db.from("platform_config").delete().eq("chave", "MODULO_FLUXOS_DE_ATENDIMENTO");
+  await db.from("platform_config").delete().eq("key", "MODULE_CUSTOMER_SERVICE_FLOWS");
 });
 
 async function loginManager(page: Page, creds: CredsOfBirth): Promise<void> {

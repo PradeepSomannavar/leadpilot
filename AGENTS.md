@@ -1,8 +1,9 @@
 # Repository Guidelines
 
-> **ACTIVE PROJECT — English migration.** If your task is an English-migration ticket (IDs like
-> `W1-C07`, `W2-EXP-03`, `W3-02`), read [`docs/english-migration/AGENT-BRIEF.md`](docs/english-migration/AGENT-BRIEF.md)
-> and your ticket in [`docs/english-migration/tickets/`](docs/english-migration/tickets/) first. For those
+> **English migration (including “continue” or a model switch):** start with
+> [`docs/english-migration/PLAN.md`](docs/english-migration/PLAN.md). Its live queue, scope and checks
+> supersede historical trackers, resume notes and ticket ordering. Read the
+> [brief](docs/english-migration/AGENT-BRIEF.md) and only the assigned ticket section. For those
 > tickets the brief overrides the Portuguese doctrine below where they disagree (no `.changes/` fragment,
 > no migration triple, scoped checks instead of the full suite). Branch from and open PRs into
 > `feat/english-code` on `PradeepSomannavar/leadpilot` only.

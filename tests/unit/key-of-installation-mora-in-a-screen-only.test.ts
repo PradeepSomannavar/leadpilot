@@ -24,7 +24,7 @@ describe("an installation key lives on a single screen", () => {
       .map((d) => d.chave)
       .sort();
     expect(ofBilling).toEqual([
-      "ASAAS_API_KEY", "ASAAS_WEBHOOK_TOKEN", "COBRANCA_PROVEDOR", "COBRANCA_TOLERANCIA_DIAS", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET",
+      "ASAAS_API_KEY", "ASAAS_WEBHOOK_TOKEN", "BILLING_PROVIDER", "BILLING_GRACE_PERIOD_DAYS", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET",
     ]);
 
     for (const key of ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "ASAAS_API_KEY", "ASAAS_WEBHOOK_TOKEN"]) {

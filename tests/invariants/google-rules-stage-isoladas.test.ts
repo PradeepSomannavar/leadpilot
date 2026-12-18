@@ -18,7 +18,7 @@ describe("regras Google por etapa", () => {
     expect(() =>
       sql(`begin;
   insert into public.organizations(id,slug,legal_name,display_name) values ('99999999-9999-4999-8999-999999999998','google-rules-other','Outra','Outra');
-  insert into public.google_ads_conversion_rules(organization_id,stage_id,event_name,label,google_action_id) values ('99999999-9999-4999-8999-999999999998','${GOV_STAGE}','Etapa:${GOV_STAGE}','Teste','42'); rollback;`),
+  insert into public.google_ads_conversion_rules(organization_id,stage_id,event_name,label,google_action_id) values ('99999999-9999-4999-8999-999999999998','${GOV_STAGE}','stage:${GOV_STAGE}','Teste','42'); rollback;`),
     ).toThrow(/google_ads_conversion_rules_stage_org_fk/);
   });
   it("migração preserva carimbo legado e reaplicação não altera regra editada", () => {

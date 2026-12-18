@@ -15,7 +15,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const event = z
     .union([
       z.enum(["Purchase", "QualifiedLead", "LeadSubmitted"]),
-      z.string().regex(/^(Meta)?Etapa:[0-9a-f-]{36}$/),
+      z.string().regex(/^(meta_)?stage:[0-9a-f-]{36}$/),
     ])
     .safeParse(new URL(req.url).searchParams.get("event_name") ?? "Purchase");
   if (!event.success) return fail("validation_failed", "Invalid event.", 400, { requestId });

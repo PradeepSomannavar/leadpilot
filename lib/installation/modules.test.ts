@@ -32,24 +32,24 @@ describe("modulosLigados — banco_externo (platform_config flag)", () => {
   });
 
   it("only `ligado` enables: neither `desligado` nor garbage", async () => {
-    const enabled = [{ chave: "MODULO_BANCO_EXTERNO", valor: "ligado" }];
+    const enabled = [{ key: "MODULE_EXTERNAL_DATABASE", value: "enabled" }];
     expect(await enabledModules(database({ platform_config: { data: enabled } }).db)).toEqual([
       "banco_externo",
     ]);
-    const disabled = [{ chave: "MODULO_BANCO_EXTERNO", valor: "desligado" }];
+    const disabled = [{ key: "MODULE_EXTERNAL_DATABASE", value: "disabled" }];
     expect(await enabledModules(database({ platform_config: { data: disabled } }).db)).toEqual([]);
-    const garbage = [{ chave: "MODULO_BANCO_EXTERNO", valor: "true" }];
+    const garbage = [{ key: "MODULE_EXTERNAL_DATABASE", value: "true" }];
     expect(await enabledModules(database({ platform_config: { data: garbage } }).db)).toEqual([]);
   });
 
   it("each module has its own row: enabling one does not enable another", async () => {
-    const onlyFlows = [{ chave: "MODULO_FLUXOS_DE_ATENDIMENTO", valor: "ligado" }];
+    const onlyFlows = [{ key: "MODULE_CUSTOMER_SERVICE_FLOWS", value: "enabled" }];
     expect(await enabledModules(database({ platform_config: { data: onlyFlows } }).db)).toEqual([
       "fluxos_atendimento",
     ]);
     const both = [
-      { chave: "MODULO_BANCO_EXTERNO", valor: "ligado" },
-      { chave: "MODULO_FLUXOS_DE_ATENDIMENTO", valor: "ligado" },
+      { key: "MODULE_EXTERNAL_DATABASE", value: "enabled" },
+      { key: "MODULE_CUSTOMER_SERVICE_FLOWS", value: "enabled" },
     ];
     expect(await enabledModules(database({ platform_config: { data: both } }).db)).toEqual([
       "banco_externo",
@@ -90,7 +90,7 @@ describe("modulosLigados — honorarios (table module, ADR-0002)", () => {
   it("both mechanisms add up when enabled", async () => {
     const result = await enabledModules(
       database({
-        platform_config: { data: [{ chave: "MODULO_BANCO_EXTERNO", valor: "ligado" }] },
+        platform_config: { data: [{ key: "MODULE_EXTERNAL_DATABASE", value: "enabled" }] },
         modulos_instalados: { data: [{ modulo: "honorarios", estado: "ativo" }] },
       }).db,
     );
@@ -115,7 +115,7 @@ describe("moduloLigadoComMemo (agent turn)", () => {
   it("one read within memo lifetime; rereads after expiry", async () => {
     clearModulesMemo();
     const { db, from } = database({
-      platform_config: { data: [{ chave: "MODULO_FLUXOS_DE_ATENDIMENTO", valor: "ligado" }] },
+      platform_config: { data: [{ key: "MODULE_CUSTOMER_SERVICE_FLOWS", value: "enabled" }] },
     });
     expect(await isModuleEnabledWithMemo(db, "fluxos_atendimento", 1_000)).toBe(true);
     expect(await isModuleEnabledWithMemo(db, "fluxos_atendimento", 1_000 + MODULE_MEMO_MS - 1)).toBe(true);
@@ -127,11 +127,11 @@ describe("moduloLigadoComMemo (agent turn)", () => {
 
 
 describe("reseller billing key (spec 2026-09-29, PR 2)", () => {
-  it("lives in MODULO_COBRANCA and only `ligado` enables", async () => {
-    expect(MODULE_KEY.cobranca).toBe("MODULO_COBRANCA");
-    const enabled = [{ chave: "MODULO_COBRANCA", valor: "ligado" }];
+  it("lives in MODULE_BILLING and only `ligado` enables", async () => {
+    expect(MODULE_KEY.cobranca).toBe("MODULE_BILLING");
+    const enabled = [{ key: "MODULE_BILLING", value: "enabled" }];
     expect(await enabledModules(database({ platform_config: { data: enabled } }).db)).toEqual(["cobranca"]);
-    const garbage = [{ chave: "MODULO_COBRANCA", valor: "sim" }];
+    const garbage = [{ key: "MODULE_BILLING", value: "sim" }];
     expect(await enabledModules(database({ platform_config: { data: garbage } }).db)).toEqual([]);
   });
 });

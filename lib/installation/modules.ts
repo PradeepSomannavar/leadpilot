@@ -68,65 +68,65 @@ export const OPTIONAL_MODULES_BY_FLAG = [
 
 
 export const MODULE_KEY: Record<(typeof OPTIONAL_MODULES_BY_FLAG)[number], string> = {
-  banco_externo: "MODULO_BANCO_EXTERNO",
+  banco_externo: "MODULE_EXTERNAL_DATABASE",
 
-  fluxos_atendimento: "MODULO_FLUXOS_DE_ATENDIMENTO",
-
-
-  propostas: "MODULO_PROPOSTAS",
+  fluxos_atendimento: "MODULE_CUSTOMER_SERVICE_FLOWS",
 
 
-  crm_b2b: "MODULO_CRM_B2B",
+  propostas: "MODULE_PROPOSALS",
 
 
-  cobranca: "MODULO_COBRANCA",
+  crm_b2b: "MODULE_CRM_B2B",
 
 
-  login_codex: "MODULO_LOGIN_CODEX",
+  cobranca: "MODULE_BILLING",
 
 
-  setores: "MODULO_SETORES",
+  login_codex: "MODULE_CODEX_LOGIN",
 
 
-  avisos: "MODULO_AVISOS",
+  setores: "MODULE_SECTORS",
 
 
-  conferir_whatsapp: "MODULO_CONFERIR_WHATSAPP",
+  avisos: "MODULE_NOTICES",
 
 
-  mcp_por_agente: "MODULO_MCP_POR_AGENTE",
+  conferir_whatsapp: "MODULE_VERIFY_WHATSAPP",
 
 
-  cold_call: "MODULO_COLD_CALL",
+  mcp_por_agente: "MODULE_PER_AGENT_MCP",
 
 
-  status_whatsapp: "MODULO_STATUS_WHATSAPP",
+  cold_call: "MODULE_COLD_CALL",
 
 
-  painel_atendimento: "MODULO_PAINEL_DE_ATENDIMENTO",
+  status_whatsapp: "MODULE_WHATSAPP_STATUS",
 
 
-  reservas_de_lugar: "MODULO_RESERVAS_DE_LUGAR",
+  painel_atendimento: "MODULE_CUSTOMER_SERVICE_DASHBOARD",
 
 
-  link_de_pagamento: "MODULO_LINK_DE_PAGAMENTO",
-
-  canal_bot: "MODULO_CANAL_BOT",
+  reservas_de_lugar: "MODULE_VENUE_BOOKINGS",
 
 
-  campanha_por_email: "MODULO_CAMPANHA_POR_EMAIL",
+  link_de_pagamento: "MODULE_PAYMENT_LINK",
+
+  canal_bot: "MODULE_BOT_CHANNEL",
 
 
-  revisao_por_km: "MODULO_REVISAO_POR_KM",
-
-  agencias: "MODULO_AGENCIAS",
+  campanha_por_email: "MODULE_EMAIL_CAMPAIGN",
 
 
-  catalogo_por_feed: "MODULO_CATALOGO_POR_FEED",
+  revisao_por_km: "MODULE_MILEAGE_SERVICE",
+
+  agencias: "MODULE_AGENCIES",
+
+
+  catalogo_por_feed: "MODULE_CATALOG_FEED",
 };
 
-const ENABLED = "ligado";
-const DISABLED = "desligado";
+const ENABLED = "enabled";
+const DISABLED = "disabled";
 
 
 export async function enabledModules(db: SupabaseClient): Promise<OptionalModule[]> {
@@ -143,8 +143,8 @@ async function modulesEnabledItemsByFlag(
   try {
     const { data, error } = await db
       .from("platform_config")
-      .select("chave, valor")
-      .in("chave", Object.values(MODULE_KEY));
+      .select("key, value")
+      .in("key", Object.values(MODULE_KEY));
     if (error) {
       logger.warn("módulos da instalação: leitura recusada — tratando todos como desligados", {
         codigo: error.code,
@@ -152,9 +152,9 @@ async function modulesEnabledItemsByFlag(
       });
       return [];
     }
-    const rows = (data ?? []) as Array<{ chave: string; valor: string | null }>;
+    const rows = (data ?? []) as Array<{ key: string; value: string | null }>;
     return OPTIONAL_MODULES_BY_FLAG.filter((m) =>
-      rows.some((l) => l.chave === MODULE_KEY[m] && l.valor === ENABLED),
+      rows.some((l) => l.key === MODULE_KEY[m] && l.value === ENABLED),
     );
   } catch (error) {
     logger.warn("módulos da instalação: leitura falhou — tratando todos como desligados", {
@@ -255,13 +255,13 @@ export async function saveModule(
 ): Promise<boolean> {
   const { error } = await db.from("platform_config").upsert(
     {
-      chave: MODULE_KEY[module],
-      valor: enabled ? ENABLED : DISABLED,
-      eh_segredo: false,
-      semeado_do_env: false,
+      key: MODULE_KEY[module],
+      value: enabled ? ENABLED : DISABLED,
+      is_secret: false,
+      seeded_from_env: false,
       updated_by: actor,
     },
-    { onConflict: "chave" },
+    { onConflict: "key" },
   );
   if (error) {
     logger.error("módulos da instalação: não deu para gravar", {

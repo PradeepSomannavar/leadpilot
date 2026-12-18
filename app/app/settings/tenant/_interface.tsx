@@ -31,20 +31,20 @@ export function CompanyInterfaceForm({ initial, role, camposDeCompra = [] }: Pro
   const [value, setValue] = useState<InterfaceSettings>(() => readInterface(initial).settings);
   const [isPending, startTransition] = useTransition();
 
-  const escolhidosDeCompra = value.compras_campos ?? [];
+  const escolhidosDeCompra = value.purchase_fields ?? [];
 
   function alternarCampoDeCompra(chave: string, marcado: boolean) {
     setValue((current) => {
-      const atual = current.compras_campos ?? [];
+      const atual = current.purchase_fields ?? [];
       const proximos = marcado
         ? [...atual, chave].slice(0, MAX_PURCHASE_FIELDS)
         : atual.filter((k) => k !== chave);
       // Vazio sai como ausência, não como `[]`: a chave não fica gravada quando a
       // empresa não escolheu nada — e a leitura cai no padrão (data, título, valor).
       if (proximos.length === 0) {
-        return { preset: current.preset, ...(current.destinos ? { destinos: current.destinos } : {}) };
+        return { preset: current.preset, ...(current.destinations ? { destinations: current.destinations } : {}) };
       }
-      return { ...current, compras_campos: proximos };
+      return { ...current, purchase_fields: proximos };
     });
   }
 
@@ -72,10 +72,10 @@ export function CompanyInterfaceForm({ initial, role, camposDeCompra = [] }: Pro
         value={value}
         onChange={(next) =>
           setValue((current) => {
-            // O editor de menu reconstrói `{preset, destinos}`: sem devolver o
-            // `compras_campos` por cima, trocar uma área apagaria a escolha dos …
-            const { compras_campos } = current;
-            return compras_campos ? { ...next, compras_campos } : next;
+            // O editor de menu reconstrói `{preset, destinations}`: sem devolver o
+            // `purchase_fields` por cima, trocar uma área apagaria a escolha dos …
+            const { purchase_fields } = current;
+            return purchase_fields ? { ...next, purchase_fields } : next;
           })
         }
         role={role}

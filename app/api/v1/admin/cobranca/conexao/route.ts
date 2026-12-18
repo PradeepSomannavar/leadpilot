@@ -196,7 +196,7 @@ export async function POST(req: NextRequest) {
   const gravacoes = [
     [names.chave, key, true, oldKey],
     [names.segredo, newSecret, true, await webhookSecret(provider)],
-    ["COBRANCA_PROVEDOR", provider, false, current],
+    ["BILLING_PROVIDER", provider, false, current],
   ] as const;
   const completedWrites: Array<(typeof gravacoes)[number]> = [];
   for (const g of gravacoes) {

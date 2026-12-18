@@ -10,7 +10,7 @@ const db = createClient(credentials.url, credentials.serviceRole, { auth: { pers
 const password = `Local-${randomUUID()}!`;
 const suffix = randomUUID().slice(0, 8);
 const EVIDENCE = "evidence/billing-plans-and-limits";
-const KEY = "MODULO_COBRANCA";
+const KEY = "MODULE_BILLING";
 
 async function signIn(page: Page, email: string): Promise<void> {
   await page.goto("/login");
@@ -29,9 +29,9 @@ test("Without the key, nothing about the charge appears and what was there remai
   let failureOfScenario: unknown;
 
   try {
-    const clears = await db.from("platform_config").delete().eq("chave", KEY);
+    const clears = await db.from("platform_config").delete().eq("key", KEY);
     if (clears.error) throw clears.error;
-    const rest = await db.from("platform_config").select("chave").eq("chave", KEY);
+    const rest = await db.from("platform_config").select("key").eq("key", KEY);
     if (rest.error) throw rest.error;
     expect(rest.data).toEqual([]);
 

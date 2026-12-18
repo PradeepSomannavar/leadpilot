@@ -47,8 +47,8 @@ test("[P0] the owner generates the payment link via the tenant card (Asaas) and 
     expect(billingDoublePort(), "o servidor sob teste não nasceu apontado para o dublê").toBe(3995);
     double = await startBillingProvider({ porta: billingDoublePort() });
     const call = await db.from("platform_config").upsert(
-      { chave: "MODULO_COBRANCA", valor: "ligado", eh_segredo: false, semeado_do_env: false },
-      { onConflict: "chave" },
+      { key: "MODULE_BILLING", value: "enabled", is_secret: false, seeded_from_env: false },
+      { onConflict: "key" },
     );
     if (call.error) throw call.error;
 

@@ -22,7 +22,7 @@ vi.mock("@/lib/installation/config", () => ({
   revertToEnvironment: mocks.voltarAoAmbiente,
 }));
 vi.mock("@/lib/extensions/platform-theme", () => ({
-  PLATFORM_THEME_KEY: "APP_TEMA_DA_PLATAFORMA",
+  PLATFORM_THEME_KEY: "APP_PLATFORM_THEME",
   checkPlatformTheme: mocks.conferirTemaDaPlataforma,
   invalidatePlatformTheme: mocks.invalidarTemaDaPlataforma,
 }));
@@ -128,7 +128,7 @@ describe("updatePlatformTheme", () => {
     expect(await updatePlatformTheme(INSTALLATION)).toEqual({ ok: true });
 
     expect(mocks.conferirTemaDaPlataforma).toHaveBeenCalledWith(INSTALLATION);
-    expect(mocks.gravarPelaTela).toHaveBeenCalledWith("APP_TEMA_DA_PLATAFORMA", INSTALLATION, {
+    expect(mocks.gravarPelaTela).toHaveBeenCalledWith("APP_PLATFORM_THEME", INSTALLATION, {
       ehSegredo: false,
       ator: ADMIN.id,
     });
@@ -148,7 +148,7 @@ describe("updatePlatformTheme", () => {
   it('"None" DELETES the row instead of saving an empty value', async () => {
     expect(await updatePlatformTheme(null)).toEqual({ ok: true });
 
-    expect(mocks.voltarAoAmbiente).toHaveBeenCalledWith("APP_TEMA_DA_PLATAFORMA");
+    expect(mocks.voltarAoAmbiente).toHaveBeenCalledWith("APP_PLATFORM_THEME");
     expect(mocks.gravarPelaTela).not.toHaveBeenCalled();
     expect(mocks.conferirTemaDaPlataforma).not.toHaveBeenCalled();
     expect(mocks.audit).toHaveBeenCalledWith(

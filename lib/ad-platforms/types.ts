@@ -12,7 +12,7 @@ export type AdPlatform = "meta_ads" | "google_ads";
  * deduplicados separadamente.
  */
 export type EventName =
-  "Purchase" | "LeadSubmitted" | "QualifiedLead" | `Etapa:${string}` | `MetaEtapa:${string}`;
+  "Purchase" | "LeadSubmitted" | "QualifiedLead" | `stage:${string}` | `meta_stage:${string}`;
 
 /** Uma conversão pronta para sair — no formato da CASA, não no da plataforma. */
 export interface OfflineConversion {

@@ -363,7 +363,7 @@ describe("the handler chooses ONE path", () => {
 
 
 const STAGE = "44444444-4444-4444-8444-444444444444";
-const KEY_OF_STAGE = `MetaEtapa:${STAGE}`;
+const KEY_OF_STAGE = `meta_stage:${STAGE}`;
 const ENTERED_IN_STAGE = new Date(Date.now() - 60 * 60 * 1000).toISOString();
 
 const ruleOfStage = (goalEvent = "InitiateCheckout") => ({

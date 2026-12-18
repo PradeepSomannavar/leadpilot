@@ -200,7 +200,7 @@ test("seven combinations and audio editing in ceiling5 save bytes and snapshot",
     org = await insert("organizations", { slug: `e2e-rr-3538-${suffix}`, display_name: "Respostas sintéticas",
       legal_name: "Empresa sintética", created_by: user, status: "active", locale: "pt-BR",
       onboarded_at: new Date().toISOString(), settings: { visibility_mode: "own", ai_dispatch_mode: "external" },
-      interface_settings: { preset: "completa" } });
+      interface_settings: { preset: "full" } });
     await insert("user_organizations", { organization_id: org, user_id: user, role: "manager", accepted_at: new Date().toISOString() });
     const access = await session.auth.signInWithPassword({ email, password: password });
     expect(access.error === null, "login JWT sintético recusado").toBe(true);

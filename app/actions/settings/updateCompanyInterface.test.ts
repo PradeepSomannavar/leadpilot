@@ -60,31 +60,31 @@ beforeEach(() => {
 
 describe("atualizarInterfaceDaEmpresa (Menu card)", () => {
   it("changing the menu preserves the saved lock", async () => {
-    const updates = mockAdminWith({ preset: "completa", bloquearAteAssumir: true });
-    expect(await updateCompanyInterface({ preset: "simplificada" })).toEqual({ ok: true });
-    expect(updates).toEqual([{ interface_settings: { preset: "simplificada", bloquearAteAssumir: true } }]);
+    const updates = mockAdminWith({ preset: "full", lockUntilTakeover: true });
+    expect(await updateCompanyInterface({ preset: "simplified" })).toEqual({ ok: true });
+    expect(updates).toEqual([{ interface_settings: { preset: "simplified", lockUntilTakeover: true } }]);
   });
 
   it("a stale `true` from mount does not re-enable a lock disabled later", async () => {
-    const updates = mockAdminWith({ preset: "completa" });
-    await updateCompanyInterface({ preset: "simplificada", bloquearAteAssumir: true });
-    expect(updates).toEqual([{ interface_settings: { preset: "simplificada" } }]);
+    const updates = mockAdminWith({ preset: "full" });
+    await updateCompanyInterface({ preset: "simplified", lockUntilTakeover: true });
+    expect(updates).toEqual([{ interface_settings: { preset: "simplified" } }]);
   });
 });
 
 describe("atualizarBloqueioAteAssumir (Inbox card)", () => {
   it("enabling the lock preserves destinations saved after mount", async () => {
-    const updates = mockAdminWith({ preset: "completa", destinos: ["/app/inbox"] });
+    const updates = mockAdminWith({ preset: "full", destinations: ["/app/inbox"] });
     expect(await updateLockUntilTakeover(true)).toEqual({ ok: true });
     expect(updates).toEqual([
-      { interface_settings: { preset: "completa", destinos: ["/app/inbox"], bloquearAteAssumir: true } },
+      { interface_settings: { preset: "full", destinations: ["/app/inbox"], lockUntilTakeover: true } },
     ]);
   });
 
   it("disabling the lock removes the key and leaves the menu unchanged", async () => {
-    const updates = mockAdminWith({ preset: "simplificada", bloquearAteAssumir: true });
+    const updates = mockAdminWith({ preset: "simplified", lockUntilTakeover: true });
     await updateLockUntilTakeover(false);
-    expect(updates).toEqual([{ interface_settings: { preset: "simplificada" } }]);
+    expect(updates).toEqual([{ interface_settings: { preset: "simplified" } }]);
   });
 
   it("rejects non-boolean input before reading anything", async () => {
@@ -95,36 +95,36 @@ describe("atualizarBloqueioAteAssumir (Inbox card)", () => {
 
 describe("two keys sharing one field (#3012 × #3179)", () => {
   it("enabling the lock in the Inbox card does not clear purchase fields", async () => {
-    const updates = mockAdminWith({ preset: "completa", compras_campos: ["destino"] });
+    const updates = mockAdminWith({ preset: "full", purchase_fields: ["destino"] });
     await updateLockUntilTakeover(true);
     expect(updates).toEqual([
-      { interface_settings: { preset: "completa", compras_campos: ["destino"], bloquearAteAssumir: true } },
+      { interface_settings: { preset: "full", purchase_fields: ["destino"], lockUntilTakeover: true } },
     ]);
   });
 
   it("saving purchase fields in the Menu card does not clear the lock", async () => {
-    const updates = mockAdminWith({ preset: "completa", bloquearAteAssumir: true });
-    await updateCompanyInterface({ preset: "completa", compras_campos: ["destino", "hospedagem"] });
+    const updates = mockAdminWith({ preset: "full", lockUntilTakeover: true });
+    await updateCompanyInterface({ preset: "full", purchase_fields: ["destino", "hospedagem"] });
     expect(updates).toEqual([
       {
         interface_settings: {
-          preset: "completa",
-          compras_campos: ["destino", "hospedagem"],
-          bloquearAteAssumir: true,
+          preset: "full",
+          purchase_fields: ["destino", "hospedagem"],
+          lockUntilTakeover: true,
         },
       },
     ]);
   });
 
   it("the combined interface contains both company keys", () => {
-    const daEmpresa = { preset: "completa", compras_campos: ["destino"], bloquearAteAssumir: true };
+    const daEmpresa = { preset: "full", purchase_fields: ["destino"], lockUntilTakeover: true };
     expect(combineInterfaces(daEmpresa, null)).toMatchObject({
-      compras_campos: ["destino"],
-      bloquearAteAssumir: true,
+      purchase_fields: ["destino"],
+      lockUntilTakeover: true,
     });
-    expect(combineInterfaces(daEmpresa, { preset: "simplificada" })).toMatchObject({
-      compras_campos: ["destino"],
-      bloquearAteAssumir: true,
+    expect(combineInterfaces(daEmpresa, { preset: "simplified" })).toMatchObject({
+      purchase_fields: ["destino"],
+      lockUntilTakeover: true,
     });
   });
 });

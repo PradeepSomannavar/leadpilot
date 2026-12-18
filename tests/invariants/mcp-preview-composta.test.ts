@@ -263,9 +263,9 @@ async function runOfAgent(options: {
   const f = await replyFixture(pool); orgs.push(f.org);
 
   await pool.query(
-    `insert into platform_config(chave,valor) values($1,'ligado')
-     on conflict (chave) do update set valor='ligado'`,
-    ["MODULO_MCP_POR_AGENTE"],
+    `insert into platform_config(key,value) values($1,'enabled')
+     on conflict (key) do update set value='enabled'`,
+    ["MODULE_PER_AGENT_MCP"],
   );
   const encrypted = encrypt("chave", provider.chave);
   const server = (await pool.query(
