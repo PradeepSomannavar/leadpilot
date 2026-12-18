@@ -1,84 +1,125 @@
-# LeadPilot: English migration — master plan (parallel-agent edition)
+# LeadPilot English migration — start here
 
-> **Agents: read [`AGENT-BRIEF.md`](AGENT-BRIEF.md) first, then your ticket.** This file is the map; the brief is the law.
-> Ticket board: [`TRACKER.md`](TRACKER.md). Tickets: [`tickets/`](tickets/).
+**Goal:** an English application that can be installed, operated and maintained in English.
+Prioritize the working product today. Report unfinished work honestly. This is the live queue;
+`TRACKER.md`, `RESUME-*`, [the old plan](PLAN-HISTORY.md) and old prompts are historical.
 
-## Goal and context
-- **What LeadPilot is:** a private fork of the MIT-licensed DeskcommCRM.
-  - Repo: `PradeepSomannavar/leadpilot`.
-  - Upstream: `melgarafael/DeskcommCRM`. Never push or open PRs there.
-- **Where things stand:** user-facing text is already ~85% English (tag `checkpoint/ui-english`).
-- **Goal:** everything in English, so a team that doesn't read Portuguese can maintain it: code comments, identifiers, file and folder names, routes, database, API and AI contracts, tests, scripts, installer, docs.
-- **No compatibility to keep:** there are no users and no installs, so database, routes and env names may break.
-- **Owner decisions:**
-  - Fresh English database schema; the old migration chain is retired.
-  - Brand `deskcomm`/`DESKCOMM_*` becomes LeadPilot.
-  - Work is done by parallel coding agents in tickets; Claude reviews at the end.
+## Paste this into any model
 
-Measured volume (`tools/english-migration/scan.mjs`, 2026-11-22):
+> Continue the LeadPilot English migration. Read `docs/english-migration/PLAN.md` first.
+> Resume the active task in this worktree from its last verified checkpoint. Implement and
+> verify the next unfinished change now. Do not restart analysis or replay previous work.
+> Follow the ownership, checks and handoff rules. If blocked, give the exact blocker and next action.
 
-| Item | Volume |
-|---|---|
-| Portuguese comments (after the W0 cleanup) | ~67k unique, 5.2M characters (was ~120k, 19.3M before W0) |
-| Local (non-exported) Portuguese identifiers | ~98k |
-| Exported Portuguese identifiers | ~13.9k |
-| Path segments with Portuguese names | ~385 folders / ~7k path segments |
-| Portuguese doc/SQL/shell lines | ~126k |
-| Tables in `supabase/baseline.sql` | ~210–248 |
+For parallel sessions append `Assigned: W3-04e; base: <merged SHA>; worktree: <path>` with
+the actual assignment. Without an assignment, use the active row only. One writer per worktree.
 
-## How the work is split so parallel agents don't collide
-1. **File-local work** runs fully in parallel. Each ticket owns an exact file list (`tickets/scope/*.txt`), and no file is in two tickets. This covers comments, test titles, local identifiers and docs.
-2. **Cross-cutting renames** (exported names, folders, database, routes, contracts) touch many files at once, so they run in two steps:
-   - **Naming tickets** (parallel) only write a JSON rename map in `maps/`. They never touch code, so they can't conflict.
-   - **Apply tickets** (serial, one agent at a time) run the map through `tools/english-migration/rename.mjs` and fix what the compiler reports.
-3. **Integration:**
-   - Every ticket is a branch `en/<TICKET-ID>`, made from the latest `feat/english-code`, with a PR into `feat/english-code`.
-   - The owner merges.
-   - After each wave, the integrator runs the wave gate and tags `en-wN`.
+## Live queue — integrator updates this section only
 
-## Waves (what can run at the same time)
+Checkpoint 2026-12-18: `feat/english-code` at `c29fe0407c` (#58). W1 integration, W2 maps,
+W3-01 identifiers and W3-02 paths merged. Never replay moves or reopen title audits.
 
-| Wave | Tickets | Parallel? | Starts when |
-|---|---|---|---|
-| **W0** Comment cleanup ✅ done | Claude, with `strip-comments.mjs`: source comments of 3+ lines shrunk to a ≤2-line summary, test comments of 3+ lines deleted, dead code/banners removed. 20.5M → 5.7M characters | — | done 2026-11-22 (tag `en-w0`) |
-| **W1** File-local English | `W1-C01…C24` code (comments, test titles, local identifiers) · `W1-D01…D20` docs · `W1-SH` shell comments · `W1-SQL` baseline.sql comments | **Yes, all 46 at once** | now |
-| **W2** Naming maps | `W2-EXP-01…09` exported identifiers · `W2-PATHS` folders/files · `W2-ROUTES` URL segments · `W2-DB-01…05` database · `W2-CONTRACTS` wire names | **Yes, all 18 at once; can run together with W1** | now |
-| **W1/W2 gate** | `G1` (integrator) | — | all W1 + W2 merged |
-| **W3** Apply renames | `W3-01` exported identifiers → `W3-02` folders/files → `W3-03` new English schema + types → `W3-04a…h` fix code against the new schema (parallel) → `W3-05` DB verification + doctrine → `W3-06` routes → `W3-07` contracts | **Serial**, except W3-04a…h | G1 done |
-| **W4** Finishing | `W4-00` generate string scopes → `W4-STR-nn` leftover Portuguese strings (parallel) · `W4-INPUT` inbound text matching + guardrails · `W4-KIT` installer · `W4-BRAND` env/images/package · `W4-RELEASE` changelog + release parsers · `W4-DOCTRINE` CLAUDE.md, AGENTS.md, skills | **Yes** (each owns its files) | W3 done |
-| **W5** Test reconciliation | `W5-00` full run + split failures → `W5-T01…` (parallel) | **Yes** | W4 done |
-| **W6** Review | Claude: full gates, browser QA, regression fixes, merge to `main`, tag `v1.0.0` | — | W5 done |
+| State | Task | Exit / handoff |
+|---|---|---|
+| **Active** | W3-03 · `en/W3-03-schema` | Implement the SQL renamer first. No schema code committed at checkpoint. See below. |
+| Waiting for W3-03 merge | W3-04a–h | Parallel callers + tests on the same schema SHA. Integrate all eight; typecheck zero. |
+| Waiting for callers | W3-05 | DB invariants, update with data, fresh bootstrap and login, contact/deal/agent smoke; align active chain checks and doctrine. |
+| Waiting for DB proof | W3-06 → W3-07 | Routes and registrations, then contracts. One writer at a time across the tree. |
+| Waiting for contracts | W4 | English product strings, input, installer, branding and operating instructions. |
+| Waiting for integration | W5 / review | Reconcile failures and run final gates on the same candidate SHA. |
 
-Why exported identifiers (W3-01) come before folder moves (W3-02): the W2 maps record the current file paths. Applying them before anything moves keeps every path in the maps valid.
+Advance only on verified merge evidence. Record task, SHA, measured results, residual issue and
+next action here. If the queue lags Git, verify the merged diff before advancing. An open PR,
+a local file or a historical green run is not a merge. Owner controls merges and releases.
 
-## Gates
+## Start or resume in minutes
 
-**Integrator, at the end of each wave, on `feat/english-code`:**
-1. `pnpm install`
-2. `NODE_OPTIONS=--max-old-space-size=8192 pnpm typecheck` (must be 0 errors)
-3. `pnpm lint` (must be 0 errors)
-4. `pnpm test:unit`
-   - Compare with the known-failure baseline. Before W5, new failures are expected only where text or names changed.
-   - On Windows, run in chunks with `tools/english-migration/legacy/rodar.sh`.
-5. From W3-03 on, also `pnpm test:db`.
-6. From W4-KIT on, also `pnpm test:shell` (Linux).
-7. Tag `en-wN` and push.
+1. Check `git status -sb`, `git log -3 --oneline`, `git remote get-url origin` and the relevant
+   diff, including staged/untracked files. Match the assigned branch and base. Resume existing
+   work in place; never reset, overwrite another writer, or create a second copy of a half-done task.
+2. Read [brief §§1–3 and 6](AGENT-BRIEF.md) and **only** the matching section of
+   [W3](tickets/W3-apply.md) or [W4/W5](tickets/W4-W5-finish.md). This plan controls scheduling,
+   scope and transition checks. Keep the ticket's technical requirements and security guarantees.
+3. Use existing maps and scripts. Search narrowly; inspect summaries and failing examples,
+   not entire dumps, generated types or test logs. Install dependencies only if missing or stale.
+   Make the first reviewable change before another broad scan. Run it on a small sample, then batch.
+4. After two failures with the same cause, stop repeating the command. Isolate one example,
+   change the hypothesis, or record the blocker and continue independent work in scope.
+   Never rerun successful checks on identical inputs without a reason.
 
-**Per ticket:** the checks listed in `AGENT-BRIEF.md` §6. These are fast, scoped checks; the full suite is for wave gates.
+**Git:** only `PradeepSomannavar/leadpilot`, `en/<ticket>` → `feat/english-code`.
+Use `gh ... -R PradeepSomannavar/leadpilot` for PRs. No upstream, `main`, root checkout,
+force-push, release or automatic merge. New worktrees start from the verified integration SHA.
 
-## Rollback
-- Every ticket is a PR, so a bad one is reverted with `git revert -m 1 <merge-sha>`.
-- Wave tags (`en-w1`, …) are restore points.
-- Never `reset --hard`, never force-push shared branches.
+## Active W3-03: next executable steps
 
-## Tools (`tools/english-migration/`, own `node_modules`: run `npm install` there once)
+1. Five `maps/05-db` files already checked against `c29fe0407c`: zero problems/conflicts.
+   Recheck only if inputs changed, against the **old** schema. Write
+   `tools/english-migration/sql-rename.mjs` now. Merge maps in memory, preserve literals/comments,
+   distinguish table-specific columns and values, SQL function bodies, dynamic SQL, JSON and
+   derived object names. Test ambiguous cases (`origem`, `fixo`, `aberto`, bucket vs module `propostas`).
+2. Reuse local scratch `test-results/english-migration/w3-03/` if present and verified:
+   `clean-dump-raw.sql`, `catalog2.json`, `seed-public.sql.utf8`, `seed-buckets.sql.utf8`.
+   Original disposable PG15: `w3-03-pg`, database `postgres`. Never overwrite the reference DB.
+   If missing, reconstruct once from the pre-change baseline at the checkpoint SHA using the
+   `scripts/test-db.sh` prelude and `pg_dump --schema-only --no-owner` for public/private.
+3. Restore missing extension setup (including `unaccent`), Storage policies/buckets, Realtime
+   membership, seeds, role settings and revokes. Compare effective permissions by role and
+   signature under identical default ACLs. Preliminary comparison flagged 642 possible extra
+   `anon` grants on an **unrenamed trial restore**; confirm with `has_function_privilege`.
+   Compare RLS, policies and trigger order per table/timing/event. Preserve order on every change.
+4. Follow all W3-03 dynamic dependencies, including paired app callers, replay compatibility,
+   LGPD registry, skill IDs, interface presets, config keys, conversion prefixes and kit steps.
+   Move the old chain once, regenerate types via `scripts/generate-e2e-database-types.sh` method,
+   align bootstrap and harness. Prove fresh install and repeat application with
+   `psql -v ON_ERROR_STOP=1`; preserve update checks. Do not skip failures.
+5. Run `pnpm typecheck`; count TypeScript diagnostics, group by path and include the measured
+   total in the commit message. Only expected schema-caller errors may cross this boundary.
+   Give W3-04 the merged SHA, diagnostics by owner and exact outstanding runtime strings.
 
-| Tool | Use |
-|---|---|
-| `scan.mjs` | Find Portuguese. Modes: `comments`, `local-identifiers`, `identifiers`, `paths`, `text`. Limit with `--scope <file>` / `--prefix <path>`. Output goes to `tools/english-migration/node_modules/.cache/out/*.json` (kept under node_modules so guard tests that scan the disk ignore it) |
-| `rename.mjs` | Apply maps. `moves` (folders/files, rewrites imports and path strings) and `symbols` (TS language-service rename, keeps object keys). `--dry` to preview |
-| `make-tickets.mjs` / `make-tracker.mjs` | Regenerate W1 scope files and this board from fresh scans (`CODE_TARGET=450000`) |
-| `strip-comments.mjs` / `comment-stats.mjs` | W0 comment cleanup (already applied) and comment statistics. Do not re-run `--write`: guard-dependent files were restored by hand |
-| `translate.mjs` | Optional. Bulk translation through the Claude Batch API (needs `ANTHROPIC_API_KEY`). Not required when agents translate themselves |
-| `glossary/f3-catalogo.json` | Portuguese→English phrases used in the UI pass, for consistent terms |
-| `legacy/` | Tools from the UI pass (chunked vitest runner `rodar.sh`, test reconciler) |
+## Parallel ownership and exclusions
+
+- W3-04: **a** `lib/agent-engine/`; **b** `lib/ai/`; **c** remaining `lib/a*`–`lib/l*`;
+  **d** rest of `lib/`; **e** `app/api/`; **f** rest of `app/`, `components/`, `hooks/`;
+  **g** `workers/`, `scripts/`, active course seed code; **h** `tests/`. Colocated tests
+  stay with their source. Generated types belong to W3-03 only. Integrator assigns gaps.
+- One model can run these sequentially. With multiple models, use separate branches/worktrees,
+  one owner per file. Share the merged plan and base SHA before dispatch. Workers report
+  cross-scope references to their owner; only the integrator updates the queue. No simultaneous
+  route/contract codemods on caller branches. Use current paths, not stale map locations.
+- W4: partition by actual files before dispatch. Group source with assertions; reserve shared
+  config, package, installer and release parsers for one owner each. Translate maintained
+  prompts, UI, logs, emails, PDFs, developer-facing names/comments and essential operator docs.
+  Preserve supported languages, input matching, legal meaning and third-party wire contracts.
+- **Exclude from cosmetic translation:** evidence, historical SQL, old plans/reports, release
+  history, experiments, triage, course prose, test titles and incidental fixtures. Regenerate
+  mirrors and generated files from their sources. Exclusion never means deletion, ignoring
+  live imports, skipping tests or leaving broken fixtures, paths, parsers or assertions.
+
+## Checks and model handoff
+
+Per batch: inspect the diff and old-name hits, run focused tests and lint applicable changed
+files. Per ticket: run typecheck, related tests and relevant scoped scans; compare failures
+to the base. W3-04 workers must clear owned diagnostics and introduce no regressions; report
+other owners' errors separately. Review dynamic strings even if types pass. Keep wave gates.
+
+Final candidate: `pnpm gov:verify`, `pnpm build`, `pnpm test:db` and `pnpm test:db:update`
+on supported PG majors, `pnpm test:shell` on Linux, `pnpm test:e2e` on local seeded Supabase.
+Verify login, CRM, messaging, agent execution, tenant isolation and installer. Audit remaining
+Portuguese in active paths and record justified exceptions. No weakened assertions, skipped
+coverage or raised timeouts. Report local and remote results separately; Actions billing was
+blocked at checkpoint. Missing evidence is **unverified**, never a pass.
+
+At each handoff use the existing PR description or, before a PR, the session handoff below.
+Keep it under ten lines. Commit coherent changes using `en(<ticket>): <result>`. For a model
+switch, reopen the same worktree and supply the handoff. For another machine, share a pushed
+branch or PR; ignored scratch files do not travel.
+
+```text
+Task / branch / base / HEAD:
+Completed changes and files:
+Checks (command, exit, counts, candidate SHA):
+Uncommitted work or local artifacts:
+Blocker / exact failure / owner:
+Next executable action:
+```

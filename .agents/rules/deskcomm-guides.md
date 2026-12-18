@@ -3,6 +3,9 @@ trigger: always_on
 description: DeskcommCRM assistant guides — when to use each one
 ---
 
+For LeadPilot English migration work, read `docs/english-migration/PLAN.md` first.
+Use its live queue and resume protocol, not historical ticket prompts.
+
 This repository includes guides (skills in `.agents/skills/`) for recurring situations. When a
 request matches, load the guide before acting — the user may not know it exists:
 

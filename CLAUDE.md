@@ -1,5 +1,9 @@
 # CLAUDE.md — DeskcommCRM
 
+> **LeadPilot English migration:** start with [the live plan](docs/english-migration/PLAN.md),
+> including on resume. Follow its queue, ownership and checks over historical migration instructions.
+> Target only `PradeepSomannavar/leadpilot:feat/english-code`.
+
 > Instruções pra futuras sessões Claude trabalhando neste repo. Leitura obrigatória antes de qualquer task de código.
 
 **Este arquivo é a doutrina — a autoridade final sobre convenção e anti-pattern.** Complementos, na ordem em que ajudam:

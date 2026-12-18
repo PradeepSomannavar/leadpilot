@@ -1,12 +1,12 @@
 # G1 and W3 — integrate the maps, then apply renames (mostly SERIAL)
 
+> **Active instructions:** [PLAN.md](../PLAN.md) governs status, sequencing, exceptions and
+> ownership. Use only the assigned section below for technical requirements. Do not replay W3-01/02.
+
 W3 tickets change names across the whole repo.
 - **Run them one at a time, in this order.** Merge each before starting the next, and start each from the latest `feat/english-code`.
 - The exception is **W3-04a…h**, which run in parallel.
-- Each ticket ends with a green typecheck. A W3 ticket may edit any file; that is why W3 tickets are serial.
-
-**Prompt:**
-> Do ticket W3-02 of the LeadPilot English migration. Read `docs/english-migration/AGENT-BRIEF.md` (§1–§3 and §6 apply; §4 "never change" is lifted for exactly the names your ticket renames), then `docs/english-migration/tickets/W3-apply.md`, section W3-02.
+- W3-03 records expected caller errors; W3-04 clears them by owner before integration closes.
 
 ---
 

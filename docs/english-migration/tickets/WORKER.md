@@ -1,4 +1,6 @@
-# Worker instructions: one OpenCode or agent session = one ticket
+# Historical worker instructions
+
+> **Stop.** Use [PLAN.md](../PLAN.md) for all active work. Do not run the old checkout commands below.
 
 You were given `TICKET=<ID>`. Several sessions run at the same time on this PC, so follow these steps exactly.
 

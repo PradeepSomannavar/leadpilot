@@ -1,5 +1,8 @@
 # W4 and W5 — finishing (parallel) and test reconciliation (parallel)
 
+> **Active instructions:** use [PLAN.md](../PLAN.md) for scope, prerequisites and checks.
+> The named sections below supply technical details only. Historical release instructions are inactive.
+
 Start each from the latest `feat/english-code`, after tag `en-w3`. Each ticket owns the files it names; the W4-STR tickets own their scope files.
 
 **Prompt:**

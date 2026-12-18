@@ -1,4 +1,8 @@
-# Agent brief — English migration (read fully before starting any ticket)
+# Agent brief — English migration
+
+> **Start at [PLAN.md](PLAN.md).** Its queue, scope, handoff and checks override conflicting
+> instructions here and in ticket files. Use §§1–3 and 6 for active work. §4 is lifted only
+> for explicitly assigned names. §5 is reference material, not a backlog.
 
 You are working on one ticket of the LeadPilot English migration.
 - The big picture is in [`PLAN.md`](PLAN.md).
@@ -122,7 +126,8 @@ Typecheck needs memory: `NODE_OPTIONS=--max-old-space-size=8192 pnpm typecheck`.
    - Run once before you start and once at the end.
    - Target: near zero. What remains must be false positives or items listed in "Left in Portuguese (why)".
    - The scanner is a word-list heuristic; it can flag English words that look Portuguese.
-2. `NODE_OPTIONS=--max-old-space-size=8192 pnpm typecheck` must be 0 errors.
+2. `NODE_OPTIONS=--max-old-space-size=8192 pnpm typecheck` must be 0 errors except for the
+   measured W3-03 → W3-04 transition described in [PLAN.md](PLAN.md).
 3. `pnpm eslint <changed files>` must be 0 errors.
 4. Tests:
    - `pnpm vitest run <test files in your scope>`

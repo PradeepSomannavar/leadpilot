@@ -1,4 +1,6 @@
-# Tickets — how to run the agents
+# Historical ticket prompts
+
+> For active work use [PLAN.md](../PLAN.md). The prompts and scheduling below are archived.
 
 ## Before starting
 1. Pull the latest `feat/english-code`. Every agent branches from it.
