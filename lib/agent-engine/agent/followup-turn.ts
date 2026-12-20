@@ -626,7 +626,7 @@ export function createFollowupTurnHandler(deps: FollowupTurnDeps) {
 
 
         if (err instanceof InactiveOrgError && payload.purpose === 'send_message') {
-          await pool.query('select public.fn_followup_turno_descartado($1, $2)', [tenantId, job.id]);
+          await pool.query('select public.fn_followup_turn_discarded($1, $2)', [tenantId, job.id]);
         }
         throw err;
       }

@@ -34,7 +34,7 @@ async function reasonForSkip(
   importId: string,
 ): Promise<AnalysisSkipReason | null> {
   const { rows } = await db.query<{ motivo: AnalysisSkipReason | null }>(
-    `select public.fn_historico_analise_motivo_para_pular($1, $2, $3) as motivo`,
+    `select public.fn_history_analysis_skip_reason($1, $2, $3) as motivo`,
     [organizationId, contactId, importId],
   );
   return rows[0]?.motivo ?? null;

@@ -18,6 +18,12 @@ export const AGENT_TRANSFER_REASONS = [
 export type AgentTransferReason =
   (typeof AGENT_TRANSFER_REASONS)[number];
 
+const TRANSFER_REASON_DB: Record<AgentTransferReason, string> = {
+  pedido_do_agente: 'agent_request',
+  pedido_do_operador: 'operator_request',
+  regra_de_automacao: 'automation_rule',
+};
+
 
 export const TRANSFER_REJECTION_CODES = [
 
@@ -191,9 +197,9 @@ export async function transferConversationAgent(
      )
      insert into ai_router_decisions
        (organization_id, router_id, conversation_id, intent_name, confidence, agent_id,
-        outcome, job_id, origem, agente_anterior_id, motivo, solicitado_por)
+        outcome, job_id, source, previous_agent_id, reason, requested_by)
      select $1, $5, d.id, $4, null, $3,
-            'transferred', $6, 'acao', $7, $8, $9
+            'transferred', $6, 'action', $7, $8, $9
        from destino d`,
     [
       organizationId,
@@ -203,7 +209,7 @@ export async function transferConversationAgent(
       routerId,
       input.jobId ?? null,
       conversation.active_ai_agent_id,
-      motivo,
+      TRANSFER_REASON_DB[motivo],
       input.solicitadoPor ?? null,
     ],
   );

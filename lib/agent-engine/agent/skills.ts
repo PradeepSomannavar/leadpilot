@@ -308,7 +308,7 @@ export async function recordSkillMissCandidates(
     for (const c of trace.candidates) {
       await db.query(
         `insert into public.golden_candidates
-           (organization_id, lead_id, job_id, fonte, skill, motivo)
+           (organization_id, lead_id, job_id, source, skill, reason)
          values ($1, $2, $3, 'skill_match_miss', $4, $5)
          on conflict do nothing`,
         [trace.tenantId, trace.leadId, trace.jobId, c.skill, c.reason],

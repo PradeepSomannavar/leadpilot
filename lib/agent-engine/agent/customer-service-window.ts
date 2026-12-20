@@ -144,7 +144,8 @@ export function readClosedOnNationalHoliday(triggerConfig: unknown): boolean {
   if (typeof filters !== 'object' || filters === null) return false;
   const bh = (filters as { business_hours?: unknown }).business_hours;
   if (typeof bh !== 'object' || bh === null) return false;
-  return (bh as { fechado_em_feriado_nacional?: unknown }).fechado_em_feriado_nacional === true;
+  const cfg = bh as { closed_on_national_holiday?: unknown; fechado_em_feriado_nacional?: unknown };
+  return cfg.closed_on_national_holiday === true || cfg.fechado_em_feriado_nacional === true;
 }
 
 

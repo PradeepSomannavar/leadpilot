@@ -23,7 +23,7 @@ function poolWith(row: Record<string, unknown>) {
   const client = {
     query: vi.fn(async (sql: string, params: unknown[] = []) => {
       sqls.push({ sql, params });
-      if (sql.includes('fn_org_operante')) return { rows: [row] };
+      if (sql.includes('fn_org_operational')) return { rows: [row] };
       if (sql.includes('insert into job_queue')) return { rows: [{ id: 'job-1' }] };
       return { rows: [] };
     }),
@@ -39,7 +39,7 @@ describe('fireOneDue × paused organization', () => {
     expect(sqls.some((s) => s.sql.includes('insert into job_queue'))).toBe(false);
     const reschedules = sqls.find((s) => s.sql.startsWith('update cron_jobs set next_run_at'));
     expect(reschedules?.params).toEqual(['cron-1', new Date(NOW - 1000 + TIME)]);
-    expect(reschedules?.sql).toContain("last_error = 'org_nao_operante'");
+    expect(reschedules?.sql).toContain("last_error = 'org_not_operational'");
     expect(sqls.some((s) => s.sql === 'commit')).toBe(true);
     expect(r).toEqual({ fired: 0, retried: 0, disabled: 0, skipped: 1 });
   });

@@ -21,14 +21,14 @@ function knobsRow(replyStartHour: number | null, replyEndHour: number | null) {
     jitter_max_ms: null,
     window_start_hour: null,
     window_end_hour: null,
-    resposta_start_hour: replyStartHour,
-    resposta_end_hour: replyEndHour,
-    atraso_notar_ms: null,
-    ms_por_caractere: null,
-    atraso_minimo_ms: null,
-    atraso_maximo_ms: null,
+    reply_start_hour: replyStartHour,
+    reply_end_hour: replyEndHour,
+    notice_delay_ms: null,
+    ms_per_character: null,
+    min_delay_ms: null,
+    max_delay_ms: null,
     allow_sunday: null,
-    prospeccao_dias: null,
+    prospecting_days: null,
     timezone: 'America/Sao_Paulo',
     warmup_daily_caps: null,
     number_activated_at: null,
@@ -41,7 +41,7 @@ function fakePool(opts: { row?: unknown; leituraFalha?: boolean } = {}) {
   const calls: string[] = [];
   const query = vi.fn().mockImplementation((sql: string) => {
     calls.push(sql);
-    if (sql.includes('k.resposta_start_hour')) {
+    if (sql.includes('k.reply_start_hour')) {
       if (opts.leituraFalha) throw new Error('banco indisponível');
       return { rows: opts.row === undefined ? [] : [opts.row], rowCount: 1 };
     }
@@ -133,7 +133,7 @@ it("scenario C: window open for 0h–24h — PUT wakes deferred connection turns
 
   expect(update).not.toContain('insert');
 
-  expect(calls.findIndex((s) => s.includes('k.resposta_start_hour'))).toBeLessThan(calls.indexOf(update as string));
+  expect(calls.findIndex((s) => s.includes('k.reply_start_hour'))).toBeLessThan(calls.indexOf(update as string));
 });
 
 it("scenario B: with the 7h–22h window closed at 22h11, PUT touches nobody", async () => {

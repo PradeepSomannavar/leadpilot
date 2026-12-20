@@ -175,7 +175,8 @@ export function normalizeBudgetKey(v: string | undefined): BudgetKey {
 
 
 export function normalizeBudgetMode(v: string | null | undefined): BudgetMode {
-  if (v === 'avisar' || v === 'bloquear') return v;
+  if (v === 'avisar' || v === 'warn') return 'avisar';
+  if (v === 'bloquear' || v === 'block') return 'bloquear';
   return 'off';
 }
 
@@ -190,7 +191,7 @@ with orc as (
    where b.organization_id = $1
 ),
 gasto as (
-  select public.fn_gasto_de_ia_do_mes($1) as spent
+  select public.fn_monthly_ai_spend($1) as spent
 ),
 -- Lido ANTES dos inserts: todas as CTEs enxergam o MESMO snapshot, então
 -- \`avisado_antes\` reflete o estado anterior a qualquer insert deste statement.
@@ -240,7 +241,7 @@ retrata as (
 avisa as (
   insert into agent_inbox_items (organization_id, kind, severity, title, body, ref_kind, ref_id)
   select $1, 'budget_warning', 'warn', $2, $3, 'ai_budget', $1
-   where (select modo from orc) in ('avisar','bloquear')
+   where (select modo from orc) in ('warn','block')
      and (select teto from orc) >= ${MIN_CAP_CENTS}
      and (select spent from gasto) >= (select teto * limiar_pct / 100.0 from orc)
      and not exists (
@@ -302,18 +303,18 @@ const AI_CAP_RESOURCE: PlanResource = 'ia_usd_cents';
 
 export const PLAN_CAP_SQL = `
 with plano as (
-  select public.fn_limite_do_plano($1, $2) as teto
+  select public.fn_plan_limit($1, $2) as teto
 ),
 leitura as (
   select teto,
-         case when teto is null then null else public.fn_gasto_de_ia_do_mes($1) end as gasto
+         case when teto is null then null else public.fn_monthly_ai_spend($1) end as gasto
     from plano
 ),
 retrata as (
   update agent_inbox_items set status = 'resolved'
    where organization_id = $1
      and kind = 'budget_exceeded'
-     and ref_kind = 'plano'
+     and ref_kind = 'plan'
      and status = 'open'
      and ((select teto from leitura) is null or (select gasto from leitura) < (select teto from leitura))
   returning 1

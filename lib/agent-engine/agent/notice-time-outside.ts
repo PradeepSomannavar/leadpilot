@@ -28,7 +28,7 @@ export type NoticeDecision =
 export const CHAVE_DO_TEXTO_DO_AVISO = 'notice';
 
 
-export const CHAVE_DO_TEXTO_DO_FERIADO = 'notice_feriado';
+export const CHAVE_DO_TEXTO_DO_FERIADO = 'holiday_notice';
 
 
 function readTextOfNotice(triggerConfig: unknown, key: string): string | null {

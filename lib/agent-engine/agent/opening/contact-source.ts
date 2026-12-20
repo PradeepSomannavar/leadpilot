@@ -126,12 +126,12 @@ export async function buildContactSourceBlock(
               recente.recebido_em as recente_recebido_em
          from contacts
          left join lateral (
-           select m.metadata->'anuncio' as anuncio, m.created_at as recebido_em
+           select m.metadata->'ad' as anuncio, m.created_at as recebido_em
              from messages m
             where m.organization_id = $1
               and m.contact_id = $2
               and m.direction = 'inbound'
-              and jsonb_typeof(m.metadata->'anuncio') = 'object'
+              and jsonb_typeof(m.metadata->'ad') = 'object'
             order by m.created_at desc, m.id desc
             limit 1
          ) recente on true

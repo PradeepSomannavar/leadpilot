@@ -15,14 +15,14 @@ const CONVERSATION = "cccccccc-0000-4000-8000-000000000001";
 const COVER = `${ORG}/${PRODUCT}/11111111-2222-4333-8444-555555555555.jpg`;
 const SECOND = `${ORG}/${PRODUCT}/66666666-7777-4888-8999-000000000000.png`;
 
-function database(row: { id: string; fotos: string[] | null } | null) {
+function database(row: { id: string; photos: string[] | null } | null) {
   const query = vi.fn(async (_sql: string, _values: unknown[]) => ({ rows: row ? [row] : [] }));
   return { db: { query } as never, query };
 }
 
 describe("prepararFotosDoProduto — catalog photos go to the conversation folder", () => {
   it("copies each photo to whatsapp-media/<org>/<conversa>/ in screen order", async () => {
-    const { db, query } = database({ id: PRODUCT, fotos: [COVER, SECOND] });
+    const { db, query } = database({ id: PRODUCT, photos: [COVER, SECOND] });
     const copy = vi.fn(async () => true);
 
     const r = await prepareProductPhotos(db, copy, {
@@ -49,7 +49,7 @@ describe("prepararFotosDoProduto — catalog photos go to the conversation folde
 
   it("never copies paths belonging to ANOTHER organization; copying uses service role", async () => {
     const foreign = `${OTHER_ORG}/${PRODUCT}/11111111-2222-4333-8444-555555555555.jpg`;
-    const { db } = database({ id: PRODUCT, fotos: [foreign] });
+    const { db } = database({ id: PRODUCT, photos: [foreign] });
     const copyLocal = vi.fn(async () => true);
 
     const r = await prepareProductPhotos(db, copyLocal, { tenantId: ORG, conversationId: CONVERSATION, codigo: "IP15" });
@@ -69,7 +69,7 @@ describe("prepararFotosDoProduto — catalog photos go to the conversation folde
   });
 
   it("failed photo copies are omitted while the rest continue; degrade instead of crash", async () => {
-    const { db } = database({ id: PRODUCT, fotos: [COVER, SECOND] });
+    const { db } = database({ id: PRODUCT, photos: [COVER, SECOND] });
     const copyLocal3 = vi.fn(async (origin: string) => origin !== COVER);
 
     const r = await prepareProductPhotos(db, copyLocal3, { tenantId: ORG, conversationId: CONVERSATION, codigo: "IP15" });

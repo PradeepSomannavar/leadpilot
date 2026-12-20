@@ -168,7 +168,7 @@ export async function recordStageDivergenceCandidate(
   try {
     await db.query(
       `insert into public.golden_candidates
-         (organization_id, lead_id, job_id, fonte, estagio_sugerido, estagio_confirmado)
+         (organization_id, lead_id, job_id, source, suggested_stage, confirmed_stage)
        values ($1, $2, $3, 'stage_classifier_divergence', $4, $5)
        on conflict do nothing`,
       [trace.tenantId, trace.leadId, trace.jobId, suggested, confirmed],

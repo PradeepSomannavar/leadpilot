@@ -238,8 +238,8 @@ async function processEvent(
 
   // Grupos: skip, com UMA exceção estreita (regra dura nº 12 + #2729) — o
   // evento marcado done sem job continua sendo o padrão de 100% das …
-  const { rows: convRows } = await pool.query<{ is_group: boolean; ia_responde: boolean | null }>(
-    `select c.is_group, g.ia_responde
+  const { rows: convRows } = await pool.query<{ is_group: boolean; ai_replies: boolean | null }>(
+    `select c.is_group, g.ai_replies
        from conversations c
        left join channel_session_groups g
          on g.organization_id = c.organization_id
@@ -249,7 +249,7 @@ async function processEvent(
     [event.organization_id, p.conversation_id],
   );
   if (convRows[0]?.is_group !== false) {
-    if (!groupAllowsAi(convRows[0]?.ia_responde)) {
+    if (!groupAllowsAi(convRows[0]?.ai_replies)) {
       log.info('drain: conversa de grupo sem a chave da IA liberada — evento pulado', { event_id: event.id });
       return 'processado';
     }

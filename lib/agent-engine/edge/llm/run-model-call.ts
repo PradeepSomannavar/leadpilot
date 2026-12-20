@@ -390,6 +390,30 @@ export async function applyBudget(d: GateInput): Promise<void> {
 }
 
 
+const SELECTION_ORIGIN_DB: Record<string, string> = {
+  agente_publicado: 'published_agent',
+  economico_coberto_pela_reserva: 'economy_model_covered_by_fallback',
+  economico_do_provedor: 'provider_economy_model',
+  elevenlabs_escolhido: 'selected_elevenlabs',
+  fixo_do_produto: 'product_fixed',
+  herdado_de_quem_chamou: 'inherited_from_caller',
+  jev_cobriu: 'jev_covered',
+  jev_observacao: 'jev_observation',
+  jev_teste: 'jev_test',
+  padrao_da_organizacao: 'organization_default',
+  padrao_openai_compativel: 'openai_compatible_default',
+  padrao_openrouter: 'openrouter_default',
+  reserva_de_formato: 'format_fallback',
+  reserva_do_jev: 'jev_fallback',
+  reserva_do_modelo: 'model_fallback',
+  servico_da_instalacao: 'installation_service',
+  variavel_de_ambiente: 'environment_variable',
+};
+
+function dbSelectionOrigin(origin: string): string {
+  return SELECTION_ORIGIN_DB[origin] ?? origin;
+}
+
 async function rejectForCap(
   d: GateInput,
   r: {
@@ -402,13 +426,14 @@ async function rejectForCap(
     inicio: number;
   },
 ): Promise<never> {
+  const dbRefKind = r.refKind === 'plano' ? 'plan' : r.refKind;
   await d.db.query(
     `insert into agent_inbox_items (organization_id, kind, severity, title, body, ref_kind, ref_id)
-     select $1, 'budget_exceeded', 'critical', $2, $3, '${r.refKind}', $1
+     select $1, 'budget_exceeded', 'critical', $2, $3, '${dbRefKind}', $1
      where not exists (
        select 1 from agent_inbox_items
        where organization_id = $1 and kind = 'budget_exceeded' and status = 'open'
-         and ref_kind = '${r.refKind}'
+         and ref_kind = '${dbRefKind}'
      )
      -- on conflict SEM ALVO pela mesma razão do statement do orçamento
      -- (SQL_ORCAMENTO): a forma com alvo exige que o índice já exista, e um
@@ -1193,9 +1218,9 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
     `insert into llm_calls
        (organization_id, contact_id, job_id, variant_id, purpose, provider, model,
         input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_cents, latency_ms,
-        status, origem_da_escolha, agent_id,
-        passos, entrada_do_primeiro_passo, chars_sistema, chars_ferramentas, chars_mensagens,
-        partes_de_midia, prefixo_hash, preview_run_id)
+        status, selection_origin, agent_id,
+        steps, first_step_input_tokens, system_chars, tool_chars, message_chars,
+        media_parts, prefix_hash, preview_run_id)
      values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'ok', $14, $15,
         $16, $17, $18, $19, $20, $21, $22, $23)
      returning id`,
@@ -1213,7 +1238,7 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
       usage.cacheWriteTokens,
       cost,
       latencyMs,
-      origin,
+      dbSelectionOrigin(origin),
       input.agentId ?? null,
       steps,
       firstStepInput,
@@ -1392,9 +1417,9 @@ async function recordFailure(
     `insert into llm_calls
        (organization_id, contact_id, job_id, variant_id, purpose, provider, model,
         input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_cents, latency_ms,
-        status, error_code, error_message, http_status, origem_da_escolha, agent_id,
+        status, error_code, error_message, http_status, selection_origin, agent_id,
         preview_run_id)
-     values ($1, $2, $3, $4, $5, $6, $7, 0, 0, 0, 0, null, $8, 'erro', $9, $10, $11, $12, $13, $14)`,
+     values ($1, $2, $3, $4, $5, $6, $7, 0, 0, 0, 0, null, $8, 'error', $9, $10, $11, $12, $13, $14)`,
     [
       d.input.tenantId,
       d.input.leadId ?? null,
@@ -1407,7 +1432,7 @@ async function recordFailure(
       error_code,
       rowMessage,
       http_status,
-      d.origem,
+      dbSelectionOrigin(d.origem),
       d.input.agentId ?? null,
 
       d.input.previewRunId ?? null,

@@ -95,10 +95,10 @@ describe("trigger_config option — disabled by default", () => {
   const config = (bh: Record<string, unknown> | null) => ({ filters: { business_hours: bh } });
 
   it("only `true` enables it; absent, false, wrong type or missing hours means DISABLED", () => {
-    expect(readClosedOnNationalHoliday(config({ ...WINDOW, fechado_em_feriado_nacional: true }))).toBe(true);
+    expect(readClosedOnNationalHoliday(config({ ...WINDOW, closed_on_national_holiday: true }))).toBe(true);
     expect(readClosedOnNationalHoliday(config({ ...WINDOW }))).toBe(false);
-    expect(readClosedOnNationalHoliday(config({ ...WINDOW, fechado_em_feriado_nacional: false }))).toBe(false);
-    expect(readClosedOnNationalHoliday(config({ ...WINDOW, fechado_em_feriado_nacional: "true" }))).toBe(false);
+    expect(readClosedOnNationalHoliday(config({ ...WINDOW, closed_on_national_holiday: false }))).toBe(false);
+    expect(readClosedOnNationalHoliday(config({ ...WINDOW, closed_on_national_holiday: "true" }))).toBe(false);
     expect(readClosedOnNationalHoliday(config(null))).toBe(false);
     expect(readClosedOnNationalHoliday(null)).toBe(false);
     expect(readClosedOnNationalHoliday("lixo")).toBe(false);

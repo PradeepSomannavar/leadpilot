@@ -98,7 +98,7 @@ export async function resolveTurnVoice(
       'select settings from organizations where id = $1',
       [input.tenantId],
     );
-    const voiceLocal = (rows[0]?.settings?.voz ?? {}) as VozSettings;
+    const voiceLocal = (rows[0]?.settings?.voice ?? {}) as VozSettings;
 
 
     const voiceOfAgent = typeof input.vozVoiceId === "string" ? input.vozVoiceId.trim() : "";

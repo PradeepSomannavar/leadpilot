@@ -154,19 +154,41 @@ function one<T>(rows: T[], what: string): T {
 export type InboxDedupe = 'kind' | 'kind_e_ref' | 'kind_e_titulo' | 'kind_ref_e_titulo';
 
 
+const INBOX_KIND_DB: Partial<Record<InboxKind, string>> = {
+  assinatura_desconectada: 'subscription_disconnected',
+  aviso_de_caso_nao_entregue: 'case_notice_undelivered',
+  canal_mudo_sem_numero: 'silent_channel_without_number',
+  canal_pausado: 'channel_paused',
+  cliente_sem_resposta_na_queda: 'customer_unanswered_during_outage',
+  cobranca: 'billing',
+  conhecimento_nao_indexado: 'knowledge_not_indexed',
+  email_de_login_trocado: 'login_email_changed',
+  followup_sem_agente: 'followup_without_agent',
+  jev_parar_de_receber: 'jev_opt_out_request',
+  jev_pedido_de_humano: 'jev_human_request',
+  midia_nao_lida: 'unread_media',
+  org_reativada: 'org_reactivated',
+  proposta_pronta_para_revisao: 'proposal_ready_for_review',
+  proposta_travada: 'proposal_send_stuck',
+  recuperacao_da_queda: 'outage_recovery',
+  routing_ia_wait_expired: 'routing_ai_wait_expired',
+};
+
 export async function insertInboxItem(
   db: Pick<pg.Pool, "query">,
   tenantId: string | null,
   input: { kind: InboxKind; title: string; severity?: InboxItemRow['severity']; body?: string; refKind?: string; refId?: string },
   dedupe?: InboxDedupe,
 ): Promise<InboxItemRow | null> {
+  const dbKind = INBOX_KIND_DB[input.kind] ?? input.kind;
+  const dbRefKind = input.refKind === 'plano' ? 'plan' : (input.refKind ?? null);
   const values = [
     tenantId,
-    input.kind,
+    dbKind,
     input.severity ?? 'warn',
     input.title,
     input.body ?? null,
-    input.refKind ?? null,
+    dbRefKind,
     input.refId ?? null,
   ];
 

@@ -146,8 +146,8 @@ interface Row {
   trigger_config: unknown;
   version_created_by: string | null;
   agent_created_by: string | null;
-  voz_enabled: boolean | null;
-  voz_quando: string | null;
+  voice_enabled: boolean | null;
+  voice_reply_mode: string | null;
 }
 
 const SELECT_AGENT_CONFIG_COLUMNS = `a.operation_mode,a.paused_at,a.operation_revision::text,a.id as agent_id,
@@ -183,8 +183,8 @@ const SELECT_AGENT_CONFIG_COLUMNS = `a.operation_mode,a.paused_at,a.operation_re
             v.pipeline_ids,
             v.knowledge_source_ids,
             v.skill_names,
-            v.voz_enabled,
-            v.voz_quando,
+            v.voice_enabled,
+            v.voice_reply_mode,
             v.trigger_config,
             v.created_by as version_created_by,
             a.created_by as agent_created_by`;
@@ -293,15 +293,17 @@ function mapAgentConfigRow(r: Row): PublishedAgentConfig {
     agentCreatedBy: r.agent_created_by,
 
 
-    vozEnabled: r.voz_enabled ?? false,
+    vozEnabled: r.voice_enabled ?? false,
 
 
     vozQuando:
-      r.voz_quando === 'nunca' ||
-      r.voz_quando === 'sempre' ||
-      r.voz_quando === 'quando_pede'
-        ? r.voz_quando
-        : 'espelhar',
+      r.voice_reply_mode === 'never'
+        ? 'nunca'
+        : r.voice_reply_mode === 'always'
+          ? 'sempre'
+          : r.voice_reply_mode === 'on_request'
+            ? 'quando_pede'
+            : 'espelhar',
 
 
     publico: readTriggerAudience(r.trigger_config),

@@ -1261,7 +1261,7 @@ async function persistTrace(
   try {
     const { rows } = await args.pool.query<{ id: string }>(
       `insert into before_send_traces
-         (organization_id, job_id, contact_id, channel_session_id, trace, vetoed_gate, vetoed_code, tipo_envio)
+         (organization_id, job_id, contact_id, channel_session_id, trace, vetoed_gate, vetoed_code, send_type)
        values ($1, $2, $3, $4, $5, $6, $7, $8)
        returning id`,
       [
@@ -1274,7 +1274,7 @@ async function persistTrace(
         veto?.code ?? null,
 
 
-        sendType(args.resposta),
+        args.resposta === true ? 'reply' : 'dispatch',
       ],
     );
     return rows[0]?.id ?? null;

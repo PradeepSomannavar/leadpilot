@@ -43,7 +43,7 @@ export async function readPacingState(
     .select("id", { count: "exact", head: true })
     .eq("organization_id", organizationId)
     .eq("channel_session_id", channelSessionId)
-    .eq("resposta", false)
+    .eq("is_reply", false)
     .gte("sent_at", dayStart.toISOString());
 
   const knobs = await admin

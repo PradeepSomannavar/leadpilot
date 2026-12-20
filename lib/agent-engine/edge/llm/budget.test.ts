@@ -67,15 +67,15 @@ describe("lerTetoDoPlano", () => {
 
   it("⭐ database errors NEVER throw: return unavailable with SQLSTATE", async () => {
     const query = vi.fn(async () => {
-      throw Object.assign(new Error("function public.fn_limite_do_plano(uuid, text) does not exist"), {
+      throw Object.assign(new Error("function public.fn_plan_limit(uuid, text) does not exist"), {
         code: "42883",
       });
     });
     const readValue = await readPlanCap({ query } as never, ORG);
-    expect(readValue).toEqual({ indisponivel: expect.stringMatching(/^42883: function public\.fn_limite_do_plano/) });
+    expect(readValue).toEqual({ indisponivel: expect.stringMatching(/^42883: function public\.fn_plan_limit/) });
   });
 
   it("the statement only sums spending when there is a cap", () => {
-    expect(PLAN_CAP_SQL).toMatch(/case when teto is null then null else public\.fn_gasto_de_ia_do_mes\(\$1\) end/);
+    expect(PLAN_CAP_SQL).toMatch(/case when teto is null then null else public\.fn_monthly_ai_spend\(\$1\) end/);
   });
 });

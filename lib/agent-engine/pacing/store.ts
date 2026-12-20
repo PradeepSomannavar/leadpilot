@@ -12,16 +12,16 @@ interface ChannelKnobsRow {
   window_start_hour: number | null;
   window_end_hour: number | null;
 
-  resposta_start_hour: number | null;
-  resposta_end_hour: number | null;
+  reply_start_hour: number | null;
+  reply_end_hour: number | null;
 
-  atraso_notar_ms: number | null;
-  ms_por_caractere: number | null;
-  atraso_minimo_ms: number | null;
-  atraso_maximo_ms: number | null;
+  notice_delay_ms: number | null;
+  ms_per_character: number | null;
+  min_delay_ms: number | null;
+  max_delay_ms: number | null;
   allow_sunday: boolean | null;
 
-  prospeccao_dias: number[] | null;
+  prospecting_days: number[] | null;
   timezone: string | null;
   warmup_daily_caps: unknown; // jsonb — shape validado em parseWarmupCaps (nunca confiado)
 
@@ -87,9 +87,9 @@ export async function loadChannelKnobs(
 
   const { rows } = await db.query<ChannelKnobsRow>(
     `select k.throttle_ms, k.jitter_max_ms, k.window_start_hour, k.window_end_hour,
-            k.resposta_start_hour, k.resposta_end_hour,
-            k.atraso_notar_ms, k.ms_por_caractere, k.atraso_minimo_ms, k.atraso_maximo_ms,
-            k.allow_sunday, k.prospeccao_dias, k.timezone, k.warmup_daily_caps, k.number_activated_at,
+            k.reply_start_hour, k.reply_end_hour,
+            k.notice_delay_ms, k.ms_per_character, k.min_delay_ms, k.max_delay_ms,
+            k.allow_sunday, k.prospecting_days, k.timezone, k.warmup_daily_caps, k.number_activated_at,
             o.timezone as org_timezone
      from organizations o
      left join channel_knobs k
@@ -119,23 +119,23 @@ export async function loadChannelKnobs(
     knobs: {
       throttleMs: row.throttle_ms ?? PACING_DEFAULTS.throttleMs,
       jitterMaxMs: row.jitter_max_ms ?? PACING_DEFAULTS.jitterMaxMs,
-      atrasoNotarMs: row.atraso_notar_ms ?? PACING_DEFAULTS.atrasoNotarMs,
-      msPorCaractere: row.ms_por_caractere ?? PACING_DEFAULTS.msPorCaractere,
-      atrasoMinimoMs: row.atraso_minimo_ms ?? PACING_DEFAULTS.atrasoMinimoMs,
-      atrasoMaximoMs: row.atraso_maximo_ms ?? PACING_DEFAULTS.atrasoMaximoMs,
+      atrasoNotarMs: row.notice_delay_ms ?? PACING_DEFAULTS.atrasoNotarMs,
+      msPorCaractere: row.ms_per_character ?? PACING_DEFAULTS.msPorCaractere,
+      atrasoMinimoMs: row.min_delay_ms ?? PACING_DEFAULTS.atrasoMinimoMs,
+      atrasoMaximoMs: row.max_delay_ms ?? PACING_DEFAULTS.atrasoMaximoMs,
       windowStartHour: row.window_start_hour ?? PACING_DEFAULTS.windowStartHour,
       windowEndHour: row.window_end_hour ?? PACING_DEFAULTS.windowEndHour,
 
 
-      respostaStartHour: row.resposta_start_hour ?? row.window_start_hour ?? PACING_DEFAULTS.respostaStartHour,
-      respostaEndHour: row.resposta_end_hour ?? row.window_end_hour ?? PACING_DEFAULTS.respostaEndHour,
+      respostaStartHour: row.reply_start_hour ?? row.window_start_hour ?? PACING_DEFAULTS.respostaStartHour,
+      respostaEndHour: row.reply_end_hour ?? row.window_end_hour ?? PACING_DEFAULTS.respostaEndHour,
       allowSunday: row.allow_sunday ?? PACING_DEFAULTS.allowSunday,
 
 
       prospeccaoDias: (() => {
-        const days = parseProspectingDays(row.prospeccao_dias);
+        const days = parseProspectingDays(row.prospecting_days);
         if (days) return days;
-        if (row.prospeccao_dias !== null && row.prospeccao_dias !== undefined) {
+        if (row.prospecting_days !== null && row.prospecting_days !== undefined) {
           logger?.warn('prospeccao_dias inválido em channel_knobs — usando a regra antiga', {
             tenantId,
             channelSessionId,
@@ -167,7 +167,7 @@ export async function loadPacingState(
               order by sent_at desc limit 1) as last_sent_at,
             (select count(*) from pacing_ledger
               where organization_id = $1 and channel_session_id = $2
-                and sent_at >= $3 and not resposta) as sent_today`,
+                and sent_at >= $3 and not is_reply) as sent_today`,
     [tenantId, channelSessionId, dayStart],
   );
   const row = rows[0];
@@ -206,7 +206,7 @@ export async function recordSend(
   opts: { resposta?: boolean } = {},
 ): Promise<void> {
   await db.query(
-    `insert into pacing_ledger (organization_id, channel_session_id, sent_at, resposta)
+    `insert into pacing_ledger (organization_id, channel_session_id, sent_at, is_reply)
      values ($1, $2, $3, $4)`,
     [tenantId, channelSessionId, sentAt, opts.resposta === true],
   );

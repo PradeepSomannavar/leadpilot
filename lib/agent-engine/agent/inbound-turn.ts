@@ -180,7 +180,7 @@ import {
   type CommercialEvidence,
   type HistoryRow,
 } from '../guardrails/commercial-evidence';
-import { openPromises } from './declaration';
+import { fromDatabaseDeclaration, openPromises } from './declaration';
 import {
   projectContext,
   projectToolResult,
@@ -1041,15 +1041,23 @@ export interface InboundTurnDeps {
 }
 
 
+type StoredCheckpointRow = Omit<LeadCheckpointRow, 'declaracao'> & { declaracao: unknown };
+
+function checkpointFromDatabase(row: StoredCheckpointRow | undefined): LeadCheckpointRow | null {
+  if (row === undefined) return null;
+  return { ...row, declaracao: fromDatabaseDeclaration(row.declaracao) };
+}
+
+
 export async function latestCheckpoint(
   db: Queryable,
   tenantId: string,
   leadId: string,
 ): Promise<LeadCheckpointRow | null> {
   const boundary = currentExecutionBoundary();
-  const { rows } = await db.query<LeadCheckpointRow>(
-    `select * from lead_checkpoints where organization_id=$1 and contact_id=$2
-      ${boundary ? 'and conversation_id=$3 and service_revision=$4 and demanda_id is not distinct from $5::uuid and demanda_revision is not distinct from $6::bigint' : ''}
+  const { rows } = await db.query<StoredCheckpointRow>(
+    `select *, declaration as declaracao from lead_checkpoints where organization_id=$1 and contact_id=$2
+      ${boundary ? 'and conversation_id=$3 and service_revision=$4 and request_id is not distinct from $5::uuid and request_revision is not distinct from $6::bigint' : ''}
       order by seq desc limit 1`,
     boundary
       ? [
@@ -1062,7 +1070,7 @@ export async function latestCheckpoint(
         ]
       : [tenantId, leadId],
   );
-  return rows[0] ?? null;
+  return checkpointFromDatabase(rows[0]);
 }
 
 
@@ -1072,14 +1080,14 @@ export async function jobCheckpoint(
   leadId: string,
   jobId: string,
 ): Promise<LeadCheckpointRow | null> {
-  const { rows } = await db.query<LeadCheckpointRow>(
-    `select * from lead_checkpoints
+  const { rows } = await db.query<StoredCheckpointRow>(
+    `select *, declaration as declaracao from lead_checkpoints
      where organization_id = $1 and contact_id = $2 and job_id = $3
      order by seq desc
      limit 1`,
     [tenantId, leadId, jobId],
   );
-  return rows[0] ?? null;
+  return checkpointFromDatabase(rows[0]);
 }
 
 

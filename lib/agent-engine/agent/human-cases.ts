@@ -97,7 +97,7 @@ export async function getCaseAwaitingLead(
 ): Promise<CaseAwaitingLead | null> {
   const { rows } = await db.query<CaseAwaitingLead>(
     `select c.id, e.id as "eventId", c.title,
-            case when public.fn_caso_na_fronteira_atual(c.organization_id, c.id) then e.body end as ask
+            case when public.fn_case_at_current_boundary(c.organization_id, c.id) then e.body end as ask
        from agent_cases c
        join lateral (
          select id, body from agent_case_events
@@ -132,6 +132,15 @@ export function openCaseRejection(): OpenCaseResult {
   };
 }
 
+
+const CASE_KIND_DB: Record<string, string> = {
+  acesso: 'access',
+  agendamento: 'scheduling',
+  duvida: 'question',
+  financeiro: 'finance',
+  outro: 'other',
+  problema: 'problem',
+};
 
 export async function openCase(
   db: pg.Pool,
@@ -178,7 +187,7 @@ export async function openCase(
       actorKind,
 
 
-      input.kind ?? 'outro',
+      CASE_KIND_DB[input.kind ?? 'outro'] ?? input.kind ?? 'other',
     ],
   );
 
@@ -227,7 +236,7 @@ export async function provideCaseUpdate(
        insert into agent_case_events (organization_id, case_id, kind, actor_kind, body, metadata)
        select $1, id, 'lead_provided', 'lead', $3,
               jsonb_build_object('request_event_id', (select id from request), 'client_message_id', $6::uuid, 'source_job_id', $7::uuid,
-                'fora_da_fronteira', not public.fn_caso_na_fronteira_atual($1, id))
+                'fora_da_fronteira', not public.fn_case_at_current_boundary($1, id))
          from updated returning id, case_id, (metadata->>'fora_da_fronteira')::boolean as fora_da_fronteira
      ), queued as (
        insert into event_log (organization_id, event_type, entity_kind, entity_id, payload)
@@ -237,7 +246,7 @@ export async function provideCaseUpdate(
                 'config_revision', cfg.updated_at::text)
          from provided p
          join conversations c on c.organization_id = $1 and c.id = $4
-         left join config_aviso_de_caso cfg on cfg.organization_id = $1
+         left join case_notice_settings cfg on cfg.organization_id = $1
        returning entity_id as case_id
      ) select q.case_id, p.fora_da_fronteira from queued q join provided p on p.case_id = q.case_id`,
     [ids.tenantId, input.caseId, input.info, ids.conversationId, input.requestEventId ?? null, input.clientMessageId ?? null, input.sourceJobId ?? null],

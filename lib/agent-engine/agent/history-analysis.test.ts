@@ -57,7 +57,7 @@ function database(
   const client = {
     query: vi.fn(async (sql: string) => {
       if (sql === "begin" || sql === "commit" || sql === "rollback") return { rows: [] };
-      if (sql.includes("fn_historico_analise_motivo_para_pular")) return { rows: [{ motivo: reasonInWrite }] };
+      if (sql.includes("fn_history_analysis_skip_reason")) return { rows: [{ motivo: reasonInWrite }] };
       if (sql.includes("from crm_leads")) {
         return {
           rows: [{
@@ -77,7 +77,7 @@ function database(
   const pool = {
     query: vi.fn(async (sql: string) => {
       if (sql.includes("from lead_checkpoints")) return { rows: receipt ? [{ id: "recibo" }] : [] };
-      if (sql.includes("fn_historico_analise_motivo_para_pular")) return { rows: [{ motivo: reasonBefore }] };
+      if (sql.includes("fn_history_analysis_skip_reason")) return { rows: [{ motivo: reasonBefore }] };
       if (sql.includes("from messages")) {
         return {
           rows: [{ id: MESSAGE, direction: "inbound", sent_at: "2026-11-01T00:00:00Z", body: "Preciso de 500 cadeiras" }],
@@ -134,7 +134,7 @@ describe("history analysis handler", () => {
     expect(mocks.recalculaScoreDoLead).toHaveBeenCalledWith(client, ORG, DEAL);
     expect(client.query.mock.calls.map(([sql]) => sql)).toEqual([
       "begin",
-      expect.stringContaining("fn_historico_analise_motivo_para_pular"),
+      expect.stringContaining("fn_history_analysis_skip_reason"),
       expect.stringContaining("from crm_leads"),
       "commit",
     ]);
@@ -180,7 +180,7 @@ describe("history analysis handler", () => {
     expect(mocks.recalculaScoreDoLead).not.toHaveBeenCalled();
     expect(client.query.mock.calls.map(([sql]) => sql)).toEqual([
       "begin",
-      expect.stringContaining("fn_historico_analise_motivo_para_pular"),
+      expect.stringContaining("fn_history_analysis_skip_reason"),
       "rollback",
     ]);
     expect(client.release).toHaveBeenCalledOnce();
