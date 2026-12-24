@@ -130,7 +130,7 @@ describe("the threshold", () => {
 
 type Row = Record<string, unknown>;
 
-const JEV_KINDS = new Set(["jev_pedido_de_humano", "jev_parar_de_receber"]);
+const JEV_KINDS = new Set(["jev_human_request", "jev_opt_out_request"]);
 
 function fakeAdmin(refuse: Record<string, { code: string; message: string }> = {}, warnings: Row[] = []) {
   const insertedItems: Record<string, Row[]> = {};
@@ -226,19 +226,19 @@ describe("observarPedidos", () => {
       ["opt_out", "nao"],
     ]);
     expect(r.nova, "a observação desta mensagem entrou agora").toBe(true);
-    expect(insertedItems.jev_observacoes).toEqual([
+    expect(insertedItems.jev_observations).toEqual([
       expect.objectContaining({
         organization_id: e.organizationId,
-        tarefa: "humano",
-        estado: "observando",
+        task: "human",
+        status: "observing",
         conversation_id: e.conversationId,
         message_id: e.messageId,
-        rotulo_jev: "sim",
-        probabilidade_jev: 0.97,
-        rotulo_atual: "nao",
-        modelo: "jev-1.13.0",
+        jev_label: "sim",
+        jev_probability: 0.97,
+        current_label: "nao",
+        model: "jev-1.13.0",
       }),
-      expect.objectContaining({ tarefa: "opt_out", rotulo_jev: "nao", probabilidade_jev: 0.02, rotulo_atual: "nao" }),
+      expect.objectContaining({ task: "opt_out", jev_label: "nao", jev_probability: 0.02, current_label: "nao" }),
     ]);
 
     const everything = JSON.stringify(insertedItems);
@@ -255,7 +255,7 @@ describe("observarPedidos", () => {
         model: "typesafe/jev-1.13.0",
         input_tokens: 420,
         status: "ok",
-        origem_da_escolha: "jev_observacao",
+        selection_origin: "jev_observation",
       }),
     ]);
     expect(typeof insertedItems.llm_calls![0]!.cost_cents).toBe("number");
@@ -267,7 +267,7 @@ describe("observarPedidos", () => {
     await observeRequests(admin, input({ regraPegou: { humano: true, opt_out: false } }), deps(fetchImpl));
     const body = JSON.parse(String((fetchImpl.mock.calls[0]![1] as RequestInit).body)) as { questions: object };
     expect(Object.keys(body.questions)).toEqual(["opt_out"]);
-    expect(insertedItems.jev_observacoes!.map((l) => l.tarefa)).toEqual(["opt_out"]);
+    expect(insertedItems.jev_observations!.map((l) => l.task)).toEqual(["opt_out"]);
   });
 
   it.each([
@@ -289,14 +289,14 @@ describe("observarPedidos", () => {
     const { admin, inseridas: insertedItems } = fakeAdmin();
     const fetchImpl = vi.fn().mockResolvedValue(new Response("{}", { status: 401 }));
     expect((await observeRequests(admin, input(), deps(fetchImpl))).respondidos).toEqual([]);
-    expect(insertedItems.jev_observacoes).toBeUndefined();
+    expect(insertedItems.jev_observations).toBeUndefined();
     expect(insertedItems.llm_calls).toEqual([
       expect.objectContaining({
         purpose: "jev_pedidos",
-        status: "erro",
+        status: "error",
         error_code: "jev_credencial_invalida",
         http_status: 401,
-        origem_da_escolha: "jev_observacao",
+        selection_origin: "jev_observation",
       }),
     ]);
   });
@@ -309,7 +309,7 @@ describe("observarPedidos", () => {
   });
 
   it("same message again (drain retry): duplicate observation rejected, call cost recorded, not new", async () => {
-    const { admin, inseridas: insertedItems } = fakeAdmin({ jev_observacoes: { code: "23505", message: "duplicate key" } });
+    const { admin, inseridas: insertedItems } = fakeAdmin({ jev_observations: { code: "23505", message: "duplicate key" } });
     const fetchImpl = vi.fn().mockResolvedValue(responseWithNoul({ humano: 0.5, opt_out: 0.5 }));
     const r = await observeRequests(admin, input(), deps(fetchImpl));
     expect(insertedItems.llm_calls).toHaveLength(1);
@@ -321,7 +321,7 @@ describe("observarPedidos", () => {
     const fetchImpl = vi.fn().mockResolvedValue(responseWithNoul({ humano: 1.7, opt_out: 0.95 }));
     const r = await observeRequests(admin, input(), deps(fetchImpl));
     expect(r.respondidos.map((p) => p.id)).toEqual(["opt_out"]);
-    expect(insertedItems.jev_observacoes!.map((l) => l.tarefa)).toEqual(["opt_out"]);
+    expect(insertedItems.jev_observations!.map((l) => l.task)).toEqual(["opt_out"]);
   });
 });
 
@@ -362,7 +362,7 @@ describe("Notify the team", () => {
     expect(insertedItems.agent_inbox_items).toEqual([
       {
         organization_id: e.organizationId,
-        kind: "jev_pedido_de_humano",
+        kind: "jev_human_request",
         severity: "warn",
         title: REQUEST_NOTICES.humano.titulo,
         body: REQUEST_NOTICES.humano.corpo,
@@ -375,11 +375,11 @@ describe("Notify the team", () => {
     expect(fromNotification).not.toContain("alguém de verdade");
     expect(fromNotification).not.toContain("98765");
 
-    expect(insertedItems.jev_observacoes!.map((l) => [l.tarefa, l.estado, l.rotulo_jev])).toEqual([
-      ["humano", "decidindo", "sim"],
-      ["opt_out", "observando", "nao"],
+    expect(insertedItems.jev_observations!.map((l) => [l.task, l.status, l.jev_label])).toEqual([
+      ["human", "deciding", "sim"],
+      ["opt_out", "observing", "nao"],
     ]);
-    expect(insertedItems.llm_calls![0]).toMatchObject({ origem_da_escolha: "jev", status: "ok" });
+    expect(insertedItems.llm_calls![0]).toMatchObject({ selection_origin: "jev", status: "ok" });
   });
 
 
@@ -389,29 +389,29 @@ describe("Notify the team", () => {
   ])("%s", async (_case, config, noul) => {
     const { admin, inseridas: insertedItems } = fakeAdmin();
     await observeAndNotify(admin, input({ config }), { humano: noul, opt_out: 0.02 });
-    expect(insertedItems.jev_observacoes, "a pergunta saiu (controle)").toHaveLength(2);
+    expect(insertedItems.jev_observations, "a pergunta saiu (controle)").toHaveLength(2);
     expect(insertedItems.agent_inbox_items).toBeUndefined();
   });
 
   it("observing: the cost row says it only observed (origin control)", async () => {
     const { admin, inseridas: insertedItems } = fakeAdmin();
     await observeAndNotify(admin, input(), { humano: 0.97, opt_out: 0.02 });
-    expect(insertedItems.llm_calls![0]).toMatchObject({ origem_da_escolha: "jev_observacao" });
+    expect(insertedItems.llm_calls![0]).toMatchObject({ selection_origin: "jev_observation" });
   });
 
   it("sentiment on the same message called a human: human notification suppressed, opt-out notification opens, both observations remain", async () => {
     const { admin, inseridas: insertedItems } = fakeAdmin();
     const e = input({ config: NOTIFYING({ humano: "decidindo", opt_out: "decidindo" }) });
     await observeAndNotify(admin, e, { humano: 0.97, opt_out: 0.96 }, { chamouUmaPessoa: true });
-    expect(insertedItems.agent_inbox_items!.map((l) => l.kind)).toEqual(["jev_parar_de_receber"]);
-    expect(insertedItems.jev_observacoes!.map((l) => [l.tarefa, l.rotulo_jev])).toEqual([
-      ["humano", "sim"],
+    expect(insertedItems.agent_inbox_items!.map((l) => l.kind)).toEqual(["jev_opt_out_request"]);
+    expect(insertedItems.jev_observations!.map((l) => [l.task, l.jev_label])).toEqual([
+      ["human", "sim"],
       ["opt_out", "sim"],
     ]);
   });
 
   it("drain retry on the same message does not notify: the first execution already decided", async () => {
-    const { admin, operacoes: operations } = fakeAdmin({ jev_observacoes: { code: "23505", message: "duplicate key" } });
+    const { admin, operacoes: operations } = fakeAdmin({ jev_observations: { code: "23505", message: "duplicate key" } });
     await observeAndNotify(admin, input({ config: NOTIFYING({ humano: "decidindo" }) }), { humano: 0.97, opt_out: 0.02 });
     expect(operations.filter((o) => o.startsWith("agent_inbox_items"))).toEqual([]);
   });
@@ -420,7 +420,7 @@ describe("Notify the team", () => {
     const e = input({ config: NOTIFYING({ humano: "decidindo" }) });
     const resolved = {
       organization_id: e.organizationId,
-      kind: "jev_pedido_de_humano",
+      kind: "jev_human_request",
       ref_kind: "conversation",
       ref_id: e.conversationId,
       status: "resolved",
@@ -447,7 +447,7 @@ describe("Notify the team", () => {
     const e = input({ config: NOTIFYING({ humano: "decidindo" }) });
     const opened = {
       organization_id: e.organizationId,
-      kind: "jev_pedido_de_humano",
+      kind: "jev_human_request",
       ref_kind: "conversation",
       ref_id: e.conversationId,
       status: "open",
@@ -464,25 +464,25 @@ describe("Notify the team", () => {
   it("a different request type in the same conversation is a different notification", async () => {
     const e = input({ config: NOTIFYING({ humano: "decidindo", opt_out: "decidindo" }) });
     const { admin, inseridas: insertedItems } = fakeAdmin({}, [
-      { organization_id: e.organizationId, kind: "jev_pedido_de_humano", ref_kind: "conversation", ref_id: e.conversationId, status: "open" },
+      { organization_id: e.organizationId, kind: "jev_human_request", ref_kind: "conversation", ref_id: e.conversationId, status: "open" },
     ]);
     await observeAndNotify(admin, e, { humano: 0.97, opt_out: 0.96 });
-    expect(insertedItems.agent_inbox_items!.map((l) => l.kind)).toEqual(["jev_parar_de_receber"]);
+    expect(insertedItems.agent_inbox_items!.map((l) => l.kind)).toEqual(["jev_opt_out_request"]);
   });
 
   it.each([
-    ["com uma pessoa (assumida ou passada depois da mensagem)", { encerrada: false, comUmaPessoa: true }, ["jev_parar_de_receber"]],
+    ["com uma pessoa (assumida ou passada depois da mensagem)", { encerrada: false, comUmaPessoa: true }, ["jev_opt_out_request"]],
     ["encerrada", { encerrada: true, comUmaPessoa: false }, []],
     ["encerrada e com uma pessoa", { encerrada: true, comUmaPessoa: true }, []],
-    ["sem ninguém (controle)", AVAILABLE, ["jev_pedido_de_humano", "jev_parar_de_receber"]],
-    ["não deu para ler: o aviso abre (é informação)", null, ["jev_pedido_de_humano", "jev_parar_de_receber"]],
+    ["sem ninguém (controle)", AVAILABLE, ["jev_human_request", "jev_opt_out_request"]],
+    ["não deu para ler: o aviso abre (é informação)", null, ["jev_human_request", "jev_opt_out_request"]],
   ] as const)("the conversation reread before notification: %s", async (_case, conversation, kinds) => {
     const { admin, inseridas: insertedItems } = fakeAdmin();
     const e = input({ config: NOTIFYING({ humano: "decidindo", opt_out: "decidindo" }) });
     const o = await observeAndNotify(admin, e, { humano: 0.97, opt_out: 0.96 }, SENTIMENT_DID_NOT_CALL, async () => conversation);
     expect(o.respondidos.map((p) => p.rotulo), "os dois pedidos passaram do corte (controle)").toEqual(["sim", "sim"]);
     expect((insertedItems.agent_inbox_items ?? []).map((l) => l.kind)).toEqual(kinds);
-    expect(insertedItems.jev_observacoes, "a observação fica gravada do mesmo jeito").toHaveLength(2);
+    expect(insertedItems.jev_observations, "a observação fica gravada do mesmo jeito").toHaveLength(2);
   });
 
   it("the conversation is reread only when there is something to notify", async () => {
@@ -495,24 +495,24 @@ describe("Notify the team", () => {
   });
 
   it("observation failure unrelated to retry still counts as new and sends the notification", async () => {
-    const { admin, inseridas: insertedItems } = fakeAdmin({ jev_observacoes: { code: "57014", message: "canceling statement due to statement timeout" } });
+    const { admin, inseridas: insertedItems } = fakeAdmin({ jev_observations: { code: "57014", message: "canceling statement due to statement timeout" } });
     const o = await observeAndNotify(admin, input({ config: NOTIFYING({ humano: "decidindo" }) }), { humano: 0.97, opt_out: 0.02 });
     expect(o.nova).toBe(true);
-    expect(insertedItems.agent_inbox_items!.map((l) => l.kind)).toEqual(["jev_pedido_de_humano"]);
+    expect(insertedItems.agent_inbox_items!.map((l) => l.kind)).toEqual(["jev_human_request"]);
   });
 
   it("R3: notifying writes only its own tables and Central, and never throws", async () => {
     const e = input({ config: NOTIFYING({ humano: "decidindo", opt_out: "decidindo" }) });
     const { admin, inseridas: insertedItems, operacoes: operations } = fakeAdmin({}, [
-      { organization_id: e.organizationId, kind: "jev_parar_de_receber", ref_kind: "conversation", ref_id: e.conversationId, status: "resolved" },
+      { organization_id: e.organizationId, kind: "jev_opt_out_request", ref_kind: "conversation", ref_id: e.conversationId, status: "resolved" },
     ]);
     const o = await observeAndNotify(admin, e, { humano: 0.99, opt_out: 0.99 });
     expect(o.respondidos.map((p) => p.rotulo)).toEqual(["sim", "sim"]);
-    expect(insertedItems.agent_inbox_items!.map((l) => l.kind)).toEqual(["jev_pedido_de_humano"]);
+    expect(insertedItems.agent_inbox_items!.map((l) => l.kind)).toEqual(["jev_human_request"]);
     expect([...new Set(operations)].sort()).toEqual([
       "agent_inbox_items.insert",
       "agent_inbox_items.update",
-      "jev_observacoes.insert",
+      "jev_observations.insert",
       "llm_calls.insert",
     ]);
   });
@@ -521,7 +521,7 @@ describe("Notify the team", () => {
     const { admin, inseridas: insertedItems } = fakeAdmin({ agent_inbox_items: { code: "23514", message: "check violation" } });
     const o = await observeAndNotify(admin, input({ config: NOTIFYING({ humano: "decidindo" }) }), { humano: 0.97, opt_out: 0.02 });
     expect(o.respondidos).toHaveLength(2);
-    expect(insertedItems.jev_observacoes).toHaveLength(2);
+    expect(insertedItems.jev_observations).toHaveLength(2);
     expect(insertedItems.llm_calls).toHaveLength(1);
     expect(insertedItems.agent_inbox_items).toBeUndefined();
   });

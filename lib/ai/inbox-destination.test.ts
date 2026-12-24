@@ -184,6 +184,30 @@ describe("Central destinations", () => {
     expect(manager?.destination.estado).toBe("sem_permissao");
   });
 
+  it("accepts English DB kinds/ref_kinds and preserves the original row shape", async () => {
+    const [billing] = await resolveNoticeDestinations(reader().client, ORG, "admin", [warning("billing", "plan", ORG)]);
+    expect(billing?.destination).toEqual({
+      estado: "disponivel",
+      href: "/app/settings/billing",
+      rotulo: "Open plan and billing",
+    });
+    expect(billing).toMatchObject({ kind: "billing", ref_kind: "plan", ref_id: ORG });
+
+    const [reminder] = await resolveNoticeDestinations(reader().client, ORG, "manager", [warning("other", "calendar_reminder_sender")]);
+    expect(reminder?.destination).toMatchObject({ estado: "disponivel", href: "/app/settings/tenant/agenda" });
+    expect(reminder).toMatchObject({ kind: "other", ref_kind: "calendar_reminder_sender" });
+
+    for (const kind of ["jev_human_request", "jev_opt_out_request"]) {
+      const [item] = await resolveNoticeDestinations(reader().client, ORG, "agent", [warning(kind)]);
+      expect(item?.destination, kind).toMatchObject({ estado: "disponivel", href: `/app/inbox/${ID}` });
+      expect(item?.kind).toBe(kind);
+    }
+
+    const [expired] = await resolveNoticeDestinations(reader().client, ORG, "agent", [warning("routing_ai_wait_expired")]);
+    expect(expired?.destination).toMatchObject({ estado: "disponivel", href: `/app/inbox/${ID}` });
+    expect(expired?.kind).toBe("routing_ai_wait_expired");
+  });
+
   it("a stuck send represents one conversation, not all conversations", async () => {
     const [item] = await resolveNoticeDestinations(reader().client, ORG, "agent", [warning("message_send_stuck")]);
     expect(item?.destination).toMatchObject({ rotulo: "Open an affected conversation" });

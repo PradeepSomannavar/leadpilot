@@ -41,7 +41,7 @@ export async function recordAiCall(admin: Admin, call: AiCall): Promise<void> {
       output_tokens: Math.max(0, Math.round(call.output_tokens)),
       cost_cents: call.cost_cents,
       latency_ms: Math.max(0, Math.round(call.latency_ms)),
-      status: errorLocal ? "erro" : "ok",
+      status: errorLocal ? "error" : "ok",
       error_code: errorLocal ? errorCode({ ...errorLocal }) : null,
       error_message: errorLocal ? errorLocal.message.slice(0, 500) : null,
     });

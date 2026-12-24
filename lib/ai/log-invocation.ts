@@ -53,6 +53,24 @@ export interface LogInvocationInput {
   error_payload?: Record<string, unknown> | null;
 }
 
+const SELECTION_ORIGIN_DB: Record<ChoiceSource, string> = {
+  fixo_do_produto: "product_fixed",
+  agente_publicado: "published_agent",
+  binding: "binding",
+  variavel_de_ambiente: "environment_variable",
+  herdado_de_quem_chamou: "inherited_from_caller",
+  economico_do_provedor: "provider_economy_model",
+  economico_coberto_pela_reserva: "economy_model_covered_by_fallback",
+  reserva_de_formato: "format_fallback",
+  reserva_do_modelo: "model_fallback",
+  padrao_da_organizacao: "organization_default",
+  jev: "jev",
+  jev_observacao: "jev_observation",
+  jev_teste: "jev_test",
+  reserva_do_jev: "jev_fallback",
+  jev_cobriu: "jev_covered",
+};
+
 export function logInvocation(row: LogInvocationInput): void {
   queueMicrotask(() => {
     void (async () => {
@@ -86,12 +104,12 @@ export function logInvocation(row: LogInvocationInput): void {
 
           provider: callProvider(row.provider, row.model),
           model: row.model,
-          origem_da_escolha: row.origem_da_escolha ?? null,
+          selection_origin: row.origem_da_escolha ? SELECTION_ORIGIN_DB[row.origem_da_escolha] : null,
           input_tokens: row.prompt_tokens,
           output_tokens: row.completion_tokens,
           cost_cents: row.cost_cents,
           latency_ms: row.latency_ms,
-          status: row.error_payload ? "erro" : "ok",
+          status: row.error_payload ? "error" : "ok",
 
 
 

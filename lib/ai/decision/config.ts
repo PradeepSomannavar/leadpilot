@@ -2,6 +2,7 @@
 import { z } from "zod";
 
 import { DEFAULT_SOURCE, JEV_SOURCES } from "./source";
+import { fromStoredConfig, toStoredConfig } from "./storage";
 
 import type { createAdminClient } from "@/lib/supabase/admin";
 
@@ -82,7 +83,7 @@ export function readJevConfig(settings: unknown): JevConfig {
     settings !== null && typeof settings === "object"
       ? (settings as Record<string, unknown>).jev
       : undefined;
-  const readValue = jevConfigSchema.safeParse(jev ?? {});
+  const readValue = jevConfigSchema.safeParse(fromStoredConfig(jev ?? {}));
   return readValue.success ? readValue.data : { ...DISABLED };
 }
 
@@ -136,15 +137,6 @@ export function merge(
 }
 
 
-function otherVersionTasks(settings: Record<string, unknown>): Record<string, unknown> {
-  const jev = settings.jev;
-  const tasks = jev !== null && typeof jev === "object" ? (jev as Record<string, unknown>).tarefas : undefined;
-  if (tasks === null || typeof tasks !== "object" || Array.isArray(tasks)) return {};
-  const knownItems: readonly string[] = taskIdSchema.options;
-  return Object.fromEntries(Object.entries(tasks).filter(([id]) => !knownItems.includes(id)));
-}
-
-
 export async function saveJevConfig(p: SaveConfigRequest): Promise<SaveConfigResult> {
   const { data: org, error: readErr } = await p.admin
     .from("organizations")
@@ -162,11 +154,7 @@ export async function saveJevConfig(p: SaveConfigRequest): Promise<SaveConfigRes
   );
   if (!nextValue.success) return { ok: false, motivo: "config_invalida" };
 
-  const foreignItems = otherVersionTasks(currentSettings);
-  const jev =
-    Object.keys(foreignItems).length === 0
-      ? nextValue.data
-      : { ...nextValue.data, tarefas: { ...foreignItems, ...nextValue.data.tarefas } };
+  const jev = toStoredConfig(nextValue.data, currentSettings.jev);
 
   const { data: recorded, error: writeErr } = await p.admin
     .from("organizations")

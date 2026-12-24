@@ -21,6 +21,7 @@ import { taskConfigFromPool, recordActionableFailure } from "./pool";
 import { decideAtPoint, type PointDependencies } from "./point";
 import { effectiveTaskState, canAskAboutRouter, ROUTER_TASK } from "./tasks";
 import { jevErrorCode } from "./text";
+import { storedState, storedTask } from "./storage";
 
 export { MAX_MEMBERS } from "./tasks";
 
@@ -173,7 +174,7 @@ async function recordCoverage(pool: pg.Pool, input: RouterInput, failure: JevFai
   try {
     if (failure.linhaId !== null) {
       await pool.query(
-        `update public.llm_calls set origem_da_escolha = 'reserva_do_jev'
+        `update public.llm_calls set selection_origin = 'jev_fallback'
           where id = $1 and organization_id = $2`,
         [failure.linhaId, input.organizationId],
       );
@@ -182,8 +183,8 @@ async function recordCoverage(pool: pg.Pool, input: RouterInput, failure: JevFai
     await pool.query(
       `insert into public.llm_calls
          (organization_id, contact_id, job_id, purpose, provider, model,
-          input_tokens, output_tokens, cost_cents, latency_ms, status, error_code, http_status, origem_da_escolha)
-       values ($1, $2, $3, 'intent_router', 'typesafe', $4, 0, 0, 0, $5, 'erro', $6, $7, 'reserva_do_jev')`,
+          input_tokens, output_tokens, cost_cents, latency_ms, status, error_code, http_status, selection_origin)
+       values ($1, $2, $3, 'intent_router', 'typesafe', $4, 0, 0, 0, $5, 'error', $6, $7, 'jev_fallback')`,
       [
         input.organizationId,
         input.contactId,
@@ -241,11 +242,11 @@ export async function recordJevRouter(pool: pg.Pool, r: RouterRecord): Promise<v
     r.jev.latenciaMs,
 
 
-    r.observacao === null ? "jev_teste" : r.decidiu ? "jev" : "jev_observacao",
+    r.observacao === null ? "jev_test" : r.decidiu ? "jev" : "jev_observation",
   ];
   const costInsert = `insert into public.llm_calls
        (organization_id, contact_id, job_id, purpose, provider, model,
-        input_tokens, output_tokens, cost_cents, latency_ms, status, origem_da_escolha)
+        input_tokens, output_tokens, cost_cents, latency_ms, status, selection_origin)
      values ($1, $2, $3, 'intent_router', 'typesafe', $4, $5, $6, $7, $8, 'ok', $9)`;
   try {
     if (r.observacao === null) {
@@ -254,20 +255,20 @@ export async function recordJevRouter(pool: pg.Pool, r: RouterRecord): Promise<v
     }
     await pool.query(
       `with observacao as (
-         insert into public.jev_observacoes
-           (organization_id, tarefa, estado, conversation_id, message_id, job_id,
-            rotulo_jev, probabilidade_jev, confianca_jev, rotulo_atual, modelo, latencia_ms,
-            intencao_jev, intencao_atual)
+         insert into public.jev_observations
+           (organization_id, task, status, conversation_id, message_id, job_id,
+            jev_label, jev_probability, jev_confidence, current_label, model, latency_ms,
+            jev_intent, current_intent)
          values ($1, $10, $11, $12, $13, $3, $14, $15, $16, $17, $18, $8, $19, $20)
          -- O retry do job pergunta de novo sobre a MESMA mensagem: a primeira
          -- resposta fica, e o custo da segunda entra em llm_calls, porque houve.
-         on conflict (organization_id, tarefa, message_id) where message_id is not null do nothing
+         on conflict (organization_id, task, message_id) where message_id is not null do nothing
        )
        ${costInsert}`,
       [
         ...cost,
-        ROUTER_TASK.id,
-        r.jev.estado,
+        storedTask[ROUTER_TASK.id],
+        storedState[r.jev.estado],
         r.observacao.conversationId,
         r.observacao.messageId,
         r.observacao.rotuloDoJev,

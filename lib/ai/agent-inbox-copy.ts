@@ -1,6 +1,7 @@
 
 
 import type { InboxKind } from "@/lib/agent-engine/db/repository";
+import { inboxKindFromDb } from "@/lib/ai/inbox-kind-db";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
@@ -106,7 +107,7 @@ export const SEVERITY_LABEL: Record<AgentInboxSeverity, string> = {
 
 
 export function kindLabel(kind: string, t: (text: string) => string = (text) => text): string {
-  return t((KIND_LABEL as Record<string, string>)[kind] ?? "Assistant alert");
+  return t((KIND_LABEL as Record<string, string>)[inboxKindFromDb(kind)] ?? "Assistant alert");
 }
 
 

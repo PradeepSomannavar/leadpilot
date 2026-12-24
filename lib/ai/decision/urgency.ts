@@ -11,6 +11,7 @@ import { canTry, recordFailure, recordSuccess } from "./circuit-breaker";
 import { taskStateFromPool } from "./pool";
 import { decideAtPoint, taskDestination, type PointDependencies } from "./point";
 import { URGENCY_TASK } from "./tasks";
+import { storedState, storedTask } from "./storage";
 
 
 export const IMMEDIATE_RISK_THRESHOLD = 0.8;
@@ -148,22 +149,22 @@ export async function recordJevUrgency(pool: pg.Pool, r: UrgencyRecord): Promise
   try {
     await pool.query(
       `with observacao as (
-         insert into public.jev_observacoes
-          (organization_id, tarefa, estado, conversation_id, message_id, job_id,
-           rotulo_jev, probabilidade_jev, rotulo_atual, modelo, latencia_ms)
+         insert into public.jev_observations
+          (organization_id, task, status, conversation_id, message_id, job_id,
+           jev_label, jev_probability, current_label, model, latency_ms)
          values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
          -- O retry do job pergunta de novo sobre a MESMA mensagem: a primeira
          -- resposta fica, e o custo da segunda entra em llm_calls, porque houve.
-         on conflict (organization_id, tarefa, message_id) where message_id is not null do nothing
+         on conflict (organization_id, task, message_id) where message_id is not null do nothing
       )
       insert into public.llm_calls
         (organization_id, contact_id, job_id, purpose, provider, model,
-         input_tokens, output_tokens, cost_cents, latency_ms, status, origem_da_escolha)
+         input_tokens, output_tokens, cost_cents, latency_ms, status, selection_origin)
       values ($1, $12, $6, 'jev_sinal_de_urgencia', 'typesafe', $13, $14, $15, $16, $11, 'ok', $17)`,
       [
         r.organizationId,
-        URGENCY_TASK.id,
-        r.urgencia.estado,
+        storedTask[URGENCY_TASK.id],
+        storedState[r.urgencia.estado],
         r.conversationId,
         r.messageId,
         r.jobId,
@@ -184,7 +185,7 @@ export async function recordJevUrgency(pool: pg.Pool, r: UrgencyRecord): Promise
           cacheReadTokens: 0,
           cacheWriteTokens: 0,
         }),
-        r.urgencia.estado === "decidindo" ? "jev" : "jev_observacao",
+        r.urgencia.estado === "decidindo" ? "jev" : "jev_observation",
       ],
     );
   } catch (error) {

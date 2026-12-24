@@ -165,10 +165,10 @@ describe("perguntarManipulacaoAoJev", () => {
     const error = queries.find((c) => /insert into public\.llm_calls/.test(c.sql));
     expect(error?.sql).toMatch(/'typesafe'/);
     expect(error?.params).toContain("jailbreak_detect");
-    expect(error?.sql).toMatch(/'erro'/);
+    expect(error?.sql).toMatch(/'error'/);
 
 
-    expect(error?.sql).toMatch(/'jev_observacao'\)/);
+    expect(error?.sql).toMatch(/'jev_observation'\)/);
     expect(error?.sql).not.toMatch(/'jev'\)/);
     expect(error?.params).toEqual(expect.arrayContaining(["contato-1", "job-1", "jev_credencial_invalida", 401]));
   });
@@ -211,18 +211,18 @@ describe("registrarManipulacaoDoJev", () => {
     await recordJevManipulation(pool, record("low", "high"));
     expect(queries).toHaveLength(1);
     const { sql, params } = queries[0]!;
-    expect(sql).toMatch(/insert into public\.jev_observacoes/);
+    expect(sql).toMatch(/insert into public\.jev_observations/);
     expect(sql).toMatch(/insert into public\.llm_calls/);
     expect(sql).toMatch(/'jailbreak_detect', 'typesafe'/);
     expect(params).toEqual(
-      expect.arrayContaining(["manipulacao", "decidindo", "high", "low", "typesafe/jev-1.13.0", "mensagem-1", "job-1"]),
+      expect.arrayContaining(["manipulation", "deciding", "high", "low", "typesafe/jev-1.13.0", "mensagem-1", "job-1"]),
     );
   });
 
   it.each([
     ["o sinal dele mudou o nível: a origem é jev", "low", "high", "jev"],
-    ["a IA de sempre decidiu: jev_observacao", "high", "high", "jev_observacao"],
-    ["a IA de sempre falhou e valeu none: jev_observacao", null, "none", "jev_observacao"],
+    ["a IA de sempre decidiu: jev_observation", "high", "high", "jev_observation"],
+    ["a IA de sempre falhou e valeu none: jev_observation", null, "none", "jev_observation"],
   ] as const)("%s", async (_c, fromAi, final, origin) => {
     const { pool, consultas: queries } = poolWith(null);
     await recordJevManipulation(pool, record(fromAi, final));
@@ -232,7 +232,7 @@ describe("registrarManipulacaoDoJev", () => {
   it("job retry does not count the same message twice in agreement", async () => {
     const { pool, consultas: queries } = poolWith(null);
     await recordJevManipulation(pool, record("none", "none"));
-    expect(queries[0]!.sql).toMatch(/on conflict \(organization_id, tarefa, message_id\) where message_id is not null do nothing/);
+    expect(queries[0]!.sql).toMatch(/on conflict \(organization_id, task, message_id\) where message_id is not null do nothing/);
   });
 
   it("a failed write does not crash the turn", async () => {

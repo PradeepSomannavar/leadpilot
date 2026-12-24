@@ -16,6 +16,7 @@ import { readJevConfig, type TaskState } from "./config";
 import { canTry, recordFailure, recordSuccess } from "./circuit-breaker";
 import { decideAtPoint, type PointDependencies } from "./point";
 import { jevErrorCode } from "./text";
+import { storedState, storedTask } from "./storage";
 import { FACTUAL_CLAIM, effectiveTaskState, FACTUAL_CLAIM_TASK } from "./tasks";
 
 type Admin = ReturnType<typeof createAdminClient>;
@@ -226,12 +227,12 @@ export async function recordApprovedReplySent(
   e: { organizationId: string; runId: string },
 ): Promise<void> {
   const { error } = await admin
-    .from("jev_observacoes")
-    .update({ rotulo_atual: "enviado" })
+    .from("jev_observations")
+    .update({ current_label: "enviado" })
     .eq("organization_id", e.organizationId)
-    .eq("tarefa", FACTUAL_CLAIM_TASK.id)
+    .eq("task", storedTask[FACTUAL_CLAIM_TASK.id])
     .eq("job_id", e.runId)
-    .is("rotulo_atual", null);
+    .is("current_label", null);
   if (error) {
     logger.warn("a observação da resposta aprovada não foi registrada", {
       organization_id: e.organizationId,
@@ -269,20 +270,20 @@ async function saveObservation(
       : calculation.veredito === "nao_esta_na_base"
         ? "vetado_sem_base"
         : "enviado";
-  const { error } = await admin.from("jev_observacoes").insert({
+  const { error } = await admin.from("jev_observations").insert({
     organization_id: e.organizationId,
-    tarefa: FACTUAL_CLAIM_TASK.id,
-    estado: state,
+    task: storedTask[FACTUAL_CLAIM_TASK.id],
+    status: storedState[state],
     conversation_id: e.conversationId,
 
 
     job_id: e.runId ?? null,
-    rotulo_jev: label,
-    probabilidade_jev: largestClaim(responses, phrases.length),
+    jev_label: label,
+    jev_probability: largestClaim(responses, phrases.length),
 
-    rotulo_atual: e.rotuloAtual === undefined ? "enviado" : e.rotuloAtual,
-    modelo: r.modelo,
-    latencia_ms: r.latenciaMs,
+    current_label: e.rotuloAtual === undefined ? "enviado" : e.rotuloAtual,
+    model: r.modelo,
+    latency_ms: r.latenciaMs,
   });
   if (error) {
     logger.warn("observação da conferência de fato não foi gravada", {
@@ -315,7 +316,7 @@ async function saveCost(
     }),
     latency_ms: r.latenciaMs,
     status: "ok",
-    origem_da_escolha: e.estado === "decidindo" ? "jev" : "jev_observacao",
+    selection_origin: e.estado === "decidindo" ? "jev" : "jev_observation",
   });
   if (error) {
     logger.warn("custo da conferência de fato não foi gravado", {
@@ -338,10 +339,10 @@ async function saveFailure(admin: Admin, e: FactCheckInput, failure: DecisionFai
     output_tokens: 0,
     cost_cents: 0,
     latency_ms: failure.latenciaMs ?? null,
-    status: "erro",
+    status: "error",
     error_code: jevErrorCode(failure.motivo),
     http_status: failure.status,
-    origem_da_escolha: e.estado === "decidindo" ? "jev" : "jev_observacao",
+    selection_origin: e.estado === "decidindo" ? "jev" : "jev_observation",
   });
   if (error) {
     logger.warn("falha da conferência de fato não foi gravada", {

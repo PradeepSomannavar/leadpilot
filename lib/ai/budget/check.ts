@@ -65,7 +65,7 @@ async function monthlySpending(
   admin: AdminClient,
   orgId: string,
 ): Promise<{ cents: number | null; causa: string | null }> {
-  const { data, error } = await admin.rpc("fn_gasto_de_ia_do_mes", { p_org: orgId });
+  const { data, error } = await admin.rpc("fn_monthly_ai_spend", { p_org: orgId });
   if (error) return { cents: null, causa: error.message };
 
   const n = Number(data ?? 0);
@@ -103,8 +103,8 @@ export async function getBudgetStatus(orgId: string): Promise<BudgetStatus> {
       .is("cost_cents", null)
       .eq("status", "ok")
       .or(
-        `purpose.neq.${AUDIO_TRANSCRIPTION_POINT},origem_da_escolha.is.null,` +
-          `origem_da_escolha.not.in.(${TRANSCRIPTION_ORIGINS_BY_SERVICE.join(",")})`,
+        `purpose.neq.${AUDIO_TRANSCRIPTION_POINT},selection_origin.is.null,` +
+          `selection_origin.not.in.(${TRANSCRIPTION_ORIGINS_BY_SERVICE.join(",")})`,
       )
       .gte("created_at", utcMonthStart()),
   ]);

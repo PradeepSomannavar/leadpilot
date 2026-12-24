@@ -7,6 +7,7 @@ import {
   type OpenSubscriptionItem,
   type SubscriptionStatus,
 } from "./subscription-disconnected";
+import { inboxKindToDb } from "@/lib/ai/inbox-kind-db";
 import { logger } from "@/lib/logger";
 
 export type SubscriptionNoticeOutcome =
@@ -21,12 +22,13 @@ export async function syncSubscriptionNotice(
   db: SupabaseClient,
   situation: SubscriptionStatus & { organizationId: string },
 ): Promise<SubscriptionNoticeOutcome> {
+  const kind = inboxKindToDb(SUBSCRIPTION_DISCONNECTED_KIND);
   try {
     const { data: rawItem, error: itemError } = await db
       .from("agent_inbox_items")
       .select("id, body")
       .eq("organization_id", situation.organizationId)
-      .eq("kind", SUBSCRIPTION_DISCONNECTED_KIND)
+      .eq("kind", kind)
       .eq("status", "open")
       .limit(1)
       .maybeSingle();
@@ -82,7 +84,7 @@ export async function syncSubscriptionNotice(
 
     const { error } = await db.from("agent_inbox_items").insert({
       organization_id: situation.organizationId,
-      kind: SUBSCRIPTION_DISCONNECTED_KIND,
+      kind,
 
 
       severity: "critical",

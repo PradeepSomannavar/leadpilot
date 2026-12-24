@@ -8,6 +8,7 @@ import { scrubMessage } from "@/lib/sentry/scrub";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
 import { JEV_MODEL, type DecisionFailure, type Question, type Answer } from "./customer";
+import { inboxKindToDb } from "../inbox-kind-db";
 import type { JevConfig, QueryingTaskState } from "./config";
 import { canTry, recordFailure, recordSuccess } from "./circuit-breaker";
 import { decideAtPoint, type PointDependencies } from "./point";
@@ -18,6 +19,7 @@ import {
   STOP_REQUEST_TASK,
 } from "./tasks";
 import { jevErrorCode } from "./text";
+import { storedState, storedTask } from "./storage";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
@@ -253,18 +255,18 @@ async function save(
 ): Promise<boolean> {
   let newItem = false;
   if (answered.length > 0) {
-    const { error } = await admin.from("jev_observacoes").insert(
+    const { error } = await admin.from("jev_observations").insert(
       answered.map((p) => ({
         organization_id: e.organizationId,
-        tarefa: p.id,
-        estado: p.estado,
+        task: storedTask[p.id],
+        status: storedState[p.estado],
         conversation_id: e.conversationId,
         message_id: e.messageId,
-        rotulo_jev: p.rotulo,
-        probabilidade_jev: p.noul,
-        rotulo_atual: RULE_SAID_NO,
-        modelo: r.modelo,
-        latencia_ms: r.latenciaMs,
+        jev_label: p.rotulo,
+        jev_probability: p.noul,
+        current_label: RULE_SAID_NO,
+        model: r.modelo,
+        latency_ms: r.latenciaMs,
       })),
     );
 
@@ -298,7 +300,7 @@ async function save(
     status: "ok",
 
 
-    origem_da_escolha: answered.some((p) => p.estado === "decidindo") ? "jev" : "jev_observacao",
+    selection_origin: answered.some((p) => p.estado === "decidindo") ? "jev" : "jev_observation",
   });
   if (costErr) {
     logger.warn("custo do Jev nos pedidos do cliente não foi gravado", {
@@ -368,10 +370,11 @@ async function saveCentralNotification(
   warning: { kind: InboxKind; titulo: string; corpo: string },
 ): Promise<void> {
   const text = { title: translate(warning.titulo, e.idioma), body: translate(warning.corpo, e.idioma) };
+  const kind = inboxKindToDb(warning.kind);
   try {
     const { error } = await admin.from("agent_inbox_items").insert({
       organization_id: e.organizationId,
-      kind: warning.kind,
+      kind,
       severity: "warn",
       ...text,
       ref_kind: "conversation",
@@ -389,7 +392,7 @@ async function saveCentralNotification(
       .from("agent_inbox_items")
       .update({ status: "open", resolved_at: null, created_at: new Date().toISOString(), ...text })
       .eq("organization_id", e.organizationId)
-      .eq("kind", warning.kind)
+      .eq("kind", kind)
       .eq("ref_kind", "conversation")
       .eq("ref_id", e.conversationId);
     if (reopenError) {
@@ -419,10 +422,10 @@ async function saveActionableFailure(admin: Admin, e: RequestsInput, failure: De
     output_tokens: 0,
     cost_cents: 0,
     latency_ms: failure.latenciaMs ?? null,
-    status: "erro",
+    status: "error",
     error_code: jevErrorCode(failure.motivo),
     http_status: failure.status,
-    origem_da_escolha: "jev_observacao",
+    selection_origin: "jev_observation",
   });
   if (error) {
     logger.warn("falha do Jev nos pedidos do cliente não foi gravada", {

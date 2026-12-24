@@ -35,7 +35,7 @@ export async function replaceRouterMembersHttp(
       .from("followup_flow_pointers")
       .select("id")
       .eq("organization_id", orgId)
-      .eq("surface", "atendimento")
+      .eq("surface", "customer_service")
       .in("id", scripts);
     if (foundItems.error) throw foundItems.error;
     if (foundItems.data?.length !== scripts.length) throw new Error("member_flow_not_found");

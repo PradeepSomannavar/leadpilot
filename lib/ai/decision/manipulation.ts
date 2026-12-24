@@ -11,6 +11,7 @@ import { canTry, recordFailure, recordSuccess } from "./circuit-breaker";
 import { taskStateFromPool, recordActionableFailure } from "./pool";
 import { decideAtPoint, type PointDependencies } from "./point";
 import { MANIPULATION_TASK } from "./tasks";
+import { storedState, storedTask } from "./storage";
 
 
 export const MANIPULATION_LEVELS = ["none", "low", "high"] as const satisfies readonly JailbreakLevel[];
@@ -133,22 +134,22 @@ export async function recordJevManipulation(pool: pg.Pool, r: ManipulationRecord
   try {
     await pool.query(
       `with observacao as (
-         insert into public.jev_observacoes
-           (organization_id, tarefa, estado, conversation_id, message_id, job_id,
-            rotulo_jev, probabilidade_jev, confianca_jev, rotulo_atual, modelo, latencia_ms)
+         insert into public.jev_observations
+           (organization_id, task, status, conversation_id, message_id, job_id,
+            jev_label, jev_probability, jev_confidence, current_label, model, latency_ms)
          values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
          -- O retry do job pergunta de novo sobre a MESMA mensagem: a primeira
          -- resposta fica, e o custo da segunda entra em llm_calls, porque houve.
-         on conflict (organization_id, tarefa, message_id) where message_id is not null do nothing
+         on conflict (organization_id, task, message_id) where message_id is not null do nothing
        )
        insert into public.llm_calls
          (organization_id, contact_id, job_id, purpose, provider, model,
-          input_tokens, output_tokens, cost_cents, latency_ms, status, origem_da_escolha)
+          input_tokens, output_tokens, cost_cents, latency_ms, status, selection_origin)
        values ($1, $13, $6, 'jailbreak_detect', 'typesafe', $14, $15, $16, $17, $12, 'ok', $18)`,
       [
         r.organizationId,
-        MANIPULATION_TASK.id,
-        r.jev.estado,
+        storedTask[MANIPULATION_TASK.id],
+        storedState[r.jev.estado],
         r.conversationId,
         r.messageId,
         r.jobId,
@@ -170,7 +171,7 @@ export async function recordJevManipulation(pool: pg.Pool, r: ManipulationRecord
           cacheReadTokens: 0,
           cacheWriteTokens: 0,
         }),
-        decided ? "jev" : "jev_observacao",
+        decided ? "jev" : "jev_observation",
       ],
     );
   } catch (error) {

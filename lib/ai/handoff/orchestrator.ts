@@ -458,7 +458,7 @@ async function durableCheckpoint(
   try {
     const { data } = await admin
       .from("lead_checkpoints")
-      .select("commitments, objections, next_action, rolling_summary, declaracao")
+      .select("commitments, objections, next_action, rolling_summary, declaration")
       .eq("organization_id", organizationId)
       .eq("contact_id", contactId)
       .order("seq", { ascending: false })
