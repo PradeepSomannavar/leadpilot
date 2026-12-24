@@ -285,6 +285,12 @@ describe("notice_feriado in trigger_config (#3877)", () => {
     expect(read).toHaveLength(MAX_TEXT_LENGTH);
   });
 
+  it("falls back to the legacy Portuguese key when the English key is absent", () => {
+    const legacy = config({ ...WINDOW, notice_feriado: NOTICE_HOLIDAY });
+
+    expect(readHolidayAfterHoursNoticeText(legacy)).toBe(NOTICE_HOLIDAY);
+  });
+
   it("textoDoAvisoHoje selects by the day's fact without rewriting", () => {
     expect(todayNoticeText({ texto: NOTICE, textoDeFeriado: NOTICE_HOLIDAY, ehFeriadoNacional: true })).toBe(
       NOTICE_HOLIDAY,

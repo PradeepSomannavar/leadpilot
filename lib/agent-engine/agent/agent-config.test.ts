@@ -63,6 +63,71 @@ describe('loadPublishedAgentConfig — RAG fields', () => {
 
     expect(cfg?.followup).toEqual({ enabled: true, flow_pointer_ids: ['flow-1'] });
   });
+
+  it('normalizes English DB followup keys/values for internal consumers', async () => {
+    const cfg = await loadPublishedAgentConfig(
+      poolWith({
+        ...baseRow,
+        followup: { enabled: true, flow_pointer_ids: ['flow-1'], when_appointment_exists: 'defer' },
+      }),
+      'org1',
+      'cs1',
+    );
+
+    expect(cfg?.followup).toEqual({
+      enabled: true,
+      flow_pointer_ids: ['flow-1'],
+      quando_ha_compromisso: 'adiar',
+    });
+  });
+
+  it('normalizes every persisted followup choice without inventing unsupported values', async () => {
+    for (const [raw, expected] of [
+      ['defer', 'adiar'],
+      ['send', 'enviar'],
+      ['do_not_send', 'nao_enviar'],
+    ] as const) {
+      const cfg = await loadPublishedAgentConfig(
+        poolWith({ ...baseRow, followup: { enabled: true, when_appointment_exists: raw } }),
+        'org1',
+        'cs1',
+      );
+      expect(cfg?.followup).toEqual({ enabled: true, quando_ha_compromisso: expected });
+    }
+  });
+});
+
+describe('trigger_config DB JSON keys', () => {
+  it('reads English business_hours holiday keys from the published version', async () => {
+    const cfg = await loadPublishedAgentConfig(
+      poolWith({
+        ...baseRow,
+        trigger_config: {
+          filters: {
+            business_hours: {
+              timezone: 'America/Sao_Paulo',
+              start: '08:00',
+              end: '18:00',
+              weekdays: [1, 2, 3, 4, 5],
+              holiday_notice: 'Feriado hoje.',
+              closed_on_national_holiday: true,
+            },
+          },
+        },
+      }),
+      'org1',
+      'cs1',
+    );
+
+    expect(cfg?.avisoDeFeriadoForaDoHorario).toBe('Feriado hoje.');
+    expect(cfg?.naoAtenderEmFeriadoNacional).toBe(true);
+    expect(cfg?.janelaDeAtendimento).toEqual({
+      timezone: 'America/Sao_Paulo',
+      start: '08:00',
+      end: '18:00',
+      weekdays: [1, 2, 3, 4, 5],
+    });
+  });
 });
 
 describe('mcpExternoNoAtendimento (#2147) — disabled by default', () => {

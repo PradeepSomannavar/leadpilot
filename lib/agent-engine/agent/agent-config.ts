@@ -12,6 +12,7 @@ import {
   readHolidayAfterHoursNoticeText,
   readAfterHoursNoticeText,
 } from './notice-time-outside';
+import { normalizeFollowupFromDb } from './followup-window';
 import { readKeywordFilter } from './word-trigger-key';
 import { readKnowledgeMode } from './knowledge-modo';
 import {
@@ -252,7 +253,7 @@ function mapAgentConfigRow(r: Row): PublishedAgentConfig {
 
     imageVisionEnabled: r.image_vision_enabled ?? true,
     casesEnabled: r.cases_enabled,
-    followup: r.followup,
+    followup: normalizeFollowupFromDb(r.followup),
     toolIds: r.tool_ids ?? [],
 
 
