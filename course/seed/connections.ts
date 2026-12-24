@@ -14,7 +14,7 @@ export async function seed(c: Context) {
 
   const base = (await db.from("channel_sessions").select("metadata").eq("id", session).single()).data as { metadata: Record<string, unknown> } | null;
   if (base?.metadata?.disabled === true) {
-    assertNoError(await db.rpc("fn_definir_canal_desativado", { p_org: org, p_canal: session, p_desativado: false }), "retomar canal da base");
+    assertNoError(await db.rpc("fn_set_channel_disabled", { p_org: org, p_canal: session, p_desativado: false }), "retomar canal da base");
   }
 
   assertNoError(await db.from("channel_sessions").upsert({

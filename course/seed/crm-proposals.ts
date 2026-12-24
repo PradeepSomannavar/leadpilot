@@ -24,8 +24,8 @@ export async function seed(c: Context) {
 
   assertNoError(
     await db.from("platform_config").upsert(
-      { chave: "MODULO_PROPOSTAS", valor: "ligado", eh_segredo: false, semeado_do_env: false, updated_by: person.helena },
-      { onConflict: "chave" },
+      { key: "MODULE_PROPOSALS", value: "enabled", is_secret: false, seeded_from_env: false, updated_by: person.helena },
+      { onConflict: "key" },
     ),
     "ligar o módulo Propostas",
   );
@@ -50,8 +50,8 @@ export async function seed(c: Context) {
   assertNoError(
     await db.from("proposal_templates").insert({
       organization_id: org, slug: TEMPLATE, version: 1, base_slug: null, base_version: null,
-      nome: demo("Plano de cuidado da clínica"),
-      descricao: demo("Pacote de sessões com o objetivo do tratamento e o investimento."),
+      name: demo("Plano de cuidado da clínica"),
+      description: demo("Pacote de sessões com o objetivo do tratamento e o investimento."),
       sections: SECTIONS, section_order: SECTIONS.map((s) => s.id), is_active: true,
     }),
     "modelo das propostas",
@@ -68,16 +68,16 @@ export async function seed(c: Context) {
     await db.from("crm_proposals").insert([
       {
         id: proposalId(1), organization_id: org, lead_id: await dealOf(1), contact_id: contactId(1),
-        titulo: demo("Acompanhamento nutricional — 3 meses"), status: "rascunho",
-        condicoes: demo("Pagamento em até 3x no cartão ou 5% de desconto no Pix."),
-        total_cents: 84_000, moeda: "BRL", valid_until: data(25, 15), pricing_status: "manual", versao: 1,
-        drafted_by_agent_id: c.agenteId, template_slug_sugerido: TEMPLATE, created_at: timeAgo(25),
+        title: demo("Acompanhamento nutricional — 3 meses"), status: "draft",
+        terms: demo("Pagamento em até 3x no cartão ou 5% de desconto no Pix."),
+        total_cents: 84_000, currency: "BRL", valid_until: data(25, 15), pricing_status: "manual", version: 1,
+        drafted_by_agent_id: c.agenteId, suggested_template_slug: TEMPLATE, created_at: timeAgo(25),
       },
       {
         id: proposalId(2), organization_id: org, lead_id: await dealOf(5), contact_id: contactId(5),
-        titulo: demo("Reabilitação pós-cirúrgica — 10 sessões"), status: "enviada",
-        condicoes: demo("Pagamento em até 5x no cartão."), total_cents: 150_000, moeda: "BRL",
-        valid_until: data(3 * DAY, 15), pricing_status: "manual", numero: 7, ano: year, versao: 1,
+        title: demo("Reabilitação pós-cirúrgica — 10 sessões"), status: "sent",
+        terms: demo("Pagamento em até 5x no cartão."), total_cents: 150_000, currency: "BRL",
+        valid_until: data(3 * DAY, 15), pricing_status: "manual", number: 7, year, version: 1,
         template_slug: TEMPLATE, template_version: 1,
         briefing_json: {
           project: {
@@ -85,23 +85,23 @@ export async function seed(c: Context) {
             objective: demo("Recuperar a força e a amplitude do joelho em 10 sessões, com exercícios para fazer em casa."),
           },
         },
-        sent_at: timeAgo(3 * DAY - 30), sent_by_user_id: person.helena, destinatario_nome: "Fernanda Oliveira",
+        sent_at: timeAgo(3 * DAY - 30), sent_by_user_id: person.helena, recipient_name: "Fernanda Oliveira",
         created_at: timeAgo(3 * DAY),
       },
       {
         id: proposalId(3), organization_id: org, lead_id: null, contact_id: contactId(6),
-        titulo: demo("Pilates em grupo — plano semestral"), status: "aceita", total_cents: 108_000, moeda: "BRL",
-        valid_until: data(40 * DAY, 15), pricing_status: "manual", numero: 5, ano: year, versao: 1,
+        title: demo("Pilates em grupo — plano semestral"), status: "accepted", total_cents: 108_000, currency: "BRL",
+        valid_until: data(40 * DAY, 15), pricing_status: "manual", number: 5, year, version: 1,
         sent_at: timeAgo(40 * DAY), sent_by_user_id: person.helena, decided_at: timeAgo(38 * DAY),
-        decided_by_user_id: person.ana, destinatario_nome: "Lucas Martins", created_at: timeAgo(40 * DAY + 60),
+        decided_by_user_id: person.ana, recipient_name: "Lucas Martins", created_at: timeAgo(40 * DAY + 60),
       },
       {
         id: proposalId(4), organization_id: org, lead_id: null, contact_id: contactId(8),
-        titulo: demo("Tratamento odontológico completo"), status: "recusada", total_cents: 420_000, moeda: "BRL",
-        valid_until: data(20 * DAY, 15), pricing_status: "manual", numero: 6, ano: year, versao: 1,
+        title: demo("Tratamento odontológico completo"), status: "rejected", total_cents: 420_000, currency: "BRL",
+        valid_until: data(20 * DAY, 15), pricing_status: "manual", number: 6, year, version: 1,
         sent_at: timeAgo(20 * DAY), sent_by_user_id: person.carlos, decided_at: timeAgo(17 * DAY),
         decided_by_user_id: person.carlos, decision_reason: "Preferiu fazer o tratamento em etapas.",
-        destinatario_nome: "Beatriz Nogueira", created_at: timeAgo(20 * DAY + 60),
+        recipient_name: "Beatriz Nogueira", created_at: timeAgo(20 * DAY + 60),
       },
     ]),
     "propostas",
@@ -109,7 +109,7 @@ export async function seed(c: Context) {
 
   const item = (n: number, proposal: number, description: string, quantity: number, price: number, position: number) => ({
     id: itemId(n), organization_id: org, proposal_id: proposalId(proposal), product_id: null,
-    descricao: demo(description), quantidade: quantity, preco_unitario_cents: price, desconto_cents: 0, position: position,
+    description: demo(description), quantity, unit_price_cents: price, discount_cents: 0, position: position,
   });
   assertNoError(
     await db.from("crm_proposal_items").insert([

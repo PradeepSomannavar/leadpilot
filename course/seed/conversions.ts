@@ -88,9 +88,9 @@ export async function seed(c: Context) {
   ].map((l) => ({ ...base, ...l }))), "envios");
 
   const LINKS = [
-    { n: 1, nome: LINK_NAMES[0]!, uso: "organico", utm: { utm_source: "instagram", utm_medium: "bio", utm_campaign: "perfil" }, ativo: true, dias: 40 },
+    { n: 1, nome: LINK_NAMES[0]!, uso: "organic", utm: { utm_source: "instagram", utm_medium: "bio", utm_campaign: "perfil" }, ativo: true, dias: 40 },
     { n: 2, nome: LINK_NAMES[1]!, uso: "site", utm: { utm_source: "site", utm_medium: "botao", utm_campaign: "avaliacao-gratuita" }, ativo: true, dias: 30 },
-    { n: 3, nome: LINK_NAMES[2]!, uso: "anuncio", utm: { utm_source: "meta", utm_medium: "cpc", utm_campaign: "pilates-outubro" }, ativo: false, dias: 20 },
+    { n: 3, nome: LINK_NAMES[2]!, uso: "ad", utm: { utm_source: "meta", utm_medium: "cpc", utm_campaign: "pilates-outubro" }, ativo: false, dias: 20 },
   ];
   assertNoError(await db.from("ad_tracking_links").insert(LINKS.map((l) => ({
     id: link(l.n), organization_id: org, name: l.nome, whatsapp_e164: "+551140028922",

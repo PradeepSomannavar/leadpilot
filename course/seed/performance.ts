@@ -20,11 +20,11 @@ const CONTACTS = [
 
 type Person = "helena" | "ana" | "carlos";
 type Msg = { dias: number; h: number; m: number; quem: "cliente" | Person; texto: string };
-type Conversation = { n: number; dono: Person; encerrar: "resolvida" | "convertida" | null; mensagens: Msg[] };
+type Conversation = { n: number; dono: Person; encerrar: "resolved" | "converted" | null; mensagens: Msg[] };
 
 const CONVERSATIONS: Conversation[] = [
   {
-    n: 1, dono: "ana", encerrar: "convertida",
+    n: 1, dono: "ana", encerrar: "converted",
     mensagens: [
       { dias: -6, h: 9, m: 2, quem: "cliente", texto: "Oi! Queria começar um acompanhamento com a nutricionista. Tem horário esta semana?" },
       { dias: -6, h: 9, m: 6, quem: "ana", texto: "Oi, Larissa! Tenho quinta às 10h com a Dra. Lívia. Posso reservar?" },
@@ -33,7 +33,7 @@ const CONVERSATIONS: Conversation[] = [
     ],
   },
   {
-    n: 2, dono: "helena", encerrar: "convertida",
+    n: 2, dono: "helena", encerrar: "converted",
     mensagens: [
       { dias: -4, h: 8, m: 20, quem: "cliente", texto: "Bom dia, quanto fica o pacote de 10 sessões de fisioterapia?" },
       { dias: -4, h: 8, m: 32, quem: "helena", texto: "Bom dia, Gustavo! O pacote sai por R$ 1.500 e pode ser parcelado em 3 vezes." },
@@ -42,7 +42,7 @@ const CONVERSATIONS: Conversation[] = [
     ],
   },
   {
-    n: 3, dono: "carlos", encerrar: "convertida",
+    n: 3, dono: "carlos", encerrar: "converted",
     mensagens: [
       { dias: -9, h: 14, m: 10, quem: "cliente", texto: "Vocês fazem clareamento dental a laser?" },
       { dias: -9, h: 14, m: 35, quem: "carlos", texto: "Fazemos sim, Aline. A sessão dura uma hora e o valor é R$ 1.200." },
@@ -58,7 +58,7 @@ const CONVERSATIONS: Conversation[] = [
     ],
   },
   {
-    n: 5, dono: "ana", encerrar: "resolvida",
+    n: 5, dono: "ana", encerrar: "resolved",
     mensagens: [
       { dias: -2, h: 10, m: 0, quem: "cliente", texto: "Oi, preciso remarcar meu retorno com a nutricionista." },
       { dias: -2, h: 10, m: 40, quem: "ana", texto: "Oi, Renata! Tenho terça às 14h, pode ser?" },
@@ -110,10 +110,10 @@ export async function seed(c: Context) {
 
   const orgRow = requireValue(await db.from("organizations").select("settings").eq("id", org).single(), "settings") as { settings: Record<string, unknown> | null };
   const settings = { ...(orgRow.settings ?? {}) };
-  const friction = { ...((settings.atrito as Record<string, unknown> | undefined) ?? {}) };
-  if ("abandono_horas" in friction) {
-    delete friction.abandono_horas;
-    settings.atrito = friction;
+  const friction = { ...((settings.friction as Record<string, unknown> | undefined) ?? {}) };
+  if ("abandonment_hours" in friction) {
+    delete friction.abandonment_hours;
+    settings.friction = friction;
     assertNoError(await db.from("organizations").update({ settings }).eq("id", org), "régua do abandono");
   }
 
@@ -145,11 +145,11 @@ export async function seed(c: Context) {
       p_organization_id: org, p_conversation_id: conversation, p_to_user_id: person[cv.dono], p_reason: "claim",
     }), `atribuir conversa ${cv.n}`);
     if (!cv.encerrar) continue;
-    const current = requireValue(await db.from("conversations").select("current_demanda_id").eq("id", conversation).single(), `demanda ${cv.n}`) as { current_demanda_id: string | null };
-    if (!current.current_demanda_id) throw new Error(`conversa ${cv.n} sem demanda aberta`);
-    const d = requireValue(await db.from("demandas").select("revision").eq("id", current.current_demanda_id).single(), `revisão ${cv.n}`) as { revision: number };
-    assertNoError(await db.rpc("fn_demanda_encerrar", {
-      p_org: org, p_demanda: current.current_demanda_id, p_expected: d.revision, p_desfecho: cv.encerrar, p_actor: person[cv.dono],
+    const current = requireValue(await db.from("conversations").select("current_request_id").eq("id", conversation).single(), `demanda ${cv.n}`) as { current_request_id: string | null };
+    if (!current.current_request_id) throw new Error(`conversa ${cv.n} sem demanda aberta`);
+    const d = requireValue(await db.from("requests").select("revision").eq("id", current.current_request_id).single(), `revisão ${cv.n}`) as { revision: number };
+    assertNoError(await db.rpc("fn_request_close", {
+      p_org: org, p_demanda: current.current_request_id, p_expected: d.revision, p_desfecho: cv.encerrar, p_actor: person[cv.dono],
     }), `encerrar demanda ${cv.n}`);
     assertNoError(await db.from("conversations").update({ status: "closed", unread_count_for_assignee: 0 }).eq("id", conversation), `fechar conversa ${cv.n}`);
   }

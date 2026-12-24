@@ -122,11 +122,11 @@ async function prepare(pool: pg.Pool, modelOfArg: string, scenarioLocal: Scenari
   }
   await pool.query(`update channel_sessions set status = 'WORKING', daily_message_limit = 100000 where id = $1`, [sessionId]);
   await pool.query(
-    `insert into channel_knobs (organization_id, channel_session_id, resposta_start_hour, resposta_end_hour,
+    `insert into channel_knobs (organization_id, channel_session_id, reply_start_hour, reply_end_hour,
                                 warmup_daily_caps, spinning_knobs, number_activated_at)
      values ($1, $2, 0, 24, '[{"minAgeDays":0,"cap":null}]', '{"repetitionThreshold":1000000}', now() - interval '60 days')
      on conflict (organization_id, channel_session_id) do update
-       set resposta_start_hour = 0, resposta_end_hour = 24, warmup_daily_caps = excluded.warmup_daily_caps,
+       set reply_start_hour = 0, reply_end_hour = 24, warmup_daily_caps = excluded.warmup_daily_caps,
            spinning_knobs = excluded.spinning_knobs, number_activated_at = excluded.number_activated_at, updated_at = now()`,
     [org, sessionId],
   );
@@ -282,7 +282,7 @@ async function report(): Promise<void> {
     }>(
 
 
-      `select t.job_id, t.model, t.messages_sent, t.ferramentas, c.phone_number, v.handoff_keywords,
+      `select t.job_id, t.model, t.messages_sent, t.tools as ferramentas, c.phone_number, v.handoff_keywords,
               (select array_agg(m.body order by l.seq)
                  from send_ledger l join messages m on m.id = l.crm_message_id
                 where l.job_id = t.job_id and l.status in ('accepted', 'queued')) as corpos,

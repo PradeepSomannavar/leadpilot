@@ -19,8 +19,8 @@ export async function seed(c: Context) {
   const { db, org, pessoa: person } = c;
   assertNoError(
     await db.from("platform_config").upsert(
-      { chave: "MODULO_BANCO_EXTERNO", valor: "ligado", eh_segredo: false, semeado_do_env: false, updated_by: person.helena },
-      { onConflict: "chave" },
+      { key: "MODULE_EXTERNAL_DATABASE", value: "enabled", is_secret: false, seeded_from_env: false, updated_by: person.helena },
+      { onConflict: "key" },
     ),
     "ligar o módulo Banco de dados externo",
   );
@@ -41,8 +41,8 @@ export async function seed(c: Context) {
         ssl_mode: "require", enabled: false, source_mode: "list", created_by: person.helena,
         customer_key_kind: "phone", customer_key_column: "telefone",
         sources: [
-          { schema: "convenios", tabela: "planos_pacientes", colunas: ["telefone", "convenio", "plano", "validade_carteirinha"], descricao: "Convênio e plano de cada paciente, com a validade da carteirinha" },
-          { schema: "convenios", tabela: "guias_autorizadas", colunas: ["telefone", "convenio", "procedimento", "situacao"], descricao: "Guias pedidas ao convênio e se já foram autorizadas" },
+          { schema: "convenios", table: "planos_pacientes", columns: ["telefone", "convenio", "plano", "validade_carteirinha"], description: "Convênio e plano de cada paciente, com a validade da carteirinha" },
+          { schema: "convenios", table: "guias_autorizadas", columns: ["telefone", "convenio", "procedimento", "situacao"], description: "Guias pedidas ao convênio e se já foram autorizadas" },
         ],
       },
     ]),

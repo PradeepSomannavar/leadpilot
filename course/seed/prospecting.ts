@@ -12,7 +12,7 @@ const CAMPAIGNS = [1, 2].map(campaignId);
 const NOT_SELECTED = "Não selecionada pelo operador.";
 const WITHOUT_PHONE = "Sem telefone brasileiro válido.";
 
-type Class = "site-ok" | "site-ruim" | "fora-do-ar" | "agregador";
+type Class = "website_ok" | "poor_website" | "offline" | "aggregator";
 type Verdict = {
   classe: Class;
   problemas?: string[];
@@ -26,31 +26,31 @@ const ALL_THE_ITEMS = [
   "tel",
   "mailto",
   "social",
-  "mapa",
-  "fotos",
-  "titulo",
+  "map",
+  "photos",
+  "title",
   "description",
   "favicon",
 ];
 
 function site(v: Verdict, website: string, verifiedAt: string) {
-  const withoutNetwork = v.classe === "agregador";
-  const has = v.tem ?? (v.classe === "site-ok" ? ALL_THE_ITEMS : []);
+  const withoutNetwork = v.classe === "aggregator";
+  const has = v.tem ?? (v.classe === "website_ok" ? ALL_THE_ITEMS : []);
   const missing = v.falta ?? ALL_THE_ITEMS.filter((i) => !has.includes(i));
   return {
-    ver: 1,
-    classe: v.classe,
-    problemas: v.problemas ?? [],
-    checklist: withoutNetwork || v.classe === "fora-do-ar" ? { tem: [], falta: [] } : { tem: has, falta: missing },
-    final_url: withoutNetwork || v.classe === "fora-do-ar" ? null : website,
+    version: 1,
+    classification: v.classe,
+    issues: v.problemas ?? [],
+    checklist: withoutNetwork || v.classe === "offline" ? { present: [], missing: [] } : { present: has, missing },
+    final_url: withoutNetwork || v.classe === "offline" ? null : website,
     http_status:
-      v.http === undefined ? (withoutNetwork || v.classe === "fora-do-ar" ? null : 200) : v.http,
-    tempo_ms: withoutNetwork ? 0 : v.classe === "fora-do-ar" ? 8000 : 900,
-    conteudo_resumo: null,
+      v.http === undefined ? (withoutNetwork || v.classe === "offline" ? null : 200) : v.http,
+    duration_ms: withoutNetwork ? 0 : v.classe === "offline" ? 8000 : 900,
+    content_summary: null,
     pagespeed: null,
-    verificado_em: verifiedAt,
-    provisorio: false,
-    tentativas: 0,
+    checked_at: verifiedAt,
+    provisional: false,
+    attempts: 0,
   };
 }
 
@@ -89,7 +89,7 @@ const COMPANIES: Company[] = [
     avaliacoes: 64,
     emails: ["contato@contabildomingos.exemplo.com.br"],
     redes: ["https://www.instagram.com/contabildomingos.exemplo"],
-    veredito: { classe: "site-ok" },
+    veredito: { classe: "website_ok" },
     status: "queued",
     selected: true,
     previa:
@@ -106,9 +106,9 @@ const COMPANIES: Company[] = [
     nota: 4.6,
     avaliacoes: 23,
     veredito: {
-      classe: "site-ruim",
-      problemas: ["nao-mobile", "construtor-Wix"],
-      tem: ["tel", "mapa", "titulo", "favicon"],
+      classe: "poor_website",
+      problemas: ["not_mobile_friendly", "construtor-Wix"],
+      tem: ["tel", "map", "title", "favicon"],
     },
     status: "queued",
     selected: true,
@@ -140,7 +140,7 @@ const COMPANIES: Company[] = [
     website: "https://www.instagram.com/contabilibirapuera.exemplo",
     nota: 4.3,
     avaliacoes: 9,
-    veredito: { classe: "agregador" },
+    veredito: { classe: "aggregator" },
     status: "queued",
     selected: true,
     previa:
@@ -156,7 +156,7 @@ const COMPANIES: Company[] = [
     website: "https://www.prismacontabil.exemplo.com.br/",
     nota: 4.0,
     avaliacoes: 5,
-    veredito: { classe: "fora-do-ar", problemas: ["dns-morto"] },
+    veredito: { classe: "offline", problemas: ["dead_dns"] },
     status: "skipped",
     selected: false,
     erro: NOT_SELECTED,
@@ -172,7 +172,7 @@ const COMPANIES: Company[] = [
     nota: 4.4,
     avaliacoes: 17,
     emails: ["atendimento@contabilsantacruz.exemplo.com.br"],
-    veredito: { classe: "site-ok" },
+    veredito: { classe: "website_ok" },
     status: "skipped",
     selected: true,
     erro: WITHOUT_PHONE,
@@ -189,9 +189,9 @@ const COMPANIES: Company[] = [
     avaliacoes: 38,
     emails: ["contato@ferrazoliveira.exemplo.com.br"],
     veredito: {
-      classe: "site-ruim",
-      problemas: ["sem-https", "nao-mobile"],
-      tem: ["tel", "mapa", "titulo"],
+      classe: "poor_website",
+      problemas: ["no_https", "not_mobile_friendly"],
+      tem: ["tel", "map", "title"],
     },
     status: "new",
     selected: true,
@@ -224,7 +224,7 @@ const COMPANIES: Company[] = [
     website: "https://www.instagram.com/mendesparaiso.exemplo",
     nota: 4.5,
     avaliacoes: 14,
-    veredito: { classe: "agregador" },
+    veredito: { classe: "aggregator" },
     status: "new",
     selected: true,
     previa:
@@ -241,7 +241,7 @@ const COMPANIES: Company[] = [
     nota: 4.2,
     avaliacoes: 6,
     emails: ["recepcao@castrolima.exemplo.com.br"],
-    veredito: { classe: "site-ok" },
+    veredito: { classe: "website_ok" },
     status: "new",
     selected: true,
     previa:
@@ -257,7 +257,7 @@ const COMPANIES: Company[] = [
     website: "https://www.juridicoabilio.exemplo.com.br/",
     nota: 3.9,
     avaliacoes: 3,
-    veredito: { classe: "fora-do-ar", problemas: ["dns-morto"] },
+    veredito: { classe: "offline", problemas: ["dead_dns"] },
     status: "new",
     selected: false,
   },
@@ -299,7 +299,7 @@ export async function seed(c: Context) {
     await cli.connect();
     try {
       const r = await cli.query(
-        "update public.organizations set settings = coalesce(settings, '{}'::jsonb) - 'prospeccao' where id = $1",
+        "update public.organizations set settings = coalesce(settings, '{}'::jsonb) - 'prospecting_personalization' where id = $1",
         [org],
       );
       if (r.rowCount !== 1)
@@ -314,7 +314,7 @@ export async function seed(c: Context) {
     ) as {
       settings: Record<string, unknown> | null;
     };
-    const { prospeccao: _empty, ...rest } = row.settings ?? {};
+    const { prospecting_personalization: _empty, ...rest } = row.settings ?? {};
     void _empty;
     assertNoError(
       await db.from("organizations").update({ settings: rest }).eq("id", org),
@@ -329,8 +329,8 @@ export async function seed(c: Context) {
     limit: 20,
     budget_usd: 1,
     enrich: true,
-    avaliar_site: true,
-    gerar_previa: true,
+    assess_website: true,
+    generate_preview: true,
   });
   const accounting = search(demo("escritórios de contabilidade"), "Vila Mariana, São Paulo, SP");
   const law = search(demo("escritórios de advocacia"), "Paraíso, São Paulo, SP");
@@ -355,7 +355,7 @@ export async function seed(c: Context) {
           qualification: demo(
             "A pessoa decide ou participa da decisão sobre benefícios da equipe e aceita marcar uma visita ou receber uma proposta.",
           ),
-          ofertas: ["site"],
+          offers: ["site"],
           daily_limit: 10,
           interval_minutes: 30,
           legal_basis_ref: demo(
@@ -401,7 +401,7 @@ export async function seed(c: Context) {
     const verifiedAt = timeAgo(70 + i);
     const verdict =
       e.veredito && e.website ? site(e.veredito, e.website, verifiedAt) : undefined;
-    const anchor = verdict ? `${verdict.classe}@${verdict.verificado_em}` : "sem-site@derivado";
+    const anchor = verdict ? `${verdict.classification}@${verdict.checked_at}` : "sem-site@derivado";
     return {
       id: companyId(e.n),
       organization_id: org,
@@ -426,11 +426,11 @@ export async function seed(c: Context) {
         ...(verdict ? { site: verdict } : {}),
         ...(e.previa
           ? {
-              previa: {
-                texto: demo(e.previa),
-                baseada_em: anchor,
-                gerada_em: timeAgo(60),
-                agente_id: agentId,
+              preview: {
+                text: demo(e.previa),
+                based_on: anchor,
+                generated_at: timeAgo(60),
+                agent_id: agentId,
               },
             }
           : {}),

@@ -27,7 +27,7 @@ function graph(triggers: string[], questions: Question[], end: Record<string, un
         label: demo(p.pergunta),
         type: p.tipo,
         required: p.obrigatoria ?? true,
-        permite_correcao: true,
+        allows_correction: true,
         ...(p.opcoes ? { options: p.opcoes } : {}),
         ...(p.sugerido ? { question: demo(p.sugerido) } : {}),
       },
@@ -43,7 +43,7 @@ function graph(triggers: string[], questions: Question[], end: Record<string, un
       priority: 0,
       condition: { type: "always" },
     })),
-    settings: { max_tentativas_pergunta: 3, gatilhos: triggers.map((g) => demo(g)), expira_em_horas: 48 },
+    settings: { max_question_attempts: 3, triggers: triggers.map((g) => demo(g)), expires_in_hours: 48 },
   };
 }
 
@@ -55,8 +55,8 @@ export async function seed(c: Context) {
   const { db, org, pessoa: person } = c;
   assertNoError(
     await db.from("platform_config").upsert(
-      { chave: "MODULO_FLUXOS_DE_ATENDIMENTO", valor: "ligado", eh_segredo: false, semeado_do_env: false, updated_by: person.helena },
-      { onConflict: "chave" },
+      { key: "MODULE_CUSTOMER_SERVICE_FLOWS", value: "enabled", is_secret: false, seeded_from_env: false, updated_by: person.helena },
+      { onConflict: "key" },
     ),
     "ligar o módulo Fluxos de atendimento",
   );
@@ -93,7 +93,7 @@ export async function seed(c: Context) {
         ],
         {
           outcome: "converted",
-          ao_finalizar: { tipo: "ia", prompt: demo("Agradeça e ofereça os horários livres desta semana para a primeira avaliação.") },
+          on_finish: { type: "ai", prompt: demo("Agradeça e ofereça os horários livres desta semana para a primeira avaliação.") },
         },
       ),
     },
@@ -108,7 +108,7 @@ export async function seed(c: Context) {
           { id: "carteirinha", rotulo: "Número da carteirinha", key: "carteirinha", pergunta: "Qual é o número da sua carteirinha?", tipo: "text" },
           { id: "validade", rotulo: "Validade", key: "validade_carteirinha", pergunta: "Até quando a carteirinha vale?", tipo: "date" },
         ],
-        { outcome: "converted", ao_finalizar: { tipo: "nada" } },
+        { outcome: "converted", on_finish: { type: "none" } },
       ),
     },
   ];
@@ -116,7 +116,7 @@ export async function seed(c: Context) {
   for (const r of SCRIPTS) {
     assertNoError(
       await db.from("followup_flow_pointers").insert({
-        id: flowId(r.n), organization_id: org, name: demo(r.nome), surface: "atendimento",
+        id: flowId(r.n), organization_id: org, name: demo(r.nome), surface: "customer_service",
         trigger_config: { kind: "manual" }, draft_graph: r.grafo,
       }),
       `roteiro ${r.nome}`,

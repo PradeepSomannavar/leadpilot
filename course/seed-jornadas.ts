@@ -576,7 +576,7 @@ export async function seedScene(
         conversation_id: conversation,
         agent_id: agentId,
         status: evolution.status,
-        kind: "duvida",
+        kind: "question",
         source: "agent",
         title: caseTitle,
         summary: demoText(story.contexto),
@@ -620,13 +620,13 @@ export async function seedScene(
     assertNoError(
       await db.from("platform_config").upsert(
         {
-          chave: "MODULO_BANCO_EXTERNO",
-          valor: "ligado",
-          eh_segredo: false,
-          semeado_do_env: false,
+          key: "MODULE_EXTERNAL_DATABASE",
+          value: "enabled",
+          is_secret: false,
+          seeded_from_env: false,
           updated_by: person.helena,
         },
-        { onConflict: "chave" },
+        { onConflict: "key" },
       ),
       "habilitar tela de configuração",
     );

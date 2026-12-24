@@ -2,16 +2,16 @@ import { type Context, timeAgo, assertNoError } from "../seed-demo";
 
 export async function seed(c: Context) {
   assertNoError(
-    await c.db.from("modulos_instalados").upsert(
+    await c.db.from("installed_modules").upsert(
       {
-        modulo: "financeiro",
-        estado: "ativo",
-        instalado_em: timeAgo(3 * 24 * 60),
-        instalado_por: c.pessoa.helena,
-        reaplicado_em: timeAgo(3 * 24 * 60),
-        motivo_suspensao: null,
+        module: "finance",
+        status: "active",
+        installed_at: timeAgo(3 * 24 * 60),
+        installed_by: c.pessoa.helena,
+        reapplied_at: timeAgo(3 * 24 * 60),
+        suspension_reason: null,
       },
-      { onConflict: "modulo" },
+      { onConflict: "module" },
     ),
     "módulo Comandas instalado",
   );
