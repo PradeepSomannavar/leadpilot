@@ -5,6 +5,25 @@ import type { TurnAgentResolution } from './resolve-turn-agent';
 import { logger } from '@/lib/logger';
 
 
+const ROUTER_MODE_DB = {
+  tradicional_comparacao: 'traditional_comparison',
+  jev_comparacao: 'jev_comparison',
+  jev_sob_demanda: 'jev_on_demand',
+} as const;
+
+const ROUTER_ORIGIN_DB = {
+  tradicional: 'traditional',
+  jev: 'jev',
+  reserva: 'fallback',
+} as const;
+
+const ROUTER_FALLBACK_REASON_DB = {
+  falha_jev: 'jev_failure',
+  baixa_confianca: 'low_confidence',
+  sem_intencao: 'no_intent',
+  intencao_invalida: 'invalid_intent',
+} as const;
+
 export async function recordRouterDecision(db: pg.Pool, data: {
   organizationId: string;
   routerId: string;
@@ -42,13 +61,14 @@ export async function recordRouterDecision(db: pg.Pool, data: {
     });
     await db.query(
       `insert into public.jev_router_decisions
-       (organization_id,router_id,conversation_id,message_id,job_id,modo,context_message_count,
-        origem,motivo_reserva,intent_jev,intent_tradicional,intent_final,agent_id_final,
-        confianca_final,modelo_jev,custo_jev_cents,custo_tradicional_cents,custo_incompleto,tempo_total_ms)
+       (organization_id,router_id,conversation_id,message_id,job_id,mode,context_message_count,
+        origin,fallback_reason,jev_intent,traditional_intent,final_intent,final_agent_id,
+        final_confidence,jev_model,jev_cost_cents,traditional_cost_cents,incomplete_cost,total_time_ms)
        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
        on conflict (organization_id,router_id,message_id) where message_id is not null do nothing`,
       [data.organizationId,data.routerId,data.conversationId,data.messageId,data.jobId,
-        data.modo,data.contextMessageCount,data.origem,data.motivoReserva,data.intentJev,
+        ROUTER_MODE_DB[data.modo],data.contextMessageCount,ROUTER_ORIGIN_DB[data.origem],
+        data.motivoReserva === null ? null : ROUTER_FALLBACK_REASON_DB[data.motivoReserva],data.intentJev,
         data.intentTradicional,data.resultado.intentName,data.resultado.config?.agentId ?? null,
         data.resultado.confidence,data.jev?.modelo ?? null,costJev,costTraditional,
         costJev === null || costTraditional === null,data.tempoTotalMs],

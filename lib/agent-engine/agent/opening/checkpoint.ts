@@ -15,6 +15,7 @@ import {
   declarationInstruction,
   intentSchema,
   promiseSchema,
+  toDatabaseDeclaration,
   type TurnDeclaration,
 } from "../declaration";
 import { engineLine, type Idioma } from "../turn-language";
@@ -76,7 +77,7 @@ export async function insertCheckpoint(
   await guardServiceEffect();
   const boundary = currentExecutionBoundary();
   await db.query(
-    `insert into lead_checkpoints (organization_id, contact_id, job_id, commitments, objections, next_action, rolling_summary, declaracao, conversation_id, service_revision, demanda_id, demanda_revision)
+    `insert into lead_checkpoints (organization_id, contact_id, job_id, commitments, objections, next_action, rolling_summary, declaration, conversation_id, service_revision, request_id, request_revision)
      values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
     [
       input.tenantId,
@@ -88,7 +89,9 @@ export async function insertCheckpoint(
       input.content.rolling_summary,
 
 
-      input.content.declaracao === undefined ? null : JSON.stringify(input.content.declaracao),
+      input.content.declaracao === undefined
+        ? null
+        : JSON.stringify(toDatabaseDeclaration(input.content.declaracao)),
       boundary?.conversation_id ?? null,
       boundary?.service_revision ?? null,
       boundary?.demanda_id ?? null,

@@ -221,7 +221,7 @@ async function historyTeamNames(
   try {
     const { rows } = await db.query<{ user_id: string; full_name: string | null }>(
       `select n.user_id::text as user_id, n.full_name
-         from fn_nomes_dos_membros($1, $2::uuid[]) n`,
+         from fn_member_names($1, $2::uuid[]) n`,
       [tenantId, [...ids]],
     );
     return new Map(rows.map((r) => [r.user_id, r.full_name]));
@@ -282,7 +282,7 @@ export async function getLeadContext(
                    and direction in ('inbound', 'outbound')
                    and exists(select 1 from conversations c where c.organization_id=$1 and c.id=$2
                      and ((messages.direction='inbound' and messages.service_revision=c.service_revision
-                       and messages.demanda_id is not distinct from c.current_demanda_id)
+                       and messages.request_id is not distinct from c.current_request_id)
                        or (messages.direction='outbound' and messages.sent_at >= c.service_started_at)))
                  order by sent_at desc, id desc
                  limit $3)
@@ -302,8 +302,8 @@ export async function getLeadContext(
             .then((r) => historyWithPinnedTemplate(r.rows))
         : Promise.resolve<HistoryRow[]>([]),
       db.query<{ desfecho: string }>(
-        `select distinct d.desfecho from demandas d join demanda_conversas dc on dc.demanda_id=d.id and dc.organization_id=d.organization_id
-         where d.organization_id=$1 and dc.conversation_id=$2 and d.fechada_em is not null limit 5`,
+        `select distinct d.outcome as desfecho from requests d join request_conversations dc on dc.request_id=d.id and dc.organization_id=d.organization_id
+         where d.organization_id=$1 and dc.conversation_id=$2 and d.closed_at is not null limit 5`,
         [input.tenantId, conversationId]),
     ]);
     return { conversationId, history, previousOutcomes };
@@ -329,10 +329,10 @@ export async function getLeadContext(
   const lastProposal = async (): Promise<LastProposal | null> => {
     try {
       const { rows: proposalRows } = await db.query<LastProposal>(
-        `select status, total_cents, decision_reason, numero, ano
+        `select status, total_cents, decision_reason, number as numero, year as ano
            from crm_proposals
           where organization_id = $1 and contact_id = $2
-            and status in ('enviada', 'aceita', 'recusada', 'vencida')
+            and status in ('sent', 'accepted', 'rejected', 'expired')
           order by created_at desc
           limit 1`,
         [input.tenantId, input.leadId],

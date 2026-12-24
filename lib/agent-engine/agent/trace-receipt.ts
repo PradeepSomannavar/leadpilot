@@ -7,7 +7,7 @@ export const MAX_LIMIT = 200;
 
 
 export const TRACE_COLUMNS =
-  "id, job_id, preview_run_id, conversation_id, contact_id, agent_id, agent_version_id, is_dry_run, status, abort_reason, error_code, provider, model, messages_sent, historico_mensagens, tokens_in, tokens_out, cost_cents, latency_ms, skills, ferramentas, ferramentas_truncadas, kb_sources, created_at";
+  "id, job_id, preview_run_id, conversation_id, contact_id, agent_id, agent_version_id, is_dry_run, status, abort_reason, error_code, provider, model, messages_sent, history_message_count, tokens_in, tokens_out, cost_cents, latency_ms, skills, tools, tools_truncated, kb_sources, created_at";
 
 type LinhaDoTraco = Omit<
   Database["public"]["Tables"]["agent_turn_traces"]["Row"],
@@ -59,7 +59,7 @@ const TOOLS = new Set([
   "provide_case_update",
   "send_template",
 ]);
-const STATES = new Set(["ok", "falhou", "bloqueada"]);
+const RECEIPT_STATES = new Map([["ok", "ok"], ["failed", "falhou"], ["blocked", "bloqueada"]]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function records(value: Json): Registro[] {
@@ -115,25 +115,22 @@ export function traceReceipt(row: LinhaDoTraco) {
     provider: identifier(row.provider),
     model: identifier(row.model),
     messages_sent: number(row.messages_sent),
-    historico_mensagens: number(row.historico_mensagens),
+    historico_mensagens: number(row.history_message_count),
     tokens_in: number(row.tokens_in),
     tokens_out: number(row.tokens_out),
     cost_cents: number(row.cost_cents),
     latency_ms: number(row.latency_ms),
     skills: records(row.skills).map((skill) => ({ versao_id: uuid(skill.versao_id) })),
-    ferramentas: records(row.ferramentas).map((tool) => ({
+    ferramentas: records(row.tools).map((tool) => ({
       nome:
-        typeof tool.nome === "string" && TOOLS.has(tool.nome)
-          ? tool.nome
+        typeof tool.name === "string" && TOOLS.has(tool.name)
+          ? tool.name
           : null,
-      estado:
-        typeof tool.estado === "string" && STATES.has(tool.estado)
-          ? tool.estado
-          : null,
-      erro: readCode(tool.erro),
-      duracao_ms: number(tool.duracao_ms),
+      estado: typeof tool.status === "string" ? RECEIPT_STATES.get(tool.status) ?? null : null,
+      erro: readCode(tool.error),
+      duracao_ms: number(tool.duration_ms),
     })),
-    ferramentas_truncadas: row.ferramentas_truncadas,
+    ferramentas_truncadas: row.tools_truncated,
     kb_sources: records(row.kb_sources).map((source) => ({
       id: uuid(source.id),
       versao: uuid(source.versao),

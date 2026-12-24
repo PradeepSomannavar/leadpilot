@@ -16,6 +16,36 @@ interface FollowupComJanela {
   send_window?: unknown;
 }
 
+const FOLLOWUP_CHOICE_FROM_DB: Record<string, string> = {
+  defer: "adiar",
+  send: "enviar",
+  do_not_send: "nao_enviar",
+};
+
+/**
+ * Converts the persisted `ai_agent_versions.followup` shape (English DB
+ * keys/values) into the internal shape consumers expect. Legacy Portuguese
+ * keys already present are preserved as-is.
+ */
+export function normalizeFollowupFromDb(followup: unknown): unknown {
+  if (followup === null || typeof followup !== "object" || Array.isArray(followup)) {
+    return followup;
+  }
+  const source = followup as Record<string, unknown>;
+  if (!("when_appointment_exists" in source)) return followup;
+
+  const out: Record<string, unknown> = { ...source };
+  if (!("quando_ha_compromisso" in out)) {
+    const raw = source.when_appointment_exists;
+    out.quando_ha_compromisso =
+      typeof raw === "string" && FOLLOWUP_CHOICE_FROM_DB[raw] !== undefined
+        ? FOLLOWUP_CHOICE_FROM_DB[raw]
+        : raw;
+  }
+  delete out.when_appointment_exists;
+  return out;
+}
+
 
 export function readFollowUpWindow(
   followup: unknown,
@@ -72,5 +102,5 @@ export async function enrollmentPublishedFollowUp(
       limit 1`,
     [organizationId, enrollmentId],
   );
-  return rows[0]?.followup ?? null;
+  return normalizeFollowupFromDb(rows[0]?.followup ?? null);
 }

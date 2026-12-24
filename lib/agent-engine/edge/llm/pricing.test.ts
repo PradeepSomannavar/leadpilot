@@ -367,7 +367,7 @@ describe("catalog — Gemini 3.6/3.7/3.8 Flash remains at 150/750 in both tables
   const baseline = readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8");
 
   function lastBillingPrice(id: string): { prompt: number; completion: number; notes: string } | undefined {
-    const re = new RegExp(`\\('${id}',\\s*(\\d+),\\s*(\\d+),\\s*'([^']*)'`, "g");
+    const re = new RegExp(`\\('${id}',\\s*(\\d+)(?:\\.\\d+)?,\\s*(\\d+)(?:\\.\\d+)?,\\s*(?:NULL|\\d+(?:\\.\\d+)?),\\s*[^,]+,\\s*(?:NULL|'[^']*'),\\s*'([^']*)'`, "g");
     let lastValue: { prompt: number; completion: number; notes: string } | undefined;
     for (const m of baseline.matchAll(re)) {
       lastValue = { prompt: Number(m[1]), completion: Number(m[2]), notes: m[3]! };
@@ -376,7 +376,7 @@ describe("catalog — Gemini 3.6/3.7/3.8 Flash remains at 150/750 in both tables
   }
 
   function lastScreenPrice(id: string): { entrada: number; saida: number } | undefined {
-    const re = new RegExp(`'${id}'[\\s\\S]{0,500}?(\\d+),\\s*(\\d+),\\s*true\\)`, "g");
+    const re = new RegExp(`'${id}',\\s*'[^']*',\\s*'[^']*',\\s*(?:NULL|\\d+),\\s*(\\d+),\\s*(\\d+),\\s*true,`, "g");
     let lastValue: { entrada: number; saida: number } | undefined;
     for (const m of baseline.matchAll(re)) {
       lastValue = { entrada: Number(m[1]), saida: Number(m[2]) };

@@ -171,7 +171,7 @@ export function normalizeCustomerServiceSources(f: CustomerServiceSources, tenan
   }
   for (const p of f.propostas.filter(belongs)) {
     if (!alias.has(string(p.lead_id))) continue;
-    add('operacoes', p, 'proposta', alias.get(string(p.lead_id))!, 'verified', { titulo: p.titulo, estado: p.status, decidida_em: p.decided_at, motivo: p.decision_reason, significado: 'estado_da_proposta_nao_pagamento_ou_matricula' });
+    add('operacoes', p, 'proposta', alias.get(string(p.lead_id))!, 'verified', { titulo: p.title, estado: p.status, decidida_em: p.decided_at, motivo: p.decision_reason, significado: 'estado_da_proposta_nao_pagamento_ou_matricula' });
   }
   for (const a of f.agenda.filter(belongs)) add('operacoes', a, 'agenda_persistida', 'contato', 'verified', { titulo: a.title, estado: a.status, inicio: a.starts_at, fim: a.ends_at, fuso: a.time_zone, cancelada_em: a.cancelled_at,
     ...(a.service_booking_mode ? { participante: a.participant_name, modo: a.service_booking_mode, regra_capacidade: a.service_capacity_rule,
@@ -200,7 +200,7 @@ export function normalizeCustomerServiceSources(f: CustomerServiceSources, tenan
 /** Um read agrupado, sem rede/LLM; não consulta contas, credenciais, tokens ou conteúdo de outra pessoa. */
 export async function loadCustomerServiceContext(db: Queryable, ids: { tenantId: string; leadId: string; conversationId: string; jobId?: string; knowledgeSourceIds?: readonly string[]; skillVersionIds?: readonly string[]; productCodes?: readonly string[] }): Promise<CustomerServiceContext> {
   const { rows } = await db.query<CustomerServiceSources>(`with escopo as (
-    select c.id,c.contact_id,c.organization_id,c.service_revision,c.current_demanda_id,ct.force_human from conversations c
+    select c.id,c.contact_id,c.organization_id,c.service_revision,c.current_request_id,ct.force_human from conversations c
     join contacts ct on ct.id=c.contact_id and ct.organization_id=c.organization_id
     where c.organization_id=$1 and c.contact_id=$2 and c.id=$3 and not c.is_group and not ct.is_anonymized
   ) select
@@ -208,7 +208,7 @@ export async function loadCustomerServiceContext(db: Queryable, ids: { tenantId:
     (select coalesce(jsonb_agg(x),'[]') from (select l.id,l.organization_id,l.contact_id,l.pipeline_id,l.title,l.description,l.status,l.source,l.custom_fields,l.created_at,l.updated_at,l.last_activity_at,p.settings->'fields' as field_definitions from crm_leads l join crm_pipelines p on p.id=l.pipeline_id and p.organization_id=l.organization_id where l.organization_id=$1 and l.contact_id=$2 order by l.updated_at desc,l.id limit 9) x) as negocios,
     (select coalesce(jsonb_agg(x),'[]') from (select id,organization_id,contact_id,headline,body,created_at,updated_at from lead_notes where organization_id=$1 and contact_id=$2 order by created_at desc,id limit 9) x) as notas,
     (select coalesce(jsonb_agg(x),'[]') from (select a.id,a.organization_id,a.contact_id,a.lead_id,a.type,a.payload,a.reason,a.actor_kind,a.performed_by_user_id,a.performed_at,s.next_action_seq as current_action_seq from crm_lead_activities a join crm_leads l on l.id=a.lead_id and l.organization_id=a.organization_id and l.contact_id=a.contact_id left join lead_state s on s.organization_id=a.organization_id and s.contact_id=a.contact_id where a.organization_id=$1 and a.contact_id=$2 and a.type in ('next_action_approved','next_action_dismissed','note_added') order by a.performed_at desc,a.id limit 9) x) as atividades,
-    (select coalesce(jsonb_agg(x),'[]') from (select id,organization_id,contact_id,lead_id,titulo,status,decided_at,decision_reason,created_at,updated_at from crm_proposals where organization_id=$1 and contact_id=$2 and (conversation_id=$3 or conversation_id is null) and status<>'rascunho' order by updated_at desc,id limit 9) x) as propostas,
+    (select coalesce(jsonb_agg(x),'[]') from (select id,organization_id,contact_id,lead_id,title,status,decided_at,decision_reason,created_at,updated_at from crm_proposals where organization_id=$1 and contact_id=$2 and (conversation_id=$3 or conversation_id is null) and status<>'draft' order by updated_at desc,id limit 9) x) as propostas,
     (select coalesce(jsonb_agg(x),'[]') from (select a.id,a.organization_id,a.contact_id,a.title,a.status,a.starts_at,a.ends_at,a.time_zone,a.cancelled_at,a.created_at,a.updated_at,
       a.participant_name,a.service_booking_mode,a.service_capacity_rule,a.service_capacity_limit,a.service_rule_revision,t.service_revision current_service_revision,
       a.service_requires_confirmation,a.service_confirmed_at,
@@ -219,7 +219,7 @@ export async function loadCustomerServiceContext(db: Queryable, ids: { tenantId:
       where a.organization_id=$1 and a.contact_id=$2 and a.conversation_id=$3 and not a.service_block order by a.updated_at desc,a.id limit 9) x) as agenda,
     (select coalesce(jsonb_agg(x),'[]') from (select id,organization_id,contact_id,next_run_at,enabled,cancelled_at,payload->>'promise' as promise,payload->>'reason' as reason,created_at,updated_at from cron_jobs where organization_id=$1 and contact_id=$2 and job_kind='followup_turn' and payload->>'conversation_id'=$3::text order by updated_at desc,id limit 9) x) as retornos,
     (select coalesce(jsonb_agg(x),'[]') from (select ac.id,ac.organization_id,c.contact_id,ac.status,
-      case when public.fn_caso_na_fronteira_atual($1,ac.id) then (select body from agent_case_events where organization_id=$1 and case_id=ac.id and kind='human_replied' and human_action='need_lead_info' and actor_kind='human' and actor_user_id is not null order by created_at desc,id limit 1) end as human_ask,
+      case when public.fn_case_at_current_boundary($1,ac.id) then (select body from agent_case_events where organization_id=$1 and case_id=ac.id and kind='human_replied' and human_action='need_lead_info' and actor_kind='human' and actor_user_id is not null order by created_at desc,id limit 1) end as human_ask,
       (select body from agent_case_events where organization_id=$1 and case_id=ac.id and kind='lead_provided' and actor_kind='lead' order by created_at desc,id limit 1) as lead_update,
       ac.created_at,ac.updated_at from agent_cases ac join conversations c on c.id=ac.conversation_id and c.organization_id=ac.organization_id where ac.organization_id=$1 and c.contact_id=$2 and c.id=$3 and ac.status in ('awaiting_lead','awaiting_human') order by ac.updated_at desc,ac.id limit 9) x) as caso,
     (select jsonb_build_object('id',j.id,'organization_id',j.organization_id,'contact_id',j.contact_id,'kind',j.kind,'status',j.status,'created_at',j.created_at,
@@ -228,7 +228,7 @@ export async function loadCustomerServiceContext(db: Queryable, ids: { tenantId:
       'canonical_message',(select jsonb_build_object('id',m.id,'text',coalesce(m.media_derived_text,m.body,''),'at',m.sent_at,'origem',case when m.media_derived_text is not null then 'media_derived' else 'client_message' end)
         from messages m join escopo s on s.id=m.conversation_id and s.organization_id=m.organization_id
         where m.organization_id=$1 and m.conversation_id=$3 and m.contact_id=$2 and m.direction='inbound' and m.service_revision=s.service_revision
-          and (m.demanda_id is not distinct from s.current_demanda_id or m.demanda_id is null)
+          and (m.request_id is not distinct from s.current_request_id or m.request_id is null)
           and m.id::text=case when j.kind='inbound_turn' then j.payload->>'inbound_message_id' when j.kind='case_reply_turn' then ac.context_snapshot->>'request_message_id' end))
       from job_queue j left join agent_case_events e on j.kind='case_reply_turn'
         and (e.id::text=j.payload->>'human_event_id' or (not j.payload ? 'human_event_id' and e.metadata->>'legacy_reply_job_id'=j.id::text))
@@ -237,8 +237,8 @@ export async function loadCustomerServiceContext(db: Queryable, ids: { tenantId:
       left join agent_cases ac on ac.id=e.case_id and ac.organization_id=e.organization_id and ac.conversation_id=$3
       where j.organization_id=$1 and j.contact_id=$2 and j.id=$4::uuid) as job,
     (select to_jsonb(escopo) from escopo) as conversa,
-    (select coalesce(jsonb_agg(jsonb_build_object('codigo',codigo,'nome',nome,'descricao',descricao,'preco_cents',preco_cents,'moeda',moeda,'controla_estoque',controla_estoque,'quantidade',quantidade,'ativo',ativo) order by codigo),'[]')
-      from catalog_products where organization_id=$1 and codigo=any($7::text[])) as produtos,
+    (select coalesce(jsonb_agg(jsonb_build_object('codigo',code,'nome',name,'descricao',description,'preco_cents',price_cents,'moeda',currency,'controla_estoque',tracks_inventory,'quantidade',quantity,'ativo',is_active) order by code),'[]')
+      from catalog_products where organization_id=$1 and code=any($7::text[])) as produtos,
     (select coalesce(jsonb_agg(x),'[]') from (
       select 'documento' as id,p.organization_id,v.content as body,v.created_at from org_memory_pointers p join org_memory_versions v on v.id=p.version_id and v.organization_id=p.organization_id where p.organization_id=$1
       union all select e.id::text,e.organization_id,e.title || E'\n' || e.body,e.created_at from org_memory_entries e

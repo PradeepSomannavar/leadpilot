@@ -67,7 +67,7 @@ export async function searchKnowledge(
     const { rows } = usesSources
       ? await pool.query<KnowledgeHit>(
           `select chunk_id, knowledge_source_id, source_name, content, similarity, metadata
-           from fn_buscar_trechos_das_fontes($1, $2::uuid[], $3::vector, $4, $5, $6)`,
+           from fn_search_source_chunks($1, $2::uuid[], $3::vector, $4, $5, $6)`,
           [args.organizationId, sources, vec, args.topK, FLOOR_SIMILARITY, model],
         )
       : model === GOOGLE_EMBEDDING_MODEL

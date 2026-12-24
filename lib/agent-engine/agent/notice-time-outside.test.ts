@@ -264,7 +264,7 @@ describe("notice_feriado in trigger_config (#3877)", () => {
   const config = (bh: Record<string, unknown>) => ({ filters: { business_hours: bh } });
 
   it("reads only the notice's sibling key", () => {
-    const cfg = config({ ...WINDOW, notice: NOTICE, notice_feriado: NOTICE_HOLIDAY });
+    const cfg = config({ ...WINDOW, notice: NOTICE, holiday_notice: NOTICE_HOLIDAY });
 
     expect(readAfterHoursNoticeText(cfg)).toBe(NOTICE);
     expect(readHolidayAfterHoursNoticeText(cfg)).toBe(NOTICE_HOLIDAY);
@@ -272,17 +272,23 @@ describe("notice_feriado in trigger_config (#3877)", () => {
 
   it("missing, empty, whitespace-only or wrong type: null, with nothing invented", () => {
     expect(readHolidayAfterHoursNoticeText(config({ ...WINDOW, notice: NOTICE }))).toBeNull();
-    expect(readHolidayAfterHoursNoticeText(config({ ...WINDOW, notice_feriado: "" }))).toBeNull();
-    expect(readHolidayAfterHoursNoticeText(config({ ...WINDOW, notice_feriado: "   " }))).toBeNull();
-    expect(readHolidayAfterHoursNoticeText(config({ ...WINDOW, notice_feriado: 42 }))).toBeNull();
+    expect(readHolidayAfterHoursNoticeText(config({ ...WINDOW, holiday_notice: "" }))).toBeNull();
+    expect(readHolidayAfterHoursNoticeText(config({ ...WINDOW, holiday_notice: "   " }))).toBeNull();
+    expect(readHolidayAfterHoursNoticeText(config({ ...WINDOW, holiday_notice: 42 }))).toBeNull();
     expect(readHolidayAfterHoursNoticeText(null)).toBeNull();
   });
 
   it("respects the notice's same 1000-character cap", () => {
     const huge = "x".repeat(MAX_TEXT_LENGTH + 500);
-    const read = readHolidayAfterHoursNoticeText(config({ ...WINDOW, notice_feriado: huge }));
+    const read = readHolidayAfterHoursNoticeText(config({ ...WINDOW, holiday_notice: huge }));
 
     expect(read).toHaveLength(MAX_TEXT_LENGTH);
+  });
+
+  it("falls back to the legacy Portuguese key when the English key is absent", () => {
+    const legacy = config({ ...WINDOW, notice_feriado: NOTICE_HOLIDAY });
+
+    expect(readHolidayAfterHoursNoticeText(legacy)).toBe(NOTICE_HOLIDAY);
   });
 
   it("textoDoAvisoHoje selects by the day's fact without rewriting", () => {

@@ -52,12 +52,12 @@ export type PreparedMaterial =
 
 interface LinhaDoMaterial {
   id: string;
-  nome: string;
-  legenda: string | null;
+  name: string;
+  caption: string | null;
   mime: string;
   storage_path: string;
-  tamanho: string | number;
-  ativo: boolean;
+  size_bytes: string | number;
+  is_active: boolean;
 }
 
 
@@ -67,18 +67,18 @@ export async function listAgentMaterials(
 ): Promise<OfferableMaterial[]> {
   const { rows } = await db.query<{
     id: string;
-    nome: string;
-    quando_enviar: string | null;
+    name: string;
+    when_to_send: string | null;
     mime: string;
     storage_path: string;
-    ativo: boolean;
+    is_active: boolean;
   }>(
-    `select m.id, m.nome, m.quando_enviar, m.mime, m.storage_path, m.ativo
-       from crm_materiais m
-       join crm_materiais_do_agente x
+    `select m.id, m.name, m.when_to_send, m.mime, m.storage_path, m.is_active
+       from crm_materials m
+       join crm_agent_materials x
          on x.material_id = m.id and x.organization_id = m.organization_id
-      where m.organization_id = $1 and x.agent_id = $2 and m.ativo
-      order by m.nome`,
+      where m.organization_id = $1 and x.agent_id = $2 and m.is_active
+      order by m.name`,
     [input.tenantId, input.agentId],
   );
 
@@ -86,7 +86,7 @@ export async function listAgentMaterials(
   for (const row of rows) {
 
 
-    if (!row.ativo) continue;
+    if (!row.is_active) continue;
     // Caminho que não é desta organização nunca é oferecido: a cópia é service
     // role e não teria RLS para barrar o arquivo alheio.
     if (!materialBelongsToOrganization(row.storage_path, input.tenantId)) continue;
@@ -95,8 +95,8 @@ export async function listAgentMaterials(
     if (!isMaterialCompatibleWithChannel(typeLocal.type, typeLocal.mime, input.canal)) continue;
     offerable.push({
       id: row.id,
-      nome: row.nome,
-      quandoEnviar: (row.quando_enviar ?? '').trim(),
+      nome: row.name,
+      quandoEnviar: (row.when_to_send ?? '').trim(),
       mime: typeLocal.mime,
       type: typeLocal.type,
     });
@@ -189,13 +189,13 @@ export async function prepareCompanyMaterial(
   },
 ): Promise<PreparedMaterial> {
   const { rows } = await db.query<LinhaDoMaterial>(
-    `select m.id, m.nome, m.legenda, m.mime, m.storage_path, m.tamanho, m.ativo
-       from crm_materiais m
-      where m.id = $1 and m.organization_id = $2 and m.ativo
+    `select m.id, m.name, m.caption, m.mime, m.storage_path, m.size_bytes, m.is_active
+       from crm_materials m
+      where m.id = $1 and m.organization_id = $2 and m.is_active
         and (
           $3::uuid is null
           or exists (
-            select 1 from crm_materiais_do_agente x
+            select 1 from crm_agent_materials x
              where x.material_id = m.id
                and x.organization_id = m.organization_id
                and x.agent_id = $3
@@ -236,7 +236,7 @@ export async function prepareCompanyMaterial(
     };
   }
 
-  const size = Number(material.tamanho);
+  const size = Number(material.size_bytes);
   if (!Number.isFinite(size) || size <= 0) {
     return {
       ok: false,
@@ -266,7 +266,7 @@ export async function prepareCompanyMaterial(
       ok: false,
       code: 'material_limite_do_dia',
       message:
-        `material ${JSON.stringify(material.nome)} has already been sent ${history.nasUltimas24h} times in this conversation in the last 24 hours — the limit is 3. DON'T send it again; if the customer asks again, reply in text and say the file is already above in the conversation.`,
+        `material ${JSON.stringify(material.name)} has already been sent ${history.nasUltimas24h} times in this conversation in the last 24 hours — the limit is 3. DON'T send it again; if the customer asks again, reply in text and say the file is already above in the conversation.`,
     };
   }
   if (history.ultimo !== null && input.clientePediu !== true) {
@@ -274,7 +274,7 @@ export async function prepareCompanyMaterial(
       ok: false,
       code: 'material_ja_enviado',
       message:
-        `material ${JSON.stringify(material.nome)} was already sent in this conversation in the last 7 days and the customer did NOT ask again — it was NOT resent. Don't promise another sending; if the customer explicitly asks, call again with \`cliente_pediu: true\`.`,
+        `material ${JSON.stringify(material.name)} was already sent in this conversation in the last 7 days and the customer did NOT ask again — it was NOT resent. Don't promise another sending; if the customer explicitly asks, call again with \`cliente_pediu: true\`.`,
     };
   }
 
@@ -294,7 +294,7 @@ export async function prepareCompanyMaterial(
     };
   }
 
-  const filename = customerFacingMaterialName(material.nome, material.storage_path);
+  const filename = customerFacingMaterialName(material.name, material.storage_path);
   return {
     ok: true,
     anexo: {
@@ -303,7 +303,7 @@ export async function prepareCompanyMaterial(
       type: typeLocal2.type,
       ...(filename ? { filename } : {}),
     },
-    material: { id: material.id, nome: material.nome },
-    legenda: (material.legenda ?? '').trim(),
+    material: { id: material.id, nome: material.name },
+    legenda: (material.caption ?? '').trim(),
   };
 }

@@ -177,7 +177,7 @@ async function fireOneDue(
   try {
     await client.query('begin');
     const { rows } = await client.query<CronJobRow & { operante: boolean }>(
-      `select *, public.fn_org_operante(organization_id) as operante from cron_jobs
+      `select *, public.fn_org_operational(organization_id) as operante from cron_jobs
        where enabled = true and next_run_at <= $1
        order by next_run_at
        limit 1
@@ -196,12 +196,12 @@ async function fireOneDue(
       const nextLocal = computeNextRunAt(spec, cron.next_run_at.getTime(), nowMs, cfg.staggerWindowMs, cron.contact_id);
       if (nextLocal === null) {
         await client.query(
-          `update cron_jobs set enabled = false, last_error = 'org_nao_operante', updated_at = now() where id = $1`,
+          `update cron_jobs set enabled = false, last_error = 'org_not_operational', updated_at = now() where id = $1`,
           [cron.id],
         );
       } else {
         await client.query(
-          `update cron_jobs set next_run_at = $2, last_error = 'org_nao_operante', updated_at = now() where id = $1`,
+          `update cron_jobs set next_run_at = $2, last_error = 'org_not_operational', updated_at = now() where id = $1`,
           [cron.id, nextLocal],
         );
       }

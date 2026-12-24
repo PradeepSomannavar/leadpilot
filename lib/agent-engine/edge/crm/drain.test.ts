@@ -170,10 +170,10 @@ it("media waiting anchors on created_at (not sent_at) and only counts media with
   const waitIndex = calls.findIndex((s) => /as\s+quando/.test(s));
   const mediaQuery = calls[waitIndex] ?? '';
   expect(mediaQuery).toMatch(
-    /case\s+when\s+coalesce\(metadata->>'derivacao_pedida_em',\s*''\)\s+!~\s+\$4\s+then\s+created_at/,
+    /case\s+when\s+coalesce\(metadata->>'derivation_requested_at',\s*''\)\s+!~\s+\$4\s+then\s+created_at/,
   );
   expect(mediaQuery).toMatch(
-    /when\s+\(metadata->>'derivacao_pedida_em'\)::timestamptz\s+>\s+now\(\)\s+then\s+created_at/,
+    /when\s+\(metadata->>'derivation_requested_at'\)::timestamptz\s+>\s+now\(\)\s+then\s+created_at/,
   );
   expect(mediaQuery).toMatch(/end\s+as\s+quando/);
   expect(params[waitIndex]?.[3]).toBe(ISO_8601_ANCHOR);
@@ -623,7 +623,7 @@ it("anti-backlog: orders the last inbound by coalesce(sent_at, created_at), not 
 });
 
 it("#2729: a group only passes the engine guard when its group setting allows AI", async () => {
-  const calls = async (group: { is_group: boolean; ia_responde: boolean | null }) => {
+  const calls = async (group: { is_group: boolean; ai_replies: boolean | null }) => {
     const calls: string[] = [];
     const query = (sql: string) => {
       calls.push(sql);
@@ -637,22 +637,22 @@ it("#2729: a group only passes the engine guard when its group setting allows AI
     return calls;
   };
 
-  const disabled = await calls({ is_group: true, ia_responde: false });
+  const disabled = await calls({ is_group: true, ai_replies: false });
   expect(
     disabled.some((s) => s.includes('tem_agente')),
     'chave desligada: o grupo tem de ser pulado antes da capacidade da sessão',
   ).toBe(false);
 
-  const nullValue = await calls({ is_group: true, ia_responde: null });
+  const nullValue = await calls({ is_group: true, ai_replies: null });
   expect(nullValue.some((s) => s.includes('tem_agente'))).toBe(false);
 
-  const enabled = await calls({ is_group: true, ia_responde: true });
+  const enabled = await calls({ is_group: true, ai_replies: true });
   expect(
     enabled.some((s) => s.includes('tem_agente')),
     'chave ligada: a guarda abre e o turno segue o caminho normal',
   ).toBe(true);
 
-  const individual = await calls({ is_group: false, ia_responde: null });
+  const individual = await calls({ is_group: false, ai_replies: null });
   expect(individual.some((s) => s.includes('tem_agente'))).toBe(true);
 });
 
@@ -709,15 +709,15 @@ function windowPool(
     calls.push(sql);
     if (sql.includes('returning e.id')) return { rows: [audioEvent(0)] };
     if (sql.includes('ai_dispatch_mode')) return { rows: [{ mode: null, status: 'active' }] };
-    if (sql.includes('is_group')) return { rows: [{ is_group: false, ia_responde: null }] };
+    if (sql.includes('is_group')) return { rows: [{ is_group: false, ai_replies: null }] };
     if (sql.includes('tem_agente')) return { rows: [{ tem_agente: true, tem_roteador: false }] };
     if (sql.includes('media_derived_status')) return { rows: [] };
-    if (sql.includes('k.resposta_start_hour')) {
+    if (sql.includes('k.reply_start_hour')) {
       return {
         rows: [
           {
-            resposta_start_hour: response[0],
-            resposta_end_hour: response[1],
+            reply_start_hour: response[0],
+            reply_end_hour: response[1],
             timezone: 'America/Sao_Paulo',
             org_timezone: null,
           },

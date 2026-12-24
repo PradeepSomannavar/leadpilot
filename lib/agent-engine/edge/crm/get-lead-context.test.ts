@@ -30,7 +30,7 @@ function buildDb(opts: WorldOpts = {}) {
       }
       if (sql.includes("crm_lead_activities")) return { rows: [] };
       if (sql.includes("from messages")) return { rows: opts.historico ?? [] };
-      if (sql.includes("from demandas")) return { rows: [] };
+      if (sql.includes("from requests")) return { rows: [] };
       if (sql.includes("from crm_proposals")) {
         if (opts.propostas === undefined) throw new Error("relation crm_proposals does not exist");
         return { rows: opts.propostas };
@@ -52,13 +52,13 @@ describe("getLeadContext — last_proposal (N7)", () => {
 
   it("a deal with a REJECTED proposal reflects its status and reason in last_proposal (N7)", async () => {
     const { db } = buildDb({
-      propostas: [{ status: "recusada", total_cents: 50000, decision_reason: "Preço acima do orçamento", numero: 1, ano: 2026 }],
+      propostas: [{ status: "rejected", total_cents: 50000, decision_reason: "Preço acima do orçamento", numero: 1, ano: 2026 }],
     });
     const r = await getLeadContext(db as never, {} as never, INPUT, KNOBS);
     expect(r.ok).toBe(true);
     if (r.ok) {
       expect(r.context.last_proposal).toEqual({
-        status: "recusada", total_cents: 50000, decision_reason: "Preço acima do orçamento", numero: 1, ano: 2026,
+        status: "rejected", total_cents: 50000, decision_reason: "Preço acima do orçamento", numero: 1, ano: 2026,
       });
     }
   });
@@ -71,7 +71,7 @@ describe("getLeadContext — last_proposal (N7)", () => {
     // rascunho nunca é desfecho: a query só admite os 4 status com desfecho
     // real, no SQL (allowlist, não blocklist — status futuro não vaza).
     const proposalsSql = queries.find((s) => s.includes("from crm_proposals")) ?? "";
-    expect(proposalsSql).toMatch(/status in \('enviada', 'aceita', 'recusada', 'vencida'\)/);
+    expect(proposalsSql).toMatch(/status in \('sent', 'accepted', 'rejected', 'expired'\)/);
   });
 
   it("a failing crm_proposals query leaves last_proposal null while context building CONTINUES (fail-open)", async () => {

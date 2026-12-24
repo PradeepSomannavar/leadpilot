@@ -74,8 +74,8 @@ export async function prepareProductPhotos(
   copyLocal: CopyPhoto,
   input: { tenantId: string; conversationId: string; codigo: string },
 ): Promise<PreparedPhotos> {
-  const { rows } = await db.query<{ id: string; fotos: string[] | null }>(
-    'select id, fotos from catalog_products where organization_id = $1 and codigo = $2 and ativo',
+  const { rows } = await db.query<{ id: string; photos: string[] | null }>(
+    'select id, photos from catalog_products where organization_id = $1 and code = $2 and is_active',
     [input.tenantId, input.codigo.trim()],
   );
   const product = rows[0];
@@ -89,7 +89,7 @@ export async function prepareProductPhotos(
   }
   // Só caminho que é DESTE produto: a linha é gravável pelo PostgREST e a cópia
   // é por service role — sem o filtro, sairia foto de outra organização.
-  const thisValue = (product.fotos ?? []).filter((c) =>
+  const thisValue = (product.photos ?? []).filter((c) =>
     photoBelongsToProduct(c, input.tenantId, product.id),
   );
   const photos: PhotoToSend[] = [];

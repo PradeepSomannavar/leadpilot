@@ -10,7 +10,6 @@ import { classifyIntent } from './intent-classifier';
 import { loadActiveRouter, type LoadedRouter } from './router-config';
 import {
   TRANSFER_REJECTION_CODES,
-  AGENT_TRANSFER_REASONS,
   AgentTransferRejected,
   agentToAgentHandoffTool,
   transferConversationAgent,
@@ -141,7 +140,7 @@ describe('transferirAgenteDaConversa — handoff independent of classifier', () 
     expect(sql).toMatch(/insert into ai_router_decisions/i);
 
     expect(sql).toContain("'transferred'");
-    expect(sql).toContain("'acao'");
+    expect(sql).toContain("'action'");
     expect(sql).not.toContain("'reclassified'");
     expect(params).toEqual([
       ORG,
@@ -151,7 +150,7 @@ describe('transferirAgenteDaConversa — handoff independent of classifier', () 
       ROUTER,
       'job-1',
       AGENT_PREVIOUS,
-      'pedido_do_agente',
+      'agent_request',
       USER,
     ]);
   });
@@ -178,10 +177,10 @@ describe('transferirAgenteDaConversa — handoff independent of classifier', () 
 
     expect(sql).not.toMatch(/created_at/i);
 
-    expect(sql).toMatch(/solicitado_por/);
-    expect(sql).toMatch(/motivo/);
+    expect(sql).toMatch(/requested_by/);
+    expect(sql).toMatch(/reason/);
     expect(params[8]).toBeNull();
-    expect(AGENT_TRANSFER_REASONS).toContain(params[7]);
+    expect(['agent_request', 'operator_request', 'automation_rule']).toContain(params[7]);
   });
 
   it('number without router: rejects since the turn would use the number\'s agent; NOTHING changes', async () => {
@@ -354,10 +353,10 @@ describe('transfer_to_agent tool — consumer with pedido_do_agente reason', () 
     expect(resultLocal2).toMatchObject({ ok: true, status: 'transferida' });
     expect(p.escritas).toHaveLength(1);
     const { sql, params } = p.escritas[0]!;
-    expect(sql).toContain("'acao'");
+    expect(sql).toContain("'action'");
     expect(params[2]).toBe(AGENT_DESTINATION);
     expect(params[5]).toBe('job-9');
-    expect(params[7]).toBe('pedido_do_agente');
+    expect(params[7]).toBe('agent_request');
     expect(params[8]).toBeNull();
   });
 

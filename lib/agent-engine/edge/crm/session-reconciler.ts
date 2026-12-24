@@ -343,7 +343,7 @@ export async function redriveQueued(
     try {
 
       const { rows: access } = await pool.query<{ metadata: unknown; phone_number: string | null; operante: boolean }>(
-        `select s.metadata, c.phone_number, public.fn_org_operante(m.organization_id) as operante
+        `select s.metadata, c.phone_number, public.fn_org_operational(m.organization_id) as operante
          from messages m
          join channel_sessions s on s.id = m.channel_session_id and s.organization_id = m.organization_id
          join contacts c on c.id = m.contact_id and c.organization_id = m.organization_id

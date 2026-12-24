@@ -171,7 +171,7 @@ describe("redrive × stopped organization", () => {
       intervalMs: 1, redriveMinAgeMs: 0, redriveBatchSize: 10, redriveSpacingMs: 0,
     }, createLogger())).toBe(0);
     expect(send).not.toHaveBeenCalled();
-    expect(query.mock.calls[2]?.[0]).toContain("public.fn_org_operante(m.organization_id)");
+    expect(query.mock.calls[2]?.[0]).toContain("public.fn_org_operational(m.organization_id)");
     expect(query).toHaveBeenCalledWith(expect.stringContaining("error_code = 'org_suspensa'"), ["message-test", "org-test"]);
   });
 });

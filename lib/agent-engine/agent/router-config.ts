@@ -44,7 +44,7 @@ interface RouterRow {
   config: Record<string, unknown> | null;
   fallback_agent_id: string | null;
 
-  passagem_ao_cliente?: string | null;
+  customer_handoff_message?: string | null;
 }
 
 
@@ -76,7 +76,7 @@ export async function loadActiveRouter(
   channelSessionId: string,
 ): Promise<LoadedRouter | null> {
   const { rows: routerRows } = await db.query<RouterRow>(
-    `select id, name, config, fallback_agent_id, passagem_ao_cliente
+    `select id, name, config, fallback_agent_id, customer_handoff_message
      from ai_routers
      where organization_id = $1
        and channel_session_id = $2
@@ -140,7 +140,7 @@ export async function loadActiveRouter(
     minConfidence,
     contextMessageCount,
     fallbackAgentId: router.fallback_agent_id,
-    passagemAoCliente: normalizeCustomerHandoff(router.passagem_ao_cliente),
+    passagemAoCliente: normalizeCustomerHandoff(router.customer_handoff_message),
     senderRoutes: (router.config ?? {}).sender_routes,
     members: memberRows.map((m) => ({
       agentId: m.agent_id,

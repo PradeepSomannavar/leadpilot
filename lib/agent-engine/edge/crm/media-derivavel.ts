@@ -45,14 +45,14 @@ export async function pendingDerivableMedia(
     quando: string | Date;
   }>(
     `select type, media_derived_status,
-            case when coalesce(metadata->>'derivacao_pedida_em', '') !~ $4 then created_at
-                 when (metadata->>'derivacao_pedida_em')::timestamptz > now() then created_at
-                 else (metadata->>'derivacao_pedida_em')::timestamptz
+            case when coalesce(metadata->>'derivation_requested_at', '') !~ $4 then created_at
+                 when (metadata->>'derivation_requested_at')::timestamptz > now() then created_at
+                 else (metadata->>'derivation_requested_at')::timestamptz
             end as quando
        from messages
       where organization_id = $1
         and conversation_id = $2
-        and (direction = 'inbound' or metadata ? 'derivacao_pedida_em')
+        and (direction = 'inbound' or metadata ? 'derivation_requested_at')
         and type = any($3::text[])
         and media_url is not null
       order by quando desc

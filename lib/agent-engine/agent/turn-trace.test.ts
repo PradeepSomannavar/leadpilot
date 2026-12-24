@@ -185,9 +185,9 @@ describe("montarTracoDoTurno", () => {
       is_dry_run: false,
       status: "completed",
       messages_sent: 2,
-      historico_mensagens: 12,
+      history_message_count: 12,
       knowledge_source_ids: ["fonte-1"],
-      ferramentas_truncadas: false,
+      tools_truncated: false,
     });
   });
 
@@ -205,7 +205,7 @@ describe("montarTracoDoTurno", () => {
     });
 
     expect(rowLocal2.messages_sent).toBe(0);
-    expect(rowLocal2.ferramentas[0]?.duracao_ms).toBe(0);
+    expect(rowLocal2.tools[0]?.duration_ms).toBe(0);
   });
 
   it("caps the tool list and raises the truncation flag", () => {
@@ -218,8 +218,8 @@ describe("montarTracoDoTurno", () => {
 
     const rowLocal3 = buildTurnTrace({ ...base, ferramentas: toolsLocal });
 
-    expect(rowLocal3.ferramentas).toHaveLength(TOOL_LIMIT);
-    expect(rowLocal3.ferramentas_truncadas).toBe(true);
+    expect(rowLocal3.tools).toHaveLength(TOOL_LIMIT);
+    expect(rowLocal3.tools_truncated).toBe(true);
   });
 
   it("COLLECTOR truncation reaches the row: list is already cut, flag is not", () => {
@@ -229,7 +229,7 @@ describe("montarTracoDoTurno", () => {
       ferramentasTruncadas: true,
     });
 
-    expect(rowLocal4.ferramentas_truncadas).toBe(true);
+    expect(rowLocal4.tools_truncated).toBe(true);
   });
 
   it("preview has its own key: without a job, run id identifies the row", () => {
@@ -324,9 +324,9 @@ describe("records encerra_turno in the trace", () => {
       ],
     });
 
-    expect(rowLocal7.ferramentas).toEqual([
-      { nome: "send_message", estado: "ok", erro: null, duracao_ms: 3, encerra_turno: true },
-      { nome: "update_lead_state", estado: "ok", erro: null, duracao_ms: 4 },
+    expect(rowLocal7.tools).toEqual([
+      { name: "send_message", status: "ok", error: null, duration_ms: 3, ends_turn: true },
+      { name: "update_lead_state", status: "ok", error: null, duration_ms: 4 },
     ]);
   });
 });

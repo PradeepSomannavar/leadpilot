@@ -28,7 +28,9 @@ export type NoticeDecision =
 export const CHAVE_DO_TEXTO_DO_AVISO = 'notice';
 
 
-export const CHAVE_DO_TEXTO_DO_FERIADO = 'notice_feriado';
+export const CHAVE_DO_TEXTO_DO_FERIADO = 'holiday_notice';
+
+const CHAVE_LEGACY_DO_TEXTO_DO_FERIADO = 'notice_feriado';
 
 
 function readTextOfNotice(triggerConfig: unknown, key: string): string | null {
@@ -51,7 +53,10 @@ export function readAfterHoursNoticeText(triggerConfig: unknown): string | null 
 
 
 export function readHolidayAfterHoursNoticeText(triggerConfig: unknown): string | null {
-  return readTextOfNotice(triggerConfig, CHAVE_DO_TEXTO_DO_FERIADO);
+  return (
+    readTextOfNotice(triggerConfig, CHAVE_DO_TEXTO_DO_FERIADO) ??
+    readTextOfNotice(triggerConfig, CHAVE_LEGACY_DO_TEXTO_DO_FERIADO)
+  );
 }
 
 

@@ -25,13 +25,13 @@ const PATH = `${ORG}/11111111-2222-4333-8444-555555555555.pdf`;
 
 interface LinhaDoBanco {
   id: string;
-  nome: string;
-  legenda: string | null;
+  name: string;
+  caption: string | null;
   mime: string;
   storage_path: string;
-  tamanho: string | number;
-  ativo: boolean;
-  quando_enviar?: string | null;
+  size_bytes: string | number;
+  is_active: boolean;
+  when_to_send?: string | null;
 }
 
 function database(
@@ -43,7 +43,7 @@ function database(
 ) {
   const query = vi.fn(async (sql: string, _values: unknown[]) => {
     if (sql.includes("from messages")) return { rows: [history] };
-    if (sql.includes("from crm_materiais m")) return { rows: material ? [material] : [] };
+    if (sql.includes("from crm_materials m")) return { rows: material ? [material] : [] };
     return { rows: [] };
   });
   return { db: { query } as never, query };
@@ -51,12 +51,12 @@ function database(
 
 const MATERIAL_READY: LinhaDoBanco = {
   id: MATERIAL,
-  nome: "Catálogo 2026",
-  legenda: "Segue o catálogo completo.",
+  name: "Catálogo 2026",
+  caption: "Segue o catálogo completo.",
   mime: "application/pdf",
   storage_path: PATH,
-  tamanho: 2_000_000,
-  ativo: true,
+  size_bytes: 2_000_000,
+  is_active: true,
 };
 
 function prepare(
@@ -184,23 +184,23 @@ describe("nomeDoMaterialParaOCliente — customers see the company's name, not t
 
 describe("listarMateriaisDoAgente — active, allowed and channel-compatible only", () => {
   const rowsLocal = [
-    { ...MATERIAL_READY, quando_enviar: "quando pedirem o catálogo" },
+    { ...MATERIAL_READY, when_to_send: "quando pedirem o catálogo" },
     {
       ...MATERIAL_READY,
       id: "eeeeeeee-0000-4000-8000-000000000002",
-      nome: "Inactive",
-      ativo: false,
+      name: "Inactive",
+      is_active: false,
     },
     {
       ...MATERIAL_READY,
       id: "eeeeeeee-0000-4000-8000-000000000003",
-      nome: "De outra org",
+      name: "De outra org",
       storage_path: `${OTHER_ORG}/99999999-2222-4333-8444-555555555555.pdf`,
     },
     {
       ...MATERIAL_READY,
       id: "eeeeeeee-0000-4000-8000-000000000004",
-      nome: "Video",
+      name: "Video",
       storage_path: `${ORG}/99999999-2222-4333-8444-555555555555.mp4`,
       mime: "video/mp4",
     },
@@ -223,11 +223,11 @@ describe("listarMateriaisDoAgente — active, allowed and channel-compatible onl
   it("Instagram offers PDFs but not spreadsheets", async () => {
     const listLocal = await listAgentMaterials(
       dbWith([
-        { ...MATERIAL_READY, quando_enviar: "" },
+        { ...MATERIAL_READY, when_to_send: "" },
         {
           ...MATERIAL_READY,
           id: "eeeeeeee-0000-4000-8000-000000000005",
-          nome: "Spreadsheet",
+          name: "Spreadsheet",
           storage_path: `${ORG}/99999999-2222-4333-8444-555555555555.xlsx`,
           mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         },
@@ -317,12 +317,12 @@ describe("prepararMaterialDaEmpresa — safeguards", () => {
   });
 
   it("files above the media cap → rejection", async () => {
-    const { resultado: resultLocal5 } = prepare({ ...MATERIAL_READY, tamanho: MAX_MATERIAL_SIZE + 1 });
+    const { resultado: resultLocal5 } = prepare({ ...MATERIAL_READY, size_bytes: MAX_MATERIAL_SIZE + 1 });
     expect(await resultLocal5).toMatchObject({ ok: false, code: "material_grande_demais" });
   });
 
   it("empty files or absent size → rejection", async () => {
-    expect(await prepare({ ...MATERIAL_READY, tamanho: 0 }).resultado).toMatchObject({
+    expect(await prepare({ ...MATERIAL_READY, size_bytes: 0 }).resultado).toMatchObject({
       ok: false,
       code: "material_tamanho_invalido",
     });

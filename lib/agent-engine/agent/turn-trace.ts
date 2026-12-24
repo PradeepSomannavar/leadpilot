@@ -89,10 +89,17 @@ export interface TurnTrace {
   provider: string | null;
   model: string | null;
   messages_sent: number;
-  historico_mensagens: number | null;
+  history_message_count: number | null;
   knowledge_source_ids: string[];
-  ferramentas: TracedTool[];
-  ferramentas_truncadas: boolean;
+  tools: {
+    name: string;
+    status: "ok" | "failed" | "blocked";
+    error: string | null;
+    code?: string;
+    duration_ms: number;
+    ends_turn?: true;
+  }[];
+  tools_truncated: boolean;
 }
 
 
@@ -261,17 +268,17 @@ export function buildTurnTrace(inputLocal: TraceInput): TurnTrace {
     provider: inputLocal.provider,
     model: inputLocal.model,
     messages_sent: Math.max(0, inputLocal.messagesSent),
-    historico_mensagens: inputLocal.historicoMensagens,
+    history_message_count: inputLocal.historicoMensagens,
     knowledge_source_ids: [...inputLocal.knowledgeSourceIds],
-    ferramentas: inputLocal.ferramentas.slice(0, TOOL_LIMIT).map((f) => ({
-      nome: f.nome,
-      estado: f.estado,
-      erro: f.erro === null ? null : f.erro.slice(0, limitOfErrorLocal),
-      ...(f.codigo === undefined ? {} : { codigo: f.codigo }),
-      duracao_ms: Math.max(0, Math.round(f.duracao_ms)),
-      ...(f.encerra_turno === true ? { encerra_turno: true as const } : {}),
+    tools: inputLocal.ferramentas.slice(0, TOOL_LIMIT).map((f) => ({
+      name: f.nome,
+      status: f.estado === "falhou" ? "failed" : f.estado === "bloqueada" ? "blocked" : "ok",
+      error: f.erro === null ? null : f.erro.slice(0, limitOfErrorLocal),
+      ...(f.codigo === undefined ? {} : { code: f.codigo }),
+      duration_ms: Math.max(0, Math.round(f.duracao_ms)),
+      ...(f.encerra_turno === true ? { ends_turn: true as const } : {}),
     })),
-    ferramentas_truncadas:
+    tools_truncated:
       inputLocal.ferramentasTruncadas === true || inputLocal.ferramentas.length > TOOL_LIMIT,
   };
 }
@@ -325,8 +332,8 @@ export async function recordTurnTrace(
          organization_id, job_id, preview_run_id, conversation_id, contact_id,
          agent_id, agent_version_id, is_dry_run, status, abort_reason,
          error_code, error_message, provider, model, messages_sent,
-         historico_mensagens, tokens_in, tokens_out, cost_cents, latency_ms,
-         skills, ferramentas, kb_sources, ferramentas_truncadas
+          history_message_count, tokens_in, tokens_out, cost_cents, latency_ms,
+          skills, tools, kb_sources, tools_truncated
        )
        select $1, $2, $4, $5, $6,
               $7, $8, $9, $10, $11,
@@ -344,15 +351,15 @@ export async function recordTurnTrace(
          error_code = excluded.error_code,
          error_message = excluded.error_message,
          messages_sent = excluded.messages_sent,
-         historico_mensagens = excluded.historico_mensagens,
+          history_message_count = excluded.history_message_count,
          tokens_in = excluded.tokens_in,
          tokens_out = excluded.tokens_out,
          cost_cents = excluded.cost_cents,
          latency_ms = excluded.latency_ms,
          skills = excluded.skills,
-         ferramentas = excluded.ferramentas,
+          tools = excluded.tools,
          kb_sources = excluded.kb_sources,
-         ferramentas_truncadas = excluded.ferramentas_truncadas,
+          tools_truncated = excluded.tools_truncated,
          updated_at = now()`,
       [
         trace.organization_id,
@@ -371,9 +378,9 @@ export async function recordTurnTrace(
         trace.provider,
         trace.model,
         trace.messages_sent,
-        trace.historico_mensagens,
-        JSON.stringify(trace.ferramentas),
-        trace.ferramentas_truncadas,
+        trace.history_message_count,
+        JSON.stringify(trace.tools),
+        trace.tools_truncated,
       ],
     );
   } catch (errorLocal4) {
