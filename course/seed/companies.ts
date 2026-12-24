@@ -150,8 +150,8 @@ export async function seed(c: Context) {
   const { db, org, pessoa: person } = c;
   assertNoError(
     await db.from("platform_config").upsert(
-      { chave: "MODULO_CRM_B2B", valor: "ligado", eh_segredo: false, semeado_do_env: false, updated_by: person.helena },
-      { onConflict: "chave" },
+      { key: "MODULE_CRM_B2B", value: "enabled", is_secret: false, seeded_from_env: false, updated_by: person.helena },
+      { onConflict: "key" },
     ),
     "ligar o módulo Empresas e pessoas",
   );

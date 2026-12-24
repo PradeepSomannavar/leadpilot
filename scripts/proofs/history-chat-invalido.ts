@@ -198,7 +198,7 @@ async function main() {
     assert.ifError(errorContactB);
     assert(typeof contactB === "string");
     const { data: conversationB, error: errorConversationB } = await customerLocal.rpc(
-      "fn_upsert_wa_conversation_importada",
+      "fn_upsert_imported_wa_conversation",
       {
         p_org: orgB,
         p_contact: contactB,
@@ -222,7 +222,7 @@ async function main() {
       sent_via: "external_device",
       body: "Controle sintético preservado",
       sent_at: new Date(NOW * 1000).toISOString(),
-      metadata: { historico_importado: "true" },
+      metadata: { imported_history: "true" },
     });
     assert.ifError(errorMessageB);
     const readControlB = async () => {
@@ -241,13 +241,13 @@ async function main() {
     };
     const controlB = await readControlB();
     assert(Object.values(controlB).every((rows) => rows.length === 1));
-    const { error: errorImport } = await customerLocal.from("importacoes_de_historico").insert({
+    const { error: errorImport } = await customerLocal.from("history_imports").insert({
       id: importValue,
       organization_id: orgA,
       channel_session_id: session,
-      status: "rodando",
-      dias: 30,
-      cursor: { indiceConversa: 0, offsetMensagens: 0, desde: NOW - 86_400 },
+      status: "running",
+      days: 30,
+      cursor: { conversationIndex: 0, messageOffset: 0, since: NOW - 86_400 },
     });
     assert.ifError(errorImport);
 
@@ -262,8 +262,8 @@ async function main() {
     assert.equal(control?.code, "23514", "controle: o banco real precisa recusar +0");
     const read = async () => {
       const { data, error } = await customerLocal
-        .from("importacoes_de_historico")
-        .select("status,cursor,mensagens_gravadas,mensagens_ignoradas,erro")
+        .from("history_imports")
+        .select("status,cursor,messages_saved,messages_skipped,error")
         .eq("id", importValue)
         .eq("organization_id", orgA)
         .single();
@@ -287,11 +287,11 @@ async function main() {
     const afterOfNotice = await read();
     assert.equal(first.status, "rodando");
     assert.equal(first.gravadas, 0);
-    assert.equal(afterOfNotice.cursor.indiceConversa, 1);
-    assert.equal(afterOfNotice.cursor.offsetMensagens, 0);
-    assert.equal(afterOfNotice.mensagens_gravadas, 0);
-    assert.equal(afterOfNotice.mensagens_ignoradas, 1);
-    assert.equal(afterOfNotice.erro, null);
+    assert.equal(afterOfNotice.cursor.conversationIndex, 1);
+    assert.equal(afterOfNotice.cursor.messageOffset, 0);
+    assert.equal(afterOfNotice.messages_saved, 0);
+    assert.equal(afterOfNotice.messages_skipped, 1);
+    assert.equal(afterOfNotice.error, null);
     assert.equal(await countLocal("contacts", orgA), 0);
 
     const resumption = await runRound(customerLocal, importValue, {
@@ -301,8 +301,8 @@ async function main() {
     });
     const final = await read();
     assert.equal(resumption.status, "concluida");
-    assert.equal(final.mensagens_gravadas, 2);
-    assert.equal(final.erro, null);
+    assert.equal(final.messages_saved, 2);
+    assert.equal(final.error, null);
     assert.equal(await countLocal("contacts", orgA), 2);
     assert.equal(await countLocal("messages", orgA), 2);
     const { data: conversations, error: errorConversations } = await customerLocal
@@ -324,10 +324,10 @@ async function main() {
     );
 
     const { error: errorRepeat } = await customerLocal
-      .from("importacoes_de_historico")
+      .from("history_imports")
       .update({
-        status: "rodando",
-        cursor: { indiceConversa: 0, offsetMensagens: 0, desde: NOW - 86_400 },
+        status: "running",
+        cursor: { conversationIndex: 0, messageOffset: 0, since: NOW - 86_400 },
       })
       .eq("id", importValue)
       .eq("organization_id", orgA);
@@ -339,10 +339,10 @@ async function main() {
     );
     assert.equal(await countLocal("messages", orgA), 2);
     const { error: errorPrepareFailure } = await customerLocal
-      .from("importacoes_de_historico")
+      .from("history_imports")
       .update({
-        status: "rodando",
-        cursor: { indiceConversa: 1, offsetMensagens: 0, desde: NOW - 86_400 },
+        status: "running",
+        cursor: { conversationIndex: 1, messageOffset: 0, since: NOW - 86_400 },
       })
       .eq("id", importValue)
       .eq("organization_id", orgA);
@@ -350,17 +350,17 @@ async function main() {
     failMessages = true;
     assert.equal((await runRound(customerLocal, importValue)).status, "erro");
     const failure = await read();
-    assert.match(failure.erro, /waha_messages_500/);
-    assert.equal(failure.cursor.indiceConversa, 1, "a falha HTTP preserva o último cursor firme");
+    assert.match(failure.error, /waha_messages_500/);
+    assert.equal(failure.cursor.conversationIndex, 1, "a falha HTTP preserva o último cursor firme");
     failMessages = false;
     const { error: errorResumeFailure } = await customerLocal
-      .from("importacoes_de_historico")
-      .update({ status: "rodando" })
+      .from("history_imports")
+      .update({ status: "running" })
       .eq("id", importValue)
       .eq("organization_id", orgA);
     assert.ifError(errorResumeFailure);
     assert.equal((await runRound(customerLocal, importValue)).status, "concluida");
-    assert.equal((await read()).erro, null);
+    assert.equal((await read()).error, null);
     assert.equal(await countLocal("messages", orgA), 2);
     assert.deepEqual(
       await readControlB(),

@@ -15,21 +15,21 @@ const phoneHash = (phone: string) =>
   createHash("sha256").update(`+${phone.replace(/\D/g, "")}`, "utf8").digest("hex");
 
 const EMPTY_FILTER = {
-  com_todas_tags: [] as string[],
-  com_alguma_tag: [] as string[],
-  sem_tags: [] as string[],
-  funis: [] as string[],
-  etapas: [] as string[],
-  responsaveis: [] as string[],
-  situacoes_do_negocio: [] as string[],
-  sem_interacao_ha_dias: null,
-  com_interacao_ha_dias: null,
-  cadastrado_de: null,
-  cadastrado_ate: null,
-  origens: [] as string[],
-  incluir_contatos: [] as string[],
-  excluir_contatos: [] as string[],
-  limite: 100,
+  with_all_tags: [] as string[],
+  with_any_tags: [] as string[],
+  without_tags: [] as string[],
+  pipelines: [] as string[],
+  stages: [] as string[],
+  assignees: [] as string[],
+  deal_statuses: [] as string[],
+  inactive_for_days: null,
+  active_within_days: null,
+  created_from: null,
+  created_through: null,
+  sources: [] as string[],
+  include_contacts: [] as string[],
+  exclude_contacts: [] as string[],
+  limit: 100,
 };
 
 const NAMES = {
@@ -74,18 +74,18 @@ export async function seed(c: Context) {
   const base = {
     organization_id: org,
     channel_session_id: session,
-    base_legal: "consent",
+    legal_basis: "consent",
     lia_ref: null as string | null,
     message_mode: "text",
-    velocidade: "gradual",
+    speed: "gradual",
     created_by: person.helena,
   };
   const unrestrictedPacing = {
-    intervalo_segundos: null as number | null,
-    janela_inicio_hora: null as number | null,
-    janela_fim_hora: null as number | null,
-    teto_diario: null as number | null,
-    teto_horario: null as number | null,
+    interval_seconds: null as number | null,
+    window_start_hour: null as number | null,
+    window_end_hour: null as number | null,
+    daily_cap: null as number | null,
+    hourly_cap: null as number | null,
   };
 
   const PREPARED_AT: Record<number, string> = {
@@ -104,7 +104,7 @@ export async function seed(c: Context) {
       message_body: demo(
         "{{saudacao}}, {{primeiro_nome}}! Sentimos sua falta nas aulas de pilates da Clínica Bem Viver. Abrimos turmas novas de manhã e à noite. Quer que a gente reserve uma aula experimental para você?",
       ),
-      audience_filter: { ...EMPTY_FILTER, sem_tags: ["convenio"] },
+      audience_filter: { ...EMPTY_FILTER, without_tags: ["convenio"] },
       created_at: timeAgo(8 * DAY),
       prepared_at: PREPARED_AT[1],
       started_at: timeAgo(7 * DAY),
@@ -121,12 +121,12 @@ export async function seed(c: Context) {
       message_body: demo(
         "{{saudacao}}, {{primeiro_nome}}! Em outubro a avaliação nutricional da Clínica Bem Viver está com 20% de desconto. Quer que eu veja um horário com a nutricionista para você?",
       ),
-      audience_filter: { ...EMPTY_FILTER, com_alguma_tag: ["primeira-consulta", "retorno"], incluir_contatos: [contactId(4), contactId(11)] },
-      intervalo_segundos: 120,
-      janela_inicio_hora: 8,
-      janela_fim_hora: 19,
-      teto_diario: 40,
-      teto_horario: null,
+      audience_filter: { ...EMPTY_FILTER, with_any_tags: ["primeira-consulta", "retorno"], include_contacts: [contactId(4), contactId(11)] },
+      interval_seconds: 120,
+      window_start_hour: 8,
+      window_end_hour: 19,
+      daily_cap: 40,
+      hourly_cap: null,
       created_at: timeAgo(DAY + 2 * TIME),
       prepared_at: PREPARED_AT[2],
       started_at: timeAgo(3 * TIME),
@@ -143,7 +143,7 @@ export async function seed(c: Context) {
       message_body: demo(
         "{{saudacao}}, {{primeiro_nome}}! Já faz um tempo desde a sua última sessão de fisioterapia. Que tal marcar um retorno para ver como está a recuperação?",
       ),
-      audience_filter: { ...EMPTY_FILTER, incluir_contatos: [contactId(2), contactId(6)] },
+      audience_filter: { ...EMPTY_FILTER, include_contacts: [contactId(2), contactId(6)] },
       created_at: timeAgo(2 * DAY + 3 * TIME),
       prepared_at: PREPARED_AT[3],
       started_at: timeAgo(DAY + 22 * TIME),
@@ -161,7 +161,7 @@ export async function seed(c: Context) {
       message_body: demo(
         "{{saudacao}}, {{primeiro_nome}}! Neste mês o clareamento dental está com condição especial na Clínica Bem Viver. Quer saber como funciona?",
       ),
-      audience_filter: { ...EMPTY_FILTER, com_alguma_tag: ["particular"] },
+      audience_filter: { ...EMPTY_FILTER, with_any_tags: ["particular"] },
       created_at: timeAgo(5 * DAY),
       cancelled_at: timeAgo(4 * DAY + 6 * TIME),
       snapshot_total: 0,
@@ -174,12 +174,12 @@ export async function seed(c: Context) {
       id: campaignId(5),
       name: demo(NAMES.rascunho),
       status: "draft",
-      base_legal: "legitimate_interest",
+      legal_basis: "legitimate_interest",
       lia_ref: "LIA-2026-02",
       message_body: demo(
         "{{saudacao}}, {{primeiro_nome}}! A Clínica Bem Viver agora tem dentista. A primeira avaliação odontológica é gratuita para quem já é paciente. Quer agendar a sua?",
       ),
-      audience_filter: { ...EMPTY_FILTER, sem_tags: ["convenio"] },
+      audience_filter: { ...EMPTY_FILTER, without_tags: ["convenio"] },
       created_at: timeAgo(50),
       snapshot_total: 0,
       snapshot_eligible: 0,

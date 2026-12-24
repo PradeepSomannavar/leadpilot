@@ -316,10 +316,10 @@ export type Context = {
 };
 
 const FROM_INSTALLATION = {
-  platform_config: "chave",
+  platform_config: "key",
   platform_settings: "id",
   platform_branding: "id",
-  modulos_instalados: "modulo",
+  installed_modules: "module",
   platform_admins: "user_id",
 } as const;
 const FROM_ORGANIZATION = [
@@ -503,7 +503,7 @@ export async function seedBase(): Promise<Context> {
   validateExtraOrganizations(org, extras);
   for (const x of extras) {
     assertNoError(
-      await db.from("cobranca_assinaturas").delete().eq("organization_id", x.id),
+      await db.from("billing_subscriptions").delete().eq("organization_id", x.id),
       `assinatura de ${x.slug}`,
     );
     assertNoError(
@@ -511,14 +511,14 @@ export async function seedBase(): Promise<Context> {
         .from("organizations")
         .update({
           status: "suspended",
-          suspended_kind: "administrativa",
+          suspended_kind: "administrative",
           suspended_at: new Date().toISOString(),
         })
         .eq("id", x.id),
       `suspender ${x.slug}`,
     );
     assertNoError(
-      await db.rpc("fn_excluir_organizacao", {
+      await db.rpc("fn_delete_organization", {
         p_org: x.id,
         p_actor: ownerId,
         p_confirmacao: x.slug,
@@ -911,14 +911,14 @@ export async function seedBase(): Promise<Context> {
   }
 
   assertNoError(
-    await db.from("passagens_de_atendimento").insert({
+    await db.from("customer_service_handoffs").insert({
       organization_id: org,
       contact_id: contactId(1),
       conversation_id: conversationId(1),
-      criado_em: timeAgo(39),
-      motor: "engine",
-      origem: "pedido_explicito",
-      motivo_codigo: "requested_human",
+      created_at: timeAgo(39),
+      engine: "engine",
+      origin: "explicit_request",
+      reason_code: "requested_human",
       title: demo("Marcar a primeira consulta com a nutricionista"),
       body: demo(
         "Paciente quer marcar a primeira consulta com a nutricionista e pediu para falar com uma pessoa sobre o plano alimentar.",
@@ -926,8 +926,8 @@ export async function seedBase(): Promise<Context> {
       notes: demo(
         "Na verdade prefiro falar com uma pessoa, tenho umas dúvidas sobre o plano alimentar.",
       ),
-      tentativas: [{ o_que: demo("Perguntou se ela já é paciente da clínica") }],
-      cliente_avisado: true,
+      attempts: [{ what: demo("Perguntou se ela já é paciente da clínica") }],
+      customer_notified: true,
     }),
     "passagem",
   );
@@ -945,12 +945,12 @@ export async function seedBase(): Promise<Context> {
     "nota",
   );
   const c5 = requireValue(
-    await db.from("conversations").select("current_demanda_id").eq("id", conversationId(5)).single(),
+    await db.from("conversations").select("current_request_id").eq("id", conversationId(5)).single(),
     "demanda C05",
-  ) as { current_demanda_id: string | null };
-  if (c5.current_demanda_id)
+  ) as { current_request_id: string | null };
+  if (c5.current_request_id)
     assertNoError(
-      await db.from("demandas").update({ proximo_passo: null }).eq("id", c5.current_demanda_id),
+      await db.from("requests").update({ next_step: null }).eq("id", c5.current_request_id),
       "próximo passo",
     );
   for (const [n, title, stage, reais] of [

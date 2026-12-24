@@ -83,27 +83,27 @@ export async function seed(c: Context) {
   const nameOf = (f: number) => ["", "Formulário do site — Avaliação nutricional", "Landing page — Pilates para iniciantes", "Campanha de clareamento dental"][f]!;
   const CAPTURES = [
     {
-      n: 1, fonte: 1, minutos: 25, outcome: "criado", lead: 1, nome: "Larissa Mendes", telefone: "+5511987650041", email: "larissa.mendes@email.com",
+      n: 1, fonte: 1, minutos: 25, outcome: "created", lead: 1, nome: "Larissa Mendes", telefone: "+5511987650041", email: "larissa.mendes@email.com",
       fields: { objetivo: "Reeducação alimentar" }, utm: { utm_source: "instagram", utm_campaign: "avaliacao-outubro" },
       origin: "https://www.clinicabemviver.com.br/avaliacao-nutricional", ip: "187.45.120.33", ua: IPHONE,
     },
     {
-      n: 2, fonte: 1, minutos: 24, outcome: "duplicado", lead: 1, nome: "Larissa Mendes", telefone: "+5511987650041", email: "larissa.mendes@email.com",
+      n: 2, fonte: 1, minutos: 24, outcome: "duplicate", lead: 1, nome: "Larissa Mendes", telefone: "+5511987650041", email: "larissa.mendes@email.com",
       fields: { objetivo: "Reeducação alimentar" }, utm: { utm_source: "instagram", utm_campaign: "avaliacao-outubro" },
       origin: "https://www.clinicabemviver.com.br/avaliacao-nutricional", ip: "187.45.120.33", ua: IPHONE,
     },
     {
-      n: 3, fonte: 3, minutos: 3 * 60, outcome: "criado", lead: 3, nome: "Rodrigo Pacheco", telefone: "+5511987650043", email: null,
+      n: 3, fonte: 3, minutos: 3 * 60, outcome: "created", lead: 3, nome: "Rodrigo Pacheco", telefone: "+5511987650043", email: null,
       fields: {}, utm: { utm_source: "google", utm_campaign: "clareamento" },
       origin: "https://www.clinicabemviver.com.br/clareamento", ip: "200.150.33.12", ua: WINDOWS,
     },
     {
-      n: 4, fonte: 1, minutos: 5 * 60, outcome: "recusado", lead: null, nome: null, telefone: null, email: null, motivo: "sem_campo_mapeavel",
+      n: 4, fonte: 1, minutos: 5 * 60, outcome: "rejected", lead: null, nome: null, telefone: null, email: null, motivo: "no_mappable_field",
       fields: { "your-subject": "Consultation", "your-message": "Quero marcar uma avaliação" }, utm: {},
       origin: "https://www.clinicabemviver.com.br/contato", ip: "177.92.10.4", ua: WINDOWS,
     },
     {
-      n: 5, fonte: 2, minutos: 9 * DAY, outcome: "criado", lead: 5, nome: "Vanessa Couto", telefone: "+5511987650045", email: "vanessa.couto@email.com",
+      n: 5, fonte: 2, minutos: 9 * DAY, outcome: "created", lead: 5, nome: "Vanessa Couto", telefone: "+5511987650045", email: "vanessa.couto@email.com",
       fields: {}, utm: { utm_source: "facebook", utm_campaign: "pilates-iniciantes" },
       origin: "https://pilates.clinicabemviver.com.br/", ip: "189.6.44.71", ua: IPHONE,
     },

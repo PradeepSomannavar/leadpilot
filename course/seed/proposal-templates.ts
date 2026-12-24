@@ -19,8 +19,8 @@ export async function seed(c: Context) {
   const { db, org, pessoa: person } = c;
   assertNoError(
     await db.from("platform_config").upsert(
-      { chave: "MODULO_PROPOSTAS", valor: "ligado", eh_segredo: false, semeado_do_env: false, updated_by: person.helena },
-      { onConflict: "chave" },
+      { key: "MODULE_PROPOSALS", value: "enabled", is_secret: false, seeded_from_env: false, updated_by: person.helena },
+      { onConflict: "key" },
     ),
     "ligar o módulo Propostas",
   );
@@ -39,8 +39,8 @@ export async function seed(c: Context) {
   assertNoError(
     await db.from("proposal_templates").insert({
       organization_id: org, slug: CLINIC_TEMPLATE, version: 1, base_slug: null, base_version: null,
-      nome: "Pacote de nutrição — 3 meses",
-      descricao: "Acompanhamento nutricional com consultas mensais e plano alimentar.",
+      name: "Pacote de nutrição — 3 meses",
+      description: "Acompanhamento nutricional com consultas mensais e plano alimentar.",
       sections: SECTIONS, section_order: SECTIONS.map((s) => s.id), is_active: true,
     }),
     "modelo da clínica",

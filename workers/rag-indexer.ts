@@ -118,7 +118,7 @@ async function warnInCentral(
       .from("agent_inbox_items")
       .select("id")
       .eq("organization_id", organizationId)
-      .eq("kind", "conhecimento_nao_indexado")
+      .eq("kind", "knowledge_not_indexed")
       .eq("ref_id", source.id)
       .is("resolved_at", null)
       .maybeSingle();
@@ -126,7 +126,7 @@ async function warnInCentral(
 
     await admin.from("agent_inbox_items").insert({
       organization_id: organizationId,
-      kind: "conhecimento_nao_indexado",
+      kind: "knowledge_not_indexed",
       severity: "warn",
       title: titulo,
       body: body,
@@ -536,7 +536,7 @@ export async function processRagIndexer(row: EventRow): Promise<HandlerResult> {
     const key = await resolveEmbeddingKey(row.organization_id, "embedding_indexar");
     if (!key) {
       await markSource(row.organization_id, source.id, {
-        last_index_status: "sem_credencial",
+        last_index_status: "missing_credential",
         last_index_error:
           "An embedding key is missing for indexing. Add an OpenAI or OpenRouter key in AI › Credentials and this material goes in on its own.",
       });
@@ -556,7 +556,7 @@ export async function processRagIndexer(row: EventRow): Promise<HandlerResult> {
       };
     }
 
-    await markSource(row.organization_id, source.id, { last_index_status: "indexando" });
+    await markSource(row.organization_id, source.id, { last_index_status: "indexing" });
 
     const result = await indexSource(source, key);
 

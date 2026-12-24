@@ -16,41 +16,41 @@ function encrypted(value: string) {
   const iv = randomBytes(12);
   const c = createCipheriv("aes-256-gcm", key, iv);
   const ct = Buffer.concat([c.update(value, "utf8"), c.final()]);
-  return { ciphertext: bytea(ct), iv: bytea(iv), tag: bytea(c.getAuthTag()), last4: value.slice(-4), valor: null, eh_segredo: true };
+  return { ciphertext: bytea(ct), iv: bytea(iv), tag: bytea(c.getAuthTag()), last4: value.slice(-4), value: null, is_secret: true };
 }
 
 export async function seed(c: Context) {
   const { db, pessoa: person } = c;
   const config = (key: string, row: Record<string, unknown>) => ({
-    chave: key, semeado_do_env: false, updated_by: person.helena, updated_at: new Date().toISOString(),
+    key, seeded_from_env: false, updated_by: person.helena, updated_at: new Date().toISOString(),
     ciphertext: null, iv: null, tag: null, last4: null, ...row,
   });
   assertNoError(
     await db.from("platform_config").upsert(
       [
-        config("MODULO_COBRANCA", { valor: "ligado", eh_segredo: false }),
-        config("COBRANCA_PROVEDOR", { valor: "stripe", eh_segredo: false }),
+        config("MODULE_BILLING", { value: "enabled", is_secret: false }),
+        config("BILLING_PROVIDER", { value: "stripe", is_secret: false }),
         config("STRIPE_SECRET_KEY", encrypted("sk_test_51CursoBemViverDemonstracao7Xq2")),
         config("STRIPE_WEBHOOK_SECRET", encrypted("whsec_cursoBemViverDemonstracao")),
       ],
-      { onConflict: "chave" },
+      { onConflict: "key" },
     ),
     "ligar e conectar a cobrança",
   );
 
   const ids = [1, 2, 3, 4, 5].map(org);
-  assertNoError(await db.from("cobranca_assinaturas").delete().in("organization_id", [...ids, c.org]), "limpar assinaturas");
+  assertNoError(await db.from("billing_subscriptions").delete().in("organization_id", [...ids, c.org]), "limpar assinaturas");
   assertNoError(await db.from("organizations").delete().in("id", ids), "apagar empresas de exemplo");
   assertNoError(await db.from("webhook_events_log").delete().eq("id", NOTICE), "limpar aviso");
 
   assertNoError(
-    await db.from("cobranca_planos").upsert(
+    await db.from("billing_plans").upsert(
       [
-        { id: plan(1), nome: "Essencial", preco_cents: 19_700, max_assentos: 3, max_canais: 1, teto_ia_usd_cents: 2_000, padrao_no_cadastro: true, oferecido_ao_cliente: true },
-        { id: plan(2), nome: "Professional", preco_cents: 39_700, max_assentos: 5, max_canais: 2, teto_ia_usd_cents: 5_000, padrao_no_cadastro: false, oferecido_ao_cliente: true },
-        { id: plan(3), nome: "Clínica Completa", preco_cents: 69_700, max_assentos: 10, max_canais: 3, teto_ia_usd_cents: 15_000, padrao_no_cadastro: false, oferecido_ao_cliente: true },
-        { id: NEGOTIATED, nome: "Rede Parceira (negociado)", preco_cents: 149_000, max_assentos: 30, max_canais: 6, teto_ia_usd_cents: 30_000, padrao_no_cadastro: false, oferecido_ao_cliente: false },
-      ].map((p) => ({ ...p, moeda: "BRL", intervalo: "mes", trial_dias: 14, arquivado_em: null })),
+        { id: plan(1), name: "Essencial", price_cents: 19_700, max_seats: 3, max_channels: 1, ai_cap_usd_cents: 2_000, default_at_signup: true, offered_to_customer: true },
+        { id: plan(2), name: "Professional", price_cents: 39_700, max_seats: 5, max_channels: 2, ai_cap_usd_cents: 5_000, default_at_signup: false, offered_to_customer: true },
+        { id: plan(3), name: "Clínica Completa", price_cents: 69_700, max_seats: 10, max_channels: 3, ai_cap_usd_cents: 15_000, default_at_signup: false, offered_to_customer: true },
+        { id: NEGOTIATED, name: "Rede Parceira (negociado)", price_cents: 149_000, max_seats: 30, max_channels: 6, ai_cap_usd_cents: 30_000, default_at_signup: false, offered_to_customer: false },
+      ].map((p) => ({ ...p, currency: "BRL", billing_interval: "month", trial_days: 14, archived_at: null })),
       { onConflict: "id" },
     ),
     "planos",
@@ -78,20 +78,20 @@ export async function seed(c: Context) {
   const now = Date.now();
   const at = (ms: number) => new Date(now + ms).toISOString();
   const viaStripe = (n: number) => ({
-    provedor: "stripe", modo: "teste", provedor_cliente_id: `cus_curso_${n}`, provedor_assinatura_id: `sub_curso_${n}`, assinaturas_vivas: 1,
+    provider: "stripe", mode: "test", provider_customer_id: `cus_curso_${n}`, provider_subscription_id: `sub_curso_${n}`, live_subscription_count: 1,
   });
   assertNoError(
-    await db.from("cobranca_assinaturas").insert([
-      { organization_id: org(1), plano_id: plan(2), estado: "ativa", ...viaStripe(1),
-        periodo_pago_desde: at(-12 * DAY), proximo_vencimento: at(18 * DAY), relida_em: at(-2 * TIME) },
-      { organization_id: org(2), plano_id: plan(3), estado: "em_atraso", ...viaStripe(2),
-        periodo_pago_desde: at(-33 * DAY), proximo_vencimento: at(-3 * DAY), vencida_desde: at(-3 * DAY), relida_em: at(-1 * TIME),
-        link_de_pagamento: "https://invoice.stripe.com/i/acct_curso/test_fisiovida" },
-      { organization_id: org(3), plano_id: plan(1), estado: "trial", trial_ate: at(9 * DAY), assinaturas_vivas: 0 },
-      { organization_id: org(4), plano_id: plan(1), plano_agendado_id: plan(2), estado: "ativa", ...viaStripe(4),
-        periodo_pago_desde: at(-20 * DAY), proximo_vencimento: at(10 * DAY), relida_em: at(-3 * TIME) },
-      { organization_id: org(5), plano_id: NEGOTIATED, estado: "ativa", ...viaStripe(5), assinaturas_vivas: 2,
-        periodo_pago_desde: at(-5 * DAY), proximo_vencimento: at(25 * DAY), relida_em: at(-2 * TIME) },
+    await db.from("billing_subscriptions").insert([
+      { organization_id: org(1), plan_id: plan(2), status: "active", ...viaStripe(1),
+        paid_period_started_at: at(-12 * DAY), next_due_at: at(18 * DAY), last_provider_read_at: at(-2 * TIME) },
+      { organization_id: org(2), plan_id: plan(3), status: "past_due", ...viaStripe(2),
+        paid_period_started_at: at(-33 * DAY), next_due_at: at(-3 * DAY), past_due_since: at(-3 * DAY), last_provider_read_at: at(-1 * TIME),
+        payment_link: "https://invoice.stripe.com/i/acct_curso/test_fisiovida" },
+      { organization_id: org(3), plan_id: plan(1), status: "trial", trial_ends_at: at(9 * DAY), live_subscription_count: 0 },
+      { organization_id: org(4), plan_id: plan(1), scheduled_plan_id: plan(2), status: "active", ...viaStripe(4),
+        paid_period_started_at: at(-20 * DAY), next_due_at: at(10 * DAY), last_provider_read_at: at(-3 * TIME) },
+      { organization_id: org(5), plan_id: NEGOTIATED, status: "active", ...viaStripe(5), live_subscription_count: 2,
+        paid_period_started_at: at(-5 * DAY), next_due_at: at(25 * DAY), last_provider_read_at: at(-2 * TIME) },
     ]),
     "assinaturas",
   );

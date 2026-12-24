@@ -34,24 +34,24 @@ function readArgs(argv: string[]): z.infer<typeof Args> {
 const SQL_PRODUCTION = `
   select purpose,
     count(*)::int as chamadas,
-    round(avg(passos), 2)::float as passos,
-    round(avg(entrada_do_primeiro_passo))::int as entrada_1o_passo,
+    round(avg(steps), 2)::float as passos,
+    round(avg(first_step_input_tokens))::int as entrada_1o_passo,
     round(avg(input_tokens))::int as entrada_total,
-    round(avg(chars_sistema))::int as chars_sistema,
-    round(avg(chars_ferramentas))::int as chars_ferramentas,
-    round(avg(chars_mensagens))::int as chars_mensagens,
-    (percentile_cont(0.5) within group (order by chars_sistema))::int as mediana_chars_sistema,
-    (percentile_cont(0.5) within group (order by chars_ferramentas))::int as mediana_chars_ferramentas,
-    (count(*) filter (where partes_de_midia > 0))::int as com_midia,
-    round(avg(entrada_do_primeiro_passo * chars_sistema::numeric
-      / nullif(chars_sistema + chars_ferramentas + chars_mensagens, 0)) filter (where partes_de_midia = 0))::int as est_tok_sistema,
-    round(avg(entrada_do_primeiro_passo * chars_ferramentas::numeric
-      / nullif(chars_sistema + chars_ferramentas + chars_mensagens, 0)) filter (where partes_de_midia = 0))::int as est_tok_ferramentas,
-    round(avg(entrada_do_primeiro_passo * chars_mensagens::numeric
-      / nullif(chars_sistema + chars_ferramentas + chars_mensagens, 0)) filter (where partes_de_midia = 0))::int as est_tok_mensagens,
-    count(distinct prefixo_hash)::int as prefixos_distintos
+    round(avg(system_chars))::int as chars_sistema,
+    round(avg(tool_chars))::int as chars_ferramentas,
+    round(avg(message_chars))::int as chars_mensagens,
+    (percentile_cont(0.5) within group (order by system_chars))::int as mediana_chars_sistema,
+    (percentile_cont(0.5) within group (order by tool_chars))::int as mediana_chars_ferramentas,
+    (count(*) filter (where media_parts > 0))::int as com_midia,
+    round(avg(first_step_input_tokens * system_chars::numeric
+      / nullif(system_chars + tool_chars + message_chars, 0)) filter (where media_parts = 0))::int as est_tok_sistema,
+    round(avg(first_step_input_tokens * tool_chars::numeric
+      / nullif(system_chars + tool_chars + message_chars, 0)) filter (where media_parts = 0))::int as est_tok_ferramentas,
+    round(avg(first_step_input_tokens * message_chars::numeric
+      / nullif(system_chars + tool_chars + message_chars, 0)) filter (where media_parts = 0))::int as est_tok_mensagens,
+    count(distinct prefix_hash)::int as prefixos_distintos
   from llm_calls
-  where organization_id = $1 and agent_id = $2 and status = 'ok' and passos is not null
+  where organization_id = $1 and agent_id = $2 and status = 'ok' and steps is not null
     and created_at > now() - make_interval(days => $3)
   group by purpose
   order by chamadas desc`;

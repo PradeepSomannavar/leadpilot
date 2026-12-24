@@ -110,7 +110,7 @@ export async function seed(c: Context) {
         organization_id: c.org,
         monthly_limit_cents: 1_500,
         alarm_threshold_pct: 80,
-        enforcement_mode: "avisar",
+        enforcement_mode: "warn",
         enforcement_effective_at: null,
         last_alarm_sent_at: null,
       },

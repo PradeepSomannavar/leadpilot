@@ -175,11 +175,11 @@ async function main(): Promise<void> {
   await db.query(
     `insert into ai_budgets (organization_id, monthly_limit_cents, alarm_threshold_pct,
                              enforcement_mode, enforcement_effective_at)
-     values ($1, 100, 50, 'bloquear', now() - interval '1 minute')
+     values ($1, 100, 50, 'block', now() - interval '1 minute')
      on conflict (organization_id) do update
        set monthly_limit_cents      = 100,
            alarm_threshold_pct      = 50,
-           enforcement_mode         = 'bloquear',
+           enforcement_mode         = 'block',
            enforcement_effective_at = now() - interval '1 minute'`,
     [ORG],
   );
@@ -217,7 +217,7 @@ async function main(): Promise<void> {
   check(budgetErr instanceof LlmBudgetExceededError, 'já avisado: 2ª chamada → LlmBudgetExceededError');
   const { rows: after } = await db.query<{ n: string; recusas: string }>(
     `select count(*)::text as n,
-            count(*) filter (where status = 'erro' and error_code = 'orcamento_esgotado')::text as recusas
+            count(*) filter (where status = 'error' and error_code = 'orcamento_esgotado')::text as recusas
        from llm_calls where organization_id = $1`,
     [ORG],
   );

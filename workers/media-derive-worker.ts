@@ -181,7 +181,7 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
       .update({
         media_derived_text: UNREAD_MARKER,
         media_derived_status: "failed",
-        metadata: { ...(msg.metadata ?? {}), media_derived_motivo: reason },
+        metadata: { ...(msg.metadata ?? {}), media_derived_reason: reason },
       })
       .eq("id", msg.id).eq("organization_id", msg.organization_id)
 
@@ -742,9 +742,9 @@ interface CallOfMedia {
 
 
 
-  origem_da_escolha?: TranscriptionOrigin;
+  selection_origin?: TranscriptionOrigin;
 
-  status?: "erro";
+  status?: "error";
   error_code?: string;
   error_message?: string;
   http_status?: number | null;
@@ -768,14 +768,14 @@ function rowOfFailure(
     purpose: d.purpose,
     provider: d.provider,
     model: d.model,
-    ...(d.origem ? { origem_da_escolha: d.origem } : {}),
+    ...(d.origem ? { selection_origin: d.origem } : {}),
     input_tokens: 0,
     output_tokens: 0,
     cache_read_tokens: 0,
     cache_write_tokens: 0,
     cost_cents: null,
     latency_ms: Date.now() - d.inicio,
-    status: "erro",
+    status: "error",
     ...normalizeError(err),
   };
 }
@@ -783,6 +783,17 @@ function rowOfFailure(
 
 
 
+
+const TRANSCRIPTION_SELECTION_ORIGIN_DB: Partial<Record<TranscriptionOrigin, string>> = {
+  servico_da_instalacao: "installation_service",
+  padrao_openai_compativel: "openai_compatible_default",
+  padrao_openrouter: "openrouter_default",
+  elevenlabs_escolhido: "selected_elevenlabs",
+};
+
+function selectionOriginOfTranscription(origin: TranscriptionOrigin): string {
+  return TRANSCRIPTION_SELECTION_ORIGIN_DB[origin] ?? origin;
+}
 
 function recordCallOfMedia(
   admin: ReturnType<typeof createAdminClient>,
@@ -802,6 +813,9 @@ function recordCallOfMedia(
           organization_id: orgId,
           status: "ok",
           ...rowLocal,
+          ...(rowLocal.selection_origin
+            ? { selection_origin: selectionOriginOfTranscription(rowLocal.selection_origin) }
+            : {}),
           provider: callProvider(rowLocal.provider, rowLocal.model),
         }),
       ).then(
@@ -900,7 +914,7 @@ function withCostRegistered(
           purpose: AUDIO_TRANSCRIPTION_POINT,
           provider: ctx.provider,
           model: ctx.model,
-          origem_da_escolha: ctx.origem,
+          selection_origin: ctx.origem,
           input_tokens: use?.inputTokens ?? 0,
           output_tokens: use?.outputTokens ?? 0,
           cache_read_tokens: use?.cacheReadTokens ?? 0,
@@ -964,7 +978,7 @@ async function warnMediaNotRead(
       .from("agent_inbox_items")
       .select("id")
       .eq("organization_id", organizationId)
-      .eq("kind", "midia_nao_lida")
+      .eq("kind", "unread_media")
       .eq("status", "open")
       .limit(1)
       .maybeSingle();
@@ -974,7 +988,7 @@ async function warnMediaNotRead(
 
     const { error } = await admin.from("agent_inbox_items").insert({
       organization_id: organizationId,
-      kind: "midia_nao_lida",
+      kind: "unread_media",
       severity: "warn",
       ...unreadMediaNoticeText({ tipo: type, motivo: reason, consequencia, detalheTecnico: detailTechnical, paraResolver: toResolve }),
     });
