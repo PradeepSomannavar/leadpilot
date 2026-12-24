@@ -62,7 +62,7 @@ export async function searchKnowledge(
 
   const FLOOR = -1;
 
-  const { data, error } = await supabase.rpc("fn_buscar_trechos_das_fontes", {
+  const { data, error } = await supabase.rpc("fn_search_source_chunks", {
     p_organization_id: p.organizationId,
     p_source_ids: p.knowledgeSourceIds,
     p_embedding: `[${embedding.join(",")}]`,

@@ -47,7 +47,7 @@ export async function writeRouterMembers(
   const scripts = referencedScripts(members);
   if (scripts.length > 0) {
     const foundItems = await db.query(
-      "select id from followup_flow_pointers where organization_id=$1 and id=any($2::uuid[]) and surface='atendimento'",
+      "select id from followup_flow_pointers where organization_id=$1 and id=any($2::uuid[]) and surface='customer_service'",
       [orgId, scripts],
     );
     if (foundItems.rows.length !== scripts.length) throw new Error("member_flow_not_found");

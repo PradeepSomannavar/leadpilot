@@ -14,6 +14,17 @@ describe("agent-inbox-copy — plain-language runtime notification labels", () =
     expect(kindLabel("handoff")).toContain("The assistant handed a conversation off to a human");
   });
 
+  it("recognizes the English DB kinds written since W3-03", () => {
+    expect(kindLabel("subscription_disconnected")).toBe(kindLabel("assinatura_desconectada"));
+    expect(kindLabel("knowledge_not_indexed")).toBe(kindLabel("conhecimento_nao_indexado"));
+    expect(kindLabel("billing")).toBe(kindLabel("cobranca"));
+    expect(kindLabel("jev_human_request")).toBe(kindLabel("jev_pedido_de_humano"));
+    expect(kindLabel("jev_opt_out_request")).toBe(kindLabel("jev_parar_de_receber"));
+    expect(kindLabel("unread_media")).toBe(kindLabel("midia_nao_lida"));
+    expect(kindLabel("channel_paused")).toBe(kindLabel("canal_pausado"));
+    expect(kindLabel("routing_ai_wait_expired")).toBe(kindLabel("routing_ia_wait_expired"));
+  });
+
   it("an unknown kind uses the generic label without breaking", () => {
     expect(kindLabel("kind_novo_do_engine")).toBe("Assistant alert");
   });

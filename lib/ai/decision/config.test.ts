@@ -10,9 +10,12 @@ import {
   type SavedTask,
 } from "@/lib/ai/decision/config";
 
+import { storedTask } from "@/lib/ai/decision/storage";
+
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ADMIN = "22222222-2222-4222-8222-222222222222";
 const CONSENT = { em: "2026-09-23T12:00:00.000Z", por: ADMIN };
+const STORED_CONSENT = { at: "2026-09-23T12:00:00.000Z", by: ADMIN };
 
 describe("lerConfigDoJev", () => {
   it("without stored settings, disabled in observation mode", () => {
@@ -99,11 +102,11 @@ describe("gravarConfigDoJev", () => {
     expect(recorded.branding).toEqual({ nome: "X" });
     expect(recorded.llm).toEqual({ provider: "anthropic" });
     expect(recorded.jev).toMatchObject({
-      ligado: true,
-      modo: "observacao",
-      aceite: CONSENT,
-      alterado_em: "2026-09-23T13:00:00.000Z",
-      alterado_por: ADMIN,
+      enabled: true,
+      mode: "observation",
+      consent: STORED_CONSENT,
+      changed_at: "2026-09-23T13:00:00.000Z",
+      changed_by: ADMIN,
     });
   });
 
@@ -176,6 +179,7 @@ describe("lerConfigDoJev — per task", () => {
 
 describe("gravarConfigDoJev — deep `tarefas` merge", () => {
   const STORED = { estado: "decidindo", alterado_em: "2026-09-24T10:00:00.000Z", alterado_por: ADMIN };
+  const STORED_DB = { status: "deciding", changed_at: "2026-09-24T10:00:00.000Z", changed_by: ADMIN };
   const NOW = new Date("2026-09-25T13:00:00.000Z");
 
   it("changing the switch does not erase any task state", async () => {
@@ -183,8 +187,8 @@ describe("gravarConfigDoJev — deep `tarefas` merge", () => {
     const r = await saveJevConfig({ admin: f.admin, orgId: ORG, actorUserId: ADMIN, mudanca: { ligado: false }, agora: NOW });
     expect(r.ok).toBe(true);
     const jev = (f.updates[0]!.settings as { jev: Record<string, unknown> }).jev;
-    expect(jev.ligado).toBe(false);
-    expect(jev.tarefas).toEqual({ clima: STORED });
+    expect(jev.enabled).toBe(false);
+    expect(jev.tasks).toEqual({ mood: STORED_DB });
   });
 
   it("changing a task stamps only it; sentiment mirrors `modo` for the previous image", async () => {
@@ -197,9 +201,9 @@ describe("gravarConfigDoJev — deep `tarefas` merge", () => {
       agora: NOW,
     });
     const jev = (f.updates[0]!.settings as { jev: Record<string, unknown> }).jev;
-    expect(jev.modo).toBe("decide");
-    expect(jev.tarefas).toEqual({
-      clima: { estado: "decidindo", alterado_em: NOW.toISOString(), alterado_por: ADMIN },
+    expect(jev.mode).toBe("decide");
+    expect(jev.tasks).toEqual({
+      mood: { status: "deciding", changed_at: NOW.toISOString(), changed_by: ADMIN },
     });
   });
 
@@ -207,16 +211,16 @@ describe("gravarConfigDoJev — deep `tarefas` merge", () => {
     const f = fakeAdmin({ settings: { jev: { ligado: true, modo: "decide", aceite: CONSENT, tarefas: { clima: STORED } } } });
     await saveJevConfig({ admin: f.admin, orgId: ORG, actorUserId: ADMIN, mudanca: { modo: "observacao" }, agora: NOW });
     const jev = (f.updates[0]!.settings as { jev: Record<string, unknown> }).jev;
-    expect(jev.modo).toBe("observacao");
-    expect(jev.tarefas).toMatchObject({ clima: { estado: "observando" } });
+    expect(jev.mode).toBe("observation");
+    expect(jev.tasks).toMatchObject({ mood: { status: "observing" } });
   });
 
   it("disabling only sentiment does not invent `modo`: the previous image retains the old value", async () => {
     const f = fakeAdmin({ settings: { jev: { ligado: true, modo: "decide", aceite: CONSENT } } });
     await saveJevConfig({ admin: f.admin, orgId: ORG, actorUserId: ADMIN, mudanca: { tarefas: { clima: "desligada" } } });
     const jev = (f.updates[0]!.settings as { jev: Record<string, unknown> }).jev;
-    expect(jev.modo).toBe("decide");
-    expect(jev.tarefas).toMatchObject({ clima: { estado: "desligada" } });
+    expect(jev.mode).toBe("decide");
+    expect(jev.tasks).toMatchObject({ mood: { status: "disabled" } });
   });
 
   it("changing one task never erases another (merge with a second fake task)", () => {
@@ -245,45 +249,45 @@ describe("gravarConfigDoJev — deep `tarefas` merge", () => {
         mudanca: { tarefas: { [changed]: "observando" } },
         agora: NOW,
       });
-      const jev = (f.updates[0]!.settings as { jev: { tarefas: Record<string, unknown> } }).jev;
-      expect(jev.tarefas[other], `mudar ${changed} apagou ${other}`).toEqual(STORED);
+      const jev = (f.updates[0]!.settings as { jev: { tasks: Record<string, unknown> } }).jev;
+      expect(jev.tasks[storedTask[other]], `mudar ${changed} apagou ${other}`).toEqual(STORED_DB);
     }
   });
 
   it("a newer-version task survives writes from this version (rollback editing Jev)", async () => {
-    const FROM_NEW_VERSION = { estado: "desligada", campo_novo: 1 };
+    const FROM_NEW_VERSION = { status: "disabled", campo_novo: 1 };
     const cases: Array<[ConfigChange, string]> = [
-      [{ ligado: false }, "decidindo"],
-      [{ tarefas: { clima: "observando" } }, "observando"],
+      [{ ligado: false }, "deciding"],
+      [{ tarefas: { clima: "observando" } }, "observing"],
     ];
     for (const [change, sentiment] of cases) {
       const f = fakeAdmin({
-        settings: { jev: { ligado: true, modo: "decide", aceite: CONSENT, tarefas: { clima: STORED, futura: FROM_NEW_VERSION } } },
+        settings: { jev: { enabled: true, mode: "decide", consent: STORED_CONSENT, tasks: { mood: STORED_DB, futura: FROM_NEW_VERSION } } },
       });
       const r = await saveJevConfig({ admin: f.admin, orgId: ORG, actorUserId: ADMIN, mudanca: change, agora: NOW });
       expect(r.ok).toBe(true);
-      const jev = (f.updates[0]!.settings as { jev: { tarefas: Record<string, unknown> } }).jev;
-      expect(jev.tarefas.futura, `${JSON.stringify(change)} apagou a tarefa da versão nova`).toEqual(FROM_NEW_VERSION);
-      expect(jev.tarefas.clima).toMatchObject({ estado: sentiment });
+      const jev = (f.updates[0]!.settings as { jev: { tasks: Record<string, unknown> } }).jev;
+      expect(jev.tasks.futura, `${JSON.stringify(change)} apagou a tarefa da versão nova`).toEqual(FROM_NEW_VERSION);
+      expect(jev.tasks.mood).toMatchObject({ status: sentiment });
     }
   });
 
   it("no stored task means no `tarefas` write", async () => {
     const f = fakeAdmin({ settings: {} });
     await saveJevConfig({ admin: f.admin, orgId: ORG, actorUserId: ADMIN, mudanca: { ligado: true, aceite: CONSENT } });
-    expect((f.updates[0]!.settings as { jev: Record<string, unknown> }).jev).not.toHaveProperty("tarefas");
+    expect((f.updates[0]!.settings as { jev: Record<string, unknown> }).jev).not.toHaveProperty("tasks");
   });
 });
 
 const wave1Schema = z
   .object({
-    ligado: z.boolean().default(false),
-    modo: z.enum(["observacao", "decide"]).default("observacao"),
-    aceite: z.object({ em: z.string().datetime(), por: z.string().uuid() }).nullable().default(null),
-    alterado_em: z.string().datetime().optional(),
-    alterado_por: z.string().uuid().optional(),
+    enabled: z.boolean().default(false),
+    mode: z.enum(["observation", "decide"]).default("observation"),
+    consent: z.object({ at: z.string().datetime(), by: z.string().uuid() }).nullable().default(null),
+    changed_at: z.string().datetime().optional(),
+    changed_by: z.string().uuid().optional(),
   })
-  .refine((c) => !c.ligado || c.aceite !== null);
+  .refine((c) => !c.enabled || c.consent !== null);
 
 describe("rollback to the wave 1 image", () => {
   it("the previous image reads this write: enabled, same `modo`, no error", async () => {
@@ -297,15 +301,15 @@ describe("rollback to the wave 1 image", () => {
     const recorded = (f.updates[0]!.settings as { jev: unknown }).jev;
     const inOldImage = wave1Schema.safeParse(recorded);
     expect(inOldImage.success).toBe(true);
-    expect(inOldImage.data).toMatchObject({ ligado: true, modo: "decide", aceite: CONSENT });
+    expect(inOldImage.data).toMatchObject({ enabled: true, mode: "decide", consent: STORED_CONSENT });
 
-    expect(inOldImage.data).not.toHaveProperty("tarefas");
+    expect(inOldImage.data).not.toHaveProperty("tasks");
   });
 
   it("the first click on the old image removes `tarefas`; returning uses its stored sentiment `modo`", () => {
-    const before = { ligado: true, modo: "decide", aceite: CONSENT, tarefas: { clima: { estado: "decidindo" } } };
+    const before = { enabled: true, mode: "decide", consent: STORED_CONSENT, tasks: { mood: { status: "deciding" } } };
 
-    const byOldCard = { ...wave1Schema.parse(before), modo: "observacao" };
+    const byOldCard = { ...wave1Schema.parse(before), mode: "observation" };
     const c = readJevConfig({ jev: byOldCard });
     expect(c.tarefas).toBeUndefined();
     expect(c.modo).toBe("observacao");

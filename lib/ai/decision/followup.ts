@@ -11,6 +11,7 @@ import { canTry, recordFailure, recordSuccess } from "./circuit-breaker";
 import { taskStateFromPool, recordActionableFailure } from "./pool";
 import { decideAtPoint, type PointDependencies } from "./point";
 import { canAskAboutOutputs, FOLLOWUP_TASK } from "./tasks";
+import { storedState, storedTask } from "./storage";
 
 const INSTRUCTION =
   "Which of these follow-up flow outcomes does the customer's reply to the follow-up message fit? It decides where the flow goes next.";
@@ -119,18 +120,18 @@ export async function recordJevFollowup(
   try {
     await pool.query(
       `with observacao as (
-         insert into public.jev_observacoes as o
-           (organization_id, tarefa, estado, conversation_id, message_id, job_id,
-            rotulo_jev, probabilidade_jev, confianca_jev, rotulo_atual, modelo, latencia_ms)
+         insert into public.jev_observations as o
+           (organization_id, task, status, conversation_id, message_id, job_id,
+            jev_label, jev_probability, jev_confidence, current_label, model, latency_ms)
          values ($1, $9, $10, $11, $12, $3, $13, $14, $15, $16, $17, $8)
-         on conflict (organization_id, tarefa, message_id) where message_id is not null
-         do update set rotulo_atual = excluded.rotulo_atual
-          where o.rotulo_atual is null and o.job_id is not distinct from excluded.job_id
+         on conflict (organization_id, task, message_id) where message_id is not null
+         do update set current_label = excluded.current_label
+          where o.current_label is null and o.job_id is not distinct from excluded.job_id
        )
        insert into public.llm_calls
          (organization_id, contact_id, job_id, purpose, provider, model,
-          input_tokens, output_tokens, cost_cents, latency_ms, status, origem_da_escolha)
-       values ($1, $2, $3, 'followup_classify', 'typesafe', $4, $5, $6, $7, $8, 'ok', 'jev_observacao')`,
+          input_tokens, output_tokens, cost_cents, latency_ms, status, selection_origin)
+       values ($1, $2, $3, 'followup_classify', 'typesafe', $4, $5, $6, $7, $8, 'ok', 'jev_observation')`,
       [
         input.organizationId,
         input.contactId,
@@ -146,8 +147,8 @@ export async function recordJevFollowup(
           cacheWriteTokens: 0,
         }),
         jev.latenciaMs,
-        FOLLOWUP_TASK.id,
-        jev.estado,
+        storedTask[FOLLOWUP_TASK.id],
+        storedState[jev.estado],
         input.conversationId,
         jev.messageId,
         jev.classe,
