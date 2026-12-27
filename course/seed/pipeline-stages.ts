@@ -111,7 +111,7 @@ export async function seed(c: Context) {
         is_archived: false,
         agent_stage_hint: "passo" in e ? e.passo : null,
         expected_duration_hours: "janelaHoras" in e ? e.janelaHoras : null,
-        avisar_na_central: "avisar" in e,
+        notify_in_inbox: "avisar" in e,
         win_probability: e.n === 1 ? 10 : null,
       }),
       `etapa ${e.nome}`,

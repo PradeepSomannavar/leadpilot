@@ -205,7 +205,7 @@ describe("consultarJevNoFollowup", () => {
     );
     expect(await jev.escolha).toBeNull();
     const [error] = queries.filter((c) => /insert/i.test(c.sql));
-    expect(error!.sql).toContain("'jev_observacao'");
+    expect(error!.sql).toContain("'jev_observation'");
     expect(error!.params).toEqual(expect.arrayContaining(["followup_classify", "jev_credencial_invalida", 401]));
   });
 });
@@ -219,13 +219,13 @@ describe("observing — pair and cost in the same statement without customer tex
     return queries.find((c) => /insert/i.test(c.sql))!;
   }
 
-  it("one jev_observacoes row (Jev versus existing AI, message and job) and one llm_calls row", async () => {
+  it("one jev_observations row (Jev versus existing AI, message and job) and one llm_calls row", async () => {
     const { sql, params } = await recorded("quer");
-    expect(sql).toMatch(/insert into public\.jev_observacoes[\s\S]*insert into public\.llm_calls/);
+    expect(sql).toMatch(/insert into public\.jev_observations[\s\S]*insert into public\.llm_calls/);
     expect(sql).toContain("'followup_classify', 'typesafe'");
-    expect(sql).toContain("'jev_observacao'");
+    expect(sql).toContain("'jev_observation'");
     expect(params).toEqual(
-      expect.arrayContaining([FOLLOWUP_TASK.id, "observando", "conversa-1", "mensagem-1", "job-1", "não quer", "quer", 0.91]),
+      expect.arrayContaining([FOLLOWUP_TASK.id, "observing", "conversa-1", "mensagem-1", "job-1", "não quer", "quer", 0.91]),
     );
 
     expect(JSON.stringify(params)).not.toContain("quero sim");
@@ -233,9 +233,9 @@ describe("observing — pair and cost in the same statement without customer tex
 
   it("retry does not double count: the unique message index fills only a missing AI side", async () => {
     const { sql } = await recorded("quer");
-    expect(sql).toMatch(/on conflict \(organization_id, tarefa, message_id\) where message_id is not null/);
+    expect(sql).toMatch(/on conflict \(organization_id, task, message_id\) where message_id is not null/);
     expect(sql).toMatch(
-      /do update set rotulo_atual = excluded\.rotulo_atual\s+where o\.rotulo_atual is null and o\.job_id is not distinct from excluded\.job_id/,
+      /do update set current_label = excluded\.current_label\s+where o\.current_label is null and o\.job_id is not distinct from excluded\.job_id/,
     );
   });
 

@@ -25,13 +25,13 @@ export async function seed(c: Context) {
         {
           type: "ai_decide",
           config: {
-            custo_de_token: true,
-            instrucao:
+            token_cost: true,
+            instruction:
               "Leia o que o novo paciente escreveu e escolha a especialidade que ele procura. Na dúvida entre duas, escolha Nutrição.",
-            opcoes: [
-              { id: "nutricao", rotulo: "Nutrição", acao: tagLocal("nutricao") },
-              { id: "fisioterapia", rotulo: "Fisioterapia", acao: tagLocal("fisioterapia") },
-              { id: "odontologia", rotulo: "Odontologia", acao: tagLocal("odontologia") },
+            options: [
+              { id: "nutricao", label: "Nutrição", action: tagLocal("nutricao") },
+              { id: "fisioterapia", label: "Fisioterapia", action: tagLocal("fisioterapia") },
+              { id: "odontologia", label: "Odontologia", action: tagLocal("odontologia") },
             ],
           },
         },

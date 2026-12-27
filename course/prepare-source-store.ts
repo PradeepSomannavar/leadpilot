@@ -71,11 +71,11 @@ async function main() {
       await source.query("commit");
     } catch (e) { await source.query("rollback"); throw e; }
     finally { await source.end(); }
-    assertNoError(await ctx.db.from("platform_config").upsert({ chave: "MODULO_BANCO_EXTERNO", valor: "ligado", eh_segredo: false, semeado_do_env: false, updated_by: ctx.pessoa.helena }, { onConflict: "chave" }), "recurso da fonte");
+    assertNoError(await ctx.db.from("platform_config").upsert({ key: "MODULE_EXTERNAL_DATABASE", value: "enabled", is_secret: false, seeded_from_env: false, updated_by: ctx.pessoa.helena }, { onConflict: "key" }), "recurso da fonte");
     assertNoError(await ctx.db.from("external_db_connections").upsert({ id: CONNECTION, organization_id: ctx.org,
       label: "Casa das Trilhas — pedidos (demonstração)", db_type: "postgres", host, port, database_name: DATABASE, username: ROLE, ...encrypted,
       ssl_mode: "disable", enabled: true, source_mode: "list", created_by: ctx.pessoa.helena, customer_key_kind: "phone", customer_key_column: "telefone",
-      sources: [{ schema: "public", tabela: "pedidos", colunas: ["telefone", "pedido", "produto", "situacao", "rastreio"], descricao: "Pedidos fictícios da loja; leitura limitada ao cliente do atendimento." }],
+      sources: [{ schema: "public", table: "pedidos", columns: ["telefone", "pedido", "produto", "situacao", "rastreio"], description: "Pedidos fictícios da loja; leitura limitada ao cliente do atendimento." }],
     }, { onConflict: "id" }), "fonte fictícia");
     console.info("Fonte fictícia local preparada; senha aleatória somente cifrada na bancada.");
   } finally { await admin.end(); }

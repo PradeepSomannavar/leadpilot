@@ -70,8 +70,8 @@ export async function seed(c: Context) {
 
   assertNoError(
     await c.db.from("ai_budgets").upsert([
-      { organization_id: ORG.fisio, monthly_limit_cents: 10_000, current_month_consumed_cents: 9_200, enforcement_mode: "avisar" },
-      { organization_id: ORG.nutri, monthly_limit_cents: 20_000, current_month_consumed_cents: 17_400, enforcement_mode: "bloquear" },
+      { organization_id: ORG.fisio, monthly_limit_cents: 10_000, current_month_consumed_cents: 9_200, enforcement_mode: "warn" },
+      { organization_id: ORG.nutri, monthly_limit_cents: 20_000, current_month_consumed_cents: 17_400, enforcement_mode: "block" },
     ], { onConflict: "organization_id" }),
     "orçamentos de IA",
   );

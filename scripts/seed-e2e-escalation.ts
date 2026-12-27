@@ -196,7 +196,7 @@ async function main(): Promise<void> {
 
 
   await pool.query(
-    `delete from passagens_de_atendimento where organization_id = $1 and conversation_id = $2`,
+    `delete from customer_service_handoffs where organization_id = $1 and conversation_id = $2`,
     [orgId, conversationIdLocal],
   );
 
@@ -360,7 +360,7 @@ async function seedHandoffWithContext(
 
 
   await pool.query(
-    `delete from passagens_de_atendimento where organization_id = $1 and conversation_id = $2`,
+    `delete from customer_service_handoffs where organization_id = $1 and conversation_id = $2`,
     [orgId, conversationIdLocal2],
   );
   await pool.query(
@@ -411,7 +411,7 @@ async function seedHandoffWithContext(
   );
 
   const { rows } = await pool.query<{ n: string }>(
-    `select count(*)::text as n from passagens_de_atendimento
+    `select count(*)::text as n from customer_service_handoffs
       where organization_id = $1 and conversation_id = $2`,
     [orgId, conversationIdLocal2],
   );

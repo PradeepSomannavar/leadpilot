@@ -22,7 +22,7 @@ async function ensureTabTables(c: Context) {
   try {
     const identity = await cli.query("select id from public.organizations where id = $1", [c.org]);
     if (identity.rowCount !== 1) throw new Error("Postgres direto não corresponde à organização da bancada Supabase");
-    await cli.query("select public.fn_financeiro_provisionar()");
+    await cli.query("select public.fn_finance_provision()");
     await cli.query("notify pgrst, 'reload schema'");
   } finally {
     await cli.end();
@@ -69,12 +69,12 @@ export async function seed(c: Context) {
   await clear(c);
 
   assertNoError(
-    await db.from("modulos_instalados").upsert(
+    await db.from("installed_modules").upsert(
       {
-        modulo: "financeiro", estado: "ativo", instalado_em: timeAgo(30 * 24 * 60), instalado_por: person.helena,
-        reaplicado_em: timeAgo(30 * 24 * 60), motivo_suspensao: null,
+        module: "finance", status: "active", installed_at: timeAgo(30 * 24 * 60), installed_by: person.helena,
+        reapplied_at: timeAgo(30 * 24 * 60), suspension_reason: null,
       },
-      { onConflict: "modulo" },
+      { onConflict: "module" },
     ),
     "módulo Comandas instalado",
   );
@@ -88,12 +88,12 @@ export async function seed(c: Context) {
     await db.from("calendar_event_types").insert([
       {
         id: TYPE.pilates, organization_id: org, name: demo("Aula de pilates"), slug: "aula-de-pilates-em-grupo",
-        category: "procedimento", duration_minutes: 50, default_owner_user_id: person.ana, location_kind: "in_person",
+        category: "procedure", duration_minutes: 50, default_owner_user_id: person.ana, location_kind: "in_person",
         location_details: ADDRESS, default_price_cents: 12_000, is_active: true, requires_confirmation: false, position: 300,
       },
       {
         id: TYPE.avaliacao, organization_id: org, name: demo("Avaliação de pilates"), slug: "avaliacao-de-pilates",
-        category: "consulta", duration_minutes: 30, default_owner_user_id: person.ana, location_kind: "in_person",
+        category: "consultation", duration_minutes: 30, default_owner_user_id: person.ana, location_kind: "in_person",
         location_details: ADDRESS, default_price_cents: null, is_active: true, requires_confirmation: false, position: 301,
       },
     ]),

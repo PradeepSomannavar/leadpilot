@@ -75,7 +75,7 @@ describe("registrarChamadaDeIa", () => {
       erro: { message: "Incorrect API key provided", status: 401 },
     });
     const row = rows[0]!.row;
-    expect(row.status).toBe("erro");
+    expect(row.status).toBe("error");
     expect(row.error_message).toBe("Incorrect API key provided");
     expect(typeof row.error_code).toBe("string");
     expect(row.error_code).not.toBe("");

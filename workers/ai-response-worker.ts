@@ -458,7 +458,7 @@ async function vetoByCeilingPlan(
   },
   reading: { gastoCents: number; chave: BudgetStatus["enforcement_env"] },
 ): Promise<SkipDecision | null> {
-  const { data, error } = await admin.rpc("fn_limite_do_plano", {
+  const { data, error } = await admin.rpc("fn_plan_limit", {
     p_org: target.orgId,
     p_recurso: "ia_usd_cents",
   });
@@ -484,7 +484,7 @@ async function vetoByCeilingPlan(
     severity: "critical",
     title: PLAN_CAP_TITLE,
     body: PLAN_CAP_BODY,
-    refKind: "plano",
+    refKind: "plan",
   });
   return returnToHumanByCeiling(target, {
     source: "teto_do_plano",
@@ -527,7 +527,7 @@ async function returnToHumanByCeiling(
 async function openItemOfBudget(
   admin: ReturnType<typeof createAdminClient>,
   orgId: string,
-  item: { kind: string; severity: string; title: string; body: string; refKind: "ai_budget" | "plano" },
+  item: { kind: string; severity: string; title: string; body: string; refKind: "ai_budget" | "plan" },
 ): Promise<void> {
   const { count, error: errorOfSearch } = await admin
     .from("agent_inbox_items")
@@ -873,7 +873,7 @@ async function retrieveContext(input: RetrieveInput): Promise<RagHit[]> {
   const { data, error } =
     sources.length > 0
       ? await admin.rpc(
-          "fn_buscar_trechos_das_fontes" as never,
+          "fn_search_source_chunks" as never,
           {
             p_organization_id: input.organizationId,
             p_source_ids: sources as unknown as string,

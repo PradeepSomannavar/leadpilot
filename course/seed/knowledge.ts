@@ -153,7 +153,7 @@ export async function seed(c: Context) {
     {
       n: 4, name: demo("Valores das consultas particulares"), source_type: "faq", criadoHa: 26 * 60,
       status: "ready", is_active: true, source_metadata: {},
-      last_index_status: "sem_credencial", last_index_error: MISSING_KEY_REASON, last_indexed_at: null,
+      last_index_status: "missing_credential", last_index_error: MISSING_KEY_REASON, last_indexed_at: null,
       chunks_count: 0, content_hash: null,
     },
     {

@@ -11,32 +11,32 @@ export async function seed(c: Context) {
 
   const TYPES = [
     {
-      n: 1, name: "Limpeza dental", slug: "limpeza-dental", category: "procedimento", duration_minutes: 40,
+      n: 1, name: "Limpeza dental", slug: "limpeza-dental", category: "procedure", duration_minutes: 40,
       default_owner_user_id: person.carlos, location_kind: "in_person", location_details: `${ADDRESS}, consultório 4`,
       default_price_cents: 18000, reminder_enabled: true, reminder_minutes_before: 1440, reminder_extra_offsets_minutes: [120],
       reminder_body: "Oi {{nome}}! Amanhã às {{hora}} é a sua limpeza dental na Clínica Bem Viver. Qualquer imprevisto, é só responder aqui.",
       is_active: true,
     },
     {
-      n: 2, name: "Avaliação odontológica", slug: "avaliacao-odontologica", category: "consulta", duration_minutes: 30,
+      n: 2, name: "Avaliação odontológica", slug: "avaliacao-odontologica", category: "consultation", duration_minutes: 30,
       default_owner_user_id: null, location_kind: "in_person", location_details: `${ADDRESS}, consultório 4`,
       default_price_cents: null, reminder_enabled: false, reminder_minutes_before: 1440, reminder_extra_offsets_minutes: [],
       reminder_body: null, is_active: true,
     },
     {
-      n: 3, name: "Pilates em grupo", slug: "pilates-em-grupo", category: "procedimento", duration_minutes: 50,
+      n: 3, name: "Pilates em grupo", slug: "pilates-em-grupo", category: "procedure", duration_minutes: 50,
       default_owner_user_id: person.ana, location_kind: "in_person", location_details: `${ADDRESS}, sala de pilates`,
       default_price_cents: 9000, reminder_enabled: false, reminder_minutes_before: 1440, reminder_extra_offsets_minutes: [],
       reminder_body: null, is_active: true,
     },
     {
-      n: 4, name: "Orientação nutricional por vídeo", slug: "orientacao-nutricional-por-video", category: "consulta", duration_minutes: 30,
+      n: 4, name: "Orientação nutricional por vídeo", slug: "orientacao-nutricional-por-video", category: "consultation", duration_minutes: 30,
       default_owner_user_id: person.helena, location_kind: "video_link", location_details: null,
       default_price_cents: 15000, reminder_enabled: false, reminder_minutes_before: 1440, reminder_extra_offsets_minutes: [],
       reminder_body: null, is_active: true,
     },
     {
-      n: 5, name: "Drenagem linfática", slug: "drenagem-linfatica", category: "procedimento", duration_minutes: 60,
+      n: 5, name: "Drenagem linfática", slug: "drenagem-linfatica", category: "procedure", duration_minutes: 60,
       default_owner_user_id: person.ana, location_kind: "in_person", location_details: `${ADDRESS}, sala 2`,
       default_price_cents: 16000, reminder_enabled: false, reminder_minutes_before: 1440, reminder_extra_offsets_minutes: [],
       reminder_body: null, is_active: false,

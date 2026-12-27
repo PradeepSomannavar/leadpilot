@@ -4,8 +4,8 @@ import { demoText as demo } from "../spanish-demo";
 const versionId = (n: number) => `d1180000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const DAY = 24 * 60;
 
-const APPOINTMENT = "agendamento";
-const OBJECTION = "objecao-preco";
+const APPOINTMENT = "scheduling";
+const OBJECTION = "price_objection";
 const PREPARATION_PT = "preparo-primeira-consulta";
 
 const BASE_TAG = "primeira-consulta";

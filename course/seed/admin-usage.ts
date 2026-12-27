@@ -138,7 +138,7 @@ export async function seed(c: Context) {
           type: "text", body: p.falas[j % p.falas.length], direction: received ? "inbound" : "outbound",
           status: received ? "received" : "read", sent_via: received ? "external_device" : p.ia > 0 ? "ai" : "user",
           sent_at: at, created_at: at,
-          metadata: { historico_importado: "true", ...(!received && p.ia > 0 ? { ai_generated: true } : {}) },
+          metadata: { imported_history: "true", ...(!received && p.ia > 0 ? { ai_generated: true } : {}) },
         });
         accumulatedAi += p.ia;
         if (accumulatedAi >= 1) {

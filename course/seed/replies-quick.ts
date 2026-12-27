@@ -92,17 +92,17 @@ export async function seed(c: Context) {
 
   assertNoError(await db.from("message_templates").insert([
     {
-      id: id(1), owner_user_id: person.helena, ordem: 1000, title: "Confirmação de consulta", shortcut: "confirma",
+      id: id(1), owner_user_id: person.helena, sort_order: 1000, title: "Confirmação de consulta", shortcut: "confirma",
       body: "Oi, {{primeiro_nome}}! Passando para confirmar sua consulta de amanhã. Posso manter o horário?",
     },
     {
-      id: id(3), owner_user_id: null, ordem: 3000, title: "Cartão da clínica", shortcut: "cartao",
+      id: id(3), owner_user_id: null, sort_order: 3000, title: "Cartão da clínica", shortcut: "cartao",
       body: "Que bom ter você com a gente, {{primeiro_nome}}! Segue o cartão da Clínica Bem Viver.",
-      midias: [{ storage_path: path(FILE_IMAGE, 3), media_mime: "image/png", media_size_bytes: image.length }],
+      media: [{ storage_path: path(FILE_IMAGE, 3), media_mime: "image/png", media_size_bytes: image.length }],
     },
     {
-      id: id(4), owner_user_id: null, ordem: 4000, title: "Orientações da fisioterapia", shortcut: null, body: "",
-      midias: [{ storage_path: path(FILE_AUDIO, 4), media_mime: "audio/wav", media_size_bytes: audio.length }],
+      id: id(4), owner_user_id: null, sort_order: 4000, title: "Orientações da fisioterapia", shortcut: null, body: "",
+      media: [{ storage_path: path(FILE_AUDIO, 4), media_mime: "audio/wav", media_size_bytes: audio.length }],
     },
-  ].map((t) => ({ midias: [], ...t, organization_id: org, created_by_user_id: t.owner_user_id ?? person.helena }))), "respostas do módulo");
+  ].map((t) => ({ media: [], ...t, organization_id: org, created_by_user_id: t.owner_user_id ?? person.helena }))), "respostas do módulo");
 }

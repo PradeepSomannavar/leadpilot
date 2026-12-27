@@ -46,7 +46,7 @@ export async function seed(c: Context) {
       {
         id: ORG.pilates, slug: "studio-movimento-pilates", display_name: "Studio Movimento Pilates",
         legal_name: "Studio Movimento Pilates e Fisioterapia Ltda", cnpj: "45.678.901/0001-32",
-        status: "suspended", suspended_kind: "administrativa", suspended_at: timeAgo(20),
+        status: "suspended", suspended_kind: "administrative", suspended_at: timeAgo(20),
         suspended_reason: "Contrato encerrado a pedido da clínica; aguardando a exportação dos dados.",
         suspended_by: c.pessoa.helena,
         onboarded_at: after(2.5), created_at: after(2), settings: { plan: "standard" },
@@ -104,7 +104,7 @@ export async function seed(c: Context) {
 
   assertNoError(
     await c.db.from("ai_budgets").upsert(
-      { organization_id: ORG.fisio, monthly_limit_cents: 10_000, current_month_consumed_cents: 0, enforcement_mode: "avisar" },
+      { organization_id: ORG.fisio, monthly_limit_cents: 10_000, current_month_consumed_cents: 0, enforcement_mode: "warn" },
       { onConflict: "organization_id" },
     ),
     "teto de IA da FisioVida",

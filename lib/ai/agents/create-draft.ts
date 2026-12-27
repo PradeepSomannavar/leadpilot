@@ -1,6 +1,67 @@
 import { randomUUID } from "node:crypto";
 import type pg from "pg";
-import { agentMcpCreateSchema, type VersionInput } from "./validation";
+import { agentMcpCreateSchema, type FollowupConfig, type TriggerConfig, type VersionInput } from "./validation";
+
+const VOICE_REPLY_MODE_DB: Record<VersionInput["voz_quando"], string> = {
+  nunca: "never",
+  espelhar: "mirror",
+  sempre: "always",
+  quando_pede: "on_request",
+};
+
+const FOLLOWUP_ACTION_DB: Record<NonNullable<FollowupConfig["quando_ha_compromisso"]>, string> = {
+  adiar: "defer",
+  enviar: "send",
+  nao_enviar: "do_not_send",
+};
+
+const BUSINESS_HOURS_KEYS_DB: Record<string, string> = {
+  notice_feriado: "holiday_notice",
+  fechado_em_feriado_nacional: "closed_on_national_holiday",
+};
+
+function translateKeys(value: Record<string, unknown>, keys: Record<string, string>) {
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) => [keys[key] ?? key, item]),
+  );
+}
+
+/** The outward schema keeps Portuguese JSON keys; the DB stores English keys. */
+export function triggerConfigToDb(config: TriggerConfig) {
+  const businessHours = config.filters?.business_hours;
+  if (!businessHours) return config;
+  return {
+    ...config,
+    filters: {
+      ...config.filters,
+      business_hours: translateKeys(
+        businessHours as unknown as Record<string, unknown>,
+        BUSINESS_HOURS_KEYS_DB,
+      ),
+    },
+  };
+}
+
+/** The outward schema keeps the Portuguese action key/values; the DB stores English. */
+export function followupToDb(config: FollowupConfig) {
+  if (config.quando_ha_compromisso === undefined) return config;
+  const { quando_ha_compromisso, ...rest } = config;
+  return {
+    ...rest,
+    when_appointment_exists: FOLLOWUP_ACTION_DB[quando_ha_compromisso],
+  };
+}
+
+function versionInputToDbColumns(v: VersionInput) {
+  const { voz_enabled, voz_quando, trigger_config, followup, ...rest } = v;
+  return {
+    ...rest,
+    ...(trigger_config === undefined ? {} : { trigger_config: triggerConfigToDb(trigger_config) }),
+    followup: followupToDb(followup),
+    voice_enabled: voz_enabled,
+    voice_reply_mode: VOICE_REPLY_MODE_DB[voz_quando],
+  };
+}
 
 /** One record recipe for the REST/Supabase adapter and transactional setup. */
 export function mcpAgentDraftRecords(
@@ -26,7 +87,7 @@ export function mcpAgentDraftRecords(
       created_by: context.userId,
     },
     version: {
-      ...input.version,
+      ...versionInputToDbColumns(input.version),
       id: versionId,
       organization_id: context.orgId,
       agent_id: agentId,
@@ -100,10 +161,9 @@ export async function createMcpAgentDraft(
     agent = updated.rows[0];
   }
   // Keys come only from the strict canonical schema, never from raw user input.
-  const entries = Object.entries(v).filter(([, value]) => value !== undefined) as [
-    keyof VersionInput,
-    unknown,
-  ][];
+  const entries = Object.entries(versionInputToDbColumns(v)).filter(
+    ([, value]) => value !== undefined,
+  );
   const columns = entries.map(([key]) => key);
   const values = entries.map(([key, value]) =>
     ["followup", "trigger_config"].includes(key) ? JSON.stringify(value) : value,

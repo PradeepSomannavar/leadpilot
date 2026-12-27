@@ -186,8 +186,8 @@ describe("consultarJevNoRoteador", () => {
     });
     expect(await jev.escolha).toBeNull();
     const error = queries.find((c) => /insert into public\.llm_calls/.test(c.sql));
-    expect(error?.sql).toMatch(/'erro'/);
-    expect(error?.sql).toMatch(/'jev_observacao'\)/);
+    expect(error?.sql).toMatch(/'error'/);
+    expect(error?.sql).toMatch(/'jev_observation'\)/);
     expect(error?.params).toEqual(
       expect.arrayContaining(["intent_router", "contato-1", "job-1", "jev_credencial_invalida", 401]),
     );
@@ -205,7 +205,7 @@ const CHOICE: JevChoice = {
 };
 
 describe("what is recorded", () => {
-  it("observing: the pair in jev_observacoes AND cost in llm_calls in the same statement with each agent", async () => {
+  it("observing: the pair in jev_observations AND cost in llm_calls in the same statement with each agent", async () => {
     const { pool, consultas: queries } = poolWith(ENABLED);
     const jev = consultJevInRouter(pool, input(newOrg()), {
       buscarChave: async () => "tsk_x",
@@ -219,20 +219,20 @@ describe("what is recorded", () => {
       decidiu: false,
       aIaCobriu: false,
     });
-    await vi.waitFor(() => expect(queries.some((c) => /jev_observacoes/.test(c.sql))).toBe(true));
+    await vi.waitFor(() => expect(queries.some((c) => /jev_observations/.test(c.sql))).toBe(true));
 
-    const write = queries.find((c) => /jev_observacoes/.test(c.sql))!;
+    const write = queries.find((c) => /jev_observations/.test(c.sql))!;
     expect(write.sql).toMatch(/insert into public\.llm_calls/);
     expect(write.sql).toMatch(/'intent_router', 'typesafe'/);
     expect(write.params).toEqual(
       expect.arrayContaining([
-        "roteador",
-        "observando",
+        "router",
+        "observing",
         "conversa-1",
         "mensagem-1",
         "agente-suporte",
         "agente-vendas",
-        "jev_observacao",
+        "jev_observation",
         "typesafe/jev-1.13.0",
       ]),
     );
@@ -245,8 +245,8 @@ describe("what is recorded", () => {
       fetchImpl: vi.fn().mockResolvedValue(responseWith("suporte")),
     });
     jev.observar({ conversationId: null, messageId: null, rotuloDe: () => "a", vereditoDaIa: null, decidiu: true, aIaCobriu: false });
-    await vi.waitFor(() => expect(queries.some((c) => /jev_observacoes/.test(c.sql))).toBe(true));
-    const { params } = queries.find((c) => /jev_observacoes/.test(c.sql))!;
+    await vi.waitFor(() => expect(queries.some((c) => /jev_observations/.test(c.sql))).toBe(true));
+    const { params } = queries.find((c) => /jev_observations/.test(c.sql))!;
 
     expect(params[16]).toBeNull();
     expect(params[8]).toBe("jev");
@@ -297,11 +297,11 @@ describe("what is recorded", () => {
       fetchImpl: vi.fn().mockResolvedValue(new Response("{}", { status: 503 })),
     });
     jev.observar({ conversationId: null, messageId: null, rotuloDe: () => "a", vereditoDaIa: null, decidiu: false, aIaCobriu: true });
-    await vi.waitFor(() => expect(queries.some((c) => /'reserva_do_jev'/.test(c.sql))).toBe(true));
-    const coverage = queries.find((c) => /'reserva_do_jev'/.test(c.sql))!;
+    await vi.waitFor(() => expect(queries.some((c) => /'jev_fallback'/.test(c.sql))).toBe(true));
+    const coverage = queries.find((c) => /'jev_fallback'/.test(c.sql))!;
     expect(coverage.sql).toMatch(/insert into public\.llm_calls/);
     expect(coverage.sql).toMatch(/'intent_router', 'typesafe'/);
-    expect(coverage.sql).toMatch(/'erro'/);
+    expect(coverage.sql).toMatch(/'error'/);
     expect(coverage.params).toEqual(expect.arrayContaining(["contato-1", "job-1", "jev_provedor_indisponivel", 503]));
   });
 
@@ -336,11 +336,11 @@ describe("what is recorded", () => {
     const fetchImpl = vi.fn();
     const jev = consultJevInRouter(pool, input(org), { buscarChave: async () => key, fetchImpl });
     jev.observar({ conversationId: null, messageId: null, rotuloDe: () => "a", vereditoDaIa: null, decidiu: false, aIaCobriu: true });
-    await vi.waitFor(() => expect(queries.some((c) => /'reserva_do_jev'/.test(c.sql))).toBe(true));
-    const coverage = queries.find((c) => /'reserva_do_jev'/.test(c.sql))!;
+    await vi.waitFor(() => expect(queries.some((c) => /'jev_fallback'/.test(c.sql))).toBe(true));
+    const coverage = queries.find((c) => /'jev_fallback'/.test(c.sql))!;
     expect(coverage.sql).toMatch(/insert into public\.llm_calls/);
     expect(coverage.params).toEqual([org, "contato-1", "job-1", "typesafe/jev-1.13.0", null, code, null]);
-    expect(queries.filter((c) => /jev_observacoes/.test(c.sql))).toEqual([]);
+    expect(queries.filter((c) => /jev_observations/.test(c.sql))).toEqual([]);
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
@@ -377,9 +377,9 @@ describe("what is recorded", () => {
     });
     expect(queries).toHaveLength(1);
     expect(queries[0]!.sql).toMatch(/insert into public\.llm_calls/);
-    expect(queries[0]!.sql).not.toMatch(/jev_observacoes/);
+    expect(queries[0]!.sql).not.toMatch(/jev_observations/);
 
-    expect(queries[0]!.params[8]).toBe("jev_teste");
+    expect(queries[0]!.params[8]).toBe("jev_test");
   });
 
   it("a database write failure does not throw", async () => {

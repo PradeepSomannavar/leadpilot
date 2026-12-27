@@ -8,6 +8,7 @@ import type { JevConfig, QueryingTaskState } from "./config";
 import { canTry, recordFailure, recordSuccess } from "./circuit-breaker";
 import { decideAtPoint, taskDestination, type PointDependencies } from "./point";
 import { jevErrorCode } from "./text";
+import { storedState, storedTask } from "./storage";
 import {
   FIELD_CHECK,
   effectiveTaskState,
@@ -321,21 +322,21 @@ async function saveObservation(
   r: { modelo: string; latenciaMs: number },
 ): Promise<void> {
   if (verdicts.length === 0) return;
-  const { error } = await admin.from("jev_observacoes").insert(
+  const { error } = await admin.from("jev_observations").insert(
     verdicts.map((v) => ({
       organization_id: e.organizationId,
-      tarefa: FIELD_CHECK_TASK.id,
-      estado: state,
+      task: storedTask[FIELD_CHECK_TASK.id],
+      status: storedState[state],
       conversation_id: e.conversationId,
 
 
-      rotulo_jev: v.ok ? "gravado" : v.motivo,
-      probabilidade_jev: v.dito,
+      jev_label: v.ok ? "gravado" : v.motivo,
+      jev_probability: v.dito,
 
 
-      rotulo_atual: "gravado",
-      modelo: r.modelo,
-      latencia_ms: r.latenciaMs,
+      current_label: "gravado",
+      model: r.modelo,
+      latency_ms: r.latenciaMs,
     })),
   );
   if (error) {
@@ -372,7 +373,7 @@ async function saveCost(
     latency_ms: r.latenciaMs,
     status: "ok",
 
-    origem_da_escolha: state === "decidindo" ? "jev" : "jev_observacao",
+    selection_origin: state === "decidindo" ? "jev" : "jev_observation",
   });
   if (error) {
     logger.warn("custo da conferência de campo não foi gravado", {
@@ -395,10 +396,10 @@ async function saveFailure(admin: Admin, e: FieldCheckInput, failure: DecisionFa
     output_tokens: 0,
     cost_cents: 0,
     latency_ms: failure.latenciaMs ?? null,
-    status: "erro",
+    status: "error",
     error_code: jevErrorCode(failure.motivo),
     http_status: failure.status,
-    origem_da_escolha: "jev_observacao",
+    selection_origin: "jev_observation",
   });
   if (error) {
     logger.warn("falha da conferência de campo não foi gravada", {

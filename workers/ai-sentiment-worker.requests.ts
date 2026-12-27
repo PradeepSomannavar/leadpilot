@@ -51,7 +51,7 @@ export async function loadUnansweredCustomerMessages(
        join conversations c on c.organization_id = m.organization_id and c.id = m.conversation_id
       where m.organization_id = $1 and m.conversation_id = $2 and m.direction = 'inbound'
         and m.service_revision = c.service_revision
-        and m.demanda_id is not distinct from c.current_demanda_id
+        and m.request_id is not distinct from c.current_request_id
         and not exists (
           select 1 from messages o
            where o.organization_id = $1 and o.conversation_id = $2 and o.direction = 'outbound'

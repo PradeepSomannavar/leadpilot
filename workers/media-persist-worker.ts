@@ -77,7 +77,7 @@ export async function persistMessageMedia(row: EventRow): Promise<HandlerResult>
     const metadata = {
       ...(msg.metadata ?? {}),
       media_status: average_status,
-      ...(derivation ? { media_derived_motivo: derivation.motivo } : {}),
+      ...(derivation ? { media_derived_reason: derivation.motivo } : {}),
       ...(derivation?.adiada ? { [DEFERRED_KEY]: "sem_leitor" } : {}),
     };
     const { data: gravadas, error: updErr } = await admin
@@ -124,7 +124,7 @@ export async function persistMessageMedia(row: EventRow): Promise<HandlerResult>
           media_derived_status: "skipped",
           metadata: {
             ...(msg.metadata ?? {}),
-            media_derived_motivo:
+            media_derived_reason:
               "this conversation's channel doesn't expose incoming media download, so the bytes will never reach Storage",
           },
         })
@@ -216,7 +216,7 @@ export async function persistMessageMedia(row: EventRow): Promise<HandlerResult>
   const isGroup = Boolean((conv as { is_group?: boolean | null } | null)?.is_group);
 
 
-  const historyImported = msg.metadata?.historico_importado === "true";
+  const historyImported = msg.metadata?.imported_history === "true";
 
 
 

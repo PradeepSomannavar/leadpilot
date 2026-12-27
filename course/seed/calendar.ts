@@ -46,9 +46,9 @@ export async function seed(c: Context) {
   await clearLessonTypes(c);
 
   const TYPES = [
-    { n: 1, name: "Sessão de fisioterapia", slug: "sessao-de-fisioterapia", category: "procedimento", duration_minutes: 50, dono: person.ana, location_details: `${ADDRESS}, sala 2` },
-    { n: 2, name: "Avaliação postural", slug: "avaliacao-postural", category: "consulta", duration_minutes: 30, dono: person.ana, location_details: `${ADDRESS}, sala 2` },
-    { n: 3, name: "Consulta odontológica", slug: "consulta-odontologica", category: "consulta", duration_minutes: 60, dono: person.carlos, location_details: `${ADDRESS}, consultório 4` },
+    { n: 1, name: "Sessão de fisioterapia", slug: "sessao-de-fisioterapia", category: "procedure", duration_minutes: 50, dono: person.ana, location_details: `${ADDRESS}, sala 2` },
+    { n: 2, name: "Avaliação postural", slug: "avaliacao-postural", category: "consultation", duration_minutes: 30, dono: person.ana, location_details: `${ADDRESS}, sala 2` },
+    { n: 3, name: "Consulta odontológica", slug: "consulta-odontologica", category: "consultation", duration_minutes: 60, dono: person.carlos, location_details: `${ADDRESS}, consultório 4` },
   ];
   assertNoError(await db.from("calendar_event_types").upsert(TYPES.map((t) => ({
     id: typeId(t.n), organization_id: org, name: t.name, slug: t.slug, category: t.category,

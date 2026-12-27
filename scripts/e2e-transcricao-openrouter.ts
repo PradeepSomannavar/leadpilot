@@ -166,14 +166,14 @@ async function main(): Promise<void> {
   let costConfirmed = false;
   for (let i = 0; i < 50; i++) {
     const { data: costs, error } = await admin.from("llm_calls")
-      .select("provider, model, cost_cents, origem_da_escolha, status")
+      .select("provider, model, cost_cents, selection_origin, status")
       .eq("organization_id", orgId).eq("purpose", "transcricao_de_audio");
     if (!error && costs?.length === 1) {
       const costLocal = costs[0]!;
       assert.equal(costLocal.provider, "openrouter");
       assert.equal(costLocal.model, "openai/whisper-large-v3");
       assert.equal(Number(costLocal.cost_cents), 0.0508);
-      assert.equal(costLocal.origem_da_escolha, "padrao_openrouter");
+      assert.equal(costLocal.selection_origin, "openrouter_default");
       assert.equal(costLocal.status, "ok");
       costConfirmed = true;
       break;

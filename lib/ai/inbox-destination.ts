@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { InboxKind } from "@/lib/agent-engine/db/repository";
+import { inboxKindFromDb, inboxRefKindFromDb } from "@/lib/ai/inbox-kind-db";
 import { ROLE_RANK, type Role } from "@/lib/auth/types";
 import { logger } from "@/lib/logger";
 
@@ -179,8 +180,16 @@ const LABEL_BY_KIND: Record<string, string> = {
 const WITHOUT_DESTINATION: NoticeDestination = { estado: "sem_destino", orientacao: "This notification doesn't have a context that can be opened in this version." };
 const UNAVAILABLE: NoticeDestination = { estado: "indisponivel", orientacao: "This context isn't available to you. It may have been removed or your access may have changed." };
 const uuid = z.uuid();
+function normalized(item: NotificationReference): NotificationReference {
+  return {
+    kind: inboxKindFromDb(item.kind),
+    ref_kind: inboxRefKindFromDb(item.ref_kind),
+    ref_id: item.ref_id,
+  };
+}
 function policy(item: NotificationReference): Policy | undefined {
-  return Object.hasOwn(NOTICE_POLICIES, item.kind) ? NOTICE_POLICIES[item.kind as InboxKind] : undefined;
+  const kind = inboxKindFromDb(item.kind);
+  return Object.hasOwn(NOTICE_POLICIES, kind) ? NOTICE_POLICIES[kind as InboxKind] : undefined;
 }
 function target(ref: string | null): Target | undefined {
   return ref && Object.hasOwn(NOTICE_REFERENCES, ref) ? NOTICE_REFERENCES[ref as keyof typeof NOTICE_REFERENCES] : undefined;
@@ -198,7 +207,8 @@ export async function resolveNoticeDestinations<T extends NotificationReference>
   reader: SupabaseClient, organizationId: string, role: Role, items: T[],
 ): Promise<Array<T & { destination: NoticeDestination }>> {
   const groups = new Map<string, Set<string>>();
-  for (const item of items) {
+  for (const raw of items) {
+    const item = normalized(raw);
     const p = policy(item), a = target(item.ref_kind);
     if (!p || !a || !p.refs.includes(item.ref_kind as InboxRefKind) || !allows(role, a.papel) || !uuid.safeParse(item.ref_id).success) continue;
     const ids = groups.get(item.ref_kind!) ?? new Set<string>();
@@ -232,7 +242,8 @@ export async function resolveNoticeDestinations<T extends NotificationReference>
       logger.warn("[inbox] contexto indisponível na projeção", { referencia: ref, quantidade: ids.size });
     }
   }));
-  return items.map((item) => {
+  return items.map((raw) => {
+    const item = normalized(raw);
     const p = policy(item);
     let destination: NoticeDestination = WITHOUT_DESTINATION;
     if (p) {
@@ -262,7 +273,7 @@ export async function resolveNoticeDestinations<T extends NotificationReference>
         } else destination = { estado: "sem_destino", orientacao: p.orientacao };
       }
     }
-    return { ...item, destination };
+    return { ...raw, destination };
   });
 }
 
@@ -271,5 +282,5 @@ export const INBOX_MINIMUM_ROLE: Role = "agent";
 
 
 export function isNoticeVisibleTo(userId: string): string {
-  return `para_user_id.is.null,para_user_id.eq.${userId}`;
+  return `recipient_user_id.is.null,recipient_user_id.eq.${userId}`;
 }

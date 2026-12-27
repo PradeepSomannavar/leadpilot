@@ -17,7 +17,7 @@ const WON: Array<{ titulo: string; reais: number; dono: "helena" | "ana" | "carl
 export async function seed(c: Context) {
   const { db, org, pessoa: person, funil: pipeline } = c;
 
-  assertNoError(await db.from("crm_metas").delete().eq("organization_id", org), "limpar metas");
+  assertNoError(await db.from("crm_goals").delete().eq("organization_id", org), "limpar metas");
   assertNoError(await db.from("crm_leads").delete().eq("organization_id", org).in("id", WON.map((_, i) => dealId(i + 1))), "limpar negócios");
 
   const won = requireValue(

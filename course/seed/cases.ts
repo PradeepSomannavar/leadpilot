@@ -28,7 +28,7 @@ type Case = {
 
 const CASES: Case[] = [
   {
-    n: 1, conversa: 4, kind: "financeiro", status: "awaiting_human",
+    n: 1, conversa: 4, kind: "finance", status: "awaiting_human",
     title: "Desconto no Pix",
     summary: "Pedro quer saber se a consulta particular com a nutricionista (R$ 280,00) tem desconto no pagamento por Pix.",
     blocker: "As instruções não falam de desconto no Pix, e a IA não pode prometer preço diferente sem a equipe confirmar.",
@@ -39,7 +39,7 @@ const CASES: Case[] = [
     ],
   },
   {
-    n: 2, conversa: 7, kind: "agendamento", status: "awaiting_lead",
+    n: 2, conversa: 7, kind: "scheduling", status: "awaiting_lead",
     title: "Sábado de manhã",
     summary: "Camila quer fazer a primeira sessão de fisioterapia, com a avaliação postural, num sábado de manhã.",
     blocker: "A agenda de sábado da fisioterapia não está liberada para a IA marcar.",
@@ -51,7 +51,7 @@ const CASES: Case[] = [
     ],
   },
   {
-    n: 3, conversa: 3, kind: "duvida", status: "awaiting_human", source: "guardrail_autofallback",
+    n: 3, conversa: 3, kind: "question", status: "awaiting_human", source: "guardrail_autofallback",
     title: "Convênio Unimed",
     summary: "Juliana quer saber se o plano Unimed dela cobre 10 sessões de fisioterapia ou se precisa de autorização antes.",
     blocker: "Só a recepção consegue consultar a carteirinha no portal do convênio.",
@@ -59,7 +59,7 @@ const CASES: Case[] = [
     eventos: [{ em: timeAgo(88), kind: "opened", ator: "system" }],
   },
   {
-    n: 4, conversa: 6, kind: "agendamento", status: "resolved",
+    n: 4, conversa: 6, kind: "scheduling", status: "resolved",
     title: "Trocar sessão",
     summary: "Lucas pediu para passar a sessão de fisioterapia de quarta para sexta à noite.",
     blocker: "A IA não pode mexer na agenda do fisioterapeuta sem a equipe confirmar o horário.",
@@ -71,7 +71,7 @@ const CASES: Case[] = [
     ],
   },
   {
-    n: 5, conversa: 5, kind: "problema", status: "escalated",
+    n: 5, conversa: 5, kind: "problem", status: "escalated",
     title: "Curativo",
     summary: "Fernanda perguntou se pode tirar o curativo antes do retorno com o Dr. Paulo.",
     blocker: "É uma orientação de saúde: a IA não pode responder sobre cuidados depois da cirurgia.",
@@ -83,7 +83,7 @@ const CASES: Case[] = [
     ],
   },
   {
-    n: 6, conversa: 2, kind: "outro", status: "cancelled",
+    n: 6, conversa: 2, kind: "other", status: "cancelled",
     title: "Recibo do plano",
     summary: "Roberto pediu o recibo da última sessão de fisioterapia para pedir reembolso ao plano de saúde.",
     blocker: "A IA não tem acesso aos recibos emitidos pela clínica.",
