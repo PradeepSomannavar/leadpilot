@@ -8,7 +8,7 @@ const SCRIPTS = [
   ...readdirSync(join(ROOT, "tests", "shell"))
     .filter((f) => f.endsWith(".sh"))
     .map((f) => join("tests", "shell", f)),
-  join("hostgator-setup-kit", "test-validators.sh"),
+  join("scripts", "lib", "manifests.sh"),
 ];
 
 

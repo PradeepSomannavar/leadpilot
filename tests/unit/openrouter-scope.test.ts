@@ -37,7 +37,7 @@ describe("range of OPENROUTER_API_KEY", () => {
       withTools,
       withTools.length
         ? `${withTools.join(", ")} passa(m) ferramentas ao modelo E resolve(m) pela OpenRouter. ` +
-            "O aviso sobre tool calling em .env.example / .env.hostgator.example foi escrito quando " +
+            "The tool-calling note in .env.example was written when " +
             "isso NÃO acontecia e agora está desatualizado: reescreva-o antes de liberar este caminho."
         : undefined,
     ).toEqual([]);

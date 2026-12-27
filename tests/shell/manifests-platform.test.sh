@@ -22,12 +22,7 @@ exit 127
 SH
 chmod +x "$TMP/bin/docker" "$TMP/bin/jq"
 export PATH="$TMP/bin:$PATH"
-source "$ROOT/hostgator-setup-kit/_common.sh"
-
-ghcr_status() {
-  if [ "${MOCK_MISSING_IMAGE:-}" = "$1" ]; then printf '%s' 404
-  else printf '%s' "${MOCK_STATUS:-200}"; fi
-}
+source "$ROOT/scripts/lib/manifests.sh"
 
 both='{"schemaVersion":2,"manifests":[{"platform":{"os":"linux","architecture":"amd64"}},{"platform":{"os":"linux","architecture":"arm64"}},{"platform":{"os":"unknown","architecture":"unknown"}}]}'
 amd='{"schemaVersion":2,"manifests":[{"platform":{"os":"linux","architecture":"amd64"}}]}'
@@ -71,13 +66,3 @@ expect_fail 'empty manifest' OCI manifesto_tem_plataforma example/app:1 linux/ar
 export MOCK_RAW="$both" MOCK_FORMAT=$'linux/amd64\nlinux/arm64' MOCK_DOCKER_FAIL=1
 expect_fail 'unreachable registry' 'Registry unavailable' manifesto_tem_plataforma example/app:1 linux/arm64
 unset MOCK_DOCKER_FAIL
-
-export MOCK_STATUS=403
-expect_fail 'private GHCR package' 403 preflight_imagens_crm 1.66.1 linux/arm64
-export MOCK_STATUS=000
-expect_fail 'GHCR offline' 000 preflight_imagens_crm 1.66.1 linux/arm64
-export MOCK_STATUS=200 MOCK_MISSING_IMAGE=deskcomm-voice-agent
-expect_fail 'one of four missing' deskcomm-voice-agent preflight_imagens_crm 1.66.1 linux/arm64
-unset MOCK_MISSING_IMAGE
-expect_ok 'all four match' preflight_imagens_crm 1.66.1 linux/arm64
-expect_ok 'legacy name checks platform' trio_publicado 1.66.1

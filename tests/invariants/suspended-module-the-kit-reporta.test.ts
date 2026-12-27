@@ -9,10 +9,8 @@ import { sql } from "./gov-helpers";
 const container = process.env.TEST_DB_CONTAINER as string;
 const MODULE = "sondakit";
 
-const kit = readFileSync(path.join(process.cwd(), "hostgator-setup-kit/_common.sh"), "utf8");
-const benignos = kit.match(/^BASELINE_ERROS_BENIGNOS='([^']+)'/m)?.[1];
-if (!benignos) throw new Error("BASELINE_ERROS_BENIGNOS não encontrado em hostgator-setup-kit/_common.sh");
-const BENIGNOS = new RegExp(benignos, "i");
+// Baseline reapplication tolerates these idempotent-object errors only.
+const BENIGNOS = /already exists|multiple primary keys|multiple default values|is already a member|already a partition/i;
 
 
 const FOOTER = (() => {

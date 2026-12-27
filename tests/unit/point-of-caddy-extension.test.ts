@@ -175,7 +175,8 @@ describe("the Caddy extension point (#2724)", () => {
     expect(read("docker-compose.prod.yml")).toMatch(/^networks:\n(?: {2}.*\n| {4}.*\n)*? {2}caddy-sites:\n/m);
   });
 
-  it.each([PLACEHOLDER, "hostgator-setup-kit/README.md"])("%s's step by step recharges without dropping and uses its own network", (file) => {
+  it("the caddy extension guide recharges without dropping and uses its own network", () => {
+    const file = PLACEHOLDER;
     const text = read(file);
 
 

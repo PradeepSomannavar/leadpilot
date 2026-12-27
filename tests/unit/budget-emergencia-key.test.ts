@@ -116,11 +116,11 @@ describe("the key arrives at the product by TWO env owners", () => {
   });
 });
 
-describe(".env.example e .env.hostgator.example documentam a alavanca", () => {
-  it("both ends quote variable (DoD 9)", async () => {
+describe(".env.example documents the lever", () => {
+  it("quotes the variable with both ends (DoD 9)", async () => {
     const { readFileSync } = await import("node:fs");
     const { join } = await import("node:path");
-    for (const file of [".env.example", ".env.hostgator.example"]) {
+    for (const file of [".env.example"]) {
       const text = readFileSync(join(process.cwd(), file), "utf8");
       expect(text, `${file} não documenta AI_BUDGET_ENFORCEMENT`).toContain(
         "AI_BUDGET_ENFORCEMENT",

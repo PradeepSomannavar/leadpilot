@@ -32,8 +32,6 @@ while IFS= read -r caminho || [ -n "$caminho" ]; do
     # Who applies the schema and who measures the result.
     scripts/test-db.sh | scripts/test-update-with-data.sh) echo sim; exit 0 ;;
     tests/invariants/*) echo sim; exit 0 ;;
-    # The self-hoster kit applies the baseline in install and update.
-    hostgator-setup-kit/*) echo sim; exit 0 ;;
     # The workflow itself decides this.
     .github/workflows/ci.yml) echo sim; exit 0 ;;
     # And the script for this rule.

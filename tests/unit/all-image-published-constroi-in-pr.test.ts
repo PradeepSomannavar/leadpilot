@@ -101,7 +101,7 @@ describe("every published image is built on PR", () => {
   it("each mounted index is checked before promoting stable", () => {
     const join = cropJob(yml, "juntar-manifestos").job;
     const promover = cropJob(yml, "promover-stable").job;
-    expect(join).toContain("source hostgator-setup-kit/_manifests.sh");
+    expect(join).toContain("source scripts/lib/manifests.sh");
     expect(join).toContain('manifesto_tem_plataforma "$tag" linux/amd64');
     expect(join).toContain('manifesto_tem_plataforma "$tag" linux/arm64');
     expect(promover).toContain("juntar-manifestos");
