@@ -12,7 +12,7 @@ import { pipelinesWithDateFields } from "@/lib/calendar/deal-dates";
 import { readLayerChoice } from "@/lib/calendar/layer-preference";
 import { calendarOwners } from "@/lib/calendar/calendar-owners";
 import { readExternalBusyTimes } from "@/lib/calendar/external-busy-time";
-import { PROVEDOR_GOOGLE } from "@/lib/calendar/types";
+import { GOOGLE_PROVIDER } from "@/lib/calendar/types";
 import { requireAuth, resolveActiveOrg, sessionMetadata } from "@/lib/auth/server";
 import { todayInTimeZone, seedWeek } from "@/lib/calendar/week-seed";
 import { isUsableTimeZone } from "@/lib/time/time-zones";
@@ -121,7 +121,7 @@ export default async function CalendarPage() {
     // the card never showed "Calendar connected", and "Connect Google" remained
     // visible after the person connected. Reconnecting just repeated the
     // cycle.
-    .eq("provider", PROVEDOR_GOOGLE)
+    .eq("provider", GOOGLE_PROVIDER)
     .neq("status", "disconnected")
     .order("account_email");
 

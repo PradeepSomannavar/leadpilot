@@ -8,7 +8,7 @@ import {
 } from "@/lib/ai/replies/delivery";
 import { assertMeetingDeliverySupabase } from "@/lib/calendar/meet-delivery";
 import { CalendarDeferredError } from "@/lib/calendar/protection-followup";
-import { CalendarSkipError, MOTIVO_DO_PULO } from "@/lib/calendar/choice-in-send";
+import { CalendarSkipError, SKIP_REASON } from "@/lib/calendar/choice-in-send";
 import { assertCalendarEffectSupabase, guardCalendarEffect } from "@/lib/calendar/effect";
 import { JUMP_KEY, jumpSnapshot } from "@/lib/inbox/calendar-skip";
 import { hasSameBoundary, StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
@@ -1223,7 +1223,7 @@ export async function sendMessageHandler(
           .from("messages")
           .update({
             status: "failed",
-            error_code: MOTIVO_DO_PULO,
+            error_code: SKIP_REASON,
             error_message: "Not sent: the contact has an appointment booked and the flow is set not to send.",
             metadata: {
               ...((message.metadata ?? {}) as Record<string, unknown>),

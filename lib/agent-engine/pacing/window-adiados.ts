@@ -6,7 +6,7 @@ import { isSendWindowOpen } from './engine';
 import { loadChannelKnobs } from './store';
 
 
-export const CHAVE_ADIADO_POR_JANELA = 'adiado_por_janela';
+export const DEFERRED_BY_WINDOW_KEY = 'adiado_por_janela';
 
 export interface DeferredByWindow {
 
@@ -19,13 +19,13 @@ export interface DeferredByWindow {
 
 
 export function deferredByWindow(info: DeferredByWindow): Record<string, unknown> {
-  return { [CHAVE_ADIADO_POR_JANELA]: info };
+  return { [DEFERRED_BY_WINDOW_KEY]: info };
 }
 
 
 export function deferredByReplyWindow(payload: unknown): boolean {
   if (payload === null || typeof payload !== 'object') return false;
-  const trace = (payload as Record<string, unknown>)[CHAVE_ADIADO_POR_JANELA];
+  const trace = (payload as Record<string, unknown>)[DEFERRED_BY_WINDOW_KEY];
   if (trace === null || typeof trace !== 'object') return false;
   return (trace as Record<string, unknown>).tipo === 'resposta';
 }

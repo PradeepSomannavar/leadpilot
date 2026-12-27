@@ -2,7 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
-import { dateTriggerConfig, GATILHO_DE_DATA_DO_FUNIL } from "@/lib/automation/trigger-of-pipeline-date";
+import { dateTriggerConfig, PIPELINE_DATE_TRIGGER } from "@/lib/automation/trigger-of-pipeline-date";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { isContactField, pipelineFields, fieldScope } from "@/lib/leads/pipeline-fields";
@@ -17,7 +17,7 @@ export async function isDateTriggerFieldOnContact(
   triggerEvent: string,
   triggerConfig: unknown,
 ): Promise<{ erro: string } | { doContato: boolean }> {
-  if (triggerEvent !== GATILHO_DE_DATA_DO_FUNIL) return { doContato: false };
+  if (triggerEvent !== PIPELINE_DATE_TRIGGER) return { doContato: false };
   const config = dateTriggerConfig(triggerConfig);
 
   if (!config || !z.uuid().safeParse(config.pipeline_id).success) return { doContato: false };
@@ -52,7 +52,7 @@ export async function dateRulesLosingField(
     .select("name, trigger_config")
     .eq("organization_id", orgId)
     .eq("is_active", true)
-    .eq("trigger_event", GATILHO_DE_DATA_DO_FUNIL);
+    .eq("trigger_event", PIPELINE_DATE_TRIGGER);
   if (error) return { erro: error.message };
 
   const names = (data ?? [])

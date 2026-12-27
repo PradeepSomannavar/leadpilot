@@ -2,12 +2,12 @@
 import { configWhenSavingFromScreen } from "@/lib/automation/config-on-save";
 import { screenIntervalHours, configIntervalHours } from "@/lib/automation/per-contact-limit";
 import {
-  GATILHO_DE_DATA_DO_FUNIL,
+  PIPELINE_DATE_TRIGGER,
   dateTriggerConfig,
 } from "@/lib/automation/trigger-of-pipeline-date";
 import {
-  GATILHO_ETAPA_PARADA,
-  GATILHO_SILENCIO,
+  STALLED_STAGE_TRIGGER,
+  SILENCE_TRIGGER,
   staleStageConfig,
   silenceConfig,
   type SilenceDirection,
@@ -113,8 +113,8 @@ export type RuleBody = {
 
 export type DiagramIssue = { caixa: string | null; mensagem: string };
 
-export const ID_DO_GATILHO = "gatilho";
-export const ID_DAS_CONDICOES = "condicoes";
+export const TRIGGER_NODE_ID = "gatilho";
+export const CONDITIONS_NODE_ID = "condicoes";
 export const MAX_ACTIONS = 10;
 
 export { MAX_CONDITIONS };
@@ -209,18 +209,18 @@ export function triggerConfigFromScreen(
     gatilhoDaTela: event,
   };
   const days = (text: string) => (text.trim() === "" ? Number.NaN : Number(text));
-  if (event === GATILHO_DE_DATA_DO_FUNIL) {
+  if (event === PIPELINE_DATE_TRIGGER) {
     return configWhenSavingFromScreen({
       ...base,
       configDaTela: { pipeline_id: screen.data.pipeline_id, campo: screen.data.campo, dias: days(screen.data.dias) },
     });
   }
-  if (event === GATILHO_SILENCIO || event === GATILHO_ETAPA_PARADA) {
+  if (event === SILENCE_TRIGGER || event === STALLED_STAGE_TRIGGER) {
     return configWhenSavingFromScreen({
       ...base,
       configDaTela: {
         dias: days(screen.tempo.dias),
-        ...(event === GATILHO_SILENCIO ? { direcao: screen.tempo.direcao } : {}),
+        ...(event === SILENCE_TRIGGER ? { direcao: screen.tempo.direcao } : {}),
         proteger_pela_agenda: screen.tempo.proteger_pela_agenda,
       },
     });
@@ -252,14 +252,14 @@ export function triggerConfigFromScreen(
 export function ruleDiagram(rule: SavedRule | null): Diagram {
   const boxes: DiagramBox[] = [
     {
-      id: ID_DO_GATILHO,
+      id: TRIGGER_NODE_ID,
       type: "gatilho",
       position: { x: 0, y: 0 },
       data: { kind: "gatilho", evento: rule?.trigger_event ?? "", tela: triggerScreen(rule?.trigger_config ?? null) },
     },
   ];
   const calls: DiagramConnection[] = [];
-  let previous = ID_DO_GATILHO;
+  let previous = TRIGGER_NODE_ID;
   const enable = (destination: string) => {
     calls.push({ id: `ligacao-${calls.length + 1}`, source: previous, target: destination });
     previous = destination;
@@ -270,7 +270,7 @@ export function ruleDiagram(rule: SavedRule | null): Diagram {
 
     if (!editable || countConditions(rule.conditions) > 0) {
       boxes.push({
-        id: ID_DAS_CONDICOES,
+        id: CONDITIONS_NODE_ID,
         type: "condicoes",
         position: { x: 0, y: 0 },
         data: {
@@ -279,7 +279,7 @@ export function ruleDiagram(rule: SavedRule | null): Diagram {
           ...(editable ? {} : { grupoPreservado: rule.conditions }),
         },
       });
-      enable(ID_DAS_CONDICOES);
+      enable(CONDITIONS_NODE_ID);
     }
   }
   (rule?.actions ?? []).forEach((action, i) => {

@@ -13,7 +13,7 @@ import {
   organizationTimeZone,
 } from "@/lib/automation/cron-de-data";
 import {
-  GATILHO_DE_DATA_DO_FUNIL,
+  PIPELINE_DATE_TRIGGER,
   matchesDate,
   triggerKey,
   triggerKeyWithValue,
@@ -43,7 +43,7 @@ async function handle(req: NextRequest): Promise<Response> {
   const { data: rules, error: rulesError } = await admin
     .from("automation_rules")
     .select("id, organization_id, trigger_config")
-    .eq("trigger_event", GATILHO_DE_DATA_DO_FUNIL)
+    .eq("trigger_event", PIPELINE_DATE_TRIGGER)
     .eq("is_active", true);
 
   if (rulesError) {
@@ -160,7 +160,7 @@ async function handle(req: NextRequest): Promise<Response> {
           .from("event_log")
           .select("entity_id, payload")
           .eq("organization_id", org)
-          .eq("event_type", GATILHO_DE_DATA_DO_FUNIL)
+          .eq("event_type", PIPELINE_DATE_TRIGGER)
           .eq("payload->>rule_id", rule.id)
           .in("entity_id", batch);
         for (const previous of previousRows ?? []) {
@@ -196,7 +196,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
       for (const candidate of fresh) {
         const { error: eventError } = await admin.rpc("emit_event" as never, {
-          p_event_type: GATILHO_DE_DATA_DO_FUNIL,
+          p_event_type: PIPELINE_DATE_TRIGGER,
           p_entity_kind: "crm_lead",
           p_entity_id: candidate.id,
           // `rule_id` is what makes the event valid only for the rule that asked for it:

@@ -17,10 +17,10 @@ export const CUSTOMER_FACING_ACTIONS: readonly string[] = [
 ];
 
 
-export const MOTIVO_PARADA_NO_ASSISTIDO = "parada_no_assistido";
+export const ASSISTED_STOP_REASON = "parada_no_assistido";
 
 
-export const REF_DO_AVISO_DE_PARADA = "automation_rule_run";
+export const STOP_NOTICE_REF = "automation_rule_run";
 
 
 function actorInAssisted(actor: Actor): boolean {
@@ -33,11 +33,11 @@ export function assistedModeMarker(actor: Actor): { actor_operation_mode?: "assi
 }
 
 
-export const CABECALHO_DO_ASSISTIDO = "x-actor-operation-mode";
+export const ASSISTED_HEADER = "x-actor-operation-mode";
 
 
 export function writeWithMarker<B extends { setHeader(name: string, value: string): B }>(builder: B, actor: Actor): B {
-  return actorInAssisted(actor) ? builder.setHeader(CABECALHO_DO_ASSISTIDO, "assisted") : builder;
+  return actorInAssisted(actor) ? builder.setHeader(ASSISTED_HEADER, "assisted") : builder;
 }
 
 export function aiEventInAssistedMode(row: Pick<EventRow, "metadata"> | null | undefined): boolean {
@@ -102,7 +102,7 @@ export async function notifyPausedActions(
 
       .replace("{acoes}", () => names)
       .replace("{regra}", () => entry.ruleName),
-    ref_kind: REF_DO_AVISO_DE_PARADA,
+    ref_kind: STOP_NOTICE_REF,
     ref_id: entry.runId,
   });
   if (error) {

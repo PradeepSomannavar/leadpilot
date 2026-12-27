@@ -24,13 +24,13 @@ import { actionsThatCloseLoop, createAutomationRuleSchema, TRIGGER_EVENTS } from
 import {
   MAX_DAYS,
   MIN_DAYS,
-  GATILHO_DE_DATA_DO_FUNIL,
+  PIPELINE_DATE_TRIGGER,
   dateTriggerConfig,
 } from "@/lib/automation/trigger-of-pipeline-date";
 import {
   SILENCE_DIRECTIONS,
-  GATILHO_ETAPA_PARADA,
-  GATILHO_SILENCIO,
+  STALLED_STAGE_TRIGGER,
+  SILENCE_TRIGGER,
   staleStageConfig,
   silenceConfig,
   type SilenceDirection,
@@ -303,9 +303,9 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
   const curatedFields: CuratedField[] = triggerEvent
     ? [...CURATED_FIELDS[triggerEvent], ...CONTACT_CONDITIONS]
     : [];
-  const ehGatilhoDeData = triggerEvent === GATILHO_DE_DATA_DO_FUNIL;
+  const ehGatilhoDeData = triggerEvent === PIPELINE_DATE_TRIGGER;
   const ehGatilhoDeTempo =
-    triggerEvent === GATILHO_SILENCIO || triggerEvent === GATILHO_ETAPA_PARADA;
+    triggerEvent === SILENCE_TRIGGER || triggerEvent === STALLED_STAGE_TRIGGER;
   const ehGatilhoDeNovoContato = triggerEvent === "lead.created";
   const ehGatilhoDoAniversario = triggerEvent === "contact.birthday";
   const camposDeData = dealDateFields(
@@ -382,10 +382,10 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
               gatilhoDaTela: triggerEvent,
               configDaTela: {
                 dias: configDoTempo.dias.trim() === "" ? Number.NaN : Number(configDoTempo.dias),
-                ...(triggerEvent === GATILHO_SILENCIO ? { direcao: configDoTempo.direcao } : {}),
+                ...(triggerEvent === SILENCE_TRIGGER ? { direcao: configDoTempo.direcao } : {}),
                 proteger_pela_agenda: configDoTempo.proteger_pela_agenda,
                 pipeline_id: configDoTempo.pipeline_id || null,
-                ...(triggerEvent === GATILHO_ETAPA_PARADA
+                ...(triggerEvent === STALLED_STAGE_TRIGGER
                   ? { stage_id: configDoTempo.stage_id || null }
                   : {}),
               },
@@ -668,7 +668,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
             {ehGatilhoDeTempo ? (
               <div className="space-y-3 rounded-sm border border-border p-3">
                 <p className="text-sm text-muted-foreground">
-                  {triggerEvent === GATILHO_SILENCIO
+                  {triggerEvent === SILENCE_TRIGGER
                     ? t(
                         "The reminder goes out once N days pass with no message in the chosen direction. When a new message arrives, the clock resets — and another N-day silence generates another reminder. Nothing is sent to the client.",
                       )
@@ -692,7 +692,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                     />
                   </div>
 
-                  {triggerEvent === GATILHO_SILENCIO ? (
+                  {triggerEvent === SILENCE_TRIGGER ? (
                     <div className="flex-1 basis-52 space-y-1">
                       <Label>{t("Silence of")}</Label>
                       <Select
@@ -756,7 +756,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                     </Select>
                   </div>
 
-                  {triggerEvent === GATILHO_ETAPA_PARADA ? (
+                  {triggerEvent === STALLED_STAGE_TRIGGER ? (
                     <div className="flex-1 basis-52 space-y-1">
                       <Label>{t("Stage")}</Label>
                       <Select

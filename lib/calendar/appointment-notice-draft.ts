@@ -1,5 +1,5 @@
 
-export const SEM_GRUPO = "sem-grupo";
+export const NO_GROUP = "sem-grupo";
 
 export interface AppointmentNoticeDraft {
   usaNumeroDoCaso: boolean;
@@ -31,7 +31,7 @@ export function changeNoticeDraft(
   const changedConnection =
     draftSenderConnection(previous, caseNotice) !==
     draftSenderConnection(next, caseNotice);
-  return changedConnection ? { ...next, grupo: SEM_GRUPO } : next;
+  return changedConnection ? { ...next, grupo: NO_GROUP } : next;
 }
 
 export function appearsToBeNonBrazilianNumber(phone: string, examplePhone: string): boolean {

@@ -21,11 +21,11 @@ import {
   changedFieldLabel,
   fieldDefaultValue,
 } from "@/lib/automation/conditions";
-import { MAX_DAYS, MIN_DAYS, GATILHO_DE_DATA_DO_FUNIL } from "@/lib/automation/trigger-of-pipeline-date";
+import { MAX_DAYS, MIN_DAYS, PIPELINE_DATE_TRIGGER } from "@/lib/automation/trigger-of-pipeline-date";
 import {
   SILENCE_DIRECTIONS,
-  GATILHO_ETAPA_PARADA,
-  GATILHO_SILENCIO,
+  STALLED_STAGE_TRIGGER,
+  SILENCE_TRIGGER,
   type SilenceDirection,
 } from "@/lib/automation/time-triggers";
 import {
@@ -163,7 +163,7 @@ export function TriggerPanel({
         </div>
       ) : null}
 
-      {evento === GATILHO_DE_DATA_DO_FUNIL ? (
+      {evento === PIPELINE_DATE_TRIGGER ? (
         <div className="space-y-3">
           <p className="text-sm text-text-muted">
             {t(
@@ -229,10 +229,10 @@ export function TriggerPanel({
         </div>
       ) : null}
 
-      {evento === GATILHO_SILENCIO || evento === GATILHO_ETAPA_PARADA ? (
+      {evento === SILENCE_TRIGGER || evento === STALLED_STAGE_TRIGGER ? (
         <div className="space-y-3">
           <p className="text-sm text-text-muted">
-            {evento === GATILHO_SILENCIO
+            {evento === SILENCE_TRIGGER
               ? t(
                   "The reminder goes out once N days pass with no message in the chosen direction. When a new message arrives, the clock resets — and another N-day silence generates another reminder. Nothing is sent to the client.",
                 )
@@ -252,7 +252,7 @@ export function TriggerPanel({
               onChange={(e) => onTela({ ...tela, tempo: { ...tela.tempo, dias: e.target.value } })}
             />
           </div>
-          {evento === GATILHO_SILENCIO ? (
+          {evento === SILENCE_TRIGGER ? (
             <div className="space-y-1">
               <Label>{t("Silence of")}</Label>
               <Select

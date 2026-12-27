@@ -45,7 +45,7 @@ import {
 } from "@/hooks/webhooks/useAutomationRules";
 import { actionsThatCloseLoop, LEAD_LOOP_MESSAGE } from "@/lib/schemas/webhooks";
 import {
-  ID_DAS_CONDICOES,
+  CONDITIONS_NODE_ID,
   MAX_ACTIONS,
   ISSUES,
   ruleDiagram,
@@ -212,7 +212,7 @@ export function AutomationCanvas({ regra }: Props) {
   const adicionar = useCallback(
     (tipo: PaletteItem, posicao?: { x: number; y: number }) => {
       if (tipo === "condicoes" && desenho.caixas.some((c) => c.data.kind === "condicoes")) {
-        setNoSelecionado(ID_DAS_CONDICOES);
+        setNoSelecionado(CONDITIONS_NODE_ID);
         setLigacaoSelecionada(null);
         toast.info(t("Conditions go in a single box. Add the new condition to it."));
         return;
@@ -225,7 +225,7 @@ export function AutomationCanvas({ regra }: Props) {
         toast.error(t(ISSUES.acoesDemais));
         return;
       }
-      const id = tipo === "condicoes" ? ID_DAS_CONDICOES : nextId(desenho.caixas.map((c) => c.id), "acao");
+      const id = tipo === "condicoes" ? CONDITIONS_NODE_ID : nextId(desenho.caixas.map((c) => c.id), "acao");
       const nova: DiagramBox =
         tipo === "condicoes"
           ? { id, type: "condicoes", position: posicao ?? { x: 0, y: 0 }, data: { kind: "condicoes", linhas: [{ field: "", op: "eq", value: "" }] } }

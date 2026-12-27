@@ -8,8 +8,8 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { BATCH_SIZE, MAX_PER_ORGANIZATION } from "@/lib/automation/cron-de-data";
 import {
-  GATILHO_ETAPA_PARADA,
-  GATILHO_SILENCIO,
+  STALLED_STAGE_TRIGGER,
+  SILENCE_TRIGGER,
   stageAnchor,
   silenceAnchor,
   temporalTriggerKey,
@@ -53,7 +53,7 @@ async function handle(req: NextRequest): Promise<Response> {
   const { data: rules, error: rulesError } = await admin
     .from("automation_rules")
     .select("id, organization_id, trigger_event, trigger_config")
-    .in("trigger_event", [GATILHO_SILENCIO, GATILHO_ETAPA_PARADA])
+    .in("trigger_event", [SILENCE_TRIGGER, STALLED_STAGE_TRIGGER])
     .eq("is_active", true);
 
   if (rulesError) {
@@ -88,7 +88,7 @@ async function handle(req: NextRequest): Promise<Response> {
     for (const rule of allRules) {
       if (rule.organization_id !== organizationId) continue;
 
-      const isSilence = rule.trigger_event === GATILHO_SILENCIO;
+      const isSilence = rule.trigger_event === SILENCE_TRIGGER;
       const silence = isSilence ? silenceConfig(rule.trigger_config) : null;
       const stalledStage = isSilence ? null : staleStageConfig(rule.trigger_config);
       if ((isSilence && !silence) || (!isSilence && !stalledStage)) {

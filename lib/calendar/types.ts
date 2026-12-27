@@ -132,7 +132,7 @@ export const CONNECTIONS_EXCLUDED_FROM_BUSY_TIME: readonly ConnectionStatus[] =
 export const CALENDAR_PROVIDERS = ["google_calendar"] as const;
 export type CalendarProvider = (typeof CALENDAR_PROVIDERS)[number];
 
-export const PROVEDOR_GOOGLE: CalendarProvider = "google_calendar";
+export const GOOGLE_PROVIDER: CalendarProvider = "google_calendar";
 
 export const EXTERNAL_TRANSPARENCIES = ["opaque", "transparent"] as const;
 export type ExternalTransparency = (typeof EXTERNAL_TRANSPARENCIES)[number];
@@ -140,10 +140,10 @@ export type ExternalTransparency = (typeof EXTERNAL_TRANSPARENCIES)[number];
 export const EXTERNAL_STATUSES = ["confirmed", "tentative", "cancelled"] as const;
 export type ExternalStatus = (typeof EXTERNAL_STATUSES)[number];
 
-export const ALVO_DE_VINCULO_DO_AGENDAMENTO = "appointment" as const;
-export const VINCULO_DE_AGENDAMENTO = "scheduled" as const;
+export const APPOINTMENT_LINK_TARGET = "appointment" as const;
+export const APPOINTMENT_LINK = "scheduled" as const;
 
-export const ENTIDADE_DO_AGENDAMENTO = "calendar_appointment" as const;
+export const APPOINTMENT_ENTITY = "calendar_appointment" as const;
 
 export const GENERIC_TYPE_NAME = "Appointment" as const;
 

@@ -21,8 +21,8 @@ import { audit, hashEmail } from "@/lib/audit";
 import { authRateLimited, AUTH_LIMITS } from "@/lib/auth/rate-limit";
 import { env } from "@/lib/env";
 import {
-  CHAVE_FUSO_DO_CADASTRO,
-  CHAVE_IDIOMA_DO_CADASTRO,
+  SIGNUP_TIMEZONE_KEY,
+  SIGNUP_LANGUAGE_KEY,
   signupHintsToStore,
 } from "@/lib/auth/new-company-profile";
 
@@ -30,8 +30,8 @@ import {
 function hintMetadata(pistas: { idioma?: string; fuso?: string } | undefined): Record<string, string> {
   const limpas = signupHintsToStore(pistas ?? {});
   return {
-    ...(limpas.idioma ? { [CHAVE_IDIOMA_DO_CADASTRO]: limpas.idioma } : {}),
-    ...(limpas.fuso ? { [CHAVE_FUSO_DO_CADASTRO]: limpas.fuso } : {}),
+    ...(limpas.idioma ? { [SIGNUP_LANGUAGE_KEY]: limpas.idioma } : {}),
+    ...(limpas.fuso ? { [SIGNUP_TIMEZONE_KEY]: limpas.fuso } : {}),
   };
 }
 

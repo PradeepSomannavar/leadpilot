@@ -8,7 +8,7 @@ import { cookieSecure } from "@/lib/supabase/cookie-secure";
 
 
 
-export const COOKIE_DISPOSITIVO_CONFIAVEL = "mfa_trusted_device";
+export const TRUSTED_DEVICE_COOKIE = "mfa_trusted_device";
 export const TRUST_DAYS = 30;
 const ONE_DAY_MS = 86_400_000;
 
@@ -41,7 +41,7 @@ export async function trustThisDevice(
     expires_at: new Date(Date.now() + TRUST_DAYS * ONE_DAY_MS).toISOString(),
   });
   if (error) throw error;
-  (await cookies()).set(COOKIE_DISPOSITIVO_CONFIAVEL, token, {
+  (await cookies()).set(TRUSTED_DEVICE_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
     secure: cookieSecure(),
@@ -55,7 +55,7 @@ export async function recognizeTrustedDevice(
   factorId: string,
   accessToken: string,
 ): Promise<boolean> {
-  const token = (await cookies()).get(COOKIE_DISPOSITIVO_CONFIAVEL)?.value;
+  const token = (await cookies()).get(TRUSTED_DEVICE_COOKIE)?.value;
   if (!token) return false;
   const sessionId = accessTokenSessionId(accessToken);
   if (!sessionId) return false;

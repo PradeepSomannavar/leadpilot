@@ -8,7 +8,7 @@ import {
 } from './customer-service-window';
 
 
-export const MARCA_DO_AVISO = 'aviso_fora_do_horario';
+export const NOTICE_MARKER = 'aviso_fora_do_horario';
 
 
 export const MAX_TEXT_LENGTH = 1000;
@@ -25,10 +25,10 @@ export type NoticeDecision =
   | { enviar: false; motivo: string };
 
 
-export const CHAVE_DO_TEXTO_DO_AVISO = 'notice';
+export const NOTICE_TEXT_KEY = 'notice';
 
 
-export const CHAVE_DO_TEXTO_DO_FERIADO = 'holiday_notice';
+export const HOLIDAY_TEXT_KEY = 'holiday_notice';
 
 const CHAVE_LEGACY_DO_TEXTO_DO_FERIADO = 'notice_feriado';
 
@@ -48,13 +48,13 @@ function readTextOfNotice(triggerConfig: unknown, key: string): string | null {
 
 
 export function readAfterHoursNoticeText(triggerConfig: unknown): string | null {
-  return readTextOfNotice(triggerConfig, CHAVE_DO_TEXTO_DO_AVISO);
+  return readTextOfNotice(triggerConfig, NOTICE_TEXT_KEY);
 }
 
 
 export function readHolidayAfterHoursNoticeText(triggerConfig: unknown): string | null {
   return (
-    readTextOfNotice(triggerConfig, CHAVE_DO_TEXTO_DO_FERIADO) ??
+    readTextOfNotice(triggerConfig, HOLIDAY_TEXT_KEY) ??
     readTextOfNotice(triggerConfig, CHAVE_LEGACY_DO_TEXTO_DO_FERIADO)
   );
 }
@@ -433,7 +433,7 @@ export function productionPorts(
           body,
           metadata: {
             idempotency_key: keyLocal4,
-            [MARCA_DO_AVISO]: true,
+            [NOTICE_MARKER]: true,
           },
         },
       );

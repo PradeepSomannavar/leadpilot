@@ -4,7 +4,7 @@ import { eventDescription } from "@/lib/calendar/deal-context";
 
 export const ICAL_UID_SUFFIX = "deskcomm.app";
 
-export const PREFIXO_PROPRIEDADE = "deskcomm";
+export const PROPERTY_PREFIX = "deskcomm";
 
 const PROPERTY_VERSION = "1";
 
@@ -160,11 +160,11 @@ export function privateProperties(a: {
   convidados_equipe_ids?: readonly string[] | null;
 }): Record<string, string> {
   return {
-    [`${PREFIXO_PROPRIEDADE}_org`]: a.organization_id,
-    [`${PREFIXO_PROPRIEDADE}_appointment`]: a.id,
-    [`${PREFIXO_PROPRIEDADE}_v`]: PROPERTY_VERSION,
+    [`${PROPERTY_PREFIX}_org`]: a.organization_id,
+    [`${PROPERTY_PREFIX}_appointment`]: a.id,
+    [`${PROPERTY_PREFIX}_v`]: PROPERTY_VERSION,
     ...(a.convidados_equipe_ids?.length
-      ? { [`${PREFIXO_PROPRIEDADE}_guests`]: a.convidados_equipe_ids.join(",") }
+      ? { [`${PROPERTY_PREFIX}_guests`]: a.convidados_equipe_ids.join(",") }
       : {}),
   };
 }

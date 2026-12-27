@@ -2,11 +2,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { getWahaClient } from "@/lib/waha/client";
 
-export const GUARDAR_HISTORICO = "guardar_historico";
+export const KEEP_HISTORY = "guardar_historico";
 
 export function readKeepHistory(metadata: unknown): boolean {
   if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return false;
-  return (metadata as Record<string, unknown>)[GUARDAR_HISTORICO] === true;
+  return (metadata as Record<string, unknown>)[KEEP_HISTORY] === true;
 }
 
 export async function readChannelArchive(
@@ -39,7 +39,7 @@ export async function saveChannelArchive(
     .is("archived_at", null)
     .maybeSingle();
   if (error || !data) return null;
-  const metadata = { ...((data.metadata ?? {}) as Record<string, unknown>), [GUARDAR_HISTORICO]: store };
+  const metadata = { ...((data.metadata ?? {}) as Record<string, unknown>), [KEEP_HISTORY]: store };
   const { error: errorOnSave } = await db
     .from("channel_sessions")
     .update({ metadata })

@@ -7,7 +7,7 @@ import { loadContactFacts } from "@/lib/automation/contact-facts";
 import { hydratePipelineFields } from "@/lib/automation/render-fields";
 import { attachRenderOptions } from "@/lib/automation/render-options";
 import { getAction } from "@/lib/automation/actions";
-import { doesActionPause, notifyPausedActions, MOTIVO_PARADA_NO_ASSISTIDO } from "@/lib/automation/assisted-stop";
+import { doesActionPause, notifyPausedActions, ASSISTED_STOP_REASON } from "@/lib/automation/assisted-stop";
 import { executionFailureForReceipt, resultsForReceipt } from "@/lib/automation/result-for-receipt";
 import { configIntervalHours } from "@/lib/automation/per-contact-limit";
 import type { ActionResultDetail } from "@/lib/automation/types";
@@ -641,7 +641,7 @@ export async function runAutomationForEvent(
 
 
       if (doesActionPause(row, action)) {
-        results.push({ type: action.type, status: "skipped", error: MOTIVO_PARADA_NO_ASSISTIDO });
+        results.push({ type: action.type, status: "skipped", error: ASSISTED_STOP_REASON });
         continue;
       }
       try {
@@ -688,7 +688,7 @@ export async function runAutomationForEvent(
       .maybeSingle();
     if (runErr) logger.error("[automation.engine] run insert failed", { error: runErr.message });
 
-    const stops = results.filter((r) => r.error === MOTIVO_PARADA_NO_ASSISTIDO).map((r) => r.type);
+    const stops = results.filter((r) => r.error === ASSISTED_STOP_REASON).map((r) => r.type);
     if (stops.length && runRow?.id) {
       await notifyPausedActions(admin, {
         organizationId: row.organization_id,

@@ -6,8 +6,8 @@ import { readSignupIntent } from "@/lib/billing/contratacao";
 import { invalidateUser } from "@/lib/auth/short-lived-cache";
 import { logger } from "@/lib/logger";
 import {
-  CHAVE_FUSO_DO_CADASTRO,
-  CHAVE_IDIOMA_DO_CADASTRO,
+  SIGNUP_TIMEZONE_KEY,
+  SIGNUP_LANGUAGE_KEY,
   newCompanyProfile,
   type SignupHints,
 } from "@/lib/auth/new-company-profile";
@@ -90,11 +90,11 @@ export async function ensureTenantForUser(
   const meta = user.user_metadata ?? {};
   const profile = newCompanyProfile({
     idioma:
-      (typeof meta[CHAVE_IDIOMA_DO_CADASTRO] === "string" ? (meta[CHAVE_IDIOMA_DO_CADASTRO] as string) : null) ??
+      (typeof meta[SIGNUP_LANGUAGE_KEY] === "string" ? (meta[SIGNUP_LANGUAGE_KEY] as string) : null) ??
       options.pistas?.idioma ??
       null,
     fuso:
-      (typeof meta[CHAVE_FUSO_DO_CADASTRO] === "string" ? (meta[CHAVE_FUSO_DO_CADASTRO] as string) : null) ??
+      (typeof meta[SIGNUP_TIMEZONE_KEY] === "string" ? (meta[SIGNUP_TIMEZONE_KEY] as string) : null) ??
       options.pistas?.fuso ??
       null,
     acceptLanguage: options.pistas?.acceptLanguage ?? null,

@@ -1,7 +1,7 @@
 
 import { toast } from "sonner";
 
-import { ID_DO_AVISO_ORG_DIVERGENTE } from "@/lib/auth/tab-organization";
+import { ORG_MISMATCH_NOTICE_ID } from "@/lib/auth/tab-organization";
 import { reloadTab } from "@/lib/auth/reload-tab";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
@@ -30,7 +30,7 @@ export function showOrganizationMismatchNotice(info: OrganizationMismatchNotice 
 
   const names = info.daAba && info.daSessao ? ` (${info.daAba} → ${info.daSessao})` : "";
   toast.warning(`${warning}${names}`, {
-    id: ID_DO_AVISO_ORG_DIVERGENTE,
+    id: ORG_MISMATCH_NOTICE_ID,
 
     duration: Number.POSITIVE_INFINITY,
     action: { label: label, onClick: () => reloadTab() },

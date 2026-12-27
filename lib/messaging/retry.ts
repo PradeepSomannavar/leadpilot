@@ -1,6 +1,6 @@
 
 import { isMediaPathOwnedBy } from "@/lib/messaging/media/upload-validation";
-import { MOTIVO_DO_PULO } from "@/lib/calendar/choice-in-send";
+import { SKIP_REASON } from "@/lib/calendar/choice-in-send";
 
 export type RetryType = "seguro" | "confirmar" | "nenhum";
 
@@ -43,7 +43,7 @@ const FAILURE_WITHOUT_RESEND = new Set([
   "missing_phone_number",
 
 
-  MOTIVO_DO_PULO,
+  SKIP_REASON,
 
   "131026",
   "131048",

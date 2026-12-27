@@ -1,10 +1,10 @@
 
 
 
-export const GATILHO_SILENCIO = "lead.silent_for";
+export const SILENCE_TRIGGER = "lead.silent_for";
 
 
-export const GATILHO_ETAPA_PARADA = "lead.stage_stale";
+export const STALLED_STAGE_TRIGGER = "lead.stage_stale";
 
 
 export const SILENCE_DIRECTIONS = ["da_equipe", "do_cliente", "qualquer"] as const;

@@ -3,8 +3,8 @@ import type { ZodSchema } from "zod";
 import { ApiError, type ApiErrorBody } from "@/lib/api/types";
 import { isRetryableStatus, isWriteRetryableStatus } from "@/lib/api/retry";
 import { showOrganizationMismatchNotice } from "@/lib/auth/notice-org-mismatched";
-import { CODIGO_ORG_DIVERGENTE, HEADER_ORG_DA_ABA, tabOrganization } from "@/lib/auth/tab-organization";
-import { CODIGO_SENHA_PROVISORIA } from "@/lib/auth/temporary-password";
+import { CODIGO_ORG_DIVERGENTE, TAB_ORG_HEADER, tabOrganization } from "@/lib/auth/tab-organization";
+import { TEMP_PASSWORD_CODE } from "@/lib/auth/temporary-password";
 import { randomId } from "@/lib/random-id";
 
 type HttpMethod = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
@@ -183,7 +183,7 @@ async function request<T>(
 
 
     const tab = tabOrganization();
-    if (tab?.orgId) headers[HEADER_ORG_DA_ABA] = tab.orgId;
+    if (tab?.orgId) headers[TAB_ORG_HEADER] = tab.orgId;
   }
 
   const serializedBody =
@@ -248,7 +248,7 @@ async function request<T>(
         if (res.status === 403 && e.code === "org_suspended") {
           goToSuspensionHub();
         }
-        if (res.status === 403 && e.code === CODIGO_SENHA_PROVISORIA) {
+        if (res.status === 403 && e.code === TEMP_PASSWORD_CODE) {
           goToPasswordChangeScreen();
         }
 

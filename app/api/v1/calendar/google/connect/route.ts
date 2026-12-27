@@ -6,9 +6,9 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { CAMINHO_DO_CALLBACK, googleConfig, localOriginFromHeaders } from "@/lib/calendar/google/config";
+import { CALLBACK_PATH, googleConfig, localOriginFromHeaders } from "@/lib/calendar/google/config";
 import { issueState } from "@/lib/calendar/google/state";
-import { signBinding, NOME_DO_VINCULO, BINDING_TTL_S } from "@/lib/calendar/google/link";
+import { signBinding, LINK_NAME, BINDING_TTL_S } from "@/lib/calendar/google/link";
 import { cookieSecure } from "@/lib/supabase/cookie-secure";
 import { createClient } from "@/lib/supabase/server";
 import { isOpenMeetEnabled } from "@/lib/schemas/settings";
@@ -95,11 +95,11 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 
   // ⚠️ `sameSite: "lax"` IS THE POINT OF THIS COOKIE; changing it to "strict"
   // breaks the entire flow again.
-  response.cookies.set(NOME_DO_VINCULO, signBinding(nonce, env.INTERNAL_SECRET), {
+  response.cookies.set(LINK_NAME, signBinding(nonce, env.INTERNAL_SECRET), {
     httpOnly: true,
     sameSite: "lax",
     secure: cookieSecure(),
-    path: CAMINHO_DO_CALLBACK,
+    path: CALLBACK_PATH,
     maxAge: BINDING_TTL_S,
   });
 

@@ -61,11 +61,11 @@ export function resumeAfter(
   return { status, next_eval_at: new Date(nowLocal.getTime() + remaining).toISOString() };
 }
 
-export type EscolhaDeSaida =
+export type ExitChoice =
   | { ok: true; edge: FlowEdge }
-  | { ok: false; codigo: "sem_caminho" | "escolha_necessaria" | "caminho_invalido"; opcoes: SaidaDoNo[] };
+  | { ok: false; codigo: "sem_caminho" | "escolha_necessaria" | "caminho_invalido"; opcoes: NodeExit[] };
 
-export interface SaidaDoNo {
+export interface NodeExit {
   edge_id: string;
   target_id: string;
   quando: string;
@@ -80,9 +80,9 @@ export function chooseExit(
   origin?: FlowNode,
 
   names: ValueNames = {},
-): EscolhaDeSaida {
+): ExitChoice {
   const candidates = edges.filter((e) => e.source === from).slice().sort((a, b) => b.priority - a.priority);
-  const options: SaidaDoNo[] = candidates.map((e) => ({
+  const options: NodeExit[] = candidates.map((e) => ({
     edge_id: e.id,
     target_id: e.target,
     quando: edgeLabel(e, origin, names),

@@ -2,7 +2,7 @@
 import type { Queryable } from '../queue/queue';
 
 
-export const REF_KIND_JANELA = 'janela_de_envio_fechada';
+export const WINDOW_REF_KIND = 'janela_de_envio_fechada';
 
 export interface WindowNoticeInput {
   tenantId: string;
@@ -53,7 +53,7 @@ export async function notifyWindowClosed(
       input.tenantId,
       'The AI\'s replies are waiting for the sending window to open',
       `${because} Whoever writes now gets a reply from ${when}. No message is lost — the turns stay in the queue and go out when it opens. ${whatToDo}`,
-      REF_KIND_JANELA,
+      WINDOW_REF_KIND,
       input.channelSessionId,
     ],
   );
@@ -69,7 +69,7 @@ export async function resolveWindowNotice(
     `update agent_inbox_items
         set status = 'resolved', resolved_at = now()
       where organization_id = $1 and ref_kind = $2 and ref_id = $3 and status = 'open'`,
-    [input.tenantId, REF_KIND_JANELA, input.channelSessionId],
+    [input.tenantId, WINDOW_REF_KIND, input.channelSessionId],
   );
   return rowCount ?? 0;
 }

@@ -15,7 +15,7 @@ const LIVE = ["active", "waiting_reply", "paused_handoff", "paused_manual"] as c
 const REPLACEABLE = ["active", "waiting_reply"] as const;
 export const REPLACED_BY_RULE_REASON =
   "Replaced by another flow started by an automation";
-export const EVENTO_SUBSTITUIDO_POR_REGRA = "replaced_by_rule";
+export const EVENT_REPLACED_BY_RULE = "replaced_by_rule";
 
 type Replacement =
   | { ok: true; enrollmentId: string; pointerId: string }
@@ -71,7 +71,7 @@ async function replaceLiveEnrollment(
     organization_id: ctx.organizationId,
     enrollment_id: current.id,
     node_id: current.current_node_id,
-    event_type: EVENTO_SUBSTITUIDO_POR_REGRA,
+    event_type: EVENT_REPLACED_BY_RULE,
     payload: { rule_id: ctx.ruleId, rule_name: ctx.ruleName, new_pointer_id: pointerId },
   });
   if (evErr) throw new Error(evErr.message);

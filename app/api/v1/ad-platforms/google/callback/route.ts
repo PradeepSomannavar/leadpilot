@@ -7,7 +7,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { audit } from "@/lib/audit";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
-import { NOME_DO_VINCULO, isBindingValid } from "@/lib/calendar/google/link";
+import { LINK_NAME, isBindingValid } from "@/lib/calendar/google/link";
 import { supportCallbackWriteAllowed } from "@/lib/impersonate/support";
 import { CALLBACK_PATH, googleAdsConfig } from "@/lib/ad-platforms/google/config";
 import { verifyState } from "@/lib/ad-platforms/google/state";
@@ -24,7 +24,7 @@ function goBack(base: string, params: Record<string, string>, req: NextRequest):
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
   const resultResponse = withRequestId(NextResponse.redirect(url), req);
   // All exits go through here: the binding ends with the flow, on success or error.
-  resultResponse.cookies.set(NOME_DO_VINCULO, "", {
+  resultResponse.cookies.set(LINK_NAME, "", {
     httpOnly: true,
     sameSite: "lax",
     secure: cookieSecure(),
@@ -61,7 +61,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 
   // The browser that returns must be the one that left. Check before consuming the nonce:
   // consuming it first would let someone with a leaked `state` block the legitimate callback.
-  if (!isBindingValid(req.cookies.get(NOME_DO_VINCULO)?.value, currentState.nonce, env.INTERNAL_SECRET)) {
+  if (!isBindingValid(req.cookies.get(LINK_NAME)?.value, currentState.nonce, env.INTERNAL_SECRET)) {
     logger.warn("[plataformas-de-anuncio.google.callback] vínculo do navegador não confere", {
       organizationId: currentState.organizationId,
     });

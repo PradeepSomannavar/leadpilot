@@ -1,7 +1,7 @@
 
 
 
-export const ERRO_SEM_CANAL = "service_channel_not_found";
+export const NO_CHANNEL_ERROR = "service_channel_not_found";
 
 
 export function errorMessage(error: unknown): string {
@@ -15,5 +15,5 @@ export function errorMessage(error: unknown): string {
 
 
 export function isMissingServiceChannel(error: unknown): boolean {
-  return errorMessage(error) === ERRO_SEM_CANAL;
+  return errorMessage(error) === NO_CHANNEL_ERROR;
 }

@@ -39,7 +39,7 @@ import { detectClinicalClaim, renderClinicalClaimVeto } from './claim-clinic';
 
 
 import {
-  CODIGO_DO_TETO_DE_RESPOSTAS,
+  REPLIES_CAP_CODE,
   loadConversationReplies,
   replyCapGate,
 } from '../agent/replies-cap';
@@ -158,14 +158,14 @@ export interface Gate {
 export type StopReason = 'contato_bloqueado' | 'contato_interno' | 'atendimento_com_humano';
 
 export const IRREVOCABLE_VETOES: ReadonlySet<string> = new Set<
-  StopReason | 'lgpd_anonymized' | 'lgpd_missing_legal_basis' | typeof CODIGO_DO_TETO_DE_RESPOSTAS
+  StopReason | 'lgpd_anonymized' | 'lgpd_missing_legal_basis' | typeof REPLIES_CAP_CODE
 >([
   'contato_bloqueado',
   'contato_interno',
   'atendimento_com_humano',
   'lgpd_anonymized',
   'lgpd_missing_legal_basis',
-  CODIGO_DO_TETO_DE_RESPOSTAS,
+  REPLIES_CAP_CODE,
 ]);
 
 const stopGate: Gate = {

@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { noticePayload } from "@/lib/calendar/appointment-notice-payload";
 import { afterSlotReleased } from "@/lib/calendar/waitlist-offer-supabase";
 import { transitionTrigger, type PreviousStatus } from "@/lib/calendar/loop";
-import { ENTIDADE_DO_AGENDAMENTO } from "@/lib/calendar/types";
+import { APPOINTMENT_ENTITY } from "@/lib/calendar/types";
 import { logger } from "@/lib/logger";
 
 export interface AppointmentState {
@@ -70,7 +70,7 @@ export async function emitChangeFromGoogle(
     const { error } = await db.rpc("emit_event", {
       p_organization_id: organizationId,
       p_event_type: trigger,
-      p_entity_kind: ENTIDADE_DO_AGENDAMENTO,
+      p_entity_kind: APPOINTMENT_ENTITY,
       p_entity_id: after.id,
       p_payload: noticePayload({
         appointmentId: after.id,

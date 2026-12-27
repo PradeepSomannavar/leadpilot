@@ -11,7 +11,7 @@ import type { EnrollmentStatus } from "./node-handlers";
 export const EXIT_EVENT = "cancelled_by_stage_change";
 
 
-export const MOTIVO_DA_SAIDA = "Lead left the follow-up's stage";
+export const EXIT_REASON = "Lead left the follow-up's stage";
 
 
 export const FLOW_ACTOR_PREFIX = "followup:";
@@ -25,7 +25,7 @@ export function actorFromSameFlow(enrollmentId: string): string {
 export const STATUS_QUE_MORREM: readonly EnrollmentStatus[] = ["active", "waiting_reply", "dormente"];
 
 
-export interface PointerDaSaida {
+export interface ExitPointer {
   id: string;
   stage_id: string;
 }
@@ -40,7 +40,7 @@ export interface ReachableEnrollment {
 
 export interface StageExitDb {
 
-  carregaPointersDaEtapa(orgId: string, stageId: string): Promise<PointerDaSaida[]>;
+  carregaPointersDaEtapa(orgId: string, stageId: string): Promise<ExitPointer[]>;
 
   carregaContatoDoNegocio(orgId: string, leadId: string): Promise<string | null>;
 
@@ -98,7 +98,7 @@ function empty(): StageExitSummary {
 function patchOfCancellation(clock: () => Date): EnrollmentPatch {
   return {
     status: "cancelled",
-    cancel_reason: MOTIVO_DA_SAIDA,
+    cancel_reason: EXIT_REASON,
     next_eval_at: null,
     claimed_until: null,
     completed_at: clock().toISOString(),
@@ -197,7 +197,7 @@ export function createSupabaseStageExitDb(admin: SupabaseClient): StageExitDb {
         .not("active_version_id", "is", null);
       if (error) throw new Error(error.message);
 
-      const pointers: PointerDaSaida[] = [];
+      const pointers: ExitPointer[] = [];
       for (const raw of (data ?? []) as Array<{
         id: string;
         trigger_config: unknown;

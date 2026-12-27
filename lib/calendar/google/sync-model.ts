@@ -4,7 +4,7 @@ import {
   fromGoogleEvent,
   toGoogleEvent,
   appointmentAttendees,
-  PREFIXO_PROPRIEDADE,
+  PROPERTY_PREFIX,
   privateProperties,
   type AppointmentForGoogle,
   type GoogleEvent,
@@ -287,12 +287,12 @@ export function delta(
       }
       patch.attendees = final;
       const hadListPublished = Boolean(
-        e.extendedProperties?.private?.[`${PREFIXO_PROPRIEDADE}_guests`],
+        e.extendedProperties?.private?.[`${PROPERTY_PREFIX}_guests`],
       );
       if (a.convidados_equipe_ids?.length || hadListPublished) {
         const privateProps: Record<string, string | null> = privateProperties(a);
         if (!a.convidados_equipe_ids?.length) {
-          privateProps[`${PREFIXO_PROPRIEDADE}_guests`] = null;
+          privateProps[`${PROPERTY_PREFIX}_guests`] = null;
         }
         patch.extendedProperties = { private: privateProps };
       }

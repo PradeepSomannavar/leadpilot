@@ -11,10 +11,10 @@ import {
   applyAppointmentNotice,
   createSupabaseAppointmentNoticeDb,
 } from "./appointment-notice";
-import { ENTIDADE_DO_AGENDAMENTO } from "./types";
+import { APPOINTMENT_ENTITY } from "./types";
 import { APPOINTMENT_NOTICE_EVENTS } from "./appointment-notice-vocabulary";
 
-export const AVISO_DE_AGENDAMENTO_HANDLER_KEY = "agenda-aviso-no-whatsapp.v1";
+export const APPOINTMENT_NOTICE_HANDLER_KEY = "agenda-aviso-no-whatsapp.v1";
 
 export async function createAppointmentNoticeDeps(): Promise<Omit<AppointmentNoticeDeps, "origemDoDreno">> {
   const admin = createAdminClient();
@@ -27,7 +27,7 @@ export async function createAppointmentNoticeDeps(): Promise<Omit<AppointmentNot
       void audit({
         action: entry.action,
         organizationId: entry.organizationId,
-        resourceType: ENTIDADE_DO_AGENDAMENTO,
+        resourceType: APPOINTMENT_ENTITY,
         resourceId: entry.resourceId,
         bypassedRls: true,
         metadata: entry.metadata,
@@ -37,7 +37,7 @@ export async function createAppointmentNoticeDeps(): Promise<Omit<AppointmentNot
 }
 
 export const appointmentNoticeOnWhatsAppHandler: EventHandler = {
-  key: AVISO_DE_AGENDAMENTO_HANDLER_KEY,
+  key: APPOINTMENT_NOTICE_HANDLER_KEY,
   naOrgParada: "pula",
   events: [...APPOINTMENT_NOTICE_EVENTS],
   async handle(row): Promise<HandlerResult> {
@@ -47,14 +47,14 @@ export const appointmentNoticeOnWhatsAppHandler: EventHandler = {
         row,
       );
       return {
-        consumer_key: AVISO_DE_AGENDAMENTO_HANDLER_KEY,
+        consumer_key: APPOINTMENT_NOTICE_HANDLER_KEY,
         status: outcome.status,
         ...(outcome.retry_at ? { retry_at: outcome.retry_at } : {}),
         detail: outcome.detail,
       };
     } catch (err) {
       const detail = err instanceof Error ? err.message : String(err);
-      return { consumer_key: AVISO_DE_AGENDAMENTO_HANDLER_KEY, status: "error", detail };
+      return { consumer_key: APPOINTMENT_NOTICE_HANDLER_KEY, status: "error", detail };
     }
   },
 };

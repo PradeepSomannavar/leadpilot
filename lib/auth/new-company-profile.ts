@@ -112,8 +112,8 @@ export function newCompanyProfile(clues: SignupHints): NewCompanyProfile {
 }
 
 
-export const CHAVE_IDIOMA_DO_CADASTRO = "idioma_do_cadastro";
-export const CHAVE_FUSO_DO_CADASTRO = "fuso_do_cadastro";
+export const SIGNUP_LANGUAGE_KEY = "idioma_do_cadastro";
+export const SIGNUP_TIMEZONE_KEY = "fuso_do_cadastro";
 
 
 export function signupHintsToStore(raw: { idioma?: unknown; fuso?: unknown }): {

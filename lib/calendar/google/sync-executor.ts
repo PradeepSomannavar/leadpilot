@@ -5,7 +5,7 @@ import { contactName } from "@/lib/contacts/contact-label";
 import {
   toGoogleEvent,
   appointmentAttendees,
-  PREFIXO_PROPRIEDADE,
+  PROPERTY_PREFIX,
   type GoogleEvent,
 } from "./event";
 import { removedAttendeeEmails, teamGuestEmails } from "./team-guests";
@@ -250,13 +250,13 @@ export async function reconcileAppointment(
     const event = await api.get(a.google_calendar_id, a.google_event_id);
     const linked = event?.extendedProperties?.private;
     const association =
-      linked?.[`${PREFIXO_PROPRIEDADE}_org`] === org &&
-      linked?.[`${PREFIXO_PROPRIEDADE}_appointment`] === id;
+      linked?.[`${PROPERTY_PREFIX}_org`] === org &&
+      linked?.[`${PROPERTY_PREFIX}_appointment`] === id;
     const whoLeft = association
       ? await removedAttendeeEmails(
           db,
           org,
-          (linked?.[`${PREFIXO_PROPRIEDADE}_guests`] ?? "").split(","),
+          (linked?.[`${PROPERTY_PREFIX}_guests`] ?? "").split(","),
           a.team_guest_user_ids,
         )
       : [];

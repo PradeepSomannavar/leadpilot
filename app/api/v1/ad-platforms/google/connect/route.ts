@@ -8,7 +8,7 @@ import { z } from "zod";
 import { authenticatedSessionId, requireSupportWrite } from "@/lib/impersonate/support";
 import { NextResponse, type NextRequest } from "next/server";
 
-import { signBinding, NOME_DO_VINCULO, BINDING_TTL_S } from "@/lib/calendar/google/link";
+import { signBinding, LINK_NAME, BINDING_TTL_S } from "@/lib/calendar/google/link";
 
 import { requireRole } from "@/lib/auth/require-role";
 import { env } from "@/lib/env";
@@ -66,7 +66,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   const resultResponse = withRequestId(NextResponse.redirect(buildConsentUrl(app, { state, api, incluirGoogleAds: includeGoogleAds })), requestId);
   // `lax` and `cookieSecure()` for the same reasons as the Calendar connect route: strict
   // cookies are not sent on the return from Google, and `secure:
-  resultResponse.cookies.set(NOME_DO_VINCULO, signBinding(nonce, env.INTERNAL_SECRET), {
+  resultResponse.cookies.set(LINK_NAME, signBinding(nonce, env.INTERNAL_SECRET), {
     httpOnly: true,
     sameSite: "lax",
     secure: cookieSecure(),

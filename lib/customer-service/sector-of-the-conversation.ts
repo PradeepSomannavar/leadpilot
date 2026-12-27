@@ -6,7 +6,7 @@ import { isModuleEnabled } from "@/lib/installation/modules";
 import { logger } from "@/lib/logger";
 
 
-export const CHAVE_DA_ORIGEM_DO_SETOR = "setor_origem";
+export const SECTOR_ORIGIN_KEY = "setor_origem";
 
 
 export type DepartmentOrigin = "manual" | "ia" | "automacao";
@@ -88,7 +88,7 @@ export function recordedOrigin(conversation: {
     conversation.metadata && typeof conversation.metadata === "object"
       ? (conversation.metadata as Record<string, unknown>)
       : {};
-  const brand = metadata[CHAVE_DA_ORIGEM_DO_SETOR];
+  const brand = metadata[SECTOR_ORIGIN_KEY];
   if (brand === "manual" || brand === "ia" || brand === "automacao") return brand;
   return conversation.sector_id ? "manual" : null;
 }
@@ -227,7 +227,7 @@ export async function setConversationDepartment(input: DepartmentInput): Promise
       : {};
   const { data: updated, error: updateError } = await db
     .from("conversations")
-    .update({ sector_id: sectorId, metadata: { ...metadata, [CHAVE_DA_ORIGEM_DO_SETOR]: origin } })
+    .update({ sector_id: sectorId, metadata: { ...metadata, [SECTOR_ORIGIN_KEY]: origin } })
     .eq("id", conversationId)
     .eq("organization_id", organizationId)
     .select("id, sector_id, assigned_to_user_id, status")

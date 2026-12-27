@@ -3,7 +3,7 @@ import { safeNext } from "@/lib/auth/safe-next";
 import { signupHintsToStore } from "@/lib/auth/new-company-profile";
 
 
-export const CAMINHO_DO_RETORNO_DO_GOOGLE = "/auth/callback";
+export const GOOGLE_CALLBACK_PATH = "/auth/callback";
 
 export interface GoogleReturnDestination {
   next?: string | null;
@@ -18,7 +18,7 @@ export function googleReturnUrl(
   appUrl: string,
   destination: GoogleReturnDestination = {},
 ): string {
-  const url = new URL(CAMINHO_DO_RETORNO_DO_GOOGLE, appUrl);
+  const url = new URL(GOOGLE_CALLBACK_PATH, appUrl);
 
   const next = safeNext(destination.next, "/app");
   if (next !== "/app") url.searchParams.set("next", next);

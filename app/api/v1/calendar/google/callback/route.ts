@@ -3,12 +3,12 @@ import { supportCallbackWriteAllowed } from "@/lib/impersonate/support";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { audit } from "@/lib/audit";
-import { PROVEDOR_GOOGLE } from "@/lib/calendar/types";
+import { GOOGLE_PROVIDER } from "@/lib/calendar/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
-import { CAMINHO_DO_CALLBACK, googleConfig, localOriginFromHeaders } from "@/lib/calendar/google/config";
+import { CALLBACK_PATH, googleConfig, localOriginFromHeaders } from "@/lib/calendar/google/config";
 import { verifyState } from "@/lib/calendar/google/state";
-import { NOME_DO_VINCULO, isBindingValid } from "@/lib/calendar/google/link";
+import { LINK_NAME, isBindingValid } from "@/lib/calendar/google/link";
 import { cookieSecure } from "@/lib/supabase/cookie-secure";
 import { missingScopes } from "@/lib/calendar/google/oauth";
 import { exchangeCodeForToken } from "@/lib/calendar/google/token";
@@ -42,11 +42,11 @@ function voltar(query: string, req: NextRequest): NextResponse {
   // and one that forgot would leave a link alive until the TTL. Every return passes
   //
   // `Set-Cookie` works the same on a 200: the cleanup didn't depend on the redirect.
-  response.cookies.set(NOME_DO_VINCULO, "", {
+  response.cookies.set(LINK_NAME, "", {
     httpOnly: true,
     sameSite: "lax",
     secure: cookieSecure(),
-    path: CAMINHO_DO_CALLBACK,
+    path: CALLBACK_PATH,
     maxAge: 0,
   });
   return response;
@@ -99,7 +99,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   // in production on v1.8.0: the Google connection never completed in any
   // installation. What it promised — and what the link delivers instead — is
   // written in `vinculo.ts`'s header, including the case that stays out.
-  const vinculo = req.cookies.get(NOME_DO_VINCULO)?.value;
+  const vinculo = req.cookies.get(LINK_NAME)?.value;
   if (!isBindingValid(vinculo, state.nonce, env.INTERNAL_SECRET)) {
     // AUDIT ONLY HERE, after the link has failed for a `state` that at least
     // had a valid signature. Auditing before would give any anonymous caller an
@@ -241,7 +241,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       .select("oauth_refresh_token_encrypted")
       .eq("organization_id", organizationId)
       .eq("user_id", userId)
-      .eq("provider", PROVEDOR_GOOGLE)
+      .eq("provider", GOOGLE_PROVIDER)
       .eq("account_email", account.conta.email)
       .maybeSingle();
     refreshAlreadyStored = Boolean(existing?.oauth_refresh_token_encrypted);
@@ -276,7 +276,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       // only place that writes the right value writes it by hand, the canonical
       // symbol stays orphaned — and it was the orphanhood that let three reads
       // diverge without anything flagging it.
-      provider: PROVEDOR_GOOGLE,
+      provider: GOOGLE_PROVIDER,
       account_email: account.conta.email,
       oauth_access_token_encrypted: encryptedAccess,
       // When Google didn't resend the key and one was already stored, the column

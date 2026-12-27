@@ -28,10 +28,10 @@ import {
   type Transition,
 } from "@/lib/calendar/loop";
 import {
-  ALVO_DE_VINCULO_DO_AGENDAMENTO,
-  ENTIDADE_DO_AGENDAMENTO,
+  APPOINTMENT_LINK_TARGET,
+  APPOINTMENT_ENTITY,
   GENERIC_TYPE_NAME,
-  VINCULO_DE_AGENDAMENTO,
+  APPOINTMENT_LINK,
 } from "@/lib/calendar/types";
 import { ApiError } from "@/lib/api/types";
 import { withIdempotency, bodyHash } from "@/lib/api/idempotency";
@@ -921,7 +921,7 @@ async function closeTheLoop(
     const { error } = await supabase.rpc("emit_event", {
       p_organization_id: ctx.organization_id,
       p_event_type: args.gatilho,
-      p_entity_kind: ENTIDADE_DO_AGENDAMENTO,
+      p_entity_kind: APPOINTMENT_ENTITY,
       p_entity_id: args.appointmentId,
       p_payload: noticePayload({
         appointmentId: args.appointmentId,
@@ -985,9 +985,9 @@ async function closeTheLoop(
   await supabase.from("crm_lead_links").insert({
     organization_id: ctx.organization_id,
     lead_id: leadId,
-    target_kind: ALVO_DE_VINCULO_DO_AGENDAMENTO,
+    target_kind: APPOINTMENT_LINK_TARGET,
     target_id: args.appointmentId,
-    link_kind: VINCULO_DE_AGENDAMENTO,
+    link_kind: APPOINTMENT_LINK,
     created_by_user_id: ctx.actor.type === "user" ? ctx.actor.id : null,
   });
 
@@ -1051,7 +1051,7 @@ async function closeTheLoop(
      .from("crm_lead_links")
      .select("lead_id")
      .eq("organization_id", ctx.organization_id)
-     .eq("target_kind", ALVO_DE_VINCULO_DO_AGENDAMENTO)
+     .eq("target_kind", APPOINTMENT_LINK_TARGET)
      .eq("target_id", appointmentId);
 
    const linked = (Array.isArray(data) ? data : [])

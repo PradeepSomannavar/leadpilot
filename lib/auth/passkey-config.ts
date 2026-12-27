@@ -11,7 +11,7 @@ export interface PasskeyConfig {
   rpOrigins?: string[];
 }
 
-export const ENV_PASSKEY_LIGADO = "MFA_WEBAUTHN_ENROLL_ENABLED";
+export const ENV_PASSKEY_ENABLED = "MFA_WEBAUTHN_ENROLL_ENABLED";
 export const ENV_RP_ID = "MFA_WEBAUTHN_RP_ID";
 export const ENV_RP_ORIGINS = "MFA_WEBAUTHN_RP_ORIGINS";
 
@@ -27,7 +27,7 @@ function parseOrigins(raw: string | undefined): string[] {
 export function passkeyConfigFromEnvironment(
   env: Record<string, string | undefined>,
 ): PasskeyConfig {
-  const on = env[ENV_PASSKEY_LIGADO]?.trim() === "true";
+  const on = env[ENV_PASSKEY_ENABLED]?.trim() === "true";
   if (!on) return { disponivel: false };
   const rpId = env[ENV_RP_ID]?.trim();
   if (!rpId) return { disponivel: false };

@@ -5,9 +5,9 @@ export type SendChoice = (typeof SEND_CHOICES)[number];
 
 export const DEFAULT_CHOICE: SendChoice = "adiar";
 
-export const CHAVE_DA_ESCOLHA = "quando_ha_compromisso";
+export const CHOICE_KEY = "quando_ha_compromisso";
 
-export const MOTIVO_DO_PULO = "compromisso_na_agenda";
+export const SKIP_REASON = "compromisso_na_agenda";
 
 function isChoice(value: unknown): value is SendChoice {
   return typeof value === "string" && (SEND_CHOICES as readonly string[]).includes(value);
@@ -15,7 +15,7 @@ function isChoice(value: unknown): value is SendChoice {
 
 export function readSendChoice(raw: unknown): SendChoice {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return DEFAULT_CHOICE;
-  const value = (raw as Record<string, unknown>)[CHAVE_DA_ESCOLHA];
+  const value = (raw as Record<string, unknown>)[CHOICE_KEY];
   return isChoice(value) ? value : DEFAULT_CHOICE;
 }
 
@@ -27,7 +27,7 @@ export type SendDecision =
       appointment_id: string | null;
       reavaliar_em: string | null;
     }
-  | { acao: "pular"; motivo: typeof MOTIVO_DO_PULO; appointment_id: string | null };
+  | { acao: "pular"; motivo: typeof SKIP_REASON; appointment_id: string | null };
 
 export function decideAtSend(protectionLocal: CalendarProtection, choice: SendChoice): SendDecision {
   if (!protectionLocal.adiar) {
@@ -49,7 +49,7 @@ export function decideAtSend(protectionLocal: CalendarProtection, choice: SendCh
 
 export class CalendarSkipError extends Error {
   constructor(public readonly protection: CalendarProtection) {
-    super(`agenda_pulo:${MOTIVO_DO_PULO}`);
+    super(`agenda_pulo:${SKIP_REASON}`);
     this.name = "AgendaPuladoError";
   }
 }

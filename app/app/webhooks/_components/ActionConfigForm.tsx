@@ -26,7 +26,7 @@ import { useAssignableMembers, type AssignableMember } from "@/hooks/inbox/useAs
 import { useSectors } from "@/hooks/team/useSectors";
 import { useDefaultPipeline } from "@/hooks/pipelines/useDefaultPipeline";
 import {
-  CHAVE_DA_ESCOLHA,
+  CHOICE_KEY,
   DEFAULT_CHOICE,
   readSendChoice,
   type SendChoice,
@@ -218,9 +218,9 @@ interface FormProps<T> {
 }
 
 function configComEscolha<T extends object>(config: T, escolha: SendChoice): T {
-  const { [CHAVE_DA_ESCOLHA]: _anterior, ...resto } = config as Record<string, unknown>;
+  const { [CHOICE_KEY]: _anterior, ...resto } = config as Record<string, unknown>;
   return (
-    escolha === DEFAULT_CHOICE ? resto : { ...resto, [CHAVE_DA_ESCOLHA]: escolha }
+    escolha === DEFAULT_CHOICE ? resto : { ...resto, [CHOICE_KEY]: escolha }
   ) as T;
 }
 

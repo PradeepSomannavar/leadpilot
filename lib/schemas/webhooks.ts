@@ -8,12 +8,12 @@ import type { Conditions, RuleCondition } from "@/lib/automation/conditions";
 import { GOOGLE_ADS_LABEL_FIELDS } from "@/lib/automation/tags-google-ads";
 import { birthdayConfig } from "@/lib/automation/contact-birthday";
 import {
-  GATILHO_DE_DATA_DO_FUNIL,
+  PIPELINE_DATE_TRIGGER,
   dateTriggerConfig,
 } from "@/lib/automation/trigger-of-pipeline-date";
 import {
-  GATILHO_ETAPA_PARADA,
-  GATILHO_SILENCIO,
+  STALLED_STAGE_TRIGGER,
+  SILENCE_TRIGGER,
   staleStageConfig,
   silenceConfig,
 } from "@/lib/automation/time-triggers";
@@ -491,7 +491,7 @@ function requireConfigOfTriggersOfTime(
   ruleLocal5: { trigger_event: string; trigger_config?: Record<string, unknown> },
   ctx: z.RefinementCtx,
 ): void {
-  if (ruleLocal5.trigger_event === GATILHO_SILENCIO) {
+  if (ruleLocal5.trigger_event === SILENCE_TRIGGER) {
     if (silenceConfig(ruleLocal5.trigger_config)) return;
     ctx.addIssue({
       code: "custom",
@@ -500,7 +500,7 @@ function requireConfigOfTriggersOfTime(
     });
     return;
   }
-  if (ruleLocal5.trigger_event === GATILHO_ETAPA_PARADA) {
+  if (ruleLocal5.trigger_event === STALLED_STAGE_TRIGGER) {
     if (staleStageConfig(ruleLocal5.trigger_config)) return;
     ctx.addIssue({
       code: "custom",
@@ -514,7 +514,7 @@ function requireConfigOfTriggerOfData(
   ruleLocal6: { trigger_event: string; trigger_config?: Record<string, unknown> },
   ctx: z.RefinementCtx,
 ): void {
-  if (ruleLocal6.trigger_event !== GATILHO_DE_DATA_DO_FUNIL) return;
+  if (ruleLocal6.trigger_event !== PIPELINE_DATE_TRIGGER) return;
   if (dateTriggerConfig(ruleLocal6.trigger_config)) return;
   ctx.addIssue({
     code: "custom",
@@ -533,7 +533,7 @@ export const updateAutomationRuleSchema = z
     is_active: z.boolean().optional(),
   })
   .superRefine((patch, ctx) => {
-    if (patch.trigger_event !== GATILHO_DE_DATA_DO_FUNIL) return;
+    if (patch.trigger_event !== PIPELINE_DATE_TRIGGER) return;
     if (dateTriggerConfig(patch.trigger_config)) return;
     ctx.addIssue({
       code: "custom",

@@ -12,7 +12,7 @@ type Queryable = Pick<pg.Pool, 'query'>;
 const MS_BY_MINUTE = 60_000;
 
 
-export const CODIGO_DO_TETO_DE_RESPOSTAS = 'teto_de_respostas';
+export const REPLIES_CAP_CODE = 'teto_de_respostas';
 
 
 export const DEFAULT_REPLY_CAP = 20;
@@ -140,7 +140,7 @@ export const replyCapGate: Gate = {
 
     return {
       pass: false,
-      code: CODIGO_DO_TETO_DE_RESPOSTAS,
+      code: REPLIES_CAP_CODE,
 
       reason:
         `this conversation has already received ${state.naJanela} automatic reply(ies) in ${state.janelaMinutos} min (cap: ${state.porConversa}). Don't rewrite the message — the limit is on quantity, not content. End the turn and leave the conversation to a person.`,

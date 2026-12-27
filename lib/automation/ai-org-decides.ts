@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { logger } from "@/lib/logger";
 
 
-export const CHAVE_DAS_AUTOMACOES = "automacoes";
+export const AUTOMATIONS_KEY = "automacoes";
 
 
 export const DEFAULT_AI_DECIDE = true;
@@ -30,7 +30,7 @@ export async function isAiDecideEnabled(
 
     const settings = (data as { settings?: unknown } | null)?.settings;
     if (!settings || typeof settings !== "object" || Array.isArray(settings)) return DEFAULT_AI_DECIDE;
-    const automations = (settings as Record<string, unknown>)[CHAVE_DAS_AUTOMACOES];
+    const automations = (settings as Record<string, unknown>)[AUTOMATIONS_KEY];
     if (!automations || typeof automations !== "object" || Array.isArray(automations)) return DEFAULT_AI_DECIDE;
     const raw = (automations as Record<string, unknown>).ai_decide;
 

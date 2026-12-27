@@ -24,14 +24,14 @@ import {
 } from "@/lib/ui/icons";
 import type { OptionalModule } from "@/lib/installation/modules";
 
-export type AdminGrupoId = "operacao" | "clientes" | "canais" | "plataforma";
+export type AdminGroupId = "operacao" | "clientes" | "canais" | "plataforma";
 
-export interface AdminGrupo {
-  id: AdminGrupoId;
+export interface AdminGroup {
+  id: AdminGroupId;
   label: string;
 }
 
-export const ADMIN_GROUPS: readonly AdminGrupo[] = [
+export const ADMIN_GROUPS: readonly AdminGroup[] = [
   { id: "operacao", label: "Operations" },
   { id: "clientes", label: "Clients" },
   { id: "canais", label: "Channels" },
@@ -43,7 +43,7 @@ export interface AdminDestination {
   label: string;
   description: string;
   termosDeBusca?: readonly string[];
-  group: AdminGrupoId;
+  group: AdminGroupId;
   icon: PhosphorIcon;
   modulo?: OptionalModule;
 }

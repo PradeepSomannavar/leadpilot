@@ -2,7 +2,7 @@ import { assertCalendarEffectSupabase } from "@/lib/calendar/effect";
 import { calendarProtectionSupabase } from "@/lib/calendar/protection-followup";
 import {
   CalendarSkipError,
-  MOTIVO_DO_PULO,
+  SKIP_REASON,
   decideAtSend,
   readSendChoice,
   type SendChoice,
@@ -79,7 +79,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
     return {
       type: "send_whatsapp_message",
       status: "skipped",
-      detail: { reason: MOTIVO_DO_PULO, appointment_id: ctx.puloCongeladoPelaAgenda.appointment_id },
+      detail: { reason: SKIP_REASON, appointment_id: ctx.puloCongeladoPelaAgenda.appointment_id },
     };
   }
   try {
@@ -131,7 +131,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
       return {
         type: "send_whatsapp_message",
         status: "skipped",
-        detail: { reason: MOTIVO_DO_PULO, appointment_id: err.protection.appointment_id },
+        detail: { reason: SKIP_REASON, appointment_id: err.protection.appointment_id },
       };
     }
     return {

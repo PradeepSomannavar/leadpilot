@@ -5,7 +5,7 @@ import { pipelineFields } from "@/lib/leads/pipeline-fields";
 import type { CustomFieldDef } from "@/lib/schemas/settings";
 
 
-export const CAMPOS_DO_FUNIL_NO_CONTEXTO = "campos-do-funil";
+export const PIPELINE_FIELDS_IN_CONTEXT = "campos-do-funil";
 
 
 export const OPTION_SEPARATOR = ", ";
@@ -22,7 +22,7 @@ export function attachPipelineFields(
   fields: readonly CustomFieldDef[],
 ): void {
   const withList = fields.filter((field) => (field.options?.length ?? 0) > 0);
-  if (withList.length > 0) context[CAMPOS_DO_FUNIL_NO_CONTEXTO] = withList;
+  if (withList.length > 0) context[PIPELINE_FIELDS_IN_CONTEXT] = withList;
 }
 
 
@@ -30,7 +30,7 @@ export function fieldOptionsInContext(
   context: Record<string, unknown>,
   key: string,
 ): readonly ListOption[] | null {
-  const fields = context[CAMPOS_DO_FUNIL_NO_CONTEXTO];
+  const fields = context[PIPELINE_FIELDS_IN_CONTEXT];
   if (!Array.isArray(fields)) return null;
   for (const field of fields) {
     if (!field || typeof field !== "object") continue;

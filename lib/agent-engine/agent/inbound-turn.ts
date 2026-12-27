@@ -287,7 +287,7 @@ import { SILENT_TURN_CORRECTION, CORRECTION_STEPS, silentTurnNeedsCorrection } f
 
 
 import {
-  CODIGO_DO_TETO_DE_RESPOSTAS,
+  REPLIES_CAP_CODE,
   notifyTeamOfReplyCap,
   replyCapSettings,
 } from './replies-cap';
@@ -3812,7 +3812,7 @@ async function executarTurnoDoAgente(
             }
 
 
-            if (chain.code === CODIGO_DO_TETO_DE_RESPOSTAS && !preview) {
+            if (chain.code === REPLIES_CAP_CODE && !preview) {
               await notifyTeamOfReplyCap(pool, {
                 organizationId: tenantId,
                 conversationId: input.conversationId,

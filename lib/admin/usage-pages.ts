@@ -1,4 +1,4 @@
-export async function lerPaginasDeUso<T extends { id: string }>(
+export async function readUsagePages<T extends { id: string }>(
   page: (
     after: string | null,
     size: number,

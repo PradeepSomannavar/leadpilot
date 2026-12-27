@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { logger } from "@/lib/logger";
 import type { MissingSenderReason } from "./reminder-sender";
 
-export const REF_REMETENTE_LEMBRETE = "agenda_reminder_sender";
+export const REMINDER_SENDER_REF = "agenda_reminder_sender";
 const explanations: Record<MissingSenderReason, string> = {
   remetente_ambiguo: "There's more than one channel available and the booking doesn't say which to use.",
   sem_canal: "There's no messaging channel available.",
@@ -28,7 +28,7 @@ export async function updateSenderNotice(
         .from("agent_inbox_items")
         .select("id")
         .eq("organization_id", org)
-        .eq("ref_kind", REF_REMETENTE_LEMBRETE)
+        .eq("ref_kind", REMINDER_SENDER_REF)
         .eq("ref_id", appointmentId)
         .eq("status", "open");
     if (!reason) {
@@ -36,7 +36,7 @@ export async function updateSenderNotice(
         .from("agent_inbox_items")
         .update({ status: "resolved", resolved_at: new Date().toISOString() })
         .eq("organization_id", org)
-        .eq("ref_kind", REF_REMETENTE_LEMBRETE)
+        .eq("ref_kind", REMINDER_SENDER_REF)
         .eq("ref_id", appointmentId)
         .eq("status", "open");
       if (error) throw error;
@@ -58,7 +58,7 @@ export async function updateSenderNotice(
           organization_id: org,
           kind: "other",
           severity: "warn",
-          ref_kind: REF_REMETENTE_LEMBRETE,
+          ref_kind: REMINDER_SENDER_REF,
           ref_id: appointmentId,
           status: "open",
         });

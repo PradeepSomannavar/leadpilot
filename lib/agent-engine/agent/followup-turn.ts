@@ -43,7 +43,7 @@ import {
   type LeadCheckpointRow,
 } from './inbound-turn';
 import { isLeadInHandoff } from './human-handoff';
-import { CalendarSkipError, MOTIVO_DO_PULO, decideAtSend } from '@/lib/calendar/choice-in-send';
+import { CalendarSkipError, SKIP_REASON, decideAtSend } from '@/lib/calendar/choice-in-send';
 import { flowChoicePg } from '@/lib/calendar/choice-in-send-read';
 import { calendarProtectionPg } from '@/lib/calendar/protection-followup';
 import { applyPersonInControlToTurn } from '@/lib/followup/person-in-command-in-turn';
@@ -671,7 +671,7 @@ async function runFlowDrivenTurn(
       );
       if (decisionFromCalendar.acao === 'pular') {
         runLog.info('passo do fluxo pulado — o contato tem horário marcado', {
-          motivo: MOTIVO_DO_PULO,
+          motivo: SKIP_REASON,
           appointment_id: decisionFromCalendar.appointment_id,
           node_id: nodeId,
         });
@@ -684,7 +684,7 @@ async function runFlowDrivenTurn(
           organizationId: target.tenantId,
           enrollmentId,
           nodeId,
-          result: { kind: 'skipped', reason: MOTIVO_DO_PULO },
+          result: { kind: 'skipped', reason: SKIP_REASON },
         });
         return;
       }
@@ -751,7 +751,7 @@ async function runFlowDrivenTurn(
 
         if (!(err instanceof CalendarSkipError)) throw err;
         runLog.info('passo do fluxo pulado na guarda do envio — o contato tem horário marcado', {
-          motivo: MOTIVO_DO_PULO,
+          motivo: SKIP_REASON,
           appointment_id: err.protection.appointment_id,
           node_id: nodeId,
         });
@@ -761,7 +761,7 @@ async function runFlowDrivenTurn(
           organizationId: target.tenantId,
           enrollmentId,
           nodeId,
-          result: { kind: 'skipped', reason: MOTIVO_DO_PULO },
+          result: { kind: 'skipped', reason: SKIP_REASON },
         });
         return;
       }

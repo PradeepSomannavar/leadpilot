@@ -4,8 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 
 import { apiClient } from "@/lib/api/client";
-import { GATILHO_DE_DATA_DO_FUNIL } from "@/lib/automation/trigger-of-pipeline-date";
-import { GATILHO_ETAPA_PARADA, GATILHO_SILENCIO } from "@/lib/automation/time-triggers";
+import { PIPELINE_DATE_TRIGGER } from "@/lib/automation/trigger-of-pipeline-date";
+import { STALLED_STAGE_TRIGGER, SILENCE_TRIGGER } from "@/lib/automation/time-triggers";
 import { VALUELESS_OPERATORS, changedFieldLabel } from "@/lib/automation/conditions";
 import { GOOGLE_ADS_LABEL_FIELDS, GOOGLE_ADS_LABEL_FIELD_NAMES } from "@/lib/automation/tags-google-ads";
 import type { BoxData, ScreenExtras, BoxKind } from "@/lib/automation/rule-design";
@@ -187,11 +187,11 @@ function DescricaoDoGatilho({ dados }: { dados: Extract<BoxData, { kind: "gatilh
   if (evento === "lead.created") {
     const fonte = fontes?.data?.find((f) => f.id === dados.tela.fonte);
     detalhe = dados.tela.fonte ? (fonte ? fonte.name : t("Source removed")) : t("Any source");
-  } else if (evento === GATILHO_DE_DATA_DO_FUNIL) {
+  } else if (evento === PIPELINE_DATE_TRIGGER) {
     const funil = funis?.data?.find((p) => p.id === dados.tela.data.pipeline_id);
     const campo = funil ? pipelineFields(funil.settings ?? null).find((c) => c.key === dados.tela.data.campo) : undefined;
     detalhe = campo ? `${campo.label} · N = ${dados.tela.data.dias}` : t("Choose the pipeline and the date field");
-  } else if (evento === GATILHO_SILENCIO || evento === GATILHO_ETAPA_PARADA) {
+  } else if (evento === SILENCE_TRIGGER || evento === STALLED_STAGE_TRIGGER) {
     detalhe = `N = ${dados.tela.tempo.dias}`;
   }
   return <>{detalhe ? `${rotulo} · ${detalhe}` : rotulo}</>;

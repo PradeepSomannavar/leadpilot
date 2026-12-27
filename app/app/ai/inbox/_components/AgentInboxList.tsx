@@ -19,7 +19,7 @@ import {
 import { kindLabel, SEVERITY_LABEL, type AgentInboxSeverity } from "@/lib/ai/agent-inbox-copy";
 import { safePaymentLink } from "@/lib/billing/link";
 // TYPE only: the module is server-side (logger); the literal below is checked against it.
-import type { REF_DO_AVISO_DE_PARADA } from "@/lib/automation/assisted-stop";
+import type { STOP_NOTICE_REF } from "@/lib/automation/assisted-stop";
 import { Bell, Check } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
 import { ApiError } from "@/lib/api/types";
@@ -129,7 +129,7 @@ export function AgentInboxList({ canResolve, podeDisparar: canDispatch = false }
               pending={update.isPending}
               onToggle={(status) => update.mutate({ id: item.id, status })}
               onDisparar={
-                canDispatch && item.ref_kind === ("automation_rule_run" satisfies typeof REF_DO_AVISO_DE_PARADA) && item.ref_id && item.status !== "resolved"
+                canDispatch && item.ref_kind === ("automation_rule_run" satisfies typeof STOP_NOTICE_REF) && item.ref_id && item.status !== "resolved"
                   ? () => dispatch.mutate(item.ref_id!)
                   : undefined
               }

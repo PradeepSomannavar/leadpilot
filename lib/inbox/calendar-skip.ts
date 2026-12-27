@@ -1,4 +1,4 @@
-import { MOTIVO_DO_PULO } from "@/lib/calendar/choice-in-send";
+import { SKIP_REASON } from "@/lib/calendar/choice-in-send";
 import type { Message } from "@/lib/types/messaging";
 
 
@@ -28,7 +28,7 @@ function reasonKnown(value: string | null): MeasuredReason | null {
 export function calendarJumpFromMessage(
   message: Pick<Message, "status" | "error_code" | "metadata">,
 ): CalendarJump | null {
-  if (message.status !== "failed" || message.error_code !== MOTIVO_DO_PULO) return null;
+  if (message.status !== "failed" || message.error_code !== SKIP_REASON) return null;
   const raw = (message.metadata ?? {})[JUMP_KEY];
   const snapshot =
     raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};

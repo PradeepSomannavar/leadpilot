@@ -6,7 +6,7 @@ import { z } from "zod";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { PROVEDOR_GOOGLE } from "@/lib/calendar/types";
+import { GOOGLE_PROVIDER } from "@/lib/calendar/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { translate as translateText } from "@/lib/i18n/dicionario";
 
@@ -52,7 +52,7 @@ export async function DELETE(req: NextRequest): Promise<Response> {
     .eq("user_id", targetUserId)
     // Use the CONSTANT. It used to be `"google"`, causing disconnect to return
     // 404 "No Google Calendar is connected" for people who DID have one connected.
-    .eq("provider", PROVEDOR_GOOGLE);
+    .eq("provider", GOOGLE_PROVIDER);
 
   if (readError) {
     return fail("internal_error", readError.message, 500, { requestId });

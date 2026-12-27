@@ -2,7 +2,7 @@ import {sendWithLedger,supabaseSendLedger} from "@/lib/agent-engine/edge/crm/sen
 import { randomUUID } from "node:crypto";
 import { assertCalendarEffectSupabase } from "@/lib/calendar/effect";
 import { CalendarDeferredError } from "@/lib/calendar/protection-followup";
-import { CalendarSkipError, MOTIVO_DO_PULO } from "@/lib/calendar/choice-in-send";
+import { CalendarSkipError, SKIP_REASON } from "@/lib/calendar/choice-in-send";
 import { flowChoice } from "@/lib/calendar/choice-in-send-read";
 import { parseServiceBoundary, StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
 import { assertServiceBoundarySupabase } from "@/lib/customer-service/source";
@@ -285,11 +285,11 @@ export async function sendPendingFixedText(
           organization_id: job.organization_id,
           conversation_id: conversationId,
           enrollment_id: enrollmentId,
-          motivo: MOTIVO_DO_PULO,
+          motivo: SKIP_REASON,
           appointment_id: err.protection.appointment_id,
         });
-        await completeTurnForEnrollment(bridge, job.organization_id, enrollmentId, nodeId, { kind: "skipped", reason: MOTIVO_DO_PULO }, undefined, job.id, jobClaim);
-        await settle(job.organization_id, job.id, jobClaim.acquired_at, true, MOTIVO_DO_PULO);
+        await completeTurnForEnrollment(bridge, job.organization_id, enrollmentId, nodeId, { kind: "skipped", reason: SKIP_REASON }, undefined, job.id, jobClaim);
+        await settle(job.organization_id, job.id, jobClaim.acquired_at, true, SKIP_REASON);
         continue;
       }
 

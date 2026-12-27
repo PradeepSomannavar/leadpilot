@@ -8,7 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { randomUUID } from "node:crypto";
-import { lerPaginasDeUso } from "@/lib/admin/usage-pages";
+import { readUsagePages } from "@/lib/admin/usage-pages";
 
 // Schemas
 
@@ -141,7 +141,7 @@ export async function GET(req: NextRequest) {
     cost_cents?: number | null;
   }
   const readUsage = (table: "messages" | "conversations" | "llm_calls", columns: string) =>
-    lerPaginasDeUso<UsageRow>((after, size) => {
+    readUsagePages<UsageRow>((after, size) => {
       let query = admin
         .from(table)
         .select(columns)

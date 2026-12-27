@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-export const NOME_DO_VINCULO = "crm_oauth_bind";
+export const LINK_NAME = "crm_oauth_bind";
 
 export const BINDING_TTL_S = 10 * 60;
 

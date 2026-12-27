@@ -3,7 +3,7 @@
 /** SAVE THE "DEAL DATES" LAYER PREFERENCE (#4436, item 1). */
 import { invalidateUser } from "@/lib/auth/short-lived-cache";
 import { loadAuthUser } from "@/lib/auth/server";
-import { CHAVE_DA_CAMADA, type LayerChoice } from "@/lib/calendar/layer-preference";
+import { LAYER_KEY, type LayerChoice } from "@/lib/calendar/layer-preference";
 import { layerSelectionSchema } from "@/lib/schemas/calendar";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
@@ -31,7 +31,7 @@ export async function setDealDatesLayer(
 
   const supabase = await createClient();
   const { error } = await supabase.auth.updateUser({
-    data: { [CHAVE_DA_CAMADA]: parsed.data },
+    data: { [LAYER_KEY]: parsed.data },
   });
   // #3696: `getUser` is briefly cached; another tab (or the next render of the
   // Calendar RSC) would read stale metadata and turn the layer off again.

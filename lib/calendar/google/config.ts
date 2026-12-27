@@ -4,7 +4,7 @@ import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
 
-export const CAMINHO_DO_CALLBACK = "/api/v1/calendar/google/callback";
+export const CALLBACK_PATH = "/api/v1/calendar/google/callback";
 
 export const GOOGLE_ENV_VARS = ["GOOGLE_CALENDAR_CLIENT_ID", "GOOGLE_CALENDAR_CLIENT_SECRET"] as const;
 
@@ -20,7 +20,7 @@ function text(v: unknown): string {
 
 export function returnUrl(applicationUrl: string = env.NEXT_PUBLIC_APP_URL): string {
   const base = text(applicationUrl).replace(/\/+$/, "");
-  return `${base}${CAMINHO_DO_CALLBACK}`;
+  return `${base}${CALLBACK_PATH}`;
 }
 
 export function localBrowserOrigin(origin: string | null | undefined): string | null {

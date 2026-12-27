@@ -22,7 +22,7 @@ import {
 import { useExamplePhone } from "@/hooks/contacts/usePhoneExample";
 import { useT } from "@/hooks/i18n/useT";
 import {
-  SEM_GRUPO,
+  NO_GROUP,
   draftSenderConnection,
   changeNoticeDraft,
   appearsToBeNonBrazilianNumber,
@@ -63,7 +63,7 @@ function draftFromState(state: AppointmentNoticeScreenState): Draft {
       usaNumeroDoCaso: state.aviso_de_caso !== null,
       canal: "",
       telefone: "",
-      grupo: SEM_GRUPO,
+      grupo: NO_GROUP,
       ligado: false,
       lembrarAntes: false,
     };
@@ -72,7 +72,7 @@ function draftFromState(state: AppointmentNoticeScreenState): Draft {
     usaNumeroDoCaso: state.config.usa_numero_do_aviso_de_caso,
     canal: state.config.channel_session_id ?? "",
     telefone: state.config.telefone ?? "",
-    grupo: state.config.grupo ?? SEM_GRUPO,
+    grupo: state.config.grupo ?? NO_GROUP,
     ligado: state.config.ligado,
     lembrarAntes: state.config.lembrar_antes === true,
   };
@@ -149,7 +149,7 @@ function AlertForm({ estado: state }: { estado: AppointmentNoticeScreenState }) 
       await saveMutation.mutateAsync({
         usa_numero_do_aviso_de_caso: usesCaseAlert,
         ...(usesCaseAlert ? {} : { channel_session_id: draft.canal, telefone: draft.telefone }),
-        grupo: draft.grupo === SEM_GRUPO ? null : draft.grupo,
+        grupo: draft.grupo === NO_GROUP ? null : draft.grupo,
         ligado: draft.ligado,
         lembrar_antes: draft.ligado ? draft.lembrarAntes === true : false,
         ...(confirmContact ? { confirma_contato: true } : {}),
@@ -283,7 +283,7 @@ function AlertForm({ estado: state }: { estado: AppointmentNoticeScreenState }) 
             <SelectValue placeholder={t("No group")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={SEM_GRUPO}>{t("No group")}</SelectItem>
+            <SelectItem value={NO_GROUP}>{t("No group")}</SelectItem>
             {(groups.data ?? [])
               .filter((g) => g.presente || g.chatId === draft.grupo)
               .map((g) => (
@@ -291,7 +291,7 @@ function AlertForm({ estado: state }: { estado: AppointmentNoticeScreenState }) 
                   {g.subject ?? g.chatId}
                 </SelectItem>
               ))}
-            {draft.grupo !== SEM_GRUPO &&
+            {draft.grupo !== NO_GROUP &&
             draft.grupo === state.config?.grupo &&
             !groups.data?.some((g) => g.chatId === draft.grupo) ? (
               <SelectItem value={draft.grupo}>{t("Group saved")}</SelectItem>

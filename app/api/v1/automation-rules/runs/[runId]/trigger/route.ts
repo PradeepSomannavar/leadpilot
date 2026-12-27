@@ -14,7 +14,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getAction } from "@/lib/automation/actions";
 import { buildContext, runStatus } from "@/lib/automation/engine";
-import { MOTIVO_PARADA_NO_ASSISTIDO, REF_DO_AVISO_DE_PARADA } from "@/lib/automation/assisted-stop";
+import { ASSISTED_STOP_REASON, STOP_NOTICE_REF } from "@/lib/automation/assisted-stop";
 import { executionFailureForReceipt, resultsForReceipt } from "@/lib/automation/result-for-receipt";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
 import type { ServiceBoundary } from "@/lib/customer-service/fronteira";
@@ -55,7 +55,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     .update({ status: "resolved" })
     .eq("organization_id", activeOrg.orgId)
     .eq("kind", "other")
-    .eq("ref_kind", REF_DO_AVISO_DE_PARADA)
+    .eq("ref_kind", STOP_NOTICE_REF)
     .eq("ref_id", runId)
     .in("status", ["open", "ack"])
     .select("id");
@@ -108,7 +108,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     const receipt = (run.actions_result ?? []) as ActionResultDetail[];
     const heldActions = receipt
       .map((r, index) => ({ r, indice: index }))
-      .filter(({ r }) => r.error === MOTIVO_PARADA_NO_ASSISTIDO);
+      .filter(({ r }) => r.error === ASSISTED_STOP_REASON);
     if (!heldActions.length || heldActions.some(({ r, indice: index }) => ruleActions[index]?.type !== r.type)) {
       await reopenNotice();
       return fail(

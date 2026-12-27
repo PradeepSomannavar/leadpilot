@@ -7,7 +7,7 @@ import { z } from "zod";
 import { audit } from "@/lib/audit";
 import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { CHAVE_DAS_AUTOMACOES } from "@/lib/automation/ai-org-decides";
+import { AUTOMATIONS_KEY } from "@/lib/automation/ai-org-decides";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -48,8 +48,8 @@ export async function setCompanyAiDecide(enable: boolean): Promise<AiDecideToggl
   if (readError) return { ok: false, error: "erro_ao_gravar" };
 
   const settings = (current?.settings ?? {}) as Record<string, unknown>;
-  const automations = (settings[CHAVE_DAS_AUTOMACOES] ?? {}) as Record<string, unknown>;
-  const next = { ...settings, [CHAVE_DAS_AUTOMACOES]: { ...automations, ai_decide: entrada.data } };
+  const automations = (settings[AUTOMATIONS_KEY] ?? {}) as Record<string, unknown>;
+  const next = { ...settings, [AUTOMATIONS_KEY]: { ...automations, ai_decide: entrada.data } };
 
   const { error } = await admin.from("organizations").update({ settings: next }).eq("id", org.orgId);
   if (error) return { ok: false, error: "erro_ao_gravar" };

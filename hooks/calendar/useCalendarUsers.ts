@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { showApiError } from "@/components/feedback/ApiErrorToast";
-import { ROTA_DA_LISTA_DE_PESSOAS, peopleListFailureReason } from "@/lib/calendar/people-list";
+import { PEOPLE_LIST_ROUTE, peopleListFailureReason } from "@/lib/calendar/people-list";
 import { teamTracks } from "@/lib/calendar/types";
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
@@ -29,7 +29,7 @@ export function useCalendarPeople() {
     queryKey: ["agenda", "pessoas"],
     queryFn: async (): Promise<Person[]> => {
       try {
-        const r = await apiClient.get<{ data: MemberDto[] }>(ROTA_DA_LISTA_DE_PESSOAS);
+        const r = await apiClient.get<{ data: MemberDto[] }>(PEOPLE_LIST_ROUTE);
         const list =
           (r as unknown as { data?: MemberDto[] }).data ?? (r as unknown as MemberDto[]);
         const active = (list ?? []).filter((m) => !m.revoked_at);

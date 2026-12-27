@@ -1,6 +1,6 @@
 import type { PipelineWithDates } from "@/lib/calendar/deal-dates";
 
-export const CHAVE_DA_CAMADA = "camada_datas_dos_negocios";
+export const LAYER_KEY = "camada_datas_dos_negocios";
 
 export interface LayerChoice {
   ligada: boolean;
@@ -23,7 +23,7 @@ export function readLayerChoice(metadata: unknown, pipelines: PipelineWithDates[
   const defaultValue = defaultLayerChoice();
   if (typeof metadata !== "object" || metadata === null || Array.isArray(metadata)) return defaultValue;
 
-  const raw = (metadata as Record<string, unknown>)[CHAVE_DA_CAMADA];
+  const raw = (metadata as Record<string, unknown>)[LAYER_KEY];
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return defaultValue;
   const stored = raw as Record<string, unknown>;
 

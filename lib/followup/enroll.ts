@@ -1,5 +1,5 @@
 import type { ServiceBoundary } from "@/lib/customer-service/fronteira";
-import { ERRO_SEM_CANAL, isMissingServiceChannel } from "@/lib/customer-service/channel-error";
+import { NO_CHANNEL_ERROR, isMissingServiceChannel } from "@/lib/customer-service/channel-error";
 import { assertServiceBoundarySupabase } from "@/lib/customer-service/source";
 import { beginServiceAtOrigin } from "@/lib/customer-service/source";
 
@@ -129,7 +129,7 @@ export async function enrollFollowupFlow(
     if (!isMissingServiceChannel(errorLocal)) throw errorLocal;
     return {
       ok: false,
-      code: ERRO_SEM_CANAL,
+      code: NO_CHANNEL_ERROR,
       message: NO_CONNECTED_NUMBER_MESSAGE,
       status: 409,
     };

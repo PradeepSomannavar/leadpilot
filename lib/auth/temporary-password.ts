@@ -3,7 +3,7 @@ import type { AuthUser } from "@/lib/auth/types";
 
 
 
-export const CODIGO_SENHA_PROVISORIA = "password_change_required";
+export const TEMP_PASSWORD_CODE = "password_change_required";
 
 
 export const TEMPORARY_PASSWORD_MESSAGE =

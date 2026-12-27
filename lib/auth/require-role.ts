@@ -3,10 +3,10 @@ import type { NextResponse } from "next/server";
 
 import { fail, type ApiError } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { CODIGO_ORG_DIVERGENTE, HEADER_ORG_DA_ABA } from "@/lib/auth/tab-organization";
+import { CODIGO_ORG_DIVERGENTE, TAB_ORG_HEADER } from "@/lib/auth/tab-organization";
 import { loadAuthUser, isMfaOutstanding, isMfaOutstandingStrict, activeOrganizationWithoutGate } from "@/lib/auth/server";
 import {
-  CODIGO_SENHA_PROVISORIA,
+  TEMP_PASSWORD_CODE,
   TEMPORARY_PASSWORD_MESSAGE,
   hasPendingTemporaryPassword,
 } from "@/lib/auth/temporary-password";
@@ -46,7 +46,7 @@ function suspendedOrg(user: AuthUser, requestId?: string): NextResponse<ApiError
 
 
 function stillTemporaryPassword(user: AuthUser, orgId: string, requestId?: string): NextResponse<ApiError> {
-  return fail(CODIGO_SENHA_PROVISORIA, translate(TEMPORARY_PASSWORD_MESSAGE, user.idioma), 403, {
+  return fail(TEMP_PASSWORD_CODE, translate(TEMPORARY_PASSWORD_MESSAGE, user.idioma), 403, {
     requestId,
     details: { organization_id: orgId },
   });
@@ -71,7 +71,7 @@ export async function apiActiveOrganization(user: AuthUser | null, requestId?: s
 
 async function headerTabOrg(): Promise<string | null> {
   try {
-    const value = (await headers()).get(HEADER_ORG_DA_ABA);
+    const value = (await headers()).get(TAB_ORG_HEADER);
     return value && value.trim() ? value.trim() : null;
   } catch {
     return null;

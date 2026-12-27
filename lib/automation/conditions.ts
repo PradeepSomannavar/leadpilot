@@ -24,7 +24,7 @@ export const VALUELESS_OPERATORS: ReadonlySet<ConditionOp> = new Set<ConditionOp
 ]);
 
 
-export const CAMPO_DOS_CAMPOS_ALTERADOS = "event.fields";
+export const CHANGED_FIELDS_KEY = "event.fields";
 
 
 export const CHANGEABLE_DEAL_FIELDS: Record<keyof UpdateLeadInput, string> = {
@@ -54,13 +54,13 @@ export function changedFieldLabel(name: string): string {
 
 
 export function isOperatorValidForField(op: ConditionOp, fieldLocal: string): boolean {
-  return (op === "campo_alterado") === (fieldLocal === CAMPO_DOS_CAMPOS_ALTERADOS);
+  return (op === "campo_alterado") === (fieldLocal === CHANGED_FIELDS_KEY);
 }
 
 
 export const CHANGED_FIELD_CONDITION_REJECTIONS = {
   campo:
-    `The “was changed” condition reads the event's list of fields (\`${CAMPO_DOS_CAMPOS_ALTERADOS}\`): use that field.`,
+    `The “was changed” condition reads the event's list of fields (\`${CHANGED_FIELDS_KEY}\`): use that field.`,
   semCampo: "Choose which deal field must have changed.",
   campoDesconhecido: "This field doesn't exist on the deal: choose a field from the list.",
 } as const;
@@ -72,7 +72,7 @@ export function validateChangedFieldCondition(cond: {
   value: string;
 }): string | null {
   if (cond.op !== "campo_alterado") return null;
-  if (cond.field !== CAMPO_DOS_CAMPOS_ALTERADOS) {
+  if (cond.field !== CHANGED_FIELDS_KEY) {
     return CHANGED_FIELD_CONDITION_REJECTIONS.campo;
   }
   if (cond.value.trim() === "") return CHANGED_FIELD_CONDITION_REJECTIONS.semCampo;
@@ -326,7 +326,7 @@ export function validateContactCondition(cond: {
 export function fieldDefaultValue(fieldLocal: string, currentValue: string): string | null {
 
 
-  if (fieldLocal === CAMPO_DOS_CAMPOS_ALTERADOS) return isEditableDealField(currentValue) ? currentValue : "";
+  if (fieldLocal === CHANGED_FIELDS_KEY) return isEditableDealField(currentValue) ? currentValue : "";
   if (!isContactField(fieldLocal)) return null;
   return validateContactCondition({ field: fieldLocal, op: "eq", value: currentValue }) === null
     ? currentValue
@@ -409,7 +409,7 @@ function matches(
 
   if (cond.op === "campo_alterado") {
     if (cond.value.trim() === "") return false;
-    const changed = resolveField(context, CAMPO_DOS_CAMPOS_ALTERADOS);
+    const changed = resolveField(context, CHANGED_FIELDS_KEY);
     return Array.isArray(changed) ? contains(changed, cond.value) : false;
   }
 

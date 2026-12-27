@@ -1,6 +1,6 @@
 
 
-export const GATILHO_DE_DATA_DO_FUNIL = "lead.date_field_due";
+export const PIPELINE_DATE_TRIGGER = "lead.date_field_due";
 
 
 export const MIN_DAYS = -3650;
