@@ -59,6 +59,6 @@ export async function setCausalLeadSubmitted(
     requestId: hdrs.get("x-request-id") ?? undefined,
     metadata: { enabled: entrada.data },
   });
-  revalidatePath("/app/settings/conversoes");
+  revalidatePath("/app/settings/conversions");
   return { ok: true };
 }

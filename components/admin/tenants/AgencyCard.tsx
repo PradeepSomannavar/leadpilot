@@ -39,7 +39,7 @@ export function AgencyCard({
     setSalvando(true);
     setMensagem("");
     try {
-      await apiClient.patch(`/api/v1/admin/tenants/${organizationId}/agencia`, parsed.data);
+      await apiClient.patch(`/api/v1/admin/tenants/${organizationId}/agency`, parsed.data);
       setMensagem(t("Agency settings saved."));
       router.refresh();
     } catch {

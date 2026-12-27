@@ -56,13 +56,13 @@ export function ImpersonateBanner({
     try {
       const res = await fetch(
         impersonating?.agencyId
-          ? "/api/v1/agencia/sessao/encerrar"
+          ? "/api/v1/agency/session/end"
           : "/api/v1/admin/impersonate/end",
         { method: "POST" },
       );
       if (!res.ok) throw new Error("Couldn't end the support session. Try again.");
       notifySupportTransition();
-      window.location.assign(impersonating?.agencyId ? "/app/settings/organizacoes" : "/app/inbox");
+      window.location.assign(impersonating?.agencyId ? "/app/settings/organizations" : "/app/inbox");
     } catch (error) {
       transition.cancel();
       setBusy(false);

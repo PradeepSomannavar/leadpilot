@@ -394,7 +394,7 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
         if (await copyToClipboard(connectionDetail)) toast.success(t("Copied!"));
         else toast.error(t("Couldn't copy. Select and copy manually."));
       }}>{t("Copy details")}</Button></details>}
-      <Link href="/app/settings/atendimento" className="text-sm underline max-md:flex max-md:min-h-11 max-md:items-center">{t("Configure owners by number")}</Link>
+      <Link href="/app/settings/customer-service" className="text-sm underline max-md:flex max-md:min-h-11 max-md:items-center">{t("Configure owners by number")}</Link>
       {!wahaConfigured && (
         <div className="rounded-md border border-warning bg-warning-bg p-4 text-sm text-warning-fg">
           <p className="font-medium">{t("The WhatsApp service isn't configured.")}</p>

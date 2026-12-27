@@ -73,7 +73,7 @@ function useAppointmentsOfCompany(pageLocal: number, active: boolean) {
     queryKey: keyOfCompany(pageLocal),
     queryFn: () =>
       apiClient.get<{ data: Appointment[]; meta?: { total?: number | null; has_more?: boolean } }>(
-        `/api/v1/mensagens-agendadas?limit=${SIZE_OF_PAGE}&offset=${pageLocal * SIZE_OF_PAGE}`,
+        `/api/v1/scheduled-messages?limit=${SIZE_OF_PAGE}&offset=${pageLocal * SIZE_OF_PAGE}`,
       ),
     enabled: active,
     staleTime: 0,
@@ -87,7 +87,7 @@ function useAppointments(conversationId: string) {
     queryKey: keyLocal(conversationId),
     queryFn: () =>
       apiClient.get<{ data: Appointment[] }>(
-        `/api/v1/mensagens-agendadas?conversation_id=${encodeURIComponent(conversationId)}`,
+        `/api/v1/scheduled-messages?conversation_id=${encodeURIComponent(conversationId)}`,
       ),
     staleTime: 0,
     retry: 3,
@@ -164,7 +164,7 @@ function MessagesScheduledDialog({
 
   async function cancel(id: string) {
     try {
-      await apiClient.delete(`/api/v1/mensagens-agendadas/${id}`);
+      await apiClient.delete(`/api/v1/scheduled-messages/${id}`);
       toast.success(t("Scheduled message canceled."));
       await update();
     } catch {
@@ -410,10 +410,10 @@ function FormOfAppointment({
     };
     try {
       if (initial) {
-        await apiClient.patch(`/api/v1/mensagens-agendadas/${initial.id}`, bodyLocal);
+        await apiClient.patch(`/api/v1/scheduled-messages/${initial.id}`, bodyLocal);
         toast.success(t("Schedule updated."));
       } else {
-        await apiClient.post("/api/v1/mensagens-agendadas", { ...bodyLocal, conversation_id: conversationId });
+        await apiClient.post("/api/v1/scheduled-messages", { ...bodyLocal, conversation_id: conversationId });
         toast.success(t("Message scheduled."));
       }
       await onSaved();

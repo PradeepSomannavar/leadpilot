@@ -9,7 +9,7 @@ export function useAddParticipant(leadId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (entry: { contact_id: string; papel?: string | null }) =>
-      apiClient.post<unknown>(`/api/v1/leads/${leadId}/contatos-relacionados`, entry),
+      apiClient.post<unknown>(`/api/v1/leads/${leadId}/related-contacts`, entry),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: relatedContactsKey(leadId) });
     },
@@ -50,7 +50,7 @@ export async function callByPhone(
     contactId = existing;
     alreadyExisted = true;
   }
-  await api.post<unknown>(`/api/v1/leads/${leadId}/contatos-relacionados`, {
+  await api.post<unknown>(`/api/v1/leads/${leadId}/related-contacts`, {
     contact_id: contactId,
     papel: entry.papel ?? null,
   });
@@ -73,7 +73,7 @@ export function useRemoveParticipant(leadId: string) {
   return useMutation({
     mutationFn: async (contactId: string) =>
       apiClient.delete<unknown>(
-        `/api/v1/leads/${leadId}/contatos-relacionados?contact_id=${encodeURIComponent(contactId)}`,
+        `/api/v1/leads/${leadId}/related-contacts?contact_id=${encodeURIComponent(contactId)}`,
       ),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: relatedContactsKey(leadId) });

@@ -33,7 +33,7 @@ export const NAV_GROUPS: NavGroup[] = [
   { id: "crm", label: "CRM", hub: { href: "/app/crm", label: "See all in CRM" } },
   { id: "ia", label: "AI agent", hub: { href: "/app/ai", label: "See all in AI" } },
   { id: "canais", label: "Channels" },
-  { id: "analise", label: "Analytics", hub: { href: "/app/analise", label: "See all in Analytics" } },
+  { id: "analise", label: "Analytics", hub: { href: "/app/analytics", label: "See all in Analytics" } },
   {
     id: "organizacao",
     label: "Organization",
@@ -52,7 +52,7 @@ export function movesToSidebar(
 }
 
 export const NAV_CATALOG = [
-  { href: "/app/settings/organizacoes", label: "Client organizations", description: "Create and manage your agency's clients.", icon: "Buildings", group: "organizacao", section: "Business", minRole: "admin", agenciaOnly: true },
+  { href: "/app/settings/organizations", label: "Client organizations", description: "Create and manage your agency's clients.", icon: "Buildings", group: "organizacao", section: "Business", minRole: "admin", agenciaOnly: true },
   {
     href: "/app/prospecting",
     label: "Prospecting",
@@ -80,7 +80,7 @@ export const NAV_CATALOG = [
     sidebar: true,
   },
   {
-    href: "/app/agenda",
+    href: "/app/calendar",
     label: "Calendar",
     description: "What's booked, with whom, and who's attending — yours and your team's.",
     icon: "CalendarBlank",
@@ -88,7 +88,7 @@ export const NAV_CATALOG = [
     sidebar: true,
   },
   {
-    href: "/app/agenda/lista-de-espera",
+    href: "/app/calendar/waitlist",
     label: "Waitlist",
     description: "People who agreed to be notified when a time slot opens, in queue order.",
     icon: "CalendarBlank",
@@ -167,7 +167,7 @@ export const NAV_CATALOG = [
     contador: "tarefas",
   },
   {
-    href: "/app/tasks/planos",
+    href: "/app/tasks/plans",
     label: "Task plans",
     description: "Reusable task sequences — build once and apply to every deal.",
     icon: "FlowArrow",
@@ -230,7 +230,7 @@ export const NAV_CATALOG = [
     capacidade: "propostas",
   },
   {
-    href: "/app/settings/tenant/agenda",
+    href: "/app/settings/tenant/calendar",
     label: "Appointment types",
     description: "What can be booked, how long it lasts, where it happens, and who attends.",
     icon: "CalendarBlank",
@@ -242,7 +242,7 @@ export const NAV_CATALOG = [
     // na navegação" — a porta existia, era outra.
   },
   {
-    href: "/app/agenda/avisos",
+    href: "/app/calendar/notices",
     label: "Appointment alert",
     description: "Get each booked, rescheduled or canceled appointment on WhatsApp, plus the 7 a.m. summary.",
     icon: "PaperPlaneTilt",
@@ -263,7 +263,7 @@ export const NAV_CATALOG = [
     // settings/tenant que não são de acompanhamento diário.
   },
   {
-    href: "/app/settings/tenant/proposals/modelos",
+    href: "/app/settings/tenant/proposals/templates",
     label: "Proposal templates",
     description: "Customize the platform's templates or create your company's own, including from a proposal you already use.",
     icon: "FileText",
@@ -274,7 +274,7 @@ export const NAV_CATALOG = [
     // SEM `sidebar`, como a tela-mãe de Propostas: chega-se por Configurações.
   },
   {
-    href: "/app/comandas",
+    href: "/app/tabs",
     label: "Service orders",
     description: "What was done, by whom, and how much the client pays.",
     icon: "Receipt",
@@ -285,7 +285,7 @@ export const NAV_CATALOG = [
     modulo: "financeiro",
   },
   {
-    href: "/app/settings/tenant/financeiro",
+    href: "/app/settings/tenant/finance",
     label: "Finance",
     description: "Accounts, payment methods, and how each entry is classified.",
     icon: "ChartBar",
@@ -335,7 +335,7 @@ export const NAV_CATALOG = [
     sidebar: true,
   },
   {
-    href: "/app/ai/atendimento",
+    href: "/app/ai/customer-service",
     label: "Support flows",
     description: "Questions the AI runs through during the conversation, with the answers stored on the client's profile.",
     icon: "ListChecks",
@@ -428,7 +428,7 @@ export const NAV_CATALOG = [
     minRole: INBOX_MINIMUM_ROLE,
   },
   {
-    href: "/app/ai/cases/avisos",
+    href: "/app/ai/cases/notices",
     label: "WhatsApp alert",
     description: "Get notified on WhatsApp when the assistant opens a case.",
     icon: "PaperPlaneTilt",
@@ -512,7 +512,7 @@ export const NAV_CATALOG = [
   },
 
   {
-    href: "/app/faturamento",
+    href: "/app/revenue",
     label: "Revenue",
     description: "How much came in, in what form, and how much each person has to receive.",
     icon: "ChartBar",
@@ -521,7 +521,7 @@ export const NAV_CATALOG = [
     minRole: "viewer",
   },
   {
-    href: "/app/cadencias",
+    href: "/app/cadences",
     label: "Email sequences",
     description: "Email sequences per deal, with unsubscribe.",
     icon: "PaperPlaneTilt",
@@ -532,7 +532,7 @@ export const NAV_CATALOG = [
     capacidade: "cadencias",
   },
   {
-    href: "/app/settings/cadencias",
+    href: "/app/settings/cadences",
     label: "Set up sequences",
     description: "Turn on email sequences in this company.",
     icon: "PaperPlaneTilt",
@@ -542,7 +542,7 @@ export const NAV_CATALOG = [
     modulo: "cadencias",
   },
   {
-    href: "/app/honorarios",
+    href: "/app/fees",
     label: "Fees",
     description: "Each case's billing model and installment schedule.",
     icon: "ChartBar",
@@ -561,7 +561,7 @@ export const NAV_CATALOG = [
     sidebar: true,
   },
   {
-    href: "/app/settings/metas",
+    href: "/app/settings/goals",
     label: "Sales goal",
     description: "How much the company wants to sell in the month, so Performance can measure progress.",
     icon: "Gauge",
@@ -590,7 +590,7 @@ export const NAV_CATALOG = [
     sidebar: true,
   },
   {
-    href: "/app/painel",
+    href: "/app/dashboard",
     label: "Support dashboard",
     description: "Who's waiting for a reply, who's being served and who was served today, per number.",
     icon: "ListChecks",
@@ -642,7 +642,7 @@ export const NAV_CATALOG = [
     section: "Your account",
   },
   {
-    href: "/app/settings/aplicativo",
+    href: "/app/settings/app",
     label: "Mobile app",
     description: "Install the system on your phone's home screen and receive alerts.",
     icon: "DeviceMobile",
@@ -658,7 +658,7 @@ export const NAV_CATALOG = [
     section: "Your company",
   },
   {
-    href: "/app/settings/atendimento",
+    href: "/app/settings/customer-service",
     label: "Conversation distribution",
     description: "Who receives each new client, and what each agent sees.",
     icon: "UsersThree",
@@ -667,7 +667,7 @@ export const NAV_CATALOG = [
     minRole: "manager",
   },
   {
-    href: "/app/settings/automacoes",
+    href: "/app/settings/automations",
     label: "Automations",
     description: "The single brake for the step where the AI chooses among a rule's options, for the whole company.",
     icon: "FlowArrow",
@@ -686,7 +686,7 @@ export const NAV_CATALOG = [
     minRole: "manager",
   },
   {
-    href: "/app/settings/recursos",
+    href: "/app/settings/optional-features",
     label: "Optional features",
     description: "Everything that turns on and off, whether it's on, and where to adjust it.",
     icon: "ListChecks",
@@ -704,7 +704,7 @@ export const NAV_CATALOG = [
     minRole: "admin",
   },
   {
-    href: "/app/settings/conversoes",
+    href: "/app/settings/conversions",
     label: "Conversions",
     description:
       "Attribute back to the ad the sales it brought, and mark the source of who arrives through the site.",
@@ -723,7 +723,7 @@ export const NAV_CATALOG = [
     minRole: "admin",
   },
   {
-    href: "/app/settings/marca",
+    href: "/app/settings/branding",
     label: "Branding",
     description: "The name and color your company shows inside the system.",
     icon: "Palette",
@@ -753,7 +753,7 @@ export const NAV_CATALOG = [
     minRole: "admin",
   },
   {
-    href: "/app/ouvidoria",
+    href: "/app/ombudsman",
     label: "Ombudsman",
     description: "Complaints, reports and compliments received by the company, with a protocol number.",
     icon: "Flag",
@@ -782,7 +782,7 @@ export const NAV_CATALOG = [
   },
   {
     // A porta do cadastro do servidor MCP externo (#2948). Em "Dados e acesso"
-    href: "/app/settings/servidor-mcp-externo",
+    href: "/app/settings/external-mcp-server",
     label: "External MCP server",
     description: "The address and key of the outside system the company's AI can query.",
     icon: "Plugs",
@@ -800,7 +800,7 @@ export const NAV_CATALOG = [
     section: "Your company",
   },
   {
-    href: "/app/integracao-dados",
+    href: "/app/data-integration",
     label: "External data",
     description:
       "Connect a database from another system for the agent to query in real time.",
@@ -810,7 +810,7 @@ export const NAV_CATALOG = [
     modulo: "banco_externo",
   },
   {
-    href: "/app/ajuda",
+    href: "/app/help",
     label: "Help",
     description: "The path for each task, and where to go when something does not go as expected.",
     icon: "BookOpen",

@@ -22,7 +22,7 @@ export const BOTTOM_BAR: FooterElement = {
 const PREFERRED = [
   "/app/inbox",
   "/app/kanban",
-  "/app/agenda",
+  "/app/calendar",
   "/app/metrics",
   "/app/contacts",
   "/app/ai/cases",

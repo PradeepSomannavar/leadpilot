@@ -40,7 +40,7 @@ export function MaterialExcerptsDialog({ sourceId, nome: name, aberto: openLocal
     queryKey: ["ai", "knowledge", "trechos", sourceId],
     queryFn: async () => {
       const res = await apiClient.get<{ data: Response }>(
-        `/api/v1/ai/knowledge/sources/${sourceId}/trechos`,
+        `/api/v1/ai/knowledge/sources/${sourceId}/chunks`,
       );
       return res.data;
     },

@@ -49,7 +49,7 @@ export function AssistantPanel({
     let vivo = true;
     apiClient
       .get<ApiSuccess<{ disponivel: boolean; motivo: string | null }>>(
-        `/api/v1/proposals/${propostaId}/assistant/disponibilidade`,
+        `/api/v1/proposals/${propostaId}/assistant/availability`,
       )
       .then((res) => {
         if (vivo) setOrcamento(res.data);

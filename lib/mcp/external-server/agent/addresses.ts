@@ -1,7 +1,7 @@
 import { env } from "@/lib/env";
 
 export const MCP_CALLBACK_PATH = "/api/v1/mcp-oauth/callback";
-export const MCP_START_PATH = "/api/v1/mcp-oauth/iniciar";
+export const MCP_START_PATH = "/api/v1/mcp-oauth/start";
 
 function base(): string {
   return (env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/+$/, "");

@@ -27,7 +27,7 @@ export function useBookAppointment() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (newValue: NewAppointment) => {
-      return apiClient.post<{ data: { id: string } }>("/api/v1/agenda/agendamentos", newValue);
+      return apiClient.post<{ data: { id: string } }>("/api/v1/calendar/appointments", newValue);
     },
     onSuccess: () => {
       toast.success(t("Appointment created."));

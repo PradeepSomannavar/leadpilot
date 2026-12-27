@@ -121,7 +121,7 @@ export function PartnerChannelClient() {
     setCompleting(true);
     void (async () => {
       try {
-        await apiClient.post("/api/v1/channels/partner/um-clique", body);
+        await apiClient.post("/api/v1/channels/partner/one-click", body);
         toast.success(t("WhatsApp connected. Messages are already coming in here."));
         await load();
       } catch (e) {
@@ -136,7 +136,7 @@ export function PartnerChannelClient() {
     setOpening(true);
     try {
       const r = await apiClient.post<{ data: { url: string } }>(
-        "/api/v1/channels/partner/um-clique",
+        "/api/v1/channels/partner/one-click",
         {
           acao: "iniciar",
           coexistencia: coexistence,

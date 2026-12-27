@@ -49,7 +49,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   let activeOrg = await resolveActiveOrg(user);
 
   if (!activeOrg && !user.support && (await wasAccessRevoked(user.id))) {
-    redirect("/acesso-revogado");
+    redirect("/access-revoked");
   }
 
   let cssDaOrganizacao: string | null = null;

@@ -1,0 +1,28 @@
+/**
+ * GET /api/v1/ai/followup-flows/approved-templates — the channel's approved templates
+ * that a flow step can send on its own (viewer+, like reading the flow).
+ */
+import { randomUUID } from "node:crypto";
+
+import { ok, fail } from "@/lib/api/wrappers";
+import { requireRole } from "@/lib/auth/require-role";
+import { templatesSentByFlow, type ChannelTemplateRow } from "@/lib/followup/approved-templates";
+import { createClient } from "@/lib/supabase/server";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(): Promise<Response> {
+  const requestId = randomUUID();
+  const authz = await requireRole("viewer", { requestId, resource: "followup_flows" });
+  if (!authz.ok) return authz.response;
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("meta_templates")
+    .select("id, name, language, status, parameter_format, components")
+    .eq("organization_id", authz.org.orgId)
+    .order("name");
+  if (error) return fail("internal_error", error.message, 500, { requestId });
+
+  return ok(templatesSentByFlow((data ?? []) as ChannelTemplateRow[]), { requestId });
+}

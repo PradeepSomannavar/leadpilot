@@ -15,8 +15,8 @@ interface Target { tabela: string; papel: Role; rotulo: string; href: (id: strin
 
 export const NOTICE_REFERENCES = {
   ai_agent: { tabela: "ai_agents", papel: "admin", rotulo: "Review agent", href: (id: string) => `/app/ai/agents/${id}`, ativo: true },
-  agenda_reminder_sender: { tabela: "calendar_appointments", papel: "manager", rotulo: "Set up the reminder channel", href: () => "/app/settings/tenant/agenda" },
-  appointment: {tabela:"calendar_appointments",papel:"agent",rotulo:"Open appointment",href:(id:string)=>`/app/agenda?compromisso=${id}`},
+  agenda_reminder_sender: { tabela: "calendar_appointments", papel: "manager", rotulo: "Set up the reminder channel", href: () => "/app/settings/tenant/calendar" },
+  appointment: {tabela:"calendar_appointments",papel:"agent",rotulo:"Open appointment",href:(id:string)=>`/app/calendar?compromisso=${id}`},
   conversation: { tabela: "conversations", papel: "agent", rotulo: "Open conversation", href: (id: string) => `/app/inbox/${id}` },
   contact: { tabela: "contacts", papel: "agent", rotulo: "View contact", href: (id: string) => `/app/contacts/${id}` },
   lead: { tabela: "crm_leads", papel: "agent", rotulo: "Open deal", href: (id: string, pipelineId?: string) => `/app/pipelines/${pipelineId}?lead=${id}` },

@@ -23,7 +23,7 @@ export const CLOCK_TASKS = [
 
 export type ClockTaskId = (typeof CLOCK_TASKS)[number]["id"];
 
-export const TICK_PATH = "/api/v1/system/relogio/tick";
+export const TICK_PATH = "/api/v1/system/clock/tick";
 
 export function clockCurlCommand(appUrl: string): string {
   const base = appUrl.replace(/\/$/, "");

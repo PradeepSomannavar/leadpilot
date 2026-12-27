@@ -39,7 +39,7 @@ export function ModulesManager({ inicial: initial }: { inicial: ListingOfModules
     setError(null);
     const idempotencyKey = randomId();
     const result = await requestExtensionApi<{ operationId: string; appliedNow: boolean }>(
-      "/api/v1/modulos/instalar",
+      "/api/v1/modules/install",
       {
         method: "POST",
         headers: { "content-type": "application/json", "Idempotency-Key": idempotencyKey },
@@ -51,7 +51,7 @@ export function ModulesManager({ inicial: initial }: { inicial: ListingOfModules
       setInstalling(null);
       return;
     }
-    const reloaded = await requestExtensionApi<ListingOfModules>("/api/v1/modulos");
+    const reloaded = await requestExtensionApi<ListingOfModules>("/api/v1/modules");
     if (reloaded.ok) setState(reloaded.data);
     setInstalling(null);
   }, []);

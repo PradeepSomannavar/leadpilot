@@ -195,7 +195,7 @@ export function DocumentCanvas({ propostaId, podeRevisar = false, emRascunho = f
     try {
       const res = await apiClient.post<
         ApiSuccess<{ disponivel: boolean; motivo: string | null; sugestoes: Array<{ campo: string; rotulo: string; valor: string }> }>
-      >(`/api/v1/proposals/${propostaId}/preencher-com-conversa`, {});
+      >(`/api/v1/proposals/${propostaId}/fill-from-conversation`, {});
       if (!res.data.disponivel) {
         setAvisoDeSugestao(res.data.motivo ?? t("The AI isn't available right now."));
         return;
@@ -215,7 +215,7 @@ export function DocumentCanvas({ propostaId, podeRevisar = false, emRascunho = f
   useEffect(() => {
     const controller = new AbortController();
     apiClient
-      .get<ApiSuccess<Documento>>(`/api/v1/proposals/${propostaId}/documento`, { signal: controller.signal })
+      .get<ApiSuccess<Documento>>(`/api/v1/proposals/${propostaId}/document`, { signal: controller.signal })
       .then((res) => {
         if (!controller.signal.aborted) setDoc(res.data);
       })
@@ -243,7 +243,7 @@ export function DocumentCanvas({ propostaId, podeRevisar = false, emRascunho = f
   const confirmarModelo = async (slug: string, descartar = false) => {
     const ok = await executar(() =>
       apiClient.patch(
-        `/api/v1/proposals/${propostaId}/modelo`,
+        `/api/v1/proposals/${propostaId}/template`,
         descartar ? { template_slug: slug, descartar_reescritas: true } : { template_slug: slug },
       ),
     );
@@ -356,7 +356,7 @@ export function DocumentCanvas({ propostaId, podeRevisar = false, emRascunho = f
                     valorInicial={sugestoes[c.caminho]}
                     t={t}
                     onPreencher={(valor) =>
-                      executar(() => apiClient.patch(`/api/v1/proposals/${propostaId}/documento`, { campo: c.caminho, valor }))
+                      executar(() => apiClient.patch(`/api/v1/proposals/${propostaId}/document`, { campo: c.caminho, valor }))
                     }
                   />
                 ))}
@@ -375,10 +375,10 @@ export function DocumentCanvas({ propostaId, podeRevisar = false, emRascunho = f
               ocupado={ocupado}
               t={t}
               onSalvar={(texto) =>
-                executar(() => apiClient.patch(`/api/v1/proposals/${propostaId}/documento`, { secaoId: s.id, texto }))
+                executar(() => apiClient.patch(`/api/v1/proposals/${propostaId}/document`, { secaoId: s.id, texto }))
               }
               onRestaurar={() =>
-                executar(() => apiClient.patch(`/api/v1/proposals/${propostaId}/documento`, { secaoId: s.id, texto: null }))
+                executar(() => apiClient.patch(`/api/v1/proposals/${propostaId}/document`, { secaoId: s.id, texto: null }))
               }
             />
           ) : (

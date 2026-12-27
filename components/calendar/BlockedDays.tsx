@@ -68,7 +68,7 @@ export function BlockedDays({ podeEditar }: { podeEditar: boolean }) {
   const query = useQuery({
     queryKey: ["agenda", "excecoes"],
     queryFn: async () =>
-      (await apiClient.get<{ data: Excecao[] }>("/api/v1/agenda/excecoes")).data,
+      (await apiClient.get<{ data: Excecao[] }>("/api/v1/calendar/exceptions")).data,
   });
 
   const lista = query.data ?? [];
@@ -94,7 +94,7 @@ export function BlockedDays({ podeEditar }: { podeEditar: boolean }) {
       );
 
       for (const dia of novos) {
-        await apiClient.post("/api/v1/agenda/excecoes", {
+        await apiClient.post("/api/v1/calendar/exceptions", {
           exception_date: dia,
           is_unavailable: !abrindo,
           ...faixa,
@@ -114,7 +114,7 @@ export function BlockedDays({ podeEditar }: { podeEditar: boolean }) {
   });
 
   const remover = useMutation({
-    mutationFn: (id: string) => apiClient.delete("/api/v1/agenda/excecoes", { id }),
+    mutationFn: (id: string) => apiClient.delete("/api/v1/calendar/exceptions", { id }),
     onSuccess: invalidar,
     onError: showApiError,
   });

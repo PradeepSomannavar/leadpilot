@@ -62,7 +62,7 @@ export function FaviconField({ iconeDaCamada: iconOfLayer }: Props) {
       bodyLocal3.set("escopo", "instalacao");
       bodyLocal3.set("peca", "icone");
       bodyLocal3.set("file", file);
-      const responseLocal2 = await fetch("/api/v1/marca/logo", { method: "POST", body: bodyLocal3 });
+      const responseLocal2 = await fetch("/api/v1/branding/logo", { method: "POST", body: bodyLocal3 });
       if (!responseLocal2.ok) {
         toast.error(await reasonOfFailure(responseLocal2));
         return;
@@ -80,7 +80,7 @@ export function FaviconField({ iconeDaCamada: iconOfLayer }: Props) {
   async function remove() {
     setSending(true);
     try {
-      const responseLocal3 = await fetch("/api/v1/marca/logo?escopo=instalacao&peca=icone", {
+      const responseLocal3 = await fetch("/api/v1/branding/logo?escopo=instalacao&peca=icone", {
         method: "DELETE",
       });
       if (!responseLocal3.ok) {

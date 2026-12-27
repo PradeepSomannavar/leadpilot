@@ -147,7 +147,7 @@ export async function connectOrganizationResendAccount(
     },
   });
 
-  revalidatePath("/app/settings/marca");
+  revalidatePath("/app/settings/branding");
   return { ok: true };
 }
 
@@ -179,6 +179,6 @@ export async function disconnectOrganizationResendAccount(): Promise<
     metadata: { fields_changed: ["api_key", "from_email"] },
   });
 
-  revalidatePath("/app/settings/marca");
+  revalidatePath("/app/settings/branding");
   return { ok: true };
 }

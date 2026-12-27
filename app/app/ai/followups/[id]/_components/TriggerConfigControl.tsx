@@ -329,7 +329,7 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
   const [saved, setSaved] = useState<TriggerFormState>(() => parseTriggerConfig(triggerConfig));
   const [form, setForm] = useState<TriggerFormState>(saved);
   const eventTypes=useQuery({queryKey:["agenda","tipos"],enabled:open&&form.kind==="appointment_no_show",queryFn:async()=>
-    (await apiClient.get<{data:Array<{id:string;name:string}>}>("/api/v1/agenda/tipos")).data});
+    (await apiClient.get<{data:Array<{id:string;name:string}>}>("/api/v1/calendar/types")).data});
   // Stage data follows the button, not the popover: the closed label needs the
   // stage name instead of showing a generic "Pipeline stage" for a …
   const { etapas: stages, carregando: stagesLoading } = useTriggerStages();

@@ -4,7 +4,7 @@ import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
 
-export const CAMINHO_DO_CALLBACK = "/api/v1/agenda/google/callback";
+export const CAMINHO_DO_CALLBACK = "/api/v1/calendar/google/callback";
 
 export const GOOGLE_ENV_VARS = ["GOOGLE_CALENDAR_CLIENT_ID", "GOOGLE_CALENDAR_CLIENT_SECRET"] as const;
 

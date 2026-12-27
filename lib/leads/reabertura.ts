@@ -13,7 +13,7 @@ export const REOPEN_CREATES_NEW_CODE = "reabertura_cria_novo";
 
 
 export const REOPEN_CREATES_NEW_REJECTION =
-  "This pipeline resumes as a new deal: moving a closed deal to an open stage doesn't reopen it. Use POST /api/v1/leads/{id}/retomar to create the new attempt.";
+  "This pipeline resumes as a new deal: moving a closed deal to an open stage doesn't reopen it. Use POST /api/v1/leads/{id}/resume to create the new attempt.";
 
 
 export const RESUME_OPEN_LEAD_REJECTION =

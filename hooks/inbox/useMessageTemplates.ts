@@ -38,7 +38,7 @@ export function useMoveTemplate() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, depoisDe: afterCursor }: { id: string; depoisDe: string | null }) =>
-      apiClient.put<{ data: MessageTemplate }>(`/api/v1/message-templates/${id}/ordem`, {
+      apiClient.put<{ data: MessageTemplate }>(`/api/v1/message-templates/${id}/order`, {
         depois_de: afterCursor,
       }),
     onSuccess: () => qc.invalidateQueries({ queryKey: MESSAGE_TEMPLATES_KEY }),
@@ -61,7 +61,7 @@ export function useMoveGroup() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, depoisDe: afterCursor }: { id: string; depoisDe: string | null }) =>
-      apiClient.put<{ data: ReplyGroup }>(`/api/v1/message-template-groups/${id}/ordem`, {
+      apiClient.put<{ data: ReplyGroup }>(`/api/v1/message-template-groups/${id}/order`, {
         depois_de: afterCursor,
       }),
     onSuccess: () => qc.invalidateQueries({ queryKey: GROUPS_KEY }),

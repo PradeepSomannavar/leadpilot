@@ -110,7 +110,7 @@ export async function POST(
     // the screen needs to reconcile with it" — and here that's exactly the …
     return fail(recusa.codigo, recusa.mensagem, 409, {
       requestId,
-      details: { use: "/api/v1/leads/{id}/retomar", lead_id: leadId },
+      details: { use: "/api/v1/leads/{id}/resume", lead_id: leadId },
     });
   }
 

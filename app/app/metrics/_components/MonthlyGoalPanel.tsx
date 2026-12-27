@@ -74,7 +74,7 @@ export function MonthlyGoalPanel({ estado, periodo, metas, podeConfigurar, valor
             </p>
             {podeConfigurar ? (
               <Link
-                href="/app/settings/metas"
+                href="/app/settings/goals"
                 className="text-sm font-medium text-primary underline-offset-4 hover:underline"
               >
                 {t("Set the goal")}

@@ -22,7 +22,7 @@ export function ChannelKnowledgeCollection({ channelId }: { channelId: string })
   const [error, setError] = useState(false);
   const query = useQuery({
     queryKey: ["channel-acervo", channelId],
-    queryFn: () => apiClient.get<{ data: Archive }>(`/api/v1/channel-sessions/${channelId}/acervo`),
+    queryFn: () => apiClient.get<{ data: Archive }>(`/api/v1/channel-sessions/${channelId}/archive`),
     refetchOnWindowFocus: false,
   });
   const enabled = query.data?.data.guardar_historico ?? false;
@@ -31,7 +31,7 @@ export function ChannelKnowledgeCollection({ channelId }: { channelId: string })
     setBusy(true);
     setError(false);
     try {
-      const res = await apiClient.patch<{ data: Archive }>(`/api/v1/channel-sessions/${channelId}/acervo`, { guardar_historico: value });
+      const res = await apiClient.patch<{ data: Archive }>(`/api/v1/channel-sessions/${channelId}/archive`, { guardar_historico: value });
       qc.setQueryData(["channel-acervo", channelId], { data: { guardar_historico: value } });
       toast.success(res.data.aplicado === false
         ? t("Option saved; it applies on the number's next reconnection.")

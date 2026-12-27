@@ -19,7 +19,7 @@ export function useConversationHandoffs(conversationId: string | null): Conversa
     queryFn: async () => {
       try {
         return await apiClient.get<{ data: ConversationHandoff[] }>(
-          `/api/v1/conversations/${conversationId}/passagens`,
+          `/api/v1/conversations/${conversationId}/handoffs`,
         );
       } catch (err) {
         showApiError(err);

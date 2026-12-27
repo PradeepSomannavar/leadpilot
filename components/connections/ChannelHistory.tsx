@@ -85,7 +85,7 @@ export function ChannelHistory({ channelId }: { channelId: string }) {
   const [busy, setBusy] = useState(false);
   const [confirmingAnalysis, setConfirmingAnalysis] = useState(false);
   const [errorOfPreview, setErrorOfPreview] = useState<"conflito" | "rede" | null>(null);
-  const route = `/api/v1/channel-sessions/${channelId}/historico`;
+  const route = `/api/v1/channel-sessions/${channelId}/history`;
   const phrase = (typeLocal: "conflito" | "rede") =>
     typeLocal === "conflito"
       ? t("The import changed while you were looking. The screen was updated with the current state.")

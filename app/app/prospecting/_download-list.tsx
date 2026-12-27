@@ -36,7 +36,7 @@ export function DownloadList({ campaignId }: { campaignId: string }) {
     queryKey: ["prospecting-lista", campaignId],
     queryFn: async () => {
       const resposta = await apiClient.get<{ data: unknown }>(
-        `/api/v1/prospecting/${campaignId}/exportar?resumo=1`,
+        `/api/v1/prospecting/${campaignId}/export?resumo=1`,
       );
       if (!ehResumo(resposta.data)) throw new Error("invalid summary");
       return resposta.data;
@@ -63,7 +63,7 @@ export function DownloadList({ campaignId }: { campaignId: string }) {
         <a
           data-testid={`baixar-lista-${quem}`}
           download
-          href={`/api/v1/prospecting/${campaignId}/exportar?quem=${quem}`}
+          href={`/api/v1/prospecting/${campaignId}/export?quem=${quem}`}
         >
           {texto}
         </a>

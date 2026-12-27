@@ -38,7 +38,7 @@ export function ConnectedCalendars() {
   const query = useQuery({
     queryKey: ["agenda", "calendarios"],
     queryFn: async () =>
-      (await apiClient.get<{ data: CalendarCatalog }>("/api/v1/agenda/google/calendarios")).data,
+      (await apiClient.get<{ data: CalendarCatalog }>("/api/v1/calendar/google/calendars")).data,
   });
   const [draft, setDraft] = useState<{
     sources: string[];
@@ -90,7 +90,7 @@ export function ConnectedCalendars() {
         </div>
       )}
       {data?.connections.length === 0 && (
-        <Link className="text-sm underline" href="/app/agenda">
+        <Link className="text-sm underline" href="/app/calendar">
           {t("Connect your account from Calendar")}
         </Link>
       )}
@@ -102,7 +102,7 @@ export function ConnectedCalendars() {
               variant="outline"
               onClick={() =>
                 void execute(() =>
-                  apiClient.post("/api/v1/agenda/google/calendarios/atualizar", {
+                  apiClient.post("/api/v1/calendar/google/calendars/update", {
                     connection_id: connection.id,
                   }),
                 )
@@ -183,7 +183,7 @@ export function ConnectedCalendars() {
         <div className="flex flex-wrap gap-2">
           <Button
             onClick={() =>
-              void execute(() => apiClient.patch("/api/v1/agenda/google/calendarios", start()))
+              void execute(() => apiClient.patch("/api/v1/calendar/google/calendars", start()))
             }
             disabled={busy || !draft || !destination}
           >

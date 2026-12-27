@@ -67,7 +67,7 @@ export async function saveInstallationSettings(
     },
   });
 
-  revalidatePath("/admin/configuracao");
+  revalidatePath("/admin/configuration");
   return { ok: true, estado: await screenState(key, catalogEntry.natureza === "segredo") };
 }
 
@@ -97,6 +97,6 @@ export async function resetSettingsToDefaults(key: string): Promise<SaveResult> 
     metadata: { chave: key },
   });
 
-  revalidatePath("/admin/configuracao");
+  revalidatePath("/admin/configuration");
   return { ok: true, estado: await screenState(key, catalogEntry.natureza === "segredo") };
 }

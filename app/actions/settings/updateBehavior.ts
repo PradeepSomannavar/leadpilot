@@ -54,6 +54,6 @@ export async function updateBehavior(
     userAgent: hdrs.get("user-agent"),
   });
 
-  revalidatePath("/admin/sistema");
+  revalidatePath("/admin/system");
   return { ok: true };
 }

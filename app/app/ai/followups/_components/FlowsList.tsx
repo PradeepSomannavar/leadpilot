@@ -54,7 +54,7 @@ export function FlowsList({ initialData, canWrite, surface }: Props) {
   const flows = data ?? [];
 // Each surface has its OWN editor route: opening a service flow must not
 // send the user to the Follow-ups list.
-  const baseHref = fromServiceFlow ? "/app/ai/atendimento" : "/app/ai/followups";
+  const baseHref = fromServiceFlow ? "/app/ai/customer-service" : "/app/ai/followups";
 
 // ⚠️ "Start from a template" comes BEFORE "New flow" and is the primary
 // button on the empty state.

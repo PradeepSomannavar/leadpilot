@@ -57,7 +57,7 @@ export function useKeyState(initial?: KeyState) {
   return useQuery({
     queryKey: credentialQueryKey(),
     queryFn: async () => {
-      const res = await apiClient.get<{ data: KeyState }>("/api/v1/ai/knowledge/chave");
+      const res = await apiClient.get<{ data: KeyState }>("/api/v1/ai/knowledge/key");
       return res.data;
     },
     refetchInterval: (query) => {

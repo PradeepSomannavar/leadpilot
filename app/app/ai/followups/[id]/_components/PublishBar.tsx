@@ -277,7 +277,7 @@ export function PublishBar({
             flowId={flowId}
             flowName={flow.name}
             redirectToList
-            listHref={fromServiceFlow ? "/app/ai/atendimento" : "/app/ai/followups"}
+            listHref={fromServiceFlow ? "/app/ai/customer-service" : "/app/ai/followups"}
           />
         )}
       </div>

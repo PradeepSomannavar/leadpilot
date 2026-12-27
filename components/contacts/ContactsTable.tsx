@@ -149,7 +149,7 @@ export function ContactsTable({
       if (!targetId) return { vinculos: [], por_tabela: {} };
       const body = await apiClient.get<{
         data?: { vinculos: string[]; por_tabela: Record<string, number> };
-      }>(`/api/v1/contacts/${targetId}/vinculos`);
+      }>(`/api/v1/contacts/${targetId}/links`);
       return body.data ?? { vinculos: [], por_tabela: {} };
     },
   });
@@ -367,7 +367,7 @@ export function ContactsTable({
             {noticeOfLink ? (
               <span className="mt-2 block text-sm font-medium text-warning-fg">
                 {noticeOfLink}{" "}
-                <Link href="/app/agenda" className="underline">
+                <Link href="/app/calendar" className="underline">
                   {t("Open Calendar")}
                 </Link>
               </span>

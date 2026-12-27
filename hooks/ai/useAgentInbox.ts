@@ -50,7 +50,7 @@ export function useUpdateInboxItem() {
 export function useTriggerStalledActions() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (runId: string) => apiClient.post(`/api/v1/automation-rules/runs/${runId}/disparar`, {}),
+    mutationFn: (runId: string) => apiClient.post(`/api/v1/automation-rules/runs/${runId}/trigger`, {}),
     onSettled: () => qc.invalidateQueries({ queryKey: ["agent-inbox"] }),
   });
 }

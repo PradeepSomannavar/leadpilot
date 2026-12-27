@@ -14,7 +14,7 @@ import {
   updateAppointmentHandler,
   cancelAppointmentHandler,
   bookAppointmentHandler,
-} from "@/app/api/v1/agenda/agendamentos/_handler";
+} from "@/app/api/v1/calendar/appointments/_handler";
 import { ApiError } from "@/lib/api/types";
 import { APPOINTMENT_STATES } from "@/lib/calendar/types";
 import { dealContact } from "@/lib/operations/message-templates";
@@ -791,7 +791,7 @@ export const crmSetAppointmentOutcome: McpToolDefinition<typeof outcomeShape> = 
     withoutBreakOShift("registrado", async () => {
       if (ctx.actor.type !== "user") return { registrado: false, requer_confirmacao_humana: true,
         orientacao: "Ask the team to open the appointment in the Calendar and confirm attendance.",
-        href: `/app/agenda?compromisso=${input.appointment_id}` };
+        href: `/app/calendar?compromisso=${input.appointment_id}` };
       const r = await updateAppointmentHandler(
         ctx.supabase,
         { organization_id: ctx.organizationId, actor: ctx.actor, requestId: ctx.requestId },

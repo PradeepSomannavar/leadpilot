@@ -51,7 +51,7 @@ export function useCadences() {
     let live = true;
     (async () => {
       try {
-        const res = await fetch("/api/v1/cadencias");
+        const res = await fetch("/api/v1/cadences");
         if (!res.ok) throw new Error();
         const { data, meta } = (await res.json()) as { data: ApiRow[]; meta: { cursor: string | null } };
         if (live) { setList(data.map(rowToCadence)); setCursor(meta.cursor); setError(false); setLoadMoreError(false); }
@@ -65,7 +65,7 @@ export function useCadences() {
   }, [reload]);
 
   const create = useCallback(async (name: string, tagOfSegment: string): Promise<Cadence> => {
-    const res = await fetch("/api/v1/cadencias", {
+    const res = await fetch("/api/v1/cadences", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: name, tagDoSegmento: tagOfSegment }),
@@ -78,7 +78,7 @@ export function useCadences() {
   }, []);
 
   const remove = useCallback(async (id: string) => {
-    const res = await fetch(`/api/v1/cadencias/${id}`, { method: "DELETE" });
+    const res = await fetch(`/api/v1/cadences/${id}`, { method: "DELETE" });
     if (!res.ok) throw new Error(await extractError(res));
     setList((current) => current.filter((c) => c.id !== id));
   }, []);
@@ -87,7 +87,7 @@ export function useCadences() {
     if (!cursor || loadingMore) return;
     setLoadingMore(true);
     try {
-      const res = await fetch(`/api/v1/cadencias?cursor=${encodeURIComponent(cursor)}`);
+      const res = await fetch(`/api/v1/cadences?cursor=${encodeURIComponent(cursor)}`);
       if (!res.ok) throw new Error();
       const body = await res.json() as { data: ApiRow[]; meta: { cursor: string | null } };
       setList((current) => [...current, ...body.data.map(rowToCadence).filter((c) => !current.some((a) => a.id === c.id))]);
@@ -114,7 +114,7 @@ export function useCadence(id: string) {
   const queue = useRef<Promise<boolean>>(Promise.resolve(true));
   const store = useCallback(async (body: object): Promise<ApiRow | null> => {
     try {
-      const res = await fetch(`/api/v1/cadencias/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const res = await fetch(`/api/v1/cadences/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       if (!res.ok) { toast.error(await extractError(res)); return null; }
       const response = await res.json() as { data: ApiRow };
       return response.data;
@@ -140,7 +140,7 @@ export function useCadence(id: string) {
     let live = true;
     void (async () => {
       try {
-        const res = await fetch(`/api/v1/cadencias/${id}`);
+        const res = await fetch(`/api/v1/cadences/${id}`);
         if (!res.ok) throw new Error();
         const { data } = await res.json() as { data: ApiRow };
         if (live) { current.current = rowToCadence(data); setCadence(current.current); }

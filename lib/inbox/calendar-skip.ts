@@ -41,7 +41,7 @@ export function calendarJumpFromMessage(
 
 
 export function appointmentHref(skip: CalendarJump): string | null {
-  return skip.appointment_id ? `/app/agenda?compromisso=${skip.appointment_id}` : null;
+  return skip.appointment_id ? `/app/calendar?compromisso=${skip.appointment_id}` : null;
 }
 
 

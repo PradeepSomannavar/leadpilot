@@ -64,7 +64,7 @@ export function TagsPanel({ tags, idioma, paginado = false }: { tags: Vocabulary
     staleTime: 30_000,
     queryFn: async ({ signal }): Promise<VocabularyRow[]> => {
       const resposta = await fetch(
-        "/api/v1/tags/vocabulario?busca=" + encodeURIComponent(destino.trim()),
+        "/api/v1/tags/vocabulary?busca=" + encodeURIComponent(destino.trim()),
         { signal },
       );
       if (!resposta.ok) throw new Error(`busca_do_destino_${resposta.status}`);
@@ -92,7 +92,7 @@ export function TagsPanel({ tags, idioma, paginado = false }: { tags: Vocabulary
     if (!alvo) return;
     setOcupado(true);
     try {
-      const resposta = await fetch("/api/v1/tags/vocabulario", {
+      const resposta = await fetch("/api/v1/tags/vocabulary", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

@@ -45,7 +45,7 @@ export function PersonWithContactForm({
     changesSaving(true);
     setError(null);
     try {
-      const res = await fetch(`/api/v1/companies/${companyId}/contatos`, {
+      const res = await fetch(`/api/v1/companies/${companyId}/contacts`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

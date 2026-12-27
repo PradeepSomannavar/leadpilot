@@ -21,7 +21,7 @@ export default async function SettingsHubPage() {
     activeOrg &&
     !user.support &&
     (user.agency_org_ids ?? []).includes(activeOrg.orgId);
-  const porta = NAV_CATALOG.find((d) => d.href === "/app/settings/organizacoes")!;
+  const porta = NAV_CATALOG.find((d) => d.href === "/app/settings/organizations")!;
   return (
     <>
       {agencia && (

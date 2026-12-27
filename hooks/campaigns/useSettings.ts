@@ -27,7 +27,7 @@ export function useCampaignConfig() {
     queryFn: async () =>
       (
         await apiClient.get<{ data: { configuracao: CampaignConfig; padrao: CampaignConfig } }>(
-          "/api/v1/settings/campanhas",
+          "/api/v1/settings/campaigns",
         )
       ).data,
   });
@@ -37,7 +37,7 @@ export function useSaveConfiguration() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (body: CampaignConfig) =>
-      await apiClient.patch("/api/v1/settings/campanhas", body),
+      await apiClient.patch("/api/v1/settings/campaigns", body),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["campanhas-configuracao"] }),
     onError: (err) => showApiError(err),
   });

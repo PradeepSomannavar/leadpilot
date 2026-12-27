@@ -25,7 +25,7 @@ export function TagColorsProvider({ children }: { children: ReactNode }) {
     staleTime: 5 * 60_000,
     queryFn: async (): Promise<ColorsByTag> => {
       const res = await apiClient.get<{ data: { tag: string; cor: string }[] }>(
-        "/api/v1/tags/cores",
+        "/api/v1/tags/colors",
       );
       return vocabularyColors({ tags: res.data });
     },

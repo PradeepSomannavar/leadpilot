@@ -39,7 +39,7 @@ export const CAPABILITY_PORT: Record<ExtensionCapability, CapabilityPort> = {
   "inbox.open": { destino: "/app/inbox", permissao: "navigation.inbox" },
   "kanban.open": { destino: "/app/kanban", permissao: "navigation.kanban" },
   "contacts.open": { destino: "/app/contacts", permissao: "navigation.contacts" },
-  "agenda.open": { destino: "/app/agenda", permissao: "navigation.agenda" },
+  "agenda.open": { destino: "/app/calendar", permissao: "navigation.agenda" },
   "radar.open": { destino: "/app/radar", permissao: "navigation.radar" },
 };
 

@@ -1464,7 +1464,7 @@ export async function moveLeadHandler(
       throw new ApiError(
         409,
         recusa.codigo,
-        { use: "/api/v1/leads/{id}/retomar", lead_id: leadId },
+        { use: "/api/v1/leads/{id}/resume", lead_id: leadId },
         ctx.requestId,
         recusa.mensagem,
       );

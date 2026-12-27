@@ -50,7 +50,7 @@ export function ProposalsSettingsClient() {
       <h1 className="text-xl font-semibold">{t("Proposals")}</h1>
       {enabledSalvo ? (
         <p className="text-sm">
-          <Link href="/app/settings/tenant/proposals/modelos" className="underline underline-offset-4">
+          <Link href="/app/settings/tenant/proposals/templates" className="underline underline-offset-4">
             {t("Proposal templates")}
           </Link>
         </p>

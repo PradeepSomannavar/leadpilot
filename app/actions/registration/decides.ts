@@ -102,6 +102,6 @@ export async function decideRegistrationRequest(
     userAgent: hdrs.get("user-agent"),
   });
 
-  revalidatePath("/admin/cadastro");
+  revalidatePath("/admin/registration");
   return { ok: true };
 }

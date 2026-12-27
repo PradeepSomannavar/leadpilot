@@ -41,7 +41,7 @@ export interface ActionProps {
   documentoDoCadastro: string | null;
 }
 
-const BASE = "/api/v1/cobranca/assinatura";
+const BASE = "/api/v1/billing/subscription";
 const PHRASE_OF_ERROR: Record<string, string> = {
   rate_limited: "Too many attempts in a row. Wait a minute and try again.",
   provedor_indisponivel: "The payment provider didn't respond. Nothing changed; try again in a few minutes.",

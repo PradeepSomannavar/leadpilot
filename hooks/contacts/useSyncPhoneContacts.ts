@@ -22,7 +22,7 @@ export function useSyncPhoneContacts() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ channelSessionId, offset }: SyncRequest): Promise<AddressBookSummary> => {
-      const res = await fetch("/api/v1/contacts/import/agenda", {
+      const res = await fetch("/api/v1/contacts/import/address-book", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Idempotency-Key": randomId() },
         body: JSON.stringify({ channel_session_id: channelSessionId, offset: offset ?? 0 }),

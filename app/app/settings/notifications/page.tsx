@@ -24,7 +24,7 @@ export default async function NotificationsPage() {
       <SubpageHeader titulo={t("Notifications")} idioma={idioma}>
         <p className="text-sm text-muted-foreground">{t("Channels and categories.")}</p>
         <Link
-          href="/app/settings/aplicativo"
+          href="/app/settings/app"
           data-testid="link-app-no-celular"
           className="inline-flex min-h-11 items-center text-sm font-medium text-accent underline-offset-4 hover:underline"
         >

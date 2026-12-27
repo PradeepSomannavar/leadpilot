@@ -76,7 +76,7 @@ export async function setDuplicatesByName(
     metadata: { ligado: entrada.data },
   });
 
-  revalidatePath("/app/settings/atendimento");
+  revalidatePath("/app/settings/customer-service");
   // The layout builds `ActiveOrg`; without invalidation, the change would only
   // appear after the next full reload.
   revalidatePath("/app", "layout");

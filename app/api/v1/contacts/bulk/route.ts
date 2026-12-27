@@ -12,7 +12,7 @@ import { bulkContactActionSchema, validateRequest } from "@/lib/schemas";
 import type { BulkContactActionInput } from "@/lib/schemas";
 
 import { GET as getContact, PATCH as patchContact } from "../[id]/route";
-import { PATCH as setPortfolio } from "../[id]/carteira/route";
+import { PATCH as setPortfolio } from "../[id]/portfolio/route";
 
 export const dynamic = "force-dynamic";
 

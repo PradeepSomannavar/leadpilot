@@ -160,6 +160,6 @@ export async function saveGoogleConversionRules(
     },
   });
 
-  revalidatePath("/app/settings/conversoes");
+  revalidatePath("/app/settings/conversions");
   return { ok: true };
 }

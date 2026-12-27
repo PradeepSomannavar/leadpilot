@@ -76,7 +76,7 @@ export async function setEmptyRecordPhone(
     metadata: { ligado: entrada.data },
   });
 
-  revalidatePath("/app/settings/atendimento");
+  revalidatePath("/app/settings/customer-service");
   // The layout builds `ActiveOrg`; without invalidation, the change would appear
   // only on the next full reload — for the same reason as the other two actions.
   revalidatePath("/app", "layout");

@@ -42,7 +42,7 @@ export function AiKeySetup({ inicial }: { inicial: KeyState }) {
     async function conferir(): Promise<void> {
       setProva({ estado: "conferindo" });
       try {
-        const r = await fetch("/api/v1/system/instalacao?provar=1");
+        const r = await fetch("/api/v1/system/installation?provar=1");
         const corpo = r.ok ? await r.json() : null;
         if (!vivo) return;
         const p = corpo?.data?.prova as

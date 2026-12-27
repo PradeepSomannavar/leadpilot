@@ -27,7 +27,7 @@ export function CompanyCatalogForm({ inicial }: { inicial: Chaves }) {
     }
     startTransition(async () => {
       try {
-        await apiClient.patch("/api/v1/settings/catalogo", mudou);
+        await apiClient.patch("/api/v1/settings/catalog", mudou);
         setSalvo(chaves);
         toast.success(t("Catalog saved."));
       } catch (e) {

@@ -1,0 +1,894 @@
+"use client";
+import { CalendarTitle } from "@/components/calendar/CalendarTitle";
+import { ConnectedCalendars } from "@/components/calendar/ConnectedCalendars";
+import { AttendanceConfirmationTiming } from "@/components/calendar/PresenceDeadlines";
+import { TeammateCalendars } from "@/components/calendar/ColleagueCalendars";
+import { OpenAccessMeet } from "@/components/calendar/MeetWithOpenAccess";
+import { CustomerFromAppointment } from "@/components/calendar/CustomerFromAppointment";
+import { BlockedDays } from "@/components/calendar/BlockedDays";
+import { ServiceConfig } from "@/components/calendar/ServiceSettings";
+
+import { useActiveOrgCurrency } from "@/hooks/auth/AuthProvider";
+import { useT } from "@/hooks/i18n/useT";
+import { DEFAULT_CURRENCY, parseCurrencyToCents } from "@/lib/money";
+
+import * as React from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+
+import { showApiError } from "@/components/feedback/ApiErrorToast";
+import { Button } from "@/components/ui/button";
+import { SERVICE_LOCATIONS } from "@/lib/calendar/locais";
+import {
+  MAX_EXTRA_REMINDERS,
+  fromMinutes,
+  unpackReminders,
+  packReminders,
+  readFormSteps,
+  availableMinutes,
+  toMinutes,
+  type LeadTimeUnit,
+} from "@/lib/calendar/reminders";
+import { apiClient } from "@/lib/api/client";
+
+export interface AppointmentTypeRow {
+  service_enabled?: boolean;
+  booking_mode?: string;
+  service_capacity?: number | null;
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  category: string;
+  duration_minutes: number;
+  location_kind: string;
+  location_details: string | null;
+  default_owner_user_id: string | null;
+  requires_confirmation: boolean;
+  is_active: boolean;
+  reminder_enabled: boolean;
+  levar_dados_do_negocio?: boolean;
+  reminder_channel_session_id?: string | null;
+  reminder_meta_template_id?: string | null;
+  reminder_minutes_before: number;
+  reminder_extra_offsets_minutes: number[] | null;
+  reminder_body: string | null;
+  reminder_bodies: Record<string, string> | null;
+  default_price_cents: number | null;
+}
+
+const CATEGORIAS: Array<{ valor: string; rotulo: string }> = [
+  { valor: "consulta", rotulo: "Consultation" },
+  { valor: "procedimento", rotulo: "Procedure" },
+  { valor: "retorno", rotulo: "Follow-up" },
+  { valor: "visita", rotulo: "Visit" },
+  { valor: "vistoria", rotulo: "Inspection" },
+  { valor: "reuniao", rotulo: "Meeting" },
+  { valor: "call", rotulo: "Call" },
+  { valor: "orcamento", rotulo: "Budget" },
+  { valor: "demonstracao", rotulo: "Demo" },
+  { valor: "outro", rotulo: "Other" },
+];
+
+const LOCAIS = SERVICE_LOCATIONS;
+
+const rotuloDe = (lista: ReadonlyArray<{ valor: string; rotulo: string }>, valor: string) =>
+  lista.find((c) => c.valor === valor)?.rotulo ?? valor;
+
+interface Rascunho {
+  name: string;
+  category: string;
+  duration_minutes: number;
+  location_kind: string;
+  default_owner_user_id: string;
+}
+
+const VAZIO: Rascunho = {
+  name: "",
+  category: "consulta",
+  duration_minutes: 30,
+  location_kind: "in_person",
+  default_owner_user_id: "",
+};
+
+type CartaoDeLembrete = {
+  id: string;
+  quantidade: number;
+  unidade: LeadTimeUnit;
+  body: string;
+};
+
+export interface ReminderChannel {
+  id: string;
+  nome: string;
+}
+
+export interface ReminderTemplate {
+  id: string;
+  nome: string;
+}
+
+function LembreteDoCompromisso({
+  tipo,
+  canais,
+  erroCanais,
+  modelos,
+  erroModelos,
+}: {
+  tipo: AppointmentTypeRow;
+  canais: ReminderChannel[];
+  erroCanais: string | null;
+  modelos: ReminderTemplate[];
+  erroModelos: string | null;
+}) {
+  const t = useT();
+  const [ligado, setLigado] = React.useState(tipo.reminder_enabled);
+  const [cartoes, setCartoes] = React.useState<CartaoDeLembrete[]>(() =>
+    unpackReminders({
+      reminder_minutes_before: tipo.reminder_minutes_before,
+      reminder_extra_offsets_minutes: tipo.reminder_extra_offsets_minutes,
+      reminder_body: tipo.reminder_body,
+      reminder_bodies: tipo.reminder_bodies,
+    }).map((p, i) => {
+      const u = fromMinutes(p.minutes);
+      return {
+        id: `r${i + 1}`,
+        quantidade: u.quantidade,
+        unidade: u.unidade,
+        body: p.body,
+      };
+    }),
+  );
+  const seq = React.useRef(cartoes.length);
+
+  function minutosDe(c: CartaoDeLembrete) {
+    return toMinutes(c.quantidade, c.unidade);
+  }
+
+  function atualizar(id: string, patch: Partial<CartaoDeLembrete>) {
+    setCartoes((cs) => cs.map((c) => (c.id === id ? { ...c, ...patch } : c)));
+  }
+
+  function mudarUnidade(id: string, unidade: LeadTimeUnit) {
+    setCartoes((cs) =>
+      cs.map((c) => {
+        if (c.id !== id) return c;
+        const minutos = minutosDe(c);
+        const quantidade =
+          unidade === "dias"
+            ? Math.max(1, Math.round(minutos / 1440))
+            : unidade === "horas"
+              ? Math.max(1, Math.round(minutos / 60))
+              : minutos;
+        return { ...c, unidade, quantidade };
+      }),
+    );
+  }
+
+  const teto = 1 + MAX_EXTRA_REMINDERS;
+  const passos = cartoes.map((c) => ({ minutes: minutosDe(c), body: c.body }));
+
+  return (
+    <div className="grid gap-3 border-t border-border pt-3">
+      <label className="flex items-center gap-2 text-xs text-text-muted">
+        <input
+          type="checkbox"
+          name="reminder_enabled"
+          checked={ligado}
+          data-testid={`editar-lembrete-${tipo.id}`}
+          onChange={(e) => setLigado(e.target.checked)}
+          className="size-4 shrink-0 rounded-sm border-border accent-accent"
+        />
+        {t("Notify the client before the appointment, via WhatsApp")}
+      </label>
+      <label className="grid gap-1 text-xs text-text-muted">
+        {t("Channel for sending reminders")}
+        <select
+          name="reminder_channel_session_id"
+          disabled={!ligado || Boolean(erroCanais)}
+          defaultValue={tipo.reminder_channel_session_id ?? ""}
+          data-testid={`editar-lembrete-canal-${tipo.id}`}
+          className="w-full min-w-0 rounded-md border border-border bg-surface p-2 text-sm text-text disabled:opacity-50 max-md:min-h-11"
+        >
+          <option value="">
+            {t("Automatic — the booking's conversation or the only available channel")}
+          </option>
+          {tipo.reminder_channel_session_id &&
+          !canais.some((c) => c.id === tipo.reminder_channel_session_id) ? (
+            <option value={tipo.reminder_channel_session_id}>
+              {t("Configured channel unavailable — choose another")}
+            </option>
+          ) : null}
+          {canais.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.nome}
+            </option>
+          ))}
+        </select>
+        <span>
+          {t(
+            "The chosen channel applies to all bookings of this type, including those created manually. If it can't send, the team gets an alert; the system doesn't switch numbers on its own.",
+          )}
+        </span>
+        {erroCanais ? (
+          <span role="alert">
+            {t(
+              "We couldn't load the channels. The saved choice will be kept; try again.",
+            )}
+          </span>
+        ) : null}
+      </label>
+      {/*
+        O MODELO PARA FORA DA JANELA. No número oficial, texto livre só chega a
+        quem escreveu nas últimas 24 h, e a reserva feita dias antes cai fora: sem
+        modelo, o cron pula o lembrete e avisa a equipe (#2595). Com ele, o
+        lembrete sai pelo modelo. Mesmo desenho do canal acima: desabilitado não
+        entra no FormData, então falha de leitura preserva a escolha guardada.
+      */}
+      <label className="grid gap-1 text-xs text-text-muted">
+        {t("If the customer's 24-hour window has already closed, send this approved template")}
+        <select
+          name="reminder_meta_template_id"
+          disabled={!ligado || Boolean(erroModelos)}
+          defaultValue={tipo.reminder_meta_template_id ?? ""}
+          data-testid={`editar-lembrete-modelo-${tipo.id}`}
+          className="w-full min-w-0 rounded-md border border-border bg-surface p-2 text-sm text-text disabled:opacity-50 max-md:min-h-11"
+        >
+          <option value="">
+            {t("None — outside the window the reminder doesn't go out and the team gets an alert")}
+          </option>
+          {tipo.reminder_meta_template_id &&
+          !modelos.some((m) => m.id === tipo.reminder_meta_template_id) ? (
+            <option value={tipo.reminder_meta_template_id}>
+              {t("Configured template unavailable — choose another")}
+            </option>
+          ) : null}
+          {modelos.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.nome}
+            </option>
+          ))}
+        </select>
+        <span>
+          {t(
+            "Only applies to the official number, which after 24 hours without a customer message accepts only approved templates. The template is sent from the number that owns it, and the variables receive, in this order: {{1}} first name, {{2}} day and time, {{3}} title, {{4}} address.",
+          )}
+        </span>
+        {erroModelos ? (
+          <span role="alert">
+            {t(
+              "We couldn't load the approved templates. The saved choice will be kept; try again.",
+            )}
+          </span>
+        ) : modelos.length === 0 ? (
+          <span>
+            {t(
+              "No WhatsApp-approved templates yet. Create one in Connections → Templates and it'll show up here once approved.",
+            )}
+          </span>
+        ) : null}
+      </label>
+      <input
+        type="hidden"
+        name="reminder_steps"
+        value={JSON.stringify(passos)}
+        disabled={!ligado}
+      />
+      <ul className="grid gap-3">
+        {cartoes.map((c, i) => {
+          const min = c.unidade === "dias" ? 1 : c.unidade === "horas" ? 1 : 15;
+          const max = c.unidade === "dias" ? 7 : c.unidade === "horas" ? 168 : 10080;
+          return (
+            <li
+              key={c.id}
+              className="grid gap-2 rounded-md border border-border bg-surface-elevated p-3"
+            >
+              <div className="flex flex-wrap items-end gap-2">
+                <label className="flex min-w-22 flex-col gap-1 text-xs text-text-muted">
+                  {t("How far in advance")}
+                  <input
+                    type="number"
+                    min={min}
+                    max={max}
+                    disabled={!ligado}
+                    value={c.quantidade}
+                    onChange={(e) => atualizar(c.id, { quantidade: Number(e.target.value) })}
+                    data-testid={
+                      i === 0
+                        ? `editar-lembrete-minutos-${tipo.id}`
+                        : `editar-lembrete-minutos-${tipo.id}-${i}`
+                    }
+                    className="rounded-md border border-border bg-surface p-2 text-sm text-text disabled:opacity-50"
+                  />
+                </label>
+                <label className="flex min-w-28 flex-col gap-1 text-xs text-text-muted">
+                  <span className="sr-only">{t("Unit")}</span>
+                  <select
+                    disabled={!ligado}
+                    value={c.unidade}
+                    onChange={(e) => mudarUnidade(c.id, e.target.value as LeadTimeUnit)}
+                    data-testid={
+                      i === 0
+                        ? `editar-lembrete-unidade-${tipo.id}`
+                        : `editar-lembrete-unidade-${tipo.id}-${i}`
+                    }
+                    className="rounded-md border border-border bg-surface p-2 text-sm text-text disabled:opacity-50"
+                  >
+                    <option value="minutos">{t("minutes")}</option>
+                    <option value="horas">{t("hours")}</option>
+                    <option value="dias">{t("days")}</option>
+                  </select>
+                </label>
+                <span className="pb-2 text-xs text-text-muted">{t("before")}</span>
+                {ligado && cartoes.length > 1 ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="ml-auto"
+                    data-testid={`editar-lembrete-remover-${tipo.id}-${i}`}
+                    onClick={() => setCartoes((cs) => cs.filter((x) => x.id !== c.id))}
+                  >
+                    {t("Remove")}
+                  </Button>
+                ) : null}
+              </div>
+              <label className="flex flex-col gap-1 text-xs text-text-muted">
+                {t("This reminder's message")}
+                <textarea
+                  rows={3}
+                  maxLength={1000}
+                  disabled={!ligado}
+                  value={c.body}
+                  onChange={(e) => atualizar(c.id, { body: e.target.value })}
+                  placeholder={t(
+                    "Hi {{nome}}! Just a reminder: {{titulo}}, {{dia}} at {{hora}}.",
+                  )}
+                  data-testid={
+                    i === 0
+                      ? `editar-lembrete-texto-${tipo.id}`
+                      : `editar-lembrete-texto-${tipo.id}-${i}`
+                  }
+                  className="rounded-md border border-border bg-surface p-2 text-sm text-text disabled:opacity-50"
+                />
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+      {ligado && cartoes.length < teto ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="w-fit"
+          data-testid={`editar-lembrete-adicionar-${tipo.id}`}
+          onClick={() => {
+            const u = fromMinutes(availableMinutes(cartoes.map(minutosDe)));
+            setCartoes((cs) => [
+              ...cs,
+              {
+                id: `r${++seq.current}`,
+                quantidade: u.quantidade,
+                unidade: u.unidade,
+                body: "",
+              },
+            ]);
+          }}
+        >
+          {t("Add reminder")}
+        </Button>
+      ) : null}
+      <p className="text-[11px] text-text-muted">
+        {t(
+          "Leave the message blank for the default text. Variables: {{nome}}, {{titulo}}, {{dia}}, {{hora}}, {{endereco}}.",
+        )}
+      </p>
+    </div>
+  );
+}
+
+export function AppointmentTypesClient({
+  tiposIniciais,
+  canais = [],
+  erroCanais = null,
+  modelos = [],
+  erroModelos = null,
+  tituloDaAgenda = null,
+  pessoas,
+  podeEditar,
+  usuarioAtualId,
+  podeConfigurarGoogle,
+  erroDeLeitura = null,
+  clientePelaAgendaLigado,
+  podeLigarClientePelaAgenda,
+  colegasPodemMexerNaAgendaLigado,
+  podeMudarAgendaDosColegas,
+  meetAbertoLigado,
+  podeMudarMeetAberto,
+}: {
+  tiposIniciais: AppointmentTypeRow[];
+  canais?: ReminderChannel[];
+  erroCanais?: string | null;
+  modelos?: ReminderTemplate[];
+  erroModelos?: string | null;
+  tituloDaAgenda?: string | null;
+  pessoas: Array<{ id: string; papel: string; nome: string }>;
+  podeEditar: boolean;
+  usuarioAtualId: string;
+  podeConfigurarGoogle: boolean;
+  erroDeLeitura?: string | null;
+  clientePelaAgendaLigado: boolean;
+  podeLigarClientePelaAgenda: boolean;
+  /** `organizations.settings.colegas_podem_mexer_na_agenda` (migration 0343). */
+  colegasPodemMexerNaAgendaLigado: boolean;
+  podeMudarAgendaDosColegas: boolean;
+  /** `organizations.settings.google_meet_acesso_aberto` (migration 0648, issue #2063). */
+  meetAbertoLigado: boolean;
+  podeMudarMeetAberto: boolean;
+}) {
+  const t = useT();
+  const router = useRouter();
+  const moeda = useActiveOrgCurrency() ?? DEFAULT_CURRENCY;
+  const [criando, setCriando] = React.useState(false);
+  const [serviceDraft, setServiceDraft] = React.useState(false);
+  const [rascunho, setRascunho] = React.useState<Rascunho>(() => ({
+    ...VAZIO,
+    default_owner_user_id: usuarioAtualId,
+  }));
+  const [salvando, setSalvando] = React.useState(false);
+  const [editandoId, setEditandoId] = React.useState<string | null>(null);
+  const [servicoId, setServicoId] = React.useState<string | null>(null);
+
+  async function comErro(acao: () => Promise<unknown>, mensagem: string) {
+    setSalvando(true);
+    try {
+      await acao();
+      toast.success(mensagem);
+      router.refresh();
+      return true;
+    } catch (err) {
+      showApiError(err);
+      return false;
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-4" data-testid="tipos-de-agendamento-config">
+      {podeEditar && servicoId && <ServiceConfig key={servicoId} typeId={servicoId} name={tiposIniciais.find((x) => x.id === servicoId)?.name ?? ""} pessoas={pessoas} onClose={() => setServicoId(null)} onEditType={() => { setEditandoId(servicoId); setServicoId(null); }}/>}
+      {podeEditar ? (
+        <div>
+          {criando ? (
+            <form
+              data-testid="form-novo-tipo"
+              className="grid gap-3 rounded-lg border border-border bg-surface p-4 sm:grid-cols-2"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const feito = await comErro(
+                  () =>
+                    apiClient.post("/api/v1/calendar/types", {
+                      name: rascunho.name.trim(),
+                      category: rascunho.category,
+                      duration_minutes: Number(rascunho.duration_minutes),
+                      location_kind: rascunho.location_kind,
+                      ...(serviceDraft ? { service_draft: true } : {}),
+                      ...(rascunho.default_owner_user_id
+                        ? { default_owner_user_id: rascunho.default_owner_user_id }
+                        : {}),
+                    }),
+                  t("Appointment type created."),
+                );
+                if (feito) {
+                  setCriando(false);
+                  setRascunho(VAZIO);
+                }
+              }}
+            >
+              <label className="flex flex-col gap-1 text-xs font-medium text-text-muted">
+                {t("Name")}
+                <input
+                  data-testid="novo-tipo-nome"
+                  required
+                  minLength={2}
+                  value={rascunho.name}
+                  onChange={(e) => setRascunho((r) => ({ ...r, name: e.target.value }))}
+                  placeholder={t("Follow-up")}
+                  className="rounded-md border border-border bg-surface-elevated p-2 text-sm text-text outline-hidden focus:border-border-strong"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-xs font-medium text-text-muted">
+                {t("Category")}
+                <select
+                  data-testid="novo-tipo-categoria"
+                  value={rascunho.category}
+                  onChange={(e) => setRascunho((r) => ({ ...r, category: e.target.value }))}
+                  className="rounded-md border border-border bg-surface-elevated p-2 text-sm text-text outline-hidden focus:border-border-strong"
+                >
+                  {CATEGORIAS.map((c) => (
+                    <option key={c.valor} value={c.valor}>
+                      {t(c.rotulo)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1 text-xs font-medium text-text-muted">
+                {t("Duration (minutes)")}
+                <input
+                  data-testid="novo-tipo-duracao"
+                  type="number"
+                  min={5}
+                  max={1440}
+                  value={rascunho.duration_minutes}
+                  onChange={(e) =>
+                    setRascunho((r) => ({ ...r, duration_minutes: Number(e.target.value) }))
+                  }
+                  className="rounded-md border border-border bg-surface-elevated p-2 text-sm text-text outline-hidden focus:border-border-strong"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-xs font-medium text-text-muted">
+                {t("Where it happens")}
+                <select
+                  data-testid="novo-tipo-local"
+                  value={rascunho.location_kind}
+                  onChange={(e) => setRascunho((r) => ({ ...r, location_kind: e.target.value }))}
+                  className="rounded-md border border-border bg-surface-elevated p-2 text-sm text-text outline-hidden focus:border-border-strong"
+                >
+                  {LOCAIS.map((l) => (
+                    <option key={l.valor} value={l.valor}>
+                      {t(l.rotulo)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1 text-xs font-medium text-text-muted sm:col-span-2">
+                {/* ⚠️ SEM RESPONSÁVEL NÃO HÁ AGENDA. `lib/calendar/query.ts` exige
+                    dono para saber de QUEM é a jornada; sem ele a rota devolve
+                    `sem_responsavel` e a tela de marcar não oferece horário nenhum.
+                    Era exatamente o estado dos três tipos semeados. */}
+                {t("Who attends (without this, there are no times to offer)")}
+                <select
+                  data-testid="novo-tipo-dono"
+                  value={rascunho.default_owner_user_id}
+                  onChange={(e) =>
+                    setRascunho((r) => ({ ...r, default_owner_user_id: e.target.value }))
+                  }
+                  className="rounded-md border border-border bg-surface-elevated p-2 text-sm text-text outline-hidden focus:border-border-strong"
+                >
+                  <option value="">{t("Set later")}</option>
+                  {pessoas.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.nome}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={serviceDraft} onChange={(e) => setServiceDraft(e.target.checked)}/>{t("Create as a draft service")}</label>
+              {serviceDraft && <p className="text-sm text-text-muted">{t("After creating, open Service and hours to set up and activate. No booking is offered before activation.")}</p>}
+              <div className="flex justify-end gap-2 sm:col-span-2">
+                <Button type="button" variant="ghost" size="sm" onClick={() => setCriando(false)}>
+                  {t("Cancel")}
+                </Button>
+                <Button type="submit" size="sm" data-testid="salvar-novo-tipo" disabled={salvando}>
+                  {salvando ? t("Creating…") : t("Create type")}
+                </Button>
+              </div>
+            </form>
+          ) : (
+            <Button size="sm" data-testid="abrir-novo-tipo" onClick={() => setCriando(true)}>
+              {t("New appointment type")}
+            </Button>
+          )}
+        </div>
+      ) : null}
+
+      <ul className="flex flex-col gap-2" data-testid="lista-de-tipos">
+        {/*
+          TRÊS ESTADOS, NÃO DOIS. "A consulta falhou" nunca pode ser desenhada
+          como "não há nada": foi assim que esta tela disse "nenhum tipo" com
+          quatro tipos ativos no banco, enquanto a API recusava criar um deles
+          por duplicidade. Quem lê "ainda não existe" vai CRIAR — e leva um erro
+          que não explica nada.
+        */}
+        {erroDeLeitura ? (
+          <li
+            data-testid="erro-ao-ler-tipos"
+            role="alert"
+            className="rounded-lg border border-destructive/50 bg-destructive/5 p-4 text-sm"
+          >
+            <p className="font-medium text-destructive">
+              {t("Couldn't load the appointment types.")}
+            </p>
+            <p className="mt-1 text-text-muted">
+              {t(
+                "This is a read failure, not an empty list — there may be registered types that aren't showing up. Reload the page; if it continues, let whoever maintains the installation know.",
+              )}
+            </p>
+            <p className="mt-1 font-mono text-xs text-text-muted">{erroDeLeitura}</p>
+          </li>
+        ) : tiposIniciais.length === 0 ? (
+          <li
+            data-testid="sem-tipos"
+            className="rounded-lg border border-border bg-surface p-4 text-sm text-text-muted"
+          >
+            {t(
+              "No appointment types yet. Create the first one so the Calendar has something to offer.",
+            )}
+          </li>
+        ) : null}
+        {tiposIniciais.map((tipo) => (
+          <li
+            key={tipo.id}
+            data-testid={`tipo-${tipo.id}`}
+            className={`rounded-lg border border-border bg-surface p-3 ${tipo.is_active ? "" : "opacity-60"}`}
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Sem t(): é o nome que quem opera digitou no campo acima, não
+                  rótulo do sistema — traduzir trocaria "Retorno" por
+                  "Seguimiento" (chave existente, de outro contexto). */}
+              <span className="text-sm font-medium text-text">{tipo.name}</span>
+              <span className="rounded-full border border-border px-2 py-0.5 text-[11px] text-text-muted">
+                {t(rotuloDe(CATEGORIAS, tipo.category))}
+              </span>
+              <span className="text-xs tabular-nums text-text-muted">{tipo.duration_minutes} min</span>
+              <span className="text-xs text-text-muted">{t(rotuloDe(LOCAIS, tipo.location_kind))}</span>
+              {tipo.service_enabled && <span className="text-xs text-text-muted">{tipo.booking_mode === "collective_limited" ? `${t("Group with capacity")} · ${tipo.service_capacity}` : tipo.booking_mode === "collective_unlimited" ? t("Group with no automatic limit") : t("Individual per professional")}</span>}
+              {!tipo.default_owner_user_id && !tipo.service_enabled ? (
+                podeEditar ? (
+                  <button
+                    type="button"
+                    data-testid={`sem-dono-${tipo.id}`}
+                    onClick={() => setEditandoId(tipo.id)}
+                    className="text-xs text-warning underline underline-offset-2"
+                  >
+                    {t("no owner — set who handles it")}
+                  </button>
+                ) : (
+                  <span data-testid={`sem-dono-${tipo.id}`} className="text-xs text-warning">
+                    {t("no one assigned — won't show up for booking")}
+                  </span>
+                )
+              ) : null}
+              {tipo.reminder_enabled ? (
+                <span
+                  data-testid={`lembrete-ligado-${tipo.id}`}
+                  className="text-xs text-text-muted tabular-nums"
+                >
+                  {t("notifies the client")}{" "}
+                  {[tipo.reminder_minutes_before, ...(tipo.reminder_extra_offsets_minutes ?? [])]
+                    .sort((a, b) => b - a)
+                    .join(", ")}{" "}
+                  min {t("before")}
+                  {tipo.reminder_body || Object.keys(tipo.reminder_bodies ?? {}).length > 0
+                    ? ` · ${t("custom text")}`
+                    : ""}
+                </span>
+              ) : null}
+              {!tipo.is_active ? <span className="text-xs text-text-subtle">{tipo.service_enabled ? t("Draft: new bookings are turned off.") : t("disabled")}</span> : null}
+              {podeEditar ? (
+                <span className="ml-auto flex flex-wrap gap-1">
+                  {(tipo.is_active || !tipo.service_enabled) && <Button variant="outline" size="sm" className="h-auto min-h-11 whitespace-normal text-left" onClick={() => { setServicoId(servicoId === tipo.id ? null : tipo.id); window.scrollTo({ top: 0, behavior: "smooth" }); }}>{t("Configure")} {tipo.name}</Button>}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    data-testid={`editar-${tipo.id}`}
+                    onClick={() => setEditandoId(editandoId === tipo.id ? null : tipo.id)}
+                  >
+                    {editandoId === tipo.id ? t("Close") : t("Edit")}
+                  </Button>
+                  {tipo.is_active ? (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      data-testid={`desativar-${tipo.id}`}
+                      disabled={salvando}
+                      onClick={() =>
+                        void comErro(
+                          () => apiClient.delete("/api/v1/calendar/types", { id: tipo.id }),
+                          "Type deactivated.",
+                        )
+                      }
+                    >
+                      Desativar
+                    </Button>
+                  ) : tipo.service_enabled ? (
+                    <Button variant="outline" size="sm" className="h-auto min-h-11 whitespace-normal text-left" onClick={() => { setServicoId(tipo.id); window.scrollTo({ top: 0, behavior: "smooth" }); }}>{t("Configure")} {tipo.name}</Button>
+                  ) : (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      data-testid={`reativar-${tipo.id}`}
+                      disabled={salvando}
+                      onClick={() =>
+                        void comErro(
+                          () => apiClient.post("/api/v1/calendar/types/reactivate", { id: tipo.id }),
+                          "Type reactivated.",
+                        )
+                      }
+                    >
+                      Reativar
+                    </Button>
+                  )}
+                </span>
+              ) : null}
+            </div>
+
+            {editandoId === tipo.id ? (
+              <form
+                data-testid={`form-editar-${tipo.id}`}
+                className="mt-3 flex flex-col gap-3 border-t border-border pt-3"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const dados = new FormData(e.currentTarget);
+                  const feito = await comErro(
+                    () =>
+                      apiClient.patch("/api/v1/calendar/types", {
+                        id: tipo.id,
+                        name: String(dados.get("name") ?? "").trim(),
+                        category: String(dados.get("category") ?? tipo.category),
+                        duration_minutes: Number(
+                          dados.get("duration_minutes") ?? tipo.duration_minutes,
+                        ),
+                        default_owner_user_id:
+                          String(dados.get("default_owner_user_id") ?? "") || null,
+                        default_price_cents: (() => {
+                          const bruto = String(dados.get("default_price_cents") ?? "").trim();
+                          if (bruto === "") return null;
+                          const cents = parseCurrencyToCents(bruto, moeda);
+                          return cents === null ? null : cents;
+                        })(),
+                        reminder_enabled: dados.get("reminder_enabled") === "on",
+                        levar_dados_do_negocio: dados.get("levar_dados_do_negocio") === "on",
+                        ...(dados.get("reminder_enabled") === "on"
+                          ? (() => {
+                              const emp = packReminders(
+                                readFormSteps(String(dados.get("reminder_steps") ?? "")),
+                              );
+                              return {
+                                ...(dados.has("reminder_channel_session_id")
+                                  ? {
+                                      reminder_channel_session_id:
+                                        String(dados.get("reminder_channel_session_id") || "") ||
+                                        null,
+                                    }
+                                  : {}),
+                                ...(dados.has("reminder_meta_template_id")
+                                  ? {
+                                      reminder_meta_template_id:
+                                        String(dados.get("reminder_meta_template_id") || "") ||
+                                        null,
+                                    }
+                                  : {}),
+                                reminder_minutes_before: emp.principal,
+                                reminder_extra_offsets_minutes: emp.extras,
+                                reminder_body: emp.corpoPrincipal,
+                                reminder_bodies: emp.corposExtras,
+                              };
+                            })()
+                          : {}),
+                      }),
+                    "Type changed.",
+                  );
+                  if (feito) setEditandoId(null);
+                }}
+              >
+                <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_8rem_minmax(0,18rem)]">
+                  <label className="flex flex-col gap-1 text-xs text-text-muted">
+                    Nome
+                    <input
+                      name="name"
+                      defaultValue={tipo.name}
+                      data-testid={`editar-nome-${tipo.id}`}
+                      className="rounded-md border border-border bg-surface-elevated p-2 text-sm text-text"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-xs text-text-muted">
+                    {t("Duration")}
+                    <input
+                      name="duration_minutes"
+                      type="number"
+                      min={5}
+                      max={1440}
+                      defaultValue={tipo.duration_minutes}
+                      data-testid={`editar-duracao-${tipo.id}`}
+                      className="rounded-md border border-border bg-surface-elevated p-2 text-sm text-text"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-xs text-text-muted">
+                    {t("Who attends")}
+                    <select
+                      name="default_owner_user_id"
+                      defaultValue={tipo.default_owner_user_id ?? ""}
+                      data-testid={`editar-dono-${tipo.id}`}
+                      className="rounded-md border border-border bg-surface-elevated p-2 text-sm text-text"
+                    >
+                      <option value="">{t("No owner")}</option>
+                      {pessoas.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.nome}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="flex flex-col gap-1 text-xs text-text-muted">
+                    {t("Standard price")}
+                    <input
+                      name="default_price_cents"
+                      type="text"
+                      inputMode="decimal"
+                      placeholder={t("enter it at the time")}
+                      defaultValue={
+                        tipo.default_price_cents === null
+                          ? ""
+                          : (tipo.default_price_cents / 100).toFixed(2)
+                      }
+                      data-testid={`editar-preco-${tipo.id}`}
+                      className="rounded-md border border-border bg-surface-elevated p-2 text-sm text-text"
+                    />
+                    <span className="text-[11px] text-text-muted">
+                      {t("Optional. Becomes the suggested amount on the service order, and can be changed there.")}
+                    </span>
+                  </label>
+                </div>
+                {/* Doc 272 = B: desligado de fábrica. No Google todo convidado lê
+                    a descrição — inclusive o cliente com e-mail na ficha. */}
+                <label className="flex items-start gap-2 border-t border-border pt-3 text-xs text-text-muted">
+                  <input
+                    type="checkbox"
+                    name="levar_dados_do_negocio"
+                    defaultChecked={tipo.levar_dados_do_negocio === true}
+                    data-testid={`editar-levar-negocio-${tipo.id}`}
+                    className="mt-0.5 size-4 shrink-0 rounded-sm border-border accent-accent"
+                  />
+                  <span className="grid gap-0.5">
+                    <span>{t("Bring the deal details to Google")}</span>
+                    <span className="text-[11px]">
+                      {t("Deal, stage, products, customer and phone go into the event description. Every guest reads it, including the customer.")}
+                    </span>
+                  </span>
+                </label>
+                <LembreteDoCompromisso
+                  tipo={tipo}
+                  canais={canais}
+                  erroCanais={erroCanais}
+                  modelos={modelos}
+                  erroModelos={erroModelos}
+                />
+                <div className="flex justify-end">
+                  <Button
+                    type="submit"
+                    size="sm"
+                    data-testid={`salvar-${tipo.id}`}
+                    disabled={salvando}
+                  >
+                    {salvando ? t("Saving…") : t("Save")}
+                  </Button>
+                </div>
+              </form>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      {podeConfigurarGoogle && <details className="rounded-lg border border-border bg-surface p-4"><summary className="cursor-pointer font-semibold">{t("Google accounts and calendars")}</summary><div className="mt-4"><ConnectedCalendars /></div></details>}
+      <details className="rounded-lg border border-border bg-surface p-4"><summary className="cursor-pointer font-semibold">{t("General calendar rules")}</summary><div className="mt-4 space-y-4">
+        <CalendarTitle tituloInicial={tituloDaAgenda} podeEditar={podeEditar}/>
+      <AttendanceConfirmationTiming podeEditar={podeEditar}/>
+      <CustomerFromAppointment
+        ligadoInicial={clientePelaAgendaLigado}
+        podeLigar={podeLigarClientePelaAgenda}
+      />
+      {/* A opção da issue #978 fica ao lado das outras regras de comportamento
+          da agenda: é a mesma pergunta ("como a agenda se comporta nesta
+          empresa?"), e separá-la noutra tela esconderia de quem configura que
+          ela existe. */}
+      <TeammateCalendars
+        ligadoInicial={colegasPodemMexerNaAgendaLigado}
+        podeMudar={podeMudarAgendaDosColegas}
+      />
+      <OpenAccessMeet ligadoInicial={meetAbertoLigado} podeMudar={podeMudarMeetAberto}/>
+      <BlockedDays podeEditar={podeEditar}/>
+      </div></details>
+    </div>
+  );
+}

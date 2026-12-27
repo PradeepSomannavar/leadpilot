@@ -113,6 +113,6 @@ export async function updateAdPlatformConnection(
     },
   });
 
-  revalidatePath("/app/settings/conversoes");
+  revalidatePath("/app/settings/conversions");
   return { ok: true };
 }

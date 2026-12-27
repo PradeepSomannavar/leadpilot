@@ -117,7 +117,7 @@ export async function changeReportStatus(
   });
 
   // Both the list and the detail view show the status. The layout covers both at once.
-  revalidatePath("/app/ouvidoria", "layout");
+  revalidatePath("/app/ombudsman", "layout");
 
   return { ok: true, de: transition.de, para: transition.para };
 }

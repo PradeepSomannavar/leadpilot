@@ -81,7 +81,7 @@ export function TenantSwitcher() {
         ))}
         {agency && !user.is_platform_admin && (
           <DropdownMenuItem asChild>
-            <Link href="/app/settings/organizacoes">{t("Manage organizations")}</Link>
+            <Link href="/app/settings/organizations">{t("Manage organizations")}</Link>
           </DropdownMenuItem>
         )}
         {user.is_platform_admin && (

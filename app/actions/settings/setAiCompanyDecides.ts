@@ -63,6 +63,6 @@ export async function setCompanyAiDecide(enable: boolean): Promise<AiDecideToggl
     metadata: { ligado: entrada.data },
   });
 
-  revalidatePath("/app/settings/automacoes");
+  revalidatePath("/app/settings/automations");
   return { ok: true };
 }

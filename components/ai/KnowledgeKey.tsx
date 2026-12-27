@@ -311,7 +311,7 @@ function ChangeOfProvider({
     setSwitching(true);
     try {
       const r = await apiClient.put<{ data: { fila: { total: number; emitidos: number } | null } }>(
-        "/api/v1/ai/knowledge/provedor",
+        "/api/v1/ai/knowledge/provider",
         { provedor: destination },
       );
       const queue = r.data.fila;

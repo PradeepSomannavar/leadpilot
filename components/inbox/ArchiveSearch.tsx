@@ -45,7 +45,7 @@ export function KnowledgeCollectionSearch({ podeAbrirFonte: canOpenSource = fals
     setLoading(true);
     setError(null);
     try {
-      const res = await apiClient.post<{ data: Result }>("/api/v1/ai/knowledge/busca", {
+      const res = await apiClient.post<{ data: Result }>("/api/v1/ai/knowledge/search", {
         pergunta: question.trim(),
       });
       setResult(res.data);

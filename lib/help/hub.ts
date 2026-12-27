@@ -85,7 +85,7 @@ export const HELP_BLOCKS: readonly HelpBlock[] = [
     itens: [
       {
         texto: "Update this installation",
-        href: "/app/settings/atualizacao",
+        href: "/app/settings/update",
         detalhe: "The version running here, the one that already exists and what changes when updating.",
       },
     ],

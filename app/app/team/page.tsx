@@ -49,7 +49,7 @@ export default async function TeamPage({
           <div className="flex shrink-0 flex-wrap gap-2">
             {criaComSenha ? (
               <Button asChild variant="outline">
-                <Link href="/app/team/novo">{t("Create user with password")}</Link>
+                <Link href="/app/team/new">{t("Create user with password")}</Link>
               </Button>
             ) : null}
             <Button asChild>

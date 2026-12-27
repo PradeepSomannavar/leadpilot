@@ -15,7 +15,7 @@ export function RetainedMessageText({ mensagemId: messageId }: { mensagemId: str
   const reveal = async () => {
     setState("verificando");
     try {
-      const response = await fetch(`/api/v1/messages/${messageId}/texto-retido`, {
+      const response = await fetch(`/api/v1/messages/${messageId}/retained-text`, {
         method: "POST",
         headers: { accept: "application/json" },
       });

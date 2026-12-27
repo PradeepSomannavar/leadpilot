@@ -107,7 +107,7 @@ export function LogoField({
       bodyLocal3.set("escopo", scope);
       bodyLocal3.set("tema", themeLocal);
       bodyLocal3.set("file", file);
-      const responseLocal2 = await fetch("/api/v1/marca/logo", { method: "POST", body: bodyLocal3 });
+      const responseLocal2 = await fetch("/api/v1/branding/logo", { method: "POST", body: bodyLocal3 });
       if (!responseLocal2.ok) {
         toast.error(await reasonOfFailure(responseLocal2));
         return;
@@ -128,7 +128,7 @@ export function LogoField({
   async function remove(themeLocal2: "claro" | "escuro" = "claro") {
     setSending(true);
     try {
-      const responseLocal3 = await fetch(`/api/v1/marca/logo?escopo=${scope}&tema=${themeLocal2}`, {
+      const responseLocal3 = await fetch(`/api/v1/branding/logo?escopo=${scope}&tema=${themeLocal2}`, {
         method: "DELETE",
       });
       if (!responseLocal3.ok) {

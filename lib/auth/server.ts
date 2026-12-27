@@ -418,7 +418,7 @@ export const resolveActiveOrg = cache(async (authUser: AuthUser): Promise<Active
 
 
 
-  if (org && hasPendingTemporaryPassword(authUser)) redirect("/trocar-senha");
+  if (org && hasPendingTemporaryPassword(authUser)) redirect("/change-password");
   if (org && !isOperating(org.org_status)) redirect("/account-suspended");
   return org;
 });

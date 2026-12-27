@@ -72,6 +72,6 @@ export async function updateInternalDestinations(
     userAgent: hdrs.get("user-agent"),
   });
 
-  revalidatePath("/admin/destinos-internos");
+  revalidatePath("/admin/internal-destinations");
   return { ok: true };
 }

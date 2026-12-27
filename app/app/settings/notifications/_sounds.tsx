@@ -36,7 +36,7 @@ export function NoticeSounds() {
   const { data: urls } = useQuery({
     queryKey: ["settings-sons"],
     queryFn: () =>
-      apiClient.get<{ data: Record<SoundType, string | null> }>("/api/v1/settings/sons").then((r) => r.data),
+      apiClient.get<{ data: Record<SoundType, string | null> }>("/api/v1/settings/sounds").then((r) => r.data),
   });
 
   function ouvir(tipo: SoundType) {
@@ -51,7 +51,7 @@ export function NoticeSounds() {
       const form = new FormData();
       form.append("tipo", tipo);
       form.append("arquivo", arquivo);
-      const res = await fetch("/api/v1/settings/sons", { method: "POST", body: form });
+      const res = await fetch("/api/v1/settings/sounds", { method: "POST", body: form });
       if (!res.ok) {
         const corpo = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
         throw new Error(corpo?.error?.message ?? t("Error uploading the sound."));
@@ -67,7 +67,7 @@ export function NoticeSounds() {
 
   async function remover(tipo: SoundType) {
     try {
-      await apiClient.delete(`/api/v1/settings/sons?tipo=${tipo}`);
+      await apiClient.delete(`/api/v1/settings/sounds?tipo=${tipo}`);
       toast.success(t("Back to the system sound"));
       await qc.invalidateQueries({ queryKey: ["settings-sons"] });
     } catch (e) {

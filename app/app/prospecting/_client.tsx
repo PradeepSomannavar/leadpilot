@@ -534,7 +534,7 @@ export function ProspectingClient() {
     setPreviaDaLista(null);
     setRecusadasDaImportacao([]);
     try {
-      const res = await fetch("/api/v1/prospecting/importar", {
+      const res = await fetch("/api/v1/prospecting/import", {
         method: "POST",
         body: form,
         credentials: "same-origin",
@@ -576,7 +576,7 @@ export function ProspectingClient() {
     setPreviaDaLista(null);
     setRecusadasDaImportacao([]);
     try {
-      const res = await fetch("/api/v1/prospecting/importar", {
+      const res = await fetch("/api/v1/prospecting/import", {
         method: "POST",
         body: form,
         credentials: "same-origin",
@@ -806,7 +806,7 @@ export function ProspectingClient() {
       {/*
         VOZ E VOCABULÁRIO À VISTA (issue #4360). O card é da ORGANIZAÇÃO
         (`organizations.settings.prospeccao`, o mesmo PATCH
-        `/api/v1/settings/prospeccao` de sempre) e morava dentro do painel que
+        `/api/v1/settings/prospecting` de sempre) e morava dentro do painel que
         "Configurar busca" abre — então quem nunca clicava ali achava que
         precisava reescrever a voz a cada prospecção. Saiu do painel; a chave da
         busca continua lá. Um segundo lugar para a mesma configuração (campo
@@ -840,7 +840,7 @@ export function ProspectingClient() {
                   const valor = linha.slice(corte + 1).trim();
                   if (termo && valor) vocabulario[termo] = valor;
                 }
-                await apiClient.patch("/api/v1/settings/prospeccao", {
+                await apiClient.patch("/api/v1/settings/prospecting", {
                   vendedor_nome: texto("vendedor_nome"),
                   vendedor_apresentacao: texto("vendedor_apresentacao"),
                   vendedor_diferencial: texto("vendedor_diferencial"),

@@ -89,6 +89,6 @@ export async function setConversionIdentity(
     metadata: { page_id: pageId, whatsapp_business_account_id: wabaId },
   });
 
-  revalidatePath("/app/settings/conversoes");
+  revalidatePath("/app/settings/conversions");
   return { ok: true };
 }

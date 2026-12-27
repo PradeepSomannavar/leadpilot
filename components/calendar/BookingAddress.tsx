@@ -29,14 +29,14 @@ export function BookingLocation({
     queryFn: async () =>
       (
         await apiClient.get<{ data: Lista }>(
-          `/api/v1/agenda/enderecos?${new URLSearchParams(termo ? { q: termo } : {})}`,
+          `/api/v1/calendar/addresses?${new URLSearchParams(termo ? { q: termo } : {})}`,
         )
       ).data,
   });
   const salvar = useMutation({
     mutationFn: async (address: string) =>
       (
-        await apiClient.post<{ data: { address: string } }>("/api/v1/agenda/enderecos", {
+        await apiClient.post<{ data: { address: string } }>("/api/v1/calendar/addresses", {
           address,
         })
       ).data,

@@ -20,7 +20,7 @@ export function useUploadTemplateMedia() {
         form.append("midias_esperadas", JSON.stringify(args.midiasEsperadas));
       }
       if (args.substituirAudio !== undefined) form.append("substituir_audio", args.substituirAudio);
-      const res = await fetch(`/api/v1/message-templates/${args.templateId}/midias`, {
+      const res = await fetch(`/api/v1/message-templates/${args.templateId}/media`, {
         method: "POST",
         body: form,
       });

@@ -25,7 +25,7 @@ export function useCalendarGridClosures(slice: { de: string; ate: string }, time
     queryFn: async (): Promise<ScheduleClosure[]> => {
       const qs = new URLSearchParams({ de: from, ate: until });
       const r = await apiClient.get<{ data: ListedException[] }>(
-        `/api/v1/agenda/excecoes?${qs.toString()}`,
+        `/api/v1/calendar/exceptions?${qs.toString()}`,
       );
       const list =
         (r as unknown as { data?: ListedException[] }).data ??

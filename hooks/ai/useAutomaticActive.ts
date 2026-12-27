@@ -12,7 +12,7 @@ export function useAutomationEnabled() {
     queryKey: ["ai", "automatico-ativo"],
     queryFn: async () => {
       const r = await apiClient.get<{ data: { ativo: boolean } }>(
-        "/api/v1/ai/automatico-ativo",
+        "/api/v1/ai/automation-active",
       );
       return r.data.ativo;
     },

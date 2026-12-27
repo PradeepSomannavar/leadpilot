@@ -24,7 +24,7 @@ export function CalendarEntry({
       onClose={() => {
         // O `?tipo=` escolhido na grade ATRAVESSA o fecho do detalhe:
         const tipo = params.get("tipo");
-        router.replace(tipo ? `/app/agenda?tipo=${encodeURIComponent(tipo)}` : "/app/agenda");
+        router.replace(tipo ? `/app/calendar?tipo=${encodeURIComponent(tipo)}` : "/app/calendar");
       }}
     />
   );

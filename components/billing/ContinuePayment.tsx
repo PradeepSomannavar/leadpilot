@@ -14,7 +14,7 @@ import { openInBrowser } from "@/lib/billing/navigate";
 import type { BillingProvider } from "@/lib/billing/vocabulary";
 import { useT } from "@/lib/i18n/LanguageProvider";
 
-const BASE = "/api/v1/cobranca/assinatura";
+const BASE = "/api/v1/billing/subscription";
 type Props = {
   temIntencao: boolean;
   automatico: boolean;
@@ -43,7 +43,7 @@ export function ContinuePayment(p: Props) {
   const openPayment = useCallback((url: string) => {
     const safe = safePaymentLink(url);
     if (!safe) throw new Error("link_invalido");
-    window.history.replaceState(window.history.state, "", "/cobranca/contratar?retomar=1");
+    window.history.replaceState(window.history.state, "", "/billing/subscribe?retomar=1");
     setLink(safe);
     openInBrowser(safe);
   }, []);

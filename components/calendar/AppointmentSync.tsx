@@ -35,7 +35,7 @@ export function AppointmentSync({
     setBusy(true);
     try {
       await apiClient.post(
-        `/api/v1/agenda/agendamentos/${id}/google/${choice === "retry" ? "retry" : "resolver"}`,
+        `/api/v1/calendar/appointments/${id}/google/${choice === "retry" ? "retry" : "resolver"}`,
         {
           choice,
           expected_domain_revision: sync.revision,
@@ -160,7 +160,7 @@ export function AppointmentSync({
           {t("Try syncing again")}
         </Button>
       )}
-      <Link href="/app/settings/tenant/agenda" className="block text-xs underline">
+      <Link href="/app/settings/tenant/calendar" className="block text-xs underline">
         {t("Configure your calendars")}
       </Link>
     </section>

@@ -50,6 +50,6 @@ export async function updateSignupMode(
     userAgent: hdrs.get("user-agent"),
   });
 
-  revalidatePath("/admin/cadastro");
+  revalidatePath("/admin/registration");
   return { ok: true };
 }

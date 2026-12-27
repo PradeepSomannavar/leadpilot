@@ -33,7 +33,7 @@ export function BookingLink({
     queryFn: async () =>
       (
         await apiClient.get<{ data: Vinculos }>(
-          `/api/v1/agenda/vinculos?${new URLSearchParams({ contact_id: contactId })}`,
+          `/api/v1/calendar/links?${new URLSearchParams({ contact_id: contactId })}`,
         )
       ).data,
   });
@@ -43,7 +43,7 @@ export function BookingLink({
     queryFn: async () =>
       (
         await apiClient.get<{ data: Vinculos }>(
-          `/api/v1/agenda/vinculos?${new URLSearchParams(termo ? { q: termo } : {})}`,
+          `/api/v1/calendar/links?${new URLSearchParams(termo ? { q: termo } : {})}`,
         )
       ).data,
   });

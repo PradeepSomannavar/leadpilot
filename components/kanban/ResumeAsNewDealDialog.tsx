@@ -38,7 +38,7 @@ export function ResumeAsNewDealDialog({
     if (creating) return;
     setCreating(true);
     try {
-      await apiClient.post(`/api/v1/leads/${leadId}/retomar`, { stage_id: stageId });
+      await apiClient.post(`/api/v1/leads/${leadId}/resume`, { stage_id: stageId });
       await qc.invalidateQueries({ queryKey: ["board", pipelineId] });
       onOpenChange(false);
     } catch (error) {

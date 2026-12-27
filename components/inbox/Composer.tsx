@@ -349,7 +349,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     media: TemplateMedia,
     index: number,
   ): Promise<File> {
-    const res = await fetch(`/api/v1/message-templates/${templateId}/midias/${index}`);
+    const res = await fetch(`/api/v1/message-templates/${templateId}/media/${index}`);
     if (!res.ok) throw new ApiError(res.status, "midia_indisponivel", undefined, "", "");
     const blob = await res.blob();
     const nameLocal2 = media.storage_path.split("/").pop() ?? `imagem-${index + 1}`;

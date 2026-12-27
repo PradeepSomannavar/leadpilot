@@ -85,7 +85,7 @@ export function BillingCard({
   const [link, setLink] = useState<string | null>(null);
   const documentoNormalizado = payerDocument(documento);
   const documentoErrado = documento.trim() !== "" && documentoNormalizado === null;
-  const base = `/api/v1/admin/tenants/${orgId}/assinatura`;
+  const base = `/api/v1/admin/tenants/${orgId}/subscription`;
   const data = new Intl.DateTimeFormat(idioma, { dateStyle: "short" });
   const nomeDoPlano = (id: string) => planos.find((p) => p.id === id)?.nome ?? "—";
 
@@ -224,7 +224,7 @@ export function BillingCard({
       {ativos.length === 0 && (
         <p className="text-sm text-muted-foreground">
           {t("No active plan to choose.")}{" "}
-          <a className="underline" href="/admin/cobranca">
+          <a className="underline" href="/admin/billing">
             {t("Create a plan in Billing")}
           </a>
         </p>

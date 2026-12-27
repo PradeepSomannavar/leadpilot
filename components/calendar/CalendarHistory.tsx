@@ -178,7 +178,7 @@ export function CalendarHistory({
                         esse traduz. */}
                     <Link
                       className="block truncate text-sm underline"
-                      href={`/app/agenda?compromisso=${a.id}`}
+                      href={`/app/calendar?compromisso=${a.id}`}
                     >
                       {a.quemSeraAtendido ?? a.titulo}
                     </Link>

@@ -116,8 +116,8 @@
     if (!target || (!linkId && !Object.keys(origin).length)) return null;
     var url = new URL(
       linkId
-        ? "/api/v1/rastreio/" + linkId
-        : "/api/v1/anuncios/" + (isGoogle ? "google" : "meta") + "/" + encodeURIComponent(org),
+        ? "/api/v1/tracking/" + linkId
+        : "/api/v1/ad-clicks/" + (isGoogle ? "google" : "meta") + "/" + encodeURIComponent(org),
       base.origin,
     );
     Object.keys(origin).forEach(function (name) {
@@ -181,7 +181,7 @@
         nonce: probe,
         linkId: linkId,
         buttons: Array.from(document.querySelectorAll("a[href]")).filter(function (el) {
-          return el.href.indexOf(base.origin + "/api/v1/rastreio/" + linkId) === 0;
+          return el.href.indexOf(base.origin + "/api/v1/tracking/" + linkId) === 0;
         }).length,
       },
       base.origin,

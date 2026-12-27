@@ -9,7 +9,7 @@ export function useCommercialReport(period: { de: string; ate: string }) {
     queryKey: ["reports", "comercial", period.de, period.ate],
     queryFn: async () =>
       apiClient.get<{ data: CommercialReportResponse }>(
-        `/api/v1/reports/comercial?de=${encodeURIComponent(period.de)}&ate=${encodeURIComponent(period.ate)}`,
+        `/api/v1/reports/sales?de=${encodeURIComponent(period.de)}&ate=${encodeURIComponent(period.ate)}`,
       ),
     staleTime: 30_000,
   });

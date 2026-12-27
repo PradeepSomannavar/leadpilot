@@ -9,7 +9,7 @@ import type {
   NumberConversation,
   NumberCall,
   DealNumber,
-} from "@/app/api/v1/leads/[id]/conversas-e-ligacoes/route";
+} from "@/app/api/v1/leads/[id]/conversations-and-calls/route";
 import { ChatCircle, Phone } from "@/lib/ui/icons";
 
 export function NumberConversations({ leadId }: { leadId: string | null }) {

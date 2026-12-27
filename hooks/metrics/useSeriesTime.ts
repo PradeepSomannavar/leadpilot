@@ -16,7 +16,7 @@ export function useTimeSeries(granularity: Granularity) {
     queryKey: ["metrics", "serie", granularity],
     queryFn: async () =>
       apiClient.get<{ data: TimeSeries }>(
-        `/api/v1/metrics/serie?granularidade=${encodeURIComponent(granularity)}`,
+        `/api/v1/metrics/series?granularidade=${encodeURIComponent(granularity)}`,
       ),
     staleTime: 30_000,
   });

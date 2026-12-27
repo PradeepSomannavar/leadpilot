@@ -31,7 +31,7 @@ export function useAvailableSlotsByPerson(
             ate: filter!.ate,
           });
           const r = await apiClient.get<{ data: AvailableSlotsResponse }>(
-            `/api/v1/agenda/horarios-livres?${qs.toString()}`,
+            `/api/v1/calendar/available-slots?${qs.toString()}`,
           );
           return (
             (r as unknown as { data: AvailableSlotsResponse }).data ??

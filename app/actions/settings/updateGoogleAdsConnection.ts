@@ -136,6 +136,6 @@ export async function updateGoogleAdsConnection(
     },
   });
 
-  revalidatePath("/app/settings/conversoes");
+  revalidatePath("/app/settings/conversions");
   return { ok: true };
 }

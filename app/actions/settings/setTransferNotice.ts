@@ -31,6 +31,6 @@ export async function setTransferNotice(enable: boolean): Promise<{ ok: boolean;
   if (error || !saved) return { ok: false, error: 'The settings changed or couldn\'t be saved. Reload and try again.' };
   await audit({ action: 'crm.aviso_de_transferencia_alterado', actorUserId: user.id, organizationId: org.orgId,
     resourceType: 'organization', resourceId: org.orgId, metadata: { ligado: entrada.data } });
-  revalidatePath('/app/ai/cases/avisos');
+  revalidatePath('/app/ai/cases/notices');
   return { ok: true };
 }

@@ -311,7 +311,7 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
     setGerandoPrevia(true);
     setErro(null);
     try {
-      const res = await fetch(`/api/v1/proposals/${id}/previa`, { credentials: "same-origin" });
+      const res = await fetch(`/api/v1/proposals/${id}/preview`, { credentials: "same-origin" });
       if (res.ok) {
         const url = URL.createObjectURL(await res.blob());
         window.open(url, "_blank", "noopener");

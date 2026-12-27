@@ -140,7 +140,7 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
 
   function urlDaGravada(midia: TemplateMedia): string {
     const indice = listaDa.findIndex((m) => m.storage_path === midia.storage_path);
-    return `/api/v1/message-templates/${template?.id}/midias/${indice}`;
+    return `/api/v1/message-templates/${template?.id}/media/${indice}`;
   }
 
   function escolherArquivos(lista: FileList | null) {

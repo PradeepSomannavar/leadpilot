@@ -37,7 +37,7 @@ export function useAppointments(slice: GridSlice | null) {
       if (slice!.owner_user_id) qs.set("owner_user_id", slice!.owner_user_id);
       try {
         const r = await apiClient.get<{ data: ListedAppointment[] }>(
-          `/api/v1/agenda/agendamentos?${qs.toString()}`,
+          `/api/v1/calendar/appointments?${qs.toString()}`,
         );
         const list =
           (r as unknown as { data?: ListedAppointment[] }).data ??

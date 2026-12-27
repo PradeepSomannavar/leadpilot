@@ -11,7 +11,7 @@ export function useRecentPurchases(contactId: string | null) {
     staleTime: 30_000,
     queryFn: async (): Promise<ContactPurchase[]> => {
       const res = await apiClient.get<{ data: { compras: ContactPurchase[] } }>(
-        `/api/v1/contacts/${contactId}/compras`,
+        `/api/v1/contacts/${contactId}/purchases`,
       );
       return res.data.compras ?? [];
     },

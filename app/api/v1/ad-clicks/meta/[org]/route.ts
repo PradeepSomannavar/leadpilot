@@ -1,0 +1,86 @@
+/**
+ * GET /api/v1/ad-clicks/meta/[org] — captures UTMs and sends the person to
+ * WhatsApp with a short ref in the message.
+ */
+import { NextResponse, type NextRequest } from "next/server";
+
+import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
+import { normalizeUtm } from "@/lib/leads/site-source";
+import { createClickRef } from "@/lib/ad-platforms/click-capture";
+import { readLandingConfig } from "@/lib/ad-platforms/landing-config";
+import {
+  clientIp,
+  exitPage,
+  textWithoutRef,
+  whatsAppUrl,
+} from "@/lib/ad-platforms/capture-page";
+import { logger } from "@/lib/logger";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { withRequestId } from "@/lib/api/wrappers";
+
+export const dynamic = "force-dynamic";
+
+interface RouteContext {
+  params: Promise<{ org: string }>;
+}
+
+const PER_IP_LIMIT = 30;
+const WINDOW_SECONDS = 60;
+
+export async function GET(req: NextRequest, ctx: RouteContext): Promise<Response> {
+  const { org } = await ctx.params;
+
+  const ip = clientIp(req);
+  if (ip !== null) {
+    const limit = await checkRateLimit(`meta-lp:${org}:${ip}`, PER_IP_LIMIT, WINDOW_SECONDS);
+    if (!limit.allowed) {
+      // 429 without marketing text: exceeding this limit on a real click is abuse,
+      // not legitimate use.
+      return withRequestId(new NextResponse(null, { status: 429, headers: { "Retry-After": String(WINDOW_SECONDS) } }), req);
+    }
+  }
+
+  const parameters = new URL(req.url).searchParams;
+  // SAME normalization as `[dk1:]`: fixed list of keys and a cap per value.
+  const utm = normalizeUtm(Object.fromEntries(parameters.entries()));
+
+  const admin = createAdminClient();
+
+  const { data: organization, error: orgError } = await admin
+    .from("organizations")
+    .select("id")
+    .eq("slug", org)
+    .maybeSingle();
+
+  if (orgError) {
+    logger.error("[anuncios.meta.landing] leitura da organização falhou", {
+      org,
+      detalhe: orgError.message,
+    });
+  }
+  const organizationId = (organization as { id: string } | null)?.id ?? null;
+  if (!organizationId) return exitPage(null);
+
+  const config = await readLandingConfig(admin, "meta_ads_landing_pages", organizationId);
+  if (!config) return exitPage(null);
+
+  // Without UTMs there is nothing to store, and a ref that points nowhere
+  // only clutters the lead's message.
+  if (Object.keys(utm).length === 0) {
+    logger.warn("[anuncios.meta.landing] hit sem UTM", { org });
+    return exitPage(whatsAppUrl(config.whatsappE164, textWithoutRef(config.messageTemplate)));
+  }
+
+  const created = await createClickRef(admin, "meta_ads_click_refs", organizationId, {
+    utm,
+    query_raw: utm,
+  });
+  if (!created) {
+    // A write failure uses the same rule: the person does not pay for our
+    // error; only attribution is lost.
+    return exitPage(whatsAppUrl(config.whatsappE164, textWithoutRef(config.messageTemplate)));
+  }
+
+  const message = config.messageTemplate.replaceAll("{token}", created.token);
+  return exitPage(whatsAppUrl(config.whatsappE164, message));
+}

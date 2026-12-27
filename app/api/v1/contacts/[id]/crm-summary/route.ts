@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
-import { CONTACT_TARGET, CONTACT_RELATIONSHIP } from "@/app/api/v1/leads/[id]/contatos-relacionados/route";
+import { CONTACT_TARGET, CONTACT_RELATIONSHIP } from "@/app/api/v1/leads/[id]/related-contacts/route";
 import { pipelineShortcuts } from "@/lib/leads/card-shortcuts";
 import { pipelineFields, fieldsByScope, settingsDoEmbed } from "@/lib/leads/pipeline-fields";
 import { pipelineReasons } from "@/lib/leads/pipeline-loss-reasons";

@@ -33,7 +33,7 @@ export function ExportRepliesButton() {
   const exportar = useMutation({
     mutationKey: ["message-templates", "exportar"],
     mutationFn: async () => {
-      const res = await fetch("/api/v1/message-templates/exportar", {
+      const res = await fetch("/api/v1/message-templates/export", {
         credentials: "same-origin",
         headers: { Accept: "application/json" },
       });
@@ -104,7 +104,7 @@ export function ImportRepliesDialog() {
     mutationKey: ["message-templates", "importar"],
     mutationFn: async (arquivo: unknown) => {
       const res = await apiClient.post<{ data: ResultadoDoImport }>(
-        "/api/v1/message-templates/importar",
+        "/api/v1/message-templates/import",
         arquivo,
       );
       return res.data;

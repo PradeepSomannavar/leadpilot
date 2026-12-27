@@ -95,7 +95,7 @@ export async function setCustomerFromSale(
   // Snapshot of what was saved, read using the SAME rule the server applies:
   const saved = crmSettingsSchema.parse(next.crm);
 
-  revalidatePath("/app/settings/atendimento");
+  revalidatePath("/app/settings/customer-service");
   // The layout builds `ActiveOrg`; without invalidation, the menu and board badge
   // would only change after the next full reload.
   revalidatePath("/app", "layout");

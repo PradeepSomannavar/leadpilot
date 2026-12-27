@@ -28,7 +28,7 @@ export const MAX_PURCHASE_FIELDS = 3;
 export const FULL_INTERFACE: InterfaceSettings = { preset: "full" };
 const SIMPLIFIED: readonly NavDestinationId[] = [
   "/app/inbox",
-  "/app/agenda",
+  "/app/calendar",
   "/app/kanban",
   "/app/contacts",
   "/app/tasks",
@@ -39,7 +39,7 @@ export const ESSENTIAL_ENTRY_POINTS = [
   "/app/settings/profile",
   "/app/settings/security",
   "/app/settings/notifications",
-  "/app/settings/aplicativo",
+  "/app/settings/app",
   "/app/team",
   "/app/settings/tenant",
 ] as const;

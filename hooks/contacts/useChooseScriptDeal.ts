@@ -9,7 +9,7 @@ export function useChooseScriptDeal(contactId: string) {
   return useMutation({
     mutationFn: async (args: { enrollmentId: string; leadId: string }) => {
       const r = await apiClient.post<{ data: { lead_id: string } }>(
-        `/api/v1/contacts/${contactId}/roteiros/${args.enrollmentId}/negocio`,
+        `/api/v1/contacts/${contactId}/scripts/${args.enrollmentId}/deal`,
         { lead_id: args.leadId },
       );
       return r.data;

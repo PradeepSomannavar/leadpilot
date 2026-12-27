@@ -47,7 +47,7 @@ export function AppointmentMeet({
   const ehMeet = (meeting.location_kind ?? "google_meet") === "google_meet";
   const action = useMutation({
     mutationFn: (kind: "retry" | "deliver" | "resend") =>
-      apiClient.post(`/api/v1/agenda/agendamentos/${id}/google/meet/${kind}`, {
+      apiClient.post(`/api/v1/calendar/appointments/${id}/google/meet/${kind}`, {
         revision,
         request_id: meeting.request_id,
         ...(kind === "retry" ? {} : { conversation_id: sendTo }),

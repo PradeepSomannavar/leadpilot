@@ -53,7 +53,7 @@ export function ServiceConfig({ typeId, name, pessoas, onClose, onEditType }: {
   async function load(keepDraft = false) {
     const generation = ++loadGeneration.current;
     setLoadError(false);
-    const result = (await apiClient.get<{ data: Data }>(`/api/v1/agenda/servicos?event_type_id=${typeId}`)).data;
+    const result = (await apiClient.get<{ data: Data }>(`/api/v1/calendar/services?event_type_id=${typeId}`)).data;
     if (generation !== loadGeneration.current) return;
     setData(result);
     const s = result.service;
@@ -102,7 +102,7 @@ export function ServiceConfig({ typeId, name, pessoas, onClose, onEditType }: {
         if (field) revealField(field); else setTab(destination);
         return;
       }
-      const result = await apiClient.post<{ data: { future_reservations: number } }>("/api/v1/agenda/servicos", { action: "configure", config: parsed.data });
+      const result = await apiClient.post<{ data: { future_reservations: number } }>("/api/v1/calendar/services", { action: "configure", config: parsed.data });
       await load(); setPreview(null); router.refresh(); setMessage(`${t("Settings saved. Future bookings kept:")} ${result.data.future_reservations}`);
     }); }}>
       <fieldset disabled={busy} className="min-w-0 space-y-4 border-0 p-0">
@@ -159,9 +159,9 @@ export function ServiceConfig({ typeId, name, pessoas, onClose, onEditType }: {
     </form>
     {message && <p role="status" className="break-words rounded-md bg-surface-elevated p-3">{message}</p>}
     <div data-service-panel="hours" hidden={tab !== "hours"} className="space-y-2 border-t pt-3"><h3 className="font-medium">{t("Check saved times")}</h3><label className="block space-y-1">{t("Date")}<input className={field} type="date" value={day} onChange={(e) => setDay(e.target.value)}/></label><Button disabled={busy} variant="outline" onClick={() => void execute(async () => {
-      await apiClient.post("/api/v1/agenda/servicos", { action: "refresh", event_type_id: typeId });
+      await apiClient.post("/api/v1/calendar/services", { action: "refresh", event_type_id: typeId });
       const start = new Date(`${day}T00:00:00Z`), de = new Date(start.getTime() - 14 * 3600000), ate = new Date(start.getTime() + 38 * 3600000);
-      const result = (await apiClient.get<{ data: Data }>(`/api/v1/agenda/servicos?event_type_id=${typeId}&de=${encodeURIComponent(de.toISOString())}&ate=${encodeURIComponent(ate.toISOString())}`)).data;
+      const result = (await apiClient.get<{ data: Data }>(`/api/v1/calendar/services?event_type_id=${typeId}&de=${encodeURIComponent(de.toISOString())}&ate=${encodeURIComponent(ate.toISOString())}`)).data;
       setPreview((result.preview?.availability ?? []).filter((s) => localDayISO(new Date(s.starts_at), draft.service_timezone) === day));
     })}>{t("Refresh sources and check")}</Button>
       {preview && <ul aria-label={t("Time slot preview")}>{preview.map((s) => <li key={s.starts_at} className="border-b py-2">{new Date(s.starts_at).toLocaleString(locale, { timeZone: draft.service_timezone })} · {s.available ? t("Available") : t(SERVICE_REASONS[s.reason ?? ""] ?? "Not available")}{s.available && ` · ${s.duration_minutes} ${t("min")} · ${s.booking_mode === "individual" ? t("Individual per professional") : s.capacity_limit == null ? t("No automatic limit") : `${s.remaining_capacity} ${t("spots left")}`}`}</li>)}{preview.length === 0 && <li>{t("No time slots scheduled in this period.")}</li>}</ul>}
@@ -173,10 +173,10 @@ export function ServiceConfig({ typeId, name, pessoas, onClose, onEditType }: {
         starts_at: instanteLocal(values.get("block_start")), ends_at: instanteLocal(values.get("block_end")), reason: values.get("block_reason"), publish_google: blockPublication && blockScope === "service" };
       const signature = JSON.stringify(input);
       if (blockImpact?.signature !== signature) {
-        const preview = await apiClient.post<{ data: { existing_reservations_preserved: number } }>("/api/v1/agenda/servicos", { action: "block_preview", input });
+        const preview = await apiClient.post<{ data: { existing_reservations_preserved: number } }>("/api/v1/calendar/services", { action: "block_preview", input });
         setBlockImpact({ signature, count: preview.data.existing_reservations_preserved }); return;
       }
-      const result = await apiClient.post<{ data: { existing_reservations_preserved: number } }>("/api/v1/agenda/servicos", { action: "block", input });
+      const result = await apiClient.post<{ data: { existing_reservations_preserved: number } }>("/api/v1/calendar/services", { action: "block", input });
       setBlockKey(randomId()); setBlockImpact(null); await load(true); setMessage(`${t("Block saved. Existing bookings kept:")} ${result.data.existing_reservations_preserved}`);
     }); }}><h3 className="font-medium">{t("Block new bookings")}</h3><p className="text-sm">{t("The block prevents new bookings in the chosen scope. It doesn't cancel bookings or send messages.")}</p>
       <label className="block space-y-1">{t("Block scope")}<select aria-label={t("Block scope")} className={field} value={blockScope} onChange={(e) => { setBlockScope(e.target.value); setBlockTarget(""); setBlockPublication(false); }}><option value="service">{t("Only this service")}</option><option value="professional">{t("Professional in all services")}</option><option value="resource">{t("Resource in all services")}</option></select></label>
@@ -188,13 +188,13 @@ export function ServiceConfig({ typeId, name, pessoas, onClose, onEditType }: {
       {blockImpact && <p role="status">{t("Existing bookings in this scope:")} {blockImpact.count}. {t("They will be kept. The count is checked again when applying.")}</p>}
       <Button type="submit" disabled={busy}>{t(blockImpact ? "Apply block to the scope above" : "Check block scope")}</Button>
     </form>
-    <ul aria-label={t("Active blocks")}>{data.blocks.filter((b) => b.scope_kind !== "service" || b.event_type_id === typeId).map((b) => <li className="flex flex-wrap items-center justify-between gap-2 border-b py-2" key={b.id}><span>{t(b.scope_kind === "service" ? "Only this service" : b.scope_kind === "professional" ? "Professional in all services" : "Resource in all services")} · {b.scope_kind === "professional" ? pessoas.find((p) => p.id === b.owner_user_id)?.nome : b.scope_kind === "resource" ? data.resources.find((r) => r.id === b.resource_id)?.name : name} · {new Date(b.starts_at).toLocaleString(locale, { timeZone: draft.service_timezone })} · {b.reason}</span><Button variant="outline" disabled={busy} onClick={() => void execute(async () => { await apiClient.post("/api/v1/agenda/servicos", { action: "unblock", input: { archive_id: b.id, expected_revision: b.revision } }); await load(true); })}>{t("Remove block")}</Button></li>)}</ul>
+    <ul aria-label={t("Active blocks")}>{data.blocks.filter((b) => b.scope_kind !== "service" || b.event_type_id === typeId).map((b) => <li className="flex flex-wrap items-center justify-between gap-2 border-b py-2" key={b.id}><span>{t(b.scope_kind === "service" ? "Only this service" : b.scope_kind === "professional" ? "Professional in all services" : "Resource in all services")} · {b.scope_kind === "professional" ? pessoas.find((p) => p.id === b.owner_user_id)?.nome : b.scope_kind === "resource" ? data.resources.find((r) => r.id === b.resource_id)?.name : name} · {new Date(b.starts_at).toLocaleString(locale, { timeZone: draft.service_timezone })} · {b.reason}</span><Button variant="outline" disabled={busy} onClick={() => void execute(async () => { await apiClient.post("/api/v1/calendar/services", { action: "unblock", input: { archive_id: b.id, expected_revision: b.revision } }); await load(true); })}>{t("Remove block")}</Button></li>)}</ul>
     <details className="rounded-md border border-border p-3"><summary className="cursor-pointer font-medium">{t("Manage resources")}</summary><div className="mt-3 space-y-3">
     <form className="space-y-2 border-t pt-3" onSubmit={(e) => { e.preventDefault(); const values = new FormData(e.currentTarget); void execute(async () => {
-      await apiClient.post("/api/v1/agenda/servicos", { action: "resource", input: { name: values.get("resource_name"), capacity: Number(values.get("resource_capacity")) } }); await load(true);
+      await apiClient.post("/api/v1/calendar/services", { action: "resource", input: { name: values.get("resource_name"), capacity: Number(values.get("resource_capacity")) } }); await load(true);
     }); }}><h3 className="font-medium">{t("Register resource")}</h3><div className="grid gap-2 sm:grid-cols-3"><label className="block space-y-1">{t("Resource name")}<input className={field} name="resource_name" required minLength={2}/></label><label className="block space-y-1">{t("Available units")}<input className={field} type="number" name="resource_capacity" required min={1} defaultValue={1}/></label><Button type="submit" disabled={busy}>{t("Add resource")}</Button></div></form>
     {data.resources.map((r) => <form key={`${r.id}:${r.revision}`} className="grid gap-2 rounded-md border p-3 sm:grid-cols-3" onSubmit={(e) => { e.preventDefault(); const values = new FormData(e.currentTarget); void execute(async () => {
-      await apiClient.post("/api/v1/agenda/servicos", { action: "resource", input: { id: r.id, expected_revision: r.revision, name: values.get("name"), capacity: Number(values.get("capacity")), is_active: values.get("active") === "on" } }); await load(true);
+      await apiClient.post("/api/v1/calendar/services", { action: "resource", input: { id: r.id, expected_revision: r.revision, name: values.get("name"), capacity: Number(values.get("capacity")), is_active: values.get("active") === "on" } }); await load(true);
     }); }}><label className="block space-y-1">{t("Resource name")}<input className={field} name="name" defaultValue={r.name} minLength={2} required/></label><label className="block space-y-1">{t("Available units")}<input className={field} type="number" min={1} name="capacity" defaultValue={r.capacity} required/></label><div className="flex items-center gap-2"><label className="flex gap-2"><input type="checkbox" name="active" defaultChecked={r.is_active}/>{t("Active")}</label><Button type="submit" variant="outline" disabled={busy}>{t("Save resource")}</Button></div></form>)}
     </div></details>
     </div>

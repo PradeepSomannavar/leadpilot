@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
   const type = url.searchParams.get("type");
 
   if (tokenHash && type) {
-    const continuar = new URL("/login/continuar", env.NEXT_PUBLIC_APP_URL);
+    const continuar = new URL("/login/continue", env.NEXT_PUBLIC_APP_URL);
     continuar.searchParams.set("type", type);
     continuar.searchParams.set("token_hash", tokenHash);
     return NextResponse.redirect(continuar);

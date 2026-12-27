@@ -30,7 +30,7 @@ function linkedBlockToast(err: ApiError): boolean {
     action: {
       label: t("Open Calendar"),
       onClick: () => {
-        window.location.href = "/app/agenda";
+        window.location.href = "/app/calendar";
       },
     },
   });

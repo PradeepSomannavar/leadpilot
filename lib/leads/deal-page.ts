@@ -17,7 +17,7 @@ export function dealPageHref(
   const source = qs ? `${pathname}?${qs}` : pathname;
 
 
-  return `/app/leads/${encodeURIComponent(leadId)}/pagina?voltar=${encodeURIComponent(source)}`;
+  return `/app/leads/${encodeURIComponent(leadId)}/page?voltar=${encodeURIComponent(source)}`;
 }
 
 

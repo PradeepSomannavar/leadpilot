@@ -61,6 +61,6 @@ export async function setSourceByTime(enable: boolean): Promise<SourceByTimeResu
     metadata: { ligado: entrada.data },
   });
 
-  revalidatePath("/app/settings/conversoes");
+  revalidatePath("/app/settings/conversions");
   return { ok: true };
 }

@@ -142,7 +142,7 @@ function CloseRequest({ draft, onAbrir: onOpen, onAlterar: onChangeLocal, onFech
   return <form className="mt-2 space-y-2" onSubmit={async (event) => {
     event.preventDefault(); onChangeLocal({ salvando: true });
     try {
-      await apiClient.patch(`/api/v1/demandas/${draft.demandaId}`, { action: "encerrar", desfecho: draft.desfecho, expected_revision: draft.revision });
+      await apiClient.patch(`/api/v1/requests/${draft.demandaId}`, { action: "encerrar", desfecho: draft.desfecho, expected_revision: draft.revision });
       toast.success(t("Outcome recorded.")); onClose(); onReady();
     } catch { toast.error(t("We couldn't close it. Cancel this edit and open it again to review the outcome.")); onReady(); }
     finally { onChangeLocal({ salvando: false }); }
@@ -186,7 +186,7 @@ function MarkNextStep({ demandaId: requestId, onPronto: onReadyLocal }: { demand
     if (step.length < 3) return;
     setSaving(true);
     try {
-      await apiClient.patch(`/api/v1/demandas/${requestId}`, { proximo_passo: step });
+      await apiClient.patch(`/api/v1/requests/${requestId}`, { proximo_passo: step });
       setOpen(false);
       setText("");
       onReadyLocal();
@@ -893,7 +893,7 @@ export function CRMSidePanel({
             contactId={contactId}
           />
           <div className="flex flex-wrap gap-2 pt-1">
-            {contactId&&conversation?<Link className="underline" href={`/app/agenda?contato=${contactId}&conversa=${conversation.id}`}>{t("Schedule appointment")}</Link>:null}
+            {contactId&&conversation?<Link className="underline" href={`/app/calendar?contato=${contactId}&conversa=${conversation.id}`}>{t("Schedule appointment")}</Link>:null}
             <Button
               size="sm"
               variant="outline"

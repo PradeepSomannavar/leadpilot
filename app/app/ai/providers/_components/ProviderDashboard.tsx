@@ -426,7 +426,7 @@ function VoiceCard({ podeEditar: canEdit }: { podeEditar: boolean }) {
           catalogoVeioDoProvedor?: boolean;
           temCredencial: boolean;
         };
-      }>("/api/v1/ai/voz");
+      }>("/api/v1/ai/voice");
       setVoiceId(res.data.voiceId ?? "");
   // An incomplete response does not break the whole panel: without a catalog,
   // fall back to the screen's existing ID list; without either, show only the field.
@@ -470,7 +470,7 @@ function VoiceCard({ podeEditar: canEdit }: { podeEditar: boolean }) {
     setProviderError(null);
     setSaving(true);
     try {
-      const res = await apiClient.patch<{ data: { voiceId: string } }>("/api/v1/ai/voz", {
+      const res = await apiClient.patch<{ data: { voiceId: string } }>("/api/v1/ai/voice", {
         voice_id: id,
       });
       setVoiceId(res.data.voiceId);
@@ -489,7 +489,7 @@ function VoiceCard({ podeEditar: canEdit }: { podeEditar: boolean }) {
     setListening(true);
     try {
       const res = await apiClient.post<{ data: { audioBase64: string; mimeType: string } }>(
-        "/api/v1/ai/voz/preview",
+        "/api/v1/ai/voice/preview",
         { voice_id: id },
       );
       if (audioRef.current) {

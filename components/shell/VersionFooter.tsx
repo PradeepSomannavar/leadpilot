@@ -42,7 +42,7 @@ export function VersionFooter({
     <div>
       {installed}
       <Link
-        href="/app/settings/atualizacao"
+        href="/app/settings/update"
         onClick={onNavigate}
         title={`${t("New version")} ${newLocal} ${t("available")}`}
         className={cn(

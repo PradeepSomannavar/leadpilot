@@ -92,7 +92,7 @@ function FotosDoProduto({ produto, urls }: { produto: Product; urls: Record<stri
     try {
       const form = new FormData();
       form.append("file", arquivo);
-      const res = await fetch(`/api/v1/products/${produto.id}/fotos`, { method: "POST", body: form });
+      const res = await fetch(`/api/v1/products/${produto.id}/photos`, { method: "POST", body: form });
       if (!res.ok) {
         const json = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
         toast.error(json?.error?.message ?? t("I couldn't upload the photo."));
@@ -111,7 +111,7 @@ function FotosDoProduto({ produto, urls }: { produto: Product; urls: Record<stri
   async function gravarOrdem(nova: string[], aviso: string) {
     setOcupado(true);
     try {
-      await apiClient.put(`/api/v1/products/${produto.id}/fotos`, { fotos: nova });
+      await apiClient.put(`/api/v1/products/${produto.id}/photos`, { fotos: nova });
       toast.success(aviso);
       router.refresh();
     } catch (e) {

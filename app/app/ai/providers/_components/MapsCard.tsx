@@ -39,7 +39,7 @@ export function MapsCard() {
   const [teste, setTeste] = useState<Teste | null>(null);
 
   const load = useCallback(async () => {
-    const res = await fetch("/api/v1/ai/mapas").catch(() => null);
+    const res = await fetch("/api/v1/ai/maps").catch(() => null);
     if (!res || !res.ok) {
       setLoadError(true);
       return;
@@ -57,7 +57,7 @@ export function MapsCard() {
     setBusy("salvar");
     setTeste(null);
     try {
-      const res = await fetch("/api/v1/ai/mapas", {
+      const res = await fetch("/api/v1/ai/maps", {
         method: "PUT",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ api_key: key.trim() }),
@@ -79,7 +79,7 @@ export function MapsCard() {
     setBusy("testar");
     setTeste(null);
     try {
-      const res = await fetch("/api/v1/ai/mapas/testar", {
+      const res = await fetch("/api/v1/ai/maps/test", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(key.trim() ? { api_key: key.trim() } : {}),
@@ -101,7 +101,7 @@ export function MapsCard() {
     setBusy("remover");
     setTeste(null);
     try {
-      const res = await fetch("/api/v1/ai/mapas", { method: "DELETE" });
+      const res = await fetch("/api/v1/ai/maps", { method: "DELETE" });
       const body = await readBody(res);
       if (!res.ok) {
         toast.error(body.error?.message ?? t("I couldn't remove the key."));

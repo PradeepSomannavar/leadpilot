@@ -26,7 +26,7 @@ export function useCentralSounds(notices: ReadonlyArray<AgentInboxItem> | undefi
   const seen = useRef<Set<string> | null>(null);
   const { data: urls } = useQuery({
     queryKey: ["settings-sons"],
-    queryFn: () => apiClient.get<{ data: SoundUrls }>("/api/v1/settings/sons").then((r) => r.data),
+    queryFn: () => apiClient.get<{ data: SoundUrls }>("/api/v1/settings/sounds").then((r) => r.data),
     staleTime: 45 * 60_000,
     refetchInterval: 45 * 60_000,
   });

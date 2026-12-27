@@ -201,7 +201,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       if (recusaDeReabertura) {
         return fail(recusaDeReabertura.codigo, recusaDeReabertura.mensagem, 409, {
           requestId,
-          details: { lead_ids: reopenedInBatch, use: "/api/v1/leads/{id}/retomar" },
+          details: { lead_ids: reopenedInBatch, use: "/api/v1/leads/{id}/resume" },
         });
       }
 

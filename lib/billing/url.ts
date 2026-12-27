@@ -26,7 +26,7 @@ export function subscriptionSignupUrl(): string {
 }
 
 export function callbackDestination(params: URLSearchParams): string {
-  const base = params.get("para") === "contratacao" ? "/cobranca/contratar?retomar=1"
+  const base = params.get("para") === "contratacao" ? "/billing/subscribe?retomar=1"
     : params.get("para") === "hub" ? "/account-suspended" : "/app/settings/billing";
   return params.has("voltou") ? `${base}${base.includes("?") ? "&" : "?"}voltou=1` : base;
 }

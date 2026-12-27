@@ -28,7 +28,7 @@ import {
   useAddByPhone,
   useRemoveParticipant,
 } from "@/hooks/leads/useDealParticipants";
-import type { RelatedContact } from "@/app/api/v1/leads/[id]/contatos-relacionados/route";
+import type { RelatedContact } from "@/app/api/v1/leads/[id]/related-contacts/route";
 import {
   applyLinks,
   EXEMPLO_DE_LINK,

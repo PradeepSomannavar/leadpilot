@@ -17,7 +17,7 @@ export function useAdHierarchy(contactId: string, enabled: boolean) {
     retry: false,
     queryFn: async () => {
       const r = await apiClient.get<{ data: AdHierarchy }>(
-        `/api/v1/contacts/${contactId}/hierarquia-do-anuncio`,
+        `/api/v1/contacts/${contactId}/ad-hierarchy`,
       );
       return r.data;
     },

@@ -56,7 +56,7 @@ export function ModuleRecords({
 
   useEffect(() => {
     let live = true;
-    const url = `/api/v1/modulos/${encodeURIComponent(module)}/${encodeURIComponent(object)}?contato=${encodeURIComponent(contactId)}`;
+    const url = `/api/v1/modules/${encodeURIComponent(module)}/${encodeURIComponent(object)}?contato=${encodeURIComponent(contactId)}`;
     void (async () => {
       try {
         const r = await fetch(url);

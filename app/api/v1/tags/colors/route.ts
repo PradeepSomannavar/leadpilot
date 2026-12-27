@@ -1,0 +1,31 @@
+/**
+ * GET /api/v1/tags/colors — tag colors for the active organization
+ * (issue #1271, slice S6 of #852).
+ */
+import { randomUUID } from "node:crypto";
+
+import { ok, fail } from "@/lib/api/wrappers";
+import { requireRole } from "@/lib/auth/require-role";
+import { createClient } from "@/lib/supabase/server";
+import { tagsWithColor } from "@/lib/tags/tag-color";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(): Promise<Response> {
+  const requestId = randomUUID();
+  const auth = await requireRole("viewer", { requestId, resource: "settings_tags" });
+  if (!auth.ok) return auth.response;
+
+  const db = await createClient();
+  const { data, error } = await db
+    .from("organizations")
+    .select("settings")
+    .eq("id", auth.org.orgId)
+    .maybeSingle();
+  if (error) return fail("internal_error", "Couldn't load the colors.", 500, { requestId });
+
+  // The SAME function used by the chip map (`etiquetasComCor`): one
+  // interpretation of "tag with a color", testable without a server.
+  const tags = tagsWithColor(data?.settings ?? null);
+  return ok(tags, { requestId, meta: { total: tags.length } });
+}

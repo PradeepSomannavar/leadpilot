@@ -32,7 +32,7 @@ function ExportarFunisButton() {
   const exportar = useMutation({
     mutationKey: ["pipelines", "exportar"],
     mutationFn: async () => {
-      const res = await fetch("/api/v1/pipelines/exportar", {
+      const res = await fetch("/api/v1/pipelines/export", {
         credentials: "same-origin",
         headers: { Accept: "application/json" },
       });
@@ -93,7 +93,7 @@ function ImportarFunisDialog() {
     mutationKey: ["pipelines", "importar"],
     mutationFn: async (arquivo: unknown) => {
       const res = await apiClient.post<{ data: ResultadoDoImport }>(
-        "/api/v1/pipelines/importar",
+        "/api/v1/pipelines/import",
         arquivo,
       );
       return res.data;

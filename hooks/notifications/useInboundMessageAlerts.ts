@@ -89,7 +89,7 @@ async function noticeDecision(
   const withoutResponse = { avisar: true, conteudo: "oculto" as const, canal: "unknown" };
   if (!conversationId) return withoutResponse;
   try {
-    const r = await fetch(`/api/v1/conversations/${conversationId}/aviso-de-mensagem`, {
+    const r = await fetch(`/api/v1/conversations/${conversationId}/message-notice`, {
       credentials: "include",
     });
     if (!r.ok) return withoutResponse;

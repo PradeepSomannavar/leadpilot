@@ -233,7 +233,7 @@ export default async function CredentialsPage() {
           <CardContent className="space-y-2 text-sm">
             <p>
               {translate(
-                "This feature is off by default: whoever manages the installation turns it on in Administration › Optional features (/admin/sistema).",
+                "This feature is off by default: whoever manages the installation turns it on in Administration › Optional features (/admin/system).",
                 idioma,
               )}
             </p>

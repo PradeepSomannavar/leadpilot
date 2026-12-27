@@ -9,7 +9,7 @@ export function useMarkNotInterested(id: string) {
   return useMutation({
     mutationFn: async () =>
       apiClient.post<{ data: { gravado: boolean; negocios_fechados: number; followups_encerrados: number } }>(
-        `/api/v1/contacts/${id}/sem-interesse`,
+        `/api/v1/contacts/${id}/not-interested`,
         {},
       ),
     onError: showApiError,
@@ -25,7 +25,7 @@ export function useUndoNotInterested(id: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async () =>
-      apiClient.delete<{ data: { desfeito: boolean } }>(`/api/v1/contacts/${id}/sem-interesse`),
+      apiClient.delete<{ data: { desfeito: boolean } }>(`/api/v1/contacts/${id}/not-interested`),
     onError: showApiError,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["contact", id] });

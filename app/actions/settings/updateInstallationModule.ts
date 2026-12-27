@@ -19,7 +19,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export type UpdateModuleResult = { ok: true } | { ok: false; error: string };
 
 // Only FLAG-based modules go through here — a table-based module (ADR-0002, e.g. "honorarios")
-// is installed at `/admin/modulos` through `fn_modulo_instalar`, never through this action.
+// is installed at `/admin/modules` through `fn_modulo_instalar`, never through this action.
 const entradaSchema = z.object({
   modulo: z.enum(OPTIONAL_MODULES_BY_FLAG),
   ligado: z.boolean(),
@@ -94,7 +94,7 @@ export async function updateInstallationModule(
   if (released !== null) {
     await audit({ ...actorContext, action: "cobranca.modulo_desligado", metadata: { liberadas: released } });
   }
-  revalidatePath("/admin/sistema");
+  revalidatePath("/admin/system");
   /** ⚠️ PREVENTIVE, BY ANALOGY — the effect has NOT been demonstrated. */
   revalidatePath("/app", "layout");
 

@@ -1,4 +1,4 @@
-export const ROTA_DA_LISTA_DE_PESSOAS = "/api/v1/agenda/pessoas";
+export const ROTA_DA_LISTA_DE_PESSOAS = "/api/v1/calendar/people";
 
 export const MIN_PEOPLE_LIST_ROLE = "agent";
 

@@ -43,6 +43,6 @@ export async function saveTrackableLink(
     resourceId: data.id,
     metadata: { enabled: row.enabled, use_case: row.use_case },
   });
-  revalidatePath("/app/settings/conversoes");
+  revalidatePath("/app/settings/conversions");
   return { ok: true, id: data.id };
 }

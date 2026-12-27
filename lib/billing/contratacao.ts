@@ -5,7 +5,7 @@ import { verifySubscriptionSignupIntent, INTENT_VALIDITY_MS } from "./signed-int
 import { mapSubValuesFromDb } from "./db-columns";
 export { INTENT_VALIDITY_MS } from "./signed-intent";
 
-export const SUBSCRIPTION_SIGNUP_PATH = "/cobranca/contratar";
+export const SUBSCRIPTION_SIGNUP_PATH = "/billing/subscribe";
 
 export function canContinueSubscriptionSignup(
   user: Pick<AuthUser, "is_platform_admin" | "platform_admin_scope" | "support">, role: Role,

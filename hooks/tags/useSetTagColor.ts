@@ -20,7 +20,7 @@ export function useSetTagColor() {
 
   async function setColor(tag: string, color: string | null): Promise<boolean> {
     try {
-      await apiClient.post("/api/v1/tags/vocabulario", {
+      await apiClient.post("/api/v1/tags/vocabulary", {
         acao: "definir_cor",
         tag,
         destino: null,

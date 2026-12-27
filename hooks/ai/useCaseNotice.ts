@@ -50,7 +50,7 @@ export function useCaseNotice() {
     },
     retryDelay: (attempt) => 800 * (attempt + 1),
     queryFn: () =>
-      apiClient.get<{ data: NoticeState }>("/api/v1/ai/cases/alerta").then((r) => r.data),
+      apiClient.get<{ data: NoticeState }>("/api/v1/ai/cases/alert").then((r) => r.data),
   });
 }
 
@@ -71,7 +71,7 @@ export function useSaveCaseNotice() {
   return useMutation({
     mutationFn: (entry: SaveInput) =>
       apiClient
-        .put<{ data: NoticeState }>("/api/v1/ai/cases/alerta", entry)
+        .put<{ data: NoticeState }>("/api/v1/ai/cases/alert", entry)
         .then((r) => r.data),
     onSuccess: (state) => {
       qc.setQueryData(NOTICE_KEY, state);
@@ -83,7 +83,7 @@ export function useRemoveCaseNotice() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () =>
-      apiClient.delete<{ data: NoticeState }>("/api/v1/ai/cases/alerta").then((r) => r.data),
+      apiClient.delete<{ data: NoticeState }>("/api/v1/ai/cases/alert").then((r) => r.data),
     onSuccess: (state) => {
       qc.setQueryData(NOTICE_KEY, state);
     },
@@ -96,7 +96,7 @@ export function useTestCaseNotice() {
     mutationFn: () =>
       apiClient
         .post<{ data: TestResult }>(
-          "/api/v1/ai/cases/alerta/teste",
+          "/api/v1/ai/cases/alert/test",
           {},
           {
             timeoutMs: 45_000,

@@ -47,7 +47,7 @@ export function AgentVoice({ agentId, inicial: initialValue, disabled }: Props) 
       try {
         const res = await apiClient.get<{
           data: { voiceId: string | null; vozesDisponiveis: string[] };
-        }>("/api/v1/ai/voz");
+        }>("/api/v1/ai/voice");
         if (!vivo) return;
         setOrgVoice(res.data.voiceId ?? "");
         setVoices(res.data.vozesDisponiveis ?? []);

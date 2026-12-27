@@ -68,7 +68,7 @@ export function AppointmentDetail({
     enabled: !!id,
     refetchInterval: 5000,
     queryFn: async () =>
-      (await apiClient.get<{ data: Detalhe }>(`/api/v1/agenda/agendamentos/${id}`)).data,
+      (await apiClient.get<{ data: Detalhe }>(`/api/v1/calendar/appointments/${id}`)).data,
   });
   const a = query.data;
   const formatoDeData =
@@ -96,7 +96,7 @@ export function AppointmentDetail({
   }
   const mutation = useMutation({
     mutationFn: async (decision: { revision: number; patch: Record<string, unknown> }) =>
-      apiClient.patch("/api/v1/agenda/agendamentos", {
+      apiClient.patch("/api/v1/calendar/appointments", {
         id,
         revision: decision.revision,
         ...decision.patch,
@@ -110,7 +110,7 @@ export function AppointmentDetail({
   });
   const cancel = useMutation({
     mutationFn: async (decision: { revision: number; reason: string }) =>
-      apiClient.delete("/api/v1/agenda/agendamentos", { id, ...decision }),
+      apiClient.delete("/api/v1/calendar/appointments", { id, ...decision }),
     onSuccess: () => {
       resetDraft();
       void qc.invalidateQueries({ queryKey: ["agenda"] });

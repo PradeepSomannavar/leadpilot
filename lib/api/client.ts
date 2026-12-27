@@ -75,7 +75,7 @@ function goToSuspensionHub(): void {
 }
 
 
-const PASSWORD_CHANGE_SCREEN = "/trocar-senha";
+const PASSWORD_CHANGE_SCREEN = "/change-password";
 
 function goToPasswordChangeScreen(): void {
   if (typeof window === "undefined") return;

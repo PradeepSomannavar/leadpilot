@@ -74,6 +74,6 @@ export async function updateAiTemplate(input: z.infer<typeof entradaSchema>): Pr
     userAgent: hdrs.get("user-agent"),
   });
 
-  revalidatePath("/admin/sistema");
+  revalidatePath("/admin/system");
   return { ok: true, resumo: summary };
 }

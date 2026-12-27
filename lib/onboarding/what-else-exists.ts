@@ -64,7 +64,7 @@ const CURATION: {
   },
   {
 
-    href: "/app/ai/cases/avisos",
+    href: "/app/ai/cases/notices",
     comoChamar: "Get notified on your WhatsApp",
     porQue: "You don't keep the system open all day — but you do keep WhatsApp open.",
 

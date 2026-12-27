@@ -2,7 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { apiClient } from "@/lib/api/client";
-import type { RelatedContact } from "@/app/api/v1/leads/[id]/contatos-relacionados/route";
+import type { RelatedContact } from "@/app/api/v1/leads/[id]/related-contacts/route";
 
 interface RelatedContactsResponse {
   data: RelatedContact[];
@@ -19,7 +19,7 @@ export function useRelatedContacts(leadId: string | null) {
     queryFn: async () => {
       try {
         return await apiClient.get<RelatedContactsResponse>(
-          `/api/v1/leads/${leadId}/contatos-relacionados`,
+          `/api/v1/leads/${leadId}/related-contacts`,
         );
       } catch (err) {
         showApiError(err);

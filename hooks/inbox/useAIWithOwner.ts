@@ -18,7 +18,7 @@ export function useAiWithOwner() {
 
   return useMutation({
     mutationFn: async (args: ModeArgs) =>
-      apiClient.post<ModeResponse>(`/api/v1/conversations/${args.conversation_id}/ia-com-dono`, {
+      apiClient.post<ModeResponse>(`/api/v1/conversations/${args.conversation_id}/ai-with-owner`, {
         ligado: args.ligado,
       }),
     onError: (err) => showApiError(err),

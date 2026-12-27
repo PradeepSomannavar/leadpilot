@@ -180,7 +180,7 @@ export const bulkLeadActionSchema = z.discriminatedUnion("action", [
 export type BulkLeadActionInput = z.infer<typeof bulkLeadActionSchema>;
 
 
-/** retomarLeadSchema → POST /api/v1/leads/{id}/retomar (issue #1538). */
+/** retomarLeadSchema → POST /api/v1/leads/{id}/resume (issue #1538). */
 export const resumeLeadSchema = z.object({
   stage_id: z.string().uuid().optional(),
 });

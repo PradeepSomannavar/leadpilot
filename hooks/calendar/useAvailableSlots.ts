@@ -37,7 +37,7 @@ export function useAvailableSlots(filter: AvailableSlotsFilter | null) {
       if (filter!.duracao_minutos) qs.set("duracao_minutos", String(filter!.duracao_minutos));
       try {
         const r = await apiClient.get<{ data: AvailableSlotsResponse }>(
-          `/api/v1/agenda/horarios-livres?${qs.toString()}`,
+          `/api/v1/calendar/available-slots?${qs.toString()}`,
         );
         return (r as unknown as { data: AvailableSlotsResponse }).data ?? (r as unknown as AvailableSlotsResponse);
       } catch (err) {

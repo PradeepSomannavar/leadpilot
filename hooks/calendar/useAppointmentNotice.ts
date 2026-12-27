@@ -28,7 +28,7 @@ export function useAppointmentNotice() {
     retryDelay: (attempt) => 800 * (attempt + 1),
     queryFn: () =>
       apiClient
-        .get<{ data: AppointmentNoticeScreenState }>("/api/v1/agenda/aviso")
+        .get<{ data: AppointmentNoticeScreenState }>("/api/v1/calendar/notice")
         .then((r) => r.data),
   });
 }
@@ -60,7 +60,7 @@ export function useSaveAppointmentNotice() {
   return useMutation({
     mutationFn: (entry: SaveAppointmentNoticeInput) =>
       apiClient
-        .put<{ data: AppointmentNoticeScreenState }>("/api/v1/agenda/aviso", entry)
+        .put<{ data: AppointmentNoticeScreenState }>("/api/v1/calendar/notice", entry)
         .then((r) => r.data),
     onSuccess: (state) => {
       qc.setQueryData(APPOINTMENT_NOTICE_KEY, state);
@@ -74,7 +74,7 @@ export function useTestAppointmentNotice() {
     mutationFn: () =>
       apiClient
         .post<{ data: AppointmentTestResult }>(
-          "/api/v1/agenda/aviso/teste",
+          "/api/v1/calendar/notice/test",
           {},
           { timeoutMs: 45_000 },
         )

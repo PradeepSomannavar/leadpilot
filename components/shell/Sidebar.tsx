@@ -47,7 +47,7 @@ export function SidebarContent({
   const groups = all.filter((g) => g.group.id !== FOOTER_GROUP);
   const groupOfFooter = all.find((g) => g.group.id === FOOTER_GROUP);
   const footer = groupOfFooter?.group.hub;
-  const help = groupOfFooter?.items.find((d) => d.href === "/app/ajuda");
+  const help = groupOfFooter?.items.find((d) => d.href === "/app/help");
 
   const [groupsClosed, setGroupsClosed] = useState<Set<string>>(() => new Set());
   useEffect(() => {

@@ -658,7 +658,7 @@ export function PipelinesClient({
           {t(
             "To separate out who's already a client, turn on “Clients by calendar” in Settings › Appointment types. While it's off, every new contact enters through the default pipeline.",
           )}{" "}
-          <Link href="/app/settings/tenant/agenda" className="underline" data-testid="funis-rodape-ligar">
+          <Link href="/app/settings/tenant/calendar" className="underline" data-testid="funis-rodape-ligar">
             {t("Open Appointment types")}
           </Link>
         </p>

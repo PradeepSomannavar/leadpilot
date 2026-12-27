@@ -247,7 +247,7 @@ export function useCampaignTemplates(channelSessionId: string) {
         await apiClient.get<{
           data: { modo: "text" | "template" | null; transmissao: boolean; modelos: TemplateForCampaign[] };
         }>(
-          `/api/v1/campaigns/modelos?channel_session_id=${encodeURIComponent(channelSessionId)}`,
+          `/api/v1/campaigns/templates?channel_session_id=${encodeURIComponent(channelSessionId)}`,
         )
       ).data,
   });

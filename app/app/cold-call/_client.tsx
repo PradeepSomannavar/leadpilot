@@ -351,7 +351,7 @@ function Queue({
 
   const remove = useMutation({
     mutationFn: (lead: Lead) =>
-      apiClient.post("/api/v1/cold-call/resultado", { lead_id: lead.id, resultado: "removido" }),
+      apiClient.post("/api/v1/cold-call/result", { lead_id: lead.id, resultado: "removido" }),
     onSuccess: () => {
       setRemoving(null);
       void qc.invalidateQueries({ queryKey: QUERY_KEY });
@@ -798,7 +798,7 @@ function Session({
 
   const save = useMutation({
     mutationFn: (r: CallOutcome) =>
-      apiClient.post("/api/v1/cold-call/resultado", { lead_id: lead!.id, resultado: r, nota: note.trim() || undefined }),
+      apiClient.post("/api/v1/cold-call/result", { lead_id: lead!.id, resultado: r, nota: note.trim() || undefined }),
     onSuccess: (_d, r) => {
       if (r !== "removido") setCompleted((n) => n + 1);
       void qc.invalidateQueries({ queryKey: QUERY_KEY });
@@ -1238,7 +1238,7 @@ function Session({
             </Button>
           </div>
           {outcome === "reuniao" && (
-            <Link href="/app/agenda" target="_blank" className="text-center text-sm text-accent hover:underline">
+            <Link href="/app/calendar" target="_blank" className="text-center text-sm text-accent hover:underline">
               {t("Open the calendar to book the meeting")}
             </Link>
           )}

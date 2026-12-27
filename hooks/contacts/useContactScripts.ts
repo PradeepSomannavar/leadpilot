@@ -10,7 +10,7 @@ export function useContactScripts(contactId: string, enabled: boolean) {
     enabled: Boolean(contactId) && enabled,
     retry: false,
     queryFn: async () => {
-      const r = await apiClient.get<{ data: ContactScript[] }>(`/api/v1/contacts/${contactId}/roteiros`);
+      const r = await apiClient.get<{ data: ContactScript[] }>(`/api/v1/contacts/${contactId}/scripts`);
       return r.data;
     },
   });

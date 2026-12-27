@@ -16,7 +16,7 @@ export function useContactPortfolio(contactId: string, enabled = true) {
     staleTime: 30_000,
     queryFn: async () =>
       (await apiClient.get<{ data: DisplayContactPortfolio }>(
-        `/api/v1/contacts/${contactId}/carteira`,
+        `/api/v1/contacts/${contactId}/portfolio`,
       )).data,
   });
 }
@@ -26,7 +26,7 @@ export function useSetPortfolio(contactId: string) {
   return useMutation({
     mutationFn: async (ownerUserId: string | null) =>
       apiClient.patch<{ data: { carteira_user_id: string | null } }>(
-        `/api/v1/contacts/${contactId}/carteira`,
+        `/api/v1/contacts/${contactId}/portfolio`,
         { dono_user_id: ownerUserId, origem: "manual" },
       ),
     onError: showApiError,

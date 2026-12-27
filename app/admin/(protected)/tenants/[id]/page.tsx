@@ -106,7 +106,7 @@ async function readTemplateAi(orgId: string): Promise<TemplateAi | null> {
     funcoes: typeof meta.funcoes_copiadas === "number" ? meta.funcoes_copiadas : 0,
     padrao: typeof meta.padrao?.default_model === "string" ? meta.padrao.default_model : null,
     // Formatted HERE with a fixed timezone: formatting on the client would make
-    // the served HTML and hydration differ. Same reason and choice as `/admin/sistema`.
+    // the served HTML and hydration differ. Same reason and choice as `/admin/system`.
     quando: new Date(data.created_at as string).toLocaleString(
       tagDeIdioma(user?.idioma ?? normalizeLanguage(null)),
       {

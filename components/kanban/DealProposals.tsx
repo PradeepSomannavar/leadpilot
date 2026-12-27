@@ -47,7 +47,7 @@ export function DealProposals({ leadId, podeCriar: canCreate = false }: Props): 
       )}
       {canCreate && (
         <Link
-          href={`/app/proposals/novo?lead_id=${leadId}`}
+          href={`/app/proposals/new?lead_id=${leadId}`}
           className="mt-2 inline-block text-xs font-medium text-accent hover:underline"
         >
           {t("New proposal")}

@@ -43,16 +43,16 @@ export function BookServiceInConversation({ contactId, conversationId, contactNa
   async function execute(action: () => Promise<void>) { setBusy(true); try { await action(); } catch (e) { showApiError(e); } finally { setBusy(false); } }
   async function consult() {
     setSelected(null); setReceipts(null);
-    await apiClient.post("/api/v1/agenda/servicos/atualizar", { event_type_id: typeId });
+    await apiClient.post("/api/v1/calendar/services/update", { event_type_id: typeId });
     const start = new Date(`${day}T00:00:00Z`);
     const de = new Date(start.getTime() - 14 * 3600000), ate = new Date(start.getTime() + 38 * 3600000);
-    const result = (await apiClient.get<{ data: { fuso_da_regra: string; servico?: { availability: ServiceAvailability[] } } }>(`/api/v1/agenda/horarios-livres?event_type_id=${typeId}&de=${encodeURIComponent(de.toISOString())}&ate=${encodeURIComponent(ate.toISOString())}`)).data;
+    const result = (await apiClient.get<{ data: { fuso_da_regra: string; servico?: { availability: ServiceAvailability[] } } }>(`/api/v1/calendar/available-slots?event_type_id=${typeId}&de=${encodeURIComponent(de.toISOString())}&ate=${encodeURIComponent(ate.toISOString())}`)).data;
     setZone(result.fuso_da_regra);
     setAvailability((result.servico?.availability ?? []).filter((row) => localDayISO(new Date(row.starts_at), result.fuso_da_regra) === day));
   }
   React.useEffect(() => {
     if (!aberto) return;
-    apiClient.get<{ data: Service[] }>("/api/v1/agenda/tipos")
+    apiClient.get<{ data: Service[] }>("/api/v1/calendar/types")
       .then(({ data: rows }) => { const valid = rows.filter((r) => r.service_enabled); setServices(valid); setTypeId((atual) => atual || valid[0]?.id || ""); })
       .catch(showApiError);
   }, [aberto]);
@@ -72,7 +72,7 @@ export function BookServiceInConversation({ contactId, conversationId, contactNa
               expected_service_revision: selected!.service_revision, ...(names.length ? { participants: names } : {}) };
             const signature = JSON.stringify(input);
             if (command.current?.body !== signature) command.current = { body: signature, key: randomId() };
-            const result = (await apiClient.post<{ data: Receipt & { appointments?: Receipt[] } }>("/api/v1/agenda/agendamentos", input, { idempotencyKey: command.current.key })).data;
+            const result = (await apiClient.post<{ data: Receipt & { appointments?: Receipt[] } }>("/api/v1/calendar/appointments", input, { idempotencyKey: command.current.key })).data;
             setReceipts(result.appointments ?? [result]); setSelected(null); void qc.invalidateQueries({ queryKey: ["agenda"] });
           })}>{busy ? t("Booking…") : t("Book the chosen time")}</Button>
         </>}

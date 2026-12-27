@@ -119,7 +119,7 @@ export async function setMonthlyGoal(
     },
   });
 
-  revalidatePath("/app/settings/metas");
+  revalidatePath("/app/settings/goals");
   revalidatePath("/app/metrics");
   return { ok: true };
 }

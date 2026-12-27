@@ -108,6 +108,6 @@ export async function updateUtmCapture(
     },
   });
 
-  revalidatePath("/app/settings/conversoes");
+  revalidatePath("/app/settings/conversions");
   return { ok: true };
 }

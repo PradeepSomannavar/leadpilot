@@ -16,7 +16,7 @@ function isEvent(v: unknown): v is DealEvent {
 
 export async function fetchDealEvents(leadId: string): Promise<DealEvent[]> {
   try {
-    const r = await fetch(`/api/v1/leads/${encodeURIComponent(leadId)}/eventos`, {
+    const r = await fetch(`/api/v1/leads/${encodeURIComponent(leadId)}/events`, {
       credentials: "include",
     });
     if (!r.ok) return [];

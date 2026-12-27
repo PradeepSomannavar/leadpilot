@@ -58,6 +58,6 @@ export async function setSaleByChannel(enable: boolean): Promise<SaleByChannelRe
     metadata: { ligado: entrada.data },
   });
 
-  revalidatePath("/app/settings/conversoes");
+  revalidatePath("/app/settings/conversions");
   return { ok: true };
 }

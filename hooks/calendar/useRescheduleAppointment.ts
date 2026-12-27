@@ -18,7 +18,7 @@ export function useRescheduleAppointment() {
       guest_email?: string;
       team_guest_user_ids?: string[];
       duration_minutes?: number;
-    }) => apiClient.patch<{ data: { id: string } }>("/api/v1/agenda/agendamentos", entry),
+    }) => apiClient.patch<{ data: { id: string } }>("/api/v1/calendar/appointments", entry),
     onSuccess: () => {
       toast.success(t("Appointment rescheduled."));
       void qc.invalidateQueries({ queryKey: ["agenda"] });
@@ -32,7 +32,7 @@ export function useCancelAppointment() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (entry: { id: string; revision?: number; reason: string }) =>
-      apiClient.delete<{ data: { id: string } }>("/api/v1/agenda/agendamentos", entry),
+      apiClient.delete<{ data: { id: string } }>("/api/v1/calendar/appointments", entry),
     onSuccess: () => {
       toast.success(t("Appointment canceled."));
       void qc.invalidateQueries({ queryKey: ["agenda"] });
@@ -49,7 +49,7 @@ export function useRecordOutcome() {
       id: string;
       revision?: number;
       status: "confirmed" | "completed" | "no_show";
-    }) => apiClient.patch<{ data: { id: string } }>("/api/v1/agenda/agendamentos", entry),
+    }) => apiClient.patch<{ data: { id: string } }>("/api/v1/calendar/appointments", entry),
     onSuccess: (_data, entry) => {
       toast.success(
         entry.status === "confirmed"

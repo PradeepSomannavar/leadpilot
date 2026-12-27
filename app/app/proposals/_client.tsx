@@ -77,7 +77,7 @@ export function ProposalsClient({ podeCriar }: { podeCriar: boolean }) {
         <h1 className="text-2xl font-semibold">{t("Proposals")}</h1>
         {podeCriar ? (
           <Button asChild>
-            <Link href="/app/proposals/novo">{t("New proposal")}</Link>
+            <Link href="/app/proposals/new">{t("New proposal")}</Link>
           </Button>
         ) : null}
       </header>

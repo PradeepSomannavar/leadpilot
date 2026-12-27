@@ -8,7 +8,7 @@ export function useApprovedFlowTemplates() {
   return useQuery({
     queryKey: ["followup-modelos-aprovados"],
     queryFn: async () =>
-      apiClient.get<{ data: ApprovedFlowTemplate[] }>("/api/v1/ai/followup-flows/modelos-aprovados"),
+      apiClient.get<{ data: ApprovedFlowTemplate[] }>("/api/v1/ai/followup-flows/approved-templates"),
     staleTime: 60_000,
     select: (res) => res.data,
   });

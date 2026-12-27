@@ -17,7 +17,7 @@ export function DailyDashboard({ dia, fuso }: { dia: string; fuso: string }) {
     queryKey: ["agenda", "painel-do-dia", dia, fuso],
     queryFn: async () => {
       const resposta = await apiClient.get<{ data: Painel }>(
-        `/api/v1/agenda/painel-do-dia?dia=${encodeURIComponent(dia)}`,
+        `/api/v1/calendar/daily-dashboard?dia=${encodeURIComponent(dia)}`,
       );
       return resposta.data;
     },

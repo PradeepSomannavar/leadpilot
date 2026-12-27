@@ -136,7 +136,7 @@ export const ADMIN_DESTINATIONS: readonly AdminDestination[] = [
     icon: EnvelopeSimple,
   },
   {
-    href: "/admin/destinos-internos",
+    href: "/admin/internal-destinations",
     label: "Internal destinations",
     description: "Internal network addresses allowed for the installation",
     group: "canais",
@@ -144,21 +144,21 @@ export const ADMIN_DESTINATIONS: readonly AdminDestination[] = [
   },
 
   {
-    href: "/admin/marca",
+    href: "/admin/branding",
     label: "Branding",
     description: "Installation name, logo and colors",
     group: "plataforma",
     icon: Palette,
   },
   {
-    href: "/admin/cadastro",
+    href: "/admin/registration",
     label: "Sign-up",
     description: "Who can create an account in this installation",
     group: "plataforma",
     icon: Key,
   },
   {
-    href: "/admin/configuracao",
+    href: "/admin/configuration",
     label: "Credentials",
     description: "Stored keys and secrets of the installation",
     termosDeBusca: ["credenciais", "chave", "segredo"],
@@ -166,21 +166,21 @@ export const ADMIN_DESTINATIONS: readonly AdminDestination[] = [
     icon: Lock,
   },
   {
-    href: "/admin/sistema",
+    href: "/admin/system",
     label: "Optional features",
     description: "Turn installation modules and behaviors on and off",
     group: "plataforma",
     icon: Gear,
   },
   {
-    href: "/admin/extensoes",
+    href: "/admin/extensions",
     label: "Extensions",
     description: "Server extension catalog",
     group: "plataforma",
     icon: PuzzlePiece,
   },
   {
-    href: "/admin/modulos",
+    href: "/admin/modules",
     label: "Modules",
     description: "Install and turn on optional modules (fees, billing…)",
     termosDeBusca: ["módulos"],
@@ -188,7 +188,7 @@ export const ADMIN_DESTINATIONS: readonly AdminDestination[] = [
     icon: Stack,
   },
   {
-    href: "/admin/cobranca",
+    href: "/admin/billing",
     label: "Billing",
     description: "Reseller plans and billing",
     termosDeBusca: ["cobrança"],

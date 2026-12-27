@@ -132,7 +132,7 @@ const TEXT_OF_MODULE: Record<OptionalModule, { nome: string; oQueFaz: string }> 
   link_de_pagamento: {
     nome: "Payment link in the conversation",
     oQueFaz:
-      "The amount to charge is recorded on a conversation through the API, at /api/v1/conversations/[id]/pagamentos (an integration; there is no button on screen yet), and the response includes an address to paste into the payment link; when the customer pays, the provider sends a notice and the deal moves to won.",
+      "The amount to charge is recorded on a conversation through the API, at /api/v1/conversations/[id]/payments (an integration; there is no button on screen yet), and the response includes an address to paste into the payment link; when the customer pays, the provider sends a notice and the deal moves to won.",
   },
   canal_bot: {
     nome: "Messaging bot (@BotFather)",
@@ -173,7 +173,7 @@ const MODULES: OptionalFeature[] = OPTIONAL_MODULES.filter(moduleHasRow).map((mo
   nivel: "instalacao" as const,
   padrao: "desligado" as const,
   quemDecide: "dono_do_servidor" as const,
-  href: byFlag(moduleLocal3) ? "/admin/sistema" : "/admin/modulos",
+  href: byFlag(moduleLocal3) ? "/admin/system" : "/admin/modules",
   modulo: moduleLocal3,
   ler: (f: StateSources): FeatureState =>
     f.modulos === null ? "nao_lido" : f.modulos.includes(moduleLocal3) ? "ligado" : "desligado",
@@ -187,7 +187,7 @@ const OF_INSTALLATION: OptionalFeature[] = [
     nivel: "instalacao",
     padrao: "ligado",
     quemDecide: "dono_do_servidor",
-    href: "/admin/sistema",
+    href: "/admin/system",
   },
   {
     id: "assinatura_no_webhook",
@@ -196,7 +196,7 @@ const OF_INSTALLATION: OptionalFeature[] = [
     nivel: "instalacao",
     padrao: "desligado",
     quemDecide: "dono_do_servidor",
-    href: "/admin/sistema",
+    href: "/admin/system",
   },
   {
     id: "divulgacao_de_pagamento",
@@ -205,7 +205,7 @@ const OF_INSTALLATION: OptionalFeature[] = [
     nivel: "instalacao",
     padrao: "ligado",
     quemDecide: "dono_do_servidor",
-    href: "/admin/sistema",
+    href: "/admin/system",
   },
   {
     id: "promessa_semantica",
@@ -214,7 +214,7 @@ const OF_INSTALLATION: OptionalFeature[] = [
     nivel: "instalacao",
     padrao: "ligado",
     quemDecide: "dono_do_servidor",
-    href: "/admin/sistema",
+    href: "/admin/system",
   },
   {
     id: "cadastro",
@@ -223,7 +223,7 @@ const OF_INSTALLATION: OptionalFeature[] = [
     nivel: "instalacao",
     padrao: "ligado",
     quemDecide: "dono_do_servidor",
-    href: "/admin/cadastro",
+    href: "/admin/registration",
   },
   {
     id: "destinos_internos",
@@ -232,7 +232,7 @@ const OF_INSTALLATION: OptionalFeature[] = [
     nivel: "instalacao",
     padrao: "desligado",
     quemDecide: "dono_do_servidor",
-    href: "/admin/destinos-internos",
+    href: "/admin/internal-destinations",
   },
 ];
 
@@ -363,7 +363,7 @@ const OF_SERVER: OptionalFeature[] = [
 ];
 
 const OF_COMPANY: OptionalFeature[] = [
-  { id: "cadencias_da_empresa", nome: "Company email sequences", oQueFaz: "Optional sequences with manual enrollment and unsubscribe, using the installation's email.", nivel: "organizacao", padrao: "desligado", quemDecide: "admin", href: "/app/settings/cadencias", modulo: "cadencias", capacidade: "cadencias", ler: (f) => f.settings === null || f.modulos === null ? "nao_lido" : enabledCapabilities(f.settings, f.modulos).includes("cadencias") ? "ligado" : "desligado" },
+  { id: "cadencias_da_empresa", nome: "Company email sequences", oQueFaz: "Optional sequences with manual enrollment and unsubscribe, using the installation's email.", nivel: "organizacao", padrao: "desligado", quemDecide: "admin", href: "/app/settings/cadences", modulo: "cadencias", capacidade: "cadencias", ler: (f) => f.settings === null || f.modulos === null ? "nao_lido" : enabledCapabilities(f.settings, f.modulos).includes("cadencias") ? "ligado" : "desligado" },
   {
     id: "conversa_fica_com_quem_atendeu",
     nome: "The conversation stays with whoever handled it",
@@ -371,7 +371,7 @@ const OF_COMPANY: OptionalFeature[] = [
     nivel: "organizacao",
     padrao: "desligado",
     quemDecide: "manager",
-    href: "/app/settings/atendimento",
+    href: "/app/settings/customer-service",
     ler: bySettings((s) => shouldKeepConversationWithHandlingAgent(s)),
   },
   {
@@ -381,7 +381,7 @@ const OF_COMPANY: OptionalFeature[] = [
     nivel: "organizacao",
     padrao: "desligado",
     quemDecide: "manager",
-    href: "/app/settings/atendimento",
+    href: "/app/settings/customer-service",
     ler: bySettings((s) => typeof object(s.routing)?.handoff_return_after_minutes === "number"),
   },
   {
@@ -391,7 +391,7 @@ const OF_COMPANY: OptionalFeature[] = [
     nivel: "organizacao",
     padrao: "desligado",
     quemDecide: "manager",
-    href: "/app/settings/atendimento",
+    href: "/app/settings/customer-service",
     ler: bySettings((s) => isVisibilityRestrictedToAttendant(s.visibility_mode)),
   },
   {
@@ -401,7 +401,7 @@ const OF_COMPANY: OptionalFeature[] = [
     nivel: "organizacao",
     padrao: "desligado",
     quemDecide: "manager",
-    href: "/app/settings/atendimento",
+    href: "/app/settings/customer-service",
     ler: bySettings((s) => {
       const c = signatureConfig(s);
       return c.humanos || c.ia;
@@ -434,7 +434,7 @@ const OF_COMPANY: OptionalFeature[] = [
     nivel: "organizacao",
     padrao: "desligado",
     quemDecide: "admin",
-    href: "/app/settings/conversoes",
+    href: "/app/settings/conversions",
   },
   {
     id: "venda_pelo_canal",
@@ -443,7 +443,7 @@ const OF_COMPANY: OptionalFeature[] = [
     nivel: "organizacao",
     padrao: "desligado",
     quemDecide: "admin",
-    href: "/app/settings/conversoes",
+    href: "/app/settings/conversions",
     ler: bySettings((s) => channelSalesEnabled(s)),
   },
   {
@@ -453,7 +453,7 @@ const OF_COMPANY: OptionalFeature[] = [
     nivel: "organizacao",
     padrao: "desligado",
     quemDecide: "admin",
-    href: "/app/settings/conversoes",
+    href: "/app/settings/conversions",
   },
   {
     id: "captura_de_origem",
@@ -462,7 +462,7 @@ const OF_COMPANY: OptionalFeature[] = [
     nivel: "organizacao",
     padrao: "desligado",
     quemDecide: "admin",
-    href: "/app/settings/conversoes",
+    href: "/app/settings/conversions",
   },
   {
     id: "cliente_pela_agenda",
@@ -471,7 +471,7 @@ const OF_COMPANY: OptionalFeature[] = [
     nivel: "organizacao",
     padrao: "desligado",
     quemDecide: "admin",
-    href: "/app/settings/tenant/agenda",
+    href: "/app/settings/tenant/calendar",
     ler: bySettings((s) => object(s.crm)?.cliente_pela_agenda === true),
   },
   {
@@ -482,7 +482,7 @@ const OF_COMPANY: OptionalFeature[] = [
     nivel: "organizacao",
     padrao: "desligado",
     quemDecide: "admin",
-    href: "/app/settings/atendimento",
+    href: "/app/settings/customer-service",
     ler: bySettings((s) => object(s.crm)?.cliente_pela_venda === true),
   },
   {
@@ -492,7 +492,7 @@ const OF_COMPANY: OptionalFeature[] = [
     nivel: "organizacao",
     padrao: "ligado",
     quemDecide: "manager",
-    href: "/app/settings/tenant/agenda",
+    href: "/app/settings/tenant/calendar",
     ler: bySettings((s) => s.colegas_podem_mexer_na_agenda !== false),
   },
   {
@@ -503,7 +503,7 @@ const OF_COMPANY: OptionalFeature[] = [
     nivel: "organizacao",
     padrao: "desligado",
     quemDecide: "admin",
-    href: "/app/settings/marca",
+    href: "/app/settings/branding",
   },
   {
     id: "aviso_no_whatsapp",
@@ -512,7 +512,7 @@ const OF_COMPANY: OptionalFeature[] = [
     nivel: "organizacao",
     padrao: "desligado",
     quemDecide: "admin",
-    href: "/app/ai/cases/avisos",
+    href: "/app/ai/cases/notices",
   },
   {
     id: "acesso_da_ia_por_numero",
@@ -717,7 +717,7 @@ const OF_EACH_AGENT: OptionalFeature[] = [
     nivel: "agente",
     padrao: "varia",
     quemDecide: "manager",
-    href: "/app/ai/atendimento",
+    href: "/app/ai/customer-service",
     modulo: "fluxos_atendimento",
     ler: varies,
   },

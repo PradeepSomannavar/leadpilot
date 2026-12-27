@@ -114,7 +114,7 @@ export function buildChecklist(d: OverviewData): ChecklistStep[] {
         d.urlDoWebhook === null
           ? "First: your system needs to be at a public https address (e.g.: https://crm.example.com). Set up the domain with HTTPS and come back here."
           : "On the Connection tab, paste the secret test key and click Test and connect.",
-      href: "/admin/cobranca?aba=conexao",
+      href: "/admin/billing?aba=conexao",
     },
     {
       id: "plano",
@@ -122,7 +122,7 @@ export function buildChecklist(d: OverviewData): ChecklistStep[] {
       titulo: "Create a plan and mark the sign-up one",
       comoFazer:
         "On the Plans tab, create the plan companies will subscribe to and click Use at sign-up. Without it, new sign-ups don't get a free trial or have anything to subscribe to.",
-      href: "/admin/cobranca?aba=planos",
+      href: "/admin/billing?aba=planos",
     },
     {
       id: "aviso",
@@ -131,7 +131,7 @@ export function buildChecklist(d: OverviewData): ChecklistStep[] {
       comoFazer: asaas
         ? "It arrives on its own when someone subscribes or pays. If, when connecting, the system asked you to register the notification by hand in Asaas, check the URL and token there (lost the token? Connect again to generate another one). The test purchase in the next step triggers the first notification."
         : "It arrives on its own when someone pays. Make the test purchase in the next step.",
-      href: asaas ? "/admin/cobranca?aba=conexao" : null,
+      href: asaas ? "/admin/billing?aba=conexao" : null,
     },
     {
       id: "compra",
@@ -159,7 +159,7 @@ export function buildChecklist(d: OverviewData): ChecklistStep[] {
       comoFazer: asaas
         ? "When the test purchase works, paste the Asaas production key (it starts with $aact_prod_) in Connection. Until then, real customers can NOT pay."
         : "When the test purchase works, paste the production key (sk_live_ or rk_live_) in Connection. Until then, real customers can NOT pay.",
-      href: "/admin/cobranca?aba=conexao",
+      href: "/admin/billing?aba=conexao",
     },
   ];
 }

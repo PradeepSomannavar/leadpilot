@@ -3,7 +3,7 @@ import type { GoogleConversionApi } from "../types";
 import { env } from "@/lib/env";
 
 
-export const CALLBACK_PATH = "/api/v1/plataformas-de-anuncio/google/callback";
+export const CALLBACK_PATH = "/api/v1/ad-platforms/google/callback";
 
 
 export const GOOGLE_ADS_VARIABLES = [

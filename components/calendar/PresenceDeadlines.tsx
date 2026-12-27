@@ -17,10 +17,10 @@ export function AttendanceConfirmationTiming({ podeEditar }: { podeEditar: boole
   const query = useQuery({
     queryKey: ["agenda", "configuracao"],
     queryFn: async () =>
-      (await apiClient.get<{ data: Config }>("/api/v1/agenda/configuracao")).data,
+      (await apiClient.get<{ data: Config }>("/api/v1/calendar/configuration")).data,
   });
   const mutation = useMutation({
-    mutationFn: (value: Config) => apiClient.patch("/api/v1/agenda/configuracao", value),
+    mutationFn: (value: Config) => apiClient.patch("/api/v1/calendar/configuration", value),
     onSuccess: () => {
       setDraft(null);
       void qc.invalidateQueries({ queryKey: ["agenda", "configuracao"] });

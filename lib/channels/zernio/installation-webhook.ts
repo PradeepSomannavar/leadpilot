@@ -14,7 +14,7 @@ export const ID_KEY = "ZERNIO_PLATFORM_WEBHOOK_ID";
 
 export const MAX_FILTER_PROFILES = 50;
 
-export const INSTALLATION_INBOUND_PATH = "/api/v1/webhooks/canal-da-instalacao";
+export const INSTALLATION_INBOUND_PATH = "/api/v1/webhooks/installation-channel";
 
 export async function installationWebhookSecret(): Promise<string | null> {
   return (await installationValue(SECRET_KEY)).valor;

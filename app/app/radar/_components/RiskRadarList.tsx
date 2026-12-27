@@ -287,7 +287,7 @@ function RadarRow({ lead }: { lead: AtRiskLead }) {
             : "max-md:hidden"
         }`}
       >
-        {lead.agenda?.appointment_id ? <Link className="text-xs underline max-md:inline-flex max-md:min-h-11 max-md:items-center" href={`/app/agenda?compromisso=${lead.agenda.appointment_id}`}>{t("View appointment")}</Link> : null}
+        {lead.agenda?.appointment_id ? <Link className="text-xs underline max-md:inline-flex max-md:min-h-11 max-md:items-center" href={`/app/calendar?compromisso=${lead.agenda.appointment_id}`}>{t("View appointment")}</Link> : null}
         {canClaim ? (
           <Button
             size="sm"
