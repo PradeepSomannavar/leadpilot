@@ -118,11 +118,9 @@ const KNOWN_DEBT: { reason: string; files: string[] }[] = [
       "regex PIORA o código — por isso a decisão é registrar, não reescrever.",
     files: [
       "lib/agent-engine/edge/channel/waha-adapter.ts",
-      "lib/agent-engine/edge/crm/send-message.ts",
       "lib/agent-engine/env.ts",
       "lib/ai/runtime/finalize.ts",
       "lib/env.ts",
-      "lib/followup/reactivity.ts",
       "lib/messaging/media/waha-source.ts",
       "workers/agent-worker/main.ts",
     ],
