@@ -154,7 +154,7 @@ export async function decideAtPoint(
   const destination = await Promise.race([fetchDestination(input.organizationId).catch(() => null), deadline]);
   clearTimeout(clock);
   if (destination === DELAYED_KEY) {
-    return { ok: false, motivo: "provedor_indisponivel", exigeAcao: false, defeitoNosso: false, status: null };
+    return { ok: false, motivo: "provider_unavailable", exigeAcao: false, defeitoNosso: false, status: null };
   }
   if (destination === null || destination.chave.trim() === "") {
     return { ok: false, motivo: "sem_credencial", exigeAcao: false, defeitoNosso: false, status: null };

@@ -68,11 +68,11 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     podeReenviarDeOutros: roleAtLeast(authz.org.role, "manager"),
   });
   if (kind === "nenhum") {
-    return fail("reenvio_indisponivel", t("This message can't be sent again."), 403, { requestId });
+    return fail("resend_unavailable", t("This message can't be sent again."), 403, { requestId });
   }
   const confirmed = body.data.confirmado === true;
   if (kind === "confirmar" && !confirmed) {
-    return fail("confirmacao_necessaria", t("Confirm before sending again."), 409, { requestId });
+    return fail("confirmation_required", t("Confirm before sending again."), 409, { requestId });
   }
 
   // The handler doesn't check the 24h window for human sends (the screen already blocks the
@@ -83,7 +83,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (!conversation) return fail("not_found", t("Conversation not found."), 404, { requestId });
   const session = conversation.channel_sessions as { provider?: string | null } | null;
   if (windowState(session?.provider, conversation.last_inbound_at, new Date()).tipo === "fechada") {
-    return fail("janela_fechada", t("The 24-hour window has closed. Send an approved template or wait for the customer to write."), 422, { requestId });
+    return fail("window_closed", t("The 24-hour window has closed. Send an approved template or wait for the customer to write."), 422, { requestId });
   }
 
   const metadataWithoutReason = Object.fromEntries(
@@ -103,7 +103,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("status", readRow.status).eq("updated_at", readRow.updated_at)
     .select("id, updated_at").maybeSingle();
   if (!travada) {
-    return fail("reenvio_em_curso", t("This message is already being sent again."), 409, { requestId });
+    return fail("resend_in_progress", t("This message is already being sent again."), 409, { requestId });
   }
 
   const input: SendMessageInput = {

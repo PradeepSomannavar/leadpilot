@@ -105,7 +105,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   // ⚠️ THE REASON DOES NOT GO INTO THE AUDIT, and here the line is even more direct than in
   // the reversal:
   await audit({
-    action: parsed.data.points > 0 ? "fidelidade.ponto_dado" : "fidelidade.ponto_resgatado",
+    action: parsed.data.points > 0 ? "loyalty.point_awarded" : "loyalty.point_redeemed",
     resourceType: "contact",
     resourceId: parsed.data.contact_id,
     requestId,

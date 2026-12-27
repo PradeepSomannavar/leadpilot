@@ -83,7 +83,7 @@ export async function setInternalContactTags(
   }
 
   await audit({
-    action: "crm.tags_internas_alteradas",
+    action: "crm.internal_tags_changed",
     actorUserId: user.id,
     organizationId: org.orgId,
     resourceType: "organization",

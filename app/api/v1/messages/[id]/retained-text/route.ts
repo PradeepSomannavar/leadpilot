@@ -106,7 +106,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   // 2nd fence: the message must be one deleted BY THE CONTACT.
   if (!row || row.direction !== "inbound" || !row.revoked_at) {
     await auditClick("indisponivel");
-    return fail("texto_indisponivel", t("Text not available."), 409, { requestId });
+    return fail("text_unavailable", t("Text not available."), 409, { requestId });
   }
 
   // Only NOW is the content read from the database.
@@ -122,7 +122,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const text = (body as { body?: string | null } | null)?.body ?? null;
   if (!text || !text.trim()) {
     await auditClick("indisponivel");
-    return fail("texto_indisponivel", t("Text not available."), 409, { requestId });
+    return fail("text_unavailable", t("Text not available."), 409, { requestId });
   }
 
   await auditClick("revelado");

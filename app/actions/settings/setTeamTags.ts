@@ -83,7 +83,7 @@ export async function setTeamTags(
   }
 
   await audit({
-    action: "crm.tags_da_equipe_alteradas",
+    action: "crm.team_tags_changed",
     actorUserId: user.id,
     organizationId: org.orgId,
     resourceType: "organization",

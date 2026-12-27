@@ -3,7 +3,7 @@ import { declareTools } from "./types";
 
 export const TOOLS_EXTERNAL_REVENUE = declareTools([
   {
-    name: "crm_consultar_receita",
+    name: "crm_query_revenue",
     category: "read",
     rotulo: "Look up ready-made recipes from the connected database",
     explicacao:

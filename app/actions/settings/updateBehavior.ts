@@ -45,7 +45,7 @@ export async function updateBehavior(
 
   const hdrs = await headers();
   await audit({
-    action: "platform.comportamento_updated",
+    action: "platform.behavior_updated",
     actorUserId: user.id,
     resourceType: "platform_settings",
     metadata: { de: previous, para: parsed.data },

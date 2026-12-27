@@ -90,7 +90,7 @@ export function useMoveCard(pipelineId: string, options: MoveOptions = {}) {
         // Reconcile authoritative state — server already gave new updated_at.
         qc.invalidateQueries({ queryKey });
       }
-      if (err instanceof ApiError && err.code === "reabertura_cria_novo" && options.onRetomada) {
+      if (err instanceof ApiError && err.code === "reopening_creates_new_deal" && options.onRetomada) {
         options.onRetomada({ leadId: args.leadId, stageId: args.stageId });
         return;
       }

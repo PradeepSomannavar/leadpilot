@@ -30,14 +30,14 @@ export function accessResponse(
       return fail("not_found", t("Connection not found."), 404, { requestId });
     case "desativada":
       return fail(
-        "external_db_desativada",
+        "external_db_disabled",
         t("This connection is turned off. Turn it on to query the data."),
         409,
         { requestId },
       );
     case "host_bloqueado":
       return fail(
-        "external_db_destino_bloqueado",
+        "external_db_destination_blocked",
         t("This connection's address isn't a destination allowed by the network policy."),
         422,
         { requestId },
@@ -51,7 +51,7 @@ export function accessResponse(
       );
     case "cifra_indisponivel":
       return fail(
-        "external_db_sem_chave",
+        "external_db_key_missing",
         t(
           "The installation's encryption key isn't available, so the stored password can't be read. This is a server setting.",
         ),

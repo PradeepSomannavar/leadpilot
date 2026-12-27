@@ -28,7 +28,7 @@ export type RecoverOrganizationResult =
         | "provision_failed"
         | "access_revoked"
         | "pedido_recusado"
-        | "plano_obrigatorio";
+        | "plan_required";
     };
 
 /** A SECOND CHANCE AT FIRST ACCESS. */
@@ -57,7 +57,7 @@ export async function recoverOrganization(name: string, planoId?: string): Promi
   // person whose provisioning FAILED on first access — not someone whose …
   if (await wasAccessRevoked(authUser.id)) {
     void audit({
-      action: "auth.signup_provision_recusado",
+      action: "auth.signup_provision_rejected",
       actorUserId: authUser.id,
       metadata: { motivo: "acesso_revogado" },
     });
@@ -67,7 +67,7 @@ export async function recoverOrganization(name: string, planoId?: string): Promi
   const decisao = decideSignupInvitation(authUser);
   if (decisao.tipo !== "provisionar") {
     void audit({
-      action: "auth.signup_provision_recusado",
+      action: "auth.signup_provision_rejected",
       actorUserId: authUser.id,
       metadata: { motivo: decisao.tipo === "convite" ? "convite_pendente" : decisao.motivo },
     });
@@ -78,7 +78,7 @@ export async function recoverOrganization(name: string, planoId?: string): Promi
   const modo = await signupMode();
   if (modo === "so_convite") {
     void audit({
-      action: "auth.signup_provision_recusado",
+      action: "auth.signup_provision_rejected",
       actorUserId: authUser.id,
       metadata: { motivo: "somente_convite" },
     });
@@ -144,7 +144,7 @@ export async function recoverOrganization(name: string, planoId?: string): Promi
       metadata: { reason },
     });
     // The user can recover from the trigger rejection (0679) on this screen by choosing a plan.
-    return { ok: false, error: reason.includes("plano_obrigatorio") ? "plano_obrigatorio" : "provision_failed" };
+    return { ok: false, error: reason.includes("plan_required") ? "plan_required" : "provision_failed" };
   }
 
   revalidatePath("/app");

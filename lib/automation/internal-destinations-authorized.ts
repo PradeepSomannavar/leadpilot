@@ -65,7 +65,7 @@ export function doesListCoverIp(ip: string, ranges: readonly Range[]): boolean {
 }
 
 
-export function baselineEntries(raw: string = env.IA_DESTINOS_INTERNOS_PERMITIDOS): string[] {
+export function baselineEntries(raw: string = env.AI_ALLOWED_INTERNAL_DESTINATIONS): string[] {
   return raw
     .split(",")
     .map((e) => e.trim())

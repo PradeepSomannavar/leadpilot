@@ -154,7 +154,7 @@ async function handle(req: NextRequest): Promise<Response> {
       status[r.status] = (status[r.status] ?? 0) + 1;
       if (r.status === "concluida" || r.status === "erro") {
         void audit({
-          action: r.status === "concluida" ? "channel.historico_import_completed" : "channel.historico_import_failed",
+          action: r.status === "concluida" ? "channel.history_import_completed" : "channel.history_import_failed",
           organizationId: l.organization_id,
           resourceType: "channel_session",
           resourceId: l.channel_session_id,

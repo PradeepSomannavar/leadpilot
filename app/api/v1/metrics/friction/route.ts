@@ -211,7 +211,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   // Changing the threshold changes the historical reading of the index — it's a relevant mutation and
   // goes to the audit (invariant 3).
   void audit({
-    action: "metrics.atrito_regua_changed",
+    action: "metrics.friction_thresholds_changed",
     actorUserId: user.id,
     organizationId: activeOrg.orgId,
     resourceType: "organization",

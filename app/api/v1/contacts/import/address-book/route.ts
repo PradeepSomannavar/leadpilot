@@ -36,7 +36,7 @@ const bodySchema = z.object({
 const RESPONSE_BY_REASON: Record<ScheduleFailureReason, { status: number; code: string; mensagem: string }> = {
   acervo_desligado: {
     status: 409,
-    code: "channel_acervo_desligado",
+    code: "channel_archive_disabled",
     mensagem:
       "The phone's contacts can't be read: turn on the 'Keep history from before linking' option in Connections and connect the number again. Without this option the device doesn't deliver the contacts.",
   },

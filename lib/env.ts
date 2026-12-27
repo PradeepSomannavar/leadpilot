@@ -122,8 +122,8 @@ const schema = z.object({
   MEDIA_VISION_WITHOUT_READER: z.string().optional().default("defer"),
   JEV_API_BASE_URL: z.string().optional().default(""),
   // do e2e (tests/e2e/fixtures/billing-provider.ts, porta 3995).
-  COBRANCA_API_BASE_URL_TESTE: z.string().optional().default(""),
-  IA_DESTINOS_INTERNOS_PERMITIDOS: z.string().optional().default(""),
+  BILLING_TEST_API_BASE_URL: z.string().optional().default(""),
+  AI_ALLOWED_INTERNAL_DESTINATIONS: z.string().optional().default(""),
 
   AGENT_DISPATCH_CONSUMER: z.enum(["engine", "native"]).optional().default("engine"),
 
@@ -147,7 +147,7 @@ const schema = z.object({
   RESEND_API_KEY: z.string().optional().default(""),
   RESEND_FROM_EMAIL: z.string().optional().default(""),
 
-  CADENCIA_LIMITE_EMAILS_POR_DIA: z.coerce.number().int().min(1).max(10_000).optional().default(60),
+  CADENCE_EMAILS_PER_DAY_LIMIT: z.coerce.number().int().min(1).max(10_000).optional().default(60),
   SMTP_HOST: z.string().optional().default(""),
   SMTP_PORT: z.coerce.number().int().min(1).max(65535).optional().default(587),
   SMTP_SECURITY: z.enum(["starttls", "tls", "none"]).optional().default("starttls"),
@@ -165,10 +165,10 @@ const schema = z.object({
   JOB_QUEUE_RETENTION_DAYS: z.string().optional().default(""),
   AUDIT_LOG_RETENTION_DAYS: z.string().optional().default(""),
   CASE_CHAT_RETENTION_DAYS: z.string().optional().default(""),
-  PASSAGEM_RETENTION_DAYS: z.string().optional().default(""),
+  HANDOFF_RETENTION_DAYS: z.string().optional().default(""),
   CASE_ALERT_RETENTION_DAYS: z.string().optional().default(""),
-  PROSPECCAO_RETENTION_DAYS: z.string().optional().default(""),
-  JEV_OBSERVACOES_RETENTION_DAYS: z.string().optional().default(""),
+  PROSPECTING_RETENTION_DAYS: z.string().optional().default(""),
+  JEV_OBSERVATIONS_RETENTION_DAYS: z.string().optional().default(""),
   DRAFT_RETENTION_DAYS: z.string().optional().default(""),
   GOLDEN_CANDIDATES_RETENTION_DAYS: z.string().optional().default(""),
   AI_TELEMETRY_RETENTION_DAYS: z.string().optional().default(""),

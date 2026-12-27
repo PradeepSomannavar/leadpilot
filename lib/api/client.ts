@@ -29,7 +29,7 @@ const MUTATING_METHODS = new Set<HttpMethod>(["POST", "PATCH", "PUT", "DELETE"])
 
 
 
-const RELOAD_MARKER = "org-ausente:recarga";
+const RELOAD_MARKER = "missing-org:reload";
 
 function readMarker(): boolean {
   if (typeof window === "undefined") return false;

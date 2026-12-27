@@ -13,7 +13,7 @@ export const NETWORK_UNAVAILABLE_CODES: ReadonlySet<string> = new Set([
 ]);
 
 export const JEV_NEXT_STEPS: Readonly<Record<`jev_${AbsenceReason}`, string>> = {
-  jev_credencial_invalida:
+  jev_invalid_provider_credential:
     "TypeSafe didn't accept Jev's key. Check in Credentials whether it's still valid, or paste a new one.",
   jev_sem_credito:
     "TypeSafe declined Jev's request, usually due to depleted credit. Check the balance on your TypeSafe account.",
@@ -23,7 +23,7 @@ export const JEV_NEXT_STEPS: Readonly<Record<`jev_${AbsenceReason}`, string>> = 
     "Jev received too many requests at once and asked for a pause. It comes back on its own in a few minutes.",
   jev_provedor_sobrecarregado:
     "Jev is overloaded right now. It usually resolves itself in a few minutes.",
-  jev_provedor_indisponivel: "Jev didn't respond in time or is down. It usually resolves itself.",
+  jev_provider_unavailable: "Jev didn't respond in time or is down. It usually resolves itself.",
   jev_resposta_ilegivel:
     "Jev responded in a way the system didn't understand. If it keeps happening, let support know.",
   jev_sem_credencial:

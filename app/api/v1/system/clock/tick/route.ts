@@ -55,7 +55,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (result.mexeu) {
       const user = viaSecret ? null : await loadAuthUser();
       void audit({
-        action: "relogio.tick_run",
+        action: "clock.tick_run",
         actorUserId: user?.id,
         organizationId: null,
         bypassedRls: true,

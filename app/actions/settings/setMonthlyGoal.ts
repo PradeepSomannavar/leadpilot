@@ -99,7 +99,7 @@ export async function setMonthlyGoal(
 
   const hdrs = await headers();
   await audit({
-    action: existing ? "crm_meta.updated" : "crm_meta.created",
+    action: existing ? "crm_goal.updated" : "crm_goal.created",
     actorUserId: authUser.id,
     organizationId: orgId,
     resourceType: "crm_meta",

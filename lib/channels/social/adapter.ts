@@ -47,7 +47,7 @@ export const socialAdapter: ChannelAdapter = {
         ? { reachable: true, status: "WORKING", detail: null }
         : { reachable: true, status: "FAILED", detail: "conta_requer_atencao" };
     } catch {
-      return { reachable: false, status: null, detail: "provedor_indisponivel" };
+      return { reachable: false, status: null, detail: "provider_unavailable" };
     }
   },
   async fetchInboundMedia(input) {

@@ -111,7 +111,7 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
       provedor: data.provedor,
     });
     await audit({
-      action: "pagamento.link_registrado",
+      action: "payment.link_registered",
       actorUserId: authz.user.id,
       organizationId: authz.org.orgId,
       resourceType: "pagamento_recebimento",

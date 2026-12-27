@@ -158,7 +158,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   }
 
   void audit({
-    action: "ai.voz_settings_updated",
+    action: "ai.voice_settings_updated",
     actorUserId: user.id,
     organizationId: org.orgId,
     resourceType: "organization",

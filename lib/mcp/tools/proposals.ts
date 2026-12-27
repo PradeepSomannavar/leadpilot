@@ -362,7 +362,7 @@ function variableCalculatedBySystem(path: string): boolean {
 }
 
 export const crmPrepareProposal: McpToolDefinition<typeof prepareProposalInputShape> = {
-  name: "crm_preparar_proposta",
+  name: "crm_prepare_proposal",
   category: "read",
   requiresRole: "agent",
   requiresScope: "mcp:read",

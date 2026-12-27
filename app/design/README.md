@@ -25,7 +25,7 @@ The route is public (no authentication) and has `robots: noindex`.
    Density, Components, Patterns, Motion, and Iconography.
 2. **Top bar** — switch **palette + typography + density + theme** at runtime
    using CSS custom properties. All settings persist in `localStorage` under
-   the key `deskcomm.designshowcase.v1`.
+   the key `leadpilot.designshowcase.v1`.
 3. **Central canvas** — the active section. Each variant has an "Aplicar X"
    button for switching from the content itself, not just the switcher.
 

@@ -125,7 +125,7 @@ async function handle(req: NextRequest): Promise<Response> {
     const expirados = await closeExpiredScripts(admin);
     if (expirados > 0) {
       void audit({
-        action: "followup.roteiros_expirados",
+        action: "followup.scripts_expired",
         organizationId: null,
         bypassedRls: true,
         metadata: { expirados },
@@ -195,7 +195,7 @@ async function sweepConfirmationOfPresence(
 
   if (outcome.ok && outcome.avisos > 0) {
     void audit({
-      action: "agenda.confirmation_sweep_run",
+      action: "calendar.confirmation_sweep_run",
       organizationId: null,
       bypassedRls: true,
       requestId,
@@ -209,7 +209,7 @@ async function sweepConfirmationOfPresence(
     });
     notifySentry(cause, requestId);
     void audit({
-      action: "agenda.confirmation_sweep_run",
+      action: "calendar.confirmation_sweep_run",
       organizationId: null,
       bypassedRls: true,
       requestId,

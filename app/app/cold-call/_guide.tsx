@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { useT } from "@/hooks/i18n/useT";
 import { useVoiceSessionStatus } from "@/hooks/voice/useVoiceSessionStatus";
 
-const GUIDE_STORAGE_KEY = "cold-call-guia-visto";
+const GUIDE_STORAGE_KEY = "cold-call-guide-seen";
 
 /** Viewer convenience: without storage, the guide simply opens automatically again. */
 export function hasSeenGuide(): boolean {

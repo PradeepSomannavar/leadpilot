@@ -46,7 +46,7 @@ export async function signInWithGoogle(
     await audit({
       action: "auth.google_signin_failed",
       metadata: {
-        motivo: indisponivel ? "provedor_indisponivel" : "url_ausente",
+        motivo: indisponivel ? "provider_unavailable" : "url_ausente",
         reason: error?.message ?? "data.url ausente",
       },
       requestId,

@@ -102,7 +102,7 @@ export async function setMfaRequirement(
   // Audit the change with the PREVIOUS and NEW values — the issue's acceptance
   // criterion.
   await audit({
-    action: minRole !== "none" ? "security.mfa_exigida" : "security.mfa_dispensada",
+    action: minRole !== "none" ? "security.mfa_required" : "security.mfa_waived",
     actorUserId: user.id,
     organizationId: org.orgId,
     resourceType: "organization",
@@ -193,7 +193,7 @@ export async function disableAccountMfa(): Promise<PolicyResult> {
   await forgetTrustedDevices(user.id);
 
   await audit({
-    action: "security.mfa_desativada",
+    action: "security.mfa_disabled",
     actorUserId: user.id,
     organizationId: org?.orgId ?? null,
     resourceType: "user",

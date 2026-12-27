@@ -6,7 +6,7 @@ import { isSpecialIp } from "@/lib/automation/outbound-ip";
 
 
 export function clientIpFromHeaders(headers: Headers): string | null {
-  const declared = process.env.IP_DO_CLIENTE_HEADER?.trim();
+  const declared = process.env.CLIENT_IP_HEADER?.trim();
   if (declared) {
     const fromEdge = headers.get(declared)?.trim();
     if (fromEdge && isIP(fromEdge) !== 0) return fromEdge;

@@ -59,7 +59,7 @@ export async function revokeExpired(
     if (anonymized) deleted += 1;
     else revoked += 1;
     void audit({
-      action: "contact.mcp_acesso_revogado",
+      action: "contact.mcp_access_revoked",
       organizationId,
       resourceType: "contact",
       resourceId: contactId,
@@ -126,7 +126,7 @@ export async function revokeContactAccess(
     if (!r) continue;
     revoked += 1;
     void audit({
-      action: "contact.mcp_acesso_revogado",
+      action: "contact.mcp_access_revoked",
       organizationId,
       resourceType: "contact",
       resourceId: contactId,

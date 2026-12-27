@@ -33,7 +33,7 @@ export async function DELETE(): Promise<Response> {
     // 503, and not "archive it anyway": without the service there is no way to drop the
     // link, and marking the row as disconnected here would tell the UI that the …
     return fail(
-      "voice_indisponivel_na_instalacao",
+      "voice_unavailable_on_installation",
       t(
         "Voice calling isn't available on this server — without it, the device can't be disconnected.",
       ),

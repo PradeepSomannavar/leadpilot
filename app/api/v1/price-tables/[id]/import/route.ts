@@ -162,7 +162,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     );
     if (!result.repetida) {
       await audit({
-        action: "tabela_de_valores.importada",
+        action: "price_table.imported",
         organizationId: org,
         actorUserId: authz.actor.type === "user" ? authz.actor.id : null,
         resourceType: "tabela_de_valores",

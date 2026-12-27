@@ -84,7 +84,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     // ⚠️ THE REASON DOES NOT GO INTO THE AUDIT. It's free text of up to 500 characters
     // that one person writes about another ("reversed because the patient went …
     await audit({
-      action: "comanda.estornada",
+      action: "tab.reversed",
       resourceType: "sale",
       resourceId: id,
       requestId,

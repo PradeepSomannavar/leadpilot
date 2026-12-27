@@ -61,7 +61,7 @@ export function ContinuePayment(p: Props) {
       if (mounted.current) openPayment(data.url);
     } catch (e) {
       if (!mounted.current) return;
-      if (e instanceof ApiError && e.code === "pagamento_em_andamento") {
+      if (e instanceof ApiError && e.code === "payment_in_progress") {
         const existing = safePaymentLink(e.details?.link_de_pagamento as string | undefined);
         if (existing) { openPayment(existing); return; }
       }

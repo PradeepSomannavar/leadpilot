@@ -78,7 +78,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
   }
 
   void audit({
-    action: "agenda.lista_de_espera_respondida",
+    action: "calendar.waitlist_offer_answered",
     organizationId,
     actorUserId: authz.user.id,
     requestId,

@@ -175,7 +175,7 @@ async function openOfOrganization(admin: SupabaseClient, organizationId: string,
       const id = (created as { id: string }).id;
       createdItemsLocal += 1;
       void audit({
-        action: "channel.historico_import_started",
+        action: "channel.history_import_started",
         organizationId,
         resourceType: "channel_session",
         resourceId: open.channelSessionId,
@@ -332,7 +332,7 @@ async function cancelWaiting(
   if (error) throw new Error(`importacoes_de_historico: ${error.message}`);
   if ((data ?? []).length === 0) return false;
   void audit({
-    action: "channel.historico_import_cancelled",
+    action: "channel.history_import_cancelled",
     organizationId,
     resourceType: "channel_session",
     resourceId: imp.channel_session_id,

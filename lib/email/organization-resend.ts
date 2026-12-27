@@ -35,7 +35,7 @@ export interface ResendAccountStatus {
 export type DomainVerification =
   | { ok: true }
   | { ok: false; motivo: "sem_endereco" }
-  | { ok: false; motivo: "chave_recusada" }
+  | { ok: false; motivo: "key_rejected" }
   | { ok: false; motivo: "permissao_insuficiente" | "consulta_indisponivel" }
   | { ok: false; motivo: "envio_desabilitado" }
   | { ok: false; motivo: "dominio_nao_verificado"; dominio: string };
@@ -55,7 +55,7 @@ function domainOf(address: string): string | null {
 function reasonOfQuery(error: {
   name: string;
   statusCode?: number | null;
-}): "chave_recusada" | "permissao_insuficiente" | "consulta_indisponivel" {
+}): "key_rejected" | "permissao_insuficiente" | "consulta_indisponivel" {
   if (
     error.name === "invalid_permission" ||
     (error.name === "restricted_api_key" && error.statusCode === 401)
@@ -67,7 +67,7 @@ function reasonOfQuery(error: {
       error.name,
     )
   ) {
-    return "chave_recusada";
+    return "key_rejected";
   }
   return "consulta_indisponivel";
 }

@@ -2,7 +2,7 @@
 export const AUDIT_ACTIONS = [
   "cold_call.result",
   "cold_call.script_updated",
-  "settings.agenda_presentation_updated",
+  "settings.calendar_presentation_updated",
   "ad_tracking_link.saved",
   "auth.login_success",
   "auth.login_failed",
@@ -40,12 +40,12 @@ export const AUDIT_ACTIONS = [
   "contact.anonymized",
   "contact.merge_pending",
   "contact.merged",
-  "contact.aniversario_emitido",
+  "contact.birthday_emitted",
 
-  "lead.data_do_funil_emitida",
+  "lead.pipeline_date_emitted",
 
 
-  "lead.gatilho_de_tempo_emitido",
+  "lead.time_trigger_emitted",
   "lgpd.anonymize_executed",
 
   "lgpd.anonymize_catchup",
@@ -147,7 +147,7 @@ export const AUDIT_ACTIONS = [
   "ai.handoff_triggered",
 
 
-  "ai.pausa_nao_gravada",
+  "ai.pause_not_saved",
   "ai.reactivated_by_agent",
   "conversation.usable_for_rag_toggled",
   "rag.conversations_batch_run",
@@ -228,7 +228,7 @@ export const AUDIT_ACTIONS = [
   "ai.purpose_binding_updated",
   "ai.org_default_updated",
 
-  "ai.voz_settings_updated",
+  "ai.voice_settings_updated",
 
   "ai.guardrail_layer_changed",
   "ai_agent.run_started",
@@ -257,21 +257,21 @@ export const AUDIT_ACTIONS = [
   "channel.pairing_code_requested",
   "channel.social_configured",
   "channel.social_disconnected",
-  "channel.social_desvinculado",
+  "channel.social_disconnected",
 
 
-  "channel.social_webhook_ressincronizado",
+  "channel.social_webhook_resynchronized",
   "channel.ai_access_updated",
-  "channel.acervo_updated",
+  "channel.archive_updated",
 
 
-  "channel.historico_previa",
-  "channel.historico_import_started",
-  "channel.historico_import_cancelled",
-  "channel.historico_import_resumed",
-  "channel.historico_import_completed",
-  "channel.historico_import_failed",
-  "channel.historico_analysis_started",
+  "channel.history_preview",
+  "channel.history_import_started",
+  "channel.history_import_cancelled",
+  "channel.history_import_resumed",
+  "channel.history_import_completed",
+  "channel.history_import_failed",
+  "channel.history_analysis_started",
   "channel.reconnected",
 
 
@@ -311,15 +311,15 @@ export const AUDIT_ACTIONS = [
   "attendant.availability_changed",
   "routing.config_changed",
   "proposals.config_changed",
-  "catalogo.apresentacao_changed",
-  "catalogo.capacidade_changed",
+  "catalog.presentation_changed",
+  "catalog.capacity_changed",
 
 
-  "metrics.atrito_regua_changed",
+  "metrics.friction_thresholds_changed",
 
 
-  "demanda.proximo_passo_definido",
-  "demanda.encerrada",
+  "request.next_step_set",
+  "request.closed",
   "routing.worker_run",
   "attendant.heartbeat_swept",
 
@@ -359,7 +359,7 @@ export const AUDIT_ACTIONS = [
   "followup.worker_run",
   "followup.silence_sweep_run",
 
-  "followup.roteiros_expirados",
+  "followup.scripts_expired",
   "followup_enrollment.created",
   "followup_enrollment.cancelled",
 
@@ -368,7 +368,7 @@ export const AUDIT_ACTIONS = [
   "followup_enrollment.resumed",
   "followup_enrollment.snoozed",
   "followup_enrollment.step_skipped",
-  "followup_enrollment.negocio_escolhido",
+  "followup_enrollment.deal_selected",
   "template.created",
   "template.updated",
   "template.deleted",
@@ -449,10 +449,10 @@ export const AUDIT_ACTIONS = [
   "platform.config_reset",
 
 
-  "platform.comportamento_updated",
+  "platform.behavior_updated",
 
 
-  "platform.modulo_updated",
+  "platform.module_updated",
 
 
   "platform.internal_destinations_updated",
@@ -476,7 +476,7 @@ export const AUDIT_ACTIONS = [
   "ad_insights_connection.updated",
 
 
-  "captura_de_utm.updated",
+  "utm_capture.updated",
 
 
   "ad_insights_connection.deleted",
@@ -487,17 +487,17 @@ export const AUDIT_ACTIONS = [
 
 
 
-  "onboarding.quadro_montado",
-  "onboarding.quadro_pulado",
+  "onboarding.board_configured",
+  "onboarding.board_skipped",
 
-  "onboarding.agente_testado",
-  "onboarding.agente_teste_pulado",
-  "security.mfa_exigida",
-  "security.mfa_dispensada",
-  "security.mfa_desativada",
+  "onboarding.agent_tested",
+  "onboarding.agent_test_skipped",
+  "security.mfa_required",
+  "security.mfa_waived",
+  "security.mfa_disabled",
 
 
-  "auth.signup_provision_recusado",
+  "auth.signup_provision_rejected",
 
 
 
@@ -511,98 +511,98 @@ export const AUDIT_ACTIONS = [
   "retention.sweep_run",
 
 
-  "agenda.google.conexao_iniciada",
-  "agenda.google.conexao_falhou",
-  "agenda.google.conexao_concluida",
-  "agenda.google.conexao_desconectada",
+  "calendar.google.connection_started",
+  "calendar.google.connection_failed",
+  "calendar.google.connection_completed",
+  "calendar.google.disconnected",
 
 
-  "agenda.tipo_criado",
-  "agenda.tipo_alterado",
-  "agenda.tipo_desativado",
+  "calendar.appointment_type_created",
+  "calendar.appointment_type_updated",
+  "calendar.appointment_type_disabled",
 
 
-  "agenda.tipo_reativado",
+  "calendar.appointment_type_reactivated",
 
 
-  "agenda.colegas_podem_mexer_alterado",
+  "calendar.team_edit_permission_changed",
 
 
-  "agenda.lista_de_espera_configurada",
-  "agenda.lista_de_espera_inscrito",
-  "agenda.lista_de_espera_respondida",
-  "agenda.encaixe_vencido",
+  "calendar.waitlist_configured",
+  "calendar.waitlist_joined",
+  "calendar.waitlist_offer_answered",
+  "calendar.waitlist_offer_expired",
 
 
-  "agenda.meet_acesso_aberto_alterado",
+  "calendar.meet_open_access_changed",
 
 
-  "agenda.aviso_whatsapp_enviado",
-  "agenda.aviso_whatsapp_falhou",
-  "agenda.aviso_whatsapp_configurado",
-  "agenda.aviso_whatsapp_teste",
+  "calendar.whatsapp_notice_sent",
+  "calendar.whatsapp_notice_failed",
+  "calendar.whatsapp_notice_configured",
+  "calendar.whatsapp_notice_test",
 
 
-  "agenda.lembrete_enviado",
+  "calendar.reminder_sent",
 
 
-  "agenda.dia_bloqueado",
-  "agenda.dia_aberto",
-  "agenda.bloqueio_removido",
+  "calendar.day_blocked",
+  "calendar.day_opened",
+  "calendar.block_removed",
 
-  "ai.caso_parado_cobrado",
-  "agenda.pendente_expirado",
+  "ai.stalled_case_reminded",
+  "calendar.pending_appointment_expired",
 
-  "financeiro.catalogo_criado",
-  "financeiro.catalogo_alterado",
-  "financeiro.catalogo_inativado",
-  "comanda.aberta",
-  "comanda.alterada",
-  "comanda.cancelada",
-  "comanda.item_incluido",
-  "comanda.item_removido",
-  "comanda.finalizada",
-  "comanda.estornada",
-  "financeiro.lancamento_criado",
-  "financeiro.lancamento_pago",
-  "financeiro.lancamento_removido",
-
-
-  "honorarios.contrato_criado",
-  "honorarios.parcela_criada",
-  "honorarios.parcela_paga",
-  "fidelidade.ponto_dado",
-  "fidelidade.ponto_resgatado",
-  "financeiro.recorrencia_gerada",
-  "comanda.faturada_em_lote",
+  "finance.catalog_created",
+  "finance.catalog_updated",
+  "finance.catalog_deactivated",
+  "tab.opened",
+  "tab.updated",
+  "tab.cancelled",
+  "tab.item_added",
+  "tab.item_removed",
+  "tab.finalized",
+  "tab.reversed",
+  "finance.entry_created",
+  "finance.entry_paid",
+  "finance.entry_removed",
 
 
-  "agenda.google.renovacao_executada",
+  "fees.contract_created",
+  "fees.installment_created",
+  "fees.installment_paid",
+  "loyalty.point_awarded",
+  "loyalty.point_redeemed",
+  "finance.recurrence_generated",
+  "tab.invoiced_in_batch",
 
 
-  "agenda.google.sync_executado",
-  "agenda.google_selection_updated",
-  "agenda.google_catalog_updated",
-  "agenda.meet_action_requested",
-  "agenda.google_resolution_requested",
+  "calendar.google.renewal_run",
 
 
-
-  "agenda.appointment_created",
-  "agenda.appointment_outcome_recorded",
-  "agenda.appointment_updated",
-  "agenda.confirmation_sweep_run",
-  "agenda.settings_updated",
-  "agenda.endereco_salvo",
-  "agenda.appointment_rescheduled",
-  "agenda.appointment_cancelled",
-
-
-  "relogio.tick_run",
+  "calendar.google.sync_run",
+  "calendar.google_selection_updated",
+  "calendar.google_catalog_updated",
+  "calendar.meet_action_requested",
+  "calendar.google_resolution_requested",
 
 
 
-  "org.dados_operacionais_apagados",
+  "calendar.appointment_created",
+  "calendar.appointment_outcome_recorded",
+  "calendar.appointment_updated",
+  "calendar.confirmation_sweep_run",
+  "calendar.settings_updated",
+  "calendar.address_saved",
+  "calendar.appointment_rescheduled",
+  "calendar.appointment_cancelled",
+
+
+  "clock.tick_run",
+
+
+
+  "org.operational_data_deleted",
 
 
 
@@ -628,8 +628,8 @@ export const AUDIT_ACTIONS = [
 
 
 
-  "crm_meta.created",
-  "crm_meta.updated",
+  "crm_goal.created",
+  "crm_goal.updated",
 
 
 
@@ -639,14 +639,14 @@ export const AUDIT_ACTIONS = [
   "proposal.sent",
   "proposal.revised",
 
-  "proposal.documento_editado",
-  "proposal.documento_campo_preenchido",
+  "proposal.document_edited",
+  "proposal.document_field_filled",
 
 
-  "proposal.modelo_confirmado",
+  "proposal.template_confirmed",
   "proposal.discarded",
-  "proposal.aceita",
-  "proposal.recusada",
+  "proposal.accepted",
+  "proposal.rejected",
 
   "proposal.expired_batch",
 
@@ -657,8 +657,8 @@ export const AUDIT_ACTIONS = [
   "proposal.recovered_from_stuck",
 
 
-  "proposal.aviso_whatsapp_enviado",
-  "proposal.aviso_whatsapp_falhou",
+  "proposal.whatsapp_notice_sent",
+  "proposal.whatsapp_notice_failed",
 
 
 
@@ -703,19 +703,19 @@ export const AUDIT_ACTIONS = [
   "extension.deactivated_by_removal",
 
 
-  "modulo.instalado",
+  "module.installed",
 
 
-  "crm.cliente_pela_agenda_alterado",
+  "crm.customer_by_appointment_changed",
 
 
-  "crm.cliente_pela_venda_alterado",
+  "crm.customer_by_sale_changed",
 
 
-  "crm.tags_internas_alteradas",
+  "crm.internal_tags_changed",
 
 
-  "crm.tags_da_equipe_alteradas",
+  "crm.team_tags_changed",
 
 
   "tag_vocabulary.changed",
@@ -731,15 +731,15 @@ export const AUDIT_ACTIONS = [
 
   "ai.case_alert_test_sent",
 
-  "ai.passagem_parada_cobrada",
+  "ai.stalled_handoff_reminded",
 
 
   "ai.credential_updated",
 
 
-  "channel.canal_mudo_watcher_run",
+  "channel.silent_channel_watcher_run",
 
-  "ai.followup_sem_agente_reconciliado",
+  "ai.agentless_followup_reconciled",
 
 
   "ai.style_adjustment_changed",
@@ -793,16 +793,16 @@ export const AUDIT_ACTIONS = [
   "settings.notification_sound_removed",
 
 
-  "ai.jev.ligado",
-  "ai.jev.desligado",
-  "ai.jev.modo_alterado",
+  "ai.jev.enabled",
+  "ai.jev.disabled",
+  "ai.jev.mode_changed",
 
 
-  "ai.jev.tarefa_alterada",
-  "ai.jev.modo_roteador_alterado",
+  "ai.jev.task_changed",
+  "ai.jev.router_mode_changed",
 
 
-  "ai.jev.origem_alterada",
+  "ai.jev.source_changed",
 
 
   "contact.unblocked",
@@ -845,40 +845,40 @@ export const AUDIT_ACTIONS = [
   "conversation.exported",
 
 
-  "cobranca.plano_salvo",
-  "cobranca.plano_arquivado",
-  "cobranca.plano_trocado",
-  "cobranca.prazo_concedido",
-  "cobranca.isencao_definida",
-  "cobranca.modulo_desligado",
+  "billing.plan_saved",
+  "billing.plan_archived",
+  "billing.plan_changed",
+  "billing.grace_period_granted",
+  "billing.exemption_set",
+  "billing.module_disabled",
   // checkout iniciado;
-  "cobranca.provedor_conectado",
-  "cobranca.modo_publicado",
-  "cobranca.checkout_iniciado",
-  "cobranca.estado_mudou",
-  "cobranca.assinatura_cancelada",
-  "cobranca.org_suspensa",
-  "cobranca.org_reativada",
-  "cobranca.rodada",
-  "cobranca.regua_salva",
+  "billing.provider_connected",
+  "billing.mode_published",
+  "billing.checkout_started",
+  "billing.state_changed",
+  "billing.subscription_cancelled",
+  "billing.org_suspended",
+  "billing.org_reactivated",
+  "billing.round",
+  "billing.dunning_schedule_saved",
 
 
-  "cobranca.preco_divergente",
+  "billing.price_mismatch",
 
 
-  "org.mcp_externo_registrado",
+  "org.external_mcp_registered",
 
 
-  "agent.mcp_servidor_salvo",
-  "agent.mcp_servidor_removido",
-  "contact.mcp_acesso_autorizado",
-  "contact.mcp_acesso_recusado",
-  "contact.mcp_acesso_revogado",
+  "agent.mcp_server_saved",
+  "agent.mcp_server_removed",
+  "contact.mcp_access_granted",
+  "contact.mcp_access_denied",
+  "contact.mcp_access_revoked",
 
 
-  "ai.login_codex_conectado",
+  "ai.codex_login_connected",
 
-  "ai.login_codex_desconectado",
+  "ai.codex_login_disconnected",
 
 
 
@@ -887,8 +887,8 @@ export const AUDIT_ACTIONS = [
 
 
 
-  "channel.go_live_liberado_na_atualizacao",
-  "channel.go_live_transicao_da_atualizacao",
+  "channel.go_live_allowed_on_update",
+  "channel.go_live_update_transition",
 
 
   "settings.automation_ai_decide_updated",
@@ -898,7 +898,7 @@ export const AUDIT_ACTIONS = [
 
 
 
-  "settings.entrada_automatica_no_funil_updated",
+  "settings.automatic_pipeline_entry_updated",
 
 
 
@@ -927,7 +927,7 @@ export const AUDIT_ACTIONS = [
   "contact.field_auto_applied",
 
 
-  "contact.carteira_changed",
+  "contact.portfolio_changed",
 
 
   "channel.group_ai_enabled",
@@ -935,13 +935,13 @@ export const AUDIT_ACTIONS = [
 
 
 
-  "crm.telefone_de_ficha_vazia_alterado",
-  "crm.nome_informado_alterado",
+  "crm.empty_record_phone_changed",
+  "crm.provided_name_changed",
 
-  "crm.duplicados_por_nome_alterado",
+  "crm.duplicates_by_name_changed",
 
 
-  "crm.aviso_de_transferencia_alterado",
+  "crm.transfer_notice_changed",
 
 
   "platform.tenants_exported",
@@ -976,15 +976,15 @@ export const AUDIT_ACTIONS = [
   "contacts.synced_from_phone",
 
 
-  "notificacoes.tela_bloqueada_alterada",
+  "notifications.lock_screen_changed",
 
 
   "notification_prefs.push_subscription_removed",
-  "agenda.service_block",
-  "agenda.service_configure",
-  "agenda.service_refresh",
-  "agenda.service_resource",
-  "agenda.service_unblock",
+  "calendar.service_block",
+  "calendar.service_configure",
+  "calendar.service_refresh",
+  "calendar.service_resource",
+  "calendar.service_unblock",
 
   "message.retried",
   "conversions.meta_lead_birth_updated",
@@ -998,12 +998,12 @@ export const AUDIT_ACTIONS = [
 
 
   "ai.case_alert_settings_removed",
-  "lgpd.atestado_emitido",
+  "lgpd.certificate_issued",
 
 
-  "ai.lembrete_de_caso_configurado",
-  "cadencia.created", "cadencia.updated", "cadencia.deleted", "cadencia.activated", "cadencia.paused",
-  "cadencia.lead_inscrito", "cadencia.lead_retirado", "cadencia.settings_updated", "cron.cadencia_worker",
+  "ai.case_reminder_configured",
+  "cadence.created", "cadence.updated", "cadence.deleted", "cadence.activated", "cadence.paused",
+  "cadence.lead_enrolled", "cadence.lead_unenrolled", "cadence.settings_updated", "cron.cadence_worker",
 
 
   "attendant.sector_created",
@@ -1035,32 +1035,32 @@ export const AUDIT_ACTIONS = [
   "contact.primary_phone_changed",
 
 
-  "aviso.created",
+  "notice.created",
 
 
   "prospecting.whatsapp_checked",
 
 
-  "platform.molde_de_ia_updated",
+  "platform.ai_template_updated",
 
 
-  "ai.molde_de_ia_aplicado",
+  "ai.ai_template_applied",
 
 
-  "settings.satisfacao_alterada",
+  "settings.satisfaction_changed",
 
 
-  "satisfacao.nota_recebida",
+  "satisfaction.rating_received",
 
   "org.resend_account_connected",
   "org.resend_account_disconnected",
 
 
-  "settings.ouvidoria_updated",
+  "settings.ombudsman_updated",
 
 
-  "pagamento.link_registrado",
-  "pagamento.confirmado",
+  "payment.link_registered",
+  "payment.confirmed",
 
 
   "message.reaction_sent",
@@ -1070,7 +1070,7 @@ export const AUDIT_ACTIONS = [
   "pipeline.imported",
 
 
-  "ouvidoria.status_updated",
+  "ombudsman.status_updated",
 
 
   "automation.held_actions_dispatched",
@@ -1089,8 +1089,8 @@ export const AUDIT_ACTIONS = [
   "ai.router_channel_moved",
 
 
-  "tabela_de_valores.criada",
-  "tabela_de_valores.importada",
+  "price_table.created",
+  "price_table.imported",
 ] as const;
 
 

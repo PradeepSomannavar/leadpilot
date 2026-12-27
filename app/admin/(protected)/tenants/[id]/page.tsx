@@ -71,7 +71,7 @@ async function readTenantAgency(orgId: string) {
 
 /**
  * Was the company created with the installation's template AI (migration 9096)?
- * The source is the `ai.molde_de_ia_aplicado` row the trigger wrote to ITS audit log. …
+ * The source is the `ai.ai_template_applied` row the trigger wrote to ITS audit log. …
  */
 async function readTemplateAi(orgId: string): Promise<TemplateAi | null> {
   if (!z.string().uuid().safeParse(orgId).success) return null;
@@ -80,7 +80,7 @@ async function readTemplateAi(orgId: string): Promise<TemplateAi | null> {
     .from("api_audit_log")
     .select("created_at, metadata")
     .eq("organization_id", orgId)
-    .eq("action", "ai.molde_de_ia_aplicado")
+    .eq("action", "ai.ai_template_applied")
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();

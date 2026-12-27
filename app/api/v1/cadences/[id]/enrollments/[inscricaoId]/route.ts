@@ -27,6 +27,6 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string;
   if (error) return fail("internal_error", "We couldn't remove the enrollment.", 500, { requestId });
   if (!data) return fail("not_found", "Active enrollment not found.", 404, { requestId });
   await admin.from("email_cadence_events").insert({ organization_id: authz.org.orgId, cadence_id: id, enrollment_id: data.id, lead_id: data.lead_id, event_type: "stopped", actor_user_id: authz.user.id });
-  void audit({ action: "cadencia.lead_retirado", actorUserId: authz.user.id, organizationId: authz.org.orgId, resourceType: "email_cadence_enrollment", resourceId: data.id, requestId });
+  void audit({ action: "cadence.lead_unenrolled", actorUserId: authz.user.id, organizationId: authz.org.orgId, resourceType: "email_cadence_enrollment", resourceId: data.id, requestId });
   return ok({ id: data.id, status: "parada" }, { requestId });
 }

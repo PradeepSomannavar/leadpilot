@@ -118,7 +118,7 @@ async function handle(req: NextRequest): Promise<Response> {
   // A run that expired nothing is NOT a mutation and doesn't audit — the law is in
   if (howMany > 0) {
     await audit({
-      action: "agenda.pendente_expirado",
+      action: "calendar.pending_appointment_expired",
       resourceType: "calendar_appointment",
       requestId,
       metadata: { expirados: howMany, examinados: rows.length },

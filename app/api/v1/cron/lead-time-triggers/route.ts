@@ -303,7 +303,7 @@ async function handle(req: NextRequest): Promise<Response> {
   // A run that emitted nothing is NOT a mutation and doesn't audit — the law is in CLAUDE.md
   if (emitidos > 0) {
     await audit({
-      action: "lead.gatilho_de_tempo_emitido",
+      action: "lead.time_trigger_emitted",
       resourceType: "automation_rule",
       metadata: { emitidos, examinados, pulados },
       requestId,

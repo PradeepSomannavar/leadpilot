@@ -39,7 +39,7 @@ export async function PATCH(req: NextRequest, { params }: Context): Promise<Resp
   const saved = await saveChannelArchive(createAdminClient(), auth.org.orgId, id, parsed.data.guardar_historico);
   if (!saved) return fail("not_found", "Channel not found.", 404, { requestId });
   void audit({
-    action: "channel.acervo_updated",
+    action: "channel.archive_updated",
     actorUserId: auth.user.id,
     organizationId: auth.org.orgId,
     resourceType: "channel_session",

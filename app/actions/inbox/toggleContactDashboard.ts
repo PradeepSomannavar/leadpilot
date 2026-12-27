@@ -9,7 +9,7 @@ import { cookieSecure } from "@/lib/supabase/cookie-secure";
  */
 export async function toggleContactPanel(currentlyCollapsed: boolean): Promise<void> {
   const store = await cookies();
-  store.set("inbox_painel_recolhido", currentlyCollapsed ? "0" : "1", {
+  store.set("inbox_panel_collapsed", currentlyCollapsed ? "0" : "1", {
     httpOnly: true,
     sameSite: "strict",
     secure: cookieSecure(),

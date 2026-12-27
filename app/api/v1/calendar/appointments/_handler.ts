@@ -82,9 +82,9 @@ async function checkedTeamGuests(
 /** The collection refusal becomes a wire code — a map, not scattered `if`s. */
 const CODIGO_DA_RECUSA = {
   tipo_desconhecido: { status: 404, code: "not_found" },
-  tipo_desativado: { status: 422, code: "agenda_tipo_desativado" },
-  sem_responsavel: { status: 422, code: "agenda_sem_responsavel" },
-  jornada_mal_configurada: { status: 422, code: "agenda_disponibilidade_invalida" },
+  tipo_desativado: { status: 422, code: "calendar_appointment_type_disabled" },
+  sem_responsavel: { status: 422, code: "calendar_no_assignee" },
+  jornada_mal_configurada: { status: 422, code: "calendar_invalid_availability" },
   erro_interno: { status: 500, code: "internal_error" },
 } as const;
 
@@ -290,7 +290,7 @@ async function runAppointmentCreation(
     throw new ApiError(404, "not_found", undefined, ctx.requestId, "Appointment type not found.");
   }
   if (!eventType.is_active) {
-    throw new ApiError(422, "agenda_tipo_desativado", undefined, ctx.requestId, `"${eventType.name}" is turned off.`);
+    throw new ApiError(422, "calendar_appointment_type_disabled", undefined, ctx.requestId, `"${eventType.name}" is turned off.`);
   }
 
   if (eventType.service_enabled) {
@@ -336,7 +336,7 @@ async function runAppointmentCreation(
       await closeTheLoop(supabase, ctx, { appointmentId: String(row.id), contactId: input.contact_id ?? null,
         atividade: transitionActivity(null, transition), gatilho: transitionTrigger(null, transition), transicao: transition,
         fusoDoCompromisso: String(row.time_zone), nomeDoTipo: eventType.name });
-      void audit({ action: "agenda.appointment_created", actorUserId: ctx.actor.type === "user" ? ctx.actor.id : null,
+      void audit({ action: "calendar.appointment_created", actorUserId: ctx.actor.type === "user" ? ctx.actor.id : null,
         organizationId: ctx.organization_id, resourceType: "calendar_appointment", resourceId: row.id, requestId: ctx.requestId,
         metadata: { event_type_id: eventType.id, service: true, participant_count: rows.length } });
     }
@@ -347,7 +347,7 @@ async function runAppointmentCreation(
   if (!ownerId) {
     throw new ApiError(
       422,
-      "agenda_sem_responsavel",
+      "calendar_no_assignee",
       undefined,
       ctx.requestId,
       `"${eventType.name}" has no one responsible set, and without someone responsible there's no calendar.`,
@@ -456,7 +456,7 @@ async function runAppointmentCreation(
   });
 
   void audit({
-    action: "agenda.appointment_created",
+    action: "calendar.appointment_created",
     actorUserId: ctx.actor.type === "user" ? ctx.actor.id : null,
     organizationId: ctx.organization_id,
     resourceType: "calendar_appointment",
@@ -494,7 +494,7 @@ export async function updateAppointmentHandler(
   if (atual.status === "cancelled") {
     throw new ApiError(
       422,
-      "agenda_ja_cancelado",
+      "calendar_appointment_already_cancelled",
       undefined,
       ctx.requestId,
       "This appointment was canceled. Book a new one instead of reopening this one.",
@@ -652,7 +652,7 @@ export async function updateAppointmentHandler(
       outcome: {revision:saved.revision,source_kind:saved.outcome_source_kind,message_id:saved.outcome_message_id,recorded_at:saved.outcome_recorded_at},
     });
 
-    void audit({action: transition === "rescheduled" ? "agenda.appointment_rescheduled" : transition === "completed" || transition === "no_show" ? "agenda.appointment_outcome_recorded" : "agenda.appointment_updated",
+    void audit({action: transition === "rescheduled" ? "calendar.appointment_rescheduled" : transition === "completed" || transition === "no_show" ? "calendar.appointment_outcome_recorded" : "calendar.appointment_updated",
       actorUserId:ctx.actor.type === "user" ? ctx.actor.id : null,organizationId:ctx.organization_id,
       resourceType:"calendar_appointment",resourceId:input.id,requestId:ctx.requestId,
       metadata:{status:saved.status,revision:saved.revision,outcome_source_kind:saved.outcome_source_kind,outcome_message_id:saved.outcome_message_id}});
@@ -665,7 +665,7 @@ export async function updateAppointmentHandler(
     await closeConfirmedWaitlistOffer({ organizationId: ctx.organization_id, appointmentId: input.id });
   }
 
-  if (!transition) void audit({action:"agenda.appointment_updated",actorUserId:ctx.actor.type==="user"?ctx.actor.id:null,
+  if (!transition) void audit({action:"calendar.appointment_updated",actorUserId:ctx.actor.type==="user"?ctx.actor.id:null,
     organizationId:ctx.organization_id,resourceType:"calendar_appointment",resourceId:input.id,requestId:ctx.requestId,
     metadata:{revision:saved.revision,confirmation_next_at:saved.confirmation_next_at}});
   return saved as Record<string, unknown>;
@@ -716,7 +716,7 @@ export async function cancelAppointmentHandler(
   });
 
   void audit({
-    action: "agenda.appointment_cancelled",
+    action: "calendar.appointment_cancelled",
     actorUserId: ctx.actor.type === "user" ? ctx.actor.id : null,
     organizationId: ctx.organization_id,
     resourceType: "calendar_appointment",
@@ -827,7 +827,7 @@ async function requireFreeTime(
   if (!availability.publicouHorarios) {
     throw new ApiError(
       422,
-      "agenda_fora_da_jornada",
+      "calendar_outside_working_hours",
       undefined,
       ctx.requestId,
       "This team member hasn't published business hours yet.",
@@ -840,7 +840,7 @@ async function requireFreeTime(
   } else if (!availability.slots.some((s) => s.inicio.getTime() === args.inicio.getTime())) {
     throw new ApiError(
       422,
-      "agenda_horario_indisponivel",
+      "calendar_slot_unavailable",
       undefined,
       ctx.requestId,
       "This time isn't available. Check the open times and choose another one.",
@@ -872,7 +872,7 @@ async function requireNoOverlap(
   if (cruza) {
     throw new ApiError(
       422,
-      "agenda_horario_indisponivel",
+      "calendar_slot_unavailable",
       undefined,
       ctx.requestId,
       "This time is already taken on the agent's calendar — by another appointment or by Google Calendar.",

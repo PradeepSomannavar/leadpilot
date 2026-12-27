@@ -660,7 +660,7 @@ export const crmFindAndBookAppointment: McpToolDefinition<typeof queryAndBookSha
         HOURS_DEFAULT,
       );
       const offersOfList =
-        reasonOfRefusal === "agenda_horario_indisponivel" && payload.horarios.length > 0;
+        reasonOfRefusal === "calendar_slot_unavailable" && payload.horarios.length > 0;
       return {
         ...payload,
         ...(result as Record<string, unknown>),

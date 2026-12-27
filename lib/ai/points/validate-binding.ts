@@ -25,7 +25,7 @@ export function validateBinding(input: {
   if (point === undefined) {
     return {
       ok: false,
-      codigo: "ponto_desconhecido",
+      codigo: "unknown_ai_point",
       mensagem: `"${input.pontoId}" isn't a configurable system point.`,
     };
   }

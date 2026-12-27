@@ -75,7 +75,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
 
   if (body.enabled && !body.riscoAceito) {
     return fail(
-      "voice_risco_nao_aceito",
+      "voice_risk_not_accepted",
       t(
         "To turn on voice calling, you need to accept the risk of linking a second device to your number.",
       ),
@@ -88,7 +88,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
   // capability at all, and the UI would show "on" with the pair button returning 503. …
   if (body.enabled && !doesInstallationOfferVoice(env.WACALLS_API_BASE_URL)) {
     return fail(
-      "voice_indisponivel_na_instalacao",
+      "voice_unavailable_on_installation",
       t(
         "Voice calling isn't available on this server. Whoever administers the installation needs to enable it first.",
       ),

@@ -91,7 +91,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   void resolveReviewNoticeIfReadyOrClosed(admin, authz.org.orgId, id);
 
   void audit({
-    action: "proposal.modelo_confirmado",
+    action: "proposal.template_confirmed",
     actorUserId: authz.user.id,
     organizationId: authz.org.orgId,
     resourceType: "crm_proposals",

@@ -84,7 +84,7 @@ export async function POST(req: NextRequest): Promise<Response> {
           donoDaCarteira: portfolio.qualificado ? portfolio.dono : null,
         })
       ) {
-        return fail("carteira_de_outro_vendedor", translate(REJECTION_REASON, authUser.idioma), 403, {
+        return fail("portfolio_owned_by_another_salesperson", translate(REJECTION_REASON, authUser.idioma), 403, {
           requestId,
         });
       }

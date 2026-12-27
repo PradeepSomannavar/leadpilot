@@ -255,7 +255,7 @@ async function processEnrollment(admin: Admin, enrollment: EnrollmentRow, now: D
     );
     const limit = await checkRateLimit(
       DAILY_EMAIL_LIMIT_BUCKET,
-      env.CADENCIA_LIMITE_EMAILS_POR_DIA,
+      env.CADENCE_EMAILS_PER_DAY_LIMIT,
       DAILY_LIMIT_WINDOW_SECONDS,
     );
     if (!limit.allowed || !limitOfCadence.allowed) {
@@ -266,7 +266,7 @@ async function processEnrollment(admin: Admin, enrollment: EnrollmentRow, now: D
         lead_id: enrollment.lead_id,
         tipo: "limite_diario_atingido",
         passo_id: step.id,
-        metadata: { escopo: !limitOfCadence.allowed ? "cadencia" : "instalacao", limite: !limitOfCadence.allowed ? cadence.configuracao.limiteDiarioPorCaixa : env.CADENCIA_LIMITE_EMAILS_POR_DIA, contagem: !limitOfCadence.allowed ? limitOfCadence.count : limit.count },
+        metadata: { escopo: !limitOfCadence.allowed ? "cadencia" : "instalacao", limite: !limitOfCadence.allowed ? cadence.configuracao.limiteDiarioPorCaixa : env.CADENCE_EMAILS_PER_DAY_LIMIT, contagem: !limitOfCadence.allowed ? limitOfCadence.count : limit.count },
       });
       await releaseWithoutAdvance(admin, enrollment, now, LIMIT_WAIT_MINUTES);
       return { desfecho: "adiada" as const };

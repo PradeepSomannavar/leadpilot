@@ -66,7 +66,7 @@ export async function setEmptyRecordPhone(
   }
 
   await audit({
-    action: "crm.telefone_de_ficha_vazia_alterado",
+    action: "crm.empty_record_phone_changed",
     actorUserId: user.id,
     organizationId: org.orgId,
     resourceType: "organization",

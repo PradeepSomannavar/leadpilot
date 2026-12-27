@@ -102,7 +102,7 @@ export async function installModule(
 
   if (applied) {
     await audit({
-      action: "modulo.instalado",
+      action: "module.installed",
       actorUserId: actorId,
       actingAsPlatformAdmin: true,
       resourceType: "modulos_instalados",

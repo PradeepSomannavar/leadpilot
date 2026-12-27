@@ -98,7 +98,7 @@ export async function DELETE(req: NextRequest): Promise<Response> {
   // ONE ROW PER CONNECTION, not one row using `ids[0]`.
   for (const connection of connections) {
     await audit({
-      action: "agenda.google.conexao_desconectada",
+      action: "calendar.google.disconnected",
       organizationId: org.orgId,
       resourceType: "calendar_connections",
       resourceId: connection.id,

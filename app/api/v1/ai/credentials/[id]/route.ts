@@ -346,7 +346,7 @@ async function turnOffJevIfLeftWithoutKey(p: {
   }
 
   await audit({
-    action: "ai.jev.desligado",
+    action: "ai.jev.disabled",
     organizationId: p.orgId,
     actorUserId: p.actorUserId,
     resourceType: "organization",

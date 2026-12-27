@@ -98,7 +98,7 @@ export function SignupForm({
           t(
             rejectionOfPlan === "plano_indisponivel"
               ? "That plan is no longer available. Reload the page and choose another one."
-              : rejectionOfPlan === "plano_obrigatorio"
+              : rejectionOfPlan === "plan_required"
                 ? "We couldn't load the plans right now. Reload the page and choose a plan."
                 : "Invalid data. Check the fields.",
           ),

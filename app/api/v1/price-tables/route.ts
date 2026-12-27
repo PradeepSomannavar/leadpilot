@@ -82,7 +82,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     authz.actor.type === "user" ? authz.actor.id : null,
   );
   await audit({
-    action: "tabela_de_valores.criada",
+    action: "price_table.created",
     organizationId: authz.organizationId,
     actorUserId: authz.actor.type === "user" ? authz.actor.id : null,
     resourceType: "tabela_de_valores",

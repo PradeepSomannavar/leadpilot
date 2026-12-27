@@ -180,7 +180,7 @@ async function executar(req: NextRequest) {
   for (const [organizationId, quantidade] of effects) {
     if (quantidade > 0)
       await audit({
-        action: "agenda.google.sync_executado",
+        action: "calendar.google.sync_run",
         organizationId,
         metadata: { direcao: "volta", calendarios: quantidade },
       });

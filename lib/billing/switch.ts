@@ -13,7 +13,7 @@ export type PlanSwitchResult =
   | {
       ok: true;
       changed: boolean;
-      quando: "imediato" | "agendado" | "nenhum" | "pagamento_pendente";
+      quando: "imediato" | "agendado" | "nenhum" | "payment_pending";
       planoId: string;
       planoAgendadoId: string | null;
       valeAPartirDe: string | null;
@@ -103,7 +103,7 @@ export async function abandonProration(
     } catch (e) {
       if (!(e instanceof ProviderError)) throw e;
       return e.transitorio
-        ? rejection(503, "provedor_indisponivel", "The payment provider didn't respond. The change wasn't made; try again.")
+        ? rejection(503, "provider_unavailable", "The payment provider didn't respond. The change wasn't made; try again.")
         : rejection(409, "troca_pendente", "Complete or wait for the prorated charge before requesting another plan change.");
     }
   }
@@ -139,20 +139,20 @@ export async function switchOrganizationPlan(
   if (planId === currentLocal.plano_agendado_id) return nothing("agendado");
   const source = deps.origem ?? "empresa";
   const adapterOfLocal = deps.adaptador ?? adaptadorPadrao;
-  if (IN_DEBT.includes(currentLocal.estado)) return rejection(409, "pagamento_pendente", "Settle the payment before changing plans.");
+  if (IN_DEBT.includes(currentLocal.estado)) return rejection(409, "payment_pending", "Settle the payment before changing plans.");
   const inTest = currentLocal.estado === "trial" && currentLocal.trial_ate !== null && Date.parse(currentLocal.trial_ate) > nowLocal2.getTime();
   if (!inTest && !currentLocal.provedor) {
-    return rejection(409, "pagamento_pendente", "The free trial ended and there's no payment. The plan change applies after subscribing.");
+    return rejection(409, "payment_pending", "The free trial ended and there's no payment. The plan change applies after subscribing.");
   }
 
   const [newLocal, old] = await Promise.all([readPlanComplete(admin, planId), readPlanComplete(admin, currentLocal.plano_id)]);
   if (newLocal === "erro" || old === "erro") return rejection(500, "internal_error", "Couldn't read the plan.");
   const undoing = newLocal !== null && newLocal.id === currentLocal.plano_id;
   if (!newLocal || !old || (!undoing && (newLocal.arquivado_em !== null || newLocal.intervalo !== old.intervalo))) {
-    return rejection(422, "plano_invalido", "Choose an active plan with the same billing interval.");
+    return rejection(422, "invalid_plan", "Choose an active plan with the same billing interval.");
   }
   if (!undoing && newLocal.moeda !== old.moeda) {
-    return rejection(422, "plano_invalido", "Choose a plan in the same currency as the current subscription.");
+    return rejection(422, "invalid_plan", "Choose a plan in the same currency as the current subscription.");
   }
   const linkInOpen = currentLocal.checkout_url !== null && currentLocal.checkout_expira_em !== null && Date.parse(currentLocal.checkout_expira_em) > nowLocal2.getTime();
   const blocks = !undoing && inTest && currentLocal.provedor !== null && currentLocal.provedor_assinatura_id === null && linkInOpen;
@@ -160,11 +160,11 @@ export async function switchOrganizationPlan(
     ? { provedor: currentLocal.provedor, id: currentLocal.checkout_sessao_id }
     : null;
   if (blocks && sessionAExpire === null) {
-    return rejection(409, "checkout_em_aberto", "There's an open payment link with the current plan. Complete the payment or wait for the link to expire to change plans.");
+    return rejection(409, "checkout_open", "There's an open payment link with the current plan. Complete the payment or wait for the link to expire to change plans.");
   }
   if (!undoing) {
     if (source === "empresa" && !newLocal.oferecido_ao_cliente) {
-      return rejection(422, "plano_invalido", "This plan isn't available for switching. Talk to whoever administers the system.");
+      return rejection(422, "invalid_plan", "This plan isn't available for switching. Talk to whoever administers the system.");
     }
     const usage = await readOrganizationUsage(admin, orgId);
     if (!usage) return rejection(500, "internal_error", "Couldn't measure the company's usage.");
@@ -202,9 +202,9 @@ export async function switchOrganizationPlan(
     } catch (e) {
       if (!(e instanceof ProviderError)) throw e;
       if (e.transitorio) {
-        return rejection(503, "provedor_indisponivel", "The payment provider didn't respond. The change wasn't made; try again.");
+        return rejection(503, "provider_unavailable", "The payment provider didn't respond. The change wasn't made; try again.");
       }
-      return rejection(409, "checkout_em_aberto", "There's an open payment link with the current plan. Complete the payment or wait for the link to expire to change plans.");
+      return rejection(409, "checkout_open", "There's an open payment link with the current plan. Complete the payment or wait for the link to expire to change plans.");
     }
   }
 
@@ -212,7 +212,7 @@ export async function switchOrganizationPlan(
     if (linkInOpen) {
       return rejection(
         409,
-        "pagamento_do_periodo_pendente",
+        "current_period_payment_pending",
         'The current monthly fee hasn\'t been paid yet. Pay in "Pay now" and change plans after the payment is confirmed (Pix: minutes; bank slip: up to 1 business day).',
       );
     }
@@ -220,7 +220,7 @@ export async function switchOrganizationPlan(
       const stateOfPayment = await adapterOfLocal(providerOfChange.provedor).lerPagamentoProporcional(currentLocal.troca_pagamento_ref);
       const expired = currentLocal.troca_reserva_ate !== null && Date.parse(currentLocal.troca_reserva_ate) <= nowLocal2.getTime();
       if (stateOfPayment === "pago" || (stateOfPayment === "pendente" && !expired)) {
-        return { ok: true, changed: false, quando: "pagamento_pendente", planoId: currentLocal.plano_id, planoAgendadoId: null, valeAPartirDe: null, de: currentLocal.plano_id, urlPagamento: currentLocal.troca_pagamento_url ?? undefined };
+        return { ok: true, changed: false, quando: "payment_pending", planoId: currentLocal.plano_id, planoAgendadoId: null, valeAPartirDe: null, de: currentLocal.plano_id, urlPagamento: currentLocal.troca_pagamento_url ?? undefined };
       }
       const withdrawalLocal = await abandonProration(admin, orgId, currentLocal, adapterOfLocal, nowLocal2);
       if (withdrawalLocal) return withdrawalLocal;
@@ -262,10 +262,10 @@ export async function switchOrganizationPlan(
           await admin.from("billing_subscriptions").update(NO_PLAN_SWITCH_DB).eq("organization_id", orgId).eq("change_id", id);
           return rejection(500, "pagamento_nao_registrado", "The charge was started, but we couldn't record the payment. Try again; if there's an open charge, contact support.");
         }
-        return { ok: true, changed: false, quando: "pagamento_pendente", planoId: currentLocal.plano_id, planoAgendadoId: null, valeAPartirDe: null, de: currentLocal.plano_id, urlPagamento: paymentLocal.url };
+        return { ok: true, changed: false, quando: "payment_pending", planoId: currentLocal.plano_id, planoAgendadoId: null, valeAPartirDe: null, de: currentLocal.plano_id, urlPagamento: paymentLocal.url };
       } catch (e) {
         await admin.from("billing_subscriptions").update(NO_PLAN_SWITCH_DB).eq("organization_id", orgId).eq("change_id", id);
-        if (e instanceof ProviderError) return rejection(e.transitorio ? 503 : 502, e.transitorio ? "provedor_indisponivel" : "provedor_recusou", "Couldn't generate the prorated charge. Try again.");
+        if (e instanceof ProviderError) return rejection(e.transitorio ? 503 : 502, e.transitorio ? "provider_unavailable" : "provider_rejected", "Couldn't generate the prorated charge. Try again.");
         throw e;
       }
     }
@@ -276,20 +276,20 @@ export async function switchOrganizationPlan(
       await onProvider(newLocal);
     } catch (e) {
       if (!(e instanceof ProviderError)) throw e;
-      if (e.codigo === "pagamento_do_periodo_pendente") {
+      if (e.codigo === "current_period_payment_pending") {
         return rejection(
           409,
-          "pagamento_do_periodo_pendente",
+          "current_period_payment_pending",
           'The current monthly fee hasn\'t been paid yet. Pay in "Pay now" and change plans after the payment is confirmed (Pix: minutes; bank slip: up to 1 business day).',
         );
       }
       if (e.transitorio) {
         const ok = await reconcile();
-        return rejection(503, "provedor_indisponivel", ok
+        return rejection(503, "provider_unavailable", ok
           ? "The payment provider didn't respond. The change wasn't made; try again."
           : `The payment provider didn't respond and the change couldn't be confirmed. ${diverged}`);
       }
-      return rejection(502, "provedor_recusou", "The payment provider refused the change.");
+      return rejection(502, "provider_rejected", "The payment provider refused the change.");
     }
   } else if (!inTest) {
     return rejection(409, "state_conflict", "The subscription hasn't been created at the provider yet. Complete the payment before changing.");

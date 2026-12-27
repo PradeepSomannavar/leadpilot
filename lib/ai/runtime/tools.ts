@@ -140,7 +140,7 @@ export async function turnWriteDeal(
 
 const HANDOFF_TOOL_NAME = "crm_request_human_handoff";
 const DRAFT_PROPOSAL_TOOL_NAME = "crm_draft_proposal";
-const PREPARE_PROPOSAL_TOOL_NAME = "crm_preparar_proposta";
+const PREPARE_PROPOSAL_TOOL_NAME = "crm_prepare_proposal";
 
 export function shapeToZodObject(shape: Record<string, z.ZodTypeAny>): z.ZodTypeAny {
   // The MCP tool inputSchema is a Zod *raw shape* (object of zod types).

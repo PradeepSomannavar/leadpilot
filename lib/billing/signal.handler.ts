@@ -3,7 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 import { synchronize } from "./sync";
 
-const CONSUMER_KEY = "cobranca.sinal";
+const CONSUMER_KEY = "billing.signal";
 export const COALESCER_WINDOW_MS = 30_000;
 
 const result = (status: HandlerResult["status"], detail?: string): HandlerResult => ({
@@ -38,6 +38,6 @@ async function handle(row: EventRow): Promise<HandlerResult> {
 export const billingSignalHandler: EventHandler = {
   key: CONSUMER_KEY,
   naOrgParada: "roda",
-  events: ["cobranca.sinal"],
+  events: ["billing.signal"],
   handle,
 };

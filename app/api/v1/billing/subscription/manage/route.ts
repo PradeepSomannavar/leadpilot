@@ -28,7 +28,7 @@ export async function POST() {
     .maybeSingle();
   if (error) return fail("internal_error", "We couldn't read the subscription.", 500, { requestId });
   const row = data as { provider: BillingProvider | null; provider_customer_id: string | null } | null;
-  const withoutPortal = () => fail("sem_portal", "Your company doesn't have a subscription with the payment provider yet.", 409, { requestId });
+  const withoutPortal = () => fail("portal_unavailable", "Your company doesn't have a subscription with the payment provider yet.", 409, { requestId });
   if (!row?.provider || !row.provider_customer_id) return withoutPortal();
   if (!(await providerLimitPerOrg(authz.org.orgId))) {
     return fail("rate_limited", "Too many attempts in a row. Wait a minute and try again.", 429, { requestId, headers: { "Retry-After": "60" } });

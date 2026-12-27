@@ -16,7 +16,7 @@ export type FailureReason =
 
   | "api_desativada"
 
-  | "chave_recusada"
+  | "key_rejected"
 
   | "cota"
 
@@ -74,7 +74,7 @@ export function readGoogleResponse(body: unknown): GeocodingResult {
 
 
     const disabled = /not activated|not enabled|has not been used/i.test(detail ?? "");
-    return { ok: false, motivo: disabled ? "api_desativada" : "chave_recusada", detalhe: detail };
+    return { ok: false, motivo: disabled ? "api_desativada" : "key_rejected", detalhe: detail };
   }
   if (status !== "OK") return { ok: false, motivo: "desconhecido", detalhe: detail ?? (status || undefined) };
 

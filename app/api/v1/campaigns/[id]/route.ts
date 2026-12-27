@@ -58,7 +58,7 @@ export async function GET(
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
     .maybeSingle();
-  if (!data) return fail("campanha_nao_encontrada", t("Campaign not found."), 404, { requestId });
+  if (!data) return fail("campaign_not_found", t("Campaign not found."), 404, { requestId });
 
   // The pool comes with it: the screen needs it to show how many numbers the
   // campaign uses, and a second request would be an unnecessary round trip.
@@ -115,7 +115,7 @@ export async function PATCH(
 
   if (isTerminal(campaign.status)) {
     return fail(
-      "campanha_nao_editavel",
+      "campaign_not_editable",
       t("A completed or canceled campaign can't change anymore. Duplicate it to send again."),
       409,
       { requestId },
@@ -123,7 +123,7 @@ export async function PATCH(
   }
   if (changesContent && !isEditable(campaign.status)) {
     return fail(
-      "campanha_nao_editavel",
+      "campaign_not_editable",
       t("Only a draft can have its text and audience changed. You can adjust the pace at any time."),
       409,
       { requestId },
@@ -134,7 +134,7 @@ export async function PATCH(
   const liaRef = entrada.lia_ref === undefined ? campaign.lia_ref : entrada.lia_ref;
   if (baseLegal === "legitimate_interest" && (liaRef ?? "").trim() === "") {
     return fail(
-      "campanha_base_legal_invalida",
+      "campaign_invalid_legal_basis",
       t("Legitimate interest requires the assessment reference (LIA)."),
       422,
       { requestId },
@@ -185,7 +185,7 @@ export async function PATCH(
     const channel = await readChannelMode(supabase, authz.org.orgId, targetChannel);
     if (!channel.existe) {
       return fail(
-        "campanha_canal_indisponivel",
+        "campaign_channel_unavailable",
         t("Choose a WhatsApp connection from this organization."),
         409,
         { requestId },
@@ -259,7 +259,7 @@ export async function PATCH(
     // on it without anyone tracking the report. Cancel to stop it.
     if (campaign.provider_broadcast_id && speed.velocidade !== campaign.velocidade) {
       return fail(
-        "campanha_transmissao_entregue",
+        "campaign_broadcast_already_submitted",
         t("The list has already been delivered to the provider by broadcast. To stop sending, cancel the campaign."),
         409,
         { requestId },
@@ -281,7 +281,7 @@ export async function PATCH(
   if (error) return fail("internal_error", error.message, 500, { requestId });
   if (!data) {
     return fail(
-      "campanha_nao_editavel",
+      "campaign_not_editable",
       t("The campaign's status changed while this edit was being saved. Reload the screen."),
       409,
       { requestId },
@@ -297,7 +297,7 @@ export async function PATCH(
     });
     if (!r.ok) {
       return fail(
-        "campanha_canal_indisponivel",
+        "campaign_channel_unavailable",
         t("One of the chosen numbers isn't a connection of this organization."),
         409,
         { requestId },

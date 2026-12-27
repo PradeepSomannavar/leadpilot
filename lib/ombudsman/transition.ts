@@ -18,7 +18,7 @@ export type TransitionRejection =
   | "status_invalido"
   | "mesmo_status"
   | "salto_de_etapa"
-  | "motivo_obrigatorio"
+  | "reason_required"
   | "motivo_longo_demais";
 
 export type TransitionCheck =
@@ -66,7 +66,7 @@ export function checkTransition(
 
 
   if (STATUS_ORDER[request] < STATUS_ORDER[from]) {
-    if (reason.length < MIN_REASON_LENGTH) return { ok: false, erro: "motivo_obrigatorio" };
+    if (reason.length < MIN_REASON_LENGTH) return { ok: false, erro: "reason_required" };
     if (reason.length > MAX_REASON_LENGTH) return { ok: false, erro: "motivo_longo_demais" };
     return { ok: true, de: from, para: request, motivo: reason, reabertura: true };
   }

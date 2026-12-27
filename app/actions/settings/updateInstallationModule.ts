@@ -90,9 +90,9 @@ export async function updateInstallationModule(
     ip: clientIpFromHeaders(hdrs),
     userAgent: hdrs.get("user-agent"),
   };
-  await audit({ ...actorContext, action: "platform.modulo_updated", metadata: { modulo: module, de: before, para: enabled } });
+  await audit({ ...actorContext, action: "platform.module_updated", metadata: { modulo: module, de: before, para: enabled } });
   if (released !== null) {
-    await audit({ ...actorContext, action: "cobranca.modulo_desligado", metadata: { liberadas: released } });
+    await audit({ ...actorContext, action: "billing.module_disabled", metadata: { liberadas: released } });
   }
   revalidatePath("/admin/system");
   /** ⚠️ PREVENTIVE, BY ANALOGY — the effect has NOT been demonstrated. */

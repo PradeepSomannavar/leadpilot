@@ -23,7 +23,7 @@ export function resolveTestBase(rawLocal: string, urlOfApp: string): string | nu
 let notified = false;
 
 export function billingTestBase(): string | null {
-  const rawLocal2 = env.COBRANCA_API_BASE_URL_TESTE ?? "";
+  const rawLocal2 = env.BILLING_TEST_API_BASE_URL ?? "";
   const base = resolveTestBase(rawLocal2, env.NEXT_PUBLIC_APP_URL ?? "");
   if (base === null && rawLocal2.trim() !== "" && !notified) {
     notified = true;

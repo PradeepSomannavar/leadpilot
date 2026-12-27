@@ -77,12 +77,12 @@ const RPC_REJECTIONS = {
     frase: "That number isn't valid. Use the country code, for example +55 31 99999-8888.",
   },
   aviso_de_agendamento_canal_invalido: {
-    code: "aviso_canal_invalido",
+    code: "notice_invalid_channel",
     status: 422 as const,
     frase: "The chosen connection no longer exists in this account. Choose another one.",
   },
   aviso_de_agendamento_numero_da_propria_org: {
-    code: "aviso_numero_da_propria_org",
+    code: "notice_number_belongs_to_org",
     status: 422 as const,
     frase:
       "That's one of your account's connected numbers. It can't receive the alerts, or one would keep replying to the other endlessly.",
@@ -98,7 +98,7 @@ const RPC_REJECTIONS = {
     frase: "First save the number that receives the alerts.",
   },
   aviso_de_agendamento_numero_de_cliente: {
-    code: "aviso_numero_de_cliente",
+    code: "notice_number_belongs_to_customer",
     status: 422 as const,
     frase:
       "That number already belongs to one of your customers. If you continue, their messages stop reaching the CRM.",
@@ -219,7 +219,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
   // Store the number MASKED: `api_audit_log` is append-only and is not covered
   // by the LGPD cascade.
   void audit({
-    action: "agenda.aviso_whatsapp_configurado",
+    action: "calendar.whatsapp_notice_configured",
     organizationId: authz.org.orgId,
     actorUserId: authz.user.id,
     resourceType: RESOURCE,

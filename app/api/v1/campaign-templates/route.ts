@@ -68,7 +68,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     // 23505 is the `(organization_id, name)` uniqueness constraint: two templates with the same
     // name are a recipe for using the wrong one, because people choose by name.
     if (error.code === "23505") {
-      return fail("campanha_conteudo_invalido", t("There's already a saved text with that name."), 409, {
+      return fail("campaign_invalid_content", t("There's already a saved text with that name."), 409, {
         requestId,
       });
     }

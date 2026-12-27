@@ -105,7 +105,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     if (!target.ok) {
       const dns = target.motivo === "dns_falhou" || target.motivo === "dns_vazio";
       return fail(
-        dns ? "validation_failed" : "external_db_destino_bloqueado",
+        dns ? "validation_failed" : "external_db_destination_blocked",
         dns
           ? t("Couldn't resolve the given address. Check the host.")
           : t("The given address isn't a destination allowed by the network policy."),
@@ -130,7 +130,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   if (error) {
     if (error.code === "23505") {
-      return fail("external_db_label_em_uso", t("There's already a connection with this name."), 409, {
+      return fail("external_db_label_in_use", t("There's already a connection with this name."), 409, {
         requestId,
       });
     }

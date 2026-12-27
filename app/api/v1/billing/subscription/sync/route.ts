@@ -29,10 +29,10 @@ export async function POST() {
   if (r.tipo === "isenta") return fail("not_found", "Your company has no billing plan.", 404, { requestId });
   if (r.tipo === "falhou" && !r.transitorio) {
     // An invalid key or invalid read belongs to the system owner: waiting does not solve it.
-    return fail("provedor_recusou", "The payment provider refused the check. Talk to whoever administers the system.", 502, { requestId });
+    return fail("provider_rejected", "The payment provider refused the check. Talk to whoever administers the system.", 502, { requestId });
   }
   if (r.tipo === "falhou") {
-    return fail("provedor_indisponivel", "We can't reach the payment provider right now. Try again in a few minutes.", 503, { requestId });
+    return fail("provider_unavailable", "We can't reach the payment provider right now. Try again in a few minutes.", 503, { requestId });
   }
   const [subscriptionRow, org] = await Promise.all([
     admin.from("billing_subscriptions").select("status, live_subscription_count").eq("organization_id", orgId).maybeSingle(),

@@ -91,7 +91,7 @@ export async function POST(
     p_actor: user.id, p_rastreio_consentido: trackingConsent,
   });
   if (error) {
-    if (error.code === "23505") return fail("cadencia_inscricao_existente", t("This lead is already in this cadence."), 409, { requestId });
+    if (error.code === "23505") return fail("cadence_enrollment_exists", t("This lead is already in this cadence."), 409, { requestId });
     const messages: Record<string, { texto: string; status: number }> = {
       cadencia_modulo_indisponivel: { texto: "Module unavailable.", status: 404 },
       cadencia_nao_encontrada: { texto: "Sequence not found.", status: 404 },
@@ -109,7 +109,7 @@ export async function POST(
   const enrollment = data as { id: string };
 
   void audit({
-    action: "cadencia.lead_inscrito",
+    action: "cadence.lead_enrolled",
     actorUserId: user.id,
     organizationId: org.orgId,
     resourceType: "email_cadence_enrollment",

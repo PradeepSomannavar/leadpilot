@@ -18,7 +18,7 @@ function readableReason(reason: string | undefined, t: (text: string) => string)
       return t("This company was closed or anonymized and no longer operates.");
     case "nao_suspensa":
       return t("This company was not suspended.");
-    case "suspensao_de_cobranca":
+    case "billing_suspension":
       return t("This suspension is for non-payment. Use Grant extension or Make exempt.");
     default:
       return undefined;

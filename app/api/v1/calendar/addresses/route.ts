@@ -96,7 +96,7 @@ export async function POST(req: Request) {
   }
 
   void audit({
-    action: "agenda.endereco_salvo",
+    action: "calendar.address_saved",
     organizationId: auth.org.orgId,
     actorUserId: auth.user.id,
     requestId,

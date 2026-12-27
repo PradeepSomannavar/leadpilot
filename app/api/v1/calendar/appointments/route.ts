@@ -185,8 +185,8 @@ export async function GET(req: NextRequest): Promise<Response> {
     // ⚠️ FOUR OF THE FIVE REFUSALS ARE THE CALLER'S ERROR — and the previous `else`
     // called them all a server failure.
     const recusa = {
-      sem_alvo: { status: 422, code: "agenda_listagem_sem_recorte" },
-      alvo_nao_e_lead: { status: 422, code: "agenda_listagem_alvo_nao_e_lead" },
+      sem_alvo: { status: 422, code: "calendar_list_filter_required" },
+      alvo_nao_e_lead: { status: 422, code: "calendar_list_target_not_a_lead" },
       janela_invalida: { status: 422, code: "agenda_listagem_janela_invalida" },
       cursor_invalido: { status: 422, code: "agenda_listagem_cursor_invalido" },
       erro_interno: { status: 500, code: "internal_error" },

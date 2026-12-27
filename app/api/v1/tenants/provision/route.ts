@@ -117,7 +117,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   } catch (err) {
     if (err instanceof EmailAlreadyHasAccountError) {
       return fail(
-        "owner_email_ja_tem_conta",
+        "owner_email_already_registered",
         "That email already has an account on this installation — invite the person through the company's screen.",
         409,
         { requestId },
@@ -133,9 +133,9 @@ export async function POST(req: NextRequest): Promise<Response> {
     }
     // #2846 (doc 146): with billing active and plans offered without a default, the
     // trigger from 0679 prevents creating a company without a plan.
-    if (err instanceof Error && err.message.includes("plano_obrigatorio")) {
+    if (err instanceof Error && err.message.includes("plan_required")) {
       return fail(
-        "plano_obrigatorio",
+        "plan_required",
         "This installation charges per plan and doesn't have a default plan for new companies yet. Ask whoever administers it to set one.",
         409,
         { requestId },

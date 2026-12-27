@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
   if (!r.ok) return fail(r.code, r.message, r.status, { requestId, ...(r.details === undefined ? {} : { details: r.details }) });
   if (r.changed) {
     void audit({
-      action: "cobranca.plano_trocado",
+      action: "billing.plan_changed",
       actorUserId: authz.user.id,
       organizationId: orgId,
       resourceType: "cobranca_assinatura",

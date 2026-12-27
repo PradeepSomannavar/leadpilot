@@ -63,7 +63,7 @@ export async function POST(
   // `suspended_kind` only matters when status='suspended' (operante.ts):
   if (org.status === "suspended" && org.suspended_kind === BILLING_KIND) {
     return fail(
-      "suspensao_de_cobranca",
+      "billing_suspension",
       "This suspension is for non-payment. Use Grant extension or Make exempt.",
       409,
       { requestId },

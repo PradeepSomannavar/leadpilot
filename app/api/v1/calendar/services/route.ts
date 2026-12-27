@@ -79,7 +79,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       : await serviceRpc(db, ctx, c.action === "configure" ? "fn_calendar_service_configure" : c.action === "resource" ? "fn_calendar_service_resource" : "fn_calendar_service_block",
         c.action === "configure" ? { p_config: c.config } : c.action === "resource" ? { p_config: c.input } : { p_input: { ...c.input, ...(c.action === "block_preview" ? { preview: true } : {}) } });
     if (c.action === "block_preview") return ok(result, { requestId });
-    await audit({ action: `agenda.service_${c.action}`, actorUserId: auth.actor.type === "user" ? auth.actor.id : null, actorApiTokenId: auth.apiTokenId ?? null, organizationId: ctx.organization_id, requestId,
+    await audit({ action: `calendar.service_${c.action}`, actorUserId: auth.actor.type === "user" ? auth.actor.id : null, actorApiTokenId: auth.apiTokenId ?? null, organizationId: ctx.organization_id, requestId,
       metadata: { action: c.action } });
     return ok(result, { requestId });
   } catch (error) {

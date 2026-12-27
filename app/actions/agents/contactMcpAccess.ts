@@ -64,7 +64,7 @@ export async function revokeContactMcpAccess(
   if (!r) return { ok: false, error: "inexistente" };
 
   await audit({
-    action: "contact.mcp_acesso_revogado",
+    action: "contact.mcp_access_revoked",
     actorUserId: g.user.id,
     organizationId: g.orgId,
     resourceType: "contact",

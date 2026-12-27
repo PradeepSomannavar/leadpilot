@@ -50,7 +50,7 @@ const REACTIONS_INITIALS = ["👍", "❤️", "😂", "😮", "🙏"];
 export function reactionPickerColumns(widthOfWindow: number): number {
   return Math.max(6, Math.min(9, Math.floor((widthOfWindow - 58 - 28) / 36)));
 }
-const REACTIONS_STORAGE = ["desk", "comm:reacoes-frequentes:v1"].join("");
+const REACTIONS_STORAGE = ["desk", "pilot:frequent-reactions:v1"].join("");
 
 function readCounts(): Record<string, number> {
   try {
@@ -297,7 +297,7 @@ export function MessageBubble({
     setBusy(true);
     try { await onResend(confirmedLocal); setConfirmingResending(false); }
     catch (err) {
-      if (err instanceof ApiError && err.code === "confirmacao_necessaria") setConfirmingResending(true);
+      if (err instanceof ApiError && err.code === "confirmation_required") setConfirmingResending(true);
     }
     finally { setBusy(false); }
   }

@@ -45,7 +45,7 @@ export function capabilitiesDeliveredToOperator(input: {
 }
 
 
-export const EXCLUDED_FROM_OPERATOR: readonly string[] = ['crm_draft_proposal', 'crm_preparar_proposta'];
+export const EXCLUDED_FROM_OPERATOR: readonly string[] = ['crm_draft_proposal', 'crm_prepare_proposal'];
 
 
 const RETURN_THAT_SPEAKS_WITH_CUSTOMER: readonly string[] = [

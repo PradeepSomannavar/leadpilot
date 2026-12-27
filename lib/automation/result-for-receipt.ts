@@ -12,7 +12,7 @@ const CODES_OF_ACTIONS = new Set([
   "banco_do_roteiro_indisponivel",
   "canal_da_equipe_nao_encontrado",
   "canal_nao_suportado",
-  "campo_nao_e_data",
+  "field_is_not_a_date",
   "canal_sem_chave",
   "carteira_nao_passou",
   "commercial_requires_human",

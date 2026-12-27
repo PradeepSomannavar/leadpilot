@@ -132,7 +132,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   await audit({
-    action: "comanda.aberta",
+    action: "tab.opened",
     resourceType: "sale",
     resourceId: data.id,
     requestId,

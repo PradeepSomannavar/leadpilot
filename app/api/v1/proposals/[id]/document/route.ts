@@ -200,7 +200,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
 
     void resolveReviewNoticeIfReadyOrClosed(admin, authz.org.orgId, id);
     void audit({
-      action: "proposal.documento_campo_preenchido",
+      action: "proposal.document_field_filled",
       actorUserId: authz.user.id,
       organizationId: authz.org.orgId,
       resourceType: "crm_proposals",
@@ -226,7 +226,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   void resolveReviewNoticeIfReadyOrClosed(admin, authz.org.orgId, id);
   void audit({
-    action: "proposal.documento_editado",
+    action: "proposal.document_edited",
     actorUserId: authz.user.id,
     organizationId: authz.org.orgId,
     resourceType: "crm_proposals",

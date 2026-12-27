@@ -62,7 +62,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const reactivation = await reactivateIfSuspendedForBilling(admin, org, adminCtx.user.id);
   void audit({
-    action: "cobranca.prazo_concedido",
+    action: "billing.grace_period_granted",
     actorUserId: adminCtx.user.id,
     actingAsPlatformAdmin: true,
     bypassedRls: true,

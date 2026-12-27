@@ -88,7 +88,7 @@ export async function setCustomerFromAppointment(
 
   if (result.data.mudou) {
     await audit({
-      action: "crm.cliente_pela_agenda_alterado",
+      action: "crm.customer_by_appointment_changed",
       actorUserId: user.id,
       organizationId: org.orgId,
       resourceType: "organization",

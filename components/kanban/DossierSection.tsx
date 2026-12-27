@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
-export const COLLAPSED_SECTIONS_KEY = "dossie:secoes-recolhidas";
+export const COLLAPSED_SECTIONS_KEY = "dossier:collapsed-sections";
 
 export type SectionId = "contato" | "numeros-do-negocio" | "dados-do-negocio" | "linha-do-tempo";
 

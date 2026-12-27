@@ -89,7 +89,7 @@ export async function PATCH(req: Request) {
       p_destination: parsed.data.destination,
     });
     void audit({
-      action: "agenda.google_selection_updated",
+      action: "calendar.google_selection_updated",
       organizationId: auth.org.orgId,
       actorUserId: auth.user.id,
       requestId,

@@ -73,7 +73,7 @@ export async function setCompanyOmbudsman(
   }
 
   await audit({
-    action: "settings.ouvidoria_updated",
+    action: "settings.ombudsman_updated",
     actorUserId: user.id,
     organizationId: org.orgId,
     resourceType: "organization",

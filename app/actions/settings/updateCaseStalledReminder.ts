@@ -59,7 +59,7 @@ export async function updateStalledCaseReminder(
 
   const hdrs = await headers();
   await audit({
-    action: "ai.lembrete_de_caso_configurado",
+    action: "ai.case_reminder_configured",
     organizationId: activeOrg.orgId,
     actorUserId: authUser.id,
     resourceType: "organization",

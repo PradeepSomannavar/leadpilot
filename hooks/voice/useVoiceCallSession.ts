@@ -52,8 +52,8 @@ export function mergeCallResponse(
   return merged as unknown as VoiceCallRow;
 }
 
-const TAB_MARK = "voz:midia";
-const TAB_ID = "voz:aba";
+const TAB_MARK = "voice:media";
+const TAB_ID = "voice:tab";
 
 let inMemoryMark: string | null = null;
 const markListeners = new Set<() => void>();

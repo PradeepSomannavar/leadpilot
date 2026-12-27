@@ -61,7 +61,7 @@ export async function setLockScreenContent(value: LockScreenContent): Promise<Lo
   if (error) return { ok: false, erro: "falha" };
 
   await audit({
-    action: "notificacoes.tela_bloqueada_alterada",
+    action: "notifications.lock_screen_changed",
     actorUserId: user.id,
     organizationId: org.orgId,
     resourceType: "organization",

@@ -83,7 +83,7 @@ export async function setOpenMeet(isEnabled: boolean): Promise<OpenMeetResponse>
 
   if (result.data.mudou) {
     await audit({
-      action: "agenda.meet_acesso_aberto_alterado",
+      action: "calendar.meet_open_access_changed",
       actorUserId: user.id,
       organizationId: org.orgId,
       resourceType: "organization",

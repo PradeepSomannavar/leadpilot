@@ -152,7 +152,7 @@ export async function renewGoogleCalendars(
   // It only audits a run that did something. An empty run isn't a mutation.
   if (summary.renovadas > 0 || summary.reautenticar > 0 || summary.falhas > 0) {
     await audit({
-      action: "agenda.google.renovacao_executada",
+      action: "calendar.google.renewal_run",
       metadata: {
         examinadas: summary.examinadas,
         renovadas: summary.renovadas,

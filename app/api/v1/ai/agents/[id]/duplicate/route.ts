@@ -45,8 +45,8 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
     if (result.error === "not_found") {
       return fail("not_found", t("Agent not found."), 404, { requestId });
     }
-    if (result.error === "provedor_desligado") {
-      return fail("provedor_desligado", PROVIDER_DISABLED_MESSAGE, 422, { requestId });
+    if (result.error === "provider_disabled") {
+      return fail("provider_disabled", PROVIDER_DISABLED_MESSAGE, 422, { requestId });
     }
     if (result.error === "no_version_to_duplicate") {
       return fail("state_conflict", t("Agent has no version to duplicate."), 409, { requestId });

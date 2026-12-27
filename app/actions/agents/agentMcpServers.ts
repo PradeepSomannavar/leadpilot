@@ -273,7 +273,7 @@ export async function saveAgentMcpServer(
   if (!saved) return { ok: false, error: "erro_ao_gravar" };
 
   await audit({
-    action: "agent.mcp_servidor_salvo",
+    action: "agent.mcp_server_saved",
     actorUserId: g.user.id,
     organizationId: g.orgId,
     resourceType: "ai_agent",
@@ -314,7 +314,7 @@ export async function removeAgentMcpServer(
   if (error) return { ok: false, error: "erro_ao_gravar" };
 
   await audit({
-    action: "agent.mcp_servidor_removido",
+    action: "agent.mcp_server_removed",
     actorUserId: g.user.id,
     organizationId: g.orgId,
     resourceType: "ai_agent",

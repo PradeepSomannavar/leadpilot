@@ -9,7 +9,7 @@ export type ModoReabertura = "mesmo_registro" | "novo_negocio";
 export const MODO_REABERTURA_PADRAO: ModoReabertura = "mesmo_registro";
 
 
-export const REOPEN_CREATES_NEW_CODE = "reabertura_cria_novo";
+export const REOPEN_CREATES_NEW_CODE = "reopening_creates_new_deal";
 
 
 export const REOPEN_CREATES_NEW_REJECTION =

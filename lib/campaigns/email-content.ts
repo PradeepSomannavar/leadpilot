@@ -25,7 +25,7 @@ export function verifyEmailContent(request: {
   if (subject === "") {
     return {
       ok: false,
-      codigo: "campanha_email_assunto_vazio",
+      codigo: "campaign_email_subject_empty",
       mensagem: "Write the email subject: it's what the customer sees before opening.",
       status: 422,
     };
@@ -33,7 +33,7 @@ export function verifyEmailContent(request: {
   if (subject.length > EMAIL_SUBJECT_LIMIT) {
     return {
       ok: false,
-      codigo: "campanha_email_assunto_longo",
+      codigo: "campaign_email_subject_too_long",
 
 
       mensagem: `The email subject is over ${EMAIL_SUBJECT_LIMIT} characters: the client cuts off the rest.`,
@@ -45,7 +45,7 @@ export function verifyEmailContent(request: {
   if (body === "") {
     return {
       ok: false,
-      codigo: "campanha_email_corpo_vazio",
+      codigo: "campaign_email_body_empty",
       mensagem: "Write the email body.",
       status: 422,
     };
@@ -53,7 +53,7 @@ export function verifyEmailContent(request: {
   if (body.length > EMAIL_BODY_LIMIT) {
     return {
       ok: false,
-      codigo: "campanha_email_corpo_longo",
+      codigo: "campaign_email_body_too_long",
       mensagem: `The email body is over ${EMAIL_BODY_LIMIT} characters.`,
       status: 422,
     };

@@ -44,7 +44,7 @@ export function llmEdgeConfigFromEnv(env: {
   LLM_CACHE_TTL?: string;
   AI_BUDGET_ENFORCEMENT?: string;
   DEEPSEEK_THINKING?: string;
-  LLM_TOOL_SCHEMA_SEM_PADRAO?: string;
+  LLM_TOOL_SCHEMA_WITHOUT_DEFAULTS?: string;
 }): LlmEdgeConfig {
   const ttl = env.LLM_CACHE_TTL ?? '1h';
   if (ttl !== '5m' && ttl !== '1h') {
@@ -54,9 +54,9 @@ export function llmEdgeConfigFromEnv(env: {
   if (reasoning !== 'provider' && reasoning !== 'disabled') {
     throw new Error("invalid DEEPSEEK_THINKING — use 'provider' or 'disabled' (default provider)");
   }
-  const withoutPattern = env.LLM_TOOL_SCHEMA_SEM_PADRAO;
+  const withoutPattern = env.LLM_TOOL_SCHEMA_WITHOUT_DEFAULTS;
   if (withoutPattern !== undefined && withoutPattern !== 'on' && withoutPattern !== 'off') {
-    throw new Error("invalid LLM_TOOL_SCHEMA_SEM_PADRAO — use 'on' or 'off'");
+    throw new Error("invalid LLM_TOOL_SCHEMA_WITHOUT_DEFAULTS — use 'on' or 'off'");
   }
   return {
     ...(env.ANTHROPIC_API_KEY ? { anthropicApiKey: env.ANTHROPIC_API_KEY } : {}),

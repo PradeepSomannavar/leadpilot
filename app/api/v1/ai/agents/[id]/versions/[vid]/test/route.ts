@@ -34,7 +34,7 @@ const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const GENERIC_MESSAGE =
   "We couldn't run the test. Check the agent's model, credential and materials.";
 
-const DATABASE_FAILURE_CODE = "preview_banco_indisponivel";
+const DATABASE_FAILURE_CODE = "preview_database_unavailable";
 
 /**
  * The message for when the database did not respond. It must CONTRADICT the
@@ -242,7 +242,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       completed_at: new Date().toISOString(),
       latency_ms: Date.now() - startedAt.getTime(),
       // The stored code tells the NATURE of the failure for later diagnosis;
-      error_code: databaseFailure ? "preview_banco_indisponivel" : "preview_failed",
+      error_code: databaseFailure ? "preview_database_unavailable" : "preview_failed",
       // Stored in the row for later diagnosis. The screen NEVER reads this text:
       error_message: message.slice(0, 2000),
     });

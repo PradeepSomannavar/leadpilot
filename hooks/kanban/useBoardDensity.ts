@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 
-export const DENSITY_KEY = "quadro:densidade";
+export const DENSITY_KEY = "board:density";
 
 export type BoardDensity = "confortavel" | "compacta";
 

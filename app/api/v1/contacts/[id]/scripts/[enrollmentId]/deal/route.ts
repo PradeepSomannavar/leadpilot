@@ -126,7 +126,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   // A PERSON makes this selection: the script trail has no author column,
   void audit({
-    action: "followup_enrollment.negocio_escolhido",
+    action: "followup_enrollment.deal_selected",
     actorUserId: authz.user.id,
     organizationId: authz.org.orgId,
     resourceType: "followup_enrollment",

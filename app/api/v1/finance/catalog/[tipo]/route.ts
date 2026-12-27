@@ -123,7 +123,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   }
 
   void audit({
-    action: "financeiro.catalogo_criado",
+    action: "finance.catalog_created",
     actorUserId: authz.user.id,
     organizationId: authz.org.orgId,
     resourceType: e.tabela,
@@ -197,7 +197,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (!data) return fail("not_found", t("Not found."), 404, { requestId });
 
   void audit({
-    action: "financeiro.catalogo_alterado",
+    action: "finance.catalog_updated",
     actorUserId: authz.user.id,
     organizationId: authz.org.orgId,
     resourceType: e.tabela,
@@ -243,7 +243,7 @@ export async function DELETE(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (!data) return fail("not_found", t("Not found."), 404, { requestId });
 
   void audit({
-    action: "financeiro.catalogo_inativado",
+    action: "finance.catalog_deactivated",
     actorUserId: authz.user.id,
     organizationId: authz.org.orgId,
     resourceType: e.tabela,

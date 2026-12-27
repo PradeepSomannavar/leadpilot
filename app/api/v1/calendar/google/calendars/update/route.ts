@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   if (error || !data) return fail("not_found", "Connection unavailable.", 404, { requestId });
   try {
     await refreshCatalog(createAdminClient(), auth.org.orgId, data.id);
-    void audit({ action: "agenda.google_catalog_updated", organizationId: auth.org.orgId, actorUserId: auth.user.id, resourceType: "calendar_connection", resourceId: data.id, requestId });
+    void audit({ action: "calendar.google_catalog_updated", organizationId: auth.org.orgId, actorUserId: auth.user.id, resourceType: "calendar_connection", resourceId: data.id, requestId });
     return ok({ refreshed: true }, { requestId });
   } catch {
     return fail("conflict", "Couldn't update. Check the connection and try again.", 409, { requestId });

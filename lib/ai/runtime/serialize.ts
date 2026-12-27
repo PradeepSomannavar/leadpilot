@@ -8,7 +8,7 @@ const REDACT_KEYS = new Set([
   "cpf",
 ]);
 
-const TOOL_SUMMARIZED_RESULT = new Set(["crm_consultar_receita"]);
+const TOOL_SUMMARIZED_RESULT = new Set(["crm_query_revenue"]);
 
 const SUMMARIZED_RESULT = new Set(["linhas"]);
 

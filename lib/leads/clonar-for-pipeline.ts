@@ -103,7 +103,7 @@ export function chooseDestinationStage(
       return {
         ok: false,
         status: 422,
-        code: "stage_destino_terminal",
+        code: "destination_stage_terminal",
         texto: "The destination stage is a closing stage: choose an open stage in the pipeline.",
       };
     }

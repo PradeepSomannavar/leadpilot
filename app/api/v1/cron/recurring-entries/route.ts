@@ -103,7 +103,7 @@ async function handle(req: NextRequest): Promise<Response> {
   // CLAUDE.md §Audit log, and `tests/unit/cron-audita-only-when-ha-effect.test.ts` …
   if (generated > 0) {
     await audit({
-      action: "financeiro.recorrencia_gerada",
+      action: "finance.recurrence_generated",
       resourceType: "financial_entry",
       requestId,
       metadata: { gerados: generated, ja_existiam: alreadyExisted, falharam: failed },

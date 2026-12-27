@@ -72,9 +72,9 @@ const IN_PROGRESS = ["waiting", "running"] as const;
 
 /** Where each action can start, where it goes, and what it audits. */
 const TRANSITIONS = {
-  importar: { de: ["preview"], para: "running", acao: "channel.historico_import_started" },
-  cancelar: { de: ["preview", "running", "error", "waiting"], para: "cancelled", acao: "channel.historico_import_cancelled" },
-  retomar: { de: ["error"], para: "running", acao: "channel.historico_import_resumed" },
+  importar: { de: ["preview"], para: "running", acao: "channel.history_import_started" },
+  cancelar: { de: ["preview", "running", "error", "waiting"], para: "cancelled", acao: "channel.history_import_cancelled" },
+  retomar: { de: ["error"], para: "running", acao: "channel.history_import_resumed" },
 } as const satisfies Record<string, { de: readonly string[]; para: string; acao: AuditAction }>;
 
 /**
@@ -234,7 +234,7 @@ export async function POST(req: NextRequest, { params }: Context): Promise<Respo
       .single();
     if (error || !data) return fail("internal_error", "Couldn't save the preview.", 500, { requestId });
     const imported = data as { id: string };
-    auditar("channel.historico_previa", { importacao_id: imported.id, dias: request.dias, previa });
+    auditar("channel.history_preview", { importacao_id: imported.id, dias: request.dias, previa });
     return ok({ importacao: imported }, { requestId });
   }
 
@@ -276,7 +276,7 @@ export async function POST(req: NextRequest, { params }: Context): Promise<Respo
     });
     if (error) return fail("internal_error", "Couldn't start the analysis.", 500, { requestId });
     const customersInRound = Number(enfileiradas ?? 0);
-    auditar("channel.historico_analysis_started", {
+    auditar("channel.history_analysis_started", {
       importacao_id: request.importacaoId,
       clientes_confirmados: request.clientesConfirmados,
       clientes_na_rodada: customersInRound,

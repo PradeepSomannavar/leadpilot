@@ -95,7 +95,7 @@ export async function loadCampaign(
   if (!data) {
     return {
       ok: false,
-      codigo: "campanha_nao_encontrada",
+      codigo: "campaign_not_found",
       mensagem: "Campaign not found.",
       status: 404,
     };
@@ -104,7 +104,7 @@ export async function loadCampaign(
   if (!isCampaignStatus(campaign.status)) {
     return {
       ok: false,
-      codigo: "campanha_estado_invalido",
+      codigo: "campaign_invalid_state",
       mensagem: `The campaign is in a state this system doesn't know ("${campaign.status}").`,
       status: 409,
     };
@@ -114,7 +114,7 @@ export async function loadCampaign(
 
 function refusalOfTransition(from: CampaignStatus, to: CampaignStatus): Rejection | null {
   const r = canTransition(from, to);
-  return r.pode ? null : { ok: false, codigo: "campanha_estado_invalido", mensagem: r.motivo, status: 409 };
+  return r.pode ? null : { ok: false, codigo: "campaign_invalid_state", mensagem: r.motivo, status: 409 };
 }
 
 
@@ -124,7 +124,7 @@ function missingToSend(c: LoadedCampaign): Rejection | null {
   if (c.message_mode === "email") {
     return {
       ok: false,
-      codigo: "campanha_conteudo_invalido",
+      codigo: "campaign_invalid_content",
       mensagem:
         "Email campaigns aren't sent yet: this delivery stores the subject, body and audience. Sending comes in the next slice.",
       status: 422,
@@ -134,7 +134,7 @@ function missingToSend(c: LoadedCampaign): Rejection | null {
     if ((c.provider_template_name ?? "").trim() === "" || (c.provider_template_language ?? "").trim() === "") {
       return {
         ok: false,
-        codigo: "campanha_conteudo_invalido",
+        codigo: "campaign_invalid_content",
         mensagem: "Choose the approved template before preparing the campaign.",
         status: 422,
       };
@@ -142,7 +142,7 @@ function missingToSend(c: LoadedCampaign): Rejection | null {
   } else if ((c.message_body ?? "").trim() === "") {
     return {
       ok: false,
-      codigo: "campanha_conteudo_invalido",
+      codigo: "campaign_invalid_content",
       mensagem: "Write the message before preparing the campaign.",
       status: 422,
     };
@@ -150,7 +150,7 @@ function missingToSend(c: LoadedCampaign): Rejection | null {
   if (!validLegalBasis({ baseLegal: c.base_legal, liaRef: c.lia_ref })) {
     return {
       ok: false,
-      codigo: "campanha_base_legal_invalida",
+      codigo: "campaign_invalid_legal_basis",
       mensagem:
         "Legitimate interest requires the assessment reference (LIA). Without it there's no way to answer anyone who asks on what basis they received the message.",
       status: 422,
@@ -169,7 +169,7 @@ export async function campaignTemplate(
   if (number === null) {
     return {
       ok: false,
-      codigo: "campanha_canal_indisponivel",
+      codigo: "campaign_channel_unavailable",
       mensagem: "A campaign with an approved template requires the official number that has the template.",
       status: 409,
     };
@@ -178,7 +178,7 @@ export async function campaignTemplate(
   if (!variables.success) {
     return {
       ok: false,
-      codigo: "campanha_modelo_variaveis",
+      codigo: "campaign_invalid_template_variables",
       mensagem: "The template's variable map is unreadable. Choose the sources again.",
       status: 422,
     };
@@ -224,7 +224,7 @@ export async function prepareAction(
   if (await alreadySent(admin, c.id)) {
     return {
       ok: false,
-      codigo: "campanha_nao_editavel",
+      codigo: "campaign_not_editable",
       mensagem: "This campaign has already sent messages; redoing the list would change what was already said.",
       status: 409,
     };
@@ -240,7 +240,7 @@ export async function prepareAction(
   if ((entered ?? []).length === 0) {
     return {
       ok: false,
-      codigo: "campanha_preparando",
+      codigo: "campaign_preparing",
       mensagem: "This campaign's preparation is already in progress.",
       status: 409,
     };
@@ -260,7 +260,7 @@ export async function prepareAction(
       await returnToDraft(admin, c.id, "audiencia_vazia");
       return {
         ok: false,
-        codigo: "campanha_sem_audiencia",
+        codigo: "campaign_no_audience",
         mensagem: "The selection didn't find any contacts. Adjust the filter.",
         status: 422,
       };
@@ -269,7 +269,7 @@ export async function prepareAction(
       await returnToDraft(admin, c.id, "sem_elegiveis");
       return {
         ok: false,
-        codigo: "campanha_sem_elegiveis",
+        codigo: "campaign_no_eligible_recipients",
         mensagem:
           "The selection found contacts, but none can receive — see the reasons in the preview.",
         status: 422,
@@ -305,7 +305,7 @@ export async function prepareAction(
     await returnToDraft(admin, c.id, "erro_na_preparacao");
     return {
       ok: false,
-      codigo: "campanha_sem_audiencia",
+      codigo: "campaign_no_audience",
       mensagem: err instanceof Error ? err.message : String(err),
       status: 422,
     };
@@ -340,7 +340,7 @@ export async function startAction(
   if ((count ?? 0) === 0) {
     return {
       ok: false,
-      codigo: "campanha_sem_elegiveis",
+      codigo: "campaign_no_eligible_recipients",
       mensagem: "No eligible recipient. Prepare the campaign before starting.",
       status: 422,
     };
@@ -377,7 +377,7 @@ export async function scheduleAction(
   if (when.getTime() <= now.getTime()) {
     return {
       ok: false,
-      codigo: "campanha_agenda_invalida",
+      codigo: "campaign_invalid_schedule",
       mensagem: "Choose a date in the future — to send now, use Start.",
       status: 422,
     };
@@ -521,7 +521,7 @@ export async function duplicateAction(
   if (error || !data) {
     return {
       ok: false,
-      codigo: "campanha_estado_invalido",
+      codigo: "campaign_invalid_state",
       mensagem: error?.message ?? "Couldn't duplicate the campaign.",
       status: 422,
     };
@@ -549,7 +549,7 @@ export async function testAction(
   if (!contact) {
     return {
       ok: false,
-      codigo: "campanha_nao_encontrada",
+      codigo: "campaign_not_found",
       mensagem: "Test contact not found in this organization.",
       status: 404,
     };
@@ -578,7 +578,7 @@ export async function testAction(
   if (reason) {
     return {
       ok: false,
-      codigo: "campanha_conteudo_invalido",
+      codigo: "campaign_invalid_content",
       mensagem: `This contact can't receive: ${reason}.`,
       status: 422,
     };
@@ -607,7 +607,7 @@ export async function testAction(
     if (!r.ok) {
       return {
         ok: false,
-        codigo: "campanha_conteudo_invalido",
+        codigo: "campaign_invalid_content",
         mensagem: `This contact doesn't fill in the template (${r.problemas.join("; ")}) — choose another one for the test.`,
         status: 422,
       };
@@ -628,7 +628,7 @@ export async function testAction(
     if (rendered.faltando.length > 0) {
       return {
         ok: false,
-        codigo: "campanha_conteudo_invalido",
+        codigo: "campaign_invalid_content",
         mensagem: `${rendered.faltando.join(", ")} is missing from this contact's profile — choose another one for the test.`,
         status: 422,
       };
@@ -640,7 +640,7 @@ export async function testAction(
   if (numberOfTest === null) {
     return {
       ok: false,
-      codigo: "campanha_conteudo_invalido",
+      codigo: "campaign_invalid_content",
       mensagem: "An email campaign has no test send: email dispatch is the next slice.",
       status: 422,
     };
@@ -678,7 +678,7 @@ export async function testAction(
     const sentence = failurePhrase(platformCode(m.error_code, m.error_message), m.error_message);
     return {
       ok: false,
-      codigo: "campanha_canal_indisponivel",
+      codigo: "campaign_channel_unavailable",
       mensagem: sentence
         ? `The test send failed: ${sentence}`
         : "The test send failed on the channel. Check the connection before starting the campaign.",
@@ -691,7 +691,7 @@ export async function testAction(
 function conflictOfRace(): Rejection {
   return {
     ok: false,
-    codigo: "campanha_estado_invalido",
+    codigo: "campaign_invalid_state",
     mensagem: "The campaign's status changed while this action was being processed. Reload the screen.",
     status: 409,
   };

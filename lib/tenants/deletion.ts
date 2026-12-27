@@ -35,9 +35,9 @@ export class RejectedDeletion extends Error {
     public readonly codigo:
       | "not_found"
       | "state_conflict"
-      | "exclusao_com_cobranca_pendente"
-      | "exclusao_com_assinatura_viva"
-      | "provedor_indisponivel"
+      | "deletion_blocked_by_pending_billing"
+      | "deletion_blocked_by_active_subscription"
+      | "provider_unavailable"
       | "confirmacao_divergente"
       | "motivo_curto",
     message: string,
@@ -248,7 +248,7 @@ export async function deleteOrganization(
     );
   }
   if (org.suspended_kind === "cobranca") {
-    throw new RejectedDeletion("exclusao_com_cobranca_pendente", MESSAGE_OF_BILLING);
+    throw new RejectedDeletion("deletion_blocked_by_pending_billing", MESSAGE_OF_BILLING);
   }
   if (entry.confirmacao !== org.slug) {
     throw new RejectedDeletion(
@@ -259,7 +259,7 @@ export async function deleteOrganization(
 
   const reread = await synchronize(admin, entry.orgId);
   if (reread.tipo === "falhou") {
-    throw new RejectedDeletion("provedor_indisponivel", MESSAGE_OF_PROVIDER_UNAVAILABLE);
+    throw new RejectedDeletion("provider_unavailable", MESSAGE_OF_PROVIDER_UNAVAILABLE);
   }
 
   const inventory = await inventoryOrganizationChannels(admin, entry.orgId);
@@ -280,9 +280,9 @@ export async function deleteOrganization(
   const rpcErr = rpc.error;
   if (rpcErr) {
     if (rpcErr.code === "PT409" && rpcErr.message === "organizacao_com_cobranca_pendente")
-      throw new RejectedDeletion("exclusao_com_cobranca_pendente", MESSAGE_OF_BILLING);
+      throw new RejectedDeletion("deletion_blocked_by_pending_billing", MESSAGE_OF_BILLING);
     if (rpcErr.code === "PT409" && rpcErr.message === "organizacao_com_assinatura_viva")
-      throw new RejectedDeletion("exclusao_com_assinatura_viva", MESSAGE_OF_SUBSCRIPTION_LIVE);
+      throw new RejectedDeletion("deletion_blocked_by_active_subscription", MESSAGE_OF_SUBSCRIPTION_LIVE);
     if (rpcErr.code === "PT409")
       throw new RejectedDeletion("state_conflict", "The organization is no longer suspended.");
     if (rpcErr.code === "PT404")

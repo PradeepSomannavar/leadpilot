@@ -56,7 +56,7 @@ export async function POST() {
     .eq("organization_id", orgId);
   if (markError) logger.error("cobranca: cancelamento feito no provedor mas não gravado", { requestId, organizationId: orgId, codigo: markError.code ?? null });
   void audit({
-    action: "cobranca.assinatura_cancelada",
+    action: "billing.subscription_cancelled",
     actorUserId: authz.user.id,
     organizationId: orgId,
     resourceType: "cobranca_assinatura",

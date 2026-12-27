@@ -94,7 +94,7 @@ export async function readOverview(admin: SupabaseClient): Promise<OverviewData>
     emailPronto: emailReady,
     planoDoCadastro: planOfRegistration.data !== null,
     problemas: {
-      credencialInvalida: subscriptions.filter((a) => a.ultimo_erro === "credencial_invalida").length,
+      credencialInvalida: subscriptions.filter((a) => a.ultimo_erro === "invalid_provider_credential").length,
       cobrancaDupla: subscriptions.filter((a) => a.assinaturas_vivas > 1).length,
       pagouCancelada: subscriptions.filter((a) => a.ultimo_erro === "pagamento_de_assinatura_cancelada").length,
       avisosComErro: noticesWithError.count ?? 0,

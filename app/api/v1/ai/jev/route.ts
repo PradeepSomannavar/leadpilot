@@ -636,7 +636,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     if (credsErr) return fail("query_failed", credsErr.message, 500, { requestId });
     if (credentialInUseByJev(creds ?? [], body.origem) === null) {
       return fail(
-        "jev_exige_chave_validada",
+        "jev_requires_validated_key",
         body.origem === "openrouter"
           ? t(
               "For Jev to answer through OpenRouter, the OpenRouter key must be added and verified in Credentials. It's the same key your conversation AI uses.",
@@ -650,7 +650,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     if (body.origem === "openrouter" && current.aceite !== null) {
       if (body.aceite_lgpd !== true) {
         return fail(
-          "jev_exige_aceite",
+          "jev_requires_acceptance",
           t(
             "Through OpenRouter, each customer message goes, one at a time and without the rest of the conversation, to TypeSafe AI, through OpenRouter, in the United States. To switch, confirm that you agree.",
           ),
@@ -667,7 +667,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     // checks again on every message;
     if (body.modo_roteador === "sob_demanda" &&
       !(await hasUsualAi(getRequestPool(), llmEdgeConfigFromEnv(env), org.orgId))) {
-      return fail("jev_sem_ia_de_sempre", t(ON_DEMAND_ROUTER_WITHOUT_AI), 422, { requestId });
+      return fail("jev_default_ai_missing", t(ON_DEMAND_ROUTER_WITHOUT_AI), 422, { requestId });
     }
     change.modo_roteador = body.modo_roteador;
   }
@@ -682,7 +682,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   // state the worker doesn't obey and the card would show as "Only observes".
   const observeOnly = request ? JEV_TASKS.find((x) => x.id === request.tarefa)?.soObserva : undefined;
   if (request?.estado === "decidindo" && observeOnly !== undefined) {
-    return fail("jev_tarefa_so_observa", t(observeOnly), 422, { requestId });
+    return fail("jev_task_is_observe_only", t(observeOnly), 422, { requestId });
   }
   const previousState = request ? savedTaskState(current, request.tarefa) : undefined;
   if (request && request.estado !== previousState) change.tarefas = { [request.tarefa]: request.estado };
@@ -699,7 +699,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     if (credsErr) return fail("query_failed", credsErr.message, 500, { requestId });
     if (credentialInUseByJev(creds ?? [], current.origem) === null) {
       return fail(
-        "jev_exige_chave_validada",
+        "jev_requires_validated_key",
         t("To turn on Jev, paste its key in Credentials and wait for the key test to pass."),
         422,
         { requestId },
@@ -708,7 +708,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     if (current.aceite === null) {
       if (body.aceite_lgpd !== true) {
         return fail(
-          "jev_exige_aceite",
+          "jev_requires_acceptance",
           t(
             "Turning on Jev sends each client message, one at a time and without the rest of the conversation, to TypeSafe AI, in the United States. To turn it on, confirm that you agree.",
           ),
@@ -737,16 +737,16 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   void audit({
     action:
       change.ligado === true
-        ? "ai.jev.ligado"
+        ? "ai.jev.enabled"
         : change.ligado === false
-          ? "ai.jev.desligado"
+          ? "ai.jev.disabled"
           : body.modo !== undefined
-            ? "ai.jev.modo_alterado"
+            ? "ai.jev.mode_changed"
             : change.modo_roteador !== undefined
-              ? "ai.jev.modo_roteador_alterado"
+              ? "ai.jev.router_mode_changed"
               : change.origem !== undefined
-                ? "ai.jev.origem_alterada"
-                : "ai.jev.tarefa_alterada",
+                ? "ai.jev.source_changed"
+                : "ai.jev.task_changed",
     organizationId: org.orgId,
     actorUserId: user.id,
     resourceType: "organization",

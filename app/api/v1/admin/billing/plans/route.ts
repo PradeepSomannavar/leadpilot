@@ -105,7 +105,7 @@ export async function POST(req: NextRequest) {
   if (error || !plano) return fail("internal_error", "Couldn't save the plan", 500, { requestId });
 
   void audit({
-    action: "cobranca.plano_salvo",
+    action: "billing.plan_saved",
     actorUserId: adminCtx.user.id,
     actingAsPlatformAdmin: true,
     bypassedRls: true,

@@ -234,7 +234,7 @@ export async function applyBoard(formData: FormData): Promise<BoardResult> {
   }
 
   await audit({
-    action: "onboarding.quadro_montado",
+    action: "onboarding.board_configured",
     actorUserId: ctx.userId,
     organizationId: ctx.orgId,
     resourceType: "crm_pipeline",
@@ -269,7 +269,7 @@ export async function skipBoard(): Promise<void> {
   // Skipping is also a decision, and it is what leaves the e-commerce board in place
   // at a clinic:
   await audit({
-    action: "onboarding.quadro_pulado",
+    action: "onboarding.board_skipped",
     actorUserId: ctx.userId,
     organizationId: ctx.orgId,
     resourceType: "organization",

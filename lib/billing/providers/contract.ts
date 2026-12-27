@@ -57,7 +57,7 @@ export class ProviderError extends Error {
 
 export function toReadError(error: unknown): ReadError {
   if (!(error instanceof ProviderError)) return "leitura_invalida";
-  if (error.credencialInvalida) return "credencial_invalida";
+  if (error.credencialInvalida) return "invalid_provider_credential";
   return error.transitorio ? "provedor_fora" : "leitura_invalida";
 }
 

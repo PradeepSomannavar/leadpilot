@@ -79,7 +79,7 @@ export function renderOperatorBriefing(
   if (promises.length > 0) {
     rowsLocal2.push('', 'What was promised to them (it needs to exist in the system):');
     for (const p of promises) {
-      rowsLocal2.push(`- ${p.o_que}${p.prazo === null ? '' : ` — até ${p.prazo}`}`);
+      rowsLocal2.push(`- ${p.o_que}${p.prazo === null ? '' : ` — by ${p.prazo}`}`);
     }
   }
   rowsLocal2.push('', 'Make the system reflect this. Don\'t repeat what\'s already recorded.');

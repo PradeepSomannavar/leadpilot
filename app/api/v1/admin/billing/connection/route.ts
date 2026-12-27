@@ -83,7 +83,7 @@ export async function POST(req: NextRequest) {
   // and production cannot be distinguished.
   if (provider === "asaas" && /^\$aact_(?!prod_|hmlg_)/.test(key)) {
     return fail(
-      "chave_recusada",
+      "key_rejected",
       "This Asaas key is in the old format, without the test or production marker. Generate a new key in Asaas, under Integrations › API Keys, and paste it here.",
       422,
       { requestId, details: { motivo: "chave_formato_antigo" } },
@@ -92,7 +92,7 @@ export async function POST(req: NextRequest) {
 
   const url = billingWebhookUrl(env.NEXT_PUBLIC_APP_URL ?? "", provider, billingTestBase() !== null);
   if (!url) {
-    return fail("url_publica_invalida", "Your system must be at a public https address to receive payment notifications.", 422, { requestId });
+    return fail("invalid_public_url", "Your system must be at a public https address to receive payment notifications.", 422, { requestId });
   }
   try {
     encryptKey("sonda-da-cifra");
@@ -112,7 +112,7 @@ export async function POST(req: NextRequest) {
   const payingOnCurrentProvider = current === null ? 0 : (count.get(`${current}:producao`) ?? 0);
   if (current !== null && current !== provider && payingOnCurrentProvider > 0) {
     return fail(
-      "provedor_com_assinaturas",
+      "provider_has_subscriptions",
       "There are companies really paying through the current provider. Switching providers would leave those subscriptions unreadable.",
       409,
       { requestId, details: { assinaturas_de_producao: payingOnCurrentProvider } },
@@ -126,11 +126,11 @@ export async function POST(req: NextRequest) {
   } catch (e) {
     return providerFailure(e, requestId);
   }
-  if (!keyTest.ok) return fail("chave_recusada", MOTIVO_DA_RECUSA[provider][keyTest.motivo], 422, { requestId, details: { motivo: keyTest.motivo } });
+  if (!keyTest.ok) return fail("key_rejected", MOTIVO_DA_RECUSA[provider][keyTest.motivo], 422, { requestId, details: { motivo: keyTest.motivo } });
   const payingSubscriptions = count.get(`${provider}:producao`) ?? 0;
   if (keyTest.modo === "teste" && payingSubscriptions > 0) {
     return fail(
-      "provedor_com_assinaturas",
+      "provider_has_subscriptions",
       "There are companies really paying with the production key. A test key would leave those subscriptions unreadable.",
       409,
       { requestId, details: { assinaturas_de_producao: payingSubscriptions } },
@@ -149,11 +149,11 @@ export async function POST(req: NextRequest) {
     if (!exists) {
       void audit({
         actorUserId: ctx.user.id, actingAsPlatformAdmin: true, bypassedRls: true, resourceType: "platform_config", requestId,
-        action: "cobranca.provedor_conectado",
+        action: "billing.provider_connected",
         metadata: { provedor: provider, modo: keyTest.modo, resultado: "recusada_outra_conta", last4_novo: key.slice(-4) },
       });
       return fail(
-        "chave_de_outra_conta",
+        "key_belongs_to_another_account",
         `This key belongs to another account. The ${sameMode} companies that already subscribed are on the current account and would become unreadable. Use the key from the same account.`,
         409,
         { requestId, details: { assinaturas: sameMode } },
@@ -163,7 +163,7 @@ export async function POST(req: NextRequest) {
   const testSubscriptions = count.get(`${provider}:teste`) ?? 0;
   if (keyTest.modo === "producao" && testSubscriptions > 0 && confirmPublish !== true) {
     return fail(
-      "publicacao_requer_confirmacao",
+      "publishing_requires_confirmation",
       "Companies that subscribed in test mode go back to the free trial when you publish.",
       409,
       { requestId, details: { assinaturas_de_teste: testSubscriptions } },
@@ -212,7 +212,7 @@ export async function POST(req: NextRequest) {
       // If rollback failed, the credential CHANGED outside the happy path: audit it and notify owners (the §7a "If this wasn't you").
       if (!restored) {
         void audit({ actorUserId: ctx.user.id, actingAsPlatformAdmin: true, bypassedRls: true, resourceType: "platform_config", requestId,
-          action: "cobranca.provedor_conectado",
+          action: "billing.provider_connected",
           metadata: { provedor: provider, modo: keyTest.modo, resultado: "gravacao_incompleta", last4_antigo: previousLast4, last4_novo: key.slice(-4) } });
         await notifyKeyChange(admin, { antigo: previousLast4, novo: key.slice(-4) });
       }
@@ -256,7 +256,7 @@ export async function POST(req: NextRequest) {
   const actor = { actorUserId: ctx.user.id, actingAsPlatformAdmin: true, bypassedRls: true, resourceType: "platform_config", requestId };
   void audit({
     ...actor,
-    action: "cobranca.provedor_conectado",
+    action: "billing.provider_connected",
     metadata: { provedor: provider, modo: keyTest.modo, last4_antigo: previousLast4, last4_novo: key.slice(-4), webhook: automatic ? "automatico" : "manual" },
   });
   await notifyKeyChange(admin, { antigo: previousLast4, novo: key.slice(-4) });
@@ -268,13 +268,13 @@ export async function POST(req: NextRequest) {
     } catch (e) {
       logger.error("cobranca.publicacao_incompleta", { erro: e instanceof Error ? e.message : "desconhecido" });
       // Converted subscriptions really changed: audit the 500 too, including the count.
-      void audit({ ...actor, action: "cobranca.modo_publicado", metadata: { provedor: provider, convertidas: publication.convertidas, resultado: "publicacao_incompleta" } });
+      void audit({ ...actor, action: "billing.mode_published", metadata: { provedor: provider, convertidas: publication.convertidas, resultado: "publicacao_incompleta" } });
       return fail("internal_error", "The key was connected, but not all test companies went back to the free trial. Connect again to finish.", 500, { requestId });
     }
   }
 
   const published = publication.convertidas;
-  if (published > 0) void audit({ ...actor, action: "cobranca.modo_publicado", metadata: { provedor: provider, convertidas: published } });
+  if (published > 0) void audit({ ...actor, action: "billing.mode_published", metadata: { provedor: provider, convertidas: published } });
   // In the manual branch, the body contains the webhook token in plaintext, shown ONCE: do not cache.
   return ok({ modo: keyTest.modo, webhook, publicadas: published }, { requestId, headers: { "cache-control": "no-store, max-age=0" } });
 }
@@ -283,14 +283,14 @@ function providerFailure(e: unknown, requestId: string) {
   // The adapter may throw ZodError/TypeError (invalid response shape or URL): never return a raw 500.
   if (!(e instanceof ProviderError)) {
     logger.error("cobranca.provedor_resposta_inesperada", { erro: e instanceof Error ? e.name : "desconhecido" });
-    return fail("provedor_recusou", "The payment provider responded with something unexpected. Check the key and try again.", 502, { requestId });
+    return fail("provider_rejected", "The payment provider responded with something unexpected. Check the key and try again.", 502, { requestId });
   }
   if (e.codigo === "resource_missing" || e.codigo === "idempotency_error") {
-    return fail("provedor_recusou", "The provider didn't find the requested resource or refused the repeated request. Check that the key is from the right account and try again.", 502, { requestId });
+    return fail("provider_rejected", "The provider didn't find the requested resource or refused the repeated request. Check that the key is from the right account and try again.", 502, { requestId });
   }
   return e.transitorio
-    ? fail("provedor_indisponivel", "The payment provider didn't respond. Nothing was saved; try again.", 503, { requestId })
-    : fail("provedor_recusou", "The payment provider refused the request. Check the account and the key's permissions.", 502, { requestId });
+    ? fail("provider_unavailable", "The payment provider didn't respond. Nothing was saved; try again.", 503, { requestId })
+    : fail("provider_rejected", "The payment provider refused the request. Check the account and the key's permissions.", 502, { requestId });
 }
 
 /**

@@ -34,7 +34,7 @@ export function useAvailableSlots(filter: AvailableSlotsFilter | null) {
         ate: filter!.ate,
       });
       if (filter!.owner_user_id) qs.set("owner_user_id", filter!.owner_user_id);
-      if (filter!.duracao_minutos) qs.set("duracao_minutos", String(filter!.duracao_minutos));
+      if (filter!.duracao_minutos) qs.set("duration_minutes", String(filter!.duracao_minutos));
       try {
         const r = await apiClient.get<{ data: AvailableSlotsResponse }>(
           `/api/v1/calendar/available-slots?${qs.toString()}`,

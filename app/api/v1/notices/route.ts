@@ -76,7 +76,7 @@ export async function POST(req: NextRequest) {
     if (requestedAt > now.getTime() + CLOCK_SKEW_TOLERANCE_MS) {
       // Reject BEFORE insert: no process publishes a scheduled announcement,
       return fail(
-        "aviso_agendado_nao_suportado",
+        "scheduled_notice_unsupported",
         t("Scheduling an announcement is not available yet. Publish it now or send it without a publication date."),
         400,
         { requestId },
@@ -114,7 +114,7 @@ export async function POST(req: NextRequest) {
   const start = publishAt ? new Date(publishAt) : now;
   const end = expiresAt ? new Date(expiresAt) : null;
   void audit({
-    action: "aviso.created",
+    action: "notice.created",
     actorUserId: auth.user.id,
     organizationId: auth.org.orgId,
     resourceType: "avisos",

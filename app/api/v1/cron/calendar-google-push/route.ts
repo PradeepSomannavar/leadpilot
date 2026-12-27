@@ -56,7 +56,7 @@ async function executar(req: NextRequest) {
   for (const [organizationId, summary] of effects) {
     if (summary.processados > 0 || summary.falhas > 0)
       await audit({
-        action: "agenda.google.sync_executado",
+        action: "calendar.google.sync_run",
         organizationId,
         metadata: { direcao: "ida", ...summary },
       });

@@ -77,7 +77,7 @@ export function TrackableLinks({
     }
     if (!saved) return;
     const nonce = randomId();
-    target.hash = new URLSearchParams({ "rastreio-verificar": nonce }).toString();
+    target.hash = new URLSearchParams({ "verify-tracking": nonce }).toString();
     const popup = window.open(target.href, "_blank");
     if (!popup) {
       setVerification(t("Allow the tab to open to verify the site."));

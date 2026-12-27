@@ -71,7 +71,7 @@ export function SyncPhoneContactsDialog({ open, onOpenChange }: Props) {
         err instanceof Error && err.message
           ? t(err.message)
           : t("We couldn't read the phone's contacts.");
-      setFailure({ mensagem: msg, acervo: err instanceof ApiError && err.code === "channel_acervo_desligado" });
+      setFailure({ mensagem: msg, acervo: err instanceof ApiError && err.code === "channel_archive_disabled" });
       toast.error(msg);
     }
   }

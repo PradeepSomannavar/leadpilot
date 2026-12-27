@@ -214,7 +214,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     // The pipeline CHANGED after the proposal: the field left the card (or became a
     // contact field).
     return fail(
-      "campo_fora_do_funil",
+      "field_outside_pipeline",
       t("This field is no longer declared in the deal's pipeline — discard the suggestion."),
       422,
       { requestId },

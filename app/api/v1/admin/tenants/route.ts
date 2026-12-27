@@ -109,7 +109,7 @@ export async function POST(req: NextRequest) {
     if (plano === "erro") return fail("internal_error", "Couldn't read the plan", 500, { requestId });
     if (!plano || plano.arquivado_em !== null) {
       return fail(
-        "plano_invalido",
+        "invalid_plan",
         billingEnabled ? "Plan not found or archived." : "Billing is turned off on this installation.",
         422,
         { requestId },
@@ -137,7 +137,7 @@ export async function POST(req: NextRequest) {
     if (error.code === "22023" && /cobranca_desligada|plano_invalido/.test(error.message ?? "")) {
       const disabledBetweenChecks = (error.message ?? "").includes("cobranca_desligada");
       return fail(
-        "plano_invalido",
+        "invalid_plan",
         disabledBetweenChecks ? "Billing is turned off on this installation." : "Plan not found or archived.",
         422,
         { requestId },

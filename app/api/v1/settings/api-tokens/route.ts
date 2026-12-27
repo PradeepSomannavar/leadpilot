@@ -85,7 +85,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (insErr) {
     // The DATABASE caps ACTIVE tokens per organization (migration 0415):
     if (insErr.code === "PT409") {
-      return fail("api_token_teto_atingido", insErr.message, 409, { requestId });
+      return fail("api_token_cap_reached", insErr.message, 409, { requestId });
     }
     return fail("internal_error", insErr.message, 500, { requestId });
   }

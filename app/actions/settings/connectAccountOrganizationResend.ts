@@ -31,7 +31,7 @@ type ResendAccountFailure = {
     | "forbidden_role"
     | "mfa_required"
     /** Resend rejected the key (or the call failed); the domain is not at fault. */
-    | "chave_recusada"
+    | "key_rejected"
     | "permissao_insuficiente"
     | "consulta_indisponivel"
     | "envio_desabilitado"

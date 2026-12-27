@@ -42,7 +42,7 @@ export async function PATCH(req: NextRequest) {
   const saved = await saveFromScreen("BILLING_GRACE_PERIOD_DAYS", String(next), { ehSegredo: false, ator: ctx.user.id });
   if (!saved.ok) return fail("internal_error", "Couldn't save the dunning schedule.", 500, { requestId });
   void audit({
-    action: "cobranca.regua_salva",
+    action: "billing.dunning_schedule_saved",
     actorUserId: ctx.user.id,
     actingAsPlatformAdmin: true,
     bypassedRls: true,

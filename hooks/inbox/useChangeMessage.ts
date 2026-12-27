@@ -72,7 +72,7 @@ export function useEditMessage(conversationId: string | null) {
       qc.invalidateQueries({ queryKey: ["conversations"] });
     },
     onError: (err) => {
-      if (err instanceof ApiError && err.code === "confirmacao_necessaria") return;
+      if (err instanceof ApiError && err.code === "confirmation_required") return;
       showApiError(err);
     },
   });

@@ -91,7 +91,7 @@ export async function updateUtmCapture(
 
   const hdrs = await headers();
   await audit({
-    action: "captura_de_utm.updated",
+    action: "utm_capture.updated",
     actorUserId: authUser.id,
     organizationId: activeOrg.orgId,
     resourceType: table,

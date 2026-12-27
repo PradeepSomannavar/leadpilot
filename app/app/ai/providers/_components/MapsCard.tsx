@@ -121,7 +121,7 @@ export function MapsCard() {
     api_desativada: t(
       "The Geocoding API is not enabled in this key's project. In Google Cloud: APIs & Services › Library › Geocoding API › Enable.",
     ),
-    chave_recusada: t(
+    key_rejected: t(
       "Google rejected the key. Check that it is complete and that its restrictions allow the Geocoding API and this server's IP address.",
     ),
     cota: t("The Google project has reached its quota or has no active billing."),

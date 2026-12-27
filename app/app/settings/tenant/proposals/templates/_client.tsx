@@ -26,7 +26,7 @@ const ROTULO_DA_ORIGEM: Record<ModeloListado["origem"], string> = {
   empresa: "Company's",
 };
 
-export const IMPORTED_TEMPLATE_KEY = "modelo-importado";
+export const IMPORTED_TEMPLATE_KEY = "imported-template";
 
 export function ProposalTemplates() {
   const t = useT();

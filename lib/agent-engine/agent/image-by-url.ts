@@ -39,7 +39,7 @@ export function describeWithoutQuery(rawLocal: string): string {
 
 
 export const IMAGE_FETCHING_TOOLS: ReadonlySet<string> = new Set([
-  'crm_consultar_receita',
+  'crm_query_revenue',
   'crm_query_external_data',
 ]);
 

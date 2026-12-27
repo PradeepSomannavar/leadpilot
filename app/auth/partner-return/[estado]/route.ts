@@ -13,10 +13,10 @@ function destino(estado: string, params: URLSearchParams): string {
   const conta = params.get("accountId");
   const perfil = params.get("profileId");
   if (erro !== null) {
-    q.set("parceiro_erro", erro && CODIGO.test(erro) ? erro : "whatsapp_error");
+    q.set("partner_error", erro && CODIGO.test(erro) ? erro : "whatsapp_error");
   } else if (conta && ID.test(conta) && perfil && ID.test(perfil)) {
-    q.set("parceiro_conta", conta);
-    q.set("parceiro_perfil", perfil);
+    q.set("partner_account", conta);
+    q.set("partner_profile", perfil);
   } else {
     return BASE;
   }

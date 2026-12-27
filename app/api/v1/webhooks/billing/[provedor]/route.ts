@@ -123,7 +123,7 @@ export async function POST(req: NextRequest, { params }: Route) {
   }
 
   const { error: signalError } = await admin.rpc("emit_event", {
-    p_event_type: "cobranca.sinal",
+    p_event_type: "billing.signal",
     p_entity_kind: "organization",
     p_entity_id: org,
     p_payload: { provedor: provider, evento_id: signal.eventoId, tipo: signal.tipo },

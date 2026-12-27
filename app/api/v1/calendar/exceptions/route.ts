@@ -154,7 +154,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   void audit({
-    action: readResult.data.is_unavailable ? "agenda.dia_bloqueado" : "agenda.dia_aberto",
+    action: readResult.data.is_unavailable ? "calendar.day_blocked" : "calendar.day_opened",
     actorUserId: authz.user.id,
     organizationId: authz.org.orgId,
     resourceType: "calendar_availability_exception",
@@ -201,7 +201,7 @@ export async function DELETE(req: NextRequest): Promise<Response> {
   if (!data) return fail("not_found", t("Block not found."), 404, { requestId });
 
   void audit({
-    action: "agenda.bloqueio_removido",
+    action: "calendar.block_removed",
     actorUserId: authz.user.id,
     organizationId: authz.org.orgId,
     resourceType: "calendar_availability_exception",

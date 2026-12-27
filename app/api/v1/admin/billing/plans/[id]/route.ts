@@ -108,7 +108,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (error) return fail("internal_error", "Couldn't check the subscribers", 500, { requestId });
     if ((count ?? 0) > 0) {
       return fail(
-        "plano_com_assinantes",
+        "plan_has_subscribers",
         "This plan has subscribers: its price and interval can no longer change. Archive it and create another.",
         409,
         { requestId, details: { assinantes: count } },
@@ -146,7 +146,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const arquivou = archived === true && current.archived_at === null;
   void audit({
-    action: arquivou ? "cobranca.plano_arquivado" : "cobranca.plano_salvo",
+    action: arquivou ? "billing.plan_archived" : "billing.plan_saved",
     actorUserId: adminCtx.user.id,
     actingAsPlatformAdmin: true,
     bypassedRls: true,

@@ -56,7 +56,7 @@ export async function generatePaymentLink(
   });
   const document = p.documentoBruto === undefined ? null : payerDocument(p.documentoBruto);
   if (p.documentoBruto !== undefined && document === null) {
-    return reject(422, "documento_invalido", "Check the tax ID (CPF or CNPJ): the digits don't match.");
+    return reject(422, "invalid_document", "Check the tax ID (CPF or CNPJ): the digits don't match.");
   }
 
   const { data, error } = await admin
@@ -75,15 +75,15 @@ export async function generatePaymentLink(
   const expires = read.checkout_expira_em === null ? null : Date.parse(read.checkout_expira_em);
   if (read.checkout_url && expires !== null && expires > nowLocal.getTime()) return { ok: true, url: read.checkout_url };
   if (!read.checkout_url && expires !== null && expires > nowLocal.getTime()) {
-    return reject(409, "checkout_em_preparo", "We're already generating your payment link. Wait a few seconds.");
+    return reject(409, "checkout_preparing", "We're already generating your payment link. Wait a few seconds.");
   }
   const provider = read.provedor ?? (await installationProvider());
-  if (!provider) return reject(409, "provedor_nao_conectado", "The system administrator hasn't connected billing yet.");
+  if (!provider) return reject(409, "provider_not_connected", "The system administrator hasn't connected billing yet.");
   if (requiresDocument(provider, read.provedor_cliente_id !== null) && document === null) {
-    return reject(422, "documento_obrigatorio", "Enter the payer's tax ID (CPF or CNPJ): the payment provider requires it to issue the charge.");
+    return reject(422, "document_required", "Enter the payer's tax ID (CPF or CNPJ): the payment provider requires it to issue the charge.");
   }
   if (p.email === null && read.provedor_cliente_id === null) {
-    return reject(409, "empresa_sem_email", "The company doesn't have an administrator with an email yet. Generate the link after an administrator invitation is accepted.");
+    return reject(409, "company_email_missing", "The company doesn't have an administrator with an email yet. Generate the link after an administrator invitation is accepted.");
   }
   if (!(await providerLimitPerOrg(orgId))) {
     return {
@@ -105,7 +105,7 @@ export async function generatePaymentLink(
     .select("organization_id")
     .maybeSingle();
   if (errorOfReservation) return reject(500, "internal_error", "We couldn't reserve the payment.");
-  if (!reserved) return reject(409, "checkout_em_preparo", "We're already generating your payment link. Wait a few seconds.");
+  if (!reserved) return reject(409, "checkout_preparing", "We're already generating your payment link. Wait a few seconds.");
 
   try {
     const url = await generateCheckout(admin, orgId, read, provider, {
@@ -127,11 +127,11 @@ export async function generatePaymentLink(
       if (url.vivo === null) {
         return reject(
           409,
-          "sem_link_de_pagamento",
+          "payment_link_missing",
           "There's no open charge to pay right now. Update the card in Manage payment: the next attempt goes out on its own.",
         );
       }
-      return reject(409, "pagamento_em_andamento", "You already have a payment in progress. Use the link to complete it.", { link_de_pagamento: url.vivo });
+      return reject(409, "payment_in_progress", "You already have a payment in progress. Use the link to complete it.", { link_de_pagamento: url.vivo });
     }
     return { ok: true, url: url.url };
   } catch (e) {
@@ -155,7 +155,7 @@ export async function generatePaymentLink(
       transitorio: e.transitorio,
     });
     if (e.codigo === "invalid_cpfCnpj") {
-      return reject(422, "documento_recusado", "The payment provider didn't accept this tax ID (CPF or CNPJ). Check the number or enter another document.");
+      return reject(422, "document_rejected", "The payment provider didn't accept this tax ID (CPF or CNPJ). Check the number or enter another document.");
     }
     const r = providerRejection(e);
     return reject(r.status, r.code, r.message);
@@ -252,7 +252,7 @@ async function generateCheckout(
     .maybeSingle();
   if (error || !stored) throw new Error(`cobranca: payment link not saved (${error?.code ?? "reserva_perdida"})`);
   void audit({
-    action: "cobranca.checkout_iniciado",
+    action: "billing.checkout_started",
     actorUserId: who.actorUserId,
     ...(who.comoDono ? { actingAsPlatformAdmin: true, bypassedRls: true } : {}),
     organizationId: orgId,

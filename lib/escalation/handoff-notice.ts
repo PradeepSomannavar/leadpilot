@@ -4,7 +4,7 @@ import type { NoticeDb, NoticePacing, NoticeTransport } from './notice-on-suppor
 import { isTransferNoticeEnabled } from '@/lib/schemas/settings';
 
 
-export const HANDOFF_NOTICE_EVENT = 'ai.handoff_aviso_solicitado';
+export const HANDOFF_NOTICE_EVENT = 'ai.handoff_notice_requested';
 export const HANDOFF_NOTICE_HANDLER = 'escalacao-aviso-handoff.v1';
 export const HANDOFF_EPISODE_MARKER = 'aviso_handoff_episodio';
 export const HANDOFF_REQUEST_MARKER = 'aviso_handoff_solicitado';

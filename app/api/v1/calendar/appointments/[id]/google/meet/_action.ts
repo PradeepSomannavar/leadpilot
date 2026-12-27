@@ -53,7 +53,7 @@ export async function meetingAction(
     });
     if (changed)
       await audit({
-        action: "agenda.meet_action_requested",
+        action: "calendar.meet_action_requested",
         organizationId: auth.org.orgId,
         actorUserId: auth.user.id,
         resourceType: "calendar_appointment",

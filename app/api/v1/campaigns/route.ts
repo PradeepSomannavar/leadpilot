@@ -112,7 +112,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const channel = await readChannelMode(supabase, org.orgId, entrada.channel_session_id ?? null);
   if (!channel.existe) {
     return fail(
-      "campanha_canal_indisponivel",
+      "campaign_channel_unavailable",
       t("Choose a WhatsApp connection from this organization."),
       409,
       { requestId },

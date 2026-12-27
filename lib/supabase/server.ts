@@ -8,7 +8,7 @@ import { serverSupabaseUrl } from "@/lib/supabase/server-url";
 
 function optionsOfCookie(sameSite: "strict" | "lax") {
   return {
-    name: "sb-deskcomm-auth",
+    name: "sb-leadpilot-auth",
     sameSite,
     httpOnly: true,
     secure: cookieSecure(),

@@ -15,11 +15,11 @@ export function turnKnobsFromEnv(env: Env): InboundTurnKnobs {
     maxSteps: env.AGENT_MAX_STEPS,
     maxSendsPerTurn: env.MAX_SENDS_PER_TURN,
     tetoDeRespostas: {
-      porConversa: env.TETO_DE_RESPOSTAS_POR_CONVERSA,
-      janelaMinutos: env.TETO_DE_RESPOSTAS_JANELA_MIN,
+      porConversa: env.REPLIES_PER_CONVERSATION_CAP,
+      janelaMinutos: env.REPLY_CAP_WINDOW_MIN,
     },
     queuedRetryDelayMs: env.SEND_QUEUED_RETRY_MS,
-    respostaObsoletaTetoMs: env.RESPOSTA_OBSOLETA_TETO_MS,
+    respostaObsoletaTetoMs: env.STALE_REPLY_CAP_MS,
     paradaAposEnvioFinal: env.AGENT_STOP_AFTER_FINAL_SEND,
     breaker: {
       exactFailureWarn: env.TOOL_BREAKER_EXACT_WARN,

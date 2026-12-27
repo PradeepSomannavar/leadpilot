@@ -6,8 +6,8 @@ import { queryTolerantToMissingArchived, type DbErrorLike } from "@/lib/channels
 
 export type NumberChangeCode =
   | "router_not_found"
-  | "numero_atual_ainda_ativo"
-  | "numero_novo_invalido"
+  | "current_number_still_active"
+  | "invalid_new_number"
   | "numero_novo_ja_tem_roteador"
   | "update_failed";
 
@@ -89,7 +89,7 @@ export async function moveRouterToNumber(
   );
   const current = archivedChannel(currentRead as never);
   if (current.erro) return { ok: false, code: "update_failed" };
-  if (!current.arquivado) return { ok: false, code: "numero_atual_ainda_ativo" };
+  if (!current.arquivado) return { ok: false, code: "current_number_still_active" };
 
   const newRead = await queryTolerantToMissingArchived(
     () =>
@@ -108,10 +108,10 @@ export async function moveRouterToNumber(
         .maybeSingle(),
   );
   if (newRead.error || !newRead.data) {
-    return { ok: false, code: "numero_novo_invalido" };
+    return { ok: false, code: "invalid_new_number" };
   }
   if (archivedChannel(newRead as never).arquivado) {
-    return { ok: false, code: "numero_novo_invalido" };
+    return { ok: false, code: "invalid_new_number" };
   }
 
   const { data: occupants, error: occupantsError } = await db

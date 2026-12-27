@@ -200,7 +200,7 @@ async function handle(req: NextRequest): Promise<Response> {
   // A run that changed nothing is NOT a mutation and isn't audited (CLAUDE.md §Audit
   if (abertos > 0 || fechados > 0) {
     await audit({
-      action: "ai.followup_sem_agente_reconciliado",
+      action: "ai.agentless_followup_reconciled",
       resourceType: "followup_flow_pointer",
       requestId,
       metadata: { abertos, fechados, examinados: candidates.length },

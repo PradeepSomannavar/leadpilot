@@ -89,7 +89,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
   await audit({
-    action: "comanda.item_incluido",
+    action: "tab.item_added",
     resourceType: "sale",
     resourceId: id,
     requestId,

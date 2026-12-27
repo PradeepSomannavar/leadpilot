@@ -29,7 +29,7 @@ export type OwnershipDecision =
   | {
       pode: false;
       motivo:
-        | "fora_da_posse"
+        | "outside_ownership"
         | "carteira_de_outro"
         | "contato_inexistente"
         | "conversa_inexistente"
@@ -50,7 +50,7 @@ export function decideOwnership(p: {
   if (roleAtLeast(p.papel, "manager")) return { pode: true, motivo: "papel" };
 
 
-  if (!roleAtLeast(p.papel, "agent")) return { pode: false, motivo: "fora_da_posse" };
+  if (!roleAtLeast(p.papel, "agent")) return { pode: false, motivo: "outside_ownership" };
   if (p.contatoNaCarteira) return { pode: true, motivo: "carteira" };
   if (p.donoDaConversa) {
 
@@ -60,7 +60,7 @@ export function decideOwnership(p: {
     }
     return { pode: true, motivo: "conversa" };
   }
-  return { pode: false, motivo: "fora_da_posse" };
+  return { pode: false, motivo: "outside_ownership" };
 }
 
 
@@ -139,15 +139,15 @@ export function ownershipResponse(
       );
     case "carteira_de_outro":
 
-      return fail("carteira_permissao_negada", p.traduzir(ANOTHER_PORTFOLIO_MESSAGE), 403, {
+      return fail("portfolio_permission_denied", p.traduzir(ANOTHER_PORTFOLIO_MESSAGE), 403, {
         requestId: p.requestId,
       });
     case "nao_conferida":
-      return fail("posse_nao_conferida", p.traduzir(OWNERSHIP_NOT_VERIFIED_MESSAGE), 500, {
+      return fail("ownership_not_verified", p.traduzir(OWNERSHIP_NOT_VERIFIED_MESSAGE), 500, {
         requestId: p.requestId,
       });
     default:
-      return fail("fora_da_posse", p.traduzir(OUTSIDE_OWNERSHIP_MESSAGE), 403, {
+      return fail("outside_ownership", p.traduzir(OUTSIDE_OWNERSHIP_MESSAGE), 403, {
         requestId: p.requestId,
       });
   }

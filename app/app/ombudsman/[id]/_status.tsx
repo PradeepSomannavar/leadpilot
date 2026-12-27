@@ -21,7 +21,7 @@ function mensagemDoErro(codigo: string, t: (texto: string) => string): string {
       return t("This is already the submission's status.");
     case "salto_de_etapa":
       return t("The review stage can't be skipped.");
-    case "motivo_obrigatorio":
+    case "reason_required":
       return t("Write the reason for reopening.");
     case "motivo_longo_demais":
       return t("The reason is too long.");

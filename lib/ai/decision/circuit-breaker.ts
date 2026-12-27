@@ -3,7 +3,7 @@ import type { AbsenceReason } from "./customer";
 
 
 const FROM_ACCOUNT: ReadonlySet<AbsenceReason> = new Set([
-  "credencial_invalida",
+  "invalid_provider_credential",
   "sem_credito",
   "limite_de_taxa",
   "provedor_sobrecarregado",

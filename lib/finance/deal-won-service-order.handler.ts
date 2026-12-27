@@ -112,7 +112,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
 
 
       await audit({
-        action: "comanda.aberta",
+        action: "tab.opened",
         organizationId: row.organization_id,
         resourceType: "sale",
         resourceId: outcome.comandaId,

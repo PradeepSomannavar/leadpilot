@@ -139,7 +139,7 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<Response> {
   }
   if (incompatibleRecipes) {
     return fail(
-      "receita_incompativel_com_o_motor",
+      "revenue_incompatible_with_engine",
       t("This connection doesn't accept one of the chosen recipes (the database is the wrong engine)."),
       422,
       { requestId },

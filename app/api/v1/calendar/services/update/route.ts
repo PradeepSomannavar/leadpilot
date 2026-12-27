@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
     // Revalidate the current actor before any network call. Do not accept actor/org from the body.
     await serviceRpc(db, ctx, "fn_calendar_service_assert_actor", { p_role: "agent" });
     const result = await updateServiceSources(db, ctx.organization_id, body.data.event_type_id);
-    await audit({ action: "agenda.service_refresh", actorUserId: auth.actor.type === "user" ? auth.actor.id : null,
+    await audit({ action: "calendar.service_refresh", actorUserId: auth.actor.type === "user" ? auth.actor.id : null,
       actorApiTokenId: auth.apiTokenId ?? null, organizationId: ctx.organization_id, requestId, metadata: { complete: result.complete } });
     return ok(result, { requestId });
   } catch (e) {

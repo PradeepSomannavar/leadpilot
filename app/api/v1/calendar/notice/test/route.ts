@@ -62,7 +62,7 @@ export async function POST(_req: NextRequest): Promise<Response> {
   }
   if (!cfg?.channel_session_id || !cfg.telefone_destino) {
     return fail(
-      "aviso_nao_configurado",
+      "notice_not_configured",
       t("Choose the connection and the number and save before sending the test."),
       422,
       { requestId },
@@ -88,7 +88,7 @@ export async function POST(_req: NextRequest): Promise<Response> {
 
   // Audit both outcomes without the message text and with the number MASKED.
   void audit({
-    action: "agenda.aviso_whatsapp_teste",
+    action: "calendar.whatsapp_notice_test",
     organizationId: orgId,
     actorUserId: authz.user.id,
     resourceType: RESOURCE,

@@ -34,6 +34,6 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   const saved = await update.select("id").maybeSingle();
   if (saved.error) return fail("internal_error", t("Couldn't save."), 500, { requestId });
   if (!saved.data) return fail("conflict", t("The settings changed. Reload the page and try again."), 409, { requestId });
-  void audit({ action: "settings.agenda_presentation_updated", actorUserId: authz.user.id, organizationId: authz.org.orgId, resourceType: "organization", resourceId: authz.org.orgId, requestId, metadata: { custom_title: title !== null } });
+  void audit({ action: "settings.calendar_presentation_updated", actorUserId: authz.user.id, organizationId: authz.org.orgId, resourceType: "organization", resourceId: authz.org.orgId, requestId, metadata: { custom_title: title !== null } });
   return ok({ title }, { requestId });
 }

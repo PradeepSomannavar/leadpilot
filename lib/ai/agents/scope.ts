@@ -118,5 +118,5 @@ export function scopeMessage(r: Extract<ScopeResult, { ok: false }>): string {
 
 
 export function scopeCode(r: Extract<ScopeResult, { ok: false }>): string {
-  return r.campo === "provider" ? "provedor_desligado" : "validation_failed";
+  return r.campo === "provider" ? "provider_disabled" : "validation_failed";
 }

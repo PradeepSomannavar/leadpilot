@@ -304,7 +304,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
   if (disabled) return disabled;
 
   const point = POINT_BY_ID.get(corpo.purpose);
-  if (!point) return fail("ponto_desconhecido", `"${corpo.purpose}" isn't a system point`, 404);
+  if (!point) return fail("unknown_ai_point", `"${corpo.purpose}" isn't a system point`, 404);
 
   const db = await createClient();
 
@@ -362,10 +362,10 @@ export async function PUT(req: NextRequest): Promise<Response> {
       .eq("id", corpo.credential_id)
       .eq("organization_id", org.orgId)
       .maybeSingle();
-    if (!cred) return fail("credencial_invalida", t("key not found in this organization"), 422);
+    if (!cred) return fail("invalid_provider_credential", t("key not found in this organization"), 422);
     if (cred.provider !== corpo.provider) {
       return fail(
-        "credencial_de_outro_provedor",
+        "credential_provider_mismatch",
         `the chosen key is from ${cred.provider}, but the point was set up for ${corpo.provider}. The model and key must be from the same provider, otherwise the endpoint refuses the call.`,
         422,
       );
@@ -481,7 +481,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
         .maybeSingle();
       if (anyFromProvider) {
         return fail(
-          "modelo_desconhecido",
+          "unknown_model",
           t(`"${corpo.default_model}" isn't in the ${corpo.provider} catalog`),
           404,
         );
@@ -547,7 +547,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
  */
 async function disabledProvider(provider: string): Promise<Response | null> {
   if (!(await isProviderDisabledForInstallation(createAdminClient(), provider))) return null;
-  return fail("provedor_desligado", PROVIDER_DISABLED_MESSAGE, 422);
+  return fail("provider_disabled", PROVIDER_DISABLED_MESSAGE, 422);
 }
 
 function installationHasAiKey(): boolean {

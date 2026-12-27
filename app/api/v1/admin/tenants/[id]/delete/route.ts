@@ -27,9 +27,9 @@ const bodySchema = z.object({
 const STATUS_DA_RECUSA: Record<RejectedDeletion["codigo"], number> = {
   not_found: 404,
   state_conflict: 409,
-  exclusao_com_cobranca_pendente: 409,
-  exclusao_com_assinatura_viva: 409,
-  provedor_indisponivel: 503,
+  deletion_blocked_by_pending_billing: 409,
+  deletion_blocked_by_active_subscription: 409,
+  provider_unavailable: 503,
   confirmacao_divergente: 400,
   motivo_curto: 400,
 };

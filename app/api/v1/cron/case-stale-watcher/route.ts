@@ -141,7 +141,7 @@ async function handle(req: NextRequest): Promise<Response> {
     // A run that alerted nobody is NOT a mutation and isn't audited (CLAUDE.md §Audit
   if (avisados > 0) {
     await audit({
-      action: "ai.caso_parado_cobrado",
+      action: "ai.stalled_case_reminded",
       resourceType: "agent_case",
       requestId,
       metadata: { avisados, examinados: cases.length },
@@ -152,7 +152,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
   if (handoffs.cobradas > 0) {
     await audit({
-      action: "ai.passagem_parada_cobrada",
+      action: "ai.stalled_handoff_reminded",
       resourceType: "conversation",
       requestId,
       metadata: { cobradas: handoffs.cobradas, examinadas: handoffs.examinadas },

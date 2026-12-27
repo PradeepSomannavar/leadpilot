@@ -29,7 +29,7 @@ export async function setTransferNotice(enable: boolean): Promise<{ ok: boolean;
     .update({ settings: { ...current, crm: { ...crm, avisar_transferencia_no_whatsapp: entrada.data } } })
     .eq('id', org.orgId).eq('settings', JSON.stringify(current)).select('id').maybeSingle();
   if (error || !saved) return { ok: false, error: 'The settings changed or couldn\'t be saved. Reload and try again.' };
-  await audit({ action: 'crm.aviso_de_transferencia_alterado', actorUserId: user.id, organizationId: org.orgId,
+  await audit({ action: 'crm.transfer_notice_changed', actorUserId: user.id, organizationId: org.orgId,
     resourceType: 'organization', resourceId: org.orgId, metadata: { ligado: entrada.data } });
   revalidatePath('/app/ai/cases/notices');
   return { ok: true };

@@ -113,7 +113,7 @@ async function confirmar({
 
   if (decisao.tipo === "recusar") {
     await audit({
-      action: "auth.signup_provision_recusado",
+      action: "auth.signup_provision_rejected",
       actorUserId: usuario.id,
       metadata: { motivo: decisao.motivo },
       requestId,
@@ -135,7 +135,7 @@ async function confirmar({
   const modo = await signupMode();
   if (modo === "so_convite") {
     await audit({
-      action: "auth.signup_provision_recusado",
+      action: "auth.signup_provision_rejected",
       actorUserId: usuario.id,
       metadata: { motivo: "somente_convite" },
       requestId,

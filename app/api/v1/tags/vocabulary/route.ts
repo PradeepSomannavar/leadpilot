@@ -93,7 +93,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       return fail("internal_error", "The operation couldn't be completed.", 500, { requestId });
     const key = destination.trim().toLowerCase();
     if (!pageNumber.data.items.some((row) => row.tag.trim().toLowerCase() === key))
-      return fail("destino_inexistente", "The destination tag doesn't exist in this organization.", 422, { requestId });
+      return fail("destination_not_found", "The destination tag doesn't exist in this organization.", 422, { requestId });
   }
 
   // One call. Renaming the tag and replacing its name in the `add_tag` and

@@ -42,7 +42,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     owner_user_id: url.searchParams.get("owner_user_id") ?? undefined,
     de: url.searchParams.get("de") ?? undefined,
     ate: url.searchParams.get("ate") ?? undefined,
-    duracao_minutos: url.searchParams.get("duracao_minutos") ?? undefined,
+    duracao_minutos: url.searchParams.get("duration_minutes") ?? undefined,
   });
   if (!parsed.success) {
     return fail("validation_failed", translate("Invalid query."), 422, {

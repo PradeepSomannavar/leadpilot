@@ -66,7 +66,7 @@ export async function setDuplicatesByName(
   }
 
   await audit({
-    action: "crm.duplicados_por_nome_alterado",
+    action: "crm.duplicates_by_name_changed",
     actorUserId: user.id,
     organizationId: org.orgId,
     resourceType: "organization",

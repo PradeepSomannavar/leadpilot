@@ -40,11 +40,11 @@ interface Rejection {
 /** Fixed pt-BR messages, translated in the response — never in English. */
 function mapRpcRejection(error: { code?: string; message?: string } | null): Rejection {
   const rawMessage = error?.message ?? "";
-  if (rawMessage.includes("carteira_permissao_negada")) {
+  if (rawMessage.includes("portfolio_permission_denied")) {
     // This role cannot manage portfolios (`viewer`; the route already requires
     return {
       status: 403,
-      code: "carteira_permissao_negada",
+      code: "portfolio_permission_denied",
       mensagem: "Your role doesn't allow changing the customer's portfolio.",
     };
   }
@@ -52,7 +52,7 @@ function mapRpcRejection(error: { code?: string; message?: string } | null): Rej
     // The database function checked ownership and refused. Use the same message
     return {
       status: 403,
-      code: "fora_da_posse",
+      code: "outside_ownership",
       mensagem: OUTSIDE_OWNERSHIP_MESSAGE,
     };
   }
@@ -166,7 +166,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   }
 
   await audit({
-    action: "contact.carteira_changed",
+    action: "contact.portfolio_changed",
     resourceType: "contact",
     resourceId: contactId,
     requestId,

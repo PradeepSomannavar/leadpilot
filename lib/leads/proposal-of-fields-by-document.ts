@@ -24,7 +24,7 @@ export type NoFieldProposalReason =
 
   | "funil_sem_campos"
 
-  | "campo_fora_do_funil"
+  | "field_outside_pipeline"
 
   | "campo_do_contato"
 
@@ -279,7 +279,7 @@ export async function proposeDealFields(
     if (!def) {
 
       const isOfContact = definitions.todos.some((c) => c.key === key);
-      r.recusadas.push({ campo: key, motivo: isOfContact ? "campo_do_contato" : "campo_fora_do_funil" });
+      r.recusadas.push({ campo: key, motivo: isOfContact ? "campo_do_contato" : "field_outside_pipeline" });
       continue;
     }
 

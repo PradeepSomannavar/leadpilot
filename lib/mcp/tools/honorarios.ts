@@ -17,7 +17,7 @@ const contractInputShape = {
 };
 
 export const crmGetProfessionalFeeContract: McpToolDefinition<typeof contractInputShape> = {
-  name: "crm_get_honorarios_contrato",
+  name: "crm_get_fee_contract",
   description:
     "Brings a case's fee contract: model (fixed, success-based or mixed), fixed amount and/or success percentage. Use it before talking about amounts with the customer — never estimate or remember a number. If there's no contract for this case, it returns `contrato: null`: say the team will confirm, don't make up an amount. In a support conversation, only the contract of this conversation's contact's case.",
   inputSchema: contractInputShape,
@@ -76,7 +76,7 @@ const installmentsInputShape = {
 };
 
 export const crmListProfessionalFeeInstallments: McpToolDefinition<typeof installmentsInputShape> = {
-  name: "crm_list_honorarios_parcelas",
+  name: "crm_list_fee_installments",
   description:
     "Lists a fee contract's installments, in order, with due date, amount and status (pending, paid or overdue). Use it to answer about an open installment, a due date or to confirm a payment was already recorded. In a support conversation, only the installments of the contract of this conversation's contact's case.",
   inputSchema: installmentsInputShape,

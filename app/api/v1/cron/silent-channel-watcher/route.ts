@@ -143,7 +143,7 @@ It's been like this for ${outcome.diasMudo} day(s).`,
   // auditoria:
   if (notified > 0 || resolved > 0) {
     void audit({
-      action: "channel.canal_mudo_watcher_run",
+      action: "channel.silent_channel_watcher_run",
       organizationId: null,
       bypassedRls: true,
       metadata: { canais: channels.length, avisados: notified, resolvidos: resolved, diasAteAvisar: DAYS_BEFORE_NOTICE },

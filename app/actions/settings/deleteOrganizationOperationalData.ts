@@ -75,7 +75,7 @@ export async function deleteOrganizationOperationalDataAction(input: {
 
   const hdrs = await headers();
   await audit({
-    action: "org.dados_operacionais_apagados",
+    action: "org.operational_data_deleted",
     actorUserId: authUser.id,
     organizationId: activeOrg.orgId,
     resourceType: "organization",

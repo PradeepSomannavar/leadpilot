@@ -110,7 +110,7 @@ const envSchema = z.object({
   INBOUND_DEBOUNCE_MS: z.coerce.number().int().min(0).default(8_000),
 
 
-  RESPOSTA_OBSOLETA_TETO_MS: z.coerce.number().int().min(0).default(120_000),
+  STALE_REPLY_CAP_MS: z.coerce.number().int().min(0).default(120_000),
 
   NUMBER_HEALTH_INTERVAL_MS: z.coerce.number().int().positive().default(300_000),
 
@@ -135,7 +135,7 @@ const envSchema = z.object({
   ),
 
 
-  LLM_TOOL_SCHEMA_SEM_PADRAO: z.enum(['on', 'off']).optional(),
+  LLM_TOOL_SCHEMA_WITHOUT_DEFAULTS: z.enum(['on', 'off']).optional(),
 
 
   OPENAI_REASONING_EFFORT: z
@@ -208,8 +208,8 @@ const envSchema = z.object({
   MAX_SENDS_PER_TURN: z.coerce.number().int().positive().default(3),
 
 
-  TETO_DE_RESPOSTAS_POR_CONVERSA: z.coerce.number().int().positive().default(20),
-  TETO_DE_RESPOSTAS_JANELA_MIN: z.coerce.number().int().positive().default(60),
+  REPLIES_PER_CONVERSATION_CAP: z.coerce.number().int().positive().default(20),
+  REPLY_CAP_WINDOW_MIN: z.coerce.number().int().positive().default(60),
 
   TOOL_BREAKER_EXACT_WARN: z.coerce.number().int().positive().default(2),
   TOOL_BREAKER_EXACT_BLOCK: z.coerce.number().int().positive().default(5),

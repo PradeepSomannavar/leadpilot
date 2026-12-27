@@ -48,7 +48,7 @@ export function useCepAutofill(): {
     } catch (err) {
       if (thisQuery !== currentQuery.current) return null;
       if (err instanceof ApiError) {
-        if (err.code === "cep_nao_encontrado") {
+        if (err.code === "cep_not_found") {
           setState("nao_encontrado");
           return null;
         }

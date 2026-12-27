@@ -2525,8 +2525,8 @@ begin
   -- leitura de "ativa" e só nasce depois de a pausa já ter concluído.
   select status into v_status from public.email_cadences
     where organization_id=p_organization_id and id=p_cadence_id for share;
-  if not found then raise exception 'cadencia_nao_encontrada'; end if;
-  if v_status <> 'active' then raise exception 'cadencia_estado_invalido'; end if;
+  if not found then raise exception 'cadence_not_found'; end if;
+  if v_status <> 'active' then raise exception 'cadence_invalid_state'; end if;
   select c.* into v_contato from public.contacts c join public.crm_leads l
     on l.contact_id=c.id and l.organization_id=c.organization_id
     where l.id=p_lead_id and l.organization_id=p_organization_id and c.organization_id=p_organization_id
@@ -3489,7 +3489,7 @@ begin
     if current_b is null or current_b->>'status' in ('closed','resolved','archived')
       or current_b->>'demanda_fechada_em' is not null or current_b->>'contact_id' is distinct from b->>'contact_id'
       or current_b->>'service_revision' is distinct from b->>'service_revision'
-      or current_b->>'demanda_id' is distinct from b->>'demanda_id'
+      or current_b->>'request_id' is distinct from b->>'request_id'
       or current_b->>'demanda_revision' is distinct from b->>'demanda_revision' then return false;end if;
   else return false;end if;
   if j is not null and j<>'null'::jsonb and not exists(select 1 from public.job_queue q where q.organization_id=p_org and q.id=(j->>'id')::uuid
@@ -3922,7 +3922,7 @@ CREATE OR REPLACE FUNCTION public.fn_case_service_boundary() RETURNS trigger
 declare b jsonb;
 begin
  select jsonb_build_object('organization_id',c.organization_id,'contact_id',c.contact_id,'conversation_id',c.id,
-  'service_revision',c.service_revision,'demanda_id',c.current_request_id,'demanda_revision',d.revision) into b
+  'service_revision',c.service_revision,'request_id',c.current_request_id,'demanda_revision',d.revision) into b
   from public.conversations c left join public.requests d on d.id=c.current_request_id and d.organization_id=c.organization_id
   where c.id=new.conversation_id and c.organization_id=new.organization_id;
  new.context_snapshot:=coalesce(new.context_snapshot,'{}'::jsonb)||jsonb_build_object('service_boundary',coalesce(new.context_snapshot->'service_boundary',b));
@@ -3949,8 +3949,8 @@ CREATE OR REPLACE FUNCTION public.fn_case_at_current_boundary(p_org uuid, p_case
     AS $$
  select coalesce((
   select not c.is_group and (ac.context_snapshot->'service_boundary' is null or public.fn_meet_boundary_current((ac.context_snapshot->'service_boundary') ||
-   case when ac.context_snapshot->'service_boundary'->>'demanda_id' is null
-    then jsonb_build_object('demanda_id',c.current_request_id,'demanda_revision',d.revision)
+   case when ac.context_snapshot->'service_boundary'->>'request_id' is null
+    then jsonb_build_object('request_id',c.current_request_id,'demanda_revision',d.revision)
     else '{}'::jsonb end))
   from public.agent_cases ac
   join public.conversations c on c.organization_id=ac.organization_id and c.id=ac.conversation_id
@@ -6278,7 +6278,7 @@ begin
        and uo.accepted_at is not null
        and uo.revoked_at is null;
     if v_papel is null or v_papel not in ('agent', 'manager', 'admin') then
-      raise exception 'carteira_permissao_negada'
+      raise exception 'portfolio_permission_denied'
         using errcode = '42501',
               detail = 'Só atendente, manager e admin definem a carteira do cliente.';
     end if;
@@ -6289,7 +6289,7 @@ begin
       --   • o contato já está na carteira dele → passa (pode passar adiante);
       --   • conversa do contato atribuída a ele + contato SEM dono → passa;
       --   • conversa com ele + contato na carteira de OUTRO →
-      --     `carteira_permissao_negada`: tirar o cliente de um colega segue
+      --     `portfolio_permission_denied`: tirar o cliente de um colega segue
       --     sendo do gerente (a regra do #2591 — o rodízio não leva a venda
       --     de quem atende o cliente);
       --   • nenhuma das duas → `carteira_fora_da_posse`.
@@ -6311,7 +6311,7 @@ begin
                   detail = 'O atendente só muda a carteira do cliente que já está com ele: contato na carteira dele, ou conversa atribuída a ele com o contato sem dono.';
         end if;
         if v_dono_atual is not null then
-          raise exception 'carteira_permissao_negada'
+          raise exception 'portfolio_permission_denied'
             using errcode = '42501',
                   detail = 'O cliente está na carteira de outro vendedor: só manager e admin tiram o cliente da carteira de um colega.';
         end if;
@@ -6892,7 +6892,7 @@ begin
   next_step=null,next_step_at=null,updated_at=clock_timestamp()
   where id=p_demanda and organization_id=p_org returning * into d;
  insert into public.crm_lead_activities(organization_id,lead_id,contact_id,source_module,source_id,type,payload,performed_at,performed_by_user_id)
- select p_org,l.id,d.contact_id,'crm',d.id,'demand_closed',jsonb_build_object('demanda_id',d.id,'desfecho',p_desfecho),clock_timestamp(),p_actor
+ select p_org,l.id,d.contact_id,'crm',d.id,'demand_closed',jsonb_build_object('request_id',d.id,'desfecho',p_desfecho),clock_timestamp(),p_actor
  from public.crm_leads l where l.organization_id=p_org and l.contact_id=d.contact_id;
  return d;
 end; $$;
@@ -7019,7 +7019,7 @@ begin
   end if;
   begin
     perform public.emit_event(
-      'central.aviso_criado',
+      'notification_center.notice_created',
       'agent_inbox_item',
       new.id,
       jsonb_build_object(
@@ -10027,7 +10027,7 @@ begin
   auditados as (
     insert into api_audit_log (organization_id, action, resource_type, resource_id, metadata, bypassed_rls)
     select s.organization_id,
-           'channel.go_live_liberado_na_atualizacao',
+           'channel.go_live_allowed_on_update',
            'channel_session',
            s.channel_session_id,
            jsonb_build_object(
@@ -11116,7 +11116,7 @@ begin
  if new.payload ? 'inbound_message_id' then
    select jsonb_build_object('organization_id',m.organization_id,'contact_id',m.contact_id,
     'conversation_id',m.conversation_id,'service_revision',m.service_revision,
-    'demanda_id',m.request_id,'demanda_revision',m.request_revision) into b
+    'request_id',m.request_id,'demanda_revision',m.request_revision) into b
     from public.messages m where m.id::text=new.payload->>'inbound_message_id'
      and m.organization_id=new.organization_id and m.contact_id=new.contact_id and m.service_revision is not null;
  elsif new.payload ? 'origin_job_id' then
@@ -12897,7 +12897,7 @@ CREATE OR REPLACE FUNCTION public.fn_meet_boundary_current(b jsonb) RETURNS bool
     AS $$
  select coalesce(exists(select 1 from public.conversations c left join public.requests d on d.id=c.current_request_id and d.organization_id=c.organization_id and d.contact_id=c.contact_id
   where c.organization_id::text=b->>'organization_id' and c.contact_id::text=b->>'contact_id' and c.id::text=b->>'conversation_id'
-   and c.service_revision::text=b->>'service_revision' and c.current_request_id::text is not distinct from b->>'demanda_id'
+   and c.service_revision::text=b->>'service_revision' and c.current_request_id::text is not distinct from b->>'request_id'
    and d.revision::text is not distinct from b->>'demanda_revision' and d.closed_at is null and not c.is_group
    and c.status not in ('closed','resolved','archived')),false);
 $$;
@@ -14032,7 +14032,7 @@ begin
   insert into public.api_audit_log
     (organization_id, action, resource_type, resource_id, bypassed_rls, metadata)
   values (
-    new.id, 'ai.molde_de_ia_aplicado', 'organization', new.id, true,
+    new.id, 'ai.ai_template_applied', 'organization', new.id, true,
     jsonb_build_object(
       'molde_org_id', v_molde,
       'funcoes_copiadas', v_copiadas,
@@ -14764,7 +14764,7 @@ begin
       from public.billing_plans p
      where p.id = v_plano_id and p.archived_at is null;
     if not found then
-      raise exception 'plano_invalido' using errcode = '22023';
+      raise exception 'invalid_plan' using errcode = '22023';
     end if;
   end if;
 
@@ -15496,7 +15496,7 @@ begin
   end if;
   if v_kind <> p_kind_exigido then
     return jsonb_build_object('changed', false, 'motivo',
-      case v_kind when 'billing' then 'suspensao_de_cobranca' else 'suspensao_administrativa' end);
+      case v_kind when 'billing' then 'billing_suspension' else 'suspensao_administrativa' end);
   end if;
 
   update public.organizations
@@ -17237,7 +17237,7 @@ begin
   if not found then raise exception 'service_scope_mismatch' using errcode='23503'; end if;
  end if;
  return jsonb_build_object('organization_id',c.organization_id,'contact_id',c.contact_id,'conversation_id',c.id,
-  'service_revision',c.service_revision,'demanda_id',d.id,'demanda_revision',d.revision,
+  'service_revision',c.service_revision,'request_id',d.id,'demanda_revision',d.revision,
   'status',c.status,'demanda_fechada_em',d.closed_at,'service_started_at',c.service_started_at);
 end; $$;
 
@@ -17277,7 +17277,7 @@ begin
    select contact_id into entity_contact from public.calendar_appointments where organization_id=p_org and id=e.entity_id and revision=(e.payload->>'appointment_revision')::bigint and status='no_show' and outcome_recorded_at is not null;
  elsif e.event_type='message.received' and e.entity_kind='message' then
    select contact_id,jsonb_build_object('organization_id',organization_id,'contact_id',contact_id,
-     'conversation_id',conversation_id,'service_revision',service_revision,'demanda_id',request_id,'demanda_revision',request_revision)
+     'conversation_id',conversation_id,'service_revision',service_revision,'request_id',request_id,'demanda_revision',request_revision)
      into entity_contact,boundary from public.messages where organization_id=p_org and id=e.entity_id and direction='inbound';
  else
    -- O par (tipo, entidade) -> contato vem da MESMA tabela que o carimbo
@@ -17493,7 +17493,7 @@ CREATE OR REPLACE FUNCTION public.fn_service_observe_command(p_org uuid, p_conta
  jsonb_build_object('channel_session_id',s.id,'observed',case when c.id is null then
    jsonb_build_object('organization_id',p_org,'contact_id',p_contact,'absent',true)
  else jsonb_build_object('organization_id',c.organization_id,'contact_id',c.contact_id,'conversation_id',c.id,
-   'service_revision',c.service_revision,'demanda_id',d.id,'demanda_revision',d.revision,
+   'service_revision',c.service_revision,'request_id',d.id,'demanda_revision',d.revision,
    'status',c.status,'demanda_fechada_em',d.closed_at,'service_started_at',c.service_started_at) end) snapshot
  from public.channel_sessions s
  left join public.conversations c on c.organization_id=s.organization_id and c.channel_session_id=s.id and c.contact_id=p_contact and not c.is_group
@@ -18330,7 +18330,7 @@ begin
                       where p.archived_at is null and p.offered_to_customer) then
         return null;
       end if;
-      raise exception 'plano_obrigatorio' using errcode = '22023';
+      raise exception 'plan_required' using errcode = '22023';
     end if;
   end if;
 
@@ -24286,7 +24286,7 @@ COMMENT ON COLUMN public.platform_settings.payment_disclosure IS 'inject = o tex
 
 COMMENT ON COLUMN public.platform_settings.semantic_promise IS 'true = cada envio passa por uma conferência de modelo antes de sair, para não prometer o que a empresa não cumpre (custa uma chamada de modelo por envio). null = a instalação não opinou; vale PROMISE_SEMANTIC_ENABLED do arquivo de ambiente (default do produto: true).';
 
-COMMENT ON COLUMN public.platform_settings.internal_destinations IS 'IPv4 e faixas CIDR IPv4 que a INSTALAÇÃO pode alcançar mesmo sendo rede interna — só para destinos configurados pela instalação, nunca por uma organização (decisão 22-d, #1004). null = nunca configurado pela tela: vale IA_DESTINOS_INTERNOS_PERMITIDOS do .env. Array vazio = nada autorizado. Ver lib/automation/destinos-internos-autorizados.ts.';
+COMMENT ON COLUMN public.platform_settings.internal_destinations IS 'IPv4 e faixas CIDR IPv4 que a INSTALAÇÃO pode alcançar mesmo sendo rede interna — só para destinos configurados pela instalação, nunca por uma organização (decisão 22-d, #1004). null = nunca configurado pela tela: vale AI_ALLOWED_INTERNAL_DESTINATIONS do .env. Array vazio = nada autorizado. Ver lib/automation/destinos-internos-autorizados.ts.';
 
 COMMENT ON COLUMN public.platform_settings.ai_template_org_id IS 'Empresa cuja configuração de IA as empresas NOVAS copiam ao nascer (migration 9096): as funções de ai_purpose_bindings sem endpoint próprio e de provedor com chave da instalação (anthropic, openai, openrouter), sempre com credential_id nulo, e o padrão settings.llm (provider, default_model). Nunca credenciais, Jev, agentes nem base de conhecimento. null = cada empresa nasce com o padrão do produto. Quem copia: fn_molde_de_ia_na_org_nova e fn_seed_org_llm_defaults. Escrita por app/actions/settings/updateMoldeDeIa.ts.';
 

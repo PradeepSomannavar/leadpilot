@@ -25,7 +25,7 @@ import { cn } from "@/lib/utils";
 const NO_SECOND_FIELD = "-sem-segundo-campo";
 
 /** Route errors that cause the layer to clear the selection (#3221). */
-const ERRORS_THAT_CLEAR_SELECTION = ["campo_nao_e_data", "data_de_calendario_invalida"] as const;
+const ERRORS_THAT_CLEAR_SELECTION = ["field_is_not_a_date", "invalid_calendar_date"] as const;
 type SelectionError = (typeof ERRORS_THAT_CLEAR_SELECTION)[number];
 
 interface Props {
@@ -114,7 +114,7 @@ export function DealDatesLayer({ funis: pipelines, janela: dateRange, escolhaIni
       de: dateRange.de,
       ate: dateRange.ate,
     });
-    if (endDateField) params.set("campo_fim", endDateField);
+    if (endDateField) params.set("end_field", endDateField);
 
     fetch(`/api/v1/calendar/deal-dates?${params.toString()}`, {
       signal: controller.signal,
@@ -125,10 +125,10 @@ export function DealDatesLayer({ funis: pipelines, janela: dateRange, escolhaIni
           error?: { code?: string };
         };
         if (!result.ok || !body.data) {
-          // Handle `campo_nao_e_data` separately, as specified by decision (c) in the issue.
+          // Handle `field_is_not_a_date` separately, as specified by decision (c) in the issue.
           const code = body.error?.code;
           const selectionError: SelectionError | null =
-            code === "campo_nao_e_data" || code === "data_de_calendario_invalida"
+            code === "field_is_not_a_date" || code === "invalid_calendar_date"
               ? code
               : null;
           setFailure({ chave: key, tipo: selectionError ?? "geral" });
@@ -308,11 +308,11 @@ export function DealDatesLayer({ funis: pipelines, janela: dateRange, escolhaIni
             Mutually exclusive branches let the warning hide the prompt,
             leaving no way forward, as the first test run showed.
           */}
-          {error === "campo_nao_e_data" ? (
+          {error === "field_is_not_a_date" ? (
             <p data-testid="camada-datas-erro" className="text-xs text-text-muted">
               {t("This date field no longer exists in this pipeline.")}
             </p>
-          ) : error === "data_de_calendario_invalida" ? (
+          ) : error === "invalid_calendar_date" ? (
             <p data-testid="camada-datas-erro" className="text-xs text-text-muted">
               {t("The period date doesn't exist on the calendar.")}
             </p>

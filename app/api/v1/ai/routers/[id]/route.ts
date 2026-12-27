@@ -159,15 +159,15 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
       switch (result.code) {
         case "router_not_found":
           return fail("not_found", t("Router not found."), 404, { requestId });
-        case "numero_atual_ainda_ativo":
+        case "current_number_still_active":
           return fail(
-            "numero_atual_ainda_ativo",
+            "current_number_still_active",
             t("This router still points to a connected number."),
             422,
             { requestId },
           );
-        case "numero_novo_invalido":
-          return fail("numero_novo_invalido", t("Choose a connected number from this company."), 422, {
+        case "invalid_new_number":
+          return fail("invalid_new_number", t("Choose a connected number from this company."), 422, {
             requestId,
           });
         case "numero_novo_ja_tem_roteador":

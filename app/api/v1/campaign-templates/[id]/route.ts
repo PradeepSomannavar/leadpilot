@@ -49,13 +49,13 @@ export async function PATCH(
     .maybeSingle();
   if (error) {
     if (error.code === "23505") {
-      return fail("campanha_conteudo_invalido", t("There's already a saved text with that name."), 409, {
+      return fail("campaign_invalid_content", t("There's already a saved text with that name."), 409, {
         requestId,
       });
     }
     return fail("internal_error", error.message, 500, { requestId });
   }
-  if (!data) return fail("campanha_nao_encontrada", t("Text not found."), 404, { requestId });
+  if (!data) return fail("campaign_not_found", t("Text not found."), 404, { requestId });
 
   return ok(data, { requestId });
 }
@@ -82,7 +82,7 @@ export async function DELETE(
     .select("id")
     .maybeSingle();
   if (error) return fail("internal_error", error.message, 500, { requestId });
-  if (!data) return fail("campanha_nao_encontrada", t("Text not found."), 404, { requestId });
+  if (!data) return fail("campaign_not_found", t("Text not found."), 404, { requestId });
 
   return ok({ id }, { requestId });
 }

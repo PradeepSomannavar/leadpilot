@@ -23,7 +23,7 @@ async function handle(req: NextRequest) {
   const effect = summary.relidas + summary.avisos + summary.suspensas + summary.reativadas + summary.canceladas + summary.avisosDeIa;
   if (effect > 0) {
     await audit({
-      action: "cobranca.rodada",
+      action: "billing.round",
       actorUserId: null,
       bypassedRls: true,
       resourceType: "cobranca",

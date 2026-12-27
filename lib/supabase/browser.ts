@@ -69,7 +69,7 @@ export function createClient() {
 
   _client = createBrowserClient(url, key, {
     cookieOptions: {
-      name: "sb-deskcomm-auth",
+      name: "sb-leadpilot-auth",
       sameSite: "strict",
       path: "/",
     },

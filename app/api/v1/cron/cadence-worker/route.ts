@@ -33,7 +33,7 @@ async function handle(req: NextRequest): Promise<Response> {
   // same criterion as `recover-stuck-messages`/`data-retention` (CLAUDE.md …
   if (outcome.processadas > 0) {
     void audit({
-      action: "cron.cadencia_worker",
+      action: "cron.cadence_worker",
       organizationId: null,
       bypassedRls: true,
       metadata: outcome as unknown as Record<string, unknown>,

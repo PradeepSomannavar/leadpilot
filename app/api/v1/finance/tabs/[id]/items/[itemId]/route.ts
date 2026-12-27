@@ -61,7 +61,7 @@ export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
   if (!data) return fail("not_found", "Item not found in this tab.", 404, { requestId });
 
   await audit({
-    action: "comanda.item_removido",
+    action: "tab.item_removed",
     resourceType: "sale",
     resourceId: id,
     requestId,

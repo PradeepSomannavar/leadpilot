@@ -19,7 +19,7 @@ import { FOOTER_GROUP, sidebarGroups } from "@/lib/navigation/registry";
 import { groupClass, itemClass } from "@/lib/navigation/classes-estaveis";
 import { usePrefetchOnIntent } from "@/hooks/navigation/prefetchByIntent";
 
-const KEY_GROUPS_CLOSED = "sidebar-grupos-fechados";
+const KEY_GROUPS_CLOSED = "sidebar-collapsed-groups";
 
 interface SidebarContentProps {
   collapsed: boolean;

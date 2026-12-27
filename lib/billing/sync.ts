@@ -135,7 +135,7 @@ export async function synchronize(
             id: target.id, nome: target.nome, precoCents: target.preco_cents, moeda: target.moeda as Currency, intervalo: target.intervalo,
           } });
         } catch (e) {
-          if (!(e instanceof ProviderError) || e.transitorio || e.codigo === "pagamento_do_periodo_pendente") throw e;
+          if (!(e instanceof ProviderError) || e.transitorio || e.codigo === "current_period_payment_pending") throw e;
           priceUpdated = false;
         }
         const plan = expired
@@ -146,7 +146,7 @@ export async function synchronize(
         }).eq("organization_id", orgId).eq("change_id", first.troca_id).eq("change_status", "awaiting_payment").select("organization_id").maybeSingle();
         if (errorRecording) throw new Error(`paid upgrade not saved (${errorRecording.code ?? "sem_codigo"})`);
         if (recording) {
-          auditLocal("cobranca.plano_trocado", orgId, {
+          auditLocal("billing.plan_changed", orgId, {
             de: first.plano_id, para: first.plano_troca_pendente_id,
             quando: expired ? "upgrade_proporcional_pago_fora_do_prazo" : "upgrade_proporcional_pago",
             ...(priceUpdated ? {} : { preco_no_provedor: "recusado" }),
@@ -232,10 +232,10 @@ export async function synchronize(
     if (error) throw new Error(`cobranca: saving the reading failed (${error.code ?? "sem_codigo"})`);
     if (applied) {
       if (r.mudouEstado) {
-        auditLocal("cobranca.estado_mudou", orgId, { de: row.estado, para: r.estado, status_bruto: statusLocal.statusBruto });
+        auditLocal("billing.state_changed", orgId, { de: row.estado, para: r.estado, status_bruto: statusLocal.statusBruto });
       }
       if (r.planoAplicado) {
-        auditLocal("cobranca.plano_trocado", orgId, { de: row.plano_id, para: r.planoId, quando: "aplicado" });
+        auditLocal("billing.plan_changed", orgId, { de: row.plano_id, para: r.planoId, quando: "aplicado" });
       }
       if (r.zerarAviso) await closeNoticesOfSchedule(admin, orgId);
       await checkPrice(admin, orgId, {
@@ -261,7 +261,7 @@ async function checkPrice(
   if (error || !data) return;
   const priceOfPlan = (data as { preco_cents: number }).preco_cents;
   if (priceOfPlan === p.precoDoProvedor) return;
-  auditLocal("cobranca.preco_divergente", orgId, {
+  auditLocal("billing.price_mismatch", orgId, {
     plano_id: p.planoId,
     preco_plano_cents: priceOfPlan,
     preco_provedor_cents: p.precoDoProvedor,
@@ -354,7 +354,7 @@ export async function applyDunning(
     if (error) throw new Error(`cobranca: time transition not saved (${error.code ?? "sem_codigo"})`);
     if (!saved) return "nada";
     if (decision.estado !== rowLocal.estado) {
-      auditLocal("cobranca.estado_mudou", orgId, { de: rowLocal.estado, para: decision.estado, status_bruto: "regua:fim_do_teste" });
+      auditLocal("billing.state_changed", orgId, { de: rowLocal.estado, para: decision.estado, status_bruto: "regua:fim_do_teste" });
     }
   }
 
@@ -374,7 +374,7 @@ export async function applyDunning(
       if (error) throw new Error(`cobranca: reactivation failed (${error.code ?? "sem_codigo"})`);
       invalidateOrganization(orgId);
       if (!changedLocal(data)) return "nada";
-      auditLocal("cobranca.org_reativada", orgId, { motivo: "pagamento_confirmado" });
+      auditLocal("billing.org_reactivated", orgId, { motivo: "pagamento_confirmado" });
       await send(admin, { id: orgId, idioma: language }, noticeText("liberada", { ...context, data: null, origem: "atraso" }), null);
       return "reativar";
     }
@@ -386,7 +386,7 @@ export async function applyDunning(
       if (error) throw new Error(`cobranca: suspension failed (${error.code ?? "sem_codigo"})`);
       invalidateOrganization(orgId);
       if (!changedLocal(data)) return "nada";
-      auditLocal("cobranca.org_suspensa", orgId, { debito_desde: actionLocal.debitoDesde.toISOString() });
+      auditLocal("billing.org_suspended", orgId, { debito_desde: actionLocal.debitoDesde.toISOString() });
       const textLocal = noticeText("suspensa", { ...context, data: null, origem: actionLocal.origem });
       if (await registerNotice(admin, orgId, "suspensa", actionLocal.debitoDesde, textLocal)) {
         await send(admin, { id: orgId, idioma: language }, textLocal, rowLocal.link_de_pagamento);
@@ -407,7 +407,7 @@ export async function applyDunning(
         .update({ cancel_at_period_end: true, updated_at: nowLocal.toISOString() })
         .eq("organization_id", orgId);
       if (error) throw new Error(`cobranca: cancellation not saved (${error.code ?? "sem_codigo"})`);
-      auditLocal("cobranca.assinatura_cancelada", orgId, { motivo: "org_redigida" });
+      auditLocal("billing.subscription_cancelled", orgId, { motivo: "org_redigida" });
       return "cancelar_no_provedor";
     }
   }

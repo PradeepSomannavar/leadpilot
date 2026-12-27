@@ -84,7 +84,7 @@ export async function decideContent(
   if (mode === null) {
     return {
       ok: false,
-      codigo: "campanha_canal_indisponivel",
+      codigo: "campaign_channel_unavailable",
       mensagem: "This channel doesn't send campaigns.",
       status: 409,
     };
@@ -94,7 +94,7 @@ export async function decideContent(
   if (mode === "email" && !(await isModuleEnabled(db, "campanha_por_email"))) {
     return {
       ok: false,
-      codigo: "campanha_email_desligada",
+      codigo: "campaign_email_disabled",
       mensagem: "Email campaigns are turned off in this installation.",
       status: 404,
     };
@@ -102,7 +102,7 @@ export async function decideContent(
   if (entry.pedido.message_mode !== undefined && entry.pedido.message_mode !== mode) {
     return {
       ok: false,
-      codigo: "campanha_modo_do_canal",
+      codigo: "campaign_incompatible_channel_mode",
       mensagem:
         mode === "email"
           ? "An email campaign sends a subject and body; the WhatsApp mode (text or template) belongs to the number."
@@ -122,7 +122,7 @@ export async function decideContent(
     if (entry.extras.length > 0) {
       return {
         ok: false,
-        codigo: "campanha_modo_do_canal",
+        codigo: "campaign_incompatible_channel_mode",
         mensagem: "An email campaign doesn't use a number: there's no connection rotation.",
         status: 422,
       };
@@ -133,7 +133,7 @@ export async function decideContent(
     ) {
       return {
         ok: false,
-        codigo: "campanha_modo_do_canal",
+        codigo: "campaign_incompatible_channel_mode",
         mensagem: "An email campaign doesn't use an approved template: the subject and body are free text.",
         status: 422,
       };
@@ -146,7 +146,7 @@ export async function decideContent(
     } catch {
       return {
         ok: false,
-        codigo: "campanha_email_conta_indisponivel",
+        codigo: "campaign_email_account_unavailable",
         mensagem:
           "This organization's email sending account couldn't be read right now. Try again in a moment.",
         status: 503,
@@ -155,7 +155,7 @@ export async function decideContent(
     if (account === null) {
       return {
         ok: false,
-        codigo: "campanha_email_sem_conta",
+        codigo: "campaign_email_account_missing",
         mensagem:
           "This organization hasn't connected the Resend account yet: without it there's no sender, and the email campaign can't be saved.",
         status: 409,
@@ -188,7 +188,7 @@ export async function decideContent(
   if ((entry.pedido.email_subject ?? "").trim() !== "") {
     return {
       ok: false,
-      codigo: "campanha_modo_do_canal",
+      codigo: "campaign_incompatible_channel_mode",
       mensagem:
         "The subject is for email: on WhatsApp the campaign sends free text (QR number) or an approved template (official number).",
       status: 422,
@@ -213,7 +213,7 @@ export async function decideContent(
   if (channelOfNumber === null) {
     return {
       ok: false,
-      codigo: "campanha_canal_indisponivel",
+      codigo: "campaign_channel_unavailable",
       mensagem: "A campaign with an approved template requires the official number that has the template.",
       status: 409,
     };
@@ -222,7 +222,7 @@ export async function decideContent(
   if (entry.extras.length > 0) {
     return {
       ok: false,
-      codigo: "campanha_modelo_um_numero",
+      codigo: "campaign_template_requires_one_number",
       mensagem:
         "A campaign with an approved template goes out from a single number: each number has its own templates on the platform.",
       status: 422,
@@ -236,7 +236,7 @@ export async function decideContent(
     if (name === null || language === null) {
       return {
         ok: false,
-        codigo: "campanha_modelo_inexistente",
+        codigo: "campaign_template_not_found",
         mensagem: "Choose the template and its language.",
         status: 422,
       };
@@ -321,7 +321,7 @@ export function decideSpeed(entry: {
   if ((entry.pedida === "rapida" || entry.pedida === "transmissao") && entry.modo !== "template") {
     return {
       ok: false,
-      codigo: "campanha_velocidade_do_canal",
+      codigo: "campaign_unsupported_channel_speed",
       mensagem:
         entry.pedida === "rapida"
           ? "Fast sending is only for the official number, with an approved template: on a QR number the burst leads to a ban."
@@ -336,7 +336,7 @@ export function decideSpeed(entry: {
     if (entry.pedida === "transmissao") {
       return {
         ok: false,
-        codigo: "campanha_velocidade_do_canal",
+        codigo: "campaign_unsupported_channel_speed",
         mensagem: "This number doesn't do broadcast: its provider doesn't receive the whole list. Use fast sending.",
         status: 422,
       };
@@ -348,7 +348,7 @@ export function decideSpeed(entry: {
   if (byPerson.length > 0) {
     return {
       ok: false,
-      codigo: "campanha_transmissao_variavel",
+      codigo: "campaign_broadcast_has_recipient_variable",
       mensagem:
         "Broadcast sends the same text to everyone, and this template uses each person's data ({variaveis}). Write fixed text in those variables or use fast sending.",
       status: 422,

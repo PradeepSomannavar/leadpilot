@@ -56,7 +56,7 @@ export async function GET(
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
     .maybeSingle();
-  if (!data) return fail("cadencia_nao_encontrada", t("Sequence not found."), 404, { requestId });
+  if (!data) return fail("cadence_not_found", t("Sequence not found."), 404, { requestId });
 
   return ok(data, { requestId });
 }
@@ -81,7 +81,7 @@ export async function PATCH(
 
   const supabase = createAdminClient();
   const current = await loadCadence(supabase, org.orgId, id);
-  if (!current) return fail("cadencia_nao_encontrada", t("Sequence not found."), 404, { requestId });
+  if (!current) return fail("cadence_not_found", t("Sequence not found."), 404, { requestId });
 
   if (isStatusUpdate) {
     const parsed = changeCadenceStatusSchema.safeParse(requestBody);
@@ -97,7 +97,7 @@ export async function PATCH(
     };
     if (!validTransitions[current.status]?.includes(nextStatus)) {
       return fail(
-        "cadencia_estado_invalido",
+        "cadence_invalid_state",
         t("Can't change from {{de}} to {{para}}.")
           .replace("{{de}}", current.status)
           .replace("{{para}}", nextStatus),
@@ -109,12 +109,12 @@ export async function PATCH(
     if (nextStatus === "active") {
       const steps = current.steps;
       if (steps.length === 0) {
-        return fail("cadencia_sem_passos", t("The sequence needs at least one email."), 422, { requestId });
+        return fail("cadence_has_no_steps", t("The sequence needs at least one email."), 422, { requestId });
       }
       const issues = activationIssues({ passos: steps, configuracao: current.configuration }, t);
       if (issues.length > 0) return fail("validation_failed", issues[0]!, 422, { requestId });
       if (validateSteps(steps).size > 0) {
-        return fail("cadencia_sem_passos", t("Some steps have problems — they are marked in red."), 422, {
+        return fail("cadence_has_no_steps", t("Some steps have problems — they are marked in red."), 422, {
           requestId,
         });
       }
@@ -130,12 +130,12 @@ export async function PATCH(
       .maybeSingle();
     if (error) return fail("internal_error", error.message, 500, { requestId });
     if (!data) {
-      return fail("cadencia_estado_invalido", t("The cadence's status changed. Reload the screen."), 409, { requestId });
+      return fail("cadence_invalid_state", t("The cadence's status changed. Reload the screen."), 409, { requestId });
     }
 
     if (nextStatus === "active" || nextStatus === "paused") {
       void audit({
-        action: nextStatus === "active" ? "cadencia.activated" : "cadencia.paused",
+        action: nextStatus === "active" ? "cadence.activated" : "cadence.paused",
         actorUserId: user.id,
         organizationId: org.orgId,
         resourceType: "email_cadence",
@@ -150,7 +150,7 @@ export async function PATCH(
   // ═══ Content editing (name/configuration/steps) ═══
   if (current.status === "active") {
     return fail(
-      "cadencia_nao_editavel",
+      "cadence_not_editable",
       t("The sequence is live. To edit the steps or settings, pause it first."),
       409,
       { requestId },
@@ -172,7 +172,7 @@ export async function PATCH(
   if (input.passos !== undefined) {
     const { data: activeEnrollments, error: enrollmentsError } = await supabase.from("email_cadence_enrollments").select("id").eq("organization_id", org.orgId).eq("cadence_id", id).eq("status", "active").limit(1);
     if (enrollmentsError) return fail("internal_error", t("We couldn't load the enrollments."), 500, { requestId });
-    if (activeEnrollments?.length) return fail("cadencia_nao_editavel", t("Finish or remove the active enrollments before changing the steps."), 409, { requestId });
+    if (activeEnrollments?.length) return fail("cadence_not_editable", t("Finish or remove the active enrollments before changing the steps."), 409, { requestId });
     changes.steps = input.passos;
     // Every edit already increments the revision; writing compares against the original read.
   }
@@ -185,7 +185,7 @@ export async function PATCH(
     .select(COLUMNS)
     .maybeSingle();
   if (error) return fail("internal_error", error.message, 500, { requestId });
-  if (!data) return fail("cadencia_estado_invalido", t("The cadence's status changed. Reload the screen."), 409, { requestId });
+  if (!data) return fail("cadence_invalid_state", t("The cadence's status changed. Reload the screen."), 409, { requestId });
 
   // Editing a draft/paused sequence is NOT audited — nothing has been sent,
   // following the same rule as `campaign.*` (draft edits are not audited).
@@ -209,15 +209,15 @@ export async function DELETE(
 
   const supabase = createAdminClient();
   const current = await loadCadence(supabase, org.orgId, id);
-  if (!current) return fail("cadencia_nao_encontrada", t("Sequence not found."), 404, { requestId });
+  if (!current) return fail("cadence_not_found", t("Sequence not found."), 404, { requestId });
   if (current.status === "active") {
-    return fail("cadencia_nao_editavel", t("The cadence is live. Pause it before deleting."), 409, { requestId });
+    return fail("cadence_not_editable", t("The cadence is live. Pause it before deleting."), 409, { requestId });
   }
 
   const { data: enrollmentHistory, error: enrollmentHistoryError } = await supabase.from("email_cadence_enrollments")
     .select("id").eq("organization_id", org.orgId).eq("cadence_id", id).limit(1);
   if (enrollmentHistoryError) return fail("internal_error", t("We couldn't load the enrollments."), 500, { requestId });
-  if (enrollmentHistory?.length) return fail("cadencia_nao_editavel", t("This sequence has enrollments. Pause it to keep the history and the unsubscribes."), 409, { requestId });
+  if (enrollmentHistory?.length) return fail("cadence_not_editable", t("This sequence has enrollments. Pause it to keep the history and the unsubscribes."), 409, { requestId });
 
   const { data: deletedCadence, error } = await supabase
     .from("email_cadences")
@@ -225,10 +225,10 @@ export async function DELETE(
     .eq("organization_id", org.orgId)
     .eq("id", id).eq("status", current.status).eq("version", current.version).select("id").maybeSingle();
   if (error) return fail("internal_error", error.message, 500, { requestId });
-  if (!deletedCadence) return fail("cadencia_estado_invalido", t("The cadence's status changed. Reload the screen."), 409, { requestId });
+  if (!deletedCadence) return fail("cadence_invalid_state", t("The cadence's status changed. Reload the screen."), 409, { requestId });
 
   void audit({
-    action: "cadencia.deleted",
+    action: "cadence.deleted",
     actorUserId: user.id,
     organizationId: org.orgId,
     resourceType: "email_cadence",

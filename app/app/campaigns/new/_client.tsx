@@ -191,7 +191,7 @@ export function NewCampaign({ emailLigado: emailEnabled = false }: { emailLigado
         </div>
           {/* Doc 305 (A): channel choice exists only with the
             `campanha_por_email` module enabled. When disabled, the campaign uses WhatsApp and the
-            server rejects email campaigns (`campanha_email_desligada`). */}
+            server rejects email campaigns (`campaign_email_disabled`). */}
         {emailEnabled && (
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium">{t("How the campaign reaches people")}</legend>

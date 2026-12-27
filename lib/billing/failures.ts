@@ -5,9 +5,9 @@ export async function providerLimitPerOrg(orgId: string): Promise<boolean> {
   return (await checkRateLimit(`cobranca-provedor:${orgId}`, 10, 60)).allowed;
 }
 
-export function providerRejection(e: unknown): { status: 503 | 502; code: "provedor_indisponivel" | "provedor_recusou"; message: string } {
+export function providerRejection(e: unknown): { status: 503 | 502; code: "provider_unavailable" | "provider_rejected"; message: string } {
   if (!(e instanceof ProviderError)) throw e;
   return e.transitorio
-    ? { status: 503, code: "provedor_indisponivel", message: "The payment provider didn't respond. Nothing changed; try again in a few minutes." }
-    : { status: 502, code: "provedor_recusou", message: "The payment provider refused the request. Try again or talk to whoever administers the system." };
+    ? { status: 503, code: "provider_unavailable", message: "The payment provider didn't respond. Nothing changed; try again in a few minutes." }
+    : { status: 502, code: "provider_rejected", message: "The payment provider refused the request. Try again or talk to whoever administers the system." };
 }

@@ -40,6 +40,6 @@ export async function loadContactCrmFacts(
     return { fatos: buildCrmFacts(rows, tagsLocal), motivo: null };
   } catch {
 
-    return { fatos: EMPTY_FACTS, motivo: 'falha_na_leitura' };
+    return { fatos: EMPTY_FACTS, motivo: 'read_failure' };
   }
 }

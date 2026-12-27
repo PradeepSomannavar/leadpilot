@@ -8,7 +8,7 @@ import { cookieSecure } from "@/lib/supabase/cookie-secure";
 
 
 
-export const COOKIE_DISPOSITIVO_CONFIAVEL = "mfa_dispositivo_confiavel";
+export const COOKIE_DISPOSITIVO_CONFIAVEL = "mfa_trusted_device";
 export const TRUST_DAYS = 30;
 const ONE_DAY_MS = 86_400_000;
 

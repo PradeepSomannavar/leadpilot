@@ -71,7 +71,7 @@ export async function POST(_req: NextRequest): Promise<Response> {
   } | null;
   if (!cfg?.channel_session_id) {
     return fail(
-      "aviso_nao_configurado",
+      "notice_not_configured",
       t("Choose the connection and the number and save before sending the test."),
       422,
       { requestId },

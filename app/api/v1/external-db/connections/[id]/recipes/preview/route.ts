@@ -91,7 +91,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (!receita) return fail("not_found", t("Recipe not found."), 404, { requestId });
   if (!receita.motores.includes(connection.db_type as "mysql" | "postgres")) {
     return fail(
-      "receita_incompativel_com_o_motor",
+      "revenue_incompatible_with_engine",
       t("This recipe doesn't run on this connection's engine."),
       422,
       { requestId },
@@ -133,7 +133,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
         details: err.message,
       });
     }
-    return fail("falha_na_leitura", t("We couldn't query the source database right now."), 500, { requestId });
+    return fail("read_failure", t("We couldn't query the source database right now."), 500, { requestId });
   }
 
   // The recipe's tables and columns come from the FIXED parameters: the WordPress recipe only
@@ -142,7 +142,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const access = await openAccess(admin, activeOrg.orgId, id);
   if (!access.ok) {
-    return fail("acesso_negado", t("We couldn't open the connection."), 500, { requestId });
+    return fail("access_denied", t("We couldn't open the connection."), 500, { requestId });
   }
 
   let result;
@@ -153,9 +153,9 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     );
   } catch (err) {
     if (err instanceof Error && err.name === "FonteNaoLiberadaError") {
-      return fail("fonte_nao_liberada", t("A table in the recipe wasn't allowed by this connection's administrator."), 422, { requestId });
+      return fail("source_not_allowed", t("A table in the recipe wasn't allowed by this connection's administrator."), 422, { requestId });
     }
-    return fail("falha_na_leitura", t("We couldn't query the source database right now."), 500, { requestId });
+    return fail("read_failure", t("We couldn't query the source database right now."), 500, { requestId });
   }
 
   await audit({

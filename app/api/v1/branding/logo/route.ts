@@ -353,7 +353,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   if (looksLikeSvg(bytes)) {
     return fail(
-      "logo_svg_recusado",
+      "logo_svg_rejected",
       "SVG is not accepted as a logo: it can run code when opened directly from the image's address. Export the same file as PNG (transparent background) or JPG.",
       415,
       { requestId },

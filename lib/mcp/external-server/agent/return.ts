@@ -89,7 +89,7 @@ export async function processCallback(
 
   if (parameters.error || !parameters.code) {
     void audit({
-      action: "contact.mcp_acesso_recusado",
+      action: "contact.mcp_access_denied",
       organizationId: request.organizationId,
       resourceType: "contact",
       resourceId: request.contactId,
@@ -119,7 +119,7 @@ export async function processCallback(
     const stored = await saveCredential(supabase, server, request.contactId, tokens, { ...options, revogarApos: revokeAfter });
     if (!stored) return "troca_falhou";
     void audit({
-      action: "contact.mcp_acesso_autorizado",
+      action: "contact.mcp_access_granted",
       organizationId: request.organizationId,
       resourceType: "contact",
       resourceId: request.contactId,

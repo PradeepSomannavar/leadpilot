@@ -77,7 +77,7 @@ export async function setAutomaticPipelineEntry(
   }
 
   await audit({
-    action: "settings.entrada_automatica_no_funil_updated",
+    action: "settings.automatic_pipeline_entry_updated",
     actorUserId: user.id,
     organizationId: org.orgId,
     resourceType: "organization",

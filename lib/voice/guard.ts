@@ -32,7 +32,7 @@ export async function requireVoiceEnabled(
     ({ escolha: choice } = await readOrganizationSelection(supabase, organizationId));
   } catch {
     return fail(
-      "voice_estado_indeterminado",
+      "voice_state_unknown",
       "Couldn't confirm whether voice calling is turned on in this organization.",
       503,
       { requestId: opts.requestId },
@@ -47,7 +47,7 @@ export async function requireVoiceEnabled(
 
   if (state.motivo === "instalacao_nao_oferece") {
     return fail(
-      "voice_indisponivel_na_instalacao",
+      "voice_unavailable_on_installation",
       "Voice calling isn't available on this server.",
       503,
       { requestId: opts.requestId },
@@ -55,7 +55,7 @@ export async function requireVoiceEnabled(
   }
 
   return fail(
-    "voice_desligada_na_organizacao",
+    "voice_disabled_for_org",
     "Voice calling is turned off in this organization. An administrator can turn it on in Settings › Security.",
     422,
     { requestId: opts.requestId },

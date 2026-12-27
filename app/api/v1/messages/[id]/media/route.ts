@@ -291,7 +291,7 @@ async function convertForPlayback(
     aac = await toAacForPlayback(bytes, orgId);
   } catch (err) {
     if (err instanceof ConverterBusy) {
-      return fail("conversor_ocupado", t("Many audio files are being prepared right now. Try again in a few seconds."), 503, {
+      return fail("converter_busy", t("Many audio files are being prepared right now. Try again in a few seconds."), 503, {
         requestId,
         headers: { "Retry-After": String(CONVERSION_BUSY_WAIT_S) },
       });
@@ -299,7 +299,7 @@ async function convertForPlayback(
     logger.error("messages.media.conversao_aac_falhou", {
       erro: err instanceof Error ? err.message : String(err),
     });
-    return fail("conversao_indisponivel", t("Could not prepare the audio for this device."), 502, {
+    return fail("conversion_unavailable", t("Could not prepare the audio for this device."), 502, {
       requestId,
     });
   }

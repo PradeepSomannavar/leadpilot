@@ -535,7 +535,7 @@ export async function createLeadHandler(
      * to the closed deal it's trying again: this is the `retomado_de_lead_id` column
      * (migration 0425) used to derive "attempts until won." It doesn't come from the
      * request body — the resume route creates it (or the
-     * MCP tool `crm_retomar_lead`), never the generic POST.
+     * MCP tool `crm_resume_lead`), never the generic POST.
      */
     retomado_de_lead_id?: string | null;
     /**
@@ -1920,7 +1920,7 @@ export async function resumeLeadHandler(
   if (origemTipada.status === "open") {
     throw new ApiError(
       422,
-      "reabertura_lead_aberto",
+      "reopening_deal_already_open",
       { use: "/api/v1/leads/{id}/move" },
       ctx.requestId,
       translate(RESUME_OPEN_LEAD_REJECTION, idioma),

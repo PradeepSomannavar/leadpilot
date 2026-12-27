@@ -38,12 +38,12 @@ export type Answer =
 
 export type AbsenceReason =
   | "sem_credencial"
-  | "credencial_invalida"
+  | "invalid_provider_credential"
   | "sem_credito"
   | "contrato_invalido"
   | "limite_de_taxa"
   | "provedor_sobrecarregado"
-  | "provedor_indisponivel"
+  | "provider_unavailable"
   | "resposta_ilegivel"
   /** O disjuntor (`./disjuntor`) segurou a chamada: nada saiu para a rede. */
   | "disjuntor_aberto";
@@ -150,7 +150,7 @@ function fromStatus(
   status: number,
 ): Pick<DecisionFailure, "motivo" | "exigeAcao" | "defeitoNosso"> {
   if (status === 401 || status === 403) {
-    return { motivo: "credencial_invalida", exigeAcao: true, defeitoNosso: false };
+    return { motivo: "invalid_provider_credential", exigeAcao: true, defeitoNosso: false };
   }
   if (status === 400 || status === 422) {
     return { motivo: "contrato_invalido", exigeAcao: true, defeitoNosso: true };
@@ -160,7 +160,7 @@ function fromStatus(
   if (status >= 400 && status < 500) {
     return { motivo: "sem_credito", exigeAcao: true, defeitoNosso: false };
   }
-  return { motivo: "provedor_indisponivel", exigeAcao: false, defeitoNosso: false };
+  return { motivo: "provider_unavailable", exigeAcao: false, defeitoNosso: false };
 }
 
 
@@ -255,7 +255,7 @@ export async function decide(
 
     return {
       ok: false,
-      motivo: "provedor_indisponivel",
+      motivo: "provider_unavailable",
       exigeAcao: false,
       defeitoNosso: false,
       status: null,

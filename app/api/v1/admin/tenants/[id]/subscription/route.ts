@@ -47,7 +47,7 @@ async function openRoute({ params }: routeHandler): Promise<Open | { resposta: N
   return { admin, ator: adminCtx.user.id, tenantId, requestId };
 }
 
-function auditar(a: Open, action: "cobranca.plano_trocado" | "cobranca.isencao_definida", metadata: Record<string, unknown>) {
+function auditar(a: Open, action: "billing.plan_changed" | "billing.exemption_set", metadata: Record<string, unknown>) {
   void audit({
     action,
     actorUserId: a.ator,
@@ -78,7 +78,7 @@ export async function POST(req: NextRequest, currentRouteHandler: routeHandler) 
   const plano = await readPlan(admin, body.data.plano_id);
   if (plano === "erro") return fail("internal_error", "Couldn't read the plan", 500, { requestId });
   if (!plano || plano.arquivado_em !== null) {
-    return fail("plano_invalido", "Plan not found or archived.", 422, { requestId });
+    return fail("invalid_plan", "Plan not found or archived.", 422, { requestId });
   }
 
   const { data: row, error } = await admin
@@ -96,7 +96,7 @@ export async function POST(req: NextRequest, currentRouteHandler: routeHandler) 
   }
   if (error || !row) return fail("internal_error", "Couldn't assign the plan", 500, { requestId });
 
-  auditar(a, "cobranca.plano_trocado", { de: null, para: plano.id, quando: "atribuido" });
+  auditar(a, "billing.plan_changed", { de: null, para: plano.id, quando: "atribuido" });
   return ok(
     {
       organization_id: row.organization_id,
@@ -124,7 +124,7 @@ export async function PATCH(req: NextRequest, currentRouteHandler: routeHandler)
   }
   const r = await switchOrganizationPlan(admin, tenantId, body.data.plano_id, { origem: "dono" });
   if (!r.ok) return fail(r.code, r.message, r.status, { requestId, ...(r.details === undefined ? {} : { details: r.details }) });
-  if (r.changed) auditar(a, "cobranca.plano_trocado", { de: r.de, para: body.data.plano_id, quando: r.quando });
+  if (r.changed) auditar(a, "billing.plan_changed", { de: r.de, para: body.data.plano_id, quando: r.quando });
   return ok(
     r.quando === "agendado"
       ? { changed: r.changed, plano_id: r.planoId, plano_agendado_id: r.planoAgendadoId, vale_a_partir_de: r.valeAPartirDe }
@@ -162,7 +162,7 @@ export async function DELETE(_req: NextRequest, currentRouteHandler: routeHandle
       } catch (e) {
         logger.warn("cobranca.isencao_sem_leitura", { organization_id: tenantId, erro: e instanceof Error ? e.message : "desconhecido" });
         return fail(
-          "provedor_indisponivel",
+          "provider_unavailable",
           "Couldn't confirm with the payment provider whether there are still charges. Nothing was deleted; try again.",
           503,
           { requestId },
@@ -170,7 +170,7 @@ export async function DELETE(_req: NextRequest, currentRouteHandler: routeHandle
       }
       if (activeSubscriptions > 0) {
         return fail(
-          "assinatura_viva_no_provedor",
+          "subscription_active_at_provider",
           "This company still has an active subscription with the payment provider. Cancel it there before exempting.",
           409,
           { requestId },
@@ -194,12 +194,12 @@ export async function DELETE(_req: NextRequest, currentRouteHandler: routeHandle
   const reactivation = await reactivateIfSuspendedForBilling(admin, org, actor);
   if (!reactivation) {
     // be audited here or the company's former plan is lost on retry.
-    if (deletedRow) auditar(a, "cobranca.isencao_definida", { plano_id: deletedRow.plan_id, reativada: false });
+    if (deletedRow) auditar(a, "billing.exemption_set", { plano_id: deletedRow.plan_id, reativada: false });
     return fail("internal_error", "The company's reactivation failed. Try again.", 500, { requestId });
   }
   const changed = !!deletedRow || reactivation.reativada;
   if (changed) {
-    auditar(a, "cobranca.isencao_definida", { plano_id: deletedRow?.plan_id ?? null, reativada: reactivation.reativada });
+    auditar(a, "billing.exemption_set", { plano_id: deletedRow?.plan_id ?? null, reativada: reactivation.reativada });
   }
   return ok({ changed, reativada: reactivation.reativada }, { requestId });
 }

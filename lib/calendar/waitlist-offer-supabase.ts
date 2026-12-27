@@ -541,7 +541,7 @@ export async function sweepExpiredOffers(
     });
     if (expired > 0) {
       await audit({
-        action: "agenda.encaixe_vencido",
+        action: "calendar.waitlist_offer_expired",
         resourceType: "calendar_waitlist",
         metadata: { vencidas: expired, reoferecidas: reoffered, organizacoes: organizations.length },
       });

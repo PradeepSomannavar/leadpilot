@@ -185,7 +185,7 @@ export async function POST(req: NextRequest, ctx: Contexto) {
 
   // Only whoever won the compare-and-set gets here: one row per payment.
   await audit({
-    action: "pagamento.confirmado",
+    action: "payment.confirmed",
     actorUserId: null,
     organizationId: r.recebimento.organization_id,
     resourceType: "pagamento_recebimento",

@@ -129,7 +129,7 @@ export async function signUp(
           return { ok: false, error: "validation_error", details: { cobranca_plan_id: ["plano_indisponivel"] } };
         }
       } else if (!plans || signupRequiresPlanSelection(plans)) {
-        return { ok: false, error: "validation_error", details: { cobranca_plan_id: ["plano_obrigatorio"] } };
+        return { ok: false, error: "validation_error", details: { cobranca_plan_id: ["plan_required"] } };
       }
       if ("continuar_pagamento" in parsed.data && parsed.data.continuar_pagamento === true && selectedPlan) {
         const offered = plans?.oferecidos.find((p) => p.id === selectedPlan);

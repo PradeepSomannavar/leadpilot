@@ -43,10 +43,10 @@ interface Connected {
 }
 
 const PARAMS_OF_RETURN = [
-  "parceiro_estado",
-  "parceiro_conta",
-  "parceiro_perfil",
-  "parceiro_erro",
+  "partner_state",
+  "partner_account",
+  "partner_profile",
+  "partner_error",
 ] as const;
 
 function ToPaste({ rotulo: labelLocal, valor: valueLocal }: { rotulo: string; valor: string }) {
@@ -105,15 +105,15 @@ export function PartnerChannelClient() {
   }, []);
 
   useEffect(() => {
-    const stateOfReturn = params.get("parceiro_estado");
+    const stateOfReturn = params.get("partner_state");
     if (!stateOfReturn || returnHandled.current) return;
     returnHandled.current = true;
     const body = {
       acao: "concluir",
       estado: stateOfReturn,
-      account_id: params.get("parceiro_conta") ?? undefined,
-      profile_id: params.get("parceiro_perfil") ?? undefined,
-      erro: params.get("parceiro_erro") ?? undefined,
+      account_id: params.get("partner_account") ?? undefined,
+      profile_id: params.get("partner_profile") ?? undefined,
+      erro: params.get("partner_error") ?? undefined,
     };
     const clean = new URLSearchParams(params.toString());
     for (const p of PARAMS_OF_RETURN) clean.delete(p);

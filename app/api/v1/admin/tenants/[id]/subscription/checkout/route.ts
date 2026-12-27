@@ -80,7 +80,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   });
   if (r.ok) return ok({ url: r.url }, { requestId });
   const vivo = (r.details as { link_de_pagamento?: unknown } | undefined)?.link_de_pagamento;
-  if (r.code === "pagamento_em_andamento" && typeof vivo === "string") return ok({ url: vivo }, { requestId });
+  if (r.code === "payment_in_progress" && typeof vivo === "string") return ok({ url: vivo }, { requestId });
   return fail(r.code, OWNER_MESSAGES[r.code] ?? r.message, r.status, {
     requestId,
     ...(r.details === undefined ? {} : { details: r.details }),

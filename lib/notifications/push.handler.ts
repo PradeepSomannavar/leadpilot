@@ -220,7 +220,7 @@ export const webPushInboundHandler: EventHandler = {
     "lead.won",
     "lead.lost",
     "user.mentioned",
-    "central.aviso_criado",
+    "notification_center.notice_created",
   ],
   async handle(row): Promise<HandlerResult> {
     if (!isVapidReady()) {
@@ -228,7 +228,7 @@ export const webPushInboundHandler: EventHandler = {
     }
     if (row.event_type === "message.received") return handleInbound(row);
     if (row.event_type === "message.group_received") return handleGroupInbound(row);
-    if (row.event_type === "central.aviso_criado") return handleNoticeThatRequestsPeople(row);
+    if (row.event_type === "notification_center.notice_created") return handleNoticeThatRequestsPeople(row);
 
     const { idioma: language, fuso: timezone, visibilidade: visibility } = await pushOrganization(createAdminClient(), row.organization_id);
 

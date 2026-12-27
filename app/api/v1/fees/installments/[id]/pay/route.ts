@@ -72,7 +72,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
     const paidInstallment = data as PaidInstallment;
     await audit({
-      action: "honorarios.parcela_paga",
+      action: "fees.installment_paid",
       resourceType: "honorarios_parcela",
       resourceId: installmentId,
       requestId,

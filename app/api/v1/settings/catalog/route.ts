@@ -21,8 +21,8 @@ const patchSchema = z
   .refine((body) => Object.keys(body).length > 0);
 
 const ACTION_BY_SETTING = {
-  apresentacao: "catalogo.apresentacao_changed",
-  capacidade: "catalogo.capacidade_changed",
+  apresentacao: "catalog.presentation_changed",
+  capacidade: "catalog.capacity_changed",
 } as const;
 
 export async function PATCH(req: NextRequest): Promise<Response> {

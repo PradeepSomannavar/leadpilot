@@ -15,7 +15,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
   try {
     await googleRpc(await createClient(), "fn_google_resolve", { p_org: auth.org.orgId, p_id: id, p_revision: parsed.data.expected_domain_revision,
       p_local_revision: parsed.data.expected_google_local_revision, p_etag: parsed.data.etag, p_choice: parsed.data.choice });
-    void audit({ action: "agenda.google_resolution_requested", organizationId: auth.org.orgId, actorUserId: auth.user.id, resourceType: "calendar_appointment", resourceId: id, requestId, metadata: { choice: parsed.data.choice } });
+    void audit({ action: "calendar.google_resolution_requested", organizationId: auth.org.orgId, actorUserId: auth.user.id, resourceType: "calendar_appointment", resourceId: id, requestId, metadata: { choice: parsed.data.choice } });
     return ok({ pending: true }, { requestId });
   } catch (e) {
     const stale = e instanceof Error && "code" in e && (e.code === "PT409" || e.code === "40001");

@@ -34,7 +34,7 @@ export async function DELETE(
     .select("id, address_tail")
     .maybeSingle();
   if (error) return fail("internal_error", error.message, 500, { requestId });
-  if (!data) return fail("campanha_nao_encontrada", t("Exclusion not found."), 404, { requestId });
+  if (!data) return fail("campaign_not_found", t("Exclusion not found."), 404, { requestId });
 
   void audit({
     action: "campaign.suppression_removed",

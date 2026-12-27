@@ -115,7 +115,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const created = data as unknown as { id: string };
   void audit({
-    action: "cadencia.created",
+    action: "cadence.created",
     actorUserId: user.id,
     organizationId: org.orgId,
     resourceType: "email_cadence",

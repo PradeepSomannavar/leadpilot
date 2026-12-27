@@ -91,7 +91,7 @@ export function BillingConnection({
       }
       router.refresh();
     } catch (e) {
-      if (e instanceof ApiError && e.code === "publicacao_requer_confirmacao") {
+      if (e instanceof ApiError && e.code === "publishing_requires_confirmation") {
         setToPublish(Number(e.details?.assinaturas_de_teste ?? 0));
       } else if (e instanceof ApiError) {
         setError(e.message);

@@ -35,7 +35,7 @@ export interface CrmFacts {
 
 export interface CrmFactsRead {
   fatos: CrmFacts;
-  motivo: 'contato_inexistente' | 'falha_na_leitura' | null;
+  motivo: 'contato_inexistente' | 'read_failure' | null;
 }
 
 

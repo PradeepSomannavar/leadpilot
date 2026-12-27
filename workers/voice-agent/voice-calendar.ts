@@ -504,7 +504,7 @@ export function buildVoiceCalendar(entry: VoiceCalendarContext): VoiceCalendar {
   ): Promise<string> {
     const reason = textOf(r.motivo);
     const shockOfSchedule =
-      reason === "agenda_horario_indisponivel" || reason === "agenda_fora_da_jornada";
+      reason === "calendar_slot_unavailable" || reason === "calendar_outside_working_hours";
     if (shockOfSchedule) {
       const type =
         operation === "marcar"

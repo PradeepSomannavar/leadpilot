@@ -70,7 +70,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     // `emitirEstado` deliberately rejects short secrets: with a weak key, the
     // Google callback could not be verified, and in an installation with more than one …
     await audit({
-      action: "agenda.google.conexao_falhou",
+      action: "calendar.google.connection_failed",
       organizationId: org.orgId,
       metadata: { reason: "segredo_de_state_indisponivel" },
     });
@@ -86,7 +86,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   });
 
   await audit({
-    action: "agenda.google.conexao_iniciada",
+    action: "calendar.google.connection_started",
     organizationId: org.orgId,
     metadata: { user_id: user.id },
   });

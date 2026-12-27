@@ -41,7 +41,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const query = dealDatesQuerySchema.safeParse({
     pipeline_id: params.get("pipeline_id") ?? undefined,
     campo: params.get("campo") ?? undefined,
-    campo_fim: params.get("campo_fim") ?? undefined,
+    campo_fim: params.get("end_field") ?? undefined,
     de: params.get("de") ?? undefined,
     ate: params.get("ate") ?? undefined,
   });
@@ -84,13 +84,13 @@ export async function GET(req: NextRequest): Promise<Response> {
   const dateFields = dealDateFields(pipeline.settings);
   const initial = dateFields.find((c) => c.key === field);
   if (!initial) {
-    return fail("campo_nao_e_data", t("This date field no longer exists in this pipeline."), 422, {
+    return fail("field_is_not_a_date", t("This date field no longer exists in this pipeline."), 422, {
       requestId,
     });
   }
   const final = endField && endField !== field ? dateFields.find((c) => c.key === endField) : undefined;
   if (endField && endField !== field && !final) {
-    return fail("campo_nao_e_data", t("This date field no longer exists in this pipeline."), 422, {
+    return fail("field_is_not_a_date", t("This date field no longer exists in this pipeline."), 422, {
       requestId,
     });
   }

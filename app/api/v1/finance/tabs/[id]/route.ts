@@ -108,7 +108,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   // ⚠️ NEVER spread the parsed body here. `lib/audit` writes `metadata` RAW into
   // `api_audit_log`, with no sanitizer, with years of retention — and the cascade of …
   await audit({
-    action: parsed.data.cancel ? "comanda.cancelada" : "comanda.alterada",
+    action: parsed.data.cancel ? "tab.cancelled" : "tab.updated",
     resourceType: "sale",
     resourceId: id,
     requestId,

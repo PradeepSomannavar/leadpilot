@@ -90,7 +90,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   }
 
   void audit({
-    action: parsed.data.decisao === "aceita" ? "proposal.aceita" : "proposal.recusada",
+    action: parsed.data.decisao === "aceita" ? "proposal.accepted" : "proposal.rejected",
     actorUserId: authz.user.id,
     organizationId: authz.org.orgId,
     resourceType: "crm_proposals",

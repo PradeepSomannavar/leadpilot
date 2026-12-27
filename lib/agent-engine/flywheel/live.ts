@@ -109,7 +109,7 @@ function distillerPrompt(missingFacts: string[]): string {
     'Also decide the SCOPE of the learning: "org" when it applies to EVERY conversation in the organization',
     '(policy, tone of voice, a business fact — e.g.: "the store doesn\'t sell on Sundays"); "agent" when it\'s',
     'specific to this agent\'s behavior.',
-    'Responda SOMENTE JSON: {"content": string, "scope": "agent" | "org"}',
+    'Reply ONLY with JSON: {"content": string, "scope": "agent" | "org"}',
   ].join('\n');
 }
 

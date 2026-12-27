@@ -84,7 +84,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   // whoever reads the audit later. The function says which of the two happened.
   if (!outcome.ja_finalizada) {
     await audit({
-      action: "comanda.finalizada",
+      action: "tab.finalized",
       resourceType: "sale",
       resourceId: id,
       requestId,

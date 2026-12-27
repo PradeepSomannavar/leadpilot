@@ -1342,7 +1342,7 @@ export function normalizeError(err: unknown): {
 
     code = 'limite_ou_saldo';
   } else if ((status !== null && status >= 500) || /timeout|ECONNREFUSED|fetch failed|network/i.test(raw)) {
-    code = 'provedor_indisponivel';
+    code = 'provider_unavailable';
   } else if (/tool|function.?call/i.test(raw)) {
     code = 'modelo_sem_ferramentas';
   }

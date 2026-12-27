@@ -582,7 +582,7 @@ async function handle(req: NextRequest): Promise<Response> {
     // CLAUDE.md §Audit log, and `tests/unit/cron-audita-only-when-ha-effect.test.ts` …
   if (enviados > 0) {
     await audit({
-      action: "agenda.lembrete_enviado",
+      action: "calendar.reminder_sent",
       resourceType: "calendar_appointment",
       requestId,
       metadata: { enviados: enviados, por_modelo: enviadosPorModelo, pulados: pulados, motivos: motivos },

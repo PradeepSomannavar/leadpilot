@@ -157,7 +157,7 @@ function AlertForm({ estado: state }: { estado: AppointmentNoticeScreenState }) 
       setContactConfirmation(null);
       toast.success(t("Alert saved."));
     } catch (error) {
-      if (error instanceof ApiError && error.code === "aviso_numero_de_cliente") {
+      if (error instanceof ApiError && error.code === "notice_number_belongs_to_customer") {
         setContactConfirmation(error.message);
         return;
       }

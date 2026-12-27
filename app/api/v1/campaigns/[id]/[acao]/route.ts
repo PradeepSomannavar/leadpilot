@@ -118,7 +118,7 @@ export async function POST(
     case "testar": {
       if (campaign.channel_session_id === null) {
         return fail(
-          "campanha_conteudo_invalido",
+          "campaign_invalid_content",
           t("Email campaigns aren't sent yet: this delivery stores the subject, body and audience. Sending comes in the next slice."),
           422,
           { requestId },

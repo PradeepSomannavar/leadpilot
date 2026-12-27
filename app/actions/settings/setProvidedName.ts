@@ -26,7 +26,7 @@ export async function setProvidedName(enable: boolean): Promise<{ ok: boolean; e
     .update({ settings: { ...current, crm: { ...crm, nome_informado_no_atendimento: entrada.data } } })
     .eq('id', org.orgId).eq('settings', JSON.stringify(current)).select('id').maybeSingle();
   if (error || !saved) return { ok: false, error: 'The settings changed or couldn\'t be saved. Reload and try again.' };
-  await audit({ action: 'crm.nome_informado_alterado', actorUserId: user.id, organizationId: org.orgId,
+  await audit({ action: 'crm.provided_name_changed', actorUserId: user.id, organizationId: org.orgId,
     resourceType: 'organization', resourceId: org.orgId, metadata: { ligado: entrada.data } });
   revalidatePath('/app/settings/customer-service');
   revalidatePath('/app', 'layout');

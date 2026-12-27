@@ -114,7 +114,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   if (error) return fail("internal_error", "Couldn't save.", 500, { requestId });
 
   void audit({
-    action: "agenda.lista_de_espera_configurada",
+    action: "calendar.waitlist_configured",
     organizationId: org,
     actorUserId: authz.user.id,
     requestId,
@@ -182,7 +182,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   if (!result.jaEstava) {
     void audit({
-      action: "agenda.lista_de_espera_inscrito",
+      action: "calendar.waitlist_joined",
       organizationId: org,
       actorUserId: authz.user.id,
       requestId,

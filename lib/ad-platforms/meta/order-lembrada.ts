@@ -1,7 +1,7 @@
 
 import { DEFAULT_ORDER, type SortCriterion } from "./campaigns-table";
 
-export const SORT_KEY = "meta-ads:ordem-das-campanhas:v1";
+export const SORT_KEY = "meta-ads:campaign-sort:v1";
 
 const CRITERIA: readonly SortCriterion[] = ["mais_recentes", "mais_antigas", "status"];
 

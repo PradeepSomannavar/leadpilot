@@ -5,7 +5,7 @@ import * as React from "react";
 export type Theme = "light" | "dark" | "system";
 export type ResolvedTheme = "light" | "dark";
 
-export const STORAGE_KEY = "deskcomm-theme";
+export const STORAGE_KEY = "leadpilot-theme";
 
 type ThemeContextValue = {
   /** User preference: light, dark, or system. */

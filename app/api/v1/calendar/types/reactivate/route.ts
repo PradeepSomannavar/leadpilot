@@ -41,7 +41,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   await audit({
     actorUserId: authorized.user.id,
-    action: "agenda.tipo_reativado",
+    action: "calendar.appointment_type_reactivated",
     organizationId: authorized.org.orgId,
     resourceType: "calendar_event_types",
     resourceId: readResult.data.id,

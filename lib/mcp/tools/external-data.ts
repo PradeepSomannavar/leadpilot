@@ -164,7 +164,7 @@ function withoutSourcesReleased(connection: ExternalConnection): Record<string, 
 function tableNotFound(connection: ExternalConnection): Record<string, unknown> {
   return connection.sourceMode === "list"
     ? {
-        erro: "fonte_nao_liberada",
+        erro: "source_not_allowed",
         mensagem:
           "that table isn't among the ones enabled for the assistant on this connection. See which ones are with crm_describe_external_data.",
       }
@@ -199,7 +199,7 @@ export const crmDescribeExternalData: McpToolDefinition<typeof describeInputShap
     if (!resolution.ok) return resolution.resposta;
 
     const access = await openAccess(ctx.supabase, ctx.organizationId, resolution.id);
-    if (!access.ok) return { erro: "acesso_negado", mensagem: messageOfAccess(access.motivo) };
+    if (!access.ok) return { erro: "access_denied", mensagem: messageOfAccess(access.motivo) };
 
     const withoutSources = withoutSourcesReleased(access.conexao);
     if (withoutSources) return withoutSources;
@@ -208,7 +208,7 @@ export const crmDescribeExternalData: McpToolDefinition<typeof describeInputShap
     try {
       tables = await access.dialeto.listarTabelas();
     } catch {
-      return { erro: "falha_na_leitura", mensagem: "couldn't read the external database's catalog." };
+      return { erro: "read_failure", mensagem: "couldn't read the external database's catalog." };
     }
 
 
@@ -317,7 +317,7 @@ export const crmQueryExternalData: McpToolDefinition<typeof queryInputShape> = {
     if (!resolution.ok) return resolution.resposta;
 
     const access = await openAccess(ctx.supabase, ctx.organizationId, resolution.id);
-    if (!access.ok) return { erro: "acesso_negado", mensagem: messageOfAccess(access.motivo) };
+    if (!access.ok) return { erro: "access_denied", mensagem: messageOfAccess(access.motivo) };
 
     const withoutSources = withoutSourcesReleased(access.conexao);
     if (withoutSources) return withoutSources;
@@ -379,7 +379,7 @@ export const crmQueryExternalData: McpToolDefinition<typeof queryInputShape> = {
       try {
         catalog = await access.dialeto.listarTabelas();
       } catch {
-        return { erro: "falha_na_leitura", mensagem: "couldn't read the external database's catalog." };
+        return { erro: "read_failure", mensagem: "couldn't read the external database's catalog." };
       }
       const target = input.tabela.toLowerCase();
       const candidates = catalog.filter((t) => t.nome.toLowerCase() === target);
@@ -399,7 +399,7 @@ export const crmQueryExternalData: McpToolDefinition<typeof queryInputShape> = {
       try {
         allowed = await access.dialeto.colunasDaTabela(schema, table);
       } catch {
-        return { erro: "falha_na_leitura", mensagem: "couldn't check the table." };
+        return { erro: "read_failure", mensagem: "couldn't check the table." };
       }
     }
 
@@ -449,7 +449,7 @@ export const crmQueryExternalData: McpToolDefinition<typeof queryInputShape> = {
           detalhe: err.message,
         };
       }
-      return { erro: "falha_na_leitura", mensagem: "couldn't query the external database right now." };
+      return { erro: "read_failure", mensagem: "couldn't query the external database right now." };
     }
 
     const filterWithoutResult = result.linhas.length === 0 && filters.length > 0;

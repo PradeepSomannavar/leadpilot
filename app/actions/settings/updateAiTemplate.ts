@@ -59,7 +59,7 @@ export async function updateAiTemplate(input: z.infer<typeof entradaSchema>): Pr
 
   const hdrs = await headers();
   await audit({
-    action: "platform.molde_de_ia_updated",
+    action: "platform.ai_template_updated",
     actorUserId: user.id,
     resourceType: "platform_settings",
     metadata: {

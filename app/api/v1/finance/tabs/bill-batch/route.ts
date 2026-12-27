@@ -170,7 +170,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   if (billed > 0) {
     await audit({
-      action: "comanda.faturada_em_lote",
+      action: "tab.invoiced_in_batch",
       resourceType: "sale",
       requestId,
       metadata: {

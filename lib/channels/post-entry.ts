@@ -87,7 +87,7 @@ export async function applyPostInboundEffects(
       reencerrada: reclosed,
     });
     await audit({
-      action: "satisfacao.nota_recebida",
+      action: "satisfaction.rating_received",
       organizationId: entry.organizationId,
       resourceType: "conversation",
       resourceId: entry.conversationId,
@@ -211,7 +211,7 @@ async function closeRequestOpenByNote(
     return;
   }
   await audit({
-    action: "demanda.encerrada",
+    action: "request.closed",
     organizationId: entryLocal2.organizationId,
     resourceType: "demanda",
     resourceId: d.id,
@@ -714,7 +714,7 @@ async function closeRequestsOpenOfWhoRequestedStop(
           continue;
         }
         await audit({
-          action: "demanda.encerrada",
+          action: "request.closed",
           organizationId: entryLocal11.organizationId,
           resourceType: "demanda",
           resourceId: requestLocal2.id,

@@ -82,7 +82,7 @@ export async function setCustomerFromSale(
   }
 
   await audit({
-    action: "crm.cliente_pela_venda_alterado",
+    action: "crm.customer_by_sale_changed",
     actorUserId: user.id,
     organizationId: org.orgId,
     resourceType: "organization",

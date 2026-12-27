@@ -417,7 +417,7 @@ const resumeInputShape = {
 };
 
 export const crmResumeLead: McpToolDefinition<typeof resumeInputShape> = {
-  name: "crm_retomar_lead",
+  name: "crm_resume_lead",
   description:
     "Reopens a CLOSED deal (lost or won) as a NEW deal in the same pipeline, with the same contact, source='retomada' and retomado_de_lead_id pointing to the original — which is NOT changed (status and reason stay intact). It's what to do when the customer comes back after a closed sale and the team wants a new attempt recorded: in pipelines with reopening 'novo_negocio', crm_move_lead_stage returns 409 reabertura_cria_novo and this is the door that solves it. The original deal must be closed; an OPEN deal is refused (reabertura_lead_aberto).",
   inputSchema: resumeInputShape,

@@ -144,7 +144,7 @@ export interface AppointmentNoticeDeps {
   clock: () => Date;
   origemDoDreno: () => "worker" | "request";
   audita: (entry: {
-    action: "agenda.aviso_whatsapp_enviado" | "agenda.aviso_whatsapp_falhou";
+    action: "calendar.whatsapp_notice_sent" | "calendar.whatsapp_notice_failed";
     organizationId: string;
     resourceId: string;
     metadata: Record<string, unknown>;
@@ -522,7 +522,7 @@ export async function deliverAppointmentNotice(
     });
   }
   deps.audita({
-    action: "agenda.aviso_whatsapp_enviado",
+    action: "calendar.whatsapp_notice_sent",
     organizationId: orgId,
     resourceId: delivery.appointment_id ?? delivery.id,
     metadata: { entrega_id: delivery.id, evento: delivery.evento, alvo: delivery.alvo, canal: channelSessionId, tentativas: attempts },
@@ -544,7 +544,7 @@ export async function recordPermanentDeliveryFailure(
     erro_codigo: code,
   });
   deps.audita({
-    action: "agenda.aviso_whatsapp_falhou",
+    action: "calendar.whatsapp_notice_failed",
     organizationId: orgId,
     resourceId: delivery.appointment_id ?? delivery.id,
     metadata: {

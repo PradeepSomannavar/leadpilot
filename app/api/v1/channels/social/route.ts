@@ -220,9 +220,9 @@ export async function POST(req: Request) {
         body.action === "disconnect"
           ? "channel.social_disconnected"
           : body.action === "unlink"
-            ? "channel.social_desvinculado"
+            ? "channel.social_disconnected"
             : body.action === "resync"
-              ? "channel.social_webhook_ressincronizado"
+              ? "channel.social_webhook_resynchronized"
               : "channel.social_configured",
       organizationId: auth.org.orgId,
       actorUserId: auth.user.id,

@@ -68,7 +68,7 @@ export function createReadDialect(op: EngineOperations, rule: SourceRule): Diale
 
     lerTabela: async (requestLocal2, allowedLocal2, optionsLocal4) => {
       if (!isTableAllowed(rule, requestLocal2.schema, requestLocal2.tabela)) {
-        throw new SourceNotAllowedError("fonte_nao_liberada");
+        throw new SourceNotAllowedError("source_not_allowed");
       }
       if (rule.modo === "list") {
 
@@ -89,7 +89,7 @@ export function createReadDialect(op: EngineOperations, rule: SourceRule): Diale
 
       for (const tableLocal3 of queryLocal2.tabelas) {
         if (!isTableAllowed(rule, schema, tableLocal3)) {
-          throw new SourceNotAllowedError("fonte_nao_liberada");
+          throw new SourceNotAllowedError("source_not_allowed");
         }
       }
 

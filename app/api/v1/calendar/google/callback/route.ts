@@ -78,7 +78,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     // distinguishing them in the URL would hand an attacker the difference they need
     // to calibrate. The detail stays in the audit, which belongs to the server.
     await audit({
-      action: "agenda.google.conexao_falhou",
+      action: "calendar.google.connection_failed",
       metadata: { reason: "state_invalido" },
     });
     return voltar("erro=retorno_nao_verificavel", req);
@@ -106,7 +106,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     // unlimited write into `api_audit_log` — an append-only table, with a
     // five-year retention, on a VPS with a disk quota.
     await audit({
-      action: "agenda.google.conexao_falhou",
+      action: "calendar.google.connection_failed",
       organizationId,
       metadata: { reason: "vinculo_ausente_ou_nao_confere", user_id: userId },
     });
@@ -117,7 +117,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 
   if (!code) {
     await audit({
-      action: "agenda.google.conexao_falhou",
+      action: "calendar.google.connection_failed",
       organizationId,
       metadata: { reason: "sem_codigo", user_id: userId },
     });
@@ -151,7 +151,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     // refuses — there's no way to guarantee single use without being able to write, and going on
     // would be opening the door precisely when the guard is unavailable.
     await audit({
-      action: "agenda.google.conexao_falhou",
+      action: "calendar.google.connection_failed",
       organizationId,
       metadata: {
         reason: nonceError.code === "23505" ? "state_reutilizado" : "nonce_indisponivel",
@@ -165,7 +165,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   const leitura = await exchangeCodeForToken(app, code, { agora: new Date() });
   if (!leitura.ok) {
     await audit({
-      action: "agenda.google.conexao_falhou",
+      action: "calendar.google.connection_failed",
       organizationId,
       metadata: { reason: leitura.motivo, detalhe: leitura.detalhe, user_id: userId },
     });
@@ -177,7 +177,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   const missing = missingScopes(token.scope);
   if (missing.length > 0) {
     await audit({
-      action: "agenda.google.conexao_falhou",
+      action: "calendar.google.connection_failed",
       organizationId,
       metadata: { reason: "scope_missing", faltando: missing, user_id: userId },
     });
@@ -202,7 +202,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     // of the module. This was the only point that didn't call it.
     const classification = classifyGoogleError(account.erro, "listar");
     await audit({
-      action: "agenda.google.conexao_falhou",
+      action: "calendar.google.connection_failed",
       organizationId,
       metadata: {
         reason: "conta_indisponivel",
@@ -248,7 +248,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 
     if (!refreshAlreadyStored) {
       await audit({
-        action: "agenda.google.conexao_falhou",
+        action: "calendar.google.connection_failed",
         organizationId,
         metadata: { reason: "sem_token_de_renovacao", user_id: userId },
       });
@@ -260,7 +260,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   const encryptedRefresh = token.refresh_token ? await encryptWebhookSecret(admin, token.refresh_token) : null;
   if (!encryptedAccess || (token.refresh_token && !encryptedRefresh)) {
     await audit({
-      action: "agenda.google.conexao_falhou",
+      action: "calendar.google.connection_failed",
       organizationId,
       metadata: { reason: "cifra_indisponivel", user_id: userId },
     });
@@ -296,7 +296,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 
   if (writeError) {
     await audit({
-      action: "agenda.google.conexao_falhou",
+      action: "calendar.google.connection_failed",
       organizationId,
       metadata: { reason: "upsert_falhou", detalhe: writeError.message, user_id: userId },
     });
@@ -336,7 +336,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     if (calendarError) {
       // Doesn't bring down the connection: it's stored and it's what the user asked for. But without the
       await audit({
-        action: "agenda.google.conexao_falhou",
+        action: "calendar.google.connection_failed",
         organizationId,
         metadata: { reason: "calendario_primario_nao_registrado", detalhe: calendarError.message, user_id: userId },
       });
@@ -346,7 +346,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   await audit({
     actorUserId: userId,
     actorAuthSessionId: state.authSessionId,
-    action: "agenda.google.conexao_concluida",
+    action: "calendar.google.connection_completed",
     organizationId,
     metadata: { user_id: userId, account_email: account.conta.email, fuso: account.conta.fuso },
   });

@@ -75,7 +75,7 @@ export const READ_ERROR_TO_DB: Record<string, string> = {
 };
 
 export const READ_ERROR_FROM_DB: Record<string, string> = {
-  invalid_credential: "credencial_invalida",
+  invalid_credential: "invalid_provider_credential",
   provider_unavailable: "provedor_fora",
   cancelled_subscription_payment: "pagamento_de_assinatura_cancelada",
   invalid_read: "leitura_invalida",

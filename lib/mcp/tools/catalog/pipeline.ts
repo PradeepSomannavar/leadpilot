@@ -74,7 +74,7 @@ export const TOOLS_PIPELINE = declareTools([
     pacotes: ["vender"],
   },
   {
-    name: "crm_retomar_lead",
+    name: "crm_resume_lead",
     category: "write",
     rotulo: "Reopen a closed deal as new",
     explicacao:

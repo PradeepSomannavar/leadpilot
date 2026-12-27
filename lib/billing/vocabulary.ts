@@ -19,7 +19,7 @@ export const DUNNING_NOTICES = ["trial_acabando", "venceu", "suspende_em_breve",
 export type DunningNotice = (typeof DUNNING_NOTICES)[number];
 
 export const READ_ERRORS = [
-  "credencial_invalida",
+  "invalid_provider_credential",
   "provedor_fora",
   "pagamento_de_assinatura_cancelada",
   "leitura_invalida",

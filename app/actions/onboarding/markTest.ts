@@ -10,7 +10,7 @@ export async function markTestDone(didRespond: boolean): Promise<void> {
   const ctx = await requireOnboardingCtx();
   await patchOnboardingState(ctx.orgId, { teste: { respondeu: didRespond } });
   await audit({
-    action: "onboarding.agente_testado",
+    action: "onboarding.agent_tested",
     actorUserId: ctx.userId,
     organizationId: ctx.orgId,
     metadata: { respondeu: didRespond },
@@ -22,7 +22,7 @@ export async function skipTest(): Promise<void> {
   const ctx = await requireOnboardingCtx();
   await patchOnboardingState(ctx.orgId, { teste: { skipped: true } });
   await audit({
-    action: "onboarding.agente_teste_pulado",
+    action: "onboarding.agent_test_skipped",
     actorUserId: ctx.userId,
     organizationId: ctx.orgId,
   });

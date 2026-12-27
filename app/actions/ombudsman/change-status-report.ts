@@ -101,7 +101,7 @@ export async function changeReportStatus(
   // Step 6: the trail. `audit` is fire-and-forget (it never throws or rolls back the
   // write). It runs AFTER the confirmed UPDATE because logging …
   await audit({
-    action: "ouvidoria.status_updated",
+    action: "ombudsman.status_updated",
     actorUserId: access.user.id,
     organizationId: access.org.orgId,
     resourceType: "ouvidoria_manifestacao",

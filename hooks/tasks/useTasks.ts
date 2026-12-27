@@ -47,7 +47,7 @@ export function useTasks(filtros: TaskFilters = {}, options: TaskOptions = {}) {
   if (filtros.priority) params.set("priority", filtros.priority);
   if (filtros.lead_id) params.set("lead_id", filtros.lead_id);
   if (filtros.contact_id) params.set("contact_id", filtros.contact_id);
-  if (filtros.demanda_id) params.set("demanda_id", filtros.demanda_id);
+  if (filtros.demanda_id) params.set("request_id", filtros.demanda_id);
   if (filtros.aberto) params.set("aberto", "true");
   if (filtros.assigned_to) params.set("assigned_to", filtros.assigned_to);
   if (filtros.pipeline_id) params.set("pipeline_id", filtros.pipeline_id);

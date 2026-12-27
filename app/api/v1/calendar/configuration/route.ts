@@ -43,7 +43,7 @@ export async function PATCH(req: Request) {
       { requestId },
     );
   void audit({
-    action: "agenda.settings_updated",
+    action: "calendar.settings_updated",
     organizationId: auth.org.orgId,
     actorUserId: auth.user.id,
     requestId,

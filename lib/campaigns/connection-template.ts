@@ -78,7 +78,7 @@ export async function campaignDefinition(
 
 export type TemplateCheck =
   | { ok: true; definicao: TemplateDefinition; contrato: TemplateContract }
-  | { ok: false; codigo: "campanha_modelo_inexistente" | "campanha_modelo_nao_aprovado" | "campanha_modelo_variaveis"; mensagem: string };
+  | { ok: false; codigo: "campaign_template_not_found" | "campaign_template_not_approved" | "campaign_invalid_template_variables"; mensagem: string };
 
 
 export async function verifyCampaignTemplate(
@@ -90,21 +90,21 @@ export async function verifyCampaignTemplate(
   if (!definition) {
     return {
       ok: false,
-      codigo: "campanha_modelo_inexistente",
+      codigo: "campaign_template_not_found",
       mensagem: `The template "${key.name}" (${key.language}) doesn't exist on this number. Refresh the template list in Connections.`,
     };
   }
   if (!isStatusSendable(definition.status)) {
     return {
       ok: false,
-      codigo: "campanha_modelo_nao_aprovado",
+      codigo: "campaign_template_not_approved",
       mensagem: `The template "${key.name}" is ${definition.status} on the platform — only an approved template can be sent.`,
     };
   }
   const contract = contractFor(definition);
   const problems = mappingIssues(contract, variables);
   if (problems.length > 0) {
-    return { ok: false, codigo: "campanha_modelo_variaveis", mensagem: problems.join("; ") };
+    return { ok: false, codigo: "campaign_invalid_template_variables", mensagem: problems.join("; ") };
   }
   return { ok: true, definicao: definition, contrato: contract };
 }

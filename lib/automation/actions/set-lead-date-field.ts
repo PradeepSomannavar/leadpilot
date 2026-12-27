@@ -106,7 +106,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
   }
   const settings = (pipeline as { settings?: Record<string, unknown> | null } | null)?.settings ?? null;
   if (!dealDateFields(settings).some((definition) => definition.key === field)) {
-    return { type: TYPE, status: "skipped", detail: { reason: "campo_nao_e_data" } };
+    return { type: TYPE, status: "skipped", detail: { reason: "field_is_not_a_date" } };
   }
 
 

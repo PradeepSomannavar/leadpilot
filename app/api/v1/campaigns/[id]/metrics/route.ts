@@ -86,7 +86,7 @@ export async function GET(
       .eq("id", id)
       .maybeSingle();
     if (!exists) {
-      return fail("campanha_nao_encontrada", t("Campaign not found."), 404, { requestId });
+      return fail("campaign_not_found", t("Campaign not found."), 404, { requestId });
     }
   }
 

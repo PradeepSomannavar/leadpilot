@@ -51,7 +51,7 @@ export type Admin = ReturnType<typeof createAdminClient>;
 
 function notifyPauseNotStored(failure: PauseFailure): Promise<void> {
   return audit({
-    action: "ai.pausa_nao_gravada",
+    action: "ai.pause_not_saved",
     organizationId: failure.organizationId,
     resourceType: "conversation",
     resourceId: failure.conversationId,

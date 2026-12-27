@@ -131,7 +131,7 @@ export async function setExternalMcpServer(
   if (error) return { ok: false, error: "erro_ao_gravar" };
 
   await audit({
-    action: "org.mcp_externo_registrado",
+    action: "org.external_mcp_registered",
     actorUserId: user.id,
     organizationId: org.orgId,
     resourceType: "organization",

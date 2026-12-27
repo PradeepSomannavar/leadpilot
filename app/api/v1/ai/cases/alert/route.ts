@@ -110,12 +110,12 @@ const RPC_REJECTIONS = {
     frase: "That number isn't valid. Use the country code, for example +55 31 99999-8888.",
   },
   aviso_de_caso_canal_invalido: {
-    code: "aviso_canal_invalido",
+    code: "notice_invalid_channel",
     status: 422 as const,
     frase: "The chosen connection no longer exists in this account. Choose another one.",
   },
   aviso_de_caso_numero_da_propria_org: {
-    code: "aviso_numero_da_propria_org",
+    code: "notice_number_belongs_to_org",
     status: 422 as const,
     frase:
       "That's one of your account's connected numbers. It can't receive the alerts, or one would keep replying to the other endlessly.",
@@ -131,7 +131,7 @@ const RPC_REJECTIONS = {
     frase: "One of the team's WhatsApp numbers isn't valid. Use the country code, e.g. +1 415 555 0100.",
   },
   aviso_de_caso_numero_de_cliente: {
-    code: "aviso_numero_de_cliente",
+    code: "notice_number_belongs_to_customer",
     status: 422 as const,
     frase:
       "That number already belongs to one of your customers. If you continue, their messages stop reaching the CRM.",

@@ -384,7 +384,7 @@ export async function ingestMetaEcho(
 
 function notifyPauseNotStored(failureLocal: PauseFailure): Promise<void> {
   return audit({
-    action: "ai.pausa_nao_gravada",
+    action: "ai.pause_not_saved",
     organizationId: failureLocal.organizationId,
     resourceType: "conversation",
     resourceId: failureLocal.conversationId,

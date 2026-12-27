@@ -74,7 +74,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
   });
   if (!destination) {
     return fail(
-      "sem_chave_do_provedor",
+      "provider_key_missing",
       provider === "google"
         ? t("Register and validate a Google key in AI › Credentials before switching.")
         : t(

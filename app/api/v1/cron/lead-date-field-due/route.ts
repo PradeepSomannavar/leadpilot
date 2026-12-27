@@ -235,7 +235,7 @@ async function handle(req: NextRequest): Promise<Response> {
   // CLAUDE.md §Audit log, and `tests/unit/cron-audita-only-when-ha-effect.test.ts` …
   if (emitidos > 0) {
     await audit({
-      action: "lead.data_do_funil_emitida",
+      action: "lead.pipeline_date_emitted",
       resourceType: "automation_rule",
       metadata: { emitidos, examinados, pulados },
       requestId,

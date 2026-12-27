@@ -55,7 +55,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
   await audit({
-    action: "financeiro.lancamento_pago",
+    action: "finance.entry_paid",
     resourceType: "financial_entry",
     resourceId: id,
     requestId,
@@ -104,7 +104,7 @@ export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
   await audit({
-    action: "financeiro.lancamento_removido",
+    action: "finance.entry_removed",
     resourceType: "financial_entry",
     resourceId: id,
     requestId,

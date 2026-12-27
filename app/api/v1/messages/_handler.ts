@@ -550,9 +550,9 @@ export async function sendMessageHandler(
     if (window.tipo === "fechada") {
       throw new ApiError(
         422,
-        "janela_fechada",
+        "window_closed",
         {
-          codigo: "janela_fechada",
+          codigo: "window_closed",
           // `null` = the customer has never written: no window opened, and making up
           // a time would promise a window that never existed.
           ultima_mensagem_do_cliente: c.last_inbound_at,

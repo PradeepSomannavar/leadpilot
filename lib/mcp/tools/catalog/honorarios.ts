@@ -3,7 +3,7 @@ import { declareTools } from "./types";
 
 export const TOOLS_PROFESSIONAL_FEES = declareTools([
   {
-    name: "crm_get_honorarios_contrato",
+    name: "crm_get_fee_contract",
     category: "read",
     rotulo: "See the case's fee contract",
     explicacao:
@@ -15,7 +15,7 @@ export const TOOLS_PROFESSIONAL_FEES = declareTools([
     modulo: "honorarios",
   },
   {
-    name: "crm_list_honorarios_parcelas",
+    name: "crm_list_fee_installments",
     category: "read",
     rotulo: "See the fee installments",
     explicacao:

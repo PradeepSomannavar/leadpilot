@@ -161,7 +161,7 @@ export async function connectCodexLogin(
 
   const hdrs = await headers();
   await audit({
-    action: "ai.login_codex_conectado",
+    action: "ai.codex_login_connected",
     actorUserId: authUser.id,
     // The COMPANY now carries the audit trail (#1672, item 6): there are multiple
     // accounts across companies, and the question is "who connected, in which company, and when?"
@@ -206,7 +206,7 @@ export async function disconnectCodexLoginNow(): Promise<DisconnectCodexLoginRes
   if (row?.id) {
     const hdrs = await headers();
     await audit({
-      action: "ai.login_codex_desconectado",
+      action: "ai.codex_login_disconnected",
       actorUserId: authUser.id,
       organizationId: activeOrg.orgId,
       resourceType: "ai_provider_credential",

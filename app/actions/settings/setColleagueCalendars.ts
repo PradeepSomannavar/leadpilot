@@ -88,7 +88,7 @@ export async function setTeammateCalendars(
 
   if (result.data.mudou) {
     await audit({
-      action: "agenda.colegas_podem_mexer_alterado",
+      action: "calendar.team_edit_permission_changed",
       actorUserId: user.id,
       organizationId: org.orgId,
       resourceType: "organization",

@@ -72,7 +72,7 @@ export function TenantActions({ organization, counts }: TenantActionsProps) {
 
         {/* O tipo da suspensão (D-6, spec da cobrança §9). A de cobrança sai pelo
             card Cobrança (Dar prazo / Tornar isenta); a rota /reactivate a recusa
-            com `suspensao_de_cobranca`, então o botão genérico some para ela. */}
+            com `billing_suspension`, então o botão genérico some para ela. */}
         {isSuspended && (
           <p data-testid="tipo-da-suspensao" className="text-sm font-medium">
             {suspensaPorCobranca ? t("Suspended for non-payment") : t("Administrative suspension")}

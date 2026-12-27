@@ -108,7 +108,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   await audit({
-    action: "financeiro.lancamento_criado",
+    action: "finance.entry_created",
     resourceType: "financial_entry",
     resourceId: data.id,
     requestId,

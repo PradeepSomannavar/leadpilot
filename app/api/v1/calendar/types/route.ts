@@ -323,7 +323,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   await audit({
     actorUserId: authz.actor.type === "user" ? authz.actor.id : null,
     actorApiTokenId: authz.apiTokenId ?? null,
-    action: "agenda.tipo_criado",
+    action: "calendar.appointment_type_created",
     organizationId: authz.organizationId,
     resourceType: "calendar_event_types",
     resourceId: data.id,
@@ -411,7 +411,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   await audit({
     actorUserId: authz.actor.type === "user" ? authz.actor.id : null,
     actorApiTokenId: authz.apiTokenId ?? null,
-    action: "agenda.tipo_alterado",
+    action: "calendar.appointment_type_updated",
     organizationId: authz.organizationId,
     resourceType: "calendar_event_types",
     resourceId: id,
@@ -455,7 +455,7 @@ export async function DELETE(req: NextRequest): Promise<Response> {
   await audit({
     actorUserId: authz.actor.type === "user" ? authz.actor.id : null,
     actorApiTokenId: authz.apiTokenId ?? null,
-    action: "agenda.tipo_desativado",
+    action: "calendar.appointment_type_disabled",
     organizationId: authz.organizationId,
     resourceType: "calendar_event_types",
     resourceId: readResult.data.id,

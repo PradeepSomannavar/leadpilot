@@ -58,7 +58,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     from: url.searchParams.get("from") ?? undefined,
     to: url.searchParams.get("to") ?? undefined,
     owner_user_id: url.searchParams.get("owner_user_id") ?? undefined,
-    excluir_etiqueta: url.searchParams.get("excluir_etiqueta") ?? undefined,
+    excluir_etiqueta: url.searchParams.get("exclude_tag") ?? undefined,
   });
   if (!parsed.success) {
     return fail("validation_failed", t("Invalid query."), 422, {

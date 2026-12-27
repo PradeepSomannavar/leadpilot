@@ -84,7 +84,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   });
   if (!publicBase) {
     return fail(
-      "base_publica_nao_configurada",
+      "public_base_url_not_configured",
       t("This installation's public address isn't configured. Whoever manages the installation needs to set NEXT_PUBLIC_APP_URL to the address it's accessed by."),
       503,
       { requestId, headers },

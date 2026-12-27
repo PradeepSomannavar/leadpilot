@@ -890,8 +890,8 @@ const LEITURAS_DE_REGISTRO_DA_ORG = new Set([
   'crm_search_products',
   'crm_search_knowledge',
   'crm_list_contact_orders',
-  'crm_list_honorarios_parcelas',
-  'crm_get_honorarios_contrato',
+  'crm_list_fee_installments',
+  'crm_get_fee_contract',
 ]);
 
 

@@ -33,7 +33,7 @@ export const TOOLS_COMMERCE = declareTools([
     capacidade: "propostas",
   },
   {
-    name: "crm_preparar_proposta",
+    name: "crm_prepare_proposal",
     category: "read",
     rotulo: "Prepare the proposal with the customer",
     explicacao:

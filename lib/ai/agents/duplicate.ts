@@ -23,7 +23,7 @@ export type DuplicateAgentError =
   | "no_version_to_duplicate"
   | "agent_insert_failed"
   | "version_insert_failed"
-  | "provedor_desligado";
+  | "provider_disabled";
 
 export type DuplicateAgentResult =
   | {
@@ -197,7 +197,7 @@ export async function duplicateAgentWithVersion(
 
 
   if (await isProviderDisabledForInstallation(admin, srcVersion?.provider as string | undefined)) {
-    return { ok: false, error: "provedor_desligado", message: PROVIDER_DISABLED_MESSAGE };
+    return { ok: false, error: "provider_disabled", message: PROVIDER_DISABLED_MESSAGE };
   }
 
 

@@ -41,7 +41,7 @@ export default async function InboxPage({
   const { id, rascunho: draft } = await searchParams;
   // The collapsed contact-panel preference is read HERE, on the server, for the
   // same reason as `sidebar_collapsed` (`app/app/layout.tsx`):
-  const panelCollapsed = (await cookies()).get("inbox_painel_recolhido")?.value === "1";
+  const panelCollapsed = (await cookies()).get("inbox_panel_collapsed")?.value === "1";
   // THIS PERSON'S SIDEBAR (#3008): which modules and in what order.
   const { modulos: sidebarModules } = await loadSidebarModules();
   // ?rascunho= is the inbox endpoint of issue #1611: the text lives on the

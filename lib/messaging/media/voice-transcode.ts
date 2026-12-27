@@ -22,7 +22,7 @@ const atCourseByOrganization = new Map<string, number>();
 
 export class ConverterBusy extends Error {
   constructor() {
-    super("conversor_ocupado");
+    super("converter_busy");
     this.name = "ConversorOcupado";
   }
 }

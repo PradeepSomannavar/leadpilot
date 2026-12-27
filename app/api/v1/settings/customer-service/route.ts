@@ -91,7 +91,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   if (writeError) return fail("internal_error", writeError.message, 500, { requestId });
 
   await audit({
-    action: "settings.satisfacao_alterada",
+    action: "settings.satisfaction_changed",
     actorUserId: authz.user.id,
     organizationId: authz.org.orgId,
     resourceType: "organization",

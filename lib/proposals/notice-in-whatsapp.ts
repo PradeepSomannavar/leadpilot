@@ -53,7 +53,7 @@ export interface ProposalNoticeDeps {
   urlPublica: string;
   origemDoDreno: () => "worker" | "request";
   audita: (entry: {
-    action: "proposal.aviso_whatsapp_enviado" | "proposal.aviso_whatsapp_falhou";
+    action: "proposal.whatsapp_notice_sent" | "proposal.whatsapp_notice_failed";
     organizationId: string;
     propostaId: string;
     metadata: Record<string, unknown>;
@@ -120,7 +120,7 @@ export async function proposalNoticeApplies(deps: ProposalNoticeDeps, row: Event
   const attempt = row.attempts + 1;
   const failure = (code: string): ProposalNoticeOutcome => {
     deps.audita({
-      action: "proposal.aviso_whatsapp_falhou",
+      action: "proposal.whatsapp_notice_failed",
       organizationId: orgId,
       propostaId: proposalId,
       metadata: { codigo: code, canal: channelId, tentativas: attempt },
@@ -201,7 +201,7 @@ export async function proposalNoticeApplies(deps: ProposalNoticeDeps, row: Event
     }
   }
   deps.audita({
-    action: "proposal.aviso_whatsapp_enviado",
+    action: "proposal.whatsapp_notice_sent",
     organizationId: orgId,
     propostaId: proposalId,
     metadata: {

@@ -76,7 +76,7 @@ export async function PATCH(
     if (error) return fail(conflict ? "conflict" : error.code === "P0002" ? "not_found" : "internal_error",
       conflict ? "This request changed. Refresh before closing it." : error.message,
       conflict ? 409 : error.code === "P0002" ? 404 : 500, { requestId });
-    void audit({ action: "demanda.encerrada", actorUserId: user.id, organizationId: activeOrg.orgId,
+    void audit({ action: "request.closed", actorUserId: user.id, organizationId: activeOrg.orgId,
       resourceType: "demanda", resourceId: id, requestId, metadata: { desfecho: parsed.data.desfecho } });
     return ok(data, { requestId });
   }
@@ -104,7 +104,7 @@ export async function PATCH(
   }
 
   void audit({
-    action: "demanda.proximo_passo_definido",
+    action: "request.next_step_set",
     actorUserId: user.id,
     organizationId: activeOrg.orgId,
     resourceType: "demanda",
