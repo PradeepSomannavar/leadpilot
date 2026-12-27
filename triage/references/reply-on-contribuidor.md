@@ -8,19 +8,10 @@ missing — and that nothing she reads is a charge for something that no one tol
 
 ---
 
-## Welcome (pass 1) — in minutes, without a review line
+## Welcome (pass 1)
 
-**She leaves alone in fork PR**, for `.github/workflows/acolhida.yml`, in minutes and without depending
-of someone being screened — which was the real bottleneck: the refusal rate here is zero, what it cost was the
-time until someone looks. Pass 1 human only writes this when the robot has not written it (internal PR, or
-workflow turned off); and the robot gives up on its own if there is already any `triagem-de-pr:v1:` anchor in the
-PR — including yours.
-
-Two sentences from the template below the robot **cannot** say, and that is why his text is not a copy
-literal: "I just released it" (it doesn't release it — approving a fork run means executing code from outside in the
-our runners, and is refused in writing in the workflow header) and a negotiated deadline if the
-case (he promises "within one business day", fixed). Changing the text here without changing it there makes both versions
-diverge; `tests/unit/acolhida-not-rings-in-fork.test.ts` keeps the essentials over there.
+The reviewer posts the welcome after checking the PR. Check whether Actions is waiting for
+approval before saying whether it is running.
 
 Three pieces of information, in this order. Nothing more.
 

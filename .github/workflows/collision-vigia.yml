@@ -16,11 +16,13 @@ name: vigia-de-colisao
 #   (c) Só fala com colisão REAL medida no minuto, dizendo qual número e por quem.
 #   (d) Declara o que não mede: ordem semântica.
 #
-# De hora em hora é ruído; de 6 em 6 horas é tarde para uma fila que vira em um
-# dia. 2h é o meio-termo declarado, não medido — e o custo é um job de segundos.
+# Run when the migration numbers on main can change, or on explicit dispatch.
 on:
-  schedule:
-    - cron: "17 */2 * * *"
+  push:
+    branches: [main]
+    paths:
+      - "supabase/migrations/**"
+      - ".github/workflows/collision-vigia.yml"
   workflow_dispatch: {}
 
 # `pull-requests: write` é o mínimo que comenta e rotula. Sem o bloco, o token
@@ -45,8 +47,8 @@ jobs:
       # o histórico.
       - uses: actions/checkout@v7
 
-      # E a ref é buscada EXPLICITAMENTE: não depende de o checkout raso de um
-      # `schedule` ter criado `refs/remotes/origin/main`. Sem ela o script lê zero
+      # E a ref é buscada EXPLICITAMENTE: não depende de o checkout raso ter
+      # criado `refs/remotes/origin/main`. Sem ela o script lê zero
       # migrations, o controle de vivacidade reprova, e o vigia ficaria vermelho
       # para sempre (achado 11 da revisão do #1268).
       - name: Buscar a main de agora
