@@ -45,9 +45,8 @@ describe("Notifications screen — what it says about this installation", () => 
 
     expect(html).toMatch(/In this installation, notifications only appear with the site open\./i);
 
-    expect(html).toMatch(/To also receive it with the tab closed, whoever administers the server needs to run the installation update:/);
-    expect(html).toContain("<code>bash hostgator-setup-kit/update.sh</code>");
-    expect(html).not.toContain("--force");
+    expect(html).toMatch(/the server administrator must generate the key pair once/);
+    expect(html).not.toContain("hostgator-setup-kit");
 
     expect(html).toContain("npx web-push generate-vapid-keys");
     expect(html).toContain("VAPID_PUBLIC_KEY");
@@ -69,7 +68,7 @@ describe("Notifications screen — what it says about this installation", () => 
       expect(
         html,
         "a tela fala em aba fechada sem dizer que ela depende de configuração",
-      ).toMatch(/needs to run the installation update|generate the pair once/i);
+      ).toMatch(/generate the key pair once/i);
     }
   });
 

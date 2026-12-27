@@ -21,12 +21,8 @@ export default async function Page() {
   const signupModeValue = await signupMode();
   const requests = signupModeValue === "com_aprovacao" ? await listPendingRegistrationRequests() : null;
 
-  // #1668 — the kit applies the new mode to GoTrue only during `install`/`update.sh`,
-  // so a change here applies immediately to the CRM rule and to DIRECT sign-up …
+  // Changes in the CRM do not apply to Supabase Auth's direct sign-up.
   const warning = await hasModeSwitchNotice(signupModeValue);
-  // `update.sh` writes `DISABLE_SIGNUP` only when `SINGLE_SERVER=1` (the same
-  // variable in the same `.env` that compose passes to the app).
-  const kitSyncs = process.env.SINGLE_SERVER === "1";
   const goTrueTarget = signupModeValue === "so_convite" ? "true" : "false";
 
   return (
@@ -47,48 +43,29 @@ export default async function Page() {
           <p className="font-medium">
             {translate("The mode change hasn't reached the server yet.", user.idioma)}
           </p>
-          {kitSyncs ? (
-            <>
-              <p className="mt-1">
-                {translate(
-                  "The change only applies to direct sign-up after the next server update: the CRM already follows the new mode, but the VPS's GoTrue still follows the previous one. This screen only warns you — nothing gets fixed here.",
+          <p className="mt-1">
+            {translate(
+              "The CRM already follows the new mode. Apply the matching sign-up setting in Supabase Auth.",
+              user.idioma,
+            )}
+          </p>
+          <p className="mt-2">
+            {signupModeValue === "so_convite"
+              ? translate(
+                  'In the Supabase dashboard, under Authentication → Sign In / Up, turn off "Allow new users to sign up".',
+                  user.idioma,
+                )
+              : translate(
+                  'In the Supabase dashboard, under Authentication → Sign In / Up, turn on "Allow new users to sign up".',
                   user.idioma,
                 )}
-              </p>
-              <p className="mt-2">
-                {translate("To apply it now, run this on the VPS:", user.idioma)}
-              </p>
-              <code className="mt-1 block overflow-x-auto rounded-md bg-muted px-3 py-2 font-mono text-xs">
-                bash hostgator-setup-kit/update.sh
-              </code>
-            </>
-          ) : (
-            <>
-              <p className="mt-1">
-                {translate(
-                  "With Supabase running separately, direct sign-up doesn't follow the change on its own: the CRM already follows the new mode, but Supabase still follows the previous one. This screen only warns you — nothing gets fixed here.",
-                  user.idioma,
-                )}
-              </p>
-              <p className="mt-2">
-                {signupModeValue === "so_convite"
-                  ? translate(
-                      'In the Supabase dashboard, under Authentication → Sign In / Up, turn off "Allow new users to sign up".',
-                      user.idioma,
-                    )
-                  : translate(
-                      'In the Supabase dashboard, under Authentication → Sign In / Up, turn on "Allow new users to sign up".',
-                      user.idioma,
-                    )}
-              </p>
-              <p className="mt-2">
-                {translate("On a self-hosted GoTrue, the equivalent key is:", user.idioma)}
-              </p>
-              <code className="mt-1 block overflow-x-auto rounded-md bg-muted px-3 py-2 font-mono text-xs">
-                DISABLE_SIGNUP={goTrueTarget}
-              </code>
-            </>
-          )}
+          </p>
+          <p className="mt-2">
+            {translate("On a self-hosted GoTrue, the equivalent key is:", user.idioma)}
+          </p>
+          <code className="mt-1 block overflow-x-auto rounded-md bg-muted px-3 py-2 font-mono text-xs">
+            DISABLE_SIGNUP={goTrueTarget}
+          </code>
         </div>
       )}
       <RegistrationForm modoInicial={signupModeValue} />

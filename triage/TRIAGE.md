@@ -121,7 +121,7 @@ runner slowness — it's PR waiting for a human to click.
 The welcome **does not contain technical judgment**. It is this, and only this, that makes it safe to be automatic:
 she cannot be wrong about the merit because she does not talk about the merit. It says three things — the IC is
 being released, where to look at what stops the merge, and when the verdict comes. The text lives in
-`references/resposta-ao-contribuidor.md`, espelhado em `.github/workflows/acolhida.yml`.
+[`references/reply-on-contribuidor.md`](references/reply-on-contribuidor.md).
 
 Every comment in this screening opens with the invisible anchor `<!-- triagem-de-pr:v1:pass=N -->`. Read the
 existing anchors before writing: **welcome is never posted twice.**

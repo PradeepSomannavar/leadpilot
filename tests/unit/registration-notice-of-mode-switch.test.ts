@@ -43,7 +43,7 @@ import Page from "@/app/admin/(protected)/cadastro/page";
 
 const TITULO = "The mode change hasn't reached the server yet.";
 const PHRASE_OF_ISSUE =
-  /The change only applies to direct sign-up after the next server update/;
+  /Apply the matching sign-up setting in Supabase Auth/;
 const COMMAND = "bash hostgator-setup-kit/update.sh";
 const KEY_OF_LABEL = "Who can create an account on this installation.";
 
@@ -82,7 +82,7 @@ afterEach(() => {
 });
 
 describe("the warning when GoTrue did not track the exchange", () => {
-  it("bank in 'invitation only' and direct registration opened on GoTrue → the issue notice, with the command", async () => {
+  it("bank in 'invitation only' and direct registration opened on GoTrue → the notice explains the setting", async () => {
     scene.modo = "so_convite";
     scene.settings = { disable_signup: false };
 
@@ -90,7 +90,8 @@ describe("the warning when GoTrue did not track the exchange", () => {
 
     expect(screen.getByText(TITULO)).toBeInTheDocument();
     expect(screen.getByText(PHRASE_OF_ISSUE)).toBeInTheDocument();
-    expect(screen.getByText(COMMAND)).toBeInTheDocument();
+    expect(screen.getByText("DISABLE_SIGNUP=true")).toBeInTheDocument();
+    expect(screen.queryByText(COMMAND)).toBeNull();
   });
 
   it("open bank and direct registration CLOSED on GoTrue → it is also a divergence, and the warning appears", async () => {

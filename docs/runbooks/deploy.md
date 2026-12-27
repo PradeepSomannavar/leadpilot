@@ -4,6 +4,9 @@ The normal deployment path **does not build anything on the VPS**: CI publishes 
 GHCR and VPS just pull. Building locally is an emergency exception, and has a cost —
 It is documented at the end.
 
+For LeadPilot deployments, follow [Manual Docker updates](manual-docker-updates.md). The
+in-app version screen no longer starts an update or rollback.
+
 ---
 
 ## 1. O comando

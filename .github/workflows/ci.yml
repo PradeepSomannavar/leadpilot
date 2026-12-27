@@ -351,7 +351,7 @@ jobs:
       #
       # O que sobra de verdade é o RUN envelhecer: o verify do #965 terminou em
       # 16/09 e segue verde. Isso não se conserta dentro do job — quem fecha é o
-      # vigia periódico (.github/workflows/collision-vigia.yml).
+      # vigia acionado por mudanças de migrations na main (.github/workflows/collision-vigia.yml).
 
       # E A ÁRVORE INTEIRA, fora de pull_request — porque lá o passo acima é
       # INERTE: em push HEAD é a própria base, nada foi "acrescentado", e ele sai

@@ -346,7 +346,7 @@ const OF_SERVER: OptionalFeature[] = [
     padrao: "ligado",
     quemDecide: "dono_do_servidor",
     href: null,
-    comoLigar: "Comes ready with the installation kit, but only works on an https address (on http://IP no browser delivers the notification with the system closed). If it shows as off, run on the server: bash hostgator-setup-kit/update.sh",
+    comoLigar: "Browser push requires https and a VAPID key pair. If the pair is missing, follow the instructions in notification settings.",
     ler: byServer("web_push"),
   },
   {
