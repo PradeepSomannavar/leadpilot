@@ -433,7 +433,7 @@ export async function ingestMetaAppContactSync(
     }
   } else {
     const { data: deleted, error: errorDeleted } = await admin.rpc(
-      "fn_titular_apagado_a_pedido" as never,
+      "fn_data_subject_erased_on_request" as never,
       { p_org: orgId, p_telefone: phoneCanonical, p_lid: null } as never,
     );
     if (errorDeleted || typeof deleted !== "boolean") {

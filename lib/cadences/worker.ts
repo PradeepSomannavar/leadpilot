@@ -121,7 +121,7 @@ async function executeStepEmail(
 
   if (!(await cadencesOn(admin, enrollment.organization_id))) return { ok: false, erro: "cadencia_desligada" };
 
-  const { data: reservation, error: errorReservation } = await admin.rpc("fn_cadencia_reservar_destinatario", {
+  const { data: reservation, error: errorReservation } = await admin.rpc("fn_cadence_reserve_recipient", {
     p_organization_id: enrollment.organization_id, p_enrollment_id: enrollment.id,
     p_processamento_id: enrollment.processamento_id, p_passo_id: step.id,
   });
@@ -425,7 +425,7 @@ async function createStepTask(
   }
   const title = renderWithLead(step.titulo, { nomeDoContato: contactName(contact), nomeDoVendedor: nameOfSalesperson, segmento: configuration.tagDoSegmento });
   if (/\{\{\s*[a-z_]+\s*\}\}/.test(title)) throw new Error("cadencia_variable_missing");
-  const { data, error } = await admin.rpc("fn_cadencia_criar_tarefa", {
+  const { data, error } = await admin.rpc("fn_cadence_create_task", {
     p_organization_id: enrollment.organization_id, p_enrollment_id: enrollment.id,
     p_processamento_id: enrollment.processamento_id, p_passo_id: step.id, p_titulo: title,
     p_due_date: advanceBusinessDays(now, step.prazoDias, configuration.fuso).toISOString(), p_assigned_to: ownerId,
@@ -563,7 +563,7 @@ async function releaseWithoutAdvance(admin: Admin, enrollment: EnrollmentRow, no
 export async function processCadences(admin: Admin, now: Date, requestId: string): Promise<TickResult> {
   const empty: TickResult = { processadas: 0, emailsEnviados: 0, concluidas: 0, paradas: 0, falhas: 0 };
   if (!(await isModuleEnabled(admin, "cadencias"))) return empty;
-  const { data: candidates, error: readError } = await admin.rpc("fn_cadencias_reivindicar", { p_agora: now.toISOString() });
+  const { data: candidates, error: readError } = await admin.rpc("fn_cadences_claim", { p_agora: now.toISOString() });
   if (readError || !Array.isArray(candidates)) throw new Error("cadencia_queue_claim_failed");
   const result: TickResult = empty;
   for (const row of candidates as EnrollmentRow[]) {

@@ -46,16 +46,19 @@ export async function readNoticeReceipt(
   receiptId: string,
 ): Promise<{ ok: true; recebimento: NoticeReceipt | null } | { ok: false }> {
   const { data, error } = await admin
-    .from("pagamento_recebimentos")
-    .select(`${RECEIPT_COLUMNS}, aviso_token_hash`)
+    .from("payment_receipts")
+    .select(`${RECEIPT_COLUMNS}, aviso_token_hash:notification_token_hash`)
     .eq("id", receiptId)
-    .eq("provedor", provider)
+    .eq("provider", provider)
     .maybeSingle();
   if (error) {
     logger.error("[pagamentos.confirmar] recebimento ilegível", { provedor: provider, codigo: error.code ?? null });
     return { ok: false };
   }
-  return { ok: true, recebimento: (data as unknown as NoticeReceipt | null) ?? null };
+  const row = (data as unknown as NoticeReceipt | null) ?? null;
+  if (!row) return { ok: true, recebimento: null };
+  const statusBack: Record<string, ReceiptStatus> = { pending: "pendente", paid: "paga", expired: "expirada", cancelled: "cancelada", refunded: "estornada" };
+  return { ok: true, recebimento: { ...row, status: statusBack[row.status] ?? row.status } };
 }
 
 export async function confirmPayment(
@@ -90,11 +93,11 @@ export async function confirmPayment(
 
   const paidAt = when.toISOString();
   const { data: updated, error: errorOfUpdate } = await admin
-    .from("pagamento_recebimentos")
-    .update({ status: "paga", pago_em: paidAt, external_id: entry.idNoProvedor })
+    .from("payment_receipts")
+    .update({ status: "paid", paid_at: paidAt, external_id: entry.idNoProvedor })
     .eq("id", receipt.id)
     .eq("organization_id", receipt.organization_id)
-    .eq("status", "pendente")
+    .eq("status", "pending")
     .select("id");
   if (errorOfUpdate) {
     if (errorOfUpdate.code === "23505") {

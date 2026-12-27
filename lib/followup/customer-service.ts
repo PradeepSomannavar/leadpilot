@@ -1283,7 +1283,7 @@ export async function closeExpiredScripts(
   db: { rpc(fn: string, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: { message: string } | null }> },
   limit = 200,
 ): Promise<number> {
-  const { data, error } = await db.rpc("fn_encerrar_roteiros_vencidos", { p_limite: limit });
+  const { data, error } = await db.rpc("fn_close_expired_scripts", { p_limite: limit });
   if (error) throw new Error(error.message);
   return typeof data === "number" ? data : 0;
 }

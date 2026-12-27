@@ -9,6 +9,7 @@ import {
   type CardPlan,
 } from "@/components/admin/tenants/BillingCard";
 import { installationProvider } from "@/lib/billing/settings";
+import { mapSubValuesFromDb } from "@/lib/billing/db-columns";
 import { requiresDocument, signupSuggestion } from "@/lib/billing/document";
 import type { BillingProvider } from "@/lib/billing/vocabulary";
 import { loadAuthUser } from "@/lib/auth/server";
@@ -54,14 +55,14 @@ async function readTenantAgency(orgId: string) {
   if (!(await isModuleEnabled(admin, "agencias"))) return null;
   const [config, customers] = await Promise.all([
     admin
-      .from("agencia_configuracoes")
-      .select("habilitada, limite_clientes, clientes_inclusos")
+      .from("agency_settings")
+      .select("habilitada:enabled, limite_clientes:client_limit, clientes_inclusos:clients_included")
       .eq("organization_id", orgId)
       .maybeSingle(),
     admin
-      .from("agencia_clientes")
+      .from("agency_clients")
       .select("organization_id", { count: "exact", head: true })
-      .eq("agencia_id", orgId),
+      .eq("agency_id", orgId),
   ]);
   if (config.error || customers.error)
     throw new Error("Couldn't load the agency settings.");
@@ -128,11 +129,11 @@ async function readTenantBilling(orgId: string) {
   const admin = createAdminClient();
   if (!(await isModuleEnabled(admin, "cobranca"))) return null;
   const [plans, subscription, org, configuredProvider] = await Promise.all([
-    admin.from("cobranca_planos").select("id, nome, arquivado_em").order("nome"),
+    admin.from("billing_plans").select("id, nome:name, arquivado_em:archived_at").order("name"),
     admin
-      .from("cobranca_assinaturas")
+      .from("billing_subscriptions")
       .select(
-        "plano_id, estado, trial_ate, prazo_extra_ate, provedor, plano_agendado_id, proximo_vencimento, provedor_cliente_id",
+        "plano_id:plan_id, estado:status, trial_ate:trial_ends_at, prazo_extra_ate:grace_until, provedor:provider, plano_agendado_id:scheduled_plan_id, proximo_vencimento:next_due_at, provedor_cliente_id:provider_customer_id",
       )
       .eq("organization_id", orgId)
       .maybeSingle(),
@@ -149,16 +150,15 @@ async function readTenantBilling(orgId: string) {
     );
   }
   const label = (org.data?.settings as { plan?: unknown } | null)?.plan;
-  // The provider customer ID only determines whether the document is requested;
-  // it is not passed to the customer component.
-  const { provedor_cliente_id: providerCustomer, ...missingProviderId } = subscription.data ?? {
+  const subData = subscription.data ? mapSubValuesFromDb(subscription.data as unknown as Record<string, unknown>) : null;
+  const { provedor_cliente_id: providerCustomer, ...missingProviderId } = (subData ?? {
     provedor_cliente_id: null,
-  };
+  }) as { provedor_cliente_id: string | null; [k: string]: unknown };
   return {
     planos: (plans.data ?? []) as CardPlan[],
-    assinatura: (subscription.data ? missingProviderId : null) as CardSubscription | null,
+    assinatura: (subData ? missingProviderId : null) as CardSubscription | null,
     pedeDocumento: requiresDocument(
-      (subscription.data?.provedor ?? configuredProvider) as BillingProvider | null,
+      ((subData?.provedor as BillingProvider | null | undefined) ?? configuredProvider) as BillingProvider | null,
       providerCustomer !== null,
     ),
     documentoDoCadastro: signupSuggestion(org.data?.cnpj ?? null),

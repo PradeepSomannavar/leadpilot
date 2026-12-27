@@ -54,7 +54,7 @@ export async function setTeammateCalendars(
   if (ROLE_RANK[org.role] < ROLE_RANK.manager) return { ok: false, erro: "sem_permissao" };
 
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("fn_definir_colegas_podem_mexer_na_agenda", {
+  const { data, error } = await supabase.rpc("fn_set_teammates_can_edit_calendar", {
     p_org: org.orgId,
     p_ligado: entrada.data,
   });

@@ -641,7 +641,7 @@ export async function tagWithCampaignTags(
   tagsLocal: readonly string[],
 ): Promise<void> {
   try {
-    const { data, error } = await admin.rpc("fn_contato_adicionar_etiquetas", {
+    const { data, error } = await admin.rpc("fn_contact_add_tags", {
       p_org: org,
       p_contato: contactLocal,
       p_etiquetas: [...tagsLocal],

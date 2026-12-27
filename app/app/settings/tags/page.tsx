@@ -35,7 +35,7 @@ export default async function TagsPage({ searchParams }: { searchParams: Promise
   // Client da SESSÃO: `fn_vocabulario_de_tags` é `security invoker`, então a
   // organização vem da RLS e do `p_org` da sessão.
   const supabase = await createClient();
-  const { data, error } = query.success ? await supabase.rpc("fn_vocabulario_de_tags_pagina", {
+  const { data, error } = query.success ? await supabase.rpc("fn_tag_vocabulary_page", {
     p_org: activeOrg.orgId, p_busca: query.data.busca,
     p_offset: (query.data.page - 1) * 100, p_limit: 100,
   }) : { data: null, error: { message: "invalid_query" } };

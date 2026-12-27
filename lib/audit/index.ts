@@ -65,8 +65,8 @@ export async function audit(entry: AuditEntry): Promise<void> {
           };
         if (!supportMetadata.support_session_id) {
           const { data: agency } = await createAdminClient()
-            .from("agencia_sessoes")
-            .select("id, agencia_id, auth_session_id")
+            .from("agency_sessions")
+            .select("id, agency_id, auth_session_id")
             .eq("actor_user_id", entry.actorUserId)
             .eq("auth_session_id", entry.actorAuthSessionId)
             .eq("organization_id", entry.organizationId)
@@ -79,7 +79,7 @@ export async function audit(entry: AuditEntry): Promise<void> {
               support_session_id: agency.id,
               support_access_mode: "full",
               support_auth_session_id: agency.auth_session_id,
-              agency_id: agency.agencia_id,
+              agency_id: agency.agency_id,
             };
         }
       } else if (entry.actorUserId && !entry.actorApiTokenId) {

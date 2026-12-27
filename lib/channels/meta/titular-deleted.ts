@@ -32,7 +32,7 @@ export async function askDeletedBatchDataSubjects(
   if (canon.length === 0) return { apagados: new Set() };
 
   const { data, error } = await admin.rpc(
-    "fn_titulares_apagados_a_pedido" as never,
+    "fn_data_subjects_erased_on_request" as never,
     { p_org: orgId, p_telefones: canon } as never,
   );
   if (error) return { apagados: new Set(), erro: error.message };

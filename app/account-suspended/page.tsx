@@ -14,6 +14,7 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { supportEmail } from "@/lib/branding/exit";
 import { readHubDashboard, hubDisplayContent } from "@/lib/billing/hub";
 import { SUBSCRIPTION_SIGNUP_PATH, canContinueSubscriptionSignup, firstPaymentPending } from "@/lib/billing/contratacao";
+import { mapSubValuesFromDb } from "@/lib/billing/db-columns";
 import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
 import { translate } from "@/lib/i18n/dicionario";
 import { isModuleEnabled } from "@/lib/installation/modules";
@@ -75,15 +76,15 @@ export default async function AccountSuspendedPage({
   // The UI does not mistake a new purchase for overdue debt. Regular users
   // still have no financial actions; an LGPD request never loses its destination.
   const initialPayment = isBillingEnabled
-    ? await admin.from("cobranca_assinaturas")
-      .select("estado, pagamento_inicial_pendente, periodo_pago_desde").eq("organization_id", activeOrg.orgId).maybeSingle()
+    ? await admin.from("billing_subscriptions")
+      .select("estado:status, pagamento_inicial_pendente:initial_payment_pending, periodo_pago_desde:paid_period_started_at").eq("organization_id", activeOrg.orgId).maybeSingle()
     : null;
   // A failed read does NOT break the hub (Log out, support, and LGPD live here): it stays
   // on "account suspended", which is what the screen showed before it knew about the purchase.
   if (initialPayment?.error) {
     logger.warn("account_suspended.primeiro_pagamento_indisponivel", { organizationId: activeOrg.orgId, code: initialPayment.error.code });
   }
-  const isFirstPaymentPending = initialPayment?.error ? false : firstPaymentPending(initialPayment?.data ?? null);
+  const isFirstPaymentPending = initialPayment?.error ? false : firstPaymentPending(initialPayment?.data ? mapSubValuesFromDb(initialPayment.data) : null);
   const canContinueSignup = canContinueSubscriptionSignup(user, activeOrg.role);
   if (isFirstPaymentPending && canContinueSignup && !validRequestId && help !== "1") {
     redirect(`${SUBSCRIPTION_SIGNUP_PATH}${returned === "1" ? "?voltou=1&retomar=1" : ""}`);

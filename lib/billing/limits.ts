@@ -58,10 +58,10 @@ export async function readPlanLimit(
   organizationId: string,
   featureLocal: LimitedResource,
 ): Promise<number | null> {
-  const { data, error } = await db.rpc("fn_limite_do_plano", {
+  const { data, error } = await db.rpc("fn_plan_limit", {
     p_org: organizationId,
     p_recurso: planResourceOrError(featureLocal),
   });
-  if (error) throw new Error(`fn_limite_do_plano: ${error.code ?? "sem_sqlstate"} ${error.message}`);
+  if (error) throw new Error(`fn_plan_limit: ${error.code ?? "sem_sqlstate"} ${error.message}`);
   return typeof data === "number" ? data : null;
 }

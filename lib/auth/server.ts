@@ -330,9 +330,9 @@ async function managedAgencies(
   supabase: Awaited<ReturnType<typeof createClient>>,
 ): Promise<string[]> {
   const { data, error } = await supabase
-    .from("agencia_configuracoes")
+    .from("agency_settings")
     .select("organization_id")
-    .eq("habilitada", true);
+    .eq("enabled", true);
   if (error) {
     logger.warn("[auth] agências da pessoa: leitura falhou — tratando como nenhuma", {
       code: error.code,

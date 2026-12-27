@@ -7,6 +7,7 @@ import { providerLimitPerOrg, providerRejection } from "@/lib/billing/failures";
 import { adapter, providerMode } from "@/lib/billing/providers";
 import { ProviderError } from "@/lib/billing/providers/contract";
 import { abandonProration } from "@/lib/billing/switch";
+import { MODE_TO_DB, mapPlanValuesFromDb, mapSubValuesFromDb } from "@/lib/billing/db-columns";
 import type { SubscriptionState, Interval, Currency, BillingProvider } from "@/lib/billing/vocabulary";
 import { logger } from "@/lib/logger";
 
@@ -60,12 +61,12 @@ export async function generatePaymentLink(
   }
 
   const { data, error } = await admin
-    .from("cobranca_assinaturas")
-    .select("plano_id, estado, trial_ate, provedor, provedor_cliente_id, checkout_url, checkout_expira_em, troca_id, troca_status, troca_pagamento_ref, troca_reserva_ate")
+    .from("billing_subscriptions")
+    .select("plano_id:plan_id, estado:status, trial_ate:trial_ends_at, provedor:provider, provedor_cliente_id:provider_customer_id, checkout_url, checkout_expira_em:checkout_expires_at, troca_id:change_id, troca_status:change_status, troca_pagamento_ref:change_payment_ref, troca_reserva_ate:change_reserved_until")
     .eq("organization_id", orgId)
     .maybeSingle();
   if (error) return reject(500, "internal_error", "We couldn't read the subscription.");
-  const read = data as Read | null;
+  const read = data ? (mapSubValuesFromDb(data as unknown as Record<string, unknown>) as unknown as Read) : null;
   if (!read) return reject(404, "not_found", "Your company has no billing plan.");
   if (p.planoEsperado && read.plano_id !== p.planoEsperado) {
     return reject(409, "state_conflict", "The plan changed. Review your choice before continuing to payment.");
@@ -97,11 +98,11 @@ export async function generatePaymentLink(
 
   const reservation = new Date(nowLocal.getTime() + RESERVATION_MS).toISOString();
   const { data: reserved, error: errorOfReservation } = await admin
-    .from("cobranca_assinaturas")
-    .update({ checkout_url: null, checkout_expira_em: reservation, checkout_sessao_id: null })
+    .from("billing_subscriptions")
+    .update({ checkout_url: null, checkout_expires_at: reservation, checkout_session_id: null })
     .eq("organization_id", orgId)
-    .eq("plano_id", read.plano_id)
-    .or(`checkout_expira_em.is.null,checkout_expira_em.lt."${nowLocal.toISOString()}"`)
+    .eq("plan_id", read.plano_id)
+    .or(`checkout_expires_at.is.null,checkout_expires_at.lt."${nowLocal.toISOString()}"`)
     .select("organization_id")
     .maybeSingle();
   if (errorOfReservation) return reject(500, "internal_error", "We couldn't reserve the payment.");
@@ -165,10 +166,10 @@ export async function generatePaymentLink(
 async function releaseReservation(admin: SupabaseClient, orgId: string, reservationLocal: string): Promise<void> {
   try {
     const { error } = await admin
-      .from("cobranca_assinaturas")
-      .update({ checkout_expira_em: null })
+      .from("billing_subscriptions")
+      .update({ checkout_expires_at: null })
       .eq("organization_id", orgId)
-      .eq("checkout_expira_em", reservationLocal)
+      .eq("checkout_expires_at", reservationLocal)
       .is("checkout_url", null);
     if (error) logger.error("cobranca: reserva do checkout não liberada", { organizationId: orgId, codigo: error.code });
   } catch (e) {
@@ -203,20 +204,21 @@ async function generateCheckout(
   }
   const [org, plan] = await Promise.all([
     admin.from("organizations").select("legal_name, display_name").eq("id", orgId).maybeSingle(),
-    admin.from("cobranca_planos").select("id, nome, preco_cents, moeda, intervalo").eq("id", readLocal.plano_id).maybeSingle(),
+    admin.from("billing_plans").select("id, nome:name, preco_cents:price_cents, moeda:currency, intervalo:billing_interval").eq("id", readLocal.plano_id).maybeSingle(),
   ]);
   if (org.error || plan.error || !plan.data) throw new Error("cobranca: unreadable company or plan at checkout");
   const names = org.data as { legal_name: string | null; display_name: string } | null;
-  const p = plan.data as { id: string; nome: string; preco_cents: number; moeda: Currency; intervalo: Interval };
+  const p = mapPlanValuesFromDb(plan.data as unknown as Record<string, unknown>) as unknown as { id: string; nome: string; preco_cents: number; moeda: Currency; intervalo: Interval };
   const customerRef =
     readLocal.provedor_cliente_id ??
     (await ad.garantirCliente({ id: orgId, nome: names?.legal_name || names?.display_name || orgId, email: who.email, documento: who.documento }));
   if (providerLocal === "asaas" && readLocal.provedor_cliente_id === null) {
+    const provMode = await providerMode(providerLocal);
     const { data: withCustomer, error: errorOfCustomer } = await admin
-      .from("cobranca_assinaturas")
-      .update({ provedor: providerLocal, modo: await providerMode(providerLocal), provedor_cliente_id: customerRef, updated_at: new Date().toISOString() })
+      .from("billing_subscriptions")
+      .update({ provider: providerLocal, mode: provMode ? (MODE_TO_DB[provMode] ?? provMode) : null, provider_customer_id: customerRef, updated_at: new Date().toISOString() })
       .eq("organization_id", orgId)
-      .eq("checkout_expira_em", who.reserva)
+      .eq("checkout_expires_at", who.reserva)
       .is("checkout_url", null)
       .select("organization_id")
       .maybeSingle();
@@ -232,21 +234,21 @@ async function generateCheckout(
   });
   const mode = await providerMode(providerLocal);
   const { data: stored, error } = await admin
-    .from("cobranca_assinaturas")
+    .from("billing_subscriptions")
     .update({
-      provedor: providerLocal,
-      modo: mode,
-      provedor_cliente_id: customerRef,
-      ...(start.assinaturaRef ? { provedor_assinatura_id: start.assinaturaRef } : {}),
+      provider: providerLocal,
+      mode: mode ? (MODE_TO_DB[mode] ?? mode) : null,
+      provider_customer_id: customerRef,
+      ...(start.assinaturaRef ? { provider_subscription_id: start.assinaturaRef } : {}),
       checkout_url: start.url,
-      checkout_expira_em: (start.expiraEm ?? new Date(Date.now() + VALIDITY_DEFAULT_MS)).toISOString(),
-      checkout_sessao_id: start.sessaoId ?? null,
+      checkout_expires_at: (start.expiraEm ?? new Date(Date.now() + VALIDITY_DEFAULT_MS)).toISOString(),
+      checkout_session_id: start.sessaoId ?? null,
       updated_at: new Date().toISOString(),
     })
     .eq("organization_id", orgId)
-    .eq("checkout_expira_em", who.reserva)
+    .eq("checkout_expires_at", who.reserva)
     .is("checkout_url", null)
-    .eq("plano_id", readLocal.plano_id)
+    .eq("plan_id", readLocal.plano_id)
     .select("organization_id")
     .maybeSingle();
   if (error || !stored) throw new Error(`cobranca: payment link not saved (${error?.code ?? "reserva_perdida"})`);

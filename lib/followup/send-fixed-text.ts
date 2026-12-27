@@ -352,7 +352,7 @@ export async function sendPendingFixedText(
       if (err instanceof InactiveOrgError || revoked) {
 
 
-        const { error: failureOfDiscard } = await admin.rpc("fn_followup_turno_descartado", { p_org: job.organization_id, p_job: job.id });
+        const { error: failureOfDiscard } = await admin.rpc("fn_followup_turn_discarded", { p_org: job.organization_id, p_job: job.id });
         if (failureOfDiscard) throw failureOfDiscard;
       }
       await settle(job.organization_id,job.id,jobClaim.acquired_at,err instanceof StaleServiceBoundaryError||err instanceof InactiveOrgError,message,

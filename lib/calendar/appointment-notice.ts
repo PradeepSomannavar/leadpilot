@@ -561,9 +561,63 @@ export async function recordPermanentDeliveryFailure(
 
 
 const DELIVERY_COLUMNS =
-  "id, organization_id, appointment_id, evento, alvo, destino, status, tentativas, created_at, updated_at";
+  "id, organization_id, appointment_id, evento:event_type, alvo:target, destino:destination, status, tentativas:attempts, created_at, updated_at";
 const APPOINTMENT_COLUMNS =
   "id, status, starts_at, contact_id, owner_user_id, event_type_id, title, created_by_kind";
+
+const APPT_STATUS_TO_DB: Record<string, string> = {
+  pendente: "pending",
+  enviado: "sent",
+  falhou: "failed",
+  cancelado: "cancelled",
+  no_resumo: "in_summary",
+  para_o_resumo: "queued_for_summary",
+};
+const APPT_STATUS_FROM_DB: Record<string, string> = {
+  pending: "pendente",
+  sent: "enviado",
+  failed: "falhou",
+  cancelled: "cancelado",
+  in_summary: "no_resumo",
+  queued_for_summary: "para_o_resumo",
+};
+const APPT_TARGET_TO_DB: Record<string, string> = { grupo: "group", numero: "number" };
+const APPT_TARGET_FROM_DB: Record<string, string> = { group: "grupo", number: "numero" };
+const APPT_ERR_TO_DB: Record<string, string> = {
+  canal_arquivado: "channel_archived",
+  canal_desativado: "channel_disabled",
+  canal_desconectado: "channel_disconnected",
+  canal_nao_aceita_aviso_livre: "channel_disallows_freeform_notices",
+  destino_da_propria_organizacao: "own_organization_destination",
+  destino_invalido: "invalid_destination",
+  expirou: "expired",
+  falha_no_envio: "send_failed",
+  indeterminado: "undetermined",
+  sem_endereco_publico: "no_public_address",
+  teto_diario_do_numero: "number_daily_cap",
+  titular_anonimizado: "data_subject_anonymized",
+  transporte_ausente: "transport_missing",
+};
+function mapApptDeliveryFromDb(d: AppointmentDelivery | null): AppointmentDelivery | null {
+  if (!d) return null;
+  return {
+    ...d,
+    status: (APPT_STATUS_FROM_DB[d.status] ?? d.status) as AppointmentDelivery["status"],
+    alvo: (APPT_TARGET_FROM_DB[d.alvo] ?? d.alvo) as AppointmentDelivery["alvo"],
+  };
+}
+function mapApptPatchToDb(patch: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(patch)) {
+    if (k === "status" && typeof v === "string") out.status = APPT_STATUS_TO_DB[v] ?? v;
+    else if (k === "tentativas") out.attempts = v;
+    else if (k === "erro_codigo") out.error_code = typeof v === "string" ? (APPT_ERR_TO_DB[v] ?? v) : v;
+    else if (k === "enviado_em") out.sent_at = v;
+    else if (k === "corpo_hash") out.body_hash = v;
+    else out[k] = v;
+  }
+  return out;
+}
 
 export function createSupabaseAppointmentNoticeDb(
   admin: SupabaseClient,
@@ -577,17 +631,17 @@ export function createSupabaseAppointmentNoticeDb(
     rereadBy: Record<string, string>,
   ): Promise<{ criada: boolean; entrega: AppointmentDelivery | null }> {
     const { data, error } = await admin
-      .from("entregas_de_aviso_de_agendamento")
+      .from("appointment_notice_deliveries")
       .insert(rowLocal)
       .select(DELIVERY_COLUMNS)
       .maybeSingle();
-    if (!error) return { criada: true, entrega: (data as AppointmentDelivery | null) ?? null };
+    if (!error) return { criada: true, entrega: mapApptDeliveryFromDb((data as AppointmentDelivery | null) ?? null) };
     if (error.code !== "23505") throw new Error(error.message);
-    let q = admin.from("entregas_de_aviso_de_agendamento").select(DELIVERY_COLUMNS);
+    let q = admin.from("appointment_notice_deliveries").select(DELIVERY_COLUMNS);
     for (const [column, value] of Object.entries(rereadBy)) q = q.eq(column, value);
     const reread = await q.maybeSingle();
     if (reread.error) throw new Error(reread.error.message);
-    return { criada: false, entrega: (reread.data as AppointmentDelivery | null) ?? null };
+    return { criada: false, entrega: mapApptDeliveryFromDb((reread.data as AppointmentDelivery | null) ?? null) };
   }
 
   return {
@@ -595,8 +649,8 @@ export function createSupabaseAppointmentNoticeDb(
 
     async carregaConfig(orgId) {
       const { data, error } = await admin
-        .from("config_aviso_de_agendamento")
-        .select("organization_id, usa_numero_do_aviso_de_caso, channel_session_id, telefone_destino, grupo_destino, ligado, lembrar_antes")
+        .from("appointment_notice_settings")
+        .select("organization_id, usa_numero_do_aviso_de_caso:uses_case_notice_number, channel_session_id, telefone_destino:destination_phone, grupo_destino:destination_group, ligado:enabled, lembrar_antes:remind_before")
         .eq("organization_id", orgId)
         .maybeSingle();
       if (error) throw new Error(error.message);
@@ -621,8 +675,8 @@ export function createSupabaseAppointmentNoticeDb(
         };
       }
       const caseItem = await admin
-        .from("config_aviso_de_caso")
-        .select("channel_session_id, telefone_destino")
+        .from("case_notice_settings")
+        .select("channel_session_id, telefone_destino:destination_phone")
         .eq("organization_id", orgId)
         .maybeSingle();
       if (caseItem.error) throw new Error(caseItem.error.message);
@@ -677,41 +731,43 @@ export function createSupabaseAppointmentNoticeDb(
     },
 
     reivindicaAviso({ organizationId, eventId, appointmentId, evento: event, alvo: target, destino: destination, channelSessionId, status }) {
+      const dbTarget = APPT_TARGET_TO_DB[target] ?? target;
       return insertDelivery(
         {
           organization_id: organizationId,
-          tipo: "aviso",
+          kind: "notice",
           event_id: eventId,
           appointment_id: appointmentId,
-          evento: event,
-          alvo: target,
-          destino: destination,
+          event_type: event,
+          target: dbTarget,
+          destination,
           channel_session_id: channelSessionId,
-          status,
+          status: APPT_STATUS_TO_DB[status] ?? status,
         },
-        { organization_id: organizationId, event_id: eventId, alvo: target },
+        { organization_id: organizationId, event_id: eventId, target: dbTarget },
       );
     },
 
     reivindicaResumo({ organizationId, dia: day, alvo: target, destino: destination, channelSessionId }) {
+      const dbTarget = APPT_TARGET_TO_DB[target] ?? target;
       return insertDelivery(
         {
           organization_id: organizationId,
-          tipo: "resumo",
-          dia: day,
-          alvo: target,
-          destino: destination,
+          kind: "summary",
+          day,
+          target: dbTarget,
+          destination,
           channel_session_id: channelSessionId,
-          status: "pendente",
+          status: "pending",
         },
-        { organization_id: organizationId, tipo: "resumo", dia: day, alvo: target },
+        { organization_id: organizationId, kind: "summary", day, target: dbTarget },
       );
     },
 
     async atualizaEntrega(orgId, deliveryId, patch) {
       const { error } = await admin
-        .from("entregas_de_aviso_de_agendamento")
-        .update(patch)
+        .from("appointment_notice_deliveries")
+        .update(mapApptPatchToDb(patch as Record<string, unknown>))
         .eq("organization_id", orgId)
         .eq("id", deliveryId);
       if (error) throw new Error(error.message);
@@ -719,11 +775,11 @@ export function createSupabaseAppointmentNoticeDb(
 
     async cancelaPendentesDoAgendamento(orgId, appointmentId, exceptEventId) {
       const { data, error } = await admin
-        .from("entregas_de_aviso_de_agendamento")
-        .update({ status: "cancelado", erro_codigo: null })
+        .from("appointment_notice_deliveries")
+        .update({ status: "cancelled", error_code: null })
         .eq("organization_id", orgId)
         .eq("appointment_id", appointmentId)
-        .in("status", ["pendente", "para_o_resumo"])
+        .in("status", ["pending", "queued_for_summary"])
         .neq("event_id", exceptEventId)
         .select("id");
       if (error) throw new Error(error.message);
@@ -731,13 +787,14 @@ export function createSupabaseAppointmentNoticeDb(
     },
 
     async houveAvisoEnviado(orgId, appointmentId, target) {
+      const dbTarget = APPT_TARGET_TO_DB[target] ?? target;
       const { data, error } = await admin
-        .from("entregas_de_aviso_de_agendamento")
+        .from("appointment_notice_deliveries")
         .select("id")
         .eq("organization_id", orgId)
         .eq("appointment_id", appointmentId)
-        .eq("alvo", target)
-        .in("status", ["enviado", "no_resumo"])
+        .eq("target", dbTarget)
+        .in("status", ["sent", "in_summary"])
         .limit(1);
       if (error) throw new Error(error.message);
       return (data ?? []).length > 0;
@@ -758,17 +815,18 @@ export function createSupabaseAppointmentNoticeDb(
     },
 
     async represadasParaOResumo(orgId, target) {
+      const dbTarget = APPT_TARGET_TO_DB[target] ?? target;
       const { data, error } = await admin
-        .from("entregas_de_aviso_de_agendamento")
+        .from("appointment_notice_deliveries")
         .select(DELIVERY_COLUMNS)
         .eq("organization_id", orgId)
-        .eq("tipo", "aviso")
-        .eq("alvo", target)
-        .eq("status", "para_o_resumo")
+        .eq("kind", "notice")
+        .eq("target", dbTarget)
+        .eq("status", "queued_for_summary")
         .order("created_at", { ascending: true })
         .limit(30);
       if (error) throw new Error(error.message);
-      const deliveries = (data ?? []) as AppointmentDelivery[];
+      const deliveries = ((data ?? []) as AppointmentDelivery[]).map((d) => mapApptDeliveryFromDb(d)!);
       const ids = [...new Set(deliveries.map((e) => e.appointment_id).filter((v): v is string => Boolean(v)))];
       const byId = new Map<string, NoticeAppointment>();
       if (ids.length > 0) {
@@ -789,10 +847,10 @@ export function createSupabaseAppointmentNoticeDb(
     async marcaNoResumo(orgId, deliveryIds) {
       if (deliveryIds.length === 0) return;
       const { error } = await admin
-        .from("entregas_de_aviso_de_agendamento")
-        .update({ status: "no_resumo" })
+        .from("appointment_notice_deliveries")
+        .update({ status: "in_summary" })
         .eq("organization_id", orgId)
-        .eq("status", "para_o_resumo")
+        .eq("status", "queued_for_summary")
         .in("id", deliveryIds);
       if (error) throw new Error(error.message);
     },

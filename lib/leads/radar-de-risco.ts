@@ -280,14 +280,14 @@ export async function loadRiskRadar(
 
 
   let queryOfRequests = admin
-    .from("demandas")
-    .select("id, lead_id, contact_id, aberta_em, origem, contacts(name, display_name)")
+    .from("requests")
+    .select("id, lead_id, contact_id, aberta_em:opened_at, origem:origin, contacts(name, display_name)")
     .eq("organization_id", organizationId)
-    .is("fechada_em", null)
-    .is("proximo_passo", null);
+    .is("closed_at", null)
+    .is("next_step", null);
   if (opts.contactId) queryOfRequests = queryOfRequests.eq("contact_id", opts.contactId);
   const { data: withoutStep, error: requestError } = await queryOfRequests
-    .order("aberta_em", { ascending: true })
+    .order("opened_at", { ascending: true })
     .limit(SCAN_CAP);
   if (requestError) throw new Error(`radar_demandas_failed: ${requestError.message}`);
   let requestsVisibleItems = withoutStep ?? [];
@@ -324,7 +324,7 @@ export async function loadRiskRadar(
       for (const lead of result.data ?? []) visibleLeads.add(lead.id);
     }
     if (leadlessIds.length) {
-      const links = await admin.from("demanda_conversas").select("demanda_id,conversation_id").eq("organization_id", organizationId).in("demanda_id", leadlessIds);
+      const links = await admin.from("request_conversations").select("demanda_id:request_id,conversation_id").eq("organization_id", organizationId).in("request_id", leadlessIds);
       if (links.error) throw new Error("radar_scope_links_failed");
       const ids = [...new Set((links.data ?? []).map(link => link.conversation_id))];
       if (ids.length) {
@@ -343,10 +343,10 @@ export async function loadRiskRadar(
   const conversationByRequest = new Map<string, { id: string; aberta: boolean }>();
   if (requestsVisibleItems.length > 0) {
     const { data: links, error: linksErr } = await admin
-      .from("demanda_conversas")
-      .select("demanda_id, conversation_id, conversations(status)")
+      .from("request_conversations")
+      .select("demanda_id:request_id, conversation_id, conversations(status)")
       .eq("organization_id", organizationId)
-      .in("demanda_id", requestsVisibleItems.map((d) => d.id));
+      .in("request_id", requestsVisibleItems.map((d) => d.id));
     if (linksErr) throw new Error(`radar_demanda_conversa_failed: ${linksErr.message}`);
     for (const l of links ?? []) {
       const status = ((l.conversations as { status?: string } | null)?.status) ?? null;

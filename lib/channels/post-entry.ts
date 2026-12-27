@@ -187,18 +187,18 @@ async function closeRequestOpenByNote(
   requestIdLocal: string,
 ): Promise<void> {
   const { data: request } = await admin
-    .from("demandas")
-    .select("id, revision, fechada_em")
+    .from("requests")
+    .select("id, revision, closed_at")
     .eq("organization_id", entryLocal2.organizationId)
     .eq("id", requestIdLocal)
     .maybeSingle();
-  const d = request as { id: string; revision: number; fechada_em: string | null } | null;
-  if (!d || d.fechada_em !== null) return;
-  const { error } = await admin.rpc("fn_demanda_encerrar", {
+  const d = request as { id: string; revision: number; closed_at: string | null } | null;
+  if (!d || d.closed_at !== null) return;
+  const { error } = await admin.rpc("fn_request_close", {
     p_org: entryLocal2.organizationId,
     p_demanda: d.id,
     p_expected: d.revision,
-    p_desfecho: "nao_procede",
+    p_desfecho: "not_substantiated",
     p_actor: null as unknown as string,
   });
   if (error) {
@@ -682,11 +682,11 @@ async function closeRequestsOpenOfWhoRequestedStop(
 ): Promise<void> {
   try {
     const { data, error } = await admin
-      .from("demandas")
+      .from("requests")
       .select("id, revision")
       .eq("organization_id", entryLocal11.organizationId)
       .eq("contact_id", entryLocal11.contactId)
-      .is("fechada_em", null);
+      .is("closed_at", null);
     if (error) {
       logger.warn("pos-entrada: demandas do contato que pediu para parar não lidas", {
         organization_id: entryLocal11.organizationId,
@@ -697,11 +697,11 @@ async function closeRequestsOpenOfWhoRequestedStop(
     }
     for (const requestLocal2 of (data ?? []) as Array<{ id: string; revision: number }>) {
       try {
-        const { error: closesError } = await admin.rpc("fn_demanda_encerrar", {
+        const { error: closesError } = await admin.rpc("fn_request_close", {
           p_org: entryLocal11.organizationId,
           p_demanda: requestLocal2.id,
           p_expected: requestLocal2.revision,
-          p_desfecho: OUTCOME_OF_REQUEST_BY_OPT_OUT,
+          p_desfecho: "closed_by_customer",
           p_actor: null as unknown as string,
         });
         if (closesError) {

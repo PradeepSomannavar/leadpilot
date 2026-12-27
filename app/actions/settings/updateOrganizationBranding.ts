@@ -89,7 +89,7 @@ export async function updateOrganizationBranding(
   // RAW HEX, not an envelope. `camadaDaOrganizacao` builds the versioned envelope
   // (lib/branding/resolve.ts), just as `camadaDaInstalacao` does with …
   const { data, error } = await createAdminClient().rpc(
-    "fn_definir_marca_da_organizacao",
+    "fn_set_organization_branding",
     { p_org: activeOrg.orgId, p_actor: authUser.id, p_marca: branding },
   );
 

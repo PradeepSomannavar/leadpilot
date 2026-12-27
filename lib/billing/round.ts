@@ -45,7 +45,7 @@ export async function billingRound(admin: SupabaseClient, deps: BillingDependenc
   };
 
   const { data: set, error } = await admin
-    .rpc("fn_cobranca_reconciliaveis")
+    .rpc("fn_billing_reconcilable_subscriptions")
     .eq("precisa_reler", true)
     .order("relida_em", { ascending: true, nullsFirst: true })
     .limit(RECONCILIATION_LIMIT);
@@ -75,7 +75,7 @@ export async function billingRound(admin: SupabaseClient, deps: BillingDependenc
   let start = 0;
   for (let page = 0; page < 100; page++) {
     const { data: batch, error: errorOfBatch } = await admin
-      .from("cobranca_assinaturas")
+      .from("billing_subscriptions")
       .select("organization_id")
       .not("organization_id", "is", null)
       .order("organization_id", { ascending: true })
@@ -102,9 +102,9 @@ export async function billingRound(admin: SupabaseClient, deps: BillingDependenc
 
 async function notifyLimitOfAi(admin: SupabaseClient): Promise<number> {
   const { data: plans, error } = await admin
-    .from("cobranca_planos")
-    .select("id, teto_ia_usd_cents")
-    .not("teto_ia_usd_cents", "is", null);
+    .from("billing_plans")
+    .select("id, teto_ia_usd_cents:ai_cap_usd_cents")
+    .not("ai_cap_usd_cents", "is", null);
   if (error) throw new Error(`cobranca: unreadable plans (${error.code ?? "sem_codigo"})`);
   const limitOfPlan = new Map(((plans ?? []) as Array<{ id: string; teto_ia_usd_cents: number }>).map((p) => [p.id, p.teto_ia_usd_cents]));
   if (limitOfPlan.size === 0) return 0;
@@ -113,9 +113,9 @@ async function notifyLimitOfAi(admin: SupabaseClient): Promise<number> {
   let startLimit = 0;
   for (let pageLocal = 0; pageLocal < 100; pageLocal++) {
     const { data: batchLocal, error: errorOfBatchLocal } = await admin
-      .from("cobranca_assinaturas")
-      .select("organization_id, plano_id")
-      .in("plano_id", [...limitOfPlan.keys()])
+      .from("billing_subscriptions")
+      .select("organization_id, plano_id:plan_id")
+      .in("plan_id", [...limitOfPlan.keys()])
       .order("organization_id", { ascending: true })
       .range(startLimit, startLimit + PAGE_SIZE - 1);
     if (errorOfBatchLocal) throw new Error(`cobranca: unreadable capped subscriptions (${errorOfBatchLocal.code ?? "sem_codigo"})`);
@@ -148,7 +148,7 @@ async function notifyLimitOfAi(admin: SupabaseClient): Promise<number> {
     const language = languageOf.get(org);
     const limitLocal = limitOfPlan.get(plan);
     if (language === undefined || limitLocal === undefined) continue;
-    const { data: spendRead, error: errorOfSpend } = await admin.rpc("fn_gasto_de_ia_do_mes", { p_org: org });
+    const { data: spendRead, error: errorOfSpend } = await admin.rpc("fn_monthly_ai_spend", { p_org: org });
     if (errorOfSpend) {
       logger.warn("cobranca.gasto_de_ia_ilegivel", { organization_id: org, codigo: errorOfSpend.code ?? null });
       continue;
@@ -157,7 +157,7 @@ async function notifyLimitOfAi(admin: SupabaseClient): Promise<number> {
     if (spend < limitLocal * THRESHOLD_OF_NOTICE_OF_AI || spend >= limitLocal) continue;
     const t = (s: string) => translate(s, language);
     const usd = (cents: number) => (cents / 100).toFixed(2);
-    const { data: gained, error: errorOfNotice } = await admin.rpc("fn_cobranca_avisar_teto_de_ia", {
+    const { data: gained, error: errorOfNotice } = await admin.rpc("fn_billing_notify_ai_cap", {
       p_org: org,
       p_titulo: t("The plan's AI usage reached 80%"),
       p_corpo: t(

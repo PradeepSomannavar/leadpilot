@@ -135,7 +135,7 @@ export async function wonDealOrderTicket(
     };
   }
 
-  const { data: numberLocal, error: errorNumber } = await supabase.rpc("fn_proximo_numero_de_comanda", {
+  const { data: numberLocal, error: errorNumber } = await supabase.rpc("fn_next_tab_number", {
     p_org: input.organizationId,
   });
   if (errorNumber || numberLocal === null || numberLocal === undefined) {

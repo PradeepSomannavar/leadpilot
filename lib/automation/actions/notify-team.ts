@@ -36,8 +36,8 @@ type Admin = SupabaseClient;
 
 async function numberOfTeam(admin: Admin, organizationId: string): Promise<TeamNumber | null> {
   const { data } = await admin
-    .from("config_aviso_de_caso")
-    .select("channel_session_id, telefone_destino, ligado, modelo_id")
+    .from("case_notice_settings")
+    .select("channel_session_id, telefone_destino:destination_phone, ligado:enabled, modelo_id:template_id")
     .eq("organization_id", organizationId)
     .maybeSingle();
   if (data === null) return null;

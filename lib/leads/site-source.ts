@@ -91,7 +91,7 @@ export async function stampPageSource(
   source: PageSource,
   inference?: { inferidaPor: "horario"; sourceAnterior: string | null },
 ): Promise<boolean> {
-  const { error } = await admin.rpc("fn_estampar_atribuicao_de_anuncio", {
+  const { error } = await admin.rpc("fn_stamp_ad_attribution", {
     p_org: organizationId,
     p_contact: contactId,
     p_platform: "site",

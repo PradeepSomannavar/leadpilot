@@ -122,12 +122,38 @@ export async function runRound(
   options: RoundOptions = {},
 ): Promise<RoundResult> {
   const { data: read, error: errorOfRead } = await admin
-    .from("importacoes_de_historico")
-    .select("*")
+    .from("history_imports")
+    .select(
+      "id, organization_id, channel_session_id, status, cursor, escopo:scope, origem:origin, dias:days, desde:since_at, ate:until_at, conversas_feitas:conversations_processed, mensagens_gravadas:messages_saved, mensagens_existentes:existing_messages, mensagens_ignoradas:messages_skipped, midias_baixadas:media_downloaded, midias_indisponiveis:media_unavailable, numero_esperado:expected_number, erro:error, evento_de_saida_id:exit_event_id, previa:preview, created_by, created_at, updated_at",
+    )
     .eq("id", importId)
     .maybeSingle();
   if (errorOfRead) throw new Error(`importacao_leitura: ${messageOfError(errorOfRead)}`);
-  const imp = read as Import | null;
+  const statusFromDb: Record<string, ImportStatus> = {
+    preview: "previa",
+    waiting: "aguardando",
+    running: "rodando",
+    completed: "concluida",
+    cancelled: "cancelada",
+    error: "erro",
+  };
+  const statusToDb: Record<string, string> = {
+    previa: "preview",
+    aguardando: "waiting",
+    rodando: "running",
+    concluida: "completed",
+    cancelada: "cancelled",
+    erro: "error",
+  };
+  const rawImp = read as (Omit<Import, "escopo" | "origem" | "status"> & { status: string; escopo?: string; origem?: string }) | null;
+  const imp: Import | null = rawImp
+    ? {
+        ...rawImp,
+        status: statusFromDb[rawImp.status] ?? (rawImp.status as ImportStatus),
+        escopo: (rawImp.escopo === "crm_only" ? "so_crm" : rawImp.escopo === "all" ? "todos" : rawImp.escopo) as ImportScope,
+        origem: (rawImp.origem === "outage" ? "queda" : rawImp.origem) as Import["origem"],
+      }
+    : null;
   if (!imp) throw new Error("importacao_nao_encontrada");
   if (imp.status === "concluida") return { status: "concluida", gravadas: 0, existentes: 0 };
   if (imp.status !== "rodando") throw new Error("importacao_nao_esta_rodando");
@@ -168,31 +194,40 @@ export async function runRound(
   const media = { baixadas: 0, indisponiveis: 0 };
 
   const save = async (extra: Record<string, unknown>): Promise<ImportStatus | null> => {
+    const dbExtra: Record<string, unknown> = { ...extra };
+    if (typeof dbExtra.status === "string" && statusToDb[dbExtra.status]) {
+      dbExtra.status = statusToDb[dbExtra.status];
+    }
+    if ("erro" in dbExtra) {
+      dbExtra.error = dbExtra.erro;
+      delete dbExtra.erro;
+    }
     const { data, error } = await admin
-      .from("importacoes_de_historico")
+      .from("history_imports")
       .update({
         cursor: cursorToSave(),
-        conversas_feitas: (imp.conversas_feitas ?? 0) + thisLocal.conversas,
-        mensagens_gravadas: (imp.mensagens_gravadas ?? 0) + thisLocal.gravadas,
-        mensagens_existentes: (imp.mensagens_existentes ?? 0) + thisLocal.existentes,
-        mensagens_ignoradas: (imp.mensagens_ignoradas ?? 0) + thisLocal.ignoradas,
-        midias_baixadas: (imp.midias_baixadas ?? 0) + media.baixadas,
-        midias_indisponiveis: (imp.midias_indisponiveis ?? 0) + media.indisponiveis,
+        conversations_processed: (imp.conversas_feitas ?? 0) + thisLocal.conversas,
+        messages_saved: (imp.mensagens_gravadas ?? 0) + thisLocal.gravadas,
+        existing_messages: (imp.mensagens_existentes ?? 0) + thisLocal.existentes,
+        messages_skipped: (imp.mensagens_ignoradas ?? 0) + thisLocal.ignoradas,
+        media_downloaded: (imp.midias_baixadas ?? 0) + media.baixadas,
+        media_unavailable: (imp.midias_indisponiveis ?? 0) + media.indisponiveis,
         updated_at: new Date().toISOString(),
-        ...extra,
+        ...dbExtra,
       } as never)
       .eq("id", importId)
-      .eq("status", "rodando")
+      .eq("status", "running")
       .select("id");
     if (error) throw new Error(`importacao_gravacao: ${messageOfError(error)}`);
     if ((data ?? []).length > 0) return null;
     const { data: current, error: errorOfCurrent } = await admin
-      .from("importacoes_de_historico")
-      .select("*")
+      .from("history_imports")
+      .select("status")
       .eq("id", importId)
       .maybeSingle();
     if (errorOfCurrent) throw new Error(`importacao_leitura: ${messageOfError(errorOfCurrent)}`);
-    return (current as { status?: ImportStatus } | null)?.status ?? "cancelada";
+    const curStatus = (current as { status?: string } | null)?.status;
+    return (curStatus ? statusFromDb[curStatus] ?? (curStatus as ImportStatus) : null) ?? "cancelada";
   };
 
   const registerRecovered = async (
@@ -505,7 +540,7 @@ async function holderDeletedInPage(
     ...[...lids].map((l) => ({ chave: `l:${l}`, p_telefone: null, p_lid: l })),
   ].filter((q) => !checkedLocal.has(q.chave));
   for (const { chave: keyLocal, p_telefone: pPhone, p_lid } of questions) {
-    const { data: deleted, error } = await admin.rpc("fn_titular_apagado_a_pedido" as never, {
+    const { data: deleted, error } = await admin.rpc("fn_data_subject_erased_on_request" as never, {
       p_org: imp.organization_id,
       p_telefone: pPhone,
       p_lid,
@@ -555,7 +590,7 @@ async function ensureConversationOfContact(
   lastInLocal: number | null,
 ): Promise<string> {
   const { data: conversationId, error: errorOfConversationLocal } = await admin.rpc(
-    "fn_upsert_wa_conversation_importada" as never,
+    "fn_upsert_imported_wa_conversation" as never,
     {
       p_org: imp.organization_id,
       p_contact: contactId,

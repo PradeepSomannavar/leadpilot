@@ -577,8 +577,8 @@ export function createSupabaseReactivityClient(admin: SupabaseClient): Reactivit
       return { ok: true };
     },
     async agoraNoBanco() {
-      const { data, error } = await admin.rpc("fn_agora" as never);
-      if (error) throw new Error(`fn_agora: ${error.message}`);
+      const { data, error } = await admin.rpc("fn_now" as never);
+      if (error) throw new Error(`fn_now: ${error.message}`);
       return data as unknown as string;
     },
   };

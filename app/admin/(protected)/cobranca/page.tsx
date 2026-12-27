@@ -10,7 +10,7 @@ import type { ReadError, SubscriptionState } from "@/lib/billing/vocabulary";
 import { translate } from "@/lib/i18n/dicionario";
 import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { isModuleEnabled } from "@/lib/installation/modules";
-import { PLAN_COLUMNS } from "@/lib/schemas/billing-plan";
+import { BILLING_PLAN_SELECT_AS_PT, mapPlanValuesFromDb, mapSubValuesFromDb } from "@/lib/billing/db-columns";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { BillingTabs } from "./_tabs";
@@ -55,11 +55,11 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const initialTab: BillingTab = BILLING_TABS.find((a) => a === requestedTab) ?? "visao-geral";
 
   const [plansResult, clientsResult, overview, graceDays] = await Promise.all([
-    admin.from("cobranca_planos").select(PLAN_COLUMNS).order("nome"),
+    admin.from("billing_plans").select(BILLING_PLAN_SELECT_AS_PT).order("name"),
     admin
       .from("organizations")
       .select(
-        "id, display_name, cobranca_assinaturas!inner(plano_id, plano_agendado_id, estado, trial_ate, prazo_extra_ate, proximo_vencimento, relida_em, ultimo_erro, provedor, vencida_desde, link_de_pagamento)",
+        "id, display_name, cobranca_assinaturas:billing_subscriptions!inner(plano_id:plan_id, plano_agendado_id:scheduled_plan_id, estado:status, trial_ate:trial_ends_at, prazo_extra_ate:grace_until, proximo_vencimento:next_due_at, relida_em:last_provider_read_at, ultimo_erro:last_error, provedor:provider, vencida_desde:past_due_since, link_de_pagamento:payment_link)",
       )
       .order("display_name"),
     readOverview(admin),
@@ -68,9 +68,12 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   if (plansResult.error || clientsResult.error) {
     throw new Error(`billing: read failed (${plansResult.error?.code ?? clientsResult.error?.code})`);
   }
-  const plans = (plansResult.data ?? []) as DisplayPlan[];
+  const plans = ((plansResult.data ?? []) as unknown as DisplayPlan[]).map((p) => mapPlanValuesFromDb(p as unknown as Record<string, unknown>) as unknown as DisplayPlan);
   const planNameById = new Map(plans.map((p) => [p.id, p.nome]));
-  const pagantes = (clientsResult.data ?? []) as unknown as ScreenClient[];
+  const pagantes = ((clientsResult.data ?? []) as unknown as ScreenClient[]).map((c) => ({
+    ...c,
+    cobranca_assinaturas: mapSubValuesFromDb(c.cobranca_assinaturas as unknown as Record<string, unknown>) as unknown as ScreenClient["cobranca_assinaturas"],
+  }));
   const data = new Intl.DateTimeFormat(idioma, { dateStyle: "short" });
   const formatDate = (v: string | null) => (v ? data.format(new Date(v)) : "—");
   const now = new Date();

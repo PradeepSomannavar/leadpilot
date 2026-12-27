@@ -1,5 +1,6 @@
 import { readAiTemplate } from "@/lib/installation/ai-template-server";
 import { isModuleEnabled } from "@/lib/installation/modules";
+import { mapPlanValuesFromDb } from "@/lib/billing/db-columns";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { NewTenantForm, type SelectablePlan } from "./_form";
@@ -17,12 +18,12 @@ export default async function NewTenantPage() {
   let plans: SelectablePlan[] = [];
   if (billingEnabled) {
     const { data, error } = await admin
-      .from("cobranca_planos")
-      .select("id, nome, preco_cents, moeda, intervalo, trial_dias")
-      .is("arquivado_em", null)
-      .order("nome");
+      .from("billing_plans")
+      .select("id, nome:name, preco_cents:price_cents, moeda:currency, intervalo:billing_interval, trial_dias:trial_days")
+      .is("archived_at", null)
+      .order("name");
     if (error) throw new Error(`billing plans: read failed (${error.code})`);
-    plans = (data ?? []) as SelectablePlan[];
+    plans = ((data ?? []) as unknown as SelectablePlan[]).map((p) => mapPlanValuesFromDb(p as unknown as Record<string, unknown>) as unknown as SelectablePlan);
   }
   return (
     <NewTenantForm

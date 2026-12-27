@@ -9,6 +9,14 @@ import { firstPaymentPending } from "@/lib/billing/contratacao";
 import { sendNoticeToAdmins } from "@/lib/billing/emails";
 import { applyReading } from "@/lib/billing/state";
 import { NO_PLAN_SWITCH } from "@/lib/billing/prorata";
+import {
+  NO_PLAN_SWITCH_DB,
+  NOTICE_TO_DB,
+  READ_ERROR_TO_DB,
+  SUB_STATUS_TO_DB,
+  mapPlanValuesFromDb,
+  mapSubValuesFromDb,
+} from "@/lib/billing/db-columns";
 import { adapter as adaptadorPadrao } from "@/lib/billing/providers";
 import {
   ProviderError,
@@ -38,10 +46,10 @@ export type SyncResult =
   | { tipo: "falhou"; erro: ReadError; transitorio: boolean };
 
 const COLUMNS =
-  "organization_id, plano_id, plano_agendado_id, estado, trial_ate, provedor, provedor_cliente_id, provedor_assinatura_id, " +
-  "vencida_desde, proximo_vencimento, cancela_no_fim, prazo_extra_ate, ultimo_aviso, ultimo_aviso_em, relida_em, " +
-  "link_de_pagamento, assinaturas_vivas, checkout_url, checkout_expira_em, checkout_sessao_id, periodo_pago_desde, " +
-  "plano_troca_pendente_id, troca_id, troca_status, troca_pagamento_ref, troca_reserva_ate, pagamento_inicial_pendente, updated_at";
+  "organization_id, plano_id:plan_id, plano_agendado_id:scheduled_plan_id, estado:status, trial_ate:trial_ends_at, provedor:provider, provedor_cliente_id:provider_customer_id, provedor_assinatura_id:provider_subscription_id, " +
+  "vencida_desde:past_due_since, proximo_vencimento:next_due_at, cancela_no_fim:cancel_at_period_end, prazo_extra_ate:grace_until, ultimo_aviso:last_notice, ultimo_aviso_em:last_notice_at, relida_em:last_provider_read_at, " +
+  "link_de_pagamento:payment_link, assinaturas_vivas:live_subscription_count, checkout_url, checkout_expira_em:checkout_expires_at, checkout_sessao_id:checkout_session_id, periodo_pago_desde:paid_period_started_at, " +
+  "plano_troca_pendente_id:pending_change_plan_id, troca_id:change_id, troca_status:change_status, troca_pagamento_ref:change_payment_ref, troca_reserva_ate:change_reserved_until, pagamento_inicial_pendente:initial_payment_pending, updated_at";
 
 interface Row {
   checkout_url: string | null;
@@ -80,9 +88,9 @@ const inData = (v: string | null) => (v === null ? null : new Date(v));
 const inText = (d: Date | null) => (d === null ? null : d.toISOString());
 
 async function readRow(admin: SupabaseClient, orgId: string): Promise<Row | null> {
-  const { data, error } = await admin.from("cobranca_assinaturas").select(COLUMNS).eq("organization_id", orgId).maybeSingle();
+  const { data, error } = await admin.from("billing_subscriptions").select(COLUMNS).eq("organization_id", orgId).maybeSingle();
   if (error) throw new Error(`cobranca: reading the subscription failed (${error.code ?? "sem_codigo"})`);
-  return (data as Row | null) ?? null;
+  return data ? (mapSubValuesFromDb(data as unknown as Record<string, unknown>) as unknown as Row) : null;
 }
 
 function auditLocal(action: AuditAction, orgId: string, metadata: Record<string, unknown>): void {
@@ -118,8 +126,9 @@ export async function synchronize(
       const adapter = (deps.adaptador ?? adaptadorPadrao)(provider);
       const payment = await adapter.lerPagamentoProporcional(first.troca_pagamento_ref);
       if (payment === "pago") {
-        const { data: target, error: errorTarget } = await admin.from("cobranca_planos").select("id, nome, preco_cents, moeda, intervalo").eq("id", first.plano_troca_pendente_id).maybeSingle();
-        if (errorTarget || !target) throw new Error("prorated upgrade plan unavailable");
+        const { data: targetRaw, error: errorTarget } = await admin.from("billing_plans").select("id, nome:name, preco_cents:price_cents, moeda:currency, intervalo:billing_interval").eq("id", first.plano_troca_pendente_id).maybeSingle();
+        if (errorTarget || !targetRaw) throw new Error("prorated upgrade plan unavailable");
+        const target = mapPlanValuesFromDb(targetRaw as unknown as Record<string, unknown>) as unknown as { id: string; nome: string; preco_cents: number; moeda: string; intervalo: "mes" | "ano" };
         let priceUpdated = true;
         try {
           await adapter.trocarPlano({ assinaturaRef: first.provedor_assinatura_id, plano: {
@@ -130,11 +139,11 @@ export async function synchronize(
           priceUpdated = false;
         }
         const plan = expired
-          ? { plano_agendado_id: first.plano_troca_pendente_id }
-          : { plano_id: first.plano_troca_pendente_id, plano_agendado_id: null };
-        const { data: recording, error: errorRecording } = await admin.from("cobranca_assinaturas").update({
-          ...plan, ...NO_PLAN_SWITCH, updated_at: instant.toISOString(),
-        }).eq("organization_id", orgId).eq("troca_id", first.troca_id).eq("troca_status", "aguardando_pagamento").select("organization_id").maybeSingle();
+          ? { scheduled_plan_id: first.plano_troca_pendente_id }
+          : { plan_id: first.plano_troca_pendente_id, scheduled_plan_id: null };
+        const { data: recording, error: errorRecording } = await admin.from("billing_subscriptions").update({
+          ...plan, ...NO_PLAN_SWITCH_DB, updated_at: instant.toISOString(),
+        }).eq("organization_id", orgId).eq("change_id", first.troca_id).eq("change_status", "awaiting_payment").select("organization_id").maybeSingle();
         if (errorRecording) throw new Error(`paid upgrade not saved (${errorRecording.code ?? "sem_codigo"})`);
         if (recording) {
           auditLocal("cobranca.plano_trocado", orgId, {
@@ -147,7 +156,7 @@ export async function synchronize(
         if (!first) return { tipo: "isenta" };
       } else if (payment === "encerrado" || expired) {
         if (payment === "pendente") await adapter.expirarSessao(first.troca_pagamento_ref);
-        await admin.from("cobranca_assinaturas").update(NO_PLAN_SWITCH).eq("organization_id", orgId).eq("troca_id", first.troca_id);
+        await admin.from("billing_subscriptions").update(NO_PLAN_SWITCH_DB).eq("organization_id", orgId).eq("change_id", first.troca_id);
       }
     } catch (e) {
       logger.warn("cobranca.upgrade_proporcional_pendente", { organization_id: orgId, codigo: e instanceof ProviderError ? e.codigo : "falha_interna" });
@@ -161,10 +170,10 @@ export async function synchronize(
   } catch (e) {
     const errorLocal = toReadError(e);
     const { error } = await admin
-      .from("cobranca_assinaturas")
-      .update({ ultimo_erro: errorLocal, ultimo_erro_em: readIn.toISOString() })
+      .from("billing_subscriptions")
+      .update({ last_error: READ_ERROR_TO_DB[errorLocal] ?? errorLocal, last_error_at: readIn.toISOString() })
       .eq("organization_id", orgId)
-      .eq("provedor_cliente_id", customer);
+      .eq("provider_customer_id", customer);
     logger.warn("cobranca.leitura_falhou", {
       organization_id: orgId,
       erro: errorLocal,
@@ -192,32 +201,32 @@ export async function synchronize(
       readIn,
     );
     const fields: Record<string, unknown> = {
-      estado: r.estado,
-      vencida_desde: inText(r.vencidaDesde),
-      proximo_vencimento: inText(r.proximoVencimento),
-      periodo_pago_desde: statusLocal.periodoPagoDesde?.toISOString() ?? null,
-      cancela_no_fim: r.cancelaNoFim,
-      provedor_assinatura_id: r.provedorAssinaturaId,
-      assinaturas_vivas: r.assinaturasVivas,
-      relida_em: readIn.toISOString(),
-      ...(row.pagamento_inicial_pendente && statusLocal.existe ? { pagamento_inicial_pendente: false } : {}),
-      ultimo_erro: r.ultimoErro,
-      ultimo_erro_em: r.ultimoErro === null ? null : readIn.toISOString(),
-      link_de_pagamento: statusLocal.linkDePagamento,
+      status: SUB_STATUS_TO_DB[r.estado] ?? r.estado,
+      past_due_since: inText(r.vencidaDesde),
+      next_due_at: inText(r.proximoVencimento),
+      paid_period_started_at: statusLocal.periodoPagoDesde?.toISOString() ?? null,
+      cancel_at_period_end: r.cancelaNoFim,
+      provider_subscription_id: r.provedorAssinaturaId,
+      live_subscription_count: r.assinaturasVivas,
+      last_provider_read_at: readIn.toISOString(),
+      ...(row.pagamento_inicial_pendente && statusLocal.existe ? { initial_payment_pending: false } : {}),
+      last_error: r.ultimoErro === null ? null : (READ_ERROR_TO_DB[r.ultimoErro] ?? r.ultimoErro),
+      last_error_at: r.ultimoErro === null ? null : readIn.toISOString(),
+      payment_link: statusLocal.linkDePagamento,
       updated_at: readIn.toISOString(),
-      ...(r.planoAplicado ? { plano_id: r.planoId, plano_agendado_id: r.planoAgendadoId } : {}),
-      ...(r.descartarAgendado ? { plano_agendado_id: null } : {}),
-      ...(r.zerarAviso ? { ultimo_aviso: null, ultimo_aviso_em: null } : {}),
+      ...(r.planoAplicado ? { plan_id: r.planoId, scheduled_plan_id: r.planoAgendadoId } : {}),
+      ...(r.descartarAgendado ? { scheduled_plan_id: null } : {}),
+      ...(r.zerarAviso ? { last_notice: null, last_notice_at: null } : {}),
       ...(r.limparCheckout && !reservationInProgress(row, readIn)
-        ? { checkout_url: null, checkout_expira_em: null, checkout_sessao_id: null }
+        ? { checkout_url: null, checkout_expires_at: null, checkout_session_id: null }
         : {}),
     };
     const { data: applied, error } = await admin
-      .from("cobranca_assinaturas")
+      .from("billing_subscriptions")
       .update(fields)
       .eq("organization_id", orgId)
       .eq("updated_at", row.updated_at)
-      .or(`relida_em.is.null,relida_em.lt."${readIn.toISOString()}"`)
+      .or(`last_provider_read_at.is.null,last_provider_read_at.lt."${readIn.toISOString()}"`)
       .select("organization_id")
       .maybeSingle();
     if (error) throw new Error(`cobranca: saving the reading failed (${error.code ?? "sem_codigo"})`);
@@ -248,7 +257,7 @@ async function checkPrice(
   p: { provedor: BillingProvider; planoId: string; precoDoProvedor: number | null; assinaturaRef: string | null },
 ): Promise<void> {
   if (p.precoDoProvedor === null) return;
-  const { data, error } = await admin.from("cobranca_planos").select("preco_cents").eq("id", p.planoId).maybeSingle();
+  const { data, error } = await admin.from("billing_plans").select("preco_cents:price_cents").eq("id", p.planoId).maybeSingle();
   if (error || !data) return;
   const priceOfPlan = (data as { preco_cents: number }).preco_cents;
   if (priceOfPlan === p.precoDoProvedor) return;
@@ -279,9 +288,9 @@ async function registerNotice(
   since: Date | null,
   text: NoticeText,
 ): Promise<boolean> {
-  const { data, error } = await admin.rpc("fn_cobranca_registrar_aviso", {
+  const { data, error } = await admin.rpc("fn_billing_record_notice", {
     p_org: orgId,
-    p_aviso: notice,
+    p_aviso: NOTICE_TO_DB[notice] ?? notice,
     p_desde: inText(since),
     p_titulo: text.titulo,
     p_corpo: text.corpo,
@@ -332,14 +341,14 @@ export async function applyDunning(
 
   if (decision.estado !== rowLocal.estado || decision.gravarVencidaDesde !== null) {
     const { data: saved, error } = await admin
-      .from("cobranca_assinaturas")
+      .from("billing_subscriptions")
       .update({
-        estado: decision.estado,
-        ...(decision.gravarVencidaDesde ? { vencida_desde: decision.gravarVencidaDesde.toISOString() } : {}),
+        status: SUB_STATUS_TO_DB[decision.estado] ?? decision.estado,
+        ...(decision.gravarVencidaDesde ? { past_due_since: decision.gravarVencidaDesde.toISOString() } : {}),
         updated_at: nowLocal.toISOString(),
       })
       .eq("organization_id", orgId)
-      .eq("estado", rowLocal.estado)
+      .eq("status", SUB_STATUS_TO_DB[rowLocal.estado] ?? rowLocal.estado)
       .select("organization_id")
       .maybeSingle();
     if (error) throw new Error(`cobranca: time transition not saved (${error.code ?? "sem_codigo"})`);
@@ -357,7 +366,7 @@ export async function applyDunning(
     case "nada":
       return "nada";
     case "reativar": {
-      const { data, error } = await admin.rpc("fn_reativar_organizacao", {
+      const { data, error } = await admin.rpc("fn_reactivate_organization", {
         p_org: orgId,
         p_kind_exigido: SUSPENSION_OF_BILLING,
         p_ator: null,
@@ -370,7 +379,7 @@ export async function applyDunning(
       return "reativar";
     }
     case "suspender": {
-      const { data, error } = await admin.rpc("fn_cobranca_suspender_se_devendo", {
+      const { data, error } = await admin.rpc("fn_billing_suspend_if_overdue", {
         p_org: orgId,
         p_motivo: REASON_OF_SUSPENSION,
       });
@@ -394,8 +403,8 @@ export async function applyDunning(
       if (rowLocal.provedor === null || rowLocal.provedor_assinatura_id === null) return "nada";
       await (deps.adaptador ?? adaptadorPadrao)(rowLocal.provedor).cancelarNoFim(rowLocal.provedor_assinatura_id);
       const { error } = await admin
-        .from("cobranca_assinaturas")
-        .update({ cancela_no_fim: true, updated_at: nowLocal.toISOString() })
+        .from("billing_subscriptions")
+        .update({ cancel_at_period_end: true, updated_at: nowLocal.toISOString() })
         .eq("organization_id", orgId);
       if (error) throw new Error(`cobranca: cancellation not saved (${error.code ?? "sem_codigo"})`);
       auditLocal("cobranca.assinatura_cancelada", orgId, { motivo: "org_redigida" });

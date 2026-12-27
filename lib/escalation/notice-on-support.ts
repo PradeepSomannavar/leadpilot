@@ -651,18 +651,56 @@ async function condena(
  * ⚠️ TODA consulta filtra `organization_id` À MÃO. O client é o de service
  * role, que BYPASSA a RLS:
  */
+const CASE_STATUS_TO_DB: Record<string, string> = { pendente: "pending", enviado: "sent", falhou: "failed", cancelado: "cancelled" };
+const CASE_STATUS_FROM_DB: Record<string, string> = { pending: "pendente", sent: "enviado", failed: "falhou", cancelled: "cancelado" };
+const CASE_ERR_TO_DB: Record<string, string> = {
+  canal_arquivado: "channel_archived",
+  canal_desativado: "channel_disabled",
+  canal_desconectado: "channel_disconnected",
+  canal_nao_aceita_aviso_livre: "channel_disallows_freeform_notices",
+  destino_da_propria_organizacao: "own_organization_destination",
+  destino_invalido: "invalid_destination",
+  expirou: "expired",
+  falha_no_envio: "send_failed",
+  indeterminado: "undetermined",
+  sem_endereco_publico: "no_public_address",
+  teto_diario_do_numero: "number_daily_cap",
+  titular_anonimizado: "data_subject_anonymized",
+  transporte_ausente: "transport_missing",
+};
+function mapCaseDeliveryFromDb(d: NoticeDelivery | null): NoticeDelivery | null {
+  if (!d) return null;
+  return { ...d, status: (CASE_STATUS_FROM_DB[d.status] ?? d.status) as NoticeDelivery["status"] };
+}
+function mapCasePatchToDb(patch: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(patch)) {
+    if (k === "status" && typeof v === "string") out.status = CASE_STATUS_TO_DB[v] ?? v;
+    else if (k === "tentativas") out.attempts = v;
+    else if (k === "erro_codigo") out.error_code = typeof v === "string" ? (CASE_ERR_TO_DB[v] ?? v) : v;
+    else if (k === "erro_detalhe") out.error_detail = v;
+    else if (k === "enviado_em") out.sent_at = v;
+    else if (k === "corpo_hash") out.body_hash = v;
+    else out[k] = v;
+  }
+  return out;
+}
+
 export function createSupabaseNoticeDb(admin: SupabaseClient): NoticeDb {
   return {
     async carregaConfig(orgId) {
       const { data, error } = await admin
-        .from("config_aviso_de_caso")
+        .from("case_notice_settings")
         .select(
-          "organization_id, channel_session_id, telefone_destino, destino_jid, ligado, resposta_whatsapp_habilitada, destino_modo, modelo_id",
+          "organization_id, channel_session_id, telefone_destino:destination_phone, destino_jid:destination_jid, ligado:enabled, resposta_whatsapp_habilitada:whatsapp_reply_enabled, destino_modo:destination_mode, modelo_id:template_id",
         )
         .eq("organization_id", orgId)
         .maybeSingle();
       if (error) throw new Error(error.message);
-      return (data as NoticeConfig | null) ?? null;
+      const row = (data as NoticeConfig | null) ?? null;
+      if (!row) return null;
+      const mode = row.destino_modo === ("assignee" as never) ? "responsavel" : row.destino_modo === ("fixed" as never) ? "fixo" : row.destino_modo;
+      return { ...row, destino_modo: mode };
     },
 
 
@@ -696,14 +734,14 @@ export function createSupabaseNoticeDb(admin: SupabaseClient): NoticeDb {
     },
 
     async cancelaAtualizacao(orgId, caseId, eventId, errorLocal2) {
-      const pending = (patch: DeliveryPatch) => admin.from("entregas_de_aviso_de_caso")
-        .update(patch)
+      const pending = (patch: DeliveryPatch) => admin.from("case_notice_deliveries")
+        .update(mapCasePatchToDb(patch as Record<string, unknown>))
         .eq("organization_id", orgId).eq("case_id", caseId)
-        .eq("update_event_id", eventId).eq("status", "pendente");
+        .eq("update_event_id", eventId).eq("status", "pending");
 
 
       if (errorLocal2) {
-        const { error } = await pending({ status: "cancelado", erro_codigo: errorLocal2 }).is("erro_codigo", null);
+        const { error } = await pending({ status: "cancelado", erro_codigo: errorLocal2 }).is("error_code", null);
         if (error) throw new Error(error.message);
       }
       const { error } = await pending({ status: "cancelado" });
@@ -711,7 +749,7 @@ export function createSupabaseNoticeDb(admin: SupabaseClient): NoticeDb {
     },
 
     async carregaAtualizacao(orgId, caseId, eventId, configRevision) {
-      const { data, error } = await admin.rpc("fn_ler_retorno_de_caso", {
+      const { data, error } = await admin.rpc("fn_read_case_return", {
         p_org: orgId, p_case: caseId, p_event: eventId, p_config_revision: configRevision,
       });
       if (error) throw new Error(error.message);
@@ -719,42 +757,43 @@ export function createSupabaseNoticeDb(admin: SupabaseClient): NoticeDb {
     },
 
     async reivindicaEntrega({ organizationId, caseId, destino: destinationLocal, channelSessionId, caseEventId }) {
+      const sel = "id, organization_id, case_id, destino:destination, status, tentativas:attempts, created_at, updated_at";
       const { data, error } = await admin
-        .from("entregas_de_aviso_de_caso")
+        .from("case_notice_deliveries")
         .insert({
           organization_id: organizationId,
           case_id: caseId,
-          destino: destinationLocal,
+          destination: destinationLocal,
           channel_session_id: channelSessionId,
-          status: "pendente",
+          status: "pending",
           update_event_id: caseEventId ?? null,
         })
-        .select("id, organization_id, case_id, destino, status, tentativas, created_at, updated_at")
+        .select(sel)
         .maybeSingle();
 
-      if (!error) return { criada: true, entrega: (data as NoticeDelivery | null) ?? null };
+      if (!error) return { criada: true, entrega: mapCaseDeliveryFromDb((data as NoticeDelivery | null) ?? null) };
 
 
       if (error.code !== "23505") throw new Error(error.message);
 
       const query = admin
-        .from("entregas_de_aviso_de_caso")
-        .select("id, organization_id, case_id, destino, status, tentativas, created_at, updated_at")
+        .from("case_notice_deliveries")
+        .select(sel)
         .eq("organization_id", organizationId)
         .eq("case_id", caseId)
-        .eq("destino", destinationLocal);
+        .eq("destination", destinationLocal);
       const reread = await (caseEventId ? query.eq("update_event_id", caseEventId) : query.is("update_event_id", null)).maybeSingle();
       if (reread.error) throw new Error(reread.error.message);
-      const previous = (reread.data as NoticeDelivery | null) ?? null;
+      const previous = mapCaseDeliveryFromDb((reread.data as NoticeDelivery | null) ?? null);
 
       if (previous?.status === "pendente" && Date.now() - Date.parse(previous.updated_at) >= CLAIM_WINDOW_MS) {
-        const resumption = await admin.from("entregas_de_aviso_de_caso")
+        const resumption = await admin.from("case_notice_deliveries")
           .update({ updated_at: new Date().toISOString() })
           .eq("organization_id", organizationId).eq("id", previous.id)
-          .eq("status", "pendente").eq("updated_at", previous.updated_at)
-          .select("id, organization_id, case_id, destino, status, tentativas, created_at, updated_at").maybeSingle();
+          .eq("status", "pending").eq("updated_at", previous.updated_at)
+          .select(sel).maybeSingle();
         if (resumption.error) throw new Error(resumption.error.message);
-        if (resumption.data) return { criada: false, reivindicada: true, entrega: resumption.data as NoticeDelivery };
+        if (resumption.data) return { criada: false, reivindicada: true, entrega: mapCaseDeliveryFromDb(resumption.data as NoticeDelivery) };
         return { criada: false, entrega: { ...previous, updated_at: new Date().toISOString() } };
       }
       return { criada: false, entrega: previous };
@@ -762,8 +801,8 @@ export function createSupabaseNoticeDb(admin: SupabaseClient): NoticeDb {
 
     async atualizaEntrega(orgId, deliveryIdLocal, patch) {
       const { error } = await admin
-        .from("entregas_de_aviso_de_caso")
-        .update(patch)
+        .from("case_notice_deliveries")
+        .update(mapCasePatchToDb(patch as Record<string, unknown>))
         .eq("organization_id", orgId)
         .eq("id", deliveryIdLocal);
       if (error) throw new Error(error.message);
@@ -771,11 +810,11 @@ export function createSupabaseNoticeDb(admin: SupabaseClient): NoticeDb {
 
     async cancelaPendentesDoCaso(orgId, caseId) {
       const { data, error } = await admin
-        .from("entregas_de_aviso_de_caso")
-        .update({ status: "cancelado", erro_codigo: null })
+        .from("case_notice_deliveries")
+        .update({ status: "cancelled", error_code: null })
         .eq("organization_id", orgId)
         .eq("case_id", caseId)
-        .eq("status", "pendente")
+        .eq("status", "pending")
         .select("id");
       if (error) throw new Error(error.message);
       return (data ?? []).length;
@@ -884,7 +923,7 @@ export function createSupabaseNoticeDb(admin: SupabaseClient): NoticeDb {
     },
 
     async registraJidDoAviso(orgId, jid) {
-      const { error } = await admin.rpc("fn_registrar_jid_do_aviso" as never, {
+      const { error } = await admin.rpc("fn_record_notice_jid" as never, {
         p_org: orgId,
         p_jid: jid,
       } as never);

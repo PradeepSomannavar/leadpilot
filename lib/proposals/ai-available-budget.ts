@@ -37,7 +37,7 @@ export async function availableAiBudget(
 
     if (mode === "off") return { disponivel: true, motivo: null };
 
-    const { data: spend } = await db.rpc("fn_gasto_de_ia_do_mes", { p_org: organizationId });
+    const { data: spend } = await db.rpc("fn_monthly_ai_spend", { p_org: organizationId });
 
     const now = new Date();
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();

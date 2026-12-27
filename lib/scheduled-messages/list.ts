@@ -4,7 +4,7 @@ export const DEFAULT_LIMIT = 20;
 export const MAX_LIMIT = 50;
 
 export const LIST_COLUMNS =
-  "id, conversation_id, contact_id, title, body, scheduled_at, status, se_desconectado, motivo, created_at, mensagem:messages(status), contato:contacts(name, phone_number)";
+  "id, conversation_id, contact_id, title, body, scheduled_at, status, se_desconectado:when_disconnected, motivo:reason, created_at, mensagem:messages(status), contato:contacts(name, phone_number)";
 
 export interface ListedScheduledMessage {
   id: string;
@@ -49,12 +49,27 @@ export async function listVisibleScheduledMessages(
   options: { organizationId: string; limite: number; deslocamento: number },
 ): Promise<{ linhas: ListedScheduledMessage[]; total: number | null; erro: string | null }> {
   const { data, error, count } = await session
-    .from("mensagens_agendadas")
+    .from("scheduled_messages")
     .select(LIST_COLUMNS, { count: "exact" })
     .eq("organization_id", options.organizationId)
     .order("scheduled_at", { ascending: false })
     .order("id", { ascending: false })
     .range(options.deslocamento, options.deslocamento + options.limite - 1);
   if (error) return { linhas: [], total: null, erro: error.message };
-  return { linhas: (data ?? []) as unknown as ListedScheduledMessage[], total: count ?? null, erro: null };
+  const statusMap: Record<string, ListedScheduledMessage["status"]> = {
+    scheduled: "agendada",
+    forwarded: "encaminhada",
+    failed: "falhou",
+    cancelled: "cancelada",
+  };
+  const discMap: Record<string, ListedScheduledMessage["se_desconectado"]> = {
+    wait: "esperar",
+    cancel: "cancelar",
+  };
+  const mapped = ((data ?? []) as unknown as ListedScheduledMessage[]).map((r) => ({
+    ...r,
+    status: statusMap[r.status] ?? r.status,
+    se_desconectado: discMap[r.se_desconectado] ?? r.se_desconectado,
+  }));
+  return { linhas: mapped, total: count ?? null, erro: null };
 }

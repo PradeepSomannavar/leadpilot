@@ -175,7 +175,7 @@ export async function stampContactAttribution(
   assignment: AdAttribution,
 ): Promise<void> {
   const { error } = await admin.rpc(
-    "fn_estampar_atribuicao_de_anuncio" as never,
+    "fn_stamp_ad_attribution" as never,
     {
       p_org: organizationId,
       p_contact: contactId,

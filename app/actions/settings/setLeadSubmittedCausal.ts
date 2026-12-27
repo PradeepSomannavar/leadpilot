@@ -41,7 +41,7 @@ export async function setCausalLeadSubmitted(
   // The orgId comes from the session, never from the argument sent by the browser.
   const admin = createAdminClient();
   const { error } = await admin.rpc(
-    "fn_definir_meta_lead_birth" as never,
+    "fn_set_meta_lead_birth" as never,
     {
       p_org: org.orgId,
       p_enabled: entrada.data,

@@ -173,7 +173,7 @@ export async function sendPushToConversationViewers(
   admin: Admin = createAdminClient(),
 ): Promise<{ sent: number; gone: number }> {
   if (!isVapidReady() || onlyUsers?.length === 0) return NOTHING;
-  const { data, error } = await admin.rpc("fn_push_inscricoes_que_veem_a_conversa", {
+  const { data, error } = await admin.rpc("fn_push_subscriptions_that_can_view_conversation", {
     p_org: organizationId,
     p_conversation: conversationId,
   });
@@ -212,7 +212,7 @@ export async function sendStagePushToDealViewers(
   admin: Admin = createAdminClient(),
 ): Promise<{ sent: number; gone: number }> {
   if (!isVapidReady()) return NOTHING;
-  const { data, error } = await admin.rpc("fn_push_inscricoes_que_veem_o_negocio", {
+  const { data, error } = await admin.rpc("fn_push_subscriptions_that_can_view_deal", {
     p_org: organizationId,
     p_lead: leadId,
   });

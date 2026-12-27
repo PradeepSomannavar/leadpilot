@@ -110,7 +110,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
   }
 
 
-  const { data: stored, error } = await ctx.admin.rpc("fn_lead_anotar_campos", {
+  const { data: stored, error } = await ctx.admin.rpc("fn_lead_record_fields", {
     p_org: ctx.organizationId,
     p_lead: leadId,
     p_campos: { [field]: data },

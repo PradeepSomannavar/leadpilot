@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { isSuspended } from "@/lib/organization/operante";
 import { roleAtLeast, type AuthUser, type Role } from "@/lib/auth/types";
 import { verifySubscriptionSignupIntent, INTENT_VALIDITY_MS } from "./signed-intent";
+import { mapSubValuesFromDb } from "./db-columns";
 export { INTENT_VALIDITY_MS } from "./signed-intent";
 
 export const SUBSCRIPTION_SIGNUP_PATH = "/cobranca/contratar";
@@ -29,11 +30,11 @@ export async function readSubscriptionSignupIntent(
 ): Promise<{ id: string; planoId: string } | null> {
   const [org, subscription] = await Promise.all([
     db.from("organizations").select("created_by, created_at, status, suspended_kind").eq("id", orgId).maybeSingle(),
-    db.from("cobranca_assinaturas").select("plano_id, estado, pagamento_inicial_pendente, periodo_pago_desde")
+    db.from("billing_subscriptions").select("plano_id:plan_id, estado:status, pagamento_inicial_pendente:initial_payment_pending, periodo_pago_desde:paid_period_started_at")
       .eq("organization_id", orgId).maybeSingle(),
   ]);
   if (org.error || subscription.error) throw new Error("contratacao: read unavailable");
-  const a = subscription.data;
+  const a = subscription.data ? mapSubValuesFromDb(subscription.data) : null;
   if (!org.data || org.data.created_by !== userId || !isSuspended(org.data.status) ||
       org.data.suspended_kind !== "cobranca" || !a || !firstPaymentPending(a) || a.estado === "cancelada") return null;
 

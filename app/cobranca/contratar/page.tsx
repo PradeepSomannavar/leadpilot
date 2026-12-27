@@ -10,6 +10,7 @@ import { supportEmail } from "@/lib/branding/exit";
 import {
   SUBSCRIPTION_SIGNUP_PATH, readSubscriptionSignupIntent, canContinueSubscriptionSignup, firstPaymentPending,
 } from "@/lib/billing/contratacao";
+import { mapPlanValuesFromDb, mapSubValuesFromDb } from "@/lib/billing/db-columns";
 import { installationProvider } from "@/lib/billing/settings";
 import { signupSuggestion } from "@/lib/billing/document";
 import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
@@ -51,17 +52,19 @@ export default async function SubscribePage({ searchParams }: {
   };
   const [org, assinatura] = await Promise.all([
     db.from("organizations").select("status, suspended_kind, cnpj").eq("id", ativa.orgId).maybeSingle(),
-    db.from("cobranca_assinaturas").select("plano_id, estado, pagamento_inicial_pendente, periodo_pago_desde, provedor, provedor_cliente_id, checkout_url, link_de_pagamento")
+    db.from("billing_subscriptions").select("plano_id:plan_id, estado:status, pagamento_inicial_pendente:initial_payment_pending, periodo_pago_desde:paid_period_started_at, provedor:provider, provedor_cliente_id:provider_customer_id, checkout_url, link_de_pagamento:payment_link")
       .eq("organization_id", ativa.orgId).maybeSingle(),
   ]);
   if (org.error || assinatura.error || !org.data) {
     return indisponivel("estado", org.error?.code ?? assinatura.error?.code ?? "organizacao_ausente");
   }
   if (isOperating(org.data.status)) redirect("/onboarding/welcome");
-  if (org.data.suspended_kind !== "cobranca" || !firstPaymentPending(assinatura.data)) redirect("/account-suspended");
-  const a = assinatura.data!;
-  const { data: plano, error } = await db.from("cobranca_planos").select("id, nome, preco_cents, moeda, intervalo")
+  const subMapped = assinatura.data ? mapSubValuesFromDb(assinatura.data) : null;
+  if (org.data.suspended_kind !== "cobranca" || !firstPaymentPending(subMapped)) redirect("/account-suspended");
+  const a = subMapped!;
+  const { data: planoRaw, error } = await db.from("billing_plans").select("id, nome:name, preco_cents:price_cents, moeda:currency, intervalo:billing_interval")
     .eq("id", a.plano_id).maybeSingle();
+  const plano = planoRaw ? mapPlanValuesFromDb(planoRaw) : null;
   if (error || !plano) return indisponivel("plano", error?.code ?? "plano_ausente");
   let intencao: Awaited<ReturnType<typeof readSubscriptionSignupIntent>> = null;
   let intencaoIlegivel = false;

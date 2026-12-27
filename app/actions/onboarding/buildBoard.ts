@@ -201,7 +201,7 @@ export async function applyBoard(formData: FormData): Promise<BoardResult> {
     "funil",
   );
 
-  const { data: response, error } = await admin.rpc("fn_aplicar_quadro_do_onboarding", {
+  const { data: response, error } = await admin.rpc("fn_apply_onboarding_board", {
     p_organization_id: ctx.orgId,
     p_pipeline_id: current.pipelineId,
     p_nome: proposal.nome,

@@ -25,14 +25,14 @@ export default async function SalesGoalPage() {
   const mes = localMonth();
   const supabase = await createClient();
   const { data } = await supabase
-    .from("crm_metas")
-    .select("alvo")
+    .from("crm_goals")
+    .select("target")
     .eq("organization_id", activeOrg.orgId)
-    .eq("indicador", "vendas_ganhas")
+    .eq("metric", "won_sales")
     .is("pipeline_id", null)
-    .eq("periodo", `${mes}-01`)
+    .eq("period", `${mes}-01`)
     .maybeSingle();
-  const alvoAtual = ((data as { alvo?: number } | null)?.alvo ?? null) as number | null;
+  const alvoAtual = ((data as { target?: number } | null)?.target ?? null) as number | null;
 
   const idioma = user.idioma;
   const t = (texto: string) => translate(texto, idioma);

@@ -134,14 +134,14 @@ export async function requestSatisfactionOnClose(
 
 
     const { data: createdValue, error: requestError } = await admin
-      .from("satisfacao_do_atendimento")
+      .from("customer_service_satisfaction")
       .insert({
         organization_id: input.organizationId,
         conversation_id: input.conversationId,
         contact_id: input.contactId,
-        status: "aguardando",
-        perguntado_em: now.toISOString(),
-        expira_em: expires.toISOString(),
+        status: "waiting",
+        asked_at: now.toISOString(),
+        expires_at: expires.toISOString(),
       })
       .select("id")
       .maybeSingle();
@@ -201,11 +201,11 @@ export async function requestSatisfactionOnClose(
 
 async function closeWithoutScore(admin: SupabaseClient, organizationId: string, requestId: string): Promise<void> {
   await admin
-    .from("satisfacao_do_atendimento")
-    .update({ status: "sem_nota" })
+    .from("customer_service_satisfaction")
+    .update({ status: "unrated" })
     .eq("id", requestId)
     .eq("organization_id", organizationId)
-    .eq("status", "aguardando");
+    .eq("status", "waiting");
 }
 
 
@@ -229,11 +229,11 @@ export async function captureSatisfactionReply(
 
   try {
     const { data: request } = await admin
-      .from("satisfacao_do_atendimento")
-      .select("id, expira_em, perguntado_em")
+      .from("customer_service_satisfaction")
+      .select("id, expira_em:expires_at, perguntado_em:asked_at")
       .eq("organization_id", input.organizationId)
       .eq("conversation_id", input.conversationId)
-      .eq("status", "aguardando")
+      .eq("status", "waiting")
       .maybeSingle();
     const row = request as { id?: string; expira_em?: string; perguntado_em?: string } | null;
     if (!row?.id) return { capturada: false, motivo: "sem_pedido" };
@@ -241,10 +241,10 @@ export async function captureSatisfactionReply(
     const when = input.enviadaEm ?? new Date();
     if (expired(row.expira_em, when)) {
       await admin
-        .from("satisfacao_do_atendimento")
-        .update({ status: "sem_nota" })
+        .from("customer_service_satisfaction")
+        .update({ status: "unrated" })
         .eq("id", row.id)
-        .eq("status", "aguardando");
+        .eq("status", "waiting");
       return { capturada: false, motivo: "vencida" };
     }
 
@@ -272,15 +272,15 @@ export async function captureSatisfactionReply(
 
 
     const { data: recorded } = await admin
-      .from("satisfacao_do_atendimento")
+      .from("customer_service_satisfaction")
       .update({
-        status: "respondida",
-        nota: score,
-        respondido_em: when.toISOString(),
-        mensagem_da_resposta_id: input.messageId ?? null,
+        status: "answered",
+        score,
+        answered_at: when.toISOString(),
+        reply_message_id: input.messageId ?? null,
       })
       .eq("id", row.id)
-      .eq("status", "aguardando")
+      .eq("status", "waiting")
       .select("id")
       .maybeSingle();
     if (!recorded) return { capturada: false, motivo: "sem_pedido" };
@@ -295,7 +295,7 @@ export async function closeExpiredRequests(
   admin: SupabaseClient,
   organizationId: string,
 ): Promise<number> {
-  const { data, error } = await admin.rpc("fn_satisfacao_fechar_vencidas", {
+  const { data, error } = await admin.rpc("fn_satisfaction_close_expired", {
     p_org: organizationId,
   });
   if (error) return 0;
@@ -320,7 +320,7 @@ export async function satisfactionSummary(
   admin: SupabaseClient,
   input: { organizationId: string; de?: string | null; ate?: string | null },
 ): Promise<SatisfactionSummary> {
-  const { data, error } = await admin.rpc("fn_satisfacao_resumo", {
+  const { data, error } = await admin.rpc("fn_satisfaction_summary", {
     p_org: input.organizationId,
     p_de: input.de ?? null,
     p_ate: input.ate ?? null,

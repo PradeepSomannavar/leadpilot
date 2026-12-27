@@ -62,11 +62,18 @@ export async function listModules(): Promise<{
 }> {
   const admin = createAdminClient();
   const { data, error } = await admin
-    .from("modulos_instalados")
-    .select("modulo, estado, instalado_em, reaplicado_em, motivo_suspensao")
-    .order("modulo", { ascending: true });
+    .from("installed_modules")
+    .select("modulo:module, estado:status, instalado_em:installed_at, reaplicado_em:reapplied_at, motivo_suspensao:suspension_reason")
+    .order("module", { ascending: true });
   dbFailure(error);
-  return { disponiveis: MODULE_CATALOG, instalados: (data ?? []) as InstalledModuleView[] };
+  const modBack: Record<string, string> = { cadences: "cadencias", finance: "financeiro", fees: "honorarios", waitlist: "lista_de_espera", ombudsman: "ouvidoria" };
+  const statusBack: Record<string, "ativo" | "suspenso"> = { active: "ativo", suspended: "suspenso" };
+  const mapped = ((data ?? []) as InstalledModuleView[]).map((r) => ({
+    ...r,
+    modulo: modBack[r.modulo] ?? r.modulo,
+    estado: statusBack[r.estado] ?? r.estado,
+  }));
+  return { disponiveis: MODULE_CATALOG, instalados: mapped };
 }
 
 /**
@@ -87,7 +94,7 @@ export async function installModule(
   }
 
   const admin = createAdminClient();
-  const result = await admin.rpc("fn_modulo_instalar", {
+  const result = await admin.rpc("fn_install_module", {
     p_actor: actorId,
     p_operation: operationId,
     p_modulo: module,

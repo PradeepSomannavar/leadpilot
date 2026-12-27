@@ -193,7 +193,7 @@ async function remindOneDestination(
 
 
 const DELIVERY_COLUMNS =
-  "id, organization_id, appointment_id, evento, alvo, destino, status, tentativas, created_at, updated_at";
+  "id, organization_id, appointment_id, evento:event_type, alvo:target, destino:destination, status, tentativas:attempts, created_at, updated_at";
 
 interface ReminderType {
   reminder_enabled: boolean;
@@ -241,49 +241,52 @@ export function createSupabaseOwnerReminderDb(admin: SupabaseClient): OwnerRemin
     },
 
     async lembretesDoCompromisso(orgId, appointmentId, target) {
+      const dbTarget = target === "grupo" ? "group" : target === "numero" ? "number" : target;
       const { data, error } = await admin
-        .from("entregas_de_aviso_de_agendamento")
-        .select("degrau_minutos, inicio_lembrado, status, enviado_em")
+        .from("appointment_notice_deliveries")
+        .select("degrau_minutos:lead_time_minutes, inicio_lembrado:reminded_start_at, status, enviado_em:sent_at")
         .eq("organization_id", orgId)
-        .eq("tipo", "lembrete")
+        .eq("kind", "reminder")
         .eq("appointment_id", appointmentId)
-        .eq("alvo", target);
+        .eq("target", dbTarget);
       if (error) throw new Error(error.message);
+      const statusBack: Record<string, string> = { pending: "pendente", sent: "enviado", failed: "falhou", cancelled: "cancelado", in_summary: "no_resumo", queued_for_summary: "para_o_resumo" };
       return ((data ?? []) as Array<{
         degrau_minutos: number;
         inicio_lembrado: string;
         status: string;
         enviado_em: string | null;
-      }>).map((r) => ({ degrau: r.degrau_minutos, inicio: r.inicio_lembrado, status: r.status, enviadoEm: r.enviado_em }));
+      }>).map((r) => ({ degrau: r.degrau_minutos, inicio: r.inicio_lembrado, status: statusBack[r.status] ?? r.status, enviadoEm: r.enviado_em }));
     },
 
     async reivindicaLembrete({ organizationId, appointmentId, alvo: target, destino: destination, channelSessionId, degrau: step, inicio: start }) {
+      const dbTarget = target === "grupo" ? "group" : target === "numero" ? "number" : target;
       const { data, error } = await admin
-        .from("entregas_de_aviso_de_agendamento")
+        .from("appointment_notice_deliveries")
         .insert({
           organization_id: organizationId,
-          tipo: "lembrete",
+          kind: "reminder",
           appointment_id: appointmentId,
-          alvo: target,
-          destino: destination,
+          target: dbTarget,
+          destination,
           channel_session_id: channelSessionId,
-          degrau_minutos: step,
-          inicio_lembrado: start,
-          status: "pendente",
+          lead_time_minutes: step,
+          reminded_start_at: start,
+          status: "pending",
         })
         .select(DELIVERY_COLUMNS)
         .maybeSingle();
       if (!error) return { criada: true, entrega: (data as AppointmentDelivery | null) ?? null };
       if (error.code !== "23505") throw new Error(error.message);
       const reread = await admin
-        .from("entregas_de_aviso_de_agendamento")
+        .from("appointment_notice_deliveries")
         .select(DELIVERY_COLUMNS)
         .eq("organization_id", organizationId)
-        .eq("tipo", "lembrete")
+        .eq("kind", "reminder")
         .eq("appointment_id", appointmentId)
-        .eq("alvo", target)
-        .eq("degrau_minutos", step)
-        .eq("inicio_lembrado", start)
+        .eq("target", dbTarget)
+        .eq("lead_time_minutes", step)
+        .eq("reminded_start_at", start)
         .maybeSingle();
       if (reread.error) throw new Error(reread.error.message);
       return { criada: false, entrega: (reread.data as AppointmentDelivery | null) ?? null };
@@ -291,11 +294,11 @@ export function createSupabaseOwnerReminderDb(admin: SupabaseClient): OwnerRemin
 
     async cancelaLembretesOrfaos(orgId) {
       const { data, error } = await admin
-        .from("entregas_de_aviso_de_agendamento")
-        .select("id, inicio_lembrado, calendar_appointments!inner(status, starts_at)")
+        .from("appointment_notice_deliveries")
+        .select("id, inicio_lembrado:reminded_start_at, calendar_appointments!inner(status, starts_at)")
         .eq("organization_id", orgId)
-        .eq("tipo", "lembrete")
-        .eq("status", "pendente")
+        .eq("kind", "reminder")
+        .eq("status", "pending")
         .limit(200);
       if (error) throw new Error(error.message);
       const orphans = ((data ?? []) as unknown as Array<{
@@ -310,10 +313,10 @@ export function createSupabaseOwnerReminderDb(admin: SupabaseClient): OwnerRemin
         .map((e) => e.id);
       if (orphans.length === 0) return 0;
       const upd = await admin
-        .from("entregas_de_aviso_de_agendamento")
-        .update({ status: "cancelado", erro_codigo: null })
+        .from("appointment_notice_deliveries")
+        .update({ status: "cancelled", error_code: null })
         .eq("organization_id", orgId)
-        .eq("status", "pendente")
+        .eq("status", "pending")
         .in("id", orphans)
         .select("id");
       if (upd.error) throw new Error(upd.error.message);

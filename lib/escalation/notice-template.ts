@@ -149,8 +149,8 @@ export async function currentNoticeTemplate(
   channelSessionId: string,
 ): Promise<NoticeTemplate | null> {
   const { data, error } = await db
-    .from("config_aviso_de_caso")
-    .select("channel_session_id, modelo_id")
+    .from("case_notice_settings")
+    .select("channel_session_id, modelo_id:template_id")
     .eq("organization_id", organizationId)
     .maybeSingle();
   if (error || !data) return null;

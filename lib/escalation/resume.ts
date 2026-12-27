@@ -203,7 +203,7 @@ export async function returnCustomerServiceToAgent(
 
 
 
-  const { error: handoffErr } = await supabase.rpc("fn_passagem_devolvida", {
+  const { error: handoffErr } = await supabase.rpc("fn_handoff_returned", {
     p_organization_id: organizationId,
     p_conversation_id: input.conversationId,
   });

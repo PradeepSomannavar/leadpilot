@@ -50,7 +50,7 @@ export async function updateInstallationModule(
 
   let released: number | null = null;
   if (module === "cobranca" && !enabled) {
-    const { data, error } = await db.rpc("fn_cobranca_liberar_suspensoes", { p_ator: user.id });
+    const { data, error } = await db.rpc("fn_billing_lift_suspensions", { p_ator: user.id });
     if (error) {
       logger.error("desligar a cobrança: a liberação das suspensas falhou; a chave segue como estava", {
         codigo: error.code,
@@ -71,7 +71,7 @@ export async function updateInstallationModule(
   // Between releasing and saving, an LLM call may still see billing enabled
   // and reopen the plan-limit warning:
   if (released !== null) {
-    const { data, error } = await db.rpc("fn_cobranca_liberar_suspensoes", { p_ator: user.id });
+    const { data, error } = await db.rpc("fn_billing_lift_suspensions", { p_ator: user.id });
     if (error) {
       logger.warn("desligar a cobrança: a segunda liberação falhou; um aviso do plano pode ter ficado aberto", {
         codigo: error.code,

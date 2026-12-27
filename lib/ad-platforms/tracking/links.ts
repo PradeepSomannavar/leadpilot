@@ -17,7 +17,7 @@ export async function listLinks(admin: SupabaseClient, org: string): Promise<Tra
   return (data ?? []) as TrackableLink[];
 }
 export async function linkMetrics(admin: SupabaseClient, org: string): Promise<LinkMetrics[]> {
-  const { data, error } = await admin.rpc("fn_metricas_links_rastreaveis", { p_org: org });
+  const { data, error } = await admin.rpc("fn_trackable_link_metrics", { p_org: org });
   if (error) throw new Error("Couldn't read the links' metrics.");
   return (data ?? []) as LinkMetrics[];
 }

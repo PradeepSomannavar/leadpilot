@@ -49,16 +49,16 @@ export async function revokeContactMcpAccess(
   if (!UUID.test(contactId) || !UUID.test(credentialId)) return { ok: false, error: "validation_failed" };
   const admin = createAdminClient();
   const { data } = await admin
-    .from("contato_mcp_credenciais")
-    .select("id, servidor_id")
+    .from("contact_mcp_credentials")
+    .select("id, server_id")
     .eq("organization_id", g.orgId)
     .eq("contact_id", contactId)
     .eq("id", credentialId)
-    .is("revogado_em", null)
+    .is("revoked_at", null)
     .maybeSingle();
-  const row = data as { id: string; servidor_id: string } | null;
+  const row = data as { id: string; server_id: string } | null;
   if (!row) return { ok: false, error: "inexistente" };
-  const server = await readServer(admin, g.orgId, row.servidor_id);
+  const server = await readServer(admin, g.orgId, row.server_id);
   if (!server) return { ok: false, error: "inexistente" };
   const r = await revokeCredentialById(admin, server, row.id);
   if (!r) return { ok: false, error: "inexistente" };

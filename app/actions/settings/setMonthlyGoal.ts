@@ -64,34 +64,34 @@ export async function setMonthlyGoal(
   const { periodo: period, indicador, alvo: target } = parsed.data;
   const firstDay = `${period}-01`;
 
-  // This month's row for the active organization. `pipeline_id is null` is the
-  // COMPANY goal; the per-pipeline scope is the next slice and is not written here.
+  const dbMetric = indicador === "vendas_ganhas" ? "won_sales" : indicador;
+
   const { data: existing, error: readError } = await supabase
-    .from("crm_metas")
-    .select("id, alvo")
+    .from("crm_goals")
+    .select("id, target")
     .eq("organization_id", orgId)
-    .eq("periodo", firstDay)
-    .eq("indicador", indicador)
+    .eq("period", firstDay)
+    .eq("metric", dbMetric)
     .is("pipeline_id", null)
     .maybeSingle();
   if (readError) return { ok: false, error: "erro_ao_gravar", details: readError.message };
 
-  const previousTarget = ((existing as { alvo?: number } | null)?.alvo ?? null) as number | null;
+  const previousTarget = ((existing as { target?: number } | null)?.target ?? null) as number | null;
 
   if (existing) {
     const { error } = await supabase
-      .from("crm_metas")
-      .update({ alvo: target, updated_at: new Date().toISOString() })
+      .from("crm_goals")
+      .update({ target, updated_at: new Date().toISOString() })
       .eq("id", (existing as { id: string }).id)
       .eq("organization_id", orgId);
     if (error) return { ok: false, error: "erro_ao_gravar", details: error.message };
   } else {
-    const { error } = await supabase.from("crm_metas").insert({
+    const { error } = await supabase.from("crm_goals").insert({
       organization_id: orgId,
-      periodo: firstDay,
-      indicador,
+      period: firstDay,
+      metric: dbMetric,
       pipeline_id: null,
-      alvo: target,
+      target,
       created_by: authUser.id,
     });
     if (error) return { ok: false, error: "erro_ao_gravar", details: error.message };

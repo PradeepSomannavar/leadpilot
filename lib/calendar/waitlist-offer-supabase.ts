@@ -220,7 +220,7 @@ export function supabasePort(admin: SB): WaitlistOfferPort {
     },
 
     async ofertar(request) {
-      const { data, error } = await admin.rpc("fn_lista_de_espera_ofertar", {
+      const { data, error } = await admin.rpc("fn_waitlist_make_offer", {
         p_org: request.organizationId,
         p_espera: request.esperaId,
         p_inicio: request.inicio.toISOString(),

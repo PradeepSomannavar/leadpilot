@@ -184,22 +184,74 @@ export function prepareHandoffRow(p: NewHandoff): HandoffRow {
 
 
 
-const COLUMNS_FROM_HANDOFF = [
+const DB_COLUMNS_FROM_HANDOFF = [
   "organization_id",
   "contact_id",
   "conversation_id",
-  "caso_id",
-  "motor",
-  "origem",
-  "motivo_codigo",
+  "case_id",
+  "engine",
+  "origin",
+  "reason_code",
   "title",
   "body",
   "notes",
   "content",
-  "tentativas",
-  "cliente_avisado",
-  "aviso_motivo_codigo",
+  "attempts",
+  "customer_notified",
+  "notice_reason_code",
 ] as const;
+
+const ORIGIN_TO_DB: Record<string, string> = {
+  caso_escalado: "case_escalated",
+  ferramenta_do_modelo: "model_tool",
+  legado_confianca: "legacy_confidence",
+  legado_etapa: "legacy_stage",
+  legado_juridico: "legacy_legal",
+  legado_pedido: "legacy_request",
+  legado_teto: "legacy_cap",
+  mcp_externo: "external_mcp",
+  opt_out_provavel: "suspected_optout",
+  pedido_explicito: "explicit_request",
+  runtime_nativo: "native_runtime",
+  sentimento: "sentiment",
+  teto_de_gasto: "spending_cap",
+};
+
+const REASON_TO_DB: Record<string, string> = {
+  caso_escalado: "case_escalated",
+  orcamento_de_ia: "ai_budget",
+  restricao_comercial: "commercial_restriction",
+  verificacao_manual: "manual_review",
+};
+
+const NOTICE_REASON_TO_DB: Record<string, string> = {
+  canal_arquivado: "channel_archived",
+  falhou_no_envio: "send_failed",
+  fora_da_janela: "outside_sending_window",
+  na_fila_canal_fora: "queued_channel_down",
+  sem_telefone: "no_phone",
+};
+
+function handoffRowToDb(linha: HandoffRow): Record<string, unknown> {
+  return {
+    organization_id: linha.organization_id,
+    contact_id: linha.contact_id,
+    conversation_id: linha.conversation_id,
+    case_id: linha.caso_id,
+    engine: linha.motor,
+    origin: ORIGIN_TO_DB[linha.origem] ?? linha.origem,
+    reason_code: REASON_TO_DB[linha.motivo_codigo] ?? linha.motivo_codigo,
+    title: linha.title,
+    body: linha.body,
+    notes: linha.notes,
+    content: linha.content,
+    attempts: linha.tentativas,
+    customer_notified: linha.cliente_avisado,
+    notice_reason_code: linha.aviso_motivo_codigo
+      ? (NOTICE_REASON_TO_DB[linha.aviso_motivo_codigo] ?? linha.aviso_motivo_codigo)
+      : null,
+  };
+}
 
 
 interface EnginePool {
@@ -228,21 +280,22 @@ export async function recordHandoff(
     return { gravada: false, erro: err instanceof Error ? err.message.slice(0, 200) : "payload_invalido" };
   }
 
+  const dbRow = handoffRowToDb(linha);
   try {
     if (typeof (db as EnginePool).query === "function") {
-      const valuesLocal = COLUMNS_FROM_HANDOFF.map((c) =>
-        c === "tentativas" ? JSON.stringify(linha.tentativas) : linha[c],
+      const valuesLocal = DB_COLUMNS_FROM_HANDOFF.map((c) =>
+        c === "attempts" ? JSON.stringify(dbRow.attempts) : dbRow[c],
       );
       await (db as EnginePool).query(
-        `insert into passagens_de_atendimento (${COLUMNS_FROM_HANDOFF.join(", ")})
-         values (${COLUMNS_FROM_HANDOFF.map((_, i) => `$${i + 1}`).join(", ")})`,
+        `insert into customer_service_handoffs (${DB_COLUMNS_FROM_HANDOFF.join(", ")})
+         values (${DB_COLUMNS_FROM_HANDOFF.map((_, i) => `$${i + 1}`).join(", ")})`,
         valuesLocal,
       );
       return { gravada: true };
     }
     const { error } = await (db as CrmClient)
-      .from("passagens_de_atendimento")
-      .insert(linha as unknown as Record<string, unknown>);
+      .from("customer_service_handoffs")
+      .insert(dbRow);
     if (error) return { gravada: false, erro: error.message.slice(0, 200) };
     return { gravada: true };
   } catch (err) {

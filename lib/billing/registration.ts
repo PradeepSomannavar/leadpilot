@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { isModuleEnabled } from "@/lib/installation/modules";
+import { mapPlanValuesFromDb } from "@/lib/billing/db-columns";
 
 export interface SignupPlan {
   id: string;
@@ -19,22 +20,22 @@ export interface SignupPlans {
 export async function readSignupPlans(admin: SupabaseClient): Promise<SignupPlans | null> {
   const [offered, defaultLocal] = await Promise.all([
     admin
-      .from("cobranca_planos")
-      .select("id, nome, preco_cents, moeda, intervalo, trial_dias")
-      .is("arquivado_em", null)
-      .eq("oferecido_ao_cliente", true)
-      .order("preco_cents"),
+      .from("billing_plans")
+      .select("id, nome:name, preco_cents:price_cents, moeda:currency, intervalo:billing_interval, trial_dias:trial_days")
+      .is("archived_at", null)
+      .eq("offered_to_customer", true)
+      .order("price_cents"),
     admin
-      .from("cobranca_planos")
+      .from("billing_plans")
       .select("id")
-      .is("arquivado_em", null)
-      .eq("padrao_no_cadastro", true)
+      .is("archived_at", null)
+      .eq("default_at_signup", true)
       .maybeSingle(),
   ]);
   if (offered.error || defaultLocal.error) return null;
   return {
     padraoId: defaultLocal.data?.id ?? null,
-    oferecidos: offered.data ?? [],
+    oferecidos: ((offered.data ?? []) as unknown as SignupPlan[]).map((p) => mapPlanValuesFromDb(p as unknown as Record<string, unknown>) as unknown as SignupPlan),
   };
 }
 

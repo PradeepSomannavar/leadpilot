@@ -56,7 +56,7 @@ export async function setCustomerFromAppointment(
   if (ROLE_RANK[org.role] < ROLE_RANK.admin) return { ok: false, erro: "sem_permissao" };
 
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("fn_definir_cliente_pela_agenda", {
+  const { data, error } = await supabase.rpc("fn_set_customer_from_calendar", {
     p_org: org.orgId,
     p_ligado: entrada.data,
   });

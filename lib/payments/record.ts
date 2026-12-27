@@ -26,12 +26,12 @@ export const RECEIPT_COLUMNS: string = [
   "organization_id",
   "conversation_id",
   "lead_id",
-  "provedor",
+  "provedor:provider",
   "external_id",
-  "valor_cents",
-  "moeda",
+  "valor_cents:amount_cents",
+  "moeda:currency",
   "status",
-  "pago_em",
+  "pago_em:paid_at",
 ].join(", ");
 
 export interface RegistrationInput {
@@ -87,16 +87,16 @@ export async function registerReceipt(
 
   const { token, hash } = newNoticeToken();
   const { data: inserted, error: errorOfInsert } = await admin
-    .from("pagamento_recebimentos")
+    .from("payment_receipts")
     .insert({
       organization_id: entry.organizationId,
       conversation_id: conversation.id,
       lead_id: leadId,
-      provedor: entry.provedor,
-      aviso_token_hash: hash,
-      valor_cents: entry.valorCents,
-      moeda: currency,
-      status: "pendente",
+      provider: entry.provedor,
+      notification_token_hash: hash,
+      amount_cents: entry.valorCents,
+      currency,
+      status: "pending",
     })
     .select(RECEIPT_COLUMNS)
     .single();
@@ -108,7 +108,9 @@ export async function registerReceipt(
     });
     return refusal("internal_error", 500, "Couldn't record the payment.");
   }
-  return { ok: true, recebimento: inserted as unknown as Receipt, token };
+  const row = inserted as unknown as Receipt;
+  const statusBack: Record<string, ReceiptStatus> = { pending: "pendente", paid: "paga", expired: "expirada", cancelled: "cancelada", refunded: "estornada" };
+  return { ok: true, recebimento: { ...row, status: statusBack[row.status] ?? row.status }, token };
 }
 
 async function dealOpenUnique(

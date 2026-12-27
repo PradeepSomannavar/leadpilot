@@ -13,7 +13,7 @@ export async function requireAgency(requestId: string) {
       }),
     };
   const db = await createClient();
-  const { data, error } = await db.rpc("fn_agencia_pode_gerir", { p_agencia: auth.org.orgId });
+  const { data, error } = await db.rpc("fn_agency_can_manage", { p_agencia: auth.org.orgId });
   if (error)
     return {
       ok: false as const,

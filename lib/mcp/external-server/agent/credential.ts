@@ -55,15 +55,15 @@ export async function createAuthorizationRequest(
 ): Promise<{ link: string; expiraEm: Date } | null> {
   const state = newState();
   const expiresAt = new Date(Date.now() + REQUEST_TTL_MS);
-  const { error } = await supabase.from("mcp_oauth_pedidos").insert({
+  const { error } = await supabase.from("mcp_oauth_requests").insert({
     id: state,
     organization_id: entry.servidor.organizationId,
-    servidor_id: entry.servidor.id,
+    server_id: entry.servidor.id,
     contact_id: entry.contactId,
     conversation_id: entry.conversationId ?? null,
     ...encrypt("code_verifier", generateCodeVerifier()),
-    escopos: requestScopes(entry.servidor.escoposPedidos, entry.escopos),
-    expira_em: expiresAt.toISOString(),
+    scopes: requestScopes(entry.servidor.escoposPedidos, entry.escopos),
+    expires_at: expiresAt.toISOString(),
   });
   if (error) {
     logger.warn("nao foi possivel criar o pedido de autorizacao MCP", {
@@ -101,7 +101,7 @@ function readRequest(row: Record<string, unknown>): ReadRequest | null {
 }
 
 const COLUMNS_OF_REQUEST =
-  "id, organization_id, servidor_id, contact_id, conversation_id, code_verifier_encrypted, code_verifier_iv, code_verifier_tag, escopos";
+  "id, organization_id, servidor_id:server_id, contact_id, conversation_id, code_verifier_encrypted, code_verifier_iv, code_verifier_tag, escopos:scopes";
 
 const STATE_VALID = /^[A-Za-z0-9_-]{43}$/;
 
@@ -109,11 +109,11 @@ const STATE_VALID = /^[A-Za-z0-9_-]{43}$/;
 export async function validRequest(supabase: SupabaseClient, state: string): Promise<ReadRequest | null> {
   if (!STATE_VALID.test(state)) return null;
   const { data, error } = await supabase
-    .from("mcp_oauth_pedidos")
+    .from("mcp_oauth_requests")
     .select(COLUMNS_OF_REQUEST)
     .eq("id", state)
-    .is("usado_em", null)
-    .gt("expira_em", new Date().toISOString())
+    .is("used_at", null)
+    .gt("expires_at", new Date().toISOString())
     .maybeSingle();
   if (error || !data) return null;
   return readRequest(data as Record<string, unknown>);
@@ -124,11 +124,11 @@ export async function consumeRequest(supabase: SupabaseClient, state: string): P
   if (!STATE_VALID.test(state)) return null;
   const now = new Date().toISOString();
   const { data, error } = await supabase
-    .from("mcp_oauth_pedidos")
-    .update({ usado_em: now })
+    .from("mcp_oauth_requests")
+    .update({ used_at: now })
     .eq("id", state)
-    .is("usado_em", null)
-    .gt("expira_em", now)
+    .is("used_at", null)
+    .gt("expires_at", now)
     .select(COLUMNS_OF_REQUEST)
     .maybeSingle();
   if (error || !data) return null;
@@ -174,14 +174,14 @@ export interface ContactCredential {
 }
 
 const COLUMNS_OF_CREDENTIAL =
-  "id, versao, access_token_encrypted, access_token_iv, access_token_tag, refresh_token_encrypted, refresh_token_iv, refresh_token_tag, expira_em, escopos, revogado_em, revogar_apos";
+  "id, versao:version, access_token_encrypted, access_token_iv, access_token_tag, refresh_token_encrypted, refresh_token_iv, refresh_token_tag, expira_em:expires_at, escopos:scopes, revogado_em:revoked_at, revogar_apos:revoke_after";
 
 function columnsOfTokens(tokens: ContactTokens) {
   return {
     ...encrypt("access_token", tokens.accessToken),
     ...(tokens.refreshToken ? encrypt("refresh_token", tokens.refreshToken) : clearedSecretColumns("refresh_token")),
-    expira_em: tokens.expiraEm ? tokens.expiraEm.toISOString() : null,
-    escopos: tokens.escopos,
+    expires_at: tokens.expiraEm ? tokens.expiraEm.toISOString() : null,
+    scopes: tokens.escopos,
   };
 }
 
@@ -196,12 +196,12 @@ export async function contactCredential(
   contactId: string,
 ): Promise<ContactCredential | null> {
   const { data, error } = await supabase
-    .from("contato_mcp_credenciais")
+    .from("contact_mcp_credentials")
     .select(COLUMNS_OF_CREDENTIAL)
     .eq("organization_id", organizationId)
-    .eq("servidor_id", serverId)
+    .eq("server_id", serverId)
     .eq("contact_id", contactId)
-    .is("revogado_em", null)
+    .is("revoked_at", null)
     .maybeSingle();
   if (error || !data) return null;
   const row = data as Record<string, unknown>;
@@ -233,21 +233,19 @@ export async function saveCredential(
 ): Promise<boolean> {
   const previous = await contactCredential(supabase, server.organizationId, server.id, contactId);
   if (previous) await revokeAtProvider(server, previous, options);
-  const { error } = await supabase.from("contato_mcp_credenciais").upsert(
+  const { error } = await supabase.from("contact_mcp_credentials").upsert(
     {
       organization_id: server.organizationId,
-      servidor_id: server.id,
+      server_id: server.id,
       contact_id: contactId,
       ...columnsOfTokens(tokens),
-      // Versão NOVA, nunca `1`: uma renovação que leu a credencial ANTERIOR
-
-      versao: Math.floor(Date.now() / 1000),
-      revogado_em: null,
-      revogar_apos: options?.revogarApos ? options.revogarApos.toISOString() : null,
-      criado_em: new Date().toISOString(),
-      atualizado_em: new Date().toISOString(),
+      version: Math.floor(Date.now() / 1000),
+      revoked_at: null,
+      revoke_after: options?.revogarApos ? options.revogarApos.toISOString() : null,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
     },
-    { onConflict: "servidor_id,contact_id" },
+    { onConflict: "server_id,contact_id" },
   );
   if (error) {
     logger.warn("nao foi possivel gravar a credencial MCP do contato", {
@@ -266,7 +264,7 @@ export async function deleteCredential(
   organizationId: string,
   credentialId: string,
 ): Promise<void> {
-  await supabase.from("contato_mcp_credenciais").delete().eq("organization_id", organizationId).eq("id", credentialId);
+  await supabase.from("contact_mcp_credentials").delete().eq("organization_id", organizationId).eq("id", credentialId);
 }
 
 /** Espera antes de reler quando outro turno está renovando a mesma credencial. */
@@ -285,11 +283,11 @@ export async function refreshCredential(
 
   const claimed = credential.versao + 1;
   const { data: claim, error: errorOfClaim } = await supabase
-    .from("contato_mcp_credenciais")
-    .update({ versao: claimed, atualizado_em: new Date().toISOString() })
+    .from("contact_mcp_credentials")
+    .update({ version: claimed, updated_at: new Date().toISOString() })
     .eq("organization_id", server.organizationId)
     .eq("id", credential.id)
-    .eq("versao", credential.versao)
+    .eq("version", credential.versao)
     .select("id")
     .maybeSingle();
   if (errorOfClaim) return null;
@@ -305,11 +303,11 @@ export async function refreshCredential(
   } catch (err) {
     if (err instanceof OauthError && err.codigo === "invalid_grant") {
       await supabase
-        .from("contato_mcp_credenciais")
+        .from("contact_mcp_credentials")
         .delete()
         .eq("organization_id", server.organizationId)
         .eq("id", credential.id)
-        .eq("versao", claimed);
+        .eq("version", claimed);
       logger.info("refresh recusado com invalid_grant — credencial MCP do contato apagada", {
         organization_id: server.organizationId,
         servidor_id: server.id,
@@ -319,11 +317,11 @@ export async function refreshCredential(
   }
   const versionNew = claimed + 1;
   const { data, error } = await supabase
-    .from("contato_mcp_credenciais")
-    .update({ ...columnsOfTokens(newValues), versao: versionNew, atualizado_em: new Date().toISOString() })
+    .from("contact_mcp_credentials")
+    .update({ ...columnsOfTokens(newValues), version: versionNew, updated_at: new Date().toISOString() })
     .eq("organization_id", server.organizationId)
     .eq("id", credential.id)
-    .eq("versao", claimed)
+    .eq("version", claimed)
     .select("id")
     .maybeSingle();
   if (error || !data) {
@@ -363,8 +361,8 @@ export async function turnReadyCredential(
 
 export async function markUsed(supabase: SupabaseClient, organizationId: string, credentialId: string): Promise<void> {
   await supabase
-    .from("contato_mcp_credenciais")
-    .update({ ultimo_uso_em: new Date().toISOString() })
+    .from("contact_mcp_credentials")
+    .update({ last_used_at: new Date().toISOString() })
     .eq("organization_id", organizationId)
     .eq("id", credentialId);
 }
@@ -398,30 +396,30 @@ export async function revokeCredentialById(
   options?: NetworkOptions & { apagar?: boolean },
 ): Promise<{ revogadaNoTerceiro: boolean } | null> {
   const { data, error } = await supabase
-    .from("contato_mcp_credenciais")
+    .from("contact_mcp_credentials")
     .select(COLUMNS_OF_CREDENTIAL)
     .eq("organization_id", server.organizationId)
-    .eq("servidor_id", server.id)
+    .eq("server_id", server.id)
     .eq("id", credentialId)
-    .is("revogado_em", null)
+    .is("revoked_at", null)
     .maybeSingle();
   if (error || !data) return null;
   const row = data as Record<string, unknown>;
   const version = Number(row.versao);
   const now = new Date().toISOString();
   const { data: won, error: errorOfClaim } = await supabase
-    .from("contato_mcp_credenciais")
+    .from("contact_mcp_credentials")
     .update({
       ...clearedSecretColumns("access_token"),
       ...clearedSecretColumns("refresh_token"),
-      versao: version + 1,
-      revogado_em: now,
-      atualizado_em: now,
+      version: version + 1,
+      revoked_at: now,
+      updated_at: now,
     })
     .eq("organization_id", server.organizationId)
     .eq("id", credentialId)
-    .is("revogado_em", null)
-    .eq("versao", version)
+    .is("revoked_at", null)
+    .eq("version", version)
     .select("id")
     .maybeSingle();
   if (errorOfClaim || !won) return null;
@@ -452,12 +450,12 @@ export async function listContactAccess(
   contactId: string,
 ): Promise<ContactAccess[]> {
   const { data, error } = await supabase
-    .from("contato_mcp_credenciais")
-    .select("id, servidor_id, escopos, criado_em, ultimo_uso_em, revogar_apos, ai_agent_mcp_servers(nome, agent_id)")
+    .from("contact_mcp_credentials")
+    .select("id, servidor_id:server_id, escopos:scopes, criado_em:created_at, ultimo_uso_em:last_used_at, revogar_apos:revoke_after, ai_agent_mcp_servers(nome:name, agent_id)")
     .eq("organization_id", organizationId)
     .eq("contact_id", contactId)
-    .is("revogado_em", null)
-    .order("criado_em", { ascending: false });
+    .is("revoked_at", null)
+    .order("created_at", { ascending: false });
   if (error) return [];
   return ((data ?? []) as Record<string, unknown>[]).map((l) => {
     const s = (l.ai_agent_mcp_servers ?? {}) as { nome?: string; agent_id?: string };

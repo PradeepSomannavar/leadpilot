@@ -147,7 +147,7 @@ export async function continuingConversation(
   db: SupabaseClient,
   p: ContinuingConversationParams,
 ): Promise<ContinuingConversation | null> {
-  const { data: target, error: errorOfTarget } = await db.rpc("fn_conversa_que_continua", {
+  const { data: target, error: errorOfTarget } = await db.rpc("fn_find_continuing_conversation", {
     p_organization_id: p.organizationId,
     p_conversation_id: p.conversationId,
     p_user_id: p.userId,

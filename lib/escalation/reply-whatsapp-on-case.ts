@@ -130,7 +130,7 @@ export async function consumeWithResult(
   let data: unknown;
   let error: { message: string } | null;
   try {
-    const reply = await admin.rpc("fn_responder_caso_por_whatsapp" as never, {
+    const reply = await admin.rpc("fn_reply_to_case_via_whatsapp" as never, {
       p_org: inputLocal.organizationId,
       p_case: command.caseId,
       p_session: inputLocal.channelSessionId,

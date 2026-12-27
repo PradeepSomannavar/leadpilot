@@ -49,7 +49,7 @@ export async function setOpenMeet(isEnabled: boolean): Promise<OpenMeetResponse>
   if (ROLE_RANK[org.role] < ROLE_RANK.manager) return { ok: false, erro: "sem_permissao" };
 
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("fn_definir_google_meet_acesso_aberto", {
+  const { data, error } = await supabase.rpc("fn_set_google_meet_open_access", {
     p_org: org.orgId,
     p_ligado: entrada.data,
   });

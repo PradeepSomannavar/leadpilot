@@ -196,9 +196,9 @@ async function readTeam(
 
 async function readConfig(db: SupabaseClient, orgId: string): Promise<ConfigRow | null> {
   const { data, error } = await db
-    .from("config_aviso_de_caso")
+    .from("case_notice_settings")
     .select(
-      "channel_session_id, destino_modo, telefone_destino, rotulo, ligado, resposta_whatsapp_habilitada, modelo_id, mensagens_ignoradas, ultima_mensagem_ignorada_em, updated_at",
+      "channel_session_id, destino_modo:destination_mode, telefone_destino:destination_phone, rotulo:label, ligado:enabled, resposta_whatsapp_habilitada:whatsapp_reply_enabled, modelo_id:template_id, mensagens_ignoradas:ignored_messages, ultima_mensagem_ignorada_em:last_ignored_message_at, updated_at",
     )
     .eq("organization_id", orgId)
     .maybeSingle();
@@ -337,8 +337,8 @@ async function isCustomerServiceExternal(db: SupabaseClient, orgId: string): Pro
 
 async function readDeliveries(db: SupabaseClient, orgId: string): Promise<ScreenDelivery[]> {
   const { data, error } = await db
-    .from("entregas_de_aviso_de_caso")
-    .select("id, case_id, update_event_id, destino, status, erro_codigo, tentativas, enviado_em, created_at")
+    .from("case_notice_deliveries")
+    .select("id, case_id, update_event_id, destino:destination, status, erro_codigo:error_code, tentativas:attempts, enviado_em:sent_at, created_at")
     .eq("organization_id", orgId)
     .order("created_at", { ascending: false })
     .limit(DELIVERIES_IN_LIST);
@@ -422,10 +422,10 @@ async function readLoop(admin: SupabaseClient, orgId: string, nowLocal2: Date): 
 
   const [deliveriesLocal, events] = await Promise.all([
     admin
-      .from("entregas_de_aviso_de_caso")
-      .select("case_id, enviado_em")
+      .from("case_notice_deliveries")
+      .select("case_id, enviado_em:sent_at")
       .eq("organization_id", orgId)
-      .eq("status", "enviado")
+      .eq("status", "sent")
       .is("update_event_id", null)
       .in("case_id", ids),
     admin

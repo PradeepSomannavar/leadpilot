@@ -64,7 +64,7 @@ async function wasDeletedARequest(
   organizationId: string,
   number: string,
 ): Promise<boolean> {
-  const { data, error } = await db.rpc("fn_titular_apagado_a_pedido", {
+  const { data, error } = await db.rpc("fn_data_subject_erased_on_request", {
     p_org: organizationId,
     p_telefone: number,
     p_lid: null,

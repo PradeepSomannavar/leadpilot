@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { installationProvider } from "@/lib/billing/settings";
+import { mapPlanValuesFromDb, mapSubValuesFromDb } from "@/lib/billing/db-columns";
 import { signupSuggestion } from "@/lib/billing/document";
 import { declarePlan, viewLimits } from "@/lib/billing/plans";
 import { readOrganizationUsage, type OrganizationUsage } from "@/lib/billing/usage";
@@ -63,27 +64,28 @@ interface PlanRead extends SwitchPlanOption {
 }
 
 export async function readSubscriptionDashboard(db: SupabaseClient, orgId: string): Promise<DashboardData> {
-  const { data: a, error } = await db
-    .from("cobranca_assinaturas")
+  const { data: aRaw, error } = await db
+    .from("billing_subscriptions")
     .select(
-      "plano_id, plano_agendado_id, estado, trial_ate, prazo_extra_ate, proximo_vencimento, vencida_desde, cancela_no_fim, modo, provedor, link_de_pagamento, assinaturas_vivas, periodo_pago_desde, troca_pagamento_url, troca_status, pagamento_inicial_pendente",
+      "plano_id:plan_id, plano_agendado_id:scheduled_plan_id, estado:status, trial_ate:trial_ends_at, prazo_extra_ate:grace_until, proximo_vencimento:next_due_at, vencida_desde:past_due_since, cancela_no_fim:cancel_at_period_end, modo:mode, provedor:provider, link_de_pagamento:payment_link, assinaturas_vivas:live_subscription_count, periodo_pago_desde:paid_period_started_at, troca_pagamento_url:change_payment_url, troca_status:change_status, pagamento_inicial_pendente:initial_payment_pending",
     )
     .eq("organization_id", orgId)
     .maybeSingle();
   if (error) throw new Error(`subscription dashboard: read failed (${error.code})`);
+  const a = aRaw ? mapSubValuesFromDb(aRaw) : null;
 
   const [plans, usage, spend, org, ofInstallation] = await Promise.all([
     db
-      .from("cobranca_planos")
-      .select("id, nome, preco_cents, moeda, intervalo, max_assentos, max_canais, teto_ia_usd_cents, arquivado_em, oferecido_ao_cliente"),
+      .from("billing_plans")
+      .select("id, nome:name, preco_cents:price_cents, moeda:currency, intervalo:billing_interval, max_assentos:max_seats, max_canais:max_channels, teto_ia_usd_cents:ai_cap_usd_cents, arquivado_em:archived_at, oferecido_ao_cliente:offered_to_customer"),
     readOrganizationUsage(db, orgId),
-    db.rpc("fn_gasto_de_ia_do_mes", { p_org: orgId }),
+    db.rpc("fn_monthly_ai_spend", { p_org: orgId }),
     db.from("organizations").select("timezone, cnpj").eq("id", orgId).maybeSingle(),
     installationProvider(),
   ]);
   if (plans.error || !usage || spend.error || org.error) throw new Error("subscription dashboard: read failed");
 
-  const allLocal = (plans.data ?? []) as PlanRead[];
+  const allLocal = ((plans.data ?? []) as unknown as PlanRead[]).map((p) => mapPlanValuesFromDb(p as unknown as Record<string, unknown>) as unknown as PlanRead);
   const plan = a ? (allLocal.find((p) => p.id === a.plano_id) ?? null) : null;
   const scheduled = a?.plano_agendado_id ? (allLocal.find((p) => p.id === a.plano_agendado_id) ?? null) : null;
   return {

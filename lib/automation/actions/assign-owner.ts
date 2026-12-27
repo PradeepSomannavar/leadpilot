@@ -40,7 +40,7 @@ async function executeRotation(ctx: ActionCtx, leadId: string): Promise<ActionRe
 
 
   const { data, error } = await writeWithMarker(
-    ctx.admin.rpc("fn_automation_rodizio_atribuir", {
+    ctx.admin.rpc("fn_automation_assign_round_robin", {
       p_org: ctx.organizationId,
       p_rule: ctx.ruleId,
       p_lead: leadId,
@@ -99,7 +99,7 @@ async function contactOfDeal(ctx: ActionCtx, lead: ContextDeal): Promise<string 
 
 
 async function transferPortfolio(ctx: ActionCtx, contactId: string, userId: string): Promise<string | null> {
-  const { error } = await ctx.admin.rpc("fn_definir_carteira_do_cliente", {
+  const { error } = await ctx.admin.rpc("fn_set_customer_portfolio", {
     p_org: ctx.organizationId,
     p_actor: null,
     p_contact: contactId,
@@ -115,7 +115,7 @@ async function transferConversations(
   contactId: string,
   userId: string,
 ): Promise<{ movidas: number } | { erro: string }> {
-  const { data, error } = await ctx.admin.rpc("fn_passar_conversas_do_contato", {
+  const { data, error } = await ctx.admin.rpc("fn_transfer_contact_conversations", {
     p_org: ctx.organizationId,
     p_contact: contactId,
     p_dono: userId,

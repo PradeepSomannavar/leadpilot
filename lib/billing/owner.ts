@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { invalidateOrganization } from "@/lib/auth/short-lived-cache";
 import { logger } from "@/lib/logger";
+import { mapPlanValuesFromDb } from "@/lib/billing/db-columns";
 import { isOperating, type SuspensionType } from "@/lib/organization/operante";
 
 export interface TenantOrganization {
@@ -26,12 +27,12 @@ export async function readTenantOrganization(db: SupabaseClient, id: string): Pr
 
 export async function readPlan(db: SupabaseClient, id: string): Promise<LoadedPlan | null | "erro"> {
   const { data, error } = await db
-    .from("cobranca_planos")
-    .select("id, intervalo, trial_dias, max_assentos, max_canais, arquivado_em")
+    .from("billing_plans")
+    .select("id, intervalo:billing_interval, trial_dias:trial_days, max_assentos:max_seats, max_canais:max_channels, arquivado_em:archived_at")
     .eq("id", id)
     .maybeSingle();
   if (error) return "erro";
-  return (data as LoadedPlan | null) ?? null;
+  return data ? (mapPlanValuesFromDb(data as unknown as Record<string, unknown>) as unknown as LoadedPlan) : null;
 }
 
 const KIND_OF_BILLING: SuspensionType = "cobranca";
@@ -42,7 +43,7 @@ export async function reactivateIfSuspendedForBilling(
   actor: string,
 ): Promise<{ reativada: boolean } | null> {
   if (isOperating(org.status) || org.suspended_kind !== KIND_OF_BILLING) return { reativada: false };
-  const { data, error } = await db.rpc("fn_reativar_organizacao", {
+  const { data, error } = await db.rpc("fn_reactivate_organization", {
     p_org: org.id,
     p_kind_exigido: KIND_OF_BILLING,
     p_ator: actor,

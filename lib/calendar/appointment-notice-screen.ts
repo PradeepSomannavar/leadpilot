@@ -64,8 +64,8 @@ export async function readAppointmentNoticeScreenState(
 
 async function readConfig(db: SupabaseClient, orgId: string): Promise<AppointmentNoticeScreenConfig | null> {
   const { data, error } = await db
-    .from("config_aviso_de_agendamento")
-    .select("usa_numero_do_aviso_de_caso, channel_session_id, telefone_destino, grupo_destino, ligado, lembrar_antes, updated_at")
+    .from("appointment_notice_settings")
+    .select("usa_numero_do_aviso_de_caso:uses_case_notice_number, channel_session_id, telefone_destino:destination_phone, grupo_destino:destination_group, ligado:enabled, lembrar_antes:remind_before, updated_at")
     .eq("organization_id", orgId)
     .maybeSingle();
   if (error) {
@@ -95,8 +95,8 @@ async function readConfig(db: SupabaseClient, orgId: string): Promise<Appointmen
 
 async function readNoticeOfCase(db: SupabaseClient, orgId: string): Promise<CaseNoticeOnScreen | null> {
   const { data, error } = await db
-    .from("config_aviso_de_caso")
-    .select("telefone_destino, channel_session_id")
+    .from("case_notice_settings")
+    .select("telefone_destino:destination_phone, channel_session_id")
     .eq("organization_id", orgId)
     .maybeSingle();
   if (error) {
@@ -128,8 +128,8 @@ async function readConnections(db: SupabaseClient, orgId: string): Promise<Appoi
 
 async function readDeliveries(db: SupabaseClient, orgId: string): Promise<AppointmentDeliveryOnScreen[]> {
   const { data, error } = await db
-    .from("entregas_de_aviso_de_agendamento")
-    .select("id, tipo, evento, dia, destino, status, erro_codigo, enviado_em, created_at")
+    .from("appointment_notice_deliveries")
+    .select("id, tipo:kind, evento:event_type, dia:day, destino:destination, status, erro_codigo:error_code, enviado_em:sent_at, created_at")
     .eq("organization_id", orgId)
     .order("created_at", { ascending: false })
     .limit(DELIVERIES_IN_LIST);

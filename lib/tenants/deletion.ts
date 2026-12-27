@@ -172,7 +172,7 @@ async function clearFiles(
   let failures = 0;
   let cursor: { bucket_id: string; name: string } | null = null;
   for (;;) {
-    const { data, error } = await admin.rpc("fn_arquivos_da_organizacao", {
+    const { data, error } = await admin.rpc("fn_organization_files", {
       p_org: orgId,
       p_apos_bucket: cursor?.bucket_id ?? null,
       p_apos_nome: cursor?.name ?? null,
@@ -268,7 +268,7 @@ export async function deleteOrganization(
 
   let rpc: { data: unknown; error: { code?: string; message: string } | null };
   try {
-    rpc = await admin.rpc("fn_excluir_organizacao", {
+    rpc = await admin.rpc("fn_delete_organization", {
       p_org: entry.orgId,
       p_actor: entry.atorId,
       p_confirmacao: entry.confirmacao,
@@ -327,7 +327,7 @@ async function resume(admin: SupabaseClient, entryLocal: Entry): Promise<Deletio
     );
   }
 
-  const { data: removableItems, error: logErr } = await admin.rpc("fn_logins_sem_vinculo", {
+  const { data: removableItems, error: logErr } = await admin.rpc("fn_unlinked_logins", {
     p_users: tombstone.membros ?? [],
   });
   if (logErr) throw new InterruptedDeletion(`exclusao_retomada_logins: ${logErr.message}`);

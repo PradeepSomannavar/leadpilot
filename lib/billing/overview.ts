@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { installationProvider } from "@/lib/billing/settings";
+import { mapSubValuesFromDb } from "@/lib/billing/db-columns";
 import { providerMode } from "@/lib/billing/providers";
 import { billingTestBase } from "@/lib/billing/providers/test-base";
 import { billingWebhookUrl } from "@/lib/billing/url";
@@ -55,8 +56,8 @@ export async function readOverview(admin: SupabaseClient): Promise<OverviewData>
           .order("received_at", { ascending: false })
           .limit(1)
           .maybeSingle(),
-    admin.rpc("fn_cobranca_reconciliaveis").order("relida_em", { ascending: false, nullsFirst: false }).limit(1),
-    admin.from("cobranca_assinaturas").select("estado, ultimo_erro, assinaturas_vivas, provedor").not("provedor", "is", null),
+    admin.rpc("fn_billing_reconcilable_subscriptions").order("relida_em", { ascending: false, nullsFirst: false }).limit(1),
+    admin.from("billing_subscriptions").select("estado:status, ultimo_erro:last_error, assinaturas_vivas:live_subscription_count, provedor:provider").not("provider", "is", null),
     admin
       .from("webhook_events_log")
       .select("id", { count: "exact", head: true })
@@ -69,7 +70,7 @@ export async function readOverview(admin: SupabaseClient): Promise<OverviewData>
       .in("provider", ["stripe", "asaas"])
       .eq("valid_signature", false)
       .gte("received_at", since24h),
-    admin.from("cobranca_planos").select("id").eq("padrao_no_cadastro", true).is("arquivado_em", null).limit(1).maybeSingle(),
+    admin.from("billing_plans").select("id").eq("default_at_signup", true).is("archived_at", null).limit(1).maybeSingle(),
     emailConfigured(),
   ]);
   if (notice.error || set.error || rows.error || noticesWithError.error || rejectedItems.error || planOfRegistration.error) {
@@ -79,7 +80,7 @@ export async function readOverview(admin: SupabaseClient): Promise<OverviewData>
     .map((l) => l.relida_em)
     .filter((v): v is string => v !== null)
     .sort();
-  const subscriptions = (rows.data ?? []) as Array<{ estado: string; ultimo_erro: string | null; assinaturas_vivas: number; provedor?: string | null }>;
+  const subscriptions = ((rows.data ?? []) as Array<{ estado: string; ultimo_erro: string | null; assinaturas_vivas: number; provedor?: string | null }>).map(mapSubValuesFromDb);
   return {
     provedor: provider,
     modo: mode,

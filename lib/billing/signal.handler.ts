@@ -15,8 +15,8 @@ const result = (status: HandlerResult["status"], detail?: string): HandlerResult
 async function handle(row: EventRow): Promise<HandlerResult> {
   const admin = createAdminClient();
   const { data, error } = await admin
-    .from("cobranca_assinaturas")
-    .select("relida_em")
+    .from("billing_subscriptions")
+    .select("relida_em:last_provider_read_at")
     .eq("organization_id", row.organization_id)
     .maybeSingle();
   if (error) return result("error", `reading the subscription failed: ${error.code ?? "sem_codigo"}`);

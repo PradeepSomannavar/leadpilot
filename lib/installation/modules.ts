@@ -164,15 +164,24 @@ async function modulesEnabledItemsByFlag(
   }
 }
 
+const TABLE_MODULE_TO_DB: Record<(typeof MODULES_OF_TABLE)[number], string> = {
+  honorarios: "fees",
+  financeiro: "finance",
+  lista_de_espera: "waitlist",
+  cadencias: "cadences",
+  ouvidoria: "ombudsman",
+};
+
 async function modulesOfTableActiveItems(
   db: SupabaseClient,
 ): Promise<Array<(typeof MODULES_OF_TABLE)[number]>> {
   try {
+    const dbNames = Object.values(TABLE_MODULE_TO_DB);
     const { data, error } = await db
-      .from("modulos_instalados")
-      .select("modulo, estado")
-      .in("modulo", MODULES_OF_TABLE)
-      .eq("estado", "ativo");
+      .from("installed_modules")
+      .select("module, status")
+      .in("module", dbNames)
+      .eq("status", "active");
     if (error) {
 
 
@@ -182,8 +191,8 @@ async function modulesOfTableActiveItems(
       });
       return [];
     }
-    const rows = (data ?? []) as Array<{ modulo: string }>;
-    return MODULES_OF_TABLE.filter((m) => rows.some((l) => l.modulo === m));
+    const rows = (data ?? []) as Array<{ module: string }>;
+    return MODULES_OF_TABLE.filter((m) => rows.some((l) => l.module === TABLE_MODULE_TO_DB[m]));
   } catch (error) {
     logger.warn("módulos de tabela: leitura falhou — tratando todos como desligados", {
       detalhe: error instanceof Error ? error.message : String(error),

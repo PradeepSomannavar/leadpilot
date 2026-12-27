@@ -835,16 +835,15 @@ CREATE OR REPLACE FUNCTION public.fn_agent_legacy_notice(p_org uuid, p_agent uui
     AS $$
 declare prior text;a public.ai_agents;
 begin
- if p_code not in('sem_canal','sem_credencial','sem_modelo','modelo_ambiguo','sem_versao','migracao_falhou','pronto') then raise exception 'invalid_legacy_state';end if;
+ if p_code not in('missing_channel','missing_credential','missing_model','ambiguous_model','missing_version','migration_failed','ready') then raise exception 'invalid_legacy_state';end if;
  select * into a from public.ai_agents where organization_id=p_org and id=p_agent and kind='rag_bot' for update;
  if not found or a.archived_at is not null then return false;end if;
- -- Revalidar a observação anterior do worker, dentro da mesma serialização.
- if p_code<>'pronto' and(a.published_version_id is not null or a.paused_at is not null or not a.is_active) then return false;end if;
- if p_code='pronto' and a.published_version_id is null then return false;end if;
+ if p_code<>'ready' and(a.published_version_id is not null or a.paused_at is not null or not a.is_active) then return false;end if;
+ if p_code='ready' and a.published_version_id is null then return false;end if;
  select legacy_recovery_code into prior from public.agent_inbox_items where organization_id=p_org and ref_id=p_agent and ref_kind='ai_agent' and legacy_recovery_code is not null order by created_at desc,id desc limit 1;
  if prior=p_code then return false;end if;
- if p_code='pronto' and prior is null then return false;end if;
- if p_code='sem_versao' and prior is not null and prior<>'pronto' then return false;end if;
+ if p_code='ready' and prior is null then return false;end if;
+ if p_code='missing_version' and prior is not null and prior<>'ready' then return false;end if;
  update public.agent_inbox_items set status='resolved',resolved_at=now() where organization_id=p_org and ref_id=p_agent and ref_kind='ai_agent' and legacy_recovery_code is not null and status in('open','ack');
  insert into public.agent_inbox_items(organization_id,kind,severity,title,body,ref_kind,ref_id,legacy_recovery_code,status,created_at,resolved_at)
  values(p_org,'other',case when p_code='ready' then 'info' else 'warn' end,left(p_title,200),left(p_body,1500),'ai_agent',p_agent,p_code,case when p_code='ready' then 'resolved' else 'open' end,clock_timestamp(),case when p_code='ready' then now() else null end);
@@ -856,7 +855,7 @@ CREATE OR REPLACE FUNCTION public.fn_agent_legacy_published() RETURNS trigger
     SET search_path TO 'public'
     AS $$
 begin
- perform public.fn_agent_legacy_notice(new.organization_id,new.id,'pronto','Agente recuperado','A configuração foi recuperada. As respostas usam a versão publicada.');
+ perform public.fn_agent_legacy_notice(new.organization_id,new.id,'ready','Agent recovered','Configuration has been recovered. Replies now use the published version.');
  return new;
 end;$$;
 

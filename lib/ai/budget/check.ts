@@ -7,7 +7,6 @@ import {
   type BudgetMode,
 } from "@/lib/agent-engine/edge/llm/budget";
 import { AUDIO_TRANSCRIPTION_POINT } from "@/lib/ai/points/record";
-import { TRANSCRIPTION_ORIGINS_BY_SERVICE } from "@/lib/messaging/media/transcription";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -38,6 +37,13 @@ export interface BudgetStatus {
 
 const COLUMNS =
   "organization_id, monthly_limit_cents, current_month_consumed_cents, alarm_threshold_pct, enforcement_mode, enforcement_effective_at, current_period_start, last_alarm_sent_at, updated_at";
+
+const TRANSCRIPTION_DB_ORIGINS_BY_SERVICE = [
+  "installation_service",
+  "openai_compatible_default",
+  "openrouter_default",
+  "selected_elevenlabs",
+] as const;
 
 const DEFAULTS = {
 
@@ -104,7 +110,7 @@ export async function getBudgetStatus(orgId: string): Promise<BudgetStatus> {
       .eq("status", "ok")
       .or(
         `purpose.neq.${AUDIO_TRANSCRIPTION_POINT},selection_origin.is.null,` +
-          `selection_origin.not.in.(${TRANSCRIPTION_ORIGINS_BY_SERVICE.join(",")})`,
+          `selection_origin.not.in.(${TRANSCRIPTION_DB_ORIGINS_BY_SERVICE.join(",")})`,
       )
       .gte("created_at", utcMonthStart()),
   ]);

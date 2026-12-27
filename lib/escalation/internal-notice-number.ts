@@ -52,8 +52,8 @@ export async function readSchedulingNoticeNumber(
   if (inCache && nowLocal - inCache.at < TTL_DO_CACHE_MS) return inCache.valor;
   try {
     const r = await db
-      .from("config_aviso_de_agendamento")
-      .select("usa_numero_do_aviso_de_caso, telefone_destino")
+      .from("appointment_notice_settings")
+      .select("usa_numero_do_aviso_de_caso:uses_case_notice_number, telefone_destino:destination_phone")
       .eq("organization_id", organizationId)
       .maybeSingle();
     if (r.error) throw new Error(r.error.message);
@@ -148,8 +148,8 @@ export async function readInternalNoticeNumber(
   let data: unknown = null;
   try {
     const r = await db
-      .from("config_aviso_de_caso")
-      .select("telefone_destino, destino_jid, resposta_whatsapp_habilitada, channel_session_id, destino_modo")
+      .from("case_notice_settings")
+      .select("telefone_destino:destination_phone, destino_jid:destination_jid, resposta_whatsapp_habilitada:whatsapp_reply_enabled, channel_session_id, destino_modo:destination_mode")
       .eq("organization_id", organizationId)
       .maybeSingle();
     if (r.error) throw new Error(r.error.message);
@@ -170,7 +170,8 @@ export async function readInternalNoticeNumber(
     channel_session_id?: string | null;
     destino_modo?: string | null;
   } | null;
-  const mode = rowLocal?.destino_modo ?? null;
+  const rawMode = rowLocal?.destino_modo ?? null;
+  const mode = rawMode === "assignee" ? "responsavel" : rawMode === "fixed" ? "fixo" : rawMode;
   const valueLocal: InternalNoticeNumber = {
     destino: rowLocal?.telefone_destino ?? null,
     jid: rowLocal?.destino_jid ?? null,
@@ -253,7 +254,7 @@ export async function recordIgnoredMessage(
     sessionId: context.sessionId,
   });
   try {
-    const { error } = await db.rpc("fn_contar_mensagem_ignorada" as never, {
+    const { error } = await db.rpc("fn_count_ignored_message" as never, {
       p_org: organizationId,
     } as never);
     if (error) {
